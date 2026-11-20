@@ -122,6 +122,7 @@ async fn a_worker_signs_links_for_its_servers_behind_the_hop_check() -> Result<(
                 mime: "application/octet-stream".to_owned(),
                 size: 32,
                 sha256: content_hash(&bytes),
+                uploaded_by: systemprompt_files::uploads::UploadedBy::Person,
             },
             &TraceId::generate(),
         )

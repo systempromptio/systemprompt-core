@@ -34,6 +34,10 @@ impl UploadService {
             .ok_or_else(|| UploadError::BlobNotOwned(blob.clone()))
     }
 
+    pub async fn agent_uploaded(&self, owner: &UserId, blob: &ContentHash) -> UploadResult<bool> {
+        Ok(self.uploads.agent_uploaded(owner, blob).await?)
+    }
+
     pub async fn read_owned_blob(
         &self,
         owner: &UserId,

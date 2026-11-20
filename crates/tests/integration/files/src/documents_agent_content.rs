@@ -1,24 +1,26 @@
 //! The sticky `documents.agent_content` flag: set in the transaction that
 //! stores an agent's revision, an agent's create, an accepted agent proposal
-//! (even one that lands as the reviewer) and the copy of a flagged document;
-//! never set by a person's own work and never cleared.
+//! (even one that lands as the reviewer), the copy of a flagged document and
+//! a revision whose bytes are a blob an agent uploaded for the same user,
+//! whoever lands it; never set by a person's own work and never cleared.
 
 use systemprompt_files::DocumentsConfig;
 use systemprompt_files::documents::agents::AgentCap;
 use systemprompt_files::documents::model::Media;
 use systemprompt_files::documents::revision::CommitBody;
 use systemprompt_files::documents::service::{
-    CommentPolicy, CommitRequest, CopyRequest, ReviewRequest,
+    CommentPolicy, CommitRequest, CopyRequest, ImportRequest, ReviewRequest,
 };
+use systemprompt_files::uploads::{NewUpload, UploadedBy};
 use systemprompt_identifiers::DocumentId;
 use systemprompt_models::auth::AuthenticatedUser;
-use systemprompt_models::documents::AccessLevel;
+use systemprompt_models::documents::{AccessLevel, content_hash};
 use systemprompt_test_fixtures::test_db_pool;
 
 use crate::documents_agent_fixture::{agent_harness, as_agent, document, edit};
 use crate::documents_proposals::{grant, memo, outline, propose, rewrite};
 use crate::documents_service_fixture::{
-    GroupSource, Harness, RoleDirectory, allow, api_author, harness, person, trace,
+    GroupSource, Harness, RoleDirectory, allow, api_author, harness, person, trace, unique,
 };
 
 async fn edit_harness() -> Harness {
@@ -173,6 +175,116 @@ async fn a_document_an_agent_wrote_before_the_column_reads_as_agent_content() {
         .await
         .expect("plant a pre-044 agent revision");
     assert!(!column(&id).await, "the column itself is never backfilled");
+    assert!(flagged(&h, &id).await);
+}
+
+fn page(tag: &str) -> Vec<u8> {
+    format!("{}\n", unique(tag)).into_bytes()
+}
+
+async fn upload(h: &Harness, owner: &AuthenticatedUser, bytes: &[u8], uploaded_by: UploadedBy) {
+    h.uploads
+        .put_inline(
+            &owner.id,
+            NewUpload {
+                name: "page.txt".to_owned(),
+                mime: "text/plain".to_owned(),
+                size: bytes.len() as u64,
+                sha256: content_hash(bytes),
+                uploaded_by,
+            },
+            bytes.to_vec(),
+            &trace(),
+        )
+        .await
+        .expect("upload");
+}
+
+async fn imported(h: &Harness, owner: &AuthenticatedUser, bytes: &[u8]) -> DocumentId {
+    h.service
+        .import(
+            owner,
+            ImportRequest {
+                folder: None,
+                name: format!("{}.txt", unique("page")),
+                format: None,
+                mime_type: None,
+                bytes: bytes.to_vec(),
+                author: api_author(),
+                message: None,
+            },
+            &trace(),
+        )
+        .await
+        .expect("import")
+        .0
+        .id
+}
+
+#[tokio::test]
+async fn a_blob_an_agent_uploaded_flags_the_document_a_person_imports_it_as() {
+    let h = edit_harness().await;
+    let owner = person("content-agent-blob");
+    let bytes = page("agent-blob");
+    upload(&h, &owner, &bytes, UploadedBy::Agent).await;
+    let id = imported(&h, &owner, &bytes).await;
+    assert!(flagged(&h, &id).await);
+    assert!(column(&id).await, "the column is set with the first revision");
+}
+
+#[tokio::test]
+async fn a_person_s_own_upload_imports_unflagged_whatever_another_user_s_agent_uploaded() {
+    let h = edit_harness().await;
+    let owner = person("content-person-blob");
+    let stranger = person("content-stranger-blob");
+    let bytes = page("person-blob");
+    upload(&h, &stranger, &bytes, UploadedBy::Agent).await;
+    upload(&h, &owner, &bytes, UploadedBy::Person).await;
+    let id = imported(&h, &owner, &bytes).await;
+    assert!(!flagged(&h, &id).await);
+}
+
+#[tokio::test]
+async fn bytes_a_person_uploaded_after_their_agent_did_are_still_agent_content() {
+    let h = edit_harness().await;
+    let owner = person("content-both-blob");
+    let bytes = page("both-blob");
+    upload(&h, &owner, &bytes, UploadedBy::Agent).await;
+    upload(&h, &owner, &bytes, UploadedBy::Person).await;
+    let id = imported(&h, &owner, &bytes).await;
+    assert!(flagged(&h, &id).await);
+}
+
+#[tokio::test]
+async fn a_person_s_whole_file_write_of_bytes_an_agent_uploaded_sets_the_flag() {
+    let h = edit_harness().await;
+    let owner = person("content-write-blob");
+    let id = document(&h, &owner).await;
+    let bytes = page("write-blob");
+    upload(&h, &owner, &bytes, UploadedBy::Agent).await;
+    let (head, _) = h
+        .service
+        .plain_text(&owner, &id, None, &trace())
+        .await
+        .expect("head");
+    h.service
+        .commit(
+            &owner,
+            CommitRequest {
+                document_id: id.clone(),
+                base_revision: Some(head.id),
+                body: CommitBody::Bytes(bytes),
+                author: api_author(),
+                message: None,
+                lock_holder: None,
+                comments: CommentPolicy::detach(),
+                op_id: None,
+                media: Media::new(),
+            },
+            &trace(),
+        )
+        .await
+        .expect("whole-file write");
     assert!(flagged(&h, &id).await);
 }
 

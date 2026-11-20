@@ -11,9 +11,11 @@ use axum::extract::{Path, State};
 use axum::http::{Extensions, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
-use systemprompt_files::uploads::NewUpload;
+use systemprompt_files::uploads::{NewUpload, UploadedBy};
 use systemprompt_identifiers::DocumentUploadId;
 use systemprompt_identifiers::error::IdValidationError;
+use systemprompt_models::RequestContext;
+use systemprompt_documents::actor::request_actor;
 use systemprompt_traits::FileStorageError;
 
 use super::principal::{unauthenticated, uploader};
@@ -33,11 +35,15 @@ pub(super) async fn create(
     Json(body): Json<CreateBody>,
 ) -> UploadsResult {
     let who = uploader(&extensions).ok_or_else(unauthenticated)?;
+    let uploaded_by = extensions
+        .get::<RequestContext>()
+        .map_or(UploadedBy::Agent, |ctx| UploadedBy::of(&request_actor(ctx)));
     let request = NewUpload {
         name: body.name,
         mime: body.mime,
         size: body.size,
         sha256: body.sha256,
+        uploaded_by,
     };
     let session = state.uploads.create(&who.user, request, &who.trace).await?;
     Ok((StatusCode::CREATED, Json(UploadJson::from(session))).into_response())

@@ -129,6 +129,7 @@
 - **Breaking:** **Documents:** comments anchor to spreadsheet cell ranges. `CommentAnchor` (files) gains `cells: Option<CellRange>`, the brain `CommentAnchorRef` gains `cells` (omitted from its JSON when absent, and read as absent from a payload without it), `CommentAnchorItem` (runtime views) gains `cells`, and the documents MCP `CommentInput` gains `cells`. Migrate a struct literal by setting `cells: None`. Files migration `045_document_comment_cells` adds `document_comments.anchor_cells` (DDL only).
 - **Breaking:** **Runtime:** the documents MCP inputs `CreateInput`, `CopyInput` and `ProposalsInput` gain `context_id` (as `EditInput`, `CommentInput` and `ListInput` do), and `RevisionAttributionItem` gains `agent_name`, `client_id` and `context_name`. Migrate a struct literal by setting the new fields to `None`.
 - **Breaking:** **Brain:** the pipeline's `EventPayload` gains `Reopened`, and `Pathway::CommentReopened` sits between `CommentResolved` and `Entered`, so `Pathway`'s derived `Ord` changes; pathways are stored and serialised by name, so no stored row changes. Migrate an exhaustive match by adding the arm.
+- **Breaking:** **Files:** `NewUpload` gains `uploaded_by` (`UploadedBy`: `Person` or `Agent`) and `UploadService::ingest` takes it as its last argument. Migrate a struct literal or call by passing who opened the upload, read from the request's signed credential (`UploadedBy::of(&DocumentActor)`). Files migration `047_upload_agent_provenance` adds `document_uploads.uploaded_by_agent` (DDL only, default `true`: an upload from before it reads as an agent's).
 
 ### Added
 
@@ -163,6 +164,7 @@
 - **AI:** an `AiService` turn materialises its conversation context as the user's before its tool calls go out, not only once the turn is audited, so a tool server that checks the context's owner sees the row.
 - **Documents:** an MCP call naming a blob that did not pass the content check its format needs is refused as `invalid_params` (the message names `unchecked_format`), not `integrity_mismatch`.
 - **Dependencies:** `heapless` 0.9 is 0.9.4 in every lockfile (RUSTSEC-2026-0574 through -0582); the 0.7.17 and 0.8.0 copies under `loro` have no fixed release and are recorded in `deny.toml`.
+- **Documents:** a page an agent uploaded is served under `renderedHtml.agentAuthored` whoever makes a document of it. The sticky `agent_content` flag was set only from the actor that stored a revision, so a blob an agent sent with `documents_upload` and a person's session then imported (`POST /api/v1/documents/import`) became an unflagged document, served under the wider top-level tier. An upload now records whether an agent or a person opened it, from the signed credential, and a revision whose bytes are a blob an agent uploaded for the same user sets the flag on every path that stores one: an import, a create from a file, a whole-file write, a proposal and its acceptance. The lookup runs before the revision is stored and a failed lookup refuses the write.
 
 ## [0.83.0] - 2026-11-17
 

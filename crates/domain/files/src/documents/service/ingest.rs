@@ -82,7 +82,15 @@ impl DocumentService {
             detail: "no upload service is attached to check these bytes".to_owned(),
         })?;
         let ingested = uploads
-            .ingest(&who.id, name, format, bytes, trace, allowance)
+            .ingest(
+                &who.id,
+                name,
+                format,
+                bytes,
+                trace,
+                allowance,
+                self.uploader(),
+            )
             .await
             .map_err(refused)?;
         Ok((ingested.bytes, Some(ingested.mime)))

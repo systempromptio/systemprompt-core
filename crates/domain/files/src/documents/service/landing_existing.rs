@@ -42,6 +42,7 @@ impl DocumentService {
         proposal: &DocumentProposalId,
     ) -> Result<Option<chrono::DateTime<chrono::Utc>>, DocumentsError> {
         let mut proposed = proposed.clone();
+        let authored = self.agent_authored_stored(&proposed).await?;
         let mut tx = self.repos.documents.begin().await?;
         let head = HeadMove {
             document: &document.id,
@@ -56,7 +57,6 @@ impl DocumentService {
         }
         proposed.landed_at =
             Some(DocumentRevisionRepository::mark_landed(&mut tx, &proposed.id).await?);
-        let authored = self.agent_wrote(proposed.actor_kind);
         mark_agent_content(&mut tx, &document.id, authored, Some(proposal)).await?;
         if !DocumentProposalRepository::settle_landed(&mut tx, proposal, &proposed.id).await? {
             drop(tx);

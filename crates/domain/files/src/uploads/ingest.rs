@@ -12,7 +12,7 @@ use systemprompt_identifiers::{TraceId, UserId};
 use systemprompt_models::documents::{DocumentFormat, content_hash};
 
 use super::error::{RefusalReason, UploadError, UploadResult};
-use super::models::{Allowance, BlobOrigin, NewUpload};
+use super::models::{Allowance, BlobOrigin, NewUpload, UploadedBy};
 use super::service::UploadService;
 
 const OPAQUE_MIME: &str = "application/octet-stream";
@@ -42,7 +42,7 @@ fn file_mime(name: &str) -> &'static str {
 impl UploadService {
     #[expect(
         clippy::too_many_arguments,
-        reason = "the owner, name, format, bytes, trace and allowance are each needed by the upload the check runs as"
+        reason = "the owner, name, format, bytes, trace, allowance and uploader are each needed by the upload the check runs as"
     )]
     pub async fn ingest(
         &self,
@@ -52,6 +52,7 @@ impl UploadService {
         bytes: Vec<u8>,
         trace: &TraceId,
         allowance: Allowance,
+        uploaded_by: UploadedBy,
     ) -> UploadResult<Ingested> {
         let file_name = name
             .rsplit(['/', '\\'])
@@ -69,6 +70,7 @@ impl UploadService {
             size: bytes.len() as u64,
             sha256: content_hash(&bytes),
             name: file_name,
+            uploaded_by,
         };
         let done = self
             .put_whole(owner, request, bytes, trace, allowance)
