@@ -130,7 +130,6 @@ fn plan_routes(policy: &SandboxPolicy) -> Result<(Vec<Route>, Option<String>), E
                      neither"
                 )));
             },
-            Err(_) if host.eq_ignore_ascii_case("localhost") => Ipv4Addr::LOCALHOST,
             Err(_) => {
                 let next =
                     Ipv4Addr::new(127, 1, 0, u8::try_from(named.len() + 1).unwrap_or(u8::MAX));
@@ -146,7 +145,10 @@ fn plan_routes(policy: &SandboxPolicy) -> Result<(Vec<Route>, Option<String>), E
     if named.is_empty() {
         return Ok((routes, None));
     }
-    let mut hosts = String::from("127.0.0.1 localhost\n");
+    let mut hosts = String::new();
+    if !named.contains_key("localhost") {
+        hosts.push_str("127.0.0.1 localhost\n");
+    }
     for (name, ip) in named {
         hosts.push_str(&format!("{ip} {name}\n"));
     }

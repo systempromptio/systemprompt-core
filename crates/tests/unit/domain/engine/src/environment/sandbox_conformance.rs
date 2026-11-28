@@ -164,6 +164,39 @@ async fn only_an_allowlisted_destination_is_reachable() {
     assert!(!ran.stdout.contains("reached-other"));
 }
 
+/// A destination named by host reaches the launcher's relay through the
+/// name file bound over `/etc/hosts`: inside, the name resolves to the
+/// relay's loopback address; outside, the launcher resolves it as usual.
+#[tokio::test]
+async fn a_destination_named_by_host_is_reachable_by_that_name() {
+    let (instance, _instance) = greeter().await;
+    let root = tempfile::tempdir().unwrap();
+    let mut confined = policy(root.path());
+    confined.network = NetworkPolicy::Allowlist(vec![NetworkDestination {
+        host: "localhost".to_owned(),
+        port: instance.port(),
+    }]);
+    let script = format!(
+        "getent hosts localhost; exec 3<>/dev/tcp/localhost/{} && head -n1 <&3",
+        instance.port()
+    );
+    let Some(ran) = run(&confined, root.path(), &script).await else {
+        return;
+    };
+    assert!(
+        ran.stdout.contains("127.1.0.1"),
+        "{} {}",
+        ran.stdout,
+        ran.stderr
+    );
+    assert!(
+        ran.stdout.contains("hello from the instance"),
+        "{} {}",
+        ran.stdout,
+        ran.stderr
+    );
+}
+
 #[tokio::test]
 async fn no_network_reaches_nothing() {
     let root = tempfile::tempdir().unwrap();
