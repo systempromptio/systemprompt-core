@@ -30,18 +30,59 @@
 
 mod address;
 mod app;
+#[cfg(feature = "approvals")]
+mod approvals;
+#[cfg(feature = "chat")]
+mod chat;
 mod diagnostics;
+#[cfg(feature = "documents")]
+mod documents;
 mod error;
+mod features;
+#[cfg(feature = "inbox")]
+mod inbox;
 mod instances;
 pub mod lifecycle;
 pub mod platform;
+#[cfg(feature = "preferences")]
+mod preferences;
+#[cfg(feature = "runs")]
+mod runs;
 pub mod runtime;
 
 pub use address::InstanceAddress;
-pub use app::{App, AppFacts, Feature, MobilePlatform, VersionCheck, compiled_features};
+pub use app::{App, AppFacts, Feature, MobilePlatform, SignedIn, VersionCheck, compiled_features};
+#[cfg(feature = "approvals")]
+pub use approvals::{Approvals, ApprovalsListener, ApprovalsSnapshot, DecisionFault};
+#[cfg(feature = "chat")]
+pub use chat::{
+    AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile,
+    AgentSkillProfile, AttachmentProgress, Chat, ChatConversation, ChatSendFault,
+    ComposerAttachment, ComposerSnapshot, ConversationListener, ConversationSnapshot,
+};
 pub use diagnostics::{Diagnostics, diagnostics};
+#[cfg(feature = "documents")]
+pub use documents::{
+    DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener, DocumentSnapshot,
+    DocumentView, Documents,
+};
 pub use error::{Limit, MobileError, SignInRefusal};
+pub use features::{FeatureAdmission, FeatureFault, FeaturePhase, FeatureWatch};
+#[cfg(any(feature = "chat", feature = "runs"))]
+pub use features::{SessionEvent, StreamPhase};
+#[cfg(feature = "inbox")]
+pub use inbox::{Inbox, InboxListener, InboxSnapshot, PushState};
 pub use instances::{AppRelease, InstanceDiscovery, Instances};
 pub use lifecycle::{AppState, Lifecycle};
+#[cfg(feature = "preferences")]
+pub use preferences::{
+    Preferences, PreferencesListener, PreferencesSnapshot, SettingsStore, SettingsStoreError,
+    SupportFacts,
+};
+#[cfg(feature = "runs")]
+pub use runs::{
+    RunDetail, RunDetailListener, RunDetailSnapshot, RunList, RunListListener, RunListSnapshot,
+    RunSchedules, RunSchedulesListener, RunSchedulesSnapshot, RunStart, Runs, ScheduleOutcome,
+};
 
 uniffi::setup_scaffolding!();

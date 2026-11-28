@@ -10,8 +10,10 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod features;
+mod signed_in;
 
 pub use features::{Feature, compiled_features};
+pub use signed_in::SignedIn;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -58,7 +60,7 @@ pub struct App {
     lifecycle: Lifecycle,
     device: DeviceSlice,
     instances: Arc<Instances>,
-    client: Mutex<Option<PhoneClient>>,
+    session: Mutex<Option<Arc<SignedIn>>>,
 }
 
 #[uniffi::export]
@@ -75,7 +77,7 @@ impl App {
             lifecycle: Lifecycle::new(),
             device,
             instances: Instances::new(),
-            client: Mutex::new(None),
+            session: Mutex::new(None),
         }))
     }
 
@@ -116,7 +118,7 @@ impl App {
 
     pub fn shutdown(&self) {
         self.lifecycle.enter(AppState::ShutDown);
-        *self.client.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *self.session.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 }
 
@@ -136,22 +138,26 @@ impl App {
         &self.device
     }
 
-    pub fn signed_in(&self, client: PhoneClient) {
-        *self.client.lock().unwrap_or_else(PoisonError::into_inner) = Some(client);
+    pub fn enter_session(&self, session: Arc<SignedIn>) {
+        *self.session.lock().unwrap_or_else(PoisonError::into_inner) = Some(session);
     }
 
     pub fn signed_out(&self) {
-        *self.client.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *self.session.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    pub(crate) fn signed_in(&self) -> Result<Arc<SignedIn>, MobileError> {
+        self.session
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+            .ok_or(MobileError::NotSignedIn)
     }
 
     pub fn client_for(&self, feature: Feature) -> Result<PhoneClient, MobileError> {
         if !compiled_features().contains(&feature) {
             return Err(MobileError::FeatureNotAdmitted { feature });
         }
-        self.client
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-            .ok_or(MobileError::NotSignedIn)
+        Ok(self.signed_in()?.context()?.phone().clone())
     }
 }

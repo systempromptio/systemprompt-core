@@ -1,0 +1,128 @@
+//! [`RunSchedules`]: the caller's schedules, and creating, pausing,
+//! resuming and firing one now. A change to one schedule is sent once while
+//! it is in flight.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::sync::Arc;
+
+use chrono::{DateTime, Utc};
+use systemprompt_harness::client::core::ClientContext;
+use systemprompt_harness::client::runs::{
+    ScheduleChange, Schedules, SchedulesAction, SchedulesState,
+};
+use systemprompt_identifiers::ScheduledJobId;
+use systemprompt_models::sessions::{
+    CreateScheduleRequest, ScheduleSummary, StartRemoteSessionResponse,
+};
+
+use crate::error::MobileError;
+use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
+
+/// The outcome of the last change to a schedule.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum ScheduleOutcome {
+    Saved {
+        schedule: ScheduledJobId,
+    },
+    Fired {
+        schedule: ScheduledJobId,
+        run: StartRemoteSessionResponse,
+    },
+    Refused {
+        fault: FeatureFault,
+    },
+}
+
+/// The schedules' state. A `None` in `changing` is a create in flight.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct RunSchedulesSnapshot {
+    pub phase: FeaturePhase,
+    pub schedules: Vec<ScheduleSummary>,
+    pub changing: Vec<Option<ScheduledJobId>>,
+    pub last_change: Option<ScheduleOutcome>,
+    pub refreshed_at: Option<DateTime<Utc>>,
+}
+
+/// Told every state the schedules report, on a runtime worker thread.
+#[uniffi::export(with_foreign)]
+pub trait RunSchedulesListener: Send + Sync {
+    fn changed(&self, state: RunSchedulesSnapshot);
+}
+
+/// The caller's schedules.
+#[derive(Debug, uniffi::Object)]
+pub struct RunSchedules {
+    machine: Schedules,
+}
+
+impl RunSchedules {
+    pub(crate) fn build(context: &ClientContext) -> Result<Arc<Self>, MobileError> {
+        let machine = Schedules::new(context).map_err(features::not_admitted)?;
+        Ok(Arc::new(Self { machine }))
+    }
+
+    fn act(&self, action: SchedulesAction) -> impl Future<Output = Result<(), MobileError>> {
+        let machine = self.machine.clone();
+        features::perform(async move { machine.act(action).await })
+    }
+}
+
+#[uniffi::export]
+impl RunSchedules {
+    pub fn state(&self) -> RunSchedulesSnapshot {
+        snapshot(&self.machine.state())
+    }
+
+    pub async fn watch(
+        &self,
+        listener: Arc<dyn RunSchedulesListener>,
+    ) -> Result<Arc<FeatureWatch>, MobileError> {
+        features::watch(self.machine.cell().clone(), snapshot, move |state| {
+            listener.changed(state);
+        })
+        .await
+    }
+
+    pub async fn refresh(&self) -> Result<(), MobileError> {
+        self.act(SchedulesAction::Refresh).await
+    }
+
+    pub async fn create(&self, request: CreateScheduleRequest) -> Result<(), MobileError> {
+        self.act(SchedulesAction::Create(request)).await
+    }
+
+    pub async fn pause(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
+        self.act(SchedulesAction::Pause(schedule)).await
+    }
+
+    pub async fn resume(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
+        self.act(SchedulesAction::Resume(schedule)).await
+    }
+
+    pub async fn run_now(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
+        self.act(SchedulesAction::RunNow(schedule)).await
+    }
+}
+
+fn snapshot(state: &SchedulesState) -> RunSchedulesSnapshot {
+    RunSchedulesSnapshot {
+        phase: features::phase(&state.phase),
+        schedules: state.schedules.clone(),
+        changing: state.changing.clone(),
+        last_change: state.last_change.as_ref().map(|change| match change {
+            ScheduleChange::Saved(schedule) => ScheduleOutcome::Saved {
+                schedule: schedule.clone(),
+            },
+            ScheduleChange::Fired { schedule, run } => ScheduleOutcome::Fired {
+                schedule: schedule.clone(),
+                run: run.clone(),
+            },
+            ScheduleChange::Refused(fault) => ScheduleOutcome::Refused {
+                fault: features::fault(fault),
+            },
+        }),
+        refreshed_at: state.refreshed_at,
+    }
+}

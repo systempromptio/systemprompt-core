@@ -1,0 +1,90 @@
+//! The approval contract types the approvals slice reports and accepts, as
+//! binding types. A held call's `summary` is the instance's redaction of
+//! its input; the raw arguments never reach the phone.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::path::PathBuf;
+
+use chrono::{DateTime, Utc};
+use systemprompt_harness::client::approvals::{DecidedApproval, Recording};
+use systemprompt_identifiers::{AgentName, CallId, ContextId, UserId};
+use systemprompt_models::sessions::{
+    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalView, ExecutionMode,
+    NetworkDestination, PathAccess, PolicyWidening, SessionProvenance,
+};
+
+uniffi::custom_type!(AbsolutePath, String, {
+    remote,
+    try_lift: |path| Ok(AbsolutePath::try_new(PathBuf::from(path))?),
+    lower: |path| path.as_path().to_string_lossy().into_owned(),
+});
+
+#[uniffi::remote(Enum)]
+pub enum PathAccess {
+    Read,
+    Write,
+}
+
+#[uniffi::remote(Record)]
+pub struct NetworkDestination {
+    pub host: String,
+    pub port: u16,
+}
+
+#[uniffi::remote(Enum)]
+pub enum PolicyWidening {
+    Path {
+        path: AbsolutePath,
+        access: PathAccess,
+    },
+    Destination(NetworkDestination),
+}
+
+#[uniffi::remote(Record)]
+pub struct ApprovalView {
+    pub call_id: CallId,
+    pub context_id: ContextId,
+    pub agent: AgentName,
+    pub mode: ExecutionMode,
+    pub provenance: SessionProvenance,
+    pub tool: String,
+    pub summary: String,
+    pub widening: Option<PolicyWidening>,
+    pub requested_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+}
+
+#[uniffi::remote(Enum)]
+pub enum ApprovalDecision {
+    Allow,
+    AllowForSession,
+    Deny { feedback: Option<String> },
+}
+
+#[uniffi::remote(Enum)]
+pub enum ApprovalOutcome {
+    Allowed,
+    AllowedForSession,
+    Denied { feedback: Option<String> },
+    TimedOut,
+}
+
+#[uniffi::remote(Enum)]
+pub enum Recording {
+    Recorded,
+    DecidedElsewhere,
+    Expired,
+    TimedOut,
+}
+
+#[uniffi::remote(Record)]
+pub struct DecidedApproval {
+    pub call_id: CallId,
+    pub view: Option<ApprovalView>,
+    pub recording: Recording,
+    pub outcome: ApprovalOutcome,
+    pub decided_by: Option<UserId>,
+    pub decided_at: DateTime<Utc>,
+}

@@ -8274,13 +8274,17 @@ dependencies = [
 name = "systemprompt-mobile"
 version = "0.87.0"
 dependencies = [
+ "chrono",
  "jni",
  "rustls",
  "semver",
+ "serde_json",
  "systemprompt-client",
  "systemprompt-device",
  "systemprompt-harness",
+ "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-traits",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
