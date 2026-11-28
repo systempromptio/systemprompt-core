@@ -49,7 +49,8 @@ for line in "${ALLOW_ENTRIES[@]}"; do
 done
 
 list_sources() {
-    gate_tree_files "${roots[@]}" | grep -E '\.rs$' | grep -Ev '(^|/)(crates/tests|target|tests)/|/build\.rs$' | sort -u
+    gate_tree_files "${roots[@]}" | { grep -E '\.rs$' || true; } \
+        | { grep -Ev '(^|/)(crates/tests|target|tests)/|/build\.rs$' || true; } | sort -u
 }
 
 rel_of() {
