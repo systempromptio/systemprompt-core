@@ -1,7 +1,8 @@
 //! [`AgentRunsExtension`]: the agent-runs member and its composition root.
 //!
-//! It contributes the `agent_runs` and
-//! `agent_run_events` tables, the run-directory retention job, the A2A
+//! It contributes the `agent_runs`, `agent_run_events` and session tables
+//! (`session_records`, `session_events`, `session_transcript`,
+//! `session_control_queue`, `session_tool_grants`), the run-directory retention job, the A2A
 //! runner service, the session record ([`SessionService`]), approvals
 //! ([`ApprovalService`]) and the approval timeout job.
 //!
@@ -69,6 +70,26 @@ impl Extension for AgentRunsExtension {
                 include_str!("../schema/agent_run_events.sql"),
             )
             .with_required_columns(vec!["run_id".into(), "seq".into(), "kind".into()]),
+        )
+        .schema(
+            SchemaDefinition::new("session_records", include_str!("../schema/session_records.sql"))
+                .with_required_columns(vec!["context_id".into(), "user_id".into(), "mode".into(), "provenance".into(), "state".into()]),
+        )
+        .schema(
+            SchemaDefinition::new("session_events", include_str!("../schema/session_events.sql"))
+                .with_required_columns(vec!["context_id".into(), "seq".into(), "event".into()]),
+        )
+        .schema(
+            SchemaDefinition::new("session_transcript", include_str!("../schema/session_transcript.sql"))
+                .with_required_columns(vec!["context_id".into(), "turn".into(), "position".into(), "client_part".into()]),
+        )
+        .schema(
+            SchemaDefinition::new("session_control_queue", include_str!("../schema/session_control_queue.sql"))
+                .with_required_columns(vec!["device_id".into(), "seq".into(), "context_id".into(), "command".into()]),
+        )
+        .schema(
+            SchemaDefinition::new("session_tool_grants", include_str!("../schema/session_tool_grants.sql"))
+                .with_required_columns(vec!["context_id".into(), "tool".into()]),
         )
         .migrations(extension_migrations!())
         .provide(

@@ -1,6 +1,6 @@
 # Agent Runs Schema
 
-PostgreSQL schema for the `systemprompt-agent-runs` crate. Each table lives in its own `.sql` file and is embedded at compile time via `include_str!` in `extension.rs`; versioned migrations would live under `schema/migrations/` and are discovered by `build.rs`.
+PostgreSQL schema for the `systemprompt-agent-runs` crate. Each table lives in its own `.sql` file and is embedded at compile time via `include_str!` in `extension.rs`; versioned migrations live under `schema/migrations/` and are discovered by `build.rs`.
 
 ## Tables
 
@@ -8,6 +8,13 @@ PostgreSQL schema for the `systemprompt-agent-runs` crate. Each table lives in i
 |------|-------|---------|
 | `agent_runs.sql` | `agent_runs` | One row per agent run: origin, owner, host, status, the `RunRequest` JSONB, the claim lease, the run's credentials and its outcome. |
 | `agent_run_events.sql` | `agent_run_events` | The run's decoded `RunEvent`s in arrival order, keyed `(run_id, seq)`. |
+| `session_records.sql` | `session_records` | One row per session in every mode: owner, mode, provenance, isolation, workspace and state. |
+| `session_events.sql` | `session_events` | The session log: every AG-UI event in order, keyed `(context_id, seq)`. |
+| `session_transcript.sql` | `session_transcript` | The transcript parts rebuilt from the log, raw and redacted for clients. |
+| `session_control_queue.sql` | `session_control_queue` | Control commands addressed to the one device of a local session. |
+| `session_tool_grants.sql` | `session_tool_grants` | "Allow for this session" grants, one per (session, tool). |
+
+Each session table's file is its final state; migrations 005 to 009 created the same tables on databases installed before the files existed, so a fresh install and an upgraded one end identical.
 
 The claim index `(status, not_before, created_at)` serves `FOR UPDATE SKIP LOCKED`; the partial lease index serves stale-run reclaim. `updated_at` is maintained by `update_timestamp_trigger()` from the database extension.
 
