@@ -5,8 +5,10 @@
 crates, one top-level module per crate, and the order those crates depended in
 is now the order of the modules:
 
-  systemprompt-engine   config, store, llm, tools, mcp, workspace, lsp, prompt, run
-  systemprompt-harness  projection, extension, governance, members, sync, command
+  systemprompt-engine   environment, config, store, llm, tools, mcp, workspace,
+                        lsp, prompt, run
+  systemprompt-harness  client, projection, extension, governance, members,
+                        sync, command
 
 A module names only the modules before it. The four members of
 `systemprompt-harness` (`members/*`) share one place in its order.
@@ -36,11 +38,22 @@ from rust_tokens import located  # noqa: E402
 ORDERS = {
     "crates/domain/engine/src": (
         "systemprompt_engine",
-        ("config", "store", "llm", "tools", "mcp", "workspace", "lsp", "prompt", "run"),
+        (
+            "environment",
+            "config",
+            "store",
+            "llm",
+            "tools",
+            "mcp",
+            "workspace",
+            "lsp",
+            "prompt",
+            "run",
+        ),
     ),
     "crates/app/harness/src": (
         "systemprompt_harness",
-        ("projection", "extension", "governance", "members", "sync", "command"),
+        ("client", "projection", "extension", "governance", "members", "sync", "command"),
     ),
 }
 
