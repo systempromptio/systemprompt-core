@@ -174,7 +174,9 @@ async fn expire_due_sweeps_only_rows_past_their_deadline() {
     open_pending(&repo, &overdue, 0).await;
     open_pending(&repo, &live, 3600).await;
 
-    repo.expire_due().await.expect("sweep");
+    let swept = repo.expire_due(10_000).await.expect("sweep");
+    assert!(swept.iter().any(|expired| expired.call_id == overdue));
+    assert!(swept.iter().all(|expired| expired.call_id != live));
 
     let overdue_row = repo.find(&overdue).await.expect("find").expect("row");
     let live_row = repo.find(&live).await.expect("find").expect("row");

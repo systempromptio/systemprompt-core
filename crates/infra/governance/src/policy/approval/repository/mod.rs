@@ -5,13 +5,14 @@
 
 mod model;
 
-use chrono::{Duration, Utc};
-use sqlx::PgPool;
+use chrono::{DateTime, Duration, Utc};
+use sqlx::{PgConnection, PgPool};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
 use systemprompt_models::errors::RepositoryError;
 
 pub use model::{
-    ApprovalRequest, ApprovalStatus, ApprovalVerdict, NewApprovalRequest, args_digest,
+    ApprovalRequest, ApprovalStatus, ApprovalVerdict, ExpiredApproval, NewApprovalRequest,
+    args_digest,
 };
 
 #[derive(Debug, Clone)]
@@ -164,8 +165,22 @@ impl ApprovalRepository {
             .collect())
     }
 
+    /// Records `verdict` on a pending, unexpired held call and answers the
+    /// row as recorded; `None` when the row was not pending or is past its
+    /// time, so the first decision wins and a later one changes nothing.
     pub async fn resolve(
         &self,
+        call_id: &CallId,
+        verdict: &ApprovalVerdict<'_>,
+    ) -> Result<Option<ApprovalRequest>, RepositoryError> {
+        let mut conn = self.pool.acquire().await?;
+        Self::resolve_in(&mut conn, call_id, verdict).await
+    }
+
+    /// [`Self::resolve`] inside the caller's transaction, so the decision
+    /// commits or rolls back with what the caller writes beside it.
+    pub async fn resolve_in(
+        conn: &mut PgConnection,
         call_id: &CallId,
         verdict: &ApprovalVerdict<'_>,
     ) -> Result<Option<ApprovalRequest>, RepositoryError> {
@@ -180,36 +195,94 @@ impl ApprovalRepository {
             "resolve() cannot set status back to pending"
         );
 
-        let updated = sqlx::query_scalar!(
+        let row = sqlx::query!(
             "UPDATE approval_requests
              SET status = $2, approver_id = $3, approver_username = $4,
                  decision_note = $5, decided_at = NOW()
              WHERE call_id = $1 AND status = 'pending' AND expires_at > NOW()
-             RETURNING call_id",
+             RETURNING call_id, tool_name, server_name, arguments, args_digest, requested_by,
+                       session_id, trace_id, rule, status, approver_id, approver_username,
+                       decided_at, decision_note, expires_at, created_at",
             call_id as _,
             status as _,
             approver_id as _,
             approver_username,
             note,
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *conn)
         .await?;
 
-        match updated {
-            Some(_) => self.find(call_id).await,
-            None => Ok(None),
-        }
+        Ok(row.map(|r| ApprovalRequest {
+            call_id: CallId::new(r.call_id),
+            tool_name: McpToolName::new(r.tool_name),
+            server_name: McpServerId::new(r.server_name),
+            arguments: r.arguments,
+            args_digest: r.args_digest,
+            requested_by: UserId::new(r.requested_by),
+            session_id: r.session_id.map(SessionId::new),
+            trace_id: r.trace_id.map(TraceId::new),
+            rule: r.rule,
+            status: parse_status(&r.status),
+            approver_id: r.approver_id.map(UserId::new),
+            approver_username: r.approver_username,
+            decided_at: r.decided_at,
+            decision_note: r.decision_note,
+            expires_at: r.expires_at,
+            created_at: r.created_at,
+        }))
     }
 
-    pub async fn expire_due(&self) -> Result<u64, RepositoryError> {
-        let result = sqlx::query!(
-            "UPDATE approval_requests
-             SET status = 'expired', decided_at = NOW()
-             WHERE status = 'pending' AND expires_at <= NOW()"
+    /// Marks up to `limit` pending held calls past their time `expired`,
+    /// oldest deadline first, and answers each with when it was marked. A
+    /// row another sweep holds is skipped, and the `status = 'pending'`
+    /// guard keeps a decision and a timeout racing on one row from both
+    /// applying.
+    pub async fn expire_due(&self, limit: i64) -> Result<Vec<ExpiredApproval>, RepositoryError> {
+        let rows = sqlx::query!(
+            r#"
+            UPDATE approval_requests
+            SET status = 'expired', decided_at = NOW()
+            WHERE call_id IN (
+                SELECT call_id FROM approval_requests
+                WHERE status = 'pending' AND expires_at <= NOW()
+                ORDER BY expires_at
+                LIMIT $1
+                FOR UPDATE SKIP LOCKED
+            )
+              AND status = 'pending'
+            RETURNING call_id AS "call_id: CallId", decided_at AS "decided_at!"
+            "#,
+            limit,
         )
-        .execute(&self.pool)
+        .fetch_all(&self.pool)
         .await?;
-        Ok(result.rows_affected())
+        Ok(rows
+            .into_iter()
+            .map(|r| ExpiredApproval {
+                call_id: r.call_id,
+                decided_at: r.decided_at,
+            })
+            .collect())
+    }
+
+    /// Marks one held call `expired` when it is pending and past its time,
+    /// answering when; `None` when it was not.
+    pub async fn expire_one(
+        &self,
+        call_id: &CallId,
+    ) -> Result<Option<DateTime<Utc>>, RepositoryError> {
+        let decided = sqlx::query_scalar!(
+            r#"
+            UPDATE approval_requests
+            SET status = 'expired', decided_at = NOW()
+            WHERE call_id = $1 AND status = 'pending' AND expires_at <= NOW()
+            RETURNING decided_at AS "decided_at!"
+            "#,
+            call_id as _,
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(decided)
     }
 }
 

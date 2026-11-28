@@ -226,12 +226,23 @@ impl ApprovalService {
             approver_username: &username,
             note,
         };
-        if let Some(resolved) = self.store.resolve(call_id, &verdict).await? {
+        let context_id = &session.context_id;
+        let mut tx = self.repo().pool().begin().await?;
+        let locked = SessionRepository::lock_record(&mut tx, context_id)
+            .await?
+            .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
+        if let Some(resolved) = ApprovalRepository::resolve_in(&mut tx, call_id, &verdict).await? {
             let response = recorded_response(&resolved, DecisionRecording::Recorded)?;
-            self.apply_recorded(&session.context_id, &request, &response, owner)
+            let routed = self
+                .apply_recorded_in_tx(&mut tx, context_id, &locked, &request, &response, owner)
                 .await?;
+            tx.commit().await?;
+            if let Some(Routed::Handoff(handoff)) = routed {
+                self.sessions.hand_off(handoff, false).await?;
+            }
             return Ok(response);
         }
+        tx.rollback().await?;
         let current = self
             .store
             .find(call_id)
@@ -240,7 +251,7 @@ impl ApprovalService {
         if current.status != ApprovalStatus::Pending {
             return recorded_response(&current, DecisionRecording::AlreadyDecided);
         }
-        if let Some(decided_at) = self.links.update_expired_one(call_id).await? {
+        if let Some(decided_at) = self.store.expire_one(call_id).await? {
             self.apply_timed_out(&session.context_id, call_id, decided_at)
                 .await?;
             return Ok(expired_response(call_id, decided_at));
@@ -256,27 +267,26 @@ impl ApprovalService {
         recorded_response(&settled, DecisionRecording::AlreadyDecided)
     }
 
-    /// What a recorded decision does beyond the store's row, in one
-    /// transaction: the session grant, the `approval_decided` event and the
-    /// command for the session's device; a runtime is handed the command
-    /// after commit.
-    async fn apply_recorded(
+    /// What a recorded decision does beyond the store's row, inside the
+    /// transaction that recorded it, so the decision, the session grant, the
+    /// `approval_decided` event (a session the instance runs) and the command
+    /// for the session's device commit together. A runtime is handed the
+    /// returned command after commit.
+    async fn apply_recorded_in_tx(
         &self,
+        conn: &mut PgConnection,
         context_id: &ContextId,
+        locked: &LockedRecord,
         request: &ApprovalRequest,
         response: &ApprovalDecisionResponse,
         decider: &UserId,
-    ) -> SessionsResult<()> {
+    ) -> SessionsResult<Option<Routed>> {
         let Some(decision) = RecordedDecision::from_recorded(response) else {
-            return Ok(());
+            return Ok(None);
         };
-        let mut tx = self.repo().pool().begin().await?;
-        let locked = SessionRepository::lock_record(&mut tx, context_id)
-            .await?
-            .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
         if response.outcome == ApprovalOutcome::AllowedForSession {
             SessionRepository::insert_grant(
-                &mut tx,
+                conn,
                 context_id,
                 request.tool_name.as_str(),
                 decider,
@@ -290,20 +300,9 @@ impl ApprovalService {
             decided_at: response.decided_at,
         });
         let routed = self
-            .settle_in_tx(
-                &mut tx,
-                context_id,
-                &locked,
-                &decided,
-                decision,
-                Some(decider),
-            )
+            .settle_in_tx(conn, context_id, locked, &decided, decision, Some(decider))
             .await?;
-        tx.commit().await?;
-        if let Routed::Handoff(handoff) = routed {
-            self.sessions.hand_off(handoff, false).await?;
-        }
-        Ok(())
+        Ok(Some(routed))
     }
 
     /// What a timeout does beyond the store's row: the `approval_decided`
@@ -458,7 +457,7 @@ impl ApprovalService {
     /// Marks up to `limit` held calls past their time `expired` and applies
     /// each timeout to its session. Returns how many it marked.
     pub async fn expire_due(&self, limit: i64) -> SessionsResult<usize> {
-        let expired = self.links.update_expired_due(limit).await?;
+        let expired = self.store.expire_due(limit).await?;
         for approval in &expired {
             if let Some(context_id) = self.links.find_session_of(&approval.call_id).await? {
                 self.apply_timed_out(&context_id, &approval.call_id, approval.decided_at)
