@@ -46,7 +46,7 @@ pub use shell::{
     BackgroundJobs, Dialect, JobInfo, JobListener, JobReport, JobState, Segment, ShellKind,
     ShellSpec, ShellTool, split_commands,
 };
-pub use truncate::{Keep, OutputLimits, Truncated, truncate_output};
+pub use truncate::{Keep, OutputLimits, Spill, Truncated, truncate_output};
 
 /// The names the built-in tools are called by.
 pub mod names {

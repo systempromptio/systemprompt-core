@@ -24,7 +24,9 @@ pub(super) use linux::{is_confined, launch, probe};
 pub(super) use unsupported::{is_confined, launch, probe};
 
 /// A process started inside the sandbox, with the relays that carry its
-/// allowed connections out of its network namespace. The relays run while
+/// allowed connections out of its network namespace.
+///
+/// The relays run while
 /// this is held and stop when it is dropped; the child is killed then too.
 #[derive(Debug)]
 pub struct ConfinedProcess {

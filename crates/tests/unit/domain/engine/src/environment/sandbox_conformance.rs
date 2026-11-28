@@ -274,7 +274,7 @@ async fn a_variable_the_policy_does_not_name_is_filtered() {
 async fn the_process_limit_bounds_how_many_processes_start() {
     let root = tempfile::tempdir().unwrap();
     let mut confined = policy(root.path());
-    confined.process.max_processes = Some(4);
+    confined.process.processes = Some(4);
     let script = "for i in 1 2 3 4 5 6 7 8; do sleep 2 & done 2>&1; wait; echo done";
     // skip-ok: no sandbox backend on this machine; run() has asserted the launch
     // was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
@@ -292,7 +292,7 @@ async fn the_process_limit_bounds_how_many_processes_start() {
 async fn the_cpu_limit_ends_a_spinning_process() {
     let root = tempfile::tempdir().unwrap();
     let mut confined = policy(root.path());
-    confined.process.max_cpu_seconds = Some(1);
+    confined.process.cpu_seconds = Some(1);
     // skip-ok: no sandbox backend on this machine; run() has asserted the launch
     // was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&confined, root.path(), "while :; do :; done").await else {

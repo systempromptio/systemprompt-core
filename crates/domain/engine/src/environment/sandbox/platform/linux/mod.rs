@@ -187,15 +187,17 @@ fn spawn_error(error: io::Error, spec: &ProcessSpec) -> EnvironmentError {
         Some(libc::EPERM | libc::ENOSPC | libc::EUSERS) => {
             EnvironmentError::Unavailable(ModeUnavailable::NoSandboxBackend)
         },
-        Some(libc::EACCES) => match AbsolutePath::try_new(host::settle(Path::new(&spec.program))) {
-            Ok(path) => EnvironmentError::Denied(SandboxDenial {
-                needed: PolicyWidening::Path {
-                    path,
-                    access: PathAccess::Read,
-                },
-            }),
-            Err(_) => EnvironmentError::Io(error),
-        },
+        Some(libc::EACCES) => AbsolutePath::try_new(host::settle(Path::new(&spec.program))).map_or(
+            EnvironmentError::Io(error),
+            |path| {
+                EnvironmentError::Denied(SandboxDenial {
+                    needed: PolicyWidening::Path {
+                        path,
+                        access: PathAccess::Read,
+                    },
+                })
+            },
+        ),
         _ => EnvironmentError::Io(error),
     }
 }

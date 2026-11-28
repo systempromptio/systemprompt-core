@@ -51,7 +51,7 @@ pub(super) fn abi() -> Option<u32> {
         libc::syscall(
             libc::SYS_landlock_create_ruleset,
             std::ptr::null::<RulesetAttr>(),
-            0_usize,
+            0usize,
             CREATE_RULESET_VERSION,
         )
     };
@@ -90,10 +90,10 @@ impl Ruleset {
                 libc::SYS_landlock_create_ruleset,
                 &raw const attr,
                 size_of::<RulesetAttr>(),
-                0_u32,
+                0u32,
             )
         };
-        let fd = RawFd::try_from(fd).map_err(|_| io::Error::last_os_error())?;
+        let fd = RawFd::try_from(fd).map_err(io::Error::other)?;
         if fd < 0 {
             return Err(io::Error::last_os_error());
         }
@@ -108,7 +108,7 @@ impl Ruleset {
 
     pub(super) fn allow(&self, path: &Path, access: u64) -> io::Result<()> {
         let name = CString::new(path.as_os_str().as_bytes())
-            .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
         // SAFETY: `name` is a NUL-terminated path; O_PATH opens no content.
         let raw = unsafe { libc::open(name.as_ptr(), libc::O_PATH | libc::O_CLOEXEC) };
         if raw < 0 {
@@ -138,7 +138,7 @@ impl Ruleset {
                 self.fd.as_raw_fd(),
                 RULE_PATH_BENEATH,
                 &raw const attr,
-                0_u32,
+                0u32,
             )
         };
         if added != 0 {
@@ -154,7 +154,7 @@ impl Ruleset {
 
 pub(super) fn restrict_self(ruleset: RawFd) -> io::Result<()> {
     // SAFETY: plain system call on an open descriptor; no memory involved.
-    let restricted = unsafe { libc::syscall(libc::SYS_landlock_restrict_self, ruleset, 0_u32) };
+    let restricted = unsafe { libc::syscall(libc::SYS_landlock_restrict_self, ruleset, 0u32) };
     if restricted == 0 {
         Ok(())
     } else {

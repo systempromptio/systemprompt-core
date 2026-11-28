@@ -59,7 +59,9 @@ pub fn launch(
     platform::launch(policy, spec)
 }
 
-/// The environment of a runtime that [`launch`] started. Every effect is
+/// The environment of a runtime that [`launch`] started.
+///
+/// Every effect is
 /// checked against the policy, then performed directly: the operating system
 /// enforces the same policy underneath, so this check is what turns a refusal
 /// into a typed [`SandboxDenial`].
@@ -116,7 +118,7 @@ fn is_under(path: &Path, root: &Path) -> bool {
     !path.components().any(|c| c == Component::ParentDir) && path.starts_with(root)
 }
 
-fn denied(needed: PolicyWidening) -> EnvironmentError {
+const fn denied(needed: PolicyWidening) -> EnvironmentError {
     EnvironmentError::Denied(SandboxDenial { needed })
 }
 

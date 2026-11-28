@@ -38,9 +38,9 @@ pub enum NetworkPolicy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProcessLimits {
-    pub max_processes: Option<u32>,
-    pub max_memory_bytes: Option<u64>,
-    pub max_cpu_seconds: Option<u64>,
+    pub processes: Option<u32>,
+    pub memory_bytes: Option<u64>,
+    pub cpu_seconds: Option<u64>,
 }
 
 /// Which environment variables pass into the sandbox. Anything not named is
@@ -51,7 +51,9 @@ pub struct EnvironmentPolicy {
     pub pass_through: Vec<String>,
 }
 
-/// The one policy type every backend enforces. Strength differs by backend;
+/// The one policy type every backend enforces.
+///
+/// Strength differs by backend;
 /// the policy does not, and the conformance suite proves each backend
 /// honours it. Widening adds one path or one destination for one session,
 /// bounded by what the instance allows.
@@ -119,7 +121,9 @@ impl SandboxPolicy {
 
 /// The most an instance lets any session's policy be widened to: the roots
 /// a widening may write under, what it may read, and the destinations it may
-/// reach. Configured by the instance; a person approving a widening cannot
+/// reach.
+///
+/// Configured by the instance; a person approving a widening cannot
 /// go past it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -181,12 +185,11 @@ impl SandboxPolicy {
                 if !allowed {
                     return Err(exceeds());
                 }
-                if let ReadScope::Roots(roots) = &mut widened.readable_roots {
-                    if !covered(path.as_path(), roots)
-                        && !covered(path.as_path(), &self.writable_roots)
-                    {
-                        roots.push(path.clone());
-                    }
+                if let ReadScope::Roots(roots) = &mut widened.readable_roots
+                    && !covered(path.as_path(), roots)
+                    && !covered(path.as_path(), &self.writable_roots)
+                {
+                    roots.push(path.clone());
                 }
             },
             PolicyWidening::Destination(destination) => {

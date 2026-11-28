@@ -2,7 +2,7 @@
 //! cases of line and byte limits.
 
 use systemprompt_engine::environment::HostEnvironment;
-use systemprompt_engine::tools::{Keep, OutputLimits, truncate_output};
+use systemprompt_engine::tools::{Keep, OutputLimits, Spill, truncate_output};
 
 fn limits(max_lines: usize, max_bytes: usize) -> OutputLimits {
     OutputLimits {
@@ -25,8 +25,10 @@ async fn the_preview_survives_when_the_full_text_cannot_be_saved() {
         "a\nb\nc\n".to_owned(),
         limits(1, 1000),
         Keep::Head,
-        &data,
-        "x",
+        Spill {
+            dir: &data,
+            name: "x",
+        },
     )
     .await;
     std::fs::set_permissions(&data, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -54,8 +56,10 @@ async fn the_cut_never_splits_a_flag_or_a_joined_emoji() {
         flags,
         limits(10, 12),
         Keep::Head,
-        dir.path(),
-        "flags",
+        Spill {
+            dir: dir.path(),
+            name: "flags",
+        },
     )
     .await;
     let kept = out.text.split("\n\n[").next().unwrap();
@@ -71,8 +75,10 @@ async fn the_cut_never_splits_a_character() {
         text.clone(),
         limits(10, 10),
         Keep::Head,
-        dir.path(),
-        "h",
+        Spill {
+            dir: dir.path(),
+            name: "h",
+        },
     )
     .await;
     assert!(
@@ -84,8 +90,10 @@ async fn the_cut_never_splits_a_character() {
         text,
         limits(10, 10),
         Keep::Tail,
-        dir.path(),
-        "t",
+        Spill {
+            dir: dir.path(),
+            name: "t",
+        },
     )
     .await;
     assert!(tail.text.ends_with("]\n\n\u{1f600}\u{1f600}"));
@@ -99,8 +107,10 @@ async fn a_zero_line_limit_shows_no_lines() {
         "a\nb\n".to_owned(),
         limits(0, 1000),
         Keep::Head,
-        dir.path(),
-        "z",
+        Spill {
+            dir: dir.path(),
+            name: "z",
+        },
     )
     .await;
     assert!(out.truncated);
@@ -120,8 +130,10 @@ async fn a_trailing_newline_is_not_another_line() {
         "a\nb\n".to_owned(),
         limits(2, 1000),
         Keep::Head,
-        dir.path(),
-        "n",
+        Spill {
+            dir: dir.path(),
+            name: "n",
+        },
     )
     .await;
     assert!(!out.truncated);
@@ -137,8 +149,10 @@ async fn a_line_cut_by_the_byte_limit_ends_before_its_line_break() {
         "abcdefgh\nij\n".to_owned(),
         limits(10, 4),
         Keep::Head,
-        dir.path(),
-        "c",
+        Spill {
+            dir: dir.path(),
+            name: "c",
+        },
     )
     .await;
     assert!(
@@ -158,8 +172,10 @@ async fn a_blank_last_line_of_the_preview_is_counted() {
         "a\n\nb\nc\n".to_owned(),
         limits(2, 1000),
         Keep::Head,
-        dir.path(),
-        "b",
+        Spill {
+            dir: dir.path(),
+            name: "b",
+        },
     )
     .await;
     assert!(
@@ -179,8 +195,10 @@ async fn text_that_fits_is_returned_unchanged_and_not_saved() {
         text.clone(),
         OutputLimits::default(),
         Keep::Tail,
-        dir.path(),
-        "f",
+        Spill {
+            dir: dir.path(),
+            name: "f",
+        },
     )
     .await;
     assert_eq!((out.text, out.truncated, out.spill), (text, false, None));
@@ -195,8 +213,10 @@ async fn the_saved_file_name_is_made_safe_and_the_preview_names_it() {
         "a\nb\n".to_owned(),
         limits(1, 1000),
         Keep::Head,
-        dir.path(),
-        "../x y",
+        Spill {
+            dir: dir.path(),
+            name: "../x y",
+        },
     )
     .await;
     let spill = out.spill.unwrap();

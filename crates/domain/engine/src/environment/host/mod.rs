@@ -1,5 +1,7 @@
 //! The host environment: every effect performed directly, as the user who
-//! runs the engine. It serves `Unrestricted` and is the base every confining
+//! runs the engine.
+//!
+//! It serves `Unrestricted` and is the base every confining
 //! environment delegates to once its policy has allowed an effect.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -34,7 +36,9 @@ impl HostEnvironment {
 }
 
 /// The one environment a session's services share: its tools, language
-/// servers, MCP servers and formatter. The default is the host, which is
+/// servers, MCP servers and formatter.
+///
+/// The default is the host, which is
 /// what `Unrestricted` uses; a sandboxed runtime hands every service the
 /// same [`super::SandboxEnvironment`]. Two handles are equal when they serve
 /// the same mode.
