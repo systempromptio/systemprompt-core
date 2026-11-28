@@ -1,0 +1,75 @@
+//! Scheduled sessions: a stored prompt, workspace, agent and schedule that
+//! starts a `Remote` session each time it fires.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::{AgentName, ScheduledJobId};
+
+use super::remote::WorkspaceSource;
+
+/// When a schedule fires: a cron expression in the dialect of core's
+/// scheduler, evaluated in UTC.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduleCadence {
+    pub cron: String,
+}
+
+/// `POST` [`crate::ApiPaths::SESSION_SCHEDULES`]. A schedule always starts
+/// `Remote` sessions, so it carries no mode: it must not depend on a user's
+/// machine being on. It belongs to the caller.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreateScheduleRequest {
+    pub name: String,
+    pub agent: AgentName,
+    pub prompt: String,
+    pub workspace: WorkspaceSource,
+    pub cadence: ScheduleCadence,
+}
+
+/// Why a schedule is not firing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SchedulePauseReason {
+    /// The owner paused it.
+    ByOwner,
+    /// It failed repeatedly and paused itself; it says so until resumed.
+    RepeatedFailure,
+}
+
+/// Whether a schedule fires.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum ScheduleState {
+    Active,
+    Paused { reason: SchedulePauseReason },
+}
+
+/// One row of `GET` [`crate::ApiPaths::SESSION_SCHEDULES`]: the caller's own
+/// schedules only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduleSummary {
+    pub id: ScheduledJobId,
+    pub name: String,
+    pub agent: AgentName,
+    pub workspace: WorkspaceSource,
+    pub cadence: ScheduleCadence,
+    pub state: ScheduleState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_fire_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_fired_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+}
+
+/// `PUT` [`crate::ApiPaths::SESSION_SCHEDULE_PAUSE_ROUTE`]: pause or resume
+/// one of the caller's schedules. Resuming clears a self-imposed pause too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetSchedulePausedRequest {
+    pub paused: bool,
+}

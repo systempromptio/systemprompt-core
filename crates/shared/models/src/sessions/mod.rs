@@ -1,0 +1,47 @@
+//! Wire types of a session: the execution mode it runs in, the record the
+//! instance keeps of it, the control a client sends it, and the approvals
+//! a person answers for it.
+//!
+//! A session is a context (`ContextId`) with a mode. Whatever the mode, the
+//! instance holds its record: [`SessionProvenance`] says whether the instance
+//! wrote it or a device reported it. Clients read one ordered, resumable log
+//! of [`SessionEvent`]s in the AG-UI vocabulary; nothing outside it is a
+//! second copy of a session.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+mod approval;
+mod control;
+mod event;
+mod mode;
+mod publish;
+mod record;
+mod remote;
+mod schedule;
+mod widen;
+
+pub use approval::{
+    ApprovalDecidedPayload, ApprovalDecision, ApprovalDecisionRequest, ApprovalDecisionResponse,
+    ApprovalOutcome, ApprovalRequestedPayload, ApprovalView, DecisionRecording, PendingApprovals,
+};
+pub use control::{ControlAck, ControlBatch, ControlCommand, ControlEnvelope, ControlSendRequest};
+pub use event::{
+    ControlAppliedPayload, DevicePresencePayload, SessionCursor, SessionCustomEvent, SessionEvent,
+    SessionEventName, SessionOpenedPayload, TurnIndex,
+};
+pub use mode::{
+    ClientSurface, ExecutionMode, InstanceModePolicy, ModeAvailability, ModeAvailabilityReport,
+    ModeOffer, ModeUnavailable,
+};
+pub use publish::{PublishAck, PublishBatch};
+pub use record::{SessionListQuery, SessionPage, SessionProvenance, SessionState, SessionSummary};
+pub use remote::{
+    RemoteIsolation, RepositoryCheckout, StartRemoteSessionRequest, StartRemoteSessionResponse,
+    WorkspaceSource,
+};
+pub use schedule::{
+    CreateScheduleRequest, ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary,
+    SetSchedulePausedRequest,
+};
+pub use widen::{NetworkDestination, PathAccess, PolicyWidening, WidenPolicyRequest};

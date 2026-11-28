@@ -7,6 +7,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod config;
+pub mod environment;
 pub mod llm;
 pub mod lsp;
 pub mod mcp;
