@@ -18,6 +18,13 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod core;
+#[cfg(any(
+    feature = "client-chat",
+    feature = "client-runs",
+    feature = "client-approvals",
+    feature = "client-inbox"
+))]
+pub mod home;
 pub mod session;
 pub mod sign_in;
 
