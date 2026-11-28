@@ -19,7 +19,6 @@ use std::collections::BTreeMap;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddrV4};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use systemprompt_models::sessions::{AbsolutePath, ModeUnavailable, PathAccess, PolicyWidening};
 
@@ -184,13 +183,10 @@ fn ruleset(policy: &SandboxPolicy, spec: &ProcessSpec) -> io::Result<Ruleset> {
     Ok(rules)
 }
 
-static SERIAL: AtomicU64 = AtomicU64::new(0);
-
 fn hosts_file(contents: &str) -> io::Result<PathBuf> {
-    let serial = SERIAL.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!(
-        "systemprompt-sandbox-hosts-{}-{serial}",
-        std::process::id()
+        "systemprompt-sandbox-hosts-{}",
+        uuid::Uuid::new_v4().simple()
     ));
     std::fs::write(&path, contents)?;
     Ok(path)
