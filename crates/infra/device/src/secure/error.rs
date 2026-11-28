@@ -9,8 +9,9 @@ use std::path::PathBuf;
 
 /// Why a sealing, keystore or file operation failed.
 ///
-/// [`SecureError::Unavailable`] and [`SecureError::Unsupported`] mean the
-/// ciphertext may still be good and must be kept; [`SecureError::Rejected`]
+/// [`SecureError::Unavailable`], [`SecureError::Unsupported`] and
+/// [`SecureError::UserPresenceRequired`] mean the ciphertext may still be good
+/// and must be kept; [`SecureError::Rejected`]
 /// means it will never open here.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -22,6 +23,8 @@ pub enum SecureError {
     },
     #[error("secure storage is not available in this build or on this platform")]
     Unsupported,
+    #[error("the sealing key opens only after the user proves presence")]
+    UserPresenceRequired,
     #[error("sealed data was not produced for this user and app, or is corrupt: {source}")]
     Rejected {
         #[source]
@@ -71,7 +74,10 @@ pub enum SecureError {
 impl SecureError {
     #[must_use]
     pub const fn keeps_ciphertext(&self) -> bool {
-        matches!(self, Self::Unavailable { .. } | Self::Unsupported)
+        matches!(
+            self,
+            Self::Unavailable { .. } | Self::Unsupported | Self::UserPresenceRequired
+        )
     }
 
     pub(crate) fn io(op: &'static str, path: impl Into<PathBuf>, source: io::Error) -> Self {
