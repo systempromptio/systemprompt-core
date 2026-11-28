@@ -262,7 +262,7 @@ async fn notifications_are_marked_read_and_seen() {
         .json()
         .await
         .unwrap();
-    assert_eq!(read.ids, [first.id.clone()]);
+    assert_eq!(read.ids, std::slice::from_ref(&first.id));
     assert_eq!(read.unread, 1);
 
     for path in [
@@ -283,7 +283,10 @@ async fn notifications_are_marked_read_and_seen() {
         let expected = u64::from(path == ApiPaths::BRIDGE_NOTIFICATIONS_SEEN);
         assert_eq!(seen.seen, expected);
     }
-    assert_eq!(instance.seen_notifications(), [second.id.clone()]);
+    assert_eq!(
+        instance.seen_notifications(),
+        std::slice::from_ref(&second.id)
+    );
 
     let all: MarkReadOutcome = phone
         .call(Method::POST, ApiPaths::NOTIFICATIONS_READ)
