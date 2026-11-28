@@ -73,3 +73,12 @@ pub struct ScheduleSummary {
 pub struct SetSchedulePausedRequest {
     pub paused: bool,
 }
+
+/// One page of `GET` [`crate::ApiPaths::SESSION_SCHEDULES`], paged as
+/// [`super::SessionPage`] is: `next_cursor` is absent on the last page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SchedulePage {
+    pub schedules: Vec<ScheduleSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<String>,
+}

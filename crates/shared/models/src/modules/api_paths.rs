@@ -139,6 +139,11 @@ impl ApiPaths {
     pub const BRIDGE_DRIVE_MOVE: &'static str = "/v1/bridge/drive/move";
     pub const BRIDGE_DRIVE_TOKEN: &'static str = "/v1/bridge/drive/token";
     pub const DOCUMENTS: &'static str = "/api/v1/documents";
+    /// One document: `GET` reads it, `PATCH` updates it, `DELETE` removes it.
+    pub const DOCUMENT_ROUTE: &'static str = "/api/v1/documents/{document_id}";
+    /// A document's comments: `GET` lists them, `POST` adds one
+    /// ([`crate::documents::client::CommentRequest`]).
+    pub const DOCUMENT_COMMENTS_ROUTE: &'static str = "/api/v1/documents/{document_id}/comments";
     pub const DOCUMENT_FOLDERS: &'static str = "/api/v1/document-folders";
     pub const UPLOADS: &'static str = "/api/v1/uploads";
     pub const INTERNAL_LINKS: &'static str = "/api/v1/internal/links";

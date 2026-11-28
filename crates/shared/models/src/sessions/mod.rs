@@ -42,13 +42,15 @@ pub use mode::{
 };
 pub use path::{AbsolutePath, NotAbsolute};
 pub use publish::{PublishAck, PublishBatch};
-pub use record::{SessionListQuery, SessionPage, SessionProvenance, SessionState, SessionSummary};
+pub use record::{
+    SessionDetail, SessionListQuery, SessionPage, SessionProvenance, SessionState, SessionSummary,
+};
 pub use remote::{
     RemoteIsolation, RepositoryCheckout, StartRemoteSessionRequest, StartRemoteSessionResponse,
     WorkspaceSource,
 };
 pub use schedule::{
-    CreateScheduleRequest, ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary,
-    SetSchedulePausedRequest,
+    CreateScheduleRequest, ScheduleCadence, SchedulePage, SchedulePauseReason, ScheduleState,
+    ScheduleSummary, SetSchedulePausedRequest,
 };
 pub use widen::{NetworkDestination, PathAccess, PolicyWidening, WidenPolicyRequest};

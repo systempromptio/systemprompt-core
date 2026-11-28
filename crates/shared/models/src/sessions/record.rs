@@ -7,6 +7,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId};
 
+use super::event::{ClientEvent, SessionCursor};
 use super::mode::ExecutionMode;
 
 /// Who wrote a session's record.
@@ -86,4 +87,20 @@ pub struct SessionPage {
     pub sessions: Vec<SessionSummary>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
+}
+
+/// `GET` [`crate::ApiPaths::SESSION_ROUTE`]: what a client needs to open a
+/// session. `messages` and `state` are the `MESSAGES_SNAPSHOT` and
+/// `STATE_SNAPSHOT` events of the redacted client projection
+/// ([`ClientEvent`]), never the raw log, so no tool-call argument is
+/// served. `cursor` is the last log position the snapshot covers; the
+/// client resumes the stream after it.
+#[derive(Debug, Clone, Serialize)]
+pub struct SessionDetail {
+    pub summary: SessionSummary,
+    pub messages: ClientEvent,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<ClientEvent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<SessionCursor>,
 }

@@ -28,6 +28,35 @@ pub struct DiscoveryClients {
     pub ios: Option<IosClient>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub android: Option<AndroidClient>,
+    /// The limits the upload routes enforce, so an app refuses an attachment
+    /// before the upload starts. Absent when the instance accepts none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attachments: Option<AttachmentLimits>,
+}
+
+/// The instance's attachment limits, reported before upload and enforced by
+/// the server on `POST` [`ApiPaths::UPLOADS`] whatever a client checked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttachmentLimits {
+    pub max_bytes: u64,
+    /// Accepted MIME types, exactly or as `type/*`. Never empty.
+    pub allowed_types: Vec<String>,
+}
+
+impl AttachmentLimits {
+    /// Whether a file of `mime` and `size` would be accepted.
+    #[must_use]
+    pub fn admits(&self, mime: &str, size: u64) -> bool {
+        size <= self.max_bytes
+            && self.allowed_types.iter().any(|allowed| {
+                allowed
+                    .strip_suffix("/*")
+                    .map_or(allowed == mime, |family| {
+                        mime.split_once('/').is_some_and(|(t, _)| t == family)
+                    })
+            })
+    }
 }
 
 /// The iOS app of an instance and the link it is distributed under.
@@ -63,7 +92,7 @@ impl AndroidClient {
 impl DiscoveryClients {
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.ios.is_none() && self.android.is_none()
+        self.ios.is_none() && self.android.is_none() && self.attachments.is_none()
     }
 
     #[must_use]
