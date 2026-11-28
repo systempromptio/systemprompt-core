@@ -14,6 +14,21 @@ use crate::support::{
     user_texts,
 };
 
+/// The user texts of one model request, read from its `messages` alone: the
+/// rest of the body carries the working directory, whose random name can hold
+/// any short string.
+fn request_user_texts(body: &serde_json::Value) -> Vec<String> {
+    body["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|message| message["role"] == "user")
+        .flat_map(|message| message["content"].as_array().into_iter().flatten())
+        .filter_map(|block| block["text"].as_str())
+        .map(str::to_owned)
+        .collect()
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_turn_sends_one_request_per_step_and_settles_each_tool_call_before_continuing() {
     let scripted = Scripted::start(vec![read_turn("t1"), text_turn("Read it.")]).await;
@@ -113,7 +128,12 @@ async fn queued_prompts_are_delivered_one_turn_at_a_time_in_order() {
     settle(&mut events, &id).await;
     let bodies = scripted.model_bodies();
     assert_eq!(bodies.len(), 3);
-    assert!(!bodies[1].to_string().contains("p3"));
+    let sent: Vec<Vec<String>> = bodies.iter().map(request_user_texts).collect();
+    assert_eq!(
+        sent,
+        [vec!["p1"], vec!["p1", "p2"], vec!["p1", "p2", "p3"]],
+        "each queued prompt reaches the model one turn after the one before it"
+    );
     assert_eq!(
         user_texts(&scripted.messages(&id).await),
         ["p1", "p2", "p3"]

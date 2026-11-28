@@ -58,6 +58,17 @@ After S6, the bridge's implementations are the base for A1 and A3; before S6, A1
 3. No catalogue row deferred to this stage is `open`.
 4. The manual walk has been done on real machines and its result recorded.
 
+## Gaps handed over by the S2 triage
+
+The triage of the engine ledger at the S2 close gave this stage 4 causes (35 ledger rows). Each is reference behaviour the harness lacks, not a defect; the rows stay in the ledger until the stage lands them.
+
+| Gap | Where | Ledger rows | Owner |
+|---|---|---|---|
+| Dialect gaps: no Z shell reading, `repeat` loops, call operator dropped from saved prefixes, `& $x` yields no command (asked verbatim), escaped `$` still opens a substitution, variables in directory arguments not expanded, `cd` asked separately. | tools/shell/tokenize/dialects.rs, lexer.rs | 9 | S7-A2 |
+| Shell selection never reads the login shell or the environment shell variable, has no disallowed-shell list, resolves bare names with `which`; Windows quoting and drive spellings differ. | tools/shell/select.rs `ShellSpec::detect`, `resolve`; platform/windows.rs | 11 | S7-A2 |
+| Store: an existing database with looser modes is not tightened, storage-full is not its own failure, drafts database rows. | store/platform.rs `owner_only` (create only); store/schema.rs | 8 | S7-A1 |
+| No retrying replace-on-busy file write for Windows. | none (no helper in engine) | 7 | S7-A2 |
+
 ## Decisions reserved to people
 
 - Moving the bridge's existing signing identities and their secrets to the template's release workflow. Installs sign their own brand with their own identity.

@@ -41,6 +41,7 @@ pub(crate) fn context(root: &Path, gate: Arc<Recorder>) -> ToolContext {
         observer: None,
         progress: None,
         environment: SharedEnvironment::default(),
+        files: systemprompt_engine::tools::FileLocks::default(),
     }
 }
 

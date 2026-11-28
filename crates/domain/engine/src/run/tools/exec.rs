@@ -195,6 +195,7 @@ impl Invocation<'_> {
             observer: Some(Arc::new(observer)),
             progress: Some(progress),
             environment: SharedEnvironment::default(),
+            files: ctx.inner.files.clone(),
         }
     }
 }

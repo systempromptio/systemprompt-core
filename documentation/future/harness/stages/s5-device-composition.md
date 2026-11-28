@@ -67,6 +67,15 @@ Specification: `../architecture/12-workbench-and-automation.md`. Each is a membe
 4. `architecture/03-composition-contract.md` matches the signatures that landed.
 5. No catalogue row deferred to this stage is `open`.
 
+## Gaps handed over by the S2 triage
+
+The triage of the engine ledger at the S2 close gave this stage 2 causes (19 ledger rows). Each is reference behaviour the harness lacks, not a defect; the rows stay in the ledger until the stage lands them.
+
+| Gap | Where | Ledger rows | Owner |
+|---|---|---|---|
+| Tools come from a fixed built-in set plus MCP servers; there is no namespaced registration layer to validate. | run/tools/registry.rs | 6 | S5 |
+| The headless entry: no stdin prompt, no attachments, no waiting on background work, no log level flag or channel log files. | harness command/run.rs, command/args.rs | 13 | S5 |
+
 ## Decisions reserved to people
 
 - The timing of S5-A1 on `future`, agreed with whoever owns that branch: it touches two crates every server crate depends on.

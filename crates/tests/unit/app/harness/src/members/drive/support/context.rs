@@ -141,5 +141,6 @@ pub(crate) fn tool_context(gate: Arc<Gate>) -> ToolContext {
         environment: systemprompt_engine::environment::SharedEnvironment::default(),
         observer: None,
         progress: None,
+        files: systemprompt_engine::tools::FileLocks::default(),
     }
 }

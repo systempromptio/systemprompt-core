@@ -18,6 +18,7 @@ use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
 use tokio_util::sync::CancellationToken;
 
 use crate::environment::SharedEnvironment;
+use crate::tools::builtin::FileLocks;
 use crate::tools::error::ToolError;
 
 /// A capability the model can call, held by the engine as `dyn Tool`.
@@ -152,6 +153,7 @@ pub struct ToolContext {
     pub observer: Option<Arc<dyn FileObserver>>,
     pub progress: Option<Arc<dyn Progress>>,
     pub environment: SharedEnvironment,
+    pub files: FileLocks,
 }
 
 impl fmt::Debug for ToolContext {

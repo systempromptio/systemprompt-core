@@ -56,6 +56,7 @@ impl Tool for WriteTool {
         let path = resolve(&ctx.cwd, &input.path);
         guard_external(ctx, &path, "Write").await?;
         let shown = display_path(&path, &ctx.worktree);
+        let _locked = ctx.files.lock([path.as_path()]).await;
         if is_dir(ctx, &path).await {
             return Err(ToolError::invalid(format!("{shown} is a directory")));
         }
