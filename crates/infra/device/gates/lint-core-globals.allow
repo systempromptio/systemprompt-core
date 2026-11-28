@@ -1,0 +1,2 @@
+# owner: infra/device; reason: stated on the entry line
+src/platform/android/runtime.rs:RUNTIME — external constraint: the JVM hands its JavaVM and the application Context only to the JNI start-up entry called from Application.onCreate; every later Keystore call arrives with no handle, so the captured VM and directories are process-wide and set once

@@ -1,0 +1,2 @@
+# owner: app/mobile; reason: stated on the entry line
+src/runtime/mod.rs:RUNTIME — external constraint: a UniFFI library has no composition root; every exported async fn is entered from Swift or Kotlin with no handle to carry, so the one tokio runtime they share is process-wide, built on first use
