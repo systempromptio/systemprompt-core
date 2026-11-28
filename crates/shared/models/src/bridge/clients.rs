@@ -11,6 +11,14 @@
 //! floor is a property of each platform, and a platform with none admits
 //! every version.
 //!
+//! An app below its platform's floor learns it from the discovery document
+//! alone: [`ClientVersionFloors::status`] answers [`WindowStatus::Below`]
+//! for its reported version, and the app says so, links to the update and
+//! blocks its own sign-in. The instance does not refuse sign-in or any other
+//! route for an old app version: no route answers a version-specific status
+//! (no `426`) and there is no error key for it, so a client never waits for
+//! one.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
