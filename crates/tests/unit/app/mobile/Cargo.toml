@@ -10,10 +10,14 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+all-slices = ["systemprompt-mobile/chat", "systemprompt-mobile/runs", "systemprompt-mobile/approvals", "systemprompt-mobile/inbox", "systemprompt-mobile/documents", "systemprompt-mobile/preferences"]
+
 [dependencies]
 systemprompt-mobile = { workspace = true }
 systemprompt-client = { workspace = true }
 systemprompt-models = { workspace = true }
+systemprompt-device = { workspace = true }
 tokio = { workspace = true }
 wiremock = { workspace = true }
 serde_json = { workspace = true }

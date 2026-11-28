@@ -12263,10 +12263,14 @@ dependencies = [
 name = "systemprompt-mobile"
 version = "0.87.0"
 dependencies = [
+ "jni 0.22.4",
  "rustls",
+ "semver",
  "systemprompt-client",
+ "systemprompt-device",
  "systemprompt-models",
  "thiserror 2.0.21",
+ "tokio",
  "tracing",
  "uniffi",
  "url",
@@ -12279,6 +12283,7 @@ version = "0.0.11"
 dependencies = [
  "serde_json",
  "systemprompt-client",
+ "systemprompt-device",
  "systemprompt-mobile",
  "systemprompt-models",
  "systemprompt-test-hack",

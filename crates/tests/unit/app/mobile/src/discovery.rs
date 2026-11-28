@@ -1,10 +1,23 @@
 //! `Instances::discover` against a stub instance.
 
 use serde_json::json;
-use systemprompt_mobile::{AppRelease, Instances, MobileError};
+use std::sync::Arc;
+
+use systemprompt_mobile::{App, AppFacts, AppRelease, Instances, MobileError, MobilePlatform};
 use systemprompt_models::ApiPaths;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+fn instances() -> Arc<Instances> {
+    App::new(AppFacts {
+        app_id: "io.systemprompt.mobile".to_owned(),
+        app_version: "0.70.0".to_owned(),
+        platform: MobilePlatform::Android,
+        os_version: "14".to_owned(),
+    })
+    .expect("an app")
+    .instances()
+}
 
 async fn instance(response: ResponseTemplate) -> MockServer {
     let server = MockServer::start().await;
@@ -37,7 +50,7 @@ fn document(contract: &str) -> serde_json::Value {
 #[tokio::test]
 async fn discovery_maps_the_document_and_resolves_the_android_download() {
     let server = instance(ResponseTemplate::new(200).set_body_json(document("1"))).await;
-    let instances = Instances::new();
+    let instances = instances();
 
     let found = instances.discover(server.uri()).await.expect("a discovery");
 
@@ -69,7 +82,7 @@ async fn an_instance_with_no_apps_configured_lists_none() {
     body.as_object_mut().expect("an object").remove("clients");
     let server = instance(ResponseTemplate::new(200).set_body_json(body)).await;
 
-    let found = Instances::new()
+    let found = instances()
         .discover(server.uri())
         .await
         .expect("a discovery");
@@ -81,7 +94,7 @@ async fn an_instance_with_no_apps_configured_lists_none() {
 #[tokio::test]
 async fn an_instance_without_discovery_is_not_found_and_does_not_become_active() {
     let server = instance(ResponseTemplate::new(404)).await;
-    let instances = Instances::new();
+    let instances = instances();
 
     assert_eq!(
         instances.discover(server.uri()).await,
@@ -95,7 +108,7 @@ async fn a_server_failure_is_a_refusal_with_its_status() {
     let server = instance(ResponseTemplate::new(503)).await;
 
     assert_eq!(
-        Instances::new().discover(server.uri()).await,
+        instances().discover(server.uri()).await,
         Err(MobileError::Refused { status: 503 })
     );
 }
@@ -105,7 +118,7 @@ async fn a_contract_this_build_does_not_read_is_too_old() {
     let server = instance(ResponseTemplate::new(200).set_body_json(document("2"))).await;
 
     assert_eq!(
-        Instances::new().discover(server.uri()).await,
+        instances().discover(server.uri()).await,
         Err(MobileError::VersionTooOld)
     );
 }
@@ -113,9 +126,7 @@ async fn a_contract_this_build_does_not_read_is_too_old() {
 #[tokio::test]
 async fn an_unreachable_instance_is_a_network_failure() {
     assert_eq!(
-        Instances::new()
-            .discover("http://127.0.0.1:1".to_owned())
-            .await,
+        instances().discover("http://127.0.0.1:1".to_owned()).await,
         Err(MobileError::Network)
     );
 }
@@ -123,7 +134,7 @@ async fn an_unreachable_instance_is_a_network_failure() {
 #[tokio::test]
 async fn an_address_that_is_not_an_origin_never_reaches_the_network() {
     assert_eq!(
-        Instances::new()
+        instances()
             .discover("https://demo.systemprompt.io/admin".to_owned())
             .await,
         Err(MobileError::InvalidAddress)
