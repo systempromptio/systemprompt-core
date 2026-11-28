@@ -6,6 +6,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#[cfg(feature = "client")]
+pub mod client;
 pub mod command;
 pub mod extension;
 pub mod governance;

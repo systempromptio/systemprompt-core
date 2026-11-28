@@ -1,0 +1,221 @@
+# Client state machines
+
+One state machine per feature slice. A screen renders a machine's state and
+forwards actions; it holds no domain state, no cursor and no retry logic. The
+machines report facts: no formatting, grouping, display sorting, field
+selection or layout. This file is the brief a surface (Android, iOS, desktop)
+is built from.
+
+## Conventions every machine follows
+
+| Concern | Rule |
+|---|---|
+| State | An immutable value: `Clone + PartialEq`, no secret. Read with `state()`. |
+| Change callback | `cell().on_change(f)` calls `f` with the current state, then once per reported change, in order, on the task that made the change. Drop the returned `Subscription` to stop. `f` must hand the state to the UI thread and return; it must not act on the machine. `cell().watch()` gives a tokio watch receiver of the latest state. |
+| Actions | `act(Action).await`. Every action is cancel-safe: dropping the future leaves the state consistent. |
+| Phase | `Phase<E = Fault>`: `Loading`, `Empty`, `Content`, `Stale { since }` (data shown is from the refresh at `since`; the last one failed), `Waiting` (an action of the user is in flight), `Error(E)` (nothing to show). |
+| Fault | `CredentialRefused`, `Forbidden { error_key }`, `NotFound { error_key }`, `Limit(LimitRefusal)`, `BelowMinimumVersion`, `Network(TransportFailure)`, `Protocol(ProtocolFailure)`. A `CredentialRefused` seen by any machine signs the session out. |
+| Construction | A feature machine is built from a `ClientContext` (from `Session::context()`); its constructor returns `Err(NotAdmitted(feature))` when the feature is not admitted. |
+| Streams | Owned by the machine (`Run`, `Conversation`): opened, resumed after a drop from the cursor, closed in the background and resumed in the foreground, de-duplicated by sequence number. Dropping the last clone of the machine closes the stream. |
+| Time | Every recorded instant comes from the injected `Clock`; streams back off under the injected `StreamPolicy`. |
+| Lifecycle | The app calls `SessionAction::Foreground` / `Background` (or `Lifecycle::foreground/background`). |
+
+## Features and admission
+
+Cargo features of `systemprompt-harness`: `client` (core, sign-in, session),
+`client-chat`, `client-runs`, `client-approvals`, `client-inbox`,
+`client-documents`, `client-preferences`, `client-all`. Home exists when
+at least one of chat, runs, approvals or inbox is compiled.
+
+`admit(compiled, policy, modes) -> Admission`: a feature is admitted when it
+is compiled in, the phone member policy does not disable it (approvals is
+hidden whenever runs is) and, for chat with its attachments and dictation, the
+instance offers this surface the `Remote` mode. `Admission::features()`
+(admitted), `disabled()` (compiled but hidden: draw `shell.feature_disabled`),
+`missing_required()` (the instance refuses this build).
+
+## Sign-in (`sign_in::SignIn`)
+
+Built with `SignIn::new(SignInPlatform, SignInSettings)`. Platform traits the
+binding implements: `CredentialVault` (`SealedVault` over the device
+`Sealer` and a `SealedStore`), `KeyPins`, `ManagedConfiguration`,
+`PasskeyAuthority` (optional; the passkey path is offered only when given),
+`MemberPolicySource`, a `Clock` and the `Lifecycle`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `step` | `SignInStep` | below |
+| `phase` | `Phase<SignInFault>` | `Empty` before any address, `Waiting` while discovering or exchanging, `Error(fault)` when the last action failed |
+| `locked_instance` | `Option<String>` | the address a managed configuration locks the app to |
+| `instance` | `Option<InstanceFacts>` | address, display name, sign-in hint, attachment limits, version floors |
+| `signed_out` | `Option<SignOutReason>` | why the last session ended (`UserSignedOut`, `CredentialRefused`) |
+
+| `SignInStep` | Screen state | Leaves on |
+|---|---|---|
+| `EnterAddress` | `sign_in.instance.empty` | `EnterAddress(address)`, `Restore(address)` |
+| `Discovering { address }` | `sign_in.instance.empty` (phase `Waiting`) | discovery answers |
+| `BelowMinimumVersion { floor, running, update }` | `sign_in.instance.below_minimum_version`; `update: Option<UpdateOffer { app_id, location }>` | `Back` |
+| `Options { paths }` | `sign_in.options.options`; with `signed_out == Some(CredentialRefused)`: `sign_in.options.refused_credential` | `ChoosePath(path)`, `Back` |
+| `Browser { url }` | the browser sheet opened at `url` | `BrowserRedirect(url)`, `Back` |
+| `Passkey { request }` | the passkey sheet with `PasskeyRequest { relying_party, challenge, allow_credentials }` | `PasskeyAnswered(PasskeyResponse)`, `Back` |
+| `Pairing` | `sign_in.pairing.scanning` | `PairingCode(code)`, `Back` |
+| `Exchanging { path }` | (phase `Waiting`) | the session is minted |
+| `SignedIn` | hand over to the session | the session signs out (back to `Options`) |
+
+`SignInFault`: `UnusableAddress`, `NotAnInstance`, `Unreachable`, `Incompatible`,
+`Locked { instance }`, `OutOfStep`, `ForeignRedirect`, `Refused`,
+`Passkey(NotOffered | Refused | Unreachable)`, `Vault(Unavailable | Unreadable | Write)`,
+`NothingKept`. `act` returns `Some(Session)` on the action that completed a sign-in.
+
+## Session (`session::Session`)
+
+| Field | Type | Meaning |
+|---|---|---|
+| `phase` | `Phase` | `Loading` until the first answer |
+| `instance` | `InstanceFacts` | as discovered |
+| `user` | `Option<SessionUser { user_id, display_name, email }>` | who is signed in |
+| `trust` | `KeyTrust` | `Checking`, `Prompt { offered }`, `Trusted { pinned }`, `Changed { pinned, offered }` (fingerprints) |
+| `sync` | `SyncState` | `NotStarted`, `Syncing`, `Synced { at, etag }`, `Stopped(AwaitingKeyTrust \| KeyChanged \| SignedOut \| BuildRefused { missing })`, `Failed { fault: SyncFault, last_synced }` |
+| `features` | `Option<Features { admitted, disabled }>` | what the applied policy admits; `None` before the first applied manifest |
+| `signed_out` | `Option<SignedOut { reason, credential_removed, push_token_revoked }>` | set once the session ended |
+
+| Action | Effect |
+|---|---|
+| `AcceptKey` | pins the offered key if the instance still serves it, then syncs |
+| `AcceptChangedKey` | the same for a changed key |
+| `Sync` | fetches and verifies the manifest; applies the policy; builds the `ClientContext` |
+| `SignOut` | revokes the device's push token on the instance, removes the sealed credential, returns sign-in to `Options` |
+| `Foreground`, `Background` | open or close every stream |
+
+| Screen state | Session state |
+|---|---|
+| `sign_in.key_trust.prompt` | `trust == Prompt` |
+| `sign_in.key_trust.changed_key` | `trust == Changed`, `sync == Stopped(KeyChanged)`; nothing new is applied |
+| `sign_in.sync.syncing` | `sync == Syncing` |
+| `sign_in.sync.error` | `sync == Failed { .. }` or `Stopped(BuildRefused { .. })` |
+
+## Home (`home::Home`)
+
+`Home::new(&context)` builds the admitted machines of runs, approvals, chat
+and inbox and follows them. `HomeAction::Refresh`.
+
+| Field | Type |
+|---|---|
+| `phase` | `Loading` while an admitted part has not loaded; `Empty` when none has anything; `Content` |
+| `admitted`, `disabled` | `Vec<PhoneFeature>` |
+| `active_runs` | `Option<Vec<SessionSummary>>`: runs not completed, failed or cancelled (`client-runs`) |
+| `pending_approvals` | `Option<Vec<ApprovalView>>` (`client-approvals`) |
+| `agents` | `Option<Vec<AgentCard>>` (`client-chat`) |
+| `unread` | `Option<i64>` (`client-inbox`) |
+
+`None` means the feature is absent or not loaded. Screens: `shell.home.populated`
+(`Content`), `shell.home.empty` (`Empty`), `shell.feature_disabled.disabled`
+(a feature in `disabled`).
+
+## Chat (`chat`, feature `client-chat`)
+
+`Agents`: `phase`, `agents: Vec<AgentCard>`, `refreshed_at`; action `Refresh`.
+Screen `chat.agents.list`.
+
+`Conversation::start(&context, agent)` (nothing sent yet, phase `Empty`) or
+`Conversation::open(&context, context_id)` (follows the existing session).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `phase` | `Phase` | `Waiting` while a message is being sent |
+| `agent` | `AgentName` | |
+| `context_id` | `Option<ContextId>` | the session, once started |
+| `events`, `cursor` | `Vec<ObservedEvent>`, `Option<SessionCursor>` | every served event in order |
+| `messages` | `Vec<ChatMessage { message_id, role, text, complete }>` | text deltas assembled per message |
+| `tools` | `Vec<ToolActivity { tool_call_id, name, arguments, finished, has_result }>` | arguments as served (redacted) |
+| `stream` | `StreamPhase` | `Idle`, `Connecting`, `Live`, `Paused`, `Ended(Finished \| Failed(fault))` |
+| `composer` | `Composer { text, dictated, attachments: Vec<Attachment { spec, state }> }` | `AttachmentState`: `Opening`, `Opened { upload_id }`, `Refused(LimitRefusal)` (carries the limit), `Failed(fault)` |
+| `sent` | `Vec<SentMessage { text, attachments, at }>` | what this device sent |
+| `sending`, `send_fault` | `bool`, `Option<SendFault>` | `Empty`, `AttachmentsOpening`, `AttachmentsAfterStart`, `Refused(fault)` |
+
+| Action | Effect |
+|---|---|
+| `Edit(text)` | replaces the composer text |
+| `Dictated(text)` | appends recognised text; sends nothing |
+| `Attach(AttachmentSpec { name, mime, size, sha256 })` | checks the instance's limits before any request, then opens the upload |
+| `Detach { index }` | removes an attachment |
+| `Send` | first message: starts a `Remote` session with the opened uploads as its workspace; later: steers the session |
+
+Screens: `chat.conversation.streaming` (`stream` `Connecting`/`Live` with
+`messages`/`tools`), `chat.composer.attachments` (`composer.attachments`
+non-empty), `chat.composer.dictating` (`composer.dictated`).
+
+## Runs (`runs`, feature `client-runs`)
+
+`RunList`: `phase`, `filter: RunFilter { states, modes }`, `runs`, `next_cursor`,
+`can_start: Option<bool>`, `starting`, `started: Option<Started(StartRemoteSessionResponse) | Refused(fault)>`,
+`refreshed_at`. Actions `Refresh`, `SetFilter(filter)`, `NextPage`, `Start(request)`
+(sent once while one is in flight). Screens `runs.list.filtered` and
+`runs.start.start` (`can_start`, `starting`, `started`).
+
+`Run::open(&context, context_id)`: `phase`, `context_id`, `summary`, `events`,
+`cursor`, `stream: StreamPhase`, `outputs` (the tool results, in order),
+`cancelling`, `control_fault`. Actions `Refresh`, `Cancel` (sent once),
+`Steer(text)`. Screens `runs.events.live` (`stream == Live`),
+`runs.outputs.outputs` (`outputs`), `runs.start.cancel` (`cancelling`, then
+`summary.state == Cancelled`).
+
+`Schedules`: `phase`, `schedules`, `changing: Vec<Option<ScheduledJobId>>` (`None`
+is a create), `last_change: Option<Saved(id) | Fired { schedule, run } | Refused(fault)>`,
+`refreshed_at`. Actions `Refresh`, `Create(request)`, `Pause(id)`, `Resume(id)`,
+`RunNow(id)`. Screen `runs.schedules.list`.
+
+## Approvals (`approvals::Approvals`, feature `client-approvals`)
+
+| Field | Type | Meaning |
+|---|---|---|
+| `phase` | `Phase` | `Waiting` while a decision is in flight |
+| `pending` | `Vec<ApprovalView>` | in the instance's order |
+| `decided` | `Vec<DecidedApproval { call_id, view, recording, outcome, decided_by, decided_at }>` | `Recording`: `Recorded` (this device), `DecidedElsewhere` (the recorded outcome of the client that decided first), `Expired` (decided after expiry), `TimedOut` (expired while pending) |
+| `deciding` | `Vec<CallId>` | decisions in flight |
+| `decision_fault` | `Option<(CallId, Fault)>` | |
+| `refreshed_at` | `Option<DateTime<Utc>>` | |
+
+Actions `Refresh`, `Open(call_id)` (from a notification), `Decide { call_id, decision }`
+(sent once per call), `Tick` (reports expired pending calls). Screens
+`approvals.request.pending`, `approvals.request.decided_elsewhere`
+(`DecidedElsewhere`), `approvals.request.timed_out` (`TimedOut` or `Expired`),
+`approvals.recent.list` (`decided`).
+
+## Inbox (`inbox::Inbox`, feature `client-inbox`)
+
+`phase`, `notifications` (newest first), `unread`, `unread_capped`, `next_cursor`,
+`push: PushRegistration` (`Unregistered`, `Registering`, `Registered(PushTokenRegistration)`,
+`Revoked`, `Failed(fault)`), `resolved: Option<Resolution { notification, destination }>`
+(`Destination`: `Run(ContextId)`, `Approval(CallId)`, `Document(DocumentId)`, `Feed`,
+`Unknown`), `action_fault`, `refreshed_at`. Actions `Refresh`, `NextPage`,
+`MarkRead(ids)`, `MarkAllRead`, `MarkSeen(ids)`, `Resolve(id)`,
+`RegisterPushToken(request)` (registering again replaces the device's one
+live token), `RevokePushToken`. Screen `inbox.feed.list`.
+
+## Documents (`documents`, feature `client-documents`)
+
+`DocumentList`: `phase`, `query`, `folders`, `documents`, `next_cursor`, `refreshed_at`;
+actions `Refresh`, `Search(query)`. Screen `documents.list.list`.
+
+`Document::new(&context, id)`: `phase`, `id`, `detail: Option<DriveDetail>`,
+`comments` (the thread; a reply names its parent), `commenting`, `comment_fault`,
+`refreshed_at`; actions `Refresh`, `Comment(CommentRequest)` (sent once while one
+is in flight). Screen `documents.document.with_comments`.
+
+## Preferences (`preferences::Preferences`, feature `client-preferences`)
+
+`Preferences::new(&context, session, store: Arc<dyn PreferenceStore>)`: `phase`,
+`settings: Settings { theme: ThemeChoice (System | Light | Dark), notifications }`,
+`diagnostics: Diagnostics { harness_version, instance, admitted }`, `save_failed`,
+`signing_out`. Actions `SetTheme(choice)`, `SetNotifications(on)`, `SignOut`.
+Screen `preferences.settings.overview`.
+
+## Screen states no machine produces
+
+| Screen state | Why |
+|---|---|
+| `shell.home.large_text` | a text size, drawn by the platform from the same `Content` state |
+| `shell.home.second_brand` | brand and theme come from the appearance surface, not a state machine |
+| `chat.composer.dictating` while recognition runs | the recogniser is the platform's; the machine knows the text once it lands (`composer.dictated`) |
+| the instances and devices of `preferences.settings.overview` | the machine knows the signed-in instance only; no route lists the user's devices |

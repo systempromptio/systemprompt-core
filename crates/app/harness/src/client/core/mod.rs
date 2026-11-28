@@ -1,0 +1,29 @@
+//! What every client state machine shares: the state cell and its change
+//! channel, the domain phases, the typed fault, the injected clock, the
+//! foreground and background lifecycle, the context a signed-in machine is
+//! built from, feature admission, and the session-stream follower.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+mod admission;
+mod clock;
+mod context;
+mod fault;
+#[cfg(any(feature = "client-chat", feature = "client-runs"))]
+mod follow;
+mod lifecycle;
+mod machine;
+mod observed;
+
+pub use admission::{Admission, NotAdmitted, admit, compiled_features};
+pub use clock::{Clock, ManualClock, SystemClock};
+pub use context::ClientContext;
+pub use fault::Fault;
+#[cfg(any(feature = "client-chat", feature = "client-runs"))]
+pub use follow::{FollowUpdate, StreamEnd, StreamPhase};
+#[cfg(any(feature = "client-chat", feature = "client-runs"))]
+pub(crate) use follow::{Follower, follow};
+pub use lifecycle::{Lifecycle, Presence};
+pub use machine::{Phase, StateCell, Subscription};
+pub use observed::ObservedEvent;

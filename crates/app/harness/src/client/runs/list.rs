@@ -1,0 +1,187 @@
+//! [`RunList`]: the caller's runs under a filter, page by page, and
+//! starting a `Remote` run.
+//!
+//! A start is queued once: a second start while one is in flight sends
+//! nothing. The modes the instance offers this surface decide whether a
+//! start is offered at all.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use chrono::{DateTime, Utc};
+use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_models::sessions::{
+    ClientSurface, ExecutionMode, ModeAvailability, SessionListQuery, SessionState,
+    SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
+};
+
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+
+const PAGE: u32 = 25;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RunFilter {
+    pub states: Vec<SessionState>,
+    pub modes: Vec<ExecutionMode>,
+}
+
+/// The outcome of the last start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Started {
+    Started(StartRemoteSessionResponse),
+    Refused(Fault),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunListState {
+    pub phase: Phase,
+    pub filter: RunFilter,
+    /// The runs of every page loaded so far, in the instance's order.
+    pub runs: Vec<SessionSummary>,
+    /// Set while another page exists.
+    pub next_cursor: Option<String>,
+    /// Whether the instance offers this surface the `Remote` mode a start
+    /// uses; `None` until the modes were read.
+    pub can_start: Option<bool>,
+    pub starting: bool,
+    pub started: Option<Started>,
+    pub refreshed_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunListAction {
+    Refresh,
+    SetFilter(RunFilter),
+    NextPage,
+    Start(StartRemoteSessionRequest),
+}
+
+#[derive(Debug, Clone)]
+pub struct RunList {
+    cell: StateCell<RunListState>,
+    context: ClientContext,
+}
+
+impl RunList {
+    pub fn new(context: &ClientContext) -> Result<Self, NotAdmitted> {
+        context.require(PhoneFeature::Runs)?;
+        Ok(Self {
+            cell: StateCell::new(RunListState {
+                phase: Phase::Loading,
+                filter: RunFilter::default(),
+                runs: Vec::new(),
+                next_cursor: None,
+                can_start: None,
+                starting: false,
+                started: None,
+                refreshed_at: None,
+            }),
+            context: context.clone(),
+        })
+    }
+
+    #[must_use]
+    pub fn state(&self) -> RunListState {
+        self.cell.get()
+    }
+
+    #[must_use]
+    pub const fn cell(&self) -> &StateCell<RunListState> {
+        &self.cell
+    }
+
+    pub async fn act(&self, action: RunListAction) {
+        match action {
+            RunListAction::Refresh => self.load(None).await,
+            RunListAction::SetFilter(filter) => {
+                self.cell.update(|state| {
+                    state.filter = filter;
+                    state.runs.clear();
+                    state.next_cursor = None;
+                    state.refreshed_at = None;
+                    state.phase = Phase::Loading;
+                });
+                self.load(None).await;
+            },
+            RunListAction::NextPage => {
+                if let Some(cursor) = self.state().next_cursor {
+                    self.load(Some(cursor)).await;
+                }
+            },
+            RunListAction::Start(request) => self.start(request).await,
+        }
+    }
+
+    async fn load(&self, cursor: Option<String>) {
+        if self.state().can_start.is_none() {
+            self.read_modes().await;
+        }
+        let filter = self.state().filter;
+        let appending = cursor.is_some();
+        let query = SessionListQuery {
+            states: filter.states.clone(),
+            modes: filter.modes.clone(),
+            cursor,
+            limit: Some(PAGE),
+        };
+        match self.context.phone().list_sessions(&query).await {
+            Ok(page) => {
+                let now = self.context.now();
+                self.cell.update(|state| {
+                    if state.filter != filter {
+                        return;
+                    }
+                    if appending {
+                        state.runs.extend(page.sessions);
+                    } else {
+                        state.runs = page.sessions;
+                    }
+                    state.next_cursor = page.next_cursor;
+                    state.refreshed_at = Some(now);
+                    state.phase = Phase::loaded(!state.runs.is_empty());
+                });
+            },
+            Err(error) => {
+                let fault = self.context.fault(&error);
+                self.cell
+                    .update(|state| state.phase = Phase::failed(fault, state.refreshed_at));
+            },
+        }
+    }
+
+    async fn read_modes(&self) {
+        if let Ok(report) = self.context.phone().session_modes(ClientSurface::Phone).await {
+            let remote = report.modes.iter().any(|offer| {
+                offer.mode == ExecutionMode::Remote
+                    && offer.availability == ModeAvailability::Available
+            });
+            self.cell.update(|state| state.can_start = Some(remote));
+        }
+    }
+
+    async fn start(&self, request: StartRemoteSessionRequest) {
+        let mut send = false;
+        self.cell.update(|state| {
+            if !state.starting {
+                state.starting = true;
+                state.started = None;
+                send = true;
+            }
+        });
+        if !send {
+            return;
+        }
+        let answer = self.context.phone().start_remote_session(&request).await;
+        let started = match answer {
+            Ok(response) => Started::Started(response),
+            Err(error) => Started::Refused(self.context.fault(&error)),
+        };
+        self.cell.update(|state| {
+            state.starting = false;
+            state.started = Some(started);
+        });
+        if matches!(self.state().started, Some(Started::Started(_))) {
+            self.load(None).await;
+        }
+    }
+}

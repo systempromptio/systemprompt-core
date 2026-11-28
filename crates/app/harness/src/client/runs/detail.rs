@@ -1,0 +1,186 @@
+//! [`Run`]: one run's summary, its live events in order with no duplicate
+//! and no gap, its outputs, and cancelling it.
+//!
+//! The run's stream is opened from its start and followed until its
+//! terminal event; in the background it is closed and in the foreground it
+//! is resumed from the last event shown. A cancel is sent once; its effect
+//! is what the instance then reports for the run.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::sync::Arc;
+
+use parking_lot::Mutex;
+use systemprompt_identifiers::ContextId;
+use systemprompt_models::agui::AgUiEvent;
+use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_models::sessions::{ClientControl, SessionCursor, SessionSummary};
+
+use crate::client::core::{
+    ClientContext, Fault, FollowUpdate, Follower, NotAdmitted, ObservedEvent, Phase, StateCell,
+    StreamEnd, StreamPhase, follow,
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunState {
+    pub phase: Phase,
+    pub context_id: ContextId,
+    pub summary: Option<SessionSummary>,
+    /// Every event of the run, in log order.
+    pub events: Vec<ObservedEvent>,
+    /// The cursor of the last event shown.
+    pub cursor: Option<SessionCursor>,
+    pub stream: StreamPhase,
+    /// The tool results the run produced, in log order.
+    pub outputs: Vec<ObservedEvent>,
+    pub cancelling: bool,
+    pub control_fault: Option<Fault>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunAction {
+    Refresh,
+    Cancel,
+    Steer(String),
+}
+
+/// One run. Dropping the last clone closes its stream.
+#[derive(Debug, Clone)]
+pub struct Run {
+    inner: Arc<Inner>,
+}
+
+#[derive(Debug)]
+struct Inner {
+    cell: StateCell<RunState>,
+    context: ClientContext,
+    follower: Mutex<Option<Follower>>,
+}
+
+impl Run {
+    /// Opens the run: reads its summary and starts following its stream.
+    pub async fn open(context: &ClientContext, context_id: ContextId) -> Result<Self, NotAdmitted> {
+        context.require(PhoneFeature::Runs)?;
+        let run = Self {
+            inner: Arc::new(Inner {
+                cell: StateCell::new(RunState {
+                    phase: Phase::Loading,
+                    context_id: context_id.clone(),
+                    summary: None,
+                    events: Vec::new(),
+                    cursor: None,
+                    stream: StreamPhase::Idle,
+                    outputs: Vec::new(),
+                    cancelling: false,
+                    control_fault: None,
+                }),
+                context: context.clone(),
+                follower: Mutex::new(None),
+            }),
+        };
+        run.refresh().await;
+        let cell = run.inner.cell.clone();
+        let reader = context.clone();
+        let follower = follow(context.clone(), context_id, None, move |update| {
+            apply(&cell, &update);
+            if matches!(update, FollowUpdate::Ended(StreamEnd::Finished)) {
+                let cell = cell.clone();
+                let reader = reader.clone();
+                tokio::spawn(async move { reread(&reader, &cell).await });
+            }
+        });
+        *run.inner.follower.lock() = Some(follower);
+        Ok(run)
+    }
+
+    #[must_use]
+    pub fn state(&self) -> RunState {
+        self.inner.cell.get()
+    }
+
+    #[must_use]
+    pub fn cell(&self) -> &StateCell<RunState> {
+        &self.inner.cell
+    }
+
+    pub async fn act(&self, action: RunAction) {
+        match action {
+            RunAction::Refresh => self.refresh().await,
+            RunAction::Cancel => self.control(ClientControl::Cancel).await,
+            RunAction::Steer(text) => self.control(ClientControl::Steer { text }).await,
+        }
+    }
+
+    async fn refresh(&self) {
+        reread(&self.inner.context, &self.inner.cell).await;
+    }
+
+    async fn control(&self, command: ClientControl) {
+        let cancel = command == ClientControl::Cancel;
+        let mut send = false;
+        self.inner.cell.update(|state| {
+            if !(cancel && state.cancelling) {
+                state.cancelling |= cancel;
+                state.control_fault = None;
+                send = true;
+            }
+        });
+        if !send {
+            return;
+        }
+        let context_id = self.state().context_id;
+        let sent = self
+            .inner
+            .context
+            .phone()
+            .control_session(&context_id, command)
+            .await;
+        if let Err(error) = sent {
+            let fault = self.inner.context.fault(&error);
+            self.inner.cell.update(|state| {
+                state.cancelling = false;
+                state.control_fault = Some(fault);
+            });
+            return;
+        }
+        self.refresh().await;
+        self.inner.cell.update(|state| state.cancelling = false);
+    }
+}
+
+async fn reread(context: &ClientContext, cell: &StateCell<RunState>) {
+    let context_id = cell.get().context_id;
+    match context.phone().read_session(&context_id).await {
+        Ok(detail) => cell.update(|state| {
+            state.summary = Some(detail.summary);
+            state.phase = Phase::Content;
+        }),
+        Err(error) => {
+            let fault = context.fault(&error);
+            cell.update(|state| {
+                state.phase = if state.summary.is_some() {
+                    state.phase.clone()
+                } else {
+                    Phase::Error(fault)
+                };
+            });
+        },
+    }
+}
+
+fn apply(cell: &StateCell<RunState>, update: &FollowUpdate) {
+    cell.update(|state| {
+        state.stream = StreamPhase::after(update);
+        if let FollowUpdate::Event(event) = update {
+            if state.cursor.is_some_and(|last| event.seq <= last) {
+                return;
+            }
+            state.cursor = Some(event.seq);
+            if matches!(event.agui(), AgUiEvent::ToolCallResult { .. }) {
+                state.outputs.push(event.clone());
+            }
+            state.events.push(event.clone());
+        }
+    });
+}

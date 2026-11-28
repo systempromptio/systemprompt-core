@@ -1,0 +1,28 @@
+[package]
+name = "systemprompt-client-state-tests"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "The client state machines of systemprompt-harness against the in-process scripted instance: the reported states and the requests the instance received, scenario by scenario"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = { workspace = true }
+chrono = { workspace = true }
+reqwest = { workspace = true }
+semver = { workspace = true }
+serde_json = { workspace = true }
+systemprompt-client = { workspace = true }
+systemprompt-device = { workspace = true }
+systemprompt-harness = { workspace = true, features = ["client-all"] }
+systemprompt-identifiers = { workspace = true }
+systemprompt-models = { workspace = true }
+systemprompt-scripted-instance = { path = "../scripted-instance" }
+tokio = { workspace = true }
+url = { workspace = true }
