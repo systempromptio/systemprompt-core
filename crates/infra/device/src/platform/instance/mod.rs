@@ -5,7 +5,7 @@
 //! data root is made owner-only first, so the lock and the endpoint beside it
 //! are reachable by the owner alone. The first launch becomes the primary and
 //! listens on the system's local endpoint: a named pipe on Windows, a Unix
-//! socket in the data root on macOS and Linux. A later launch finds the lock
+//! socket in the data root on macOS, Linux and Android. A later launch finds the lock
 //! held, sends its arguments over that endpoint and exits. The exchange is one
 //! length-prefixed JSON document answered by one byte.
 //!
@@ -15,6 +15,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#[cfg(target_os = "android")]
+mod android;
 mod error;
 mod frame;
 #[cfg(target_os = "linux")]
@@ -31,6 +33,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(target_os = "android")]
+use android::Endpoint;
 pub use error::{FrameError, InstanceError};
 #[cfg(target_os = "linux")]
 use linux::Endpoint;

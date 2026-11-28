@@ -1,4 +1,5 @@
-//! One platform contract with a Windows, a macOS and a Linux implementation.
+//! One platform contract with a Windows, a macOS, a Linux and an Android
+//! implementation.
 //!
 //! The contract is every operation of this crate that differs between
 //! systems: sealing a secret for the current user, the OS credential store,
@@ -7,13 +8,17 @@
 //! built, so a target without one does not compile, and no caller branches on
 //! the system: this module is the only place in the crate that names one.
 //!
-//! | Concern | Windows | macOS | Linux |
-//! |---|---|---|---|
-//! | Sealing | DPAPI, current user | AES-256-GCM under a login keychain key | AES-256-GCM under a Secret Service key, else a kernel keyring key, else a key in this process's memory |
-//! | Credential store | Credential Manager | login keychain | Secret Service, else the kernel keyring |
-//! | Owner-only files | protected DACL | `0600`, `O_NOFOLLOW`, owned by the user | the same |
-//! | Per-user base | `%LOCALAPPDATA%` | `~/Library/Application Support` | `$XDG_DATA_HOME`, else `~/.local/share` |
-//! | Machine base | `%ProgramData%` | `/Library/Application Support` | `/var/lib` |
+//! | Concern | Windows | macOS | Linux | Android |
+//! |---|---|---|---|---|
+//! | Sealing | DPAPI, current user | AES-256-GCM under a login keychain key | AES-256-GCM under a Secret Service key, else a kernel keyring key, else a key in this process's memory | AES-256-GCM inside the Android Keystore, key non-exportable |
+//! | Credential store | Credential Manager | login keychain | Secret Service, else the kernel keyring | Keystore-sealed files in the container |
+//! | Owner-only files | protected DACL | `0600`, `O_NOFOLLOW`, owned by the user | the same | the same |
+//! | Per-user base | `%LOCALAPPDATA%` | `~/Library/Application Support` | `$XDG_DATA_HOME`, else `~/.local/share` | `Context.getNoBackupFilesDir()` |
+//! | Machine base | `%ProgramData%` | `/Library/Application Support` | `/var/lib` | the same as the per-user base |
+//!
+//! The Android implementation needs [`android::initialise`] to have run; its
+//! portable half (the envelope, the container layout, the sealed-file store)
+//! compiles on every target so a host test can drive it.
 //!
 //! `unsafe` is confined to the Windows FFI modules; the macOS and Linux
 //! modules use safe bindings only.
@@ -23,6 +28,7 @@
 
 #![deny(unsafe_code)]
 
+pub mod android;
 mod contract;
 mod dirs;
 pub mod instance;
@@ -37,6 +43,8 @@ mod unix;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(target_os = "android")]
+pub(crate) use android::Android as Native;
 pub(crate) use contract::{CredentialStore, Platform};
 pub use dirs::{
     DataRoot, DirsError, Environment, RootName, home_dir, local_data_dir, machine_data_dir,
