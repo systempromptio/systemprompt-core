@@ -15,9 +15,21 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 const DEVICE_MAGIC: &[u8] = b"spak1\0";
 const PRESENCE_MAGIC: &[u8] = b"spau1\0";
 
+/// A record's place: the key alias and the nonce it was sealed under.
+type RecordKey = (String, Vec<u8>);
+
+/// What one encryption sealed: its authenticated data, the ciphertext it
+/// returned and the plaintext it opens to.
+#[derive(Debug)]
+struct Record {
+    aad: Vec<u8>,
+    ciphertext: Vec<u8>,
+    plaintext: Vec<u8>,
+}
+
 #[derive(Debug, Default)]
 struct State {
-    records: HashMap<(String, Vec<u8>), (Vec<u8>, Vec<u8>, Vec<u8>)>,
+    records: HashMap<RecordKey, Record>,
     counter: u64,
     deleted: Vec<String>,
     fail_encrypt: Vec<CipherError>,
@@ -57,7 +69,11 @@ impl KeystoreCipher for FakeKeystore {
             ciphertext.extend_from_slice(&[0xa5; TAG_LEN]);
             state.records.insert(
                 (key.alias().to_owned(), iv.clone()),
-                (aad.to_vec(), ciphertext.clone(), plaintext.to_vec()),
+                Record {
+                    aad: aad.to_vec(),
+                    ciphertext: ciphertext.clone(),
+                    plaintext: plaintext.to_vec(),
+                },
             );
             Ok(Encrypted { iv, ciphertext })
         })
@@ -75,10 +91,8 @@ impl KeystoreCipher for FakeKeystore {
                 return Err(state.fail_decrypt.remove(0));
             }
             match state.records.get(&(key.alias().to_owned(), iv.to_vec())) {
-                Some((sealed_aad, sealed, plaintext))
-                    if sealed_aad == aad && sealed == ciphertext =>
-                {
-                    Ok(Zeroizing::new(plaintext.clone()))
+                Some(record) if record.aad == aad && record.ciphertext == ciphertext => {
+                    Ok(Zeroizing::new(record.plaintext.clone()))
                 },
                 _ => Err(CipherError::Tampered),
             }
