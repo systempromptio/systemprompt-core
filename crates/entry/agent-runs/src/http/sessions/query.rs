@@ -16,7 +16,10 @@ use systemprompt_models::sessions::SessionListQuery;
 fn value<'de, T: Deserialize<'de>>(key: &str, raw: &'de str) -> Result<T, SessionsError> {
     let text: serde::de::value::StrDeserializer<'_, serde::de::value::Error> =
         raw.into_deserializer();
-    T::deserialize(text).map_err(|error| SessionsError::InvalidFilter(format!("{key}: {error}")))
+    T::deserialize(text).map_err(|source| SessionsError::FilterValue {
+        key: key.to_owned(),
+        source,
+    })
 }
 
 pub(super) fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery, SessionsError> {
@@ -36,13 +39,13 @@ pub(super) fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery,
             "cursor" => query.cursor = Some(raw.clone()),
             "limit" => {
                 query.limit = Some(raw.parse().map_err(|_| {
-                    SessionsError::InvalidFilter(format!("limit: {raw:?} is not a count"))
+                    SessionsError::FilterLimit { raw: raw.clone() }
                 })?);
             },
             other => {
-                return Err(SessionsError::InvalidFilter(format!(
-                    "unknown field {other:?}"
-                )));
+                return Err(SessionsError::UnknownFilter {
+                    field: other.to_owned(),
+                });
             },
         }
     }

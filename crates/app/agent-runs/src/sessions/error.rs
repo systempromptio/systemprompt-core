@@ -5,6 +5,7 @@
 
 use systemprompt_extension::NotificationSinkError;
 use systemprompt_identifiers::{CallId, ContextId};
+use systemprompt_models::api::KeysetCursorError;
 use systemprompt_models::notifications::NotificationKindError;
 use systemprompt_traits::RepositoryError;
 use thiserror::Error;
@@ -41,11 +42,24 @@ pub enum SessionsError {
     #[error("the remote runtime did not take the command: {0}")]
     Runtime(#[from] SessionRuntimeError),
 
-    #[error("session cursor is invalid: {0}")]
-    InvalidCursor(String),
+    #[error("session cursor {position} is beyond any session log")]
+    CursorOutOfRange { position: u64 },
 
-    #[error("session list filter is invalid: {0}")]
-    InvalidFilter(String),
+    #[error("session list cursor is malformed: {0}")]
+    MalformedCursor(#[source] KeysetCursorError),
+
+    #[error("session list filter {key} is invalid: {source}")]
+    FilterValue {
+        key: String,
+        #[source]
+        source: serde::de::value::Error,
+    },
+
+    #[error("session list limit {raw:?} is not a count")]
+    FilterLimit { raw: String },
+
+    #[error("session list filter names unknown field {field:?}")]
+    UnknownFilter { field: String },
 
     #[error("stored session value is invalid: {column} = {value:?}")]
     Corrupt { column: &'static str, value: String },

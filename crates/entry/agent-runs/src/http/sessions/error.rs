@@ -38,7 +38,11 @@ impl IntoApiError for SessionsHttpError {
                     ApiError::not_found(error.to_string())
                 },
                 SessionsError::NotOwner(_) => ApiError::forbidden(error.to_string()),
-                SessionsError::InvalidCursor(_) | SessionsError::InvalidFilter(_) => {
+                SessionsError::CursorOutOfRange { .. }
+                | SessionsError::MalformedCursor(_)
+                | SessionsError::FilterValue { .. }
+                | SessionsError::FilterLimit { .. }
+                | SessionsError::UnknownFilter { .. } => {
                     ApiError::bad_request(error.to_string())
                 },
                 SessionsError::SeqConflict { .. } | SessionsError::DeviceReported(_) => {
