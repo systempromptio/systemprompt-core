@@ -20,6 +20,9 @@ use crate::bridge::instance::WindowStatus;
 use crate::devices::{AppIdentifier, DevicePlatform};
 use crate::modules::ApiPaths;
 
+/// The media type an Android package is served as.
+pub const ANDROID_PACKAGE_CONTENT_TYPE: &str = "application/vnd.android.package-archive";
+
 /// The `clients` section of the discovery document. A platform with no app
 /// configured is absent.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

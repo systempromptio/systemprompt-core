@@ -12,6 +12,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
+use systemprompt_models::bridge::clients::ANDROID_PACKAGE_CONTENT_TYPE;
 use systemprompt_models::bridge::gateway::ReleaseManifest;
 use systemprompt_models::devices::DevicePlatform;
 use systemprompt_models::documents::content_hash;
@@ -20,7 +21,6 @@ use super::refuse;
 use crate::mobile::AndroidPackage;
 use crate::state::InstanceState;
 
-const ANDROID_PACKAGE_CONTENT_TYPE: &str = "application/vnd.android.package-archive";
 const PACKAGE_NAME: &str = "app.apk";
 
 #[derive(Debug, Deserialize)]

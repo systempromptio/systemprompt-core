@@ -6,8 +6,9 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use systemprompt_gateway_entry::http::bridge::release::{
-    ANDROID_PACKAGE_CONTENT_TYPE, ReleaseError, ReleaseFeed, asset_content_type,
+    ReleaseError, ReleaseFeed, asset_content_type,
 };
+use systemprompt_models::bridge::clients::ANDROID_PACKAGE_CONTENT_TYPE;
 use systemprompt_manifest::services::BridgeReleasesSpec;
 use systemprompt_test_fixtures::ensure_test_secrets_bootstrap;
 use wiremock::matchers::{method, path};

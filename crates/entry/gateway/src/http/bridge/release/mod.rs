@@ -50,7 +50,7 @@ mod upstream;
 pub use self::error::ReleaseError;
 pub use self::feed::{REFRESH_INTERVAL, ReleaseFeed, ResolvedAsset, ResolvedRelease};
 pub use self::github::parse_sha256sums;
-pub use self::upstream::{ANDROID_PACKAGE_CONTENT_TYPE, asset_content_type};
+pub use self::upstream::asset_content_type;
 
 use self::github::github;
 
