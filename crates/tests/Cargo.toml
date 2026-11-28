@@ -150,6 +150,7 @@ members = [
     "unit/bridge/cli-subprocess",
     # Common test utilities
     "client-phone-tests",
+    "client-state-tests",
     "scripted-instance",
     "scripted-instance-tests",
     "golden/runner",

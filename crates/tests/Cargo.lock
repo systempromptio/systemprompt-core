@@ -10156,6 +10156,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "systemprompt-client-state-tests"
+version = "0.0.11"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "reqwest",
+ "semver",
+ "serde_json",
+ "systemprompt-client",
+ "systemprompt-device",
+ "systemprompt-harness",
+ "systemprompt-identifiers",
+ "systemprompt-models",
+ "systemprompt-scripted-instance",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "systemprompt-client-tests"
 version = "0.0.11"
 dependencies = [
@@ -11500,17 +11519,22 @@ version = "0.87.0"
 dependencies = [
  "arc-swap",
  "async-trait",
+ "base64 0.23.1",
  "bytes",
  "chrono",
+ "futures",
  "hostname",
  "indexmap 2.14.2",
  "jsonc-parser",
  "parking_lot 0.13.0",
  "rand 0.10.3",
  "reqwest",
+ "semver",
  "serde",
  "serde_json",
  "serde_yaml_ng",
+ "sha2 0.11.1",
+ "systemprompt-client",
  "systemprompt-device",
  "systemprompt-drive",
  "systemprompt-engine",
