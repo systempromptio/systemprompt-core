@@ -94,8 +94,9 @@ pub struct SessionPage {
 /// `STATE_SNAPSHOT` events of the redacted client projection
 /// ([`ClientEvent`]), never the raw log, so no tool-call argument is
 /// served. `cursor` is the last log position the snapshot covers; the
-/// client resumes the stream after it.
-#[derive(Debug, Clone, Serialize)]
+/// client resumes the stream after it. A client deserialises it only from
+/// what the instance served, the already-redacted projection.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionDetail {
     pub summary: SessionSummary,
     pub messages: ClientEvent,

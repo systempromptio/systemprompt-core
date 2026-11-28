@@ -81,7 +81,10 @@ pub trait ArgumentRedaction {
 /// their redaction. The field is private, so the only way to hold one is
 /// [`ClientSessionEvent::project`] over a raw [`SessionEvent`].
 ///
-#[derive(Debug, Clone, Serialize)]
+/// A client deserialises one only from what the instance served, which is
+/// already the redacted projection; deserialising redacts nothing, and the
+/// instance never builds one from the wire.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ClientEvent(AgUiEvent);
 
@@ -95,7 +98,10 @@ impl ClientEvent {
 /// One entry of a session's log as `SESSION_STREAM_ROUTE` serves it: the
 /// position of the raw entry and its redacted event. A distinct type from
 /// [`SessionEvent`], so a handler cannot serve the raw log by accident.
-#[derive(Debug, Clone, Serialize)]
+///
+/// A client deserialises it only from the stream, the already-redacted
+/// projection.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClientSessionEvent {
     pub seq: SessionCursor,
     pub turn: TurnIndex,
