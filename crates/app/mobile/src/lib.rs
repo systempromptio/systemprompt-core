@@ -5,27 +5,43 @@
 //! annotated members and builds the library each app loads; the Swift and
 //! Kotlin that call it are generated from that library and never committed.
 //!
-//! Exported today: [`Instances`], which reads an instance's discovery
-//! document, and [`diagnostics`]. Every failure crosses the boundary as a
+//! The app constructs one [`App`] with its [`AppFacts`]. It owns the
+//! lifecycle ([`App::foreground`], [`App::background`], [`App::shutdown`]),
+//! the device slice, the known [`Instances`] and, once someone has signed
+//! in, the client each feature surface is handed. [`App::check_version`]
+//! compares the app's version with an instance's minimum. [`diagnostics`]
+//! and [`compiled_features`] are free functions. Every exported `async fn`
+//! runs on the one runtime in [`runtime`]; its documentation states how a
+//! change callback reaches the app. Every failure crosses the boundary as a
 //! [`MobileError`]. No token, credential or key type is exported, and no
 //! exported call returns one.
 //!
+//! On Android the binding library defines its JNI start-up entry with
+//! [`android_initialiser!`] (see `platform::android`).
+//!
 //! # Feature flags
 //!
-//! This crate has no feature flags.
+//! One per feature slice: `chat`, `runs`, `approvals`, `inbox`,
+//! `documents`, `preferences`. Each adds its slice to
+//! [`compiled_features`]; none is on by default.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod address;
+mod app;
 mod diagnostics;
 mod error;
 mod instances;
-mod tls;
+pub mod lifecycle;
+pub mod platform;
+pub mod runtime;
 
 pub use address::InstanceAddress;
+pub use app::{App, AppFacts, Feature, MobilePlatform, VersionCheck, compiled_features};
 pub use diagnostics::{Diagnostics, diagnostics};
-pub use error::MobileError;
+pub use error::{Limit, MobileError, SignInRefusal};
 pub use instances::{AppRelease, InstanceDiscovery, Instances};
+pub use lifecycle::{AppState, Lifecycle};
 
 uniffi::setup_scaffolding!();

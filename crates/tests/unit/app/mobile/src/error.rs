@@ -1,7 +1,10 @@
 //! Every client failure crosses the boundary as a typed `MobileError`.
 
-use systemprompt_client::ClientError;
-use systemprompt_mobile::MobileError;
+use std::io;
+
+use systemprompt_client::{ClientError, LimitRefusal, PhoneError, ProtocolFailure, Refusal};
+use systemprompt_device::secure::SecureError;
+use systemprompt_mobile::{Limit, MobileError};
 
 #[test]
 fn a_missing_route_is_not_found() {
@@ -44,4 +47,72 @@ fn two_internal_failures_have_distinct_correlation_ids() {
     let first = MobileError::from(ClientError::StreamEndedWithoutExitCode);
     let second = MobileError::from(ClientError::StreamEndedWithoutExitCode);
     assert_ne!(first, second);
+}
+
+#[test]
+fn every_phone_client_failure_maps_to_what_the_app_acts_on() {
+    let refusal = || Refusal {
+        status: 403,
+        error_key: Some("forbidden".to_owned()),
+    };
+    assert_eq!(
+        MobileError::from(PhoneError::Unauthorised),
+        MobileError::NotSignedIn
+    );
+    assert_eq!(
+        MobileError::from(PhoneError::Forbidden(refusal())),
+        MobileError::Forbidden
+    );
+    assert_eq!(
+        MobileError::from(PhoneError::NotFound(refusal())),
+        MobileError::NotFound
+    );
+    assert_eq!(
+        MobileError::from(PhoneError::BelowMinimumVersion),
+        MobileError::VersionTooOld
+    );
+    assert_eq!(
+        MobileError::from(PhoneError::from_status(502, None)),
+        MobileError::Refused { status: 502 }
+    );
+    assert_eq!(
+        MobileError::from(PhoneError::LimitRefused(LimitRefusal::AttachmentsDisabled)),
+        MobileError::LimitRefused {
+            limit: Limit::AttachmentsDisabled
+        }
+    );
+    assert_eq!(
+        MobileError::from(PhoneError::from_status(
+            429,
+            Some("rate_limited".to_owned())
+        )),
+        MobileError::LimitRefused {
+            limit: Limit::Instance {
+                status: 429,
+                error_key: Some("rate_limited".to_owned()),
+            }
+        }
+    );
+    assert!(matches!(
+        MobileError::from(PhoneError::Protocol(ProtocolFailure::UnusableBaseUrl)),
+        MobileError::Internal { .. }
+    ));
+}
+
+#[test]
+fn a_gated_key_asks_for_the_user_and_a_rejected_seal_asks_for_sign_in() {
+    assert_eq!(
+        MobileError::from(SecureError::UserPresenceRequired),
+        MobileError::UserPresenceRequired
+    );
+    assert_eq!(
+        MobileError::from(SecureError::Rejected {
+            source: io::Error::other("bad tag")
+        }),
+        MobileError::CredentialRejected
+    );
+    assert_eq!(
+        MobileError::from(SecureError::Unsupported),
+        MobileError::SecureStorageUnavailable
+    );
 }
