@@ -1,0 +1,28 @@
+//! The execution environment: the one contract every effect a tool has on
+//! the world goes through, and the sandbox policy a confining environment
+//! enforces.
+//!
+//! The loop is given one [`ExecutionEnvironment`] per session. In
+//! `Unrestricted` it is the host; in `Sandboxed` and `Remote` it performs
+//! effects inside the platform's enforcing backend under one
+//! [`SandboxPolicy`]. No tool knows which mode it is in: the mode is an
+//! argument, not a fork. A tool that reaches the world another way is a gate
+//! failure.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+mod contract;
+mod error;
+mod policy;
+
+pub use contract::{DirEntry, ExecutionEnvironment, FileKind, FileMetadata, ProcessSpec};
+pub use error::{EnvironmentError, SandboxDenial};
+pub use policy::{
+    AbsolutePath, EnvironmentPolicy, NetworkPolicy, NotAbsolute, ProcessLimits, ReadScope,
+    SandboxPolicy, SandboxPreset,
+};
+pub use systemprompt_models::sessions::{
+    ExecutionMode, ModeAvailability, ModeUnavailable, NetworkDestination, PathAccess,
+    PolicyWidening,
+};
