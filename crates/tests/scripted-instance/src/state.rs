@@ -1,16 +1,19 @@
 //! What a started instance holds and its router reads: the fixtures, the
 //! keys, the request log, the script cursor and the in-memory stores.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use axum::http::{HeaderMap, Method};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
+use systemprompt_models::bridge::clients::DiscoveryClients;
+use systemprompt_models::sessions::InstanceModePolicy;
 use tokio::sync::watch;
 
 use crate::guard;
 use crate::manifest::ManifestFixture;
+use crate::mobile::MobileStore;
 use crate::model::ModelFixture;
 use crate::record::{RecordedBody, RequestRecord, Route};
 use crate::routes::consumer::ConsumerStore;
@@ -40,6 +43,13 @@ pub(crate) struct InstanceState {
     pub(crate) manifest_dated: Mutex<DateTime<Utc>>,
     pub(crate) consumer: Mutex<ConsumerStore>,
     pub(crate) drive: Mutex<DriveStore>,
+    pub(crate) mobile: Mutex<MobileStore>,
+    pub(crate) mode_policy: InstanceModePolicy,
+    pub(crate) clients: DiscoveryClients,
+    pub(crate) upload_limit: usize,
+    pub(crate) open_streams: AtomicUsize,
+    pub(crate) refusing: AtomicBool,
+    pub(crate) key_rotated: AtomicBool,
 }
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

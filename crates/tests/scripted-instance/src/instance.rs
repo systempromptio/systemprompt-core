@@ -1,13 +1,18 @@
 //! The instance and its builder.
 
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::Utc;
+use systemprompt_models::a2a::AgentCard;
+use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::heartbeat::HEARTBEAT_INTERVAL_SECS;
+use systemprompt_models::documents::client::INLINE_UPLOAD_LIMIT;
+use systemprompt_models::notifications::{CollapseKey, Notification, PushCategory, PushPayload};
+use systemprompt_models::sessions::{ExecutionMode, InstanceModePolicy, ScheduleSummary};
 use tokio::net::TcpListener;
 use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
@@ -15,6 +20,9 @@ use tokio::task::JoinHandle;
 use crate::error::ScriptedInstanceError;
 use crate::event::Event;
 use crate::manifest::ManifestFixture;
+use crate::mobile::{
+    ApprovalScript, LivePushToken, MobileStore, RecordedControl, RecordedDecision, SessionScript,
+};
 use crate::model::ModelFixture;
 use crate::record::RequestRecord;
 use crate::router;
@@ -39,6 +47,12 @@ pub struct ScriptedInstanceBuilder {
     documents: Vec<(String, Vec<u8>)>,
     keys: Option<PathBuf>,
     port: u16,
+    bind: Option<IpAddr>,
+    pairing_codes: Vec<String>,
+    clients: DiscoveryClients,
+    mode_policy: Option<InstanceModePolicy>,
+    upload_limit: Option<usize>,
+    mobile: MobileStore,
 }
 
 impl ScriptedInstanceBuilder {
@@ -104,13 +118,78 @@ impl ScriptedInstanceBuilder {
         self
     }
 
+    /// The address to listen on; loopback when not given. An emulator or a
+    /// container reaches the instance through a wider one, such as
+    /// `0.0.0.0`.
+    pub fn bind(mut self, addr: IpAddr) -> Self {
+        self.bind = Some(addr);
+        self
+    }
+
+    /// A pairing code the code exchange redeems once, as if a signed-in
+    /// client had shown it.
+    pub fn pairing_code(mut self, code: impl Into<String>) -> Self {
+        self.pairing_codes.push(code.into());
+        self
+    }
+
+    /// The discovery document's `clients` section: each phone app's
+    /// identifier, minimum version and where to get it.
+    pub fn clients(mut self, clients: DiscoveryClients) -> Self {
+        self.clients = clients;
+        self
+    }
+
+    /// The modes the instance allows; every mode when not given. A mode it
+    /// does not allow is reported disabled by the instance, and starting a
+    /// `Remote` session it does not allow is refused.
+    pub fn mode_policy(mut self, policy: InstanceModePolicy) -> Self {
+        self.mode_policy = Some(policy);
+        self
+    }
+
+    /// The largest attachment upload, in bytes; core's inline upload limit
+    /// when not given.
+    pub fn upload_limit(mut self, bytes: usize) -> Self {
+        self.upload_limit = Some(bytes);
+        self
+    }
+
+    /// A session the instance holds and the log its stream serves.
+    pub fn session(mut self, session: SessionScript) -> Self {
+        self.mobile.hold(session);
+        self
+    }
+
+    pub fn approval(mut self, approval: ApprovalScript) -> Self {
+        self.mobile.hold_approval(approval);
+        self
+    }
+
+    pub fn schedule(mut self, schedule: ScheduleSummary) -> Self {
+        self.mobile.schedules.insert(schedule.id.clone(), schedule);
+        self
+    }
+
+    pub fn agent(mut self, agent: AgentCard) -> Self {
+        self.mobile.agents.push(agent);
+        self
+    }
+
+    /// A notification already in the feed when the instance starts.
+    pub fn notification(mut self, notification: Notification) -> Self {
+        self.mobile.notifications.push(notification);
+        self
+    }
+
     pub async fn start(self) -> Result<ScriptedInstance, ScriptedInstanceError> {
         let keys = match &self.keys {
             Some(path) => Keys::load_or_generate(path)?,
             None => Keys::generate(),
         };
         let port = self.port;
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
+        let host = self.bind.unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
+        let listener = TcpListener::bind((host, port))
             .await
             .map_err(|source| ScriptedInstanceError::Bind { port, source })?;
         let addr = listener
@@ -123,7 +202,7 @@ impl ScriptedInstanceBuilder {
             keys,
             hook_secret: format!("{:032x}", rand::random::<u128>()),
             arrivals: watch::Sender::new(0),
-            codes: Mutex::new(Vec::new()),
+            codes: Mutex::new(self.pairing_codes),
             manifests_served: AtomicUsize::new(0),
             manifest_dated: Mutex::new(Utc::now()),
             user: self.user,
@@ -137,6 +216,15 @@ impl ScriptedInstanceBuilder {
             consumed_turns: AtomicUsize::new(0),
             consumer: Mutex::default(),
             drive: Mutex::new(DriveStore::holding(self.documents)),
+            mobile: Mutex::new(self.mobile),
+            mode_policy: self.mode_policy.unwrap_or_else(|| InstanceModePolicy {
+                allowed: ExecutionMode::ALL.into_iter().collect(),
+            }),
+            clients: self.clients,
+            upload_limit: self.upload_limit.unwrap_or(INLINE_UPLOAD_LIMIT),
+            open_streams: AtomicUsize::new(0),
+            refusing: AtomicBool::new(false),
+            key_rotated: AtomicBool::new(false),
         });
 
         let app = router::router(Arc::clone(&state));
@@ -221,6 +309,90 @@ impl ScriptedInstance {
     pub fn unconsumed_turns(&self) -> usize {
         let consumed = self.state.consumed_turns.load(Ordering::SeqCst);
         self.state.script.turns.len().saturating_sub(consumed)
+    }
+
+    /// Refuses every credential with 401 from now on, or accepts them again.
+    pub fn refuse_credentials(&self, refusing: bool) {
+        self.state.refusing.store(refusing, Ordering::SeqCst);
+    }
+
+    /// Signs every manifest and answers the key route with the other key
+    /// from now on, as an instance whose signing key changed.
+    pub fn rotate_manifest_key(&self) {
+        self.state.key_rotated.store(true, Ordering::SeqCst);
+    }
+
+    /// Raises a notification: it joins the feed, and when no session stream
+    /// is open, so no foreground app would see it, the push stub records
+    /// what a push would carry: the id, the category and the collapse key,
+    /// nothing else. Returns the recorded push, if one was.
+    pub fn raise(
+        &self,
+        notification: Notification,
+        category: PushCategory,
+        collapse_key: CollapseKey,
+    ) -> Option<PushPayload> {
+        let foreground = self.state.open_streams.load(Ordering::SeqCst) > 0;
+        let push = PushPayload::new(notification.id.clone(), category, collapse_key);
+        let mut mobile = lock(&self.state.mobile);
+        mobile.notifications.push(notification);
+        if foreground {
+            return None;
+        }
+        mobile.pushes.push(push.clone());
+        Some(push)
+    }
+
+    /// Every push the stub recorded, in order.
+    pub fn pushes(&self) -> Vec<PushPayload> {
+        lock(&self.state.mobile).pushes.clone()
+    }
+
+    /// The live push token of the device enrolled under `fingerprint`.
+    pub fn push_token(&self, fingerprint: &str) -> Option<LivePushToken> {
+        lock(&self.state.mobile).push_tokens.get(fingerprint).cloned()
+    }
+
+    pub fn live_push_tokens(&self) -> usize {
+        lock(&self.state.mobile).push_tokens.len()
+    }
+
+    /// Every approval decision a client sent, feedback included.
+    pub fn decisions(&self) -> Vec<RecordedDecision> {
+        lock(&self.state.mobile).decisions.clone()
+    }
+
+    /// Every control command a client sent.
+    pub fn controls(&self) -> Vec<RecordedControl> {
+        lock(&self.state.mobile).controls.clone()
+    }
+
+    pub fn schedules(&self) -> Vec<ScheduleSummary> {
+        lock(&self.state.mobile).schedules.values().cloned().collect()
+    }
+
+    /// The bytes of every upload held, in upload-id order.
+    pub fn uploads(&self) -> Vec<Vec<u8>> {
+        lock(&self.state.mobile)
+            .uploads
+            .values()
+            .map(|(_upload, bytes)| bytes.clone())
+            .collect()
+    }
+
+    /// The scripted sessions whose log no stream has served to the end.
+    pub fn unconsumed_streams(&self) -> Vec<String> {
+        lock(&self.state.mobile)
+            .sessions
+            .iter()
+            .filter(|(_, held)| !held.delivered)
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    /// The session streams open now.
+    pub fn open_streams(&self) -> usize {
+        self.state.open_streams.load(Ordering::SeqCst)
     }
 
     pub async fn wait_for(&self, event: Event) -> Result<RequestRecord, ScriptedInstanceError> {

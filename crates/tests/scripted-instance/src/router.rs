@@ -10,11 +10,13 @@ use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use systemprompt_models::ApiPaths;
 
 use crate::record::{RecordedBody, Route};
-use crate::routes::{self, auth, consumer, drive, hooks, model, sync};
+use crate::routes::{
+    self, approvals, attach, auth, consumer, drive, hooks, model, notify, schedules, sessions, sync,
+};
 use crate::state::{Arrival, InstanceState};
 
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
@@ -63,6 +65,29 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
         .route(ApiPaths::BRIDGE_DRIVE_COMMIT, post(drive::commit))
         .route(ApiPaths::BRIDGE_DRIVE_TRASH, post(drive::trash))
         .route(ApiPaths::BRIDGE_DRIVE_MOVE, post(drive::move_document))
+        .route(ApiPaths::SESSIONS, get(sessions::list))
+        .route(ApiPaths::SESSION_ROUTE, get(sessions::read))
+        .route(ApiPaths::SESSION_STREAM_ROUTE, get(sessions::stream))
+        .route(ApiPaths::SESSION_CONTROL_ROUTE, post(sessions::control))
+        .route(ApiPaths::SESSIONS_REMOTE, post(sessions::start_remote))
+        .route(ApiPaths::SESSION_MODES, get(sessions::modes))
+        .route(
+            ApiPaths::SESSION_SCHEDULES,
+            get(schedules::list).post(schedules::create),
+        )
+        .route(ApiPaths::SESSION_SCHEDULE_ROUTE, get(schedules::one))
+        .route(ApiPaths::SESSION_SCHEDULE_PAUSE_ROUTE, post(schedules::pause))
+        .route(ApiPaths::SESSION_SCHEDULE_RUN_ROUTE, post(schedules::run))
+        .route(ApiPaths::APPROVALS, get(approvals::pending))
+        .route(ApiPaths::APPROVAL_ROUTE, get(approvals::one))
+        .route(ApiPaths::APPROVAL_DECISION_ROUTE, post(approvals::decide))
+        .route(ApiPaths::NOTIFICATIONS, get(notify::feed))
+        .route(
+            ApiPaths::NOTIFICATIONS_PUSH_TOKEN,
+            put(notify::register).delete(notify::revoke),
+        )
+        .route(ApiPaths::AGENTS_REGISTRY, get(attach::agents))
+        .route(ApiPaths::UPLOADS, post(attach::upload))
         .fallback(unrouted)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(Arc::clone(&state), record))

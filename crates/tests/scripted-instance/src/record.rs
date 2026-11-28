@@ -57,6 +57,13 @@ pub enum Route {
     Receipt,
     SessionBinding,
     Drive,
+    Sessions,
+    Schedules,
+    Approvals,
+    Notifications,
+    PushToken,
+    Agents,
+    Upload,
     Unrouted,
 }
 
@@ -99,6 +106,16 @@ impl Route {
             _ if under(path, ApiPaths::BRIDGE_PLUGINS) => Self::PluginBundle,
             _ if under(path, ApiPaths::CONSUMER_RESOURCES) => Self::Plan,
             ApiPaths::DOCUMENTS | ApiPaths::DOCUMENT_FOLDERS => Self::Drive,
+            ApiPaths::NOTIFICATIONS => Self::Notifications,
+            ApiPaths::NOTIFICATIONS_PUSH_TOKEN => Self::PushToken,
+            ApiPaths::AGENTS_REGISTRY => Self::Agents,
+            ApiPaths::UPLOADS => Self::Upload,
+            ApiPaths::SESSION_SCHEDULES => Self::Schedules,
+            _ if under(path, ApiPaths::SESSION_SCHEDULES) => Self::Schedules,
+            ApiPaths::SESSIONS => Self::Sessions,
+            _ if under(path, ApiPaths::SESSIONS) => Self::Sessions,
+            ApiPaths::APPROVALS => Self::Approvals,
+            _ if under(path, ApiPaths::APPROVALS) => Self::Approvals,
             _ if DRIVE_ROUTES
                 .iter()
                 .any(|base| path == *base || under(path, base)) =>
