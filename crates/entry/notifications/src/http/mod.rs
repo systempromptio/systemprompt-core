@@ -30,6 +30,7 @@ mod read;
 mod rules;
 mod streams;
 mod subscriptions;
+mod target;
 
 pub use error::NotificationsHttpError;
 
@@ -120,6 +121,12 @@ pub fn user_routes() -> RouteSet {
         USER,
     )
     .route(Method::POST, "/{id}/escalate", escalate::escalate, USER)
+    .route(
+        Method::GET,
+        ApiPaths::notifications_relative(ApiPaths::NOTIFICATION_TARGET_ROUTE),
+        target::target,
+        USER,
+    )
     .route(Method::GET, "/streams", streams::list, USER)
     .route(
         Method::POST,

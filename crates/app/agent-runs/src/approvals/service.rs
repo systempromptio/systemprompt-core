@@ -14,7 +14,7 @@ use systemprompt_governance::policy::{
 };
 use systemprompt_identifiers::{AgentName, CallId, ContextId, UserId};
 use systemprompt_models::notifications::{
-    Attention, NotificationEvent, NotificationKind, SubjectRef,
+    APPROVAL_SUBJECT, Attention, NotificationEvent, NotificationKind, SESSION_SUBJECT, SubjectRef,
 };
 use systemprompt_models::sessions::{
     ApprovalDecidedPayload, ApprovalDecision, ApprovalDecisionResponse, ApprovalOutcome,
@@ -446,8 +446,8 @@ impl ApprovalService {
         )
         .with_actor_is_system(true)
         .with_via_agent(agent.clone())
-        .with_subject(SubjectRef::new("approval", call_id.as_str()))
-        .with_subject(SubjectRef::new("session", context_id.as_str()))
+        .with_subject(SubjectRef::new(APPROVAL_SUBJECT, call_id.as_str()))
+        .with_subject(SubjectRef::new(SESSION_SUBJECT, context_id.as_str()))
         .with_direct_recipient(owner.clone(), Some(Attention::Human))
         .with_sender_attention(Attention::Human);
         sink.emit(conn, &event).await?;

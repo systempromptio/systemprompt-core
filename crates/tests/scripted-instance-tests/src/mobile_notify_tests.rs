@@ -2,6 +2,8 @@
 //! discovery's client floors, a changed signing key and credential refusal.
 
 use reqwest::{Method, StatusCode};
+use serde_json::Value;
+use systemprompt_identifiers::{CallId, ContextId};
 use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::a2a::AgentCard;
@@ -14,6 +16,9 @@ use systemprompt_models::documents::client::{
     DriveBlob, DriveUpload, DriveUploadPart, OpenUploadRequest,
 };
 use systemprompt_models::documents::content_hash;
+use systemprompt_models::notifications::{
+    APPROVAL_SUBJECT, NO_TARGET_ERROR_KEY, NotificationTarget, SESSION_SUBJECT, SubjectRef,
+};
 use systemprompt_models::notifications::{
     CollapseKey, NotificationPage, PushCategory, PushProvider, PushToken, PushTokenRegistration,
     PushTokenRevocation, RegisterPushTokenRequest,
@@ -294,6 +299,63 @@ async fn an_upload_completes_once_every_part_arrives_and_its_hash_matches() {
         .await
         .unwrap();
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn a_notification_opens_the_held_call_or_session_it_names() {
+    let user = systemprompt_scripted_instance::TestUser::default().user_id;
+    let call = CallId::new("call-target-1");
+    let context = ContextId::generate();
+    let mut approval = notification(&user);
+    approval.subjects = vec![
+        SubjectRef::new(APPROVAL_SUBJECT, call.as_str()),
+        SubjectRef::new(SESSION_SUBJECT, context.as_str()),
+    ];
+    let bare = notification(&user);
+    let instance = ScriptedInstance::builder()
+        .notification(approval.clone())
+        .notification(bare.clone())
+        .start()
+        .await
+        .unwrap();
+    let phone = Phone::sign_in(&instance).await;
+    let opened: NotificationTarget = phone
+        .call(
+            Method::GET,
+            &route(
+                ApiPaths::NOTIFICATION_TARGET_ROUTE,
+                "notification_id",
+                approval.id.as_str(),
+            ),
+        )
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        opened,
+        NotificationTarget::Approval {
+            call_id: call,
+            context_id: context,
+        }
+    );
+    let nothing = phone
+        .call(
+            Method::GET,
+            &route(
+                ApiPaths::NOTIFICATION_TARGET_ROUTE,
+                "notification_id",
+                bare.id.as_str(),
+            ),
+        )
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(nothing.status(), StatusCode::NOT_FOUND);
+    let body: Value = nothing.json().await.unwrap();
+    assert_eq!(body["error_key"], NO_TARGET_ERROR_KEY);
 }
 
 #[tokio::test]

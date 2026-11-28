@@ -7,6 +7,11 @@
 //! answers the ids it changed with the unread count after it. A seen receipt
 //! answers how many of the named notifications it newly recorded.
 //!
+//! A notification's target is what its subjects name, as core's route
+//! answers it ([`NotificationTarget::of`]): an unknown notification is 404
+//! `notification_not_found`, one that names nothing to open 404
+//! [`NO_TARGET_ERROR_KEY`].
+//!
 //! As core's route does, the push-token route names no device: the caller
 //! proves which device it is with the device-fingerprint header, and each
 //! fingerprint holds at most one live token, a later registration replacing
@@ -15,16 +20,16 @@
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
-use systemprompt_identifiers::DeviceId;
+use systemprompt_identifiers::{DeviceId, NotificationId};
 use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
 use systemprompt_models::notifications::feed::SeenAnswer;
 use systemprompt_models::notifications::{
-    MarkRead, MarkReadOutcome, MarkSeen, Notification, NotificationPage, PushTokenRegistration,
-    PushTokenRevocation, RegisterPushTokenRequest,
+    MarkRead, MarkReadOutcome, MarkSeen, NO_TARGET_ERROR_KEY, Notification, NotificationPage,
+    NotificationTarget, PushTokenRegistration, PushTokenRevocation, RegisterPushTokenRequest,
 };
 
 use super::{refuse_as, session};
@@ -32,6 +37,7 @@ use crate::mobile::LivePushToken;
 use crate::state::{InstanceState, lock};
 
 const NOT_ENROLLED: &str = "device_not_enrolled";
+const NOT_FOUND: &str = "notification_not_found";
 const DEVICE_PREFIX: &str = "scripted-device-";
 
 fn fingerprint(headers: &HeaderMap) -> Result<(String, DeviceId), Response> {
@@ -162,4 +168,42 @@ pub(crate) async fn revoke(
         .remove(&fingerprint)
         .is_some();
     Json(PushTokenRevocation { device_id, revoked }).into_response()
+}
+
+pub(crate) async fn target(
+    State(state): State<Arc<InstanceState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    if let Err(refused) = session(&state, &headers) {
+        return refused;
+    }
+    let unknown = || {
+        refuse_as(
+            StatusCode::NOT_FOUND,
+            Some(NOT_FOUND),
+            "the instance holds no such notification",
+        )
+    };
+    let Ok(id) = NotificationId::try_new(id) else {
+        return unknown();
+    };
+    let subjects = lock(&state.mobile)
+        .notifications
+        .iter()
+        .find(|notification| notification.id == id)
+        .map(|notification| notification.subjects.clone());
+    let Some(subjects) = subjects else {
+        return unknown();
+    };
+    NotificationTarget::of(&subjects).map_or_else(
+        || {
+            refuse_as(
+                StatusCode::NOT_FOUND,
+                Some(NO_TARGET_ERROR_KEY),
+                "the notification names nothing to open",
+            )
+        },
+        |target| Json(target).into_response(),
+    )
 }

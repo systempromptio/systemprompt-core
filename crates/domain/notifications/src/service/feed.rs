@@ -10,7 +10,7 @@ use systemprompt_models::api::KeysetCursor;
 use systemprompt_models::notifications::{
     Attention, Escalate, FeedQuery, MarkRead, MarkReadOutcome, NOTIFICATION_ESCALATED,
     NOTIFICATION_READ, Notification, NotificationEscalatedPayload, NotificationPage,
-    NotificationReadPayload, ReceiptState, SURFACE_API,
+    NotificationReadPayload, NotificationTarget, ReceiptState, SURFACE_API,
 };
 
 use systemprompt_traits::{EscalationDelivery, RepositoryError};
@@ -105,6 +105,22 @@ impl NotificationsService {
         )
         .await?;
         Ok(MarkReadOutcome { ids, unread })
+    }
+
+    /// What one of `user`'s notifications opens, from its subjects.
+    pub async fn target(
+        &self,
+        user: &UserId,
+        id: &NotificationId,
+    ) -> NotificationsResult<NotificationTarget> {
+        let notification = self
+            .repos
+            .notifications
+            .find_pooled(user, id)
+            .await?
+            .ok_or_else(|| NotificationsError::NotFound { id: id.clone() })?;
+        NotificationTarget::of(&notification.subjects)
+            .ok_or_else(|| NotificationsError::NoTarget { id: id.clone() })
     }
 
     pub async fn escalate(

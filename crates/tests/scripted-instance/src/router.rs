@@ -92,6 +92,7 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
         .route(ApiPaths::APPROVAL_DECISION_ROUTE, post(approvals::decide))
         .route(ApiPaths::NOTIFICATIONS, get(notify::feed))
         .route(ApiPaths::NOTIFICATIONS_READ, post(notify::mark_read))
+        .route(ApiPaths::NOTIFICATION_TARGET_ROUTE, get(notify::target))
         .route(ApiPaths::NOTIFICATIONS_SEEN, post(notify::mark_seen))
         .route(ApiPaths::BRIDGE_NOTIFICATIONS, get(notify::feed))
         .route(ApiPaths::BRIDGE_NOTIFICATIONS_READ, post(notify::mark_read))

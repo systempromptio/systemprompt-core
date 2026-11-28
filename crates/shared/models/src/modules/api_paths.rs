@@ -155,6 +155,10 @@ impl ApiPaths {
     pub const NOTIFICATIONS: &'static str = "/api/v1/notifications";
     /// `POST` marks the named notifications, or all of them, read.
     pub const NOTIFICATIONS_READ: &'static str = "/api/v1/notifications/read";
+    /// `GET` answers what one of the caller's notifications opens
+    /// ([`crate::notifications::NotificationTarget`]).
+    pub const NOTIFICATION_TARGET_ROUTE: &'static str =
+        "/api/v1/notifications/{notification_id}/target";
     pub const NOTIFICATIONS_SEEN: &'static str = "/api/v1/notifications/seen";
     pub const NOTIFICATIONS_PUSH_TOKEN: &'static str = "/api/v1/notifications/push-token";
     pub const ADMIN_NOTIFICATIONS: &'static str = "/api/v1/admin/notifications";
