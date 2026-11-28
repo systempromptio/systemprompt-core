@@ -11,7 +11,9 @@ use systemprompt_identifiers::{CallId, ContextId, DeviceId, UserId};
 use super::approval::{ApprovalDecisionResponse, ApprovalOutcome, DecisionRecording};
 
 /// What a client may send a running session: low-volume control, never tool
-/// execution and never a decision. A held call is decided only on
+/// execution and never a decision.
+///
+/// A held call is decided only on
 /// `POST` [`crate::ApiPaths::APPROVAL_DECISION_ROUTE`], the one path that
 /// records a decision ([`DecisionRecording`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,7 +24,9 @@ pub enum ClientControl {
 }
 
 /// A decision the instance recorded, as the device that holds the call is
-/// told of it. Built only from an [`ApprovalDecisionResponse`] whose
+/// told of it.
+///
+/// Built only from an [`ApprovalDecisionResponse`] whose
 /// `recording` is `Recorded`, or from a timeout the instance recorded, so a
 /// device never receives a decision the approval store does not hold.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -16,7 +16,9 @@ use super::record::SessionProvenance;
 use super::widen::WidenPolicyRequest;
 use crate::agui::AgUiEvent;
 
-/// A position in one session's log. Numbers start at 0, rise by one per
+/// A position in one session's log.
+///
+/// Numbers start at 0, rise by one per
 /// event and are never reused, so a client that has seen `n` resumes from
 /// `n + 1` and sees no gap and no duplicate. Sent as the SSE event id and
 /// read back from `Last-Event-ID`.
@@ -63,7 +65,9 @@ pub struct SessionEvent {
 
 /// The redaction the server applies before a session event reaches a
 /// client: the audit views' rules (`systemprompt_logging::sanitize`), the
-/// same ones [`super::ApprovalView::summary`] is written by. The instance
+/// same ones [`super::ApprovalView::summary`] is written by.
+///
+/// The instance
 /// implements it; this crate only names what is redacted.
 pub trait ArgumentRedaction {
     fn redact_arguments(&self, raw: &str) -> String;
@@ -75,7 +79,9 @@ pub trait ArgumentRedaction {
 
 /// An AG-UI event as a client may see it: tool-call arguments, in a
 /// `TOOL_CALL_ARGS` delta or inside a `MESSAGES_SNAPSHOT`, are replaced by
-/// their redaction. The field is private, so the only way to hold one is
+/// their redaction.
+///
+/// The field is private, so the only way to hold one is
 /// [`ClientSessionEvent::project`] over a raw [`SessionEvent`].
 ///
 /// A client deserialises one only from what the instance served, which is
@@ -93,7 +99,9 @@ impl ClientEvent {
 }
 
 /// One entry of a session's log as `SESSION_STREAM_ROUTE` serves it: the
-/// position of the raw entry and its redacted event. A distinct type from
+/// position of the raw entry and its redacted event.
+///
+/// A distinct type from
 /// [`SessionEvent`], so a handler cannot serve the raw log by accident.
 ///
 /// A client deserialises it only from the stream, the already-redacted

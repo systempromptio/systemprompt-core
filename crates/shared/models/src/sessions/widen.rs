@@ -39,7 +39,9 @@ pub enum PolicyWidening {
 }
 
 /// Raised when the sandbox denies an effect: a request to extend the
-/// session's policy for this session only. It is answered like any approval
+/// session's policy for this session only.
+///
+/// It is answered like any approval
 /// (owner only, a timeout denies), and an allowed widening is still bounded
 /// by what the instance allows: it cannot exceed the instance's ceiling
 /// (`InstanceSandboxCeiling` and `SandboxPolicy::widen` in the engine).

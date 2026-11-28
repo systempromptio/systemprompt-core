@@ -102,6 +102,7 @@ pub struct ModeAvailabilityReport {
 }
 
 /// The modes an instance allows: required configuration, with no default.
+///
 /// An instance can only narrow: a mode it lists is still subject to the
 /// surface, the platform and the machine's administrator policy, and a mode
 /// it omits is `DisabledByInstance`. A policy allows at least one mode;

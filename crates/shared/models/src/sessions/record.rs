@@ -84,7 +84,9 @@ pub struct SessionPage {
 }
 
 /// `GET` [`crate::ApiPaths::SESSION_ROUTE`]: what a client needs to open a
-/// session. `messages` and `state` are the `MESSAGES_SNAPSHOT` and
+/// session.
+///
+/// `messages` and `state` are the `MESSAGES_SNAPSHOT` and
 /// `STATE_SNAPSHOT` events of the redacted client projection
 /// ([`ClientEvent`]), never the raw log, so no tool-call argument is
 /// served. `cursor` is the last log position the snapshot covers; the
