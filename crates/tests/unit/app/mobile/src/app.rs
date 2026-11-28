@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use systemprompt_mobile::{
-    App, AppFacts, AppRelease, AppState, Feature, InstanceDiscovery, MobileError, MobilePlatform,
+    App, AppFacts, AppRelease, AppState, InstanceDiscovery, MobileError, MobilePlatform,
     VersionCheck, compiled_features,
 };
 
@@ -106,14 +106,9 @@ fn the_lifecycle_starts_in_the_background_and_stops_for_good_at_shutdown() {
 }
 
 #[test]
-fn no_client_is_handed_out_before_sign_in() {
+fn no_session_is_handed_out_before_sign_in() {
     let app = app("0.70.0", MobilePlatform::Android).expect("an app");
-    for feature in compiled_features() {
-        assert_eq!(
-            app.client_for(feature).map(|_| ()),
-            Err(MobileError::NotSignedIn)
-        );
-    }
+    assert_eq!(app.session().map(|_| ()), Err(MobileError::NotSignedIn));
 }
 
 #[cfg(not(feature = "all-slices"))]
@@ -121,17 +116,13 @@ fn no_client_is_handed_out_before_sign_in() {
 fn a_build_with_no_slices_admits_none() {
     let app = app("0.70.0", MobilePlatform::Android).expect("an app");
     assert!(compiled_features().is_empty());
-    assert_eq!(
-        app.client_for(Feature::Runs).map(|_| ()),
-        Err(MobileError::FeatureNotAdmitted {
-            feature: Feature::Runs
-        })
-    );
+    assert_eq!(app.session().map(|_| ()), Err(MobileError::NotSignedIn));
 }
 
 #[cfg(feature = "all-slices")]
 #[test]
 fn a_build_with_every_slice_lists_them_in_order() {
+    use systemprompt_mobile::Feature;
     assert_eq!(
         compiled_features(),
         vec![

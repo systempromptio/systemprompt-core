@@ -5,6 +5,7 @@
 //! - `MobileError` as the mapping of every client failure
 //! - `Instances::discover` against a stub instance
 //! - `App`: the version check, the lifecycle and the admitted features
+//! - `SignIn` and `Session` against the scripted instance
 
 #[cfg(test)]
 mod address;
@@ -14,3 +15,5 @@ mod app;
 mod discovery;
 #[cfg(test)]
 mod error;
+#[cfg(test)]
+mod sign_in;

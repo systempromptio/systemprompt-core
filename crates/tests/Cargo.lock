@@ -12293,6 +12293,7 @@ dependencies = [
  "systemprompt-client",
  "systemprompt-device",
  "systemprompt-harness",
+ "systemprompt-identifiers",
  "systemprompt-models",
  "thiserror 2.0.21",
  "tokio",
@@ -12306,11 +12307,14 @@ dependencies = [
 name = "systemprompt-mobile-tests"
 version = "0.0.11"
 dependencies = [
+ "reqwest",
+ "semver",
  "serde_json",
  "systemprompt-client",
  "systemprompt-device",
  "systemprompt-mobile",
  "systemprompt-models",
+ "systemprompt-scripted-instance",
  "systemprompt-test-hack",
  "tokio",
  "wiremock",
