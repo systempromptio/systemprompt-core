@@ -34,12 +34,42 @@ systemprompt-engine.workspace = true
 systemprompt-identifiers.workspace = true
 systemprompt-models.workspace = true
 systemprompt-traits.workspace = true
+systemprompt-client = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
+semver = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
+
+[features]
+# The client state machines (`src/client`): the shared core, sign-in, the
+# signed-in session and home. Each feature slice adds its own machine.
+client = [
+    "dep:systemprompt-client",
+    "dep:base64",
+    "dep:futures",
+    "dep:semver",
+    "dep:sha2",
+]
+client-chat = ["client"]
+client-runs = ["client"]
+client-approvals = ["client"]
+client-inbox = ["client"]
+client-documents = ["client"]
+client-preferences = ["client"]
+client-all = [
+    "client-chat",
+    "client-runs",
+    "client-approvals",
+    "client-inbox",
+    "client-documents",
+    "client-preferences",
+]
 
 [lints]
 workspace = true
