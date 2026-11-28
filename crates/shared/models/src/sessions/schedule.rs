@@ -74,6 +74,18 @@ pub struct SetSchedulePausedRequest {
     pub paused: bool,
 }
 
+/// The paging of `GET` [`crate::ApiPaths::SESSION_SCHEDULES`], the shape of
+/// [`super::SessionListQuery`]'s: an opaque `cursor` from the previous
+/// page's `next_cursor` and a page `limit`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduleListQuery {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+}
+
 /// One page of `GET` [`crate::ApiPaths::SESSION_SCHEDULES`], paged as
 /// [`super::SessionPage`] is: `next_cursor` is absent on the last page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
