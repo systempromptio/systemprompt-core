@@ -208,7 +208,8 @@ pub enum PasskeyFailure {
 
 /// The instance side of a passkey sign-in: a ceremony request, and the
 /// one-time code an accepted assertion is exchanged for. The sign-in
-/// machine offers the passkey path only when one is supplied.
+/// machine offers the passkey path only when one is supplied. Held as
+/// `dyn PasskeyAuthority` so each platform supplies its own ceremony.
 #[async_trait::async_trait]
 pub trait PasskeyAuthority: Send + Sync + fmt::Debug {
     async fn begin(&self, instance: &Url) -> Result<PasskeyRequest, PasskeyFailure>;

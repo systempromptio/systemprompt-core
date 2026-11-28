@@ -51,6 +51,8 @@ pub struct DirEntry {
 /// code path that bypassed this trait would still be confined; the trait is
 /// the contract, the backend is the enforcement. A denial is
 /// [`EnvironmentError::Denied`] naming the widening that would allow it.
+/// Tools take it as `&dyn ExecutionEnvironment`, so the mode is chosen once
+/// per session rather than per call site.
 #[async_trait]
 pub trait ExecutionEnvironment: Send + Sync {
     /// The mode this environment serves. Fixed for its lifetime, as a
