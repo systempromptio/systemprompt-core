@@ -63,6 +63,8 @@ The packaged application is launched, pointed at the scripted instance, moved th
 | 25 | Schedules: list, one paused after repeated failure | Light |
 | 26 | Memory: what a turn recalled; removing an item | Light |
 
+The working list is the template's `extensions/harness/tests/tour/states.txt`, which both tour scripts read. It holds 58 rows: the 26 states above as 33 rows (states 10, 12, 13, 15 and 18 are split into one row per screen), and 25 rows numbered 27 to 49 that the triage added for window, focus, layering, motion and scrolling behaviour. 28 rows are reached by a link, a start-up argument or a prompt; 30 are on the manual walk, each with what stands between the tour and the state. Every count of tour states elsewhere is a count of those rows.
+
 Later stages extend the list: contributed views and themes (S5); the hosts, marketplace, first-run and inbox views and the tray (S6); Linux, and a sealed sign-in surviving a relaunch (S7).
 
 ### 2.3 What the screenshots are for
