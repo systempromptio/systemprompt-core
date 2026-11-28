@@ -1,0 +1,32 @@
+-- A session is a context with a mode. One row per session, in every mode:
+-- the instance is the record. `provenance` is 'instance' for a Remote session
+-- the instance witnessed and 'device' for a local session a device reported,
+-- in which case `device_id` names the one device that may publish to it and
+-- receive its control. The mode never changes inside a session. New table:
+-- no lock on an existing one.
+CREATE TABLE IF NOT EXISTS session_records (
+    context_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    agent_name TEXT NOT NULL,
+    mode TEXT NOT NULL
+        CHECK (mode IN ('unrestricted', 'sandboxed', 'remote')),
+    provenance TEXT NOT NULL
+        CHECK (provenance IN ('instance', 'device')),
+    device_id TEXT,
+    isolation TEXT
+        CHECK (isolation IN ('sandbox', 'container', 'micro_vm')),
+    workspace JSONB NOT NULL DEFAULT '{"kind": "none"}',
+    state TEXT NOT NULL DEFAULT 'idle'
+        CHECK (state IN ('running', 'awaiting_approval', 'idle', 'offline', 'completed', 'failed', 'cancelled')),
+    acknowledged_seq BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK ((provenance = 'device') = (device_id IS NOT NULL)),
+    CHECK ((provenance = 'device') = (mode IN ('unrestricted', 'sandboxed'))),
+    CHECK ((mode = 'remote') = (isolation IS NOT NULL))
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_records_owner
+    ON session_records(user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_session_records_device
+    ON session_records(device_id) WHERE device_id IS NOT NULL;
