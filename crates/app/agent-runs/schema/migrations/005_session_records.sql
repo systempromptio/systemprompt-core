@@ -2,8 +2,10 @@
 -- the instance is the record. `provenance` is 'instance' for a Remote session
 -- the instance witnessed and 'device' for a local session a device reported,
 -- in which case `device_id` names the one device that may publish to it and
--- receive its control. The mode never changes inside a session. New table:
--- no lock on an existing one.
+-- receive its control. The mode never changes inside a session. The pair
+-- (context_id, device_id) is unique so the control queue can name the
+-- session's own device by foreign key and no other. New table: no lock on an
+-- existing one.
 CREATE TABLE IF NOT EXISTS session_records (
     context_id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -23,7 +25,8 @@ CREATE TABLE IF NOT EXISTS session_records (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK ((provenance = 'device') = (device_id IS NOT NULL)),
     CHECK ((provenance = 'device') = (mode IN ('unrestricted', 'sandboxed'))),
-    CHECK ((mode = 'remote') = (isolation IS NOT NULL))
+    CHECK ((mode = 'remote') = (isolation IS NOT NULL)),
+    CONSTRAINT session_records_context_device_key UNIQUE (context_id, device_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_session_records_owner
