@@ -1,0 +1,537 @@
+//! `/api/v1/sessions` and `/api/v1/approvals`: the caller's sessions only,
+//! a stream that resumes with no gap and no duplicate and never carries raw
+//! tool arguments, and held calls decided once, by their owner, with a
+//! timeout that denies.
+
+use std::sync::Arc;
+
+use anyhow::Result;
+use axum::{Extension, Router};
+use chrono::Utc;
+use http::StatusCode;
+use serde_json::{Value, json};
+use systemprompt_agent_runs::approvals::ApprovalLinkRepository;
+use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
+use systemprompt_agent_runs::{ApprovalService, SessionService};
+use systemprompt_agent_runs_entry::http::sessions::{approval_routes, session_routes};
+use systemprompt_database::DbPool;
+use systemprompt_governance::policy::{ApprovalRepository, NewApprovalRequest};
+use systemprompt_identifiers::{
+    AgentName, AiToolCallId, CallId, ContextId, DeviceId, McpServerId, McpToolName, MessageId,
+    UserId,
+};
+use systemprompt_models::agui::{
+    AgUiEvent, MessageRole, TextMessageContentPayload, TextMessageEndPayload,
+    TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload, ToolCallStartPayload,
+};
+use systemprompt_models::sessions::{
+    ExecutionMode, RemoteIsolation, SessionCursor, SessionEvent, SessionProvenance, SessionState,
+    TurnIndex, WorkspaceSource,
+};
+use systemprompt_runtime::Kernel;
+use systemprompt_test_fixtures::{fixture_kernel, fixture_notification_sink, seed_admin_credential};
+use systemprompt_traits::Dependencies;
+use systemprompt_users::UserRepository;
+use tower::ServiceExt;
+
+use super::common::{body_to_string, empty_get, json_post, request_context, setup_ctx};
+
+const SECRET: &str = "sk-live-0123456789";
+
+struct Sessions {
+    sessions_router: Router,
+    approvals_router: Router,
+    sessions: SessionService,
+    approvals: ApprovalService,
+    store: ApprovalRepository,
+    _kernel: Arc<Kernel>,
+}
+
+impl Sessions {
+    fn sessions_as(&self, user: &UserId) -> Router {
+        self.sessions_router
+            .clone()
+            .layer(Extension(request_context(user.as_str())))
+    }
+
+    fn approvals_as(&self, user: &UserId) -> Router {
+        self.approvals_router
+            .clone()
+            .layer(Extension(request_context(user.as_str())))
+    }
+}
+
+fn mount(pool: &DbPool) -> Result<Sessions> {
+    let sessions = SessionService::new(SessionRepository::new(pool), None);
+    let store = ApprovalRepository::new(pool.write_pool().as_ref().clone());
+    let approvals = ApprovalService::new(
+        sessions.clone(),
+        ApprovalLinkRepository::new(pool),
+        store.clone(),
+        Arc::new(UserRepository::new(pool)),
+        Some(fixture_notification_sink(pool)),
+    );
+    let seed = Dependencies::default()
+        .with(Arc::clone(pool))
+        .with(sessions.clone())
+        .with(approvals.clone());
+    let kernel = Arc::new(fixture_kernel(pool, seed));
+    let merge = |set: systemprompt_extension::router::RouteSet| -> Result<Router> {
+        Ok(set
+            .materialize(&kernel.resolved())?
+            .into_iter()
+            .fold(Router::new(), Router::merge))
+    };
+    Ok(Sessions {
+        sessions_router: merge(session_routes())?,
+        approvals_router: merge(approval_routes())?,
+        sessions,
+        approvals,
+        store,
+        _kernel: kernel,
+    })
+}
+
+async fn remote_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
+    let context_id = ContextId::generate();
+    state
+        .sessions
+        .create(NewSession {
+            context_id: &context_id,
+            owner,
+            agent: &AgentName::try_new("test-agent")?,
+            mode: ExecutionMode::Remote,
+            provenance: &SessionProvenance::Instance,
+            isolation: Some(RemoteIsolation::Sandbox),
+            workspace: &WorkspaceSource::None,
+        })
+        .await?;
+    Ok(context_id)
+}
+
+async fn device_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
+    let context_id = ContextId::generate();
+    state
+        .sessions
+        .create(NewSession {
+            context_id: &context_id,
+            owner,
+            agent: &AgentName::try_new("test-agent")?,
+            mode: ExecutionMode::Sandboxed,
+            provenance: &SessionProvenance::Device {
+                device_id: DeviceId::new(format!("dev-{context_id}")),
+            },
+            isolation: None,
+            workspace: &WorkspaceSource::None,
+        })
+        .await?;
+    Ok(context_id)
+}
+
+fn text_events(id: &str, deltas: &[&str]) -> Vec<AgUiEvent> {
+    let message_id = MessageId::new(id);
+    let mut events = vec![AgUiEvent::TextMessageStart {
+        timestamp: Utc::now(),
+        payload: TextMessageStartPayload {
+            message_id: message_id.clone(),
+            role: MessageRole::Assistant,
+        },
+    }];
+    events.extend(deltas.iter().map(|delta| AgUiEvent::TextMessageContent {
+        timestamp: Utc::now(),
+        payload: TextMessageContentPayload {
+            message_id: message_id.clone(),
+            delta: (*delta).to_owned(),
+        },
+    }));
+    events.push(AgUiEvent::TextMessageEnd {
+        timestamp: Utc::now(),
+        payload: TextMessageEndPayload { message_id },
+    });
+    events
+}
+
+fn tool_call_events(id: &str, arguments: &str) -> Vec<AgUiEvent> {
+    let tool_call_id = AiToolCallId::new(id);
+    let (head, tail) = arguments.split_at(arguments.len() / 2);
+    let mut events = vec![AgUiEvent::ToolCallStart {
+        timestamp: Utc::now(),
+        payload: ToolCallStartPayload {
+            tool_call_id: tool_call_id.clone(),
+            tool_call_name: "fetch_page".to_owned(),
+            parent_message_id: None,
+        },
+    }];
+    for delta in [head, tail] {
+        events.push(AgUiEvent::ToolCallArgs {
+            timestamp: Utc::now(),
+            payload: ToolCallArgsPayload {
+                tool_call_id: tool_call_id.clone(),
+                delta: delta.to_owned(),
+            },
+        });
+    }
+    events.push(AgUiEvent::ToolCallEnd {
+        timestamp: Utc::now(),
+        payload: ToolCallEndPayload { tool_call_id },
+    });
+    events
+}
+
+async fn send(app: Router, req: http::Request<axum::body::Body>) -> Result<(StatusCode, Value)> {
+    let resp = app.oneshot(req).await?;
+    let (status, body) = body_to_string(resp).await?;
+    Ok((status, serde_json::from_str(&body).unwrap_or(Value::Null)))
+}
+
+async fn stream_text(app: Router, uri: &str, last_event_id: Option<&str>) -> Result<String> {
+    let mut req = http::Request::builder().uri(uri);
+    if let Some(id) = last_event_id {
+        req = req.header("last-event-id", id);
+    }
+    let resp = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        body_to_string(app.oneshot(req.body(axum::body::Body::empty())?).await?),
+    )
+    .await??;
+    assert_eq!(resp.0, StatusCode::OK, "{}", resp.1);
+    Ok(resp.1)
+}
+
+fn event_ids(text: &str) -> Vec<u64> {
+    text.lines()
+        .filter_map(|line| line.strip_prefix("id: ").or_else(|| line.strip_prefix("id:")))
+        .filter_map(|id| id.trim().parse().ok())
+        .collect()
+}
+
+async fn hold_call(
+    state: &Sessions,
+    owner: &UserId,
+    context_id: &ContextId,
+    expires_in_seconds: u64,
+) -> Result<CallId> {
+    let call_id = CallId::new(format!("call-{}", uuid::Uuid::new_v4()));
+    state
+        .store
+        .open(&NewApprovalRequest {
+            call_id: &call_id,
+            tool_name: &McpToolName::try_new("fetch_page")?,
+            server_name: &McpServerId::try_new("web")?,
+            arguments: &json!({ "url": "https://example.test/a", "api_key": SECRET }),
+            requested_by: owner,
+            session_id: None,
+            trace_id: None,
+            rule: "require_approval",
+            expires_in_seconds,
+        })
+        .await?;
+    state
+        .approvals
+        .record_requested(context_id, &call_id, None)
+        .await?;
+    Ok(call_id)
+}
+
+fn decision(body: Value) -> Value {
+    json!({ "decision": body })
+}
+
+#[tokio::test]
+async fn the_list_shows_only_the_callers_sessions() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "sessions-list-owner").await?.user_id;
+    let other = seed_admin_credential(&pool, "sessions-list-other").await?.user_id;
+    let state = mount(&pool)?;
+    let mine = remote_session(&state, &owner).await?;
+    let local = device_session(&state, &owner).await?;
+    let theirs = remote_session(&state, &other).await?;
+
+    let (status, page) = send(state.sessions_as(&owner), empty_get("/")).await?;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    let listed: Vec<&str> = page["sessions"]
+        .as_array()
+        .expect("sessions")
+        .iter()
+        .filter_map(|s| s["context_id"].as_str())
+        .collect();
+    assert!(listed.contains(&mine.as_str()) && listed.contains(&local.as_str()));
+    assert!(!listed.contains(&theirs.as_str()), "another user's session is never listed");
+
+    let (status, page) = send(state.sessions_as(&owner), empty_get("/?modes=remote")).await?;
+    assert_eq!(status, StatusCode::OK);
+    let remote: Vec<&str> = page["sessions"]
+        .as_array()
+        .expect("sessions")
+        .iter()
+        .filter_map(|s| s["context_id"].as_str())
+        .collect();
+    assert!(remote.contains(&mine.as_str()) && !remote.contains(&local.as_str()));
+
+    let (status, _) = send(state.sessions_as(&owner), empty_get("/?colour=red")).await?;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let (status, _) = send(state.sessions_as(&owner), empty_get(&format!("/{theirs}"))).await?;
+    assert_eq!(status, StatusCode::NOT_FOUND, "another user's session reads as absent");
+    let (status, _) = send(
+        state.sessions_as(&owner),
+        json_post(&format!("/{theirs}/control"), json!({ "command": { "kind": "cancel" } })),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_stream_resumes_with_no_gap_and_no_duplicate() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "sessions-stream").await?.user_id;
+    let state = mount(&pool)?;
+    let context_id = remote_session(&state, &owner).await?;
+    let recorded = state
+        .sessions
+        .append_next(&context_id, TurnIndex(0), text_events("m-1", &["alpha ", "beta"]))
+        .await?;
+    assert_eq!(recorded.len(), 4);
+    state
+        .sessions
+        .update_state(&context_id, SessionState::Completed)
+        .await?;
+
+    let uri = format!("/{context_id}/stream");
+    let resumed = stream_text(state.sessions_as(&owner), &uri, Some("1")).await?;
+    assert_eq!(event_ids(&resumed), vec![2, 3, 4], "{resumed}");
+    assert!(resumed.contains("event: end"));
+
+    let fresh = stream_text(state.sessions_as(&owner), &uri, None).await?;
+    let ids = event_ids(&fresh);
+    assert_eq!(ids.first(), Some(&4), "the snapshot carries the cursor it covers");
+    assert!(fresh.contains("MESSAGES_SNAPSHOT") && fresh.contains("alpha beta"));
+    assert_eq!(ids.iter().filter(|id| **id == 4).count(), 1, "{fresh}");
+
+    let local = device_session(&state, &owner).await?;
+    let published: Vec<SessionEvent> = text_events("m-2", &["one"])
+        .into_iter()
+        .zip(0u64..)
+        .map(|(event, seq)| SessionEvent {
+            seq: SessionCursor(seq),
+            turn: TurnIndex(0),
+            event,
+        })
+        .collect();
+    assert_eq!(state.sessions.append(&local, &published).await?.len(), 3);
+    assert!(
+        state.sessions.append(&local, &published).await?.is_empty(),
+        "an upload resent after a disconnect records nothing twice"
+    );
+    let mut changed = published[1].clone();
+    changed.event = text_events("m-2", &["two"]).remove(1);
+    assert!(state.sessions.append(&local, &[changed]).await.is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn raw_tool_arguments_never_reach_the_client() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "sessions-redaction").await?.user_id;
+    let state = mount(&pool)?;
+    let context_id = remote_session(&state, &owner).await?;
+    let arguments = json!({ "url": "https://example.test/", "api_key": SECRET }).to_string();
+    state
+        .sessions
+        .append_next(&context_id, TurnIndex(0), tool_call_events("tc-1", &arguments))
+        .await?;
+
+    let (status, detail) = send(state.sessions_as(&owner), empty_get(&format!("/{context_id}"))).await?;
+    assert_eq!(status, StatusCode::OK, "{detail}");
+    let detail = detail.to_string();
+    assert!(!detail.contains(SECRET), "{detail}");
+    assert!(detail.contains("fetch_page") && detail.contains("[REDACTED]"));
+
+    state
+        .sessions
+        .update_state(&context_id, SessionState::Completed)
+        .await?;
+    let uri = format!("/{context_id}/stream");
+    for last in [None, Some("0")] {
+        let text = stream_text(state.sessions_as(&owner), &uri, last).await?;
+        assert!(!text.contains(SECRET), "{text}");
+        assert!(!text.contains("sk-live"), "a fragment of the arguments is withheld");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "approvals-owner").await?.user_id;
+    let other = seed_admin_credential(&pool, "approvals-other").await?.user_id;
+    let state = mount(&pool)?;
+    let context_id = remote_session(&state, &owner).await?;
+    let call_id = hold_call(&state, &owner, &context_id, 900).await?;
+
+    let (status, pending) = send(state.approvals_as(&owner), empty_get("/")).await?;
+    assert_eq!(status, StatusCode::OK, "{pending}");
+    let approvals = pending["approvals"].as_array().expect("approvals");
+    let view = approvals
+        .iter()
+        .find(|a| a["call_id"] == call_id.as_str())
+        .expect("the held call is listed");
+    assert_eq!(view["context_id"], context_id.as_str());
+    assert!(!view.to_string().contains(SECRET), "only the redacted summary is shown");
+
+    let (status, others) = send(state.approvals_as(&other), empty_get("/")).await?;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!others.to_string().contains(call_id.as_str()));
+    let (status, _) = send(state.approvals_as(&other), empty_get(&format!("/{call_id}"))).await?;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = send(
+        state.approvals_as(&other),
+        json_post(&format!("/{call_id}/decision"), decision(json!({ "kind": "allow" }))),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::FORBIDDEN, "a non-owner cannot decide");
+
+    let (status, first) = send(
+        state.approvals_as(&owner),
+        json_post(&format!("/{call_id}/decision"), decision(json!({ "kind": "allow" }))),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    assert_eq!(first["recording"], "recorded");
+    assert_eq!(first["outcome"]["kind"], "allowed");
+    assert_eq!(first["decided_by"], owner.as_str());
+
+    let (status, second) = send(
+        state.approvals_as(&owner),
+        json_post(
+            &format!("/{call_id}/decision"),
+            decision(json!({ "kind": "deny", "feedback": "changed my mind" })),
+        ),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{second}");
+    assert_eq!(second["recording"], "already_decided");
+    assert_eq!(second["outcome"]["kind"], "allowed", "the first decision stands");
+
+    let log = state
+        .sessions
+        .client_events_after(&context_id, None, 100)
+        .await?;
+    let log = serde_json::to_string(&log)?;
+    assert_eq!(log.matches("approval_decided").count(), 1, "{log}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_denial_carries_its_feedback() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "approvals-deny").await?.user_id;
+    let state = mount(&pool)?;
+    let context_id = remote_session(&state, &owner).await?;
+    let call_id = hold_call(&state, &owner, &context_id, 900).await?;
+    let (status, denied) = send(
+        state.approvals_as(&owner),
+        json_post(
+            &format!("/{call_id}/decision"),
+            decision(json!({ "kind": "deny", "feedback": "use the staging host" })),
+        ),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{denied}");
+    assert_eq!(denied["recording"], "recorded");
+    assert_eq!(denied["outcome"]["kind"], "denied");
+    assert_eq!(denied["outcome"]["feedback"], "use the staging host");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_unanswered_approval_times_out_and_denies() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "approvals-timeout").await?.user_id;
+    let state = mount(&pool)?;
+    let context_id = remote_session(&state, &owner).await?;
+    let decided_late = hold_call(&state, &owner, &context_id, 1).await?;
+    let swept = hold_call(&state, &owner, &context_id, 1).await?;
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+
+    let (status, late) = send(
+        state.approvals_as(&owner),
+        json_post(&format!("/{decided_late}/decision"), decision(json!({ "kind": "allow" }))),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{late}");
+    assert_eq!(late["recording"], "expired");
+    assert_eq!(late["outcome"]["kind"], "timed_out");
+
+    assert!(state.approvals.expire_due(100).await? >= 1);
+    let (status, after) = send(
+        state.approvals_as(&owner),
+        json_post(&format!("/{swept}/decision"), decision(json!({ "kind": "allow" }))),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(after["recording"], "expired");
+    assert_eq!(after["outcome"]["kind"], "timed_out");
+
+    let log = serde_json::to_string(
+        &state
+            .sessions
+            .client_events_after(&context_id, None, 100)
+            .await?,
+    )?;
+    assert_eq!(log.matches("timed_out").count(), 2, "{log}");
+    let (_, pending) = send(state.approvals_as(&owner), empty_get("/")).await?;
+    assert_eq!(pending["approvals"], json!([]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn allow_for_session_grants_the_tool_in_that_session_only() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "approvals-grant").await?.user_id;
+    let state = mount(&pool)?;
+    let context_id = remote_session(&state, &owner).await?;
+    let elsewhere = remote_session(&state, &owner).await?;
+    let call_id = hold_call(&state, &owner, &context_id, 900).await?;
+    let (status, granted) = send(
+        state.approvals_as(&owner),
+        json_post(
+            &format!("/{call_id}/decision"),
+            decision(json!({ "kind": "allow_for_session" })),
+        ),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{granted}");
+    assert_eq!(granted["outcome"]["kind"], "allowed_for_session");
+    assert!(state.sessions.tool_granted(&context_id, "fetch_page").await?);
+    assert!(!state.sessions.tool_granted(&elsewhere, "fetch_page").await?);
+    Ok(())
+}
+
+#[tokio::test]
+async fn control_reaches_the_sessions_device_and_needs_a_runtime_otherwise() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "sessions-control").await?.user_id;
+    let state = mount(&pool)?;
+    let local = device_session(&state, &owner).await?;
+    let remote = remote_session(&state, &owner).await?;
+    let steer = json!({ "command": { "kind": "steer", "text": "use the staging host" } });
+    let (status, _) = send(
+        state.sessions_as(&owner),
+        json_post(&format!("/{local}/control"), steer.clone()),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let (status, _) = send(
+        state.sessions_as(&owner),
+        json_post(&format!("/{remote}/control"), steer),
+    )
+    .await?;
+    assert_eq!(
+        status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "no runtime on this node takes control of an instance session"
+    );
+    Ok(())
+}
