@@ -6,11 +6,11 @@ use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::api::CollectionResponse;
-use systemprompt_models::bridge::clients::{AndroidClient, DiscoveryClients};
+use systemprompt_models::bridge::clients::{AndroidClient, AttachmentLimits, DiscoveryClients};
 use systemprompt_models::bridge::instance::BridgeDiscovery;
 use systemprompt_models::bridge::session::PubkeyResponse;
 use systemprompt_models::devices::{AppIdentifier, DeviceClientInfo, DevicePlatform};
-use systemprompt_models::documents::client::DriveUpload;
+use systemprompt_models::documents::client::{DriveUpload, OpenUploadRequest};
 use systemprompt_models::notifications::{
     CollapseKey, NotificationPage, PushCategory, PushProvider, PushToken, PushTokenRegistration,
     PushTokenRevocation, RegisterPushTokenRequest,
@@ -41,12 +41,19 @@ async fn a_push_is_recorded_only_while_no_foreground_stream_is_open() {
     assert_eq!(pushed.collapse_key, key);
 
     let open = phone
-        .call(Method::GET, &route(ApiPaths::SESSION_STREAM_ROUTE, "context_id", &context))
+        .call(
+            Method::GET,
+            &route(ApiPaths::SESSION_STREAM_ROUTE, "context_id", &context),
+        )
         .send()
         .await
         .unwrap();
     assert_eq!(instance.open_streams(), 1);
-    assert!(instance.raise(notification(&user), PushCategory::Notification, key).is_none());
+    assert!(
+        instance
+            .raise(notification(&user), PushCategory::Notification, key)
+            .is_none()
+    );
     drop(open);
 
     assert_eq!(instance.pushes(), [pushed]);
@@ -60,7 +67,12 @@ async fn a_push_is_recorded_only_while_no_foreground_stream_is_open() {
         .unwrap();
     assert_eq!(feed.notifications.len(), 2);
     assert_eq!(feed.unread, 2);
-    assert!(instance.requests().iter().any(|record| record.route == Route::Notifications));
+    assert!(
+        instance
+            .requests()
+            .iter()
+            .any(|record| record.route == Route::Notifications)
+    );
 }
 
 fn registration(token: &str) -> RegisterPushTokenRequest {
@@ -91,7 +103,10 @@ async fn a_device_holds_one_live_push_token_and_revokes_it() {
     let second: PushTokenRegistration = register("token-b").await.unwrap().json().await.unwrap();
     assert_eq!(first.device_id, second.device_id);
     assert_eq!(instance.live_push_tokens(), 1);
-    assert_eq!(instance.push_token("fp-1").unwrap().token.expose(), "token-b");
+    assert_eq!(
+        instance.push_token("fp-1").unwrap().token.expose(),
+        "token-b"
+    );
 
     let unnamed = phone
         .call(Method::PUT, ApiPaths::NOTIFICATIONS_PUSH_TOKEN)
@@ -114,8 +129,17 @@ async fn a_device_holds_one_live_push_token_and_revokes_it() {
     assert_eq!(instance.live_push_tokens(), 0);
 }
 
+fn upload(mime: &str, size: u64) -> OpenUploadRequest {
+    OpenUploadRequest {
+        name: "photo.png".to_owned(),
+        mime: mime.to_owned(),
+        size,
+        sha256: "0".repeat(64),
+    }
+}
+
 #[tokio::test]
-async fn agents_are_listed_and_an_upload_over_the_limit_is_refused() {
+async fn agents_are_listed_and_an_upload_is_opened_within_the_reported_limits() {
     let card = AgentCard::builder(
         "scripted-agent".to_owned(),
         "An agent".to_owned(),
@@ -125,7 +149,10 @@ async fn agents_are_listed_and_an_upload_over_the_limit_is_refused() {
     .build();
     let instance = ScriptedInstance::builder()
         .agent(card)
-        .upload_limit(8)
+        .attachment_limits(AttachmentLimits {
+            max_bytes: 8,
+            allowed_types: vec!["image/*".to_owned()],
+        })
         .start()
         .await
         .unwrap();
@@ -140,24 +167,55 @@ async fn agents_are_listed_and_an_upload_over_the_limit_is_refused() {
         .unwrap();
     assert_eq!(agents.data[0].name, "scripted-agent");
 
-    let held: DriveUpload = phone
+    let opened = phone
         .call(Method::POST, ApiPaths::UPLOADS)
-        .body(b"photo".to_vec())
+        .json(&upload("image/png", 5))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(opened.status(), StatusCode::CREATED);
+    let held: DriveUpload = opened.json().await.unwrap();
+    assert_eq!(held.size, 5);
+    assert_eq!(held.missing_parts, [1]);
+    let too_large = phone
+        .call(Method::POST, ApiPaths::UPLOADS)
+        .json(&upload("image/png", 9))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(too_large.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    let wrong_type = phone
+        .call(Method::POST, ApiPaths::UPLOADS)
+        .json(&upload("application/zip", 5))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(wrong_type.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    assert_eq!(instance.uploads(), [held]);
+
+    let discovery: BridgeDiscovery = phone
+        .call(Method::GET, ApiPaths::WELLKNOWN_BRIDGE)
         .send()
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
-    assert_eq!(held.size, 5);
+    assert_eq!(discovery.clients.attachments.unwrap().max_bytes, 8);
+}
+
+#[tokio::test]
+async fn an_instance_with_no_attachment_limits_accepts_no_upload() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
+    let phone = Phone::sign_in(&instance).await;
     let refused = phone
         .call(Method::POST, ApiPaths::UPLOADS)
-        .body(b"far too large".to_vec())
+        .json(&upload("image/png", 1))
         .send()
         .await
         .unwrap();
-    assert_eq!(refused.status(), StatusCode::PAYLOAD_TOO_LARGE);
-    assert_eq!(instance.uploads(), [b"photo".to_vec()]);
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    assert!(instance.uploads().is_empty());
 }
 
 #[tokio::test]
@@ -168,6 +226,7 @@ async fn pairing_floors_key_change_and_credential_refusal_are_switchable() {
             AppIdentifier::try_new("io.example.app").unwrap(),
             Some(semver::Version::new(2, 0, 0)),
         )),
+        attachments: None,
     };
     let instance = ScriptedInstance::builder()
         .pairing_code("PAIR-1234")
@@ -195,7 +254,10 @@ async fn pairing_floors_key_change_and_credential_refusal_are_switchable() {
             .send()
     };
     assert!(exchange("PAIR-1234").await.unwrap().status().is_success());
-    assert_eq!(exchange("PAIR-1234").await.unwrap().status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        exchange("PAIR-1234").await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
 
     let key = || async {
         client
@@ -214,9 +276,17 @@ async fn pairing_floors_key_change_and_credential_refusal_are_switchable() {
 
     let phone = Phone::sign_in(&instance).await;
     instance.refuse_credentials(true);
-    let refused = phone.call(Method::GET, ApiPaths::SESSIONS).send().await.unwrap();
+    let refused = phone
+        .call(Method::GET, ApiPaths::SESSIONS)
+        .send()
+        .await
+        .unwrap();
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
     instance.refuse_credentials(false);
-    let accepted = phone.call(Method::GET, ApiPaths::SESSIONS).send().await.unwrap();
+    let accepted = phone
+        .call(Method::GET, ApiPaths::SESSIONS)
+        .send()
+        .await
+        .unwrap();
     assert!(accepted.status().is_success());
 }
