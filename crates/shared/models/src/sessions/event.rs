@@ -80,6 +80,7 @@ pub trait ArgumentRedaction {
 /// `TOOL_CALL_ARGS` delta or inside a `MESSAGES_SNAPSHOT`, are replaced by
 /// their redaction. The field is private, so the only way to hold one is
 /// [`ClientSessionEvent::project`] over a raw [`SessionEvent`].
+///
 #[derive(Debug, Clone, Serialize)]
 #[serde(transparent)]
 pub struct ClientEvent(AgUiEvent);
@@ -135,6 +136,13 @@ impl ClientSessionEvent {
 }
 
 /// The custom event names a session log carries, beside the AG-UI types.
+///
+/// Who writes them follows the session's provenance. For a session the
+/// instance runs, the instance appends every one, `approval_requested` and
+/// `approval_decided` included. For a device-reported session the instance
+/// appends nothing: on a decision it queues [`super::DeviceControl::Decided`]
+/// and the device publishes `approval_requested` and `approval_decided` in
+/// its own numbering ([`super::PublishBatch`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionEventName {

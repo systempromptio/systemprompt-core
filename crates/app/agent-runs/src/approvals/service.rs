@@ -399,8 +399,10 @@ impl ApprovalService {
             .await?
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
         // Why: the instance writes the event of a session it runs, so its
-        // presence marks a repeat; a device-reported log is the device's, so
-        // there the caller's single call per held call is the guard.
+        // presence marks a repeat. A device-reported log is the device's, in
+        // its own numbering: the instance appends nothing there (the append
+        // below is a no-op) and the caller's single call per held call is the
+        // guard.
         let first = locked.provenance != "instance" || !logged;
         if first {
             let requested = SessionCustomEvent::ApprovalRequested(ApprovalRequestedPayload {

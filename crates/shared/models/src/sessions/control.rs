@@ -68,6 +68,12 @@ impl RecordedDecision {
 /// What a device running a local session is sent. `Steer` and `Cancel` are
 /// the owner's [`ClientControl`] passed on; `Decided` is built by the server
 /// alone, after the approval store recorded the decision.
+///
+/// For a device-reported session this command is the whole of what the
+/// instance does with a decision: it writes no `approval_decided` event,
+/// because it appends to a session's log only for instance provenance. The
+/// device applies the outcome and publishes the `approval_requested` and
+/// `approval_decided` events itself, in its own numbering.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DeviceControl {
