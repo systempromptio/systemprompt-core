@@ -111,6 +111,7 @@ fn manifest(skills: Vec<SkillEntry>) -> SignedManifest {
         hooks: vec![],
         managed_mcp_servers: vec![],
         revocations: vec![],
+        members: None,
         enabled_hosts: vec![HostKind::Hermes, HostKind::OpenCode],
         host_model_protocols: BTreeMap::new(),
         host_extensions: Default::default(),

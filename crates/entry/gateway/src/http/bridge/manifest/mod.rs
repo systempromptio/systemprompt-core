@@ -93,6 +93,7 @@ pub async fn manifest(
         hooks: entries.hooks,
         managed_mcp_servers: entries.managed_mcp_servers,
         revocations,
+        members: None,
         enabled_hosts,
         host_model_protocols,
         host_extensions,

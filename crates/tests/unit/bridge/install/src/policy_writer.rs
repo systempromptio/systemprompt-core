@@ -92,6 +92,7 @@ pub(crate) fn manifest(servers: Vec<ManagedMcpServer>) -> SignedManifest {
         hooks: vec![],
         managed_mcp_servers: servers,
         revocations: vec![],
+        members: None,
         enabled_hosts: vec![],
         host_model_protocols: BTreeMap::default(),
         host_extensions: Default::default(),

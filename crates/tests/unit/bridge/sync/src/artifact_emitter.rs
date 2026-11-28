@@ -51,6 +51,7 @@ fn manifest(artifacts: Vec<ArtifactEntry>) -> SignedManifest {
         hooks: vec![],
         managed_mcp_servers: vec![],
         revocations: vec![],
+        members: None,
         enabled_hosts: vec![HostKind::ClaudeDesktop],
         host_model_protocols: Default::default(),
         host_extensions: Default::default(),

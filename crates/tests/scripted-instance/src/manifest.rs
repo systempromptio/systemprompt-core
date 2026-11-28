@@ -8,9 +8,8 @@
 //! gateway writes it. The fixture's host extensions are listed for the
 //! harness host in `host_extensions`, as core's gateway lists an instance's.
 //!
-//! The fixture also holds the phone member policy. The signed manifest has
-//! no field for it yet, so it is held on the fixture, readable by a test,
-//! and not signed into the payload; a phone reading the manifest sees none.
+//! The fixture's phone member policy is signed into the payload as
+//! `members`; without one the field is absent.
 //!
 //! A stale version is dated a day back. It is served after the first manifest
 //! of this process, and from the first one when the instance started on a key
@@ -195,6 +194,7 @@ pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureErro
         "enabled_hosts": [HostKind::Harness],
         "host_model_protocols": { HostKind::Harness.as_str(): protocols },
     }))?;
+    manifest.members.clone_from(&state.manifest.member_policy);
     if !state.manifest.extensions.is_empty() {
         manifest
             .host_extensions

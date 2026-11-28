@@ -172,7 +172,7 @@ impl ScriptedInstanceBuilder {
         self
     }
 
-    /// The phone member policy, held on the manifest fixture.
+    /// The phone member policy, signed into the manifest as `members`.
     pub fn member_policy(mut self, policy: PhoneMemberPolicy) -> Self {
         self.manifest = self.manifest.with_member_policy(policy);
         self
