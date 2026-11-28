@@ -14,14 +14,18 @@
 
 mod contract;
 mod error;
+pub mod host;
 mod policy;
+pub mod sandbox;
 
 pub use contract::{DirEntry, ExecutionEnvironment, FileKind, FileMetadata, ProcessSpec};
 pub use error::{EnvironmentError, SandboxDenial};
+pub use host::HostEnvironment;
 pub use policy::{
     EnvironmentPolicy, Exceeds, InstanceSandboxCeiling, NetworkPolicy, ProcessLimits, ReadScope,
     SandboxPolicy, SandboxPreset,
 };
+pub use sandbox::{ConfinedProcess, SandboxEnvironment};
 pub use systemprompt_models::sessions::{
     AbsolutePath, ExecutionMode, ModeAvailability, ModeUnavailable, NetworkDestination,
     NotAbsolute, PathAccess, PolicyWidening,
