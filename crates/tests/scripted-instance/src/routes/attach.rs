@@ -132,7 +132,11 @@ pub(crate) async fn put_part(
         return unknown_upload();
     };
     if upload.status != OPEN {
-        return refuse_as(StatusCode::CONFLICT, Some(NOT_OPEN), "the upload is not open");
+        return refuse_as(
+            StatusCode::CONFLICT,
+            Some(NOT_OPEN),
+            "the upload is not open",
+        );
     }
     let Some(range) = upload.part_range(part) else {
         return refuse_as(
@@ -184,7 +188,11 @@ pub(crate) async fn complete(
         return unknown_upload();
     };
     if upload.status != OPEN {
-        return refuse_as(StatusCode::CONFLICT, Some(NOT_OPEN), "the upload is not open");
+        return refuse_as(
+            StatusCode::CONFLICT,
+            Some(NOT_OPEN),
+            "the upload is not open",
+        );
     }
     if !upload.missing_parts.is_empty() {
         return refuse_as(

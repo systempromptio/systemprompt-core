@@ -269,10 +269,7 @@ impl Conversation {
                     WorkspaceSource::None
                 } else {
                     WorkspaceSource::UploadedBundle {
-                        upload_ids: upload_ids
-                            .iter()
-                            .map(|id| id.as_str().to_owned())
-                            .collect(),
+                        upload_ids: upload_ids.iter().map(|id| id.as_str().to_owned()).collect(),
                     }
                 };
                 context
@@ -323,17 +320,22 @@ impl Conversation {
 
     fn follow(&self, context_id: ContextId) {
         let cell = self.inner.cell.clone();
-        let follower = follow(self.inner.context.clone(), context_id, None, move |update| {
-            cell.update(|state| {
-                state.stream = StreamPhase::after(&update);
-                if let crate::client::core::FollowUpdate::Event(event) = &update {
-                    absorb(state, event);
-                }
-                if state.phase == Phase::Loading && state.stream != StreamPhase::Connecting {
-                    state.phase = Phase::loaded(!state.events.is_empty());
-                }
-            });
-        });
+        let follower = follow(
+            self.inner.context.clone(),
+            context_id,
+            None,
+            move |update| {
+                cell.update(|state| {
+                    state.stream = StreamPhase::after(&update);
+                    if let crate::client::core::FollowUpdate::Event(event) = &update {
+                        absorb(state, event);
+                    }
+                    if state.phase == Phase::Loading && state.stream != StreamPhase::Connecting {
+                        state.phase = Phase::loaded(!state.events.is_empty());
+                    }
+                });
+            },
+        );
         *self.inner.follower.lock() = Some(follower);
     }
 }
@@ -397,5 +399,9 @@ fn message<'a>(state: &'a mut ConversationState, id: &MessageId) -> Option<&'a m
 }
 
 fn tool<'a>(state: &'a mut ConversationState, id: &AiToolCallId) -> Option<&'a mut ToolActivity> {
-    state.tools.iter_mut().rev().find(|tool| tool.tool_call_id == *id)
+    state
+        .tools
+        .iter_mut()
+        .rev()
+        .find(|tool| tool.tool_call_id == *id)
 }

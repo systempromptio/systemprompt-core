@@ -1,4 +1,5 @@
-//! The `session_events` table: the ordered log of one session, keyed `(context_id, seq)`.
+//! The `session_events` table: the ordered log of one session, keyed
+//! `(context_id, seq)`.
 //!
 //! An append names its positions and is idempotent on the key: an event
 //! already recorded at its `seq` is skipped, and only the events this call

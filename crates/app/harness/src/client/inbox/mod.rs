@@ -218,7 +218,8 @@ impl Inbox {
     }
 
     async fn register(&self, request: &RegisterPushTokenRequest) {
-        self.cell.update(|state| state.push = PushRegistration::Registering);
+        self.cell
+            .update(|state| state.push = PushRegistration::Registering);
         let push = match self.context.phone().register_push_token(request).await {
             Ok(registration) => PushRegistration::Registered(registration),
             Err(error) => PushRegistration::Failed(self.context.fault(&error)),
@@ -245,9 +246,13 @@ fn destination_of(notification: &Notification) -> Destination {
         .find_map(|subject| {
             let kind = subject.kind.as_str();
             if APPROVAL_SUBJECTS.contains(&kind) {
-                CallId::try_new(subject.id.clone()).ok().map(Destination::Approval)
+                CallId::try_new(subject.id.clone())
+                    .ok()
+                    .map(Destination::Approval)
             } else if RUN_SUBJECTS.contains(&kind) {
-                ContextId::try_new(subject.id.clone()).ok().map(Destination::Run)
+                ContextId::try_new(subject.id.clone())
+                    .ok()
+                    .map(Destination::Run)
             } else {
                 None
             }

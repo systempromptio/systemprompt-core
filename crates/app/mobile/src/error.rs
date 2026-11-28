@@ -57,7 +57,10 @@ pub enum MobileError {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum Limit {
     AttachmentsDisabled,
-    Attachment { mime: String, size: u64 },
+    Attachment {
+        mime: String,
+        size: u64,
+    },
     Instance {
         status: u16,
         error_key: Option<String>,

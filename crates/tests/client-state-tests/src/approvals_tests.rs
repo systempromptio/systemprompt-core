@@ -33,9 +33,15 @@ async fn scenario_11_an_approval_is_listed_and_allowed_once() {
 
     recorder.assert_passes(&[
         ("loading", &|s: &ApprovalsState| s.phase == Phase::Loading),
-        ("pending", &|s| s.phase == Phase::Content && s.pending == vec![view.clone()]),
-        ("waiting", &|s| s.phase == Phase::Waiting && s.deciding == vec![view.call_id.clone()]),
-        ("recorded", &|s| s.decided.len() == 1 && s.pending.is_empty()),
+        ("pending", &|s| {
+            s.phase == Phase::Content && s.pending == vec![view.clone()]
+        }),
+        ("waiting", &|s| {
+            s.phase == Phase::Waiting && s.deciding == vec![view.call_id.clone()]
+        }),
+        ("recorded", &|s| {
+            s.decided.len() == 1 && s.pending.is_empty()
+        }),
     ]);
     let state = approvals.state();
     assert_eq!(state.decided[0].recording, Recording::Recorded);
@@ -98,7 +104,9 @@ async fn scenario_13_a_decision_made_elsewhere_shows_the_recorded_outcome() {
     let phone = signed_in(&instance).await;
     let approvals = Approvals::new(&phone.context).unwrap();
 
-    approvals.act(ApprovalsAction::Open(view.call_id.clone())).await;
+    approvals
+        .act(ApprovalsAction::Open(view.call_id.clone()))
+        .await;
     approvals
         .act(ApprovalsAction::Decide {
             call_id: view.call_id.clone(),
@@ -110,7 +118,11 @@ async fn scenario_13_a_decision_made_elsewhere_shows_the_recorded_outcome() {
     let state = approvals.state();
     assert_eq!(state.decided.len(), 1);
     assert_eq!(state.decided[0].recording, Recording::DecidedElsewhere);
-    assert_eq!(state.decided[0].outcome, ApprovalOutcome::Allowed, "the recorded outcome, not the phone's");
+    assert_eq!(
+        state.decided[0].outcome,
+        ApprovalOutcome::Allowed,
+        "the recorded outcome, not the phone's"
+    );
     assert_eq!(state.decided[0].decided_at, decided_at);
     assert!(state.pending.is_empty());
 }
@@ -147,7 +159,12 @@ async fn scenario_14_an_approval_that_times_out_shows_as_timed_out() {
             .find(|done| &done.call_id == call_id)
             .map(|done| (done.recording, done.outcome.clone()))
     };
-    assert!(listed.pending.iter().any(|view| view.call_id == expiring.call_id));
+    assert!(
+        listed
+            .pending
+            .iter()
+            .any(|view| view.call_id == expiring.call_id)
+    );
     assert_eq!(
         outcome_of(&expiring.call_id),
         Some((Recording::TimedOut, ApprovalOutcome::TimedOut))

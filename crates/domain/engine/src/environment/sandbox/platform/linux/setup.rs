@@ -303,9 +303,7 @@ pub(super) fn receive_fds(socket: &OwnedFd, expected: usize) -> io::Result<Vec<O
         message.msg_iov = &raw mut iov;
         message.msg_iovlen = 1;
         message.msg_control = control.as_mut_ptr().cast();
-        message.msg_controllen = size_of_val(&control)
-            .try_into()
-            .map_err(io::Error::other)?;
+        message.msg_controllen = size_of_val(&control).try_into().map_err(io::Error::other)?;
         let flags = libc::MSG_DONTWAIT | libc::MSG_CMSG_CLOEXEC;
         if libc::recvmsg(socket.as_raw_fd(), &raw mut message, flags) < 0 {
             return Err(io::Error::last_os_error());

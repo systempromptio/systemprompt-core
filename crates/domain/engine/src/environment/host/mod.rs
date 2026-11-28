@@ -8,11 +8,10 @@
 mod platform;
 
 use std::ffi::OsStr;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
-use std::{fmt, ops};
+use std::{fmt, io, ops};
 
 use async_trait::async_trait;
 use systemprompt_models::sessions::{ExecutionMode, NetworkDestination, PathAccess};

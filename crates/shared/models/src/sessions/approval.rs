@@ -89,8 +89,8 @@ impl ApprovalOutcome {
 /// Whether the caller's decision is the one recorded.
 ///
 /// The approval store records a decision with one
-/// `UPDATE approval_requests SET status = .., approver_id = .., decided_at = NOW()
-/// WHERE call_id = $1 AND status = 'pending' AND expires_at > NOW()`. The
+/// `UPDATE approval_requests SET status = .., approver_id = .., decided_at =
+/// NOW() WHERE call_id = $1 AND status = 'pending' AND expires_at > NOW()`. The
 /// database, not the handler, decides which decision wins: the first update
 /// matches the row and is `Recorded`; every later one matches nothing and
 /// reads back the row as `AlreadyDecided` or `Expired`.

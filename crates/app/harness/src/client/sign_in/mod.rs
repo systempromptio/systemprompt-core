@@ -22,7 +22,9 @@ use systemprompt_client::{StreamPolicy, SystempromptClient};
 use systemprompt_device::client::{ClientError, HttpClient, Incompatibility, SpClient};
 use systemprompt_device::protocol::{OneTimeCode, Pat};
 use systemprompt_identifiers::SessionToken;
-use systemprompt_models::bridge::clients::{AttachmentLimits, ClientVersionFloors, DiscoveryClients};
+use systemprompt_models::bridge::clients::{
+    AttachmentLimits, ClientVersionFloors, DiscoveryClients,
+};
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, WindowStatus};
 use systemprompt_models::devices::DevicePlatform;
 use tokio::sync::Mutex;
@@ -336,9 +338,7 @@ impl SignIn {
             .open(&discovered.facts.address)
             .map_err(SignInFault::Vault)?
             .ok_or(SignInFault::NothingKept)?;
-        self.establish(discovered, None, &pat)
-            .await
-            .map(Some)
+        self.establish(discovered, None, &pat).await.map(Some)
     }
 
     async fn choose(
@@ -462,9 +462,7 @@ impl SignIn {
             .vault
             .keep(&discovered.facts.address, &pat)
             .map_err(SignInFault::Vault)?;
-        self.establish(discovered, Some(path), &pat)
-            .await
-            .map(Some)
+        self.establish(discovered, Some(path), &pat).await.map(Some)
     }
 
     async fn establish(
@@ -542,7 +540,8 @@ async fn discover(base: &Url) -> Result<Discovered, SignInFault> {
         return Err(SignInFault::NotAnInstance);
     }
     let http = HttpClient::new(USER_AGENT).map_err(|_no_client| SignInFault::Unreachable)?;
-    let instance = SpClient::new(&address, http).map_err(|_refused| SignInFault::UnusableAddress)?;
+    let instance =
+        SpClient::new(&address, http).map_err(|_refused| SignInFault::UnusableAddress)?;
     let floors = document.clients.version_floors();
     Ok(Discovered {
         facts: InstanceFacts {

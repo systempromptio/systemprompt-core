@@ -270,13 +270,8 @@ impl ApprovalService {
             return Ok(None);
         };
         if response.outcome == ApprovalOutcome::AllowedForSession {
-            SessionRepository::insert_grant(
-                conn,
-                context_id,
-                request.tool_name.as_str(),
-                decider,
-            )
-            .await?;
+            SessionRepository::insert_grant(conn, context_id, request.tool_name.as_str(), decider)
+                .await?;
         }
         let decided = SessionCustomEvent::ApprovalDecided(ApprovalDecidedPayload {
             call_id: response.call_id.clone(),

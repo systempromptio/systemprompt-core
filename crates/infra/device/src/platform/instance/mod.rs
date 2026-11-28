@@ -5,9 +5,9 @@
 //! data root is made owner-only first, so the lock and the endpoint beside it
 //! are reachable by the owner alone. The first launch becomes the primary and
 //! listens on the system's local endpoint: a named pipe on Windows, a Unix
-//! socket in the data root on macOS, Linux and Android. A later launch finds the lock
-//! held, sends its arguments over that endpoint and exits. The exchange is one
-//! length-prefixed JSON document answered by one byte.
+//! socket in the data root on macOS, Linux and Android. A later launch finds
+//! the lock held, sends its arguments over that endpoint and exits. The
+//! exchange is one length-prefixed JSON document answered by one byte.
 //!
 //! [`acquire`] and both ends of the exchange run inside a Tokio runtime. A
 //! target system without an endpoint does not compile.

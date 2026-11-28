@@ -8,8 +8,8 @@ use axum::http::StatusCode;
 use systemprompt_gateway_entry::http::bridge::release::{
     ReleaseError, ReleaseFeed, asset_content_type,
 };
-use systemprompt_models::bridge::clients::ANDROID_PACKAGE_CONTENT_TYPE;
 use systemprompt_manifest::services::BridgeReleasesSpec;
+use systemprompt_models::bridge::clients::ANDROID_PACKAGE_CONTENT_TYPE;
 use systemprompt_test_fixtures::ensure_test_secrets_bootstrap;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};

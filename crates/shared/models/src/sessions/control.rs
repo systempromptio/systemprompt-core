@@ -71,9 +71,7 @@ impl RecordedDecision {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DeviceControl {
-    Steer {
-        text: String,
-    },
+    Steer { text: String },
     Cancel,
     Decided(RecordedDecision),
 }

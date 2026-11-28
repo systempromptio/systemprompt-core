@@ -105,7 +105,9 @@ impl Home {
                     .filter(|run| {
                         !matches!(
                             run.state,
-                            SessionState::Completed | SessionState::Failed | SessionState::Cancelled
+                            SessionState::Completed
+                                | SessionState::Failed
+                                | SessionState::Cancelled
                         )
                     })
                     .cloned()
@@ -221,7 +223,10 @@ fn settle(state: &mut HomeState) {
         ),
         #[cfg(feature = "client-approvals")]
         (
-            state.pending_approvals.as_ref().map(|pending| !pending.is_empty()),
+            state
+                .pending_approvals
+                .as_ref()
+                .map(|pending| !pending.is_empty()),
             PhoneFeature::Approvals,
         ),
         #[cfg(feature = "client-chat")]

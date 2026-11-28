@@ -36,9 +36,7 @@ pub struct RepositoryCheckout {
 pub enum WorkspaceSource {
     None,
     RepositoryCheckout(RepositoryCheckout),
-    UploadedBundle {
-        upload_ids: Vec<String>,
-    },
+    UploadedBundle { upload_ids: Vec<String> },
 }
 
 /// `POST` [`crate::ApiPaths::SESSIONS_REMOTE`]: start a `Remote` session as

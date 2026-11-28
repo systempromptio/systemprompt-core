@@ -30,9 +30,13 @@ async fn scenario_15_a_changed_push_token_replaces_the_one_live_token() {
     let phone = signed_in(&instance).await;
     let inbox = Inbox::new(&phone.context.clone()).unwrap();
 
-    inbox.act(InboxAction::RegisterPushToken(registration("token-a"))).await;
+    inbox
+        .act(InboxAction::RegisterPushToken(registration("token-a")))
+        .await;
     let first = inbox.state().push;
-    inbox.act(InboxAction::RegisterPushToken(registration("token-b"))).await;
+    inbox
+        .act(InboxAction::RegisterPushToken(registration("token-b")))
+        .await;
     let second = inbox.state().push;
 
     let (PushRegistration::Registered(a), PushRegistration::Registered(b)) = (first, second) else {
@@ -72,7 +76,9 @@ async fn scenario_18_a_notification_id_resolves_to_its_destination() {
         inbox.act(InboxAction::Resolve(id.clone())).await;
         resolved.push(inbox.state().resolved.unwrap().destination);
     }
-    inbox.act(InboxAction::Resolve(NotificationId::generate())).await;
+    inbox
+        .act(InboxAction::Resolve(NotificationId::generate()))
+        .await;
 
     assert_eq!(
         resolved,
@@ -83,8 +89,13 @@ async fn scenario_18_a_notification_id_resolves_to_its_destination() {
             Destination::Feed,
         ]
     );
-    assert_eq!(inbox.state().resolved.unwrap().destination, Destination::Unknown);
+    assert_eq!(
+        inbox.state().resolved.unwrap().destination,
+        Destination::Unknown
+    );
     assert_eq!(inbox.state().unread, 4);
-    inbox.act(InboxAction::MarkRead(vec![plain.id.clone()])).await;
+    inbox
+        .act(InboxAction::MarkRead(vec![plain.id.clone()]))
+        .await;
     assert_eq!(inbox.state().unread, 3);
 }

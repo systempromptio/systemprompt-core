@@ -42,9 +42,7 @@ impl IntoApiError for SessionsHttpError {
                 | SessionsError::MalformedCursor(_)
                 | SessionsError::FilterValue { .. }
                 | SessionsError::FilterLimit { .. }
-                | SessionsError::UnknownFilter { .. } => {
-                    ApiError::bad_request(error.to_string())
-                },
+                | SessionsError::UnknownFilter { .. } => ApiError::bad_request(error.to_string()),
                 SessionsError::SeqConflict { .. } | SessionsError::DeviceReported(_) => {
                     ApiError::conflict(error.to_string())
                 },

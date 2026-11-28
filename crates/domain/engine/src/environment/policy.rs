@@ -1,13 +1,13 @@
 //! One sandbox policy, enforced by whichever backend the platform has.
 //!
 //! Widening is a pure function: it returns a new policy and leaves the old one
-//! unchanged. A grant the policy already covers returns it unchanged; a grant the
-//! ceiling does not cover is refused whatever a person approved. A write grant
-//! lies under a `max_writable` root; a read grant lies inside the read ceiling or
-//! under a `max_writable` root. A path with a `..` component is never under
-//! anything, since it could leave a root while sharing its prefix. The instance
-//! is on every preset's network allowlist, and the preset pass-through variables
-//! carry no credential.
+//! unchanged. A grant the policy already covers returns it unchanged; a grant
+//! the ceiling does not cover is refused whatever a person approved. A write
+//! grant lies under a `max_writable` root; a read grant lies inside the read
+//! ceiling or under a `max_writable` root. A path with a `..` component is
+//! never under anything, since it could leave a root while sharing its prefix.
+//! The instance is on every preset's network allowlist, and the preset
+//! pass-through variables carry no credential.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

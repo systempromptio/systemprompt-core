@@ -24,8 +24,8 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
-use systemprompt_identifiers::{DeviceId, NotificationId};
 use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
+use systemprompt_identifiers::{DeviceId, NotificationId};
 use systemprompt_models::notifications::feed::SeenAnswer;
 use systemprompt_models::notifications::{
     MarkRead, MarkReadOutcome, MarkSeen, NO_TARGET_ERROR_KEY, Notification, NotificationPage,

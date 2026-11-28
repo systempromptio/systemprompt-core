@@ -271,7 +271,8 @@ fn an_absent_member_policy_leaves_the_signed_bytes_unchanged() {
         .as_object_mut()
         .expect("the manifest is an object")
         .remove("members");
-    let earlier_payload = manifest_signing::canonicalize(&before_the_field).expect("canonicalize value");
+    let earlier_payload =
+        manifest_signing::canonicalize(&before_the_field).expect("canonicalize value");
     assert_eq!(
         earlier_payload, envelope.payload,
         "the canonical form without a policy is the form signed before the field existed"

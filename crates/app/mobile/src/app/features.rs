@@ -7,8 +7,9 @@ use systemprompt_harness::client::core::compiled_features as client_slices;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 
 /// One opt-in feature slice. Each is a Cargo feature of this crate of the
-/// same name, which compiles in the harness client slice of that name; the variant exists whether or not its slice is compiled in, so
-/// the exported shape does not change between builds.
+/// same name, which compiles in the harness client slice of that name; the
+/// variant exists whether or not its slice is compiled in, so the exported
+/// shape does not change between builds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum Feature {
     Chat,

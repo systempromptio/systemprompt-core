@@ -38,9 +38,10 @@ pub(super) fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery,
             },
             "cursor" => query.cursor = Some(raw.clone()),
             "limit" => {
-                query.limit = Some(raw.parse().map_err(|_| {
-                    SessionsError::FilterLimit { raw: raw.clone() }
-                })?);
+                query.limit = Some(
+                    raw.parse()
+                        .map_err(|_| SessionsError::FilterLimit { raw: raw.clone() })?,
+                );
             },
             other => {
                 return Err(SessionsError::UnknownFilter {

@@ -38,9 +38,11 @@ pub(crate) async fn list(
     };
     let limit = usize::try_from(query.limit.unwrap_or(DEFAULT_PAGE).max(1)).unwrap_or(usize::MAX);
     let mut all: Vec<ScheduleSummary> = lock(&state.mobile).schedules.values().cloned().collect();
-    all.sort_by(|a, b| a.created_at
+    all.sort_by(|a, b| {
+        a.created_at
             .cmp(&b.created_at)
-            .then_with(|| a.id.as_str().cmp(b.id.as_str())));
+            .then_with(|| a.id.as_str().cmp(b.id.as_str()))
+    });
     let total = all.len();
     let schedules: Vec<ScheduleSummary> = all.into_iter().skip(offset).take(limit).collect();
     let next = offset.saturating_add(schedules.len());

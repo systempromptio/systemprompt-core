@@ -77,7 +77,8 @@ impl DocumentList {
                     if state.query != query {
                         return;
                     }
-                    state.phase = Phase::loaded(!listing.documents.is_empty() || !listing.folders.is_empty());
+                    state.phase =
+                        Phase::loaded(!listing.documents.is_empty() || !listing.folders.is_empty());
                     state.folders = listing.folders;
                     state.documents = listing.documents;
                     state.next_cursor = listing.next_cursor;
@@ -186,7 +187,12 @@ impl Document {
             return;
         }
         let id = self.state().id;
-        match self.context.phone().add_document_comment(&id, request).await {
+        match self
+            .context
+            .phone()
+            .add_document_comment(&id, request)
+            .await
+        {
             Ok(comment) => self.cell.update(|state| {
                 state.commenting = false;
                 if !state.comments.iter().any(|held| held.id == comment.id) {

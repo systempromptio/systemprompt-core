@@ -31,7 +31,10 @@ pub fn compiled_features() -> Vec<PhoneFeature> {
         (cfg!(feature = "client-approvals"), PhoneFeature::Approvals),
         (cfg!(feature = "client-inbox"), PhoneFeature::Inbox),
         (cfg!(feature = "client-documents"), PhoneFeature::Documents),
-        (cfg!(feature = "client-preferences"), PhoneFeature::Preferences),
+        (
+            cfg!(feature = "client-preferences"),
+            PhoneFeature::Preferences,
+        ),
         (chat, PhoneFeature::Attachments),
         (chat, PhoneFeature::Dictation),
     ]
@@ -82,7 +85,10 @@ pub fn admit(
             admission.disabled.insert(feature);
         }
     }
-    admission.missing_required = policy.required().filter(|feature| !built(*feature)).collect();
+    admission.missing_required = policy
+        .required()
+        .filter(|feature| !built(*feature))
+        .collect();
     admission
 }
 

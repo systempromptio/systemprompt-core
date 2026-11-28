@@ -113,7 +113,10 @@ impl Approvals {
                         .into_iter()
                         .filter(|view| {
                             !state.deciding.contains(&view.call_id)
-                                && !state.decided.iter().any(|done| done.call_id == view.call_id)
+                                && !state
+                                    .decided
+                                    .iter()
+                                    .any(|done| done.call_id == view.call_id)
                         })
                         .collect();
                     state.refreshed_at = Some(now);
@@ -133,8 +136,14 @@ impl Approvals {
     async fn open(&self, call_id: &CallId) {
         match self.context.phone().read_approval(call_id).await {
             Ok(view) => self.cell.update(|state| {
-                let known = state.pending.iter().any(|held| held.call_id == view.call_id)
-                    || state.decided.iter().any(|done| done.call_id == view.call_id);
+                let known = state
+                    .pending
+                    .iter()
+                    .any(|held| held.call_id == view.call_id)
+                    || state
+                        .decided
+                        .iter()
+                        .any(|done| done.call_id == view.call_id);
                 if !known {
                     state.pending.push(view);
                 }
@@ -201,7 +210,9 @@ impl Approvals {
         self.cell.update(|state| {
             let (expired, live): (Vec<_>, Vec<_>) = std::mem::take(&mut state.pending)
                 .into_iter()
-                .partition(|view| view.expires_at <= now && !state.deciding.contains(&view.call_id));
+                .partition(|view| {
+                    view.expires_at <= now && !state.deciding.contains(&view.call_id)
+                });
             state.pending = live;
             state
                 .decided

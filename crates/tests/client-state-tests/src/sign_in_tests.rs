@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use systemprompt_device::client::ManifestKey;
-use systemprompt_harness::client::core::Fault;
+use systemprompt_harness::client::core::{Fault, Phase};
 use systemprompt_harness::client::session::{
     KeyTrust, SessionAction, SessionState, SignOutReason, SyncState, SyncStop,
 };
@@ -13,7 +13,6 @@ use systemprompt_harness::client::sign_in::{
     LockedTo, PasskeyAuthority, PasskeyFailure, PasskeyRequest, PasskeyResponse, SignIn,
     SignInAction, SignInFault, SignInPath, SignInState, SignInStep, Unmanaged,
 };
-use systemprompt_harness::client::core::Phase;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::clients::{AndroidClient, DiscoveryClients};
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
@@ -49,7 +48,9 @@ async fn scenario_01_discover_and_sign_in_with_the_browser_flow() {
     sign_in
         .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
         .await;
-    sign_in.act(SignInAction::ChoosePath(SignInPath::Browser)).await;
+    sign_in
+        .act(SignInAction::ChoosePath(SignInPath::Browser))
+        .await;
     let SignInStep::Browser { url } = sign_in.state().step else {
         panic!("expected the browser step");
     };
@@ -131,7 +132,9 @@ async fn scenario_02_sign_in_with_a_passkey() {
         .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
         .await;
     let offered = sign_in.state().step;
-    sign_in.act(SignInAction::ChoosePath(SignInPath::Passkey)).await;
+    sign_in
+        .act(SignInAction::ChoosePath(SignInPath::Passkey))
+        .await;
     let SignInStep::Passkey { request } = sign_in.state().step else {
         panic!("expected the passkey step");
     };
@@ -145,7 +148,9 @@ async fn scenario_02_sign_in_with_a_passkey() {
         }))
         .await;
 
-    assert!(matches!(offered, SignInStep::Options { paths } if paths.contains(&SignInPath::Passkey)));
+    assert!(
+        matches!(offered, SignInStep::Options { paths } if paths.contains(&SignInPath::Passkey))
+    );
     assert_eq!(request.relying_party, "127.0.0.1");
     assert!(session.is_some());
     assert_eq!(sign_in.state().step, SignInStep::SignedIn);
@@ -180,7 +185,10 @@ async fn scenario_03_pair_by_code() {
         exchanges[0].body.json().unwrap()["code"].as_str(),
         Some("PAIR-1234")
     );
-    assert!(requests_on(&instance, Route::DeviceLink).is_empty(), "no password page was opened");
+    assert!(
+        requests_on(&instance, Route::DeviceLink).is_empty(),
+        "no password page was opened"
+    );
 }
 
 #[tokio::test]
@@ -190,7 +198,9 @@ async fn scenario_04_first_manifest_key_trust_prompt_and_accept() {
     sign_in
         .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
         .await;
-    sign_in.act(SignInAction::ChoosePath(SignInPath::Browser)).await;
+    sign_in
+        .act(SignInAction::ChoosePath(SignInPath::Browser))
+        .await;
     let SignInStep::Browser { url } = sign_in.state().step else {
         panic!("expected the browser step");
     };
@@ -205,12 +215,19 @@ async fn scenario_04_first_manifest_key_trust_prompt_and_accept() {
     session.act(SessionAction::AcceptKey).await;
 
     assert!(matches!(prompted.trust, KeyTrust::Prompt { .. }));
-    assert_eq!(prompted.sync, SyncState::Stopped(SyncStop::AwaitingKeyTrust));
+    assert_eq!(
+        prompted.sync,
+        SyncState::Stopped(SyncStop::AwaitingKeyTrust)
+    );
     assert!(prompted.features.is_none(), "nothing applied before trust");
     assert_eq!(manifests_before, 0);
     recorder.assert_passes(&[
-        ("trusted", &|s: &SessionState| matches!(s.trust, KeyTrust::Trusted { .. })),
-        ("synced", &|s| matches!(s.sync, SyncState::Synced { .. }) && s.features.is_some()),
+        ("trusted", &|s: &SessionState| {
+            matches!(s.trust, KeyTrust::Trusted { .. })
+        }),
+        ("synced", &|s| {
+            matches!(s.sync, SyncState::Synced { .. }) && s.features.is_some()
+        }),
     ]);
     assert!(session.context().is_some());
     assert_eq!(requests_on(&instance, Route::Manifest).len(), 1);
@@ -236,11 +253,23 @@ async fn scenario_05_a_manifest_signed_by_a_changed_key_stops_sync() {
     assert_ne!(pinned, offered);
     assert_eq!(changed.sync, SyncState::Stopped(SyncStop::KeyChanged));
     assert_eq!(changed.features, applied, "nothing new applied");
-    assert_eq!(still.sync, SyncState::Stopped(SyncStop::KeyChanged), "sync does not run on an untrusted key");
-    assert_eq!(trusted.trust, KeyTrust::Trusted { pinned: offered.clone() });
+    assert_eq!(
+        still.sync,
+        SyncState::Stopped(SyncStop::KeyChanged),
+        "sync does not run on an untrusted key"
+    );
+    assert_eq!(
+        trusted.trust,
+        KeyTrust::Trusted {
+            pinned: offered.clone()
+        }
+    );
     assert!(matches!(trusted.sync, SyncState::Synced { .. }));
     let pinned_now: Option<ManifestKey> = phone.fakes.platform.pins.pinned(instance.base_url());
-    assert_eq!(pinned_now.map(|key| key.fingerprint().clone()), Some(offered));
+    assert_eq!(
+        pinned_now.map(|key| key.fingerprint().clone()),
+        Some(offered)
+    );
 }
 
 #[tokio::test]
@@ -261,17 +290,28 @@ async fn scenario_21_an_app_below_the_minimum_version_is_blocked_and_offered_an_
     sign_in
         .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
         .await;
-    sign_in.act(SignInAction::ChoosePath(SignInPath::Browser)).await;
+    sign_in
+        .act(SignInAction::ChoosePath(SignInPath::Browser))
+        .await;
     let state = sign_in.state();
 
-    let SignInStep::BelowMinimumVersion { floor, running, update } = state.step else {
+    let SignInStep::BelowMinimumVersion {
+        floor,
+        running,
+        update,
+    } = state.step
+    else {
         panic!("expected the version block: {state:?}");
     };
     assert_eq!((floor, running), (version(2), version(1)));
     let update = update.expect("an update is offered");
     assert_eq!(update.app_id, "io.example.app");
     assert!(update.location.starts_with(instance.base_url()));
-    assert_eq!(state.phase, Phase::Error(SignInFault::OutOfStep), "no sign-in path opens");
+    assert_eq!(
+        state.phase,
+        Phase::Error(SignInFault::OutOfStep),
+        "no sign-in path opens"
+    );
     assert!(requests_on(&instance, Route::CodeExchange).is_empty());
 }
 
@@ -330,7 +370,9 @@ async fn scenario_24_a_managed_lock_admits_no_other_instance() {
     let locked = sign_in.state().locked_instance;
 
     sign_in
-        .act(SignInAction::EnterAddress("https://other.example".to_owned()))
+        .act(SignInAction::EnterAddress(
+            "https://other.example".to_owned(),
+        ))
         .await;
     let refused = sign_in.state();
     sign_in
@@ -346,7 +388,11 @@ async fn scenario_24_a_managed_lock_admits_no_other_instance() {
         })
     );
     assert!(matches!(sign_in.state().step, SignInStep::Options { .. }));
-    assert_eq!(discoveries(&instance), 1, "only the locked instance was asked");
+    assert_eq!(
+        discoveries(&instance),
+        1,
+        "only the locked instance was asked"
+    );
 }
 
 #[tokio::test]
@@ -360,6 +406,9 @@ async fn a_kept_credential_restores_the_session() {
         .await
         .expect("restored");
 
-    assert!(matches!(session.state().trust, KeyTrust::Trusted { .. }), "the pinned key is reused");
+    assert!(
+        matches!(session.state().trust, KeyTrust::Trusted { .. }),
+        "the pinned key is reused"
+    );
     assert!(matches!(session.state().sync, SyncState::Synced { .. }));
 }

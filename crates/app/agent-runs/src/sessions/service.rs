@@ -22,8 +22,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Duration, Utc};
-use serde::de::DeserializeOwned;
-use serde::de::IntoDeserializer;
+use serde::de::{DeserializeOwned, IntoDeserializer};
 use sqlx::PgConnection;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
 use systemprompt_models::agui::{
@@ -174,9 +173,7 @@ pub(crate) fn summary_of(row: &SessionRow) -> SessionsResult<SessionSummary> {
 }
 
 fn position(cursor: SessionCursor) -> SessionsResult<i64> {
-    i64::try_from(cursor.0).map_err(|_| SessionsError::CursorOutOfRange {
-        position: cursor.0,
-    })
+    i64::try_from(cursor.0).map_err(|_| SessionsError::CursorOutOfRange { position: cursor.0 })
 }
 
 fn cursor_of(seq: i64) -> SessionsResult<SessionCursor> {
@@ -588,14 +585,16 @@ impl SessionService {
         let part: TranscriptPart = match completion {
             Completion::Text { message_id } => {
                 let sources: Vec<String> = TEXT_SOURCES.iter().map(|t| (*t).to_owned()).collect();
-                let turn_events = SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
+                let turn_events =
+                    SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
                         .await?;
                 text_part(&message_id, &turn_events)
             },
             Completion::ToolCall { tool_call_id } => {
                 let sources: Vec<String> =
                     TOOL_CALL_SOURCES.iter().map(|t| (*t).to_owned()).collect();
-                let turn_events = SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
+                let turn_events =
+                    SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
                         .await?;
                 tool_call_part(&tool_call_id, &turn_events)
             },

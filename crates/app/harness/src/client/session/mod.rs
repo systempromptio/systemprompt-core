@@ -46,8 +46,12 @@ pub struct SessionUser {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyTrust {
     Checking,
-    Prompt { offered: KeyFingerprint },
-    Trusted { pinned: KeyFingerprint },
+    Prompt {
+        offered: KeyFingerprint,
+    },
+    Trusted {
+        pinned: KeyFingerprint,
+    },
     Changed {
         pinned: KeyFingerprint,
         offered: KeyFingerprint,
@@ -310,7 +314,9 @@ impl Session {
         let Some(key) = parts.platform.pins.pinned(&parts.facts.address) else {
             return;
         };
-        self.inner.cell.update(|state| state.sync = SyncState::Syncing);
+        self.inner
+            .cell
+            .update(|state| state.sync = SyncState::Syncing);
         let etag = self.inner.etag.lock().clone();
         let fetched = parts.instance.manifest(&parts.jwt, &key, None, true).await;
         let now = parts.platform.clock.now();
@@ -319,9 +325,7 @@ impl Session {
                 state.phase = Phase::Content;
                 state.sync = SyncState::Synced { at: now, etag };
             }),
-            Ok(ManifestFetch::Fetched {
-                manifest, etag, ..
-            }) => {
+            Ok(ManifestFetch::Fetched { manifest, etag, .. }) => {
                 let policy = parts.platform.policy.member_policy(&manifest);
                 let modes = match parts.phone.session_modes(ClientSurface::Phone).await {
                     Ok(modes) => modes,

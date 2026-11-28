@@ -58,7 +58,7 @@ pub use outcome::{ErrorClass, RunOutcome, RunStatus};
 pub use repository::{AgentRunRepository, AgentRunRow};
 pub use request::{HarnessRef, HostKind, McpServerSpec, PermissionMode, RunRequest, TrafficClass};
 pub use retention::AgentRunRetention;
-pub use sessions::{DynSessionRuntime, SessionRuntime, SessionService, SessionsError};
 pub use runner::{
     A2aRunHandler, A2aRunnerConfig, A2aRunnerService, A2aRunnerSources, AGENT_RUN_ORIGIN_KIND,
 };
+pub use sessions::{DynSessionRuntime, SessionRuntime, SessionService, SessionsError};

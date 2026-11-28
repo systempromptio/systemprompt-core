@@ -1,5 +1,5 @@
-//! The `session_transcript` table: the parts of a session in `(turn, position)` order,
-//! each with its raw `part` and its redacted `client_part`.
+//! The `session_transcript` table: the parts of a session in `(turn, position)`
+//! order, each with its raw `part` and its redacted `client_part`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

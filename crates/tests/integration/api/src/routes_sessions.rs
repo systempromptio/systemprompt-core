@@ -29,7 +29,9 @@ use systemprompt_models::sessions::{
     TurnIndex, WorkspaceSource,
 };
 use systemprompt_runtime::Kernel;
-use systemprompt_test_fixtures::{fixture_kernel, fixture_notification_sink, seed_admin_credential};
+use systemprompt_test_fixtures::{
+    fixture_kernel, fixture_notification_sink, seed_admin_credential,
+};
 use systemprompt_traits::Dependencies;
 use systemprompt_users::UserRepository;
 use tower::ServiceExt;
@@ -200,7 +202,10 @@ async fn stream_text(app: Router, uri: &str, last_event_id: Option<&str>) -> Res
 
 fn event_ids(text: &str) -> Vec<u64> {
     text.lines()
-        .filter_map(|line| line.strip_prefix("id: ").or_else(|| line.strip_prefix("id:")))
+        .filter_map(|line| {
+            line.strip_prefix("id: ")
+                .or_else(|| line.strip_prefix("id:"))
+        })
         .filter_map(|id| id.trim().parse().ok())
         .collect()
 }
@@ -240,8 +245,12 @@ fn decision(body: Value) -> Value {
 #[tokio::test]
 async fn the_list_shows_only_the_callers_sessions() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let owner = seed_admin_credential(&pool, "sessions-list-owner").await?.user_id;
-    let other = seed_admin_credential(&pool, "sessions-list-other").await?.user_id;
+    let owner = seed_admin_credential(&pool, "sessions-list-owner")
+        .await?
+        .user_id;
+    let other = seed_admin_credential(&pool, "sessions-list-other")
+        .await?
+        .user_id;
     let state = mount(&pool)?;
     let mine = remote_session(&state, &owner).await?;
     let local = device_session(&state, &owner).await?;
@@ -256,7 +265,10 @@ async fn the_list_shows_only_the_callers_sessions() -> Result<()> {
         .filter_map(|s| s["context_id"].as_str())
         .collect();
     assert!(listed.contains(&mine.as_str()) && listed.contains(&local.as_str()));
-    assert!(!listed.contains(&theirs.as_str()), "another user's session is never listed");
+    assert!(
+        !listed.contains(&theirs.as_str()),
+        "another user's session is never listed"
+    );
 
     let (status, page) = send(state.sessions_as(&owner), empty_get("/?modes=remote")).await?;
     assert_eq!(status, StatusCode::OK);
@@ -272,10 +284,17 @@ async fn the_list_shows_only_the_callers_sessions() -> Result<()> {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
     let (status, _) = send(state.sessions_as(&owner), empty_get(&format!("/{theirs}"))).await?;
-    assert_eq!(status, StatusCode::NOT_FOUND, "another user's session reads as absent");
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "another user's session reads as absent"
+    );
     let (status, _) = send(
         state.sessions_as(&owner),
-        json_post(&format!("/{theirs}/control"), json!({ "command": { "kind": "cancel" } })),
+        json_post(
+            &format!("/{theirs}/control"),
+            json!({ "command": { "kind": "cancel" } }),
+        ),
     )
     .await?;
     assert_eq!(status, StatusCode::NOT_FOUND);
@@ -285,12 +304,18 @@ async fn the_list_shows_only_the_callers_sessions() -> Result<()> {
 #[tokio::test]
 async fn the_stream_resumes_with_no_gap_and_no_duplicate() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let owner = seed_admin_credential(&pool, "sessions-stream").await?.user_id;
+    let owner = seed_admin_credential(&pool, "sessions-stream")
+        .await?
+        .user_id;
     let state = mount(&pool)?;
     let context_id = remote_session(&state, &owner).await?;
     let recorded = state
         .sessions
-        .append_next(&context_id, TurnIndex(0), text_events("m-1", &["alpha ", "beta"]))
+        .append_next(
+            &context_id,
+            TurnIndex(0),
+            text_events("m-1", &["alpha ", "beta"]),
+        )
         .await?;
     assert_eq!(recorded.len(), 4);
     state
@@ -305,7 +330,11 @@ async fn the_stream_resumes_with_no_gap_and_no_duplicate() -> Result<()> {
 
     let fresh = stream_text(state.sessions_as(&owner), &uri, None).await?;
     let ids = event_ids(&fresh);
-    assert_eq!(ids.first(), Some(&4), "the snapshot carries the cursor it covers");
+    assert_eq!(
+        ids.first(),
+        Some(&4),
+        "the snapshot carries the cursor it covers"
+    );
     assert!(fresh.contains("MESSAGES_SNAPSHOT") && fresh.contains("alpha beta"));
     assert_eq!(ids.iter().filter(|id| **id == 4).count(), 1, "{fresh}");
 
@@ -333,16 +362,26 @@ async fn the_stream_resumes_with_no_gap_and_no_duplicate() -> Result<()> {
 #[tokio::test]
 async fn raw_tool_arguments_never_reach_the_client() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let owner = seed_admin_credential(&pool, "sessions-redaction").await?.user_id;
+    let owner = seed_admin_credential(&pool, "sessions-redaction")
+        .await?
+        .user_id;
     let state = mount(&pool)?;
     let context_id = remote_session(&state, &owner).await?;
     let arguments = json!({ "url": "https://example.test/", "api_key": SECRET }).to_string();
     state
         .sessions
-        .append_next(&context_id, TurnIndex(0), tool_call_events("tc-1", &arguments))
+        .append_next(
+            &context_id,
+            TurnIndex(0),
+            tool_call_events("tc-1", &arguments),
+        )
         .await?;
 
-    let (status, detail) = send(state.sessions_as(&owner), empty_get(&format!("/{context_id}"))).await?;
+    let (status, detail) = send(
+        state.sessions_as(&owner),
+        empty_get(&format!("/{context_id}")),
+    )
+    .await?;
     assert_eq!(status, StatusCode::OK, "{detail}");
     let detail = detail.to_string();
     assert!(!detail.contains(SECRET), "{detail}");
@@ -356,7 +395,10 @@ async fn raw_tool_arguments_never_reach_the_client() -> Result<()> {
     for last in [None, Some("0")] {
         let text = stream_text(state.sessions_as(&owner), &uri, last).await?;
         assert!(!text.contains(SECRET), "{text}");
-        assert!(!text.contains("sk-live"), "a fragment of the arguments is withheld");
+        assert!(
+            !text.contains("sk-live"),
+            "a fragment of the arguments is withheld"
+        );
     }
     Ok(())
 }
@@ -364,8 +406,12 @@ async fn raw_tool_arguments_never_reach_the_client() -> Result<()> {
 #[tokio::test]
 async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let owner = seed_admin_credential(&pool, "approvals-owner").await?.user_id;
-    let other = seed_admin_credential(&pool, "approvals-other").await?.user_id;
+    let owner = seed_admin_credential(&pool, "approvals-owner")
+        .await?
+        .user_id;
+    let other = seed_admin_credential(&pool, "approvals-other")
+        .await?
+        .user_id;
     let state = mount(&pool)?;
     let context_id = remote_session(&state, &owner).await?;
     let call_id = hold_call(&state, &owner, &context_id, 900).await?;
@@ -378,23 +424,36 @@ async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
         .find(|a| a["call_id"] == call_id.as_str())
         .expect("the held call is listed");
     assert_eq!(view["context_id"], context_id.as_str());
-    assert!(!view.to_string().contains(SECRET), "only the redacted summary is shown");
+    assert!(
+        !view.to_string().contains(SECRET),
+        "only the redacted summary is shown"
+    );
 
     let (status, others) = send(state.approvals_as(&other), empty_get("/")).await?;
     assert_eq!(status, StatusCode::OK);
     assert!(!others.to_string().contains(call_id.as_str()));
-    let (status, _) = send(state.approvals_as(&other), empty_get(&format!("/{call_id}"))).await?;
+    let (status, _) = send(
+        state.approvals_as(&other),
+        empty_get(&format!("/{call_id}")),
+    )
+    .await?;
     assert_eq!(status, StatusCode::FORBIDDEN);
     let (status, _) = send(
         state.approvals_as(&other),
-        json_post(&format!("/{call_id}/decision"), decision(json!({ "kind": "allow" }))),
+        json_post(
+            &format!("/{call_id}/decision"),
+            decision(json!({ "kind": "allow" })),
+        ),
     )
     .await?;
     assert_eq!(status, StatusCode::FORBIDDEN, "a non-owner cannot decide");
 
     let (status, first) = send(
         state.approvals_as(&owner),
-        json_post(&format!("/{call_id}/decision"), decision(json!({ "kind": "allow" }))),
+        json_post(
+            &format!("/{call_id}/decision"),
+            decision(json!({ "kind": "allow" })),
+        ),
     )
     .await?;
     assert_eq!(status, StatusCode::OK, "{first}");
@@ -412,7 +471,10 @@ async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
     .await?;
     assert_eq!(status, StatusCode::OK, "{second}");
     assert_eq!(second["recording"], "already_decided");
-    assert_eq!(second["outcome"]["kind"], "allowed", "the first decision stands");
+    assert_eq!(
+        second["outcome"]["kind"], "allowed",
+        "the first decision stands"
+    );
 
     let log = state
         .sessions
@@ -426,7 +488,9 @@ async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
 #[tokio::test]
 async fn a_denial_carries_its_feedback() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let owner = seed_admin_credential(&pool, "approvals-deny").await?.user_id;
+    let owner = seed_admin_credential(&pool, "approvals-deny")
+        .await?
+        .user_id;
     let state = mount(&pool)?;
     let context_id = remote_session(&state, &owner).await?;
     let call_id = hold_call(&state, &owner, &context_id, 900).await?;
@@ -448,7 +512,9 @@ async fn a_denial_carries_its_feedback() -> Result<()> {
 #[tokio::test]
 async fn an_unanswered_approval_times_out_and_denies() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let owner = seed_admin_credential(&pool, "approvals-timeout").await?.user_id;
+    let owner = seed_admin_credential(&pool, "approvals-timeout")
+        .await?
+        .user_id;
     let state = mount(&pool)?;
     let context_id = remote_session(&state, &owner).await?;
     let decided_late = hold_call(&state, &owner, &context_id, 1).await?;
@@ -457,7 +523,10 @@ async fn an_unanswered_approval_times_out_and_denies() -> Result<()> {
 
     let (status, late) = send(
         state.approvals_as(&owner),
-        json_post(&format!("/{decided_late}/decision"), decision(json!({ "kind": "allow" }))),
+        json_post(
+            &format!("/{decided_late}/decision"),
+            decision(json!({ "kind": "allow" })),
+        ),
     )
     .await?;
     assert_eq!(status, StatusCode::OK, "{late}");
@@ -467,7 +536,10 @@ async fn an_unanswered_approval_times_out_and_denies() -> Result<()> {
     assert!(state.approvals.expire_due(100).await? >= 1);
     let (status, after) = send(
         state.approvals_as(&owner),
-        json_post(&format!("/{swept}/decision"), decision(json!({ "kind": "allow" }))),
+        json_post(
+            &format!("/{swept}/decision"),
+            decision(json!({ "kind": "allow" })),
+        ),
     )
     .await?;
     assert_eq!(status, StatusCode::OK);
@@ -489,7 +561,9 @@ async fn an_unanswered_approval_times_out_and_denies() -> Result<()> {
 #[tokio::test]
 async fn allow_for_session_grants_the_tool_in_that_session_only() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let owner = seed_admin_credential(&pool, "approvals-grant").await?.user_id;
+    let owner = seed_admin_credential(&pool, "approvals-grant")
+        .await?
+        .user_id;
     let state = mount(&pool)?;
     let context_id = remote_session(&state, &owner).await?;
     let elsewhere = remote_session(&state, &owner).await?;
@@ -504,15 +578,27 @@ async fn allow_for_session_grants_the_tool_in_that_session_only() -> Result<()> 
     .await?;
     assert_eq!(status, StatusCode::OK, "{granted}");
     assert_eq!(granted["outcome"]["kind"], "allowed_for_session");
-    assert!(state.sessions.tool_granted(&context_id, "fetch_page").await?);
-    assert!(!state.sessions.tool_granted(&elsewhere, "fetch_page").await?);
+    assert!(
+        state
+            .sessions
+            .tool_granted(&context_id, "fetch_page")
+            .await?
+    );
+    assert!(
+        !state
+            .sessions
+            .tool_granted(&elsewhere, "fetch_page")
+            .await?
+    );
     Ok(())
 }
 
 #[tokio::test]
 async fn control_reaches_the_sessions_device_and_needs_a_runtime_otherwise() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let owner = seed_admin_credential(&pool, "sessions-control").await?.user_id;
+    let owner = seed_admin_credential(&pool, "sessions-control")
+        .await?
+        .user_id;
     let state = mount(&pool)?;
     let local = device_session(&state, &owner).await?;
     let remote = remote_session(&state, &owner).await?;

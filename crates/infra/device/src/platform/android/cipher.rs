@@ -23,8 +23,9 @@ pub const TAG_LEN: usize = 16;
 /// `Device` keys open whenever the app runs. A `UserPresence` key opens
 /// only within `validity` seconds of the user proving presence (a strong
 /// biometric or the device credential); outside that window the Keystore
-/// refuses and the sealer answers [`crate::secure::SecureError::UserPresenceRequired`],
-/// which the app meets by showing the system prompt and retrying.
+/// refuses and the sealer answers
+/// [`crate::secure::SecureError::UserPresenceRequired`], which the app meets by
+/// showing the system prompt and retrying.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum KeyProtection {
     Device,

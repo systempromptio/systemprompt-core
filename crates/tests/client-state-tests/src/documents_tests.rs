@@ -24,7 +24,8 @@ async fn scenario_19_a_document_is_read_with_its_comments() {
     let list = DocumentList::new(&phone.context).unwrap();
     let opened = Document::new(&phone.context, id.clone()).unwrap();
 
-    list.act(DocumentListAction::Search(Some("PLAN".to_owned()))).await;
+    list.act(DocumentListAction::Search(Some("PLAN".to_owned())))
+        .await;
     opened.act(DocumentAction::Refresh).await;
     let read = opened.state();
     opened

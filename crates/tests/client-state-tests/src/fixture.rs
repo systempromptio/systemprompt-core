@@ -22,12 +22,12 @@ use systemprompt_harness::client::sign_in::{
 use systemprompt_identifiers::{
     AgentName, CallId, ContextId, DocumentId, DocumentRevisionId, NotificationId, UserId,
 };
+use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
+use systemprompt_models::devices::DevicePlatform;
 use systemprompt_models::documents::client::{DriveDetail, DriveDocument, DriveRevision};
 use systemprompt_models::notifications::{
     ActionPrompt, Attention, AttentionReason, DeliveryState, Notification, NotificationKind,
 };
-use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
-use systemprompt_models::devices::DevicePlatform;
 use systemprompt_models::sessions::{
     ApprovalView, ExecutionMode, SessionProvenance, SessionState, SessionSummary,
 };
@@ -56,11 +56,17 @@ mod shared {
         }
 
         pub(crate) fn push(&self, value: T) {
-            self.0.lock().unwrap_or_else(PoisonError::into_inner).push(value);
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(value);
         }
 
         pub(crate) fn all(&self) -> Vec<T> {
-            self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
         }
     }
 }
@@ -213,13 +219,21 @@ pub(crate) async fn signed_in(instance: &ScriptedInstance) -> Phone {
     signed_in_with(instance, PhoneMemberPolicy::default()).await
 }
 
-pub(crate) async fn signed_in_with(instance: &ScriptedInstance, policy: PhoneMemberPolicy) -> Phone {
+pub(crate) async fn signed_in_with(
+    instance: &ScriptedInstance,
+    policy: PhoneMemberPolicy,
+) -> Phone {
     let fakes = fakes(Arc::new(Unmanaged), None, policy);
-    let sign_in = SignIn::new(fakes.platform.clone(), settings(semver::Version::new(1, 0, 0)));
+    let sign_in = SignIn::new(
+        fakes.platform.clone(),
+        settings(semver::Version::new(1, 0, 0)),
+    );
     sign_in
         .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
         .await;
-    sign_in.act(SignInAction::ChoosePath(SignInPath::Browser)).await;
+    sign_in
+        .act(SignInAction::ChoosePath(SignInPath::Browser))
+        .await;
     let SignInStep::Browser { url } = sign_in.state().step else {
         panic!("no browser step: {:?}", sign_in.state());
     };
@@ -250,7 +264,11 @@ pub(crate) fn agent() -> AgentName {
     AgentName::try_new(AGENT).unwrap()
 }
 
-pub(crate) fn summary(mode: ExecutionMode, state: SessionState, age_minutes: i64) -> SessionSummary {
+pub(crate) fn summary(
+    mode: ExecutionMode,
+    state: SessionState,
+    age_minutes: i64,
+) -> SessionSummary {
     let at = Utc::now() - TimeDelta::minutes(age_minutes);
     SessionSummary {
         context_id: ContextId::generate(),

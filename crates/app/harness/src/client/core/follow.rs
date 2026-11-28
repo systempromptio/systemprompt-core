@@ -80,7 +80,9 @@ pub(crate) fn follow(
             ) {
                 Ok(stream) => stream,
                 Err(error) => {
-                    sink(FollowUpdate::Ended(StreamEnd::Failed(context.fault(&error))));
+                    sink(FollowUpdate::Ended(StreamEnd::Failed(
+                        context.fault(&error),
+                    )));
                     return;
                 },
             };

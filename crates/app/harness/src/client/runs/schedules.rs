@@ -82,19 +82,28 @@ impl Schedules {
                 if !self.begin(None) {
                     return;
                 }
-                (None, phone.create_schedule(&request).await.map(Changed::Saved))
+                (
+                    None,
+                    phone.create_schedule(&request).await.map(Changed::Saved),
+                )
             },
             SchedulesAction::Pause(id) => {
                 if !self.begin(Some(id.clone())) {
                     return;
                 }
-                (Some(id.clone()), phone.pause_schedule(&id).await.map(Changed::Saved))
+                (
+                    Some(id.clone()),
+                    phone.pause_schedule(&id).await.map(Changed::Saved),
+                )
             },
             SchedulesAction::Resume(id) => {
                 if !self.begin(Some(id.clone())) {
                     return;
                 }
-                (Some(id.clone()), phone.resume_schedule(&id).await.map(Changed::Saved))
+                (
+                    Some(id.clone()),
+                    phone.resume_schedule(&id).await.map(Changed::Saved),
+                )
             },
             SchedulesAction::RunNow(id) => {
                 if !self.begin(Some(id.clone())) {

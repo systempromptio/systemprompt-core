@@ -157,14 +157,10 @@ pub(crate) fn text_part(message_id: &MessageId, turn_events: &[AgUiEvent]) -> Tr
     let mut content = String::new();
     for event in turn_events {
         match event {
-            AgUiEvent::TextMessageStart { payload, .. }
-                if payload.message_id == *message_id =>
-            {
+            AgUiEvent::TextMessageStart { payload, .. } if payload.message_id == *message_id => {
                 role = payload.role;
             },
-            AgUiEvent::TextMessageContent { payload, .. }
-                if payload.message_id == *message_id =>
-            {
+            AgUiEvent::TextMessageContent { payload, .. } if payload.message_id == *message_id => {
                 content.push_str(&payload.delta);
             },
             _ => {},
@@ -184,23 +180,22 @@ pub(crate) fn text_part(message_id: &MessageId, turn_events: &[AgUiEvent]) -> Tr
 }
 
 #[must_use]
-pub(crate) fn tool_call_part(tool_call_id: &AiToolCallId, turn_events: &[AgUiEvent]) -> TranscriptPart {
+pub(crate) fn tool_call_part(
+    tool_call_id: &AiToolCallId,
+    turn_events: &[AgUiEvent],
+) -> TranscriptPart {
     let mut name = String::new();
     let mut message_id = MessageId::new(tool_call_id.as_str());
     let mut arguments = String::new();
     for event in turn_events {
         match event {
-            AgUiEvent::ToolCallStart { payload, .. }
-                if payload.tool_call_id == *tool_call_id =>
-            {
+            AgUiEvent::ToolCallStart { payload, .. } if payload.tool_call_id == *tool_call_id => {
                 name.clone_from(&payload.tool_call_name);
                 if let Some(parent) = &payload.parent_message_id {
                     message_id.clone_from(parent);
                 }
             },
-            AgUiEvent::ToolCallArgs { payload, .. }
-                if payload.tool_call_id == *tool_call_id =>
-            {
+            AgUiEvent::ToolCallArgs { payload, .. } if payload.tool_call_id == *tool_call_id => {
                 arguments.push_str(&payload.delta);
             },
             _ => {},

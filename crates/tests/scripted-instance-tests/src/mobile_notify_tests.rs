@@ -3,8 +3,8 @@
 
 use reqwest::{Method, StatusCode};
 use serde_json::Value;
-use systemprompt_identifiers::{CallId, ContextId};
 use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
+use systemprompt_identifiers::{CallId, ContextId};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::api::CollectionResponse;
@@ -17,11 +17,9 @@ use systemprompt_models::documents::client::{
 };
 use systemprompt_models::documents::content_hash;
 use systemprompt_models::notifications::{
-    APPROVAL_SUBJECT, NO_TARGET_ERROR_KEY, NotificationTarget, SESSION_SUBJECT, SubjectRef,
-};
-use systemprompt_models::notifications::{
-    CollapseKey, NotificationPage, PushCategory, PushProvider, PushToken, PushTokenRegistration,
-    PushTokenRevocation, RegisterPushTokenRequest,
+    APPROVAL_SUBJECT, CollapseKey, NO_TARGET_ERROR_KEY, NotificationPage, NotificationTarget,
+    PushCategory, PushProvider, PushToken, PushTokenRegistration, PushTokenRevocation,
+    RegisterPushTokenRequest, SESSION_SUBJECT, SubjectRef,
 };
 use systemprompt_models::sessions::{ExecutionMode, SessionState};
 use systemprompt_scripted_instance::{Route, ScriptedInstance, SessionScript};
@@ -271,7 +269,10 @@ async fn an_upload_completes_once_every_part_arrives_and_its_hash_matches() {
         .await
         .unwrap();
     assert_eq!(blob.blob_ref, content_hash(&bytes).as_str());
-    assert_eq!(instance.uploads()[0].blob_ref.as_deref(), Some(blob.blob_ref.as_str()));
+    assert_eq!(
+        instance.uploads()[0].blob_ref.as_deref(),
+        Some(blob.blob_ref.as_str())
+    );
 
     let mismatched: DriveUpload = phone
         .call(Method::POST, ApiPaths::UPLOADS)

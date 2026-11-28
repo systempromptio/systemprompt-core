@@ -6,9 +6,7 @@ use std::sync::Arc;
 use parking::MemoryPreferences;
 use systemprompt_harness::client::core::Phase;
 use systemprompt_harness::client::home::{Home, HomeAction};
-use systemprompt_harness::client::preferences::{
-    Preferences, PreferencesAction, ThemeChoice,
-};
+use systemprompt_harness::client::preferences::{Preferences, PreferencesAction, ThemeChoice};
 use systemprompt_harness::client::session::SignOutReason;
 use systemprompt_models::sessions::{ExecutionMode, SessionState};
 use systemprompt_scripted_instance::{ApprovalScript, ScriptedInstance, SessionScript};
@@ -79,17 +77,33 @@ async fn preferences_keep_the_theme_and_sign_out_the_session() {
     let instance = ScriptedInstance::builder().start().await.unwrap();
     let phone = signed_in(&instance).await;
     let store = Arc::new(MemoryPreferences::default());
-    let preferences =
-        Preferences::new(&phone.context, phone.session.clone(), Arc::clone(&store) as _).unwrap();
+    let preferences = Preferences::new(
+        &phone.context,
+        phone.session.clone(),
+        Arc::clone(&store) as _,
+    )
+    .unwrap();
 
-    preferences.act(PreferencesAction::SetTheme(ThemeChoice::Dark)).await;
+    preferences
+        .act(PreferencesAction::SetTheme(ThemeChoice::Dark))
+        .await;
     preferences.act(PreferencesAction::SignOut).await;
 
     assert_eq!(preferences.state().settings.theme, ThemeChoice::Dark);
-    assert_eq!(store.0.lock().unwrap().map(|settings| settings.theme), Some(ThemeChoice::Dark));
-    assert_eq!(preferences.state().diagnostics.instance, instance.base_url());
     assert_eq!(
-        phone.session.state().signed_out.map(|signed_out| signed_out.reason),
+        store.0.lock().unwrap().map(|settings| settings.theme),
+        Some(ThemeChoice::Dark)
+    );
+    assert_eq!(
+        preferences.state().diagnostics.instance,
+        instance.base_url()
+    );
+    assert_eq!(
+        phone
+            .session
+            .state()
+            .signed_out
+            .map(|signed_out| signed_out.reason),
         Some(SignOutReason::UserSignedOut)
     );
 }

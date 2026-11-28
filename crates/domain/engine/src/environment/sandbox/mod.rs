@@ -18,7 +18,7 @@
 //! [`launch`] must be called on a tokio runtime: the relays to the
 //! allowlisted destinations run on it for as long as the returned process is
 //! held. [`SandboxEnvironment::inside`] refuses a process [`launch`] did not
-//! start, so an unconfined runtime never presents itself as a sandboxed one; 
+//! start, so an unconfined runtime never presents itself as a sandboxed one;
 //! [`SandboxEnvironment::checking`] is the policy check alone, for the
 //! launching side and tests. A path with a
 //! `..` component is never under a root.
