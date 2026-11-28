@@ -29,10 +29,7 @@ tokio = { workspace = true }
 systemprompt-client = { workspace = true }
 systemprompt-harness = { workspace = true, features = ["client"] }
 systemprompt-models = { workspace = true }
-
-# The device slice. The device crate has no iOS platform module yet, so an
-# iOS build does not link it.
-[target.'cfg(not(target_os = "ios"))'.dependencies]
+systemprompt-identifiers = { workspace = true }
 systemprompt-device = { workspace = true }
 
 [target.'cfg(target_os = "android")'.dependencies]

@@ -10,18 +10,38 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod features;
+mod ids;
+mod phase;
+mod platform;
+mod signed_in;
+mod subscription;
 
-pub use features::{Feature, compiled_features};
+pub use features::{AdmittedFeature, Feature, compiled_features};
+pub use phase::{ClientFault, ClientPhase};
+pub use subscription::Subscription;
 
-use std::sync::{Arc, Mutex, PoisonError};
+pub(crate) use features::admitted;
+pub(crate) use signed_in::{SignedIn, SignedInSlot};
+
+use std::sync::Arc;
 
 use semver::Version;
-use systemprompt_client::PhoneClient;
+use systemprompt_client::StreamPolicy;
+use systemprompt_harness::client::core::{Lifecycle as Presence, Presence as Present, SystemClock};
+use systemprompt_harness::client::sign_in::{
+    self as machine, AppIdentity, CredentialVault, LockedTo, ManagedConfiguration, MemoryPins,
+    Unmanaged,
+};
+use systemprompt_models::devices::DevicePlatform;
+use url::Url;
 
+use crate::appearance::Branding;
 use crate::error::MobileError;
 use crate::instances::{InstanceDiscovery, Instances};
 use crate::lifecycle::{AppState, Lifecycle};
-use crate::platform::{self, DeviceSlice};
+use crate::platform::{self as device, DeviceSlice};
+use crate::session::Session;
+use crate::sign_in::{BrowserLauncher, PasskeyProvider, SignIn, SignInParts};
 
 /// Which phone platform the app runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -50,15 +70,41 @@ pub enum VersionCheck {
     NotOffered,
 }
 
+/// How this app signs in.
+///
+/// `redirect` is the address the browser sheet returns to (the app's custom
+/// scheme or verified link); `locked_instance` is the instance a managed
+/// configuration locks the app to, read by the app from its device-management
+/// settings.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SignInOptions {
+    pub redirect: String,
+    pub device_name: Option<String>,
+    pub locked_instance: Option<String>,
+}
+
 /// The phone composition.
-#[derive(Debug, uniffi::Object)]
+#[derive(uniffi::Object)]
 pub struct App {
     facts: AppFacts,
     version: Version,
     lifecycle: Lifecycle,
+    presence: Presence,
     device: DeviceSlice,
     instances: Arc<Instances>,
-    client: Mutex<Option<PhoneClient>>,
+    vault: Option<Arc<dyn CredentialVault>>,
+    pins: Arc<MemoryPins>,
+    signed: Arc<SignedInSlot>,
+}
+
+impl std::fmt::Debug for App {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("App")
+            .field("facts", &self.facts)
+            .field("lifecycle", &self.lifecycle)
+            .field("device", &self.device)
+            .finish_non_exhaustive()
+    }
 }
 
 #[uniffi::export]
@@ -67,16 +113,74 @@ impl App {
     pub fn new(facts: AppFacts) -> Result<Arc<Self>, MobileError> {
         let version = Version::parse(facts.app_version.trim())
             .map_err(|_unparsable| MobileError::InvalidAppVersion)?;
-        platform::prepare()?;
+        device::prepare()?;
         let device = DeviceSlice::open(&facts.app_id)?;
+        let vault = platform::credential_vault(&device);
         Ok(Arc::new(Self {
             facts,
             version,
             lifecycle: Lifecycle::new(),
+            presence: Presence::new(Present::Background),
             device,
             instances: Instances::new(),
-            client: Mutex::new(None),
+            vault,
+            pins: Arc::new(MemoryPins::default()),
+            signed: Arc::new(SignedInSlot::default()),
         }))
+    }
+
+    pub fn sign_in(
+        &self,
+        options: SignInOptions,
+        browser: Arc<dyn BrowserLauncher>,
+        passkeys: Option<Arc<dyn PasskeyProvider>>,
+    ) -> Result<Arc<SignIn>, MobileError> {
+        let vault = self
+            .vault
+            .clone()
+            .ok_or(MobileError::SecureStorageUnavailable)?;
+        let redirect = Url::parse(options.redirect.trim())
+            .map_err(|_unreadable| MobileError::InvalidAddress)?;
+        let managed: Arc<dyn ManagedConfiguration> = match options.locked_instance {
+            Some(instance) => Arc::new(LockedTo(instance)),
+            None => Arc::new(Unmanaged),
+        };
+        let branding = Arc::new(Branding::default());
+        let pins: Arc<MemoryPins> = Arc::clone(&self.pins);
+        let policy: Arc<Branding> = Arc::clone(&branding);
+        let platform = machine::SignInPlatform {
+            vault,
+            pins,
+            managed,
+            passkeys: None,
+            policy,
+            clock: Arc::new(SystemClock),
+            lifecycle: self.presence.clone(),
+        };
+        let settings = machine::SignInSettings {
+            app: AppIdentity {
+                platform: match self.facts.platform {
+                    MobilePlatform::Ios => DevicePlatform::Ios,
+                    MobilePlatform::Android => DevicePlatform::Android,
+                },
+                version: self.version.clone(),
+                device_name: options.device_name,
+                device_fingerprint: platform::device_fingerprint(&self.device),
+            },
+            redirect,
+            stream_policy: StreamPolicy::default(),
+        };
+        Ok(SignIn::open(SignInParts {
+            machine: machine::SignIn::new(platform, settings),
+            browser,
+            passkeys,
+            branding,
+            signed: Arc::clone(&self.signed),
+        }))
+    }
+
+    pub fn session(&self) -> Result<Arc<Session>, MobileError> {
+        Ok(Session::of(self.signed_in()?, Arc::clone(&self.signed)))
     }
 
     #[must_use]
@@ -107,16 +211,21 @@ impl App {
     }
 
     pub fn foreground(&self) {
-        self.lifecycle.enter(AppState::Foreground);
+        if self.lifecycle.enter(AppState::Foreground) {
+            self.presence.foreground();
+        }
     }
 
     pub fn background(&self) {
-        self.lifecycle.enter(AppState::Background);
+        if self.lifecycle.enter(AppState::Background) {
+            self.presence.background();
+        }
     }
 
     pub fn shutdown(&self) {
         self.lifecycle.enter(AppState::ShutDown);
-        *self.client.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        self.presence.background();
+        self.signed.clear();
     }
 }
 
@@ -136,22 +245,10 @@ impl App {
         &self.device
     }
 
-    pub fn signed_in(&self, client: PhoneClient) {
-        *self.client.lock().unwrap_or_else(PoisonError::into_inner) = Some(client);
-    }
-
-    pub fn signed_out(&self) {
-        *self.client.lock().unwrap_or_else(PoisonError::into_inner) = None;
-    }
-
-    pub fn client_for(&self, feature: Feature) -> Result<PhoneClient, MobileError> {
-        if !compiled_features().contains(&feature) {
-            return Err(MobileError::FeatureNotAdmitted { feature });
-        }
-        self.client
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+    pub(crate) fn signed_in(&self) -> Result<Arc<SignedIn>, MobileError> {
+        self.signed
+            .current()
+            .filter(|signed_in| !signed_in.is_signed_out())
             .ok_or(MobileError::NotSignedIn)
     }
 }

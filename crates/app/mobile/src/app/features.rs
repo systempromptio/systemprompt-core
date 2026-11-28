@@ -33,6 +33,54 @@ const fn slice_of(feature: PhoneFeature) -> Option<Feature> {
     }
 }
 
+/// A feature the instance's applied policy admits or disables on this
+/// surface: a feature slice, or one of chat's two capabilities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum AdmittedFeature {
+    Chat,
+    Runs,
+    Approvals,
+    Inbox,
+    Documents,
+    Preferences,
+    Attachments,
+    Dictation,
+}
+
+impl From<PhoneFeature> for AdmittedFeature {
+    fn from(feature: PhoneFeature) -> Self {
+        match feature {
+            PhoneFeature::Chat => Self::Chat,
+            PhoneFeature::Runs => Self::Runs,
+            PhoneFeature::Approvals => Self::Approvals,
+            PhoneFeature::Inbox => Self::Inbox,
+            PhoneFeature::Documents => Self::Documents,
+            PhoneFeature::Preferences => Self::Preferences,
+            PhoneFeature::Attachments => Self::Attachments,
+            PhoneFeature::Dictation => Self::Dictation,
+        }
+    }
+}
+
+pub(crate) fn admitted(features: &[PhoneFeature]) -> Vec<AdmittedFeature> {
+    features
+        .iter()
+        .copied()
+        .map(AdmittedFeature::from)
+        .collect()
+}
+
+pub(crate) const fn phone_feature(feature: Feature) -> PhoneFeature {
+    match feature {
+        Feature::Chat => PhoneFeature::Chat,
+        Feature::Runs => PhoneFeature::Runs,
+        Feature::Approvals => PhoneFeature::Approvals,
+        Feature::Inbox => PhoneFeature::Inbox,
+        Feature::Documents => PhoneFeature::Documents,
+        Feature::Preferences => PhoneFeature::Preferences,
+    }
+}
+
 #[must_use]
 #[uniffi::export]
 pub fn compiled_features() -> Vec<Feature> {

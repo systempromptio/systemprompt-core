@@ -8280,6 +8280,7 @@ dependencies = [
  "systemprompt-client",
  "systemprompt-device",
  "systemprompt-harness",
+ "systemprompt-identifiers",
  "systemprompt-models",
  "thiserror 2.0.21",
  "tokio",

@@ -8,7 +8,9 @@
 //! The app constructs one [`App`] with its [`AppFacts`]. It owns the
 //! lifecycle ([`App::foreground`], [`App::background`], [`App::shutdown`]),
 //! the device slice, the known [`Instances`] and, once someone has signed
-//! in, the client each feature surface is handed. [`App::check_version`]
+//! in, the signed-in session. [`App::sign_in`] gives out the sign-in by the
+//! three paths and [`App::session`] the session it completed, with home and
+//! the instance's appearance. [`App::check_version`]
 //! compares the app's version with an instance's minimum. [`diagnostics`]
 //! and [`compiled_features`] are free functions. Every exported `async fn`
 //! runs on the one runtime in [`runtime`]; its documentation states how a
@@ -30,18 +32,34 @@
 
 mod address;
 mod app;
+mod appearance;
 mod diagnostics;
 mod error;
 mod instances;
 pub mod lifecycle;
 pub mod platform;
 pub mod runtime;
+mod session;
+mod sign_in;
 
 pub use address::InstanceAddress;
-pub use app::{App, AppFacts, Feature, MobilePlatform, VersionCheck, compiled_features};
+pub use app::{
+    AdmittedFeature, App, AppFacts, ClientFault, ClientPhase, Feature, MobilePlatform,
+    SignInOptions, Subscription, VersionCheck, compiled_features,
+};
+pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
 pub use diagnostics::{Diagnostics, diagnostics};
 pub use error::{Limit, MobileError, SignInRefusal};
 pub use instances::{AppRelease, InstanceDiscovery, Instances};
 pub use lifecycle::{AppState, Lifecycle};
+pub use session::{
+    FeatureAdmission, Home, HomeListener, HomeSnapshot, KeyTrust, Session, SessionListener,
+    SessionSnapshot, SessionUser, SignedOut, SyncFault, SyncState, SyncStop,
+};
+pub use sign_in::{
+    BrowserLauncher, InstanceFacts, PasskeyAssertion, PasskeyFailure, PasskeyProvider,
+    PasskeyRequest, SignIn, SignInFault, SignInListener, SignInPath, SignInPhase, SignInSnapshot,
+    SignInStep, SignOutReason, UpdateOffer, VaultFailure,
+};
 
 uniffi::setup_scaffolding!();
