@@ -66,6 +66,18 @@ The prototype is deleted. Its report fixes the backend choice and the default po
 3. `Sandboxed` confines the whole runtime, and a sandbox that cannot start refuses the session.
 4. Two sessions can work on one repository at once without colliding.
 
+## Gaps handed over by the S2 triage
+
+The triage of the engine ledger at the S2 close gave this stage 5 causes (51 ledger rows). Each is reference behaviour the harness lacks, not a defect; the rows stay in the ledger until the stage lands them.
+
+| Gap | Where | Ledger rows | Owner |
+|---|---|---|---|
+| External-directory asks are per file (no batching, no repository save), the read tool recovers no misspelt names, a declined sibling request stays pending, plan mode asks for external directories. | tools/path.rs `guard_external`; run/tools/asks.rs | 5 | S3 |
+| Path policy: a new file below a symlink to outside is judged by its target, in-project symlinks to outside need outside approval, patch reads before asking outside approval, canonicalisation failures are swallowed. | tools/path.rs `resolve`, `is_within`, `settle`; tools/builtin/patch/ | 17 | S3 |
+| The shell scanner splits malformed, unterminated or incomplete PowerShell input best-effort instead of refusing it as unanalysable, and typographic quotes do not fail closed. | tools/shell/tokenize/mod.rs `split_commands`; lexer.rs `run`; tools/shell/authorize.rs `approval_patterns` | 27 | S3 |
+| Commands inherit the whole host environment; nothing is removed. | tools/shell/process.rs | 1 | S3 |
+| The model client adds no loopback hosts to the proxy bypass list. | llm/transport.rs | 1 | S3 |
+
 ## Decisions reserved to people
 
 - The default mode a desktop offers.

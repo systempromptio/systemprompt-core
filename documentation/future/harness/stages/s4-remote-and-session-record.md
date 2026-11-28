@@ -70,6 +70,16 @@ Both are deleted. Their reports fix the default isolation level and the checkout
 3. The remote runtime is the same binary as the local one.
 4. `../architecture/11-execution-modes.md` matches what landed.
 
+## Gaps handed over by the S2 triage
+
+The triage of the engine ledger at the S2 close gave this stage 3 causes (110 ledger rows). Each is reference behaviour the harness lacks, not a defect; the rows stay in the ledger until the stage lands them.
+
+| Gap | Where | Ledger rows | Owner |
+|---|---|---|---|
+| Runs live in memory, so a process restart neither resumes in-flight turns nor settles left-over tool calls, jobs or reports. | run/session/runs.rs; run/inner.rs | 36 | S4 |
+| Background jobs and their output live in memory only and are not persisted until acknowledged. | tools/shell/jobs.rs `BackgroundJobs` | 38 | S4 |
+| Session listing, paging, forking, agent or model switch entries, change-log replay and subscriptions are thin or absent. | run/engine.rs; store/ | 36 | S4 |
+
 ## Decisions reserved to people
 
 - The default `RemoteIsolation` for the reference instance, informed by the prototype.

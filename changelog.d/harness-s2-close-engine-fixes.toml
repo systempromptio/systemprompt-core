@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Harness"
+text = "The engine no longer lets a session approval override a configured deny, follows a fetch redirect to a new host only after asking, asks about a shell line carrying a code-running glob qualifier as written, holds a lock per file around edit, write and patch, fails a compaction whose summary was cut off, and names what a half-applied patch wrote. A refused sync stays the reported status until a later attempt ends otherwise."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Fixed"
+text = "A configured deny is final; fetch asks before each new host; edit, write and patch take `FileLocks` from `ToolContext::files` (a new public field); a compaction summary that stopped at the output limit or a content filter fails the compaction; a patch that fails part-way names the files it changed."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Fixed"
+text = "A refused sync stays the reported `SyncStatus` until a later attempt ends with another outcome; going idle no longer replaces it."

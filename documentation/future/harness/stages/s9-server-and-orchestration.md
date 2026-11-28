@@ -60,6 +60,14 @@ Scheduled sessions and memory are not here: they are built in S4 and shown on th
 3. The closure gate and the capability gate hold with the runner linked by both sides and no exception entry for it.
 4. No catalogue row deferred to this stage is `open` without a reason.
 
+## Gaps handed over by the S2 triage
+
+The triage of the engine ledger at the S2 close gave this stage 1 causes (3 ledger rows). Each is reference behaviour the harness lacks, not a defect; the rows stay in the ledger until the stage lands them.
+
+| Gap | Where | Ledger rows | Owner |
+|---|---|---|---|
+| "Always" approvals last for the session only; there is no per-project store to list or edit. | run/tools/gate.rs `remember` | 3 | S9 |
+
 ## Decisions reserved to people
 
 - Whether instance control over device members ships enabled.
