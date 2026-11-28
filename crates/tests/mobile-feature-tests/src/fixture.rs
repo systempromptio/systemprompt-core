@@ -1,0 +1,175 @@
+//! What the tests share: a phone signed in through the browser flow and
+//! handed to an `App`, a change-callback recorder, a wait on a snapshot, and
+//! contract values to seed the instance with.
+
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use chrono::{TimeDelta, Utc};
+use systemprompt_identifiers::{AgentName, CallId, ContextId};
+use systemprompt_mobile::{
+    App, AppFacts, BrowserLauncher, MobilePlatform, Session, SignInOptions, SignInPath,
+};
+use systemprompt_models::sessions::{
+    ApprovalView, ExecutionMode, SessionProvenance, SessionState, SessionSummary,
+};
+use systemprompt_scripted_instance::ScriptedInstance;
+
+pub(crate) const AGENT: &str = "scripted-agent";
+const REDIRECT: &str = "http://127.0.0.1:47123/callback";
+
+#[derive(Debug, Default)]
+struct Sheet(Mutex<Vec<String>>);
+
+impl BrowserLauncher for Sheet {
+    fn open(&self, url: String) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(url);
+    }
+}
+
+/// An app signed in through the exported browser flow with its first key
+/// trusted and first manifest applied, in the foreground. The member policy
+/// is the one the instance signs into its manifest.
+pub(crate) struct Phone {
+    pub(crate) app: Arc<App>,
+    pub(crate) session: Arc<Session>,
+}
+
+pub(crate) fn app() -> Arc<App> {
+    App::new(AppFacts {
+        app_id: "io.systemprompt.mobile".to_owned(),
+        app_version: "1.0.0".to_owned(),
+        platform: MobilePlatform::Android,
+        os_version: "15".to_owned(),
+    })
+    .unwrap()
+}
+
+pub(crate) async fn signed_in(instance: &ScriptedInstance) -> Phone {
+    let app = app();
+    let sheet = Arc::new(Sheet::default());
+    let sign_in = app
+        .sign_in(
+            SignInOptions {
+                redirect: REDIRECT.to_owned(),
+                device_name: Some("phone-1".to_owned()),
+                locked_instance: None,
+            },
+            Arc::clone(&sheet) as _,
+            None,
+        )
+        .unwrap();
+    sign_in
+        .enter_address(instance.base_url().to_owned())
+        .await
+        .unwrap();
+    sign_in.choose_path(SignInPath::Browser).await.unwrap();
+    let url = sheet
+        .0
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .pop()
+        .expect("the browser sheet was opened");
+    sign_in.browser_redirect(browse(&url).await).await.unwrap();
+    let session = app.session().expect("the browser sign-in completes");
+    session.accept_key().await.unwrap();
+    assert!(
+        app.feature_admission().is_ok(),
+        "the first manifest is applied"
+    );
+    app.foreground();
+    Phone { app, session }
+}
+
+async fn browse(url: &str) -> String {
+    let response = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap()
+        .get(url)
+        .send()
+        .await
+        .unwrap();
+    response.headers()["location"].to_str().unwrap().to_owned()
+}
+
+/// Every snapshot a change callback was handed.
+pub(crate) struct Seen<T>(Mutex<Vec<T>>);
+
+impl<T: Clone> Seen<T> {
+    pub(crate) fn new() -> Arc<Self> {
+        Arc::new(Self(Mutex::new(Vec::new())))
+    }
+
+    pub(crate) fn push(&self, state: T) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(state);
+    }
+
+    pub(crate) fn all(&self) -> Vec<T> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+/// Polls `read` until `done` accepts what it returns, and returns that.
+pub(crate) async fn until<T: std::fmt::Debug>(
+    read: impl Fn() -> T,
+    done: impl Fn(&T) -> bool,
+) -> T {
+    let waited = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let state = read();
+            if done(&state) {
+                return state;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    waited.unwrap_or_else(|_elapsed| {
+        panic!("the surface never reached the awaited state: {:?}", read())
+    })
+}
+
+pub(crate) fn agent() -> AgentName {
+    AgentName::try_new(AGENT).unwrap()
+}
+
+pub(crate) fn summary(state: SessionState, age_minutes: i64) -> SessionSummary {
+    let at = Utc::now() - TimeDelta::minutes(age_minutes);
+    SessionSummary {
+        context_id: ContextId::generate(),
+        title: format!("remote session {age_minutes}"),
+        agent: agent(),
+        mode: ExecutionMode::Remote,
+        provenance: SessionProvenance::Instance,
+        state,
+        pending_approvals: 0,
+        created_at: at,
+        updated_at: at,
+    }
+}
+
+pub(crate) fn approval(expires_in_minutes: i64) -> ApprovalView {
+    let now = Utc::now();
+    ApprovalView {
+        call_id: CallId::generate(),
+        context_id: ContextId::generate(),
+        agent: agent(),
+        mode: ExecutionMode::Remote,
+        provenance: SessionProvenance::Instance,
+        tool: "edit".to_owned(),
+        summary: "Edit src/lib.rs".to_owned(),
+        widening: None,
+        requested_at: now - TimeDelta::minutes(5),
+        expires_at: now + TimeDelta::minutes(expires_in_minutes),
+    }
+}

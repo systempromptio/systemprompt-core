@@ -124,18 +124,39 @@ pub enum SignOutReason {
     CredentialRefused,
 }
 
+/// The attachments the instance accepts: the largest size in bytes and the
+/// MIME types (a `type/*` entry admits the family).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct AttachmentLimits {
+    pub max_bytes: u64,
+    pub allowed_types: Vec<String>,
+}
+
+/// The oldest app version the instance admits on each phone platform.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct VersionFloors {
+    pub ios: Option<String>,
+    pub android: Option<String>,
+}
+
 /// What discovery learned about the instance.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct InstanceFacts {
     pub address: String,
     pub display_name: Option<String>,
     pub sign_in_hint: Option<String>,
+    pub attachments: Option<AttachmentLimits>,
+    pub floors: VersionFloors,
 }
 
-/// The sign-in machine's state. `locked_instance` is the address a managed
-/// configuration locks the app to.
+/// The sign-in machine's state.
+///
+/// `locked_instance` is the address a managed configuration locks the app to;
+/// `passkey_offered` is false when the instance offers no passkey ceremony, so
+/// the app shows no passkey button.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SignInSnapshot {
+    pub passkey_offered: bool,
     pub step: SignInStep,
     pub phase: SignInPhase,
     pub locked_instance: Option<String>,
@@ -301,13 +322,22 @@ impl From<&machine::InstanceFacts> for InstanceFacts {
             address: facts.address.clone(),
             display_name: facts.display_name.clone(),
             sign_in_hint: facts.sign_in_hint.clone(),
+            attachments: facts.attachments.as_ref().map(|limits| AttachmentLimits {
+                max_bytes: limits.max_bytes,
+                allowed_types: limits.allowed_types.clone(),
+            }),
+            floors: VersionFloors {
+                ios: facts.floors.ios.as_ref().map(ToString::to_string),
+                android: facts.floors.android.as_ref().map(ToString::to_string),
+            },
         }
     }
 }
 
-impl From<machine::SignInState> for SignInSnapshot {
-    fn from(state: machine::SignInState) -> Self {
+impl SignInSnapshot {
+    pub(crate) fn of(state: machine::SignInState, passkey_offered: bool) -> Self {
         Self {
+            passkey_offered,
             step: SignInStep::from(state.step),
             phase: SignInPhase::from(state.phase),
             locked_instance: state.locked_instance,

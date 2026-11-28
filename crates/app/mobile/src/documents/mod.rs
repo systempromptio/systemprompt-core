@@ -1,0 +1,191 @@
+//! The documents slice: the caller's documents and folders, matched by name
+//! ([`DocumentList`]), and one document with its comment thread
+//! ([`DocumentView`]). A comment is sent once while one is in flight; a
+//! reply names its parent.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+mod model;
+
+use std::sync::Arc;
+
+use chrono::{DateTime, Utc};
+use systemprompt_harness::client::core::ClientContext;
+use systemprompt_harness::client::documents::{
+    Document, DocumentAction, DocumentList as ListMachine, DocumentListAction, DocumentListState,
+    DocumentState,
+};
+use systemprompt_identifiers::DocumentId;
+use systemprompt_models::documents::client::{
+    CommentRequest, DriveComment, DriveDetail, DriveDocument, DriveFolder,
+};
+
+use crate::app::{App, Feature};
+use crate::error::MobileError;
+use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
+
+/// The document list's state.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct DocumentListSnapshot {
+    pub phase: FeaturePhase,
+    pub query: Option<String>,
+    pub folders: Vec<DriveFolder>,
+    pub documents: Vec<DriveDocument>,
+    pub has_next_page: bool,
+    pub refreshed_at: Option<DateTime<Utc>>,
+}
+
+/// One document's state.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct DocumentSnapshot {
+    pub phase: FeaturePhase,
+    pub id: DocumentId,
+    pub detail: Option<DriveDetail>,
+    pub comments: Vec<DriveComment>,
+    pub commenting: bool,
+    pub comment_fault: Option<FeatureFault>,
+    pub refreshed_at: Option<DateTime<Utc>>,
+}
+
+/// Told every state the document list reports, on a runtime worker thread.
+#[uniffi::export(with_foreign)]
+pub trait DocumentListListener: Send + Sync {
+    fn changed(&self, state: DocumentListSnapshot);
+}
+
+/// Told every state a document reports, on a runtime worker thread.
+#[uniffi::export(with_foreign)]
+pub trait DocumentListener: Send + Sync {
+    fn changed(&self, state: DocumentSnapshot);
+}
+
+/// The documents slice of the signed-in session.
+#[derive(Debug, uniffi::Object)]
+pub struct Documents {
+    context: ClientContext,
+}
+
+/// The caller's documents and folders.
+#[derive(Debug, uniffi::Object)]
+pub struct DocumentList {
+    machine: ListMachine,
+}
+
+/// One document and its comment thread.
+#[derive(Debug, uniffi::Object)]
+pub struct DocumentView {
+    machine: Document,
+}
+
+#[uniffi::export]
+impl App {
+    pub fn documents(&self) -> Result<Arc<Documents>, MobileError> {
+        let (_signed_in, context) = features::admitted(self, Feature::Documents)?;
+        Ok(Arc::new(Documents { context }))
+    }
+}
+
+#[uniffi::export]
+impl Documents {
+    pub fn list(&self) -> Result<Arc<DocumentList>, MobileError> {
+        let machine = ListMachine::new(&self.context).map_err(features::not_admitted)?;
+        Ok(Arc::new(DocumentList { machine }))
+    }
+
+    pub fn open(&self, id: DocumentId) -> Result<Arc<DocumentView>, MobileError> {
+        let machine = Document::new(&self.context, id).map_err(features::not_admitted)?;
+        Ok(Arc::new(DocumentView { machine }))
+    }
+}
+
+impl DocumentList {
+    fn act(&self, action: DocumentListAction) -> impl Future<Output = Result<(), MobileError>> {
+        let machine = self.machine.clone();
+        features::perform(async move { machine.act(action).await })
+    }
+}
+
+#[uniffi::export]
+impl DocumentList {
+    pub fn state(&self) -> DocumentListSnapshot {
+        list_snapshot(&self.machine.state())
+    }
+
+    pub async fn watch(
+        &self,
+        listener: Arc<dyn DocumentListListener>,
+    ) -> Result<Arc<FeatureWatch>, MobileError> {
+        features::watch(self.machine.cell().clone(), list_snapshot, move |state| {
+            listener.changed(state);
+        })
+        .await
+    }
+
+    pub async fn refresh(&self) -> Result<(), MobileError> {
+        self.act(DocumentListAction::Refresh).await
+    }
+
+    pub async fn search(&self, query: Option<String>) -> Result<(), MobileError> {
+        self.act(DocumentListAction::Search(query)).await
+    }
+}
+
+impl DocumentView {
+    fn act(&self, action: DocumentAction) -> impl Future<Output = Result<(), MobileError>> {
+        let machine = self.machine.clone();
+        features::perform(async move { machine.act(action).await })
+    }
+}
+
+#[uniffi::export]
+impl DocumentView {
+    pub fn state(&self) -> DocumentSnapshot {
+        document_snapshot(&self.machine.state())
+    }
+
+    pub async fn watch(
+        &self,
+        listener: Arc<dyn DocumentListener>,
+    ) -> Result<Arc<FeatureWatch>, MobileError> {
+        features::watch(
+            self.machine.cell().clone(),
+            document_snapshot,
+            move |state| {
+                listener.changed(state);
+            },
+        )
+        .await
+    }
+
+    pub async fn refresh(&self) -> Result<(), MobileError> {
+        self.act(DocumentAction::Refresh).await
+    }
+
+    pub async fn comment(&self, request: CommentRequest) -> Result<(), MobileError> {
+        self.act(DocumentAction::Comment(request)).await
+    }
+}
+
+fn list_snapshot(state: &DocumentListState) -> DocumentListSnapshot {
+    DocumentListSnapshot {
+        phase: features::phase(&state.phase),
+        query: state.query.clone(),
+        folders: state.folders.clone(),
+        documents: state.documents.clone(),
+        has_next_page: state.next_cursor.is_some(),
+        refreshed_at: state.refreshed_at,
+    }
+}
+
+fn document_snapshot(state: &DocumentState) -> DocumentSnapshot {
+    DocumentSnapshot {
+        phase: features::phase(&state.phase),
+        id: state.id.clone(),
+        detail: state.detail.clone(),
+        comments: state.comments.clone(),
+        commenting: state.commenting,
+        comment_fault: state.comment_fault.as_ref().map(features::fault),
+        refreshed_at: state.refreshed_at,
+    }
+}

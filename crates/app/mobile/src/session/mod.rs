@@ -1,7 +1,7 @@
 //! The signed-in session over the harness session machine: who is signed in,
 //! the trust of the instance's manifest key, the manifest sync and the
-//! features its policy admits, the instance's appearance, home, and
-//! sign-out.
+//! instance's appearance, home, and sign-out. What the applied policy admits
+//! is read with `App::feature_admission`, again on every session change.
 //!
 //! The first manifest key is offered for trust before anything is applied
 //! (`accept_key`); a manifest signed by another key stops the sync until
@@ -17,17 +17,18 @@ mod state;
 
 pub use home::{Home, HomeListener, HomeSnapshot};
 pub use state::{
-    FeatureAdmission, KeyTrust, SessionListener, SessionSnapshot, SessionUser, SignedOut,
-    SyncFault, SyncState, SyncStop,
+    KeyTrust, SessionListener, SessionSnapshot, SessionUser, SignedOut, SyncFault, SyncState,
+    SyncStop,
 };
 
 use std::sync::Arc;
 
 use systemprompt_harness::client::session::SessionAction;
 
-use crate::app::{Feature, SignedIn, SignedInSlot, Subscription};
+use crate::app::{SignedIn, SignedInSlot};
 use crate::appearance::Appearance;
 use crate::error::MobileError;
+use crate::features::FeatureWatch;
 use crate::runtime;
 
 /// The signed-in session the app was given by `App::session`.
@@ -66,9 +67,9 @@ impl Session {
         self.state().appearance
     }
 
-    pub fn watch(&self, listener: Arc<dyn SessionListener>) -> Arc<Subscription> {
+    pub fn watch(&self, listener: Arc<dyn SessionListener>) -> Arc<FeatureWatch> {
         let branding = Arc::clone(self.signed.branding());
-        Subscription::hold(self.signed.session().cell().on_change(move |state| {
+        FeatureWatch::hold(self.signed.session().cell().on_change(move |state| {
             let appearance = branding.appearance(&state.instance);
             listener.changed(SessionSnapshot::of(state, appearance));
         }))
@@ -90,11 +91,6 @@ impl Session {
         self.act(SessionAction::SignOut).await?;
         self.slot.release(&self.signed);
         Ok(())
-    }
-
-    #[must_use]
-    pub fn admits(&self, feature: Feature) -> bool {
-        self.signed.context_for(feature).is_ok()
     }
 
     pub fn home(&self) -> Result<Arc<Home>, MobileError> {

@@ -1,6 +1,11 @@
 //! The signed-in session the feature surfaces are built from, and the slot
 //! the composition keeps it in.
 //!
+//! The session's streams follow the app without a task of their own: the
+//! composition hands every foreground and background straight to the
+//! machines' shared lifecycle, which every feature machine built from the
+//! session watches.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -9,7 +14,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_harness::client::session::Session as SessionMachine;
 
-use crate::app::features::{Feature, compiled_features, phone_feature};
 use crate::appearance::Branding;
 use crate::error::MobileError;
 
@@ -41,23 +45,6 @@ impl SignedIn {
             return Err(MobileError::NotSignedIn);
         }
         self.session.context().ok_or(MobileError::NotSignedIn)
-    }
-
-    pub(crate) fn context_for(&self, feature: Feature) -> Result<ClientContext, MobileError> {
-        if !compiled_features().contains(&feature) {
-            return Err(MobileError::FeatureNotAdmitted { feature });
-        }
-        if self.is_signed_out() {
-            return Err(MobileError::NotSignedIn);
-        }
-        let context = self
-            .session
-            .context()
-            .ok_or(MobileError::FeatureNotAdmitted { feature })?;
-        context
-            .require(phone_feature(feature))
-            .map_err(|_not_admitted| MobileError::FeatureNotAdmitted { feature })?;
-        Ok(context)
     }
 }
 

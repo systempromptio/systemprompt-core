@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use systemprompt_harness::client::core::{ClientContext, StateCell};
 
-use crate::app::{ClientPhase, Subscription, admitted};
 use crate::error::MobileError;
+use crate::features::{self, FeaturePhase, FeatureWatch};
 use crate::runtime;
 use crate::session::home::{HomeListener, HomeSnapshot};
 
@@ -23,13 +23,9 @@ impl Home {
         let admission = context.admission();
         Arc::new(Self {
             cell: StateCell::new(HomeSnapshot {
-                phase: ClientPhase::Empty,
-                admitted: admitted(&admission.features()),
-                disabled: admitted(&admission.disabled()),
-                active_runs: None,
-                pending_approvals: None,
-                agents: None,
-                unread: None,
+                phase: FeaturePhase::Empty,
+                admitted: features::built(admission.features()),
+                disabled: features::built(admission.disabled()),
             }),
         })
     }
@@ -42,8 +38,8 @@ impl Home {
         self.cell.get()
     }
 
-    pub fn watch(&self, listener: Arc<dyn HomeListener>) -> Arc<Subscription> {
-        Subscription::hold(
+    pub fn watch(&self, listener: Arc<dyn HomeListener>) -> Arc<FeatureWatch> {
+        FeatureWatch::hold(
             self.cell
                 .on_change(move |state| listener.changed(state.clone())),
         )

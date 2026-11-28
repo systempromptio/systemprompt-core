@@ -18,8 +18,9 @@ mod state;
 
 pub use sheets::{BrowserLauncher, PasskeyProvider};
 pub use state::{
-    InstanceFacts, PasskeyAssertion, PasskeyFailure, PasskeyRequest, SignInFault, SignInListener,
-    SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason, UpdateOffer, VaultFailure,
+    AttachmentLimits, InstanceFacts, PasskeyAssertion, PasskeyFailure, PasskeyRequest, SignInFault,
+    SignInListener, SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason,
+    UpdateOffer, VaultFailure, VersionFloors,
 };
 
 use std::fmt;
@@ -28,9 +29,10 @@ use std::sync::Arc;
 use systemprompt_harness::client::sign_in as machine;
 use url::Url;
 
-use crate::app::{SignedIn, SignedInSlot, Subscription};
+use crate::app::{SignedIn, SignedInSlot};
 use crate::appearance::Branding;
 use crate::error::MobileError;
+use crate::features::FeatureWatch;
 use crate::runtime;
 
 /// One sign-in: its state, its change callback and its actions. Every action
@@ -41,6 +43,7 @@ pub struct SignIn {
     machine: machine::SignIn,
     browser: Arc<dyn BrowserLauncher>,
     passkeys: Option<Arc<dyn PasskeyProvider>>,
+    passkey_offered: bool,
     branding: Arc<Branding>,
     signed: Arc<SignedInSlot>,
 }
@@ -57,6 +60,7 @@ pub(crate) struct SignInParts {
     pub(crate) machine: machine::SignIn,
     pub(crate) browser: Arc<dyn BrowserLauncher>,
     pub(crate) passkeys: Option<Arc<dyn PasskeyProvider>>,
+    pub(crate) passkey_offered: bool,
     pub(crate) branding: Arc<Branding>,
     pub(crate) signed: Arc<SignedInSlot>,
 }
@@ -67,6 +71,7 @@ impl SignIn {
             machine: parts.machine,
             browser: parts.browser,
             passkeys: parts.passkeys,
+            passkey_offered: parts.passkey_offered,
             branding: parts.branding,
             signed: parts.signed,
         })
@@ -105,15 +110,14 @@ impl SignIn {
 impl SignIn {
     #[must_use]
     pub fn state(&self) -> SignInSnapshot {
-        SignInSnapshot::from(self.machine.state())
+        SignInSnapshot::of(self.machine.state(), self.passkey_offered)
     }
 
-    pub fn watch(&self, listener: Arc<dyn SignInListener>) -> Arc<Subscription> {
-        Subscription::hold(
-            self.machine
-                .cell()
-                .on_change(move |state| listener.changed(SignInSnapshot::from(state.clone()))),
-        )
+    pub fn watch(&self, listener: Arc<dyn SignInListener>) -> Arc<FeatureWatch> {
+        let passkey_offered = self.passkey_offered;
+        FeatureWatch::hold(self.machine.cell().on_change(move |state| {
+            listener.changed(SignInSnapshot::of(state.clone(), passkey_offered));
+        }))
     }
 
     pub async fn enter_address(&self, address: String) -> Result<(), MobileError> {

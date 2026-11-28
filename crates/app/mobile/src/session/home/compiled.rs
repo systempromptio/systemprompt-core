@@ -8,8 +8,8 @@ use std::sync::Arc;
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_harness::client::home::{Home as HomeMachine, HomeAction, HomeState};
 
-use crate::app::{ClientPhase, Subscription, admitted};
 use crate::error::MobileError;
+use crate::features::{self, FeatureWatch};
 use crate::runtime;
 use crate::session::home::{HomeListener, HomeSnapshot};
 
@@ -34,8 +34,8 @@ impl Home {
         HomeSnapshot::from(&self.machine.state())
     }
 
-    pub fn watch(&self, listener: Arc<dyn HomeListener>) -> Arc<Subscription> {
-        Subscription::hold(
+    pub fn watch(&self, listener: Arc<dyn HomeListener>) -> Arc<FeatureWatch> {
+        FeatureWatch::hold(
             self.machine
                 .cell()
                 .on_change(move |state| listener.changed(HomeSnapshot::from(state))),
@@ -55,36 +55,20 @@ impl Home {
 impl From<&HomeState> for HomeSnapshot {
     fn from(state: &HomeState) -> Self {
         Self {
-            phase: ClientPhase::from(&state.phase),
-            admitted: admitted(&state.admitted),
-            disabled: admitted(&state.disabled),
+            phase: features::phase(&state.phase),
+            admitted: features::built(state.admitted.clone()),
+            disabled: features::built(state.disabled.clone()),
             #[cfg(feature = "runs")]
-            active_runs: state
-                .active_runs
-                .as_ref()
-                .map(|runs| runs.iter().map(|run| run.context_id.clone()).collect()),
-            #[cfg(not(feature = "runs"))]
-            active_runs: None,
+            active_runs: state.active_runs.clone(),
             #[cfg(feature = "approvals")]
-            pending_approvals: state.pending_approvals.as_ref().map(|pending| {
-                pending
-                    .iter()
-                    .map(|approval| approval.call_id.clone())
-                    .collect()
-            }),
-            #[cfg(not(feature = "approvals"))]
-            pending_approvals: None,
+            pending_approvals: state.pending_approvals.clone(),
             #[cfg(feature = "chat")]
             agents: state
                 .agents
                 .as_ref()
-                .map(|agents| agents.iter().map(|agent| agent.name.clone()).collect()),
-            #[cfg(not(feature = "chat"))]
-            agents: None,
+                .map(|agents| agents.iter().map(crate::chat::profile).collect()),
             #[cfg(feature = "inbox")]
             unread: state.unread,
-            #[cfg(not(feature = "inbox"))]
-            unread: None,
         }
     }
 }

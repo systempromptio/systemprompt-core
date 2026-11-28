@@ -10,17 +10,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod features;
-mod ids;
-mod phase;
 mod platform;
 mod signed_in;
-mod subscription;
 
-pub use features::{AdmittedFeature, Feature, compiled_features};
-pub use phase::{ClientFault, ClientPhase};
-pub use subscription::Subscription;
+pub use features::{Feature, compiled_features};
 
-pub(crate) use features::admitted;
 pub(crate) use signed_in::{SignedIn, SignedInSlot};
 
 use std::sync::Arc;
@@ -29,7 +23,7 @@ use semver::Version;
 use systemprompt_client::StreamPolicy;
 use systemprompt_harness::client::core::{Lifecycle as Presence, Presence as Present, SystemClock};
 use systemprompt_harness::client::sign_in::{
-    self as machine, AppIdentity, CredentialVault, LockedTo, ManagedConfiguration, MemoryPins,
+    self as machine, AppIdentity, CredentialVault, KeyPins, LockedTo, ManagedConfiguration,
     Unmanaged,
 };
 use systemprompt_models::devices::DevicePlatform;
@@ -93,7 +87,7 @@ pub struct App {
     device: DeviceSlice,
     instances: Arc<Instances>,
     vault: Option<Arc<dyn CredentialVault>>,
-    pins: Arc<MemoryPins>,
+    pins: Arc<dyn KeyPins>,
     signed: Arc<SignedInSlot>,
 }
 
@@ -116,6 +110,7 @@ impl App {
         device::prepare()?;
         let device = DeviceSlice::open(&facts.app_id)?;
         let vault = platform::credential_vault(&device);
+        let pins = platform::key_pins(&device, &facts.app_id);
         Ok(Arc::new(Self {
             facts,
             version,
@@ -124,7 +119,7 @@ impl App {
             device,
             instances: Instances::new(),
             vault,
-            pins: Arc::new(MemoryPins::default()),
+            pins,
             signed: Arc::new(SignedInSlot::default()),
         }))
     }
@@ -146,7 +141,7 @@ impl App {
             None => Arc::new(Unmanaged),
         };
         let branding = Arc::new(Branding::default());
-        let pins: Arc<MemoryPins> = Arc::clone(&self.pins);
+        let pins = Arc::clone(&self.pins);
         let policy: Arc<Branding> = Arc::clone(&branding);
         let platform = machine::SignInPlatform {
             vault,
@@ -170,10 +165,12 @@ impl App {
             redirect,
             stream_policy: StreamPolicy::default(),
         };
+        let passkey_offered = platform.passkeys.is_some();
         Ok(SignIn::open(SignInParts {
             machine: machine::SignIn::new(platform, settings),
             browser,
             passkeys,
+            passkey_offered,
             branding,
             signed: Arc::clone(&self.signed),
         }))

@@ -9,8 +9,9 @@ use std::time::SystemTime;
 use systemprompt_harness::client::session as machine;
 use systemprompt_identifiers::UserId;
 
-use crate::app::{AdmittedFeature, ClientFault, ClientPhase, admitted};
+use crate::app::Feature;
 use crate::appearance::Appearance;
+use crate::features::{self, FeatureFault, FeaturePhase};
 use crate::sign_in::{InstanceFacts, SignOutReason};
 
 /// Who is signed in, as the instance knows them.
@@ -36,7 +37,7 @@ pub enum SyncStop {
     AwaitingKeyTrust,
     KeyChanged,
     SignedOut,
-    BuildRefused { missing: Vec<AdmittedFeature> },
+    BuildRefused { missing: Vec<Feature> },
 }
 
 /// Why the last manifest sync failed.
@@ -46,7 +47,7 @@ pub enum SyncFault {
     SignatureInvalid,
     Incompatible,
     Refused,
-    Modes { fault: ClientFault },
+    Modes { fault: FeatureFault },
 }
 
 /// The manifest sync.
@@ -67,13 +68,6 @@ pub enum SyncState {
     },
 }
 
-/// What the applied policy admits on this surface, and what it hides.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct FeatureAdmission {
-    pub admitted: Vec<AdmittedFeature>,
-    pub disabled: Vec<AdmittedFeature>,
-}
-
 /// How the session ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
 pub struct SignedOut {
@@ -82,16 +76,14 @@ pub struct SignedOut {
     pub push_token_revoked: bool,
 }
 
-/// The session machine's state with the instance's appearance. `features`
-/// is absent until the first manifest is applied.
+/// The session machine's state with the instance's appearance.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SessionSnapshot {
-    pub phase: ClientPhase,
+    pub phase: FeaturePhase,
     pub instance: InstanceFacts,
     pub user: Option<SessionUser>,
     pub trust: KeyTrust,
     pub sync: SyncState,
-    pub features: Option<FeatureAdmission>,
     pub signed_out: Option<SignedOut>,
     pub appearance: Appearance,
 }
@@ -128,7 +120,11 @@ impl From<&machine::SyncStop> for SyncStop {
             machine::SyncStop::KeyChanged => Self::KeyChanged,
             machine::SyncStop::SignedOut => Self::SignedOut,
             machine::SyncStop::BuildRefused { missing } => Self::BuildRefused {
-                missing: admitted(missing),
+                missing: missing
+                    .iter()
+                    .copied()
+                    .filter_map(features::slice)
+                    .collect(),
             },
         }
     }
@@ -142,7 +138,7 @@ impl From<&machine::SyncFault> for SyncFault {
             machine::SyncFault::Incompatible => Self::Incompatible,
             machine::SyncFault::Refused => Self::Refused,
             machine::SyncFault::Modes(fault) => Self::Modes {
-                fault: ClientFault::from(fault),
+                fault: features::fault(fault),
             },
         }
     }
@@ -171,7 +167,7 @@ impl From<&machine::SyncState> for SyncState {
 impl SessionSnapshot {
     pub(crate) fn of(state: &machine::SessionState, appearance: Appearance) -> Self {
         Self {
-            phase: ClientPhase::from(&state.phase),
+            phase: features::phase(&state.phase),
             instance: InstanceFacts::from(&state.instance),
             user: state.user.as_ref().map(|user| SessionUser {
                 user_id: user.user_id.clone(),
@@ -180,10 +176,6 @@ impl SessionSnapshot {
             }),
             trust: KeyTrust::from(&state.trust),
             sync: SyncState::from(&state.sync),
-            features: state.features.as_ref().map(|features| FeatureAdmission {
-                admitted: admitted(&features.admitted),
-                disabled: admitted(&features.disabled),
-            }),
             signed_out: state.signed_out.map(|signed_out| SignedOut {
                 reason: SignOutReason::from(signed_out.reason),
                 credential_removed: signed_out.credential_removed,

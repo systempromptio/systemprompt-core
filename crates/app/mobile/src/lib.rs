@@ -33,33 +33,73 @@
 mod address;
 mod app;
 mod appearance;
+#[cfg(feature = "approvals")]
+mod approvals;
+#[cfg(feature = "chat")]
+mod chat;
 mod diagnostics;
+#[cfg(feature = "documents")]
+mod documents;
 mod error;
+mod features;
+#[cfg(feature = "inbox")]
+mod inbox;
 mod instances;
 pub mod lifecycle;
 pub mod platform;
+#[cfg(feature = "preferences")]
+mod preferences;
+#[cfg(feature = "runs")]
+mod runs;
 pub mod runtime;
 mod session;
 mod sign_in;
 
 pub use address::InstanceAddress;
 pub use app::{
-    AdmittedFeature, App, AppFacts, ClientFault, ClientPhase, Feature, MobilePlatform,
-    SignInOptions, Subscription, VersionCheck, compiled_features,
+    App, AppFacts, Feature, MobilePlatform, SignInOptions, VersionCheck, compiled_features,
 };
 pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
+#[cfg(feature = "approvals")]
+pub use approvals::{Approvals, ApprovalsListener, ApprovalsSnapshot, DecisionFault};
+#[cfg(feature = "chat")]
+pub use chat::{
+    AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile,
+    AgentSkillProfile, AttachmentProgress, Chat, ChatConversation, ChatSendFault,
+    ComposerAttachment, ComposerSnapshot, ConversationListener, ConversationSnapshot,
+};
 pub use diagnostics::{Diagnostics, diagnostics};
+#[cfg(feature = "documents")]
+pub use documents::{
+    DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener, DocumentSnapshot,
+    DocumentView, Documents,
+};
 pub use error::{Limit, MobileError, SignInRefusal};
+pub use features::{FeatureAdmission, FeatureFault, FeaturePhase, FeatureWatch};
+#[cfg(any(feature = "chat", feature = "runs"))]
+pub use features::{SessionEvent, StreamPhase};
+#[cfg(feature = "inbox")]
+pub use inbox::{Inbox, InboxListener, InboxSnapshot, PushState};
 pub use instances::{AppRelease, InstanceDiscovery, Instances};
 pub use lifecycle::{AppState, Lifecycle};
+#[cfg(feature = "preferences")]
+pub use preferences::{
+    Preferences, PreferencesListener, PreferencesSnapshot, SettingsStore, SettingsStoreError,
+    SupportFacts,
+};
+#[cfg(feature = "runs")]
+pub use runs::{
+    RunDetail, RunDetailListener, RunDetailSnapshot, RunList, RunListListener, RunListSnapshot,
+    RunSchedules, RunSchedulesListener, RunSchedulesSnapshot, RunStart, Runs, ScheduleOutcome,
+};
 pub use session::{
-    FeatureAdmission, Home, HomeListener, HomeSnapshot, KeyTrust, Session, SessionListener,
-    SessionSnapshot, SessionUser, SignedOut, SyncFault, SyncState, SyncStop,
+    Home, HomeListener, HomeSnapshot, KeyTrust, Session, SessionListener, SessionSnapshot,
+    SessionUser, SignedOut, SyncFault, SyncState, SyncStop,
 };
 pub use sign_in::{
-    BrowserLauncher, InstanceFacts, PasskeyAssertion, PasskeyFailure, PasskeyProvider,
-    PasskeyRequest, SignIn, SignInFault, SignInListener, SignInPath, SignInPhase, SignInSnapshot,
-    SignInStep, SignOutReason, UpdateOffer, VaultFailure,
+    AttachmentLimits, BrowserLauncher, InstanceFacts, PasskeyAssertion, PasskeyFailure,
+    PasskeyProvider, PasskeyRequest, SignIn, SignInFault, SignInListener, SignInPath, SignInPhase,
+    SignInSnapshot, SignInStep, SignOutReason, UpdateOffer, VaultFailure, VersionFloors,
 };
 
 uniffi::setup_scaffolding!();
