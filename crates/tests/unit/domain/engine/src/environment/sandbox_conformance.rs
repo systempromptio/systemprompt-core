@@ -91,6 +91,7 @@ async fn a_write_outside_every_root_is_refused_and_one_inside_lands() {
     let outside = tempfile::tempdir().unwrap();
     let target = outside.path().join("escaped");
     let script = format!("echo in > inside.txt && echo out > {}", target.display());
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&policy(root.path()), root.path(), &script).await else {
         return;
     };
@@ -113,6 +114,7 @@ async fn a_read_outside_the_named_scope_is_refused() {
         readable.path().join("open.txt").display(),
         secret.path().join("secret.txt").display()
     );
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&confined, root.path(), &script).await else {
         return;
     };
@@ -152,6 +154,7 @@ async fn only_an_allowlisted_destination_is_reachable() {
         instance.port(),
         other.port()
     );
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&confined, root.path(), &script).await else {
         return;
     };
@@ -180,6 +183,7 @@ async fn a_destination_named_by_host_is_reachable_by_that_name() {
         "getent hosts localhost; exec 3<>/dev/tcp/localhost/{} && head -n1 <&3",
         instance.port()
     );
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&confined, root.path(), &script).await else {
         return;
     };
@@ -205,6 +209,7 @@ async fn no_network_reaches_nothing() {
         "exec 3<>/dev/tcp/127.0.0.1/{} && echo reached",
         instance.port()
     );
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&policy(root.path()), root.path(), &script).await else {
         return;
     };
@@ -217,6 +222,7 @@ async fn a_child_of_a_child_is_confined_too() {
     let outside = tempfile::tempdir().unwrap();
     let target = outside.path().join("grandchild");
     let script = format!("bash -c 'sh -c \"echo x > {}\"'", target.display());
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&policy(root.path()), root.path(), &script).await else {
         return;
     };
@@ -229,6 +235,7 @@ async fn a_symlink_out_of_a_root_does_not_carry_a_write() {
     let root = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
     std::os::unix::fs::symlink(outside.path(), root.path().join("door")).unwrap();
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&policy(root.path()), root.path(), "echo x > door/through").await else {
         return;
     };
@@ -241,6 +248,7 @@ async fn a_variable_the_policy_does_not_name_is_filtered() {
     let root = tempfile::tempdir().unwrap();
     assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
     let script = "echo \"path=${PATH:+set} manifest=${CARGO_MANIFEST_DIR:-unset} home=$HOME\"";
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&policy(root.path()), root.path(), script).await else {
         return;
     };
@@ -260,6 +268,7 @@ async fn the_process_limit_bounds_how_many_processes_start() {
     let mut confined = policy(root.path());
     confined.process.max_processes = Some(4);
     let script = "for i in 1 2 3 4 5 6 7 8; do sleep 2 & done 2>&1; wait; echo done";
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&confined, root.path(), script).await else {
         return;
     };
@@ -275,6 +284,7 @@ async fn the_cpu_limit_ends_a_spinning_process() {
     let root = tempfile::tempdir().unwrap();
     let mut confined = policy(root.path());
     confined.process.max_cpu_seconds = Some(1);
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(&confined, root.path(), "while :; do :; done").await else {
         return;
     };
