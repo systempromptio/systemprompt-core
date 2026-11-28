@@ -188,7 +188,7 @@ pub struct PasskeyRequest {
 /// What the passkey sheet answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasskeyResponse {
-    pub credential_id: String,
+    pub raw_id: String,
     pub client_data_json: String,
     pub authenticator_data: String,
     pub signature: String,

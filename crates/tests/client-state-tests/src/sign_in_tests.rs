@@ -137,7 +137,7 @@ async fn scenario_02_sign_in_with_a_passkey() {
     };
     let session = sign_in
         .act(SignInAction::PasskeyAnswered(PasskeyResponse {
-            credential_id: "Y3JlZA".to_owned(),
+            raw_id: "Y3JlZA".to_owned(),
             client_data_json: "e30".to_owned(),
             authenticator_data: "YXV0aA".to_owned(),
             signature: "c2ln".to_owned(),

@@ -29,7 +29,7 @@ pub struct NewSessionRecord<'a> {
 pub struct SessionRow {
     pub context_id: ContextId,
     pub user_id: UserId,
-    pub agent_name: String,
+    pub agent_name: AgentName,
     pub mode: String,
     pub provenance: String,
     pub device_id: Option<DeviceId>,
@@ -113,7 +113,7 @@ impl SessionRepository {
         Ok(row.map(|r| SessionRow {
             context_id: r.context_id,
             user_id: r.user_id,
-            agent_name: r.agent_name,
+            agent_name: AgentName::new(r.agent_name),
             mode: r.mode,
             provenance: r.provenance,
             device_id: r.device_id,
@@ -147,7 +147,7 @@ impl SessionRepository {
         Ok(row.map(|r| SessionRow {
             context_id: r.context_id,
             user_id: r.user_id,
-            agent_name: r.agent_name,
+            agent_name: AgentName::new(r.agent_name),
             mode: r.mode,
             provenance: r.provenance,
             device_id: r.device_id,
@@ -199,7 +199,7 @@ impl SessionRepository {
             .map(|r| SessionRow {
                 context_id: r.context_id,
                 user_id: r.user_id,
-                agent_name: r.agent_name,
+                agent_name: AgentName::new(r.agent_name),
                 mode: r.mode,
                 provenance: r.provenance,
                 device_id: r.device_id,
