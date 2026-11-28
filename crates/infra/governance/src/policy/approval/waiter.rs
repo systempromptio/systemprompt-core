@@ -21,6 +21,8 @@ const POLL_INTERVAL: Duration = Duration::from_millis(500);
 /// How a wait ended.
 #[derive(Debug, Clone)]
 pub enum ApprovalOutcome {
+    /// The call may run. `status` is `Approved` or `AllowedForSession`; the
+    /// latter also wrote the session's grant.
     Approved(Box<ApprovalRequest>),
     Denied(Box<ApprovalRequest>),
     Expired(Box<ApprovalRequest>),
@@ -39,7 +41,7 @@ pub async fn wait_for_decision(
     loop {
         match repo.find(call_id).await {
             Ok(Some(request)) => match request.status {
-                ApprovalStatus::Approved => {
+                ApprovalStatus::Approved | ApprovalStatus::AllowedForSession => {
                     return ApprovalOutcome::Approved(Box::new(request));
                 },
                 ApprovalStatus::Denied => {

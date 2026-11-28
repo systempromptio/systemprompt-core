@@ -216,6 +216,7 @@ impl ApprovalRepository {
 fn parse_status(raw: &str) -> ApprovalStatus {
     match raw {
         "approved" => ApprovalStatus::Approved,
+        "allowed_for_session" => ApprovalStatus::AllowedForSession,
         "denied" => ApprovalStatus::Denied,
         "expired" => ApprovalStatus::Expired,
         "pending" => ApprovalStatus::Pending,
