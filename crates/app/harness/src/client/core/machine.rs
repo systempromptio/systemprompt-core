@@ -40,10 +40,7 @@ impl<E> Phase<E> {
 
     #[must_use]
     pub fn failed(error: E, last_current: Option<DateTime<Utc>>) -> Self {
-        match last_current {
-            Some(since) => Self::Stale { since },
-            None => Self::Error(error),
-        }
+        last_current.map_or_else(|| Self::Error(error), |since| Self::Stale { since })
     }
 }
 

@@ -93,67 +93,7 @@ impl Home {
             #[cfg(feature = "client-inbox")]
             inbox: Inbox::new(context).ok(),
         };
-        let mut subscriptions = Vec::new();
-        #[cfg(feature = "client-runs")]
-        if let Some(runs) = &parts.runs {
-            let home = cell.clone();
-            subscriptions.push(runs.cell().on_change(move |runs| {
-                let shown = !matches!(runs.phase, Phase::Loading);
-                let active: Vec<SessionSummary> = runs
-                    .runs
-                    .iter()
-                    .filter(|run| {
-                        !matches!(
-                            run.state,
-                            SessionState::Completed
-                                | SessionState::Failed
-                                | SessionState::Cancelled
-                        )
-                    })
-                    .cloned()
-                    .collect();
-                home.update(|state| {
-                    state.active_runs = shown.then_some(active);
-                    settle(state);
-                });
-            }));
-        }
-        #[cfg(feature = "client-approvals")]
-        if let Some(approvals) = &parts.approvals {
-            let home = cell.clone();
-            subscriptions.push(approvals.cell().on_change(move |approvals| {
-                let shown = !matches!(approvals.phase, Phase::Loading);
-                let pending = approvals.pending.clone();
-                home.update(|state| {
-                    state.pending_approvals = shown.then_some(pending);
-                    settle(state);
-                });
-            }));
-        }
-        #[cfg(feature = "client-chat")]
-        if let Some(agents) = &parts.agents {
-            let home = cell.clone();
-            subscriptions.push(agents.cell().on_change(move |agents| {
-                let shown = !matches!(agents.phase, Phase::Loading);
-                let listed = agents.agents.clone();
-                home.update(|state| {
-                    state.agents = shown.then_some(listed);
-                    settle(state);
-                });
-            }));
-        }
-        #[cfg(feature = "client-inbox")]
-        if let Some(inbox) = &parts.inbox {
-            let home = cell.clone();
-            subscriptions.push(inbox.cell().on_change(move |inbox| {
-                let shown = !matches!(inbox.phase, Phase::Loading);
-                let unread = inbox.unread;
-                home.update(|state| {
-                    state.unread = shown.then_some(unread);
-                    settle(state);
-                });
-            }));
-        }
+        let subscriptions = subscribe(&cell, &parts);
         let home = Self {
             cell,
             parts,
@@ -212,6 +152,69 @@ type Refresh<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
 
 fn boxed<'a>(refresh: impl Future<Output = ()> + Send + 'a) -> Refresh<'a> {
     Box::pin(refresh)
+}
+
+fn subscribe(cell: &StateCell<HomeState>, parts: &Parts) -> Vec<Subscription> {
+    let mut subscriptions = Vec::new();
+    #[cfg(feature = "client-runs")]
+    if let Some(runs) = &parts.runs {
+        let home = cell.clone();
+        subscriptions.push(runs.cell().on_change(move |runs| {
+            let shown = !matches!(runs.phase, Phase::Loading);
+            let active: Vec<SessionSummary> = runs
+                .runs
+                .iter()
+                .filter(|run| {
+                    !matches!(
+                        run.state,
+                        SessionState::Completed | SessionState::Failed | SessionState::Cancelled
+                    )
+                })
+                .cloned()
+                .collect();
+            home.update(|state| {
+                state.active_runs = shown.then_some(active);
+                settle(state);
+            });
+        }));
+    }
+    #[cfg(feature = "client-approvals")]
+    if let Some(approvals) = &parts.approvals {
+        let home = cell.clone();
+        subscriptions.push(approvals.cell().on_change(move |approvals| {
+            let shown = !matches!(approvals.phase, Phase::Loading);
+            let pending = approvals.pending.clone();
+            home.update(|state| {
+                state.pending_approvals = shown.then_some(pending);
+                settle(state);
+            });
+        }));
+    }
+    #[cfg(feature = "client-chat")]
+    if let Some(agents) = &parts.agents {
+        let home = cell.clone();
+        subscriptions.push(agents.cell().on_change(move |agents| {
+            let shown = !matches!(agents.phase, Phase::Loading);
+            let listed = agents.agents.clone();
+            home.update(|state| {
+                state.agents = shown.then_some(listed);
+                settle(state);
+            });
+        }));
+    }
+    #[cfg(feature = "client-inbox")]
+    if let Some(inbox) = &parts.inbox {
+        let home = cell.clone();
+        subscriptions.push(inbox.cell().on_change(move |inbox| {
+            let shown = !matches!(inbox.phase, Phase::Loading);
+            let unread = inbox.unread;
+            home.update(|state| {
+                state.unread = shown.then_some(unread);
+                settle(state);
+            });
+        }));
+    }
+    subscriptions
 }
 
 fn settle(state: &mut HomeState) {

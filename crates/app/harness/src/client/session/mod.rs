@@ -16,7 +16,7 @@ use std::sync::{Arc, Weak};
 
 use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
-use systemprompt_client::{PhoneClient, StreamPolicy};
+use systemprompt_client::{PhoneClient, PhoneError, StreamPolicy};
 use systemprompt_device::client::{ClientError, ManifestFetch, ManifestKey, SpClient};
 use systemprompt_device::protocol::Jwt;
 use systemprompt_device::view::KeyFingerprint;
@@ -271,11 +271,10 @@ impl Session {
 
     async fn accept(&self, changed: bool) {
         let parts = &self.inner.parts;
-        let offered = match (changed, self.state().trust) {
-            (false, KeyTrust::Prompt { offered }) | (true, KeyTrust::Changed { offered, .. }) => {
-                offered
-            },
-            _ => return,
+        let ((false, KeyTrust::Prompt { offered }) | (true, KeyTrust::Changed { offered, .. })) =
+            (changed, self.state().trust)
+        else {
+            return;
         };
         let served = match parts.instance.pubkey().await {
             Ok(served) => served,
@@ -289,15 +288,15 @@ impl Session {
                 .pinned(&parts.facts.address)
                 .map(|key| key.fingerprint().clone());
             self.inner.cell.update(|state| {
-                state.trust = match pinned {
-                    Some(pinned) => KeyTrust::Changed {
+                state.trust = pinned.map_or_else(
+                    || KeyTrust::Prompt {
+                        offered: served.fingerprint().clone(),
+                    },
+                    |pinned| KeyTrust::Changed {
                         pinned,
                         offered: served.fingerprint().clone(),
                     },
-                    None => KeyTrust::Prompt {
-                        offered: served.fingerprint().clone(),
-                    },
-                };
+                );
             });
             return;
         }
@@ -329,19 +328,7 @@ impl Session {
                 let policy = parts.platform.policy.member_policy(&manifest);
                 let modes = match parts.phone.session_modes(ClientSurface::Phone).await {
                     Ok(modes) => modes,
-                    Err(error) => {
-                        let fault = Fault::from(&error);
-                        if fault == Fault::CredentialRefused {
-                            return self.sign_out(SignOutReason::CredentialRefused).await;
-                        }
-                        let last_synced = self.last_synced();
-                        return self.inner.cell.update(|state| {
-                            state.sync = SyncState::Failed {
-                                fault: SyncFault::Modes(fault),
-                                last_synced,
-                            };
-                        });
-                    },
+                    Err(error) => return self.modes_failed(&error).await,
                 };
                 let admission = admit(&compiled_features(), &policy, &modes);
                 let missing = admission.missing_required();
@@ -386,6 +373,20 @@ impl Session {
         }
     }
 
+    async fn modes_failed(&self, error: &PhoneError) {
+        let fault = Fault::from(error);
+        if fault == Fault::CredentialRefused {
+            return self.sign_out(SignOutReason::CredentialRefused).await;
+        }
+        let last_synced = self.last_synced();
+        self.inner.cell.update(|state| {
+            state.sync = SyncState::Failed {
+                fault: SyncFault::Modes(fault),
+                last_synced,
+            };
+        });
+    }
+
     fn last_synced(&self) -> Option<DateTime<Utc>> {
         match self.state().sync {
             SyncState::Synced { at, .. } => Some(at),
@@ -415,7 +416,7 @@ impl Session {
             loop {
                 if *refusals.borrow_and_update() {
                     if let Some(inner) = weak.upgrade() {
-                        let session = Session { inner };
+                        let session = Self { inner };
                         let _busy = session.inner.busy.lock().await;
                         session.sign_out(SignOutReason::CredentialRefused).await;
                     }

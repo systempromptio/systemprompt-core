@@ -224,7 +224,7 @@ impl Conversation {
         });
     }
 
-    async fn send(&self) {
+    fn claim(&self) -> Option<Composer> {
         let mut claimed: Option<Composer> = None;
         self.inner.cell.update(|state| {
             if state.sending {
@@ -247,14 +247,17 @@ impl Conversation {
                 claimed = Some(state.composer.clone());
             }
         });
-        let Some(composer) = claimed else {
-            return;
-        };
-        let state = self.state();
-        let context = &self.inner.context;
-        let outcome = match &state.context_id {
-            Some(context_id) => context
-                .phone()
+        claimed
+    }
+
+    async fn deliver(
+        &self,
+        state: &ConversationState,
+        composer: &Composer,
+    ) -> Result<Option<ContextId>, PhoneError> {
+        let phone = self.inner.context.phone();
+        if let Some(context_id) = &state.context_id {
+            return phone
                 .control_session(
                     context_id,
                     ClientControl::Steer {
@@ -262,27 +265,33 @@ impl Conversation {
                     },
                 )
                 .await
-                .map(|()| None),
-            None => {
-                let upload_ids = composer.upload_ids();
-                let workspace = if upload_ids.is_empty() {
-                    WorkspaceSource::None
-                } else {
-                    WorkspaceSource::UploadedBundle {
-                        upload_ids: upload_ids.iter().map(|id| id.as_str().to_owned()).collect(),
-                    }
-                };
-                context
-                    .phone()
-                    .start_remote_session(&StartRemoteSessionRequest {
-                        agent: state.agent.clone(),
-                        prompt: composer.text.clone(),
-                        workspace,
-                    })
-                    .await
-                    .map(|started| Some(started.context_id))
-            },
+                .map(|()| None);
+        }
+        let upload_ids = composer.upload_ids();
+        let workspace = if upload_ids.is_empty() {
+            WorkspaceSource::None
+        } else {
+            WorkspaceSource::UploadedBundle {
+                upload_ids: upload_ids.iter().map(|id| id.as_str().to_owned()).collect(),
+            }
         };
+        phone
+            .start_remote_session(&StartRemoteSessionRequest {
+                agent: state.agent.clone(),
+                prompt: composer.text.clone(),
+                workspace,
+            })
+            .await
+            .map(|started| Some(started.context_id))
+    }
+
+    async fn send(&self) {
+        let Some(composer) = self.claim() else {
+            return;
+        };
+        let state = self.state();
+        let context = &self.inner.context;
+        let outcome = self.deliver(&state, &composer).await;
         let now = context.now();
         match outcome {
             Ok(started) => {

@@ -1,8 +1,11 @@
-//! The sign-in machine: enter an instance address, discover it, refuse a
+//! The sign-in machine.
+//!
+//! Enter an instance address, discover it, refuse a
 //! build below the instance's minimum version with an update offer, honour
 //! a managed configuration that locks the instance, and sign in by one of
-//! three paths (browser with PKCE, passkey, pairing code). A completed sign-in
-//! seals the credential and hands over a [`Session`].
+//! three paths (browser with PKCE, passkey, pairing code).
+//!
+//! A completed sign-in seals the credential and hands over a [`Session`].
 //!
 //! Every path ends in a one-time code that the device's code exchange turns
 //! into the personal access token the vault keeps; the session token is
@@ -236,6 +239,7 @@ impl SignIn {
                 Ok(None)
             },
         };
+        drop(flow);
         match outcome {
             Ok(session) => session,
             Err(fault) => {
@@ -579,7 +583,7 @@ fn update_offer(
     }
 }
 
-fn fault_of(error: &ClientError) -> SignInFault {
+const fn fault_of(error: &ClientError) -> SignInFault {
     match error {
         ClientError::Unauthorized { .. } | ClientError::SessionMismatch { .. } => {
             SignInFault::Refused

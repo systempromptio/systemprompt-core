@@ -133,13 +133,13 @@ impl Run {
             return;
         }
         let context_id = self.state().context_id;
-        let sent = self
+        let result = self
             .inner
             .context
             .phone()
             .control_session(&context_id, command)
             .await;
-        if let Err(error) = sent {
+        if let Err(error) = result {
             let fault = self.inner.context.fault(&error);
             self.inner.cell.update(|state| {
                 state.cancelling = false;

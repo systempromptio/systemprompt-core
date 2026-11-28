@@ -1,4 +1,6 @@
-//! What every client state machine shares: the state cell and its change
+//! What every client state machine shares.
+//!
+//! The state cell and its change
 //! channel, the domain phases, the typed fault, the injected clock, the
 //! foreground and background lifecycle, the context a signed-in machine is
 //! built from, feature admission, and the session-stream follower.

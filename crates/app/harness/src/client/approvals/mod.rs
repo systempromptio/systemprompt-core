@@ -228,11 +228,11 @@ impl Approvals {
         });
     }
 
-    fn listing_phase(state: &ApprovalsState) -> Phase {
-        if !state.deciding.is_empty() {
-            Phase::Waiting
-        } else {
+    const fn listing_phase(state: &ApprovalsState) -> Phase {
+        if state.deciding.is_empty() {
             Phase::loaded(!state.pending.is_empty() || !state.decided.is_empty())
+        } else {
+            Phase::Waiting
         }
     }
 }

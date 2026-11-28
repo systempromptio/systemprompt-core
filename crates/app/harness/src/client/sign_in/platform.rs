@@ -1,7 +1,8 @@
-//! The platform capabilities sign-in needs, as traits the binding layer
-//! implements: the keystore that keeps the sealed credential, the pinned
-//! manifest keys, the managed configuration, the instance's passkey
-//! ceremony, and where the phone member policy is read from.
+//! The platform capabilities sign-in needs.
+//!
+//! They are traits the binding layer implements: the keystore that keeps the
+//! sealed credential, the pinned manifest keys, the managed configuration, the
+//! instance's passkey ceremony, and where the phone member policy is read from.
 //!
 //! The keystore is the device's [`Sealer`] contract over a byte store, so a
 //! phone supplies its platform sealer and app-private storage and a test
@@ -176,7 +177,7 @@ impl ManagedConfiguration for LockedTo {
 }
 
 /// The request the platform's passkey sheet is shown with. Every byte field
-/// is base64url without padding, as WebAuthn carries it.
+/// is `base64url` without padding, as `WebAuthn` carries it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasskeyRequest {
     pub relying_party: String,
@@ -206,7 +207,9 @@ pub enum PasskeyFailure {
 }
 
 /// The instance side of a passkey sign-in: a ceremony request, and the
-/// one-time code an accepted assertion is exchanged for. The sign-in
+/// one-time code an accepted assertion is exchanged for.
+///
+/// The sign-in
 /// machine offers the passkey path only when one is supplied. Held as
 /// `dyn PasskeyAuthority` so each platform supplies its own ceremony.
 #[async_trait::async_trait]
