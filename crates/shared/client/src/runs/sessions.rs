@@ -33,6 +33,7 @@ impl ArgumentRedaction for Verbatim {
         raw.to_owned()
     }
 
+    // JSON: the trait's free-form AG-UI message, passed through unchanged.
     fn redact_message(&self, raw: &Value) -> Value {
         raw.clone()
     }

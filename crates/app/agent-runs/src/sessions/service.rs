@@ -170,7 +170,7 @@ pub(crate) fn summary_of(row: &SessionRow) -> SessionsResult<SessionSummary> {
     Ok(SessionSummary {
         context_id: row.context_id.clone(),
         title: row.title.clone(),
-        agent: AgentName::new(row.agent_name.clone()),
+        agent: row.agent_name.clone(),
         mode: parse_text("session_records.mode", &row.mode)?,
         provenance: provenance_of(&row.context_id, &row.provenance, row.device_id.as_ref())?,
         state: parse_text("session_records.state", &row.state)?,
@@ -181,7 +181,9 @@ pub(crate) fn summary_of(row: &SessionRow) -> SessionsResult<SessionSummary> {
 }
 
 fn position(cursor: SessionCursor) -> SessionsResult<i64> {
-    i64::try_from(cursor.0).map_err(|_| SessionsError::InvalidCursor(cursor.0.to_string()))
+    i64::try_from(cursor.0).map_err(|_| SessionsError::CursorOutOfRange {
+        position: cursor.0,
+    })
 }
 
 fn cursor_of(seq: i64) -> SessionsResult<SessionCursor> {
@@ -237,13 +239,6 @@ fn pending_event(event: &SessionEvent) -> SessionsResult<PendingEvent> {
         },
         event: event.event.clone(),
     })
-}
-
-fn decode_events(values: Vec<serde_json::Value>) -> SessionsResult<Vec<AgUiEvent>> {
-    values
-        .into_iter()
-        .map(|value| serde_json::from_value(value).map_err(SessionsError::from))
-        .collect()
 }
 
 impl SessionService {
@@ -338,7 +333,7 @@ impl SessionService {
             .as_deref()
             .map(|raw| {
                 raw.parse::<KeysetCursor<String>>()
-                    .map_err(|error| SessionsError::InvalidCursor(error.to_string()))
+                    .map_err(SessionsError::MalformedCursor)
             })
             .transpose()?;
         let states: Vec<String> = query
@@ -588,7 +583,7 @@ impl SessionService {
         if let Some(seq) = conflicts.first() {
             return Err(SessionsError::SeqConflict {
                 context_id: context_id.clone(),
-                seq: u64::try_from(*seq).unwrap_or_default(),
+                seq: cursor_of(*seq)?.0,
             });
         }
         let mut recorded = SessionRepository::insert_events(conn, context_id, &rows).await?;
@@ -618,19 +613,15 @@ impl SessionService {
         let part: TranscriptPart = match completion {
             Completion::Text { message_id } => {
                 let sources: Vec<String> = TEXT_SOURCES.iter().map(|t| (*t).to_owned()).collect();
-                let turn_events = decode_events(
-                    SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
-                        .await?,
-                )?;
+                let turn_events = SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
+                        .await?;
                 text_part(&message_id, &turn_events)
             },
             Completion::ToolCall { tool_call_id } => {
                 let sources: Vec<String> =
                     TOOL_CALL_SOURCES.iter().map(|t| (*t).to_owned()).collect();
-                let turn_events = decode_events(
-                    SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
-                        .await?,
-                )?;
+                let turn_events = SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
+                        .await?;
                 tool_call_part(&tool_call_id, &turn_events)
             },
             Completion::ToolResult(payload) => tool_result_part(&payload),
@@ -645,7 +636,7 @@ impl SessionService {
                 message_id: &part.message_id,
                 role: role_str(part.role),
                 kind: part.kind.as_str(),
-                call_id: part.call_id.as_deref(),
+                call_id: part.call_id.as_ref(),
                 part: &raw,
                 client_part: &client,
             },
@@ -726,7 +717,7 @@ impl SessionService {
         )
         .await?;
         Ok(Routed::Queued(ControlDelivery::Queued {
-            seq: u64::try_from(queued.seq).unwrap_or_default(),
+            seq: cursor_of(queued.seq)?.0,
             expires_at,
         }))
     }

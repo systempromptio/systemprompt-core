@@ -12,9 +12,10 @@
 
 use sqlx::PgConnection;
 use systemprompt_identifiers::ContextId;
+use systemprompt_models::agui::AgUiEvent;
 
 use super::SessionRepository;
-use crate::sessions::error::SessionsResult;
+use crate::sessions::error::{SessionsError, SessionsResult};
 
 /// One logged event as stored: its position, turn and AG-UI JSON.
 #[derive(Debug, Clone)]
@@ -141,7 +142,7 @@ impl SessionRepository {
         context_id: &ContextId,
         turn: i32,
         types: &[String],
-    ) -> SessionsResult<Vec<serde_json::Value>> {
+    ) -> SessionsResult<Vec<AgUiEvent>> {
         let rows = sqlx::query_scalar!(
             r#"
             SELECT event FROM session_events
@@ -154,7 +155,9 @@ impl SessionRepository {
         )
         .fetch_all(&mut *conn)
         .await?;
-        Ok(rows)
+        rows.into_iter()
+            .map(|event| serde_json::from_value(event).map_err(SessionsError::from))
+            .collect()
     }
 
     pub async fn list_events_after(
