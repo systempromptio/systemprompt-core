@@ -12292,6 +12292,7 @@ dependencies = [
  "semver",
  "systemprompt-client",
  "systemprompt-device",
+ "systemprompt-harness",
  "systemprompt-models",
  "thiserror 2.0.21",
  "tokio",
