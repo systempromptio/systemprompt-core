@@ -17,6 +17,13 @@ pub struct PlannedTool {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(
+    target_pointer_width = "32",
+    expect(
+        variant_size_differences,
+        reason = "a 32-bit serde_json::Value makes ToolExecution over three times Planning; the variants are the persisted step JSON, matched across the workspace"
+    )
+)]
 pub enum StepContent {
     Understanding,
     Planning {
