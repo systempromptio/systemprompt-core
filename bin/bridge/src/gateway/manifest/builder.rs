@@ -204,6 +204,7 @@ impl SignedManifestBuilder {
             hooks: self.hooks,
             managed_mcp_servers: self.managed_mcp_servers,
             revocations: self.revocations,
+            members: None,
             enabled_hosts: self.enabled_hosts,
             host_model_protocols: self.host_model_protocols,
             host_extensions: std::collections::BTreeMap::new(),

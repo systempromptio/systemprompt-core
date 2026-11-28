@@ -12,6 +12,11 @@ impl ApiPaths {
     }
 
     #[must_use]
+    pub fn uploads_relative(path: &'static str) -> &'static str {
+        path.strip_prefix(Self::UPLOADS).unwrap_or(path)
+    }
+
+    #[must_use]
     pub fn admin_notifications_relative(path: &'static str) -> &'static str {
         path.strip_prefix(Self::ADMIN_NOTIFICATIONS).unwrap_or(path)
     }

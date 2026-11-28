@@ -69,7 +69,7 @@ pub const AGENT_REGISTRY_ROUTES: &[(Method, &str)] = &[(Method::GET, "/")];
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
 
-const ALWAYS: [PrivilegedShape; 20] = [
+const ALWAYS: [PrivilegedShape; 22] = [
     PrivilegedShape {
         owner: CoreId::ContentHttp,
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
@@ -164,6 +164,30 @@ const ALWAYS: [PrivilegedShape; 20] = [
     PrivilegedShape {
         owner: CoreId::AgentRunsApi,
         base: BaseRef::Path(BasePath::Api(ApiBase::AgentRuns)),
+        group: RouteGroup::Agent,
+        allowance: Allowance::Plain,
+        shape: shape(
+            AuthzPolicy::user(),
+            ContextKind::User,
+            limits(RateLimit::new("agent_runs", RateBudget::Tasks)),
+        ),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::AgentRunsApi,
+        base: BaseRef::Path(BasePath::Api(ApiBase::Sessions)),
+        group: RouteGroup::Agent,
+        allowance: Allowance::Plain,
+        shape: shape(
+            AuthzPolicy::user(),
+            ContextKind::User,
+            limits(RateLimit::new("agent_runs", RateBudget::Tasks)),
+        ),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::AgentRunsApi,
+        base: BaseRef::Path(BasePath::Api(ApiBase::Approvals)),
         group: RouteGroup::Agent,
         allowance: Allowance::Plain,
         shape: shape(

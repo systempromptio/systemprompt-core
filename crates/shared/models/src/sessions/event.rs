@@ -80,7 +80,11 @@ pub trait ArgumentRedaction {
 /// `TOOL_CALL_ARGS` delta or inside a `MESSAGES_SNAPSHOT`, are replaced by
 /// their redaction. The field is private, so the only way to hold one is
 /// [`ClientSessionEvent::project`] over a raw [`SessionEvent`].
-#[derive(Debug, Clone, Serialize)]
+///
+/// A client deserialises one only from what the instance served, which is
+/// already the redacted projection; deserialising redacts nothing, and the
+/// instance never builds one from the wire.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ClientEvent(AgUiEvent);
 
@@ -94,7 +98,10 @@ impl ClientEvent {
 /// One entry of a session's log as `SESSION_STREAM_ROUTE` serves it: the
 /// position of the raw entry and its redacted event. A distinct type from
 /// [`SessionEvent`], so a handler cannot serve the raw log by accident.
-#[derive(Debug, Clone, Serialize)]
+///
+/// A client deserialises it only from the stream, the already-redacted
+/// projection.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClientSessionEvent {
     pub seq: SessionCursor,
     pub turn: TurnIndex,
@@ -135,6 +142,13 @@ impl ClientSessionEvent {
 }
 
 /// The custom event names a session log carries, beside the AG-UI types.
+///
+/// Who writes them follows the session's provenance. For a session the
+/// instance runs, the instance appends every one, `approval_requested` and
+/// `approval_decided` included. For a device-reported session the instance
+/// appends nothing: on a decision it queues [`super::DeviceControl::Decided`]
+/// and the device publishes `approval_requested` and `approval_decided` in
+/// its own numbering ([`super::PublishBatch`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionEventName {

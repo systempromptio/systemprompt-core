@@ -50,7 +50,7 @@ pub use remote::{
     WorkspaceSource,
 };
 pub use schedule::{
-    CreateScheduleRequest, ScheduleCadence, SchedulePage, SchedulePauseReason, ScheduleState,
-    ScheduleSummary, SetSchedulePausedRequest,
+    CreateScheduleRequest, ScheduleCadence, ScheduleListQuery, SchedulePage, SchedulePauseReason,
+    ScheduleState, ScheduleSummary, SetSchedulePausedRequest,
 };
 pub use widen::{NetworkDestination, PathAccess, PolicyWidening, WidenPolicyRequest};

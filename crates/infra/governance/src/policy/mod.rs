@@ -39,7 +39,7 @@ pub mod types;
 
 pub use approval::{
     ApprovalOutcome, ApprovalRepository, ApprovalRequest, ApprovalStatus, ApprovalVerdict,
-    NewApprovalRequest, args_digest, wait_for_decision,
+    ExpiredApproval, NewApprovalRequest, args_digest, wait_for_decision,
 };
 pub use audit::{
     ApproverStamp, AuditOrigin, AuditTarget, ChainEntryOutcome, ChainEntryResult, DecisionAudit,

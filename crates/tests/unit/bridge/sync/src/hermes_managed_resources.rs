@@ -59,6 +59,7 @@ fn manifest_with(
         hooks: vec![],
         managed_mcp_servers: mcp,
         revocations: vec![],
+        members: None,
         enabled_hosts,
         host_model_protocols: Default::default(),
         host_extensions: Default::default(),

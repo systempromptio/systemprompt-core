@@ -1,30 +1,21 @@
-//! [`ApprovalLinkRepository`]: which session a held call belongs to, the
-//! owner's pending held calls, and the timeout of held calls past their
-//! time.
+//! [`ApprovalLinkRepository`]: which session a held call belongs to, and
+//! the owner's pending held calls.
 //!
 //! A held call belongs to the session whose log carries its
-//! `approval_requested` event (`value.approval.call_id`). The timeout uses
-//! the store's own first-decision-wins guard (`status = 'pending'`), so a
-//! decision and a timeout racing on one row cannot both apply.
+//! `approval_requested` event (`value.approval.call_id`). Recording a
+//! decision and marking held calls past their time are the governance
+//! approval store's (`ApprovalRepository`), the one implementation of both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{CallId, ContextId, UserId};
 
 use crate::sessions::SessionsResult;
-
-/// A held call the timeout marked `expired`.
-#[derive(Debug, Clone)]
-pub struct ExpiredApproval {
-    pub call_id: CallId,
-    pub decided_at: DateTime<Utc>,
-}
 
 /// A pending held call of one of the owner's sessions.
 #[derive(Debug, Clone)]
@@ -125,53 +116,5 @@ impl ApprovalLinkRepository {
         .fetch_one(&*self.pool)
         .await?;
         Ok(widening)
-    }
-
-    /// Marks up to `limit` held calls past their time `expired`.
-    pub async fn update_expired_due(&self, limit: i64) -> SessionsResult<Vec<ExpiredApproval>> {
-        let rows = sqlx::query!(
-            r#"
-            UPDATE approval_requests
-            SET status = 'expired', decided_at = NOW()
-            WHERE call_id IN (
-                SELECT call_id FROM approval_requests
-                WHERE status = 'pending' AND expires_at <= NOW()
-                ORDER BY expires_at
-                LIMIT $1
-                FOR UPDATE SKIP LOCKED
-            )
-              AND status = 'pending'
-            RETURNING call_id AS "call_id: CallId", decided_at AS "decided_at!"
-            "#,
-            limit,
-        )
-        .fetch_all(&*self.pool)
-        .await?;
-        Ok(rows
-            .into_iter()
-            .map(|r| ExpiredApproval {
-                call_id: r.call_id,
-                decided_at: r.decided_at,
-            })
-            .collect())
-    }
-
-    /// Marks one held call `expired` when it is pending and past its time.
-    pub async fn update_expired_one(
-        &self,
-        call_id: &CallId,
-    ) -> SessionsResult<Option<DateTime<Utc>>> {
-        let decided = sqlx::query_scalar!(
-            r#"
-            UPDATE approval_requests
-            SET status = 'expired', decided_at = NOW()
-            WHERE call_id = $1 AND status = 'pending' AND expires_at <= NOW()
-            RETURNING decided_at AS "decided_at!"
-            "#,
-            call_id as _,
-        )
-        .fetch_optional(&*self.pool)
-        .await?;
-        Ok(decided)
     }
 }

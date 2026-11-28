@@ -254,6 +254,7 @@ fn manifest(enabled_hosts: Vec<HostKind>, populated: bool, suffix: &str) -> Sign
             .unwrap(),
         ],
         revocations: vec![],
+        members: None,
         enabled_hosts,
         host_model_protocols: std::collections::BTreeMap::default(),
         host_extensions: Default::default(),

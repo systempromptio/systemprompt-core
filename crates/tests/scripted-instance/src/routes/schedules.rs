@@ -3,30 +3,50 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use chrono::Utc;
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ExecutionMode, RemoteIsolation, SchedulePage, SchedulePauseReason,
-    ScheduleState, ScheduleSummary, SetSchedulePausedRequest, StartRemoteSessionResponse,
+    CreateScheduleRequest, ExecutionMode, RemoteIsolation, ScheduleListQuery, SchedulePage,
+    SchedulePauseReason, ScheduleState, ScheduleSummary, SetSchedulePausedRequest,
+    StartRemoteSessionResponse,
 };
 
-use super::{session, sessions, unscripted};
+use super::{refuse, session, sessions, unscripted};
 use crate::state::{Admitted, InstanceState, lock};
 
 const SCHEDULE: &str = "schedule";
+const DEFAULT_PAGE: u32 = 50;
 
-pub(crate) async fn list(State(state): State<Arc<InstanceState>>, headers: HeaderMap) -> Response {
+/// The caller's schedules, oldest first, paged as the session list is: the
+/// cursor is the offset of the next page.
+pub(crate) async fn list(
+    State(state): State<Arc<InstanceState>>,
+    headers: HeaderMap,
+    Query(query): Query<ScheduleListQuery>,
+) -> Response {
     if let Err(refused) = session(&state, &headers) {
         return refused;
     }
-    let schedules: Vec<ScheduleSummary> = lock(&state.mobile).schedules.values().cloned().collect();
+    let offset = match query.cursor.as_deref().map(str::parse::<usize>) {
+        None => 0,
+        Some(Ok(offset)) => offset,
+        Some(Err(_bad)) => return refuse(StatusCode::BAD_REQUEST, "the cursor is not this list's"),
+    };
+    let limit = usize::try_from(query.limit.unwrap_or(DEFAULT_PAGE).max(1)).unwrap_or(usize::MAX);
+    let mut all: Vec<ScheduleSummary> = lock(&state.mobile).schedules.values().cloned().collect();
+    all.sort_by(|a, b| a.created_at
+            .cmp(&b.created_at)
+            .then_with(|| a.id.as_str().cmp(b.id.as_str())));
+    let total = all.len();
+    let schedules: Vec<ScheduleSummary> = all.into_iter().skip(offset).take(limit).collect();
+    let next = offset.saturating_add(schedules.len());
     Json(SchedulePage {
         schedules,
-        next_cursor: None,
+        next_cursor: (next < total).then(|| next.to_string()),
     })
     .into_response()
 }

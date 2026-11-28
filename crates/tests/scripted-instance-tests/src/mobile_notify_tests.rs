@@ -2,6 +2,8 @@
 //! discovery's client floors, a changed signing key and credential refusal.
 
 use reqwest::{Method, StatusCode};
+use serde_json::Value;
+use systemprompt_identifiers::{CallId, ContextId};
 use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::a2a::AgentCard;
@@ -10,7 +12,13 @@ use systemprompt_models::bridge::clients::{AndroidClient, AttachmentLimits, Disc
 use systemprompt_models::bridge::instance::BridgeDiscovery;
 use systemprompt_models::bridge::session::PubkeyResponse;
 use systemprompt_models::devices::{AppIdentifier, DeviceClientInfo, DevicePlatform};
-use systemprompt_models::documents::client::{DriveUpload, OpenUploadRequest};
+use systemprompt_models::documents::client::{
+    DriveBlob, DriveUpload, DriveUploadPart, OpenUploadRequest,
+};
+use systemprompt_models::documents::content_hash;
+use systemprompt_models::notifications::{
+    APPROVAL_SUBJECT, NO_TARGET_ERROR_KEY, NotificationTarget, SESSION_SUBJECT, SubjectRef,
+};
 use systemprompt_models::notifications::{
     CollapseKey, NotificationPage, PushCategory, PushProvider, PushToken, PushTokenRegistration,
     PushTokenRevocation, RegisterPushTokenRequest,
@@ -202,6 +210,152 @@ async fn agents_are_listed_and_an_upload_is_opened_within_the_reported_limits() 
         .await
         .unwrap();
     assert_eq!(discovery.clients.attachments.unwrap().max_bytes, 8);
+}
+
+#[tokio::test]
+async fn an_upload_completes_once_every_part_arrives_and_its_hash_matches() {
+    let bytes = b"hello".to_vec();
+    let instance = ScriptedInstance::builder()
+        .attachment_limits(AttachmentLimits {
+            max_bytes: 8,
+            allowed_types: vec!["image/*".to_owned()],
+        })
+        .start()
+        .await
+        .unwrap();
+    let phone = Phone::sign_in(&instance).await;
+    let open = |sha256: String| OpenUploadRequest {
+        sha256,
+        ..upload("image/png", 5)
+    };
+    let held: DriveUpload = phone
+        .call(Method::POST, ApiPaths::UPLOADS)
+        .json(&open(content_hash(&bytes).as_str().to_owned()))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let id = held.upload_id.as_str();
+    let complete = route(ApiPaths::UPLOAD_COMPLETE_ROUTE, "upload_id", id);
+    let early = phone.call(Method::POST, &complete).send().await.unwrap();
+    assert_eq!(early.status(), StatusCode::CONFLICT);
+
+    let part = route(ApiPaths::UPLOAD_PART_ROUTE, "upload_id", id).replace("{part}", "1");
+    let short = phone
+        .call(Method::PUT, &part)
+        .body(b"hell".to_vec())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(short.status(), StatusCode::BAD_REQUEST);
+    let stored: DriveUploadPart = phone
+        .call(Method::PUT, &part)
+        .body(bytes.clone())
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(stored.size_bytes, 5);
+    assert_eq!(stored.sha256, content_hash(&bytes).as_str());
+
+    let blob: DriveBlob = phone
+        .call(Method::POST, &complete)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(blob.blob_ref, content_hash(&bytes).as_str());
+    assert_eq!(instance.uploads()[0].blob_ref.as_deref(), Some(blob.blob_ref.as_str()));
+
+    let mismatched: DriveUpload = phone
+        .call(Method::POST, ApiPaths::UPLOADS)
+        .json(&open("0".repeat(64)))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let id = mismatched.upload_id.as_str();
+    let part = route(ApiPaths::UPLOAD_PART_ROUTE, "upload_id", id).replace("{part}", "1");
+    phone
+        .call(Method::PUT, &part)
+        .body(bytes)
+        .send()
+        .await
+        .unwrap();
+    let refused = phone
+        .call(
+            Method::POST,
+            &route(ApiPaths::UPLOAD_COMPLETE_ROUTE, "upload_id", id),
+        )
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn a_notification_opens_the_held_call_or_session_it_names() {
+    let user = systemprompt_scripted_instance::TestUser::default().user_id;
+    let call = CallId::new("call-target-1");
+    let context = ContextId::generate();
+    let mut approval = notification(&user);
+    approval.subjects = vec![
+        SubjectRef::new(APPROVAL_SUBJECT, call.as_str()),
+        SubjectRef::new(SESSION_SUBJECT, context.as_str()),
+    ];
+    let bare = notification(&user);
+    let instance = ScriptedInstance::builder()
+        .notification(approval.clone())
+        .notification(bare.clone())
+        .start()
+        .await
+        .unwrap();
+    let phone = Phone::sign_in(&instance).await;
+    let opened: NotificationTarget = phone
+        .call(
+            Method::GET,
+            &route(
+                ApiPaths::NOTIFICATION_TARGET_ROUTE,
+                "notification_id",
+                approval.id.as_str(),
+            ),
+        )
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        opened,
+        NotificationTarget::Approval {
+            call_id: call,
+            context_id: context,
+        }
+    );
+    let nothing = phone
+        .call(
+            Method::GET,
+            &route(
+                ApiPaths::NOTIFICATION_TARGET_ROUTE,
+                "notification_id",
+                bare.id.as_str(),
+            ),
+        )
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(nothing.status(), StatusCode::NOT_FOUND);
+    let body: Value = nothing.json().await.unwrap();
+    assert_eq!(body["error_key"], NO_TARGET_ERROR_KEY);
 }
 
 #[tokio::test]

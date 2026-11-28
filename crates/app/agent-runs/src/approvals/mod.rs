@@ -24,5 +24,5 @@ mod repository;
 mod service;
 
 pub use job::ApprovalTimeoutJob;
-pub use repository::{ApprovalLinkRepository, ExpiredApproval};
+pub use repository::ApprovalLinkRepository;
 pub use service::{APPROVAL_REQUESTED_KIND, ApprovalService};

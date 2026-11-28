@@ -13,6 +13,13 @@ use super::event::{SessionCursor, SessionEvent};
 /// whose `{context_id}` names the session; the body does not repeat it. A
 /// device publishes only its own sessions.
 ///
+/// A device-reported session's log is the device's alone, in its own
+/// numbering: the instance appends to a session's log only when it runs the
+/// session (instance provenance). When a held call of a device-reported
+/// session is decided, the instance queues [`super::DeviceControl::Decided`]
+/// for the device and writes no event; the device publishes the
+/// `approval_requested` and `approval_decided` events itself.
+///
 /// Upload is in order and idempotent: events at or below the instance's
 /// acknowledged cursor are already recorded and are skipped, so a batch
 /// resent after a disconnect records nothing twice. A batch whose first

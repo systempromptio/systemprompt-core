@@ -42,6 +42,8 @@ pub enum NotificationsError {
     PublishPolicy(#[from] PublishPolicyError),
     #[error("notification {id} not found")]
     NotFound { id: NotificationId },
+    #[error("notification {id} names nothing to open")]
+    NoTarget { id: NotificationId },
     #[error("notification subscription {id} not found")]
     SubscriptionNotFound { id: NotificationSubscriptionId },
     #[error("notification stream {stream} not found")]

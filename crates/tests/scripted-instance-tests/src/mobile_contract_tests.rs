@@ -12,7 +12,9 @@ use systemprompt_models::agui::{
     AgUiEvent, AgUiEventBuilder, MessagesSnapshotPayload, ToolCallArgsPayload,
 };
 use systemprompt_models::bridge::gateway::ReleaseManifest;
-use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
+use systemprompt_models::bridge::manifest::{
+    FeatureRule, PhoneFeature, PhoneMemberPolicy, SignedManifest, SignedManifestEnvelope,
+};
 use systemprompt_models::devices::DevicePlatform;
 use systemprompt_models::documents::client::{
     CommentRequest, DriveAnchor, DriveComment, DriveComments, DriveDetail,
@@ -284,7 +286,7 @@ async fn notifications_are_marked_read_and_seen() {
     assert_eq!(instance.seen_notifications(), [second.id.clone()]);
 
     let all: MarkReadOutcome = phone
-        .call(Method::POST, ApiPaths::BRIDGE_NOTIFICATIONS_READ)
+        .call(Method::POST, ApiPaths::NOTIFICATIONS_READ)
         .json(&MarkRead {
             ids: Vec::new(),
             all: true,
@@ -391,7 +393,7 @@ async fn a_public_origin_names_every_url_the_instance_hands_out() {
 }
 
 #[tokio::test]
-async fn the_member_policy_is_held_on_the_manifest_fixture() {
+async fn the_member_policy_is_signed_into_the_manifest() {
     let policy = PhoneMemberPolicy::try_new([
         (PhoneFeature::Documents, FeatureRule::Disabled),
         (PhoneFeature::Approvals, FeatureRule::Required),
@@ -403,6 +405,37 @@ async fn the_member_policy_is_held_on_the_manifest_fixture() {
         .await
         .unwrap();
     assert_eq!(instance.manifest().member_policy(), Some(&policy));
+    let manifest = served_manifest(&instance).await;
+    assert_eq!(manifest.members, Some(policy));
+
+    let bare = ScriptedInstance::builder().start().await.unwrap();
+    let phone = Phone::sign_in(&bare).await;
+    let envelope: SignedManifestEnvelope = phone
+        .call(Method::GET, ApiPaths::BRIDGE_MANIFEST)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(
+        !envelope.payload.contains("\"members\""),
+        "a manifest without a member policy signs no members field: {}",
+        envelope.payload
+    );
+}
+
+async fn served_manifest(instance: &ScriptedInstance) -> SignedManifest {
+    let phone = Phone::sign_in(instance).await;
+    let envelope: SignedManifestEnvelope = phone
+        .call(Method::GET, ApiPaths::BRIDGE_MANIFEST)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    serde_json::from_str(&envelope.payload).unwrap()
 }
 
 fn readme_example() -> String {

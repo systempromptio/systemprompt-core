@@ -28,6 +28,10 @@
 //! no extension serialises, and is signed, byte for byte as before the field
 //! existed.
 //!
+//! `members` is the phone member policy the instance signs for its apps.
+//! It is skipped when absent, so a manifest without one serialises, and is
+//! signed, byte for byte as before the field existed.
+//!
 //! Signing, signature verification, and manifest construction live in
 //! the bridge crate (`bin/bridge/src/gateway/manifest.rs`) alongside
 //! the gateway client. Those layers pull in `ed25519-dalek` and
@@ -174,6 +178,8 @@ pub struct SignedManifest {
     pub diagnostics: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marketplaces: Vec<ManifestMarketplace>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub members: Option<PhoneMemberPolicy>,
 }
 
 /// An enabled marketplace and the manifest plugins it carries, after the

@@ -32,6 +32,22 @@ fn the_push_token_route_is_on_the_notifications_surface() {
         ApiPaths::notifications_relative(ApiPaths::NOTIFICATIONS_SEEN),
         "/seen"
     );
+    assert_eq!(
+        ApiPaths::notifications_relative(ApiPaths::NOTIFICATIONS_READ),
+        "/read"
+    );
+}
+
+#[test]
+fn the_upload_part_and_completion_routes_are_on_the_uploads_surface() {
+    assert_eq!(
+        ApiPaths::uploads_relative(ApiPaths::UPLOAD_PART_ROUTE),
+        "/{upload_id}/parts/{part}"
+    );
+    assert_eq!(
+        ApiPaths::uploads_relative(ApiPaths::UPLOAD_COMPLETE_ROUTE),
+        "/{upload_id}/complete"
+    );
 }
 
 #[test]

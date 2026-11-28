@@ -19,6 +19,7 @@ use systemprompt_extension::capability_error_response;
 use systemprompt_extension::router::IntoApiError;
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::api::{ApiError, KeysetCursorError};
+use systemprompt_models::notifications::NO_TARGET_ERROR_KEY;
 use systemprompt_notifications::NotificationsError;
 use systemprompt_traits::RepositoryError;
 
@@ -51,6 +52,9 @@ fn service(error: NotificationsError) -> ApiError {
     match error {
         NotificationsError::NotFound { .. } => {
             ApiError::not_found(error.to_string()).with_error_key("notification_not_found")
+        },
+        NotificationsError::NoTarget { .. } => {
+            ApiError::not_found(error.to_string()).with_error_key(NO_TARGET_ERROR_KEY)
         },
         NotificationsError::SubscriptionNotFound { .. } => {
             ApiError::not_found(error.to_string()).with_error_key("subscription_not_found")

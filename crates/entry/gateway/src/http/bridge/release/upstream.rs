@@ -9,11 +9,10 @@ use systemprompt_manifest::services::BridgeReleasesSpec;
 use systemprompt_models::devices::DevicePlatform;
 use systemprompt_models::net::{HTTP_CONNECT_TIMEOUT, HTTP_DEFAULT_TIMEOUT};
 
+use systemprompt_models::bridge::clients::ANDROID_PACKAGE_CONTENT_TYPE;
 use systemprompt_models::bridge::gateway::ReleaseManifest;
 
 use super::error::ReleaseError;
-
-pub const ANDROID_PACKAGE_CONTENT_TYPE: &str = "application/vnd.android.package-archive";
 
 const BINARY_CONTENT_TYPE: &str = "application/octet-stream";
 

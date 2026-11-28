@@ -19,7 +19,7 @@ mod repository;
 mod waiter;
 
 pub use repository::{
-    ApprovalRepository, ApprovalRequest, ApprovalStatus, ApprovalVerdict, NewApprovalRequest,
-    args_digest,
+    ApprovalRepository, ApprovalRequest, ApprovalStatus, ApprovalVerdict, ExpiredApproval,
+    NewApprovalRequest, args_digest,
 };
 pub use waiter::{ApprovalOutcome, wait_for_decision};

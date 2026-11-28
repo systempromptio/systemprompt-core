@@ -137,6 +137,7 @@ fn sample_manifest() -> SignedManifest {
         bridge_versions: None,
         diagnostics: Vec::new(),
         marketplaces: Vec::new(),
+        members: None,
     }
 }
 
@@ -254,6 +255,53 @@ fn a_manifest_with_host_extensions_round_trips_through_seal_and_verify() {
         verify_envelope(&forged, &pubkey).is_err(),
         "an extension list edited after signing does not verify"
     );
+}
+
+#[test]
+fn an_absent_member_policy_leaves_the_signed_bytes_unchanged() {
+    let pubkey = manifest_keys().manifest_pubkey_b64();
+    let manifest = sample_manifest();
+    assert!(manifest.members.is_none());
+    let envelope = sealed_envelope(&manifest);
+    assert!(!envelope.payload.contains("\"members\""));
+
+    let mut before_the_field =
+        serde_json::to_value(&manifest).expect("the manifest serialises to a value");
+    before_the_field
+        .as_object_mut()
+        .expect("the manifest is an object")
+        .remove("members");
+    let earlier_payload = manifest_signing::canonicalize(&before_the_field).expect("canonicalize value");
+    assert_eq!(
+        earlier_payload, envelope.payload,
+        "the canonical form without a policy is the form signed before the field existed"
+    );
+    let earlier = SignedManifestEnvelope {
+        payload: earlier_payload,
+        signature: envelope.signature.clone(),
+    };
+    verify_envelope(&earlier, &pubkey).expect("an earlier signature still verifies");
+    let read: SignedManifest =
+        serde_json::from_str(&earlier.payload).expect("an earlier payload parses");
+    assert!(read.members.is_none());
+}
+
+#[test]
+fn a_member_policy_is_part_of_what_is_signed() {
+    use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
+
+    let pubkey = manifest_keys().manifest_pubkey_b64();
+    let mut manifest = sample_manifest();
+    let bare = sealed_envelope(&manifest);
+    let policy = PhoneMemberPolicy::try_new([(PhoneFeature::Approvals, FeatureRule::Required)])
+        .expect("a valid policy");
+    manifest.members = Some(policy.clone());
+    let envelope = sealed_envelope(&manifest);
+    assert!(envelope.payload.contains("\"members\""));
+    assert_ne!(envelope.signature, bare.signature);
+    verify_envelope(&envelope, &pubkey).expect("the signature covers members");
+    let read: SignedManifest = serde_json::from_str(&envelope.payload).expect("parses");
+    assert_eq!(read.members, Some(policy));
 }
 
 #[test]

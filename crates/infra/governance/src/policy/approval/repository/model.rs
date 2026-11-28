@@ -7,6 +7,13 @@ use chrono::{DateTime, Utc};
 use sha2::{Digest, Sha256};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
 
+/// A held call a timeout sweep marked `expired`, and when.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpiredApproval {
+    pub call_id: CallId,
+    pub decided_at: DateTime<Utc>,
+}
+
 /// Lifecycle of a held call. Bound to the `approval_requests.status` column,
 /// which carries a matching SQL CHECK (widened by migration 030).
 ///

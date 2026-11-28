@@ -41,7 +41,7 @@ them, so a value is written the way a client would read it.
 | `documents` | Each a `detail` (`DriveDetail`) and its `comments` (`DriveComment`). |
 | `pairing_codes` | Codes the code exchange redeems once each. |
 | `clients` | The discovery document's `clients` section (`DiscoveryClients`), including `attachments` (`AttachmentLimits`). Without `attachments` the instance accepts no upload. |
-| `member_policy` | The phone member policy (`PhoneMemberPolicy`). The signed manifest has no field for it yet, so it is held on the manifest fixture and is not signed into the payload. |
+| `member_policy` | The phone member policy (`PhoneMemberPolicy`). It is signed into the manifest as `members`. |
 | `mode_policy` | The instance mode policy (`InstanceModePolicy`); every mode when absent. |
 | `android_package` | `version` and `path` of the APK the download route serves, relative to the script's directory. The release feed names its SHA-256. |
 
