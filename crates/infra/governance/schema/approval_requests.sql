@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS approval_requests (
     session_id TEXT,
     trace_id TEXT,
     rule TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'denied', 'expired')),
+    status TEXT NOT NULL DEFAULT 'pending',
     approver_id TEXT,
     approver_username TEXT,
     decided_at TIMESTAMPTZ,
@@ -30,6 +30,16 @@ CREATE TABLE IF NOT EXISTS approval_requests (
     CONSTRAINT approval_decided_fields CHECK (
         (status = 'pending' AND approver_id IS NULL AND decided_at IS NULL)
         OR (status <> 'pending')
+    ),
+    -- 'allowed_for_session' records an "allow for this session" decision; a
+    -- person's decision names its decider, and 'expired' (set by the instance)
+    -- names only when.
+    CONSTRAINT approval_requests_status_check
+        CHECK (status IN ('pending', 'approved', 'denied', 'expired', 'allowed_for_session')),
+    CONSTRAINT approval_decider_recorded CHECK (
+        status = 'pending'
+        OR (status = 'expired' AND decided_at IS NOT NULL)
+        OR (approver_id IS NOT NULL AND decided_at IS NOT NULL)
     )
 );
 
