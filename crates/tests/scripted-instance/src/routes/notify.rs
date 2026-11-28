@@ -62,7 +62,7 @@ pub(crate) async fn feed(State(state): State<Arc<InstanceState>>, headers: Heade
         return refused;
     }
     let mut notifications: Vec<Notification> = lock(&state.mobile).notifications.clone();
-    notifications.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    notifications.sort_by_key(|notification| std::cmp::Reverse(notification.created_at));
     let unread = unread(&notifications);
     Json(NotificationPage {
         notifications,
