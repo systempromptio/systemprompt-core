@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT seq, turn, event FROM session_events\n            WHERE context_id = $1 AND seq > $2\n            ORDER BY seq\n            LIMIT $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "turn",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "turn"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "event",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "event"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b412678248bc8c647321d9ad8e006546a1c5ed6600e62db746cdf4f3a2f055dc"
+}

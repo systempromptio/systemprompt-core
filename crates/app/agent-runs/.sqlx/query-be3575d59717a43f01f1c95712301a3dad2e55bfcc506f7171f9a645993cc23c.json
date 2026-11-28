@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT MIN(seq) FROM session_events\n            WHERE context_id = $1 AND event_type = 'STATE_DELTA' AND seq > $2 AND seq <= $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "min",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "be3575d59717a43f01f1c95712301a3dad2e55bfcc506f7171f9a645993cc23c"
+}

@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO session_events (context_id, seq, turn, event_type, custom_name, event)\n            SELECT $1, u.seq, u.turn, u.event_type, NULLIF(u.custom_name, ''), u.event\n            FROM UNNEST($2::bigint[], $3::int4[], $4::text[], $5::text[], $6::jsonb[])\n                AS u(seq, turn, event_type, custom_name, event)\n            ON CONFLICT (context_id, seq) DO NOTHING\n            RETURNING seq\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "seq"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8Array",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "JsonbArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d317803442f636d606ccf6b915bb4462a08bd93bf35ab194284af5f645cea24b"
+}

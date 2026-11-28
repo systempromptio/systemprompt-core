@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT context_id AS \"context_id: ContextId\" FROM session_events\n            WHERE custom_name = 'approval_requested'\n              AND event #>> '{value,approval,call_id}' = $1\n            ORDER BY seq\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "context_id: ContextId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_events",
+            "name": "context_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c9e98c54b0871a94752bb8b003857530112db28a6b4265a75ef4e9c25a703520"
+}

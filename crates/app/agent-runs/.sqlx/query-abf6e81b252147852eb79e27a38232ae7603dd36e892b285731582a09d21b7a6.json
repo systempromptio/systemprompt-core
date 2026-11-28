@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                (SELECT COUNT(*) FROM session_events\n                 WHERE context_id = $1 AND event_type = ANY($2::text[]) AND seq <= $3) AS \"completed!\",\n                (SELECT turn FROM session_events WHERE context_id = $1 AND seq = $3) AS turn\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "completed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "turn",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "abf6e81b252147852eb79e27a38232ae7603dd36e892b285731582a09d21b7a6"
+}

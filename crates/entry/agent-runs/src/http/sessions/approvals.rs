@@ -1,0 +1,47 @@
+//! The handlers of `/api/v1/approvals`: the caller's pending held calls, one
+//! held call, and the decision.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use axum::extract::{Path, State};
+use axum::response::IntoResponse;
+use axum::{Extension, Json};
+use systemprompt_identifiers::CallId;
+use systemprompt_models::RequestContext;
+use systemprompt_models::sessions::ApprovalDecisionRequest;
+
+use super::SessionsState;
+use super::error::SessionsHttpError;
+
+pub(super) async fn list_pending(
+    Extension(req_ctx): Extension<RequestContext>,
+    State(state): State<SessionsState>,
+) -> Result<impl IntoResponse, SessionsHttpError> {
+    Ok(Json(state.approvals.pending(req_ctx.user_id()).await?))
+}
+
+pub(super) async fn get_approval(
+    Extension(req_ctx): Extension<RequestContext>,
+    State(state): State<SessionsState>,
+    Path(call_id): Path<String>,
+) -> Result<impl IntoResponse, SessionsHttpError> {
+    let call_id = CallId::new(call_id);
+    Ok(Json(
+        state.approvals.view(req_ctx.user_id(), &call_id).await?,
+    ))
+}
+
+pub(super) async fn decide(
+    Extension(req_ctx): Extension<RequestContext>,
+    State(state): State<SessionsState>,
+    Path(call_id): Path<String>,
+    Json(body): Json<ApprovalDecisionRequest>,
+) -> Result<impl IntoResponse, SessionsHttpError> {
+    let call_id = CallId::new(call_id);
+    let response = state
+        .approvals
+        .decide(req_ctx.user_id(), &call_id, &body.decision)
+        .await?;
+    Ok(Json(response))
+}

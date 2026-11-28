@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO session_tool_grants (context_id, tool, granted_by)\n            VALUES ($1, $2, $3)\n            ON CONFLICT (context_id, tool) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "05d42373e60acc35e4f37328f8e5f07c6fe2552bf262ed200e0ade33a0759a0f"
+}

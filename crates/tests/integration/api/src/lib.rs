@@ -78,6 +78,9 @@ mod routes_agent_read_outage;
 mod routes_agent_tasks;
 
 #[cfg(test)]
+mod routes_sessions;
+
+#[cfg(test)]
 mod routes_admin_keys;
 
 #[cfg(test)]

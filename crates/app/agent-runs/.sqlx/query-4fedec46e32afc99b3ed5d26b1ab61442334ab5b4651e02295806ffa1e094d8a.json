@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT u.seq AS \"seq!\"\n            FROM UNNEST($2::bigint[], $3::jsonb[]) AS u(seq, event)\n            JOIN session_events s ON s.context_id = $1 AND s.seq = u.seq\n            WHERE s.event <> u.event\n            ORDER BY u.seq\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8Array",
+        "JsonbArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4fedec46e32afc99b3ed5d26b1ab61442334ab5b4651e02295806ffa1e094d8a"
+}

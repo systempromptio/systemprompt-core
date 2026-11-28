@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                (SELECT MAX(seq) FROM session_events WHERE context_id = $1) AS max_seq,\n                (SELECT MIN(s.seq) FROM session_events s\n                 WHERE s.context_id = $1\n                   AND ((s.event_type = 'TEXT_MESSAGE_START' AND NOT EXISTS (\n                            SELECT 1 FROM session_events e\n                            WHERE e.context_id = $1 AND e.event_type = 'TEXT_MESSAGE_END'\n                              AND e.event ->> 'messageId' = s.event ->> 'messageId'))\n                     OR (s.event_type = 'TOOL_CALL_START' AND NOT EXISTS (\n                            SELECT 1 FROM session_events e\n                            WHERE e.context_id = $1 AND e.event_type = 'TOOL_CALL_END'\n                              AND e.event ->> 'toolCallId' = s.event ->> 'toolCallId')))\n                ) AS earliest_open\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "max_seq",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "earliest_open",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "950eaebecd67d684a449df53e74acf1578f52db4076ee92b7c8e1488a9a6a346"
+}

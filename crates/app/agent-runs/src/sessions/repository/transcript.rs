@@ -1,0 +1,74 @@
+//! `session_transcript`: the parts of a session in `(turn, position)` order,
+//! each with its raw `part` and its redacted `client_part`.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use sqlx::PgConnection;
+use systemprompt_identifiers::ContextId;
+
+use super::SessionRepository;
+use crate::sessions::error::SessionsResult;
+
+/// One part to append at the end of its turn.
+#[derive(Debug, Clone, Copy)]
+pub struct NewPart<'a> {
+    pub turn: i32,
+    pub message_id: &'a str,
+    pub role: &'a str,
+    pub kind: &'a str,
+    pub call_id: Option<&'a str>,
+    // JSON: the AG-UI message, tool-call arguments verbatim.
+    pub part: &'a serde_json::Value,
+    // JSON: the same message through the audit redaction.
+    pub client_part: &'a serde_json::Value,
+}
+
+impl SessionRepository {
+    pub async fn insert_part(
+        conn: &mut PgConnection,
+        context_id: &ContextId,
+        part: NewPart<'_>,
+    ) -> SessionsResult<()> {
+        sqlx::query!(
+            r#"
+            INSERT INTO session_transcript
+                (context_id, turn, position, message_id, role, part_kind, call_id, part, client_part)
+            SELECT $1, $2, COALESCE(MAX(position) + 1, 0), $3, $4, $5, $6, $7, $8
+            FROM session_transcript WHERE context_id = $1 AND turn = $2
+            "#,
+            context_id as _,
+            part.turn,
+            part.message_id,
+            part.role,
+            part.kind,
+            part.call_id,
+            part.part,
+            part.client_part,
+        )
+        .execute(&mut *conn)
+        .await?;
+        Ok(())
+    }
+
+    /// The first `limit` client parts, in transcript order.
+    pub async fn list_client_parts(
+        &self,
+        context_id: &ContextId,
+        limit: i64,
+    ) -> SessionsResult<Vec<serde_json::Value>> {
+        let parts = sqlx::query_scalar!(
+            r#"
+            SELECT client_part FROM session_transcript
+            WHERE context_id = $1
+            ORDER BY turn, position
+            LIMIT $2
+            "#,
+            context_id as _,
+            limit,
+        )
+        .fetch_all(self.pool())
+        .await?;
+        Ok(parts)
+    }
+}
