@@ -108,6 +108,7 @@ pub mod plugin;
 pub mod providers;
 pub mod routing;
 pub mod scope;
+pub mod sessions;
 pub mod subprocess;
 pub mod text;
 pub mod users;

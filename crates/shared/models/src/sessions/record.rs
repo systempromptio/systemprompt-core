@@ -1,0 +1,89 @@
+//! Who keeps a session's record, the session list row, and the list filters.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::{AgentName, ContextId, DeviceId};
+
+use super::mode::ExecutionMode;
+
+/// Who wrote a session's record.
+///
+/// A `Remote` session is written by the instance, which witnessed it. A local
+/// session is reported by the device that ran it; the instance did not
+/// witness it, so the record is marked as reported everywhere it is stored
+/// and shown.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SessionProvenance {
+    Instance,
+    Device { device_id: DeviceId },
+}
+
+impl SessionProvenance {
+    /// True when the record came from a device rather than the instance.
+    #[must_use]
+    pub const fn is_device_reported(&self) -> bool {
+        matches!(self, Self::Device { .. })
+    }
+}
+
+/// Where a session is in its life, as the session list filters it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionState {
+    /// A turn is running.
+    Running,
+    /// A turn is held until a person answers an approval.
+    AwaitingApproval,
+    /// No turn is running; the session accepts another prompt.
+    Idle,
+    /// The device running a local session is not answering.
+    Offline,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+/// One row of the caller's session list. A session is the caller's own:
+/// the list never names another user's sessions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionSummary {
+    pub context_id: ContextId,
+    pub title: String,
+    pub agent: AgentName,
+    pub mode: ExecutionMode,
+    pub provenance: SessionProvenance,
+    pub state: SessionState,
+    /// Approvals waiting on the owner in this session.
+    #[serde(default)]
+    pub pending_approvals: u32,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// The filters of `GET` [`crate::ApiPaths::SESSIONS`]. Results are the
+/// caller's sessions in every mode, newest first, paged by an opaque cursor.
+/// An empty `states` or `modes` means no filter on it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SessionListQuery {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub states: Vec<SessionState>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub modes: Vec<ExecutionMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+}
+
+/// One page of the session list; `next_cursor` is absent on the last page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionPage {
+    pub sessions: Vec<SessionSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<String>,
+}
