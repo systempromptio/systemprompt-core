@@ -17,7 +17,6 @@ use axum::{Extension, Json};
 use serde_json::{Map, Value, json};
 use systemprompt_identifiers::{SessionId, headers as names};
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::gateway::{DevicePatResponse, WhoamiResponse};
 use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::instance::{
@@ -40,7 +39,7 @@ pub(crate) async fn health() -> Json<Health> {
     })
 }
 
-pub(crate) async fn discovery() -> Json<BridgeDiscovery> {
+pub(crate) async fn discovery(State(state): State<Arc<InstanceState>>) -> Json<BridgeDiscovery> {
     Json(BridgeDiscovery {
         contract: DISCOVERY_CONTRACT.to_owned(),
         device_link_path: ApiPaths::BRIDGE_DEVICE_LINK_FALLBACK.to_owned(),
@@ -50,7 +49,7 @@ pub(crate) async fn discovery() -> Json<BridgeDiscovery> {
             ..InstanceBranding::default()
         },
         enabled_hosts: vec![HostKind::Harness],
-        clients: DiscoveryClients::default(),
+        clients: state.clients.clone(),
     })
 }
 

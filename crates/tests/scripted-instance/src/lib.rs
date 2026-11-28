@@ -24,6 +24,7 @@ mod file;
 mod guard;
 mod instance;
 mod manifest;
+mod mobile;
 mod model;
 mod plugin;
 mod record;
@@ -39,6 +40,9 @@ pub use error::ScriptedInstanceError;
 pub use event::Event;
 pub use instance::{ScriptedInstance, ScriptedInstanceBuilder};
 pub use manifest::{ManifestFault, ManifestFixture};
+pub use mobile::{
+    ApprovalScript, LivePushToken, RecordedControl, RecordedDecision, SessionScript,
+};
 pub use model::ModelFixture;
 pub use plugin::PluginFixture;
 pub use record::{RecordedBody, RequestRecord, Route};

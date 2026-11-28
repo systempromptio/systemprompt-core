@@ -112,8 +112,9 @@ pub(crate) struct ServedManifest {
 }
 
 pub(crate) fn key_is_rotated(state: &InstanceState) -> bool {
-    state.manifest.fault() == Some(ManifestFault::ChangedKey)
-        && state.manifests_served.load(Ordering::SeqCst) > 0
+    state.key_rotated.load(Ordering::SeqCst)
+        || (state.manifest.fault() == Some(ManifestFault::ChangedKey)
+            && state.manifests_served.load(Ordering::SeqCst) > 0)
 }
 
 pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureError> {
@@ -187,7 +188,7 @@ pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureErro
 
     let key = state
         .keys
-        .manifest_key(fault == Some(ManifestFault::ChangedKey));
+        .manifest_key(fault == Some(ManifestFault::ChangedKey) || state.key_rotated.load(Ordering::SeqCst));
     let signature = if fault == Some(ManifestFault::BadSignature) {
         token::sign(key, &format!("{payload} "))
     } else {

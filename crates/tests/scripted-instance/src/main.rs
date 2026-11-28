@@ -4,6 +4,7 @@
 //! It prints one JSON line naming the loopback origin and the personal
 //! access token, then serves until interrupted.
 
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 
 use anyhow::Context;
@@ -42,6 +43,14 @@ fn host_extension(value: &str) -> Result<HostExtensionId, String> {
 struct Cli {
     #[arg(long, default_value_t = 0)]
     port: u16,
+
+    #[arg(
+        long,
+        value_name = "ADDR",
+        default_value_t = IpAddr::V4(Ipv4Addr::LOCALHOST),
+        help = "The address to listen on, loopback by default"
+    )]
+    bind: IpAddr,
 
     #[arg(long)]
     script: Option<PathBuf>,
@@ -158,6 +167,7 @@ async fn main() -> anyhow::Result<()> {
         .fold(manifest, ManifestFixture::with_extension);
     let mut builder = ScriptedInstance::builder()
         .port(cli.port)
+        .bind(cli.bind)
         .manifest(manifest)
         .models(models)
         .verdict(verdict)

@@ -1,16 +1,23 @@
 //! The route handlers, and what they share: reading a credential and
 //! refusing a request.
 
+pub(crate) mod approvals;
+pub(crate) mod attach;
 pub(crate) mod auth;
 pub(crate) mod consumer;
 pub(crate) mod drive;
 pub(crate) mod hooks;
 pub(crate) mod model;
+pub(crate) mod notify;
+pub(crate) mod schedules;
+pub(crate) mod sessions;
 pub(crate) mod sync;
 
 use axum::Json;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use std::sync::atomic::Ordering;
+
 use serde_json::{Map, Value};
 use systemprompt_identifiers::headers as names;
 use systemprompt_models::bridge::envelope::ErrorEnvelope;
@@ -48,6 +55,9 @@ pub(crate) fn session(
     state: &InstanceState,
     headers: &HeaderMap,
 ) -> Result<Map<String, Value>, Response> {
+    if state.refusing.load(Ordering::SeqCst) {
+        return Err(unauthorized("the instance refuses this credential"));
+    }
     bearer(headers)
         .and_then(|token| state.keys.claims(SESSION_USE, token))
         .ok_or_else(|| unauthorized("a session token this instance issued is required"))
@@ -61,6 +71,9 @@ pub(crate) fn hook(state: &InstanceState, headers: &HeaderMap) -> Result<(), Res
 }
 
 pub(crate) fn holds_model_credential(state: &InstanceState, headers: &HeaderMap) -> bool {
+    if state.refusing.load(Ordering::SeqCst) {
+        return false;
+    }
     let api_key = headers
         .get(names::API_KEY)
         .and_then(|value| value.to_str().ok());

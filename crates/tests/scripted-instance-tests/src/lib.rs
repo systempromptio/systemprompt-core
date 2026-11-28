@@ -19,4 +19,10 @@ mod hooks_tests;
 #[cfg(test)]
 mod manifest_tests;
 #[cfg(test)]
+mod mobile_fixture;
+#[cfg(test)]
+mod mobile_tests;
+#[cfg(test)]
+mod mobile_notify_tests;
+#[cfg(test)]
 mod session_tests;
