@@ -1,19 +1,31 @@
 //! The scripted instance as a process, for a product that runs outside the
 //! test process.
 //!
-//! It prints one JSON line naming the loopback origin and the personal
-//! access token, then serves until interrupted.
+//! It prints one JSON line naming the origin it names itself by, the
+//! address it listens on and the personal access token, then serves until
+//! interrupted. `--phone-script` loads every phone fixture from one file
+//! (the crate README documents it); `--public-origin` names the origin a
+//! client outside the host reaches it by.
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 
 use anyhow::Context;
 use clap::Parser;
+use serde::Serialize;
 use systemprompt_models::bridge::manifest::HostExtensionId;
 use systemprompt_scripted_instance::{
-    ManifestFault, ManifestFixture, ModelFixture, ModelScript, PluginFixture, ScriptedInstance,
-    TestPat, VerdictScript,
+    ManifestFault, ManifestFixture, ModelFixture, ModelScript, PhoneScript, PluginFixture,
+    ScriptedInstance, TestPat, VerdictScript,
 };
+
+/// The line printed once the instance serves.
+#[derive(Debug, Serialize)]
+struct Ready<'a> {
+    base_url: &'a str,
+    local_url: String,
+    pat: &'a str,
+}
 
 #[derive(Debug, Clone)]
 struct SeededDocument {
@@ -51,6 +63,20 @@ struct Cli {
         help = "The address to listen on, loopback by default"
     )]
     bind: IpAddr,
+
+    #[arg(
+        long,
+        value_name = "URL",
+        help = "The origin the instance names itself by in every URL it hands out, such as http://10.0.2.2:8080 for an Android emulator"
+    )]
+    public_origin: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Load sessions, approvals, schedules, agents, notifications, documents, pairing codes, the clients section, the member and mode policies and the Android package from one JSON file"
+    )]
+    phone_script: Option<PathBuf>,
 
     #[arg(long)]
     script: Option<PathBuf>,
@@ -181,6 +207,14 @@ async fn main() -> anyhow::Result<()> {
     if let Some(path) = cli.keys {
         builder = builder.keys(path);
     }
+    if let Some(origin) = cli.public_origin {
+        builder = builder.public_origin(origin);
+    }
+    if let Some(path) = cli.phone_script {
+        let script = PhoneScript::from_file(&path)
+            .with_context(|| format!("failed to load the phone script {}", path.display()))?;
+        builder = builder.phone_script(script)?;
+    }
     for document in cli.documents {
         let bytes = std::fs::read(&document.file)
             .with_context(|| format!("failed to read {}", document.file.display()))?;
@@ -191,13 +225,12 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("failed to start the scripted instance")?;
 
-    println!(
-        "{}",
-        serde_json::json!({
-            "base_url": instance.base_url(),
-            "pat": instance.pat().as_str(),
-        })
-    );
+    let ready = Ready {
+        base_url: instance.base_url(),
+        local_url: instance.local_url(),
+        pat: instance.pat().as_str(),
+    };
+    println!("{}", serde_json::to_string(&ready)?);
 
     tokio::signal::ctrl_c()
         .await

@@ -51,6 +51,9 @@ pub enum ScriptedInstanceError {
     #[error("failed to parse inline scenario JSON")]
     ParseInline(#[source] serde_json::Error),
 
+    #[error("the instance mode policy is empty")]
+    ModePolicy(#[from] systemprompt_models::sessions::EmptyModePolicy),
+
     #[error("{what} is not implemented")]
     NotImplemented { what: &'static str },
 

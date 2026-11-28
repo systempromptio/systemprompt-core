@@ -5,10 +5,12 @@ pub(crate) mod approvals;
 pub(crate) mod attach;
 pub(crate) mod auth;
 pub(crate) mod consumer;
+pub(crate) mod documents;
 pub(crate) mod drive;
 pub(crate) mod hooks;
 pub(crate) mod model;
 pub(crate) mod notify;
+pub(crate) mod release;
 pub(crate) mod schedules;
 pub(crate) mod sessions;
 pub(crate) mod sync;
@@ -22,10 +24,11 @@ use serde_json::{Map, Value};
 use systemprompt_identifiers::headers as names;
 use systemprompt_models::bridge::envelope::ErrorEnvelope;
 
-use crate::state::InstanceState;
+use crate::state::{Admitted, InstanceState};
 use crate::token::{HOOK_USE, SESSION_USE};
 
 const BEARER: &str = "Bearer ";
+const UNSCRIPTED: &str = "unscripted";
 
 pub(crate) fn bearer(headers: &HeaderMap) -> Option<&str> {
     let value = headers.get(names::AUTHORIZATION)?.to_str().ok()?;
@@ -45,6 +48,20 @@ pub(crate) fn refuse_as(status: StatusCode, error_key: Option<&str>, message: &s
         timestamp: None,
     };
     (status, Json(envelope)).into_response()
+}
+
+/// Answers a request for a `kind` (a session, an approval, a document, a
+/// schedule) that no fixture holds: 404, and the request is flagged as
+/// unscripted in the log, so a test sees the gap rather than a silent miss.
+pub(crate) fn unscripted(
+    state: &InstanceState,
+    admitted: &Admitted,
+    kind: &str,
+    id: &str,
+) -> Response {
+    let reason = format!("no {kind} {id:?} is scripted");
+    state.flag_unscripted(admitted.sequence, reason.clone());
+    refuse_as(StatusCode::NOT_FOUND, Some(UNSCRIPTED), &reason)
 }
 
 pub(crate) fn unauthorized(what: &str) -> Response {

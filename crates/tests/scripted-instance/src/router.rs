@@ -15,7 +15,8 @@ use systemprompt_models::ApiPaths;
 
 use crate::record::{RecordedBody, Route};
 use crate::routes::{
-    self, approvals, attach, auth, consumer, drive, hooks, model, notify, schedules, sessions, sync,
+    self, approvals, attach, auth, consumer, documents, drive, hooks, model, notify, release,
+    schedules, sessions, sync,
 };
 use crate::state::{Arrival, InstanceState};
 
@@ -57,6 +58,11 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
             post(consumer::session_binding),
         )
         .route(ApiPaths::DOCUMENTS, get(drive::documents))
+        .route(ApiPaths::DOCUMENT_ROUTE, get(documents::read))
+        .route(
+            ApiPaths::DOCUMENT_COMMENTS_ROUTE,
+            get(documents::comments).post(documents::comment),
+        )
         .route(ApiPaths::DOCUMENT_FOLDERS, get(drive::folders))
         .route(ApiPaths::BRIDGE_DRIVE_TOKEN, post(drive::token))
         .route(ApiPaths::BRIDGE_DRIVE_MANIFEST, get(drive::manifest))
@@ -76,18 +82,27 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
             get(schedules::list).post(schedules::create),
         )
         .route(ApiPaths::SESSION_SCHEDULE_ROUTE, get(schedules::one))
-        .route(ApiPaths::SESSION_SCHEDULE_PAUSE_ROUTE, post(schedules::pause))
+        .route(
+            ApiPaths::SESSION_SCHEDULE_PAUSE_ROUTE,
+            put(schedules::pause),
+        )
         .route(ApiPaths::SESSION_SCHEDULE_RUN_ROUTE, post(schedules::run))
         .route(ApiPaths::APPROVALS, get(approvals::pending))
         .route(ApiPaths::APPROVAL_ROUTE, get(approvals::one))
         .route(ApiPaths::APPROVAL_DECISION_ROUTE, post(approvals::decide))
         .route(ApiPaths::NOTIFICATIONS, get(notify::feed))
+        .route(ApiPaths::NOTIFICATIONS_SEEN, post(notify::mark_seen))
+        .route(ApiPaths::BRIDGE_NOTIFICATIONS, get(notify::feed))
+        .route(ApiPaths::BRIDGE_NOTIFICATIONS_READ, post(notify::mark_read))
+        .route(ApiPaths::BRIDGE_NOTIFICATIONS_SEEN, post(notify::mark_seen))
+        .route(ApiPaths::BRIDGE_LATEST, get(release::latest))
+        .route(ApiPaths::BRIDGE_DOWNLOAD_ROUTE, get(release::download))
         .route(
             ApiPaths::NOTIFICATIONS_PUSH_TOKEN,
             put(notify::register).delete(notify::revoke),
         )
         .route(ApiPaths::AGENTS_REGISTRY, get(attach::agents))
-        .route(ApiPaths::UPLOADS, post(attach::upload))
+        .route(ApiPaths::UPLOADS, post(attach::open))
         .fallback(unrouted)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(Arc::clone(&state), record))

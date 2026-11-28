@@ -11,7 +11,12 @@
 //! protocols as scripted streams, the hook client, hook token, telemetry
 //! and verdict routes, the heartbeat, device enrolment, plugin bundle
 //! files, installation plans, receipts, session bindings and the Drive sync
-//! feed. Every request is recorded, the ones no route answers included.
+//! feed. For a phone it serves sessions (their redacted client stream and
+//! detail), approvals, schedules, documents and their comments, the
+//! notifications feed with read and seen, push tokens, agents, opening an
+//! attachment upload, and the Android package. Every request is recorded,
+//! the ones no route answers included, and a request naming a session,
+//! approval, document or schedule no fixture holds is flagged unscripted.
 //!
 //! Routes and header names are taken from the linked core crates
 //! (`systemprompt_models::ApiPaths`, `systemprompt_identifiers::headers`)
@@ -26,8 +31,10 @@ mod instance;
 mod manifest;
 mod mobile;
 mod model;
+mod phone;
 mod plugin;
 mod record;
+mod redact;
 mod router;
 mod routes;
 mod script;
@@ -41,11 +48,14 @@ pub use event::Event;
 pub use instance::{ScriptedInstance, ScriptedInstanceBuilder};
 pub use manifest::{ManifestFault, ManifestFixture};
 pub use mobile::{
-    ApprovalScript, LivePushToken, RecordedControl, RecordedDecision, SessionScript,
+    AndroidPackage, ApprovalScript, DocumentScript, LivePushToken, ReceivedDecision,
+    RecordedControl, ScriptedEvent, SessionScript,
 };
 pub use model::ModelFixture;
+pub use phone::{AndroidPackageFile, PhoneScript};
 pub use plugin::PluginFixture;
 pub use record::{RecordedBody, RequestRecord, Route};
+pub use redact::ScriptedRedaction;
 pub use script::{
     Aside, Expect, ModelScript, Respond, StopReason, ToolCall, Turn, TurnFault, Usage,
 };

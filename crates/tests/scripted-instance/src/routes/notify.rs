@@ -1,4 +1,11 @@
-//! The notifications feed and the calling device's push token.
+//! The notifications feed, marking notifications read and seen, and the
+//! calling device's push token.
+//!
+//! The feed and the seen receipt are served on both the API and the bridge
+//! routes; mark read on the bridge route, the one the contract names. A
+//! read stamps `read_at` on the named notifications, or on all of them, and
+//! answers the ids it changed with the unread count after it. A seen receipt
+//! answers how many of the named notifications it newly recorded.
 //!
 //! As core's route does, the push-token route names no device: the caller
 //! proves which device it is with the device-fingerprint header, and each
@@ -8,15 +15,16 @@
 use std::sync::Arc;
 
 use axum::Json;
-use axum::http::{HeaderMap, StatusCode};
 use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use systemprompt_identifiers::DeviceId;
 use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
+use systemprompt_models::notifications::feed::SeenAnswer;
 use systemprompt_models::notifications::{
-    Notification, NotificationPage, PushTokenRegistration, PushTokenRevocation,
-    RegisterPushTokenRequest,
+    MarkRead, MarkReadOutcome, MarkSeen, Notification, NotificationPage, PushTokenRegistration,
+    PushTokenRevocation, RegisterPushTokenRequest,
 };
 
 use super::{refuse_as, session};
@@ -49,17 +57,66 @@ pub(crate) async fn feed(State(state): State<Arc<InstanceState>>, headers: Heade
     }
     let mut notifications: Vec<Notification> = lock(&state.mobile).notifications.clone();
     notifications.sort_by(|a, b| b.created_at.cmp(&a.created_at));
-    let unread = notifications
-        .iter()
-        .filter(|notification| notification.read_at.is_none())
-        .count();
+    let unread = unread(&notifications);
     Json(NotificationPage {
         notifications,
         next_cursor: None,
-        unread: i64::try_from(unread).unwrap_or(i64::MAX),
+        unread,
         unread_capped: false,
     })
     .into_response()
+}
+
+fn unread(notifications: &[Notification]) -> i64 {
+    let count = notifications
+        .iter()
+        .filter(|notification| notification.read_at.is_none())
+        .count();
+    i64::try_from(count).unwrap_or(i64::MAX)
+}
+
+pub(crate) async fn mark_read(
+    State(state): State<Arc<InstanceState>>,
+    headers: HeaderMap,
+    Json(request): Json<MarkRead>,
+) -> Response {
+    if let Err(refused) = session(&state, &headers) {
+        return refused;
+    }
+    let now = Utc::now();
+    let mut mobile = lock(&state.mobile);
+    let mut ids = Vec::new();
+    for notification in &mut mobile.notifications {
+        let named = request.all || request.ids.contains(&notification.id);
+        if named && notification.read_at.is_none() {
+            notification.read_at = Some(now);
+            ids.push(notification.id.clone());
+        }
+    }
+    let unread = unread(&mobile.notifications);
+    drop(mobile);
+    Json(MarkReadOutcome { ids, unread }).into_response()
+}
+
+pub(crate) async fn mark_seen(
+    State(state): State<Arc<InstanceState>>,
+    headers: HeaderMap,
+    Json(request): Json<MarkSeen>,
+) -> Response {
+    if let Err(refused) = session(&state, &headers) {
+        return refused;
+    }
+    let mut mobile = lock(&state.mobile);
+    let mut seen = 0_u64;
+    for id in request.ids {
+        let held = mobile.notifications.iter().any(|n| n.id == id);
+        if held && !mobile.seen.contains(&id) {
+            mobile.seen.push(id);
+            seen += 1;
+        }
+    }
+    drop(mobile);
+    Json(SeenAnswer { seen }).into_response()
 }
 
 pub(crate) async fn register(
@@ -89,7 +146,10 @@ pub(crate) async fn register(
     Json(registration).into_response()
 }
 
-pub(crate) async fn revoke(State(state): State<Arc<InstanceState>>, headers: HeaderMap) -> Response {
+pub(crate) async fn revoke(
+    State(state): State<Arc<InstanceState>>,
+    headers: HeaderMap,
+) -> Response {
     if let Err(refused) = session(&state, &headers) {
         return refused;
     }
@@ -97,10 +157,9 @@ pub(crate) async fn revoke(State(state): State<Arc<InstanceState>>, headers: Hea
         Ok(held) => held,
         Err(refused) => return refused,
     };
-    let revoked = lock(&state.mobile).push_tokens.remove(&fingerprint).is_some();
-    Json(PushTokenRevocation {
-        device_id,
-        revoked,
-    })
-    .into_response()
+    let revoked = lock(&state.mobile)
+        .push_tokens
+        .remove(&fingerprint)
+        .is_some();
+    Json(PushTokenRevocation { device_id, revoked }).into_response()
 }
