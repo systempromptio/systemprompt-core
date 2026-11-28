@@ -12955,6 +12955,8 @@ name = "systemprompt-scripted-instance-tests"
 version = "0.0.11"
 dependencies = [
  "chrono",
+ "reqwest",
+ "semver",
  "serde_json",
  "systemprompt-device",
  "systemprompt-golden-runner",
