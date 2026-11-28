@@ -8,10 +8,12 @@ use serde::{Deserialize, Serialize};
 
 use super::event::{SessionCursor, SessionEvent};
 
-/// A run of consecutive events of one local session, uploaded by the device
-/// that runs it, to `POST` [`crate::ApiPaths::BRIDGE_SESSION_EVENTS_ROUTE`],
-/// whose `{context_id}` names the session; the body does not repeat it. A
-/// device publishes only its own sessions.
+/// A run of consecutive events of one local session.
+///
+/// The device that runs the session uploads it to `POST`
+/// [`crate::ApiPaths::BRIDGE_SESSION_EVENTS_ROUTE`], whose `{context_id}`
+/// names the session; the body does not repeat it. A device publishes only
+/// its own sessions.
 ///
 /// A device-reported session's log is the device's alone, in its own
 /// numbering: the instance appends to a session's log only when it runs the

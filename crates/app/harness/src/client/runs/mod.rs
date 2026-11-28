@@ -1,4 +1,6 @@
-//! Runs: the caller's sessions in every mode, filtered and paged
+//! Runs: the caller's sessions, one run, and the schedules that start runs.
+//!
+//! The caller's sessions in every mode, filtered and paged
 //! ([`RunList`], which also starts a `Remote` run), one run's live events,
 //! outputs and cancellation ([`Run`]), and the schedules that start runs
 //! ([`Schedules`]).

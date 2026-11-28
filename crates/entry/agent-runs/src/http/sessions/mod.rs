@@ -64,15 +64,12 @@ const APPROVALS_BASE: BasePath = BasePath::Api(ApiBase::Approvals);
 
 type SessionsBuilder = RouteSetBuilder<SessionsState>;
 
-/// The one route set mounted at `/api/v1/sessions`, assembled from its
-/// parts. A new session route is a new part added here.
 #[must_use]
 pub fn session_routes() -> RouteSet {
     let set = RouteSet::at::<SessionsState>(SESSIONS_BASE, RouteGroup::Agent);
     record_routes(set).build()
 }
 
-/// The session record: the list, one session, its stream and its control.
 fn record_routes(set: SessionsBuilder) -> SessionsBuilder {
     set.route(Method::GET, "/", handlers::list_sessions, USER)
         .route(Method::GET, "/{context_id}", handlers::get_session, USER)

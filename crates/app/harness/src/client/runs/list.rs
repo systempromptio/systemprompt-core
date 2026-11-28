@@ -11,8 +11,8 @@
 use chrono::{DateTime, Utc};
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::{
-    ClientSurface, ExecutionMode, ModeAvailability, SessionListQuery, SessionState,
-    SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
+    ClientSurface, ExecutionMode, ModeAvailability, SessionListQuery, SessionState, SessionSummary,
+    StartRemoteSessionRequest, StartRemoteSessionResponse,
 };
 
 use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
@@ -36,12 +36,8 @@ pub enum Started {
 pub struct RunListState {
     pub phase: Phase,
     pub filter: RunFilter,
-    /// The runs of every page loaded so far, in the instance's order.
     pub runs: Vec<SessionSummary>,
-    /// Set while another page exists.
     pub next_cursor: Option<String>,
-    /// Whether the instance offers this surface the `Remote` mode a start
-    /// uses; `None` until the modes were read.
     pub can_start: Option<bool>,
     pub starting: bool,
     pub started: Option<Started>,
@@ -150,7 +146,12 @@ impl RunList {
     }
 
     async fn read_modes(&self) {
-        if let Ok(report) = self.context.phone().session_modes(ClientSurface::Phone).await {
+        if let Ok(report) = self
+            .context
+            .phone()
+            .session_modes(ClientSurface::Phone)
+            .await
+        {
             let remote = report.modes.iter().any(|offer| {
                 offer.mode == ExecutionMode::Remote
                     && offer.availability == ModeAvailability::Available

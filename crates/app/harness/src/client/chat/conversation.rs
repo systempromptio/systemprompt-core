@@ -41,7 +41,6 @@ pub struct ChatMessage {
 pub struct ToolActivity {
     pub tool_call_id: AiToolCallId,
     pub name: String,
-    /// The arguments as the instance served them, redacted.
     pub arguments: String,
     pub finished: bool,
     pub has_result: bool,
@@ -57,12 +56,8 @@ pub struct SentMessage {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SendFault {
-    /// Nothing to send.
     Empty,
-    /// An attachment is still being opened.
     AttachmentsOpening,
-    /// Attachments go with the first message only: a running session has
-    /// its workspace already.
     AttachmentsAfterStart,
     Refused(Fault),
 }
@@ -71,7 +66,6 @@ pub enum SendFault {
 pub struct ConversationState {
     pub phase: Phase,
     pub agent: AgentName,
-    /// The session the conversation runs in, once started.
     pub context_id: Option<ContextId>,
     pub events: Vec<ObservedEvent>,
     pub cursor: Option<SessionCursor>,
@@ -86,9 +80,7 @@ pub struct ConversationState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConversationAction {
-    /// The composer's text, as the user edited it.
     Edit(String),
-    /// Text the platform's recogniser produced, appended to the composer.
     Dictated(String),
     Attach(AttachmentSpec),
     Detach { index: usize },
@@ -109,14 +101,11 @@ struct Inner {
 }
 
 impl Conversation {
-    /// A new conversation with `agent`; nothing is sent until the first
-    /// message.
     pub fn start(context: &ClientContext, agent: AgentName) -> Result<Self, NotAdmitted> {
         context.require(PhoneFeature::Chat)?;
         Ok(Self::build(context, agent, None, Phase::Empty))
     }
 
-    /// Continues the conversation held in `context_id`.
     pub async fn open(
         context: &ClientContext,
         context_id: ContextId,
@@ -235,7 +224,7 @@ impl Conversation {
         });
     }
 
-    async fn send(&self) {
+    fn claim(&self) -> Option<Composer> {
         let mut claimed: Option<Composer> = None;
         self.inner.cell.update(|state| {
             if state.sending {
@@ -258,14 +247,17 @@ impl Conversation {
                 claimed = Some(state.composer.clone());
             }
         });
-        let Some(composer) = claimed else {
-            return;
-        };
-        let state = self.state();
-        let context = &self.inner.context;
-        let outcome = match &state.context_id {
-            Some(context_id) => context
-                .phone()
+        claimed
+    }
+
+    async fn deliver(
+        &self,
+        state: &ConversationState,
+        composer: &Composer,
+    ) -> Result<Option<ContextId>, PhoneError> {
+        let phone = self.inner.context.phone();
+        if let Some(context_id) = &state.context_id {
+            return phone
                 .control_session(
                     context_id,
                     ClientControl::Steer {
@@ -273,30 +265,33 @@ impl Conversation {
                     },
                 )
                 .await
-                .map(|()| None),
-            None => {
-                let upload_ids = composer.upload_ids();
-                let workspace = if upload_ids.is_empty() {
-                    WorkspaceSource::None
-                } else {
-                    WorkspaceSource::UploadedBundle {
-                        upload_ids: upload_ids
-                            .iter()
-                            .map(|id| id.as_str().to_owned())
-                            .collect(),
-                    }
-                };
-                context
-                    .phone()
-                    .start_remote_session(&StartRemoteSessionRequest {
-                        agent: state.agent.clone(),
-                        prompt: composer.text.clone(),
-                        workspace,
-                    })
-                    .await
-                    .map(|started| Some(started.context_id))
-            },
+                .map(|()| None);
+        }
+        let upload_ids = composer.upload_ids();
+        let workspace = if upload_ids.is_empty() {
+            WorkspaceSource::None
+        } else {
+            WorkspaceSource::UploadedBundle {
+                upload_ids: upload_ids.iter().map(|id| id.as_str().to_owned()).collect(),
+            }
         };
+        phone
+            .start_remote_session(&StartRemoteSessionRequest {
+                agent: state.agent.clone(),
+                prompt: composer.text.clone(),
+                workspace,
+            })
+            .await
+            .map(|started| Some(started.context_id))
+    }
+
+    async fn send(&self) {
+        let Some(composer) = self.claim() else {
+            return;
+        };
+        let state = self.state();
+        let context = &self.inner.context;
+        let outcome = self.deliver(&state, &composer).await;
         let now = context.now();
         match outcome {
             Ok(started) => {
@@ -334,17 +329,22 @@ impl Conversation {
 
     fn follow(&self, context_id: ContextId) {
         let cell = self.inner.cell.clone();
-        let follower = follow(self.inner.context.clone(), context_id, None, move |update| {
-            cell.update(|state| {
-                state.stream = StreamPhase::after(&update);
-                if let crate::client::core::FollowUpdate::Event(event) = &update {
-                    absorb(state, event);
-                }
-                if state.phase == Phase::Loading && state.stream != StreamPhase::Connecting {
-                    state.phase = Phase::loaded(!state.events.is_empty());
-                }
-            });
-        });
+        let follower = follow(
+            self.inner.context.clone(),
+            context_id,
+            None,
+            move |update| {
+                cell.update(|state| {
+                    state.stream = StreamPhase::after(&update);
+                    if let crate::client::core::FollowUpdate::Event(event) = &update {
+                        absorb(state, event);
+                    }
+                    if state.phase == Phase::Loading && state.stream != StreamPhase::Connecting {
+                        state.phase = Phase::loaded(!state.events.is_empty());
+                    }
+                });
+            },
+        );
         *self.inner.follower.lock() = Some(follower);
     }
 }
@@ -408,5 +408,9 @@ fn message<'a>(state: &'a mut ConversationState, id: &MessageId) -> Option<&'a m
 }
 
 fn tool<'a>(state: &'a mut ConversationState, id: &AiToolCallId) -> Option<&'a mut ToolActivity> {
-    state.tools.iter_mut().rev().find(|tool| tool.tool_call_id == *id)
+    state
+        .tools
+        .iter_mut()
+        .rev()
+        .find(|tool| tool.tool_call_id == *id)
 }

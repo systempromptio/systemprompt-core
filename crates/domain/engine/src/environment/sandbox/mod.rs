@@ -15,6 +15,14 @@
 //! with [`ModeUnavailable::NoSandboxBackend`]. Nothing ever starts
 //! unconfined in place of a sandbox.
 //!
+//! [`launch`] must be called on a tokio runtime: the relays to the
+//! allowlisted destinations run on it for as long as the returned process is
+//! held. [`SandboxEnvironment::inside`] refuses a process [`launch`] did not
+//! start, so an unconfined runtime never presents itself as a sandboxed one;
+//! [`SandboxEnvironment::checking`] is the policy check alone, for the
+//! launching side and tests. A path with a
+//! `..` component is never under a root.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -35,8 +43,6 @@ use super::error::{EnvironmentError, SandboxDenial};
 use super::host::{self, HostEnvironment};
 use super::policy::{NetworkPolicy, ReadScope, SandboxPolicy};
 
-/// Whether this machine can start `Sandboxed`: a backend exists for the
-/// platform and the kernel offers what it needs.
 #[must_use]
 pub fn availability() -> ModeAvailability {
     match platform::probe() {
@@ -45,9 +51,6 @@ pub fn availability() -> ModeAvailability {
     }
 }
 
-/// Start `spec` confined by `policy`. Must be called on a tokio runtime: the
-/// relays to the allowlisted destinations run on it for as long as the
-/// returned process is held.
 pub fn launch(
     policy: &SandboxPolicy,
     spec: &ProcessSpec,
@@ -56,7 +59,9 @@ pub fn launch(
     platform::launch(policy, spec)
 }
 
-/// The environment of a runtime that [`launch`] started. Every effect is
+/// The environment of a runtime that [`launch`] started.
+///
+/// Every effect is
 /// checked against the policy, then performed directly: the operating system
 /// enforces the same policy underneath, so this check is what turns a refusal
 /// into a typed [`SandboxDenial`].
@@ -69,9 +74,6 @@ pub struct SandboxEnvironment {
 }
 
 impl SandboxEnvironment {
-    /// The environment for this process, which must be running confined.
-    /// A process that [`launch`] did not start is refused: an unconfined
-    /// runtime never presents itself as a sandboxed one.
     pub fn inside(policy: SandboxPolicy) -> Result<Self, EnvironmentError> {
         if !platform::is_confined() {
             return Err(EnvironmentError::Unavailable(
@@ -81,9 +83,6 @@ impl SandboxEnvironment {
         Ok(Self::checking(policy))
     }
 
-    /// The policy check alone, without asking whether this process is
-    /// confined. For the launching side and for tests of the check; a
-    /// runtime serving a session uses [`Self::inside`].
     #[must_use]
     pub fn checking(policy: SandboxPolicy) -> Self {
         let settle_all =
@@ -115,13 +114,11 @@ impl SandboxEnvironment {
     }
 }
 
-/// True when `path` is `root` or lies under it; a `..` is never under
-/// anything.
 fn is_under(path: &Path, root: &Path) -> bool {
     !path.components().any(|c| c == Component::ParentDir) && path.starts_with(root)
 }
 
-fn denied(needed: PolicyWidening) -> EnvironmentError {
+const fn denied(needed: PolicyWidening) -> EnvironmentError {
     EnvironmentError::Denied(SandboxDenial { needed })
 }
 

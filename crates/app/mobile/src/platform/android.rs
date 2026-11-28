@@ -39,8 +39,6 @@ use systemprompt_device::secure::{Sealer, platform_sealer};
 
 use crate::error::MobileError;
 
-/// The body of the JNI start-up entry: initialises the device platform with
-/// the JVM and the application context, or throws.
 pub fn initialise_platform<'local>(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
@@ -50,8 +48,6 @@ pub fn initialise_platform<'local>(
         .resolve::<ThrowRuntimeExAndDefault>();
 }
 
-/// Defines the JNI start-up entry under the symbol `$symbol`, which names
-/// the binding library's own `NativeLibrary.initialisePlatform`.
 #[macro_export]
 macro_rules! android_initialiser {
     ($symbol:ident) => {
@@ -70,8 +66,6 @@ macro_rules! android_initialiser {
     };
 }
 
-/// Checks that the JNI initialiser has run, which installed the
-/// cryptography provider and the certificate verifier.
 pub fn prepare() -> Result<(), MobileError> {
     if app_dirs().is_none() || rustls::crypto::CryptoProvider::get_default().is_none() {
         return Err(MobileError::PlatformNotInitialised);
@@ -130,5 +124,13 @@ impl DeviceSlice {
     #[must_use]
     pub const fn install_id(&self) -> &InstallId {
         &self.install_id
+    }
+}
+
+#[cfg(target_os = "android")]
+impl From<systemprompt_device::platform::android::InitialiseError> for MobileError {
+    fn from(error: systemprompt_device::platform::android::InitialiseError) -> Self {
+        tracing::error!(%error, "the Android platform failed to initialise");
+        Self::PlatformNotInitialised
     }
 }

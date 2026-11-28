@@ -14,11 +14,8 @@ use super::mode::ExecutionMode;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RemoteIsolation {
-    /// The Linux sandbox backend, the same one a Linux desktop uses.
     Sandbox,
-    /// One container per session, with the sandbox inside it.
     Container,
-    /// One small virtual machine per session, where the hosting offers it.
     MicroVm,
 }
 
@@ -28,9 +25,7 @@ pub enum RemoteIsolation {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RepositoryCheckout {
-    /// The repository as the instance's connector names it.
     pub repository: String,
-    /// The branch, tag or commit to check out.
     pub git_ref: String,
 }
 
@@ -39,13 +34,9 @@ pub struct RepositoryCheckout {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WorkspaceSource {
-    /// A scratch directory only: chat, planning, documents.
     None,
     RepositoryCheckout(RepositoryCheckout),
-    /// Files the user uploaded through the instance's upload routes, by id.
-    UploadedBundle {
-        upload_ids: Vec<String>,
-    },
+    UploadedBundle { upload_ids: Vec<String> },
 }
 
 /// `POST` [`crate::ApiPaths::SESSIONS_REMOTE`]: start a `Remote` session as

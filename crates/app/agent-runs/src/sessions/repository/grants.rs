@@ -1,4 +1,4 @@
-//! `session_tool_grants`: "always allow this tool for this session".
+//! The `session_tool_grants` table: "always allow this tool for this session".
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,7 +10,6 @@ use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
 
 impl SessionRepository {
-    /// Writes the grant; the first grant of a tool in a session wins.
     pub async fn insert_grant(
         conn: &mut PgConnection,
         context_id: &ContextId,

@@ -21,7 +21,7 @@ use crate::tools::config::FetchConfig;
 use crate::tools::contract::{Attachment, PermissionRequest, Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 use crate::tools::repair::parse_input;
-use crate::tools::truncate::{Keep, OutputLimits, truncate_output};
+use crate::tools::truncate::{Keep, OutputLimits, Spill, truncate_output};
 
 /// Fetches web pages.
 #[derive(Debug, Clone)]
@@ -206,8 +206,10 @@ impl FetchTool {
             rendered,
             self.output,
             Keep::Head,
-            &ctx.data_dir,
-            ctx.call_id.as_str(),
+            Spill {
+                dir: &ctx.data_dir,
+                name: ctx.call_id.as_str(),
+            },
         )
         .await;
         Ok(

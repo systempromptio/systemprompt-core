@@ -32,11 +32,9 @@ pub struct ApprovalView {
     pub provenance: SessionProvenance,
     pub tool: String,
     pub summary: String,
-    /// Present when the held call is a request to widen the sandbox policy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widening: Option<PolicyWidening>,
     pub requested_at: DateTime<Utc>,
-    /// After this instant the request is denied, never allowed.
     pub expires_at: DateTime<Utc>,
 }
 
@@ -51,12 +49,7 @@ pub struct PendingApprovals {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ApprovalDecision {
     Allow,
-    /// "Always allow this tool for this session": the held call is recorded
-    /// as `allowed_for_session` in the approval store, and one grant row
-    /// keyed `(context_id, tool)` is written to `session_tool_grants`, which
-    /// applies to that session alone and names who granted it.
     AllowForSession,
-    /// Deny; `feedback` is returned to the agent.
     Deny {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         feedback: Option<String>,
@@ -87,7 +80,6 @@ pub enum ApprovalOutcome {
 }
 
 impl ApprovalOutcome {
-    /// True only for the two allowing outcomes. `TimedOut` denies.
     #[must_use]
     pub const fn allows(&self) -> bool {
         matches!(self, Self::Allowed | Self::AllowedForSession)
@@ -97,19 +89,16 @@ impl ApprovalOutcome {
 /// Whether the caller's decision is the one recorded.
 ///
 /// The approval store records a decision with one
-/// `UPDATE approval_requests SET status = .., approver_id = .., decided_at = NOW()
-/// WHERE call_id = $1 AND status = 'pending' AND expires_at > NOW()`. The
+/// `UPDATE approval_requests SET status = .., approver_id = .., decided_at =
+/// NOW() WHERE call_id = $1 AND status = 'pending' AND expires_at > NOW()`. The
 /// database, not the handler, decides which decision wins: the first update
 /// matches the row and is `Recorded`; every later one matches nothing and
 /// reads back the row as `AlreadyDecided` or `Expired`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DecisionRecording {
-    /// This call recorded the decision.
     Recorded,
-    /// An earlier decision was recorded; this call changed nothing.
     AlreadyDecided,
-    /// The request had timed out and was denied; this call changed nothing.
     Expired,
 }
 
@@ -121,7 +110,6 @@ pub struct ApprovalDecisionResponse {
     pub call_id: CallId,
     pub recording: DecisionRecording,
     pub outcome: ApprovalOutcome,
-    /// Absent for `TimedOut`: no person decided.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_by: Option<UserId>,
     pub decided_at: DateTime<Utc>,

@@ -17,7 +17,6 @@ use systemprompt_logging::sanitize::{
 };
 use systemprompt_models::sessions::ArgumentRedaction;
 
-/// The key under which an AG-UI message carries a tool call's argument text.
 const ARGUMENTS_KEY: &str = "arguments";
 
 #[derive(Debug, Clone, Copy, Default)]

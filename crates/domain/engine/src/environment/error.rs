@@ -16,10 +16,8 @@ pub struct SandboxDenial {
 /// The failure of one effect through an [`super::ExecutionEnvironment`].
 #[derive(Debug, thiserror::Error)]
 pub enum EnvironmentError {
-    /// The policy denies the effect.
     #[error("denied by the sandbox policy: {0:?}")]
     Denied(SandboxDenial),
-    /// The environment cannot run in this mode here; nothing is substituted.
     #[error("execution mode unavailable: {0:?}")]
     Unavailable(ModeUnavailable),
     #[error(transparent)]

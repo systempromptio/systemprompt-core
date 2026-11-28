@@ -19,7 +19,6 @@ pub struct DocumentListState {
     pub query: Option<String>,
     pub folders: Vec<DriveFolder>,
     pub documents: Vec<DriveDocument>,
-    /// Set when the instance holds more than one listing returns.
     pub next_cursor: Option<String>,
     pub refreshed_at: Option<DateTime<Utc>>,
 }
@@ -78,7 +77,8 @@ impl DocumentList {
                     if state.query != query {
                         return;
                     }
-                    state.phase = Phase::loaded(!listing.documents.is_empty() || !listing.folders.is_empty());
+                    state.phase =
+                        Phase::loaded(!listing.documents.is_empty() || !listing.folders.is_empty());
                     state.folders = listing.folders;
                     state.documents = listing.documents;
                     state.next_cursor = listing.next_cursor;
@@ -99,7 +99,6 @@ pub struct DocumentState {
     pub phase: Phase,
     pub id: DocumentId,
     pub detail: Option<DriveDetail>,
-    /// The thread in the instance's order; a reply names its parent.
     pub comments: Vec<DriveComment>,
     pub commenting: bool,
     pub comment_fault: Option<Fault>,
@@ -188,7 +187,12 @@ impl Document {
             return;
         }
         let id = self.state().id;
-        match self.context.phone().add_document_comment(&id, request).await {
+        match self
+            .context
+            .phone()
+            .add_document_comment(&id, request)
+            .await
+        {
             Ok(comment) => self.cell.update(|state| {
                 state.commenting = false;
                 if !state.comments.iter().any(|held| held.id == comment.id) {

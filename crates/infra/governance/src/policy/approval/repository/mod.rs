@@ -165,9 +165,6 @@ impl ApprovalRepository {
             .collect())
     }
 
-    /// Records `verdict` on a pending, unexpired held call and answers the
-    /// row as recorded; `None` when the row was not pending or is past its
-    /// time, so the first decision wins and a later one changes nothing.
     pub async fn resolve(
         &self,
         call_id: &CallId,
@@ -177,8 +174,6 @@ impl ApprovalRepository {
         Self::resolve_in(&mut conn, call_id, verdict).await
     }
 
-    /// [`Self::resolve`] inside the caller's transaction, so the decision
-    /// commits or rolls back with what the caller writes beside it.
     pub async fn resolve_in(
         conn: &mut PgConnection,
         call_id: &CallId,
@@ -232,11 +227,6 @@ impl ApprovalRepository {
         }))
     }
 
-    /// Marks up to `limit` pending held calls past their time `expired`,
-    /// oldest deadline first, and answers each with when it was marked. A
-    /// row another sweep holds is skipped, and the `status = 'pending'`
-    /// guard keeps a decision and a timeout racing on one row from both
-    /// applying.
     pub async fn expire_due(&self, limit: i64) -> Result<Vec<ExpiredApproval>, RepositoryError> {
         let rows = sqlx::query!(
             r#"
@@ -265,8 +255,6 @@ impl ApprovalRepository {
             .collect())
     }
 
-    /// Marks one held call `expired` when it is pending and past its time,
-    /// answering when; `None` when it was not.
     pub async fn expire_one(
         &self,
         call_id: &CallId,

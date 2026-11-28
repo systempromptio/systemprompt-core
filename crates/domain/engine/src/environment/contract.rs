@@ -51,24 +51,16 @@ pub struct DirEntry {
 /// code path that bypassed this trait would still be confined; the trait is
 /// the contract, the backend is the enforcement. A denial is
 /// [`EnvironmentError::Denied`] naming the widening that would allow it.
+/// Tools take it as `&dyn ExecutionEnvironment`, so the mode is chosen once
+/// per session rather than per call site.
 #[async_trait]
 pub trait ExecutionEnvironment: Send + Sync {
-    /// The mode this environment serves. Fixed for its lifetime, as a
-    /// session's mode is.
     fn mode(&self) -> ExecutionMode;
 
-    /// Resolve `path` for `access`: the canonical path the effect would
-    /// touch, or a denial when it lies outside what the policy grants.
-    /// Symlinks are resolved before the check.
     fn resolve(&self, path: &Path, access: PathAccess) -> Result<PathBuf, EnvironmentError>;
 
-    /// Start a process under this environment, with piped stdio as the spec's
-    /// caller configures it. Language servers, MCP children and shells all
-    /// start here.
     fn spawn(&self, spec: &ProcessSpec) -> Result<tokio::process::Child, EnvironmentError>;
 
-    /// Whether a connection to `destination` is allowed. Every outbound
-    /// connection a tool makes is asked first.
     fn connect(&self, destination: &NetworkDestination) -> Result<(), EnvironmentError>;
 
     async fn read(&self, path: &Path) -> Result<Vec<u8>, EnvironmentError>;

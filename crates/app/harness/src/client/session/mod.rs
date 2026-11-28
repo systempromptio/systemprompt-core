@@ -16,14 +16,14 @@ use std::sync::{Arc, Weak};
 
 use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
-use systemprompt_client::{PhoneClient, StreamPolicy};
+use systemprompt_client::{PhoneClient, PhoneError, StreamPolicy};
 use systemprompt_device::client::{ClientError, ManifestFetch, ManifestKey, SpClient};
 use systemprompt_device::protocol::Jwt;
 use systemprompt_device::view::KeyFingerprint;
 use systemprompt_identifiers::UserId;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::ClientSurface;
-use tokio::task::AbortHandle;
+use systemprompt_traits::OwnedTask;
 
 use crate::client::core::{ClientContext, Fault, Phase, StateCell, admit, compiled_features};
 use crate::client::sign_in::{InstanceFacts, SignInPath, SignInPlatform, SignInState, SignInStep};
@@ -46,10 +46,12 @@ pub struct SessionUser {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyTrust {
     Checking,
-    /// First use: the offered key waits for the user's acceptance.
-    Prompt { offered: KeyFingerprint },
-    Trusted { pinned: KeyFingerprint },
-    /// The instance now signs with another key; nothing is applied.
+    Prompt {
+        offered: KeyFingerprint,
+    },
+    Trusted {
+        pinned: KeyFingerprint,
+    },
     Changed {
         pinned: KeyFingerprint,
         offered: KeyFingerprint,
@@ -61,7 +63,6 @@ pub enum SyncStop {
     AwaitingKeyTrust,
     KeyChanged,
     SignedOut,
-    /// The instance requires features this build does not include.
     BuildRefused { missing: Vec<PhoneFeature> },
 }
 
@@ -155,16 +156,8 @@ struct Inner {
     context: Mutex<Option<ClientContext>>,
     etag: Mutex<Option<String>>,
     offered: Mutex<Option<ManifestKey>>,
-    watcher: Mutex<Option<AbortHandle>>,
+    watcher: Mutex<Option<OwnedTask<()>>>,
     busy: tokio::sync::Mutex<()>,
-}
-
-impl Drop for Inner {
-    fn drop(&mut self) {
-        if let Some(watcher) = self.watcher.get_mut().take() {
-            watcher.abort();
-        }
-    }
 }
 
 impl Session {
@@ -205,8 +198,6 @@ impl Session {
         &self.inner.cell
     }
 
-    /// The context feature machines are built from, once a manifest has
-    /// been applied and while the session is signed in.
     #[must_use]
     pub fn context(&self) -> Option<ClientContext> {
         self.inner.context.lock().clone()
@@ -278,14 +269,12 @@ impl Session {
         }
     }
 
-    /// Pins the offered key when the instance still serves it, then syncs.
     async fn accept(&self, changed: bool) {
         let parts = &self.inner.parts;
-        let offered = match (changed, self.state().trust) {
-            (false, KeyTrust::Prompt { offered }) | (true, KeyTrust::Changed { offered, .. }) => {
-                offered
-            },
-            _ => return,
+        let ((false, KeyTrust::Prompt { offered }) | (true, KeyTrust::Changed { offered, .. })) =
+            (changed, self.state().trust)
+        else {
+            return;
         };
         let served = match parts.instance.pubkey().await {
             Ok(served) => served,
@@ -299,15 +288,15 @@ impl Session {
                 .pinned(&parts.facts.address)
                 .map(|key| key.fingerprint().clone());
             self.inner.cell.update(|state| {
-                state.trust = match pinned {
-                    Some(pinned) => KeyTrust::Changed {
+                state.trust = pinned.map_or_else(
+                    || KeyTrust::Prompt {
+                        offered: served.fingerprint().clone(),
+                    },
+                    |pinned| KeyTrust::Changed {
                         pinned,
                         offered: served.fingerprint().clone(),
                     },
-                    None => KeyTrust::Prompt {
-                        offered: served.fingerprint().clone(),
-                    },
-                };
+                );
             });
             return;
         }
@@ -324,7 +313,9 @@ impl Session {
         let Some(key) = parts.platform.pins.pinned(&parts.facts.address) else {
             return;
         };
-        self.inner.cell.update(|state| state.sync = SyncState::Syncing);
+        self.inner
+            .cell
+            .update(|state| state.sync = SyncState::Syncing);
         let etag = self.inner.etag.lock().clone();
         let fetched = parts.instance.manifest(&parts.jwt, &key, None, true).await;
         let now = parts.platform.clock.now();
@@ -333,25 +324,11 @@ impl Session {
                 state.phase = Phase::Content;
                 state.sync = SyncState::Synced { at: now, etag };
             }),
-            Ok(ManifestFetch::Fetched {
-                manifest, etag, ..
-            }) => {
+            Ok(ManifestFetch::Fetched { manifest, etag, .. }) => {
                 let policy = parts.platform.policy.member_policy(&manifest);
                 let modes = match parts.phone.session_modes(ClientSurface::Phone).await {
                     Ok(modes) => modes,
-                    Err(error) => {
-                        let fault = Fault::from(&error);
-                        if fault == Fault::CredentialRefused {
-                            return self.sign_out(SignOutReason::CredentialRefused).await;
-                        }
-                        let last_synced = self.last_synced();
-                        return self.inner.cell.update(|state| {
-                            state.sync = SyncState::Failed {
-                                fault: SyncFault::Modes(fault),
-                                last_synced,
-                            };
-                        });
-                    },
+                    Err(error) => return self.modes_failed(&error).await,
                 };
                 let admission = admit(&compiled_features(), &policy, &modes);
                 let missing = admission.missing_required();
@@ -396,6 +373,20 @@ impl Session {
         }
     }
 
+    async fn modes_failed(&self, error: &PhoneError) {
+        let fault = Fault::from(error);
+        if fault == Fault::CredentialRefused {
+            return self.sign_out(SignOutReason::CredentialRefused).await;
+        }
+        let last_synced = self.last_synced();
+        self.inner.cell.update(|state| {
+            state.sync = SyncState::Failed {
+                fault: SyncFault::Modes(fault),
+                last_synced,
+            };
+        });
+    }
+
     fn last_synced(&self) -> Option<DateTime<Utc>> {
         match self.state().sync {
             SyncState::Synced { at, .. } => Some(at),
@@ -421,11 +412,11 @@ impl Session {
     fn watch_refusals(&self, context: &ClientContext) {
         let weak: Weak<Inner> = Arc::downgrade(&self.inner);
         let mut refusals = context.refusals();
-        let task = tokio::spawn(async move {
+        let task = OwnedTask::spawn("client-refusal-watch", async move {
             loop {
                 if *refusals.borrow_and_update() {
                     if let Some(inner) = weak.upgrade() {
-                        let session = Session { inner };
+                        let session = Self { inner };
                         let _busy = session.inner.busy.lock().await;
                         session.sign_out(SignOutReason::CredentialRefused).await;
                     }
@@ -436,15 +427,9 @@ impl Session {
                 }
             }
         });
-        if let Some(previous) = self.inner.watcher.lock().replace(task.abort_handle()) {
-            previous.abort();
-        }
+        drop(self.inner.watcher.lock().replace(task));
     }
 
-    /// Ends the session: the push token is revoked on the instance when the
-    /// user signed out (a refused credential cannot revoke anything), the
-    /// sealed credential is removed, and sign-in returns to its options with
-    /// the reason.
     async fn sign_out(&self, reason: SignOutReason) {
         if self.state().signed_out.is_some() {
             return;
@@ -460,9 +445,7 @@ impl Session {
         };
         let credential_removed = parts.platform.vault.forget(&parts.facts.address).is_ok();
         self.inner.context.lock().take();
-        if let Some(watcher) = self.inner.watcher.lock().take() {
-            watcher.abort();
-        }
+        drop(self.inner.watcher.lock().take());
         self.inner.cell.update(|state| {
             state.phase = Phase::Content;
             state.sync = SyncState::Stopped(SyncStop::SignedOut);

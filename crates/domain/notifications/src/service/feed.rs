@@ -107,7 +107,6 @@ impl NotificationsService {
         Ok(MarkReadOutcome { ids, unread })
     }
 
-    /// What one of `user`'s notifications opens, from its subjects.
     pub async fn target(
         &self,
         user: &UserId,

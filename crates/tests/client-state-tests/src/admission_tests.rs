@@ -32,7 +32,8 @@ fn modes(remote: bool) -> ModeAvailabilityReport {
 
 #[tokio::test]
 async fn scenario_20_a_feature_the_instance_disables_is_gone() {
-    let policy = PhoneMemberPolicy::try_new([(PhoneFeature::Documents, FeatureRule::Disabled)]).unwrap();
+    let policy =
+        PhoneMemberPolicy::try_new([(PhoneFeature::Documents, FeatureRule::Disabled)]).unwrap();
     let instance = ScriptedInstance::builder()
         .member_policy(policy.clone())
         .start()
@@ -66,7 +67,11 @@ fn a_disabled_runs_hides_approvals_and_an_unavailable_remote_mode_hides_chat() {
 
 #[test]
 fn a_composition_with_one_feature_admits_only_that_feature() {
-    let admission = admit(&[PhoneFeature::Runs], &PhoneMemberPolicy::default(), &modes(true));
+    let admission = admit(
+        &[PhoneFeature::Runs],
+        &PhoneMemberPolicy::default(),
+        &modes(true),
+    );
 
     assert_eq!(admission.features(), vec![PhoneFeature::Runs]);
     assert!(admission.disabled().is_empty());
@@ -74,7 +79,8 @@ fn a_composition_with_one_feature_admits_only_that_feature() {
 
 #[test]
 fn a_required_feature_the_build_lacks_is_reported() {
-    let policy = PhoneMemberPolicy::try_new([(PhoneFeature::Inbox, FeatureRule::Required)]).unwrap();
+    let policy =
+        PhoneMemberPolicy::try_new([(PhoneFeature::Inbox, FeatureRule::Required)]).unwrap();
 
     let admission = admit(&[PhoneFeature::Runs], &policy, &modes(true));
 

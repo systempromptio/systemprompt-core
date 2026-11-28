@@ -1,5 +1,7 @@
 //! The host environment: every effect performed directly, as the user who
-//! runs the engine. It serves `Unrestricted` and is the base every confining
+//! runs the engine.
+//!
+//! It serves `Unrestricted` and is the base every confining
 //! environment delegates to once its policy has allowed an effect.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -8,11 +10,10 @@
 mod platform;
 
 use std::ffi::OsStr;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
-use std::{fmt, ops};
+use std::{fmt, io, ops};
 
 use async_trait::async_trait;
 use systemprompt_models::sessions::{ExecutionMode, NetworkDestination, PathAccess};
@@ -35,7 +36,9 @@ impl HostEnvironment {
 }
 
 /// The one environment a session's services share: its tools, language
-/// servers, MCP servers and formatter. The default is the host, which is
+/// servers, MCP servers and formatter.
+///
+/// The default is the host, which is
 /// what `Unrestricted` uses; a sandboxed runtime hands every service the
 /// same [`super::SandboxEnvironment`]. Two handles are equal when they serve
 /// the same mode.
@@ -79,9 +82,6 @@ impl PartialEq for SharedEnvironment {
 
 impl Eq for SharedEnvironment {}
 
-/// `error` as the I/O error a caller that only speaks I/O reports. A
-/// denial or an unavailable mode is kept whole inside it, so the typed
-/// reason can still be read back with `get_ref` and `downcast_ref`.
 #[must_use]
 pub fn io_error(error: EnvironmentError) -> io::Error {
     match error {
@@ -95,9 +95,6 @@ pub fn io_error(error: EnvironmentError) -> io::Error {
     }
 }
 
-/// `path` with every existing prefix canonicalised and the missing tail
-/// appended as written: where an effect on `path` would land once symlinks
-/// are followed. A path none of whose prefixes exist is returned as given.
 #[must_use]
 pub fn settle(path: &Path) -> PathBuf {
     let mut existing: &Path = path;
@@ -120,9 +117,6 @@ pub fn settle(path: &Path) -> PathBuf {
     }
 }
 
-/// The command a spec describes, with all three standard streams piped and
-/// the child killed when its handle is dropped. A caller that has nothing to
-/// write drops the child's stdin, which the child reads as end of input.
 pub(in crate::environment) fn command(spec: &ProcessSpec) -> Command {
     let mut command = platform::command(&spec.program);
     command

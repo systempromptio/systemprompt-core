@@ -35,7 +35,11 @@ fn finishing(context_id: &ContextId) -> Vec<systemprompt_models::agui::AgUiEvent
     ]
 }
 
-fn script(state: SessionState, drop_after: Option<usize>, hold_open: bool) -> (ContextId, SessionScript) {
+fn script(
+    state: SessionState,
+    drop_after: Option<usize>,
+    hold_open: bool,
+) -> (ContextId, SessionScript) {
     let held = summary(ExecutionMode::Remote, state, 1);
     let context_id = held.context_id.clone();
     let mut script = SessionScript::new(held);
@@ -62,7 +66,11 @@ fn request() -> StartRemoteSessionRequest {
 #[tokio::test]
 async fn scenario_08_a_run_is_queued_once_and_watched_to_its_end() {
     let (context_id, script) = script(SessionState::Running, None, false);
-    let instance = ScriptedInstance::builder().session(script).start().await.unwrap();
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
     let phone = signed_in(&instance).await;
     let list = RunList::new(&phone.context).unwrap();
 
@@ -73,9 +81,14 @@ async fn scenario_08_a_run_is_queued_once_and_watched_to_its_end() {
     let started = list.state().started;
     let run = Run::open(&phone.context, context_id.clone()).await.unwrap();
     let recorder = Recorder::of(run.cell());
-    let ended = until(run.cell(), |state| matches!(state.stream, StreamPhase::Ended(_))).await;
+    let ended = until(run.cell(), |state| {
+        matches!(state.stream, StreamPhase::Ended(_))
+    })
+    .await;
 
-    assert!(matches!(started, Some(Started::Started(response)) if response.mode == ExecutionMode::Remote));
+    assert!(
+        matches!(started, Some(Started::Started(response)) if response.mode == ExecutionMode::Remote)
+    );
     let starts = requests_on(&instance, Route::Sessions)
         .into_iter()
         .filter(|record| record.method == "POST")
@@ -102,7 +115,11 @@ async fn scenario_09_runs_are_listed_under_a_filter_page_by_page() {
         )));
     }
     let instance = builder
-        .session(SessionScript::new(summary(ExecutionMode::Remote, SessionState::Completed, 0)))
+        .session(SessionScript::new(summary(
+            ExecutionMode::Remote,
+            SessionState::Completed,
+            0,
+        )))
         .start()
         .await
         .unwrap();
@@ -123,11 +140,22 @@ async fn scenario_09_runs_are_listed_under_a_filter_page_by_page() {
     assert!(first.next_cursor.is_some());
     assert_eq!(second.runs.len(), 30);
     assert_eq!(second.next_cursor, None);
-    assert!(second.runs.iter().all(|run| run.state == SessionState::Running));
+    assert!(
+        second
+            .runs
+            .iter()
+            .all(|run| run.state == SessionState::Running)
+    );
     assert_eq!(first.can_start, Some(true));
     let listed: Vec<_> = requests_on(&instance, Route::Sessions)
         .into_iter()
-        .filter(|record| record.method == "GET" && record.query.as_deref().is_some_and(|q| q.contains("states=running")))
+        .filter(|record| {
+            record.method == "GET"
+                && record
+                    .query
+                    .as_deref()
+                    .is_some_and(|q| q.contains("states=running"))
+        })
         .collect();
     assert_eq!(listed.len(), 2);
 }
@@ -135,14 +163,21 @@ async fn scenario_09_runs_are_listed_under_a_filter_page_by_page() {
 #[tokio::test]
 async fn scenario_10_a_cancel_is_sent_once_and_its_effect_observed() {
     let (context_id, script) = script(SessionState::Running, None, true);
-    let instance = ScriptedInstance::builder().session(script).start().await.unwrap();
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
     let phone = signed_in(&instance).await;
     let run = Run::open(&phone.context, context_id).await.unwrap();
 
     tokio::join!(run.act(RunAction::Cancel), run.act(RunAction::Cancel));
     let state = run.state();
 
-    assert_eq!(state.summary.map(|summary| summary.state), Some(SessionState::Cancelled));
+    assert_eq!(
+        state.summary.map(|summary| summary.state),
+        Some(SessionState::Cancelled)
+    );
     assert!(!state.cancelling);
     let controls = instance.controls();
     assert_eq!(controls.len(), 1);
@@ -158,7 +193,11 @@ async fn scenarios_16_and_17_a_stream_is_closed_in_the_background_and_resumed_in
         open = open.event(TurnIndex(0), event);
     }
     let user: UserId = TestUser::default().user_id;
-    let instance = ScriptedInstance::builder().session(open).start().await.unwrap();
+    let instance = ScriptedInstance::builder()
+        .session(open)
+        .start()
+        .await
+        .unwrap();
     let phone = signed_in(&instance).await;
     let run = Run::open(&phone.context, context_id).await.unwrap();
     until(run.cell(), |state| state.events.len() == 8).await;
@@ -190,7 +229,10 @@ async fn scenarios_16_and_17_a_stream_is_closed_in_the_background_and_resumed_in
     }
     let ended = run.state();
 
-    assert!(foreground.is_none(), "delivered in the app; no push recorded");
+    assert!(
+        foreground.is_none(),
+        "delivered in the app; no push recorded"
+    );
     assert_eq!(paused.stream, StreamPhase::Paused);
     let push = background.expect("a push is recorded in the background");
     assert_eq!(instance.pushes(), vec![push]);
@@ -229,12 +271,21 @@ async fn scenario_28_a_schedule_is_created_paused_and_run_now_and_its_run_appear
     let fired = schedules.state();
     list.act(RunListAction::Refresh).await;
 
-    assert!(matches!(paused.schedules[0].state, ScheduleState::Paused { .. }));
+    assert!(matches!(
+        paused.schedules[0].state,
+        ScheduleState::Paused { .. }
+    ));
     let Some(ScheduleChange::Fired { schedule, run }) = fired.last_change else {
         panic!("expected the schedule to fire: {fired:?}");
     };
     assert_eq!(schedule, id);
     assert_eq!(run.mode, ExecutionMode::Remote);
-    assert!(list.state().runs.iter().any(|listed| listed.context_id == run.context_id && listed.mode == ExecutionMode::Remote));
+    assert!(
+        list.state()
+            .runs
+            .iter()
+            .any(|listed| listed.context_id == run.context_id
+                && listed.mode == ExecutionMode::Remote)
+    );
     assert_eq!(instance.schedules().len(), 1);
 }

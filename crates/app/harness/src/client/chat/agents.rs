@@ -12,7 +12,6 @@ use crate::client::core::{ClientContext, NotAdmitted, Phase, StateCell};
 #[derive(Debug, Clone, PartialEq)]
 pub struct AgentsState {
     pub phase: Phase,
-    /// In the registry's order.
     pub agents: Vec<AgentCard>,
     pub refreshed_at: Option<DateTime<Utc>>,
 }

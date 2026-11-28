@@ -1,8 +1,11 @@
-//! The sign-in machine: enter an instance address, discover it, refuse a
+//! The sign-in machine.
+//!
+//! Enter an instance address, discover it, refuse a
 //! build below the instance's minimum version with an update offer, honour
 //! a managed configuration that locks the instance, and sign in by one of
-//! three paths (browser with PKCE, passkey, pairing code). A completed sign-in
-//! seals the credential and hands over a [`Session`].
+//! three paths (browser with PKCE, passkey, pairing code).
+//!
+//! A completed sign-in seals the credential and hands over a [`Session`].
 //!
 //! Every path ends in a one-time code that the device's code exchange turns
 //! into the personal access token the vault keeps; the session token is
@@ -22,7 +25,9 @@ use systemprompt_client::{StreamPolicy, SystempromptClient};
 use systemprompt_device::client::{ClientError, HttpClient, Incompatibility, SpClient};
 use systemprompt_device::protocol::{OneTimeCode, Pat};
 use systemprompt_identifiers::SessionToken;
-use systemprompt_models::bridge::clients::{AttachmentLimits, ClientVersionFloors, DiscoveryClients};
+use systemprompt_models::bridge::clients::{
+    AttachmentLimits, ClientVersionFloors, DiscoveryClients,
+};
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, WindowStatus};
 use systemprompt_models::devices::DevicePlatform;
 use tokio::sync::Mutex;
@@ -45,8 +50,6 @@ pub struct AppIdentity {
     pub platform: DevicePlatform,
     pub version: semver::Version,
     pub device_name: Option<String>,
-    /// The enrolled device's fingerprint, which the push-token routes
-    /// name the device by.
     pub device_fingerprint: Option<String>,
 }
 
@@ -112,19 +115,13 @@ pub enum SignInStep {
     Options {
         paths: Vec<SignInPath>,
     },
-    /// The browser sheet is to be shown at `url`; its redirect is handed
-    /// back with [`SignInAction::BrowserRedirect`].
     Browser {
         url: Url,
     },
-    /// The passkey sheet is to be shown with `request`.
     Passkey {
         request: PasskeyRequest,
     },
-    /// The pairing-code scanner is shown.
     Pairing,
-    /// A code or kept credential is being turned into a session; `path`
-    /// is `None` when a kept credential is restored.
     Exchanging {
         path: Option<SignInPath>,
     },
@@ -137,19 +134,13 @@ pub enum SignInFault {
     UnusableAddress,
     NotAnInstance,
     Unreachable,
-    /// The instance speaks a discovery contract this build does not.
     Incompatible,
-    /// The managed configuration locks the app to another instance.
     Locked { instance: String },
-    /// The action does not apply to the current step.
     OutOfStep,
-    /// A redirect that does not carry this sign-in's state or a code.
     ForeignRedirect,
-    /// The instance refused the code or credential.
     Refused,
     Passkey(PasskeyFailure),
     Vault(VaultError),
-    /// No credential is kept for the instance.
     NothingKept,
 }
 
@@ -159,14 +150,12 @@ pub struct SignInState {
     pub phase: Phase<SignInFault>,
     pub locked_instance: Option<String>,
     pub instance: Option<InstanceFacts>,
-    /// Why the last session ended, until the next sign-in.
     pub signed_out: Option<SignOutReason>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignInAction {
     EnterAddress(String),
-    /// Sign in again with the credential kept for `address`.
     Restore(String),
     ChoosePath(SignInPath),
     BrowserRedirect(Url),
@@ -236,8 +225,6 @@ impl SignIn {
         &self.cell
     }
 
-    /// Applies one action; answers the session when the action completed a
-    /// sign-in. A failed action leaves the step and reports the fault.
     pub async fn act(&self, action: SignInAction) -> Option<Session> {
         let mut flow = self.flow.lock().await;
         let outcome = match action {
@@ -252,6 +239,7 @@ impl SignIn {
                 Ok(None)
             },
         };
+        drop(flow);
         match outcome {
             Ok(session) => session,
             Err(fault) => {
@@ -354,9 +342,7 @@ impl SignIn {
             .open(&discovered.facts.address)
             .map_err(SignInFault::Vault)?
             .ok_or(SignInFault::NothingKept)?;
-        self.establish(discovered, None, &pat)
-            .await
-            .map(Some)
+        self.establish(discovered, None, &pat).await.map(Some)
     }
 
     async fn choose(
@@ -480,9 +466,7 @@ impl SignIn {
             .vault
             .keep(&discovered.facts.address, &pat)
             .map_err(SignInFault::Vault)?;
-        self.establish(discovered, Some(path), &pat)
-            .await
-            .map(Some)
+        self.establish(discovered, Some(path), &pat).await.map(Some)
     }
 
     async fn establish(
@@ -560,7 +544,8 @@ async fn discover(base: &Url) -> Result<Discovered, SignInFault> {
         return Err(SignInFault::NotAnInstance);
     }
     let http = HttpClient::new(USER_AGENT).map_err(|_no_client| SignInFault::Unreachable)?;
-    let instance = SpClient::new(&address, http).map_err(|_refused| SignInFault::UnusableAddress)?;
+    let instance =
+        SpClient::new(&address, http).map_err(|_refused| SignInFault::UnusableAddress)?;
     let floors = document.clients.version_floors();
     Ok(Discovered {
         facts: InstanceFacts {
@@ -577,7 +562,6 @@ async fn discover(base: &Url) -> Result<Discovered, SignInFault> {
     })
 }
 
-/// Where the update a below-floor app is offered comes from.
 fn update_offer(
     document_clients: &DiscoveryClients,
     platform: DevicePlatform,
@@ -599,7 +583,7 @@ fn update_offer(
     }
 }
 
-fn fault_of(error: &ClientError) -> SignInFault {
+const fn fault_of(error: &ClientError) -> SignInFault {
     match error {
         ClientError::Unauthorized { .. } | ClientError::SessionMismatch { .. } => {
             SignInFault::Refused

@@ -1,4 +1,6 @@
-//! [`AgentRunsExtension`]: contributes the `agent_runs` and
+//! [`AgentRunsExtension`]: the agent-runs member and its composition root.
+//!
+//! It contributes the `agent_runs` and
 //! `agent_run_events` tables, the run-directory retention job, the A2A
 //! runner service, the session record ([`SessionService`]), approvals
 //! ([`ApprovalService`]) and the approval timeout job.
@@ -23,13 +25,13 @@ use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_extension::DynNotificationSink;
 use systemprompt_extension::prelude::*;
-use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_users::UserRepository;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
+use systemprompt_governance::policy::ApprovalRepository;
 use systemprompt_manifest::Config;
 use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{DynAgentRunLauncher, RunnerService};
+use systemprompt_users::UserRepository;
 
 use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob};
 use crate::launcher::RepositoryRunLauncher;
@@ -80,16 +82,18 @@ impl Extension for AgentRunsExtension {
                 r.optional::<DynSessionRuntime>(),
             ))
         })
-        .provide(|r: &Resolved<'_>| -> Result<ApprovalService, ProvideError> {
-            let db = r.get::<DbPool>()?;
-            Ok(ApprovalService::new(
-                r.get::<SessionService>()?,
-                ApprovalLinkRepository::new(&db),
-                ApprovalRepository::new(db.write_pool().as_ref().clone()),
-                Arc::new(UserRepository::new(&db)),
-                r.optional::<DynNotificationSink>(),
-            ))
-        })
+        .provide(
+            |r: &Resolved<'_>| -> Result<ApprovalService, ProvideError> {
+                let db = r.get::<DbPool>()?;
+                Ok(ApprovalService::new(
+                    r.get::<SessionService>()?,
+                    ApprovalLinkRepository::new(&db),
+                    ApprovalRepository::new(db.write_pool().as_ref().clone()),
+                    Arc::new(UserRepository::new(&db)),
+                    r.optional::<DynNotificationSink>(),
+                ))
+            },
+        )
         .provide(
             |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {
                 let config = r.get::<Arc<Config>>()?;

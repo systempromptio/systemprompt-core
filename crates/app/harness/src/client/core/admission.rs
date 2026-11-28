@@ -22,8 +22,6 @@ const EVERY_FEATURE: [PhoneFeature; 8] = [
     PhoneFeature::Dictation,
 ];
 
-/// The features this build compiled in. Attachments and dictation are
-/// inputs of the chat composer and are compiled with chat.
 #[must_use]
 pub fn compiled_features() -> Vec<PhoneFeature> {
     let chat = cfg!(feature = "client-chat");
@@ -33,7 +31,10 @@ pub fn compiled_features() -> Vec<PhoneFeature> {
         (cfg!(feature = "client-approvals"), PhoneFeature::Approvals),
         (cfg!(feature = "client-inbox"), PhoneFeature::Inbox),
         (cfg!(feature = "client-documents"), PhoneFeature::Documents),
-        (cfg!(feature = "client-preferences"), PhoneFeature::Preferences),
+        (
+            cfg!(feature = "client-preferences"),
+            PhoneFeature::Preferences,
+        ),
         (chat, PhoneFeature::Attachments),
         (chat, PhoneFeature::Dictation),
     ]
@@ -56,12 +57,6 @@ pub struct Admission {
 #[error("the {0:?} feature is not admitted on this surface")]
 pub struct NotAdmitted(pub PhoneFeature);
 
-/// The admitted features. A feature is admitted when it was compiled in,
-/// the policy does not disable it (approvals is hidden whenever runs is),
-/// and, for chat and its composer inputs, the instance offers this surface
-/// the `Remote` mode a phone chat runs in. A feature that was compiled in
-/// but is not admitted is reported as disabled; a feature the policy
-/// requires that was not compiled in is reported as missing.
 #[must_use]
 pub fn admit(
     compiled: &[PhoneFeature],
@@ -90,12 +85,14 @@ pub fn admit(
             admission.disabled.insert(feature);
         }
     }
-    admission.missing_required = policy.required().filter(|feature| !built(*feature)).collect();
+    admission.missing_required = policy
+        .required()
+        .filter(|feature| !built(*feature))
+        .collect();
     admission
 }
 
 impl Admission {
-    /// The admitted features, in the order of `PhoneFeature`.
     #[must_use]
     pub fn features(&self) -> Vec<PhoneFeature> {
         self.admitted.iter().copied().collect()
@@ -114,14 +111,11 @@ impl Admission {
         }
     }
 
-    /// Compiled in, but hidden by the instance or by mode availability.
     #[must_use]
     pub fn disabled(&self) -> Vec<PhoneFeature> {
         self.disabled.iter().copied().collect()
     }
 
-    /// Required by the instance, but not compiled into this build: the
-    /// instance refuses this build.
     #[must_use]
     pub fn missing_required(&self) -> Vec<PhoneFeature> {
         self.missing_required.iter().copied().collect()

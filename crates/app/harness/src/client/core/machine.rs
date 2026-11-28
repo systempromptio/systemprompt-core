@@ -29,7 +29,6 @@ pub enum Phase<E = Fault> {
 }
 
 impl<E> Phase<E> {
-    /// The phase after a refresh that found `has_content`.
     #[must_use]
     pub const fn loaded(has_content: bool) -> Self {
         if has_content {
@@ -39,14 +38,9 @@ impl<E> Phase<E> {
         }
     }
 
-    /// The phase after a refresh failed with `error`: stale when data from
-    /// a refresh at `last_current` is still shown, an error otherwise.
     #[must_use]
     pub fn failed(error: E, last_current: Option<DateTime<Utc>>) -> Self {
-        match last_current {
-            Some(since) => Self::Stale { since },
-            None => Self::Error(error),
-        }
+        last_current.map_or_else(|| Self::Error(error), |since| Self::Stale { since })
     }
 }
 
@@ -100,21 +94,16 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
         }
     }
 
-    /// The current state.
     #[must_use]
     pub fn get(&self) -> S {
         self.sender.borrow().clone()
     }
 
-    /// A receiver that sees the latest state after each change.
     #[must_use]
     pub fn watch(&self) -> watch::Receiver<S> {
         self.sender.subscribe()
     }
 
-    /// Registers a change callback: `listener` is called with the current
-    /// state now and with every reported state after, until the returned
-    /// [`Subscription`] is dropped.
     pub fn on_change(&self, listener: impl Fn(&S) + Send + Sync + 'static) -> Subscription {
         let listener: Listener<S> = Arc::new(listener);
         let id = {
@@ -135,7 +124,6 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
         }
     }
 
-    /// Applies `change` and reports it when it changed anything.
     pub fn update(&self, change: impl FnOnce(&mut S)) {
         let changed = self.sender.send_if_modified(|state| {
             let before = state.clone();
@@ -157,7 +145,6 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
         }
     }
 
-    /// Replaces the state.
     pub fn set(&self, state: S) {
         self.update(|current| *current = state);
     }

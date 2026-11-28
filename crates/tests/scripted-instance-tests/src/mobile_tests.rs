@@ -129,7 +129,10 @@ async fn a_dropped_stream_resumes_from_its_cursor_with_no_gap_and_no_duplicate()
         .await
         .unwrap();
     assert_eq!(ids(&cut), [0, 1]);
-    assert_eq!(instance.unconsumed_streams(), [context.clone()]);
+    assert_eq!(
+        instance.unconsumed_streams(),
+        std::slice::from_ref(&context)
+    );
 
     let resumed = phone
         .call(Method::GET, &stream)
@@ -399,7 +402,7 @@ async fn a_schedule_is_created_paused_and_run_now_into_a_remote_session() {
         .json()
         .await
         .unwrap();
-    assert_eq!(listed.schedules, [created.clone()]);
+    assert_eq!(listed.schedules, std::slice::from_ref(&created));
     assert!(listed.next_cursor.is_none());
 
     let paused: ScheduleSummary = phone

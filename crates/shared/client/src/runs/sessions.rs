@@ -23,9 +23,6 @@ use crate::phone::{PhoneClient, PhoneError, PhoneResult, ProtocolFailure};
 const CONTEXT_ID: &str = "context_id";
 const SURFACE: &str = "surface";
 
-/// The projection a client applies to what the instance already
-/// projected: none. The instance redacts before it serves; the client
-/// re-wraps the served event in the contract type unchanged.
 pub(crate) struct Verbatim;
 
 impl ArgumentRedaction for Verbatim {
@@ -33,12 +30,12 @@ impl ArgumentRedaction for Verbatim {
         raw.to_owned()
     }
 
+    // JSON: the trait's free-form AG-UI message, passed through unchanged.
     fn redact_message(&self, raw: &Value) -> Value {
         raw.clone()
     }
 }
 
-/// The served client event as the contract type.
 pub(crate) fn served(seq: SessionCursor, turn: TurnIndex, event: AgUiEvent) -> ClientSessionEvent {
     ClientSessionEvent::project(SessionEvent { seq, turn, event }, &Verbatim)
 }
@@ -82,9 +79,6 @@ fn list_pairs(query: &SessionListQuery) -> PhoneResult<Vec<(&'static str, String
 }
 
 impl PhoneClient {
-    /// One page of the caller's sessions, newest first, filtered by state
-    /// and mode. Pass the page's `next_cursor` back in `query.cursor` for
-    /// the next page.
     pub async fn list_sessions(&self, query: &SessionListQuery) -> PhoneResult<SessionPage> {
         let url = self.url(ApiPaths::SESSIONS, &[])?;
         let pairs = list_pairs(query)?;
@@ -92,8 +86,6 @@ impl PhoneClient {
             .await
     }
 
-    /// One session: its summary, the latest messages and state snapshots,
-    /// and the cursor a stream resumes after.
     pub async fn read_session(&self, context_id: &ContextId) -> PhoneResult<SessionDetail> {
         let url = self.url(
             ApiPaths::SESSION_ROUTE,
@@ -108,7 +100,6 @@ impl PhoneClient {
         })
     }
 
-    /// Starts a `Remote` session on the instance.
     pub async fn start_remote_session(
         &self,
         request: &StartRemoteSessionRequest,
@@ -118,8 +109,6 @@ impl PhoneClient {
             .await
     }
 
-    /// Which execution modes `surface` may start, and why each other one
-    /// is unavailable.
     pub async fn session_modes(
         &self,
         surface: ClientSurface,
@@ -130,8 +119,6 @@ impl PhoneClient {
             .await
     }
 
-    /// Steers or cancels a session. The instance accepts the command; its
-    /// effect is observed on the session's stream or a later read.
     pub async fn control_session(
         &self,
         context_id: &ContextId,

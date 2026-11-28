@@ -35,9 +35,7 @@ pub struct CreateScheduleRequest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SchedulePauseReason {
-    /// The owner paused it.
     ByOwner,
-    /// It failed repeatedly and paused itself; it says so until resumed.
     RepeatedFailure,
 }
 

@@ -15,22 +15,22 @@ readme = "README.md"
 include = ["src/**/*", "Cargo.toml", "README.md", "CHANGELOG.md"]
 
 [dependencies]
-arc-swap.workspace = true
+arc-swap = { workspace = true, optional = true }
 async-trait.workspace = true
-bytes.workspace = true
+bytes = { workspace = true, optional = true }
 chrono.workspace = true
-hostname.workspace = true
-indexmap.workspace = true
-jsonc-parser.workspace = true
+hostname = { workspace = true, optional = true }
+indexmap = { workspace = true, optional = true }
+jsonc-parser = { workspace = true, optional = true }
 parking_lot.workspace = true
-rand.workspace = true
-reqwest.workspace = true
+rand = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
-serde_yaml.workspace = true
+serde_yaml = { workspace = true, optional = true }
 systemprompt-device.workspace = true
-systemprompt-drive.workspace = true
-systemprompt-engine.workspace = true
+systemprompt-drive = { workspace = true, optional = true }
+systemprompt-engine = { workspace = true, optional = true }
 systemprompt-identifiers.workspace = true
 systemprompt-models.workspace = true
 systemprompt-traits.workspace = true
@@ -41,12 +41,28 @@ semver = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util.workspace = true
+tokio-util = { workspace = true, optional = true }
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
 
 [features]
+# The device composition (every module but `client`): members, the governor,
+# projection, sync and commands over the local engine and drive. A phone
+# links only the client slices and none of this.
+composition = [
+    "dep:arc-swap",
+    "dep:bytes",
+    "dep:hostname",
+    "dep:indexmap",
+    "dep:jsonc-parser",
+    "dep:rand",
+    "dep:reqwest",
+    "dep:serde_yaml",
+    "dep:systemprompt-drive",
+    "dep:systemprompt-engine",
+    "dep:tokio-util",
+]
 # The client state machines (`src/client`): the shared core, sign-in, the
 # signed-in session and home. Each feature slice adds its own machine.
 client = [

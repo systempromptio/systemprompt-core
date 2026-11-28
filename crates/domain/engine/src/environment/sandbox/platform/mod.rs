@@ -24,7 +24,9 @@ pub(super) use linux::{is_confined, launch, probe};
 pub(super) use unsupported::{is_confined, launch, probe};
 
 /// A process started inside the sandbox, with the relays that carry its
-/// allowed connections out of its network namespace. The relays run while
+/// allowed connections out of its network namespace.
+///
+/// The relays run while
 /// this is held and stop when it is dropped; the child is killed then too.
 #[derive(Debug)]
 pub struct ConfinedProcess {
@@ -41,13 +43,10 @@ impl ConfinedProcess {
         Self { child, relays }
     }
 
-    /// The confined child: its pipes, its id, its exit.
     pub const fn child(&mut self) -> &mut Child {
         &mut self.child
     }
 
-    /// Wait for the child to exit. The relays keep running until this is
-    /// dropped, so a grandchild that outlives it keeps its connections.
     pub async fn wait(&mut self) -> io::Result<ExitStatus> {
         self.child.wait().await
     }

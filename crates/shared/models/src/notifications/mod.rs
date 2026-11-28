@@ -59,8 +59,8 @@ pub use receipt::{
     SURFACE_MCP,
 };
 pub use route::{RecipientDecision, RoutePlan};
+pub use simulate::{SimulateRequest, SimulateResponse, SimulatedRecipient};
+pub use subject::{AudienceSubject, SubjectRef};
 pub use target::{
     APPROVAL_SUBJECT, DOCUMENT_SUBJECT, NO_TARGET_ERROR_KEY, NotificationTarget, SESSION_SUBJECT,
 };
-pub use simulate::{SimulateRequest, SimulateResponse, SimulatedRecipient};
-pub use subject::{AudienceSubject, SubjectRef};

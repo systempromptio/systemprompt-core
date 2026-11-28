@@ -19,7 +19,6 @@ use std::collections::BTreeMap;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddrV4};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use systemprompt_models::sessions::{AbsolutePath, ModeUnavailable, PathAccess, PolicyWidening};
 
@@ -31,18 +30,12 @@ use crate::environment::error::{EnvironmentError, SandboxDenial};
 use crate::environment::host;
 use crate::environment::policy::{NetworkPolicy, ReadScope, SandboxPolicy};
 
-/// Set in every confined process, with `NoNewPrivs`, as the proof
-/// [`is_confined`] reads.
 const MARKER: &str = "SYSTEMPROMPT_SANDBOXED";
 
-/// What any program needs to read to start at all when the policy names its
-/// readable roots: the system's programs, libraries and configuration, and
-/// the process and device trees.
 const SYSTEM_READ: [&str; 9] = [
     "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/proc", "/dev",
 ];
 
-/// Devices a shell writes to whatever the policy says.
 const DEVICES: [&str; 5] = [
     "/dev/null",
     "/dev/zero",
@@ -93,8 +86,6 @@ pub(in crate::environment::sandbox) fn is_confined() -> bool {
     marked && no_new_privs
 }
 
-/// One allowlisted destination: where the child reaches it inside its
-/// namespace, and where the launcher connects for it.
 #[derive(Debug, Clone)]
 struct Route {
     inside: SocketAddrV4,
@@ -106,8 +97,6 @@ fn invalid(message: String) -> EnvironmentError {
     EnvironmentError::Io(io::Error::new(io::ErrorKind::InvalidInput, message))
 }
 
-/// The loopback address each destination answers on inside the namespace,
-/// and the name file that sends each host name there.
 fn plan_routes(policy: &SandboxPolicy) -> Result<(Vec<Route>, Option<String>), EnvironmentError> {
     let NetworkPolicy::Allowlist(destinations) = &policy.network else {
         return Ok((Vec::new(), None));
@@ -184,34 +173,31 @@ fn ruleset(policy: &SandboxPolicy, spec: &ProcessSpec) -> io::Result<Ruleset> {
     Ok(rules)
 }
 
-static SERIAL: AtomicU64 = AtomicU64::new(0);
-
 fn hosts_file(contents: &str) -> io::Result<PathBuf> {
-    let serial = SERIAL.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!(
-        "systemprompt-sandbox-hosts-{}-{serial}",
-        std::process::id()
+        "systemprompt-sandbox-hosts-{}",
+        uuid::Uuid::new_v4().simple()
     ));
     std::fs::write(&path, contents)?;
     Ok(path)
 }
 
-/// A spawn failure, read: a kernel that refuses the namespaces is no
-/// backend; a program the read scope does not cover is a denial.
 fn spawn_error(error: io::Error, spec: &ProcessSpec) -> EnvironmentError {
     match error.raw_os_error() {
         Some(libc::EPERM | libc::ENOSPC | libc::EUSERS) => {
             EnvironmentError::Unavailable(ModeUnavailable::NoSandboxBackend)
         },
-        Some(libc::EACCES) => match AbsolutePath::try_new(host::settle(Path::new(&spec.program))) {
-            Ok(path) => EnvironmentError::Denied(SandboxDenial {
-                needed: PolicyWidening::Path {
-                    path,
-                    access: PathAccess::Read,
-                },
-            }),
-            Err(_) => EnvironmentError::Io(error),
-        },
+        Some(libc::EACCES) => AbsolutePath::try_new(host::settle(Path::new(&spec.program))).map_or(
+            EnvironmentError::Io(error),
+            |path| {
+                EnvironmentError::Denied(SandboxDenial {
+                    needed: PolicyWidening::Path {
+                        path,
+                        access: PathAccess::Read,
+                    },
+                })
+            },
+        ),
         _ => EnvironmentError::Io(error),
     }
 }

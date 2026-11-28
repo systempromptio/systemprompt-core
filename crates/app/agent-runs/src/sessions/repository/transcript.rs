@@ -1,11 +1,11 @@
-//! `session_transcript`: the parts of a session in `(turn, position)` order,
-//! each with its raw `part` and its redacted `client_part`.
+//! The `session_transcript` table: the parts of a session in `(turn, position)`
+//! order, each with its raw `part` and its redacted `client_part`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use sqlx::PgConnection;
-use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::{AiToolCallId, ContextId, MessageId};
 
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
@@ -14,10 +14,10 @@ use crate::sessions::error::SessionsResult;
 #[derive(Debug, Clone, Copy)]
 pub struct NewPart<'a> {
     pub turn: i32,
-    pub message_id: &'a str,
+    pub message_id: &'a MessageId,
     pub role: &'a str,
     pub kind: &'a str,
-    pub call_id: Option<&'a str>,
+    pub call_id: Option<&'a AiToolCallId>,
     // JSON: the AG-UI message, tool-call arguments verbatim.
     pub part: &'a serde_json::Value,
     // JSON: the same message through the audit redaction.
@@ -39,10 +39,10 @@ impl SessionRepository {
             "#,
             context_id as _,
             part.turn,
-            part.message_id,
+            part.message_id as _,
             part.role,
             part.kind,
-            part.call_id,
+            part.call_id as _,
             part.part,
             part.client_part,
         )
@@ -52,6 +52,8 @@ impl SessionRepository {
     }
 
     /// The first `limit` client parts, in transcript order.
+    // JSON: a client part is a redacted AG-UI message, free-form like the
+    // snapshot it is served in.
     pub async fn list_client_parts(
         &self,
         context_id: &ContextId,

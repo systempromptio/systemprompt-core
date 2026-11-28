@@ -16,7 +16,7 @@ use super::{Call, ShellKind, ShellTool};
 use crate::tools::contract::{ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 use crate::tools::path::slash;
-use crate::tools::truncate::{Keep, truncate_output};
+use crate::tools::truncate::{Keep, Spill, truncate_output};
 
 #[derive(Debug, Clone, Copy)]
 struct Outcome {
@@ -97,8 +97,10 @@ impl ShellTool {
             text,
             self.output,
             Keep::Tail,
-            &ctx.data_dir,
-            ctx.call_id.as_str(),
+            Spill {
+                dir: &ctx.data_dir,
+                name: ctx.call_id.as_str(),
+            },
         )
         .await;
         Ok(

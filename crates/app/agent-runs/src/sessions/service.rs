@@ -22,8 +22,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Duration, Utc};
-use serde::de::DeserializeOwned;
-use serde::de::IntoDeserializer;
+use serde::de::{DeserializeOwned, IntoDeserializer};
 use sqlx::PgConnection;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
 use systemprompt_models::agui::{
@@ -50,12 +49,9 @@ use super::transcript::{
     role_str, text_part, tool_call_part, tool_result_part,
 };
 
-/// How many events one read of the log returns.
 pub const SESSION_EVENT_PAGE: i64 = 500;
 const DEFAULT_LIST_LIMIT: u32 = 50;
 const MAX_LIST_LIMIT: u32 = 200;
-/// How long a queued command waits for its device before it is not
-/// delivered.
 pub const CONTROL_TTL: Duration = Duration::minutes(15);
 
 /// A session to create.
@@ -80,14 +76,10 @@ pub struct SessionOwner {
 /// Where a control command went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlDelivery {
-    /// Queued for the session's device at `seq` of its queue.
     Queued { seq: u64, expires_at: DateTime<Utc> },
-    /// Taken by the runtime running the session on the instance.
     HandedToRuntime,
 }
 
-/// A command for a session the instance runs, handed to the runtime after
-/// the transaction that recorded it commits.
 #[derive(Debug, Clone)]
 pub(crate) struct Handoff {
     pub(crate) context_id: ContextId,
@@ -116,7 +108,7 @@ pub(crate) fn parse_text<T: DeserializeOwned>(
 ) -> SessionsResult<T> {
     let text: serde::de::value::StrDeserializer<'_, serde::de::value::Error> =
         raw.into_deserializer();
-    T::deserialize(text).map_err(|_| SessionsError::Corrupt {
+    T::deserialize(text).map_err(|_unparsable| SessionsError::Corrupt {
         column,
         value: raw.to_owned(),
     })
@@ -170,7 +162,7 @@ pub(crate) fn summary_of(row: &SessionRow) -> SessionsResult<SessionSummary> {
     Ok(SessionSummary {
         context_id: row.context_id.clone(),
         title: row.title.clone(),
-        agent: AgentName::new(row.agent_name.clone()),
+        agent: row.agent_name.clone(),
         mode: parse_text("session_records.mode", &row.mode)?,
         provenance: provenance_of(&row.context_id, &row.provenance, row.device_id.as_ref())?,
         state: parse_text("session_records.state", &row.state)?,
@@ -181,13 +173,14 @@ pub(crate) fn summary_of(row: &SessionRow) -> SessionsResult<SessionSummary> {
 }
 
 fn position(cursor: SessionCursor) -> SessionsResult<i64> {
-    i64::try_from(cursor.0).map_err(|_| SessionsError::InvalidCursor(cursor.0.to_string()))
+    i64::try_from(cursor.0)
+        .map_err(|_overflow| SessionsError::CursorOutOfRange { position: cursor.0 })
 }
 
 fn cursor_of(seq: i64) -> SessionsResult<SessionCursor> {
     u64::try_from(seq)
         .map(SessionCursor)
-        .map_err(|_| SessionsError::Corrupt {
+        .map_err(|_negative| SessionsError::Corrupt {
             column: "session_events.seq",
             value: seq.to_string(),
         })
@@ -209,7 +202,6 @@ fn custom_name_of(event: &AgUiEvent) -> Option<String> {
     })
 }
 
-/// A session's typed custom event as the AG-UI `CUSTOM` event it travels as.
 pub(crate) fn custom_event(custom: &SessionCustomEvent) -> SessionsResult<AgUiEvent> {
     let payload: GenericCustomPayload = serde_json::from_value(serde_json::to_value(custom)?)?;
     Ok(AgUiEvent::Custom {
@@ -227,7 +219,7 @@ fn pending_event(event: &SessionEvent) -> SessionsResult<PendingEvent> {
     Ok(PendingEvent {
         row: EventRow {
             seq: position(event.seq)?,
-            turn: i32::try_from(event.turn.0).map_err(|_| SessionsError::Corrupt {
+            turn: i32::try_from(event.turn.0).map_err(|_overflow| SessionsError::Corrupt {
                 column: "session_events.turn",
                 value: event.turn.0.to_string(),
             })?,
@@ -237,13 +229,6 @@ fn pending_event(event: &SessionEvent) -> SessionsResult<PendingEvent> {
         },
         event: event.event.clone(),
     })
-}
-
-fn decode_events(values: Vec<serde_json::Value>) -> SessionsResult<Vec<AgUiEvent>> {
-    values
-        .into_iter()
-        .map(|value| serde_json::from_value(value).map_err(SessionsError::from))
-        .collect()
 }
 
 impl SessionService {
@@ -266,9 +251,6 @@ impl SessionService {
         &self.redaction
     }
 
-    /// Creates a session record; `false` when one with this id exists. A
-    /// session the instance runs is opened with its `session_opened` event
-    /// at seq 0; a device writes its own session's first event.
     pub async fn create(&self, session: NewSession<'_>) -> SessionsResult<bool> {
         let workspace = serde_json::to_value(session.workspace)?;
         let device_id = match session.provenance {
@@ -307,7 +289,6 @@ impl SessionService {
         Ok(created)
     }
 
-    /// The caller's session, or `SessionNotFound` when it is not theirs.
     pub async fn owned(
         &self,
         owner: &UserId,
@@ -338,7 +319,7 @@ impl SessionService {
             .as_deref()
             .map(|raw| {
                 raw.parse::<KeysetCursor<String>>()
-                    .map_err(|error| SessionsError::InvalidCursor(error.to_string()))
+                    .map_err(SessionsError::MalformedCursor)
             })
             .transpose()?;
         let states: Vec<String> = query
@@ -383,7 +364,6 @@ impl SessionService {
         })
     }
 
-    /// What a client opens the caller's session with.
     pub async fn detail(
         &self,
         owner: &UserId,
@@ -469,8 +449,6 @@ impl SessionService {
         ClientSessionEvent::project(raw, &self.redaction).event
     }
 
-    /// The client view of the log after `after` (from the start when
-    /// absent), at most `limit` events.
     pub async fn client_events_after(
         &self,
         context_id: &ContextId,
@@ -495,10 +473,6 @@ impl SessionService {
             .collect()
     }
 
-    /// Records events at the positions they carry. An event already recorded
-    /// at its position is skipped; one that differs from the recorded event
-    /// is refused with `SeqConflict` and nothing is written. Returns the
-    /// positions this call recorded.
     pub async fn append(
         &self,
         context_id: &ContextId,
@@ -518,8 +492,6 @@ impl SessionService {
         recorded.into_iter().map(cursor_of).collect()
     }
 
-    /// Records events of a session the instance runs after its last recorded
-    /// event, in the given order, in `turn`.
     pub async fn append_next(
         &self,
         context_id: &ContextId,
@@ -548,10 +520,6 @@ impl SessionService {
         recorded.into_iter().map(cursor_of).collect()
     }
 
-    /// Appends one of the session's custom events after its last recorded
-    /// event, in its latest turn, when the instance writes its log. A
-    /// device-reported session's log is its device's: nothing is written
-    /// and `None` is returned.
     pub(crate) async fn append_custom_in_tx(
         &self,
         conn: &mut PgConnection,
@@ -588,7 +556,7 @@ impl SessionService {
         if let Some(seq) = conflicts.first() {
             return Err(SessionsError::SeqConflict {
                 context_id: context_id.clone(),
-                seq: u64::try_from(*seq).unwrap_or_default(),
+                seq: cursor_of(*seq)?.0,
             });
         }
         let mut recorded = SessionRepository::insert_events(conn, context_id, &rows).await?;
@@ -618,19 +586,17 @@ impl SessionService {
         let part: TranscriptPart = match completion {
             Completion::Text { message_id } => {
                 let sources: Vec<String> = TEXT_SOURCES.iter().map(|t| (*t).to_owned()).collect();
-                let turn_events = decode_events(
+                let turn_events =
                     SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
-                        .await?,
-                )?;
+                        .await?;
                 text_part(&message_id, &turn_events)
             },
             Completion::ToolCall { tool_call_id } => {
                 let sources: Vec<String> =
                     TOOL_CALL_SOURCES.iter().map(|t| (*t).to_owned()).collect();
-                let turn_events = decode_events(
+                let turn_events =
                     SessionRepository::list_turn_events(conn, context_id, event.row.turn, &sources)
-                        .await?,
-                )?;
+                        .await?;
                 tool_call_part(&tool_call_id, &turn_events)
             },
             Completion::ToolResult(payload) => tool_result_part(&payload),
@@ -645,7 +611,7 @@ impl SessionService {
                 message_id: &part.message_id,
                 role: role_str(part.role),
                 kind: part.kind.as_str(),
-                call_id: part.call_id.as_deref(),
+                call_id: part.call_id.as_ref(),
                 part: &raw,
                 client_part: &client,
             },
@@ -653,8 +619,6 @@ impl SessionService {
         .await
     }
 
-    /// The owner's steering or cancel for a running session: queued for the
-    /// session's device, or handed to the runtime running it.
     pub async fn send_control(
         &self,
         owner: &UserId,
@@ -688,9 +652,10 @@ impl SessionService {
         }
     }
 
-    /// Addresses a command inside the caller's transaction: a queue row for
-    /// a device session, or a handoff to run after commit for an instance
-    /// session.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one transaction step over the locked session record: the connection, the record and the command are each a distinct input"
+    )]
     pub(crate) async fn route_in_tx(
         &self,
         conn: &mut PgConnection,
@@ -726,14 +691,11 @@ impl SessionService {
         )
         .await?;
         Ok(Routed::Queued(ControlDelivery::Queued {
-            seq: u64::try_from(queued.seq).unwrap_or_default(),
+            seq: cursor_of(queued.seq)?.0,
             expires_at,
         }))
     }
 
-    /// Hands a committed command to the runtime. A decision reaches a
-    /// runtime without it too, through the approval row its waiter reads, so
-    /// only steering and cancel (`required`) fail when none is available.
     pub(crate) async fn hand_off(&self, handoff: Handoff, required: bool) -> SessionsResult<()> {
         let Some(runtime) = &self.runtime else {
             if required {
@@ -766,7 +728,6 @@ impl SessionService {
         }
     }
 
-    /// Moves the session to `state`, as its runtime reports it.
     pub async fn update_state(
         &self,
         context_id: &ContextId,
@@ -776,15 +737,11 @@ impl SessionService {
         SessionRepository::update_state(&mut conn, context_id, state_str(state)).await
     }
 
-    /// Whether the owner granted `tool` for the rest of the session. A grant
-    /// answers only a call the instance's verdict held for a person: a call
-    /// policy denies is denied whatever is granted.
     pub async fn tool_granted(&self, context_id: &ContextId, tool: &str) -> SessionsResult<bool> {
         self.repo.find_grant(context_id, tool).await
     }
 }
 
-/// Where [`SessionService::route_in_tx`] addressed a command.
 #[derive(Debug, Clone)]
 pub(crate) enum Routed {
     Queued(ControlDelivery),

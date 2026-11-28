@@ -137,6 +137,12 @@ pub mod client {
     pub use systemprompt_client::*;
 }
 
+#[cfg(feature = "harness-client")]
+#[cfg_attr(docsrs, doc(cfg(feature = "harness-client")))]
+pub mod harness_client {
+    pub use systemprompt_harness::client::*;
+}
+
 #[cfg(feature = "security")]
 #[cfg_attr(docsrs, doc(cfg(feature = "security")))]
 pub use systemprompt_security as security;

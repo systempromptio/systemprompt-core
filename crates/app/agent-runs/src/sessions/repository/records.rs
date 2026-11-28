@@ -29,7 +29,7 @@ pub struct NewSessionRecord<'a> {
 pub struct SessionRow {
     pub context_id: ContextId,
     pub user_id: UserId,
-    pub agent_name: String,
+    pub agent_name: AgentName,
     pub mode: String,
     pub provenance: String,
     pub device_id: Option<DeviceId>,
@@ -59,7 +59,6 @@ pub struct ListFilter<'a> {
 }
 
 impl SessionRepository {
-    /// Creates the record; `false` when a session with this id exists.
     pub async fn insert_record(
         conn: &mut PgConnection,
         record: NewSessionRecord<'_>,
@@ -113,7 +112,7 @@ impl SessionRepository {
         Ok(row.map(|r| SessionRow {
             context_id: r.context_id,
             user_id: r.user_id,
-            agent_name: r.agent_name,
+            agent_name: AgentName::new(r.agent_name),
             mode: r.mode,
             provenance: r.provenance,
             device_id: r.device_id,
@@ -147,7 +146,7 @@ impl SessionRepository {
         Ok(row.map(|r| SessionRow {
             context_id: r.context_id,
             user_id: r.user_id,
-            agent_name: r.agent_name,
+            agent_name: AgentName::new(r.agent_name),
             mode: r.mode,
             provenance: r.provenance,
             device_id: r.device_id,
@@ -159,7 +158,6 @@ impl SessionRepository {
         }))
     }
 
-    /// The owner's sessions, newest first, after the keyset position.
     pub async fn list_owned_sessions(
         &self,
         user_id: &UserId,
@@ -199,7 +197,7 @@ impl SessionRepository {
             .map(|r| SessionRow {
                 context_id: r.context_id,
                 user_id: r.user_id,
-                agent_name: r.agent_name,
+                agent_name: AgentName::new(r.agent_name),
                 mode: r.mode,
                 provenance: r.provenance,
                 device_id: r.device_id,
@@ -212,8 +210,6 @@ impl SessionRepository {
             .collect())
     }
 
-    /// Locks the record for the rest of the caller's transaction, so appends
-    /// and queue writes to one session are serialised.
     pub async fn lock_record(
         conn: &mut PgConnection,
         context_id: &ContextId,
@@ -264,8 +260,6 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// A session held for approval runs again once no approval of it is
-    /// pending.
     pub async fn update_resumed_when_answered(
         conn: &mut PgConnection,
         context_id: &ContextId,

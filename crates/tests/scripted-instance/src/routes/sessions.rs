@@ -18,8 +18,7 @@ use axum::response::sse::{Event as SseEvent, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use chrono::Utc;
-use futures_util::StreamExt;
-use futures_util::stream;
+use futures_util::{StreamExt, stream};
 use serde::Deserialize;
 use serde_json::Value;
 use systemprompt_identifiers::ContextId;
@@ -96,7 +95,7 @@ pub(crate) async fn list(
         .filter(|summary| query.states.is_empty() || query.states.contains(&summary.state))
         .filter(|summary| query.modes.is_empty() || query.modes.contains(&summary.mode))
         .collect();
-    matching.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    matching.sort_by_key(|summary| std::cmp::Reverse(summary.created_at));
     let total = matching.len();
     let sessions: Vec<SessionSummary> = matching.into_iter().skip(offset).take(limit).collect();
     let next = offset.saturating_add(sessions.len());

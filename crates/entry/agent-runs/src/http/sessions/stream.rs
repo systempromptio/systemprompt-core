@@ -25,9 +25,9 @@ use futures_util::Stream;
 use serde::Deserialize;
 use systemprompt_agent_runs::notify::BACKSTOP;
 use systemprompt_agent_runs::sessions::SESSION_EVENT_PAGE;
-use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::RequestContext;
-use systemprompt_models::sessions::{ClientSessionEvent, SessionCursor, SessionState};
+use systemprompt_models::sessions::{ClientSessionEvent, SessionCursor, SessionState, TurnIndex};
 use tokio::sync::broadcast::error::RecvError;
 
 use super::SessionsState;
@@ -62,6 +62,37 @@ fn sse(id: SessionCursor, event: &impl serde::Serialize) -> Option<Event> {
     }
 }
 
+async fn opening(
+    state: &SessionsState,
+    owner: &UserId,
+    context_id: &ContextId,
+    resume: Option<SessionCursor>,
+) -> Result<(Vec<Event>, Option<SessionCursor>), SessionsHttpError> {
+    if let Some(cursor) = resume {
+        state.sessions.owned(owner, context_id).await?;
+        return Ok((Vec::new(), Some(cursor)));
+    }
+    let detail = state.sessions.detail(owner, context_id).await?;
+    let mut opening = Vec::new();
+    if let Some(cursor) = detail.cursor {
+        let messages = ClientSessionEvent {
+            seq: cursor,
+            turn: TurnIndex::default(),
+            event: detail.messages,
+        };
+        opening.extend(sse(cursor, &messages));
+        if let Some(snapshot) = detail.state {
+            let state_event = ClientSessionEvent {
+                seq: cursor,
+                turn: TurnIndex::default(),
+                event: snapshot,
+            };
+            opening.extend(sse(cursor, &state_event));
+        }
+    }
+    Ok((opening, detail.cursor))
+}
+
 pub(super) async fn session_stream(
     Extension(req_ctx): Extension<RequestContext>,
     State(state): State<SessionsState>,
@@ -77,33 +108,7 @@ pub(super) async fn session_stream(
         .and_then(|v| v.parse::<u64>().ok())
         .or(query.after)
         .map(SessionCursor);
-    let (opening, start) = match resume {
-        Some(cursor) => {
-            state.sessions.owned(&owner, &context_id).await?;
-            (Vec::new(), Some(cursor))
-        },
-        None => {
-            let detail = state.sessions.detail(&owner, &context_id).await?;
-            let mut opening = Vec::new();
-            if let Some(cursor) = detail.cursor {
-                let messages = ClientSessionEvent {
-                    seq: cursor,
-                    turn: systemprompt_models::sessions::TurnIndex::default(),
-                    event: detail.messages,
-                };
-                opening.extend(sse(cursor, &messages));
-                if let Some(snapshot) = detail.state {
-                    let state_event = ClientSessionEvent {
-                        seq: cursor,
-                        turn: systemprompt_models::sessions::TurnIndex::default(),
-                        event: snapshot,
-                    };
-                    opening.extend(sse(cursor, &state_event));
-                }
-            }
-            (opening, detail.cursor)
-        },
-    };
+    let (opening, start) = opening(&state, &owner, &context_id, resume).await?;
     let mut wake = state.notifier.subscribe();
     let stream = async_stream::stream! {
         for event in opening {

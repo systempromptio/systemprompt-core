@@ -1,4 +1,5 @@
-//! `session_events`: the ordered log of one session, keyed `(context_id, seq)`.
+//! The `session_events` table: the ordered log of one session, keyed
+//! `(context_id, seq)`.
 //!
 //! An append names its positions and is idempotent on the key: an event
 //! already recorded at its `seq` is skipped, and only the events this call
@@ -12,9 +13,10 @@
 
 use sqlx::PgConnection;
 use systemprompt_identifiers::ContextId;
+use systemprompt_models::agui::AgUiEvent;
 
 use super::SessionRepository;
-use crate::sessions::error::SessionsResult;
+use crate::sessions::error::{SessionsError, SessionsResult};
 
 /// One logged event as stored: its position, turn and AG-UI JSON.
 #[derive(Debug, Clone)]
@@ -45,7 +47,6 @@ pub struct EventRow {
 }
 
 impl SessionRepository {
-    /// The positions among `rows` already holding a different event.
     pub async fn list_conflicting_seqs(
         conn: &mut PgConnection,
         context_id: &ContextId,
@@ -70,7 +71,6 @@ impl SessionRepository {
         Ok(conflicts)
     }
 
-    /// Inserts the rows not yet recorded; returns the positions it inserted.
     pub async fn insert_events(
         conn: &mut PgConnection,
         context_id: &ContextId,
@@ -118,7 +118,6 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// The next free position and the latest turn, under the caller's lock.
     pub async fn find_next_position(
         conn: &mut PgConnection,
         context_id: &ContextId,
@@ -135,13 +134,12 @@ impl SessionRepository {
         Ok((row.next, row.turn))
     }
 
-    /// The events of one turn of the given types, in log order.
     pub async fn list_turn_events(
         conn: &mut PgConnection,
         context_id: &ContextId,
         turn: i32,
         types: &[String],
-    ) -> SessionsResult<Vec<serde_json::Value>> {
+    ) -> SessionsResult<Vec<AgUiEvent>> {
         let rows = sqlx::query_scalar!(
             r#"
             SELECT event FROM session_events
@@ -154,7 +152,9 @@ impl SessionRepository {
         )
         .fetch_all(&mut *conn)
         .await?;
-        Ok(rows)
+        rows.into_iter()
+            .map(|event| serde_json::from_value(event).map_err(SessionsError::from))
+            .collect()
     }
 
     pub async fn list_events_after(
@@ -216,7 +216,6 @@ impl SessionRepository {
         })
     }
 
-    /// The latest state snapshot at or before `through`.
     pub async fn find_state_snapshot(
         &self,
         context_id: &ContextId,
@@ -241,7 +240,6 @@ impl SessionRepository {
         }))
     }
 
-    /// The first state delta in `(after, through]`.
     pub async fn find_first_state_delta(
         &self,
         context_id: &ContextId,
@@ -262,8 +260,6 @@ impl SessionRepository {
         Ok(seq)
     }
 
-    /// How many events of the given types sit at or before `through`, and
-    /// the turn of the event at `through`.
     pub async fn count_completed_through(
         &self,
         context_id: &ContextId,

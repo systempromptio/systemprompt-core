@@ -1,4 +1,5 @@
-//! `session_control_queue`: commands for one device, numbered per device.
+//! The `session_control_queue` table: commands for one device, numbered per
+//! device.
 //!
 //! The queue's foreign key is `(context_id, device_id)` on
 //! `session_records`, so a command can only be addressed to the device the

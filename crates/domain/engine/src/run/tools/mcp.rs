@@ -5,7 +5,8 @@
 
 use crate::mcp::{McpError, McpManager, McpTool};
 use crate::tools::{
-    Attachment, Keep, OutputLimits, Tool, ToolContext, ToolError, ToolOutput, truncate_output,
+    Attachment, Keep, OutputLimits, Spill, Tool, ToolContext, ToolError, ToolOutput,
+    truncate_output,
 };
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -76,8 +77,10 @@ impl Tool for McpToolAdapter {
             result.text,
             limits,
             Keep::Head,
-            &ctx.data_dir,
-            name,
+            Spill {
+                dir: &ctx.data_dir,
+                name,
+            },
         )
         .await;
         if result.is_error {

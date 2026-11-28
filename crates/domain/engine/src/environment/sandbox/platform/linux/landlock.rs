@@ -29,10 +29,8 @@ const REFER: u64 = 1 << 13;
 const TRUNCATE: u64 = 1 << 14;
 pub(super) const IOCTL_DEV: u64 = 1 << 15;
 
-/// What reading a tree takes: listing it, reading its files, running them.
 pub(super) const READ: u64 = EXECUTE | READ_FILE | READ_DIR;
 
-/// The rights that apply to a file rather than a directory.
 const FILE_RIGHTS: u64 = EXECUTE | WRITE_FILE | READ_FILE | TRUNCATE | IOCTL_DEV;
 
 #[repr(C)]
@@ -46,8 +44,6 @@ struct PathBeneathAttr {
     parent_fd: i32,
 }
 
-/// The Landlock ABI version this kernel offers, or `None` when it has none
-/// (built without it, or not enabled at boot).
 pub(super) fn abi() -> Option<u32> {
     // SAFETY: with a null attribute, size zero and the version flag the call
     // only reports the ABI version; no memory is read or written.
@@ -55,15 +51,13 @@ pub(super) fn abi() -> Option<u32> {
         libc::syscall(
             libc::SYS_landlock_create_ruleset,
             std::ptr::null::<RulesetAttr>(),
-            0_usize,
+            0usize,
             CREATE_RULESET_VERSION,
         )
     };
     u32::try_from(version).ok().filter(|v| *v >= 1)
 }
 
-/// Every file-system right an ABI version knows: all of them are handled, so
-/// whatever a rule does not grant is denied.
 const fn handled(abi: u32) -> u64 {
     let mut rights = (1 << 13) - 1;
     if abi >= 2 {
@@ -78,7 +72,6 @@ const fn handled(abi: u32) -> u64 {
     rights
 }
 
-/// A ruleset under construction, and then the one the child enforces.
 #[derive(Debug)]
 pub(super) struct Ruleset {
     fd: OwnedFd,
@@ -97,10 +90,10 @@ impl Ruleset {
                 libc::SYS_landlock_create_ruleset,
                 &raw const attr,
                 size_of::<RulesetAttr>(),
-                0_u32,
+                0u32,
             )
         };
-        let fd = RawFd::try_from(fd).map_err(|_| io::Error::last_os_error())?;
+        let fd = RawFd::try_from(fd).map_err(io::Error::other)?;
         if fd < 0 {
             return Err(io::Error::last_os_error());
         }
@@ -109,16 +102,13 @@ impl Ruleset {
         Ok(Self { fd, handled })
     }
 
-    // Every right the ruleset handles, for a tree granted in full.
     pub(super) const fn all(&self) -> u64 {
         self.handled
     }
 
-    /// Allow `access` beneath `path`. A path that does not exist grants
-    /// nothing and is not an error; on a file, only the file rights apply.
     pub(super) fn allow(&self, path: &Path, access: u64) -> io::Result<()> {
         let name = CString::new(path.as_os_str().as_bytes())
-            .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
         // SAFETY: `name` is a NUL-terminated path; O_PATH opens no content.
         let raw = unsafe { libc::open(name.as_ptr(), libc::O_PATH | libc::O_CLOEXEC) };
         if raw < 0 {
@@ -148,7 +138,7 @@ impl Ruleset {
                 self.fd.as_raw_fd(),
                 RULE_PATH_BENEATH,
                 &raw const attr,
-                0_u32,
+                0u32,
             )
         };
         if added != 0 {
@@ -162,12 +152,9 @@ impl Ruleset {
     }
 }
 
-/// Restrict the calling thread, and everything it starts, to `ruleset`.
-/// Called in the forked child, where it is the only thread; allocates
-/// nothing.
 pub(super) fn restrict_self(ruleset: RawFd) -> io::Result<()> {
     // SAFETY: plain system call on an open descriptor; no memory involved.
-    let restricted = unsafe { libc::syscall(libc::SYS_landlock_restrict_self, ruleset, 0_u32) };
+    let restricted = unsafe { libc::syscall(libc::SYS_landlock_restrict_self, ruleset, 0u32) };
     if restricted == 0 {
         Ok(())
     } else {

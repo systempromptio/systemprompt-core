@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 
 use systemprompt_engine::environment::HostEnvironment;
-use systemprompt_engine::tools::{Keep, OutputLimits, truncate_output};
+use systemprompt_engine::tools::{Keep, OutputLimits, Spill, truncate_output};
 
 fn numbered(n: usize) -> String {
     (1..=n).fold(String::new(), |mut out, i| {
@@ -18,8 +18,10 @@ async fn short_text_is_untouched() {
         "a\nb\n".to_owned(),
         OutputLimits::default(),
         Keep::Head,
-        dir.path(),
-        "x",
+        Spill {
+            dir: dir.path(),
+            name: "x",
+        },
     )
     .await;
     assert!(!result.truncated);
@@ -39,8 +41,10 @@ async fn caps_by_lines_from_either_end() {
         numbered(10),
         limits,
         Keep::Head,
-        dir.path(),
-        "head",
+        Spill {
+            dir: dir.path(),
+            name: "head",
+        },
     )
     .await;
     assert!(
@@ -52,8 +56,10 @@ async fn caps_by_lines_from_either_end() {
         numbered(10),
         limits,
         Keep::Tail,
-        dir.path(),
-        "tail",
+        Spill {
+            dir: dir.path(),
+            name: "tail",
+        },
     )
     .await;
     assert!(
@@ -75,8 +81,10 @@ async fn caps_by_bytes_and_clips_one_huge_line_on_a_char_boundary() {
         numbered(100),
         limits,
         Keep::Head,
-        dir.path(),
-        "bytes",
+        Spill {
+            dir: dir.path(),
+            name: "bytes",
+        },
     )
     .await;
     assert!(head.truncated);
@@ -94,8 +102,10 @@ async fn caps_by_bytes_and_clips_one_huge_line_on_a_char_boundary() {
         huge.clone(),
         narrow,
         Keep::Head,
-        dir.path(),
-        "wide",
+        Spill {
+            dir: dir.path(),
+            name: "wide",
+        },
     )
     .await;
     assert!(clipped.text.starts_with("ééé\n\n[Output truncated"));
@@ -104,8 +114,10 @@ async fn caps_by_bytes_and_clips_one_huge_line_on_a_char_boundary() {
         huge,
         narrow,
         Keep::Tail,
-        dir.path(),
-        "wide-tail",
+        Spill {
+            dir: dir.path(),
+            name: "wide-tail",
+        },
     )
     .await;
     assert!(tail.text.ends_with("]\n\nééé"));
@@ -124,8 +136,10 @@ async fn spills_full_text_to_data_dir() {
         text.clone(),
         limits,
         Keep::Head,
-        dir.path(),
-        "call/1",
+        Spill {
+            dir: dir.path(),
+            name: "call/1",
+        },
     )
     .await;
     assert!(result.truncated);
@@ -152,8 +166,10 @@ async fn a_cut_inside_a_code_fence_closes_it_or_drops_it() {
         text.clone(),
         limits(25),
         Keep::Head,
-        dir.path(),
-        "a",
+        Spill {
+            dir: dir.path(),
+            name: "a",
+        },
     )
     .await;
     assert!(
@@ -166,8 +182,10 @@ async fn a_cut_inside_a_code_fence_closes_it_or_drops_it() {
         text,
         limits(16),
         Keep::Head,
-        dir.path(),
-        "b",
+        Spill {
+            dir: dir.path(),
+            name: "b",
+        },
     )
     .await;
     assert!(

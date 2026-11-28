@@ -16,7 +16,6 @@ use serde::{Deserialize, Serialize};
 pub enum PhoneFeature {
     Chat,
     Runs,
-    /// Needs `Runs`.
     Approvals,
     Inbox,
     Documents,
@@ -30,9 +29,7 @@ pub enum PhoneFeature {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FeatureRule {
-    /// The app hides the feature even when it was built in.
     Disabled,
-    /// A build without the feature is refused by this instance.
     Required,
 }
 
@@ -53,8 +50,6 @@ pub struct PhoneMemberPolicy {
 }
 
 impl PhoneMemberPolicy {
-    /// The policy over `features`. Refused when it requires approvals while
-    /// disabling runs, which approvals need.
     pub fn try_new(
         features: impl IntoIterator<Item = (PhoneFeature, FeatureRule)>,
     ) -> Result<Self, MemberPolicyError> {
@@ -72,8 +67,6 @@ impl PhoneMemberPolicy {
         self.features.get(&feature).copied()
     }
 
-    /// Whether a build that includes `built` shows `feature`. Approvals is
-    /// hidden whenever runs is.
     #[must_use]
     pub fn admits(&self, feature: PhoneFeature, built: bool) -> bool {
         let shown = built && self.rule(feature) != Some(FeatureRule::Disabled);
@@ -84,7 +77,6 @@ impl PhoneMemberPolicy {
         }
     }
 
-    /// The features the instance requires a build to include.
     pub fn required(&self) -> impl Iterator<Item = PhoneFeature> + '_ {
         self.features
             .iter()

@@ -65,13 +65,11 @@ impl StreamPolicy {
     fn delay(&self, attempt: u32) -> Duration {
         let doublings = attempt.saturating_sub(1).min(MAX_DOUBLINGS);
         self.initial_backoff
-            .saturating_mul(1_u32 << doublings)
+            .saturating_mul(1u32 << doublings)
             .min(self.max_backoff)
     }
 }
 
-/// The cursor of the last yielded event, shared with the stream's owner.
-/// Zero means none; otherwise the sequence number plus one.
 #[derive(Debug, Default)]
 struct SharedCursor(AtomicU64);
 
@@ -103,8 +101,6 @@ impl std::fmt::Debug for SessionStream {
 }
 
 impl SessionStream {
-    /// The cursor of the last event yielded, which a later stream resumes
-    /// after.
     #[must_use]
     pub fn cursor(&self) -> Option<SessionCursor> {
         self.cursor.get()
@@ -120,8 +116,6 @@ impl Stream for SessionStream {
 }
 
 impl PhoneClient {
-    /// The session's event stream after `after` (from its start when
-    /// `None`), resumed with the default [`StreamPolicy`].
     pub fn session_stream(
         &self,
         context_id: &ContextId,
@@ -130,7 +124,6 @@ impl PhoneClient {
         self.session_stream_with(context_id, after, StreamPolicy::default())
     }
 
-    /// As [`Self::session_stream`], resumed under `policy`.
     pub fn session_stream_with(
         &self,
         context_id: &ContextId,
@@ -187,37 +180,36 @@ impl Consumer {
                     Ok(events) => self.events = Some(events),
                     Err(error) if error.is_transient() => {
                         if let Err(spent) = self.spend_attempt() {
-                            return self.finish(spent);
+                            return Some(self.finish(spent));
                         }
                     },
-                    Err(error) => return self.finish(error),
+                    Err(error) => return Some(self.finish(error)),
                 }
                 continue;
             };
-            match events.next().await {
-                Some(Ok(sse)) => match self.accept(sse) {
+            if let Some(Ok(sse)) = events.next().await {
+                match self.accept(sse) {
                     Ok(None) => {},
                     Ok(Some(event)) => return Some(Ok(event)),
-                    Err(error) => return self.finish(error),
-                },
-                Some(Err(_)) | None => {
-                    self.events = None;
-                    if let Err(spent) = self.spend_attempt() {
-                        return self.finish(spent);
-                    }
-                },
+                    Err(error) => return Some(self.finish(error)),
+                }
+            } else {
+                self.events = None;
+                if let Err(spent) = self.spend_attempt() {
+                    return Some(self.finish(spent));
+                }
             }
         }
         None
     }
 
-    fn finish(&mut self, error: PhoneError) -> Option<PhoneResult<ClientSessionEvent>> {
+    fn finish(&mut self, error: PhoneError) -> PhoneResult<ClientSessionEvent> {
         self.finished = true;
         self.events = None;
-        Some(Err(error))
+        Err(error)
     }
 
-    fn spend_attempt(&mut self) -> PhoneResult<()> {
+    const fn spend_attempt(&mut self) -> PhoneResult<()> {
         self.attempts = self.attempts.saturating_add(1);
         if self.attempts > self.policy.max_attempts {
             Err(PhoneError::Transport {
@@ -229,8 +221,6 @@ impl Consumer {
         }
     }
 
-    /// The event an SSE item carries, or `None` for a keep-alive or an
-    /// event already yielded.
     fn accept(&mut self, sse: Sse) -> PhoneResult<Option<ClientSessionEvent>> {
         let Some(data) = sse.data else {
             return Ok(None);

@@ -188,14 +188,25 @@ fn spill_name(name: &str) -> String {
     }
 }
 
+/// Where an output too long to return in full is written: a file named
+/// after `name` under `dir`.
+#[derive(Debug, Clone, Copy)]
+pub struct Spill<'a> {
+    pub dir: &'a Path,
+    pub name: &'a str,
+}
+
 pub async fn truncate_output(
     environment: &dyn ExecutionEnvironment,
     text: String,
     limits: OutputLimits,
     keep: Keep,
-    data_dir: &Path,
-    name: &str,
+    spill: Spill<'_>,
 ) -> Truncated {
+    let Spill {
+        dir: data_dir,
+        name,
+    } = spill;
     let piece = cut(&text, limits, keep);
     if !piece.truncated {
         return Truncated {

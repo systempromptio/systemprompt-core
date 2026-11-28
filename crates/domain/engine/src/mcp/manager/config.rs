@@ -151,8 +151,6 @@ pub struct ManagerConfig {
     pub request_timeout: Duration,
     pub call_timeout: Duration,
     pub http: Option<reqwest::Client>,
-    /// Where local servers start and remote ones are reached from: the
-    /// session's execution environment.
     pub environment: SharedEnvironment,
 }
 

@@ -26,11 +26,8 @@ pub struct AttachmentSpec {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AttachmentState {
-    /// Admitted by the limits; the upload is being opened.
     Opening,
-    /// The instance opened the upload; the platform sends its parts.
     Opened { upload_id: DocumentUploadId },
-    /// Refused before any request, with the limit that refused it.
     Refused(LimitRefusal),
     Failed(Fault),
 }
@@ -44,13 +41,11 @@ pub struct Attachment {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Composer {
     pub text: String,
-    /// True when some of `text` came from dictation since the last send.
     pub dictated: bool,
     pub attachments: Vec<Attachment>,
 }
 
 impl Composer {
-    /// The upload ids of every opened attachment, in the order attached.
     #[must_use]
     pub fn upload_ids(&self) -> Vec<DocumentUploadId> {
         self.attachments
@@ -64,7 +59,6 @@ impl Composer {
             .collect()
     }
 
-    /// Whether an attachment is still being opened.
     #[must_use]
     pub fn opening(&self) -> bool {
         self.attachments

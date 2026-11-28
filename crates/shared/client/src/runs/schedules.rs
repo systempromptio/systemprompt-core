@@ -47,7 +47,6 @@ impl PhoneClient {
         self.set_schedule_paused(id, false).await
     }
 
-    /// Fires the schedule now, starting a `Remote` session.
     pub async fn run_schedule_now(
         &self,
         id: &ScheduledJobId,

@@ -31,9 +31,7 @@ use crate::client::runs::{RunList, RunListAction};
 pub struct HomeState {
     pub phase: Phase,
     pub admitted: Vec<PhoneFeature>,
-    /// Compiled in but hidden by the instance.
     pub disabled: Vec<PhoneFeature>,
-    /// Runs that have not ended.
     #[cfg(feature = "client-runs")]
     pub active_runs: Option<Vec<SessionSummary>>,
     #[cfg(feature = "client-approvals")]
@@ -49,8 +47,6 @@ pub enum HomeAction {
     Refresh,
 }
 
-/// The machines home is assembled from, each present only when its feature
-/// is admitted.
 #[derive(Debug, Clone)]
 struct Parts {
     #[cfg(feature = "client-runs")]
@@ -71,8 +67,6 @@ pub struct Home {
 }
 
 impl Home {
-    /// Home over the admitted features of `context`, building each one's
-    /// machine.
     #[must_use]
     pub fn new(context: &ClientContext) -> Self {
         let admission = context.admission();
@@ -99,65 +93,7 @@ impl Home {
             #[cfg(feature = "client-inbox")]
             inbox: Inbox::new(context).ok(),
         };
-        let mut subscriptions = Vec::new();
-        #[cfg(feature = "client-runs")]
-        if let Some(runs) = &parts.runs {
-            let home = cell.clone();
-            subscriptions.push(runs.cell().on_change(move |runs| {
-                let shown = !matches!(runs.phase, Phase::Loading);
-                let active: Vec<SessionSummary> = runs
-                    .runs
-                    .iter()
-                    .filter(|run| {
-                        !matches!(
-                            run.state,
-                            SessionState::Completed | SessionState::Failed | SessionState::Cancelled
-                        )
-                    })
-                    .cloned()
-                    .collect();
-                home.update(|state| {
-                    state.active_runs = shown.then_some(active);
-                    settle(state);
-                });
-            }));
-        }
-        #[cfg(feature = "client-approvals")]
-        if let Some(approvals) = &parts.approvals {
-            let home = cell.clone();
-            subscriptions.push(approvals.cell().on_change(move |approvals| {
-                let shown = !matches!(approvals.phase, Phase::Loading);
-                let pending = approvals.pending.clone();
-                home.update(|state| {
-                    state.pending_approvals = shown.then_some(pending);
-                    settle(state);
-                });
-            }));
-        }
-        #[cfg(feature = "client-chat")]
-        if let Some(agents) = &parts.agents {
-            let home = cell.clone();
-            subscriptions.push(agents.cell().on_change(move |agents| {
-                let shown = !matches!(agents.phase, Phase::Loading);
-                let listed = agents.agents.clone();
-                home.update(|state| {
-                    state.agents = shown.then_some(listed);
-                    settle(state);
-                });
-            }));
-        }
-        #[cfg(feature = "client-inbox")]
-        if let Some(inbox) = &parts.inbox {
-            let home = cell.clone();
-            subscriptions.push(inbox.cell().on_change(move |inbox| {
-                let shown = !matches!(inbox.phase, Phase::Loading);
-                let unread = inbox.unread;
-                home.update(|state| {
-                    state.unread = shown.then_some(unread);
-                    settle(state);
-                });
-            }));
-        }
+        let subscriptions = subscribe(&cell, &parts);
         let home = Self {
             cell,
             parts,
@@ -218,8 +154,69 @@ fn boxed<'a>(refresh: impl Future<Output = ()> + Send + 'a) -> Refresh<'a> {
     Box::pin(refresh)
 }
 
-/// Home's phase from what its parts reported: loading while any admitted
-/// part has not, empty when none has anything to show.
+fn subscribe(cell: &StateCell<HomeState>, parts: &Parts) -> Vec<Subscription> {
+    let mut subscriptions = Vec::new();
+    #[cfg(feature = "client-runs")]
+    if let Some(runs) = &parts.runs {
+        let home = cell.clone();
+        subscriptions.push(runs.cell().on_change(move |runs| {
+            let shown = !matches!(runs.phase, Phase::Loading);
+            let active: Vec<SessionSummary> = runs
+                .runs
+                .iter()
+                .filter(|run| {
+                    !matches!(
+                        run.state,
+                        SessionState::Completed | SessionState::Failed | SessionState::Cancelled
+                    )
+                })
+                .cloned()
+                .collect();
+            home.update(|state| {
+                state.active_runs = shown.then_some(active);
+                settle(state);
+            });
+        }));
+    }
+    #[cfg(feature = "client-approvals")]
+    if let Some(approvals) = &parts.approvals {
+        let home = cell.clone();
+        subscriptions.push(approvals.cell().on_change(move |approvals| {
+            let shown = !matches!(approvals.phase, Phase::Loading);
+            let pending = approvals.pending.clone();
+            home.update(|state| {
+                state.pending_approvals = shown.then_some(pending);
+                settle(state);
+            });
+        }));
+    }
+    #[cfg(feature = "client-chat")]
+    if let Some(agents) = &parts.agents {
+        let home = cell.clone();
+        subscriptions.push(agents.cell().on_change(move |agents| {
+            let shown = !matches!(agents.phase, Phase::Loading);
+            let listed = agents.agents.clone();
+            home.update(|state| {
+                state.agents = shown.then_some(listed);
+                settle(state);
+            });
+        }));
+    }
+    #[cfg(feature = "client-inbox")]
+    if let Some(inbox) = &parts.inbox {
+        let home = cell.clone();
+        subscriptions.push(inbox.cell().on_change(move |inbox| {
+            let shown = !matches!(inbox.phase, Phase::Loading);
+            let unread = inbox.unread;
+            home.update(|state| {
+                state.unread = shown.then_some(unread);
+                settle(state);
+            });
+        }));
+    }
+    subscriptions
+}
+
 fn settle(state: &mut HomeState) {
     let parts: Vec<(Option<bool>, PhoneFeature)> = Vec::from([
         #[cfg(feature = "client-runs")]
@@ -229,7 +226,10 @@ fn settle(state: &mut HomeState) {
         ),
         #[cfg(feature = "client-approvals")]
         (
-            state.pending_approvals.as_ref().map(|pending| !pending.is_empty()),
+            state
+                .pending_approvals
+                .as_ref()
+                .map(|pending| !pending.is_empty()),
             PhoneFeature::Approvals,
         ),
         #[cfg(feature = "client-chat")]

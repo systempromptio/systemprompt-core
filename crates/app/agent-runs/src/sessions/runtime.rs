@@ -19,7 +19,6 @@ use systemprompt_traits::BoxedSource;
 /// Why the runtime did not take a command.
 #[derive(Debug, thiserror::Error)]
 pub enum SessionRuntimeError {
-    /// The session is not running under this runtime.
     #[error("session {0} is not running")]
     NotRunning(ContextId),
     #[error("the runtime failed to take the command")]

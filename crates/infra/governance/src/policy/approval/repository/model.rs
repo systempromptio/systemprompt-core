@@ -29,8 +29,6 @@ pub struct ExpiredApproval {
 pub enum ApprovalStatus {
     Pending,
     Approved,
-    /// Approved, and the tool is granted for the rest of the session: the
-    /// grant itself is a `session_tool_grants` row.
     AllowedForSession,
     Denied,
     Expired,
@@ -53,7 +51,6 @@ impl ApprovalStatus {
         !matches!(self, Self::Pending)
     }
 
-    /// True for the two statuses that let the held call run.
     #[must_use]
     pub const fn allows(self) -> bool {
         matches!(self, Self::Approved | Self::AllowedForSession)

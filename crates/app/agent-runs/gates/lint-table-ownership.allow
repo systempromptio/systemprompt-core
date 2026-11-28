@@ -1,0 +1,6 @@
+# owner: app/agent-runs; reason: stated on the entry line
+src/approvals/repository.rs|approval_requests|read-only: the owner's pending held calls are joined to the session log that raised them in one query; decisions are written through governance's ApprovalRepository
+# owner: app/agent-runs; reason: stated on the entry line
+src/sessions/repository/records.rs|approval_requests|read-only: a session's pending-approval count and its resume condition join the session log to the held calls; no approval row is written here
+# owner: app/agent-runs; reason: stated on the entry line
+src/sessions/repository/records.rs|user_contexts|read-only: a session's title is the agent context's name when it has one, joined into the session list

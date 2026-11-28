@@ -27,13 +27,11 @@ use std::path::Path;
 use super::landlock;
 use crate::environment::policy::ProcessLimits;
 
-/// The most destinations one sandbox bridges; bounded so the descriptor
-/// message fits a buffer that exists before the fork.
 pub(super) const MAX_ROUTES: usize = 64;
 const CONTROL_WORDS: usize = 64;
 
 fn cstring(text: &[u8]) -> io::Result<CString> {
-    CString::new(text).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))
+    CString::new(text).map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))
 }
 
 fn check(result: libc::c_int) -> io::Result<()> {
@@ -44,7 +42,6 @@ fn check(result: libc::c_int) -> io::Result<()> {
     }
 }
 
-/// A connected pair of local stream sockets, closed on exec.
 pub(super) fn socket_pair() -> io::Result<(OwnedFd, OwnedFd)> {
     let mut fds: [RawFd; 2] = [0; 2];
     // SAFETY: `fds` has room for the two descriptors the call writes.
@@ -60,7 +57,6 @@ pub(super) fn socket_pair() -> io::Result<(OwnedFd, OwnedFd)> {
     Ok(unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) })
 }
 
-/// Everything the child needs, built before the fork.
 pub(super) struct Setup {
     setgroups: CString,
     uid_map: CString,
@@ -120,8 +116,6 @@ impl Setup {
         })
     }
 
-    /// Run in the forked child. Each step's failure ends the spawn with the
-    /// error, so a child that is not fully confined never runs its program.
     pub(super) fn run(&mut self) -> io::Result<()> {
         // SAFETY: unshare touches no memory; the child has one thread.
         check(unsafe {
@@ -225,9 +219,9 @@ impl Setup {
 
     fn limit(&self) -> io::Result<()> {
         let bounds = [
-            (libc::RLIMIT_NPROC, self.limits.max_processes.map(u64::from)),
-            (libc::RLIMIT_AS, self.limits.max_memory_bytes),
-            (libc::RLIMIT_CPU, self.limits.max_cpu_seconds),
+            (libc::RLIMIT_NPROC, self.limits.processes.map(u64::from)),
+            (libc::RLIMIT_AS, self.limits.memory_bytes),
+            (libc::RLIMIT_CPU, self.limits.cpu_seconds),
         ];
         for (resource, bound) in bounds {
             if let Some(bound) = bound {
@@ -259,10 +253,9 @@ fn write_file(path: &CString, contents: &[u8]) -> io::Result<()> {
     }
 }
 
-/// Send `fds` over `socket` with one byte of data. Allocates nothing.
 fn send_fds(socket: RawFd, fds: &[RawFd]) -> io::Result<()> {
-    let mut byte = [0_u8; 1];
-    let mut control = [0_u64; CONTROL_WORDS];
+    let mut byte = [0u8; 1];
+    let mut control = [0u64; CONTROL_WORDS];
     let payload = size_of_val(fds) as libc::c_uint;
     // SAFETY: the message, its one-byte buffer and its control buffer live
     // on this stack frame; the control buffer has room for MAX_ROUTES
@@ -295,11 +288,9 @@ fn send_fds(socket: RawFd, fds: &[RawFd]) -> io::Result<()> {
     Ok(())
 }
 
-/// Receive the descriptors the child sent; it sent them before it ran its
-/// program, so they are already waiting.
 pub(super) fn receive_fds(socket: &OwnedFd, expected: usize) -> io::Result<Vec<OwnedFd>> {
-    let mut byte = [0_u8; 1];
-    let mut control = [0_u64; CONTROL_WORDS];
+    let mut byte = [0u8; 1];
+    let mut control = [0u64; CONTROL_WORDS];
     let mut fds = Vec::with_capacity(expected);
     // SAFETY: the message and its buffers live on this frame; each
     // descriptor read from the control data is new and owned here.
@@ -312,7 +303,15 @@ pub(super) fn receive_fds(socket: &OwnedFd, expected: usize) -> io::Result<Vec<O
         message.msg_iov = &raw mut iov;
         message.msg_iovlen = 1;
         message.msg_control = control.as_mut_ptr().cast();
-        message.msg_controllen = size_of_val(&control).try_into().unwrap_or_default();
+        #[cfg_attr(
+            target_env = "gnu",
+            expect(
+                clippy::useless_conversion,
+                reason = "msg_controllen is size_t on glibc and socklen_t on musl"
+            )
+        )]
+        let control_len = size_of_val(&control).try_into().map_err(io::Error::other)?;
+        message.msg_controllen = control_len;
         let flags = libc::MSG_DONTWAIT | libc::MSG_CMSG_CLOEXEC;
         if libc::recvmsg(socket.as_raw_fd(), &raw mut message, flags) < 0 {
             return Err(io::Error::last_os_error());
@@ -321,9 +320,15 @@ pub(super) fn receive_fds(socket: &OwnedFd, expected: usize) -> io::Result<Vec<O
         while !header.is_null() {
             if (*header).cmsg_level == libc::SOL_SOCKET && (*header).cmsg_type == libc::SCM_RIGHTS {
                 let data = libc::CMSG_DATA(header);
-                let bytes = usize::try_from((*header).cmsg_len)
-                    .unwrap_or(0)
-                    .saturating_sub(libc::CMSG_LEN(0) as usize);
+                #[cfg_attr(
+                    target_env = "gnu",
+                    expect(
+                        clippy::useless_conversion,
+                        reason = "cmsg_len is size_t on glibc and socklen_t on musl"
+                    )
+                )]
+                let length = usize::try_from((*header).cmsg_len).map_err(io::Error::other)?;
+                let bytes = length.saturating_sub(libc::CMSG_LEN(0) as usize);
                 for index in 0..bytes / size_of::<RawFd>() {
                     let fd = std::ptr::read_unaligned(data.cast::<RawFd>().add(index));
                     fds.push(OwnedFd::from_raw_fd(fd));

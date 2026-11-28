@@ -18,7 +18,9 @@ use crate::client::core::fault::Fault;
 use crate::client::core::lifecycle::Lifecycle;
 
 /// The signed-in client, the admitted features, the clock, the lifecycle,
-/// the stream reconnect policy and the instance's attachment limits. Cheap
+/// the stream reconnect policy and the instance's attachment limits.
+///
+/// Cheap
 /// to clone. A refused credential seen by any machine is reported here
 /// once and observed by the session, which signs out.
 #[derive(Debug, Clone)]
@@ -39,6 +41,10 @@ struct Inner {
 
 impl ClientContext {
     #[must_use]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the signed-in client and the five services every machine reads from it are each a distinct input, supplied once by the session"
+    )]
     pub fn new(
         phone: PhoneClient,
         admission: Admission,
@@ -95,8 +101,6 @@ impl ClientContext {
         self.inner.attachment_limits.as_ref()
     }
 
-    /// The fault `error` maps to; a refused credential is also reported to
-    /// the session.
     pub fn fault(&self, error: &PhoneError) -> Fault {
         let fault = Fault::from(error);
         if fault == Fault::CredentialRefused {
@@ -105,7 +109,6 @@ impl ClientContext {
         fault
     }
 
-    /// Becomes true once any machine saw the credential refused.
     #[must_use]
     pub fn refusals(&self) -> watch::Receiver<bool> {
         self.inner.refused.subscribe()

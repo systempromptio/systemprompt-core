@@ -8,7 +8,9 @@
 -- name one. Every status a person sets now requires approver_id and
 -- decided_at; 'expired' is set by the instance and requires only decided_at.
 -- A decision is recorded with UPDATE ... WHERE status = 'pending', so the
--- first decision wins in the database.
+-- first decision wins in the database. Both constraints are added NOT VALID
+-- and validated after: every row written since 014 already satisfies them
+-- (decide sets approver_id and decided_at, expire_due sets decided_at).
 DO $$
 DECLARE
     constraint_name TEXT;
@@ -28,7 +30,9 @@ END $$;
 
 ALTER TABLE approval_requests
     ADD CONSTRAINT approval_requests_status_check
-    CHECK (status IN ('pending', 'approved', 'denied', 'expired', 'allowed_for_session'));
+    CHECK (status IN ('pending', 'approved', 'denied', 'expired', 'allowed_for_session')) NOT VALID;
+
+ALTER TABLE approval_requests VALIDATE CONSTRAINT approval_requests_status_check;
 
 ALTER TABLE approval_requests
     ADD CONSTRAINT approval_decider_recorded CHECK (
@@ -36,3 +40,5 @@ ALTER TABLE approval_requests
         OR (status = 'expired' AND decided_at IS NOT NULL)
         OR (approver_id IS NOT NULL AND decided_at IS NOT NULL)
     ) NOT VALID;
+
+ALTER TABLE approval_requests VALIDATE CONSTRAINT approval_decider_recorded;

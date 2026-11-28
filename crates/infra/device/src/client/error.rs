@@ -86,9 +86,12 @@ pub enum Incompatibility {
 /// What kept a request from getting an answer: the transport, a timeout (a
 /// transport error whose `is_timeout` is set) or a 5xx.
 #[derive(Debug, thiserror::Error)]
-#[expect(
-    variant_size_differences,
-    reason = "reqwest::Error is already a single boxed pointer"
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(
+        variant_size_differences,
+        reason = "reqwest::Error is already a single boxed pointer; on a 32-bit target it is no more than twice the status"
+    )
 )]
 pub enum TransportFailure {
     #[error("the request did not complete")]

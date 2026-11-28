@@ -22,12 +22,12 @@ use systemprompt_harness::client::sign_in::{
 use systemprompt_identifiers::{
     AgentName, CallId, ContextId, DocumentId, DocumentRevisionId, NotificationId, UserId,
 };
+use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
+use systemprompt_models::devices::DevicePlatform;
 use systemprompt_models::documents::client::{DriveDetail, DriveDocument, DriveRevision};
 use systemprompt_models::notifications::{
     ActionPrompt, Attention, AttentionReason, DeliveryState, Notification, NotificationKind,
 };
-use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
-use systemprompt_models::devices::DevicePlatform;
 use systemprompt_models::sessions::{
     ApprovalView, ExecutionMode, SessionProvenance, SessionState, SessionSummary,
 };
@@ -56,11 +56,17 @@ mod shared {
         }
 
         pub(crate) fn push(&self, value: T) {
-            self.0.lock().unwrap_or_else(PoisonError::into_inner).push(value);
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(value);
         }
 
         pub(crate) fn all(&self) -> Vec<T> {
-            self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
         }
     }
 }
@@ -88,17 +94,21 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> Recorder<S> {
 
     /// Asserts the reported states pass through states matching each of
     /// `steps`, in that order (other states may come between).
-    pub(crate) fn assert_passes(&self, steps: &[(&str, &dyn Fn(&S) -> bool)]) {
+    pub(crate) fn assert_passes(&self, steps: &[Step<'_, S>]) {
         let states = self.states();
         let mut from = 0;
         for (name, step) in steps {
-            match states[from..].iter().position(|state| step(state)) {
+            match states[from..].iter().position(step) {
                 Some(offset) => from += offset + 1,
                 None => panic!("no reported state after position {from} is {name}"),
             }
         }
     }
 }
+
+/// One step of [`Recorder::assert_passes`]: the name a failure reports, and the
+/// test a reported state must pass.
+pub(crate) type Step<'a, S> = (&'a str, &'a dyn Fn(&S) -> bool);
 
 /// Waits until `cell` holds a state `done` accepts, and returns it.
 pub(crate) async fn until<S: Clone + PartialEq + Send + Sync + 'static>(
@@ -213,13 +223,21 @@ pub(crate) async fn signed_in(instance: &ScriptedInstance) -> Phone {
     signed_in_with(instance, PhoneMemberPolicy::default()).await
 }
 
-pub(crate) async fn signed_in_with(instance: &ScriptedInstance, policy: PhoneMemberPolicy) -> Phone {
+pub(crate) async fn signed_in_with(
+    instance: &ScriptedInstance,
+    policy: PhoneMemberPolicy,
+) -> Phone {
     let fakes = fakes(Arc::new(Unmanaged), None, policy);
-    let sign_in = SignIn::new(fakes.platform.clone(), settings(semver::Version::new(1, 0, 0)));
+    let sign_in = SignIn::new(
+        fakes.platform.clone(),
+        settings(semver::Version::new(1, 0, 0)),
+    );
     sign_in
         .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
         .await;
-    sign_in.act(SignInAction::ChoosePath(SignInPath::Browser)).await;
+    sign_in
+        .act(SignInAction::ChoosePath(SignInPath::Browser))
+        .await;
     let SignInStep::Browser { url } = sign_in.state().step else {
         panic!("no browser step: {:?}", sign_in.state());
     };
@@ -250,7 +268,11 @@ pub(crate) fn agent() -> AgentName {
     AgentName::try_new(AGENT).unwrap()
 }
 
-pub(crate) fn summary(mode: ExecutionMode, state: SessionState, age_minutes: i64) -> SessionSummary {
+pub(crate) fn summary(
+    mode: ExecutionMode,
+    state: SessionState,
+    age_minutes: i64,
+) -> SessionSummary {
     let at = Utc::now() - TimeDelta::minutes(age_minutes);
     SessionSummary {
         context_id: ContextId::generate(),

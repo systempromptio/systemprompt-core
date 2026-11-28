@@ -58,7 +58,6 @@ impl ApprovalLinkRepository {
         Ok(context)
     }
 
-    /// The owner's pending, unexpired held calls, oldest first.
     pub async fn list_pending_for(&self, owner: &UserId) -> SessionsResult<Vec<PendingLink>> {
         let rows = sqlx::query!(
             r#"

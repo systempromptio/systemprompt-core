@@ -24,8 +24,8 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
-use systemprompt_identifiers::{DeviceId, NotificationId};
 use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
+use systemprompt_identifiers::{DeviceId, NotificationId};
 use systemprompt_models::notifications::feed::SeenAnswer;
 use systemprompt_models::notifications::{
     MarkRead, MarkReadOutcome, MarkSeen, NO_TARGET_ERROR_KEY, Notification, NotificationPage,
@@ -62,7 +62,7 @@ pub(crate) async fn feed(State(state): State<Arc<InstanceState>>, headers: Heade
         return refused;
     }
     let mut notifications: Vec<Notification> = lock(&state.mobile).notifications.clone();
-    notifications.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    notifications.sort_by_key(|notification| std::cmp::Reverse(notification.created_at));
     let unread = unread(&notifications);
     Json(NotificationPage {
         notifications,

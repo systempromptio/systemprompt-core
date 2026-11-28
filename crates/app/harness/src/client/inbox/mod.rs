@@ -20,7 +20,6 @@ use systemprompt_models::notifications::{
 
 use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
 
-/// The subject kinds a notification names its run or approval by.
 const RUN_SUBJECTS: [&str; 2] = ["session", "run"];
 const APPROVAL_SUBJECTS: [&str; 2] = ["approval", "call"];
 
@@ -30,9 +29,7 @@ pub enum Destination {
     Run(ContextId),
     Approval(CallId),
     Document(DocumentId),
-    /// The notification names nothing this surface opens.
     Feed,
-    /// No notification with that id is in the caller's feed.
     Unknown,
 }
 
@@ -54,7 +51,6 @@ pub enum PushRegistration {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InboxState {
     pub phase: Phase,
-    /// Every page loaded so far, newest first.
     pub notifications: Vec<Notification>,
     pub unread: i64,
     pub unread_capped: bool,
@@ -222,7 +218,8 @@ impl Inbox {
     }
 
     async fn register(&self, request: &RegisterPushTokenRequest) {
-        self.cell.update(|state| state.push = PushRegistration::Registering);
+        self.cell
+            .update(|state| state.push = PushRegistration::Registering);
         let push = match self.context.phone().register_push_token(request).await {
             Ok(registration) => PushRegistration::Registered(registration),
             Err(error) => PushRegistration::Failed(self.context.fault(&error)),
@@ -239,8 +236,6 @@ impl Inbox {
     }
 }
 
-/// Where `notification` leads: the document its action names, else the
-/// run or approval its subjects name.
 fn destination_of(notification: &Notification) -> Destination {
     if let Some(document) = &notification.action.document_id {
         return Destination::Document(document.clone());
@@ -251,9 +246,13 @@ fn destination_of(notification: &Notification) -> Destination {
         .find_map(|subject| {
             let kind = subject.kind.as_str();
             if APPROVAL_SUBJECTS.contains(&kind) {
-                CallId::try_new(subject.id.clone()).ok().map(Destination::Approval)
+                CallId::try_new(subject.id.clone())
+                    .ok()
+                    .map(Destination::Approval)
             } else if RUN_SUBJECTS.contains(&kind) {
-                ContextId::try_new(subject.id.clone()).ok().map(Destination::Run)
+                ContextId::try_new(subject.id.clone())
+                    .ok()
+                    .map(Destination::Run)
             } else {
                 None
             }

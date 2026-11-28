@@ -57,8 +57,6 @@ pub struct FormatterConfig {
     pub disabled: Vec<String>,
     pub timeout: Duration,
     pub search_path: Option<OsString>,
-    /// Where a formatter runs and the file is read: the session's execution
-    /// environment.
     pub environment: SharedEnvironment,
 }
 

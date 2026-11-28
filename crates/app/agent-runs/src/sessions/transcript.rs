@@ -18,6 +18,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use systemprompt_identifiers::{AiToolCallId, MessageId};
 use systemprompt_models::agui::{AgUiEvent, MessageRole, ToolCallResultPayload};
 use systemprompt_models::sessions::ArgumentRedaction;
 
@@ -107,10 +108,10 @@ pub enum TranscriptMessage {
 /// One row of `session_transcript`, before its position is assigned.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TranscriptPart {
-    pub message_id: String,
+    pub message_id: MessageId,
     pub role: MessageRole,
     pub kind: PartKind,
-    pub call_id: Option<String>,
+    pub call_id: Option<AiToolCallId>,
     pub message: TranscriptMessage,
 }
 
@@ -125,91 +126,76 @@ impl TranscriptPart {
     }
 }
 
-/// The part an appended event completes, if any, and what to read back to
-/// build it.
 #[derive(Debug, Clone)]
 pub(crate) enum Completion {
-    Text { message_id: String },
-    ToolCall { tool_call_id: String },
+    Text { message_id: MessageId },
+    ToolCall { tool_call_id: AiToolCallId },
     ToolResult(ToolCallResultPayload),
 }
 
-/// The log event types a completion reads back from its turn.
 pub(crate) const TEXT_SOURCES: &[&str] = &["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT"];
 pub(crate) const TOOL_CALL_SOURCES: &[&str] = &["TOOL_CALL_START", "TOOL_CALL_ARGS"];
-/// The log event types that complete a part.
 pub(crate) const COMPLETING: &[&str] = &["TEXT_MESSAGE_END", "TOOL_CALL_END", "TOOL_CALL_RESULT"];
 
 #[must_use]
 pub(crate) fn completion_of(event: &AgUiEvent) -> Option<Completion> {
     match event {
         AgUiEvent::TextMessageEnd { payload, .. } => Some(Completion::Text {
-            message_id: payload.message_id.as_str().to_owned(),
+            message_id: payload.message_id.clone(),
         }),
         AgUiEvent::ToolCallEnd { payload, .. } => Some(Completion::ToolCall {
-            tool_call_id: payload.tool_call_id.as_str().to_owned(),
+            tool_call_id: payload.tool_call_id.clone(),
         }),
         AgUiEvent::ToolCallResult { payload, .. } => Some(Completion::ToolResult(payload.clone())),
         _ => None,
     }
 }
 
-/// The text part of `message_id` from the start and content events of its
-/// turn, in log order. A message whose start is missing is an assistant
-/// message.
 #[must_use]
-pub(crate) fn text_part(message_id: &str, turn_events: &[AgUiEvent]) -> TranscriptPart {
+pub(crate) fn text_part(message_id: &MessageId, turn_events: &[AgUiEvent]) -> TranscriptPart {
     let mut role = MessageRole::Assistant;
     let mut content = String::new();
     for event in turn_events {
         match event {
-            AgUiEvent::TextMessageStart { payload, .. }
-                if payload.message_id.as_str() == message_id =>
-            {
+            AgUiEvent::TextMessageStart { payload, .. } if payload.message_id == *message_id => {
                 role = payload.role;
             },
-            AgUiEvent::TextMessageContent { payload, .. }
-                if payload.message_id.as_str() == message_id =>
-            {
+            AgUiEvent::TextMessageContent { payload, .. } if payload.message_id == *message_id => {
                 content.push_str(&payload.delta);
             },
             _ => {},
         }
     }
     TranscriptPart {
-        message_id: message_id.to_owned(),
+        message_id: message_id.clone(),
         role,
         kind: PartKind::Text,
         call_id: None,
         message: TranscriptMessage::Text(TextMessage {
-            id: message_id.to_owned(),
+            id: message_id.as_str().to_owned(),
             role,
             content,
         }),
     }
 }
 
-/// The tool-call part of `tool_call_id` from the start and argument events
-/// of its turn, in log order. Its message id is the start's parent message,
-/// or the call id when the start names none.
 #[must_use]
-pub(crate) fn tool_call_part(tool_call_id: &str, turn_events: &[AgUiEvent]) -> TranscriptPart {
+pub(crate) fn tool_call_part(
+    tool_call_id: &AiToolCallId,
+    turn_events: &[AgUiEvent],
+) -> TranscriptPart {
     let mut name = String::new();
-    let mut message_id = tool_call_id.to_owned();
+    let mut message_id = MessageId::new(tool_call_id.as_str());
     let mut arguments = String::new();
     for event in turn_events {
         match event {
-            AgUiEvent::ToolCallStart { payload, .. }
-                if payload.tool_call_id.as_str() == tool_call_id =>
-            {
+            AgUiEvent::ToolCallStart { payload, .. } if payload.tool_call_id == *tool_call_id => {
                 name.clone_from(&payload.tool_call_name);
                 if let Some(parent) = &payload.parent_message_id {
-                    message_id = parent.as_str().to_owned();
+                    message_id.clone_from(parent);
                 }
             },
-            AgUiEvent::ToolCallArgs { payload, .. }
-                if payload.tool_call_id.as_str() == tool_call_id =>
-            {
+            AgUiEvent::ToolCallArgs { payload, .. } if payload.tool_call_id == *tool_call_id => {
                 arguments.push_str(&payload.delta);
             },
             _ => {},
@@ -219,12 +205,12 @@ pub(crate) fn tool_call_part(tool_call_id: &str, turn_events: &[AgUiEvent]) -> T
         message_id: message_id.clone(),
         role: MessageRole::Assistant,
         kind: PartKind::ToolCall,
-        call_id: Some(tool_call_id.to_owned()),
+        call_id: Some(tool_call_id.clone()),
         message: TranscriptMessage::ToolCall(ToolCallMessage {
-            id: message_id,
+            id: message_id.as_str().to_owned(),
             role: MessageRole::Assistant,
             tool_calls: vec![ToolCallEntry {
-                id: tool_call_id.to_owned(),
+                id: tool_call_id.as_str().to_owned(),
                 call_type: ToolCallType::Function,
                 function: ToolCallFunction { name, arguments },
             }],
@@ -234,18 +220,16 @@ pub(crate) fn tool_call_part(tool_call_id: &str, turn_events: &[AgUiEvent]) -> T
 
 #[must_use]
 pub(crate) fn tool_result_part(payload: &ToolCallResultPayload) -> TranscriptPart {
-    let message_id = payload.message_id.as_str().to_owned();
-    let tool_call_id = payload.tool_call_id.as_str().to_owned();
     TranscriptPart {
-        message_id: message_id.clone(),
+        message_id: payload.message_id.clone(),
         role: MessageRole::Tool,
         kind: PartKind::ToolResult,
-        call_id: Some(tool_call_id.clone()),
+        call_id: Some(payload.tool_call_id.clone()),
         message: TranscriptMessage::ToolResult(ToolResultMessage {
-            id: message_id,
+            id: payload.message_id.as_str().to_owned(),
             role: MessageRole::Tool,
             content: payload.content.clone(),
-            tool_call_id,
+            tool_call_id: payload.tool_call_id.as_str().to_owned(),
         }),
     }
 }

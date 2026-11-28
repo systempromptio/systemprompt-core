@@ -16,6 +16,7 @@ use systemprompt_identifiers::ContextId;
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::{ClientControl, SessionCursor, SessionSummary};
+use systemprompt_traits::OwnedTask;
 
 use crate::client::core::{
     ClientContext, Fault, FollowUpdate, Follower, NotAdmitted, ObservedEvent, Phase, StateCell,
@@ -27,12 +28,9 @@ pub struct RunState {
     pub phase: Phase,
     pub context_id: ContextId,
     pub summary: Option<SessionSummary>,
-    /// Every event of the run, in log order.
     pub events: Vec<ObservedEvent>,
-    /// The cursor of the last event shown.
     pub cursor: Option<SessionCursor>,
     pub stream: StreamPhase,
-    /// The tool results the run produced, in log order.
     pub outputs: Vec<ObservedEvent>,
     pub cancelling: bool,
     pub control_fault: Option<Fault>,
@@ -56,10 +54,10 @@ struct Inner {
     cell: StateCell<RunState>,
     context: ClientContext,
     follower: Mutex<Option<Follower>>,
+    reread: Arc<Mutex<Option<OwnedTask<()>>>>,
 }
 
 impl Run {
-    /// Opens the run: reads its summary and starts following its stream.
     pub async fn open(context: &ClientContext, context_id: ContextId) -> Result<Self, NotAdmitted> {
         context.require(PhoneFeature::Runs)?;
         let run = Self {
@@ -77,17 +75,22 @@ impl Run {
                 }),
                 context: context.clone(),
                 follower: Mutex::new(None),
+                reread: Arc::new(Mutex::new(None)),
             }),
         };
         run.refresh().await;
         let cell = run.inner.cell.clone();
         let reader = context.clone();
+        let reread_slot = Arc::clone(&run.inner.reread);
         let follower = follow(context.clone(), context_id, None, move |update| {
             apply(&cell, &update);
             if matches!(update, FollowUpdate::Ended(StreamEnd::Finished)) {
                 let cell = cell.clone();
                 let reader = reader.clone();
-                tokio::spawn(async move { reread(&reader, &cell).await });
+                let task = OwnedTask::spawn("client-run-reread", async move {
+                    reread(&reader, &cell).await;
+                });
+                drop(reread_slot.lock().replace(task));
             }
         });
         *run.inner.follower.lock() = Some(follower);
@@ -130,13 +133,13 @@ impl Run {
             return;
         }
         let context_id = self.state().context_id;
-        let sent = self
+        let result = self
             .inner
             .context
             .phone()
             .control_session(&context_id, command)
             .await;
-        if let Err(error) = sent {
+        if let Err(error) = result {
             let fault = self.inner.context.fault(&error);
             self.inner.cell.update(|state| {
                 state.cancelling = false;
