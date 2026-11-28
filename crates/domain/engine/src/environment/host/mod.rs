@@ -79,9 +79,6 @@ impl PartialEq for SharedEnvironment {
 
 impl Eq for SharedEnvironment {}
 
-/// `error` as the I/O error a caller that only speaks I/O reports. A
-/// denial or an unavailable mode is kept whole inside it, so the typed
-/// reason can still be read back with `get_ref` and `downcast_ref`.
 #[must_use]
 pub fn io_error(error: EnvironmentError) -> io::Error {
     match error {
@@ -95,9 +92,6 @@ pub fn io_error(error: EnvironmentError) -> io::Error {
     }
 }
 
-/// `path` with every existing prefix canonicalised and the missing tail
-/// appended as written: where an effect on `path` would land once symlinks
-/// are followed. A path none of whose prefixes exist is returned as given.
 #[must_use]
 pub fn settle(path: &Path) -> PathBuf {
     let mut existing: &Path = path;
@@ -120,9 +114,6 @@ pub fn settle(path: &Path) -> PathBuf {
     }
 }
 
-/// The command a spec describes, with all three standard streams piped and
-/// the child killed when its handle is dropped. A caller that has nothing to
-/// write drops the child's stdin, which the child reads as end of input.
 pub(in crate::environment) fn command(spec: &ProcessSpec) -> Command {
     let mut command = platform::command(&spec.program);
     command

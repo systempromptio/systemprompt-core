@@ -25,9 +25,6 @@ const COMPILED: &[(Feature, bool)] = &[
     (Feature::Preferences, cfg!(feature = "preferences")),
 ];
 
-/// The features compiled into this library, in a fixed order. The app builds
-/// its navigation from this list; a later stage narrows it by the instance's
-/// policy.
 #[must_use]
 #[uniffi::export]
 pub fn compiled_features() -> Vec<Feature> {

@@ -17,13 +17,9 @@ use systemprompt_identifiers::{CallId, ContextId, DocumentId};
 
 use super::subject::SubjectRef;
 
-/// The subject kind naming a held call; its id is the call id.
 pub const APPROVAL_SUBJECT: &str = "approval";
-/// The subject kind naming a session; its id is the context id.
 pub const SESSION_SUBJECT: &str = "session";
-/// The subject kind naming a document; its id is the document id.
 pub const DOCUMENT_SUBJECT: &str = "document";
-/// The error key of a notification that names nothing to open.
 pub const NO_TARGET_ERROR_KEY: &str = "notification_has_no_target";
 
 /// What a notification opens. A held call names its session too, so the
@@ -44,9 +40,6 @@ pub enum NotificationTarget {
 }
 
 impl NotificationTarget {
-    /// The target `subjects` name: a held call with its session first, then
-    /// a session, then a document. A subject whose id is not a valid id of
-    /// its kind names nothing.
     #[must_use]
     pub fn of(subjects: &[SubjectRef]) -> Option<Self> {
         let id_of = |kind: &str| {

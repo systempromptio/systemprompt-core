@@ -24,13 +24,9 @@ use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
 /// How the shown outcome came to be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Recording {
-    /// This device's decision was the one recorded.
     Recorded,
-    /// Another client decided first; the outcome is theirs.
     DecidedElsewhere,
-    /// The decision arrived after the call expired.
     Expired,
-    /// The call's expiry passed while it was pending here.
     TimedOut,
 }
 
@@ -47,13 +43,9 @@ pub struct DecidedApproval {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApprovalsState {
     pub phase: Phase,
-    /// Pending calls, in the order the instance listed them.
     pub pending: Vec<ApprovalView>,
-    /// Calls decided while this machine ran, oldest first.
     pub decided: Vec<DecidedApproval>,
-    /// Calls whose decision is in flight.
     pub deciding: Vec<CallId>,
-    /// The last decision that failed to reach the instance, and why.
     pub decision_fault: Option<(CallId, Fault)>,
     pub refreshed_at: Option<DateTime<Utc>>,
 }
@@ -61,13 +53,11 @@ pub struct ApprovalsState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ApprovalsAction {
     Refresh,
-    /// Reads one call (opened from a notification) into the queue.
     Open(CallId),
     Decide {
         call_id: CallId,
         decision: ApprovalDecision,
     },
-    /// Reports pending calls whose expiry has passed as timed out.
     Tick,
 }
 

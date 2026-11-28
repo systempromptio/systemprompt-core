@@ -70,8 +70,6 @@ impl StreamPolicy {
     }
 }
 
-/// The cursor of the last yielded event, shared with the stream's owner.
-/// Zero means none; otherwise the sequence number plus one.
 #[derive(Debug, Default)]
 struct SharedCursor(AtomicU64);
 
@@ -103,8 +101,6 @@ impl std::fmt::Debug for SessionStream {
 }
 
 impl SessionStream {
-    /// The cursor of the last event yielded, which a later stream resumes
-    /// after.
     #[must_use]
     pub fn cursor(&self) -> Option<SessionCursor> {
         self.cursor.get()
@@ -120,8 +116,6 @@ impl Stream for SessionStream {
 }
 
 impl PhoneClient {
-    /// The session's event stream after `after` (from its start when
-    /// `None`), resumed with the default [`StreamPolicy`].
     pub fn session_stream(
         &self,
         context_id: &ContextId,
@@ -130,7 +124,6 @@ impl PhoneClient {
         self.session_stream_with(context_id, after, StreamPolicy::default())
     }
 
-    /// As [`Self::session_stream`], resumed under `policy`.
     pub fn session_stream_with(
         &self,
         context_id: &ContextId,
@@ -229,8 +222,6 @@ impl Consumer {
         }
     }
 
-    /// The event an SSE item carries, or `None` for a keep-alive or an
-    /// event already yielded.
     fn accept(&mut self, sse: Sse) -> PhoneResult<Option<ClientSessionEvent>> {
         let Some(data) = sse.data else {
             return Ok(None);

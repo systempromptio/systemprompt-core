@@ -28,12 +28,9 @@ pub struct RunState {
     pub phase: Phase,
     pub context_id: ContextId,
     pub summary: Option<SessionSummary>,
-    /// Every event of the run, in log order.
     pub events: Vec<ObservedEvent>,
-    /// The cursor of the last event shown.
     pub cursor: Option<SessionCursor>,
     pub stream: StreamPhase,
-    /// The tool results the run produced, in log order.
     pub outputs: Vec<ObservedEvent>,
     pub cancelling: bool,
     pub control_fault: Option<Fault>,
@@ -61,7 +58,6 @@ struct Inner {
 }
 
 impl Run {
-    /// Opens the run: reads its summary and starts following its stream.
     pub async fn open(context: &ClientContext, context_id: ContextId) -> Result<Self, NotAdmitted> {
         context.require(PhoneFeature::Runs)?;
         let run = Self {

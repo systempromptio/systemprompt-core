@@ -15,11 +15,6 @@ impl DeviceSlice {
     }
 }
 
-/// Installs the process-wide cryptography provider the HTTP client needs.
-///
-/// Why: the HTTP client is built without a cryptography provider, so one
-/// must be installed before the first client is built or the build panics.
-/// On Android the device crate's start-up installs it.
 pub fn prepare() -> Result<(), MobileError> {
     if rustls::crypto::CryptoProvider::get_default().is_none()
         && rustls::crypto::ring::default_provider()

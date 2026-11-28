@@ -24,7 +24,6 @@ pub enum SessionProvenance {
 }
 
 impl SessionProvenance {
-    /// True when the record came from a device rather than the instance.
     #[must_use]
     pub const fn is_device_reported(&self) -> bool {
         matches!(self, Self::Device { .. })
@@ -35,13 +34,9 @@ impl SessionProvenance {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionState {
-    /// A turn is running.
     Running,
-    /// A turn is held until a person answers an approval.
     AwaitingApproval,
-    /// No turn is running; the session accepts another prompt.
     Idle,
-    /// The device running a local session is not answering.
     Offline,
     Completed,
     Failed,
@@ -58,7 +53,6 @@ pub struct SessionSummary {
     pub mode: ExecutionMode,
     pub provenance: SessionProvenance,
     pub state: SessionState,
-    /// Approvals waiting on the owner in this session.
     #[serde(default)]
     pub pending_approvals: u32,
     pub created_at: DateTime<Utc>,

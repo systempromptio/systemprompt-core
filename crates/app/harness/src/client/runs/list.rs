@@ -36,12 +36,8 @@ pub enum Started {
 pub struct RunListState {
     pub phase: Phase,
     pub filter: RunFilter,
-    /// The runs of every page loaded so far, in the instance's order.
     pub runs: Vec<SessionSummary>,
-    /// Set while another page exists.
     pub next_cursor: Option<String>,
-    /// Whether the instance offers this surface the `Remote` mode a start
-    /// uses; `None` until the modes were read.
     pub can_start: Option<bool>,
     pub starting: bool,
     pub started: Option<Started>,

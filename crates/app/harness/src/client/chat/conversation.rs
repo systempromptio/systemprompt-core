@@ -41,7 +41,6 @@ pub struct ChatMessage {
 pub struct ToolActivity {
     pub tool_call_id: AiToolCallId,
     pub name: String,
-    /// The arguments as the instance served them, redacted.
     pub arguments: String,
     pub finished: bool,
     pub has_result: bool,
@@ -57,12 +56,8 @@ pub struct SentMessage {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SendFault {
-    /// Nothing to send.
     Empty,
-    /// An attachment is still being opened.
     AttachmentsOpening,
-    /// Attachments go with the first message only: a running session has
-    /// its workspace already.
     AttachmentsAfterStart,
     Refused(Fault),
 }
@@ -71,7 +66,6 @@ pub enum SendFault {
 pub struct ConversationState {
     pub phase: Phase,
     pub agent: AgentName,
-    /// The session the conversation runs in, once started.
     pub context_id: Option<ContextId>,
     pub events: Vec<ObservedEvent>,
     pub cursor: Option<SessionCursor>,
@@ -86,9 +80,7 @@ pub struct ConversationState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConversationAction {
-    /// The composer's text, as the user edited it.
     Edit(String),
-    /// Text the platform's recogniser produced, appended to the composer.
     Dictated(String),
     Attach(AttachmentSpec),
     Detach { index: usize },
@@ -109,14 +101,11 @@ struct Inner {
 }
 
 impl Conversation {
-    /// A new conversation with `agent`; nothing is sent until the first
-    /// message.
     pub fn start(context: &ClientContext, agent: AgentName) -> Result<Self, NotAdmitted> {
         context.require(PhoneFeature::Chat)?;
         Ok(Self::build(context, agent, None, Phase::Empty))
     }
 
-    /// Continues the conversation held in `context_id`.
     pub async fn open(
         context: &ClientContext,
         context_id: ContextId,

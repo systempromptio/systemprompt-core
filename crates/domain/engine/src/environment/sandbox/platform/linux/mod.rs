@@ -30,18 +30,12 @@ use crate::environment::error::{EnvironmentError, SandboxDenial};
 use crate::environment::host;
 use crate::environment::policy::{NetworkPolicy, ReadScope, SandboxPolicy};
 
-/// Set in every confined process, with `NoNewPrivs`, as the proof
-/// [`is_confined`] reads.
 const MARKER: &str = "SYSTEMPROMPT_SANDBOXED";
 
-/// What any program needs to read to start at all when the policy names its
-/// readable roots: the system's programs, libraries and configuration, and
-/// the process and device trees.
 const SYSTEM_READ: [&str; 9] = [
     "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/proc", "/dev",
 ];
 
-/// Devices a shell writes to whatever the policy says.
 const DEVICES: [&str; 5] = [
     "/dev/null",
     "/dev/zero",
@@ -92,8 +86,6 @@ pub(in crate::environment::sandbox) fn is_confined() -> bool {
     marked && no_new_privs
 }
 
-/// One allowlisted destination: where the child reaches it inside its
-/// namespace, and where the launcher connects for it.
 #[derive(Debug, Clone)]
 struct Route {
     inside: SocketAddrV4,
@@ -105,8 +97,6 @@ fn invalid(message: String) -> EnvironmentError {
     EnvironmentError::Io(io::Error::new(io::ErrorKind::InvalidInput, message))
 }
 
-/// The loopback address each destination answers on inside the namespace,
-/// and the name file that sends each host name there.
 fn plan_routes(policy: &SandboxPolicy) -> Result<(Vec<Route>, Option<String>), EnvironmentError> {
     let NetworkPolicy::Allowlist(destinations) = &policy.network else {
         return Ok((Vec::new(), None));
@@ -192,8 +182,6 @@ fn hosts_file(contents: &str) -> io::Result<PathBuf> {
     Ok(path)
 }
 
-/// A spawn failure, read: a kernel that refuses the namespaces is no
-/// backend; a program the read scope does not cover is a denial.
 fn spawn_error(error: io::Error, spec: &ProcessSpec) -> EnvironmentError {
     match error.raw_os_error() {
         Some(libc::EPERM | libc::ENOSPC | libc::EUSERS) => {

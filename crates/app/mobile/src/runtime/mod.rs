@@ -34,7 +34,6 @@ const THREAD_NAME: &str = "systemprompt-mobile";
 
 static RUNTIME: OnceLock<Option<Runtime>> = OnceLock::new();
 
-/// The library's runtime, built on first use.
 pub fn runtime() -> Result<&'static Runtime, MobileError> {
     RUNTIME
         .get_or_init(|| {
@@ -53,8 +52,6 @@ pub fn runtime() -> Result<&'static Runtime, MobileError> {
         .ok_or_else(MobileError::runtime_unavailable)
 }
 
-/// Runs `work` on the library's runtime and waits for its result. The body
-/// of every exported `async fn` goes through here.
 pub async fn run<F, T>(work: F) -> Result<T, MobileError>
 where
     F: Future<Output = Result<T, MobileError>> + Send + 'static,

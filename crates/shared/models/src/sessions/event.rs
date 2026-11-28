@@ -27,7 +27,6 @@ use crate::agui::AgUiEvent;
 pub struct SessionCursor(pub u64);
 
 impl SessionCursor {
-    /// The cursor after this one.
     #[must_use]
     pub const fn next(self) -> Self {
         Self(self.0 + 1)
@@ -67,12 +66,10 @@ pub struct SessionEvent {
 /// same ones [`super::ApprovalView::summary`] is written by. The instance
 /// implements it; this crate only names what is redacted.
 pub trait ArgumentRedaction {
-    /// The redacted form of a tool call's argument text.
     fn redact_arguments(&self, raw: &str) -> String;
 
     // JSON: AG-UI message snapshots are free-form and carry tool-call
     // arguments inside them.
-    /// The redacted form of one free-form message of a snapshot.
     fn redact_message(&self, raw: &Value) -> Value;
 }
 
@@ -109,7 +106,6 @@ pub struct ClientSessionEvent {
 }
 
 impl ClientSessionEvent {
-    /// The client's view of `raw`, with every tool-call argument redacted.
     #[must_use]
     pub fn project(raw: SessionEvent, redaction: &impl ArgumentRedaction) -> Self {
         let event = match raw.event {

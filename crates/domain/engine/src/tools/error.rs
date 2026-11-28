@@ -30,8 +30,6 @@ pub enum ToolError {
     },
     #[error("the tool call was aborted")]
     Aborted,
-    /// The sandbox policy refused the effect; `denial` names the widening
-    /// that would allow it.
     #[error("{}", denial_text(.denial))]
     Sandboxed { denial: SandboxDenial },
     #[error("{message}")]
@@ -74,8 +72,6 @@ impl ToolError {
         Self::caused(message, source)
     }
 
-    /// An effect that failed in the execution environment: a sandbox denial
-    /// stays typed, anything else is a failure with `message`.
     pub fn environment(message: impl Into<String>, error: EnvironmentError) -> Self {
         match error {
             EnvironmentError::Denied(denial) => Self::Sandboxed { denial },

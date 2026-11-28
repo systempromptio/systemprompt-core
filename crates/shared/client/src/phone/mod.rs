@@ -45,11 +45,6 @@ impl fmt::Debug for PhoneClient {
 }
 
 impl PhoneClient {
-    /// A client for the instance at `base_url`, authenticated by `token`.
-    ///
-    /// The underlying `reqwest::Client` has a connect timeout only: a
-    /// session stream stays open for as long as its run, so the overall
-    /// timeout is applied per call instead.
     pub fn new(base_url: &str, token: SessionToken) -> PhoneResult<Self> {
         let http = Client::builder()
             .connect_timeout(HTTP_DEFAULT_TIMEOUT)
@@ -58,8 +53,6 @@ impl PhoneClient {
         Self::with_http(base_url, token, http)
     }
 
-    /// A client over a caller-built `reqwest::Client`, for a caller that
-    /// installs its own TLS provider or proxy.
     pub fn with_http(base_url: &str, token: SessionToken, http: Client) -> PhoneResult<Self> {
         let base = Url::parse(base_url.trim_end_matches('/'))
             .map_err(|_unparsable| PhoneError::Protocol(ProtocolFailure::UnusableBaseUrl))?;
@@ -74,15 +67,12 @@ impl PhoneClient {
         })
     }
 
-    /// Names the calling device by its enrolled fingerprint, which the
-    /// push-token routes require.
     #[must_use]
     pub fn with_device_fingerprint(mut self, fingerprint: impl Into<String>) -> Self {
         self.device_fingerprint = Some(fingerprint.into());
         self
     }
 
-    /// Replaces the session credential, after a refresh.
     pub fn set_token(&mut self, token: SessionToken) {
         self.token = token;
     }
@@ -92,8 +82,6 @@ impl PhoneClient {
         self.base.as_str()
     }
 
-    /// The URL of `route`, each `{name}` segment replaced by its value in
-    /// `params`.
     pub(crate) fn url(
         &self,
         route: &'static str,
@@ -129,15 +117,12 @@ impl PhoneClient {
         Ok(url)
     }
 
-    /// A request on `url` carrying the session credential.
     pub(crate) fn request(&self, method: Method, url: Url) -> RequestBuilder {
         self.http
             .request(method, url)
             .bearer_auth(self.token.as_str())
     }
 
-    /// A request on `url` carrying the credential and the device
-    /// fingerprint, for the routes that act on the calling device.
     pub(crate) fn device_request(&self, method: Method, url: Url) -> RequestBuilder {
         let request = self.request(method, url);
         match &self.device_fingerprint {
@@ -146,7 +131,6 @@ impl PhoneClient {
         }
     }
 
-    /// Sends a bounded call and decodes its body as `T`.
     pub(crate) async fn call<T: DeserializeOwned>(
         &self,
         request: RequestBuilder,
@@ -156,15 +140,12 @@ impl PhoneClient {
         serde_json::from_slice(&bytes).map_err(|error| PhoneError::undecodable(&error))
     }
 
-    /// Sends a bounded call whose success carries no body worth reading.
     pub(crate) async fn call_empty(&self, request: RequestBuilder) -> PhoneResult<()> {
         send(request.timeout(HTTP_DEFAULT_TIMEOUT)).await?;
         Ok(())
     }
 }
 
-/// Sends `request` and returns the response when it succeeded, or the
-/// error its status maps to.
 pub(crate) async fn send(request: RequestBuilder) -> PhoneResult<Response> {
     let response = request.send().await.map_err(PhoneError::transport)?;
     let status = response.status();

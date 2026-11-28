@@ -9,7 +9,6 @@ use systemprompt_models::{AgentCard, ApiPaths, CollectionResponse};
 use crate::phone::{PhoneClient, PhoneResult};
 
 impl PhoneClient {
-    /// Every agent the instance's registry lists for the caller.
     pub async fn list_agents(&self) -> PhoneResult<Vec<AgentCard>> {
         let url = self.url(ApiPaths::AGENTS_REGISTRY, &[])?;
         let page: CollectionResponse<AgentCard> = self.call(self.request(Method::GET, url)).await?;

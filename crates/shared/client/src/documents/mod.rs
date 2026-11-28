@@ -24,7 +24,6 @@ const DOCUMENT_ID: &str = "document_id";
 const QUERY: &str = "query";
 
 impl PhoneClient {
-    /// The caller's documents, matched by name when `query` is given.
     pub async fn list_documents(&self, query: Option<&str>) -> PhoneResult<DriveListing> {
         let url = self.url(ApiPaths::DOCUMENTS, &[])?;
         let pairs: Vec<(&str, &str)> = query.map(|text| (QUERY, text)).into_iter().collect();
@@ -45,7 +44,6 @@ impl PhoneClient {
         self.call(self.request(Method::GET, url)).await
     }
 
-    /// Adds a comment, or a reply when `request.parent_id` names one.
     pub async fn add_document_comment(
         &self,
         id: &DocumentId,
@@ -59,9 +57,6 @@ impl PhoneClient {
             .await
     }
 
-    /// Opens an upload for one attachment, after checking it against
-    /// `limits` (the discovery document's `clients.attachments`). A
-    /// refusal makes no request.
     pub async fn open_attachment_upload(
         &self,
         limits: Option<&AttachmentLimits>,
@@ -74,7 +69,6 @@ impl PhoneClient {
     }
 }
 
-/// The check an attachment passes before any request is made.
 pub fn admit(limits: Option<&AttachmentLimits>, request: &OpenUploadRequest) -> PhoneResult<()> {
     let limits = limits.ok_or(PhoneError::LimitRefused(LimitRefusal::AttachmentsDisabled))?;
     if limits.admits(&request.mime, request.size) {

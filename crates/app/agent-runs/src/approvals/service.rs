@@ -31,8 +31,6 @@ use crate::sessions::{
 };
 use systemprompt_models::sessions::SessionState;
 
-/// The kind of the notification a held call writes. Its `approval_requested`
-/// segment puts its push in the approval category.
 pub const APPROVAL_REQUESTED_KIND: &str = "session.approval_requested";
 
 #[derive(Clone)]
@@ -52,7 +50,6 @@ impl std::fmt::Debug for ApprovalService {
     }
 }
 
-/// The outcome the store holds for a decided row; `None` while pending.
 fn outcome_of(request: &ApprovalRequest) -> Option<ApprovalOutcome> {
     match request.status {
         ApprovalStatus::Pending => None,
@@ -118,7 +115,6 @@ impl ApprovalService {
         self.sessions.repository()
     }
 
-    /// The held call and its session, when the caller owns the session.
     async fn owned(
         &self,
         owner: &UserId,
@@ -177,7 +173,6 @@ impl ApprovalService {
         })
     }
 
-    /// The caller's pending held calls, oldest first.
     pub async fn pending(&self, owner: &UserId) -> SessionsResult<PendingApprovals> {
         let mut approvals = Vec::new();
         for link in self.links.list_pending_for(owner).await? {
@@ -192,16 +187,11 @@ impl ApprovalService {
         Ok(PendingApprovals { approvals })
     }
 
-    /// One held call, as its owner sees it.
     pub async fn view(&self, owner: &UserId, call_id: &CallId) -> SessionsResult<ApprovalView> {
         let (request, session) = self.owned(owner, call_id).await?;
         self.view_of(&request, &session, None).await
     }
 
-    /// The owner's decision. The store's guarded update decides which
-    /// decision wins; a decision that matched nothing reads back what the
-    /// store holds and changes nothing. A held call past its time is denied
-    /// as `TimedOut` whatever the decision asked.
     pub async fn decide(
         &self,
         owner: &UserId,
@@ -267,11 +257,6 @@ impl ApprovalService {
         recorded_response(&settled, DecisionRecording::AlreadyDecided)
     }
 
-    /// What a recorded decision does beyond the store's row, inside the
-    /// transaction that recorded it, so the decision, the session grant, the
-    /// `approval_decided` event (a session the instance runs) and the command
-    /// for the session's device commit together. A runtime is handed the
-    /// returned command after commit.
     async fn apply_recorded_in_tx(
         &self,
         conn: &mut PgConnection,
@@ -305,9 +290,6 @@ impl ApprovalService {
         Ok(Some(routed))
     }
 
-    /// What a timeout does beyond the store's row: the `approval_decided`
-    /// event with `TimedOut` and the timed-out decision for the session's
-    /// device or runtime. No person decided, so nothing names a decider.
     async fn apply_timed_out(
         &self,
         context_id: &ContextId,
@@ -367,14 +349,6 @@ impl ApprovalService {
         Ok(routed)
     }
 
-    /// A turn of `context_id` is held for its owner on `call_id`, whose row
-    /// the enforcement point opened in the approval store. Writes the
-    /// `approval_requested` event (for a session the instance runs; a device
-    /// reports its own), marks the session as awaiting approval, and writes
-    /// one high-attention notification for the owner in the same
-    /// transaction: its push carries only the notification id, the approval
-    /// category and the collapse key. Calling it again for the same held
-    /// call writes nothing more.
     pub async fn record_requested(
         &self,
         context_id: &ContextId,
@@ -454,8 +428,6 @@ impl ApprovalService {
         Ok(())
     }
 
-    /// Marks up to `limit` held calls past their time `expired` and applies
-    /// each timeout to its session. Returns how many it marked.
     pub async fn expire_due(&self, limit: i64) -> SessionsResult<usize> {
         let expired = self.store.expire_due(limit).await?;
         for approval in &expired {

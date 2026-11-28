@@ -54,7 +54,6 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
-    /// How many sealed entries are kept.
     #[must_use]
     pub fn len(&self) -> usize {
         self.entries.lock().len()

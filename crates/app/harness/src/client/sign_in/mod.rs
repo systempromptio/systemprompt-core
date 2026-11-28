@@ -45,8 +45,6 @@ pub struct AppIdentity {
     pub platform: DevicePlatform,
     pub version: semver::Version,
     pub device_name: Option<String>,
-    /// The enrolled device's fingerprint, which the push-token routes
-    /// name the device by.
     pub device_fingerprint: Option<String>,
 }
 
@@ -112,19 +110,13 @@ pub enum SignInStep {
     Options {
         paths: Vec<SignInPath>,
     },
-    /// The browser sheet is to be shown at `url`; its redirect is handed
-    /// back with [`SignInAction::BrowserRedirect`].
     Browser {
         url: Url,
     },
-    /// The passkey sheet is to be shown with `request`.
     Passkey {
         request: PasskeyRequest,
     },
-    /// The pairing-code scanner is shown.
     Pairing,
-    /// A code or kept credential is being turned into a session; `path`
-    /// is `None` when a kept credential is restored.
     Exchanging {
         path: Option<SignInPath>,
     },
@@ -137,19 +129,13 @@ pub enum SignInFault {
     UnusableAddress,
     NotAnInstance,
     Unreachable,
-    /// The instance speaks a discovery contract this build does not.
     Incompatible,
-    /// The managed configuration locks the app to another instance.
     Locked { instance: String },
-    /// The action does not apply to the current step.
     OutOfStep,
-    /// A redirect that does not carry this sign-in's state or a code.
     ForeignRedirect,
-    /// The instance refused the code or credential.
     Refused,
     Passkey(PasskeyFailure),
     Vault(VaultError),
-    /// No credential is kept for the instance.
     NothingKept,
 }
 
@@ -159,14 +145,12 @@ pub struct SignInState {
     pub phase: Phase<SignInFault>,
     pub locked_instance: Option<String>,
     pub instance: Option<InstanceFacts>,
-    /// Why the last session ended, until the next sign-in.
     pub signed_out: Option<SignOutReason>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignInAction {
     EnterAddress(String),
-    /// Sign in again with the credential kept for `address`.
     Restore(String),
     ChoosePath(SignInPath),
     BrowserRedirect(Url),
@@ -236,8 +220,6 @@ impl SignIn {
         &self.cell
     }
 
-    /// Applies one action; answers the session when the action completed a
-    /// sign-in. A failed action leaves the step and reports the fault.
     pub async fn act(&self, action: SignInAction) -> Option<Session> {
         let mut flow = self.flow.lock().await;
         let outcome = match action {
@@ -577,7 +559,6 @@ async fn discover(base: &Url) -> Result<Discovered, SignInFault> {
     })
 }
 
-/// Where the update a below-floor app is offered comes from.
 fn update_offer(
     document_clients: &DiscoveryClients,
     platform: DevicePlatform,

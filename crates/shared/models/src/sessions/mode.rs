@@ -16,19 +16,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExecutionMode {
-    /// On the user's machine, reaching whatever the user can. Every client
-    /// labels a session in this mode as such.
     Unrestricted,
-    /// On the user's machine, confined by the operating system to the
-    /// session's sandbox policy. Never started without an enforcing backend.
     Sandboxed,
-    /// On the instance, in its sandbox, over a workspace the instance
-    /// provisions. Nothing on any user's machine is reachable.
     Remote,
 }
 
 impl ExecutionMode {
-    /// Every mode, in the order clients list them.
     pub const ALL: [Self; 3] = [Self::Unrestricted, Self::Sandboxed, Self::Remote];
 
     #[must_use]
@@ -40,9 +33,6 @@ impl ExecutionMode {
         }
     }
 
-    /// True for the two modes whose runtime runs on a device, whose record is
-    /// therefore reported by that device rather than witnessed by the
-    /// instance.
     #[must_use]
     pub const fn is_local(self) -> bool {
         matches!(self, Self::Unrestricted | Self::Sandboxed)
@@ -60,16 +50,9 @@ impl std::fmt::Display for ExecutionMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ModeUnavailable {
-    /// The calling surface cannot host the mode (a phone, the web console or
-    /// a schedule asking for a local mode).
     NotOnThisSurface,
-    /// `Sandboxed` on a platform with no enforcing backend, including native
-    /// Windows.
     NoSandboxBackend,
-    /// The instance's policy does not allow the mode.
     DisabledByInstance,
-    /// The machine's administrator policy forbids the mode. An instance
-    /// cannot override this.
     DisabledByAdministrator,
 }
 
@@ -98,7 +81,6 @@ pub enum ClientSurface {
     Desktop,
     Phone,
     Web,
-    /// A session the instance starts on its own, such as a schedule firing.
     Server,
 }
 
@@ -136,7 +118,6 @@ pub struct InstanceModePolicy {
 pub struct EmptyModePolicy;
 
 impl InstanceModePolicy {
-    /// The policy allowing exactly `allowed`. Refused when it is empty.
     pub fn try_new(
         allowed: impl IntoIterator<Item = ExecutionMode>,
     ) -> Result<Self, EmptyModePolicy> {
@@ -147,13 +128,11 @@ impl InstanceModePolicy {
         Ok(Self { allowed })
     }
 
-    /// True when the instance lists `mode` among those it allows.
     #[must_use]
     pub fn allows(&self, mode: ExecutionMode) -> bool {
         self.allowed.contains(&mode)
     }
 
-    /// The allowed modes, in [`ExecutionMode`] order. Never empty.
     #[must_use]
     pub const fn allowed(&self) -> &BTreeSet<ExecutionMode> {
         &self.allowed

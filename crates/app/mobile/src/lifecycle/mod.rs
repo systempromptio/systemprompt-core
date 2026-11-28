@@ -40,7 +40,6 @@ impl Lifecycle {
         Self { state }
     }
 
-    /// A receiver that sees every later change.
     #[must_use]
     pub fn subscribe(&self) -> watch::Receiver<AppState> {
         self.state.subscribe()
@@ -51,8 +50,6 @@ impl Lifecycle {
         *self.state.borrow()
     }
 
-    /// Moves to `next`. True when the state changed: a repeat of the current
-    /// state, or any move after shut down, changes nothing.
     pub fn enter(&self, next: AppState) -> bool {
         self.state.send_if_modified(|state| {
             if *state == AppState::ShutDown || *state == next {

@@ -29,7 +29,6 @@ pub enum ScheduleChange {
 pub struct SchedulesState {
     pub phase: Phase,
     pub schedules: Vec<ScheduleSummary>,
-    /// Schedules with a change in flight; `None` stands for a create.
     pub changing: Vec<Option<ScheduledJobId>>,
     pub last_change: Option<ScheduleChange>,
     pub refreshed_at: Option<DateTime<Utc>>,

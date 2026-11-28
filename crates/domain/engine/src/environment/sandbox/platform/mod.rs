@@ -41,13 +41,10 @@ impl ConfinedProcess {
         Self { child, relays }
     }
 
-    /// The confined child: its pipes, its id, its exit.
     pub const fn child(&mut self) -> &mut Child {
         &mut self.child
     }
 
-    /// Wait for the child to exit. The relays keep running until this is
-    /// dropped, so a grandchild that outlives it keeps its connections.
     pub async fn wait(&mut self) -> io::Result<ExitStatus> {
         self.child.wait().await
     }

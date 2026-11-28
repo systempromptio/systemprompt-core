@@ -95,8 +95,6 @@ impl ClientContext {
         self.inner.attachment_limits.as_ref()
     }
 
-    /// The fault `error` maps to; a refused credential is also reported to
-    /// the session.
     pub fn fault(&self, error: &PhoneError) -> Fault {
         let fault = Fault::from(error);
         if fault == Fault::CredentialRefused {
@@ -105,7 +103,6 @@ impl ClientContext {
         fault
     }
 
-    /// Becomes true once any machine saw the credential refused.
     #[must_use]
     pub fn refusals(&self) -> watch::Receiver<bool> {
         self.inner.refused.subscribe()

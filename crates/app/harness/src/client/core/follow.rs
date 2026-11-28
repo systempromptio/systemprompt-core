@@ -18,10 +18,8 @@ use crate::client::core::observed::ObservedEvent;
 /// What the follower tells its machine.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FollowUpdate {
-    /// A connection is being opened, from the start or after a cursor.
     Connecting { after: Option<SessionCursor> },
     Event(ObservedEvent),
-    /// The app went to the background and the connection was closed.
     Paused,
     Ended(StreamEnd),
 }
@@ -29,7 +27,6 @@ pub enum FollowUpdate {
 /// Why a followed stream stopped for good.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamEnd {
-    /// The session reached its terminal event.
     Finished,
     Failed(Fault),
 }
@@ -37,19 +34,14 @@ pub enum StreamEnd {
 /// Where a machine's followed stream is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamPhase {
-    /// Not opened yet.
     Idle,
     Connecting,
-    /// At least one event arrived on the current connection.
     Live,
-    /// Closed because the app is in the background; resumes from the
-    /// cursor in the foreground.
     Paused,
     Ended(StreamEnd),
 }
 
 impl StreamPhase {
-    /// The phase after `update`.
     #[must_use]
     pub fn after(update: &FollowUpdate) -> Self {
         match update {
@@ -61,7 +53,6 @@ impl StreamPhase {
     }
 }
 
-/// A running follower; dropping it closes the stream.
 #[derive(Debug)]
 pub(crate) struct Follower {
     _task: OwnedTask<()>,

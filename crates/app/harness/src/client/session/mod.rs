@@ -46,10 +46,8 @@ pub struct SessionUser {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyTrust {
     Checking,
-    /// First use: the offered key waits for the user's acceptance.
     Prompt { offered: KeyFingerprint },
     Trusted { pinned: KeyFingerprint },
-    /// The instance now signs with another key; nothing is applied.
     Changed {
         pinned: KeyFingerprint,
         offered: KeyFingerprint,
@@ -61,7 +59,6 @@ pub enum SyncStop {
     AwaitingKeyTrust,
     KeyChanged,
     SignedOut,
-    /// The instance requires features this build does not include.
     BuildRefused { missing: Vec<PhoneFeature> },
 }
 
@@ -197,8 +194,6 @@ impl Session {
         &self.inner.cell
     }
 
-    /// The context feature machines are built from, once a manifest has
-    /// been applied and while the session is signed in.
     #[must_use]
     pub fn context(&self) -> Option<ClientContext> {
         self.inner.context.lock().clone()
@@ -270,7 +265,6 @@ impl Session {
         }
     }
 
-    /// Pins the offered key when the instance still serves it, then syncs.
     async fn accept(&self, changed: bool) {
         let parts = &self.inner.parts;
         let offered = match (changed, self.state().trust) {
@@ -431,10 +425,6 @@ impl Session {
         drop(self.inner.watcher.lock().replace(task));
     }
 
-    /// Ends the session: the push token is revoked on the instance when the
-    /// user signed out (a refused credential cannot revoke anything), the
-    /// sealed credential is removed, and sign-in returns to its options with
-    /// the reason.
     async fn sign_out(&self, reason: SignOutReason) {
         if self.state().signed_out.is_some() {
             return;

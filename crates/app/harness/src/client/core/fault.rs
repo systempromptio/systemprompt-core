@@ -8,7 +8,6 @@ use systemprompt_client::{LimitRefusal, PhoneError, ProtocolFailure, TransportFa
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fault {
-    /// The instance refused the session credential; the session signs out.
     CredentialRefused,
     Forbidden { error_key: Option<String> },
     NotFound { error_key: Option<String> },

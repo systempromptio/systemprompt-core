@@ -28,7 +28,6 @@ use crate::bridge::instance::WindowStatus;
 use crate::devices::{AppIdentifier, DevicePlatform};
 use crate::modules::ApiPaths;
 
-/// The media type an Android package is served as.
 pub const ANDROID_PACKAGE_CONTENT_TYPE: &str = "application/vnd.android.package-archive";
 
 /// The `clients` section of the discovery document. A platform with no app
@@ -39,8 +38,6 @@ pub struct DiscoveryClients {
     pub ios: Option<IosClient>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub android: Option<AndroidClient>,
-    /// The limits the upload routes enforce, so an app refuses an attachment
-    /// before the upload starts. Absent when the instance accepts none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attachments: Option<AttachmentLimits>,
 }
@@ -51,12 +48,10 @@ pub struct DiscoveryClients {
 #[serde(deny_unknown_fields)]
 pub struct AttachmentLimits {
     pub max_bytes: u64,
-    /// Accepted MIME types, exactly or as `type/*`. Never empty.
     pub allowed_types: Vec<String>,
 }
 
 impl AttachmentLimits {
-    /// Whether a file of `mime` and `size` would be accepted.
     #[must_use]
     pub fn admits(&self, mime: &str, size: u64) -> bool {
         size <= self.max_bytes

@@ -12,27 +12,23 @@ use thiserror::Error;
 
 use super::runtime::SessionRuntimeError;
 
+/// Every failure of the session record and approvals. A session another
+/// user owns is reported as `SessionNotFound`, so its existence is not
+/// disclosed.
 #[derive(Debug, Error)]
 pub enum SessionsError {
-    /// No session with this id is the caller's. A session another user owns
-    /// is reported the same way, so its existence is not disclosed.
     #[error("session {0} not found")]
     SessionNotFound(ContextId),
 
-    /// No held call with this id belongs to any session.
     #[error("approval {0} not found")]
     ApprovalNotFound(CallId),
 
-    /// The held call belongs to a session another user owns.
     #[error("approval {0} belongs to a session the caller does not own")]
     NotOwner(CallId),
 
-    /// The instance writes only the log of a session it runs; a device
-    /// reports its own session's log.
     #[error("session {0} is reported by a device; the instance does not write its log")]
     DeviceReported(ContextId),
 
-    /// An append named a position already holding a different event.
     #[error("session {context_id} already holds a different event at seq {seq}")]
     SeqConflict { context_id: ContextId, seq: u64 },
 

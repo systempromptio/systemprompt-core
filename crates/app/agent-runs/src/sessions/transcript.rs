@@ -126,8 +126,6 @@ impl TranscriptPart {
     }
 }
 
-/// The part an appended event completes, if any, and what to read back to
-/// build it.
 #[derive(Debug, Clone)]
 pub(crate) enum Completion {
     Text { message_id: MessageId },
@@ -135,10 +133,8 @@ pub(crate) enum Completion {
     ToolResult(ToolCallResultPayload),
 }
 
-/// The log event types a completion reads back from its turn.
 pub(crate) const TEXT_SOURCES: &[&str] = &["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT"];
 pub(crate) const TOOL_CALL_SOURCES: &[&str] = &["TOOL_CALL_START", "TOOL_CALL_ARGS"];
-/// The log event types that complete a part.
 pub(crate) const COMPLETING: &[&str] = &["TEXT_MESSAGE_END", "TOOL_CALL_END", "TOOL_CALL_RESULT"];
 
 #[must_use]
@@ -155,9 +151,6 @@ pub(crate) fn completion_of(event: &AgUiEvent) -> Option<Completion> {
     }
 }
 
-/// The text part of `message_id` from the start and content events of its
-/// turn, in log order. A message whose start is missing is an assistant
-/// message.
 #[must_use]
 pub(crate) fn text_part(message_id: &MessageId, turn_events: &[AgUiEvent]) -> TranscriptPart {
     let mut role = MessageRole::Assistant;
@@ -190,9 +183,6 @@ pub(crate) fn text_part(message_id: &MessageId, turn_events: &[AgUiEvent]) -> Tr
     }
 }
 
-/// The tool-call part of `tool_call_id` from the start and argument events
-/// of its turn, in log order. Its message id is the start's parent message,
-/// or the call id when the start names none.
 #[must_use]
 pub(crate) fn tool_call_part(tool_call_id: &AiToolCallId, turn_events: &[AgUiEvent]) -> TranscriptPart {
     let mut name = String::new();

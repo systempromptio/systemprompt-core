@@ -144,7 +144,6 @@ impl PhoneError {
         })
     }
 
-    /// The error a non-success status maps to.
     #[must_use]
     pub fn from_status(status: u16, error_key: Option<String>) -> Self {
         let refusal = Refusal { status, error_key };
@@ -158,9 +157,6 @@ impl PhoneError {
         }
     }
 
-    /// True for a failure a later attempt may not repeat: a transport
-    /// failure or a server-side status. A refused credential, a refusal, a
-    /// limit and a version floor are never retried.
     #[must_use]
     pub const fn is_transient(&self) -> bool {
         match self {

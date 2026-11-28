@@ -1,4 +1,4 @@
-//! `session_events`: the ordered log of one session, keyed `(context_id, seq)`.
+//! The `session_events` table: the ordered log of one session, keyed `(context_id, seq)`.
 //!
 //! An append names its positions and is idempotent on the key: an event
 //! already recorded at its `seq` is skipped, and only the events this call
@@ -46,7 +46,6 @@ pub struct EventRow {
 }
 
 impl SessionRepository {
-    /// The positions among `rows` already holding a different event.
     pub async fn list_conflicting_seqs(
         conn: &mut PgConnection,
         context_id: &ContextId,
@@ -71,7 +70,6 @@ impl SessionRepository {
         Ok(conflicts)
     }
 
-    /// Inserts the rows not yet recorded; returns the positions it inserted.
     pub async fn insert_events(
         conn: &mut PgConnection,
         context_id: &ContextId,
@@ -119,7 +117,6 @@ impl SessionRepository {
         Ok(())
     }
 
-    /// The next free position and the latest turn, under the caller's lock.
     pub async fn find_next_position(
         conn: &mut PgConnection,
         context_id: &ContextId,
@@ -136,7 +133,6 @@ impl SessionRepository {
         Ok((row.next, row.turn))
     }
 
-    /// The events of one turn of the given types, in log order.
     pub async fn list_turn_events(
         conn: &mut PgConnection,
         context_id: &ContextId,
@@ -219,7 +215,6 @@ impl SessionRepository {
         })
     }
 
-    /// The latest state snapshot at or before `through`.
     pub async fn find_state_snapshot(
         &self,
         context_id: &ContextId,
@@ -244,7 +239,6 @@ impl SessionRepository {
         }))
     }
 
-    /// The first state delta in `(after, through]`.
     pub async fn find_first_state_delta(
         &self,
         context_id: &ContextId,
@@ -265,8 +259,6 @@ impl SessionRepository {
         Ok(seq)
     }
 
-    /// How many events of the given types sit at or before `through`, and
-    /// the turn of the event at `through`.
     pub async fn count_completed_through(
         &self,
         context_id: &ContextId,

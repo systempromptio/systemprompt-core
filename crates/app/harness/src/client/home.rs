@@ -31,9 +31,7 @@ use crate::client::runs::{RunList, RunListAction};
 pub struct HomeState {
     pub phase: Phase,
     pub admitted: Vec<PhoneFeature>,
-    /// Compiled in but hidden by the instance.
     pub disabled: Vec<PhoneFeature>,
-    /// Runs that have not ended.
     #[cfg(feature = "client-runs")]
     pub active_runs: Option<Vec<SessionSummary>>,
     #[cfg(feature = "client-approvals")]
@@ -49,8 +47,6 @@ pub enum HomeAction {
     Refresh,
 }
 
-/// The machines home is assembled from, each present only when its feature
-/// is admitted.
 #[derive(Debug, Clone)]
 struct Parts {
     #[cfg(feature = "client-runs")]
@@ -71,8 +67,6 @@ pub struct Home {
 }
 
 impl Home {
-    /// Home over the admitted features of `context`, building each one's
-    /// machine.
     #[must_use]
     pub fn new(context: &ClientContext) -> Self {
         let admission = context.admission();
@@ -218,8 +212,6 @@ fn boxed<'a>(refresh: impl Future<Output = ()> + Send + 'a) -> Refresh<'a> {
     Box::pin(refresh)
 }
 
-/// Home's phase from what its parts reported: loading while any admitted
-/// part has not, empty when none has anything to show.
 fn settle(state: &mut HomeState) {
     let parts: Vec<(Option<bool>, PhoneFeature)> = Vec::from([
         #[cfg(feature = "client-runs")]

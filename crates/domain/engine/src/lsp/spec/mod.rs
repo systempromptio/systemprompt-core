@@ -139,8 +139,6 @@ pub struct LspConfig {
     pub timeouts: LspTimeouts,
     pub client_name: String,
     pub client_version: String,
-    /// Where servers start and documents are read: the session's execution
-    /// environment.
     pub environment: SharedEnvironment,
 }
 

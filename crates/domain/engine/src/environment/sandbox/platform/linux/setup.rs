@@ -27,8 +27,6 @@ use std::path::Path;
 use super::landlock;
 use crate::environment::policy::ProcessLimits;
 
-/// The most destinations one sandbox bridges; bounded so the descriptor
-/// message fits a buffer that exists before the fork.
 pub(super) const MAX_ROUTES: usize = 64;
 const CONTROL_WORDS: usize = 64;
 
@@ -44,7 +42,6 @@ fn check(result: libc::c_int) -> io::Result<()> {
     }
 }
 
-/// A connected pair of local stream sockets, closed on exec.
 pub(super) fn socket_pair() -> io::Result<(OwnedFd, OwnedFd)> {
     let mut fds: [RawFd; 2] = [0; 2];
     // SAFETY: `fds` has room for the two descriptors the call writes.
@@ -60,7 +57,6 @@ pub(super) fn socket_pair() -> io::Result<(OwnedFd, OwnedFd)> {
     Ok(unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) })
 }
 
-/// Everything the child needs, built before the fork.
 pub(super) struct Setup {
     setgroups: CString,
     uid_map: CString,
@@ -120,8 +116,6 @@ impl Setup {
         })
     }
 
-    /// Run in the forked child. Each step's failure ends the spawn with the
-    /// error, so a child that is not fully confined never runs its program.
     pub(super) fn run(&mut self) -> io::Result<()> {
         // SAFETY: unshare touches no memory; the child has one thread.
         check(unsafe {
@@ -259,7 +253,6 @@ fn write_file(path: &CString, contents: &[u8]) -> io::Result<()> {
     }
 }
 
-/// Send `fds` over `socket` with one byte of data. Allocates nothing.
 fn send_fds(socket: RawFd, fds: &[RawFd]) -> io::Result<()> {
     let mut byte = [0_u8; 1];
     let mut control = [0_u64; CONTROL_WORDS];
@@ -295,8 +288,6 @@ fn send_fds(socket: RawFd, fds: &[RawFd]) -> io::Result<()> {
     Ok(())
 }
 
-/// Receive the descriptors the child sent; it sent them before it ran its
-/// program, so they are already waiting.
 pub(super) fn receive_fds(socket: &OwnedFd, expected: usize) -> io::Result<Vec<OwnedFd>> {
     let mut byte = [0_u8; 1];
     let mut control = [0_u64; CONTROL_WORDS];

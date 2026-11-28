@@ -21,8 +21,6 @@ const POLL_INTERVAL: Duration = Duration::from_millis(500);
 /// How a wait ended.
 #[derive(Debug, Clone)]
 pub enum ApprovalOutcome {
-    /// The call may run. `status` is `Approved` or `AllowedForSession`; the
-    /// latter also wrote the session's grant.
     Approved(Box<ApprovalRequest>),
     Denied(Box<ApprovalRequest>),
     Expired(Box<ApprovalRequest>),

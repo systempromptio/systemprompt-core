@@ -17,9 +17,7 @@ use super::approval::{ApprovalDecisionResponse, ApprovalOutcome, DecisionRecordi
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ClientControl {
-    /// A message the session takes before its next model call.
     Steer { text: String },
-    /// Stop the running turn.
     Cancel,
 }
 
@@ -34,9 +32,6 @@ pub struct RecordedDecision {
 }
 
 impl RecordedDecision {
-    /// The decision this response recorded, or `None` when this call recorded
-    /// nothing (`AlreadyDecided` or `Expired`): the earlier recording is the
-    /// one that was sent to the device.
     #[must_use]
     pub fn from_recorded(response: &ApprovalDecisionResponse) -> Option<Self> {
         (response.recording == DecisionRecording::Recorded).then(|| Self {
@@ -45,7 +40,6 @@ impl RecordedDecision {
         })
     }
 
-    /// The timeout the instance recorded for `call_id`: it denies.
     #[must_use]
     pub const fn timed_out(call_id: CallId) -> Self {
         Self {
@@ -81,7 +75,6 @@ pub enum DeviceControl {
         text: String,
     },
     Cancel,
-    /// The held call was decided; the device applies the outcome.
     Decided(RecordedDecision),
 }
 
@@ -121,8 +114,6 @@ pub struct ControlEnvelope {
     pub context_id: ContextId,
     pub device_id: DeviceId,
     pub command: DeviceControl,
-    /// The owner who sent `Steer` or `Cancel`, or who decided the call.
-    /// Absent for a `Decided` timeout: no person decided.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent_by: Option<UserId>,
     pub created_at: DateTime<Utc>,

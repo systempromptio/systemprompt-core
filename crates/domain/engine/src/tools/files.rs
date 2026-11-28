@@ -27,12 +27,10 @@ pub(crate) async fn read_existing(
     }
 }
 
-/// Whether `path` names something the environment can see.
 pub(crate) async fn exists(ctx: &ToolContext, path: &Path) -> bool {
     ctx.environment.metadata(path).await.is_ok()
 }
 
-/// Whether `path` is a directory the environment can see.
 pub(crate) async fn is_dir(ctx: &ToolContext, path: &Path) -> bool {
     ctx.environment
         .metadata(path)

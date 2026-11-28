@@ -19,7 +19,6 @@ pub struct DocumentListState {
     pub query: Option<String>,
     pub folders: Vec<DriveFolder>,
     pub documents: Vec<DriveDocument>,
-    /// Set when the instance holds more than one listing returns.
     pub next_cursor: Option<String>,
     pub refreshed_at: Option<DateTime<Utc>>,
 }
@@ -99,7 +98,6 @@ pub struct DocumentState {
     pub phase: Phase,
     pub id: DocumentId,
     pub detail: Option<DriveDetail>,
-    /// The thread in the instance's order; a reply names its parent.
     pub comments: Vec<DriveComment>,
     pub commenting: bool,
     pub comment_fault: Option<Fault>,

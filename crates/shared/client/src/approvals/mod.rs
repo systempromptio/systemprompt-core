@@ -22,21 +22,16 @@ use crate::phone::{PhoneClient, PhoneResult};
 const CALL_ID: &str = "call_id";
 
 impl PhoneClient {
-    /// The caller's held calls still waiting for a decision.
     pub async fn pending_approvals(&self) -> PhoneResult<PendingApprovals> {
         let url = self.url(ApiPaths::APPROVALS, &[])?;
         self.call(self.request(Method::GET, url)).await
     }
 
-    /// One held call, pending or decided.
     pub async fn read_approval(&self, call_id: &CallId) -> PhoneResult<ApprovalView> {
         let url = self.url(ApiPaths::APPROVAL_ROUTE, &[(CALL_ID, call_id.as_str())])?;
         self.call(self.request(Method::GET, url)).await
     }
 
-    /// Sends one decision. The response says whether it was
-    /// `Recorded`, met a call already decided (`AlreadyDecided`, with
-    /// that outcome), or arrived after the call `Expired`.
     pub async fn decide_approval(
         &self,
         call_id: &CallId,

@@ -56,11 +56,8 @@ pub enum MobileError {
 /// The limit that refused a call.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum Limit {
-    /// The instance accepts no attachments.
     AttachmentsDisabled,
-    /// An attachment of this type and size is outside the instance's limits.
     Attachment { mime: String, size: u64 },
-    /// The instance refused the request as over one of its limits.
     Instance {
         status: u16,
         error_key: Option<String>,
@@ -70,16 +67,12 @@ pub enum Limit {
 /// Why a sign-in did not complete.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum SignInRefusal {
-    /// The person or the instance declined.
     Denied,
-    /// The code, link or ceremony expired before it was completed.
     Expired,
-    /// The instance's signing key is not the one this app trusts.
     KeyNotTrusted,
 }
 
 impl MobileError {
-    /// An internal failure: logs `cause` under a fresh correlation id.
     pub fn internal(cause: &dyn std::error::Error) -> Self {
         let correlation_id = Uuid::new_v4().to_string();
         tracing::error!(%correlation_id, error = %cause, "mobile binding call failed");
