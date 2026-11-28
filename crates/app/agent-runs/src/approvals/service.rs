@@ -111,7 +111,7 @@ impl ApprovalService {
         }
     }
 
-    fn repo(&self) -> &SessionRepository {
+    const fn repo(&self) -> &SessionRepository {
         self.sessions.repository()
     }
 
@@ -257,6 +257,10 @@ impl ApprovalService {
         recorded_response(&settled, DecisionRecording::AlreadyDecided)
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one step of the decision transaction: the connection, the locked record and the decision's parts are each a distinct input"
+    )]
     async fn apply_recorded_in_tx(
         &self,
         conn: &mut PgConnection,
@@ -273,14 +277,14 @@ impl ApprovalService {
             SessionRepository::insert_grant(conn, context_id, request.tool_name.as_str(), decider)
                 .await?;
         }
-        let decided = SessionCustomEvent::ApprovalDecided(ApprovalDecidedPayload {
+        let event = SessionCustomEvent::ApprovalDecided(ApprovalDecidedPayload {
             call_id: response.call_id.clone(),
             outcome: response.outcome.clone(),
             decided_by: response.decided_by.clone(),
             decided_at: response.decided_at,
         });
         let routed = self
-            .settle_in_tx(conn, context_id, locked, &decided, decision, Some(decider))
+            .settle_in_tx(conn, context_id, locked, &event, decision, Some(decider))
             .await?;
         Ok(Some(routed))
     }
@@ -318,6 +322,10 @@ impl ApprovalService {
         Ok(())
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one step of the decision transaction: the connection, the locked record and the decision's parts are each a distinct input"
+    )]
     async fn settle_in_tx(
         &self,
         conn: &mut PgConnection,
@@ -392,6 +400,10 @@ impl ApprovalService {
         Ok(view)
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one step of the decision transaction: the connection, the locked record and the decision's parts are each a distinct input"
+    )]
     async fn notify_requested(
         &self,
         conn: &mut PgConnection,

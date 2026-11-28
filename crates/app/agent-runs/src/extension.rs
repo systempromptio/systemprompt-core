@@ -1,4 +1,6 @@
-//! [`AgentRunsExtension`]: contributes the `agent_runs` and
+//! [`AgentRunsExtension`]: the agent-runs member and its composition root.
+//!
+//! It contributes the `agent_runs` and
 //! `agent_run_events` tables, the run-directory retention job, the A2A
 //! runner service, the session record ([`SessionService`]), approvals
 //! ([`ApprovalService`]) and the approval timeout job.

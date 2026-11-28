@@ -40,7 +40,7 @@ pub(super) fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery,
             "limit" => {
                 query.limit = Some(
                     raw.parse()
-                        .map_err(|_| SessionsError::FilterLimit { raw: raw.clone() })?,
+                        .map_err(|_not_a_count| SessionsError::FilterLimit { raw: raw.clone() })?,
                 );
             },
             other => {

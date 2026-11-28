@@ -108,7 +108,7 @@ pub(crate) fn parse_text<T: DeserializeOwned>(
 ) -> SessionsResult<T> {
     let text: serde::de::value::StrDeserializer<'_, serde::de::value::Error> =
         raw.into_deserializer();
-    T::deserialize(text).map_err(|_| SessionsError::Corrupt {
+    T::deserialize(text).map_err(|_unparsable| SessionsError::Corrupt {
         column,
         value: raw.to_owned(),
     })
@@ -173,13 +173,14 @@ pub(crate) fn summary_of(row: &SessionRow) -> SessionsResult<SessionSummary> {
 }
 
 fn position(cursor: SessionCursor) -> SessionsResult<i64> {
-    i64::try_from(cursor.0).map_err(|_| SessionsError::CursorOutOfRange { position: cursor.0 })
+    i64::try_from(cursor.0)
+        .map_err(|_overflow| SessionsError::CursorOutOfRange { position: cursor.0 })
 }
 
 fn cursor_of(seq: i64) -> SessionsResult<SessionCursor> {
     u64::try_from(seq)
         .map(SessionCursor)
-        .map_err(|_| SessionsError::Corrupt {
+        .map_err(|_negative| SessionsError::Corrupt {
             column: "session_events.seq",
             value: seq.to_string(),
         })
@@ -218,7 +219,7 @@ fn pending_event(event: &SessionEvent) -> SessionsResult<PendingEvent> {
     Ok(PendingEvent {
         row: EventRow {
             seq: position(event.seq)?,
-            turn: i32::try_from(event.turn.0).map_err(|_| SessionsError::Corrupt {
+            turn: i32::try_from(event.turn.0).map_err(|_overflow| SessionsError::Corrupt {
                 column: "session_events.turn",
                 value: event.turn.0.to_string(),
             })?,
@@ -651,6 +652,10 @@ impl SessionService {
         }
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one transaction step over the locked session record: the connection, the record and the command are each a distinct input"
+    )]
     pub(crate) async fn route_in_tx(
         &self,
         conn: &mut PgConnection,
