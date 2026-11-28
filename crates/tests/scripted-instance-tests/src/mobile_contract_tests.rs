@@ -286,7 +286,7 @@ async fn notifications_are_marked_read_and_seen() {
     assert_eq!(instance.seen_notifications(), [second.id.clone()]);
 
     let all: MarkReadOutcome = phone
-        .call(Method::POST, ApiPaths::BRIDGE_NOTIFICATIONS_READ)
+        .call(Method::POST, ApiPaths::NOTIFICATIONS_READ)
         .json(&MarkRead {
             ids: Vec::new(),
             all: true,

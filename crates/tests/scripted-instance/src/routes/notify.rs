@@ -1,8 +1,8 @@
 //! The notifications feed, marking notifications read and seen, and the
 //! calling device's push token.
 //!
-//! The feed and the seen receipt are served on both the API and the bridge
-//! routes; mark read on the bridge route, the one the contract names. A
+//! The feed, mark read and the seen receipt are served on both the API and
+//! the bridge routes. A
 //! read stamps `read_at` on the named notifications, or on all of them, and
 //! answers the ids it changed with the unread count after it. A seen receipt
 //! answers how many of the named notifications it newly recorded.

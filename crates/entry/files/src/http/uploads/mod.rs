@@ -25,6 +25,7 @@ mod views;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, post, put};
+use systemprompt_models::ApiPaths;
 
 use crate::http::documents::DocumentsState;
 
@@ -40,12 +41,15 @@ fn routes(state: &DocumentsState) -> Router<DocumentsState> {
         .route("/", post(handlers::create))
         .route("/{id}", get(handlers::status).delete(handlers::abort))
         .route(
-            "/{id}/parts/{part}",
+            ApiPaths::uploads_relative(ApiPaths::UPLOAD_PART_ROUTE),
             put(handlers::put_part).layer(DefaultBodyLimit::max(
                 usize::try_from(part_limit).unwrap_or(usize::MAX),
             )),
         )
-        .route("/{id}/complete", post(handlers::complete))
+        .route(
+            ApiPaths::uploads_relative(ApiPaths::UPLOAD_COMPLETE_ROUTE),
+            post(handlers::complete),
+        )
         .route(
             "/{id}/content",
             get(content::content).head(content::content),

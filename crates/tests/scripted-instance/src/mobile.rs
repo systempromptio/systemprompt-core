@@ -189,6 +189,7 @@ pub(crate) struct MobileStore {
     pub(crate) pushes: Vec<PushPayload>,
     pub(crate) agents: Vec<AgentCard>,
     pub(crate) uploads: BTreeMap<DocumentUploadId, DriveUpload>,
+    pub(crate) upload_parts: BTreeMap<(DocumentUploadId, u32), Vec<u8>>,
 }
 
 #[derive(Debug, Clone)]
