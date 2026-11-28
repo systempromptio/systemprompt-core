@@ -16,6 +16,7 @@ use systemprompt_identifiers::ContextId;
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::{ClientControl, SessionCursor, SessionSummary};
+use systemprompt_traits::OwnedTask;
 
 use crate::client::core::{
     ClientContext, Fault, FollowUpdate, Follower, NotAdmitted, ObservedEvent, Phase, StateCell,
@@ -56,6 +57,7 @@ struct Inner {
     cell: StateCell<RunState>,
     context: ClientContext,
     follower: Mutex<Option<Follower>>,
+    reread: Arc<Mutex<Option<OwnedTask<()>>>>,
 }
 
 impl Run {
@@ -77,17 +79,22 @@ impl Run {
                 }),
                 context: context.clone(),
                 follower: Mutex::new(None),
+                reread: Arc::new(Mutex::new(None)),
             }),
         };
         run.refresh().await;
         let cell = run.inner.cell.clone();
         let reader = context.clone();
+        let reread_slot = Arc::clone(&run.inner.reread);
         let follower = follow(context.clone(), context_id, None, move |update| {
             apply(&cell, &update);
             if matches!(update, FollowUpdate::Ended(StreamEnd::Finished)) {
                 let cell = cell.clone();
                 let reader = reader.clone();
-                tokio::spawn(async move { reread(&reader, &cell).await });
+                let task = OwnedTask::spawn("client-run-reread", async move {
+                    reread(&reader, &cell).await;
+                });
+                drop(reread_slot.lock().replace(task));
             }
         });
         *run.inner.follower.lock() = Some(follower);

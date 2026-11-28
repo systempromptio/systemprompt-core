@@ -23,7 +23,7 @@ use systemprompt_device::view::KeyFingerprint;
 use systemprompt_identifiers::UserId;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::ClientSurface;
-use tokio::task::AbortHandle;
+use systemprompt_traits::OwnedTask;
 
 use crate::client::core::{ClientContext, Fault, Phase, StateCell, admit, compiled_features};
 use crate::client::sign_in::{InstanceFacts, SignInPath, SignInPlatform, SignInState, SignInStep};
@@ -155,16 +155,8 @@ struct Inner {
     context: Mutex<Option<ClientContext>>,
     etag: Mutex<Option<String>>,
     offered: Mutex<Option<ManifestKey>>,
-    watcher: Mutex<Option<AbortHandle>>,
+    watcher: Mutex<Option<OwnedTask<()>>>,
     busy: tokio::sync::Mutex<()>,
-}
-
-impl Drop for Inner {
-    fn drop(&mut self) {
-        if let Some(watcher) = self.watcher.get_mut().take() {
-            watcher.abort();
-        }
-    }
 }
 
 impl Session {
@@ -421,7 +413,7 @@ impl Session {
     fn watch_refusals(&self, context: &ClientContext) {
         let weak: Weak<Inner> = Arc::downgrade(&self.inner);
         let mut refusals = context.refusals();
-        let task = tokio::spawn(async move {
+        let task = OwnedTask::spawn("client-refusal-watch", async move {
             loop {
                 if *refusals.borrow_and_update() {
                     if let Some(inner) = weak.upgrade() {
@@ -436,9 +428,7 @@ impl Session {
                 }
             }
         });
-        if let Some(previous) = self.inner.watcher.lock().replace(task.abort_handle()) {
-            previous.abort();
-        }
+        drop(self.inner.watcher.lock().replace(task));
     }
 
     /// Ends the session: the push token is revoked on the instance when the
@@ -460,9 +450,7 @@ impl Session {
         };
         let credential_removed = parts.platform.vault.forget(&parts.facts.address).is_ok();
         self.inner.context.lock().take();
-        if let Some(watcher) = self.inner.watcher.lock().take() {
-            watcher.abort();
-        }
+        drop(self.inner.watcher.lock().take());
         self.inner.cell.update(|state| {
             state.phase = Phase::Content;
             state.sync = SyncState::Stopped(SyncStop::SignedOut);

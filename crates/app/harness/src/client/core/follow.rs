@@ -8,7 +8,7 @@
 use futures::StreamExt;
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::SessionCursor;
-use tokio::task::AbortHandle;
+use systemprompt_traits::OwnedTask;
 
 use crate::client::core::context::ClientContext;
 use crate::client::core::fault::Fault;
@@ -64,13 +64,7 @@ impl StreamPhase {
 /// A running follower; dropping it closes the stream.
 #[derive(Debug)]
 pub(crate) struct Follower {
-    task: AbortHandle,
-}
-
-impl Drop for Follower {
-    fn drop(&mut self) {
-        self.task.abort();
-    }
+    _task: OwnedTask<()>,
 }
 
 pub(crate) fn follow(
@@ -79,7 +73,7 @@ pub(crate) fn follow(
     after: Option<SessionCursor>,
     mut sink: impl FnMut(FollowUpdate) + Send + 'static,
 ) -> Follower {
-    let task = tokio::spawn(async move {
+    let task = OwnedTask::spawn("client-follow", async move {
         let mut cursor = after;
         let mut presence = context.lifecycle().watch();
         loop {
@@ -132,7 +126,5 @@ pub(crate) fn follow(
             }
         }
     });
-    Follower {
-        task: task.abort_handle(),
-    }
+    Follower { _task: task }
 }
