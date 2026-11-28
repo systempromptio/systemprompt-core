@@ -15,6 +15,7 @@ mod approval;
 mod control;
 mod event;
 mod mode;
+mod path;
 mod publish;
 mod record;
 mod remote;
@@ -34,6 +35,7 @@ pub use mode::{
     ClientSurface, ExecutionMode, InstanceModePolicy, ModeAvailability, ModeAvailabilityReport,
     ModeOffer, ModeUnavailable,
 };
+pub use path::{AbsolutePath, NotAbsolute};
 pub use publish::{PublishAck, PublishBatch};
 pub use record::{SessionListQuery, SessionPage, SessionProvenance, SessionState, SessionSummary};
 pub use remote::{
