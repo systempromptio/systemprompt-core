@@ -45,6 +45,9 @@ pub struct AppIdentity {
     pub platform: DevicePlatform,
     pub version: semver::Version,
     pub device_name: Option<String>,
+    /// The enrolled device's fingerprint, which the push-token routes
+    /// name the device by.
+    pub device_fingerprint: Option<String>,
 }
 
 /// The capabilities the binding layer supplies.
@@ -497,11 +500,14 @@ impl SignIn {
             .mint_session(pat, None)
             .await
             .map_err(|error| fault_of(&error))?;
-        let phone = systemprompt_client::PhoneClient::new(
+        let mut phone = systemprompt_client::PhoneClient::new(
             discovered.base.as_str(),
             SessionToken::new(minted.jwt.expose().to_owned()),
         )
         .map_err(|_unusable| SignInFault::UnusableAddress)?;
+        if let Some(fingerprint) = &self.settings.app.device_fingerprint {
+            phone = phone.with_device_fingerprint(fingerprint.clone());
+        }
         let session = Session::start(SessionParts {
             facts: discovered.facts.clone(),
             instance: discovered.instance.clone(),
