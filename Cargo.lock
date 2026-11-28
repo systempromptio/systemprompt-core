@@ -6875,6 +6875,7 @@ dependencies = [
  "systemprompt-gateway-entry",
  "systemprompt-generator",
  "systemprompt-governance",
+ "systemprompt-harness",
  "systemprompt-identifiers",
  "systemprompt-identity-entry",
  "systemprompt-issues",
