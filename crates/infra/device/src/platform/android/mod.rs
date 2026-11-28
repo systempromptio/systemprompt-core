@@ -1,6 +1,8 @@
-//! Android: a Keystore key seals, its ciphertext lives in the app container,
-//! files are the Unix owner-only files, and the base directories are the
-//! container's, read from the application `Context` at start-up.
+//! Android: Keystore sealing over the app container.
+//!
+//! A Keystore key seals, its ciphertext lives in the app container, files are
+//! the Unix owner-only files, and the base directories are the container's,
+//! read from the application `Context` at start-up.
 //!
 //! The JVM is reached only through [`initialise`], which the binding
 //! library's JNI entry point calls once before anything else, and through
