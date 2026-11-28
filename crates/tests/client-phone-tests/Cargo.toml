@@ -1,0 +1,25 @@
+[package]
+name = "systemprompt-client-phone-tests"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "The typed phone calls of systemprompt-client and its resumable session stream, against the in-process scripted instance"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+chrono = { workspace = true }
+futures = { workspace = true }
+reqwest = { workspace = true }
+semver = { workspace = true }
+serde_json = { workspace = true }
+systemprompt-client = { workspace = true }
+systemprompt-identifiers = { workspace = true }
+systemprompt-models = { workspace = true }
+systemprompt-scripted-instance = { path = "../scripted-instance" }
+tokio = { workspace = true }
