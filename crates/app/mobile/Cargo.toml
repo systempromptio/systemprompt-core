@@ -27,6 +27,7 @@ rustls = { workspace = true }
 semver = { workspace = true }
 tokio = { workspace = true }
 systemprompt-client = { workspace = true }
+systemprompt-harness = { workspace = true, features = ["client"] }
 systemprompt-models = { workspace = true }
 
 # The device slice. The device crate has no iOS platform module yet, so an
@@ -37,15 +38,15 @@ systemprompt-device = { workspace = true }
 [target.'cfg(target_os = "android")'.dependencies]
 jni = { workspace = true }
 
-# One feature per feature slice, named as the harness client slices are.
-# Each adds its slice to compiled_features(); none is on by default.
+# One feature per feature slice, each enabling the harness client slice of
+# the same name, which adds it to compiled_features(); none is on by default.
 [features]
-chat = []
-runs = []
-approvals = []
-inbox = []
-documents = []
-preferences = []
+chat = ["systemprompt-harness/client-chat"]
+runs = ["systemprompt-harness/client-runs"]
+approvals = ["systemprompt-harness/client-approvals"]
+inbox = ["systemprompt-harness/client-inbox"]
+documents = ["systemprompt-harness/client-documents"]
+preferences = ["systemprompt-harness/client-preferences"]
 
 [package.metadata.docs.rs]
 all-features = true

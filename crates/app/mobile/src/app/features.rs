@@ -3,8 +3,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_harness::client::core::compiled_features as client_slices;
+use systemprompt_models::bridge::manifest::PhoneFeature;
+
 /// One opt-in feature slice. Each is a Cargo feature of this crate of the
-/// same name; the variant exists whether or not its slice is compiled in, so
+/// same name, which compiles in the harness client slice of that name; the variant exists whether or not its slice is compiled in, so
 /// the exported shape does not change between builds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum Feature {
@@ -16,21 +19,20 @@ pub enum Feature {
     Preferences,
 }
 
-const COMPILED: &[(Feature, bool)] = &[
-    (Feature::Chat, cfg!(feature = "chat")),
-    (Feature::Runs, cfg!(feature = "runs")),
-    (Feature::Approvals, cfg!(feature = "approvals")),
-    (Feature::Inbox, cfg!(feature = "inbox")),
-    (Feature::Documents, cfg!(feature = "documents")),
-    (Feature::Preferences, cfg!(feature = "preferences")),
-];
+const fn slice_of(feature: PhoneFeature) -> Option<Feature> {
+    match feature {
+        PhoneFeature::Chat => Some(Feature::Chat),
+        PhoneFeature::Runs => Some(Feature::Runs),
+        PhoneFeature::Approvals => Some(Feature::Approvals),
+        PhoneFeature::Inbox => Some(Feature::Inbox),
+        PhoneFeature::Documents => Some(Feature::Documents),
+        PhoneFeature::Preferences => Some(Feature::Preferences),
+        PhoneFeature::Attachments | PhoneFeature::Dictation => None,
+    }
+}
 
 #[must_use]
 #[uniffi::export]
 pub fn compiled_features() -> Vec<Feature> {
-    COMPILED
-        .iter()
-        .filter(|(_, compiled)| *compiled)
-        .map(|(feature, _)| *feature)
-        .collect()
+    client_slices().into_iter().filter_map(slice_of).collect()
 }

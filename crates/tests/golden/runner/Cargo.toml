@@ -21,7 +21,7 @@ reqwest = { workspace = true }
 serde_json = { workspace = true }
 systemprompt-device = { workspace = true }
 systemprompt-engine = { workspace = true }
-systemprompt-harness = { workspace = true }
+systemprompt-harness = { workspace = true, features = ["composition"] }
 systemprompt-parity-compare = { path = "../../parity/compare" }
 systemprompt-scripted-instance = { path = "../../scripted-instance" }
 systemprompt-traits = { workspace = true }
