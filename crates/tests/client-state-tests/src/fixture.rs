@@ -94,17 +94,21 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> Recorder<S> {
 
     /// Asserts the reported states pass through states matching each of
     /// `steps`, in that order (other states may come between).
-    pub(crate) fn assert_passes(&self, steps: &[(&str, &dyn Fn(&S) -> bool)]) {
+    pub(crate) fn assert_passes(&self, steps: &[Step<'_, S>]) {
         let states = self.states();
         let mut from = 0;
         for (name, step) in steps {
-            match states[from..].iter().position(|state| step(state)) {
+            match states[from..].iter().position(step) {
                 Some(offset) => from += offset + 1,
                 None => panic!("no reported state after position {from} is {name}"),
             }
         }
     }
 }
+
+/// One step of [`Recorder::assert_passes`]: the name a failure reports, and the
+/// test a reported state must pass.
+pub(crate) type Step<'a, S> = (&'a str, &'a dyn Fn(&S) -> bool);
 
 /// Waits until `cell` holds a state `done` accepts, and returns it.
 pub(crate) async fn until<S: Clone + PartialEq + Send + Sync + 'static>(

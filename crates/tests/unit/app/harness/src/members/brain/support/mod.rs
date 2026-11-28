@@ -234,6 +234,7 @@ pub(crate) fn tool_context(gate: Arc<Gate>) -> ToolContext {
         data_dir: PathBuf::from("."),
         cancel: CancellationToken::new(),
         gate,
+        environment: systemprompt_engine::environment::SharedEnvironment::default(),
         observer: None,
         progress: None,
     }
