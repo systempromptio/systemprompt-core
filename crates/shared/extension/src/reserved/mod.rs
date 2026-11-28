@@ -147,6 +147,8 @@ pub const RESERVED_PATHS: &[ReservedPath] = &[
     held(CoreId::NotificationsHttp, ApiPaths::NOTIFICATIONS),
     subtree(CoreId::NotificationsHttp, ApiPaths::ADMIN_NOTIFICATIONS),
     held(CoreId::AgentRunsApi, ApiPaths::AGENT_RUNS),
+    held(CoreId::AgentRunsApi, ApiPaths::SESSIONS),
+    held(CoreId::AgentRunsApi, ApiPaths::APPROVALS),
     held(CoreId::Slack, ApiPaths::SLACK_BASE),
     held(CoreId::Teams, ApiPaths::TEAMS_BASE),
     held(CoreId::Cloud, ApiPaths::CLOUD_TENANTS),

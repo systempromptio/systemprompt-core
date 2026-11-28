@@ -7,6 +7,14 @@
 //! session service is the only source of what a client is served, and it
 //! serves only the redacted projection of the log.
 //!
+//! Both bases are reserved to this member ([`ApiBase::Sessions`],
+//! [`ApiBase::Approvals`]). `/api/v1/sessions` is one mount:
+//! [`session_routes`] assembles its route set from parts, one function per
+//! concern, each taking the builder and adding its routes. Remote start,
+//! modes and schedules are added as further parts of that one set, with
+//! whatever they need held on [`SessionsState`]; a second route set at the
+//! same base is never mounted.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -22,8 +30,7 @@ use systemprompt_agent_runs::{ApprovalService, SessionService};
 use systemprompt_database::DbPool;
 use systemprompt_extension::RouteGroup;
 use systemprompt_extension::prelude::*;
-use systemprompt_extension::router::{ApiBase, BasePath, RouteSet};
-use systemprompt_models::modules::ApiPaths;
+use systemprompt_extension::router::{ApiBase, BasePath, RouteSet, RouteSetBuilder};
 
 use super::USER;
 
@@ -52,13 +59,22 @@ impl FromState for SessionsState {
     }
 }
 
-const SESSIONS_BASE: BasePath = BasePath::Api(ApiBase::Extension(ApiPaths::SESSIONS));
-const APPROVALS_BASE: BasePath = BasePath::Api(ApiBase::Extension(ApiPaths::APPROVALS));
+const SESSIONS_BASE: BasePath = BasePath::Api(ApiBase::Sessions);
+const APPROVALS_BASE: BasePath = BasePath::Api(ApiBase::Approvals);
 
+type SessionsBuilder = RouteSetBuilder<SessionsState>;
+
+/// The one route set mounted at `/api/v1/sessions`, assembled from its
+/// parts. A new session route is a new part added here.
 #[must_use]
 pub fn session_routes() -> RouteSet {
-    RouteSet::at::<SessionsState>(SESSIONS_BASE, RouteGroup::Agent)
-        .route(Method::GET, "/", handlers::list_sessions, USER)
+    let set = RouteSet::at::<SessionsState>(SESSIONS_BASE, RouteGroup::Agent);
+    record_routes(set).build()
+}
+
+/// The session record: the list, one session, its stream and its control.
+fn record_routes(set: SessionsBuilder) -> SessionsBuilder {
+    set.route(Method::GET, "/", handlers::list_sessions, USER)
         .route(Method::GET, "/{context_id}", handlers::get_session, USER)
         .route(
             Method::GET,
@@ -72,7 +88,6 @@ pub fn session_routes() -> RouteSet {
             handlers::send_control,
             USER,
         )
-        .build()
 }
 
 #[must_use]
