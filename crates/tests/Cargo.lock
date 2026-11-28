@@ -10140,6 +10140,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "systemprompt-client-phone-tests"
+version = "0.0.11"
+dependencies = [
+ "chrono",
+ "futures",
+ "reqwest",
+ "semver",
+ "serde_json",
+ "systemprompt-client",
+ "systemprompt-identifiers",
+ "systemprompt-models",
+ "systemprompt-scripted-instance",
+ "tokio",
+]
+
+[[package]]
 name = "systemprompt-client-tests"
 version = "0.0.11"
 dependencies = [

@@ -149,6 +149,7 @@ members = [
     "unit/bridge/lib-entry",
     "unit/bridge/cli-subprocess",
     # Common test utilities
+    "client-phone-tests",
     "scripted-instance",
     "scripted-instance-tests",
     "golden/runner",
