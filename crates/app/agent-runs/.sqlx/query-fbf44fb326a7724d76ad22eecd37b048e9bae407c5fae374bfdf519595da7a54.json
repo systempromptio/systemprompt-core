@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE approval_requests\n            SET status = 'expired', decided_at = NOW()\n            WHERE call_id IN (\n                SELECT call_id FROM approval_requests\n                WHERE status = 'pending' AND expires_at <= NOW()\n                ORDER BY expires_at\n                LIMIT $1\n                FOR UPDATE SKIP LOCKED\n            )\n              AND status = 'pending'\n            RETURNING call_id AS \"call_id: CallId\", decided_at AS \"decided_at!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "call_id: CallId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "call_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "decided_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "decided_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "fbf44fb326a7724d76ad22eecd37b048e9bae407c5fae374bfdf519595da7a54"
+}

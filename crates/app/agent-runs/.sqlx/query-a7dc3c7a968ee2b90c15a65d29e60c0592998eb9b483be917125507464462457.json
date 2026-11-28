@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE approval_requests\n            SET status = 'expired', decided_at = NOW()\n            WHERE call_id = $1 AND status = 'pending' AND expires_at <= NOW()\n            RETURNING decided_at AS \"decided_at!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "decided_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "decided_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "a7dc3c7a968ee2b90c15a65d29e60c0592998eb9b483be917125507464462457"
+}

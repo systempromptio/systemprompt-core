@@ -1,0 +1,42 @@
+//! The session record: a session is a context with a mode, and the instance
+//! keeps its record whatever the mode.
+//!
+//! [`SessionService`] creates and reads `session_records` rows for their
+//! owner, appends to the durable per-turn log (`session_events`, keyed
+//! `(context_id, seq)` so an append resent after a disconnect records nothing
+//! twice), derives the transcript (`session_transcript`) as events complete,
+//! writing each part's redacted `client_part` beside the raw one, and serves
+//! the client view: [`SessionDetail`] on open and
+//! [`ClientSessionEvent`]s after it. The raw log never leaves this module:
+//! every event a client is given goes through
+//! [`ClientSessionEvent::project`] with [`AuditRedaction`].
+//!
+//! Control a client sends a running session is addressed by provenance: a
+//! session a device reported is controlled through `session_control_queue`,
+//! whose foreign key names that session's own device; a session the instance
+//! runs is handed to the [`SessionRuntime`] the runtime member provides.
+//!
+//! [`SessionDetail`]: systemprompt_models::sessions::SessionDetail
+//! [`ClientSessionEvent`]: systemprompt_models::sessions::ClientSessionEvent
+//! [`ClientSessionEvent::project`]: systemprompt_models::sessions::ClientSessionEvent::project
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+mod error;
+mod notify;
+mod redaction;
+pub mod repository;
+mod runtime;
+pub(crate) mod service;
+mod transcript;
+
+pub use error::{SessionsError, SessionsResult};
+pub use notify::{SESSION_EVENTS_CHANNEL, SessionEventNotifier};
+pub use redaction::AuditRedaction;
+pub use repository::{NewSessionRecord, SessionRepository, SessionRow};
+pub use runtime::{DynSessionRuntime, SessionRuntime, SessionRuntimeError};
+pub use service::{
+    CONTROL_TTL, ControlDelivery, NewSession, SESSION_EVENT_PAGE, SessionOwner, SessionService,
+};
+pub use transcript::{PartKind, TranscriptMessage, TranscriptPart};

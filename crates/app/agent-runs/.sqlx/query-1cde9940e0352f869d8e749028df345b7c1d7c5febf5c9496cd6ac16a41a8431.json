@@ -1,0 +1,143 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(DISTINCT a.call_id) FROM session_events e\n                    JOIN approval_requests a ON a.call_id = e.event #>> '{value,approval,call_id}'\n                    WHERE e.context_id = r.context_id AND e.custom_name = 'approval_requested'\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   r.created_at, r.updated_at\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.user_id = $1\n              AND (cardinality($2::text[]) = 0 OR r.state = ANY($2::text[]))\n              AND (cardinality($3::text[]) = 0 OR r.mode = ANY($3::text[]))\n              AND ($4::timestamptz IS NULL OR (r.updated_at, r.context_id) < ($4::timestamptz, $5::text))\n            ORDER BY r.updated_at DESC, r.context_id DESC\n            LIMIT $6\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "context_id: ContextId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "context_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "agent_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "agent_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "mode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "mode"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "provenance",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "provenance"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "device_id: DeviceId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "device_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "pending_approvals!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "TextArray",
+        "Timestamptz",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "1cde9940e0352f869d8e749028df345b7c1d7c5febf5c9496cd6ac16a41a8431"
+}

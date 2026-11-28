@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT COALESCE(\n                (SELECT event #> '{value,approval,widening}' FROM session_events\n                 WHERE context_id = $1 AND custom_name = 'approval_requested'\n                   AND event #>> '{value,approval,call_id}' = $2\n                   AND event #> '{value,approval,widening}' IS NOT NULL\n                 ORDER BY seq LIMIT 1),\n                (SELECT event #> '{value,widening}' FROM session_events\n                 WHERE context_id = $1 AND custom_name = 'widening_requested'\n                   AND event #>> '{value,call_id}' = $2\n                 ORDER BY seq LIMIT 1)\n            ) AS widening\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "widening",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3e7b305982ff0ff1f18d04ff5d7387ad1defbd15568b9609279fd11770f58abd"
+}

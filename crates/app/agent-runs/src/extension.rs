@@ -1,6 +1,7 @@
 //! [`AgentRunsExtension`]: contributes the `agent_runs` and
-//! `agent_run_events` tables, the run-directory retention job and the A2A
-//! runner service.
+//! `agent_run_events` tables, the run-directory retention job, the A2A
+//! runner service, the session record ([`SessionService`]), approvals
+//! ([`ApprovalService`]) and the approval timeout job.
 //!
 //! It is the crate's composition root: it provides the
 //! [`AgentRunRepository`], the [`DynAgentRunLauncher`] over it and the
@@ -20,17 +21,22 @@ use std::sync::Arc;
 
 use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
+use systemprompt_extension::DynNotificationSink;
 use systemprompt_extension::prelude::*;
+use systemprompt_governance::policy::ApprovalRepository;
+use systemprompt_users::UserRepository;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
 use systemprompt_manifest::Config;
 use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{DynAgentRunLauncher, RunnerService};
 
+use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob};
 use crate::launcher::RepositoryRunLauncher;
 use crate::repository::AgentRunRepository;
 use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
 use crate::runner::{A2aRunnerService, A2aRunnerSources};
+use crate::sessions::{DynSessionRuntime, SessionRepository, SessionService};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AgentRunsExtension;
@@ -68,6 +74,22 @@ impl Extension for AgentRunsExtension {
                 Ok(AgentRunRepository::new(&r.get::<DbPool>()?))
             },
         )
+        .provide(|r: &Resolved<'_>| -> Result<SessionService, ProvideError> {
+            Ok(SessionService::new(
+                SessionRepository::new(&r.get::<DbPool>()?),
+                r.optional::<DynSessionRuntime>(),
+            ))
+        })
+        .provide(|r: &Resolved<'_>| -> Result<ApprovalService, ProvideError> {
+            let db = r.get::<DbPool>()?;
+            Ok(ApprovalService::new(
+                r.get::<SessionService>()?,
+                ApprovalLinkRepository::new(&db),
+                ApprovalRepository::new(db.write_pool().as_ref().clone()),
+                Arc::new(UserRepository::new(&db)),
+                r.optional::<DynNotificationSink>(),
+            ))
+        })
         .provide(
             |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {
                 let config = r.get::<Arc<Config>>()?;
@@ -94,7 +116,8 @@ impl Extension for AgentRunsExtension {
                 )))
             },
         )
-        .job(AgentRunDirsCleanupJob);
+        .job(AgentRunDirsCleanupJob)
+        .job(ApprovalTimeoutJob);
         Ok(())
     }
 }

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT client_part FROM session_transcript\n            WHERE context_id = $1\n            ORDER BY turn, position\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_part",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "session_transcript",
+            "name": "client_part"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d87d2755e89f2c0abb176fa66b6f7449195582331723e306023f1bd1fbb45eef"
+}

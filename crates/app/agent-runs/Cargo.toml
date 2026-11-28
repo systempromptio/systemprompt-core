@@ -35,7 +35,9 @@ async-trait = { workspace = true }
 thiserror = { workspace = true }
 
 systemprompt-database = { workspace = true }
-systemprompt-extension = { workspace = true }
+systemprompt-extension = { workspace = true, features = ["sqlx"] }
+systemprompt-governance = { workspace = true }
+systemprompt-logging = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-traits = { workspace = true }
 systemprompt-models = { workspace = true, features = ["mcp"] }

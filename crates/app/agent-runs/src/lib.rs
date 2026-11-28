@@ -18,6 +18,7 @@
 mod macros;
 
 pub mod a2a;
+pub mod approvals;
 pub mod credentials;
 pub mod error;
 pub mod event;
@@ -35,8 +36,10 @@ pub mod request;
 pub mod retention;
 pub mod runner;
 pub mod service;
+pub mod sessions;
 
 pub use a2a::{TaskUpdate, task_events};
+pub use approvals::{ApprovalService, ApprovalTimeoutJob};
 pub use credentials::{IssueRunCredentials, RunCredentials};
 pub use error::{AgentRunsError, AgentRunsResult};
 pub use event::{HookDecision, RunEvent, RunEventKind, RunEventPayload, RunnerLevel};
@@ -55,6 +58,7 @@ pub use outcome::{ErrorClass, RunOutcome, RunStatus};
 pub use repository::{AgentRunRepository, AgentRunRow};
 pub use request::{HarnessRef, HostKind, McpServerSpec, PermissionMode, RunRequest, TrafficClass};
 pub use retention::AgentRunRetention;
+pub use sessions::{DynSessionRuntime, SessionRuntime, SessionService, SessionsError};
 pub use runner::{
     A2aRunHandler, A2aRunnerConfig, A2aRunnerService, A2aRunnerSources, AGENT_RUN_ORIGIN_KIND,
 };
