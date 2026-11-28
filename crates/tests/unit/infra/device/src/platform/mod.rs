@@ -1,6 +1,8 @@
 //! Tests for `systemprompt_device::platform`, through its public API. The
 //! tests of one system's implementation are compiled on that system only.
 
+mod android_container_tests;
+mod android_keystore_tests;
 mod data_root_tests;
 #[cfg(target_os = "linux")]
 mod dirs_linux_tests;

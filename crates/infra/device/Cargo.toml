@@ -45,6 +45,11 @@ dbus-secret-service-keyring-store = { workspace = true, optional = true }
 keyring-core.workspace = true
 linux-keyutils-keyring-store.workspace = true
 
+[target.'cfg(target_os = "android")'.dependencies]
+jni.workspace = true
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 keyring-core.workspace = true
 windows-native-keyring-store.workspace = true
