@@ -31,15 +31,27 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod agents;
+mod approvals;
 mod client;
+mod documents;
 mod error;
 pub mod guarded;
+mod notifications;
+mod phone;
 mod remote_cli;
+mod runs;
+mod streams;
 
 pub use client::SystempromptClient;
+pub use documents::admit as admit_attachment;
 pub use error::{ClientError, ClientResult};
 pub use guarded::{
     DEFAULT_MAX_REDIRECTS, GuardedClient, GuardedClientConfig, GuardedConnectError,
     GuardedResolver, UntrustedClientConfig, guarded_client, guarded_client_builder,
 };
+pub use phone::{
+    LimitRefusal, PhoneClient, PhoneError, PhoneResult, ProtocolFailure, Refusal, TransportFailure,
+};
 pub use remote_cli::{OutputSink, RemoteCliExecutor, RemoteCliRequest};
+pub use streams::{SessionStream, StreamPolicy};
