@@ -34,6 +34,33 @@ pub enum StreamEnd {
     Failed(Fault),
 }
 
+/// Where a machine's followed stream is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StreamPhase {
+    /// Not opened yet.
+    Idle,
+    Connecting,
+    /// At least one event arrived on the current connection.
+    Live,
+    /// Closed because the app is in the background; resumes from the
+    /// cursor in the foreground.
+    Paused,
+    Ended(StreamEnd),
+}
+
+impl StreamPhase {
+    /// The phase after `update`.
+    #[must_use]
+    pub fn after(update: &FollowUpdate) -> Self {
+        match update {
+            FollowUpdate::Connecting { .. } => Self::Connecting,
+            FollowUpdate::Event(_) => Self::Live,
+            FollowUpdate::Paused => Self::Paused,
+            FollowUpdate::Ended(end) => Self::Ended(end.clone()),
+        }
+    }
+}
+
 /// A running follower; dropping it closes the stream.
 #[derive(Debug)]
 pub(crate) struct Follower {

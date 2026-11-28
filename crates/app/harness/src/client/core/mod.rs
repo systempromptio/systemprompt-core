@@ -21,7 +21,7 @@ pub use clock::{Clock, ManualClock, SystemClock};
 pub use context::ClientContext;
 pub use fault::Fault;
 #[cfg(any(feature = "client-chat", feature = "client-runs"))]
-pub use follow::{FollowUpdate, StreamEnd};
+pub use follow::{FollowUpdate, StreamEnd, StreamPhase};
 #[cfg(any(feature = "client-chat", feature = "client-runs"))]
 pub(crate) use follow::{Follower, follow};
 pub use lifecycle::{Lifecycle, Presence};

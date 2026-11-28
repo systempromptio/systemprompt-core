@@ -1,0 +1,153 @@
+//! [`Schedules`]: the caller's schedules, and creating, pausing, resuming
+//! and firing one now. A fired schedule starts a `Remote` run, which the
+//! run list then shows.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use chrono::{DateTime, Utc};
+use systemprompt_identifiers::ScheduledJobId;
+use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_models::sessions::{
+    CreateScheduleRequest, ScheduleSummary, StartRemoteSessionResponse,
+};
+
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+
+/// The outcome of the last change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScheduleChange {
+    Saved(ScheduledJobId),
+    Fired {
+        schedule: ScheduledJobId,
+        run: StartRemoteSessionResponse,
+    },
+    Refused(Fault),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SchedulesState {
+    pub phase: Phase,
+    pub schedules: Vec<ScheduleSummary>,
+    /// Schedules with a change in flight; `None` stands for a create.
+    pub changing: Vec<Option<ScheduledJobId>>,
+    pub last_change: Option<ScheduleChange>,
+    pub refreshed_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SchedulesAction {
+    Refresh,
+    Create(CreateScheduleRequest),
+    Pause(ScheduledJobId),
+    Resume(ScheduledJobId),
+    RunNow(ScheduledJobId),
+}
+
+#[derive(Debug, Clone)]
+pub struct Schedules {
+    cell: StateCell<SchedulesState>,
+    context: ClientContext,
+}
+
+impl Schedules {
+    pub fn new(context: &ClientContext) -> Result<Self, NotAdmitted> {
+        context.require(PhoneFeature::Runs)?;
+        Ok(Self {
+            cell: StateCell::new(SchedulesState {
+                phase: Phase::Loading,
+                schedules: Vec::new(),
+                changing: Vec::new(),
+                last_change: None,
+                refreshed_at: None,
+            }),
+            context: context.clone(),
+        })
+    }
+
+    #[must_use]
+    pub fn state(&self) -> SchedulesState {
+        self.cell.get()
+    }
+
+    #[must_use]
+    pub const fn cell(&self) -> &StateCell<SchedulesState> {
+        &self.cell
+    }
+
+    pub async fn act(&self, action: SchedulesAction) {
+        let phone = self.context.phone();
+        let (target, change) = match action {
+            SchedulesAction::Refresh => return self.refresh().await,
+            SchedulesAction::Create(request) => {
+                if !self.begin(None) {
+                    return;
+                }
+                (None, phone.create_schedule(&request).await.map(Changed::Saved))
+            },
+            SchedulesAction::Pause(id) => {
+                if !self.begin(Some(id.clone())) {
+                    return;
+                }
+                (Some(id.clone()), phone.pause_schedule(&id).await.map(Changed::Saved))
+            },
+            SchedulesAction::Resume(id) => {
+                if !self.begin(Some(id.clone())) {
+                    return;
+                }
+                (Some(id.clone()), phone.resume_schedule(&id).await.map(Changed::Saved))
+            },
+            SchedulesAction::RunNow(id) => {
+                if !self.begin(Some(id.clone())) {
+                    return;
+                }
+                let fired = phone.run_schedule_now(&id).await;
+                (Some(id.clone()), fired.map(|run| Changed::Fired(id, run)))
+            },
+        };
+        let outcome = match change {
+            Ok(Changed::Saved(summary)) => ScheduleChange::Saved(summary.id),
+            Ok(Changed::Fired(schedule, run)) => ScheduleChange::Fired { schedule, run },
+            Err(error) => ScheduleChange::Refused(self.context.fault(&error)),
+        };
+        self.cell.update(|state| {
+            state.changing.retain(|held| *held != target);
+            state.last_change = Some(outcome);
+        });
+        self.refresh().await;
+    }
+
+    fn begin(&self, target: Option<ScheduledJobId>) -> bool {
+        let mut fresh = false;
+        self.cell.update(|state| {
+            if !state.changing.contains(&target) {
+                state.changing.push(target);
+                fresh = true;
+            }
+        });
+        fresh
+    }
+
+    async fn refresh(&self) {
+        match self.context.phone().list_schedules().await {
+            Ok(page) => {
+                let now = self.context.now();
+                self.cell.update(|state| {
+                    state.schedules = page.schedules;
+                    state.refreshed_at = Some(now);
+                    state.phase = Phase::loaded(!state.schedules.is_empty());
+                });
+            },
+            Err(error) => {
+                let fault = self.context.fault(&error);
+                self.cell
+                    .update(|state| state.phase = Phase::failed(fault, state.refreshed_at));
+            },
+        }
+    }
+}
+
+enum Changed {
+    Saved(ScheduleSummary),
+    Fired(ScheduledJobId, StartRemoteSessionResponse),
+}
