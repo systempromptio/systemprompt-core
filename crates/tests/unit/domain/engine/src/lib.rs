@@ -7,6 +7,8 @@
 #[cfg(test)]
 mod config;
 #[cfg(test)]
+mod environment;
+#[cfg(test)]
 mod llm;
 #[cfg(test)]
 mod lsp;
