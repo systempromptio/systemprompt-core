@@ -6,10 +6,11 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use systemprompt_identifiers::DeviceId;
 
 use super::approval::{ApprovalDecidedPayload, ApprovalRequestedPayload};
-use super::control::ControlCommand;
+use super::control::DeviceControl;
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
 use super::widen::WidenPolicyRequest;
@@ -48,11 +49,89 @@ pub struct TurnIndex(pub u32);
 /// custom); what a session adds travels as a `CUSTOM` event whose name is a
 /// [`SessionEventName`] and whose value is the matching
 /// [`SessionCustomEvent`] body.
+///
+/// This is the raw entry, device and instance internal: a device publishes
+/// it ([`super::PublishBatch`]) and the instance stores it, tool-call
+/// arguments verbatim. It is never served to a client: the client stream,
+/// [`crate::ApiPaths::SESSION_STREAM_ROUTE`], serves [`ClientSessionEvent`],
+/// which only [`ClientSessionEvent::project`] builds.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionEvent {
     pub seq: SessionCursor,
     pub turn: TurnIndex,
     pub event: AgUiEvent,
+}
+
+/// The redaction the server applies before a session event reaches a
+/// client: the audit views' rules (`systemprompt_logging::sanitize`), the
+/// same ones [`super::ApprovalView::summary`] is written by. The instance
+/// implements it; this crate only names what is redacted.
+pub trait ArgumentRedaction {
+    /// The redacted form of a tool call's argument text.
+    fn redact_arguments(&self, raw: &str) -> String;
+
+    // JSON: AG-UI message snapshots are free-form and carry tool-call
+    // arguments inside them.
+    /// The redacted form of one free-form message of a snapshot.
+    fn redact_message(&self, raw: &Value) -> Value;
+}
+
+/// An AG-UI event as a client may see it: tool-call arguments, in a
+/// `TOOL_CALL_ARGS` delta or inside a `MESSAGES_SNAPSHOT`, are replaced by
+/// their redaction. The field is private, so the only way to hold one is
+/// [`ClientSessionEvent::project`] over a raw [`SessionEvent`].
+#[derive(Debug, Clone, Serialize)]
+#[serde(transparent)]
+pub struct ClientEvent(AgUiEvent);
+
+impl ClientEvent {
+    #[must_use]
+    pub const fn as_agui(&self) -> &AgUiEvent {
+        &self.0
+    }
+}
+
+/// One entry of a session's log as `SESSION_STREAM_ROUTE` serves it: the
+/// position of the raw entry and its redacted event. A distinct type from
+/// [`SessionEvent`], so a handler cannot serve the raw log by accident.
+#[derive(Debug, Clone, Serialize)]
+pub struct ClientSessionEvent {
+    pub seq: SessionCursor,
+    pub turn: TurnIndex,
+    pub event: ClientEvent,
+}
+
+impl ClientSessionEvent {
+    /// The client's view of `raw`, with every tool-call argument redacted.
+    #[must_use]
+    pub fn project(raw: SessionEvent, redaction: &impl ArgumentRedaction) -> Self {
+        let event = match raw.event {
+            AgUiEvent::ToolCallArgs {
+                timestamp,
+                mut payload,
+            } => {
+                payload.delta = redaction.redact_arguments(&payload.delta);
+                AgUiEvent::ToolCallArgs { timestamp, payload }
+            },
+            AgUiEvent::MessagesSnapshot {
+                timestamp,
+                mut payload,
+            } => {
+                payload.messages = payload
+                    .messages
+                    .iter()
+                    .map(|message| redaction.redact_message(message))
+                    .collect();
+                AgUiEvent::MessagesSnapshot { timestamp, payload }
+            },
+            other => other,
+        };
+        Self {
+            seq: raw.seq,
+            turn: raw.turn,
+            event: ClientEvent(event),
+        }
+    }
 }
 
 /// The custom event names a session log carries, beside the AG-UI types.
@@ -97,7 +176,7 @@ pub struct SessionOpenedPayload {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ControlAppliedPayload {
-    pub command: ControlCommand,
+    pub command: DeviceControl,
     pub applied_at: DateTime<Utc>,
 }
 

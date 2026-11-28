@@ -5,8 +5,9 @@
 //! A session is a context (`ContextId`) with a mode. Whatever the mode, the
 //! instance holds its record: [`SessionProvenance`] says whether the instance
 //! wrote it or a device reported it. Clients read one ordered, resumable log
-//! of [`SessionEvent`]s in the AG-UI vocabulary; nothing outside it is a
-//! second copy of a session.
+//! of events in the AG-UI vocabulary ([`ClientSessionEvent`], the redacted
+//! projection of the raw [`SessionEvent`] a device publishes); nothing
+//! outside it is a second copy of a session.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -26,14 +27,18 @@ pub use approval::{
     ApprovalDecidedPayload, ApprovalDecision, ApprovalDecisionRequest, ApprovalDecisionResponse,
     ApprovalOutcome, ApprovalRequestedPayload, ApprovalView, DecisionRecording, PendingApprovals,
 };
-pub use control::{ControlAck, ControlBatch, ControlCommand, ControlEnvelope, ControlSendRequest};
+pub use control::{
+    ClientControl, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest, DeviceControl,
+    RecordedDecision,
+};
 pub use event::{
-    ControlAppliedPayload, DevicePresencePayload, SessionCursor, SessionCustomEvent, SessionEvent,
-    SessionEventName, SessionOpenedPayload, TurnIndex,
+    ArgumentRedaction, ClientEvent, ClientSessionEvent, ControlAppliedPayload,
+    DevicePresencePayload, SessionCursor, SessionCustomEvent, SessionEvent, SessionEventName,
+    SessionOpenedPayload, TurnIndex,
 };
 pub use mode::{
-    ClientSurface, ExecutionMode, InstanceModePolicy, ModeAvailability, ModeAvailabilityReport,
-    ModeOffer, ModeUnavailable,
+    ClientSurface, EmptyModePolicy, ExecutionMode, InstanceModePolicy, ModeAvailability,
+    ModeAvailabilityReport, ModeOffer, ModeUnavailable,
 };
 pub use path::{AbsolutePath, NotAbsolute};
 pub use publish::{PublishAck, PublishBatch};

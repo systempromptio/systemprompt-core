@@ -8,14 +8,19 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{AgentName, CallId, ContextId, UserId};
 
+use super::mode::ExecutionMode;
+use super::record::SessionProvenance;
 use super::widen::PolicyWidening;
 
 /// A held call as its owner sees it, from `GET`
 /// [`crate::ApiPaths::APPROVALS`] or [`crate::ApiPaths::APPROVAL_ROUTE`].
 ///
 /// Only the owner of the session is shown it. `summary` is the server's
-/// redaction of the input, by the same rules as audit views; the raw
-/// arguments never leave the instance on this route. The instance's own
+/// redaction of the input, by the same rules as audit views
+/// (`systemprompt_logging::sanitize`); the raw arguments never leave the
+/// instance on this route. `mode` and `provenance` are the session's, so the
+/// decider sees whether the call would run on a machine and whether the
+/// instance witnessed the session or a device reported it. The instance's own
 /// verdict ran before a person was asked, so what is offered here is only
 /// what policy left to a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -23,6 +28,8 @@ pub struct ApprovalView {
     pub call_id: CallId,
     pub context_id: ContextId,
     pub agent: AgentName,
+    pub mode: ExecutionMode,
+    pub provenance: SessionProvenance,
     pub tool: String,
     pub summary: String,
     /// Present when the held call is a request to widen the sandbox policy.
@@ -44,8 +51,10 @@ pub struct PendingApprovals {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ApprovalDecision {
     Allow,
-    /// "Always allow this tool for this run": recorded on the session and
-    /// applying to it alone.
+    /// "Always allow this tool for this session": the held call is recorded
+    /// as `allowed_for_session` in the approval store, and one grant row
+    /// keyed `(context_id, tool)` is written to `session_tool_grants`, which
+    /// applies to that session alone and names who granted it.
     AllowForSession,
     /// Deny; `feedback` is returned to the agent.
     Deny {
@@ -86,6 +95,13 @@ impl ApprovalOutcome {
 }
 
 /// Whether the caller's decision is the one recorded.
+///
+/// The approval store records a decision with one
+/// `UPDATE approval_requests SET status = .., approver_id = .., decided_at = NOW()
+/// WHERE call_id = $1 AND status = 'pending' AND expires_at > NOW()`. The
+/// database, not the handler, decides which decision wins: the first update
+/// matches the row and is `Recorded`; every later one matches nothing and
+/// reads back the row as `AlreadyDecided` or `Expired`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DecisionRecording {

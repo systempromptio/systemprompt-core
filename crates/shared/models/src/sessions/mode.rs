@@ -4,6 +4,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 /// Where a session's runtime runs and how its tools are confined.
@@ -117,28 +119,65 @@ pub struct ModeAvailabilityReport {
     pub modes: Vec<ModeOffer>,
 }
 
-/// The modes an instance allows. An instance can only narrow: a mode it
-/// lists is still subject to the surface, the platform and the machine's
-/// administrator policy, and a mode it omits is `DisabledByInstance`.
+/// The modes an instance allows: required configuration, with no default.
+/// An instance can only narrow: a mode it lists is still subject to the
+/// surface, the platform and the machine's administrator policy, and a mode
+/// it omits is `DisabledByInstance`. A policy allows at least one mode;
+/// an empty list is refused when it is read, never taken as "every mode".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "InstanceModePolicyWire", into = "InstanceModePolicyWire")]
 pub struct InstanceModePolicy {
-    pub allowed: Vec<ExecutionMode>,
+    allowed: BTreeSet<ExecutionMode>,
 }
 
+/// The configured policy named no mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("an instance mode policy must allow at least one execution mode")]
+pub struct EmptyModePolicy;
+
 impl InstanceModePolicy {
+    /// The policy allowing exactly `allowed`. Refused when it is empty.
+    pub fn try_new(
+        allowed: impl IntoIterator<Item = ExecutionMode>,
+    ) -> Result<Self, EmptyModePolicy> {
+        let allowed: BTreeSet<ExecutionMode> = allowed.into_iter().collect();
+        if allowed.is_empty() {
+            return Err(EmptyModePolicy);
+        }
+        Ok(Self { allowed })
+    }
+
     /// True when the instance lists `mode` among those it allows.
     #[must_use]
     pub fn allows(&self, mode: ExecutionMode) -> bool {
         self.allowed.contains(&mode)
     }
+
+    /// The allowed modes, in [`ExecutionMode`] order. Never empty.
+    #[must_use]
+    pub const fn allowed(&self) -> &BTreeSet<ExecutionMode> {
+        &self.allowed
+    }
 }
 
-impl Default for InstanceModePolicy {
-    /// Every mode allowed: the instance narrows nothing until configured to.
-    fn default() -> Self {
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InstanceModePolicyWire {
+    allowed: BTreeSet<ExecutionMode>,
+}
+
+impl TryFrom<InstanceModePolicyWire> for InstanceModePolicy {
+    type Error = EmptyModePolicy;
+
+    fn try_from(wire: InstanceModePolicyWire) -> Result<Self, Self::Error> {
+        Self::try_new(wire.allowed)
+    }
+}
+
+impl From<InstanceModePolicy> for InstanceModePolicyWire {
+    fn from(policy: InstanceModePolicy) -> Self {
         Self {
-            allowed: ExecutionMode::ALL.to_vec(),
+            allowed: policy.allowed,
         }
     }
 }

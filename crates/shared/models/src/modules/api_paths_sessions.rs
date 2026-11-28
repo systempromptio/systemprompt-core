@@ -14,10 +14,12 @@ impl ApiPaths {
     /// One of the caller's sessions: its summary plus the messages and state
     /// snapshot a client renders on open.
     pub const SESSION_ROUTE: &'static str = "/api/v1/sessions/{context_id}";
-    /// The session's log as SSE, resumed after `Last-Event-ID` (a
+    /// The session's log as SSE of [`crate::sessions::ClientSessionEvent`]s
+    /// (tool-call arguments redacted; the raw log is never served), resumed after `Last-Event-ID` (a
     /// [`crate::sessions::SessionCursor`]) with no gap and no duplicate.
     pub const SESSION_STREAM_ROUTE: &'static str = "/api/v1/sessions/{context_id}/stream";
-    /// Approve, deny, steer or cancel a running session; owner only.
+    /// Steer or cancel a running session; owner only. A held call is decided
+    /// on [`Self::APPROVAL_DECISION_ROUTE`], never here.
     pub const SESSION_CONTROL_ROUTE: &'static str = "/api/v1/sessions/{context_id}/control";
     /// Start a `Remote` session as the caller.
     pub const SESSIONS_REMOTE: &'static str = "/api/v1/sessions/remote";
@@ -41,7 +43,8 @@ impl ApiPaths {
     /// Decide a held call; owner only; the first decision wins.
     pub const APPROVAL_DECISION_ROUTE: &'static str = "/api/v1/approvals/{call_id}/decision";
 
-    /// A device uploads its own local session's events, in order.
+    /// A device uploads its own local session's raw events, in order; the
+    /// session is the one `{context_id}` names.
     pub const BRIDGE_SESSION_EVENTS_ROUTE: &'static str = "/v1/bridge/sessions/{context_id}/events";
     /// A device reads the control queued for it after a cursor.
     pub const BRIDGE_SESSION_CONTROL: &'static str = "/v1/bridge/sessions/control";
