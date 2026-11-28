@@ -326,10 +326,7 @@ impl Session {
         };
         self.inner.cell.update(|state| state.sync = SyncState::Syncing);
         let etag = self.inner.etag.lock().clone();
-        let fetched = parts
-            .instance
-            .manifest(&parts.jwt, &key, etag.as_deref(), false)
-            .await;
+        let fetched = parts.instance.manifest(&parts.jwt, &key, None, true).await;
         let now = parts.platform.clock.now();
         match fetched {
             Ok(ManifestFetch::NotModified) => self.inner.cell.update(|state| {

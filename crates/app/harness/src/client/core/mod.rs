@@ -25,5 +25,5 @@ pub use follow::{FollowUpdate, StreamEnd};
 #[cfg(any(feature = "client-chat", feature = "client-runs"))]
 pub(crate) use follow::{Follower, follow};
 pub use lifecycle::{Lifecycle, Presence};
-pub use machine::{Phase, StateCell, Subscription, observe};
+pub use machine::{Phase, StateCell, Subscription};
 pub use observed::ObservedEvent;
