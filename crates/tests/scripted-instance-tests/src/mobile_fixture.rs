@@ -5,7 +5,9 @@ use chrono::{TimeDelta, Utc};
 use reqwest::{Client, Method, RequestBuilder};
 use serde_json::Value;
 use systemprompt_identifiers::{AgentName, CallId, ContextId, NotificationId, UserId};
+use systemprompt_identifiers::{DocumentId, DocumentRevisionId};
 use systemprompt_models::ApiPaths;
+use systemprompt_models::documents::client::{DriveDetail, DriveDocument, DriveRevision};
 use systemprompt_models::notifications::{
     ActionPrompt, Attention, AttentionReason, DeliveryState, Notification, NotificationKind,
 };
@@ -50,6 +52,23 @@ impl Phone {
     }
 }
 
+/// The summary of a session read: `SessionDetail` serialises only, so its
+/// summary is read back from the served document.
+pub(crate) async fn read_summary(phone: &Phone, context: &str) -> SessionSummary {
+    let detail: Value = phone
+        .call(
+            Method::GET,
+            &route(ApiPaths::SESSION_ROUTE, "context_id", context),
+        )
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    serde_json::from_value(detail["summary"].clone()).unwrap()
+}
+
 pub(crate) fn route(template: &str, key: &str, value: &str) -> String {
     template.replace(&format!("{{{key}}}"), value)
 }
@@ -58,7 +77,11 @@ pub(crate) fn agent() -> AgentName {
     AgentName::try_new(AGENT).unwrap()
 }
 
-pub(crate) fn summary(mode: ExecutionMode, state: SessionState, age_minutes: i64) -> SessionSummary {
+pub(crate) fn summary(
+    mode: ExecutionMode,
+    state: SessionState,
+    age_minutes: i64,
+) -> SessionSummary {
     let at = Utc::now() - TimeDelta::minutes(age_minutes);
     SessionSummary {
         context_id: ContextId::generate(),
@@ -79,11 +102,48 @@ pub(crate) fn approval(expires_in_minutes: i64) -> ApprovalView {
         call_id: CallId::generate(),
         context_id: ContextId::generate(),
         agent: agent(),
+        mode: ExecutionMode::Remote,
+        provenance: SessionProvenance::Instance,
         tool: "edit".to_owned(),
         summary: "Edit src/lib.rs".to_owned(),
         widening: None,
         requested_at: now,
         expires_at: now + TimeDelta::minutes(expires_in_minutes),
+    }
+}
+
+pub(crate) fn document(owner: &UserId) -> DriveDetail {
+    let id = DocumentId::generate();
+    let head = DocumentRevisionId::generate();
+    let at = Utc::now().to_rfc3339();
+    DriveDetail {
+        document: DriveDocument {
+            id: id.clone(),
+            folder_id: None,
+            name: "Plan".to_owned(),
+            format: "markdown".to_owned(),
+            mime_type: "text/markdown".to_owned(),
+            head_revision_id: head.clone(),
+            template_id: None,
+            owner_user_id: owner.clone(),
+            created_at: at.clone(),
+            updated_at: at.clone(),
+            size_bytes: Some(0),
+            my_access: None,
+        },
+        head: DriveRevision {
+            id: head,
+            document_id: id,
+            parent_revision_id: None,
+            content_sha256: String::new(),
+            author_user_id: owner.clone(),
+            actor_kind: "user".to_owned(),
+            origin_kind: "edit".to_owned(),
+            message: None,
+            created_at: at,
+        },
+        my_access: "owner".to_owned(),
+        folder_path: None,
     }
 }
 

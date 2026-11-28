@@ -13,7 +13,11 @@ pub struct RequestRecord {
     pub query: Option<String>,
     pub headers: HeaderMap,
     pub body: RecordedBody,
+    /// True when the request named something the script does not hold: a
+    /// model call no turn matches, or a session, approval, document or
+    /// schedule no fixture put there. `unscripted_reason` says which.
     pub unscripted: bool,
+    pub unscripted_reason: Option<String>,
     pub purpose: Option<String>,
 }
 
@@ -64,6 +68,8 @@ pub enum Route {
     PushToken,
     Agents,
     Upload,
+    Documents,
+    Release,
     Unrouted,
 }
 
@@ -106,7 +112,14 @@ impl Route {
             _ if under(path, ApiPaths::BRIDGE_PLUGINS) => Self::PluginBundle,
             _ if under(path, ApiPaths::CONSUMER_RESOURCES) => Self::Plan,
             ApiPaths::DOCUMENTS | ApiPaths::DOCUMENT_FOLDERS => Self::Drive,
-            ApiPaths::NOTIFICATIONS => Self::Notifications,
+            _ if under(path, ApiPaths::DOCUMENTS) => Self::Documents,
+            ApiPaths::BRIDGE_LATEST => Self::Release,
+            _ if under(path, ApiPaths::BRIDGE_DOWNLOAD) => Self::Release,
+            ApiPaths::NOTIFICATIONS
+            | ApiPaths::NOTIFICATIONS_SEEN
+            | ApiPaths::BRIDGE_NOTIFICATIONS
+            | ApiPaths::BRIDGE_NOTIFICATIONS_READ
+            | ApiPaths::BRIDGE_NOTIFICATIONS_SEEN => Self::Notifications,
             ApiPaths::NOTIFICATIONS_PUSH_TOKEN => Self::PushToken,
             ApiPaths::AGENTS_REGISTRY => Self::Agents,
             ApiPaths::UPLOADS => Self::Upload,

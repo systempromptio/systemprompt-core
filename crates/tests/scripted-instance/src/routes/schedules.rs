@@ -3,30 +3,32 @@
 
 use std::sync::Arc;
 
-use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use chrono::Utc;
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ExecutionMode, RemoteIsolation, SchedulePauseReason, ScheduleState,
-    ScheduleSummary, SetSchedulePausedRequest, StartRemoteSessionResponse,
+    CreateScheduleRequest, ExecutionMode, RemoteIsolation, SchedulePage, SchedulePauseReason,
+    ScheduleState, ScheduleSummary, SetSchedulePausedRequest, StartRemoteSessionResponse,
 };
 
-use super::{refuse, session, sessions};
-use crate::state::{InstanceState, lock};
+use super::{session, sessions, unscripted};
+use crate::state::{Admitted, InstanceState, lock};
 
-fn not_found() -> Response {
-    refuse(StatusCode::NOT_FOUND, "the instance holds no such schedule")
-}
+const SCHEDULE: &str = "schedule";
 
 pub(crate) async fn list(State(state): State<Arc<InstanceState>>, headers: HeaderMap) -> Response {
     if let Err(refused) = session(&state, &headers) {
         return refused;
     }
     let schedules: Vec<ScheduleSummary> = lock(&state.mobile).schedules.values().cloned().collect();
-    Json(schedules).into_response()
+    Json(SchedulePage {
+        schedules,
+        next_cursor: None,
+    })
+    .into_response()
 }
 
 pub(crate) async fn create(
@@ -56,6 +58,7 @@ pub(crate) async fn create(
 
 pub(crate) async fn one(
     State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Response {
@@ -64,13 +67,17 @@ pub(crate) async fn one(
     }
     let held = lock(&state.mobile)
         .schedules
-        .get(&ScheduledJobId::new(id))
+        .get(&ScheduledJobId::new(id.clone()))
         .cloned();
-    held.map_or_else(not_found, |summary| Json(summary).into_response())
+    held.map_or_else(
+        || unscripted(&state, &admitted, SCHEDULE, &id),
+        |summary| Json(summary).into_response(),
+    )
 }
 
 pub(crate) async fn pause(
     State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
     headers: HeaderMap,
     Path(id): Path<String>,
     Json(request): Json<SetSchedulePausedRequest>,
@@ -79,8 +86,9 @@ pub(crate) async fn pause(
         return refused;
     }
     let mut mobile = lock(&state.mobile);
-    let Some(summary) = mobile.schedules.get_mut(&ScheduledJobId::new(id)) else {
-        return not_found();
+    let Some(summary) = mobile.schedules.get_mut(&ScheduledJobId::new(id.clone())) else {
+        drop(mobile);
+        return unscripted(&state, &admitted, SCHEDULE, &id);
     };
     summary.state = if request.paused {
         ScheduleState::Paused {
@@ -96,6 +104,7 @@ pub(crate) async fn pause(
 
 pub(crate) async fn run(
     State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Response {
@@ -104,8 +113,9 @@ pub(crate) async fn run(
     }
     let fired = {
         let mut mobile = lock(&state.mobile);
-        let Some(summary) = mobile.schedules.get_mut(&ScheduledJobId::new(id)) else {
-            return not_found();
+        let Some(summary) = mobile.schedules.get_mut(&ScheduledJobId::new(id.clone())) else {
+            drop(mobile);
+            return unscripted(&state, &admitted, SCHEDULE, &id);
         };
         summary.last_fired_at = Some(Utc::now());
         (summary.agent.clone(), summary.name.clone())

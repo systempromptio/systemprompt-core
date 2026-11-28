@@ -7,23 +7,21 @@
 
 use std::sync::Arc;
 
-use axum::Json;
 use axum::extract::{Path, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use chrono::Utc;
 use systemprompt_models::sessions::{
     ApprovalDecision, ApprovalDecisionRequest, ApprovalDecisionResponse, ApprovalOutcome,
     DecisionRecording, PendingApprovals,
 };
 
-use super::{refuse, session};
-use crate::mobile::{ApprovalScript, RecordedDecision};
-use crate::state::{InstanceState, lock};
+use super::{session, unscripted};
+use crate::mobile::{ApprovalScript, ReceivedDecision};
+use crate::state::{Admitted, InstanceState, lock};
 
-fn not_found() -> Response {
-    refuse(StatusCode::NOT_FOUND, "the instance holds no such approval")
-}
+const APPROVAL: &str = "approval";
 
 pub(crate) async fn pending(
     State(state): State<Arc<InstanceState>>,
@@ -37,8 +35,8 @@ pub(crate) async fn pending(
         .approvals
         .values()
         .filter_map(|approval| match approval {
-            ApprovalScript::Pending(view) if view.expires_at > now => Some(view.clone()),
-            ApprovalScript::Pending(_) | ApprovalScript::DecidedElsewhere { .. } => None,
+            ApprovalScript::Pending { view } if view.expires_at > now => Some(view.clone()),
+            ApprovalScript::Pending { .. } | ApprovalScript::DecidedElsewhere { .. } => None,
         })
         .collect();
     Json(PendingApprovals { approvals }).into_response()
@@ -46,6 +44,7 @@ pub(crate) async fn pending(
 
 pub(crate) async fn one(
     State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
     headers: HeaderMap,
     Path(call_id): Path<String>,
 ) -> Response {
@@ -56,7 +55,10 @@ pub(crate) async fn one(
         .approvals
         .get(&call_id)
         .map(|approval| approval.view().clone());
-    view.map_or_else(not_found, |view| Json(view).into_response())
+    view.map_or_else(
+        || unscripted(&state, &admitted, APPROVAL, &call_id),
+        |view| Json(view).into_response(),
+    )
 }
 
 const fn outcome_of(decision: &ApprovalDecision) -> ApprovalOutcome {
@@ -69,6 +71,7 @@ const fn outcome_of(decision: &ApprovalDecision) -> ApprovalOutcome {
 
 pub(crate) async fn decide(
     State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
     headers: HeaderMap,
     Path(call_id): Path<String>,
     Json(request): Json<ApprovalDecisionRequest>,
@@ -79,7 +82,8 @@ pub(crate) async fn decide(
     let now = Utc::now();
     let mut mobile = lock(&state.mobile);
     let Some(approval) = mobile.approvals.get(&call_id).cloned() else {
-        return not_found();
+        drop(mobile);
+        return unscripted(&state, &admitted, APPROVAL, &call_id);
     };
     let view = approval.view().clone();
     let response = match approval {
@@ -95,14 +99,14 @@ pub(crate) async fn decide(
             decided_by,
             decided_at,
         },
-        ApprovalScript::Pending(_) if view.expires_at <= now => ApprovalDecisionResponse {
+        ApprovalScript::Pending { .. } if view.expires_at <= now => ApprovalDecisionResponse {
             call_id: view.call_id.clone(),
             recording: DecisionRecording::Expired,
             outcome: ApprovalOutcome::TimedOut,
             decided_by: None,
             decided_at: view.expires_at,
         },
-        ApprovalScript::Pending(_) => {
+        ApprovalScript::Pending { .. } => {
             let outcome = match &request.decision {
                 ApprovalDecision::Deny { feedback } => ApprovalOutcome::Denied {
                     feedback: feedback.clone(),
@@ -128,7 +132,7 @@ pub(crate) async fn decide(
             }
         },
     };
-    mobile.decisions.push(RecordedDecision {
+    mobile.decisions.push(ReceivedDecision {
         call_id: view.call_id,
         decision: request.decision,
     });

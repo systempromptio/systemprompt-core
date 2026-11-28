@@ -7,10 +7,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::Utc;
+use systemprompt_identifiers::NotificationId;
 use systemprompt_models::a2a::AgentCard;
-use systemprompt_models::bridge::clients::DiscoveryClients;
+use systemprompt_models::bridge::clients::{AttachmentLimits, DiscoveryClients};
 use systemprompt_models::bridge::heartbeat::HEARTBEAT_INTERVAL_SECS;
-use systemprompt_models::documents::client::INLINE_UPLOAD_LIMIT;
+use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
+use systemprompt_models::documents::client::{DriveComment, DriveUpload};
 use systemprompt_models::notifications::{CollapseKey, Notification, PushCategory, PushPayload};
 use systemprompt_models::sessions::{ExecutionMode, InstanceModePolicy, ScheduleSummary};
 use tokio::net::TcpListener;
@@ -21,9 +23,11 @@ use crate::error::ScriptedInstanceError;
 use crate::event::Event;
 use crate::manifest::ManifestFixture;
 use crate::mobile::{
-    ApprovalScript, LivePushToken, MobileStore, RecordedControl, RecordedDecision, SessionScript,
+    AndroidPackage, ApprovalScript, DocumentScript, LivePushToken, MobileStore, ReceivedDecision,
+    RecordedControl, SessionScript,
 };
 use crate::model::ModelFixture;
+use crate::phone::PhoneScript;
 use crate::record::RequestRecord;
 use crate::router;
 use crate::routes::drive::DriveStore;
@@ -48,10 +52,11 @@ pub struct ScriptedInstanceBuilder {
     keys: Option<PathBuf>,
     port: u16,
     bind: Option<IpAddr>,
+    public_origin: Option<String>,
     pairing_codes: Vec<String>,
     clients: DiscoveryClients,
     mode_policy: Option<InstanceModePolicy>,
-    upload_limit: Option<usize>,
+    android_package: Option<AndroidPackage>,
     mobile: MobileStore,
 }
 
@@ -126,6 +131,17 @@ impl ScriptedInstanceBuilder {
         self
     }
 
+    /// The origin the instance names itself by, in place of the address it
+    /// listens on: `base_url()` and every URL it hands out (the issuer, the
+    /// hook token endpoint, the inference gateway) start with it. An Android
+    /// emulator reaching a host listener on `0.0.0.0` as
+    /// `http://10.0.2.2:<port>` is given URLs it can follow.
+    pub fn public_origin(mut self, origin: impl Into<String>) -> Self {
+        let origin: String = origin.into();
+        self.public_origin = Some(origin.trim_end_matches('/').to_owned());
+        self
+    }
+
     /// A pairing code the code exchange redeems once, as if a signed-in
     /// client had shown it.
     pub fn pairing_code(mut self, code: impl Into<String>) -> Self {
@@ -134,9 +150,17 @@ impl ScriptedInstanceBuilder {
     }
 
     /// The discovery document's `clients` section: each phone app's
-    /// identifier, minimum version and where to get it.
+    /// identifier, minimum version and where to get it, and the attachment
+    /// limits.
     pub fn clients(mut self, clients: DiscoveryClients) -> Self {
         self.clients = clients;
+        self
+    }
+
+    /// The attachment limits the discovery document reports and opening an
+    /// upload enforces. Without them the instance accepts no attachment.
+    pub fn attachment_limits(mut self, limits: AttachmentLimits) -> Self {
+        self.clients.attachments = Some(limits);
         self
     }
 
@@ -148,11 +172,71 @@ impl ScriptedInstanceBuilder {
         self
     }
 
-    /// The largest attachment upload, in bytes; core's inline upload limit
-    /// when not given.
-    pub fn upload_limit(mut self, bytes: usize) -> Self {
-        self.upload_limit = Some(bytes);
+    /// The phone member policy, held on the manifest fixture.
+    pub fn member_policy(mut self, policy: PhoneMemberPolicy) -> Self {
+        self.manifest = self.manifest.with_member_policy(policy);
         self
+    }
+
+    /// The Android app the download route serves, with the version the
+    /// release feed names it by.
+    pub fn android_package(
+        mut self,
+        version: impl Into<String>,
+        bytes: impl Into<Vec<u8>>,
+    ) -> Self {
+        self.android_package = Some(AndroidPackage {
+            version: version.into(),
+            bytes: bytes.into(),
+        });
+        self
+    }
+
+    /// A document the document routes serve, with its comments.
+    pub fn phone_document(mut self, document: DocumentScript) -> Self {
+        self.mobile.hold_document(document);
+        self
+    }
+
+    /// Every fixture of `script`, added to what the builder holds. Its
+    /// `clients` section, member policy and mode policy replace the
+    /// builder's; its Android package is read from the file it names.
+    pub fn phone_script(mut self, script: PhoneScript) -> Result<Self, ScriptedInstanceError> {
+        let PhoneScript {
+            sessions,
+            approvals,
+            schedules,
+            agents,
+            notifications,
+            documents,
+            pairing_codes,
+            clients,
+            member_policy,
+            mode_policy,
+            android_package,
+        } = script;
+        if let Some(package) = android_package {
+            let bytes =
+                std::fs::read(&package.path).map_err(|source| ScriptedInstanceError::Read {
+                    path: package.path.clone(),
+                    source,
+                })?;
+            self = self.android_package(package.version, bytes);
+        }
+        if let Some(policy) = member_policy {
+            self = self.member_policy(policy);
+        }
+        if let Some(policy) = mode_policy {
+            self = self.mode_policy(policy);
+        }
+        self = self.clients(clients);
+        self = sessions.into_iter().fold(self, Self::session);
+        self = approvals.into_iter().fold(self, Self::approval);
+        self = schedules.into_iter().fold(self, Self::schedule);
+        self = agents.into_iter().fold(self, Self::agent);
+        self = notifications.into_iter().fold(self, Self::notification);
+        self = documents.into_iter().fold(self, Self::phone_document);
+        Ok(pairing_codes.into_iter().fold(self, Self::pairing_code))
     }
 
     /// A session the instance holds and the log its stream serves.
@@ -196,7 +280,13 @@ impl ScriptedInstanceBuilder {
             .local_addr()
             .map_err(|source| ScriptedInstanceError::Bind { port, source })?;
 
-        let base_url = format!("http://{addr}");
+        let base_url = self
+            .public_origin
+            .unwrap_or_else(|| format!("http://{addr}"));
+        let mode_policy = match self.mode_policy {
+            Some(policy) => policy,
+            None => InstanceModePolicy::try_new(ExecutionMode::ALL)?,
+        };
         let state = Arc::new(InstanceState {
             base_url: base_url.clone(),
             keys,
@@ -217,11 +307,9 @@ impl ScriptedInstanceBuilder {
             consumer: Mutex::default(),
             drive: Mutex::new(DriveStore::holding(self.documents)),
             mobile: Mutex::new(self.mobile),
-            mode_policy: self.mode_policy.unwrap_or_else(|| InstanceModePolicy {
-                allowed: ExecutionMode::ALL.into_iter().collect(),
-            }),
+            mode_policy,
             clients: self.clients,
-            upload_limit: self.upload_limit.unwrap_or(INLINE_UPLOAD_LIMIT),
+            android_package: self.android_package,
             open_streams: AtomicUsize::new(0),
             refusing: AtomicBool::new(false),
             key_rotated: AtomicBool::new(false),
@@ -264,8 +352,15 @@ impl ScriptedInstance {
         ScriptedInstanceBuilder::default()
     }
 
+    /// The origin the instance names itself by: the public origin when one
+    /// was given, otherwise the address it listens on.
     pub fn base_url(&self) -> &str {
         &self.base_url
+    }
+
+    /// The address the instance listens on, whatever origin it names.
+    pub fn local_url(&self) -> String {
+        format!("http://{}", self.addr)
     }
 
     pub fn addr(&self) -> SocketAddr {
@@ -350,7 +445,10 @@ impl ScriptedInstance {
 
     /// The live push token of the device enrolled under `fingerprint`.
     pub fn push_token(&self, fingerprint: &str) -> Option<LivePushToken> {
-        lock(&self.state.mobile).push_tokens.get(fingerprint).cloned()
+        lock(&self.state.mobile)
+            .push_tokens
+            .get(fingerprint)
+            .cloned()
     }
 
     pub fn live_push_tokens(&self) -> usize {
@@ -358,7 +456,7 @@ impl ScriptedInstance {
     }
 
     /// Every approval decision a client sent, feedback included.
-    pub fn decisions(&self) -> Vec<RecordedDecision> {
+    pub fn decisions(&self) -> Vec<ReceivedDecision> {
         lock(&self.state.mobile).decisions.clone()
     }
 
@@ -368,16 +466,35 @@ impl ScriptedInstance {
     }
 
     pub fn schedules(&self) -> Vec<ScheduleSummary> {
-        lock(&self.state.mobile).schedules.values().cloned().collect()
+        lock(&self.state.mobile)
+            .schedules
+            .values()
+            .cloned()
+            .collect()
     }
 
-    /// The bytes of every upload held, in upload-id order.
-    pub fn uploads(&self) -> Vec<Vec<u8>> {
+    /// Every upload a client opened, in upload-id order.
+    pub fn uploads(&self) -> Vec<DriveUpload> {
+        lock(&self.state.mobile).uploads.values().cloned().collect()
+    }
+
+    /// The comments on a scripted document, those clients added included.
+    pub fn document_comments(&self, document_id: &str) -> Vec<DriveComment> {
         lock(&self.state.mobile)
-            .uploads
-            .values()
-            .map(|(_upload, bytes)| bytes.clone())
-            .collect()
+            .documents
+            .get(document_id)
+            .map(|document| document.comments.clone())
+            .unwrap_or_default()
+    }
+
+    /// The notifications a client has marked seen, in the order it did.
+    pub fn seen_notifications(&self) -> Vec<NotificationId> {
+        lock(&self.state.mobile).seen.clone()
+    }
+
+    /// The feed as the instance holds it now, read stamps included.
+    pub fn notifications(&self) -> Vec<Notification> {
+        lock(&self.state.mobile).notifications.clone()
     }
 
     /// The scripted sessions whose log no stream has served to the end.

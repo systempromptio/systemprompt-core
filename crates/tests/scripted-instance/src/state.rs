@@ -9,6 +9,8 @@ use chrono::{DateTime, Utc};
 use serde_json::Value;
 use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::sessions::InstanceModePolicy;
+
+use crate::mobile::AndroidPackage;
 use tokio::sync::watch;
 
 use crate::guard;
@@ -46,7 +48,7 @@ pub(crate) struct InstanceState {
     pub(crate) mobile: Mutex<MobileStore>,
     pub(crate) mode_policy: InstanceModePolicy,
     pub(crate) clients: DiscoveryClients,
-    pub(crate) upload_limit: usize,
+    pub(crate) android_package: Option<AndroidPackage>,
     pub(crate) open_streams: AtomicUsize,
     pub(crate) refusing: AtomicBool,
     pub(crate) key_rotated: AtomicBool,
@@ -100,6 +102,10 @@ impl InstanceState {
             body: arrival.body.clone(),
             decision,
         };
+        let unscripted_reason = match &admitted.decision {
+            Some(Decision::Refused(reason)) => Some(reason.clone()),
+            Some(Decision::Turn(_)) | None => None,
+        };
         requests.push(RequestRecord {
             sequence,
             route,
@@ -108,7 +114,8 @@ impl InstanceState {
             query: arrival.query,
             headers: arrival.headers,
             body: arrival.body,
-            unscripted: matches!(admitted.decision, Some(Decision::Refused(_))),
+            unscripted: unscripted_reason.is_some(),
+            unscripted_reason,
             purpose,
         });
         drop(requests);
@@ -161,6 +168,21 @@ impl InstanceState {
                 Decision::Refused(format!("turn {index}: {mismatch}"))
             },
         }
+    }
+
+    /// Marks the request at `sequence` as unscripted, after its handler
+    /// found that it named something no fixture holds.
+    pub(crate) fn flag_unscripted(&self, sequence: u64, reason: String) {
+        let mut requests = lock(&self.requests);
+        if let Some(record) = requests
+            .iter_mut()
+            .find(|record| record.sequence == sequence)
+        {
+            record.unscripted = true;
+            record.unscripted_reason = Some(reason);
+        }
+        drop(requests);
+        self.arrivals.send_modify(|count| *count += 1);
     }
 
     pub(crate) fn issue_code(&self) -> String {

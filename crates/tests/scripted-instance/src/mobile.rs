@@ -1,44 +1,61 @@
 //! The fixtures and in-memory stores behind the routes a phone calls:
-//! sessions and their scripted event logs, approvals, schedules, the
-//! notifications feed, push tokens, agents and attachment uploads, and the
-//! recording push stub that stands in for both push providers.
+//! sessions and their scripted event logs, approvals, schedules, documents
+//! and their comments, the notifications feed, push tokens, agents,
+//! attachment uploads, the Android package, and the recording push stub
+//! that stands in for both push providers.
 //!
 //! Every value held is a contract type from `systemprompt_models`; the
 //! fixtures only say which of them the instance starts with and how a
-//! session's stream behaves.
+//! session's stream behaves. Each fixture deserialises, so a whole phone
+//! script loads from one file ([`crate::PhoneScript`]).
 
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{
-    CallId, ContextId, DeviceId, DocumentUploadId, ScheduledJobId, UserId,
+    CallId, ContextId, DeviceId, DocumentUploadId, NotificationId, ScheduledJobId, UserId,
 };
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::agui::AgUiEvent;
-use systemprompt_models::documents::client::DriveUpload;
+use systemprompt_models::documents::client::{DriveComment, DriveDetail, DriveUpload};
 use systemprompt_models::notifications::{Notification, PushPayload, PushProvider, PushToken};
 use systemprompt_models::sessions::{
-    ApprovalDecision, ApprovalOutcome, ApprovalView, ControlCommand, ScheduleSummary,
-    SessionCursor, SessionEvent, SessionSummary, TurnIndex,
+    ApprovalDecision, ApprovalOutcome, ApprovalView, ClientControl, ScheduleSummary, SessionCursor,
+    SessionEvent, SessionSummary, TurnIndex,
 };
+
+/// One event of a scripted session log and the turn it belongs to.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScriptedEvent {
+    #[serde(default)]
+    pub turn: TurnIndex,
+    pub event: AgUiEvent,
+}
 
 /// A session the instance holds, and the log its stream serves.
 ///
-/// The log's events are numbered from one in the order given. With
-/// `drop_after` the first connection closes after that many events, mid
-/// reply, and every later connection resumes from its `Last-Event-ID`. With
-/// `hold_open` a connection that has served the whole log stays open, as a
-/// foreground stream does; otherwise it ends after the last event.
-#[derive(Debug, Clone)]
+/// The log's events are numbered from zero in the order given, as the
+/// contract numbers a session log. With `drop_after` the first connection
+/// closes after that many events, mid reply, and every later connection
+/// resumes after its `Last-Event-ID`. With `hold_open` a connection that has
+/// served the whole log stays open, as a foreground stream does; otherwise it
+/// ends after the last event.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SessionScript {
     pub summary: SessionSummary,
-    pub events: Vec<(TurnIndex, AgUiEvent)>,
+    #[serde(default)]
+    pub events: Vec<ScriptedEvent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drop_after: Option<usize>,
+    #[serde(default)]
     pub hold_open: bool,
 }
 
 impl SessionScript {
-    pub fn new(summary: SessionSummary) -> Self {
+    pub const fn new(summary: SessionSummary) -> Self {
         Self {
             summary,
             events: Vec::new(),
@@ -48,27 +65,27 @@ impl SessionScript {
     }
 
     pub fn event(mut self, turn: TurnIndex, event: AgUiEvent) -> Self {
-        self.events.push((turn, event));
+        self.events.push(ScriptedEvent { turn, event });
         self
     }
 
-    pub fn drop_after(mut self, events: usize) -> Self {
+    pub const fn drop_after(mut self, events: usize) -> Self {
         self.drop_after = Some(events);
         self
     }
 
-    pub fn hold_open(mut self) -> Self {
+    pub const fn hold_open(mut self) -> Self {
         self.hold_open = true;
         self
     }
 
     pub(crate) fn log(&self) -> Vec<SessionEvent> {
-        (1_u64..)
+        (0_u64..)
             .zip(&self.events)
-            .map(|(seq, (turn, event))| SessionEvent {
+            .map(|(seq, scripted)| SessionEvent {
                 seq: SessionCursor(seq),
-                turn: *turn,
-                event: event.clone(),
+                turn: scripted.turn,
+                event: scripted.event.clone(),
             })
             .collect()
     }
@@ -76,28 +93,68 @@ impl SessionScript {
 
 /// Where a scripted approval starts: waiting for its owner, or already
 /// decided on another client with the outcome a later decision receives.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ApprovalScript {
-    Pending(ApprovalView),
+    Pending {
+        view: ApprovalView,
+    },
     DecidedElsewhere {
         view: ApprovalView,
         outcome: ApprovalOutcome,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         decided_by: Option<UserId>,
         decided_at: DateTime<Utc>,
     },
 }
 
 impl ApprovalScript {
-    pub(crate) fn view(&self) -> &ApprovalView {
+    pub const fn pending(view: ApprovalView) -> Self {
+        Self::Pending { view }
+    }
+
+    pub(crate) const fn view(&self) -> &ApprovalView {
         match self {
-            Self::Pending(view) | Self::DecidedElsewhere { view, .. } => view,
+            Self::Pending { view } | Self::DecidedElsewhere { view, .. } => view,
         }
     }
 }
 
+/// A document the instance holds for the document routes: what a read of
+/// it answers, and the comments already on it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentScript {
+    pub detail: DriveDetail,
+    #[serde(default)]
+    pub comments: Vec<DriveComment>,
+}
+
+impl DocumentScript {
+    pub const fn new(detail: DriveDetail) -> Self {
+        Self {
+            detail,
+            comments: Vec::new(),
+        }
+    }
+
+    pub fn comment(mut self, comment: DriveComment) -> Self {
+        self.comments.push(comment);
+        self
+    }
+}
+
+/// The Android app the instance serves on its download route, and the
+/// version the release feed names it by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AndroidPackage {
+    pub version: String,
+    pub bytes: Vec<u8>,
+}
+
 /// A decision a client sent, as the instance received it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecordedDecision {
+pub struct ReceivedDecision {
     pub call_id: CallId,
     pub decision: ApprovalDecision,
 }
@@ -106,7 +163,7 @@ pub struct RecordedDecision {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordedControl {
     pub context_id: ContextId,
-    pub command: ControlCommand,
+    pub command: ClientControl,
 }
 
 /// The live push token of one device, keyed by its enrolment fingerprint.
@@ -122,14 +179,16 @@ pub struct LivePushToken {
 pub(crate) struct MobileStore {
     pub(crate) sessions: BTreeMap<String, HeldSession>,
     pub(crate) approvals: BTreeMap<String, ApprovalScript>,
-    pub(crate) decisions: Vec<RecordedDecision>,
+    pub(crate) decisions: Vec<ReceivedDecision>,
     pub(crate) controls: Vec<RecordedControl>,
     pub(crate) schedules: BTreeMap<ScheduledJobId, ScheduleSummary>,
+    pub(crate) documents: BTreeMap<String, DocumentScript>,
     pub(crate) notifications: Vec<Notification>,
+    pub(crate) seen: Vec<NotificationId>,
     pub(crate) push_tokens: BTreeMap<String, LivePushToken>,
     pub(crate) pushes: Vec<PushPayload>,
     pub(crate) agents: Vec<AgentCard>,
-    pub(crate) uploads: BTreeMap<DocumentUploadId, (DriveUpload, Vec<u8>)>,
+    pub(crate) uploads: BTreeMap<DocumentUploadId, DriveUpload>,
 }
 
 #[derive(Debug, Clone)]
@@ -155,5 +214,10 @@ impl MobileStore {
     pub(crate) fn hold_approval(&mut self, approval: ApprovalScript) {
         self.approvals
             .insert(approval.view().call_id.as_str().to_owned(), approval);
+    }
+
+    pub(crate) fn hold_document(&mut self, document: DocumentScript) {
+        self.documents
+            .insert(document.detail.document.id.as_str().to_owned(), document);
     }
 }

@@ -8,6 +8,10 @@
 //! gateway writes it. The fixture's host extensions are listed for the
 //! harness host in `host_extensions`, as core's gateway lists an instance's.
 //!
+//! The fixture also holds the phone member policy. The signed manifest has
+//! no field for it yet, so it is held on the fixture, readable by a test,
+//! and not signed into the payload; a phone reading the manifest sees none.
+//!
 //! A stale version is dated a day back. It is served after the first manifest
 //! of this process, and from the first one when the instance started on a key
 //! file an earlier start wrote, so a restart with that fault offers an app
@@ -20,7 +24,8 @@ use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_json::json;
 use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::{
-    HostExtensionId, ManifestSignature, PluginEntry, SignedManifest, SignedManifestEnvelope,
+    HostExtensionId, ManifestSignature, PhoneMemberPolicy, PluginEntry, SignedManifest,
+    SignedManifestEnvelope,
 };
 
 use crate::plugin::{FixtureError, PluginFixture};
@@ -36,6 +41,7 @@ pub struct ManifestFixture {
     fault: Option<ManifestFault>,
     plugins: Vec<PluginFixture>,
     extensions: Vec<HostExtensionId>,
+    member_policy: Option<PhoneMemberPolicy>,
 }
 
 impl ManifestFixture {
@@ -62,6 +68,16 @@ impl ManifestFixture {
             self.extensions.push(id);
         }
         self
+    }
+
+    /// The phone member policy the instance would sign for its apps.
+    pub fn with_member_policy(mut self, policy: PhoneMemberPolicy) -> Self {
+        self.member_policy = Some(policy);
+        self
+    }
+
+    pub const fn member_policy(&self) -> Option<&PhoneMemberPolicy> {
+        self.member_policy.as_ref()
     }
 
     pub fn extensions(&self) -> &[HostExtensionId] {
@@ -186,9 +202,9 @@ pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureErro
     }
     let payload = serde_jcs::to_string(&manifest)?;
 
-    let key = state
-        .keys
-        .manifest_key(fault == Some(ManifestFault::ChangedKey) || state.key_rotated.load(Ordering::SeqCst));
+    let key = state.keys.manifest_key(
+        fault == Some(ManifestFault::ChangedKey) || state.key_rotated.load(Ordering::SeqCst),
+    );
     let signature = if fault == Some(ManifestFault::BadSignature) {
         token::sign(key, &format!("{payload} "))
     } else {

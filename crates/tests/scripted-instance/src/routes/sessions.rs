@@ -2,42 +2,44 @@
 //! paging, one session, its event stream as SSE with cursor resume, starting
 //! a `Remote` session, mode availability and control.
 //!
-//! Control carries only steering and cancellation; a decision on a held
-//! call goes through the approval decision route alone.
+//! Control carries only steering and cancellation, which the contract type
+//! itself enforces; a decision on a held call goes through the approval
+//! decision route alone. The stream and the session read serve the client
+//! projection of the log, with every tool-call argument redacted by
+//! [`ScriptedRedaction`]; the raw log never leaves the instance.
 
 use std::convert::Infallible;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::{Event as SseEvent, Sse};
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use chrono::Utc;
 use futures_util::StreamExt;
 use futures_util::stream;
 use serde::Deserialize;
 use serde_json::Value;
 use systemprompt_identifiers::ContextId;
+use systemprompt_models::agui::{AgUiEvent, MessagesSnapshotPayload};
 use systemprompt_models::sessions::{
-    ClientSurface, ControlCommand, ControlSendRequest, ExecutionMode, ModeAvailability,
-    ModeAvailabilityReport, ModeOffer, ModeUnavailable, RemoteIsolation, SessionCursor,
-    SessionEvent, SessionListQuery, SessionPage, SessionProvenance, SessionState, SessionSummary,
-    StartRemoteSessionRequest, StartRemoteSessionResponse,
+    ClientControl, ClientSessionEvent, ClientSurface, ControlSendRequest, ExecutionMode,
+    ModeAvailability, ModeAvailabilityReport, ModeOffer, ModeUnavailable, RemoteIsolation,
+    SessionCursor, SessionDetail, SessionEvent, SessionListQuery, SessionPage, SessionProvenance,
+    SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse, TurnIndex,
 };
 
-use super::{refuse, session};
+use super::{refuse, session, unscripted};
 use crate::mobile::{RecordedControl, SessionScript};
-use crate::state::{InstanceState, lock};
+use crate::redact::ScriptedRedaction;
+use crate::state::{Admitted, InstanceState, lock};
 
 const LAST_EVENT_ID: &str = "last-event-id";
 const DEFAULT_PAGE: u32 = 50;
 const SURFACE: &str = "surface";
-
-fn not_found() -> Response {
-    refuse(StatusCode::NOT_FOUND, "the instance holds no such session")
-}
+const SESSION: &str = "session";
 
 fn parsed<T: for<'de> Deserialize<'de>>(value: &str) -> Option<T> {
     serde_json::from_value(Value::String(value.to_owned())).ok()
@@ -105,8 +107,39 @@ pub(crate) async fn list(
     .into_response()
 }
 
+/// What a client opens a session from: its summary, the last messages and
+/// state snapshots of the log through the client projection, and the
+/// cursor of the last event. A log with no messages snapshot is opened
+/// from an empty one dated at the summary's last update.
+fn detail(script: &SessionScript) -> SessionDetail {
+    let log = script.log();
+    let cursor = log.last().map(|event| event.seq);
+    let latest = |wanted: fn(&AgUiEvent) -> bool| {
+        log.iter().rev().find(|event| wanted(&event.event)).cloned()
+    };
+    let messages = latest(|event| matches!(event, AgUiEvent::MessagesSnapshot { .. }))
+        .unwrap_or_else(|| SessionEvent {
+            seq: cursor.unwrap_or_default(),
+            turn: TurnIndex::default(),
+            event: AgUiEvent::MessagesSnapshot {
+                timestamp: script.summary.updated_at,
+                payload: MessagesSnapshotPayload {
+                    messages: Vec::new(),
+                },
+            },
+        });
+    let state = latest(|event| matches!(event, AgUiEvent::StateSnapshot { .. }));
+    SessionDetail {
+        summary: script.summary.clone(),
+        messages: ClientSessionEvent::project(messages, &ScriptedRedaction).event,
+        state: state.map(|event| ClientSessionEvent::project(event, &ScriptedRedaction).event),
+        cursor,
+    }
+}
+
 pub(crate) async fn read(
     State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
     headers: HeaderMap,
     Path(context_id): Path<String>,
 ) -> Response {
@@ -116,15 +149,19 @@ pub(crate) async fn read(
     let held = lock(&state.mobile)
         .sessions
         .get(&context_id)
-        .map(|held| held.script.summary.clone());
-    held.map_or_else(not_found, |summary| Json(summary).into_response())
+        .map(|held| detail(&held.script));
+    held.map_or_else(
+        || unscripted(&state, &admitted, SESSION, &context_id),
+        |detail| Json(detail).into_response(),
+    )
 }
 
-/// The one place a log entry becomes a stream item, so the item type can
-/// change without touching the stream.
-fn stream_item(event: &SessionEvent) -> SseEvent {
+/// The one place a log entry becomes a stream item: the client projection
+/// of the raw entry, never the entry itself.
+fn stream_item(event: SessionEvent) -> SseEvent {
     let item = SseEvent::default().id(event.seq.0.to_string());
-    match item.clone().json_data(event) {
+    let projected = ClientSessionEvent::project(event, &ScriptedRedaction);
+    match item.clone().json_data(&projected) {
         Ok(item) => item,
         Err(error) => {
             tracing::error!(%error, "a scripted session event does not serialise");
@@ -152,6 +189,7 @@ impl Drop for OpenStream {
 
 pub(crate) async fn stream(
     State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
     headers: HeaderMap,
     Path(context_id): Path<String>,
 ) -> Response {
@@ -159,9 +197,9 @@ pub(crate) async fn stream(
         return refused;
     }
     let after = match headers.get(LAST_EVENT_ID).map(|value| value.to_str()) {
-        None => SessionCursor::default(),
+        None => None,
         Some(Ok(text)) => match text.trim().parse::<u64>() {
-            Ok(seq) => SessionCursor(seq),
+            Ok(seq) => Some(SessionCursor(seq)),
             Err(_bad) => return refuse(StatusCode::BAD_REQUEST, "Last-Event-ID is not a cursor"),
         },
         Some(Err(_unreadable)) => {
@@ -171,14 +209,15 @@ pub(crate) async fn stream(
     let (items, hold_open) = {
         let mut mobile = lock(&state.mobile);
         let Some(held) = mobile.sessions.get_mut(&context_id) else {
-            return not_found();
+            drop(mobile);
+            return unscripted(&state, &admitted, SESSION, &context_id);
         };
         held.connections += 1;
         let remaining: Vec<SessionEvent> = held
             .script
             .log()
             .into_iter()
-            .filter(|event| event.seq > after)
+            .filter(|event| after.is_none_or(|after| event.seq > after))
             .collect();
         let cut = held
             .script
@@ -186,8 +225,8 @@ pub(crate) async fn stream(
             .filter(|_first| held.connections == 1)
             .filter(|events| *events < remaining.len());
         let served: Vec<SseEvent> = remaining
-            .iter()
-            .take(cut.unwrap_or(remaining.len()))
+            .into_iter()
+            .take(cut.unwrap_or(usize::MAX))
             .map(stream_item)
             .collect();
         if cut.is_none() {
@@ -217,7 +256,10 @@ pub(crate) async fn start_remote(
         return refused;
     }
     if !state.mode_policy.allows(ExecutionMode::Remote) {
-        return refuse(StatusCode::FORBIDDEN, "the instance does not allow Remote sessions");
+        return refuse(
+            StatusCode::FORBIDDEN,
+            "the instance does not allow Remote sessions",
+        );
     }
     let context_id = start(&state, request.agent, request.prompt);
     Json(StartRemoteSessionResponse {
@@ -276,7 +318,11 @@ pub(crate) async fn modes(
     Json(ModeAvailabilityReport { surface, modes }).into_response()
 }
 
-fn availability(state: &InstanceState, surface: ClientSurface, mode: ExecutionMode) -> ModeAvailability {
+fn availability(
+    state: &InstanceState,
+    surface: ClientSurface,
+    mode: ExecutionMode,
+) -> ModeAvailability {
     let unavailable = |reason| ModeAvailability::Unavailable { reason };
     if mode.is_local() && matches!(surface, ClientSurface::Phone | ClientSurface::Web) {
         unavailable(ModeUnavailable::NotOnThisSurface)
@@ -289,6 +335,7 @@ fn availability(state: &InstanceState, surface: ClientSurface, mode: ExecutionMo
 
 pub(crate) async fn control(
     State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
     headers: HeaderMap,
     Path(context_id): Path<String>,
     Json(request): Json<ControlSendRequest>,
@@ -296,20 +343,12 @@ pub(crate) async fn control(
     if let Err(refused) = session(&state, &headers) {
         return refused;
     }
-    if matches!(
-        request.command,
-        ControlCommand::Approve { .. } | ControlCommand::Deny { .. }
-    ) {
-        return refuse(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "a decision goes through the approval decision route, not control",
-        );
-    }
     let mut mobile = lock(&state.mobile);
     let Some(held) = mobile.sessions.get_mut(&context_id) else {
-        return not_found();
+        drop(mobile);
+        return unscripted(&state, &admitted, SESSION, &context_id);
     };
-    if matches!(request.command, ControlCommand::Cancel) {
+    if matches!(request.command, ClientControl::Cancel) {
         held.script.summary.state = SessionState::Cancelled;
         held.script.summary.updated_at = Utc::now();
     }
