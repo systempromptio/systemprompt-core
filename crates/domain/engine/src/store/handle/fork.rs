@@ -114,9 +114,10 @@ fn copy_messages(
 }
 
 fn is_settled(message: &Message) -> bool {
-    message
-        .as_assistant()
-        .is_none_or(|reply| reply.completed_at.is_some() || reply.error.is_some())
+    match message.as_assistant() {
+        None => true,
+        Some(reply) => reply.completed_at.is_some() || reply.error.is_some(),
+    }
 }
 
 // JSON: session metadata is engine bookkeeping; any string in it that names a
