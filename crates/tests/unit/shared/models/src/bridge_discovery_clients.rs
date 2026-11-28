@@ -36,6 +36,7 @@ fn both() -> DiscoveryClients {
             app_id(),
             Some(Version::new(1, 3, 0)),
         )),
+        attachments: None,
     }
 }
 
@@ -173,5 +174,41 @@ fn a_prerelease_is_below_the_release_it_precedes() {
     assert_eq!(
         floors.status(DevicePlatform::Ios, "1.2.0-beta.1"),
         WindowStatus::Below
+    );
+}
+
+#[test]
+fn attachment_limits_admit_by_size_and_type() {
+    let limits = systemprompt_models::bridge::clients::AttachmentLimits {
+        max_bytes: 10,
+        allowed_types: vec!["image/*".to_owned(), "application/pdf".to_owned()],
+    };
+    assert!(limits.admits("image/png", 10));
+    assert!(limits.admits("application/pdf", 1));
+    assert!(!limits.admits("image/png", 11));
+    assert!(!limits.admits("text/plain", 1));
+    assert!(!limits.admits("imagex/png", 1));
+}
+
+#[test]
+fn a_phone_member_policy_hides_disabled_features() {
+    use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
+    let policy: PhoneMemberPolicy = serde_json::from_value(serde_json::json!({
+        "features": {"runs": "disabled", "documents": "required"}
+    }))
+    .expect("decodes");
+    assert!(!policy.admits(PhoneFeature::Approvals, true));
+    assert!(policy.admits(PhoneFeature::Chat, true));
+    assert!(!policy.admits(PhoneFeature::Chat, false));
+    assert_eq!(
+        policy.required().collect::<Vec<_>>(),
+        vec![PhoneFeature::Documents]
+    );
+    assert!(
+        PhoneMemberPolicy::try_new([
+            (PhoneFeature::Approvals, FeatureRule::Required),
+            (PhoneFeature::Runs, FeatureRule::Disabled),
+        ])
+        .is_err()
     );
 }

@@ -19,10 +19,10 @@ mod policy;
 pub use contract::{DirEntry, ExecutionEnvironment, FileKind, FileMetadata, ProcessSpec};
 pub use error::{EnvironmentError, SandboxDenial};
 pub use policy::{
-    AbsolutePath, EnvironmentPolicy, NetworkPolicy, NotAbsolute, ProcessLimits, ReadScope,
+    EnvironmentPolicy, Exceeds, InstanceSandboxCeiling, NetworkPolicy, ProcessLimits, ReadScope,
     SandboxPolicy, SandboxPreset,
 };
 pub use systemprompt_models::sessions::{
-    ExecutionMode, ModeAvailability, ModeUnavailable, NetworkDestination, PathAccess,
-    PolicyWidening,
+    AbsolutePath, ExecutionMode, ModeAvailability, ModeUnavailable, NetworkDestination,
+    NotAbsolute, PathAccess, PolicyWidening,
 };

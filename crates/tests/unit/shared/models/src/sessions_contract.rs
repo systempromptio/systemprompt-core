@@ -2,12 +2,13 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use systemprompt_models::sessions::{
-    ApprovalDecisionRequest, ApprovalDecisionResponse, ApprovalOutcome, ControlAck,
-    ControlEnvelope, ControlSendRequest, CreateScheduleRequest, DecisionRecording, ExecutionMode,
-    InstanceModePolicy, ModeAvailability, ModeAvailabilityReport, ModeUnavailable, PublishAck,
-    PublishBatch, RemoteIsolation, SessionCustomEvent, SessionEventName, SessionListQuery,
-    SessionProvenance, SessionSummary, StartRemoteSessionRequest, WidenPolicyRequest,
-    WorkspaceSource,
+    AbsolutePath, ApprovalDecisionRequest, ApprovalDecisionResponse, ApprovalOutcome, ApprovalView,
+    ArgumentRedaction, ClientSessionEvent, ControlAck, ControlEnvelope, ControlSendRequest,
+    CreateScheduleRequest, DecisionRecording, DeviceControl, EmptyModePolicy, ExecutionMode,
+    InstanceModePolicy, ModeAvailability, ModeAvailabilityReport, ModeUnavailable, PolicyWidening,
+    PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, SessionCursor, SessionCustomEvent,
+    SessionEvent, SessionEventName, SessionListQuery, SessionProvenance, SessionSummary,
+    StartRemoteSessionRequest, TurnIndex, WidenPolicyRequest, WorkspaceSource,
 };
 
 const CONTEXT: &str = "6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f";
@@ -50,8 +51,19 @@ fn the_instance_policy_allows_only_what_it_lists() {
     assert!(policy.allows(ExecutionMode::Remote));
     assert!(!policy.allows(ExecutionMode::Unrestricted));
     assert!(
-        serde_json::from_value::<InstanceModePolicy>(json!({"allowed": [], "extra": 1})).is_err()
+        serde_json::from_value::<InstanceModePolicy>(json!({"allowed": ["remote"], "extra": 1}))
+            .is_err()
     );
+}
+
+#[test]
+fn an_empty_instance_policy_is_refused() {
+    assert!(serde_json::from_value::<InstanceModePolicy>(json!({"allowed": []})).is_err());
+    assert_eq!(InstanceModePolicy::try_new([]), Err(EmptyModePolicy));
+    let policy = InstanceModePolicy::try_new([ExecutionMode::Remote, ExecutionMode::Remote])
+        .expect("one mode");
+    assert_eq!(policy.allowed().len(), 1);
+    assert_round_trip::<InstanceModePolicy>(json!({"allowed": ["sandboxed", "remote"]}));
 }
 
 #[test]
@@ -79,8 +91,11 @@ fn a_session_row_carries_its_mode_and_provenance() {
 
 #[test]
 fn publish_batches_and_acks_round_trip() {
+    assert!(
+        serde_json::from_value::<PublishBatch>(json!({"context_id": CONTEXT, "events": []}))
+            .is_err()
+    );
     assert_round_trip::<PublishBatch>(json!({
-        "context_id": CONTEXT,
         "events": [{
             "seq": 0,
             "turn": 0,
@@ -94,13 +109,29 @@ fn publish_batches_and_acks_round_trip() {
 #[test]
 fn control_commands_round_trip() {
     for command in [
-        json!({"kind": "approve", "call_id": "call-1"}),
-        json!({"kind": "deny", "call_id": "call-1", "feedback": "use the staging bucket"}),
         json!({"kind": "steer", "text": "stop and summarise"}),
         json!({"kind": "cancel"}),
     ] {
         assert_round_trip::<ControlSendRequest>(json!({"command": command}));
     }
+    for decision in [
+        json!({"kind": "approve", "call_id": "call-1"}),
+        json!({"kind": "deny", "call_id": "call-1"}),
+        json!({"kind": "decided", "call_id": "call-1", "outcome": {"kind": "allowed"}}),
+    ] {
+        assert!(
+            serde_json::from_value::<ControlSendRequest>(json!({"command": decision})).is_err()
+        );
+    }
+    assert_round_trip::<ControlEnvelope>(json!({
+        "seq": 8,
+        "context_id": CONTEXT,
+        "device_id": "dev-1",
+        "command": {"kind": "decided", "call_id": "call-1", "outcome": {"kind": "allowed_for_session"}},
+        "sent_by": "user-1",
+        "created_at": "2026-11-28T10:00:00Z",
+        "expires_at": "2026-11-28T10:15:00Z"
+    }));
     assert_round_trip::<ControlEnvelope>(json!({
         "seq": 7,
         "context_id": CONTEXT,
@@ -192,4 +223,99 @@ fn session_custom_events_are_named_by_their_tag() {
         "call_id": "call-2",
         "widening": {"kind": "destination", "host": "registry.npmjs.org", "port": 443}
     }));
+}
+
+fn decision(recording: &str) -> ApprovalDecisionResponse {
+    serde_json::from_value(json!({
+        "call_id": "call-1",
+        "recording": recording,
+        "outcome": {"kind": "allowed"},
+        "decided_by": "user-1",
+        "decided_at": "2026-11-28T10:01:00Z"
+    }))
+    .expect("decodes")
+}
+
+#[test]
+fn a_device_is_sent_only_a_decision_this_call_recorded() {
+    let recorded =
+        RecordedDecision::from_recorded(&decision("recorded")).expect("recorded decision");
+    assert_eq!(recorded.outcome(), &ApprovalOutcome::Allowed);
+    assert!(matches!(
+        DeviceControl::from(recorded),
+        DeviceControl::Decided(_)
+    ));
+    assert!(RecordedDecision::from_recorded(&decision("already_decided")).is_none());
+    assert!(RecordedDecision::from_recorded(&decision("expired")).is_none());
+}
+
+#[test]
+fn an_approval_view_names_the_mode_and_provenance() {
+    assert_round_trip::<ApprovalView>(json!({
+        "call_id": "call-1",
+        "context_id": CONTEXT,
+        "agent": "developer_agent",
+        "mode": "sandboxed",
+        "provenance": {"kind": "device", "device_id": "dev-1"},
+        "tool": "bash",
+        "summary": "rm -rf build",
+        "widening": {"kind": "path", "path": "/srv/cache", "access": "write"},
+        "requested_at": "2026-11-28T10:00:00Z",
+        "expires_at": "2026-11-28T10:15:00Z"
+    }));
+}
+
+#[test]
+fn a_path_widening_names_an_absolute_path() {
+    let widening: PolicyWidening =
+        serde_json::from_value(json!({"kind": "path", "path": "/srv/cache", "access": "read"}))
+            .expect("decodes");
+    assert!(matches!(
+        widening,
+        PolicyWidening::Path { ref path, .. } if path == &AbsolutePath::try_new("/srv/cache").expect("absolute")
+    ));
+    assert!(
+        serde_json::from_value::<PolicyWidening>(
+            json!({"kind": "path", "path": "relative/dir", "access": "read"})
+        )
+        .is_err()
+    );
+}
+
+struct Marker;
+
+impl ArgumentRedaction for Marker {
+    fn redact_arguments(&self, _raw: &str) -> String {
+        "[REDACTED]".to_owned()
+    }
+
+    fn redact_message(&self, _raw: &Value) -> Value {
+        json!({"redacted": true})
+    }
+}
+
+#[test]
+fn the_client_stream_never_carries_raw_tool_arguments() {
+    let raw: SessionEvent = serde_json::from_value(json!({
+        "seq": 3,
+        "turn": 0,
+        "event": {"type": "TOOL_CALL_ARGS", "timestamp": "2026-11-28T10:00:00Z", "toolCallId": "t1", "delta": "{\"token\":\"s3cr3t\"}"}
+    }))
+    .expect("decodes");
+    let client = serde_json::to_value(ClientSessionEvent::project(raw, &Marker)).expect("encodes");
+    assert_eq!(client["seq"], json!(3));
+    assert_eq!(client["event"]["delta"], json!("[REDACTED]"));
+    assert!(!client.to_string().contains("s3cr3t"));
+
+    let snapshot: SessionEvent = serde_json::from_value(json!({
+        "seq": 4,
+        "turn": 0,
+        "event": {"type": "MESSAGES_SNAPSHOT", "timestamp": "2026-11-28T10:00:00Z", "messages": [{"args": "s3cr3t"}]}
+    }))
+    .expect("decodes");
+    let client =
+        serde_json::to_value(ClientSessionEvent::project(snapshot, &Marker)).expect("encodes");
+    assert!(!client.to_string().contains("s3cr3t"));
+    assert_eq!(SessionCursor(4).next(), SessionCursor(5));
+    assert_eq!(TurnIndex::default(), TurnIndex(0));
 }

@@ -1,4 +1,5 @@
-//! The control downlink: what other clients may send a running session.
+//! The control downlink: what the owner may send a running session, and what
+//! a device is sent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,26 +8,90 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{CallId, ContextId, DeviceId, UserId};
 
-/// A command for a running session: low-volume control, never tool
-/// execution. For a local session it is queued to the one device running
-/// it; for a `Remote` session the instance applies it.
+use super::approval::{ApprovalDecisionResponse, ApprovalOutcome, DecisionRecording};
+
+/// What a client may send a running session: low-volume control, never tool
+/// execution and never a decision. A held call is decided only on
+/// `POST` [`crate::ApiPaths::APPROVAL_DECISION_ROUTE`], the one path that
+/// records a decision ([`DecisionRecording`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum ControlCommand {
-    /// Allow the held call. Decided on the instance first (see
-    /// [`super::ApprovalDecisionResponse`]); the device receives only the
-    /// recorded outcome.
-    Approve { call_id: CallId },
-    /// Deny the held call; `feedback` is returned to the agent.
-    Deny {
-        call_id: CallId,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        feedback: Option<String>,
-    },
+pub enum ClientControl {
     /// A message the session takes before its next model call.
     Steer { text: String },
     /// Stop the running turn.
     Cancel,
+}
+
+/// A decision the instance recorded, as the device that holds the call is
+/// told of it. Built only from an [`ApprovalDecisionResponse`] whose
+/// `recording` is `Recorded`, or from a timeout the instance recorded, so a
+/// device never receives a decision the approval store does not hold.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordedDecision {
+    call_id: CallId,
+    outcome: ApprovalOutcome,
+}
+
+impl RecordedDecision {
+    /// The decision this response recorded, or `None` when this call recorded
+    /// nothing (`AlreadyDecided` or `Expired`): the earlier recording is the
+    /// one that was sent to the device.
+    #[must_use]
+    pub fn from_recorded(response: &ApprovalDecisionResponse) -> Option<Self> {
+        (response.recording == DecisionRecording::Recorded).then(|| Self {
+            call_id: response.call_id.clone(),
+            outcome: response.outcome.clone(),
+        })
+    }
+
+    /// The timeout the instance recorded for `call_id`: it denies.
+    #[must_use]
+    pub const fn timed_out(call_id: CallId) -> Self {
+        Self {
+            call_id,
+            outcome: ApprovalOutcome::TimedOut,
+        }
+    }
+
+    #[must_use]
+    pub const fn call_id(&self) -> &CallId {
+        &self.call_id
+    }
+
+    #[must_use]
+    pub const fn outcome(&self) -> &ApprovalOutcome {
+        &self.outcome
+    }
+}
+
+/// What a device running a local session is sent. `Steer` and `Cancel` are
+/// the owner's [`ClientControl`] passed on; `Decided` is built by the server
+/// alone, after the approval store recorded the decision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DeviceControl {
+    Steer {
+        text: String,
+    },
+    Cancel,
+    /// The held call was decided; the device applies the outcome.
+    Decided(RecordedDecision),
+}
+
+impl From<ClientControl> for DeviceControl {
+    fn from(control: ClientControl) -> Self {
+        match control {
+            ClientControl::Steer { text } => Self::Steer { text },
+            ClientControl::Cancel => Self::Cancel,
+        }
+    }
+}
+
+impl From<RecordedDecision> for DeviceControl {
+    fn from(decision: RecordedDecision) -> Self {
+        Self::Decided(decision)
+    }
 }
 
 /// What a client sends to `POST` [`crate::ApiPaths::SESSION_CONTROL_ROUTE`].
@@ -34,10 +99,12 @@ pub enum ControlCommand {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ControlSendRequest {
-    pub command: ControlCommand,
+    pub command: ClientControl,
 }
 
-/// One queued command, addressed to exactly one device.
+/// One queued command, addressed to exactly one device: the device the
+/// session record names (the queue's foreign key is `(context_id,
+/// device_id)` on `session_records`).
 ///
 /// `seq` rises per device, so a device that reconnects asks for everything
 /// after the last `seq` it acknowledged and replays nothing twice. A command
@@ -47,8 +114,11 @@ pub struct ControlEnvelope {
     pub seq: u64,
     pub context_id: ContextId,
     pub device_id: DeviceId,
-    pub command: ControlCommand,
-    pub sent_by: UserId,
+    pub command: DeviceControl,
+    /// The owner who sent `Steer` or `Cancel`, or who decided the call.
+    /// Absent for a `Decided` timeout: no person decided.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent_by: Option<UserId>,
     pub created_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
 }

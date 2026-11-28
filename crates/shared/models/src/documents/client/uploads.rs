@@ -76,7 +76,7 @@ pub struct ImportBlobRequest {
 }
 
 /// Body of `POST /api/v1/uploads`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenUploadRequest {
     pub name: String,
     pub mime: String,

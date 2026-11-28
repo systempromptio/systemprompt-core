@@ -3,51 +3,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
-use systemprompt_models::sessions::NetworkDestination;
-
-/// A path that is absolute. A sandbox root is never relative, so no root
-/// can mean different directories depending on where the runtime started.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(try_from = "PathBuf", into = "PathBuf")]
-pub struct AbsolutePath(PathBuf);
-
-/// The path given to [`AbsolutePath::try_new`] was relative.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("not an absolute path: {}", .0.display())]
-pub struct NotAbsolute(pub PathBuf);
-
-impl AbsolutePath {
-    pub fn try_new(path: impl Into<PathBuf>) -> Result<Self, NotAbsolute> {
-        let path = path.into();
-        if path.is_absolute() {
-            Ok(Self(path))
-        } else {
-            Err(NotAbsolute(path))
-        }
-    }
-
-    #[must_use]
-    pub fn as_path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl TryFrom<PathBuf> for AbsolutePath {
-    type Error = NotAbsolute;
-
-    fn try_from(path: PathBuf) -> Result<Self, Self::Error> {
-        Self::try_new(path)
-    }
-}
-
-impl From<AbsolutePath> for PathBuf {
-    fn from(path: AbsolutePath) -> Self {
-        path.0
-    }
-}
+use systemprompt_models::sessions::{AbsolutePath, NetworkDestination, PathAccess, PolicyWidening};
 
 /// What a sandboxed session may read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,5 +117,109 @@ impl SandboxPolicy {
                     .collect(),
             },
         }
+    }
+}
+
+/// The most an instance lets any session's policy be widened to: the roots
+/// a widening may write under, what it may read, and the destinations it may
+/// reach. Configured by the instance; a person approving a widening cannot
+/// go past it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InstanceSandboxCeiling {
+    /// A write grant must lie at or under one of these roots.
+    pub max_writable: Vec<AbsolutePath>,
+    /// A read grant must lie inside this scope, or under a `max_writable`
+    /// root (what may be written may be read).
+    pub max_readable: ReadScope,
+    /// The only destinations a widening may add.
+    pub destinations: Vec<NetworkDestination>,
+}
+
+/// A widening the instance's ceiling does not allow. Nothing was added.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("the widening exceeds the instance's sandbox ceiling: {widening:?}")]
+pub struct Exceeds {
+    pub widening: PolicyWidening,
+}
+
+/// True when `path` is `root` or lies under it. A path with a `..`
+/// component is never under anything: it could name a place outside the
+/// root while sharing its prefix.
+fn is_under(path: &Path, root: &Path) -> bool {
+    !path.components().any(|c| c == Component::ParentDir) && path.starts_with(root)
+}
+
+fn covered(path: &Path, roots: &[AbsolutePath]) -> bool {
+    roots.iter().any(|root| is_under(path, root.as_path()))
+}
+
+impl SandboxPolicy {
+    /// This policy with `widening` added, when `ceiling` allows it.
+    ///
+    /// A pure function: the result is a new policy and `self` is unchanged.
+    /// A grant this policy already covers returns it unchanged; a grant the
+    /// ceiling does not cover is [`Exceeds`], whatever a person approved.
+    pub fn widen(
+        &self,
+        widening: &PolicyWidening,
+        ceiling: &InstanceSandboxCeiling,
+    ) -> Result<Self, Exceeds> {
+        let exceeds = || Exceeds {
+            widening: widening.clone(),
+        };
+        let mut widened = self.clone();
+        match widening {
+            PolicyWidening::Path {
+                path,
+                access: PathAccess::Write,
+            } => {
+                if !covered(path.as_path(), &ceiling.max_writable) {
+                    return Err(exceeds());
+                }
+                if !covered(path.as_path(), &widened.writable_roots) {
+                    widened.writable_roots.push(path.clone());
+                }
+            },
+            PolicyWidening::Path {
+                path,
+                access: PathAccess::Read,
+            } => {
+                let allowed = covered(path.as_path(), &ceiling.max_writable)
+                    || match &ceiling.max_readable {
+                        ReadScope::Everything => !path
+                            .as_path()
+                            .components()
+                            .any(|c| c == Component::ParentDir),
+                        ReadScope::Roots(roots) => covered(path.as_path(), roots),
+                    };
+                if !allowed {
+                    return Err(exceeds());
+                }
+                if let ReadScope::Roots(roots) = &mut widened.readable_roots {
+                    if !covered(path.as_path(), roots)
+                        && !covered(path.as_path(), &self.writable_roots)
+                    {
+                        roots.push(path.clone());
+                    }
+                }
+            },
+            PolicyWidening::Destination(destination) => {
+                if !ceiling.destinations.contains(destination) {
+                    return Err(exceeds());
+                }
+                match &mut widened.network {
+                    NetworkPolicy::None => {
+                        widened.network = NetworkPolicy::Allowlist(vec![destination.clone()]);
+                    },
+                    NetworkPolicy::Allowlist(list) => {
+                        if !list.contains(destination) {
+                            list.push(destination.clone());
+                        }
+                    },
+                }
+            },
+        }
+        Ok(widened)
     }
 }

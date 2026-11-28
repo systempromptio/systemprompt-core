@@ -40,6 +40,7 @@
 mod entries;
 mod external;
 mod managed_mcp;
+mod members;
 mod opencode;
 /// Platform-owned `SKILL.md` frontmatter keys and the passthrough renderer.
 pub mod skill_frontmatter;
@@ -64,6 +65,7 @@ pub use external::{
     ManifestExternalPlugin, ManifestExternalPluginSource,
 };
 pub use managed_mcp::ManagedMcpServer;
+pub use members::{FeatureRule, MemberPolicyError, PhoneFeature, PhoneMemberPolicy};
 pub use opencode::{ManifestOpenCode, OPENCODE_V2_MIN_BRIDGE, ThemeMode, ThemeRef};
 
 pub const MANIFEST_SCHEMA_VERSION: u32 = 2;

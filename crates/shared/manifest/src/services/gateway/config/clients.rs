@@ -126,6 +126,7 @@ impl BridgeClientsSpec {
                     android.min_version.clone(),
                 )
             }),
+            attachments: None,
         }
     }
 

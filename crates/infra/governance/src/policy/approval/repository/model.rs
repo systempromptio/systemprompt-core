@@ -8,13 +8,23 @@ use sha2::{Digest, Sha256};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
 
 /// Lifecycle of a held call. Bound to the `approval_requests.status` column,
-/// which carries a matching SQL CHECK.
+/// which carries a matching SQL CHECK (widened by migration 030).
+///
+/// A decision moves a row out of `Pending` exactly once: it is written with
+/// `UPDATE ... WHERE status = 'pending'`, so the first decision wins in the
+/// database and a later one updates nothing ([`ApprovalRepository::resolve`]
+/// returns `None`).
+///
+/// [`ApprovalRepository::resolve`]: super::ApprovalRepository::resolve
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, sqlx::Type)]
-#[sqlx(type_name = "TEXT", rename_all = "lowercase")]
-#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "TEXT", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum ApprovalStatus {
     Pending,
     Approved,
+    /// Approved, and the tool is granted for the rest of the session: the
+    /// grant itself is a `session_tool_grants` row.
+    AllowedForSession,
     Denied,
     Expired,
 }
@@ -25,6 +35,7 @@ impl ApprovalStatus {
         match self {
             Self::Pending => "pending",
             Self::Approved => "approved",
+            Self::AllowedForSession => "allowed_for_session",
             Self::Denied => "denied",
             Self::Expired => "expired",
         }
@@ -33,6 +44,12 @@ impl ApprovalStatus {
     #[must_use]
     pub const fn is_resolved(self) -> bool {
         !matches!(self, Self::Pending)
+    }
+
+    /// True for the two statuses that let the held call run.
+    #[must_use]
+    pub const fn allows(self) -> bool {
+        matches!(self, Self::Approved | Self::AllowedForSession)
     }
 }
 

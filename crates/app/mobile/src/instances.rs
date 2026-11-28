@@ -34,7 +34,7 @@ pub struct InstanceDiscovery {
 
 impl InstanceDiscovery {
     fn from_document(address: &InstanceAddress, document: BridgeDiscovery) -> Self {
-        let DiscoveryClients { ios, android } = document.clients;
+        let DiscoveryClients { ios, android, .. } = document.clients;
         Self {
             address: address.as_str().to_owned(),
             display_name: document.branding.display_name,
