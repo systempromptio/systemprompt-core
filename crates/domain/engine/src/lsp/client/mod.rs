@@ -29,6 +29,7 @@ use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout};
 use tokio::sync::{mpsc, watch};
 use tracing::{debug, trace};
 
+use crate::environment::SharedEnvironment;
 use crate::lsp::error::LspError;
 use crate::lsp::parse::ServerCapabilities;
 use crate::lsp::platform;
@@ -48,6 +49,7 @@ pub(crate) enum Capability {
 
 #[derive(Debug, Clone)]
 pub(crate) struct ClientSettings {
+    pub(crate) environment: SharedEnvironment,
     pub(crate) timeouts: LspTimeouts,
     pub(crate) name: String,
     pub(crate) version: String,
@@ -84,8 +86,7 @@ impl Client {
         root: &Path,
         settings: &ClientSettings,
     ) -> Result<Self, LspError> {
-        let mut child = process::server_command(program, spec, root)
-            .spawn()
+        let mut child = process::spawn_server(&*settings.environment, program, spec, root)
             .map_err(|source| LspError::Spawn {
                 server: spec.id.clone(),
                 source,

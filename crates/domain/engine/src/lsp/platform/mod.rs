@@ -1,7 +1,7 @@
 //! The language-server platform contract: the native path shape, how a
-//! normalised path is settled, which file a command name can run, how a server
-//! is started without a console, and how a server is stopped with everything
-//! it started.
+//! normalised path is settled, which file a command name can run, and how a
+//! server is stopped with everything it started. Starting it is the execution
+//! environment's.
 //!
 //! [`Platform`] is the contract and each supported system implements it once:
 //! Windows (drive letters in upper case, `PATHEXT` names, `taskkill` over the
@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tokio::process::{Child, Command};
+use tokio::process::Child;
 
 use crate::lsp::uri::PathStyle;
 
@@ -49,16 +49,6 @@ pub(in crate::lsp) fn settle(path: PathBuf) -> PathBuf {
 
 pub(in crate::lsp) fn runnable(candidate: &Path, extensions: &[String]) -> Option<PathBuf> {
     Host::runnable(candidate, extensions)
-}
-
-pub(in crate::lsp) fn command(program: &Path) -> Command {
-    let mut command = Command::new(program);
-    command.kill_on_drop(true);
-    // Why: the engine is linked into a GUI-subsystem binary on Windows, where a
-    // console child started without this flag opens a window and takes the focus.
-    #[cfg(windows)]
-    command.creation_flags(windows::CREATE_NO_WINDOW);
-    command
 }
 
 pub(in crate::lsp) async fn end_tree(child: &Child) {

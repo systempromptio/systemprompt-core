@@ -31,6 +31,7 @@ pub use tokenize::{Dialect, Segment, split_commands};
 use crate::tools::config::ShellConfig;
 use crate::tools::contract::{Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
+use crate::tools::files::is_dir;
 use crate::tools::path::{resolve, slash};
 use crate::tools::repair::parse_input;
 use crate::tools::text::title_line;
@@ -147,10 +148,7 @@ impl Tool for ShellTool {
             .workdir
             .as_deref()
             .map_or_else(|| ctx.cwd.clone(), |dir| resolve(&ctx.cwd, dir));
-        if !tokio::fs::metadata(&cwd)
-            .await
-            .is_ok_and(|meta| meta.is_dir())
-        {
+        if !is_dir(ctx, &cwd).await {
             return Err(ToolError::invalid(format!(
                 "workdir {} is not a directory",
                 slash(&cwd)

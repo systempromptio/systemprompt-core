@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 
 use self::listing::{list_dir, media_type, missing_message};
 use self::window::window;
+use crate::environment::{EnvironmentError, FileKind};
 use crate::tools::config::ReadLimits;
 use crate::tools::contract::{Attachment, PermissionRequest, Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
@@ -92,25 +93,34 @@ impl Tool for ReadTool {
         })
         .await?;
 
-        let meta = match tokio::fs::metadata(&path).await {
+        let meta = match ctx.environment.metadata(&path).await {
             Ok(meta) => meta,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                return Err(ToolError::invalid(missing_message(&path, &shown)));
+            Err(EnvironmentError::Io(err)) if err.kind() == std::io::ErrorKind::NotFound => {
+                return Err(ToolError::invalid(
+                    missing_message(ctx, &path, &shown).await,
+                ));
             },
-            Err(err) => return Err(ToolError::io(format!("could not open {shown}"), err)),
+            Err(err) => {
+                return Err(ToolError::environment(
+                    format!("could not open {shown}"),
+                    err,
+                ));
+            },
         };
-        if meta.is_dir() {
-            return list_dir(&path, &shown).await;
+        if meta.kind == FileKind::Dir {
+            return list_dir(ctx, &path, &shown).await;
         }
-        if meta.len() > MAX_FILE_BYTES {
+        if meta.len > MAX_FILE_BYTES {
             return Err(ToolError::invalid(format!(
                 "{shown} is {} bytes, too large to read whole; use grep to find the part you need",
-                meta.len()
+                meta.len
             )));
         }
-        let bytes = tokio::fs::read(&path)
+        let bytes = ctx
+            .environment
+            .read(&path)
             .await
-            .map_err(|err| ToolError::io(format!("could not read {shown}"), err))?;
+            .map_err(|err| ToolError::environment(format!("could not read {shown}"), err))?;
         if let Some(mime) = media_type(&bytes) {
             return self.attach(&path, &shown, mime, &bytes);
         }

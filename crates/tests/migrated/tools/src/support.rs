@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use serde_json::Value;
+use systemprompt_engine::environment::SharedEnvironment;
 use systemprompt_engine::tools::{
     PermissionGate, PermissionRequest, Tool, ToolContext, ToolError, ToolOutput,
 };
@@ -150,6 +151,7 @@ pub(crate) fn context(root: &Path, gate: Arc<Gate>) -> ToolContext {
         gate,
         observer: None,
         progress: None,
+        environment: SharedEnvironment::default(),
     }
 }
 

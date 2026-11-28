@@ -10,6 +10,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::environment::SharedEnvironment;
+
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// One formatter and the files it applies to.
@@ -55,6 +57,9 @@ pub struct FormatterConfig {
     pub disabled: Vec<String>,
     pub timeout: Duration,
     pub search_path: Option<OsString>,
+    /// Where a formatter runs and the file is read: the session's execution
+    /// environment.
+    pub environment: SharedEnvironment,
 }
 
 impl Default for FormatterConfig {
@@ -66,6 +71,7 @@ impl Default for FormatterConfig {
             disabled: Vec::new(),
             timeout: DEFAULT_TIMEOUT,
             search_path: None,
+            environment: SharedEnvironment::default(),
         }
     }
 }

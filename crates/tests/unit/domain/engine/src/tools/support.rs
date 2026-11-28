@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use systemprompt_identifiers::engine::IdClock;
 
 use async_trait::async_trait;
+use systemprompt_engine::environment::SharedEnvironment;
 use systemprompt_engine::tools::{PermissionGate, PermissionRequest, ToolContext, ToolError};
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
 use systemprompt_traits::CancellationToken;
@@ -39,6 +40,7 @@ pub(crate) fn context(root: &Path, gate: Arc<Recorder>) -> ToolContext {
         gate,
         observer: None,
         progress: None,
+        environment: SharedEnvironment::default(),
     }
 }
 

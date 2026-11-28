@@ -4,7 +4,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::json;
@@ -58,25 +57,7 @@ enum Tail {
 }
 
 pub(crate) fn settle(path: &Path) -> PathBuf {
-    let normal = normalize(path);
-    let mut existing: &Path = &normal;
-    let mut rest: Vec<&OsStr> = Vec::new();
-    loop {
-        if let Ok(canonical) = dunce::canonicalize(existing) {
-            let mut out = canonical;
-            for part in rest.iter().rev() {
-                out.push(part);
-            }
-            return out;
-        }
-        match (existing.parent(), existing.file_name()) {
-            (Some(parent), Some(name)) => {
-                rest.push(name);
-                existing = parent;
-            },
-            _ => return normal,
-        }
-    }
+    crate::environment::host::settle(&normalize(path))
 }
 
 fn comparable(path: &Path) -> PathBuf {

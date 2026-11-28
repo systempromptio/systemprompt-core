@@ -17,6 +17,7 @@ use futures_util::future::join_all;
 use parking_lot::Mutex;
 use tracing::{info, warn};
 
+use crate::environment::host::io_error;
 use crate::lsp::client::{Client, ClientSettings};
 use crate::lsp::error::{LspError, chain};
 use crate::lsp::paths::{self, ProgramSearch};
@@ -59,6 +60,7 @@ impl LspManager {
         let servers =
             spec::resolve_servers(&config, |command| paths::find_program(command, &search));
         let settings = ClientSettings {
+            environment: config.environment,
             timeouts: config.timeouts,
             name: config.client_name,
             version: config.client_version,
@@ -104,7 +106,13 @@ impl LspManager {
 
     pub async fn touch(&self, path: &Path, wait_for_diagnostics: bool) -> Result<(), LspError> {
         let path = self.resolve(path);
-        let text = match tokio::fs::read(&path).await {
+        let text = match self
+            .settings
+            .environment
+            .read(&path)
+            .await
+            .map_err(io_error)
+        {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 for client in self.running_clients() {

@@ -71,7 +71,15 @@ impl Tool for McpToolAdapter {
             .await
             .map_err(|error| self.call_error(error))?;
         let limits = OutputLimits::default();
-        let truncated = truncate_output(result.text, limits, Keep::Head, &ctx.data_dir, name).await;
+        let truncated = truncate_output(
+            &*ctx.environment,
+            result.text,
+            limits,
+            Keep::Head,
+            &ctx.data_dir,
+            name,
+        )
+        .await;
         if result.is_error {
             return Err(ToolError::failed(truncated.text));
         }

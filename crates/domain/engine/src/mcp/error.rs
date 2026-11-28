@@ -7,6 +7,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::environment::EnvironmentError;
+
 /// A boxed error from code outside this crate, such as a
 /// [`crate::mcp::HeaderSource`].
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -42,6 +44,8 @@ pub enum McpError {
     Json(#[source] serde_json::Error),
     #[error("server pipe I/O failed")]
     Io(#[source] std::io::Error),
+    #[error("the execution environment refused the server")]
+    Environment(#[source] EnvironmentError),
     #[error("failed to start {command}")]
     Spawn {
         command: String,

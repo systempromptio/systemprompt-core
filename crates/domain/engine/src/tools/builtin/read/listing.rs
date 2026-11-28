@@ -9,7 +9,8 @@ use std::path::Path;
 
 use serde_json::json;
 
-use crate::tools::contract::ToolOutput;
+use crate::environment::FileKind;
+use crate::tools::contract::{ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 
 const DIR_ENTRIES: usize = 500;
@@ -40,8 +41,8 @@ pub(super) const fn media_type(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-pub(super) fn missing_message(path: &Path, shown: &str) -> String {
-    let suggestions = similar_names(path);
+pub(super) async fn missing_message(ctx: &ToolContext, path: &Path, shown: &str) -> String {
+    let suggestions = similar_names(ctx, path).await;
     if suggestions.is_empty() {
         format!("file not found: {shown}")
     } else {
@@ -52,18 +53,23 @@ pub(super) fn missing_message(path: &Path, shown: &str) -> String {
     }
 }
 
-fn similar_names(path: &Path) -> Vec<String> {
+async fn similar_names(ctx: &ToolContext, path: &Path) -> Vec<String> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Vec::new();
     };
     let wanted = name.to_string_lossy().to_lowercase();
     let wanted_stem = wanted.split('.').next().unwrap_or(&wanted).to_owned();
-    let Ok(entries) = std::fs::read_dir(parent) else {
+    let Ok(entries) = ctx.environment.list_dir(parent).await else {
         return Vec::new();
     };
     let mut found: Vec<String> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .into_iter()
+        .filter_map(|entry| {
+            entry
+                .path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+        })
         .filter(|candidate| {
             let lower = candidate.to_lowercase();
             let stem = lower.split('.').next().unwrap_or(&lower);
@@ -78,20 +84,27 @@ fn similar_names(path: &Path) -> Vec<String> {
     found
 }
 
-pub(super) async fn list_dir(path: &Path, shown: &str) -> Result<ToolOutput, ToolError> {
-    let mut reader = tokio::fs::read_dir(path)
+pub(super) async fn list_dir(
+    ctx: &ToolContext,
+    path: &Path,
+    shown: &str,
+) -> Result<ToolOutput, ToolError> {
+    let listed = ctx
+        .environment
+        .list_dir(path)
         .await
-        .map_err(|err| ToolError::io(format!("could not list {shown}"), err))?;
-    let mut entries: Vec<String> = Vec::new();
-    while let Some(entry) = reader
-        .next_entry()
-        .await
-        .map_err(|err| ToolError::io(format!("could not list {shown}"), err))?
-    {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let is_dir = entry.file_type().await.is_ok_and(|kind| kind.is_dir());
-        entries.push(if is_dir { format!("{name}/") } else { name });
-    }
+        .map_err(|err| ToolError::environment(format!("could not list {shown}"), err))?;
+    let mut entries: Vec<String> = listed
+        .into_iter()
+        .filter_map(|entry| {
+            let name = entry.path.file_name()?.to_string_lossy().into_owned();
+            Some(if entry.kind == FileKind::Dir {
+                format!("{name}/")
+            } else {
+                name
+            })
+        })
+        .collect();
     entries.sort_by_key(|name| name.to_lowercase());
     let total = entries.len();
     let more = total > DIR_ENTRIES;

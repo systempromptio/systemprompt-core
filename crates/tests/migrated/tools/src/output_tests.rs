@@ -1,6 +1,7 @@
 //! Capping what a tool returns: the preview, the saved full text, and edge
 //! cases of line and byte limits.
 
+use systemprompt_engine::environment::HostEnvironment;
 use systemprompt_engine::tools::{Keep, OutputLimits, truncate_output};
 
 fn limits(max_lines: usize, max_bytes: usize) -> OutputLimits {
@@ -20,6 +21,7 @@ async fn the_preview_survives_when_the_full_text_cannot_be_saved() {
     std::fs::set_permissions(&data, std::fs::Permissions::from_mode(0o555)).unwrap();
     let probe = std::fs::write(data.join("probe"), b"");
     let out = truncate_output(
+        &HostEnvironment::new(),
         "a\nb\nc\n".to_owned(),
         limits(1, 1000),
         Keep::Head,
@@ -47,7 +49,15 @@ async fn the_preview_survives_when_the_full_text_cannot_be_saved() {
 async fn the_cut_never_splits_a_flag_or_a_joined_emoji() {
     let dir = tempfile::tempdir().unwrap();
     let flags = "\u{1f1fa}\u{1f1f8}".repeat(10);
-    let out = truncate_output(flags, limits(10, 12), Keep::Head, dir.path(), "flags").await;
+    let out = truncate_output(
+        &HostEnvironment::new(),
+        flags,
+        limits(10, 12),
+        Keep::Head,
+        dir.path(),
+        "flags",
+    )
+    .await;
     let kept = out.text.split("\n\n[").next().unwrap();
     assert_eq!(kept.chars().count() % 2, 0, "{kept:?}");
 }
@@ -56,12 +66,28 @@ async fn the_cut_never_splits_a_flag_or_a_joined_emoji() {
 async fn the_cut_never_splits_a_character() {
     let dir = tempfile::tempdir().unwrap();
     let text = "\u{1f600}".repeat(10);
-    let head = truncate_output(text.clone(), limits(10, 10), Keep::Head, dir.path(), "h").await;
+    let head = truncate_output(
+        &HostEnvironment::new(),
+        text.clone(),
+        limits(10, 10),
+        Keep::Head,
+        dir.path(),
+        "h",
+    )
+    .await;
     assert!(
         head.text
             .starts_with("\u{1f600}\u{1f600}\n\n[Output truncated")
     );
-    let tail = truncate_output(text, limits(10, 10), Keep::Tail, dir.path(), "t").await;
+    let tail = truncate_output(
+        &HostEnvironment::new(),
+        text,
+        limits(10, 10),
+        Keep::Tail,
+        dir.path(),
+        "t",
+    )
+    .await;
     assert!(tail.text.ends_with("]\n\n\u{1f600}\u{1f600}"));
 }
 
@@ -69,6 +95,7 @@ async fn the_cut_never_splits_a_character() {
 async fn a_zero_line_limit_shows_no_lines() {
     let dir = tempfile::tempdir().unwrap();
     let out = truncate_output(
+        &HostEnvironment::new(),
         "a\nb\n".to_owned(),
         limits(0, 1000),
         Keep::Head,
@@ -89,6 +116,7 @@ async fn a_zero_line_limit_shows_no_lines() {
 async fn a_trailing_newline_is_not_another_line() {
     let dir = tempfile::tempdir().unwrap();
     let out = truncate_output(
+        &HostEnvironment::new(),
         "a\nb\n".to_owned(),
         limits(2, 1000),
         Keep::Head,
@@ -105,6 +133,7 @@ async fn a_trailing_newline_is_not_another_line() {
 async fn a_line_cut_by_the_byte_limit_ends_before_its_line_break() {
     let dir = tempfile::tempdir().unwrap();
     let out = truncate_output(
+        &HostEnvironment::new(),
         "abcdefgh\nij\n".to_owned(),
         limits(10, 4),
         Keep::Head,
@@ -125,6 +154,7 @@ async fn a_line_cut_by_the_byte_limit_ends_before_its_line_break() {
 async fn a_blank_last_line_of_the_preview_is_counted() {
     let dir = tempfile::tempdir().unwrap();
     let out = truncate_output(
+        &HostEnvironment::new(),
         "a\n\nb\nc\n".to_owned(),
         limits(2, 1000),
         Keep::Head,
@@ -145,6 +175,7 @@ async fn text_that_fits_is_returned_unchanged_and_not_saved() {
     let dir = tempfile::tempdir().unwrap();
     let text = "fits\n".to_owned();
     let out = truncate_output(
+        &HostEnvironment::new(),
         text.clone(),
         OutputLimits::default(),
         Keep::Tail,
@@ -160,6 +191,7 @@ async fn text_that_fits_is_returned_unchanged_and_not_saved() {
 async fn the_saved_file_name_is_made_safe_and_the_preview_names_it() {
     let dir = tempfile::tempdir().unwrap();
     let out = truncate_output(
+        &HostEnvironment::new(),
         "a\nb\n".to_owned(),
         limits(1, 1000),
         Keep::Head,

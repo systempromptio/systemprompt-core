@@ -1,0 +1,25 @@
+# Files of the engine's tools, workspace, language-server and MCP code that
+# still reach the world directly, each with why. Read by
+# scripts/lint-environment-effects.py; an entry whose file has no direct effect
+# left fails, so this list only shrinks. In Sandboxed the operating system
+# confines these too: the whole runtime starts inside the sandbox.
+crates/domain/engine/src/tools/builtin/fetch/mod.rs  # the HTTP client is built once per tool; every request is asked of environment.connect first
+crates/domain/engine/src/mcp/manager/mod.rs  # the HTTP client is built once per manager; every remote server is asked of environment.connect first
+crates/domain/engine/src/tools/builtin/grep/search.rs  # the search walks and reads files on a blocking thread; the environment has no blocking read
+crates/domain/engine/src/tools/shell/platform/mod.rs  # a shell command needs a null stdin, a process group of its own and the parent-death signal, which ProcessSpec cannot carry
+crates/domain/engine/src/tools/shell/registry.rs  # a background command's log is streamed to a file; the environment has no streaming write
+crates/domain/engine/src/workspace/format/locate.rs  # formatter discovery lists directories synchronously while resolving a program
+crates/domain/engine/src/workspace/platform/unix.rs  # snapshot restore sets permission bits; the environment has no permission operation
+crates/domain/engine/src/workspace/platform/windows.rs  # snapshot restore sets the read-only attribute; the environment has no permission operation
+crates/domain/engine/src/workspace/snapshot/fsops.rs  # the snapshot store runs synchronously on blocking threads
+crates/domain/engine/src/workspace/snapshot/layout.rs  # the snapshot store runs synchronously on blocking threads
+crates/domain/engine/src/workspace/snapshot/objects.rs  # the snapshot store runs synchronously on blocking threads
+crates/domain/engine/src/workspace/snapshot/restore.rs  # the snapshot store runs synchronously on blocking threads
+crates/domain/engine/src/workspace/snapshot/store.rs  # the snapshot store runs synchronously on blocking threads
+crates/domain/engine/src/workspace/snapshot/tree.rs  # the snapshot store runs synchronously on blocking threads
+crates/domain/engine/src/workspace/vcs/mod.rs  # repository metadata is read synchronously while the snapshot store opens
+crates/domain/engine/src/workspace/watch.rs  # the file watcher settles paths synchronously on the watcher's thread
+crates/domain/engine/src/lsp/platform/unix.rs  # program discovery checks the executable bit synchronously
+crates/domain/engine/src/lsp/platform/windows.rs  # a server tree is stopped with taskkill, which ProcessSpec cannot start without piped stdio
+crates/domain/engine/src/lsp/spec/resolve.rs  # program discovery lists directories synchronously while the manager is built
+crates/domain/engine/src/mcp/transport/platform/windows.rs  # a server tree is stopped with taskkill, which ProcessSpec cannot start without piped stdio

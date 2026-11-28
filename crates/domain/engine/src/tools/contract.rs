@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
 use tokio_util::sync::CancellationToken;
 
+use crate::environment::SharedEnvironment;
 use crate::tools::error::ToolError;
 
 /// A capability the model can call, held by the engine as `dyn Tool`.
@@ -135,7 +136,8 @@ pub trait Progress: Send + Sync {
 /// Relative paths resolve
 /// against `cwd`; anything outside `worktree` asks `external_directory` first;
 /// `data_dir` is where tools keep files of their own (spilled output,
-/// background logs).
+/// background logs). Every effect a tool has on the world goes through
+/// `environment`; no tool knows which mode it serves.
 #[derive(Clone)]
 pub struct ToolContext {
     pub session_id: SessionId,
@@ -149,6 +151,7 @@ pub struct ToolContext {
     pub gate: Arc<dyn PermissionGate>,
     pub observer: Option<Arc<dyn FileObserver>>,
     pub progress: Option<Arc<dyn Progress>>,
+    pub environment: SharedEnvironment,
 }
 
 impl fmt::Debug for ToolContext {
@@ -164,6 +167,7 @@ impl fmt::Debug for ToolContext {
             .field("cancelled", &self.cancel.is_cancelled())
             .field("observer", &self.observer.is_some())
             .field("progress", &self.progress.is_some())
+            .field("environment", &self.environment)
             .finish_non_exhaustive()
     }
 }

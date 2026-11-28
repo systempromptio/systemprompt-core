@@ -5,6 +5,10 @@
 
 use std::error::Error as StdError;
 
+use crate::environment::{
+    EnvironmentError, NetworkDestination, PathAccess, PolicyWidening, SandboxDenial,
+};
+
 /// A boxed cause carried by [`ToolError::Failed`] and [`ToolError::Malformed`].
 pub type BoxError = Box<dyn StdError + Send + Sync + 'static>;
 
@@ -26,6 +30,10 @@ pub enum ToolError {
     },
     #[error("the tool call was aborted")]
     Aborted,
+    /// The sandbox policy refused the effect; `denial` names the widening
+    /// that would allow it.
+    #[error("{}", denial_text(.denial))]
+    Sandboxed { denial: SandboxDenial },
     #[error("{message}")]
     Failed {
         message: String,
@@ -64,6 +72,34 @@ impl ToolError {
 
     pub fn io(message: impl Into<String>, source: std::io::Error) -> Self {
         Self::caused(message, source)
+    }
+
+    /// An effect that failed in the execution environment: a sandbox denial
+    /// stays typed, anything else is a failure with `message`.
+    pub fn environment(message: impl Into<String>, error: EnvironmentError) -> Self {
+        match error {
+            EnvironmentError::Denied(denial) => Self::Sandboxed { denial },
+            EnvironmentError::Io(source) => Self::io(message, source),
+            unavailable @ EnvironmentError::Unavailable(_) => Self::caused(message, unavailable),
+        }
+    }
+}
+
+fn denial_text(denial: &SandboxDenial) -> String {
+    match &denial.needed {
+        PolicyWidening::Path { path, access } => {
+            let access = match access {
+                PathAccess::Read => "read",
+                PathAccess::Write => "write",
+            };
+            format!(
+                "the sandbox policy does not allow {access} access to {}",
+                path.as_path().display()
+            )
+        },
+        PolicyWidening::Destination(NetworkDestination { host, port }) => {
+            format!("the sandbox policy does not allow connecting to {host}:{port}")
+        },
     }
 }
 

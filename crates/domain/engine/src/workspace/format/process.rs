@@ -3,31 +3,35 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::process::Stdio;
 use std::time::Duration;
 
 use super::{FormatError, ResolvedFormatter};
-use crate::workspace::platform;
+use crate::environment::host::io_error;
+use crate::environment::{ExecutionEnvironment, ProcessSpec};
 
 const STDERR_TAIL_CHARS: usize = 2000;
 
 pub(super) async fn run(
+    environment: &dyn ExecutionEnvironment,
     resolved: &ResolvedFormatter,
     timeout: Duration,
 ) -> Result<(), FormatError> {
-    let mut command = platform::command(&resolved.program);
-    command
-        .args(&resolved.args)
-        .current_dir(&resolved.cwd)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-
-    let child = command.spawn().map_err(|source| FormatError::Spawn {
-        name: resolved.name.clone(),
-        program: resolved.program.clone(),
-        source,
-    })?;
+    let process = ProcessSpec {
+        program: resolved.program.clone().into_os_string(),
+        args: resolved.args.clone(),
+        cwd: resolved.cwd.clone(),
+        env: Vec::new(),
+    };
+    let mut child = environment
+        .spawn(&process)
+        .map_err(|source| FormatError::Spawn {
+            name: resolved.name.clone(),
+            program: resolved.program.clone(),
+            source: io_error(source),
+        })?;
+    // Why: a formatter reads nothing; closing its input at once is what the
+    // null input it had before amounted to.
+    drop(child.stdin.take());
     let output = match tokio::time::timeout(timeout, child.wait_with_output()).await {
         Ok(result) => result.map_err(|source| FormatError::Wait {
             name: resolved.name.clone(),
