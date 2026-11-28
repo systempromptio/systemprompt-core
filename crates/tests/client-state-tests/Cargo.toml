@@ -20,7 +20,7 @@ semver = { workspace = true }
 serde_json = { workspace = true }
 systemprompt-client = { workspace = true }
 systemprompt-device = { workspace = true }
-systemprompt-harness = { workspace = true, features = ["client-approvals"] }
+systemprompt-harness = { workspace = true, features = ["client-all"] }
 systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true }
 systemprompt-scripted-instance = { path = "../scripted-instance" }

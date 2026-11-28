@@ -19,7 +19,13 @@ use systemprompt_harness::client::sign_in::{
     PasskeyAuthority, SealedVault, SignIn, SignInAction, SignInPath, SignInPlatform,
     SignInSettings, SignInStep, Unmanaged,
 };
-use systemprompt_identifiers::{AgentName, CallId, ContextId};
+use systemprompt_identifiers::{
+    AgentName, CallId, ContextId, DocumentId, DocumentRevisionId, NotificationId, UserId,
+};
+use systemprompt_models::documents::client::{DriveDetail, DriveDocument, DriveRevision};
+use systemprompt_models::notifications::{
+    ActionPrompt, Attention, AttentionReason, DeliveryState, Notification, NotificationKind,
+};
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use systemprompt_models::devices::DevicePlatform;
 use systemprompt_models::sessions::{
@@ -172,6 +178,7 @@ pub(crate) fn settings(version: semver::Version) -> SignInSettings {
             platform: DevicePlatform::Android,
             version,
             device_name: Some("phone-1".to_owned()),
+            device_fingerprint: Some("phone-1".to_owned()),
         },
         redirect: Url::parse(REDIRECT).unwrap(),
         stream_policy: fast(),
@@ -271,5 +278,76 @@ pub(crate) fn approval(expires_in_minutes: i64) -> ApprovalView {
         widening: None,
         requested_at: now - TimeDelta::minutes(5),
         expires_at: now + TimeDelta::minutes(expires_in_minutes),
+    }
+}
+
+pub(crate) fn document(owner: &UserId) -> DriveDetail {
+    let id = DocumentId::generate();
+    let head = DocumentRevisionId::generate();
+    let at = Utc::now().to_rfc3339();
+    DriveDetail {
+        document: DriveDocument {
+            id: id.clone(),
+            folder_id: None,
+            name: "Plan".to_owned(),
+            format: "markdown".to_owned(),
+            mime_type: "text/markdown".to_owned(),
+            head_revision_id: head.clone(),
+            template_id: None,
+            owner_user_id: owner.clone(),
+            created_at: at.clone(),
+            updated_at: at.clone(),
+            size_bytes: Some(0),
+            my_access: None,
+        },
+        head: DriveRevision {
+            id: head,
+            document_id: id,
+            parent_revision_id: None,
+            content_sha256: String::new(),
+            author_user_id: owner.clone(),
+            actor_kind: "user".to_owned(),
+            origin_kind: "edit".to_owned(),
+            message: None,
+            created_at: at,
+        },
+        my_access: "owner".to_owned(),
+        folder_path: None,
+    }
+}
+
+pub(crate) fn notification(user: &UserId) -> Notification {
+    let now = Utc::now();
+    let kind = NotificationKind::new("approval.requested").unwrap();
+    Notification {
+        id: NotificationId::generate(),
+        recipient: user.clone(),
+        kind: kind.clone(),
+        stream: None,
+        actor: user.clone(),
+        actor_is_agent: true,
+        via_agent: Some(agent()),
+        subjects: Vec::new(),
+        attention: Attention::Human,
+        attention_reason: AttentionReason::Default,
+        action: ActionPrompt {
+            prompt: "Review the call".to_owned(),
+            open_url: None,
+            document_id: None,
+            comment_id: None,
+            kind,
+            actor: user.clone(),
+        },
+        title: "An approval is waiting".to_owned(),
+        body: String::new(),
+        coalesce_count: 1,
+        first_event_at: now,
+        last_event_at: now,
+        created_at: now,
+        read_at: None,
+        escalated_from: None,
+        escalation_note: None,
+        held_until: None,
+        delivery_state: DeliveryState::Delivered,
     }
 }

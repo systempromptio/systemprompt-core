@@ -4,7 +4,7 @@
 
 use systemprompt_harness::client::approvals::Approvals;
 use systemprompt_harness::client::core::{NotAdmitted, admit, compiled_features};
-use systemprompt_harness::client::documents::Documents;
+use systemprompt_harness::client::documents::DocumentList;
 use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeAvailabilityReport, ModeOffer,
@@ -46,7 +46,7 @@ async fn scenario_20_a_feature_the_instance_disables_is_gone() {
     assert_eq!(features.disabled, vec![PhoneFeature::Documents]);
     assert!(features.admitted.contains(&PhoneFeature::Runs));
     assert_eq!(
-        Documents::new(&phone.context).unwrap_err(),
+        DocumentList::new(&phone.context).unwrap_err(),
         NotAdmitted(PhoneFeature::Documents)
     );
 }

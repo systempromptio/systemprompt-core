@@ -4,8 +4,20 @@
 //! reported and the requests the instance received.
 
 #[cfg(test)]
+mod admission_tests;
+#[cfg(test)]
 mod approvals_tests;
 #[cfg(test)]
+mod chat_tests;
+#[cfg(test)]
+mod documents_tests;
+#[cfg(test)]
 mod fixture;
+#[cfg(test)]
+mod home_tests;
+#[cfg(test)]
+mod inbox_tests;
+#[cfg(test)]
+mod runs_tests;
 #[cfg(test)]
 mod sign_in_tests;
