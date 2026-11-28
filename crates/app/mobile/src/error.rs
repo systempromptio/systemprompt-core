@@ -152,28 +152,3 @@ impl From<LimitRefusal> for Limit {
         }
     }
 }
-
-#[cfg(not(target_os = "ios"))]
-impl From<systemprompt_device::secure::SecureError> for MobileError {
-    fn from(error: systemprompt_device::secure::SecureError) -> Self {
-        use systemprompt_device::secure::SecureError;
-        match error {
-            SecureError::UserPresenceRequired => Self::UserPresenceRequired,
-            SecureError::Rejected { .. } | SecureError::Empty | SecureError::NotUtf8 => {
-                Self::CredentialRejected
-            },
-            SecureError::Unavailable { .. } | SecureError::Unsupported => {
-                Self::SecureStorageUnavailable
-            },
-            other => Self::internal(&other),
-        }
-    }
-}
-
-#[cfg(target_os = "android")]
-impl From<systemprompt_device::platform::android::InitialiseError> for MobileError {
-    fn from(error: systemprompt_device::platform::android::InitialiseError) -> Self {
-        tracing::error!(%error, "the Android platform failed to initialise");
-        Self::PlatformNotInitialised
-    }
-}

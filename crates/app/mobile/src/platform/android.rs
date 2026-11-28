@@ -132,3 +132,11 @@ impl DeviceSlice {
         &self.install_id
     }
 }
+
+#[cfg(target_os = "android")]
+impl From<systemprompt_device::platform::android::InitialiseError> for MobileError {
+    fn from(error: systemprompt_device::platform::android::InitialiseError) -> Self {
+        tracing::error!(%error, "the Android platform failed to initialise");
+        Self::PlatformNotInitialised
+    }
+}

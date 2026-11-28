@@ -26,3 +26,20 @@ mod other;
 pub use android::{DeviceSlice, prepare};
 #[cfg(not(target_os = "android"))]
 pub use other::{DeviceSlice, prepare};
+
+#[cfg(not(target_os = "ios"))]
+impl From<systemprompt_device::secure::SecureError> for crate::error::MobileError {
+    fn from(error: systemprompt_device::secure::SecureError) -> Self {
+        use systemprompt_device::secure::SecureError;
+        match error {
+            SecureError::UserPresenceRequired => Self::UserPresenceRequired,
+            SecureError::Rejected { .. } | SecureError::Empty | SecureError::NotUtf8 => {
+                Self::CredentialRejected
+            },
+            SecureError::Unavailable { .. } | SecureError::Unsupported => {
+                Self::SecureStorageUnavailable
+            },
+            other => Self::internal(&other),
+        }
+    }
+}
