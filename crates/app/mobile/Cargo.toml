@@ -24,8 +24,28 @@ tracing = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }
 rustls = { workspace = true }
+semver = { workspace = true }
+tokio = { workspace = true }
 systemprompt-client = { workspace = true }
 systemprompt-models = { workspace = true }
+
+# The device slice. The device crate has no iOS platform module yet, so an
+# iOS build does not link it.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+systemprompt-device = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { workspace = true }
+
+# One feature per feature slice, named as the harness client slices are.
+# Each adds its slice to compiled_features(); none is on by default.
+[features]
+chat = []
+runs = []
+approvals = []
+inbox = []
+documents = []
+preferences = []
 
 [package.metadata.docs.rs]
 all-features = true

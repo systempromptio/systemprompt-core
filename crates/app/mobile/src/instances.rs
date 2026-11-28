@@ -11,7 +11,7 @@ use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT}
 
 use crate::address::InstanceAddress;
 use crate::error::MobileError;
-use crate::tls;
+use crate::runtime;
 
 /// Where an instance offers one platform's app and the oldest version it
 /// still supports.
@@ -53,34 +53,38 @@ impl InstanceDiscovery {
     }
 }
 
-/// The instances this app knows: the one it last discovered is the active one.
+/// The instances this app knows: the one it last discovered is the active
+/// one. Owned by [`crate::App`], which hands it out.
 #[derive(Debug, uniffi::Object)]
 pub struct Instances {
-    active: Mutex<Option<InstanceDiscovery>>,
+    active: Arc<Mutex<Option<InstanceDiscovery>>>,
 }
 
-#[uniffi::export(async_runtime = "tokio")]
 impl Instances {
-    #[uniffi::constructor]
-    #[must_use]
-    pub fn new() -> Arc<Self> {
-        tls::install_crypto_provider();
+    pub(crate) fn new() -> Arc<Self> {
         Arc::new(Self {
-            active: Mutex::new(None),
+            active: Arc::new(Mutex::new(None)),
         })
     }
+}
 
+#[uniffi::export]
+impl Instances {
     pub async fn discover(&self, address: String) -> Result<InstanceDiscovery, MobileError> {
-        let address = InstanceAddress::parse(&address)?;
-        let document = SystempromptClient::new(address.as_str())?
-            .get_bridge_discovery()
-            .await?;
-        if document.contract != DISCOVERY_CONTRACT {
-            return Err(MobileError::VersionTooOld);
-        }
-        let discovery = InstanceDiscovery::from_document(&address, document);
-        *self.active.lock().unwrap_or_else(PoisonError::into_inner) = Some(discovery.clone());
-        Ok(discovery)
+        let active = Arc::clone(&self.active);
+        runtime::run(async move {
+            let address = InstanceAddress::parse(&address)?;
+            let document = SystempromptClient::new(address.as_str())?
+                .get_bridge_discovery()
+                .await?;
+            if document.contract != DISCOVERY_CONTRACT {
+                return Err(MobileError::VersionTooOld);
+            }
+            let discovery = InstanceDiscovery::from_document(&address, document);
+            *active.lock().unwrap_or_else(PoisonError::into_inner) = Some(discovery.clone());
+            Ok(discovery)
+        })
+        .await
     }
 
     #[must_use]
