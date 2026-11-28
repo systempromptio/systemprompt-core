@@ -13,6 +13,7 @@ use url::Url;
 
 use super::config::{ServerSpec, ServerStatus};
 use super::state::{ConnectSettings, Shared, Slot};
+use crate::environment::NetworkDestination;
 use crate::mcp::client::{McpClient, RequestOptions, ServerNotification};
 use crate::mcp::error::{McpError, describe};
 use crate::mcp::headers::HeaderCell;
@@ -132,6 +133,7 @@ impl ServerJob {
                 cwd,
             } => {
                 let local = LocalCommand {
+                    environment: &*self.settings.environment,
                     command,
                     args,
                     env,
@@ -151,6 +153,14 @@ impl ServerJob {
                 "a remote server URL must be http or https",
             ));
         }
+        let destination = NetworkDestination {
+            host: url.host_str().unwrap_or_default().to_owned(),
+            port: url.port_or_known_default().unwrap_or(443),
+        };
+        settings
+            .environment
+            .connect(&destination)
+            .map_err(McpError::Environment)?;
         let headers = Arc::clone(&self.headers);
         let client = McpClient::streamable_http(settings.http.clone(), url.clone(), headers);
         match client

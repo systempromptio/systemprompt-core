@@ -20,6 +20,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::environment::SharedEnvironment;
+
 pub use builtins::builtin_servers;
 pub(crate) use resolve::{MissingCommand, Resolved, resolve_servers, select};
 
@@ -137,6 +139,9 @@ pub struct LspConfig {
     pub timeouts: LspTimeouts,
     pub client_name: String,
     pub client_version: String,
+    /// Where servers start and documents are read: the session's execution
+    /// environment.
+    pub environment: SharedEnvironment,
 }
 
 impl Default for LspConfig {
@@ -150,6 +155,7 @@ impl Default for LspConfig {
             timeouts: LspTimeouts::default(),
             client_name: env!("CARGO_PKG_NAME").to_owned(),
             client_version: env!("CARGO_PKG_VERSION").to_owned(),
+            environment: SharedEnvironment::default(),
         }
     }
 }

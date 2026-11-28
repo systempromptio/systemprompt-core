@@ -16,6 +16,7 @@ use self::search::{Found, Include, Query, search};
 use crate::tools::config::SearchLimits;
 use crate::tools::contract::{PermissionRequest, Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
+use crate::tools::files::exists;
 use crate::tools::path::{display_path, guard_external, resolve, slash};
 use crate::tools::repair::parse_input;
 
@@ -81,7 +82,7 @@ impl Tool for GrepTool {
             .path
             .as_deref()
             .map_or_else(|| ctx.cwd.clone(), |path| resolve(&ctx.cwd, path));
-        if tokio::fs::metadata(&root).await.is_err() {
+        if !exists(ctx, &root).await {
             return Err(ToolError::invalid(format!(
                 "{} does not exist",
                 slash(&root)

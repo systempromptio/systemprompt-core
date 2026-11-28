@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 
+use systemprompt_engine::environment::HostEnvironment;
 use systemprompt_engine::tools::{Keep, OutputLimits, truncate_output};
 
 fn numbered(n: usize) -> String {
@@ -13,6 +14,7 @@ fn numbered(n: usize) -> String {
 async fn short_text_is_untouched() {
     let dir = tempfile::tempdir().unwrap();
     let result = truncate_output(
+        &HostEnvironment::new(),
         "a\nb\n".to_owned(),
         OutputLimits::default(),
         Keep::Head,
@@ -32,12 +34,28 @@ async fn caps_by_lines_from_either_end() {
         max_lines: 3,
         max_bytes: 10_000,
     };
-    let head = truncate_output(numbered(10), limits, Keep::Head, dir.path(), "head").await;
+    let head = truncate_output(
+        &HostEnvironment::new(),
+        numbered(10),
+        limits,
+        Keep::Head,
+        dir.path(),
+        "head",
+    )
+    .await;
     assert!(
         head.text
             .starts_with("line 1\nline 2\nline 3\n\n[Output truncated: 7 more lines")
     );
-    let tail = truncate_output(numbered(10), limits, Keep::Tail, dir.path(), "tail").await;
+    let tail = truncate_output(
+        &HostEnvironment::new(),
+        numbered(10),
+        limits,
+        Keep::Tail,
+        dir.path(),
+        "tail",
+    )
+    .await;
     assert!(
         tail.text
             .starts_with("[Output truncated: the first 7 lines are not shown.")
@@ -52,7 +70,15 @@ async fn caps_by_bytes_and_clips_one_huge_line_on_a_char_boundary() {
         max_lines: 1000,
         max_bytes: 20,
     };
-    let head = truncate_output(numbered(100), limits, Keep::Head, dir.path(), "bytes").await;
+    let head = truncate_output(
+        &HostEnvironment::new(),
+        numbered(100),
+        limits,
+        Keep::Head,
+        dir.path(),
+        "bytes",
+    )
+    .await;
     assert!(head.truncated);
     assert!(
         head.text
@@ -63,9 +89,25 @@ async fn caps_by_bytes_and_clips_one_huge_line_on_a_char_boundary() {
         max_bytes: 7,
     };
     let huge = "é".repeat(50);
-    let clipped = truncate_output(huge.clone(), narrow, Keep::Head, dir.path(), "wide").await;
+    let clipped = truncate_output(
+        &HostEnvironment::new(),
+        huge.clone(),
+        narrow,
+        Keep::Head,
+        dir.path(),
+        "wide",
+    )
+    .await;
     assert!(clipped.text.starts_with("ééé\n\n[Output truncated"));
-    let tail = truncate_output(huge, narrow, Keep::Tail, dir.path(), "wide-tail").await;
+    let tail = truncate_output(
+        &HostEnvironment::new(),
+        huge,
+        narrow,
+        Keep::Tail,
+        dir.path(),
+        "wide-tail",
+    )
+    .await;
     assert!(tail.text.ends_with("]\n\nééé"));
 }
 
@@ -77,7 +119,15 @@ async fn spills_full_text_to_data_dir() {
         max_lines: 5,
         max_bytes: 10_000,
     };
-    let result = truncate_output(text.clone(), limits, Keep::Head, dir.path(), "call/1").await;
+    let result = truncate_output(
+        &HostEnvironment::new(),
+        text.clone(),
+        limits,
+        Keep::Head,
+        dir.path(),
+        "call/1",
+    )
+    .await;
     assert!(result.truncated);
     let spill = result.spill.clone().unwrap();
     assert_eq!(
@@ -97,13 +147,29 @@ async fn a_cut_inside_a_code_fence_closes_it_or_drops_it() {
         max_lines: 100,
         max_bytes,
     };
-    let closed = truncate_output(text.clone(), limits(25), Keep::Head, dir.path(), "a").await;
+    let closed = truncate_output(
+        &HostEnvironment::new(),
+        text.clone(),
+        limits(25),
+        Keep::Head,
+        dir.path(),
+        "a",
+    )
+    .await;
     assert!(
         closed.text.starts_with("intro\n> ```\n> code\n> ```\n"),
         "{}",
         closed.text
     );
-    let dropped = truncate_output(text, limits(16), Keep::Head, dir.path(), "b").await;
+    let dropped = truncate_output(
+        &HostEnvironment::new(),
+        text,
+        limits(16),
+        Keep::Head,
+        dir.path(),
+        "b",
+    )
+    .await;
     assert!(
         dropped.text.starts_with("intro\n\n[Output truncated"),
         "{}",

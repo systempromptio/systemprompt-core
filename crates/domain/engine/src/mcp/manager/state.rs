@@ -16,12 +16,14 @@ use tokio_util::sync::CancellationToken;
 
 use super::config::{ServerConfig, ServerStatus, StatusMap};
 use super::job::ServerJob;
+use crate::environment::SharedEnvironment;
 use crate::mcp::catalog::Catalog;
 use crate::mcp::client::McpClient;
 use crate::mcp::headers::{self, HeaderCell};
 use crate::mcp::types::{ClientInfo, ToolInfo};
 
 pub(super) struct ConnectSettings {
+    pub(super) environment: SharedEnvironment,
     pub(super) http: reqwest::Client,
     pub(super) client_info: ClientInfo,
     pub(super) request_timeout: Duration,

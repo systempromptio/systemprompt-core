@@ -10,8 +10,6 @@ use std::{fs, io};
 
 use super::Platform;
 
-pub(super) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
 pub(super) struct Windows;
 
 impl Platform for Windows {

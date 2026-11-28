@@ -9,18 +9,35 @@ use std::path::Path;
 
 use serde_json::json;
 
+use crate::environment::EnvironmentError;
 use crate::tools::contract::{PermissionRequest, ToolContext};
 use crate::tools::error::ToolError;
 
-pub(crate) async fn read_existing(path: &Path) -> Result<Option<Vec<u8>>, ToolError> {
-    match tokio::fs::read(path).await {
+pub(crate) async fn read_existing(
+    ctx: &ToolContext,
+    path: &Path,
+) -> Result<Option<Vec<u8>>, ToolError> {
+    match ctx.environment.read(path).await {
         Ok(bytes) => Ok(Some(bytes)),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(ToolError::io(
+        Err(EnvironmentError::Io(err)) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(ToolError::environment(
             format!("could not read {}", path.display()),
             err,
         )),
     }
+}
+
+/// Whether `path` names something the environment can see.
+pub(crate) async fn exists(ctx: &ToolContext, path: &Path) -> bool {
+    ctx.environment.metadata(path).await.is_ok()
+}
+
+/// Whether `path` is a directory the environment can see.
+pub(crate) async fn is_dir(ctx: &ToolContext, path: &Path) -> bool {
+    ctx.environment
+        .metadata(path)
+        .await
+        .is_ok_and(|meta| meta.kind == crate::environment::FileKind::Dir)
 }
 
 pub(crate) async fn write_file(
@@ -32,13 +49,16 @@ pub(crate) async fn write_file(
         observer.before_write(path).await;
     }
     if let Some(parent) = path.parent() {
-        tokio::fs::create_dir_all(parent)
+        ctx.environment
+            .create_dir_all(parent)
             .await
-            .map_err(|err| ToolError::io(format!("could not create {}", parent.display()), err))?;
+            .map_err(|err| {
+                ToolError::environment(format!("could not create {}", parent.display()), err)
+            })?;
     }
-    tokio::fs::write(path, bytes)
-        .await
-        .map_err(|err| ToolError::io(format!("could not write {}", path.display()), err))?;
+    ctx.environment.write(path, bytes).await.map_err(|err| {
+        ToolError::environment(format!("could not write {}", path.display()), err)
+    })?;
     tracing::debug!(path = %path.display(), bytes = bytes.len(), "tool wrote file");
     Ok(after_write(ctx, path).await)
 }
@@ -50,9 +70,9 @@ pub(crate) async fn remove_file(
     if let Some(observer) = &ctx.observer {
         observer.before_write(path).await;
     }
-    tokio::fs::remove_file(path)
-        .await
-        .map_err(|err| ToolError::io(format!("could not delete {}", path.display()), err))?;
+    ctx.environment.remove(path).await.map_err(|err| {
+        ToolError::environment(format!("could not delete {}", path.display()), err)
+    })?;
     tracing::debug!(path = %path.display(), "tool deleted file");
     Ok(after_write(ctx, path).await)
 }

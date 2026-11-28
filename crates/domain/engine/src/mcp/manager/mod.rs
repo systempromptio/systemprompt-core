@@ -69,6 +69,7 @@ impl McpManager {
             shared: Arc::new(Shared {
                 runtime,
                 connect: Arc::new(ConnectSettings {
+                    environment: config.environment,
                     http,
                     client_info: config.client_info,
                     request_timeout: config.request_timeout,

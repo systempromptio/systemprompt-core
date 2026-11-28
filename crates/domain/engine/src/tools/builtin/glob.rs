@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 use crate::tools::config::SearchLimits;
 use crate::tools::contract::{PermissionRequest, Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
+use crate::tools::files::is_dir;
 use crate::tools::path::{display_path, guard_external, resolve, slash};
 use crate::tools::repair::parse_input;
 
@@ -72,10 +73,7 @@ impl Tool for GlobTool {
             .path
             .as_deref()
             .map_or_else(|| ctx.cwd.clone(), |path| resolve(&ctx.cwd, path));
-        if !tokio::fs::metadata(&root)
-            .await
-            .is_ok_and(|meta| meta.is_dir())
-        {
+        if !is_dir(ctx, &root).await {
             return Err(ToolError::invalid(format!(
                 "{} is not a directory",
                 slash(&root)

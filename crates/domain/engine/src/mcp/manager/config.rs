@@ -9,6 +9,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::environment::SharedEnvironment;
 use crate::mcp::headers::RemoteHeaders;
 use crate::mcp::types::ClientInfo;
 
@@ -150,16 +151,20 @@ pub struct ManagerConfig {
     pub request_timeout: Duration,
     pub call_timeout: Duration,
     pub http: Option<reqwest::Client>,
+    /// Where local servers start and remote ones are reached from: the
+    /// session's execution environment.
+    pub environment: SharedEnvironment,
 }
 
 impl ManagerConfig {
-    pub const fn new(client_info: ClientInfo) -> Self {
+    pub fn new(client_info: ClientInfo) -> Self {
         Self {
             client_info,
             connect_timeout: Duration::from_secs(30),
             request_timeout: Duration::from_secs(30),
             call_timeout: Duration::from_secs(300),
             http: None,
+            environment: SharedEnvironment::default(),
         }
     }
 }

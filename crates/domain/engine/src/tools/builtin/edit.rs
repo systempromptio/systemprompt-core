@@ -81,7 +81,7 @@ impl Tool for EditTool {
         let path = resolve(&ctx.cwd, &input.path);
         guard_external(ctx, &path, "Edit").await?;
         let shown = display_path(&path, &ctx.worktree);
-        let existing = read_existing(&path).await?;
+        let existing = read_existing(ctx, &path).await?;
         let change = plan(existing.as_deref(), &input, &shown)?;
 
         let diff = unified(&shown, &change.old_body, &change.new_body);

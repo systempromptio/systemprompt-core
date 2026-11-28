@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::tools::contract::{Tool, ToolContext, ToolOutput};
 use crate::tools::diff::{counts, unified};
 use crate::tools::error::ToolError;
-use crate::tools::files::{ask_edit, read_existing, with_notes, write_file};
+use crate::tools::files::{ask_edit, is_dir, read_existing, with_notes, write_file};
 use crate::tools::path::{display_path, guard_external, resolve};
 use crate::tools::repair::parse_input;
 
@@ -56,13 +56,10 @@ impl Tool for WriteTool {
         let path = resolve(&ctx.cwd, &input.path);
         guard_external(ctx, &path, "Write").await?;
         let shown = display_path(&path, &ctx.worktree);
-        if tokio::fs::metadata(&path)
-            .await
-            .is_ok_and(|meta| meta.is_dir())
-        {
+        if is_dir(ctx, &path).await {
             return Err(ToolError::invalid(format!("{shown} is a directory")));
         }
-        let existing = read_existing(&path).await?;
+        let existing = read_existing(ctx, &path).await?;
         let created = existing.is_none();
         let old_text = existing
             .as_deref()

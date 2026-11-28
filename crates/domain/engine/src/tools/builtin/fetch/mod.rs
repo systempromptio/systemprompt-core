@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 use self::download::{Fetched, Request, download};
+use crate::environment::NetworkDestination;
 use crate::tools::builtin::html::{Flavor, convert};
 use crate::tools::config::FetchConfig;
 use crate::tools::contract::{Attachment, PermissionRequest, Tool, ToolContext, ToolOutput};
@@ -130,6 +131,13 @@ impl Tool for FetchTool {
             metadata: json!({ "url": url.as_str(), "host": host }),
         })
         .await?;
+        let destination = NetworkDestination {
+            host: host.clone(),
+            port: url.port_or_known_default().unwrap_or(443),
+        };
+        ctx.environment
+            .connect(&destination)
+            .map_err(|err| ToolError::environment(format!("could not fetch {url}"), err))?;
         let client = self
             .client
             .as_ref()
@@ -194,6 +202,7 @@ impl FetchTool {
         };
         let size = rendered.len();
         let capped = truncate_output(
+            &*ctx.environment,
             rendered,
             self.output,
             Keep::Head,

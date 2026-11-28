@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::environment::ExecutionEnvironment;
 use crate::tools::path::slash;
 use crate::tools::text::{ceil_boundary, floor_boundary};
 
@@ -188,6 +189,7 @@ fn spill_name(name: &str) -> String {
 }
 
 pub async fn truncate_output(
+    environment: &dyn ExecutionEnvironment,
     text: String,
     limits: OutputLimits,
     keep: Keep,
@@ -204,8 +206,8 @@ pub async fn truncate_output(
     }
     let dir = data_dir.join("tool-output");
     let file = dir.join(format!("{}.txt", spill_name(name)));
-    let saved = match tokio::fs::create_dir_all(&dir).await {
-        Ok(()) => tokio::fs::write(&file, text.as_bytes()).await,
+    let saved = match environment.create_dir_all(&dir).await {
+        Ok(()) => environment.write(&file, text.as_bytes()).await,
         Err(err) => Err(err),
     };
     let omitted = piece.total_lines.saturating_sub(piece.kept_lines);

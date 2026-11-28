@@ -8,6 +8,7 @@
 
 use std::sync::Arc;
 
+use crate::environment::SharedEnvironment;
 use crate::prompt::{notices, tool_names};
 use crate::store::{JsonMap, MessageId, ToolState, now_ms};
 use crate::tools::{PermissionGate, PermissionRequest, ToolContext};
@@ -193,6 +194,7 @@ impl Invocation<'_> {
             gate,
             observer: Some(Arc::new(observer)),
             progress: Some(progress),
+            environment: SharedEnvironment::default(),
         }
     }
 }

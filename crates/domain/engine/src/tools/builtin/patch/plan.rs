@@ -12,7 +12,7 @@ use super::apply::apply_hunks;
 use super::parse::{FileOp, Hunk};
 use crate::tools::contract::ToolContext;
 use crate::tools::error::ToolError;
-use crate::tools::files::read_existing;
+use crate::tools::files::{exists, read_existing};
 use crate::tools::path::{display_path, resolve};
 use crate::tools::text::TextFile;
 
@@ -82,7 +82,7 @@ pub(super) async fn plan(ops: Vec<FileOp>, ctx: &ToolContext) -> Result<Vec<Plan
 async fn plan_add(path: &str, content: String, ctx: &ToolContext) -> Result<Planned, ToolError> {
     let path = resolve(&ctx.cwd, path);
     let shown = display_path(&path, &ctx.worktree);
-    if tokio::fs::try_exists(&path).await.unwrap_or(false) {
+    if exists(ctx, &path).await {
         return Err(ToolError::invalid(format!(
             "{shown} already exists; use an update section to change it"
         )));
@@ -102,7 +102,7 @@ async fn plan_add(path: &str, content: String, ctx: &ToolContext) -> Result<Plan
 async fn plan_delete(path: &str, ctx: &ToolContext) -> Result<Planned, ToolError> {
     let path = resolve(&ctx.cwd, path);
     let shown = display_path(&path, &ctx.worktree);
-    let bytes = read_existing(&path)
+    let bytes = read_existing(ctx, &path)
         .await?
         .ok_or_else(|| ToolError::invalid(format!("cannot delete {shown}: file not found")))?;
     let old = String::from_utf8_lossy(&bytes).into_owned();
@@ -125,7 +125,7 @@ async fn plan_update(
 ) -> Result<Planned, ToolError> {
     let path = resolve(&ctx.cwd, path);
     let shown = display_path(&path, &ctx.worktree);
-    let bytes = read_existing(&path)
+    let bytes = read_existing(ctx, &path)
         .await?
         .ok_or_else(|| ToolError::invalid(format!("cannot update {shown}: file not found")))?;
     let file = TextFile::decode(&bytes).ok_or_else(|| {
@@ -140,7 +140,7 @@ async fn plan_update(
         Some(to) => {
             let target = resolve(&ctx.cwd, to);
             let target_shown = display_path(&target, &ctx.worktree);
-            if target != path && tokio::fs::try_exists(&target).await.unwrap_or(false) {
+            if target != path && exists(ctx, &target).await {
                 return Err(ToolError::invalid(format!(
                     "cannot rename {shown} to {target_shown}: it already exists"
                 )));

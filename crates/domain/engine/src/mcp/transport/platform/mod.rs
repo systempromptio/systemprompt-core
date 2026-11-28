@@ -1,6 +1,6 @@
-//! The local-server platform contract: which file a command name starts, how
-//! the child is started without a console, and how it is stopped with
-//! everything it started.
+//! The local-server platform contract: which file a command name starts and
+//! how it is stopped with everything it started. Starting it is the execution
+//! environment's.
 //!
 //! [`Platform`] is the contract and each supported system implements it once:
 //! Windows (the command is resolved on the search path first, `taskkill` over
@@ -14,8 +14,6 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-
-use tokio::process::Command;
 
 #[cfg(unix)]
 mod unix;
@@ -43,16 +41,6 @@ pub(super) fn resolve_program(
     cwd: Option<&Path>,
 ) -> PathBuf {
     Host::resolve_program(command, env, cwd)
-}
-
-pub(super) fn command(program: &Path) -> Command {
-    let mut command = Command::new(program);
-    command.kill_on_drop(true);
-    // Why: the engine is linked into a GUI-subsystem binary on Windows, where a
-    // console child started without this flag opens a window and takes the focus.
-    #[cfg(windows)]
-    command.creation_flags(windows::CREATE_NO_WINDOW);
-    command
 }
 
 pub(super) fn end_tree(pid: Option<u32>) {

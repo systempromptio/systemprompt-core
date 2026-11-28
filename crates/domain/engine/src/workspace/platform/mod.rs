@@ -1,7 +1,7 @@
 //! The workspace platform contract: the case rule of worktree keys, which key
 //! segments name something outside their directory, the names a project-local
-//! command shim goes by, how a formatter is started without a console, and
-//! how a file's write and execute permissions are read and changed.
+//! command shim goes by, and how a file's write and execute permissions are
+//! read and changed.
 //!
 //! [`Platform`] is the contract and each supported system implements it once:
 //! Windows (keys compared in lower case, `.cmd` and `.exe` shims, one
@@ -15,8 +15,6 @@
 
 use std::path::Path;
 use std::{fs, io};
-
-use tokio::process::Command;
 
 #[cfg(unix)]
 mod unix;
@@ -58,16 +56,6 @@ pub(in crate::workspace) fn separators() -> &'static [char] {
 
 pub(in crate::workspace) fn shim_names(command: &str) -> Vec<String> {
     Host::shim_names(command)
-}
-
-pub(in crate::workspace) fn command(program: &Path) -> Command {
-    let mut command = Command::new(program);
-    command.kill_on_drop(true);
-    // Why: the engine is linked into a GUI-subsystem binary on Windows, where a
-    // console child started without this flag opens a window and takes the focus.
-    #[cfg(windows)]
-    command.creation_flags(windows::CREATE_NO_WINDOW);
-    command
 }
 
 pub(in crate::workspace) fn make_writable(

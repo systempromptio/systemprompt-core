@@ -7,7 +7,6 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::process::Stdio;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -17,12 +16,15 @@ use tokio::sync::Mutex;
 
 use super::lines::{LineWriter, spawn_line_reader};
 use super::{InboundSink, Transport, platform};
+use crate::environment::host::io_error;
+use crate::environment::{ExecutionEnvironment, ProcessSpec};
 use crate::mcp::error::McpError;
 
 const EXIT_GRACE: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy)]
 pub(crate) struct LocalCommand<'a> {
+    pub(crate) environment: &'a dyn ExecutionEnvironment,
     pub(crate) command: &'a str,
     pub(crate) args: &'a [String],
     pub(crate) env: &'a BTreeMap<String, String>,
@@ -42,21 +44,29 @@ impl StdioTransport {
         local: LocalCommand<'_>,
         sink: InboundSink,
     ) -> Result<Self, McpError> {
-        let program = platform::resolve_program(local.command, local.env, local.cwd);
-        let mut command = platform::command(&program);
-        command
-            .args(local.args)
-            .envs(local.env)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        if let Some(cwd) = local.cwd {
-            command.current_dir(cwd);
-        }
-        let mut child = command.spawn().map_err(|source| McpError::Spawn {
+        let spawn_error = |source| McpError::Spawn {
             command: local.command.to_owned(),
             source,
-        })?;
+        };
+        let program = platform::resolve_program(local.command, local.env, local.cwd);
+        let cwd = match local.cwd {
+            Some(cwd) => cwd.to_path_buf(),
+            None => std::env::current_dir().map_err(spawn_error)?,
+        };
+        let process = ProcessSpec {
+            program: program.into_os_string(),
+            args: local.args.iter().map(Into::into).collect(),
+            cwd,
+            env: local
+                .env
+                .iter()
+                .map(|(name, value)| (name.into(), value.into()))
+                .collect(),
+        };
+        let mut child = local
+            .environment
+            .spawn(&process)
+            .map_err(|error| spawn_error(io_error(error)))?;
         let pid = child.id();
         let (Some(stdin), Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())

@@ -93,6 +93,7 @@ impl ShellTool {
             text = format!("{}\n\n[{note}]", text.trim_end());
         }
         let capped = truncate_output(
+            &*ctx.environment,
             text,
             self.output,
             Keep::Tail,

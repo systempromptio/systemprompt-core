@@ -20,7 +20,7 @@ pub mod sandbox;
 
 pub use contract::{DirEntry, ExecutionEnvironment, FileKind, FileMetadata, ProcessSpec};
 pub use error::{EnvironmentError, SandboxDenial};
-pub use host::HostEnvironment;
+pub use host::{HostEnvironment, SharedEnvironment};
 pub use policy::{
     EnvironmentPolicy, Exceeds, InstanceSandboxCeiling, NetworkPolicy, ProcessLimits, ReadScope,
     SandboxPolicy, SandboxPreset,

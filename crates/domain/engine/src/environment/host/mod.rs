@@ -11,6 +11,8 @@ use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Arc;
+use std::{fmt, ops};
 
 use async_trait::async_trait;
 use systemprompt_models::sessions::{ExecutionMode, NetworkDestination, PathAccess};
@@ -29,6 +31,67 @@ impl HostEnvironment {
     #[must_use]
     pub const fn new() -> Self {
         Self
+    }
+}
+
+/// The one environment a session's services share: its tools, language
+/// servers, MCP servers and formatter. The default is the host, which is
+/// what `Unrestricted` uses; a sandboxed runtime hands every service the
+/// same [`super::SandboxEnvironment`]. Two handles are equal when they serve
+/// the same mode.
+#[derive(Clone)]
+pub struct SharedEnvironment(Arc<dyn ExecutionEnvironment>);
+
+impl SharedEnvironment {
+    #[must_use]
+    pub fn new(environment: Arc<dyn ExecutionEnvironment>) -> Self {
+        Self(environment)
+    }
+}
+
+impl Default for SharedEnvironment {
+    fn default() -> Self {
+        Self(Arc::new(HostEnvironment::new()))
+    }
+}
+
+impl ops::Deref for SharedEnvironment {
+    type Target = dyn ExecutionEnvironment;
+
+    fn deref(&self) -> &Self::Target {
+        &*self.0
+    }
+}
+
+impl fmt::Debug for SharedEnvironment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("SharedEnvironment")
+            .field(&self.0.mode())
+            .finish()
+    }
+}
+
+impl PartialEq for SharedEnvironment {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.mode() == other.0.mode()
+    }
+}
+
+impl Eq for SharedEnvironment {}
+
+/// `error` as the I/O error a caller that only speaks I/O reports. A
+/// denial or an unavailable mode is kept whole inside it, so the typed
+/// reason can still be read back with `get_ref` and `downcast_ref`.
+#[must_use]
+pub fn io_error(error: EnvironmentError) -> io::Error {
+    match error {
+        EnvironmentError::Io(error) => error,
+        denied @ EnvironmentError::Denied(_) => {
+            io::Error::new(io::ErrorKind::PermissionDenied, denied)
+        },
+        unavailable @ EnvironmentError::Unavailable(_) => {
+            io::Error::new(io::ErrorKind::Unsupported, unavailable)
+        },
     }
 }
 

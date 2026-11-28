@@ -14,11 +14,13 @@ mod spec;
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use parking_lot::Mutex;
+
+use crate::environment::host::io_error;
+use crate::environment::{EnvironmentError, SharedEnvironment};
 
 pub use builtin::builtin_formatters;
 pub use error::FormatError;
@@ -33,6 +35,7 @@ pub struct Formatter {
     specs: Vec<FormatterSpec>,
     timeout: Duration,
     search_path: Option<OsString>,
+    environment: SharedEnvironment,
     path_cache: Mutex<HashMap<String, Option<PathBuf>>>,
 }
 
@@ -59,6 +62,7 @@ impl Formatter {
             specs,
             timeout: config.timeout,
             search_path: config.search_path,
+            environment: config.environment,
             path_cache: Mutex::new(HashMap::new()),
         }
     }
@@ -113,13 +117,13 @@ impl Formatter {
         let Some(resolved) = self.resolve(&file) else {
             return Ok(false);
         };
-        let read_error = |source: io::Error| FormatError::Read {
+        let read_error = |source: EnvironmentError| FormatError::Read {
             path: file.clone(),
-            source,
+            source: io_error(source),
         };
-        let before = tokio::fs::read(&file).await.map_err(read_error)?;
-        process::run(&resolved, self.timeout).await?;
-        let after = tokio::fs::read(&file).await.map_err(read_error)?;
+        let before = self.environment.read(&file).await.map_err(read_error)?;
+        process::run(&*self.environment, &resolved, self.timeout).await?;
+        let after = self.environment.read(&file).await.map_err(read_error)?;
         let changed = before != after;
         tracing::debug!(
             formatter = %resolved.name,
