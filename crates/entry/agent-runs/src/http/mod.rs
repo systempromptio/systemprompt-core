@@ -8,6 +8,10 @@
 //! layout's, and a request naming server paths (`add_dirs`, `plugin_dirs`)
 //! or a stdio MCP server is refused.
 //!
+//! The same member contributes `/api/v1/sessions` and `/api/v1/approvals`
+//! ([`sessions`]): the session record in every mode and the held calls a
+//! person answers.
+//!
 //! [`AgentRunsApiExtension`](crate::extension::AgentRunsApiExtension)
 //! contributes the route set; the API server mounts it with the user gate
 //! and the `agent_runs` rate limit without naming this crate.
@@ -17,6 +21,7 @@
 
 mod error;
 mod handlers;
+pub mod sessions;
 mod stream;
 
 use std::sync::Arc;
@@ -79,7 +84,7 @@ const LIMITS: RouteLimits = RouteLimits {
     rate: RateLimit::new("agent_runs", RateBudget::Tasks),
     body: BodyLimit::Default,
 };
-const USER: RouteSpec = RouteSpec::new(AuthzPolicy::user(), ContextKind::User, LIMITS);
+pub(crate) const USER: RouteSpec = RouteSpec::new(AuthzPolicy::user(), ContextKind::User, LIMITS);
 
 #[must_use]
 pub fn routes() -> RouteSet {
@@ -117,5 +122,7 @@ pub(crate) fn contribute(c: &mut Contributions<'_>) {
                 )))
             },
         )
-        .routes(routes());
+        .routes(routes())
+        .routes(sessions::session_routes())
+        .routes(sessions::approval_routes());
 }
