@@ -11,7 +11,7 @@
 //!
 //! # How a change reaches the app
 //!
-//! A state machine reports a change by calling a UniFFI callback interface
+//! A state machine reports a change by calling a `UniFFI` callback interface
 //! the app implemented. That call is made from a runtime worker thread,
 //! never from the app's main thread. The app hops to its UI thread in one
 //! place: the implementation of the callback interface (a `MainActor` hop on
