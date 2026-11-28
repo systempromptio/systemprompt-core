@@ -179,6 +179,10 @@ lint-module-order:
 lint-platform-confinement *ARGS:
     python3 ./scripts/lint-platform-confinement.py {{ARGS}}
 
+# Fail on a tool, workspace, language-server or MCP effect that bypasses the execution environment
+lint-environment-effects *ARGS:
+    python3 ./scripts/lint-environment-effects.py {{ARGS}}
+
 # Reject the phone binding crate reaching an engine, proxy, host, machine, drive, runner or server crate
 lint-phone-closure:
     python3 ./scripts/lint-phone-closure.py

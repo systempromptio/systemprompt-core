@@ -121,6 +121,8 @@ scripts/*
 !scripts/lint-module-order.py
 !scripts/test-lint-module-order.py
 !scripts/lint-platform-confinement.py
+!scripts/lint-environment-effects.py
+!scripts/environment-effects-exemptions.txt
 !scripts/test-lint-platform-confinement.py
 !scripts/lint-device-no-window.sh
 !scripts/lint-foreign-names.sh
