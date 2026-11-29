@@ -201,3 +201,21 @@ fn selects_by_extension_and_nearest_root_marker() {
         Vec::<(ServerId, PathBuf)>::new()
     );
 }
+
+#[test]
+fn a_builtin_program_is_looked_up_when_a_file_first_needs_it() {
+    let bin = tempfile::tempdir().unwrap();
+    let worktree = tempfile::tempdir().unwrap();
+    std::fs::write(worktree.path().join("Cargo.toml"), "").unwrap();
+    let manager = LspManager::new(
+        worktree.path(),
+        LspConfig {
+            search_path: Some(search_path(bin.path())),
+            ..LspConfig::default()
+        },
+    );
+    fake_program(bin.path(), "rust-analyzer");
+    let picked = manager.servers_for(Path::new("src/lib.rs"));
+    assert_eq!(picked.len(), 1);
+    assert_eq!(picked[0].0.as_str(), "rust-analyzer");
+}

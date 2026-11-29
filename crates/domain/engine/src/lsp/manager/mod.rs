@@ -20,8 +20,8 @@ use tracing::{info, warn};
 use crate::environment::host::io_error;
 use crate::lsp::client::{Client, ClientSettings};
 use crate::lsp::error::{LspError, chain};
-use crate::lsp::paths::{self, ProgramSearch};
-use crate::lsp::spec::{self, LspConfig, Resolved, ServerId};
+use crate::lsp::paths;
+use crate::lsp::spec::{LspConfig, ServerId, Servers};
 use crate::lsp::types::{Diagnostic, DiagnosticScope, ServerState, ServerStatus};
 
 use slots::{Slot, SlotKey};
@@ -34,7 +34,7 @@ use slots::{Slot, SlotKey};
 pub struct LspManager {
     worktree: PathBuf,
     settings: ClientSettings,
-    servers: Vec<Resolved>,
+    servers: Servers,
     slots: Mutex<HashMap<SlotKey, Arc<Slot>>>,
     stopped: AtomicBool,
 }
@@ -43,7 +43,7 @@ impl fmt::Debug for LspManager {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LspManager")
             .field("worktree", &self.worktree)
-            .field("servers", &self.server_names())
+            .field("servers", &self.servers.candidate_names())
             .field("stopped", &self.stopped.load(Ordering::SeqCst))
             .finish_non_exhaustive()
     }
@@ -52,13 +52,7 @@ impl fmt::Debug for LspManager {
 impl LspManager {
     pub fn new(worktree: impl Into<PathBuf>, config: LspConfig) -> Self {
         let worktree = paths::normalize(&worktree.into());
-        let search = ProgramSearch {
-            path: config.search_path.as_deref(),
-            path_ext: config.path_ext.as_deref(),
-            base: &worktree,
-        };
-        let servers =
-            spec::resolve_servers(&config, |command| paths::find_program(command, &search));
+        let servers = Servers::new(&config, &worktree);
         let settings = ClientSettings {
             environment: config.environment,
             timeouts: config.timeouts,
@@ -74,7 +68,7 @@ impl LspManager {
         };
         info!(
             worktree = %manager.worktree.display(),
-            servers = ?manager.server_names(),
+            servers = ?manager.servers.candidate_names(),
             "language servers available"
         );
         manager
@@ -84,16 +78,18 @@ impl LspManager {
         &self.worktree
     }
 
+    /// The servers on offer. This looks up every built-in's program.
     pub fn available_servers(&self) -> Vec<ServerId> {
         self.servers
-            .iter()
+            .offered()
             .map(|server| server.spec.id.clone())
             .collect()
     }
 
     pub fn servers_for(&self, path: &Path) -> Vec<(ServerId, PathBuf)> {
         let path = self.resolve(path);
-        spec::select(&self.servers, &path, &self.worktree)
+        self.servers
+            .select(&path, &self.worktree)
             .into_iter()
             .map(|(server, root)| (server.spec.id.clone(), root))
             .collect()
@@ -101,7 +97,7 @@ impl LspManager {
 
     pub fn handles(&self, path: &Path) -> bool {
         let path = self.resolve(path);
-        !spec::select(&self.servers, &path, &self.worktree).is_empty()
+        !self.servers.select(&path, &self.worktree).is_empty()
     }
 
     pub async fn touch(&self, path: &Path, wait_for_diagnostics: bool) -> Result<(), LspError> {
@@ -214,13 +210,6 @@ impl LspManager {
             "stopping language servers"
         );
         join_all(clients.iter().map(|client| client.shutdown())).await;
-    }
-
-    fn server_names(&self) -> Vec<&str> {
-        self.servers
-            .iter()
-            .map(|server| server.spec.id.as_str())
-            .collect()
     }
 
     fn resolve(&self, path: &Path) -> PathBuf {

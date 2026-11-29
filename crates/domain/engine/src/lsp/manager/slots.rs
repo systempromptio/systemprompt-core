@@ -15,7 +15,7 @@ use tracing::{debug, info, warn};
 use super::LspManager;
 use crate::lsp::client::Client;
 use crate::lsp::error::{LspError, chain};
-use crate::lsp::spec::{self, MissingCommand, Resolved, ServerId};
+use crate::lsp::spec::{MissingCommand, Resolved, ServerId};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct SlotKey {
@@ -49,7 +49,7 @@ impl LspManager {
         if self.stopped.load(Ordering::SeqCst) {
             return Err(LspError::Stopped);
         }
-        let matches = spec::select(&self.servers, path, &self.worktree);
+        let matches = self.servers.select(path, &self.worktree);
         if matches.is_empty() {
             return Err(LspError::NoServer {
                 path: path.to_path_buf(),
@@ -104,11 +104,11 @@ impl LspManager {
 
     async fn start(&self, server: &Resolved, root: &Path) -> Result<Arc<Client>, StartFailure> {
         let id = &server.spec.id;
-        let program = match &server.program {
+        let program = match self.servers.program(server) {
             Ok(program) => program,
             Err(missing) => {
                 warn!(server = %id, reason = %missing, "language server cannot be started");
-                return Err(StartFailure::Missing(missing.clone()));
+                return Err(StartFailure::Missing(missing));
             },
         };
         info!(
@@ -117,7 +117,7 @@ impl LspManager {
             program = %program.display(),
             "starting language server"
         );
-        match Client::start(&server.spec, program, root, &self.settings).await {
+        match Client::start(&server.spec, &program, root, &self.settings).await {
             Ok(client) => {
                 debug!(server = %id, root = %root.display(), "language server ready");
                 Ok(Arc::new(client))

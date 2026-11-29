@@ -23,7 +23,7 @@ use serde_json::Value;
 use crate::environment::SharedEnvironment;
 
 pub use builtins::builtin_servers;
-pub(crate) use resolve::{MissingCommand, Resolved, resolve_servers, select};
+pub(crate) use resolve::{MissingCommand, Resolved, Servers};
 
 /// Identifies a server definition, such as `rust-analyzer`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
