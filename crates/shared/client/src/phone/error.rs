@@ -1,6 +1,7 @@
 //! [`PhoneError`]: the one error every phone call returns.
 //!
-//! A refused credential, a refusal of access, a missing resource, a limit, a
+//! A refused credential, a refusal of access, a decision the instance's
+//! policy refuses, a missing resource, a limit, a
 //! version floor, a transport failure and a protocol failure each have their
 //! own variant, so a caller matches on what happened rather than on a status
 //! code. No variant holds a credential, a request header or a response body,
@@ -12,6 +13,7 @@
 use std::fmt;
 
 use systemprompt_models::bridge::clients::AttachmentLimits;
+use systemprompt_models::sessions::APPROVAL_POLICY_DENIED;
 use thiserror::Error;
 
 use crate::tls::{CertificateRefusal, certificate_refusal};
@@ -25,6 +27,9 @@ pub enum PhoneError {
 
     #[error("the instance forbids this call{}", Keyed(.0))]
     Forbidden(Refusal),
+
+    #[error("the instance's policy does not let a person allow this held call")]
+    PolicyDenied,
 
     #[error("the instance holds no such resource{}", Keyed(.0))]
     NotFound(Refusal),
@@ -158,6 +163,9 @@ impl PhoneError {
         let refusal = Refusal { status, error_key };
         match status {
             401 => Self::Unauthorised,
+            403 if refusal.error_key.as_deref() == Some(APPROVAL_POLICY_DENIED) => {
+                Self::PolicyDenied
+            },
             403 => Self::Forbidden(refusal),
             404 => Self::NotFound(refusal),
             413 | 415 | 429 => Self::LimitRefused(LimitRefusal::Instance(refusal)),
