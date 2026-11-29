@@ -4,7 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use systemprompt_models::sessions::ModeUnavailable;
 
@@ -13,6 +13,7 @@ use crate::environment::contract::ProcessSpec;
 use crate::environment::error::EnvironmentError;
 use crate::environment::policy::{ProcessLimits, SandboxPolicy};
 use crate::environment::sandbox::Guarantee;
+use crate::environment::sandbox::verified::Unverified;
 
 /// No cgroup leaf exists off Linux; none is ever made.
 #[derive(Debug)]
@@ -47,6 +48,12 @@ pub(in crate::environment::sandbox) const fn cgroup_leaf(
 
 pub(in crate::environment::sandbox) const fn is_confined() -> bool {
     false
+}
+
+pub(in crate::environment::sandbox) const fn verify(
+    _writable: &[PathBuf],
+) -> Result<(), Unverified> {
+    Err(Unverified::NoBackend)
 }
 
 pub(in crate::environment::sandbox) const fn launch(

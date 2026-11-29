@@ -21,12 +21,14 @@
 //! start, so an unconfined runtime never presents itself as a sandboxed one;
 //! [`SandboxEnvironment::checking`] is the policy check alone, for the
 //! launching side and tests. A path with a
-//! `..` component is never under a root.
+//! `..` component is never under a root. [`verify`] asks the kernel whether
+//! this process really is confined; the marker variable is only a hint.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod platform;
+mod verified;
 
 use std::path::{Component, Path, PathBuf};
 
@@ -38,6 +40,9 @@ use systemprompt_models::sessions::{
 use tokio::process::Child;
 
 pub use self::platform::{CgroupLeaf, ConfinedProcess};
+pub use self::verified::{
+    PROBE, Unverified, is_confined, probe_variable, spawn_environment, verify,
+};
 use super::contract::{DirEntry, ExecutionEnvironment, FileMetadata, ProcessSpec};
 use super::error::{EnvironmentError, SandboxDenial};
 use super::host::{self, HostEnvironment};

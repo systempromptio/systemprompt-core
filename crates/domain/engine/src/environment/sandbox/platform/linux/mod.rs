@@ -18,6 +18,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod cgroup;
+mod kernel;
 mod landlock;
 mod relay;
 mod routes;
@@ -31,6 +32,7 @@ use std::path::{Path, PathBuf};
 use systemprompt_models::sessions::{AbsolutePath, ModeUnavailable, PathAccess, PolicyWidening};
 
 pub use self::cgroup::CgroupLeaf;
+pub(in crate::environment::sandbox) use self::kernel::verify;
 use self::landlock::Ruleset;
 use self::routes::plan_routes;
 use self::setup::{Confinement, Setup};
