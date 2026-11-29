@@ -4,6 +4,8 @@
 
 **Entry.** M2 closed.
 
+**Amended 2026-11-29.** On Android this stage is superseded by front-end F5 ([`../../frontend/stages/f5-android.md`](../../frontend/stages/f5-android.md)): the Android lanes below draw with Rune in `extensions/ui` and no longer write Compose screens. The iOS lanes wait on front-end F7's gate. M3-C5's theme generation is front-end F1a's `themegen`.
+
 **Specification.** `../architecture/05-native-apps.md`, `../architecture/04-shared-core-and-bindings.md` section 7.
 
 **Rule for this stage.** Every feature is two lanes, one per platform, opened together from one brief. The brief names the feature's state machine, the domain states it reports (loading, empty, content, error, stale, waiting), its actions, and the screens to draw. Both lanes draw from the same state and forward the same actions; neither holds domain state of its own, and each shapes its own screens. The two lanes own disjoint trees (`extensions/mobile/ios/**` and `extensions/mobile/android/**`) and never wait on each other.
