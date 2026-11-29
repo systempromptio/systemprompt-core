@@ -7,8 +7,9 @@
 //! decision here: reachable to a role (`ROLE_GATEWAY_ROUTES`) or refused. A
 //! route with no decision fails the sweep. Each route is then called through
 //! the gate with a role's token, a role's API key, the owner's own token and
-//! no credential: the role is refused everywhere but its allowlist, and
-//! nothing else is.
+//! key and no credential, each in every credential header, and with two
+//! headers at once: the role is refused everywhere but its allowlist whichever
+//! header carries it, and nothing else is.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -17,7 +18,7 @@ use async_trait::async_trait;
 use axum::Router;
 use axum::body::Body;
 use axum::routing::any;
-use http::{Request, StatusCode, header};
+use http::{Request, StatusCode};
 use systemprompt_api::services::middleware::{
     ROLE_GATEWAY_ROUTES, RoleGatewayGate, role_gateway_gate, role_may_reach_gateway,
 };
@@ -156,10 +157,12 @@ fn concrete(path: &str) -> String {
         .join("/")
 }
 
-async fn status(app: &Router, path: &str, credential: Option<&str>) -> StatusCode {
+const FORMS: [&str; 3] = ["x-systemprompt-authorization", "authorization", "x-api-key"];
+
+async fn status(app: &Router, path: &str, credentials: &[(&str, &str)]) -> StatusCode {
     let mut request = Request::post(concrete(path));
-    if let Some(credential) = credential {
-        request = request.header(header::AUTHORIZATION, format!("Bearer {credential}"));
+    for (name, credential) in credentials {
+        request = request.header(*name, format!("Bearer {credential}"));
     }
     app.clone()
         .oneshot(request.body(Body::empty()).expect("request"))
@@ -193,34 +196,51 @@ async fn the_gate_refuses_a_role_everywhere_but_its_allowlist() {
     let own_token = mint_bridge_jwt_for(&owner, "owner@test.local", FIXTURE_JWT_ISSUER, None);
     let role_key = format!("{API_KEY_PREFIX}role");
     let own_key = format!("{API_KEY_PREFIX}owner");
+    let roles = [role_token.as_str(), role_key.as_str()];
+    let owners = [own_token.as_str(), own_key.as_str()];
     for path in &paths {
         let expected = if role_may_reach_gateway(path) {
             StatusCode::OK
         } else {
             StatusCode::FORBIDDEN
         };
+        for form in FORMS {
+            for role in roles {
+                assert_eq!(
+                    status(&app, path, &[(form, role)]).await,
+                    expected,
+                    "role credential in {form} {path}"
+                );
+            }
+            for owner in owners {
+                assert_eq!(
+                    status(&app, path, &[(form, owner)]).await,
+                    StatusCode::OK,
+                    "owner credential in {form} {path}"
+                );
+            }
+        }
+        for (first, second) in [(FORMS[0], FORMS[1]), (FORMS[1], FORMS[2]), (FORMS[0], FORMS[2])] {
+            for role in roles {
+                assert_eq!(
+                    status(&app, path, &[(first, "not-a-credential"), (second, role)]).await,
+                    expected,
+                    "a role credential behind {first} in {second} {path}"
+                );
+                assert_eq!(
+                    status(&app, path, &[(first, role), (second, own_token.as_str())]).await,
+                    expected,
+                    "a role credential in {first} beside the owner's in {second} {path}"
+                );
+            }
+            assert_eq!(
+                status(&app, path, &[(first, own_token.as_str()), (second, "sk-vendor")]).await,
+                StatusCode::OK,
+                "the owner's credential beside a vendor key {path}"
+            );
+        }
         assert_eq!(
-            status(&app, path, Some(role_token.as_str())).await,
-            expected,
-            "role token {path}"
-        );
-        assert_eq!(
-            status(&app, path, Some(&role_key)).await,
-            expected,
-            "role key {path}"
-        );
-        assert_eq!(
-            status(&app, path, Some(own_token.as_str())).await,
-            StatusCode::OK,
-            "owner token {path}"
-        );
-        assert_eq!(
-            status(&app, path, Some(&own_key)).await,
-            StatusCode::OK,
-            "owner key {path}"
-        );
-        assert_eq!(
-            status(&app, path, None).await,
+            status(&app, path, &[]).await,
             StatusCode::OK,
             "no credential {path}"
         );

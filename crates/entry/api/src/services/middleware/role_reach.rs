@@ -14,10 +14,15 @@
 //! so the mount places [`role_gateway_gate`] over all of it: the role reaches
 //! exactly [`ROLE_GATEWAY_ROUTES`], its sign-in exchange, the reads that name
 //! its account, profile, manifest and model catalogue, and the inference
-//! routes its engine calls. A credential presented anywhere else on the
-//! gateway is read for its purpose (a token's signed claim, an API key's
-//! bound purpose) and refused when it is a role's; a key whose purpose cannot
-//! be read is refused too. The session's ingest and control travel over the
+//! routes its engine calls. Anywhere else on the gateway every credential
+//! the request carries (each value of `x-systemprompt-authorization`,
+//! `Authorization` and `x-api-key`) is read for its purpose (a token's signed
+//! claim, an API key's bound purpose) and the request is refused when any one
+//! is a role's, so no second header can carry a role past the gate to a
+//! handler that reads another; a key whose purpose cannot be read is refused
+//! too. A request may carry two: a `kind: caller` client names its
+//! systemprompt credential in `x-systemprompt-authorization` and keeps its
+//! vendor key in `Authorization`. The session's ingest and control travel over the
 //! role's standard streams, not HTTP.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -33,7 +38,7 @@ use systemprompt_models::api::ApiError;
 use systemprompt_models::auth::{API_KEY_PREFIX, DynRequestAuthenticator};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_models::sessions::is_role_purpose;
-use systemprompt_security::extraction::extract_credential;
+use systemprompt_security::extraction::presented_credentials;
 
 use super::path_under;
 use crate::error::ApiHttpError;
@@ -112,21 +117,23 @@ async fn refuse_role(gate: RoleGatewayGate, request: Request, next: Next) -> Res
     if role_may_reach_gateway(&path) {
         return next.run(request).await;
     }
-    let Some(credential) = extract_credential(request.headers()) else {
-        return next.run(request).await;
-    };
-    match gate.purpose_of(&credential).await {
-        Ok(Some(purpose)) if is_role_purpose(&purpose) => {
-            tracing::warn!(
-                path,
-                "a remote role's credential was refused outside its gateway routes"
-            );
-            ApiHttpError::forbidden("a remote role's credential does not reach this route")
-                .into_response()
-        },
-        Ok(_) => next.run(request).await,
-        Err(error) => error.into_response(),
+    for credential in presented_credentials(request.headers()) {
+        match gate.purpose_of(&credential).await {
+            Ok(Some(purpose)) if is_role_purpose(&purpose) => {
+                tracing::warn!(
+                    path,
+                    "a remote role's credential was refused outside its gateway routes"
+                );
+                return ApiHttpError::forbidden(
+                    "a remote role's credential does not reach this route",
+                )
+                .into_response();
+            },
+            Ok(_) => {},
+            Err(error) => return error.into_response(),
+        }
     }
+    next.run(request).await
 }
 
 pub fn role_gateway_gate(router: Router, gate: &RoleGatewayGate) -> Router {

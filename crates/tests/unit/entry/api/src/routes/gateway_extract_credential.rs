@@ -4,7 +4,7 @@
 
 use axum::http::{HeaderMap, HeaderValue};
 use systemprompt_gateway::surface::credential::{caller_auth, presented_credential};
-use systemprompt_security::extraction::extract_credential;
+use systemprompt_security::extraction::{extract_credential, presented_credentials};
 
 fn hm(name: &'static str, value: &str) -> HeaderMap {
     let mut h = HeaderMap::new();
@@ -167,4 +167,29 @@ fn a_presented_credential_carries_the_clients_headers_and_none_of_ours() {
 fn nothing_is_presented_without_the_dedicated_header() {
     let h = hm("authorization", "Bearer sp-live-abc");
     assert!(presented_credential(&h).is_none());
+}
+
+#[test]
+fn presented_credentials_reads_every_credential_header() {
+    let mut h = HeaderMap::new();
+    h.insert(
+        "x-systemprompt-authorization",
+        HeaderValue::from_static("Bearer sp-live-abc"),
+    );
+    h.insert("authorization", HeaderValue::from_static("Bearer sk-vendor"));
+    h.append("x-api-key", HeaderValue::from_static("first"));
+    h.append("x-api-key", HeaderValue::from_static("second"));
+    assert_eq!(
+        presented_credentials(&h),
+        vec!["sp-live-abc", "sk-vendor", "first", "second"]
+    );
+}
+
+#[test]
+fn presented_credentials_skips_empty_values() {
+    let mut h = HeaderMap::new();
+    h.insert("x-systemprompt-authorization", HeaderValue::from_static(""));
+    h.insert("authorization", HeaderValue::from_static("Bearer   "));
+    assert!(presented_credentials(&h).is_empty());
+    assert!(presented_credentials(&HeaderMap::new()).is_empty());
 }
