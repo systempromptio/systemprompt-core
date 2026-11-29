@@ -59,6 +59,17 @@ accessibility label carries the absolute time in both (X16).
 
 ### 3.2 Runs
 
+Placement in the shared frame, **decided by the mobile and front-end sessions on
+2026-11-29 and open to the owner's reversal**: a run is a session. Runs appear in
+the drawer's session list with a mode chip and a filter; `runs.events` is the main
+column; `runs.outputs` is the inspector (a pushed page on the phone); `runs.start`
+is New session with a choice of mode; Schedules is a destination at the drawer's
+foot. The foot is data: one row per admitted destination in a fixed order
+(Approvals, Inbox, Schedules, Drive, Brain, Settings), each with an optional
+rolling count. `approvals.request` is one view in three placements: a pushed page
+on the phone, the inspector at larger sizes, and inline in a transcript. The state
+ids in `shared/screens.yaml` do not change.
+
 | Moment | Design | Capability |
 |---|---|---|
 | List | Virtualised rows; filter pills reorder and resize the list by layout animation, never by a reload | `virtual_rows`, `.animate_layout` |
