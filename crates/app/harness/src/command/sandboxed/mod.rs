@@ -19,7 +19,8 @@
 //! and the launcher takes the repository's writer slot, so a second
 //! sandboxed run over the same repository is refused rather than sharing
 //! the checkout. The runtime's state lives under the launcher's data root,
-//! never in the workspace. A widening ask is shown to the person as the
+//! never in the workspace, owner-only, and is removed when the run ends. A
+//! widening ask is shown to the person as the
 //! launcher renders it from the request it would record ([`bind_widening`]),
 //! so what is approved is what is recorded.
 //!
@@ -41,9 +42,10 @@ use systemprompt_device::secure::Zeroizing;
 use systemprompt_engine::environment::{
     AbsolutePath, InstanceSandboxCeiling, NetworkDestination, ProcessSpec, ReadScope, SandboxPreset,
 };
-use systemprompt_engine::run::SandboxSettings;
-use systemprompt_engine::run::launcher::Launcher;
+use systemprompt_engine::run::launcher::{LaunchRefused, Launcher};
+use systemprompt_engine::run::{ProcessConfinement, SandboxSettings};
 use systemprompt_engine::store::SessionId;
+use systemprompt_identifiers::ContextId;
 use systemprompt_traits::CancellationToken;
 
 use crate::command::control::ControlFeed;
@@ -177,33 +179,28 @@ pub async fn run_sandboxed<W: Write + Send>(
     let context = launch.context_id.clone();
     let mut relay = Relay::new(&launcher, context.clone(), settings.ceiling.clone());
     let mut prompts = request.run.prompts.clone();
+    let spec = ProcessSpec {
+        program: program.program.clone(),
+        args: program.args.clone(),
+        cwd: workspace.clone(),
+        env: program.env.clone(),
+    };
     loop {
         let confinement = match launcher.confinement(&context, &workspace, &settings) {
             Ok(confinement) => confinement,
-            Err(error) => return refused(out, ExitStatus::Refused, error.to_string()),
+            Err(error) => return failed(out, (&launcher, &context), ExitStatus::Refused, &error),
         };
-        let runtime = RuntimeLaunch {
-            workspace: workspace.clone(),
-            state: launcher.state(&context),
-            instance: request.instance.clone(),
-            confinement: confinement.clone(),
-            settings: settings.clone(),
-            session: relay.session().cloned(),
-            prompts: std::mem::take(&mut prompts),
-            model: request.run.model.clone(),
-            agent: request.run.agent.clone(),
-            sync_timeout_secs: request.run.sync_timeout.as_secs().max(1),
-            timeout_secs: request.run.timeout.map(|limit| limit.as_secs().max(1)),
-        };
-        let spec = ProcessSpec {
-            program: program.program.clone(),
-            args: program.args.clone(),
-            cwd: workspace.clone(),
-            env: program.env.clone(),
-        };
+        let runtime = runtime_launch(
+            &request,
+            (workspace.clone(), launcher.state(&context)),
+            (confinement.clone(), settings.clone()),
+            (relay.session().cloned(), std::mem::take(&mut prompts)),
+        );
         let mut process = match launcher.launch(&confinement, &spec) {
             Ok(process) => process,
-            Err(error) => return refused(out, ExitStatus::Unavailable, error.to_string()),
+            Err(error) => {
+                return failed(out, (&launcher, &context), ExitStatus::Unavailable, &error);
+            },
         };
         match relay
             .follow(
@@ -223,9 +220,50 @@ pub async fn run_sandboxed<W: Write + Send>(
                     tracing::warn!(error = %error, "the relaunched line could not be written");
                 }
             },
-            Ended::Finished(report) => return report,
+            Ended::Finished(report) => return ended(&launcher, &context, report),
         }
     }
+}
+
+// Why: The launch line the runtime of `request` reads at each start.
+fn runtime_launch(
+    request: &SandboxedRequest,
+    (workspace, state): (PathBuf, PathBuf),
+    (confinement, settings): (ProcessConfinement, SandboxSettings),
+    (session, prompts): (Option<SessionId>, Vec<String>),
+) -> RuntimeLaunch {
+    RuntimeLaunch {
+        workspace,
+        state,
+        instance: request.instance.clone(),
+        confinement,
+        settings,
+        session,
+        prompts,
+        model: request.run.model.clone(),
+        agent: request.run.agent.clone(),
+        sync_timeout_secs: request.run.sync_timeout.as_secs().max(1),
+        timeout_secs: request.run.timeout.map(|limit| limit.as_secs().max(1)),
+    }
+}
+
+fn failed<W: Write>(
+    out: &mut EventWriter<W>,
+    (launcher, context): (&Launcher, &ContextId),
+    status: ExitStatus,
+    error: &LaunchRefused,
+) -> RunReport {
+    let report = refused(out, status, error.to_string());
+    ended(launcher, context, report)
+}
+
+// Why: A run has ended: its runtime's state (sealed token, transcript store,
+// HOME) is removed; only the launcher's record stays.
+fn ended(launcher: &Launcher, context: &ContextId, report: RunReport) -> RunReport {
+    if let Err(error) = launcher.end(context) {
+        tracing::warn!(error = %error, "the ended runtime's state was not removed");
+    }
+    report
 }
 
 // JSON: the runtime's finished line, read for its exit code and message.

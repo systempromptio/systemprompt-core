@@ -210,6 +210,7 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
     let cancel = CancellationToken::new();
     let watch = async {
         let mut events = Vec::new();
+        let mut copy = None;
         let (mut relaunched, mut busy_after) = (false, false);
         while let Some(line) = received.recv().await {
             if std::env::var_os("SYSTEMPROMPT_GOLDEN_TRACE").is_some() {
@@ -236,6 +237,7 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
                     busy_after = true
                 },
                 Some("status") if busy_after && event["status"]["type"] == "idle" => {
+                    copy = Some(runtime_copy(&root));
                     send(&controls, json!({"do": "end"}));
                 },
                 Some("finished") => {
@@ -246,10 +248,10 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
             }
             events.push(event);
         }
-        (events, relaunched)
+        (events, relaunched, copy)
     };
     let launcher_host = host(&base);
-    let (report, (events, relaunched)) = tokio::join!(
+    let (report, (events, relaunched, copy)) = tokio::join!(
         run_sandboxed(&launcher_host, request, &program, (&cancel, feed), &mut out),
         watch
     );
@@ -306,10 +308,19 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
         vec![workspace.join("inside.txt")],
         "the runtime left its state in the workspace"
     );
-    let store = runtime_store(&root);
+    let copy = copy.expect("the runtime's store was read before the run ended");
+    assert_eq!(copy["mode"], json!("sandboxed"));
+    assert_eq!(copy["sandbox"]["granted"], launch["granted"]);
+    assert_eq!(copy["sandbox"]["ceiling"], launch["ceiling"]);
+    let states = std::fs::read_dir(root.join("runtime")).unwrap().count();
+    assert_eq!(states, 0, "the ended run's runtime state was kept");
+}
+
+// Why: the runtime's copy of its session's metadata, read while it runs:
+// the state is removed when the run ends.
+fn runtime_copy(root: &Path) -> Value {
+    let store = runtime_store(root);
     let project = &store.list_projects().unwrap()[0];
     let session = &store.root_sessions(&project.id, true).unwrap()[0];
-    assert_eq!(session.metadata["mode"], json!("sandboxed"));
-    assert_eq!(session.metadata["sandbox"]["granted"], launch["granted"]);
-    assert_eq!(session.metadata["sandbox"]["ceiling"], launch["ceiling"]);
+    json!(session.metadata)
 }

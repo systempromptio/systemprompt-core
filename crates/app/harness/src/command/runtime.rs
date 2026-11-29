@@ -1,6 +1,11 @@
 //! The confined runtime of a local `Sandboxed` session: the `runtime`
 //! command its launcher starts inside the sandbox.
 //!
+//! Before it reads anything the process makes itself non-dumpable, so no
+//! tool it starts (or any other process of the user) opens its
+//! `/proc/<pid>/mem` or `environ` and takes the token or the key that
+//! seals it.
+//!
 //! Standard input carries, in order, the instance token, the launch (one
 //! JSON [`RuntimeLaunch`] line) and then the control stream; standard output
 //! is the run's event stream, which the launcher reads. The token signs this
@@ -21,6 +26,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use systemprompt_engine::environment::sandbox;
 use systemprompt_engine::run::{ProcessConfinement, SandboxSettings};
 use systemprompt_engine::store::SessionId;
 use systemprompt_traits::CancellationToken;
@@ -75,6 +81,13 @@ where
     R: BufRead + Send + 'static,
     W: Write + Send,
 {
+    if sandbox::forbid_inspection().is_err() {
+        return finish(
+            out,
+            ExitStatus::Internal,
+            "the runtime could not keep other processes out of its memory",
+        );
+    }
     let mut input = input;
     let Ok(token) = read_token(&mut input) else {
         return finish(out, ExitStatus::Usage, "the runtime read no instance token");
