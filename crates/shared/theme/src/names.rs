@@ -4,7 +4,10 @@
 //! motion names) is written once through `closed_set!`, which produces the
 //! struct holding one value per key, the key enum, and lookup and mapping
 //! between them. Open names (ramps, theme ids, CSS custom properties) are
-//! newtypes that refuse malformed text when they are read.
+//! newtypes that refuse malformed text when they are read. A token name keys
+//! the open maps (extras, gradients, named shadows, extra scale steps,
+//! durations); it may start with a digit so steps such as `05` or `2xs`
+//! keep the site's own spelling.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -94,6 +97,31 @@ fn is_slug(text: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+fn is_token(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+fn is_date(text: &str) -> bool {
+    let number = |part: &str| {
+        part.bytes()
+            .all(|byte| byte.is_ascii_digit())
+            .then(|| part.parse::<u32>().ok())
+            .flatten()
+    };
+    match text.split('-').collect::<Vec<_>>().as_slice() {
+        [year, month, day] if year.len() == 4 && month.len() == 2 && day.len() == 2 => {
+            number(year).is_some()
+                && number(month).is_some_and(|m| (1..=12).contains(&m))
+                && number(day).is_some_and(|d| (1..=31).contains(&d))
+        },
+        _ => false,
+    }
+}
+
 fn is_css_var(text: &str) -> bool {
     text.strip_prefix("--sp-").is_some_and(|rest| {
         !rest.is_empty()
@@ -162,6 +190,8 @@ macro_rules! pattern_name {
 
 pattern_name!(ThemeId, "theme id", "^[a-z][a-z0-9-]*$", is_slug);
 pattern_name!(RampName, "ramp name", "^[a-z][a-z0-9-]*$", is_slug);
+pattern_name!(TokenName, "token name", "^[a-z0-9][a-z0-9-]*$", is_token);
+pattern_name!(IsoDate, "date", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", is_date);
 pattern_name!(
     CssVar,
     "css custom property",

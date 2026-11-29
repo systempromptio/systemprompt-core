@@ -1,22 +1,36 @@
 use systemprompt_theme::{
-    AccentRole, ContrastPair, PairKind, Role, SchemeName, SurfaceRole, TextRole, contrast_pairs,
-    measure, resolve, validate,
+    AccentRole, ContrastPair, PairKind, Report, Role, SchemeName, Shortfall, SurfaceRole, TextRole,
+    Violation, contrast_pairs, measure, resolve, validate,
 };
 
 use super::fixture::{fixture, fixture_value, from_value};
 
+fn shortfalls(report: Report) -> Vec<Shortfall> {
+    report
+        .violations
+        .into_iter()
+        .filter_map(|violation| match violation {
+            Violation::Shortfall(shortfall) => Some(shortfall),
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
 fn the_fixture_validates_clean_in_both_schemes() {
-    let violations = validate(&resolve(&fixture()).expect("resolves"));
-    let listed: Vec<String> = violations.iter().map(ToString::to_string).collect();
-    assert!(violations.is_empty(), "{}", listed.join("\n"));
+    let report = validate(&resolve(&fixture()).expect("resolves"));
+    let listed: Vec<String> = report.violations.iter().map(ToString::to_string).collect();
+    assert!(report.is_clean(), "{}", listed.join("\n"));
+    assert!(report.waived.is_empty());
 }
 
 #[test]
 fn lowering_text_contrast_names_the_failing_pair() {
     let mut value = fixture_value();
     value["schemes"]["light"]["text"]["muted"] = serde_json::json!({ "oklch": [0.75, 0, 0] });
-    let violations = validate(&resolve(&from_value(value).expect("parses")).expect("resolves"));
+    let violations = shortfalls(validate(
+        &resolve(&from_value(value).expect("parses")).expect("resolves"),
+    ));
     let muted: Vec<_> = violations
         .iter()
         .filter(|v| v.pair.fg == Role::Text(TextRole::Muted))
@@ -81,7 +95,7 @@ fn the_fixture_accent_fill_passes_as_large_text_in_both_schemes() {
         let ratio = measure(theme.scheme(scheme), pair);
         assert!(ratio >= 3.0, "{scheme}: {ratio}");
         assert!(
-            !validate(&theme)
+            !shortfalls(validate(&theme))
                 .iter()
                 .any(|v| v.scheme == scheme && v.pair == pair)
         );
@@ -92,7 +106,9 @@ fn the_fixture_accent_fill_passes_as_large_text_in_both_schemes() {
 fn a_heading_below_three_to_one_names_the_large_text_pair() {
     let mut value = fixture_value();
     value["schemes"]["dark"]["text"]["primary"] = serde_json::json!({ "oklch": [0.3, 0, 0] });
-    let violations = validate(&resolve(&from_value(value).expect("parses")).expect("resolves"));
+    let violations = shortfalls(validate(
+        &resolve(&from_value(value).expect("parses")).expect("resolves"),
+    ));
     let large: Vec<_> = violations
         .iter()
         .filter(|v| {

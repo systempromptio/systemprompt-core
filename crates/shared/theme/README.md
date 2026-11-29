@@ -10,18 +10,23 @@ Holds a brand's theme as data, read from JSON and authored in OKLCH, and the pur
 
 ## What it guarantees
 
-A theme that resolves has every role set in both schemes, no reference cycle and every colour inside the sRGB gamut. `validate` names each contrast pair that falls short: 4.5:1 for text, 3:1 for large text, icons, borders and focus.
+A theme that resolves has every role set in both schemes, no reference cycle and every colour inside the sRGB gamut. `validate` names each contrast pair that falls short: 4.5:1 for text, 3:1 for large text, icons, borders and focus. A shortfall the theme lists as a waiver is reported as waived while it meets the waiver's floor; a stale, broken, unknown or repeated waiver is a violation. `css_table` writes every `--sp-*` alias as light and dark text.
 
 ## Layout
 
 | Module | Contents |
 |--------|----------|
-| `decl` | `ThemeDecl`: ramps, light and dark role schemes, type, space, radius, elevation, motion, glyphs, metrics |
+| `decl` | `ThemeDecl`: ramps, light and dark role schemes, extras, gradients, colour expressions |
+| `decl_scale` | Type (fixed and fluid sizes, tracking), space, radius, corners, elevation, named shadows, glyphs, metrics |
+| `decl_motion` | Springs, loops, durations, easings, transitions |
+| `css_target`, `css`, `css_text` | The alias targets, `css_table` and how values are written |
+| `waiver` | `Waiver` |
+| `paint`, `resolve_style` | Colour expression evaluation and the non-role parts of `resolve` |
 | `roles` | The closed role sets and `Role` |
-| `names` | `ThemeId`, `RampName`, `CssVar` |
+| `names` | `ThemeId`, `RampName`, `CssVar`, `TokenName`, `IsoDate` |
 | `color` | `Oklch`, `Rgba`, `contrast_ratio`, `AA_TEXT`, `AA_LARGE` |
 | `resolve` | `resolve` to `ResolvedTheme` |
-| `validate` | `contrast_pairs`, `measure`, `validate` |
+| `validate` | `contrast_pairs`, `measure`, `validate`, `Report` |
 | `spring` | `spring_css_linear`, a CSS `linear()` easing sampled from a spring |
 | `digest` | `canonical_json`, `digest` (SHA-256), `theme_schema` |
 | `error` | `ResolveError` and where it points |
@@ -38,7 +43,7 @@ use systemprompt_theme::{ThemeDecl, resolve, validate};
 
 let decl: ThemeDecl = serde_json::from_str(&source)?;
 let theme = resolve(&decl)?;
-for violation in validate(&theme) {
+for violation in validate(&theme).violations {
     eprintln!("{violation}");
 }
 ```
