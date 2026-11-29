@@ -35,7 +35,7 @@ use super::inventory::{Source, each_call, enclosing_fn, fn_body, sources, split_
 
 fn api_path_constants() -> BTreeMap<String, String> {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../shared/models/src/modules/api_paths.rs");
+        .join("../../../shared/models/src/modules/api_paths/mod.rs");
     let text = fs::read_to_string(&source).expect("read ApiPaths source");
     let mut constants = BTreeMap::new();
     let mut rest = text.as_str();
