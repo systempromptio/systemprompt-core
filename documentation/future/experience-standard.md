@@ -12,6 +12,10 @@ front-end session owns `extensions/ui` and the F stages, and the mobile session
 owns the phone apps; each implements the standard on its own paths. Where this
 file amends a front-end gate, the front end's own document says so. A criterion
 a programme declines goes to the owner as an open decision. It is not dropped.
+Both sessions adopted it on 2026-11-29 with no criterion declined; the mobile
+session's changes (approvals, the widening count, emulator figures, X15 to X19)
+are in the text, and the front end's own gates U1 to U12 enforce it
+(`frontend/architecture/04-ux-bar.md`, in preparation, maps one to the other).
 
 ## 1. Surfaces
 
