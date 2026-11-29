@@ -2,6 +2,10 @@
 //! `systemprompt_harness::client::screen`.
 
 
+mod brain_listing_tests;
+mod brain_model_tests;
+mod brain_proposal_tests;
+mod brain_support;
 mod composer_tests;
 mod diff_tests;
 mod frame_tests;
