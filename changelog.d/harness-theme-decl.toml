@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Harness"
+text = "`systemprompt_harness::theme` holds a brand's theme as data, read from JSON and authored in OKLCH, with no window toolkit and no crate feature: `resolve` follows role references (refusing cycles with their path), converts to sRGB with chroma reduced into gamut and evaluates `color-mix` in OKLCH; `validate` checks the contrast pair table (4.5:1 text, 3:1 large text, icons, borders and focus) in both schemes; `spring_css_linear` samples a spring for a CSS `linear()` easing; `digest` is the SHA-256 of the declaration's canonical JSON; `theme_schema` is its JSON schema."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`theme` module, compiled without any feature: `ThemeDecl` (ramps, light and dark role schemes, type, space, per-corner radius, elevation, named springs and loops, glyphs, metrics and a `--sp-*` alias table), `resolve` to `ResolvedTheme` with `ResolveError`, `validate` to `Vec<Violation>` over `contrast_pairs`, `contrast_ratio` with `AA_TEXT` and `AA_LARGE`, `spring_css_linear`, `digest`, `canonical_json` and `theme_schema`. `schemars` and `sha2` are unconditional dependencies; the `client` feature no longer names `sha2`."
