@@ -4,7 +4,8 @@
 //! standard streams and a cancellation token it fires on interrupt. `run`
 //! writes its event stream to the output and, under `--control`, reads its
 //! control stream from the input; `remote` is always controlled and writes
-//! the session projection; `login` reads the token from the input and
+//! the session projection; `serve` writes its `serving` and `stopped`
+//! lines; `login` reads the token from the input and
 //! writes one JSON line. A usage error is written to the error
 //! stream with the usage text.
 //!
@@ -23,6 +24,7 @@ use crate::command::host::HeadlessHost;
 use crate::command::login::{login, read_token};
 use crate::command::remote::{confinement, refuse, run_remote};
 use crate::command::run::{run, run_replied};
+use crate::command::serve::serve;
 use crate::command::usage::{USAGE, UsageError};
 
 /// The three standard streams of an invocation.
@@ -106,6 +108,7 @@ where
                 },
             }
         },
+        Ok(Command::Serve(args)) => Box::pin(serve(host, &args, cancel, &mut output)).await,
         Ok(Command::Login(args)) => match read_token(&mut input) {
             Err(error) => usage(&mut errors, &error),
             Ok(token) => {

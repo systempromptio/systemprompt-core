@@ -38,12 +38,12 @@ async fn a_usage_error_goes_to_the_error_stream_with_the_usage_text() {
     let dir = tempfile::tempdir().unwrap();
     let host = host(dir.path());
 
-    let ended = invoke(&host, &["serve"], "").await;
+    let ended = invoke(&host, &["frobnicate"], "").await;
 
     assert_eq!(ended.status, ExitStatus::Usage);
     assert_eq!(ended.status.code(), 64);
     assert!(ended.output.is_empty());
-    assert!(ended.errors.starts_with("unknown command `serve`"));
+    assert!(ended.errors.starts_with("unknown command `frobnicate`"));
     assert!(ended.errors.contains(USAGE));
     assert!(!host.data_root.exists());
 }

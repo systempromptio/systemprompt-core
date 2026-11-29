@@ -1,12 +1,12 @@
 //! The argument lists of the headless commands.
 //!
-//! `run`, `remote` and `login` each take named arguments only, as `--name
-//! value` or `--name=value`; `--control` and `--stdin` are switches. `remote`
-//! takes `run`'s arguments but the permission ones, and is always controlled.
-//! `--control` leaves every permission request to the control stream, so it is
-//! refused beside `--permission-mode` and `--answers`. [`parse`] is pure;
-//! [`RunArgs::load`] then reads the files a `run` names and checks its
-//! workspace.
+//! `run`, `remote`, `serve` and `login` each take named arguments only, as
+//! `--name value` or `--name=value`; `--control` and `--stdin` are switches.
+//! `remote` takes `run`'s arguments but the permission ones, and is always
+//! controlled. `--control` leaves every permission request to the control
+//! stream, so it is refused beside `--permission-mode` and `--answers`.
+//! [`parse`] is pure; [`RunArgs::load`] then reads the files a `run` names and
+//! checks its workspace.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,10 +20,11 @@ use crate::command::permission::PermissionMode;
 use crate::command::usage::UsageError;
 
 mod commands;
-use commands::{parse_login, parse_remote, parse_run};
+use commands::{parse_login, parse_remote, parse_run, parse_serve};
 
 const RUN: &str = "run";
 const REMOTE: &str = "remote";
+const SERVE: &str = "serve";
 const LOGIN: &str = "login";
 const PROMPT: &str = "--prompt";
 const PROMPT_FILE: &str = "--prompt-file";
@@ -65,6 +66,7 @@ const REMOTE_VALUED: [&str; 9] = [
     TIMEOUT,
 ];
 const CONTROL_EXCLUDES: [&str; 2] = [PERMISSION_MODE, ANSWERS];
+const SERVE_VALUED: [&str; 2] = [DATA_ROOT, SYNC_TIMEOUT];
 const LOGIN_VALUED: [&str; 3] = [INSTANCE, FINGERPRINT, DATA_ROOT];
 const LOGIN_SWITCHES: [&str; 1] = [STDIN];
 
@@ -107,11 +109,19 @@ pub struct LoginArgs {
     pub data_root: Option<PathBuf>,
 }
 
+/// The arguments of `serve`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServeArgs {
+    pub data_root: Option<PathBuf>,
+    pub sync_timeout: Duration,
+}
+
 /// One headless command with its arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Run(Box<RunArgs>),
     Remote(Box<RemoteArgs>),
+    Serve(ServeArgs),
     Login(LoginArgs),
 }
 
@@ -129,6 +139,7 @@ where
         None => Err(UsageError::NoCommand),
         Some(RUN) => parse_run(collect(RUN, args, &RUN_VALUED, &RUN_SWITCHES)?),
         Some(REMOTE) => parse_remote(collect(REMOTE, args, &REMOTE_VALUED, &[])?),
+        Some(SERVE) => parse_serve(&collect(SERVE, args, &SERVE_VALUED, &[])?),
         Some(LOGIN) => parse_login(&collect(LOGIN, args, &LOGIN_VALUED, &LOGIN_SWITCHES)?),
         Some(name) => Err(UsageError::UnknownCommand {
             name: name.to_owned(),

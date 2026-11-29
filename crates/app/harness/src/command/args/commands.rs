@@ -1,5 +1,5 @@
-//! Each command from its given flags: `run`, `remote` and `login`, and a run's
-//! prompt loaded from where it was named.
+//! Each command from its given flags: `run`, `remote`, `serve` and `login`, and
+//! a run's prompt loaded from where it was named.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,7 +11,8 @@ use systemprompt_device::view::KeyFingerprint;
 use super::{
     AGENT, ANSWERS, CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, FINGERPRINT, Given, INSTANCE,
     LOGIN, LoginArgs, MODEL, PERMISSION_MODE, PROMPT, PROMPT_FILE, PromptSource, REMOTE, RUN,
-    RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, TIMEOUT, WORKSPACE, has, required, seconds, single,
+    RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, ServeArgs, TIMEOUT, WORKSPACE, has, required,
+    seconds, single,
 };
 use crate::command::permission::{Answers, PermissionMode};
 use crate::command::run::{DEFAULT_SYNC_TIMEOUT, RunRequest};
@@ -81,6 +82,13 @@ pub(super) fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
         },
         other => Ok(other),
     }
+}
+
+pub(super) fn parse_serve(given: &[Given]) -> Result<Command, UsageError> {
+    Ok(Command::Serve(ServeArgs {
+        data_root: single(given, DATA_ROOT)?.map(PathBuf::from),
+        sync_timeout: seconds(given, SYNC_TIMEOUT)?.unwrap_or(DEFAULT_SYNC_TIMEOUT),
+    }))
 }
 
 pub(super) fn parse_login(given: &[Given]) -> Result<Command, UsageError> {
