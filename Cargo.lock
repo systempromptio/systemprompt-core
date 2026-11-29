@@ -7527,6 +7527,7 @@ dependencies = [
  "nix",
  "parking_lot 0.13.0",
  "reqwest",
+ "ring",
  "rustls",
  "rustls-platform-verifier",
  "security-framework",

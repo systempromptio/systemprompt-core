@@ -5,7 +5,7 @@
 //! data root is made owner-only first, so the lock and the endpoint beside it
 //! are reachable by the owner alone. The first launch becomes the primary and
 //! listens on the system's local endpoint: a named pipe on Windows, a Unix
-//! socket in the data root on macOS, Linux and Android. A later launch finds
+//! socket in the data root on macOS, iOS, Linux and Android. A later launch finds
 //! the lock held, sends its arguments over that endpoint and exits. The
 //! exchange is one length-prefixed JSON document answered by one byte.
 //!
@@ -19,6 +19,8 @@
 mod android;
 mod error;
 mod frame;
+#[cfg(target_os = "ios")]
+mod ios;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -36,6 +38,8 @@ use serde::{Deserialize, Serialize};
 #[cfg(target_os = "android")]
 use android::Endpoint;
 pub use error::{FrameError, InstanceError};
+#[cfg(target_os = "ios")]
+use ios::Endpoint;
 #[cfg(target_os = "linux")]
 use linux::Endpoint;
 #[cfg(target_os = "macos")]

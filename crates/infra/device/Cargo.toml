@@ -50,6 +50,11 @@ jni.workspace = true
 rustls.workspace = true
 rustls-platform-verifier.workspace = true
 
+[target.'cfg(target_os = "ios")'.dependencies]
+core-foundation.workspace = true
+ring.workspace = true
+security-framework.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 keyring-core.workspace = true
 windows-native-keyring-store.workspace = true
