@@ -461,6 +461,8 @@ fn a_node_reports_exactly_what_it_cannot_enforce() {
     if !sandbox::availability().is_available() {
         assert!(report.enforced.is_empty());
         assert_eq!(missing, sandbox::REMOTE_GUARANTEES.to_vec());
+        // skip-ok: no sandbox backend on this machine; the report was checked to
+        // enforce nothing, which is all there is to check
         return;
     }
     for enforced in [

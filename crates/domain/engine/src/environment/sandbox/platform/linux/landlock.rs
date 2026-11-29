@@ -65,8 +65,6 @@ pub(super) fn abi() -> Option<u32> {
     u32::try_from(version).ok().filter(|v| *v >= 1)
 }
 
-/// Whether this ABI scopes signals and abstract unix sockets to the domain,
-/// so a confined process cannot signal or connect to anything outside it.
 pub(super) const fn scopes_signals(abi: u32) -> bool {
     abi >= SCOPE_ABI
 }

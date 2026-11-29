@@ -22,8 +22,6 @@ use crate::environment::policy::ProcessLimits;
 const CONTROLLERS: [&str; 3] = ["pids", "memory", "cpu"];
 const CPU_PERIOD_MICROS: u64 = 100_000;
 
-/// Whether `parent` is a cgroup v2 directory delegated to this process with
-/// every controller a leaf needs.
 pub(super) fn delegated(parent: &Path) -> bool {
     let Ok(enabled) = std::fs::read_to_string(parent.join("cgroup.subtree_control")) else {
         return false;

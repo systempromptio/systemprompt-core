@@ -52,21 +52,21 @@ pub fn availability() -> ModeAvailability {
 }
 
 /// One property the backend enforces on a confined process.
+///
+/// `FileScope`: reads and writes are limited to the policy's roots, and only
+/// the program file itself is readable, never its directory.
+/// `NetworkNamespace`: the only network is loopback and the relays to
+/// allowlisted destinations. `UnixSocketRefusal`: no unix-domain socket can
+/// be created, so no pathname socket outside is reachable. `SignalScope`:
+/// signals and abstract sockets reach only processes in the same domain.
+/// `ProcessTree`: the tree's count, memory and CPU are bounded by a cgroup
+/// leaf of its own, not by per-user limits shared with the server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Guarantee {
-    /// Reads and writes are limited to the policy's roots, and only the
-    /// program file itself is readable, never its directory.
     FileScope,
-    /// The only network is loopback and the relays to allowlisted
-    /// destinations.
     NetworkNamespace,
-    /// No unix-domain socket can be created, so no pathname socket outside
-    /// is reachable.
     UnixSocketRefusal,
-    /// Signals and abstract sockets reach only processes in the same domain.
     SignalScope,
-    /// The process tree's count, memory and CPU are bounded by a cgroup leaf
-    /// of its own, not by per-user limits shared with the server.
     ProcessTree,
 }
 
@@ -77,7 +77,6 @@ pub struct Enforcement {
 }
 
 impl Enforcement {
-    /// The guarantees in `required` this node does not enforce, in order.
     #[must_use]
     pub fn missing(&self, required: &[Guarantee]) -> Vec<Guarantee> {
         required
@@ -88,8 +87,6 @@ impl Enforcement {
     }
 }
 
-/// Every guarantee a `Remote` session's role is started under; a node that
-/// lacks one cannot start `Remote` at all.
 pub const REMOTE_GUARANTEES: [Guarantee; 5] = [
     Guarantee::FileScope,
     Guarantee::NetworkNamespace,
@@ -105,8 +102,6 @@ pub fn enforcement(cgroup_parent: Option<&Path>) -> Enforcement {
     }
 }
 
-/// A cgroup leaf named `name` under the delegated `parent`, bounded by
-/// `limits`, for [`launch_in`].
 pub fn cgroup_leaf(
     parent: &Path,
     name: &str,
@@ -123,7 +118,6 @@ pub fn launch(
     platform::launch(policy, spec, None)
 }
 
-/// [`launch`], with the process joining `leaf` before anything else runs.
 pub fn launch_in(
     policy: &SandboxPolicy,
     spec: &ProcessSpec,

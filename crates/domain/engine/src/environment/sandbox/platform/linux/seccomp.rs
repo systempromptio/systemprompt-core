@@ -57,13 +57,10 @@ fn errno(code: libc::c_int) -> io::Result<u32> {
     Ok(ERRNO | u32::try_from(code).map_err(io::Error::other)?)
 }
 
-/// Whether this architecture has a filter: without one the unix-socket
-/// refusal cannot be enforced.
 pub(super) const fn supported() -> bool {
     NATIVE_ARCH.is_some()
 }
 
-/// The filter program, or `None` on an architecture without one.
 pub(super) fn program() -> io::Result<Option<Vec<libc::sock_filter>>> {
     let Some(arch) = NATIVE_ARCH else {
         return Ok(None);

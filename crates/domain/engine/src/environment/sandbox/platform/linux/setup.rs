@@ -76,8 +76,6 @@ pub(super) struct Setup {
     cgroup_procs: Option<RawFd>,
 }
 
-/// What the child restricts itself to: the Landlock ruleset, and the cgroup
-/// whose `cgroup.procs` it writes itself into before anything else.
 pub(super) struct Confinement {
     pub(super) ruleset: RawFd,
     pub(super) cgroup_procs: Option<RawFd>,
