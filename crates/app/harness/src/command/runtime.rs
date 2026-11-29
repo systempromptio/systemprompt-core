@@ -1,0 +1,139 @@
+//! The confined runtime of a local `Sandboxed` session: the `runtime`
+//! command its launcher starts inside the sandbox.
+//!
+//! Standard input carries, in order, the instance token, the launch (one
+//! JSON [`RuntimeLaunch`] line) and then the control stream; standard output
+//! is the run's event stream, which the launcher reads. The token signs this
+//! process in under the runtime's own data root, inside the workspace, and is
+//! kept nowhere else. The launch names the launcher's statement of this
+//! process's confinement, which the engine accepts only when the kernel
+//! confirms it, and the session to resume after a relaunch. Every permission
+//! request waits for a reply over the control stream, which only the
+//! launcher writes.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::io::{BufRead, Write};
+use std::path::PathBuf;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use systemprompt_engine::run::{ProcessConfinement, SandboxSettings};
+use systemprompt_engine::store::SessionId;
+use systemprompt_traits::CancellationToken;
+
+use crate::command::control::read_controls;
+use crate::command::event::{EventWriter, RunEvent};
+use crate::command::exit::ExitStatus;
+use crate::command::host::HeadlessHost;
+use crate::command::login::{LoginRequest, login, read_token};
+use crate::command::opening::{ConfinedLaunch, Opening};
+use crate::command::permission::{Answers, PermissionMode, UnusedAnswers};
+use crate::command::run::{RunRequest, conduct};
+
+// Why: The directory, inside the workspace, under which each confined runtime
+// keeps its own data root.
+pub const RUNTIME_STATE: &str = ".systemprompt-runtime";
+
+/// What a launcher tells the runtime it starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimeLaunch {
+    pub workspace: PathBuf,
+    pub state: PathBuf,
+    pub instance: String,
+    pub confinement: ProcessConfinement,
+    pub settings: SandboxSettings,
+    pub session: Option<SessionId>,
+    pub prompts: Vec<String>,
+    pub model: Option<String>,
+    pub agent: Option<String>,
+    pub sync_timeout_secs: u64,
+    pub timeout_secs: Option<u64>,
+}
+
+fn finish<W: Write>(out: &mut EventWriter<W>, status: ExitStatus, message: &str) -> ExitStatus {
+    let finished = RunEvent::Finished {
+        session_id: None,
+        outcome: status,
+        exit_code: status.code(),
+        message: Some(message.to_owned()),
+        unused_answers: UnusedAnswers::default(),
+    };
+    if let Err(error) = out.emit(&finished) {
+        tracing::warn!(error = %error, "the runtime's finished line could not be written");
+    }
+    status
+}
+
+pub async fn run_runtime<R, W>(
+    host: &HeadlessHost,
+    input: R,
+    cancel: &CancellationToken,
+    out: &mut EventWriter<W>,
+) -> ExitStatus
+where
+    R: BufRead + Send + 'static,
+    W: Write + Send,
+{
+    let mut input = input;
+    let Ok(token) = read_token(&mut input) else {
+        return finish(out, ExitStatus::Usage, "the runtime read no instance token");
+    };
+    let mut line = String::new();
+    let launch = match input.read_line(&mut line) {
+        Ok(_) => serde_json::from_str::<RuntimeLaunch>(line.trim()),
+        Err(error) => Err(serde_json::Error::io(error)),
+    };
+    let Ok(launch) = launch else {
+        return finish(
+            out,
+            ExitStatus::Usage,
+            "the runtime read no launch it could decode",
+        );
+    };
+    let host = HeadlessHost {
+        data_root: launch.state.clone(),
+        home: launch.state.join("home"),
+        ..host.clone()
+    };
+    let signed = login(
+        &host,
+        LoginRequest {
+            instance: launch.instance.clone(),
+            token,
+            fingerprint: None,
+            data_root: Some(launch.state.clone()),
+        },
+    )
+    .await;
+    if !signed.status.is_success() {
+        return finish(
+            out,
+            signed.status,
+            "the confined runtime could not sign in to the instance",
+        );
+    }
+    let (controls, _reader) = read_controls(input);
+    let request = RunRequest {
+        prompts: launch.prompts,
+        workspace: launch.workspace,
+        permission_mode: PermissionMode::default(),
+        answers: Answers::default(),
+        model: launch.model,
+        agent: launch.agent,
+        data_root: Some(launch.state),
+        sync_timeout: Duration::from_secs(launch.sync_timeout_secs),
+        timeout: launch.timeout_secs.map(Duration::from_secs),
+    };
+    let opening = Opening::Confined(Box::new(ConfinedLaunch {
+        confinement: launch.confinement,
+        settings: launch.settings,
+        session: launch.session,
+    }));
+    let how = (true, &opening);
+    Box::pin(conduct(&host, &request, (cancel, Some(controls)), how, out))
+        .await
+        .status
+}

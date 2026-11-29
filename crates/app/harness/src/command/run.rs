@@ -25,6 +25,7 @@ use crate::command::control::{ControlCommand, ControlFeed, Idle};
 use crate::command::event::{EventWriter, RunEvent};
 use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
+use crate::command::opening::Opening;
 use crate::command::permission::{Answers, Decider, PermissionMode, WaitingAsks};
 use crate::command::pump::{Feeds, Limits, Pump, PumpError};
 use crate::command::stop::{Stop, describe, ready};
@@ -64,6 +65,7 @@ struct Parts<'a> {
     request: &'a RunRequest,
     cancel: &'a CancellationToken,
     asks_wait: bool,
+    opening: &'a Opening,
 }
 
 pub async fn run<W: Write + Send>(
@@ -72,7 +74,14 @@ pub async fn run<W: Write + Send>(
     cancel: &CancellationToken,
     out: &mut EventWriter<W>,
 ) -> RunReport {
-    Box::pin(conduct(host, &request, (cancel, None), false, out)).await
+    Box::pin(conduct(
+        host,
+        &request,
+        (cancel, None),
+        (false, &Opening::Create),
+        out,
+    ))
+    .await
 }
 
 pub async fn run_controlled<W: Write + Send>(
@@ -82,14 +91,8 @@ pub async fn run_controlled<W: Write + Send>(
     out: &mut EventWriter<W>,
 ) -> RunReport {
     let (cancel, controls) = control;
-    Box::pin(conduct(
-        host,
-        &request,
-        (cancel, Some(controls)),
-        false,
-        out,
-    ))
-    .await
+    let how = (false, &Opening::Create);
+    Box::pin(conduct(host, &request, (cancel, Some(controls)), how, out)).await
 }
 
 pub async fn run_replied<W: Write + Send>(
@@ -99,14 +102,15 @@ pub async fn run_replied<W: Write + Send>(
     out: &mut EventWriter<W>,
 ) -> RunReport {
     let (cancel, controls) = control;
-    Box::pin(conduct(host, &request, (cancel, Some(controls)), true, out)).await
+    let how = (true, &Opening::Create);
+    Box::pin(conduct(host, &request, (cancel, Some(controls)), how, out)).await
 }
 
-async fn conduct<W: Write + Send>(
+pub(crate) async fn conduct<W: Write + Send>(
     host: &HeadlessHost,
     request: &RunRequest,
     control: (&CancellationToken, Option<ControlFeed>),
-    asks_wait: bool,
+    (asks_wait, opening): (bool, &Opening),
     out: &mut EventWriter<W>,
 ) -> RunReport {
     let (cancel, controls) = control;
@@ -120,6 +124,7 @@ async fn conduct<W: Write + Send>(
                 request,
                 cancel,
                 asks_wait,
+                opening,
             };
             let report = Box::pin(drive(&parts, controls, &mut decider, out)).await;
             composition.shutdown().await;
@@ -155,12 +160,14 @@ async fn drive<W: Write + Send>(
         events: engine.subscribe(),
         controls,
     };
-    let session = match engine.create(&parts.request.workspace).await {
+    let session = match parts.opening.open(engine, &parts.request.workspace).await {
         Ok(session) => session,
         Err(error) => return Stop::of_engine(&error).report(None),
     };
     let id = session.id.clone();
-    match converse(parts, feeds, &session, decider, out).await {
+    let conversed = converse(parts, feeds, &session, decider, out).await;
+    parts.opening.close(engine, &id).await;
+    match conversed {
         Ok(()) => RunReport {
             status: ExitStatus::Completed,
             session_id: Some(id),

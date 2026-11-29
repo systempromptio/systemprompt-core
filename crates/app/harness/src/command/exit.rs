@@ -49,6 +49,21 @@ impl ExitStatus {
         matches!(self, Self::Completed)
     }
 
+    pub const fn of_code(code: u8) -> Option<Self> {
+        match code {
+            0 => Some(Self::Completed),
+            1 => Some(Self::Failed),
+            5 => Some(Self::NotSignedIn),
+            10 => Some(Self::Unavailable),
+            64 => Some(Self::Usage),
+            70 => Some(Self::Internal),
+            77 => Some(Self::Refused),
+            124 => Some(Self::TimedOut),
+            130 => Some(Self::Aborted),
+            _ => None,
+        }
+    }
+
     pub const fn of_engine(kind: ErrorKind) -> Self {
         match kind {
             ErrorKind::NotSignedIn => Self::NotSignedIn,
