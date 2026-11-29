@@ -18,7 +18,7 @@ use async_trait::async_trait;
 use axum::Router;
 use axum::body::Body;
 use axum::routing::any;
-use http::{Request, StatusCode};
+use http::{Method, Request, StatusCode};
 use systemprompt_api::services::middleware::{
     ROLE_GATEWAY_ROUTES, RoleGatewayGate, role_gateway_gate, role_may_reach_gateway,
 };
@@ -106,7 +106,7 @@ fn every_gateway_route_carries_a_role_decision() {
     assert!(found.len() > 30, "the gateway surface was read: {found:?}");
     let allowed: BTreeSet<String> = ROLE_GATEWAY_ROUTES
         .iter()
-        .map(|p| (*p).to_owned())
+        .map(|route| route.path.to_owned())
         .collect();
     let refused = refused();
     assert!(
@@ -127,11 +127,28 @@ fn every_gateway_route_carries_a_role_decision() {
     );
     for path in &found {
         assert_eq!(
-            role_may_reach_gateway(path),
+            ROLE_GATEWAY_ROUTES
+                .iter()
+                .any(|route| role_may_reach_gateway(&route.method, path)),
             allowed.contains(path),
             "{path}"
         );
     }
+}
+
+#[test]
+fn a_role_route_is_matched_by_method_and_template() {
+    assert!(role_may_reach_gateway(&Method::GET, ApiPaths::BRIDGE_PROFILE));
+    assert!(!role_may_reach_gateway(&Method::POST, ApiPaths::BRIDGE_PROFILE));
+    assert!(!role_may_reach_gateway(&Method::GET, ApiPaths::GATEWAY_MESSAGES));
+    assert!(!role_may_reach_gateway(&Method::GET, "/v1/bridge/profile/usage"));
+}
+
+fn method_for(path: &str) -> Option<Method> {
+    ROLE_GATEWAY_ROUTES
+        .iter()
+        .find(|route| route.path == path)
+        .map(|route| route.method.clone())
 }
 
 #[derive(Debug)]
@@ -159,8 +176,15 @@ fn concrete(path: &str) -> String {
 
 const FORMS: [&str; 3] = ["x-systemprompt-authorization", "authorization", "x-api-key"];
 
-async fn status(app: &Router, path: &str, credentials: &[(&str, &str)]) -> StatusCode {
-    let mut request = Request::post(concrete(path));
+async fn status(
+    app: &Router,
+    method: &Method,
+    path: &str,
+    credentials: &[(&str, &str)],
+) -> StatusCode {
+    let mut request = Request::builder()
+        .method(method.clone())
+        .uri(concrete(path));
     for (name, credential) in credentials {
         request = request.header(*name, format!("Bearer {credential}"));
     }
@@ -199,22 +223,38 @@ async fn the_gate_refuses_a_role_everywhere_but_its_allowlist() {
     let roles = [role_token.as_str(), role_key.as_str()];
     let owners = [own_token.as_str(), own_key.as_str()];
     for path in &paths {
-        let expected = if role_may_reach_gateway(path) {
+        let allowed = method_for(path);
+        let method = allowed.clone().unwrap_or(Method::POST);
+        let expected = if allowed.is_some() {
             StatusCode::OK
         } else {
             StatusCode::FORBIDDEN
         };
+        if let Some(allowed) = &allowed {
+            let other = if *allowed == Method::GET {
+                Method::POST
+            } else {
+                Method::GET
+            };
+            for role in [role_token.as_str(), role_key.as_str()] {
+                assert_eq!(
+                    status(&app, &other, path, &[("authorization", role)]).await,
+                    StatusCode::FORBIDDEN,
+                    "a role on {path} by {other}, not {allowed}"
+                );
+            }
+        }
         for form in FORMS {
             for role in roles {
                 assert_eq!(
-                    status(&app, path, &[(form, role)]).await,
+                    status(&app, &method, path, &[(form, role)]).await,
                     expected,
                     "role credential in {form} {path}"
                 );
             }
             for owner in owners {
                 assert_eq!(
-                    status(&app, path, &[(form, owner)]).await,
+                    status(&app, &method, path, &[(form, owner)]).await,
                     StatusCode::OK,
                     "owner credential in {form} {path}"
                 );
@@ -223,24 +263,24 @@ async fn the_gate_refuses_a_role_everywhere_but_its_allowlist() {
         for (first, second) in [(FORMS[0], FORMS[1]), (FORMS[1], FORMS[2]), (FORMS[0], FORMS[2])] {
             for role in roles {
                 assert_eq!(
-                    status(&app, path, &[(first, "not-a-credential"), (second, role)]).await,
+                    status(&app, &method, path, &[(first, "not-a-credential"), (second, role)]).await,
                     expected,
                     "a role credential behind {first} in {second} {path}"
                 );
                 assert_eq!(
-                    status(&app, path, &[(first, role), (second, own_token.as_str())]).await,
+                    status(&app, &method, path, &[(first, role), (second, own_token.as_str())]).await,
                     expected,
                     "a role credential in {first} beside the owner's in {second} {path}"
                 );
             }
             assert_eq!(
-                status(&app, path, &[(first, own_token.as_str()), (second, "sk-vendor")]).await,
+                status(&app, &method, path, &[(first, own_token.as_str()), (second, "sk-vendor")]).await,
                 StatusCode::OK,
                 "the owner's credential beside a vendor key {path}"
             );
         }
         assert_eq!(
-            status(&app, path, &[]).await,
+            status(&app, &method, path, &[]).await,
             StatusCode::OK,
             "no credential {path}"
         );

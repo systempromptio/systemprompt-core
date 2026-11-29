@@ -57,8 +57,8 @@ pub use rate_limit::{
     RouterExt, SubjectThrottle, Throttled, TrustedIpKey, with_pre_auth_ip_limit,
 };
 pub use role_reach::{
-    GATEWAY_COUNT_TOKENS, ROLE_GATEWAY_ROUTES, ROLE_ROUTES, RoleGatewayGate, role_gateway_gate,
-    role_may_reach, role_may_reach_gateway,
+    GATEWAY_COUNT_TOKENS, ROLE_GATEWAY_ROUTES, ROLE_ROUTES, RoleGatewayGate, RoleGatewayRoute,
+    role_gateway_gate, role_may_reach, role_may_reach_gateway,
 };
 pub use security_headers::inject_security_headers;
 pub use served_by::inject_served_by;

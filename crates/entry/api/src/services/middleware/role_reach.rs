@@ -12,24 +12,26 @@
 //! check its own tool calls, and health. The gateway surface (`/v1` and the
 //! public gateway base) authenticates inside its handlers, outside that gate,
 //! so the mount places [`role_gateway_gate`] over all of it: the role reaches
-//! exactly [`ROLE_GATEWAY_ROUTES`], its sign-in exchange, the reads that name
-//! its account, profile, manifest and model catalogue, and the inference
-//! routes its engine calls. Anywhere else on the gateway every credential
-//! the request carries (each value of `x-systemprompt-authorization`,
-//! `Authorization` and `x-api-key`) is read for its purpose (a token's signed
-//! claim, an API key's bound purpose) and the request is refused when any one
-//! is a role's, so no second header can carry a role past the gate to a
-//! handler that reads another; a key whose purpose cannot be read is refused
-//! too. A request may carry two: a `kind: caller` client names its
-//! systemprompt credential in `x-systemprompt-authorization` and keeps its
-//! vendor key in `Authorization`. The session's ingest and control travel over the
-//! role's standard streams, not HTTP.
+//! exactly [`ROLE_GATEWAY_ROUTES`], each by method and route template: its
+//! sign-in exchange, the reads that name its account, profile, manifest and
+//! model catalogue, and the inference routes its engine calls. Anywhere else on
+//! the gateway every credential the request carries (each value of
+//! `x-systemprompt-authorization`, `Authorization` and `x-api-key`) is read
+//! for its purpose (a token's signed claim, an API key's bound purpose) and
+//! the request is refused when any one is a role's, so no second header can
+//! carry a role past the gate to a handler that reads another; a key whose
+//! purpose cannot be read is refused too. A request may carry two: a
+//! `kind: caller` client names its systemprompt credential in
+//! `x-systemprompt-authorization` and keeps its vendor key in
+//! `Authorization`. The session's ingest and control travel over the role's
+//! standard streams, not HTTP.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Router;
 use axum::extract::{OriginalUri, Request};
+use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use systemprompt_extension::router::DynGatewayKeyPurposes;
@@ -52,17 +54,38 @@ pub const ROLE_ROUTES: [&str; 4] = [
 
 pub const GATEWAY_COUNT_TOKENS: &str = "/v1/messages/count_tokens";
 
-pub const ROLE_GATEWAY_ROUTES: [&str; 10] = [
-    ApiPaths::BRIDGE_AUTH_PAT,
-    ApiPaths::BRIDGE_AUTH_CAPABILITIES,
-    ApiPaths::BRIDGE_PUBKEY,
-    ApiPaths::BRIDGE_WHOAMI,
-    ApiPaths::BRIDGE_PROFILE,
-    ApiPaths::BRIDGE_MANIFEST,
-    ApiPaths::GATEWAY_MODELS,
-    ApiPaths::GATEWAY_MESSAGES,
-    GATEWAY_COUNT_TOKENS,
-    ApiPaths::GATEWAY_CHAT_COMPLETIONS,
+/// One gateway route a role reaches: its method and its route template.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoleGatewayRoute {
+    pub method: Method,
+    pub path: &'static str,
+}
+
+const fn get(path: &'static str) -> RoleGatewayRoute {
+    RoleGatewayRoute {
+        method: Method::GET,
+        path,
+    }
+}
+
+const fn post(path: &'static str) -> RoleGatewayRoute {
+    RoleGatewayRoute {
+        method: Method::POST,
+        path,
+    }
+}
+
+pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 10] = [
+    post(ApiPaths::BRIDGE_AUTH_PAT),
+    get(ApiPaths::BRIDGE_AUTH_CAPABILITIES),
+    get(ApiPaths::BRIDGE_PUBKEY),
+    get(ApiPaths::BRIDGE_WHOAMI),
+    get(ApiPaths::BRIDGE_PROFILE),
+    get(ApiPaths::BRIDGE_MANIFEST),
+    get(ApiPaths::GATEWAY_MODELS),
+    post(ApiPaths::GATEWAY_MESSAGES),
+    post(GATEWAY_COUNT_TOKENS),
+    post(ApiPaths::GATEWAY_CHAT_COMPLETIONS),
 ];
 
 #[must_use]
@@ -71,8 +94,28 @@ pub fn role_may_reach(path: &str) -> bool {
 }
 
 #[must_use]
-pub fn role_may_reach_gateway(path: &str) -> bool {
-    ROLE_GATEWAY_ROUTES.contains(&path)
+pub fn role_may_reach_gateway(method: &Method, path: &str) -> bool {
+    ROLE_GATEWAY_ROUTES
+        .iter()
+        .any(|route| route.method == *method && matches_template(route.path, path))
+}
+
+fn matches_template(template: &str, path: &str) -> bool {
+    let mut wanted = template.split('/');
+    let mut presented = path.split('/');
+    loop {
+        match (wanted.next(), presented.next()) {
+            (None, None) => return true,
+            (Some(rest), Some(segment)) if rest.starts_with("{*") => return !segment.is_empty(),
+            (Some(param), Some(segment)) if param.starts_with('{') => {
+                if segment.is_empty() {
+                    return false;
+                }
+            },
+            (Some(literal), Some(segment)) if literal == segment => {},
+            _ => return false,
+        }
+    }
 }
 
 /// What the gateway role gate reads a presented credential's purpose with.
@@ -114,7 +157,7 @@ async fn refuse_role(gate: RoleGatewayGate, request: Request, next: Next) -> Res
         .get::<OriginalUri>()
         .map_or_else(|| request.uri().path(), |original| original.path())
         .to_owned();
-    if role_may_reach_gateway(&path) {
+    if role_may_reach_gateway(request.method(), &path) {
         return next.run(request).await;
     }
     for credential in presented_credentials(request.headers()) {
