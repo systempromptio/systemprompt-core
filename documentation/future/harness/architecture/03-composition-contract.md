@@ -80,7 +80,7 @@ A member's contributions live in its crate's `src/extension.rs`, as core's membe
 | `strings(Bundle)` | UI text per locale; later members override earlier keys |
 | `icons(Set)` | An icon set |
 
-The shell-surface *types* that core must name to admit a composition (`BrandDecl`, `ThemeDecl` as data, mount-point ids) are plain data in core's `device` feature. The toolkit-typed parts (view factories) are defined by the extension's `shell` crate and reach the sink through a slot the shell owns, so core never names a toolkit type.
+The shell-surface *types* that core must name to admit a composition (`BrandDecl`, `ThemeDecl` as data, mount-point ids) are plain data in core's `device` feature; `ThemeDecl` and its pure functions sit in `systemprompt_harness::theme`, compiled without any feature (amended 2026-11-29). The toolkit-typed parts (view factories) are defined by the extension's `shell` crate and reach the sink through a slot the shell owns, so core never names a toolkit type.
 
 Mount points (closed list, owned by the shell): sidebar section, titlebar item, composer accessory, dock, settings page, status-bar item, full-window route. The sign-in gate and the governance page are not mount points.
 

@@ -38,6 +38,7 @@
 | F-O1 | The canonical accent: red `oklch(0.535 0.200 29)` or the orange (`theme.yaml` `themeColor: "#f79938"`) | From the owner | F1a wave B |
 | F-O2 | The font pair: Inter with a mono, or OpenSans (body today) with Inter (headings today) | From the owner | F1a wave B |
 | F-O3 | Pixel tolerance for G7 | From F0's variance report | F0 gate |
+| F-O4 | Where the theme module lives. It is `systemprompt_harness::theme` today; that crate with no features pulls 219 crates (`tokio`, `systemprompt-device`, `systemprompt-models` among them) and the theme code needs `serde`, `serde_json`, `schemars`, `sha2` and `thiserror`. Either it moves to a small shared crate of its own (a ninth device crate, against the decided eight), or `tokio` and `systemprompt-device` become optional in the harness crate | From the owner of the crate list | `themegen` in F1a wave B |
 
 ## 5. Reversed or amended elsewhere, 2026-11-29
 

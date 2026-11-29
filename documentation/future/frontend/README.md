@@ -62,8 +62,8 @@ Detail, alternatives and the open decisions are in [`risks-and-decisions.md`](ri
 
 | Stage | State |
 |---|---|
-| F0 Foundations and pin | Not started. Wave A opened as lanes on 2026-11-29 |
-| F1a Theme source and generated web CSS | Not started. Wave A (core, harness sub-stage S5-C2a) opened as a lane on 2026-11-29 |
+| F0 Foundations and pin | Wave A in on template `future`: the `extensions/ui` workspace on Rune `7b4354bb`, the pin gate (G10) on the gate list with its self-test, a hello host with the headless flags and one in-process tree test, and the `UI` workflow. On its first hosted run the hello window built and stayed up on Windows and macOS; the Linux window job and the snapshot variance job failed (a missing X11 keyboard library; the Vulkan loader did not find lavapipe) and their fix is committed, not yet run. Wave B not started |
+| F1a Theme source and generated web CSS | Wave A in on core `future` (harness sub-stage S5-C2a): `systemprompt_harness::theme` holds `ThemeDecl`, `resolve`, `validate`, `spring_css_linear`, `digest` and the schema emitter, compiled without a feature; 33 unit tests, byte-exact against the palette script's own inputs and within 1e-3 of the toolkit's spring. Open before wave B: the canonical accent and the font pair (a person's ruling), and where the module lives, since `systemprompt-harness` with no features pulls 219 crates and the generator needs five (`risks-and-decisions.md`) |
 | F1b `ui-theme` | Not started |
 | F2 Components and gallery | Not started |
 | F3 Desktop screens | Not started |
