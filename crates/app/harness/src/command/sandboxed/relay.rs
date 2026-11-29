@@ -13,8 +13,8 @@ use systemprompt_device::secure::Zeroizing;
 use systemprompt_engine::environment::{
     ConfinedProcess, InstanceSandboxCeiling, WidenPolicyRequest,
 };
+use systemprompt_engine::run::Reply;
 use systemprompt_engine::run::launcher::Launcher;
-use systemprompt_engine::run::{PermissionAsk, Reply, SANDBOX_WIDEN};
 use systemprompt_engine::store::SessionId;
 use systemprompt_identifiers::ContextId;
 use systemprompt_identifiers::engine::PermissionId;
@@ -22,7 +22,7 @@ use systemprompt_traits::{CancellationToken, OwnedTask};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::ChildStdin;
 
-use super::report;
+use super::{bind_widening, report};
 use crate::command::control::{ControlCommand, ControlFeed};
 use crate::command::event::{EventWriter, RunEvent};
 use crate::command::exit::ExitStatus;
@@ -178,7 +178,7 @@ impl<'a> Relay<'a> {
         stdin: &mut ChildStdin,
         out: &mut EventWriter<W>,
     ) {
-        let Ok(value) = serde_json::from_str::<Value>(line) else {
+        let Ok(mut value) = serde_json::from_str::<Value>(line) else {
             return;
         };
         match value.get("type").and_then(Value::as_str) {
@@ -187,7 +187,7 @@ impl<'a> Relay<'a> {
                 return;
             },
             Some("started") => self.started(&value),
-            Some("permission_asked") => self.asked(&value),
+            Some("permission_asked") => self.asked(&mut value),
             Some("status") if state.granted > 0 && !state.ending && self.idle(&value) => {
                 state.ending = true;
                 command(stdin, &ControlCommand::End {}).await;
@@ -213,19 +213,11 @@ impl<'a> Relay<'a> {
         self.session = Some(id);
     }
 
-    // JSON: a `permission_asked` line of the runtime's event stream.
-    fn asked(&mut self, value: &Value) {
-        let Some(ask) = value.get("ask").cloned() else {
-            return;
-        };
-        let Ok(ask) = serde_json::from_value::<PermissionAsk>(ask) else {
-            return;
-        };
-        if ask.permission != SANDBOX_WIDEN {
-            return;
-        }
-        if let Ok(request) = serde_json::from_value::<WidenPolicyRequest>(ask.metadata) {
-            self.widenings.insert(ask.id, request);
+    // JSON: a `permission_asked` line of the runtime's event stream, shown
+    // as the launcher renders it from the request it would record.
+    fn asked(&mut self, value: &mut Value) {
+        if let Some((id, request)) = bind_widening(&self.context, value) {
+            self.widenings.insert(id, request);
         }
     }
 

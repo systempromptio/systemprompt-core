@@ -15,10 +15,21 @@
 //! policy, resuming the same session. Nothing the runtime wrote to its own
 //! store decides that policy.
 //!
+//! Before anything is launched the workspace is settled (symlinks resolved)
+//! and the launcher takes the repository's writer slot, so a second
+//! sandboxed run over the same repository is refused rather than sharing
+//! the checkout. The runtime's state lives under the launcher's data root,
+//! never in the workspace. A widening ask is shown to the person as the
+//! launcher renders it from the request it would record ([`bind_widening`]),
+//! so what is approved is what is recorded.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod bind;
 mod relay;
+
+pub use bind::bind_widening;
 
 use std::ffi::OsString;
 use std::fmt;
@@ -41,7 +52,7 @@ use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
 use crate::command::permission::UnusedAnswers;
 use crate::command::run::{RunReport, RunRequest};
-use crate::command::runtime::{RUNTIME_STATE, RuntimeLaunch};
+use crate::command::runtime::RuntimeLaunch;
 use relay::{Ended, Relay};
 
 const RUNTIME: &str = "runtime";
@@ -153,26 +164,27 @@ pub async fn run_sandboxed<W: Write + Send>(
         instance,
         ceiling: request.ceiling.clone(),
     };
-    let opened = Launcher::open(&root.root).and_then(|launcher| {
-        let launch = launcher.begin(&request.run.workspace, &settings)?;
-        Ok((launcher, launch))
+    let opened = Launcher::settle_workspace(&request.run.workspace).and_then(|workspace| {
+        let launcher = Launcher::open(&root.root)?;
+        let slot = launcher.take_writer(&workspace)?;
+        let launch = launcher.begin(&workspace, &settings)?;
+        Ok((launcher, launch, slot, workspace))
     });
-    let (launcher, launch) = match opened {
+    let (launcher, launch, _slot, workspace) = match opened {
         Ok(opened) => opened,
         Err(error) => return refused(out, ExitStatus::Refused, error.to_string()),
     };
     let context = launch.context_id.clone();
-    let workspace = request.run.workspace.clone();
     let mut relay = Relay::new(&launcher, context.clone(), settings.ceiling.clone());
     let mut prompts = request.run.prompts.clone();
     loop {
-        let confinement = match launcher.confinement(&context, &settings.ceiling) {
+        let confinement = match launcher.confinement(&context, &workspace, &settings) {
             Ok(confinement) => confinement,
             Err(error) => return refused(out, ExitStatus::Refused, error.to_string()),
         };
         let runtime = RuntimeLaunch {
             workspace: workspace.clone(),
-            state: workspace.join(RUNTIME_STATE).join(context.as_str()),
+            state: launcher.state(&context),
             instance: request.instance.clone(),
             confinement: confinement.clone(),
             settings: settings.clone(),

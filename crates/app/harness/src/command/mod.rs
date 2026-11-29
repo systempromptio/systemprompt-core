@@ -67,8 +67,8 @@ pub use permission::{
 };
 pub use remote::{confinement, refuse, run_remote};
 pub use run::{DEFAULT_SYNC_TIMEOUT, RunReport, RunRequest, run, run_controlled, run_replied};
-pub use runtime::{RUNTIME_STATE, RuntimeLaunch, run_runtime};
-pub use sandboxed::{RuntimeProgram, SandboxedRequest, ceiling, run_sandboxed};
+pub use runtime::{RuntimeLaunch, run_runtime};
+pub use sandboxed::{RuntimeProgram, SandboxedRequest, bind_widening, ceiling, run_sandboxed};
 pub use serve::{ServeEvent, serve};
 pub use session::SessionProjection;
 pub use settings::MemorySettings;

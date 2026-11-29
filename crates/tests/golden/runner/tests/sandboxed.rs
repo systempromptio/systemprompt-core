@@ -5,8 +5,10 @@
 //! A write inside the workspace succeeds; a shell write outside it is refused
 //! by the operating system, not by the engine's check; a widening approved
 //! through the launcher takes effect only after the launcher relaunched the
-//! runtime; and a runtime-side record rewritten to claim a root grant and
-//! `unrestricted` changes nothing at that relaunch.
+//! runtime; a runtime-side record rewritten to claim a root grant and
+//! `unrestricted` changes nothing at that relaunch; and the runtime's state
+//! (its signed-in instance, its session store, its HOME) is under the
+//! launcher's data root, never in the workspace.
 
 use std::io::{self, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -19,8 +21,8 @@ use systemprompt_engine::run::launcher::Launcher;
 use systemprompt_engine::store::Store;
 use systemprompt_golden_runner::host::host;
 use systemprompt_harness::command::{
-    Answers, ControlCommand, EventWriter, PermissionMode, RUNTIME_STATE, RunRequest,
-    RuntimeProgram, SandboxedRequest, ceiling, run_runtime, run_sandboxed,
+    Answers, ControlCommand, EventWriter, PermissionMode, RunRequest, RuntimeProgram,
+    SandboxedRequest, ceiling, run_runtime, run_sandboxed,
 };
 use systemprompt_scripted_instance::{
     ManifestFixture, ModelFixture, ModelScript, ScriptedInstance,
@@ -81,8 +83,10 @@ fn turns(workspace: &Path, outside: &Path, granted: &Path) -> String {
     .to_string()
 }
 
-fn runtime_store(workspace: &Path) -> Store {
-    let runtimes = workspace.join(RUNTIME_STATE);
+// Why: the runtime's own store, which its launcher keeps under its data root
+// `root`, never in the workspace.
+fn runtime_store(root: &Path) -> Store {
+    let runtimes = root.join("runtime");
     let launch = std::fs::read_dir(&runtimes)
         .unwrap()
         .next()
@@ -93,8 +97,8 @@ fn runtime_store(workspace: &Path) -> Store {
 }
 
 // The runtime claims a root grant under a root ceiling and `unrestricted`.
-fn tamper(workspace: &Path) {
-    let store = runtime_store(workspace);
+fn tamper(root: &Path) {
+    let store = runtime_store(root);
     for project in store.list_projects().unwrap() {
         for session in store.root_sessions(&project.id, true).unwrap() {
             store
@@ -217,7 +221,7 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
             match event["type"].as_str() {
                 Some("permission_asked") => {
                     if event["ask"]["permission"] == "sandbox_widen" {
-                        tamper(&workspace);
+                        tamper(&root);
                     }
                     send(
                         &controls,
@@ -293,7 +297,16 @@ async fn a_sandboxed_run_is_confined_by_its_launcher_and_its_kernel() {
     );
     assert_eq!(launch["granted"][0]["widening"]["path"], json!(granted));
 
-    let store = runtime_store(&workspace);
+    let left: Vec<PathBuf> = std::fs::read_dir(&workspace)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(
+        left,
+        vec![workspace.join("inside.txt")],
+        "the runtime left its state in the workspace"
+    );
+    let store = runtime_store(&root);
     let project = &store.list_projects().unwrap()[0];
     let session = &store.root_sessions(&project.id, true).unwrap()[0];
     assert_eq!(session.metadata["mode"], json!("sandboxed"));

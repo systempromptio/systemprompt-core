@@ -4,11 +4,13 @@
 //! Standard input carries, in order, the instance token, the launch (one
 //! JSON [`RuntimeLaunch`] line) and then the control stream; standard output
 //! is the run's event stream, which the launcher reads. The token signs this
-//! process in under the runtime's own data root, inside the workspace, and is
-//! kept nowhere else. The launch names the launcher's statement of this
-//! process's confinement, which the engine accepts only when the kernel
-//! confirms it, and the session to resume after a relaunch. Every permission
-//! request waits for a reply over the control stream, which only the
+//! process in under the runtime's own data root, which the launcher keeps
+//! under its data root, outside the workspace and every root the policy
+//! grants; the confined tree reaches no keyring, so the token is sealed under
+//! a key held only in this process's memory. The launch names the launcher's
+//! statement of this process's confinement, which the engine accepts only when
+//! the kernel confirms it, and the session to resume after a relaunch. Every
+//! permission request waits for a reply over the control stream, which only the
 //! launcher writes.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -31,10 +33,6 @@ use crate::command::login::{LoginRequest, login, read_token};
 use crate::command::opening::{ConfinedLaunch, Opening};
 use crate::command::permission::{Answers, PermissionMode, UnusedAnswers};
 use crate::command::run::{RunRequest, conduct};
-
-// Why: The directory, inside the workspace, under which each confined runtime
-// keeps its own data root.
-pub const RUNTIME_STATE: &str = ".systemprompt-runtime";
 
 /// What a launcher tells the runtime it starts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
