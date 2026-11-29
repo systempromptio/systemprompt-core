@@ -20,6 +20,7 @@ mod path;
 mod publish;
 mod record;
 mod remote;
+mod role;
 mod schedule;
 mod widen;
 
@@ -49,6 +50,7 @@ pub use remote::{
     RemoteIsolation, RepositoryCheckout, StartRemoteSessionRequest, StartRemoteSessionResponse,
     WorkspaceSource,
 };
+pub use role::{RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome};
 pub use schedule::{
     CreateScheduleRequest, ScheduleCadence, ScheduleListQuery, SchedulePage, SchedulePauseReason,
     ScheduleState, ScheduleSummary, SetSchedulePausedRequest,

@@ -130,6 +130,13 @@ impl InstanceModePolicy {
     }
 
     #[must_use]
+    pub fn every_mode() -> Self {
+        Self {
+            allowed: ExecutionMode::ALL.into_iter().collect(),
+        }
+    }
+
+    #[must_use]
     pub fn allows(&self, mode: ExecutionMode) -> bool {
         self.allowed.contains(&mode)
     }
