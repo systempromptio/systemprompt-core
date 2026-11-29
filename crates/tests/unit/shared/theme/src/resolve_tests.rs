@@ -1,4 +1,4 @@
-use systemprompt_harness::theme::{
+use systemprompt_theme::{
     Field, Origin, ResolveError, Role, SchemeName, SurfaceRole, TextRole, resolve,
 };
 

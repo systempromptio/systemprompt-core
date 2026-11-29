@@ -1,7 +1,7 @@
 //! Expected values produced by running the site's palette script on its own
 //! inputs.
 
-use systemprompt_harness::theme::Oklch;
+use systemprompt_theme::Oklch;
 
 pub(crate) const TOKEN_BYTES: &[(Oklch, [u8; 3])] = &[
     (Oklch(0.535, 0.2, 29.0), [199, 34, 25]),
