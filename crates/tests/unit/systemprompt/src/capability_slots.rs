@@ -289,7 +289,7 @@ fn notifications_http_holds_its_two_route_sets() {
     };
     let user = at(BasePath::Api(ApiBase::Notifications));
     assert_eq!(user.set.group(), RouteGroup::ContentAndMisc);
-    assert_eq!(user.set.defs().len(), 14);
+    assert_eq!(user.set.defs().len(), 15);
     let admin = at(BasePath::Api(ApiBase::AdminNotifications));
     assert_eq!(admin.set.group(), RouteGroup::ContentAndMisc);
     assert_eq!(admin.set.defs().len(), 2);

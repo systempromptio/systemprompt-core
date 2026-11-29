@@ -37,7 +37,46 @@ const PLUGINS_REMOVED: &str = "the plugins subcommand is removed with the regist
 const RESEAL_ADDED: &str = "admin secrets reseal re-seals pre-0.88 ciphertext and gateway journal \
      segments under each member's key (amendments 512, 545)";
 
+const SESSIONS_ADDED: &str = "the session record and the held-call approvals are served to the caller \
+     who owns them, in every execution mode (the mobile surface)";
+const TARGET_ADDED: &str = "a notification opened from a push resolves what it opens, the session, \
+     held call or document its subjects name (the mobile surface)";
+const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is denied by the approval \
+     timeout job (the mobile surface)";
+
 const ROUTE_DELTA: &[(&str, Side, &str)] = &[
+    ("GET /api/v1/approvals", Side::OnlyAdmitted, SESSIONS_ADDED),
+    (
+        "GET /api/v1/approvals/{call_id}",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "POST /api/v1/approvals/{call_id}/decision",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    ("GET /api/v1/sessions", Side::OnlyAdmitted, SESSIONS_ADDED),
+    (
+        "GET /api/v1/sessions/{context_id}",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "GET /api/v1/sessions/{context_id}/stream",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "POST /api/v1/sessions/{context_id}/control",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "GET /api/v1/notifications/{notification_id}/target",
+        Side::OnlyAdmitted,
+        TARGET_ADDED,
+    ),
     (
         "GET /api/v1/content/{source_id}/{slug}/md",
         Side::OnlyBaseline,
@@ -64,7 +103,11 @@ const COMMAND_DELTA: &[(&str, Side, &str)] = &[
     ("admin secrets", Side::OnlyAdmitted, RESEAL_ADDED),
     ("admin secrets reseal", Side::OnlyAdmitted, RESEAL_ADDED),
 ];
-const JOB_DELTA: &[(&str, Side, &str)] = &[];
+const JOB_DELTA: &[(&str, Side, &str)] = &[(
+    "session_approval_timeout",
+    Side::OnlyAdmitted,
+    APPROVAL_TIMEOUT_ADDED,
+)];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Side {
