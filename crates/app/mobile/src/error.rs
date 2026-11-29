@@ -16,6 +16,7 @@ use systemprompt_client::{
 use uuid::Uuid;
 
 use crate::app::Feature;
+use crate::features::FeatureFault;
 
 /// What a native app can act on.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
@@ -34,6 +35,8 @@ pub enum MobileError {
     NotFound,
     #[error("the instance forbids this for the signed-in user")]
     Forbidden,
+    #[error("the instance's policy does not let a person allow this held call")]
+    PolicyDenied,
     #[error("the instance refused the request with status {status}")]
     Refused { status: u16 },
     #[error("refused by a limit")]
@@ -60,6 +63,8 @@ pub enum MobileError {
     FeatureNotAdmitted { feature: Feature },
     #[error("the push token is not one the instance accepts")]
     InvalidPushToken,
+    #[error("the instance refused the call")]
+    Faulted { fault: FeatureFault },
     #[error("internal error {correlation_id}")]
     Internal { correlation_id: String },
 }
@@ -135,6 +140,7 @@ impl From<PhoneError> for MobileError {
         match error {
             PhoneError::Unauthorised => Self::NotSignedIn,
             PhoneError::Forbidden(_) => Self::Forbidden,
+            PhoneError::PolicyDenied => Self::PolicyDenied,
             PhoneError::NotFound(_) => Self::NotFound,
             PhoneError::LimitRefused(limit) => Self::LimitRefused {
                 limit: Limit::from(limit),

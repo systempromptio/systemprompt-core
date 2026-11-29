@@ -6,7 +6,11 @@
 #[cfg(test)]
 mod admission_tests;
 #[cfg(test)]
+mod approvals_queue_tests;
+#[cfg(test)]
 mod approvals_tests;
+#[cfg(test)]
+mod chat_actions_tests;
 #[cfg(test)]
 mod chat_tests;
 #[cfg(test)]
@@ -19,6 +23,8 @@ mod home_tests;
 mod inbox_tests;
 #[cfg(test)]
 mod machine_tests;
+#[cfg(test)]
+mod runs_surface_tests;
 #[cfg(test)]
 mod runs_tests;
 #[cfg(test)]

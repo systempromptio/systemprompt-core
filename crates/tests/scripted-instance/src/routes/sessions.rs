@@ -1,6 +1,8 @@
 //! Sessions in every mode: the list with its state and mode filters and
 //! paging, one session, its event stream as SSE with cursor resume, starting
-//! a `Remote` session, mode availability and control.
+//! a `Remote` session, mode availability and control. A `Remote` start whose
+//! uploaded bundle names an upload the instance has not completed is refused
+//! with 409.
 //!
 //! Control carries only steering and cancellation, which the contract type
 //! itself enforces; a decision on a held call goes through the approval
@@ -28,6 +30,7 @@ use systemprompt_models::sessions::{
     ModeAvailability, ModeAvailabilityReport, ModeOffer, ModeUnavailable, RemoteIsolation,
     SessionCursor, SessionDetail, SessionEvent, SessionListQuery, SessionPage, SessionProvenance,
     SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse, TurnIndex,
+    WorkspaceSource,
 };
 
 use super::{refuse, session, unscripted};
@@ -214,13 +217,18 @@ pub(crate) async fn stream(
             return refuse(StatusCode::BAD_REQUEST, "Last-Event-ID is not a cursor");
         },
     };
-    let (items, hold_open, ends) = {
+    let (items, hold_open, ends, delay) = {
         let mut mobile = lock(&state.mobile);
         let Some(held) = mobile.sessions.get_mut(&context_id) else {
             drop(mobile);
             return unscripted(&state, &admitted, SESSION, &context_id);
         };
         held.connections += 1;
+        let delay = held
+            .script
+            .drop_after
+            .and(held.script.reconnect_delay_ms)
+            .filter(|_later| held.connections > 1);
         let remaining: Vec<SessionEvent> = held
             .script
             .log()
@@ -249,8 +257,12 @@ pub(crate) async fn stream(
             served,
             whole && held.script.hold_open,
             whole && !held.script.hold_open && finished,
+            delay,
         )
     };
+    if let Some(millis) = delay {
+        tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
+    }
     let end = ends.then(|| {
         SseEvent::default()
             .event(END_EVENT)
@@ -285,6 +297,14 @@ pub(crate) async fn start_remote(
             "the instance does not allow Remote sessions",
         );
     }
+    if let WorkspaceSource::UploadedBundle { upload_ids } = &request.workspace
+        && !completed(&state, upload_ids)
+    {
+        return refuse(
+            StatusCode::CONFLICT,
+            "a workspace upload is not one the instance completed",
+        );
+    }
     let context_id = start(&state, request.agent, request.prompt);
     Json(StartRemoteSessionResponse {
         context_id,
@@ -292,6 +312,17 @@ pub(crate) async fn start_remote(
         isolation: RemoteIsolation::Sandbox,
     })
     .into_response()
+}
+
+/// Every upload a bundle names is held and completed.
+fn completed(state: &InstanceState, upload_ids: &[String]) -> bool {
+    let mobile = lock(&state.mobile);
+    upload_ids.iter().all(|id| {
+        mobile
+            .uploads
+            .values()
+            .any(|upload| upload.upload_id.as_str() == id && upload.blob_ref.is_some())
+    })
 }
 
 /// Holds a new running `Remote` session written by the instance, titled by

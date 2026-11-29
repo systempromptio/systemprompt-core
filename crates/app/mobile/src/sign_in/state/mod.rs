@@ -111,9 +111,14 @@ pub enum SignInPhase {
     Loading,
     Empty,
     Content,
-    Stale { since: SystemTime },
+    Stale {
+        since: SystemTime,
+        fault: SignInFault,
+    },
     Waiting,
-    Error { fault: SignInFault },
+    Error {
+        fault: SignInFault,
+    },
 }
 
 /// Why the last session ended.

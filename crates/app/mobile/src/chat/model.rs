@@ -4,8 +4,10 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_harness::client::chat::{AttachmentSpec, ChatMessage, SentMessage, ToolActivity};
-use systemprompt_identifiers::{AiToolCallId, MessageId};
+use systemprompt_harness::client::chat::{
+    AttachmentSpec, ChatMessage, HeldCall, SentMessage, ToolActivity,
+};
+use systemprompt_identifiers::{AiToolCallId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
 
 #[uniffi::remote(Enum)]
@@ -39,6 +41,15 @@ pub struct AttachmentSpec {
     pub mime: String,
     pub size: u64,
     pub sha256: String,
+}
+
+#[uniffi::remote(Record)]
+pub struct HeldCall {
+    pub call_id: CallId,
+    pub tool: String,
+    pub summary: String,
+    pub requested_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
 }
 
 #[uniffi::remote(Record)]

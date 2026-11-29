@@ -66,8 +66,10 @@ pub use approvals::{Approvals, ApprovalsListener, ApprovalsSnapshot, DecisionFau
 #[cfg(feature = "chat")]
 pub use chat::{
     AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile,
-    AgentSkillProfile, AttachmentProgress, Chat, ChatConversation, ChatSendFault,
-    ComposerAttachment, ComposerSnapshot, ConversationListener, ConversationSnapshot,
+    AgentSkillProfile, AttachmentProgress, Chat, ChatConversation, ChatHistory,
+    ChatHistoryListener, ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot,
+    ConversationListener, ConversationSnapshot, ConversationStatus, PastConversation,
+    TranscriptItem,
 };
 pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]

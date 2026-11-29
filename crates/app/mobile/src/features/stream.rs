@@ -38,13 +38,16 @@ pub enum AgUiEventType {
 /// Where a followed stream is.
 ///
 /// Closed in the background (`Paused`) and resumed from its last event in
-/// the foreground. A stream opened while the
+/// the foreground. `Reconnecting` says the connection dropped and is being
+/// resumed after the last event received; `attempt` counts the tries since
+/// that event, and the next event reports `Live`. A stream opened while the
 /// app is in the background (before the first `App::foreground`) reports
 /// `Paused` until the app comes to the foreground.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum StreamPhase {
     Idle,
     Connecting,
+    Reconnecting { attempt: u32 },
     Live,
     Paused,
     Finished,
@@ -65,6 +68,7 @@ pub(crate) fn stream_phase(followed: &Followed) -> StreamPhase {
     match followed {
         Followed::Idle => StreamPhase::Idle,
         Followed::Connecting => StreamPhase::Connecting,
+        Followed::Reconnecting { attempt } => StreamPhase::Reconnecting { attempt: *attempt },
         Followed::Live => StreamPhase::Live,
         Followed::Paused => StreamPhase::Paused,
         Followed::Ended(StreamEnd::Finished) => StreamPhase::Finished,

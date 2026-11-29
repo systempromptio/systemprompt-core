@@ -1,65 +1,38 @@
 //! [`Conversation`]: one chat with an agent. Its stream is owned here: the
 //! reply arrives as text deltas assembled into messages, and tool activity
 //! with its (redacted) arguments, in log order with no duplicate and no gap
-//! across a dropped connection, a background pause and a resume.
+//! across a dropped connection, a background pause and a resume. A stream
+//! that failed is resumed from its last cursor on
+//! [`ConversationAction::Retry`].
 //!
 //! A new conversation starts a `Remote` session with the first message and
-//! the opened attachments as its workspace; each later message steers the
-//! running session.
+//! the uploaded attachments as its workspace; each later message steers the
+//! running session, and [`ConversationAction::Stop`] cancels it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 
-use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
-use systemprompt_identifiers::{AgentName, AiToolCallId, ContextId, MessageId};
-use systemprompt_models::agui::MessageRole;
+use systemprompt_identifiers::{AgentName, ContextId};
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::SessionCursor;
 
-use crate::client::chat::composer::{AttachmentSpec, Composer};
+use crate::client::chat::composer::{AttachmentFile, Composer};
 use crate::client::core::{
     ClientContext, Fault, Follower, NotAdmitted, ObservedEvent, Phase, StateCell, StreamPhase,
 };
 
-mod send;
-
+mod control;
 mod events;
+mod model;
+mod send;
+mod snapshot;
+mod upload;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChatMessage {
-    pub message_id: MessageId,
-    pub role: MessageRole,
-    pub text: String,
-    pub complete: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ToolActivity {
-    pub tool_call_id: AiToolCallId,
-    pub name: String,
-    pub arguments: String,
-    pub finished: bool,
-    pub has_result: bool,
-}
-
-/// A message this device sent, as it was sent.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SentMessage {
-    pub text: String,
-    pub attachments: Vec<AttachmentSpec>,
-    pub at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SendFault {
-    Empty,
-    AttachmentsOpening,
-    AttachmentsAfterStart,
-    Refused(Fault),
-}
+pub use model::{ChatMessage, HeldCall, SendFault, SentMessage, ToolActivity, TranscriptEntry};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConversationState {
@@ -70,20 +43,27 @@ pub struct ConversationState {
     pub cursor: Option<SessionCursor>,
     pub messages: Vec<ChatMessage>,
     pub tools: Vec<ToolActivity>,
+    pub transcript: Vec<TranscriptEntry>,
+    pub held: Vec<HeldCall>,
     pub stream: StreamPhase,
     pub composer: Composer,
     pub sent: Vec<SentMessage>,
     pub sending: bool,
     pub send_fault: Option<SendFault>,
+    pub stopping: bool,
+    pub stopped: bool,
+    pub control_fault: Option<Fault>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConversationAction {
     Edit(String),
     Dictated(String),
-    Attach(AttachmentSpec),
+    Attach(AttachmentFile),
     Detach { index: usize },
     Send,
+    Stop,
+    Retry,
 }
 
 /// One conversation. Dropping the last clone closes its stream.
@@ -97,6 +77,7 @@ struct Inner {
     cell: StateCell<ConversationState>,
     context: ClientContext,
     follower: Mutex<Option<Follower>>,
+    attachments: AtomicU64,
 }
 
 impl Conversation {
@@ -120,7 +101,7 @@ impl Conversation {
             Some(context_id.clone()),
             Phase::Loading,
         );
-        conversation.follow(context_id);
+        conversation.follow(context_id, None);
         Ok(Ok(conversation))
     }
 
@@ -140,14 +121,20 @@ impl Conversation {
                     cursor: None,
                     messages: Vec::new(),
                     tools: Vec::new(),
+                    transcript: Vec::new(),
+                    held: Vec::new(),
                     stream: StreamPhase::Idle,
                     composer: Composer::default(),
                     sent: Vec::new(),
                     sending: false,
                     send_fault: None,
+                    stopping: false,
+                    stopped: false,
+                    control_fault: None,
                 }),
                 context: context.clone(),
                 follower: Mutex::new(None),
+                attachments: AtomicU64::new(0),
             }),
         }
     }
@@ -176,17 +163,20 @@ impl Conversation {
                 }
                 state.composer.text = text;
             }),
-            ConversationAction::Dictated(text) => self.inner.cell.update(|state| {
-                state.composer.text.push_str(&text);
-                state.composer.dictated = true;
-            }),
-            ConversationAction::Attach(spec) => self.attach(spec).await,
+            ConversationAction::Dictated(text) => {
+                self.inner
+                    .cell
+                    .update(|state| state.composer.dictate(&text));
+            },
+            ConversationAction::Attach(file) => self.attach(file).await,
             ConversationAction::Detach { index } => self.inner.cell.update(|state| {
                 if index < state.composer.attachments.len() {
                     state.composer.attachments.remove(index);
                 }
             }),
             ConversationAction::Send => self.send().await,
+            ConversationAction::Stop => self.stop().await,
+            ConversationAction::Retry => self.retry(),
         }
     }
 }
