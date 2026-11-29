@@ -1,9 +1,12 @@
 //! [`ApprovalLinkRepository`]: which session a held call belongs to, and
 //! the owner's pending held calls.
 //!
-//! A held call belongs to the session whose log carries its
-//! `approval_requested` event (`value.approval.call_id`). Recording a
-//! decision and marking held calls past their time are the governance
+//! A held call belongs to the session recorded on its approval row
+//! (`approval_requests.context_id`), which only the instance sets: when it
+//! opens the call for a session it runs, or records a device's call for the
+//! session that device reported. A session's event log is never consulted
+//! for the link, since a remote role or a device writes that log. Recording
+//! a decision and marking held calls past their time are the governance
 //! approval store's (`ApprovalRepository`), the one implementation of both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -22,6 +25,14 @@ use crate::sessions::SessionsResult;
 pub struct PendingLink {
     pub call_id: CallId,
     pub context_id: ContextId,
+}
+
+/// What [`ApprovalLinkRepository::set_session_of`] found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionLink {
+    Linked,
+    Already,
+    HeldElsewhere,
 }
 
 #[derive(Debug, Clone)]
@@ -45,11 +56,8 @@ impl ApprovalLinkRepository {
     pub async fn find_session_of(&self, call_id: &CallId) -> SessionsResult<Option<ContextId>> {
         let context = sqlx::query_scalar!(
             r#"
-            SELECT context_id AS "context_id: ContextId" FROM session_events
-            WHERE custom_name = 'approval_requested'
-              AND event #>> '{value,approval,call_id}' = $1
-            ORDER BY seq
-            LIMIT 1
+            SELECT context_id AS "context_id!: ContextId" FROM approval_requests
+            WHERE call_id = $1 AND context_id IS NOT NULL
             "#,
             call_id as _,
         )
@@ -61,18 +69,11 @@ impl ApprovalLinkRepository {
     pub async fn list_pending_for(&self, owner: &UserId) -> SessionsResult<Vec<PendingLink>> {
         let rows = sqlx::query!(
             r#"
-            SELECT held.call_id AS "call_id!: CallId", held.context_id AS "context_id!: ContextId"
-            FROM (
-                SELECT DISTINCT ON (a.call_id) a.call_id, e.context_id, a.created_at
-                FROM approval_requests a
-                JOIN session_events e
-                  ON e.custom_name = 'approval_requested'
-                 AND e.event #>> '{value,approval,call_id}' = a.call_id
-                JOIN session_records r ON r.context_id = e.context_id
-                WHERE r.user_id = $1 AND a.status = 'pending' AND a.expires_at > NOW()
-                ORDER BY a.call_id, e.seq
-            ) AS held
-            ORDER BY held.created_at, held.call_id
+            SELECT a.call_id AS "call_id!: CallId", a.context_id AS "context_id!: ContextId"
+            FROM approval_requests a
+            JOIN session_records r ON r.context_id = a.context_id
+            WHERE r.user_id = $1 AND a.status = 'pending' AND a.expires_at > NOW()
+            ORDER BY a.created_at, a.call_id
             "#,
             owner as _,
         )

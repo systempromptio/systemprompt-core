@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS approval_requests (
     decision_note TEXT,
     expires_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- The session that holds the call, set by the instance (never read from a
+    -- session's event log, which a role or a device writes). NULL for a call
+    -- no session holds.
+    context_id TEXT,
     -- An approver, a timestamp and a note only make sense once a decision has
     -- been taken; a 'pending' row carrying them would be unexplainable.
     CONSTRAINT approval_decided_fields CHECK (
@@ -46,3 +50,5 @@ CREATE TABLE IF NOT EXISTS approval_requests (
 CREATE INDEX IF NOT EXISTS idx_approval_requests_status ON approval_requests(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_approval_requests_requester ON approval_requests(requested_by);
 CREATE INDEX IF NOT EXISTS idx_approval_requests_trace ON approval_requests(trace_id);
+CREATE INDEX IF NOT EXISTS idx_approval_requests_context
+    ON approval_requests(context_id) WHERE context_id IS NOT NULL;

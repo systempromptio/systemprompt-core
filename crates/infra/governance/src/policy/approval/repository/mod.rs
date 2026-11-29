@@ -7,7 +7,9 @@ mod model;
 
 use chrono::{DateTime, Duration, Utc};
 use sqlx::{PgConnection, PgPool};
-use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
+use systemprompt_identifiers::{
+    CallId, ContextId, McpServerId, McpToolName, SessionId, TraceId, UserId,
+};
 use systemprompt_models::errors::RepositoryError;
 
 pub use model::{
@@ -58,6 +60,79 @@ impl ApprovalRepository {
         self.find(req.call_id)
             .await?
             .ok_or_else(|| RepositoryError::not_found("approval request", req.call_id))
+    }
+
+    pub async fn open_unique(
+        &self,
+        req: &NewApprovalRequest<'_>,
+    ) -> Result<ApprovalRequest, RepositoryError> {
+        let digest = args_digest(req.arguments);
+        let expires_at = Utc::now()
+            + Duration::try_seconds(i64::try_from(req.expires_in_seconds).unwrap_or(i64::MAX))
+                .unwrap_or_else(|| Duration::seconds(900));
+        let opened = sqlx::query_scalar!(
+            "INSERT INTO approval_requests (
+                 call_id, tool_name, server_name, arguments, args_digest,
+                 requested_by, session_id, trace_id, rule, expires_at
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+             ON CONFLICT (call_id) DO NOTHING
+             RETURNING call_id",
+            req.call_id as _,
+            req.tool_name as _,
+            req.server_name as _,
+            req.arguments,
+            digest,
+            req.requested_by as _,
+            req.session_id as _,
+            req.trace_id as _,
+            req.rule,
+            expires_at,
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        if opened.is_none() {
+            return Err(RepositoryError::conflict(
+                "approval request",
+                req.call_id,
+                "the call id is already held",
+            ));
+        }
+        self.find(req.call_id)
+            .await?
+            .ok_or_else(|| RepositoryError::not_found("approval request", req.call_id))
+    }
+
+    pub async fn update_context_in(
+        conn: &mut PgConnection,
+        call_id: &CallId,
+        context_id: &ContextId,
+        requester: &UserId,
+    ) -> Result<bool, RepositoryError> {
+        let linked = sqlx::query_scalar!(
+            "UPDATE approval_requests SET context_id = $2
+             WHERE call_id = $1 AND context_id IS NULL AND requested_by = $3
+             RETURNING call_id",
+            call_id as _,
+            context_id as _,
+            requester as _,
+        )
+        .fetch_optional(&mut *conn)
+        .await?;
+        Ok(linked.is_some())
+    }
+
+    pub async fn find_context_in(
+        conn: &mut PgConnection,
+        call_id: &CallId,
+    ) -> Result<Option<ContextId>, RepositoryError> {
+        let held = sqlx::query_scalar!(
+            r#"SELECT context_id AS "context_id!: ContextId" FROM approval_requests
+             WHERE call_id = $1 AND context_id IS NOT NULL"#,
+            call_id as _,
+        )
+        .fetch_optional(&mut *conn)
+        .await?;
+        Ok(held)
     }
 
     pub async fn find(&self, call_id: &CallId) -> Result<Option<ApprovalRequest>, RepositoryError> {

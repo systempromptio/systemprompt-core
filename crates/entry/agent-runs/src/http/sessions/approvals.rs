@@ -12,12 +12,14 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::ApprovalDecisionRequest;
 
 use super::SessionsState;
+use super::caller::{a_person, not_a_role};
 use super::error::SessionsHttpError;
 
 pub(super) async fn list_pending(
     Extension(req_ctx): Extension<RequestContext>,
     State(state): State<SessionsState>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
+    not_a_role(&req_ctx)?;
     Ok(Json(state.approvals.pending(req_ctx.user_id()).await?))
 }
 
@@ -26,6 +28,7 @@ pub(super) async fn get_approval(
     State(state): State<SessionsState>,
     Path(call_id): Path<String>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
+    not_a_role(&req_ctx)?;
     let call_id = CallId::new(call_id);
     Ok(Json(
         state.approvals.view(req_ctx.user_id(), &call_id).await?,
@@ -38,6 +41,7 @@ pub(super) async fn decide(
     Path(call_id): Path<String>,
     Json(body): Json<ApprovalDecisionRequest>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
+    a_person(&req_ctx, "decide a held call")?;
     let call_id = CallId::new(call_id);
     let response = state
         .approvals

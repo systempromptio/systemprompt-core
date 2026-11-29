@@ -12,9 +12,11 @@ use thiserror::Error;
 
 use super::runtime::SessionRuntimeError;
 
-/// Every failure of the session record and approvals. A session another
-/// user owns is reported as `SessionNotFound`, so its existence is not
-/// disclosed.
+/// Every failure of the session record and approvals.
+///
+/// A session another user owns is reported as `SessionNotFound` and a held
+/// call of another user's session as `ApprovalNotFound`, so neither's
+/// existence is disclosed.
 #[derive(Debug, Error)]
 pub enum SessionsError {
     #[error("session {0} not found")]
@@ -23,8 +25,16 @@ pub enum SessionsError {
     #[error("approval {0} not found")]
     ApprovalNotFound(CallId),
 
-    #[error("approval {0} belongs to a session the caller does not own")]
-    NotOwner(CallId),
+    #[error("approval {0} is already held by another session")]
+    ApprovalHeldElsewhere(CallId),
+
+    #[error("governance denies the held call {call_id}: {reason}")]
+    PolicyDenies { call_id: CallId, reason: String },
+
+    #[error(
+        "a device may not publish the reserved event {name:?} for a call its session does not hold"
+    )]
+    ReservedEvent { name: String },
 
     #[error("session {0} is reported by a device; the instance does not write its log")]
     DeviceReported(ContextId),

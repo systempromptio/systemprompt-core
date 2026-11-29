@@ -7,7 +7,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use systemprompt_identifiers::DeviceId;
+use systemprompt_identifiers::{CallId, DeviceId};
 
 use super::approval::{ApprovalDecidedPayload, ApprovalRequestedPayload};
 use super::control::DeviceControl;
@@ -221,7 +221,16 @@ pub enum SessionEventName {
     DeviceOnline,
 }
 
+const RESERVED_PREFIXES: [&str; 5] = ["session_", "approval_", "widening_", "control_", "device_"];
+
 impl SessionEventName {
+    #[must_use]
+    pub fn is_reserved(name: &str) -> bool {
+        RESERVED_PREFIXES
+            .iter()
+            .any(|prefix| name.starts_with(prefix))
+    }
+
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -279,6 +288,19 @@ pub enum SessionCustomEvent {
 }
 
 impl SessionCustomEvent {
+    #[must_use]
+    pub const fn held_call(&self) -> Option<&CallId> {
+        match self {
+            Self::ApprovalRequested(payload) => Some(&payload.approval.call_id),
+            Self::ApprovalDecided(payload) => Some(&payload.call_id),
+            Self::WideningRequested(request) => Some(&request.call_id),
+            Self::SessionOpened(_)
+            | Self::ControlApplied(_)
+            | Self::DeviceOffline(_)
+            | Self::DeviceOnline(_) => None,
+        }
+    }
+
     #[must_use]
     pub const fn name(&self) -> SessionEventName {
         match self {

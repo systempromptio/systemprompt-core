@@ -3,7 +3,9 @@
 //! answers.
 //!
 //! Every route is the caller's own. A session another user owns is 404, as
-//! an unknown one is; a held call of another user's session is 403. The
+//! an unknown one is, and so is a held call of another user's session. A
+//! remote role's credential reaches none of these routes, and no agent
+//! credential decides, controls or starts (`caller`). The
 //! session service is the only source of what a client is served, and it
 //! serves only the redacted projection of the log.
 //!
@@ -19,6 +21,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod approvals;
+mod caller;
 mod error;
 mod handlers;
 mod query;

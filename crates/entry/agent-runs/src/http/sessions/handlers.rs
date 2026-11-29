@@ -12,6 +12,7 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::ControlSendRequest;
 
 use super::SessionsState;
+use super::caller::{a_person, not_a_role};
 use super::error::SessionsHttpError;
 use super::query::list_query;
 
@@ -20,6 +21,7 @@ pub(super) async fn list_sessions(
     State(state): State<SessionsState>,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
+    not_a_role(&req_ctx)?;
     let query = list_query(&pairs)?;
     let page = state.sessions.list(req_ctx.user_id(), &query).await?;
     Ok(Json(page))
@@ -30,6 +32,7 @@ pub(super) async fn get_session(
     State(state): State<SessionsState>,
     Path(context_id): Path<String>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
+    not_a_role(&req_ctx)?;
     let context_id = ContextId::try_new(context_id)?;
     let detail = state
         .sessions
@@ -44,6 +47,7 @@ pub(super) async fn send_control(
     Path(context_id): Path<String>,
     Json(body): Json<ControlSendRequest>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
+    a_person(&req_ctx, "send a control command")?;
     let context_id = ContextId::try_new(context_id)?;
     state
         .sessions

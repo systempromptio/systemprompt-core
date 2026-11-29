@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE session_tool_grants SET expires_at = NOW()\n            WHERE context_id = $1 AND expires_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fc9ed8217834c3be08d665f38e0a5b41f73fb28efb5c64d019d19274ecf3e3c1"
+}

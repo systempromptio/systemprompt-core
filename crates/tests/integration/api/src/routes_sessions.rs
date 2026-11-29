@@ -21,8 +21,9 @@ use systemprompt_identifiers::{
     UserId,
 };
 use systemprompt_models::agui::{
-    AgUiEvent, MessageRole, TextMessageContentPayload, TextMessageEndPayload,
-    TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload, ToolCallStartPayload,
+    AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, TextMessageContentPayload,
+    TextMessageEndPayload, TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload,
+    ToolCallStartPayload,
 };
 use systemprompt_models::sessions::{
     ExecutionMode, RemoteIsolation, SessionCursor, SessionEvent, SessionProvenance, SessionState,
@@ -437,7 +438,11 @@ async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
         empty_get(&format!("/{call_id}")),
     )
     .await?;
-    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "another user's held call does not exist to the caller"
+    );
     let (status, _) = send(
         state.approvals_as(&other),
         json_post(
@@ -446,7 +451,7 @@ async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
         ),
     )
     .await?;
-    assert_eq!(status, StatusCode::FORBIDDEN, "a non-owner cannot decide");
+    assert_eq!(status, StatusCode::NOT_FOUND, "a non-owner cannot decide");
 
     let (status, first) = send(
         state.approvals_as(&owner),
@@ -590,6 +595,74 @@ async fn allow_for_session_grants_the_tool_in_that_session_only() -> Result<()> 
             .tool_granted(&elsewhere, "fetch_page")
             .await?
     );
+    state
+        .sessions
+        .update_state(&context_id, SessionState::Completed)
+        .await?;
+    assert!(
+        !state
+            .sessions
+            .tool_granted(&context_id, "fetch_page")
+            .await?,
+        "a grant ends with its session"
+    );
+    Ok(())
+}
+
+fn reserved(name: &str, value: Value) -> AgUiEvent {
+    AgUiEvent::Custom {
+        timestamp: Utc::now(),
+        payload: Box::new(CustomPayload::Generic(GenericCustomPayload {
+            name: name.to_owned(),
+            value,
+        })),
+    }
+}
+
+#[tokio::test]
+async fn a_device_publishes_reserved_events_only_for_its_own_held_calls() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let victim = seed_admin_credential(&pool, "device-reserved-victim")
+        .await?
+        .user_id;
+    let attacker = seed_admin_credential(&pool, "device-reserved-attacker")
+        .await?
+        .user_id;
+    let state = mount(&pool)?;
+    let held_in = remote_session(&state, &victim).await?;
+    let call_id = hold_call(&state, &victim, &held_in, 900).await?;
+    let local = device_session(&state, &attacker).await?;
+    let at = |seq: u64, event: AgUiEvent| SessionEvent {
+        seq: SessionCursor(seq),
+        turn: TurnIndex(0),
+        event,
+    };
+    let view = state.approvals.view(&victim, &call_id).await?;
+    let forged = reserved(
+        "approval_requested",
+        json!({ "approval": serde_json::to_value(&view)? }),
+    );
+    assert!(
+        state.sessions.append(&local, &[at(0, forged)]).await.is_err(),
+        "a device cannot publish another session's held call"
+    );
+    let opened = reserved("session_opened", json!({ "mode": "sandboxed", "provenance": { "kind": "instance" } }));
+    assert!(state.sessions.append(&local, &[at(0, opened)]).await.is_err());
+    let (status, _) = send(
+        state.approvals_as(&attacker),
+        empty_get(&format!("/{call_id}")),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(state.approvals.view(&victim, &call_id).await?.context_id, held_in);
+
+    let own_call = hold_call(&state, &attacker, &local, 900).await?;
+    let own_view = state.approvals.view(&attacker, &own_call).await?;
+    let own = reserved(
+        "approval_requested",
+        json!({ "approval": serde_json::to_value(&own_view)? }),
+    );
+    assert_eq!(state.sessions.append(&local, &[at(0, own)]).await?.len(), 1);
     Ok(())
 }
 

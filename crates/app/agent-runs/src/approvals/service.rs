@@ -23,7 +23,8 @@ use systemprompt_models::sessions::{
 };
 use systemprompt_users::UserRepository;
 
-use super::repository::ApprovalLinkRepository;
+use super::policy::DecisionPolicy;
+use super::repository::{ApprovalLinkRepository, SessionLink};
 use crate::sessions::repository::records::LockedRecord;
 use crate::sessions::service::{Routed, state_str, summary_of};
 use crate::sessions::{
@@ -40,12 +41,14 @@ pub struct ApprovalService {
     store: ApprovalRepository,
     users: Arc<UserRepository>,
     notifications: Option<DynNotificationSink>,
+    policy: Option<DecisionPolicy>,
 }
 
 impl std::fmt::Debug for ApprovalService {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ApprovalService")
             .field("notifications", &self.notifications.is_some())
+            .field("policy", &self.policy.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -108,7 +111,45 @@ impl ApprovalService {
             store,
             users,
             notifications,
+            policy: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_policy(mut self, policy: DecisionPolicy) -> Self {
+        self.policy = Some(policy);
+        self
+    }
+
+    #[must_use]
+    pub const fn links(&self) -> &ApprovalLinkRepository {
+        &self.links
+    }
+
+    pub async fn granted(
+        &self,
+        context_id: &ContextId,
+        owner: &UserId,
+        request: &ApprovalRequest,
+    ) -> SessionsResult<bool> {
+        if !self
+            .sessions
+            .tool_granted(context_id, request.tool_name.as_str())
+            .await?
+        {
+            return Ok(false);
+        }
+        let Some(policy) = &self.policy else {
+            return Ok(true);
+        };
+        let owner_roles = self
+            .users
+            .find_by_id(owner)
+            .await
+            .map_err(SessionsError::Decider)?
+            .map(|user| user.roles)
+            .unwrap_or_default();
+        Ok(policy.denial(request, owner, &owner_roles).is_none())
     }
 
     const fn repo(&self) -> &SessionRepository {
@@ -122,7 +163,7 @@ impl ApprovalService {
     ) -> SessionsResult<(ApprovalRequest, SessionRow)> {
         let (request, session) = self.held(call_id).await?;
         if session.user_id != *owner {
-            return Err(SessionsError::NotOwner(call_id.clone()));
+            return Err(SessionsError::ApprovalNotFound(call_id.clone()));
         }
         Ok((request, session))
     }
@@ -199,12 +240,25 @@ impl ApprovalService {
         decision: &ApprovalDecision,
     ) -> SessionsResult<ApprovalDecisionResponse> {
         let (request, session) = self.owned(owner, call_id).await?;
-        let username = self
+        let decider = self
             .users
             .find_by_id(owner)
             .await
-            .map_err(SessionsError::Decider)?
-            .map_or_else(|| owner.as_str().to_owned(), |user| user.name);
+            .map_err(SessionsError::Decider)?;
+        if !matches!(decision, ApprovalDecision::Deny { .. })
+            && let Some(policy) = &self.policy
+        {
+            let roles = decider
+                .as_ref()
+                .map_or(&[][..], |user| user.roles.as_slice());
+            if let Some(reason) = policy.denial(&request, owner, roles) {
+                return Err(SessionsError::PolicyDenies {
+                    call_id: call_id.clone(),
+                    reason,
+                });
+            }
+        }
+        let username = decider.map_or_else(|| owner.as_str().to_owned(), |user| user.name);
         let (status, note) = match decision {
             ApprovalDecision::Allow => (ApprovalStatus::Approved, None),
             ApprovalDecision::AllowForSession => (ApprovalStatus::AllowedForSession, None),
@@ -369,18 +423,26 @@ impl ApprovalService {
             .await?
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
         let view = self.view_of(&request, &session, widening).await?;
-        let logged = self.links.find_session_of(call_id).await?.is_some();
         let mut tx = self.repo().pool().begin().await?;
         let locked = SessionRepository::lock_record(&mut tx, context_id)
             .await?
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        // Why: the instance writes the event of a session it runs, so its
-        // presence marks a repeat. A device-reported log is the device's, in
-        // its own numbering: the instance appends nothing there (the append
-        // below is a no-op) and the caller's single call per held call is the
-        // guard.
-        let first = locked.provenance != "instance" || !logged;
-        if first {
+        let link =
+            if ApprovalRepository::update_context_in(&mut tx, call_id, context_id, &locked.user_id)
+                .await?
+            {
+                SessionLink::Linked
+            } else {
+                match ApprovalRepository::find_context_in(&mut tx, call_id).await? {
+                    Some(held) if held == *context_id => SessionLink::Already,
+                    Some(_) | None => SessionLink::HeldElsewhere,
+                }
+            };
+        if link == SessionLink::HeldElsewhere {
+            tx.rollback().await?;
+            return Err(SessionsError::ApprovalHeldElsewhere(call_id.clone()));
+        }
+        if link == SessionLink::Linked {
             let requested = SessionCustomEvent::ApprovalRequested(ApprovalRequestedPayload {
                 approval: view.clone(),
             });

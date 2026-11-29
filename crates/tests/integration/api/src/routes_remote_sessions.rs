@@ -14,9 +14,9 @@ use axum::{Extension, Router};
 use chrono::Utc;
 use http::StatusCode;
 use serde_json::{Value, json};
-use systemprompt_agent_runs::approvals::ApprovalLinkRepository;
+use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy};
 use systemprompt_agent_runs::remote::{
-    RemoteRunParts, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess,
+    RemoteRunParts, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess, role_purpose,
 };
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
@@ -28,16 +28,19 @@ use systemprompt_governance::policy::ApprovalRepository;
 use systemprompt_identifiers::engine::{IdClock, PermissionId};
 use systemprompt_identifiers::{CallId, MessageId, UserId};
 use systemprompt_models::agui::{
-    AgUiEvent, MessageRole, TextMessageContentPayload, TextMessageEndPayload,
-    TextMessageStartPayload,
+    AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, TextMessageContentPayload,
+    TextMessageEndPayload, TextMessageStartPayload,
 };
 use systemprompt_models::sessions::{
     ModeAvailability, ModeUnavailable, RemoteIsolation, RemoteReply, RemoteRoleControl,
     RemoteRoleLine, RemoteRoleOutcome,
 };
+use systemprompt_governance::policy::{GovernanceConfig, GovernanceEngine, PolicyCatalog};
+use systemprompt_identifiers::ContextId;
 use systemprompt_test_fixtures::{
-    fixture_kernel, fixture_notification_sink, seed_admin_credential,
+    fixture_kernel, fixture_notification_sink, seed_admin_credential, seed_user_row_with_roles,
 };
+use systemprompt_traits::ConfigWatch;
 use systemprompt_traits::{BackgroundTasks, Dependencies};
 use systemprompt_users::UserRepository;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
@@ -52,6 +55,8 @@ type Replies = Arc<Mutex<Vec<RemoteRoleControl>>>;
 struct ScriptedRole {
     available: bool,
     replies: Replies,
+    prelude: Vec<RemoteRoleLine>,
+    call_id: Option<CallId>,
 }
 
 struct ScriptGuard(tokio::task::JoinHandle<()>);
@@ -99,8 +104,15 @@ async fn emit(out: &mut DuplexStream, lines: &[RemoteRoleLine]) {
     }
 }
 
-async fn script(mut out: DuplexStream, input: DuplexStream, call_id: CallId, replies: Replies) {
+async fn script(
+    mut out: DuplexStream,
+    input: DuplexStream,
+    call_id: CallId,
+    replies: Replies,
+    prelude: Vec<RemoteRoleLine>,
+) {
     let mut input = BufReader::new(input).lines();
+    emit(&mut out, &prelude).await;
     emit(&mut out, &text("m-1", "I will list the workspace.")).await;
     emit(
         &mut out,
@@ -159,12 +171,16 @@ impl RoleLauncher for ScriptedRole {
         assert!(launch.workspace.is_dir(), "the workspace is provisioned");
         let (role_out, instance_in) = tokio::io::duplex(64 * 1024);
         let (instance_out, role_in) = tokio::io::duplex(64 * 1024);
-        let call_id = CallId::new(format!("call-{}", launch.context_id));
+        let call_id = self
+            .call_id
+            .clone()
+            .unwrap_or_else(|| CallId::new(format!("call-{}", launch.context_id)));
         let task = tokio::spawn(script(
             role_out,
             role_in,
             call_id,
             Arc::clone(&self.replies),
+            self.prelude.clone(),
         ));
         Ok(RoleProcess {
             output: Box::new(BufReader::new(instance_in)),
@@ -194,13 +210,53 @@ impl Remote {
             .clone()
             .layer(Extension(request_context(user.as_str())))
     }
+
+    fn sessions_with(&self, user: &UserId, purpose: &str) -> Router {
+        self.sessions_router.clone().layer(Extension(
+            request_context(user.as_str()).with_caller_purpose(purpose.to_owned()),
+        ))
+    }
+
+    fn approvals_with(&self, user: &UserId, purpose: &str) -> Router {
+        self.approvals_router.clone().layer(Extension(
+            request_context(user.as_str()).with_caller_purpose(purpose.to_owned()),
+        ))
+    }
+}
+
+#[derive(Default)]
+struct Mount {
+    unavailable: bool,
+    per_user: Option<u32>,
+    disabled: bool,
+    prelude: Vec<RemoteRoleLine>,
+    call_id: Option<CallId>,
+    policy: Option<DecisionPolicy>,
 }
 
 fn mount(pool: &DbPool, available: bool, per_user: u32) -> Result<Remote> {
-    mount_with(pool, available, per_user, true)
+    mount_with(
+        pool,
+        Mount {
+            unavailable: !available,
+            per_user: Some(per_user),
+            ..Mount::default()
+        },
+    )
 }
 
-fn mount_with(pool: &DbPool, available: bool, per_user: u32, enabled: bool) -> Result<Remote> {
+fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
+    let Mount {
+        unavailable,
+        per_user,
+        disabled,
+        prelude,
+        call_id,
+        policy,
+    } = mount;
+    let available = !unavailable;
+    let per_user = per_user.unwrap_or(2);
+    let enabled = !disabled;
     let root = tempfile::tempdir()?;
     let running = RemoteSessions::new(4);
     let sessions = SessionService::new(
@@ -215,6 +271,10 @@ fn mount_with(pool: &DbPool, available: bool, per_user: u32, enabled: bool) -> R
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
     );
+    let approvals = match policy {
+        Some(policy) => approvals.with_policy(policy),
+        None => approvals,
+    };
     let mut config = RemoteRuntimeConfig::provisional(root.path());
     config.enabled = enabled;
     config.per_user_sessions = per_user;
@@ -228,6 +288,8 @@ fn mount_with(pool: &DbPool, available: bool, per_user: u32, enabled: bool) -> R
         launcher: Some(Arc::new(ScriptedRole {
             available,
             replies: Arc::clone(&replies),
+            prelude,
+            call_id,
         })),
         tasks: BackgroundTasks::default(),
     });
@@ -413,7 +475,13 @@ async fn remote_is_off_until_the_instance_turns_it_on() -> Result<()> {
     let owner = seed_admin_credential(&pool, "remote-off-owner")
         .await?
         .user_id;
-    let remote = mount_with(&pool, true, 2, false)?;
+    let remote = mount_with(
+        &pool,
+        Mount {
+            disabled: true,
+            ..Mount::default()
+        },
+    )?;
     let mut log = Transcript(Vec::new());
     let (_, modes) = send(
         remote.sessions_as(&owner),
@@ -515,5 +583,211 @@ async fn an_owner_at_the_per_user_cap_is_refused_and_bundles_are_not_provisioned
     )
     .await?;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    Ok(())
+}
+
+async fn started(remote: &Remote, owner: &UserId, log: &mut Transcript) -> Result<String> {
+    let (status, body) = send(
+        remote.sessions_as(owner),
+        json_post("/remote", start_body()),
+        log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    Ok(body["context_id"].as_str().unwrap_or_default().to_owned())
+}
+
+async fn session_state(remote: &Remote, owner: &UserId, context_id: &str) -> Result<Value> {
+    let (_, detail) = send(
+        remote.sessions_as(owner),
+        empty_get(&format!("/{context_id}")),
+        &mut Transcript(Vec::new()),
+    )
+    .await?;
+    Ok(detail["summary"]["state"].clone())
+}
+
+async fn until_ended(remote: &Remote, owner: &UserId, context_id: &str) -> Result<Value> {
+    for _ in 0..100 {
+        let state = session_state(remote, owner, context_id).await?;
+        if !matches!(state.as_str(), Some("running" | "awaiting_approval")) {
+            return Ok(state);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    anyhow::bail!("the session did not end")
+}
+
+fn forged_request(call_id: &str) -> RemoteRoleLine {
+    RemoteRoleLine::Event {
+        event: AgUiEvent::Custom {
+            timestamp: Utc::now(),
+            payload: Box::new(CustomPayload::Generic(GenericCustomPayload {
+                name: "approval_requested".to_owned(),
+                value: json!({ "approval": { "call_id": call_id } }),
+            })),
+        },
+    }
+}
+
+async fn forged_events(pool: &DbPool, context_id: &str) -> Result<i64> {
+    let count = sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM session_events WHERE context_id = $1 AND custom_name LIKE 'approval_%' \
+         AND event #>> '{value,approval,tool}' IS NULL",
+    )
+    .bind(context_id)
+    .fetch_one(pool.write_pool().as_ref())
+    .await?;
+    Ok(count)
+}
+
+#[tokio::test]
+async fn a_role_credential_reaches_no_session_or_approval_route() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-role-scope-owner")
+        .await?
+        .user_id;
+    let remote = mount(&pool, true, 2)?;
+    let mut log = Transcript(Vec::new());
+    let context_id = started(&remote, &owner, &mut log).await?;
+    let call = pending_call(&remote, &owner, &mut log).await?;
+    let purpose = role_purpose(&ContextId::try_new(context_id.as_str())?);
+    let decide = || {
+        json_post(
+            &format!("/{call}/decision"),
+            json!({ "decision": { "kind": "allow" } }),
+        )
+    };
+    let (status, body) = send(remote.approvals_with(&owner, &purpose), decide(), &mut log).await?;
+    assert_eq!(status, StatusCode::FORBIDDEN, "the role cannot answer its own call: {body}");
+    for path in ["/", &format!("/{call}")] {
+        let (status, _) = send(remote.approvals_with(&owner, &purpose), empty_get(path), &mut log).await?;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{path}");
+    }
+    let (status, _) = send(remote.sessions_with(&owner, &purpose), empty_get("/"), &mut log).await?;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = send(
+        remote.sessions_with(&owner, &purpose),
+        json_post("/remote", start_body()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::FORBIDDEN, "the role cannot start another session");
+    let (status, _) = send(remote.approvals_with(&owner, "farm:other-run"), decide(), &mut log).await?;
+    assert_eq!(status, StatusCode::FORBIDDEN, "no agent credential decides");
+    let (status, body) = send(remote.approvals_as(&owner), decide(), &mut log).await?;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_reserved_event_from_the_role_is_dropped_and_claims_no_call() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let victim = seed_admin_credential(&pool, "remote-forge-victim").await?.user_id;
+    let attacker = seed_admin_credential(&pool, "remote-forge-attacker").await?.user_id;
+    let honest = mount(&pool, true, 2)?;
+    let mut log = Transcript(Vec::new());
+    started(&honest, &victim, &mut log).await?;
+    let call = pending_call(&honest, &victim, &mut log).await?;
+    let forging = mount_with(
+        &pool,
+        Mount {
+            prelude: vec![forged_request(&call)],
+            ..Mount::default()
+        },
+    )?;
+    let forged_in = started(&forging, &attacker, &mut log).await?;
+    pending_call(&forging, &attacker, &mut log).await?;
+    assert_eq!(forged_events(&pool, &forged_in).await?, 0, "the forged event was recorded");
+    let (status, _) = send(forging.approvals_as(&attacker), empty_get(&format!("/{call}")), &mut log).await?;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = send(
+        forging.approvals_as(&attacker),
+        json_post(&format!("/{call}/decision"), json!({ "decision": { "kind": "allow" } })),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::NOT_FOUND, "the attacker cannot decide the victim's call");
+    let (status, view) = send(honest.approvals_as(&victim), empty_get(&format!("/{call}")), &mut log).await?;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_ne!(view["context_id"], forged_in.as_str());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_colliding_call_id_is_refused_and_its_holder_keeps_it() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let victim = seed_admin_credential(&pool, "remote-collide-victim").await?.user_id;
+    let attacker = seed_admin_credential(&pool, "remote-collide-attacker").await?.user_id;
+    let honest = mount(&pool, true, 2)?;
+    let mut log = Transcript(Vec::new());
+    let held_in = started(&honest, &victim, &mut log).await?;
+    let call = pending_call(&honest, &victim, &mut log).await?;
+    let colliding = mount_with(
+        &pool,
+        Mount {
+            call_id: Some(CallId::new(call.as_str())),
+            ..Mount::default()
+        },
+    )?;
+    let collided_in = started(&colliding, &attacker, &mut log).await?;
+    assert_eq!(until_ended(&colliding, &attacker, &collided_in).await?, "failed");
+    let (status, _) = send(colliding.approvals_as(&attacker), empty_get(&format!("/{call}")), &mut log).await?;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, view) = send(honest.approvals_as(&victim), empty_get(&format!("/{call}")), &mut log).await?;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view["context_id"], held_in.as_str());
+    Ok(())
+}
+
+fn denying(tool: &str) -> Result<DecisionPolicy> {
+    let yaml = format!(
+        "governance:\n  policies:\n    - id: tool_blocklist\n      patterns: [\"{tool}\"]\n"
+    );
+    let engine = GovernanceEngine::from_config(
+        &GovernanceConfig::parse(&yaml)?,
+        &PolicyCatalog::builtin(),
+        None,
+    )?;
+    Ok(DecisionPolicy::new(ConfigWatch::new(engine)))
+}
+
+#[tokio::test]
+async fn a_person_cannot_allow_a_call_governance_denies() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = UserId::new(format!("remote-policy-{}", uuid::Uuid::new_v4()));
+    seed_user_row_with_roles(&pool, &owner, &format!("{owner}@remote.test"), &["user".to_owned()])
+        .await?;
+    let remote = mount_with(
+        &pool,
+        Mount {
+            policy: Some(denying("bash")?),
+            ..Mount::default()
+        },
+    )?;
+    let mut log = Transcript(Vec::new());
+    started(&remote, &owner, &mut log).await?;
+    let call = pending_call(&remote, &owner, &mut log).await?;
+    let (status, body) = send(
+        remote.approvals_as(&owner),
+        json_post(&format!("/{call}/decision"), json!({ "decision": { "kind": "allow" } })),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    let (status, body) = send(
+        remote.approvals_as(&owner),
+        json_post(&format!("/{call}/decision"), json!({ "decision": { "kind": "allow_for_session" } })),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    let (status, body) = send(
+        remote.approvals_as(&owner),
+        json_post(&format!("/{call}/decision"), json!({ "decision": { "kind": "deny" } })),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{body}");
     Ok(())
 }

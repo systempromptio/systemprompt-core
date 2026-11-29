@@ -16,6 +16,8 @@ pub(crate) enum SessionsHttpError {
     Sessions(#[from] SessionsError),
     #[error(transparent)]
     Remote(#[from] RemoteStartError),
+    #[error("an agent credential may not {0}")]
+    AgentCredential(&'static str),
     #[error("request refused by the API error model")]
     Http(ApiHttpError),
 }
@@ -37,6 +39,7 @@ impl IntoApiError for SessionsHttpError {
         match self {
             Self::Sessions(error) => sessions_error(error),
             Self::Remote(error) => remote_error(error),
+            Self::AgentCredential(_) => ApiError::forbidden(self.to_string()),
             Self::Http(error) => error.into_api_error(),
         }
     }
@@ -66,8 +69,10 @@ fn sessions_error(error: SessionsError) -> ApiError {
         SessionsError::SessionNotFound(_) | SessionsError::ApprovalNotFound(_) => {
             ApiError::not_found(error.to_string())
         },
-        SessionsError::NotOwner(_) => ApiError::forbidden(error.to_string()),
-        SessionsError::CursorOutOfRange { .. }
+        SessionsError::PolicyDenies { .. } => ApiError::forbidden(error.to_string()),
+        SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),
+        SessionsError::ReservedEvent { .. }
+        | SessionsError::CursorOutOfRange { .. }
         | SessionsError::MalformedCursor(_)
         | SessionsError::FilterValue { .. }
         | SessionsError::FilterLimit { .. }

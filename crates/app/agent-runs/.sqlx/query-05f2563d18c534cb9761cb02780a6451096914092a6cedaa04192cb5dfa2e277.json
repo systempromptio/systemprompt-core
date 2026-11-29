@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(DISTINCT a.call_id) FROM session_events e\n                    JOIN approval_requests a ON a.call_id = e.event #>> '{value,approval,call_id}'\n                    WHERE e.context_id = r.context_id AND e.custom_name = 'approval_requested'\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   r.created_at, r.updated_at\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.context_id = $1\n            ",
+  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   r.created_at, r.updated_at\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.user_id = $1\n              AND (cardinality($2::text[]) = 0 OR r.state = ANY($2::text[]))\n              AND (cardinality($3::text[]) = 0 OR r.mode = ANY($3::text[]))\n              AND ($4::timestamptz IS NULL OR (r.updated_at, r.context_id) < ($4::timestamptz, $5::text))\n            ORDER BY r.updated_at DESC, r.context_id DESC\n            LIMIT $6\n            ",
   "describe": {
     "columns": [
       {
@@ -117,7 +117,12 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "TextArray",
+        "TextArray",
+        "Timestamptz",
+        "Text",
+        "Int8"
       ]
     },
     "nullable": [
@@ -134,5 +139,5 @@
       false
     ]
   },
-  "hash": "b551cdb9f89f5334928bac7f31311f3e868d7af8f7a22061a1f254f79387ad89"
+  "hash": "05f2563d18c534cb9761cb02780a6451096914092a6cedaa04192cb5dfa2e277"
 }

@@ -30,14 +30,16 @@ use systemprompt_database::DbPool;
 use systemprompt_extension::DynNotificationSink;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
-use systemprompt_governance::policy::ApprovalRepository;
+use systemprompt_governance::policy::{ApprovalRepository, GovernanceEngine};
 use systemprompt_manifest::Config;
 use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_security::keys::SigningKeys;
-use systemprompt_traits::{DynAgentRunLauncher, RunnerService};
+use systemprompt_traits::{ConfigWatch, DynAgentRunLauncher, RunnerService};
 use systemprompt_users::UserRepository;
 
-use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob};
+use crate::approvals::{
+    ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob, DecisionPolicy,
+};
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
     DynRoleLauncher, RemoteRunHandler, RemoteRunParts, RemoteRuntimeConfig, RemoteSessions,
@@ -77,13 +79,17 @@ impl Extension for AgentRunsExtension {
             .provide(
                 |r: &Resolved<'_>| -> Result<ApprovalService, ProvideError> {
                     let db = r.get::<DbPool>()?;
-                    Ok(ApprovalService::new(
+                    let approvals = ApprovalService::new(
                         r.get::<SessionService>()?,
                         ApprovalLinkRepository::new(&db),
                         ApprovalRepository::new(db.write_pool().as_ref().clone()),
                         Arc::new(UserRepository::new(&db)),
                         r.optional::<DynNotificationSink>(),
-                    ))
+                    );
+                    Ok(match r.optional::<ConfigWatch<GovernanceEngine>>() {
+                        Some(governance) => approvals.with_policy(DecisionPolicy::new(governance)),
+                        None => approvals,
+                    })
                 },
             )
             .provide(

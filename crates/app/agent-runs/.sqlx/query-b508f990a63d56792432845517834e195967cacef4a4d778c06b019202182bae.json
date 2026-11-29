@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE session_records r SET state = 'running', updated_at = NOW()\n            WHERE r.context_id = $1 AND r.state = 'awaiting_approval'\n              AND NOT EXISTS (\n                SELECT 1 FROM approval_requests a\n                WHERE a.context_id = r.context_id\n                  AND a.status = 'pending' AND a.expires_at > NOW())\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b508f990a63d56792432845517834e195967cacef4a4d778c06b019202182bae"
+}
