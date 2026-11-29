@@ -45,7 +45,7 @@ M0-A1 closes the unconfirmed and assumed items.
 | 11 | Binding generator limits | An unsupported construct forces a redesign of the surface | M0 confirms the pinned version; the surface is small; M2 wave A proves async and listeners before the surface is filled in |
 | 12 | Secrets across the boundary | A token exposed to the native side can be logged or leaked | No secret type is exported; reviewed; a gate on the surface |
 | 13 | Runner time and reliability | Simulator and emulator tests are slow and can be unstable | UI tests only at stage gates; scenarios through the core catch most defects first; a repeating failure gets its own lane |
-| 14 | Dependence on harness stages | M2 needs the device crate in core; M3's assets need the brand and theme data | M1 needs nothing and starts first; M3-C7 can begin from the schema before harness S5 |
+| 14 | Dependence on harness stages | M2 needs the device crate in core; M3's assets need the brand and theme data | M1 needs nothing and starts first; M3-C7 can begin from the schema before harness S5. Amended 2026-11-29: the theme data lands early as S5-C2a (front-end F1a), and Android screens depend on front-end F2 and F5 |
 | 15 | Three languages to maintain | More skills and tooling in the template and every install | Core stays Rust; the apps hold presentation only; structure and lint rules are the same shape on both |
 | 16 | Phones cannot take contributed screens | The desktop's mount-point model does not carry over | Stated plainly; forks edit their native code; three generic server-driven layouts are proposed (open decision O1) |
 | 18 | The Android TLS verifier needs the JVM | The HTTP client verifies certificates through the platform; on Android that fails at the first HTTPS request unless the library was initialised with the JVM and an application context, and its Kotlin component is packaged in the app | The extension's binding library exports one JNI initialiser that the application class calls before anything else; an instrumented test makes a request |
@@ -56,7 +56,7 @@ M0-A1 closes the unconfirmed and assumed items.
 | # | Decision | Alternative declined |
 |---|---|---|
 | M1 | A phone uses the `Remote` execution mode only: sessions it starts run in the instance's sandbox. It sees, steers and approves sessions in every mode, because the instance records them all | Running the runtime on a phone |
-| M2 | A shared Rust core with SwiftUI and Jetpack Compose | One cross-platform UI codebase; a Rust-only UI on an early phone port of the desktop toolkit |
+| M2 | A shared Rust core with SwiftUI and Jetpack Compose. **Reversed for Android on 2026-11-29:** Android screens are drawn by Rune from the shared `ui-views` crate, Kotlin is a thin host; iOS is gated (front-end F-D4, F-D5, [`../frontend/risks-and-decisions.md`](../frontend/risks-and-decisions.md)) | One cross-platform UI codebase; a Rust-only UI on an early phone port of the desktop toolkit |
 | M3 | iOS through custom apps and the beta channel; Android as a self-hosted APK | Enterprise in-house per install; a web app on iOS; supporting every route |
 | M4 | Each instance sends its own push | A relay operated centrally; no push |
 | M5 | One new core crate, `systemprompt-mobile`, annotating the shared surface; everything else extends existing crates | Annotating existing crates directly, which would make them depend on the binding generator |
@@ -68,7 +68,7 @@ M0-A1 closes the unconfirmed and assumed items.
 | M11 | A timed-out approval is denied | Allow on timeout; wait forever |
 | M12 | Evidence on a real Mac by an attached agent session; hosted runs store nothing | Stored artefacts from hosted runs |
 | M13 | Generated Swift and Kotlin are build outputs, not committed | Committing bindings in core or the template |
-| M14 | The shared client layer is state machines (stream reduction and resume, the approval queue, notification routing), used by the desktop and both phones. Each surface shapes its own screens | Screen-shaped models in core, which would have fixed every surface's layout and needed a core change for a fork to redraw a screen. Sharing the Rust layer with the web console, which is rendered on the server and needs only the stream |
+| M14 | The shared client layer is state machines (stream reduction and resume, the approval queue, notification routing), used by the desktop and both phones. Each surface shapes its own screens. **Amended 2026-11-29:** the state machines stay; screens are now shared Rune view functions in `ui-views`, laid out by size class; a fork redraws in its own `ui-views` | Screen-shaped models in core, which would have fixed every surface's layout and needed a core change for a fork to redraw a screen. Sharing the Rust layer with the web console, which is rendered on the server and needs only the stream |
 | M18 | The final binding library is built by a crate in the extension, so a fork can expose its own Rust logic to Swift and Kotlin | Building it from a core crate |
 | M15 | Every feature (chat, runs, approvals, inbox, documents, preferences) is an opt-in slice: chosen at build, switchable by the instance, with navigation built from what is admitted | A fixed feature set |
 | M16 | No administration on the phone; settings are the user's own preferences only | Admin and governance screens on the phone |

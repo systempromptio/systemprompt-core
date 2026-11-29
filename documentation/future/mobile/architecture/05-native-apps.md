@@ -25,6 +25,8 @@ packaging/
 
 The two apps mirror each other's structure and names so a change is made in the same place twice.
 
+Amended 2026-11-29: Android's `design/` and `feature/` modules are replaced by Rune screens in `extensions/ui/crates/ui-views` behind a Gradle host in `extensions/ui/hosts/android` (front-end F5); iOS's `Design/BrandPalette.swift` is deleted in front-end F1a and its launch colours are generated. The layout above is the one in force until then.
+
 ## 2. Features and screens
 
 Each feature is an opt-in slice (`02-target-architecture.md` section 5): a state machine in core and one feature module in each app. A build includes only the features its composition names.
@@ -53,6 +55,7 @@ One declaration per product serves the desktop window and both phone apps.
 - A build step generates from them: an asset catalogue and colour set for iOS, colour and string resources for Android, app icons in each platform's sizes, and the bundle identifier and package name.
 - At run time the same declarations reach the apps through the binding layer, so a theme pinned or changed by the instance applies without a rebuild.
 - Contrast is checked when the declaration is built, as on the desktop.
+- Amended 2026-11-29: the declaration is the front-end set's OKLCH `theme.json`, resolved and validated in core; `themegen` writes the Android host colours and the iOS asset catalogue into `extensions/ui/generated/` ([`../../frontend/architecture/01-theme-source.md`](../../frontend/architecture/01-theme-source.md)).
 
 ## 4. What a fork owns
 

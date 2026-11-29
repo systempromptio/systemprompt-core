@@ -29,7 +29,7 @@ Read on core `future` at `2b7e8dd3d`, 2026-11-26. Nothing was built or run.
 | `apple-app-site-association` and `assetlinks.json` | Passkeys and verified app links cannot work in a native app |
 | Mobile entries, download locations and minimum versions in the discovery document | A phone cannot learn where to get the app or that it is too old |
 | Enrolment that does not assume a desktop install id | A phone has no enrolment path of its own beyond the link exchange |
-| A window toolkit that runs on phones. The desktop toolkit's maintainers closed both phone requests as not planned in July 2026; a third-party crate exists and is early | The desktop shell cannot be reused; the phone screens are native |
+| A window toolkit that runs on phones. The desktop toolkit's maintainers closed both phone requests as not planned in July 2026; a third-party crate exists and is early | The desktop shell cannot be reused; the phone screens are native. Amended 2026-11-29: the desktop moves to Rune, which has an Android backend, so Android screens become shared Rune views (front-end F5); iOS waits on a gate (F7) |
 
 Not missing, though it might look so: a device authorization grant. Authorization code with PKCE and the device-link exchange cover a phone.
 

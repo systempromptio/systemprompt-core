@@ -125,8 +125,8 @@ What each column means:
 | covered | An existing harness test already asserts the case |
 | not applicable | The case was read and falls under a reason code of section 3 |
 | deferred | The case waits for a feature a later stage delivers |
-| tour | The case needs a display; it is a state on the screenshot tour, checked by a person |
-| manual | The shell has the behaviour, but its logic sits in a view with no seam a test can drive without a window; a line on the manual walk |
+| tour | The case needs a display; it is a state on the screenshot tour, checked by a person. From front-end F3 a tour row becomes a headless state with a tree assertion where role, label, focus or state proves it ([`../../frontend/testing/02-headless.md`](../../frontend/testing/02-headless.md)); what stays for a person is how it looks |
+| manual | The shell has the behaviour, but its logic sits in a view with no seam a test can drive without a window; a line on the manual walk. From front-end F3 the headless runner with `--script` is that seam, so a new row is not classed `manual` unless it needs a real display, input method or screen reader |
 | open | Nothing written |
 | written | A test exists but has not been run on the system it needs |
 
@@ -210,7 +210,7 @@ The reference desktop application is a browser runtime with a native main proces
 End-to-end specifications are migrated at the level they can be asserted without driving a real display:
 
 - Where the behaviour is state (a queue of pending messages, a session list, a review panel's contents), assert it on the view's state type, which the shell derives from the store's change feed.
-- Where the behaviour is visual (a border, a sticky header, a scrollbar), it becomes a state on the screenshot tour and is checked by a person, not asserted.
+- Where the behaviour is visual (a border, a sticky header, a scrollbar), it becomes a state on the screenshot tour and is checked by a person, not asserted. Amended 2026-11-29: from front-end F3, its geometry and presence (a sticky header's rect after a scripted scroll, a scrollbar's opacity) are asserted on the headless tree; the look stays with a person.
 - Mobile and service-worker specifications are `not-applicable`.
 
 ## 6. Batches

@@ -109,6 +109,7 @@ Conventions:
 - A state machine exposes the current domain state and a change callback, and accepts actions. It owns its streams.
 - It reports loading, empty, error, stale and waiting explicitly.
 - It does **not** decide what a screen shows: no grouping, no formatting, no field selection, no layout. Each surface shapes its own screens from the domain state. This is what keeps a fork free to redraw a screen without a core change.
+- Amended 2026-11-29: on Android (and iOS once front-end F7's gate opens) the surface that shapes the screens is the template's Rune `ui-views` crate, called in Rust, not through the bindings. The bindings then carry only what the thin host needs: Keystore, push and camera (front-end F5).
 
 ## 7a. Who owns the binding library
 

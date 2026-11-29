@@ -8,7 +8,7 @@
 |---|---|
 | The server changes are correct and safe | Core tests in M1, with independent reviews of the three authorization paths |
 | The shared core behaves correctly against an instance | Scenarios driven through `systemprompt-mobile`'s public surface against the scripted instance |
-| Each app shows and does the right thing | UI tests on the simulator and the emulator against the same scripted instance |
+| Each app shows and does the right thing | UI tests on the simulator and the emulator against the same scripted instance. Amended 2026-11-29: on Android, from front-end F5, the screens are Rune views rendered headlessly on the host at the compact size class with tree assertions; the emulator keeps one smoke run |
 | The two apps are the same product | The parity check on screens and states; scenarios passing on both; the tour side by side |
 | It installs and starts on real systems | The evidence run; the manual walk on real phones |
 | A core change did not break the apps | The drift gate on every template push |
@@ -21,8 +21,9 @@
 | Client and platform-module tests | Typed calls and stream resume against the scripted instance; sealing against an in-memory keystore double supplied through the platform contract | Core's push run |
 | Scenarios | A whole flow through the shared core | Stage gate |
 | App unit tests | View state derived from core facts; formatting; navigation decisions | Stage gate, both runners |
-| UI tests | The app driven on a simulator or emulator | Stage gate, both runners |
-| Screenshot tour | Each state on a list, both platforms | Evidence run |
+| Headless screens (Android from front-end F5; iOS from F7) | Each screen state rendered on the host with no emulator: PNG and element tree at compact size, per scheme and brand ([`../../frontend/testing/02-headless.md`](../../frontend/testing/02-headless.md)) | L1 for changed states, L2 for the matrix |
+| UI tests | The app driven on a simulator or emulator. From front-end F5, on Android, one emulator smoke run (install, start, sign in, open a chat); the rest is headless | Stage gate, both runners |
+| Screenshot tour | Each state on a list, both platforms. From front-end F5, Android captures come from the headless run; the evidence run keeps the real-device look | Evidence run |
 | Manual walk | Real push, real biometrics, real keystores, real installs | Before first use by anyone outside the maintainers |
 
 ## 3. The scripted instance
@@ -48,7 +49,7 @@ As the harness's: no wall-clock waits; a test waits for a specific event; time a
 Two additions for UI tests:
 
 - A UI test waits on an accessibility identifier that the screen sets when it has rendered from core state, never on a delay.
-- Animations are disabled in the test configuration on both platforms.
+- Animations are disabled in the test configuration on both platforms. For headless screens, a state is captured with `--settle` at a script mark, and reduced motion as front-end F0 settles it.
 
 ## 5. Guard against spend and leakage
 

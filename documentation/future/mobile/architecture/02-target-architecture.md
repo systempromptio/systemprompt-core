@@ -39,6 +39,7 @@ SwiftUI app (iOS)                Jetpack Compose app (Android)        extension
 ```
 
 - **The native apps own only drawing and system integration**: layout, lists, text entry, the share sheet, biometric prompts, push registration, deep links, accessibility.
+- Amended 2026-11-29: on Android, drawing moves into Rust too. Screens are Rune view functions in the shared `ui-views` crate at the compact size class, and the Kotlin project is a thin host for the activity, Keystore, push and camera (front-end F5). iOS keeps the layering above until front-end F7's gate opens.
 - **The shared core owns all behaviour.** A state machine per feature holds the domain state, consumes the streams and offers the actions. A rule fixed in Rust is fixed on both phones and on the desktop. How a screen groups and presents that state is each app's own.
 - **The instance owns truth**: runs, events, approvals, documents and policy.
 
@@ -105,10 +106,13 @@ Everything where bugs and security issues live; nothing that decides how a scree
 | Scenarios and the scripted instance | one suite | same suite | same suite |
 | Screen-and-state list | one list | same list | same list |
 | Drawing and system integration | Rust window toolkit | SwiftUI | Jetpack Compose |
+| Drawing, amended 2026-11-29 | Rune, `ui-views` regular | Rune, `ui-views` compact, once F7's gate opens | Rune, `ui-views` compact; Kotlin host for system integration |
 
 Every client renders a session from the same server-published stream, so a session, an approval and the inbox are the same everywhere. The web console consumes the same stream with a small script; it shares the protocol and the scenario suite, not the Rust code.
 
 The shared layer is deliberately state machines, not screen-shaped models: a phone's compact approval card and a desktop's full diff review need different data, and a fork must be able to redraw a screen without a core change.
+
+Amended 2026-11-29: the state machines stay in core unchanged; above them, screens are shared too, as Rune view functions in the template's `ui-views` crate that lay out by size class. A fork still redraws a screen without a core change, in its own `ui-views` (front-end M14 amendment, [`../../frontend/risks-and-decisions.md`](../../frontend/risks-and-decisions.md) section 5).
 
 ## 6. How phone, desktop, web and server link
 

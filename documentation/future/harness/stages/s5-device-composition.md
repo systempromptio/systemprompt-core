@@ -34,7 +34,8 @@ Serial: every other lane in this stage compiles against S5-A1.
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
 | **S5-C1 Shell members** | template | `extensions/harness/shell/**`, `extensions/harness/shared/**` | The shell owns a view slot and the closed mount-point list. Existing views become contributions. Strings become a bundle. `Services::start` and the untyped map are deleted; the shell resolves handles from built state. `main` becomes one line |
-| **S5-C2 Brand and theme** | template | `extensions/harness/brand/**`, `extensions/harness/shared/src/theme/**` | `BrandDecl` replaces the enum. Themes are `ThemeDecl` data, contrast-checked at declare. Packaging reads `package --describe` |
+| **S5-C2a ThemeDecl data and validation** | core | `crates/app/harness/src/theme/**` | Split out on 2026-11-29 and landed early, ahead of the rest of this stage, as front-end F1a wave A ([`../../frontend/stages/f1a-theme-source.md`](../../frontend/stages/f1a-theme-source.md)): `ThemeDecl`, `resolve`, `validate`, the motion sampler and `digest` (`../architecture/03-composition-contract.md` section 8). Toolkit-free |
+| **S5-C2b Brand** | template | `extensions/harness/brand/**` | `BrandDecl` replaces the enum. Packaging reads `package --describe`. Themes are not this lane's: they are `ThemeDecl` data from S5-C2a, applied by the front-end set's `ui-theme` |
 | **S5-C3 Slices and an outside member** | core, template | Facade feature tables (through the integrator); `extensions/harness/examples/outside-member/**` | Slices as facade features; `harness::reference()`. A sample member crate, outside every kernel crate, contributing one tool, one view at a mount point and one theme: the proof that the sink is sufficient and that a type-erased contributed view works with the pinned toolkit |
 
 **Wave gate (L1).** Offline check of what compiles on Linux; the rest at L2.
@@ -62,7 +63,7 @@ Specification: `../architecture/12-workbench-and-automation.md`. Each is a membe
 ## Exit criteria
 
 1. Stage gate green at one commit.
-2. The built-in tool list function, the fixed service wiring, the brand enum and the untyped extensions map no longer exist.
+2. The built-in tool list function, the fixed service wiring, the brand enum and the untyped extensions map no longer exist. (S5-C2a may already be closed under front-end F1a.)
 3. The outside member builds without editing any kernel crate.
 4. `architecture/03-composition-contract.md` matches the signatures that landed.
 5. No catalogue row deferred to this stage is `open`.

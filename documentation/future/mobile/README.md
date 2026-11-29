@@ -51,7 +51,7 @@ The operating model (lanes, hand-off notes, the three validation levels, decisio
 | # | Decision |
 |---|---|
 | M1 | Scope: a client of the instance; `Remote` mode only |
-| M2 | Shared Rust core with SwiftUI and Jetpack Compose |
+| M2 | Shared Rust core with SwiftUI and Jetpack Compose. **Reversed for Android on 2026-11-29:** Android screens are drawn by Rune from the shared `ui-views` crate and Kotlin is a thin host; iOS is a gated stage (front-end F-D4, F-D5, [`../frontend/`](../frontend/README.md)) |
 | M3 | iOS through Apple Business Manager custom apps and TestFlight; Android as a self-hosted APK |
 | M4 | Each instance sends its own push notifications |
 
