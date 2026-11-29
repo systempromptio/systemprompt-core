@@ -8,7 +8,7 @@
 
 Waves follow the screen groups of the tour. Tour row numbers are those of `states.txt`; rows the integrator finds in no group are assigned to the nearest wave in its brief. The terminal and preview (23, 24) and parallel sessions (22) land with harness S5 wave D, on these components.
 
-## Wave A: Frame and sidebar, two lanes, parallel
+## Wave A: Frame and sidebar, two lanes, parallel (programme wave 7)
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
@@ -17,7 +17,7 @@ Waves follow the screen groups of the tour. Tour row numbers are those of `state
 
 **Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
 
-## Wave B: Transcript and composer, two lanes, parallel
+## Wave B: Transcript and composer, two lanes, parallel (programme wave 8)
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
@@ -26,7 +26,7 @@ Waves follow the screen groups of the tour. Tour row numbers are those of `state
 
 **Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
 
-## Wave C: Docks and pickers, two lanes, parallel
+## Wave C: Docks and pickers, two lanes, parallel (programme wave 9)
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
@@ -35,7 +35,7 @@ Waves follow the screen groups of the tour. Tour row numbers are those of `state
 
 **Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
 
-## Wave D: Settings, sign-in, governance, notifications, two lanes, parallel
+## Wave D: Settings, sign-in, governance, notifications, two lanes, parallel (programme wave 10)
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Waves follow the screen groups of the tour. Tour row numbers are those of `state
 
 **Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
 
-## Wave E: Drive and Brain, two lanes, parallel
+## Wave E: Drive and Brain, two lanes, parallel (programme wave 11)
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
@@ -53,7 +53,9 @@ Waves follow the screen groups of the tour. Tour row numbers are those of `state
 
 **Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
 
-## Wave Z: close, three lanes, serial after A to E
+## Wave Z: close, three lanes, serial after A to E (programme wave 12)
+
+The deletion lane's timing is agreed with the harness session before the wave opens, so that no harness lane is still editing the GPUI crates.
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|

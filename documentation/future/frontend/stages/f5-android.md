@@ -4,6 +4,8 @@
 
 **Entry.** F2 closed, and the entry spike (F5-A1) passed. If the spike fails, the stage stops and Compose stays.
 
+Programme waves 13 to 15 (A to C), opened only on a spike PASS and the owner's go. On 2026-11-29 the spike is in progress: a Rust host with one headless test and a debug APK; nothing has run on an emulator and there is no verdict.
+
 **Specification.** `../architecture/02-rune-integration.md` section 5; `../../mobile/architecture/05-native-apps.md`.
 
 ## Wave A: spike, then host, two lanes, serial

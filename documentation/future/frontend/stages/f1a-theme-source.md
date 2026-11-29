@@ -45,4 +45,8 @@ On 2026-11-29 the module moved out of `systemprompt-harness` into its own crate,
 ## Decisions reserved to people
 
 - The canonical accent and the font pair: decided on 2026-11-29 (F-D8, F-D9).
-- White text on the orange accent (F-O5).
+- White text on the orange accent: decided on 2026-11-29 (F-D12, was F-O5).
+
+## Landed
+
+On 2026-11-29: core `future` `85ce9a01f1` (`systemprompt-theme`); template `future` up to `453752b2` (theme files, `themegen`, generated web tokens, G1, G2, G4, G5, G6, G9). Still owed: a green hosted run of the template (the run of `453752b2` failed on Gates and Mobile; see the README status) and the iOS build of the generated colours on a Mac.

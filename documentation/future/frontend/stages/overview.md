@@ -59,6 +59,23 @@ Before the cap of four open lanes.
 | F6 | A | 3 | Runtime theme loading; fork fixture; fork guide |
 | F8 | A | 2 | Gate permanence; runbook and exemptions |
 
+## 3a. Programme waves, third tranche (2026-11-29)
+
+Waves 1 to 5 carried F0 to F2 so far. From wave 6 the programme runs:
+
+| Wave | Stage | Lanes |
+|---|---|---|
+| 6 | F2 close | F2-FIX (the gallery's ten defects), F2-A5 (the remaining screen models into core), then F2-A5T (the views switch to them) |
+| 7 | F3 group A, frame | Views in `ui-views`; states in `hosts/desktop/tour` |
+| 8 | F3 group B, transcript and composer | Views; states |
+| 9 | F3 group C, docks and pickers | Views; states |
+| 10 | F3 group D, settings, sign-in, governance, notifications | Views; states |
+| 11 | F3 group E, Drive and Brain | Views; states |
+| 12 | F3-Z | Motion audit; reduced-motion matrix; deletion of the GPUI shell, its timing agreed with the harness session |
+| 13 to 15 | F5 | Only on a spike PASS and the owner's go |
+| 16 | F6 | |
+| 17 | F8 | |
+
 ## 4. Rules
 
 The harness's rules apply unchanged. Two additions:

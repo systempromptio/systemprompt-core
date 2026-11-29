@@ -32,3 +32,7 @@
 ## Decisions reserved to people
 
 None beyond the operating model's.
+
+## Landed
+
+On 2026-11-29: template `future` up to `453752b2` (`ui-theme`, G8, the kit snapshots, the GPUI shell on `systemprompt-theme` with its palettes deleted). Still owed: a green hosted run of the template, which failed at `453752b2` on Gates and Mobile.

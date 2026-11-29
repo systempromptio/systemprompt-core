@@ -4,6 +4,8 @@
 
 **Entry.** F3, F5 and F6 closed.
 
+Programme wave 17.
+
 **Specification.** `../testing/01-gates.md`.
 
 ## Wave A: two lanes, parallel

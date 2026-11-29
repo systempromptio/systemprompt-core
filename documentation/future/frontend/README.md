@@ -55,21 +55,36 @@ Gates G1 to G10 are in [`testing/01-gates.md`](testing/01-gates.md).
 | F-D5 | iOS is a gated stage; until the gate opens iOS has no theme of its own, only generated colours |
 | F-D6 | The preview pane has no embedded web view; it opens in the system browser (amends harness D40) |
 | F-D7 | Pixel references are advisory until F0 measures headless variance; the element tree is the hard gate |
+| F-D12 | The accent is split by use: brand orange decorates; fills under white text use orange 700; accent-coloured text uses orange 800 light, 300 dark. Admin, desktop and phone; the public marketing pages keep the site's values (closes F-O5) |
+| F-D13 | The admin console follows the system dark setting |
 
 Detail, alternatives and the open decisions are in [`risks-and-decisions.md`](risks-and-decisions.md).
 
 ## Status
 
+As of 2026-11-29. Commits are on template `future` unless marked otherwise.
+
 | Stage | State |
 |---|---|
-| F0 Foundations and pin | Waves A and B in on template `future` (`6f523aa7`): the `extensions/ui` workspace on Rune `7b4354bb`, the pin gate (G10), a hello host with the headless flags and a tree test, and the `UI` workflow, green on Linux, Windows and macOS at `5adaca86`. A pinned headless image on lavapipe (`extensions/ui/tools/headless/`) rendered the hello host 20 times in each of four cells with no differing pixel and a byte-identical tree (`docs/ui/headless-variance.md` in the template); exact match inside the image is proposed for G7 and waits on a person (F-O3). Three spikes compile and pass headlessly (`extensions/ui/spikes/{ime,a11y,preview}`); none has been exercised with a real input method, screen reader or browser. Rune at the pin has an Android host and no iOS host (`docs/ui/phone-hosts.md`). Not closed: the hosted run of the new snapshot job, and the passes on real machines |
-| F1a Theme source and generated web CSS | The declaration, resolver, contrast table (with large-text pairs), spring sampler and digest are the crate `systemprompt-theme` (`crates/shared/theme`), 36 tests; the accent, fonts, neutrals and the crate's home are decided (F-D8 to F-D11). In the template: the two theme files are transcribed and validate (`lane/f1a-b1`, not merged until the crate's rev is pinned), and gates G1, G4, G5 and G6 are on the gate list with exemption lists. Open: the declaration cannot yet express 325 of the 535 `--sp-*` names the CSS defines (extra colours, gradients, channel triplets, notched corners, per-scheme and named shadows, open scales, fluid type, motion durations), which a core lane is extending; white text on the site's orange measures 3.17:1 (F-O5). Not started: the generator, the web cut-over, the phone colours |
-| F1b `ui-theme` | Not started |
-| F2 Components and gallery | Not started |
+| F0 Foundations and pin | Gate-ready; waits on people. Waves A and B in (`6f523aa7`): the `extensions/ui` workspace on Rune `7b4354bb`, the pin gate (G10), a hello host with the headless flags and a tree test, the `UI` workflow green on Linux, Windows and macOS at `5adaca86`. Headless variance measured: 20 runs in each of four cells inside the pinned lavapipe image, no differing pixel, byte-identical tree (`docs/ui/headless-variance.md`). Three spikes compile and pass headlessly; none has been exercised with a real input method, screen reader or browser. Rune at the pin has an Android host and no iOS host (`docs/ui/phone-hosts.md`). Waiting: the pixel tolerance (F-O3) and the passes on real machines |
+| F1a Theme source and generated web CSS | In on core `future` (`85ce9a01f1`) and template (`453752b2`). The hosted proof of template `453752b2` FAILED on the Gates and Mobile jobs, for three causes: a `var()` fallback that the `frontend_standards` test rejects (fixed in `2f7e7b0f`); a Kotlin digest test reading a deleted staging directory (being fixed in lane A11Y); axe contrast failures on 13 admin pages plus one density-bar spec on access control (being fixed in lane A11Y under F-D12). Not green. Not run: the iOS build (needs a Mac) |
+| F1b `ui-theme` | In on template `future`, under the same failed hosted proof as F1a. `ui-theme` maps a resolved theme to Rune's `Theme` and every `Kit` field; G8 as a test; kit snapshots per theme and scheme; the GPUI shell reads the same theme files and its hand-typed palettes are deleted |
+| F2 Components and gallery | In progress; wave 6 closes it. 25 components in `ui-components` with headless tree tests. Content components (markdown, code block, diff) merged (`4cf34191`). The gallery with 123 stories and the tree tour over 492 cells (both schemes, both brands) merged locally (`90a0b574`). The shell views read the core screen models (frame, title bar, sidebar, session header, diff), merged locally (`0e24fd7b`). The gallery found ten component defects, not fixed yet: select list offset, tooltip placement, dialog body padding, markdown heading sizes, diff views without Tab stops or a label, dividers missing from the tree, menu separator without a key, keys repeated inside components, toast Undo without a key, badges all `status` role ([`stages/f2-components-gallery.md`](stages/f2-components-gallery.md), "Gallery findings"). The transcript, composer and page models are not in core yet |
 | F3 Desktop screens | Not started |
-| F5 Android on Rune | Not started |
+| F5 Android on Rune | Entry spike in progress: a Rust host with one headless test and a debug APK, nothing run on an emulator, no verdict. The stage opens only on a spike PASS and the owner's go |
 | F6 Runtime themes and forks | Not started |
-| F7 iOS (gated) | Not started |
+| F7 iOS (gated) | Gated: Rune at the pin has no iOS text input and no VoiceOver bridge |
 | F8 Close | Not started |
 
 Update this table in the commit that closes a stage.
+
+## Waits on a person (2026-11-29)
+
+- Pixel tolerance for G7 (F-O3). Proposal: exact match inside the pinned image.
+- The looks of the gallery and of each screen wave.
+- Screen-reader and input-method passes on real Windows, macOS and Linux.
+- The iOS build of the generated colours, on a Mac.
+- F5 go or no-go after the spike.
+- The timing of the GPUI deletion (F3-Z).
+- The font licence texts, confirmed.
+- Docker volumes to reclaim.
