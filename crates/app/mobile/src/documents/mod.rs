@@ -89,12 +89,14 @@ impl App {
 #[uniffi::export]
 impl Documents {
     pub fn list(&self) -> Result<Arc<DocumentList>, MobileError> {
-        let machine = ListMachine::new(&self.context).map_err(features::not_admitted)?;
+        let machine =
+            ListMachine::new(features::live(&self.context)?).map_err(features::not_admitted)?;
         Ok(Arc::new(DocumentList { machine }))
     }
 
     pub fn open(&self, id: DocumentId) -> Result<Arc<DocumentView>, MobileError> {
-        let machine = Document::new(&self.context, id).map_err(features::not_admitted)?;
+        let machine =
+            Document::new(features::live(&self.context)?, id).map_err(features::not_admitted)?;
         Ok(Arc::new(DocumentView { machine }))
     }
 }

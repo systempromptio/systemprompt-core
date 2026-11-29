@@ -42,7 +42,8 @@ pub struct ApprovalsSnapshot {
     pub refreshed_at: Option<DateTime<Utc>>,
 }
 
-/// Told every state the approval queue reports, on a runtime worker thread.
+/// Told the approval queue's current state when registered, then every
+/// state it reports, in order, each on a runtime worker thread.
 #[uniffi::export(with_foreign)]
 pub trait ApprovalsListener: Send + Sync {
     fn changed(&self, state: ApprovalsSnapshot);

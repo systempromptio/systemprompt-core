@@ -19,6 +19,7 @@ use systemprompt_models::sessions::{
 
 use crate::error::MobileError;
 use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
+use crate::runs::model::without_credentials;
 
 /// The outcome of the last change to a schedule.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
@@ -90,6 +91,7 @@ impl RunSchedules {
     }
 
     pub async fn create(&self, request: CreateScheduleRequest) -> Result<(), MobileError> {
+        without_credentials(&request.workspace)?;
         self.act(SchedulesAction::Create(request)).await
     }
 

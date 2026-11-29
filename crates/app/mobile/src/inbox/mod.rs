@@ -54,7 +54,8 @@ pub struct InboxSnapshot {
     pub refreshed_at: Option<DateTime<Utc>>,
 }
 
-/// Told every state the inbox reports, on a runtime worker thread.
+/// Told the inbox's current state when registered, then every state it
+/// reports, in order, each on a runtime worker thread.
 #[uniffi::export(with_foreign)]
 pub trait InboxListener: Send + Sync {
     fn changed(&self, state: InboxSnapshot);

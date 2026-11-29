@@ -39,6 +39,8 @@ pub(crate) use state::{fault, phase};
 pub use stream::{SessionEvent, StreamPhase};
 #[cfg(any(feature = "chat", feature = "runs"))]
 pub(crate) use stream::{events, stream_phase};
+#[cfg(any(feature = "chat", feature = "runs", feature = "documents"))]
+pub(crate) use surface::live;
 #[cfg(feature = "chat")]
 pub(crate) use surface::refusal;
 #[cfg(any(
@@ -49,8 +51,9 @@ pub(crate) use surface::refusal;
     feature = "documents",
     feature = "preferences"
 ))]
-pub(crate) use surface::{admitted, not_admitted, perform, watch};
+pub(crate) use surface::{admitted, not_admitted, perform};
 pub use watch::FeatureWatch;
+pub(crate) use watch::watch;
 
 use crate::app::{App, Feature};
 use crate::error::MobileError;

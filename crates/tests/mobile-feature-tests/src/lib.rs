@@ -18,4 +18,6 @@ mod inbox_tests;
 #[cfg(test)]
 mod preferences_tests;
 #[cfg(test)]
+mod revocation_tests;
+#[cfg(test)]
 mod runs_tests;

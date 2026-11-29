@@ -3,9 +3,9 @@
 //! honour a managed lock, and sign in by the browser with PKCE, a passkey or
 //! a pairing code.
 //!
-//! Choosing the browser or passkey path opens the app's sheet through
-//! [`BrowserLauncher`] or [`PasskeyProvider`]; the app hands back only what
-//! the sheet answered (the redirect address, the `WebAuthn` assertion). The
+//! Choosing the browser path opens the app's sheet through
+//! [`BrowserLauncher`]; the app hands back only the redirect address. The
+//! passkey path is not offered until an instance serves a passkey ceremony. The
 //! one-time code, the personal access token and the session token stay in
 //! Rust: the credential is sealed on the device and the signed-in session is
 //! handed to the composition, which gives it out as `App::session`.
@@ -16,11 +16,11 @@
 mod sheets;
 mod state;
 
-pub use sheets::{BrowserLauncher, PasskeyProvider};
+pub use sheets::BrowserLauncher;
 pub use state::{
-    AttachmentLimits, InstanceFacts, PasskeyAssertion, PasskeyFailure, PasskeyRequest, SignInFault,
-    SignInListener, SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason,
-    UpdateOffer, VaultFailure, VersionFloors,
+    AttachmentLimits, InstanceFacts, PasskeyFailure, PasskeyRequest, SignInFault, SignInListener,
+    SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason, UpdateOffer, VaultFailure,
+    VersionFloors,
 };
 
 use std::fmt;
@@ -32,7 +32,7 @@ use url::Url;
 use crate::app::{SignedIn, SignedInSlot};
 use crate::appearance::Branding;
 use crate::error::MobileError;
-use crate::features::FeatureWatch;
+use crate::features::{self, FeatureWatch};
 use crate::runtime;
 
 /// One sign-in: its state, its change callback and its actions. Every action
@@ -42,7 +42,6 @@ use crate::runtime;
 pub struct SignIn {
     machine: machine::SignIn,
     browser: Arc<dyn BrowserLauncher>,
-    passkeys: Option<Arc<dyn PasskeyProvider>>,
     passkey_offered: bool,
     branding: Arc<Branding>,
     signed: Arc<SignedInSlot>,
@@ -59,7 +58,6 @@ impl fmt::Debug for SignIn {
 pub(crate) struct SignInParts {
     pub(crate) machine: machine::SignIn,
     pub(crate) browser: Arc<dyn BrowserLauncher>,
-    pub(crate) passkeys: Option<Arc<dyn PasskeyProvider>>,
     pub(crate) passkey_offered: bool,
     pub(crate) branding: Arc<Branding>,
     pub(crate) signed: Arc<SignedInSlot>,
@@ -70,7 +68,6 @@ impl SignIn {
         Arc::new(Self {
             machine: parts.machine,
             browser: parts.browser,
-            passkeys: parts.passkeys,
             passkey_offered: parts.passkey_offered,
             branding: parts.branding,
             signed: parts.signed,
@@ -90,12 +87,8 @@ impl SignIn {
     fn present(&self) {
         match self.machine.state().step {
             machine::SignInStep::Browser { url } => self.browser.open(url.into()),
-            machine::SignInStep::Passkey { request } => {
-                if let Some(passkeys) = &self.passkeys {
-                    passkeys.present(PasskeyRequest::from(request));
-                }
-            },
             machine::SignInStep::EnterAddress
+            | machine::SignInStep::Passkey { .. }
             | machine::SignInStep::Discovering { .. }
             | machine::SignInStep::BelowMinimumVersion { .. }
             | machine::SignInStep::Options { .. }
@@ -113,11 +106,17 @@ impl SignIn {
         SignInSnapshot::of(self.machine.state(), self.passkey_offered)
     }
 
-    pub fn watch(&self, listener: Arc<dyn SignInListener>) -> Arc<FeatureWatch> {
+    pub async fn watch(
+        &self,
+        listener: Arc<dyn SignInListener>,
+    ) -> Result<Arc<FeatureWatch>, MobileError> {
         let passkey_offered = self.passkey_offered;
-        FeatureWatch::hold(self.machine.cell().on_change(move |state| {
-            listener.changed(SignInSnapshot::of(state.clone(), passkey_offered));
-        }))
+        features::watch(
+            self.machine.cell().clone(),
+            move |state| SignInSnapshot::of(state.clone(), passkey_offered),
+            move |state| listener.changed(state),
+        )
+        .await
     }
 
     pub async fn enter_address(&self, address: String) -> Result<(), MobileError> {
@@ -138,11 +137,6 @@ impl SignIn {
     pub async fn browser_redirect(&self, redirect: String) -> Result<(), MobileError> {
         let redirect = Url::parse(&redirect).map_err(|_unreadable| MobileError::InvalidAddress)?;
         self.act(machine::SignInAction::BrowserRedirect(redirect))
-            .await
-    }
-
-    pub async fn passkey_answered(&self, assertion: PasskeyAssertion) -> Result<(), MobileError> {
-        self.act(machine::SignInAction::PasskeyAnswered(assertion.into()))
             .await
     }
 

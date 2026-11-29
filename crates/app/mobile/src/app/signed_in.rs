@@ -44,7 +44,7 @@ impl SignedIn {
         if self.is_signed_out() {
             return Err(MobileError::NotSignedIn);
         }
-        self.session.context().ok_or(MobileError::NotSignedIn)
+        self.session.context().ok_or(MobileError::NotSynced)
     }
 }
 
@@ -62,12 +62,12 @@ impl SignedInSlot {
     }
 
     pub(crate) fn hold(&self, signed_in: Arc<SignedIn>) {
-        drop(
-            self.current
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .replace(signed_in),
-        );
+        let previous = self
+            .current
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .replace(signed_in);
+        drop(previous);
     }
 
     pub(crate) fn release(&self, signed_in: &Arc<SignedIn>) {
@@ -76,16 +76,18 @@ impl SignedInSlot {
             .as_ref()
             .is_some_and(|held| Arc::ptr_eq(held, signed_in))
         {
-            drop(current.take());
+            let ended = current.take();
+            drop(current);
+            drop(ended);
         }
     }
 
     pub(crate) fn clear(&self) {
-        drop(
-            self.current
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take(),
-        );
+        let ended = self
+            .current
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        drop(ended);
     }
 }

@@ -35,16 +35,6 @@ pub struct PasskeyRequest {
     pub allow_credentials: Vec<String>,
 }
 
-/// What the passkey sheet answered, as `WebAuthn` carries it.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct PasskeyAssertion {
-    pub raw_id: String,
-    pub client_data_json: String,
-    pub authenticator_data: String,
-    pub signature: String,
-    pub user_handle: Option<String>,
-}
-
 /// The step the sign-in is at.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum SignInStep {
@@ -197,20 +187,6 @@ impl From<machine::PasskeyRequest> for PasskeyRequest {
             relying_party: request.relying_party,
             challenge: request.challenge,
             allow_credentials: request.allow_credentials,
-        }
-    }
-}
-
-// Why: lint-ok: field-copy-from — the harness type cannot carry the UniFFI
-// derive, so the binding layer owns the exported record of the same fields.
-impl From<PasskeyAssertion> for machine::PasskeyResponse {
-    fn from(assertion: PasskeyAssertion) -> Self {
-        Self {
-            raw_id: assertion.raw_id,
-            client_data_json: assertion.client_data_json,
-            authenticator_data: assertion.authenticator_data,
-            signature: assertion.signature,
-            user_handle: assertion.user_handle,
         }
     }
 }

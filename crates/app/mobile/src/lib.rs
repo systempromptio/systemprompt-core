@@ -97,9 +97,9 @@ pub use session::{
     SessionUser, SignedOut, SyncFault, SyncState, SyncStop,
 };
 pub use sign_in::{
-    AttachmentLimits, BrowserLauncher, InstanceFacts, PasskeyAssertion, PasskeyFailure,
-    PasskeyProvider, PasskeyRequest, SignIn, SignInFault, SignInListener, SignInPath, SignInPhase,
-    SignInSnapshot, SignInStep, SignOutReason, UpdateOffer, VaultFailure, VersionFloors,
+    AttachmentLimits, BrowserLauncher, InstanceFacts, PasskeyFailure, PasskeyRequest, SignIn,
+    SignInFault, SignInListener, SignInPath, SignInPhase, SignInSnapshot, SignInStep,
+    SignOutReason, UpdateOffer, VaultFailure, VersionFloors,
 };
 
 uniffi::setup_scaffolding!();

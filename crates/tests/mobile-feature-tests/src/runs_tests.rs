@@ -7,11 +7,12 @@ use std::sync::Arc;
 use serde_json::json;
 use systemprompt_identifiers::{AiToolCallId, ContextId, MessageId, TaskId};
 use systemprompt_mobile::{
-    FeaturePhase, RunDetailSnapshot, RunListListener, RunListSnapshot, RunStart, StreamPhase,
+    FeaturePhase, MobileError, RunDetailSnapshot, RunListListener, RunListSnapshot, RunStart,
+    StreamPhase,
 };
 use systemprompt_models::agui::{AgUiEvent, AgUiEventBuilder, MessageRole};
 use systemprompt_models::sessions::{
-    SessionState, StartRemoteSessionRequest, TurnIndex, WorkspaceSource,
+    RepositoryCheckout, SessionState, StartRemoteSessionRequest, TurnIndex, WorkspaceSource,
 };
 use systemprompt_scripted_instance::{ScriptedInstance, SessionScript};
 
@@ -172,4 +173,25 @@ async fn a_start_is_sent_once_and_reported() {
     let state = list.state();
     assert!(!state.starting);
     assert!(matches!(state.started, Some(RunStart::Started { .. })));
+}
+
+#[tokio::test]
+async fn a_repository_address_with_credentials_is_refused() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
+    let phone = signed_in(&instance).await;
+    let list = phone.app.runs().unwrap().list().unwrap();
+
+    let refused = list
+        .start(StartRemoteSessionRequest {
+            agent: agent(),
+            prompt: "Tidy the docs".to_owned(),
+            workspace: WorkspaceSource::RepositoryCheckout(RepositoryCheckout {
+                repository: "https://user:token@git.example.test/repo.git".to_owned(),
+                git_ref: "main".to_owned(),
+            }),
+        })
+        .await;
+
+    assert_eq!(refused, Err(MobileError::InvalidAddress));
+    assert!(!list.state().starting);
 }

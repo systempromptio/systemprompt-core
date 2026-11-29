@@ -2,13 +2,15 @@
 //! instance: the three paths, the version floor, the managed lock, key
 //! trust, the first sync, restore, home and sign-out.
 
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use systemprompt_mobile::{
     App, AppFacts, AppearanceSource, BrowserLauncher, KeyTrust, MobileError, MobilePlatform,
-    PasskeyProvider, PasskeyRequest, Session, SessionListener, SessionSnapshot, SignIn,
-    SignInFault, SignInListener, SignInOptions, SignInPath, SignInPhase, SignInSnapshot,
-    SignInStep, SignOutReason, SyncState, SyncStop,
+    Session, SessionListener, SessionSnapshot, SignIn, SignInFault, SignInListener, SignInOptions,
+    SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason, SyncFault, SyncState,
+    SyncStop,
 };
 use systemprompt_models::bridge::clients::{AndroidClient, DiscoveryClients};
 use systemprompt_models::devices::AppIdentifier;
@@ -35,13 +37,6 @@ impl BrowserLauncher for Opened {
             .unwrap_or_else(PoisonError::into_inner)
             .push(url);
     }
-}
-
-#[derive(Debug, Default)]
-struct NoPasskeys;
-
-impl PasskeyProvider for NoPasskeys {
-    fn present(&self, _request: PasskeyRequest) {}
 }
 
 #[derive(Debug)]
@@ -81,14 +76,30 @@ impl SessionListener for Seen<SessionSnapshot> {
     }
 }
 
-fn app(version: &str) -> Arc<App> {
-    App::new(AppFacts {
-        app_id: "io.example.app".to_owned(),
-        app_version: version.to_owned(),
-        platform: MobilePlatform::Android,
-        os_version: "14".to_owned(),
-    })
+fn data_dir() -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    std::env::temp_dir().join(format!(
+        "systemprompt-mobile-tests-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+
+fn app_in(version: &str, data: &Path) -> Arc<App> {
+    App::with_data_dir(
+        AppFacts {
+            app_id: "io.example.app".to_owned(),
+            app_version: version.to_owned(),
+            platform: MobilePlatform::Android,
+            os_version: "14".to_owned(),
+        },
+        data,
+    )
     .expect("an app")
+}
+
+fn app(version: &str) -> Arc<App> {
+    app_in(version, &data_dir())
 }
 
 fn options(locked_instance: Option<String>) -> SignInOptions {
@@ -100,8 +111,7 @@ fn options(locked_instance: Option<String>) -> SignInOptions {
 }
 
 fn sign_in(app: &App, browser: Arc<Opened>, locked: Option<String>) -> Arc<SignIn> {
-    app.sign_in(options(locked), browser, Some(Arc::new(NoPasskeys)))
-        .expect("a sign-in")
+    app.sign_in(options(locked), browser).expect("a sign-in")
 }
 
 async fn browse(url: &str) -> String {
@@ -153,7 +163,10 @@ async fn the_browser_path_opens_the_sheet_and_hands_over_a_session() {
     let browser = Arc::new(Opened::default());
     let sign_in = sign_in(&app, Arc::clone(&browser), None);
     let seen = Arc::new(Seen::<SignInSnapshot>::default());
-    let _watching = sign_in.watch(Arc::clone(&seen) as _);
+    let _watching = sign_in
+        .watch(Arc::clone(&seen) as _)
+        .await
+        .expect("watched");
 
     assert_eq!(app.session().map(|_| ()), Err(MobileError::NotSignedIn));
     sign_in
@@ -214,7 +227,10 @@ async fn accepting_the_key_runs_the_first_sync_and_admits_features() {
     let app = app("1.0.0");
     let session = signed_in_by_browser(&instance, &app).await;
     let seen = Arc::new(Seen::<SessionSnapshot>::default());
-    let _watching = session.watch(Arc::clone(&seen) as _);
+    let _watching = session
+        .watch(Arc::clone(&seen) as _)
+        .await
+        .expect("watched");
 
     session.accept_key().await.expect("accepted");
     let state = session.state();
@@ -420,7 +436,8 @@ async fn a_redirect_that_is_not_an_address_is_refused() {
 #[tokio::test]
 async fn a_trusted_key_is_not_asked_again_by_a_later_app() {
     let instance = ScriptedInstance::builder().start().await.expect("instance");
-    let first = app("1.0.0");
+    let data = data_dir();
+    let first = app_in("1.0.0", &data);
     signed_in_by_browser(&instance, &first)
         .await
         .accept_key()
@@ -428,7 +445,7 @@ async fn a_trusted_key_is_not_asked_again_by_a_later_app() {
         .expect("accepted");
     first.shutdown();
 
-    let later = app("1.0.0");
+    let later = app_in("1.0.0", &data);
     let state = signed_in_by_browser(&instance, &later).await.state();
 
     assert!(
@@ -463,4 +480,193 @@ async fn discovery_facts_carry_the_floors_and_attachment_limits() {
     let facts = sign_in.state().instance.expect("discovered");
     assert_eq!(facts.floors.android.as_deref(), Some("0.9.0"));
     assert_eq!(facts.floors.ios, None);
+}
+
+#[derive(Debug, Default)]
+struct Threads {
+    seen: Mutex<Vec<(std::thread::ThreadId, SignInStep)>>,
+    reentry: Mutex<Option<Arc<SignIn>>>,
+}
+
+impl SignInListener for Threads {
+    fn changed(&self, state: SignInSnapshot) {
+        let inside = self
+            .reentry
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some(sign_in) = inside {
+            assert_eq!(sign_in.state().step, sign_in.state().step);
+        }
+        self.seen
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((std::thread::current().id(), state.step));
+    }
+}
+
+#[tokio::test]
+async fn callbacks_arrive_off_the_calling_thread_in_order_and_may_call_back() {
+    let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let app = app("1.0.0");
+    let sign_in = sign_in(&app, Arc::new(Opened::default()), None);
+    let threads = Arc::new(Threads::default());
+    *threads
+        .reentry
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&sign_in));
+    let caller = std::thread::current().id();
+
+    let _watching = sign_in
+        .watch(Arc::clone(&threads) as _)
+        .await
+        .expect("watched");
+    sign_in
+        .enter_address(instance.base_url().to_owned())
+        .await
+        .expect("entered");
+
+    let seen = threads
+        .seen
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    assert!(seen.iter().all(|(thread, _)| *thread != caller));
+    let steps: Vec<SignInStep> = seen.into_iter().map(|(_, step)| step).collect();
+    assert_eq!(steps.first(), Some(&SignInStep::EnterAddress));
+    let discovering = steps
+        .iter()
+        .position(|step| matches!(step, SignInStep::Discovering { .. }))
+        .expect("discovering reported");
+    let options = steps
+        .iter()
+        .position(|step| matches!(step, SignInStep::Options { .. }))
+        .expect("options reported");
+    assert!(discovering < options);
+}
+
+fn pin_file(data: &Path, instance: &str) -> PathBuf {
+    let name: String = instance
+        .as_bytes()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    data.join("key-pins").join(format!("{name}.pin"))
+}
+
+#[tokio::test]
+async fn a_pin_that_does_not_read_back_is_a_fault_not_first_use() {
+    let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let data = data_dir();
+    let file = pin_file(&data, instance.base_url().trim_end_matches('/'));
+    std::fs::create_dir_all(file.parent().expect("a parent")).expect("a directory");
+    std::fs::write(&file, b"not a key").expect("written");
+    let app = app_in("1.0.0", &data);
+
+    let state = signed_in_by_browser(&instance, &app).await.state();
+
+    assert!(
+        !matches!(state.trust, KeyTrust::Prompt { .. }),
+        "{:?}",
+        state.trust
+    );
+    assert!(matches!(
+        state.sync,
+        SyncState::Failed {
+            fault: SyncFault::PinUnreadable,
+            ..
+        }
+    ));
+}
+
+#[tokio::test]
+async fn a_pin_that_cannot_be_written_is_a_sync_fault() {
+    let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let data = data_dir();
+    let elsewhere = data.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).expect("a directory");
+    std::os::unix::fs::symlink(&elsewhere, data.join("key-pins")).expect("a link");
+    let app = app_in("1.0.0", &data);
+    let session = signed_in_by_browser(&instance, &app).await;
+
+    session.accept_key().await.expect("accepted");
+    let state = session.state();
+
+    assert!(matches!(
+        state.sync,
+        SyncState::Failed {
+            fault: SyncFault::PinUnwritable,
+            ..
+        }
+    ));
+    assert!(!matches!(state.trust, KeyTrust::Trusted { .. }));
+}
+
+#[cfg(not(feature = "all-slices"))]
+#[tokio::test]
+async fn a_required_capability_this_build_lacks_is_named_when_refused() {
+    use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
+
+    let policy = PhoneMemberPolicy::try_new([(PhoneFeature::Dictation, FeatureRule::Required)])
+        .expect("a policy");
+    let instance = ScriptedInstance::builder()
+        .member_policy(policy)
+        .start()
+        .await
+        .expect("instance");
+    let app = app("1.0.0");
+    let session = signed_in_by_browser(&instance, &app).await;
+
+    session.accept_key().await.expect("accepted");
+
+    let SyncState::Stopped {
+        stop: SyncStop::BuildRefused { missing },
+    } = session.state().sync
+    else {
+        panic!("not refused: {:?}", session.state().sync);
+    };
+    assert!(missing.contains(&PhoneFeature::Dictation));
+    assert_eq!(
+        app.feature_admission().map(|_| ()),
+        Err(MobileError::NotSynced)
+    );
+}
+
+#[tokio::test]
+async fn a_second_sync_asks_with_the_etag_it_read() {
+    let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let app = app("1.0.0");
+    let session = signed_in_by_browser(&instance, &app).await;
+    session.accept_key().await.expect("accepted");
+
+    session.sync().await.expect("synced");
+
+    let manifests: Vec<_> = instance
+        .requests()
+        .into_iter()
+        .filter(|record| record.route == Route::Manifest)
+        .collect();
+    assert_eq!(manifests.len(), 2);
+    assert!(manifests[1].headers.contains_key("if-none-match"));
+}
+
+#[tokio::test]
+async fn no_snapshot_debug_prints_the_users_email() {
+    let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let app = app("1.0.0");
+    let session = signed_in_by_browser(&instance, &app).await;
+    session.accept_key().await.expect("accepted");
+
+    let printed = format!(
+        "{:?} {:?} {:?}",
+        session.state(),
+        session.state().user,
+        session.home().map(|home| home.state())
+    );
+
+    assert!(
+        session.state().user.and_then(|user| user.email).is_some(),
+        "the email is known"
+    );
+    assert!(!printed.contains("scripted-user@example.test"), "{printed}");
 }

@@ -28,7 +28,7 @@ use systemprompt_harness::client::session::SessionAction;
 use crate::app::{SignedIn, SignedInSlot};
 use crate::appearance::Appearance;
 use crate::error::MobileError;
-use crate::features::FeatureWatch;
+use crate::features::{self, FeatureWatch};
 use crate::runtime;
 
 /// The signed-in session the app was given by `App::session`.
@@ -67,12 +67,17 @@ impl Session {
         self.state().appearance
     }
 
-    pub fn watch(&self, listener: Arc<dyn SessionListener>) -> Arc<FeatureWatch> {
+    pub async fn watch(
+        &self,
+        listener: Arc<dyn SessionListener>,
+    ) -> Result<Arc<FeatureWatch>, MobileError> {
         let branding = Arc::clone(self.signed.branding());
-        FeatureWatch::hold(self.signed.session().cell().on_change(move |state| {
-            let appearance = branding.appearance(&state.instance);
-            listener.changed(SessionSnapshot::of(state, appearance));
-        }))
+        features::watch(
+            self.signed.session().cell().clone(),
+            move |state| SessionSnapshot::of(state, branding.appearance(&state.instance)),
+            move |state| listener.changed(state),
+        )
+        .await
     }
 
     pub async fn accept_key(&self) -> Result<(), MobileError> {

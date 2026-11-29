@@ -49,14 +49,14 @@ impl App {
 #[uniffi::export]
 impl Chat {
     pub fn agents(&self) -> Result<Arc<AgentDirectory>, MobileError> {
-        AgentDirectory::build(&self.context)
+        AgentDirectory::build(features::live(&self.context)?)
     }
 
     pub fn start(&self, agent: AgentName) -> Result<Arc<ChatConversation>, MobileError> {
-        ChatConversation::start(&self.context, agent)
+        ChatConversation::start(features::live(&self.context)?, agent)
     }
 
     pub async fn open(&self, context_id: ContextId) -> Result<Arc<ChatConversation>, MobileError> {
-        ChatConversation::open(self.context.clone(), context_id).await
+        ChatConversation::open(features::live(&self.context)?.clone(), context_id).await
     }
 }

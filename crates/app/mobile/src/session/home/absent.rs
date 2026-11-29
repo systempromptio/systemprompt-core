@@ -38,11 +38,14 @@ impl Home {
         self.cell.get()
     }
 
-    pub fn watch(&self, listener: Arc<dyn HomeListener>) -> Arc<FeatureWatch> {
-        FeatureWatch::hold(
-            self.cell
-                .on_change(move |state| listener.changed(state.clone())),
-        )
+    pub async fn watch(
+        &self,
+        listener: Arc<dyn HomeListener>,
+    ) -> Result<Arc<FeatureWatch>, MobileError> {
+        features::watch(self.cell.clone(), Clone::clone, move |state| {
+            listener.changed(state);
+        })
+        .await
     }
 
     pub async fn refresh(&self) -> Result<(), MobileError> {

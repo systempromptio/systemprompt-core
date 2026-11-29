@@ -17,6 +17,7 @@ pub use features::{Feature, compiled_features};
 
 pub(crate) use signed_in::{SignedIn, SignedInSlot};
 
+use std::path::Path;
 use std::sync::Arc;
 
 use semver::Version;
@@ -35,7 +36,7 @@ use crate::instances::{InstanceDiscovery, Instances};
 use crate::lifecycle::{AppState, Lifecycle};
 use crate::platform::{self as device, DeviceSlice};
 use crate::session::Session;
-use crate::sign_in::{BrowserLauncher, PasskeyProvider, SignIn, SignInParts};
+use crate::sign_in::{BrowserLauncher, SignIn, SignInParts};
 
 /// Which phone platform the app runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -88,6 +89,7 @@ pub struct App {
     instances: Arc<Instances>,
     vault: Option<Arc<dyn CredentialVault>>,
     pins: Arc<dyn KeyPins>,
+    fingerprint: Option<String>,
     signed: Arc<SignedInSlot>,
 }
 
@@ -105,30 +107,14 @@ impl std::fmt::Debug for App {
 impl App {
     #[uniffi::constructor]
     pub fn new(facts: AppFacts) -> Result<Arc<Self>, MobileError> {
-        let version = Version::parse(facts.app_version.trim())
-            .map_err(|_unparsable| MobileError::InvalidAppVersion)?;
-        device::prepare()?;
-        let device = DeviceSlice::open(&facts.app_id)?;
-        let vault = platform::credential_vault(&device);
-        let pins = platform::key_pins(&device, &facts.app_id);
-        Ok(Arc::new(Self {
-            facts,
-            version,
-            lifecycle: Lifecycle::new(),
-            presence: Presence::new(Present::Background),
-            device,
-            instances: Instances::new(),
-            vault,
-            pins,
-            signed: Arc::new(SignedInSlot::default()),
-        }))
+        let data = platform::data_dir(&facts.app_id);
+        Self::open(facts, data.as_deref())
     }
 
     pub fn sign_in(
         &self,
         options: SignInOptions,
         browser: Arc<dyn BrowserLauncher>,
-        passkeys: Option<Arc<dyn PasskeyProvider>>,
     ) -> Result<Arc<SignIn>, MobileError> {
         let vault = self
             .vault
@@ -160,7 +146,7 @@ impl App {
                 },
                 version: self.version.clone(),
                 device_name: options.device_name,
-                device_fingerprint: platform::device_fingerprint(&self.device),
+                device_fingerprint: self.fingerprint.clone(),
             },
             redirect,
             stream_policy: StreamPolicy::default(),
@@ -169,7 +155,6 @@ impl App {
         Ok(SignIn::open(SignInParts {
             machine: machine::SignIn::new(platform, settings),
             browser,
-            passkeys,
             passkey_offered,
             branding,
             signed: Arc::clone(&self.signed),
@@ -227,6 +212,32 @@ impl App {
 }
 
 impl App {
+    pub fn with_data_dir(facts: AppFacts, data: &Path) -> Result<Arc<Self>, MobileError> {
+        Self::open(facts, Some(data))
+    }
+
+    fn open(facts: AppFacts, data: Option<&Path>) -> Result<Arc<Self>, MobileError> {
+        let version = Version::parse(facts.app_version.trim())
+            .map_err(|_unparsable| MobileError::InvalidAppVersion)?;
+        device::prepare()?;
+        let device = DeviceSlice::open(&facts.app_id)?;
+        let vault = platform::credential_vault(&device);
+        let pins = platform::key_pins(&device, data);
+        let fingerprint = platform::device_fingerprint(&device, data);
+        Ok(Arc::new(Self {
+            facts,
+            version,
+            lifecycle: Lifecycle::new(),
+            presence: Presence::new(Present::Background),
+            device,
+            instances: Instances::new(),
+            vault,
+            pins,
+            fingerprint,
+            signed: Arc::new(SignedInSlot::default()),
+        }))
+    }
+
     #[must_use]
     pub const fn facts(&self) -> &AppFacts {
         &self.facts

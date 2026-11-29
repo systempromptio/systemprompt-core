@@ -34,12 +34,18 @@ impl Home {
         HomeSnapshot::from(&self.machine.state())
     }
 
-    pub fn watch(&self, listener: Arc<dyn HomeListener>) -> Arc<FeatureWatch> {
-        FeatureWatch::hold(
-            self.machine
-                .cell()
-                .on_change(move |state| listener.changed(HomeSnapshot::from(state))),
+    pub async fn watch(
+        &self,
+        listener: Arc<dyn HomeListener>,
+    ) -> Result<Arc<FeatureWatch>, MobileError> {
+        features::watch(
+            self.machine.cell().clone(),
+            |state: &HomeState| HomeSnapshot::from(state),
+            move |state| {
+                listener.changed(state);
+            },
         )
+        .await
     }
 
     pub async fn refresh(&self) -> Result<(), MobileError> {

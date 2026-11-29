@@ -2,6 +2,7 @@
 //! handed to an `App`, a change-callback recorder, a wait on a snapshot, and
 //! contract values to seed the instance with.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -39,17 +40,33 @@ pub(crate) struct Phone {
 }
 
 pub(crate) fn app() -> Arc<App> {
-    App::new(AppFacts {
-        app_id: "io.systemprompt.mobile".to_owned(),
-        app_version: "1.0.0".to_owned(),
-        platform: MobilePlatform::Android,
-        os_version: "15".to_owned(),
-    })
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let data = std::env::temp_dir().join(format!(
+        "systemprompt-mobile-feature-tests-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    App::with_data_dir(
+        AppFacts {
+            app_id: "io.systemprompt.mobile".to_owned(),
+            app_version: "1.0.0".to_owned(),
+            platform: MobilePlatform::Android,
+            os_version: "15".to_owned(),
+        },
+        &data,
+    )
     .unwrap()
 }
 
 pub(crate) async fn signed_in(instance: &ScriptedInstance) -> Phone {
     let app = app();
+    let session = sign_in_on(&app, instance).await;
+    Phone { app, session }
+}
+
+/// Signs `app` in to `instance` through the browser flow, trusts the first
+/// key and puts the app in the foreground.
+pub(crate) async fn sign_in_on(app: &App, instance: &ScriptedInstance) -> Arc<Session> {
     let sheet = Arc::new(Sheet::default());
     let sign_in = app
         .sign_in(
@@ -59,7 +76,6 @@ pub(crate) async fn signed_in(instance: &ScriptedInstance) -> Phone {
                 locked_instance: None,
             },
             Arc::clone(&sheet) as _,
-            None,
         )
         .unwrap();
     sign_in
@@ -81,7 +97,7 @@ pub(crate) async fn signed_in(instance: &ScriptedInstance) -> Phone {
         "the first manifest is applied"
     );
     app.foreground();
-    Phone { app, session }
+    session
 }
 
 async fn browse(url: &str) -> String {

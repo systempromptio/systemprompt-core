@@ -35,6 +35,8 @@ pub enum MobileError {
     VersionTooOld,
     #[error("no one is signed in, or the instance no longer accepts the session")]
     NotSignedIn,
+    #[error("signed in, but no manifest has been applied yet")]
+    NotSynced,
     #[error("sign-in was refused")]
     SignInRefused { reason: SignInRefusal },
     #[error("the app is locked by the managing organisation")]

@@ -4,8 +4,9 @@
 //!
 //! A pinned key is public: it is kept as a plain owner-only file in the app
 //! container, one per instance, not in the keystore. On iOS the pins stay in
-//! memory until the platform module owns a container directory; on a host
-//! build they are kept under the system temporary directory, per process.
+//! memory until the platform module owns a container directory. A host build
+//! keeps its pins and a stable install id (its device fingerprint) in the
+//! per-user data directory, or in the directory the caller names.
 //!
 //! On Android the credential is sealed under the Keystore key and kept as an
 //! owner-only file in the container's no-backup directory. iOS has no device
@@ -22,7 +23,7 @@ mod pins {
 
     use systemprompt_device::client::ManifestKey;
     use systemprompt_device::secure::{ensure_private_dir, read_optional, write_private};
-    use systemprompt_harness::client::sign_in::KeyPins;
+    use systemprompt_harness::client::sign_in::{KeyPins, PinError};
 
     const EXTENSION: &str = "pin";
 
@@ -47,30 +48,34 @@ mod pins {
     }
 
     impl KeyPins for FilePins {
-        fn pinned(&self, instance: &str) -> Option<ManifestKey> {
-            let kept = read_optional(&self.file(instance))
-                .inspect_err(
-                    |error| tracing::warn!(%error, "a pinned manifest key could not be read"),
-                )
-                .ok()??;
-            let text = std::str::from_utf8(&kept).ok()?;
+        fn pinned(&self, instance: &str) -> Result<Option<ManifestKey>, PinError> {
+            let Some(kept) = read_optional(&self.file(instance)).map_err(|error| {
+                tracing::warn!(%error, "a pinned manifest key could not be read");
+                PinError::Unreadable
+            })?
+            else {
+                return Ok(None);
+            };
+            let text = std::str::from_utf8(&kept).map_err(|_not_text| PinError::Unreadable)?;
             ManifestKey::from_base64(text.trim())
-                .inspect_err(|error| tracing::warn!(%error, "a pinned manifest key is not a key"))
-                .ok()
+                .map(Some)
+                .map_err(|_not_a_key| PinError::Unreadable)
         }
 
-        fn pin(&self, instance: &str, key: &ManifestKey) {
-            let written = ensure_private_dir(&self.directory)
-                .and_then(|()| write_private(&self.file(instance), key.to_base64().as_bytes()));
-            if let Err(error) = written {
-                tracing::warn!(%error, "a manifest key could not be pinned");
-            }
+        fn pin(&self, instance: &str, key: &ManifestKey) -> Result<(), PinError> {
+            ensure_private_dir(&self.directory)
+                .and_then(|()| write_private(&self.file(instance), key.to_base64().as_bytes()))
+                .map_err(|error| {
+                    tracing::warn!(%error, "a manifest key could not be pinned");
+                    PinError::Write
+                })
         }
     }
 }
 
 #[cfg(target_os = "android")]
 mod android {
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
     use systemprompt_device::platform::android::SealedFileStore;
@@ -146,25 +151,34 @@ mod android {
         clippy::unnecessary_wraps,
         reason = "the signature is the platform contract; the other platforms record no fingerprint"
     )]
-    pub(crate) fn device_fingerprint(device: &DeviceSlice) -> Option<String> {
+    pub(crate) fn device_fingerprint(device: &DeviceSlice, _data: Option<&Path>) -> Option<String> {
         Some(device.install_id().as_str().to_owned())
     }
 
-    pub(crate) fn key_pins(device: &DeviceSlice, _app_id: &str) -> Arc<dyn KeyPins> {
+    pub(crate) const fn data_dir(_app_id: &str) -> Option<PathBuf> {
+        None
+    }
+
+    pub(crate) fn key_pins(device: &DeviceSlice, _data: Option<&Path>) -> Arc<dyn KeyPins> {
         Arc::new(FilePins::new(device.dirs().files().join(PINS)))
     }
 }
 
 #[cfg(target_os = "ios")]
 mod ios {
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
     use systemprompt_harness::client::sign_in::{CredentialVault, KeyPins, MemoryPins};
 
     use crate::platform::DeviceSlice;
 
-    pub(crate) fn key_pins(_device: &DeviceSlice, _app_id: &str) -> Arc<dyn KeyPins> {
+    pub(crate) fn key_pins(_device: &DeviceSlice, _data: Option<&Path>) -> Arc<dyn KeyPins> {
         Arc::new(MemoryPins::default())
+    }
+
+    pub(crate) const fn data_dir(_app_id: &str) -> Option<PathBuf> {
+        None
     }
 
     pub(crate) const fn credential_vault(
@@ -173,28 +187,67 @@ mod ios {
         None
     }
 
-    pub(crate) const fn device_fingerprint(_device: &DeviceSlice) -> Option<String> {
+    pub(crate) const fn device_fingerprint(
+        _device: &DeviceSlice,
+        _data: Option<&Path>,
+    ) -> Option<String> {
         None
     }
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod host {
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
-    use systemprompt_device::secure::MemorySealer;
+    use systemprompt_device::platform::{DataRoot, Environment, RootName};
+    use systemprompt_device::secure::{
+        MemorySealer, ensure_private_dir, read_optional, write_private,
+    };
     use systemprompt_harness::client::sign_in::{
-        CredentialVault, KeyPins, MemoryStore, SealedVault,
+        CredentialVault, KeyPins, MemoryPins, MemoryStore, SealedVault,
     };
 
     use super::pins::FilePins;
     use crate::platform::DeviceSlice;
 
-    pub(crate) fn key_pins(_device: &DeviceSlice, app_id: &str) -> Arc<dyn KeyPins> {
-        let process = format!("systemprompt-mobile-{}-{app_id}", std::process::id());
-        Arc::new(FilePins::new(
-            std::env::temp_dir().join(process).join("key-pins"),
-        ))
+    const INSTALL_ID: &str = "install-id";
+    const PINS: &str = "key-pins";
+
+    pub(crate) fn data_dir(app_id: &str) -> Option<PathBuf> {
+        let name = RootName::new("systemprompt", "mobile", None).ok()?;
+        DataRoot::for_user(&Environment::process(), &name)
+            .inspect_err(|error| tracing::warn!(%error, "no per-user data directory"))
+            .ok()
+            .map(|root| root.data().join(app_id))
+    }
+
+    pub(crate) fn key_pins(_device: &DeviceSlice, data: Option<&Path>) -> Arc<dyn KeyPins> {
+        match data {
+            Some(data) => Arc::new(FilePins::new(data.join(PINS))),
+            None => Arc::new(MemoryPins::default()),
+        }
+    }
+
+    pub(crate) fn device_fingerprint(_device: &DeviceSlice, data: Option<&Path>) -> Option<String> {
+        let path = data?.join(INSTALL_ID);
+        let kept = read_optional(&path)
+            .inspect_err(|error| tracing::warn!(%error, "the install id could not be read"))
+            .ok()?;
+        if let Some(id) = kept
+            .as_deref()
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .and_then(|text| uuid::Uuid::try_parse(text.trim()).ok())
+        {
+            return Some(id.hyphenated().to_string());
+        }
+        let minted = uuid::Uuid::new_v4().hyphenated().to_string();
+        let parent = path.parent()?;
+        ensure_private_dir(parent)
+            .and_then(|()| write_private(&path, minted.as_bytes()))
+            .inspect_err(|error| tracing::warn!(%error, "the install id could not be kept"))
+            .ok()?;
+        Some(minted)
     }
 
     #[expect(
@@ -207,19 +260,11 @@ mod host {
             Arc::new(MemoryStore::default()),
         )))
     }
-
-    #[expect(
-        clippy::unnecessary_wraps,
-        reason = "the signature is the platform contract; iOS records no fingerprint"
-    )]
-    pub(crate) fn device_fingerprint(_device: &DeviceSlice) -> Option<String> {
-        Some(format!("host-{}", std::process::id()))
-    }
 }
 
 #[cfg(target_os = "android")]
-pub(crate) use android::{credential_vault, device_fingerprint, key_pins};
+pub(crate) use android::{credential_vault, data_dir, device_fingerprint, key_pins};
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-pub(crate) use host::{credential_vault, device_fingerprint, key_pins};
+pub(crate) use host::{credential_vault, data_dir, device_fingerprint, key_pins};
 #[cfg(target_os = "ios")]
-pub(crate) use ios::{credential_vault, device_fingerprint, key_pins};
+pub(crate) use ios::{credential_vault, data_dir, device_fingerprint, key_pins};

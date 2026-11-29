@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 #[cfg(feature = "chat")]
 use systemprompt_harness::client::core::Fault;
-use systemprompt_harness::client::core::{ClientContext, NotAdmitted, StateCell};
+use systemprompt_harness::client::core::{ClientContext, NotAdmitted};
 
 use systemprompt_models::bridge::manifest::PhoneFeature;
 
@@ -21,7 +21,6 @@ use crate::error::MobileError;
 use crate::features::slice;
 #[cfg(feature = "chat")]
 use crate::features::state::status_of;
-use crate::features::watch::FeatureWatch;
 use crate::runtime;
 
 pub(crate) fn admitted(
@@ -32,21 +31,11 @@ pub(crate) fn admitted(
         return Err(MobileError::FeatureNotAdmitted { feature });
     }
     let signed_in = app.signed_in()?;
-    let context = signed_in
-        .context()
-        .map_err(|_unsynced| MobileError::FeatureNotAdmitted { feature })?;
+    let context = live(&signed_in.context()?)?.clone();
     context
         .require(phone_feature(feature))
         .map_err(|_not_admitted| MobileError::FeatureNotAdmitted { feature })?;
     Ok((signed_in, context))
-}
-
-pub(crate) fn not_admitted(refused: NotAdmitted) -> MobileError {
-    let NotAdmitted(feature) = refused;
-    slice(feature).map_or_else(
-        || MobileError::internal(&refused),
-        |feature| MobileError::FeatureNotAdmitted { feature },
-    )
 }
 
 pub(crate) async fn perform<F>(work: F) -> Result<(), MobileError>
@@ -60,20 +49,19 @@ where
     .await
 }
 
-pub(crate) async fn watch<S, T>(
-    cell: StateCell<S>,
-    snapshot: fn(&S) -> T,
-    deliver: impl Fn(T) + Send + Sync + 'static,
-) -> Result<Arc<FeatureWatch>, MobileError>
-where
-    S: Clone + PartialEq + Send + Sync + 'static,
-    T: 'static,
-{
-    runtime::run(async move {
-        let subscription = cell.on_change(move |state| deliver(snapshot(state)));
-        Ok(FeatureWatch::hold(subscription))
-    })
-    .await
+pub(crate) fn live(context: &ClientContext) -> Result<&ClientContext, MobileError> {
+    if context.is_revoked() {
+        return Err(MobileError::NotSignedIn);
+    }
+    Ok(context)
+}
+
+pub(crate) fn not_admitted(refused: NotAdmitted) -> MobileError {
+    let NotAdmitted(feature) = refused;
+    slice(feature).map_or_else(
+        || MobileError::internal(&refused),
+        |feature| MobileError::FeatureNotAdmitted { feature },
+    )
 }
 
 #[cfg(feature = "chat")]

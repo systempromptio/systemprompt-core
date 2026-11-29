@@ -17,6 +17,7 @@ use systemprompt_models::sessions::{
 
 use crate::error::MobileError;
 use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
+use crate::runs::model::without_credentials;
 
 /// The outcome of the last start.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
@@ -92,6 +93,7 @@ impl RunList {
     }
 
     pub async fn start(&self, request: StartRemoteSessionRequest) -> Result<(), MobileError> {
+        without_credentials(&request.workspace)?;
         self.act(RunListAction::Start(request)).await
     }
 }

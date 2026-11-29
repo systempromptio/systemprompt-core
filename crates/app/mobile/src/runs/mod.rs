@@ -45,14 +45,14 @@ impl App {
 #[uniffi::export]
 impl Runs {
     pub fn list(&self) -> Result<Arc<RunList>, MobileError> {
-        RunList::build(&self.context)
+        RunList::build(features::live(&self.context)?)
     }
 
     pub fn schedules(&self) -> Result<Arc<RunSchedules>, MobileError> {
-        RunSchedules::build(&self.context)
+        RunSchedules::build(features::live(&self.context)?)
     }
 
     pub async fn open(&self, context_id: ContextId) -> Result<Arc<RunDetail>, MobileError> {
-        RunDetail::open(self.context.clone(), context_id).await
+        RunDetail::open(features::live(&self.context)?.clone(), context_id).await
     }
 }

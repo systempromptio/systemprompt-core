@@ -6,6 +6,8 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_harness::client::runs::RunFilter;
+
+use crate::error::MobileError;
 use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId};
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, RemoteIsolation, RepositoryCheckout, ScheduleCadence,
@@ -114,4 +116,16 @@ pub struct ScheduleSummary {
     pub next_fire_at: Option<DateTime<Utc>>,
     pub last_fired_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
+}
+
+pub(crate) fn without_credentials(workspace: &WorkspaceSource) -> Result<(), MobileError> {
+    let WorkspaceSource::RepositoryCheckout(checkout) = workspace else {
+        return Ok(());
+    };
+    match url::Url::parse(checkout.repository.trim()) {
+        Ok(address) if !address.username().is_empty() || address.password().is_some() => {
+            Err(MobileError::InvalidAddress)
+        },
+        Ok(_) | Err(_) => Ok(()),
+    }
 }

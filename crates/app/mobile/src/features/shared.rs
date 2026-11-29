@@ -4,6 +4,22 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod manifest {
+    use systemprompt_models::bridge::manifest::PhoneFeature;
+
+    #[uniffi::remote(Enum)]
+    pub enum PhoneFeature {
+        Chat,
+        Runs,
+        Approvals,
+        Inbox,
+        Documents,
+        Preferences,
+        Attachments,
+        Dictation,
+    }
+}
+
 #[cfg(any(feature = "runs", feature = "approvals"))]
 mod sessions {
     use systemprompt_identifiers::DeviceId;

@@ -9,17 +9,28 @@ use std::time::SystemTime;
 use systemprompt_harness::client::session as machine;
 use systemprompt_identifiers::UserId;
 
-use crate::app::Feature;
 use crate::appearance::Appearance;
 use crate::features::{self, FeatureFault, FeaturePhase};
 use crate::sign_in::{InstanceFacts, SignOutReason};
+use systemprompt_models::bridge::manifest::PhoneFeature;
 
-/// Who is signed in, as the instance knows them.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+/// Who is signed in, as the instance knows them. Its `Debug` names whether an
+/// email is known, never the email, so no log line carries it.
+#[derive(Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SessionUser {
     pub user_id: Option<UserId>,
     pub display_name: Option<String>,
     pub email: Option<String>,
+}
+
+impl std::fmt::Debug for SessionUser {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SessionUser")
+            .field("user_id", &self.user_id)
+            .field("display_name", &self.display_name.is_some())
+            .field("email", &self.email.is_some())
+            .finish()
+    }
 }
 
 /// The trust of the instance's manifest key, by fingerprint.
@@ -37,7 +48,7 @@ pub enum SyncStop {
     AwaitingKeyTrust,
     KeyChanged,
     SignedOut,
-    BuildRefused { missing: Vec<Feature> },
+    BuildRefused { missing: Vec<PhoneFeature> },
 }
 
 /// Why the last manifest sync failed.
@@ -48,6 +59,8 @@ pub enum SyncFault {
     Incompatible,
     Refused,
     Modes { fault: FeatureFault },
+    PinUnreadable,
+    PinUnwritable,
 }
 
 /// The manifest sync.
@@ -120,11 +133,7 @@ impl From<&machine::SyncStop> for SyncStop {
             machine::SyncStop::KeyChanged => Self::KeyChanged,
             machine::SyncStop::SignedOut => Self::SignedOut,
             machine::SyncStop::BuildRefused { missing } => Self::BuildRefused {
-                missing: missing
-                    .iter()
-                    .copied()
-                    .filter_map(features::slice)
-                    .collect(),
+                missing: missing.clone(),
             },
         }
     }
@@ -140,6 +149,8 @@ impl From<&machine::SyncFault> for SyncFault {
             machine::SyncFault::Modes(fault) => Self::Modes {
                 fault: features::fault(fault),
             },
+            machine::SyncFault::PinUnreadable => Self::PinUnreadable,
+            machine::SyncFault::PinUnwritable => Self::PinUnwritable,
         }
     }
 }
