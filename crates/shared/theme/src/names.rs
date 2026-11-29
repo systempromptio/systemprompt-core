@@ -4,7 +4,10 @@
 //! motion names) is written once through `closed_set!`, which produces the
 //! struct holding one value per key, the key enum, and lookup and mapping
 //! between them. Open names (ramps, theme ids, CSS custom properties) are
-//! newtypes that refuse malformed text when they are read.
+//! newtypes that refuse malformed text when they are read. A token name keys
+//! the open maps (extras, gradients, named shadows, extra scale steps,
+//! durations); it may start with a digit so steps such as `05` or `2xs`
+//! keep the site's own spelling.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -187,9 +190,6 @@ macro_rules! pattern_name {
 
 pattern_name!(ThemeId, "theme id", "^[a-z][a-z0-9-]*$", is_slug);
 pattern_name!(RampName, "ramp name", "^[a-z][a-z0-9-]*$", is_slug);
-// A token name keys the open maps (extras, gradients, named shadows, extra
-// scale steps, durations); it may start with a digit so scale steps such as
-// `05` or `2xs` keep the site's own spelling.
 pattern_name!(TokenName, "token name", "^[a-z0-9][a-z0-9-]*$", is_token);
 pattern_name!(IsoDate, "date", "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", is_date);
 pattern_name!(

@@ -77,21 +77,27 @@ pub struct Waived {
 }
 
 /// What fails validation.
+///
+/// A shortfall with no waiver; a stale waiver, whose
+/// pair now passes; a broken waiver, whose pair measures below its floor; a
+/// waiver naming a pair the table does not have; and a repeated waiver.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Violation {
-    /// A pair below its threshold with no waiver.
     Shortfall(Shortfall),
-    /// A waiver whose pair now passes.
-    StaleWaiver { waiver: Waiver, ratio: f64 },
-    /// A waiver whose pair measures below the waiver's floor.
+    StaleWaiver {
+        waiver: Waiver,
+        ratio: f64,
+    },
     BrokenWaiver {
         waiver: Waiver,
         shortfall: Shortfall,
     },
-    /// A waiver naming a foreground and background no pair in the table has.
-    UnknownWaiver { waiver: Waiver },
-    /// A second waiver for a pair already waived.
-    DuplicateWaiver { waiver: Waiver },
+    UnknownWaiver {
+        waiver: Waiver,
+    },
+    DuplicateWaiver {
+        waiver: Waiver,
+    },
 }
 
 impl fmt::Display for Violation {

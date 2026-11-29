@@ -37,13 +37,13 @@ pub struct LoopDecl {
     pub period: f64,
 }
 
-/// The named springs and loops, and the web's plain timing names.
+/// The named springs and loops, and the web's plain timing names: durations
+/// in milliseconds, easings, and transitions built from the two.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MotionDecl {
     pub springs: SpringSet<SpringDecl>,
     pub loops: LoopSet<LoopDecl>,
-    /// Plain durations in milliseconds.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub durations: BTreeMap<TokenName, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

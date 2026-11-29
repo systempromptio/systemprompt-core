@@ -14,7 +14,8 @@ use crate::decl_scale::{
 use crate::names::{RampName, TokenName};
 use crate::roles::Role;
 
-/// What a `--sp-*` custom property stands for.
+/// What a `--sp-*` custom property stands for. `spring` is a spring's settle
+/// duration and `spring_easing` its `linear()` easing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum CssTarget {
@@ -30,9 +31,7 @@ pub enum CssTarget {
     Corners(TokenName),
     Shadow(ElevationLevel),
     NamedShadow(TokenName),
-    /// A spring's settle duration, `120ms`.
     Spring(SpringName),
-    /// A spring's `linear()` easing.
     SpringEasing(SpringName),
     Loop(LoopName),
     Duration(TokenName),
@@ -72,14 +71,12 @@ pub enum PaintName {
     Extra { extra: TokenName },
 }
 
-/// How channels are written.
+/// How channels are written: `rgb` as `r, g, b` bytes, `hsl` as
+/// `h, s%, l%`, `hue` as the HSL hue in degrees.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelForm {
-    /// `r, g, b` as bytes.
     Rgb,
-    /// `h, s%, l%`.
     Hsl,
-    /// The HSL hue in degrees.
     Hue,
 }

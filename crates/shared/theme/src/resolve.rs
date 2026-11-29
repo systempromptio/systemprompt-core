@@ -56,13 +56,13 @@ pub struct ResolvedGradient {
     pub stops: Vec<(ResolvedColor, Option<f64>)>,
 }
 
-/// Type with every size at the value a toolkit uses.
+/// Type with every size at the value a toolkit uses: `sizes` in px, fluid
+/// sizes at their upper bound; `declared` keeps the sizes as written, for
+/// CSS `clamp()`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedType {
     pub families: FontFamilies<Vec<String>>,
-    /// Each size in px: the fixed value or the fluid upper bound.
     pub sizes: TypeScale<f64>,
-    /// The sizes as declared, for CSS `clamp()`.
     pub declared: TypeScale<FontSize>,
     pub weights: WeightScale<u16>,
     pub leading: LeadingScale<f64>,
@@ -71,6 +71,9 @@ pub struct ResolvedType {
 }
 
 /// A theme with every reference followed and every colour in sRGB.
+///
+/// `elevation` is the light scheme's, and the one a toolkit without schemes
+/// reads; `elevation_dark` is the dark scheme's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedTheme {
     pub id: ThemeId,
@@ -88,8 +91,6 @@ pub struct ResolvedTheme {
     pub radius: RadiusScale<Corners>,
     pub radius_extra: BTreeMap<TokenName, Corners>,
     pub corners: BTreeMap<TokenName, Corners>,
-    /// The light scheme's elevation, and the one a toolkit without schemes
-    /// reads.
     pub elevation: ElevationScale<Vec<ResolvedShadow>>,
     pub elevation_dark: ElevationScale<Vec<ResolvedShadow>>,
     pub motion: MotionDecl,

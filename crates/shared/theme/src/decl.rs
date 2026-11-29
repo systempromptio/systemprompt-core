@@ -37,6 +37,11 @@ use crate::waiver::Waiver;
 pub const THEME_SCHEMA_VERSION: u32 = 1;
 
 /// One brand's theme: ramps, two schemes of roles, and every non-colour token.
+///
+/// Lengths are px. `elevation_dark`, when absent, is `elevation`. `shadows`
+/// are named stacks whose layer colours resolve in each scheme; `space_extra`
+/// and `radius_extra` are steps beyond the fixed scales, and `corners` the
+/// corner sets beside the radius scale, such as the brand's notched card.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ThemeDecl {
@@ -52,23 +57,18 @@ pub struct ThemeDecl {
     pub space: SpaceScale<f64>,
     pub radius: RadiusScale<Corners>,
     pub elevation: ElevationScale<Vec<Shadow>>,
-    /// The dark scheme's elevation; absent, dark uses `elevation`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elevation_dark: Option<ElevationScale<Vec<Shadow>>>,
     #[serde(default, skip_serializing_if = "PerScheme::is_empty")]
     pub extras: PerScheme<BTreeMap<TokenName, ColorValue>>,
     #[serde(default, skip_serializing_if = "PerScheme::is_empty")]
     pub gradients: PerScheme<BTreeMap<TokenName, Gradient>>,
-    /// Named shadow stacks; layer colours resolve in each scheme.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub shadows: BTreeMap<TokenName, Vec<ShadowLayer>>,
-    /// Space steps beyond the fixed scale, in px.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub space_extra: BTreeMap<TokenName, f64>,
-    /// Radius steps beyond the fixed scale.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub radius_extra: BTreeMap<TokenName, Corners>,
-    /// Corner sets beside the radius scale, such as the brand's notched card.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub corners: BTreeMap<TokenName, Corners>,
     pub motion: MotionDecl,
@@ -149,7 +149,6 @@ pub enum ColorValue {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ColorKeyword {
-    /// No colour: as a mix operand it lends no hue and scales the alpha.
     Transparent,
 }
 

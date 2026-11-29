@@ -19,14 +19,13 @@ use crate::error::SchemeName;
 use crate::names::IsoDate;
 use crate::roles::Role;
 
-/// One accepted contrast shortfall.
+/// One accepted contrast shortfall; `floor` is the lowest ratio it accepts.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Waiver {
     pub scheme: SchemeName,
     pub fg: Role,
     pub bg: Role,
-    /// The lowest ratio the waiver accepts.
     pub floor: f64,
     pub reason: String,
     pub date: IsoDate,

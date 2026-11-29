@@ -19,7 +19,6 @@ const ROOT_PX: f64 = 16.0;
 #[must_use]
 pub(crate) fn num(value: f64) -> String {
     let rounded = (value * 10_000.0).round() / 10_000.0;
-    // Adding zero turns a negative zero into zero.
     format!("{}", rounded + 0.0)
 }
 

@@ -24,7 +24,6 @@ use crate::roles::{Role, Scheme};
 pub(crate) struct Paint {
     oklch: Oklch,
     alpha: f64,
-    /// The `transparent` keyword, which lends no hue to a mix.
     clear: bool,
 }
 
@@ -103,7 +102,6 @@ pub(crate) fn ramp_step(
     )
 }
 
-/// The colour expressions of one scheme, evaluated once each.
 pub(crate) struct Painter<'a> {
     scheme: SchemeName,
     roles: &'a Scheme<ColorValue>,
@@ -249,7 +247,6 @@ fn with_alpha(at: &Origin, target: Paint, value: Option<f64>) -> Result<Paint, R
     })
 }
 
-/// Resolves every role of one scheme.
 pub(crate) fn resolve_roles(
     painter: &mut Painter<'_>,
 ) -> Result<Scheme<ResolvedColor>, ResolveError> {

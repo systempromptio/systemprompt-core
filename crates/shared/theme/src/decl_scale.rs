@@ -30,7 +30,8 @@ closed_set!(LeadingScale, LeadingStep {
     tight => Tight, snug => Snug, normal => Normal, relaxed => Relaxed,
 });
 
-/// Font stacks, sizes in px, weights, line heights and letter spacing.
+/// Font stacks, sizes in px, weights, line heights, the sizes the web names
+/// beyond the fixed scale, and letter spacing in em.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TypeDecl {
@@ -38,15 +39,14 @@ pub struct TypeDecl {
     pub sizes: TypeScale<FontSize>,
     pub weights: WeightScale<u16>,
     pub leading: LeadingScale<f64>,
-    /// Sizes the web names beyond the fixed scale.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extra_sizes: BTreeMap<TokenName, FontSize>,
-    /// Letter spacing in em.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tracking: BTreeMap<TokenName, f64>,
 }
 
-/// A font size: fixed px, or fluid between two px bounds.
+/// A font size: fixed px, or fluid between two px bounds. A toolkit uses
+/// `max()`: the fixed value or the fluid upper bound.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum FontSize {
@@ -55,7 +55,6 @@ pub enum FontSize {
 }
 
 impl FontSize {
-    /// The size a toolkit uses: the fixed value or the fluid upper bound.
     #[must_use]
     pub fn max(&self) -> f64 {
         match self {
