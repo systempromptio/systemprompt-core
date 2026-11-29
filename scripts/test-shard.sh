@@ -172,6 +172,14 @@ case "$group" in
     ;;
 esac
 
+# The confined and golden sandboxed tests skip where the machine has no
+# sandbox backend. On Linux the backend is expected (CI lifts the AppArmor
+# user-namespace restriction before the shards run), so a missing backend
+# fails those tests instead of letting them pass without running.
+if [ "$(uname -s)" = "Linux" ] && [ -z "${SYSTEMPROMPT_SANDBOX_REQUIRED:-}" ]; then
+  export SYSTEMPROMPT_SANDBOX_REQUIRED=1
+fi
+
 # Scale to the host but keep the old ceiling: each test opens its own pool of up
 # to 8 connections (crates/tests/common/fixtures/src/db.rs) against a server
 # whose max_connections is 100, so parallelism above 8 exhausts the budget.
