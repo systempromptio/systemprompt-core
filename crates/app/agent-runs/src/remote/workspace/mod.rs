@@ -25,7 +25,10 @@
 //! work tree: no configuration, hook, attribute driver or file monitor the
 //! role could have written into the workspace's own `.git` is read, and the
 //! patch is created anew, never through a link, and is left only when it is
-//! at most `MAX_PATCH_BYTES`. The data root is removed.
+//! at most `MAX_PATCH_BYTES`. The data root is removed once the role's
+//! credentials are revoked; when they are not, it is kept so the start-up
+//! sweep finds the session and revokes them, beside an `ended` marker when
+//! the session's outcome was already recorded, which the sweep keeps.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -38,7 +41,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
 use super::config::CheckoutLimits;
-use super::error::RemoteStartError;
+use super::error::{RemoteStartError, RoleNotRevoked};
 
 mod checkout;
 mod vet;
@@ -52,6 +55,7 @@ const DATA_DIR: &str = "data";
 const BASE_DIR: &str = "base";
 const PATCH_FILE: &str = "changes.patch";
 const OWNER_LOCK: &str = "owner.lock";
+const ENDED_MARKER: &str = "ended";
 pub(super) const GIT_DIR: &str = ".git";
 const GIT: &str = "git";
 const HTTPS: &str = "https";
@@ -103,6 +107,11 @@ impl SessionDirs {
     #[must_use]
     pub fn owner_lock(&self) -> PathBuf {
         self.root.join(OWNER_LOCK)
+    }
+
+    #[must_use]
+    pub fn ended_marker(&self) -> PathBuf {
+        self.root.join(ENDED_MARKER)
     }
 }
 
@@ -162,7 +171,7 @@ pub(crate) async fn provision(
     Ok(())
 }
 
-pub(crate) async fn leave_changes(dirs: &SessionDirs, source: &WorkspaceSource) {
+pub(crate) async fn leave_changes(dirs: &SessionDirs, source: &WorkspaceSource, revoked: bool) {
     if let WorkspaceSource::RepositoryCheckout(_) = source {
         match write_patch(dirs).await {
             Ok(bytes) => {
@@ -173,8 +182,28 @@ pub(crate) async fn leave_changes(dirs: &SessionDirs, source: &WorkspaceSource) 
             },
         }
     }
+    if !revoked {
+        return;
+    }
     if let Err(error) = tokio::fs::remove_dir_all(&dirs.data).await {
         tracing::warn!(root = %dirs.root.display(), %error, "remote role data root not removed");
+    }
+}
+
+pub(crate) async fn retain_for_sweep(
+    dirs: &SessionDirs,
+    revoked: Result<(), RoleNotRevoked>,
+    recorded: bool,
+) {
+    let Err(error) = revoked else {
+        return;
+    };
+    tracing::warn!(root = %dirs.root.display(), %error, "remote role credentials not revoked; the data root is kept for the start-up sweep");
+    if !recorded {
+        return;
+    }
+    if let Err(error) = tokio::fs::write(dirs.ended_marker(), b"").await {
+        tracing::warn!(root = %dirs.root.display(), %error, "the recorded end of a remote session was not marked");
     }
 }
 

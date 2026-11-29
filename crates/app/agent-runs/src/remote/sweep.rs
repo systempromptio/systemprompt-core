@@ -14,7 +14,9 @@
 //! The sweep first kills and removes the session's leftover cgroup leaf
 //! (`role_cgroup_leaf`) through the caller's `leftover`, then revokes every
 //! key issued for that session's purpose (and ends the gateway session bound
-//! to it), records the session `Failed`, and removes the data root. The
+//! to it), records the session `Failed` unless the pump already recorded how
+//! it ended (the `ended` marker beside a data root kept because the pump's own
+//! revocation failed), and removes the data root. The
 //! sessions root is the node's own, so the sweep never touches a session
 //! another node is running.
 //!
@@ -91,14 +93,20 @@ where
                 continue;
             },
         }
-        if let Err(error) = sessions
-            .update_state(context_id, SessionState::Failed)
-            .await
+        let ended = tokio::fs::try_exists(dirs.ended_marker()).await?;
+        if !ended
+            && let Err(error) = sessions
+                .update_state(context_id, SessionState::Failed)
+                .await
         {
             tracing::warn!(%context_id, %error, "an abandoned remote session was not marked failed");
         }
         if let Err(error) = tokio::fs::remove_dir_all(&dirs.data).await {
             tracing::warn!(%context_id, %error, "an abandoned remote role's data root was not removed");
+            continue;
+        }
+        if ended && let Err(error) = tokio::fs::remove_file(dirs.ended_marker()).await {
+            tracing::debug!(%context_id, %error, "a swept session's end marker was not removed");
         }
     }
     Ok(found.len())

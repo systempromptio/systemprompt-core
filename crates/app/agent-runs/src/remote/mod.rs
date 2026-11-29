@@ -46,7 +46,7 @@ mod workspace;
 
 pub use availability::mode_report;
 pub use config::{CheckoutLimits, RemoteRuntimeConfig, RoleLimits};
-pub use error::{RemoteRunError, RemoteStartError};
+pub use error::{RemoteRunError, RemoteStartError, RoleNotRevoked};
 pub use handler::{RemoteRunHandler, RemoteRunParts};
 pub use launcher::{DynRoleLauncher, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};
 pub use owner::{SessionLiveness, SessionOwner};

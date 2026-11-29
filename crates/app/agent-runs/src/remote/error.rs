@@ -1,5 +1,6 @@
 //! [`RemoteStartError`] and [`RemoteRunError`]: why a `Remote` session did not
-//! start, and why its pump stopped early.
+//! start, and why its pump stopped early; [`RoleNotRevoked`]: a finished
+//! role whose credentials are still live.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -62,6 +63,12 @@ pub enum RemoteStartError {
     #[error("session record: {0}")]
     Sessions(#[from] SessionsError),
 }
+
+/// A finished role whose credentials were not revoked: the pump keeps its
+/// data root, so the start-up sweep revokes them.
+#[derive(Debug, Error)]
+#[error("the remote role's credentials were not revoked")]
+pub struct RoleNotRevoked(#[source] pub BoxedSource);
 
 /// Why a running session's pump stopped before the role said how it ended.
 #[derive(Debug, Error)]

@@ -22,7 +22,7 @@ use systemprompt_models::sessions::{ModeAvailability, RemoteIsolation};
 use tokio::io::{AsyncBufRead, AsyncWrite};
 
 use super::config::RoleLimits;
-use super::error::RemoteStartError;
+use super::error::{RemoteStartError, RoleNotRevoked};
 
 /// One role to start: whose session it is, what it is asked, and the
 /// session's own directories and bounds.
@@ -41,12 +41,12 @@ pub struct RoleLaunch<'a> {
 }
 
 /// What finishes a started role: waits for or stops its process and
-/// releases what was issued to it.
+/// releases what was issued to it, saying when that release failed.
 ///
 /// Held as `Box<dyn RoleGuard>`, so it uses `#[async_trait]`.
 #[async_trait]
 pub trait RoleGuard: Send {
-    async fn finish(self: Box<Self>);
+    async fn finish(self: Box<Self>) -> Result<(), RoleNotRevoked>;
 }
 
 /// A started role's streams and its guard.

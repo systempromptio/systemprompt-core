@@ -15,7 +15,8 @@
 //! approval store records comes back as `Decided` and is answered to the
 //! role's engine. Steering
 //! and cancel pass straight through. The role's `finished` line, the end of
-//! its output, the wall clock and shutdown each end the pump.
+//! its output, the wall clock and shutdown each end the pump; a role whose
+//! credentials were not revoked keeps its data root for the start-up sweep.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -40,7 +41,7 @@ use super::error::RemoteRunError;
 use super::launcher::{RoleGuard, RoleProcess};
 use super::owner::SessionOwner;
 use super::runtime::RemoteSessions;
-use super::workspace::{SessionDirs, leave_changes};
+use super::workspace::{SessionDirs, leave_changes, retain_for_sweep};
 use crate::approvals::ApprovalService;
 use crate::sessions::{SessionService, instance_only};
 use systemprompt_models::sessions::{ApprovalDecision, WorkspaceSource};
@@ -134,16 +135,17 @@ impl Pump {
     async fn finish(self, outcome: RemoteRoleOutcome, streams: Streams, guard: Box<dyn RoleGuard>) {
         self.running.unregister(&self.context_id);
         drop(streams);
-        guard.finish().await;
-        leave_changes(&self.dirs, &self.workspace).await;
-        drop(self.held);
-        if let Err(error) = self
+        let revoked = guard.finish().await;
+        leave_changes(&self.dirs, &self.workspace, revoked.is_ok()).await;
+        let recorded = self
             .sessions
             .update_state(&self.context_id, state_of(outcome))
-            .await
-        {
+            .await;
+        if let Err(error) = &recorded {
             tracing::warn!(context_id = %self.context_id, %error, "remote session end not recorded");
         }
+        retain_for_sweep(&self.dirs, revoked, recorded.is_ok()).await;
+        drop(self.held);
         tracing::info!(context_id = %self.context_id, ?outcome, "remote session ended");
         drop(self.slot);
     }
