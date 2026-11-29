@@ -14,7 +14,10 @@ golden/scenarios/<id>/          (core's test workspace)
   expected/
     trace.json       the normalised trace (section 3)
     workspace/       the fixture project as it must be afterwards
+    screen.expect.json  optional, from front-end F2: a tree assertion on the screen the scenario ends on
 ```
+
+`screen.expect.json` uses the headless assertion words (role, label, focus, state; [`../../frontend/testing/02-headless.md`](../../frontend/testing/02-headless.md) section 3). When present, the scenario is also run through `hosts/desktop` headlessly and the final screen's tree is checked; the trace remains the scenario's proof.
 
 ## 2. The first set
 

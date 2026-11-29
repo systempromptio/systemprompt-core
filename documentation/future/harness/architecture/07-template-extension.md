@@ -4,6 +4,8 @@ Decision D7: standard views live in the template, forked, MIT, with the same arc
 
 ## 1. Layout
 
+Amended 2026-11-29: the window and views move to `extensions/ui`, a workspace of its own on Rune, and `extensions/harness/{views,shell,shared,theme}` is deleted in front-end F3-Z. Layout and dependency shape: [`../../frontend/architecture/02-rune-integration.md`](../../frontend/architecture/02-rune-integration.md) section 1 (`ui-theme` -> `ui-components` -> `ui-views` -> hosts). The layout below is the one in force until then.
+
 ```
 extensions/
   web/      shared, admin, content, site, jobs        existing
@@ -70,4 +72,6 @@ The template is MIT. `extensions/harness/*` is MIT. It links core's BUSL-1.1 cra
 
 ## 7. Toolkit
 
-`gpui-kit` is pinned at `=0.9.1`. Five unmaintained-crate advisories arrive only through it; they are recorded in the template's `deny.toml` with reasons, not core's. Type-erased contributed views and Linux (Wayland and X11) support are **unverified** for this pin. S5 prototypes one contributed view. Linux desktop is a requirement: if the pin does not support it, S7 raises or patches the pin and re-checks every view.
+Amended 2026-11-29: `gpui-kit` is replaced by Rune, pinned to one commit in `extensions/ui` (front-end F-D1); the advisories below leave with it in F3-Z. The text below records the state before.
+
+`gpui-kit` is pinned at `=0.9.1`. Unmaintained-crate advisories arrive only through it (nine in `deny.toml` on 2026-11-29); they are recorded in the template's `deny.toml` with reasons, not core's. Type-erased contributed views and Linux (Wayland and X11) support are **unverified** for this pin. S5 prototypes one contributed view. Linux desktop is a requirement: if the pin does not support it, S7 raises or patches the pin and re-checks every view.

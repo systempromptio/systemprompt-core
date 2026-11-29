@@ -50,9 +50,9 @@ The costly checks are few and late. A lane never waits on a build of the whole w
 
 | Level | When | Who | What | Cost |
 |---|---|---|---|---|
-| **L0 Lane self-check** | Before hand-off | Lane | `cargo check -p <own crate>` for crates it edited, on its own target directory. Nothing else. A lane that only moves files, or only writes data, scripts or documents, runs nothing | Seconds to a few minutes |
-| **L1 Wave gate** | Once, after every lane of the wave is merged | Integrator | Offline `cargo check --workspace --keep-going` of the affected workspace; the source gates; formatting check; the cheap repository gates. No tests, no lints with all targets, no documentation build | Minutes |
-| **L2 Stage gate** | Once, when the last wave of a stage has passed L1 | Integrator, on hosted runners; then the evidence run | Lints on all targets; the full test workspace; documentation build; supply-chain checks; the three-system build, test and package jobs; the deterministic suites of `../testing/`. Then, on a real Windows machine and a real macOS machine, the evidence command, run by an agent session attached to them | Tens of minutes of runner time; one evidence run per machine |
+| **L0 Lane self-check** | Before hand-off | Lane | `cargo check -p <own crate>` for crates it edited, on its own target directory. Nothing else. A lane that only moves files, or only writes data, scripts or documents, runs nothing. From front-end F2 (added 2026-11-29): a headless render of the lane's own crate's states or gallery stories (`just ui-snap`, `just ui-snap-state`, `../../frontend/testing/02-headless.md`) | Seconds to a few minutes |
+| **L1 Wave gate** | Once, after every lane of the wave is merged | Integrator | Offline `cargo check --workspace --keep-going` of the affected workspace; the source gates; formatting check; the cheap repository gates; from front-end F2, the headless tour over the states the wave changed. No tests, no lints with all targets, no documentation build | Minutes |
+| **L2 Stage gate** | Once, when the last wave of a stage has passed L1 | Integrator, on hosted runners; then the evidence run | Lints on all targets; the full test workspace; documentation build; supply-chain checks; the three-system build, test and package jobs; the deterministic suites of `../testing/`; from front-end F2, the headless tour over the full matrix. Then, on a real Windows machine and a real macOS machine, the evidence command, run by an agent session attached to them | Tens of minutes of runner time; one evidence run per machine |
 
 Rules:
 

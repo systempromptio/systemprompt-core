@@ -38,6 +38,7 @@ The apps are written twice, so they can diverge. Two guards:
 
 - A shared list of screens and states in the extension, checked against each app's navigation table.
 - The screenshot tour (`../testing/03-evidence.md`) captures the same states on both, side by side.
+- Amended 2026-11-29: on Android, from front-end F5, screens are the shared Rune views, rendered headlessly at compact size with tree assertions on every push ([`../../frontend/testing/02-headless.md`](../../frontend/testing/02-headless.md)); parity of structure with the desktop is then asserted, not compared by eye.
 
 ## 5. Security review
 
@@ -45,4 +46,4 @@ Independent, read-only review of: token registration; the approval step; the ass
 
 ## 6. Validation levels
 
-As in the harness operating model. A lane checks only what it edited. A wave gate is one offline check per repository. Builds for phone targets, both apps, their tests and the scenario suites run once per stage on hosted runners; the evidence run follows on a real machine.
+As in the harness operating model. A lane checks only what it edited. A wave gate is one offline check per repository. Builds for phone targets, both apps, their tests and the scenario suites run once per stage on hosted runners; the evidence run follows on a real machine. From front-end F5 a lane may render its own Android screen states headlessly at L0; L1 renders the changed states, L2 the full matrix.

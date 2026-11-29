@@ -17,6 +17,8 @@ No job and no machine in this process holds a model-provider credential.
 
 The packaged application is launched, pointed at the scripted instance, moved through a fixed list of states, and captured in each.
 
+Amended 2026-11-29. From front-end F2 every state on the list is first rendered headlessly on every push: no window, no real machine, a PNG and an element tree per scheme, brand and size class, with tree assertions ([`../../frontend/testing/02-headless.md`](../../frontend/testing/02-headless.md)). The tour on a real machine then proves only what headless cannot: the packaged build installs and starts, the real window, its chrome, tray and menu bar render, and a person looks. From front-end F3 the 30 manual rows are reached headlessly by `--script`; a row stays manual only when it needs a pointer or a menu held by a person, a real input method or a screen reader.
+
 ### 2.1 Method
 
 1. Install the packaged build silently (Windows) or copy the application bundle (macOS).
@@ -69,7 +71,7 @@ Later stages extend the list: contributed views and themes (S5); the hosts, mark
 
 ### 2.3 What the screenshots are for
 
-They are evidence that a state renders on a real system, and material for a person to review. They are **not** compared pixel by pixel: font rendering and window chrome differ between machines. Two automatic checks are made on every capture: it is not blank, and its dimensions match the window. Everything else is a human look, recorded as an exit criterion of the stage.
+They are evidence that a state renders on a real system, and material for a person to review. From front-end F2, that a state renders, with the right roles, labels and focus order, is proven by the headless tour; the real-system capture is kept for the window as a whole and for a person's look. They are **not** compared pixel by pixel: font rendering and window chrome differ between machines. Two automatic checks are made on every capture: it is not blank, and its dimensions match the window. Everything else is a human look, recorded as an exit criterion of the stage.
 
 ## 3. The evidence command and folder
 
@@ -77,7 +79,7 @@ One command, run on the machine it is started on:
 
 1. Build the release binary and package it, against core `future`.
 2. Run the engine, device and shell suites, the migrated tests and the golden scenarios.
-3. Run the screenshot tour.
+3. Run the screenshot tour: from front-end F2, the headless tour over the full matrix, then the packaged build's real-window capture of a short list (sign-in gate, a session, settings, the tray or menu bar) on this system.
 4. Write the folder and print its index.
 
 The folder is untracked and stays on the machine.
@@ -111,7 +113,7 @@ The numbers are illustrations of the format, not results.
 
 - **At stage closure, once per stage**, not per push and not per wave.
 - **An agent session attached to the two machines** runs the command on each, reads the index, looks at every screenshot, and reports: the index tables, the screenshots, anything that looks wrong.
-- **A person looks at the screenshots** the agent returns. That look is an exit criterion.
+- **A person looks at the screenshots** the agent returns. That look is an exit criterion. From front-end F2 it covers visual quality and motion feel; whether a state renders is no longer the person's to check.
 - Both machines must be online and linked when a stage closes. If one is not, the stage stays open.
 - The agent does not release, sign, deploy or change either machine beyond installing and removing the build under test in a user account.
 
@@ -121,4 +123,4 @@ The commit that closes a stage updates the status table in `../README.md` and st
 
 ## 6. The manual walk
 
-Some things neither a runner nor a scripted tour shows: an elevation prompt, a keyring that survives a reboot, a non-UTF-8 console code page on a real user's shell, a second monitor at another scale factor, an administrator-pinned key. They are a written checklist walked by a person on real machines before any build reaches users outside the maintainers (`../architecture/08-platforms-and-packaging.md` section 6). Its result is recorded in the closing commit of the stage that required it.
+Some things neither a runner nor a scripted tour shows: an elevation prompt, a keyring that survives a reboot, a non-UTF-8 console code page on a real user's shell, a second monitor at another scale factor, an administrator-pinned key. They are a written checklist walked by a person on real machines (from 2026-11-29 it also holds screen-reader passes and input methods per operating system, which no headless run proves) before any build reaches users outside the maintainers (`../architecture/08-platforms-and-packaging.md` section 6). Its result is recorded in the closing commit of the stage that required it.

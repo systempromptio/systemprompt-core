@@ -46,11 +46,13 @@ Simulators and emulators can be driven and captured directly, so the tour needs 
 | 22 | Dictation in progress | Light |
 | 23 | Schedules | Light |
 
+Amended 2026-11-29: from front-end F5 the Android states are rendered headlessly on every push ([`../../frontend/testing/02-headless.md`](../../frontend/testing/02-headless.md)); the evidence run's Android tour drops to the states that need the real device: install, the system sign-in sheet, a real notification, the camera. iOS keeps the list until front-end F7.
+
 Captures are checked automatically only for being non-blank and the expected size. They are evidence for a person, laid out side by side by platform, not a pixel gate.
 
 ## 3. The evidence command and folder
 
-One command on the Mac: build; run the scenario suite; run both UI test suites; run both tours; write the folder; print its index.
+One command on the Mac: build; run the scenario suite; run both UI test suites; run both tours; write the folder; print its index. From front-end F5 the Android UI suite is the headless suite plus the emulator smoke run.
 
 ```
 evidence/mobile/
@@ -82,6 +84,7 @@ On one real iPhone and one real Android phone, before anyone outside the maintai
 - Airplane mode during a decision; reconnect; the recorded outcome is shown.
 - Sign out; confirm the device's token is gone from the instance.
 - On a managed phone, if one is available: the instance is pre-set and locked.
+- From front-end F5: TalkBack reads each screen; the keyboard and an input method work in the composer.
 
 Its result is recorded in the commit that closes M5.
 

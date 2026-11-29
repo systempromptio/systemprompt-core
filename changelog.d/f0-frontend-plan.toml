@@ -1,0 +1,4 @@
+[root]
+section = "Added"
+area = "Documentation"
+text = "`documentation/future/frontend/` specifies one OKLCH theme source per brand, generated web CSS tokens, and screens on a pinned Rune toolkit proven by headless renders; the harness and mobile plans point at it where it amends them."
