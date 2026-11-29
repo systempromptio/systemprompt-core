@@ -6,7 +6,8 @@
 
 | Claim | Shown by |
 |---|---|
-| The harness builds, installs and starts on Windows and macOS | The three-system workflows; the screenshot tour run on real machines (`05-evidence.md`) |
+| The harness builds, installs and starts on Windows and macOS | The three-system workflows; the evidence run on real machines (`05-evidence.md`) |
+| Every screen state renders, with the right roles, labels and focus order | The headless tour, from front-end F2 (${hl}); on every push, no window and no real machine |
 | Its engine does the right thing for a given model output | Golden scenarios (`03-golden-scenarios.md`) |
 | It is at least as capable as the reference agent where they overlap | The parity ledger (`03-golden-scenarios.md` section 6) and the migrated test catalogue (`04-test-migration.md`) |
 | Every model call and tool call is governed | Scenarios whose expected trace includes the signing headers, the verdict call and the telemetry events, asserted from the scripted instance's request log |
@@ -27,8 +28,9 @@ Nothing of it is linked, vendored or copied into the harness. Names of other pro
 | Scripted-instance tests | Sign-in, key trust, sync, acceptance, heartbeat, telemetry against a mock instance; seeded by the eight behaviours of the harness's live test package (lift manifest delta section 7) | About 40 planned | L2 |
 | Golden scenarios | A whole session: prompt in, scripted turns, tools run, end state | 24 in the first set | L2, Windows and macOS |
 | Parity comparison | The same scenarios through the reference agent; differences classified | Same 24 | L2, one system is enough |
-| Screenshot tour | The packaged app in each state on a list | About 20 states | Stage closure, by an agent on real Windows and macOS machines |
-| Manual walk | What no runner can show: elevation prompts, real keyrings across restarts, real displays | A written list | Before a fleet handover |
+| Headless tour (from front-end F2) | Each state rendered without a window to a PNG and an element tree, per scheme, brand and size class; tree assertions | Every row of `states.txt`, including the 30 that are manual today, once each is reachable by script | L1 for changed states, L2 for the matrix; a lane may render its own states at L0 |
+| Screenshot tour | The packaged app in each state on a list, on a real system | About 20 states; amended 2026-11-29 to what headless cannot show: the real window, chrome, tray and menu bar, a packaged build, and a person's look | Stage closure, by an agent on real Windows and macOS machines |
+| Manual walk | What no runner can show: elevation prompts, real keyrings across restarts, real displays, screen readers, input methods, motion feel | A written list | Before a fleet handover |
 
 Engine and device suites live in core's test workspace; shell suites and the tour live in the template. All reach production crates only through their public interface. No test-only feature, module or environment switch exists in a production crate.
 
@@ -59,6 +61,6 @@ What this does **not** test is prompt quality: whether a real model, given the h
 |---|---|
 | S1 | Unit and crate tests on three systems |
 | S2 | All of the above, golden scenarios, parity ledger classified, migrated tests, screenshot tour |
-| S5 to S9 | Everything S2 established, unchanged, plus what the stage adds |
+| S5 to S9 | Everything S2 established, unchanged, plus what the stage adds. From front-end F2, the headless tour joins every stage gate |
 
 A stage that needs to change an existing scenario's expected trace says so in its stage file and has the change reviewed. Expected traces are not regenerated in bulk.

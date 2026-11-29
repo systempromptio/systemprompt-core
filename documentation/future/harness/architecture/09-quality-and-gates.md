@@ -114,4 +114,4 @@ In the `future` build report, per named composition: crate closure, binary size,
 
 ## 7. What local work runs
 
-Unchanged from core: check what you touched (`cargo clippy -p <crate> --all-targets --keep-going` and the crate's tests); the push run is the proof. Lanes run no tests, clippy or builds; the orchestrator validates once per round. Never the full shard set locally.
+Unchanged from core: check what you touched (`cargo clippy -p <crate> --all-targets --keep-going` and the crate's tests); the push run is the proof. Lanes run no tests, clippy or builds; the orchestrator validates once per round. Never the full shard set locally. From front-end F2 one addition: a lane may render its own crate's states headlessly (`just ui-snap`, `just ui-snap-state`; seconds, its own target directory), and reads the tree JSON and PNG to iterate ([`../../frontend/testing/02-headless.md`](../../frontend/testing/02-headless.md) section 5).

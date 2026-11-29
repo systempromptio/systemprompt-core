@@ -56,14 +56,16 @@ Each scenario belongs to a feature slice and runs only in compositions that incl
 
 One keeper suite per feature on each platform; a new regression is a new case in that suite.
 
+Amended 2026-11-29. On Android, front-end F5 turns the 53 tests the app has today (29 instrumented, 24 JVM unit) into headless Rust tests over the shared `ui-views` screens at compact size, driven by `--script` against the scripted instance, with tree assertions in place of waits on accessibility identifiers. One emulator smoke run remains per stage gate. A scenario with a screen may end with a tree assertion on it, as on the desktop. iOS keeps the table above until front-end F7.
+
 The launch-argument sign-in exists in debug builds only and is compiled out of release builds by the platform's own build configuration. It is listed in the security review.
 
 ## 4. Parity
 
 - A scenario with a screen must pass on both platforms. One platform failing is a defect, not a difference.
 - The shared list of screens and states is checked against each app's navigation table at the M3 gate.
-- The tour captures the same states on both for a person to compare.
+- The tour captures the same states on both for a person to compare. From front-end F5 the Android states are headless renders of the same view functions as the desktop's, so parity of structure is asserted on the tree; a person compares looks.
 
 ## 5. What automated tests do not cover
 
-Real push delivery; real speech recognition and the real camera (UI tests inject recognised text and a fixture image); biometrics; keystores across a reboot; the system sign-in sheet's real behaviour; installation from the instance and from the beta channel; device-management configuration on a managed phone. These are the manual walk (`03-evidence.md` section 4).
+Real push delivery; real speech recognition and the real camera (UI tests inject recognised text and a fixture image); biometrics; keystores across a reboot; the system sign-in sheet's real behaviour; installation from the instance and from the beta channel; device-management configuration on a managed phone. Also not covered by headless renders: TalkBack and VoiceOver, input methods and the keyboard, and the system integration the thin host owns. These are the manual walk (`03-evidence.md` section 4).
