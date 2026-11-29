@@ -16,6 +16,7 @@ systemprompt-manifest              kernel
 systemprompt-client                kernel
 systemprompt-extension             kernel
 systemprompt-template-provider     kernel
+systemprompt-theme                 kernel
 systemprompt-database              kernel
 systemprompt-logging               kernel
 systemprompt-config                kernel

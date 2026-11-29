@@ -11567,7 +11567,6 @@ dependencies = [
  "parking_lot 0.13.0",
  "rand 0.10.3",
  "reqwest",
- "schemars 1.2.3",
  "semver",
  "serde",
  "serde_json",
@@ -13725,6 +13724,25 @@ dependencies = [
  "systemprompt-traits",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "systemprompt-theme"
+version = "0.87.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "systemprompt-theme-tests"
+version = "0.0.11"
+dependencies = [
+ "serde_json",
+ "systemprompt-theme",
 ]
 
 [[package]]

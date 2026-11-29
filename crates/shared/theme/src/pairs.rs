@@ -1,71 +1,19 @@
-//! The contrast pair table checked against both schemes of a resolved theme.
+//! The contrast pair table `validate` measures.
 //!
-//! Each pair is a foreground role measured on a background role with a kind
-//! that sets its threshold: body text 4.5:1, large text 3:1, and icons,
-//! borders and the focus ring at the 3:1 non-text minimum. A translucent
-//! foreground is composited over its background; a translucent background is
-//! first composited over the scheme's `surface.app`. Role completeness and
-//! reference cycles are settled earlier, by the types and by `resolve`.
+//! Large text is headings, display type and the brand name. They are set in
+//! the primary and accent text roles, which also sit on a pressed surface (a
+//! pressed tab or row label), and in the accent fill itself on the page and
+//! panel grounds the header and the brand name sit on, which body text never
+//! uses.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::fmt;
-
-use super::color::{AA_LARGE, AA_TEXT, contrast_ratio};
-use super::error::SchemeName;
-use super::resolve::{ResolvedColor, ResolvedTheme};
-use super::roles::{
-    AccentRole, BorderRole, ControlRole, DiffRole, IconRole, Role, Scheme, SelectionRole,
-    StatusRole, SurfaceRole, SyntaxRole, TextRole, Tone,
+use crate::roles::{
+    AccentRole, BorderRole, ControlRole, DiffRole, IconRole, Role, SelectionRole, StatusRole,
+    SurfaceRole, SyntaxRole, TextRole, Tone,
 };
-
-/// What a contrast pair protects, which sets its threshold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum PairKind {
-    Text,
-    LargeText,
-    Icon,
-    Border,
-    Focus,
-}
-
-impl PairKind {
-    #[must_use]
-    pub const fn threshold(self) -> f64 {
-        match self {
-            Self::Text => AA_TEXT,
-            Self::LargeText | Self::Icon | Self::Border | Self::Focus => AA_LARGE,
-        }
-    }
-}
-
-/// One row of the contrast table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ContrastPair {
-    pub fg: Role,
-    pub bg: Role,
-    pub kind: PairKind,
-}
-
-/// A pair that falls short in one scheme.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Violation {
-    pub scheme: SchemeName,
-    pub pair: ContrastPair,
-    pub ratio: f64,
-    pub threshold: f64,
-}
-
-impl fmt::Display for Violation {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}: {} on {} is {:.2}:1, needs {} ({:?})",
-            self.scheme, self.pair.fg, self.pair.bg, self.ratio, self.threshold, self.pair.kind
-        )
-    }
-}
+use crate::validate::{ContrastPair, PairKind};
 
 const TEXT_GROUNDS: [SurfaceRole; 6] = [
     SurfaceRole::App,
@@ -98,6 +46,7 @@ pub fn contrast_pairs() -> Vec<ContrastPair> {
     frame_pairs(&mut pairs);
     control_pairs(&mut pairs);
     code_pairs(&mut pairs);
+    large_text_pairs(&mut pairs);
     pairs
 }
 
@@ -264,35 +213,21 @@ fn code_pairs(pairs: &mut Vec<ContrastPair>) {
     );
 }
 
-#[must_use]
-pub fn measure(scheme: &Scheme<ResolvedColor>, pair: ContrastPair) -> f64 {
-    let base = scheme.get(Role::Surface(SurfaceRole::App)).srgb;
-    let ground = scheme.get(pair.bg).srgb;
-    let ground = if ground.is_opaque() {
-        ground
-    } else {
-        ground.over(base)
-    };
-    contrast_ratio(scheme.get(pair.fg).srgb, ground)
-}
-
-#[must_use]
-pub fn validate(theme: &ResolvedTheme) -> Vec<Violation> {
-    let pairs = contrast_pairs();
-    [SchemeName::Light, SchemeName::Dark]
-        .into_iter()
-        .flat_map(|name| {
-            let scheme = theme.scheme(name);
-            pairs.iter().filter_map(move |pair| {
-                let ratio = measure(scheme, *pair);
-                let threshold = pair.kind.threshold();
-                (ratio < threshold).then_some(Violation {
-                    scheme: name,
-                    pair: *pair,
-                    ratio,
-                    threshold,
-                })
-            })
-        })
-        .collect()
+fn large_text_pairs(pairs: &mut Vec<ContrastPair>) {
+    for level in [TextRole::Primary, TextRole::Accent] {
+        push(
+            pairs,
+            Role::Text(level),
+            Role::Surface(SurfaceRole::Active),
+            PairKind::LargeText,
+        );
+    }
+    for ground in [SurfaceRole::App, SurfaceRole::Panel] {
+        push(
+            pairs,
+            Role::Accent(AccentRole::Base),
+            Role::Surface(ground),
+            PairKind::LargeText,
+        );
+    }
 }

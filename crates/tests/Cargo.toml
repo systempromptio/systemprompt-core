@@ -47,6 +47,7 @@ members = [
     "unit/shared/identifiers",
     "unit/shared/provider-contracts",
     "unit/shared/template-provider",
+    "unit/shared/theme",
     # Unit tests - infra layer
     "unit/infra/cloud",
     "unit/infra/config",
@@ -319,6 +320,7 @@ systemprompt-manifest = { path = "../shared/manifest" }
 systemprompt-client = { path = "../shared/client" }
 systemprompt-mobile = { path = "../app/mobile" }
 systemprompt-template-provider = { path = "../shared/template-provider", features = ["tokio"] }
+systemprompt-theme = { path = "../shared/theme" }
 systemprompt-database = { path = "../infra/database" }
 systemprompt-logging = { path = "../infra/logging" }
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "logs", "metrics"] }

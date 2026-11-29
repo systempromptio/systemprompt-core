@@ -1,4 +1,5 @@
-//! Theme data and the pure functions over it, free of any window toolkit.
+//! `systemprompt-theme`: theme data and the pure functions over it, free of
+//! any window toolkit.
 //!
 //! A brand's theme is one [`ThemeDecl`], read from JSON and authored in
 //! OKLCH. [`resolve`] follows its references and converts every colour to
@@ -6,8 +7,8 @@
 //! [`spring_css_linear`] bakes a motion spring into a CSS easing, and
 //! [`digest`] names the declaration so every generated artefact can report
 //! the same value. [`theme_schema`] is the JSON schema theme files are
-//! written against. The module needs no crate feature, so a generator can
-//! depend on this crate with default features off.
+//! written against. The crate depends on no other workspace crate and has no
+//! features, so a generator links it and nothing else.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,6 +18,7 @@ mod decl;
 mod digest;
 mod error;
 mod names;
+mod pairs;
 mod resolve;
 mod roles;
 mod spring;
@@ -34,6 +36,7 @@ pub use decl::{
 pub use digest::{canonical_json, digest, theme_schema};
 pub use error::{Field, Origin, ResolveError, SchemeName};
 pub use names::{CssVar, NameError, RampName, ThemeId};
+pub use pairs::contrast_pairs;
 pub use resolve::{ResolvedColor, ResolvedShadow, ResolvedTheme, resolve};
 pub use roles::{
     AccentRole, AccentRoles, BorderRole, BorderRoles, ControlRole, ControlRoles, DiffRole,
@@ -42,4 +45,4 @@ pub use roles::{
     SurfaceRoles, SyntaxRole, SyntaxRoles, TextRole, TextRoles, Tone, UnknownRole,
 };
 pub use spring::{SpringEasing, SpringError, spring_css_linear};
-pub use validate::{ContrastPair, PairKind, Violation, contrast_pairs, measure, validate};
+pub use validate::{ContrastPair, PairKind, Violation, measure, validate};

@@ -1,5 +1,6 @@
 # Test crates of the lifted device crates (systemprompt-engine, -device,
-# -harness, -drive, and the device wire bodies of systemprompt-models) that run
+# -harness, -drive, the device wire bodies of systemprompt-models, and
+# systemprompt-theme, which the device user interface reads) that run
 # natively on Windows and macOS in quality.yml's `device-native` job. That job
 # runs when a selection reaches one of them (`device_native` of
 # scripts/affected.py), so a change to a device crate, to a crate one depends
@@ -14,6 +15,7 @@ systemprompt-machine-tests
 systemprompt-drive-tests
 systemprompt-engine-tests
 systemprompt-harness-tests
+systemprompt-theme-tests
 systemprompt-migrated-tools-tests
 systemprompt-migrated-config-tests
 systemprompt-migrated-session-tests
