@@ -126,6 +126,37 @@ async fn a_run_is_followed_to_its_end_with_its_events_and_outputs() {
 }
 
 #[tokio::test]
+async fn a_finished_run_whose_log_has_no_terminal_event_is_followed_to_its_end() {
+    let held = summary(SessionState::Completed, 1);
+    let context_id = held.context_id.clone();
+    let script = SessionScript::new(held)
+        .event(TurnIndex(0), AgUiEventBuilder::step_started("plan"))
+        .event(TurnIndex(0), AgUiEventBuilder::step_finished("plan"));
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    let run = phone
+        .app
+        .runs()
+        .unwrap()
+        .open(context_id.clone())
+        .await
+        .unwrap();
+
+    let done = until(
+        || run.state(),
+        |state| matches!(state.stream, StreamPhase::Finished | StreamPhase::Failed { .. }),
+    )
+    .await;
+
+    assert_eq!(done.stream, StreamPhase::Finished);
+    assert_eq!(done.events.len(), 2);
+}
+
+#[tokio::test]
 async fn a_run_stream_pauses_in_the_background_and_resumes_in_the_foreground() {
     let (context_id, script) = script(true);
     let instance = ScriptedInstance::builder()

@@ -154,6 +154,30 @@ async fn a_refused_credential_surfaces_once_and_is_not_retried() {
 }
 
 #[tokio::test]
+async fn a_finished_session_ends_at_the_servers_end_frame_without_a_terminal_event() {
+    let held = summary(ExecutionMode::Remote, SessionState::Completed, 1);
+    let context_id = held.context_id.clone();
+    let script = SessionScript::new(held)
+        .event(TurnIndex(0), AgUiEventBuilder::step_started("plan"))
+        .event(TurnIndex(0), AgUiEventBuilder::step_finished("plan"));
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+
+    let stream = client
+        .session_stream_with(&context_id, None, fast())
+        .unwrap();
+    let items: Vec<_> = stream.collect().await;
+
+    assert_eq!(items.len(), 2, "{items:?}");
+    assert!(items.iter().all(Result::is_ok), "{items:?}");
+    assert_eq!(requests_on(&instance, Route::Sessions).len(), 1);
+}
+
+#[tokio::test]
 async fn a_stream_that_never_finishes_gives_up_after_its_reconnect_budget() {
     let held = summary(ExecutionMode::Remote, SessionState::Running, 1);
     let context_id = held.context_id.clone();
