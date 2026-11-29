@@ -14,7 +14,7 @@ use systemprompt_mobile::{
 };
 use systemprompt_models::bridge::clients::{AndroidClient, DiscoveryClients};
 use systemprompt_models::devices::AppIdentifier;
-use systemprompt_scripted_instance::{Route, ScriptedInstance};
+use systemprompt_scripted_instance::{PairingRefusal, Route, ScriptedInstance};
 
 const REDIRECT: &str = "http://127.0.0.1:47123/callback";
 
@@ -247,6 +247,17 @@ async fn accepting_the_key_runs_the_first_sync_and_admits_features() {
             .iter()
             .any(|state| matches!(state.sync, SyncState::Syncing))
     );
+    assert_eq!(
+        state.features.as_ref(),
+        Some(&admission),
+        "the session snapshot carries what feature_admission reads"
+    );
+    assert!(
+        seen.all()
+            .iter()
+            .any(|state| state.features.as_ref() == Some(&admission)),
+        "the session listener is told the admission"
+    );
     let home = session.home().expect("home once synced");
     assert_eq!(home.state().admitted, admission.admitted);
     assert_eq!(requests_on(&instance, Route::Manifest), 1);
@@ -281,6 +292,57 @@ async fn a_pairing_code_signs_in() {
     assert!(browser.all().is_empty(), "no sheet opened");
     assert_eq!(sign_in.state().step, SignInStep::SignedIn);
     assert!(app.session().is_ok());
+}
+
+#[tokio::test]
+async fn a_refused_pairing_code_returns_to_pairing_with_a_typed_fault() {
+    let instance = ScriptedInstance::builder()
+        .refused_pairing_code("PAIR-OLD", PairingRefusal::Expired)
+        .refused_pairing_code(
+            "PAIR-BUSY",
+            PairingRefusal::RateLimited {
+                retry_after_secs: Some(30),
+            },
+        )
+        .start()
+        .await
+        .expect("instance");
+    let app = app("1.0.0");
+    let sign_in = sign_in(&app, Arc::new(Opened::default()), None);
+    sign_in
+        .enter_address(instance.base_url().to_owned())
+        .await
+        .expect("entered");
+    sign_in
+        .choose_path(SignInPath::PairingCode)
+        .await
+        .expect("chosen");
+
+    let mut seen = Vec::new();
+    for code in ["PAIR-OLD", "PAIR-BUSY", "PAIR-NEVER"] {
+        sign_in.pairing_code(code.to_owned()).await.expect("sent");
+        let state = sign_in.state();
+        assert_eq!(state.step, SignInStep::Pairing, "{code}: back to typing");
+        seen.push(state.phase);
+    }
+
+    assert_eq!(
+        seen,
+        vec![
+            SignInPhase::Error {
+                fault: SignInFault::CodeExpired
+            },
+            SignInPhase::Error {
+                fault: SignInFault::RateLimited {
+                    retry_after_secs: Some(30)
+                }
+            },
+            SignInPhase::Error {
+                fault: SignInFault::CodeRejected
+            },
+        ]
+    );
+    assert!(app.session().is_err());
 }
 
 #[tokio::test]

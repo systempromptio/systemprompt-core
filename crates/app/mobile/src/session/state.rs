@@ -10,7 +10,7 @@ use systemprompt_harness::client::session as machine;
 use systemprompt_identifiers::UserId;
 
 use crate::appearance::Appearance;
-use crate::features::{self, FeatureFault, FeaturePhase};
+use crate::features::{self, FeatureAdmission, FeatureFault, FeaturePhase};
 use crate::sign_in::{InstanceFacts, SignOutReason};
 use systemprompt_models::bridge::manifest::PhoneFeature;
 
@@ -97,6 +97,7 @@ pub struct SessionSnapshot {
     pub user: Option<SessionUser>,
     pub trust: KeyTrust,
     pub sync: SyncState,
+    pub features: Option<FeatureAdmission>,
     pub signed_out: Option<SignedOut>,
     pub appearance: Appearance,
 }
@@ -187,6 +188,7 @@ impl SessionSnapshot {
             }),
             trust: KeyTrust::from(&state.trust),
             sync: SyncState::from(&state.sync),
+            features: state.features.as_ref().map(FeatureAdmission::of),
             signed_out: state.signed_out.map(|signed_out| SignedOut {
                 reason: SignOutReason::from(signed_out.reason),
                 credential_removed: signed_out.credential_removed,

@@ -2,9 +2,12 @@
 //!
 //! A feature is shown when this library was built with it and the
 //! signed-in instance's policy admits it on this surface; the app builds its
-//! navigation from [`FeatureAdmission`]. A feature surface is constructed
-//! only once admission names its feature, so a feature the build or the
-//! policy leaves out is refused with [`MobileError::FeatureNotAdmitted`].
+//! navigation from [`FeatureAdmission`], which every `SessionSnapshot`
+//! carries as `features` once a manifest is applied (the same value
+//! `App::feature_admission` reads), so one session listener drives it. A
+//! feature surface is constructed only once admission names its feature, so a
+//! feature the build or the policy leaves out is refused with
+//! [`MobileError::FeatureNotAdmitted`].
 //!
 //! Every surface reports its machine's state as a snapshot record and a
 //! change callback registered with `watch`, which returns the
@@ -31,6 +34,7 @@ mod stream;
 mod surface;
 mod watch;
 
+use systemprompt_harness::client::session::Features;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 
 pub use state::{FeatureFault, FeaturePhase};
@@ -71,10 +75,19 @@ impl App {
     pub fn feature_admission(&self) -> Result<FeatureAdmission, MobileError> {
         let context = self.signed_in()?.context()?;
         let admission = context.admission();
-        Ok(FeatureAdmission {
-            admitted: built(admission.features()),
-            disabled: built(admission.disabled()),
-        })
+        Ok(FeatureAdmission::of(&Features {
+            admitted: admission.features(),
+            disabled: admission.disabled(),
+        }))
+    }
+}
+
+impl FeatureAdmission {
+    pub(crate) fn of(features: &Features) -> Self {
+        Self {
+            admitted: built(features.admitted.clone()),
+            disabled: built(features.disabled.clone()),
+        }
     }
 }
 
