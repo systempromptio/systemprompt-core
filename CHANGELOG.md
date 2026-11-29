@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- **Breaking:** **OAuth (security):** the `client_credentials` grant is issued only to a client that authenticates with a secret and registered `client_credentials` among its grant types. A client whose `token_endpoint_auth_method` is `none` was issued a token for its owner with no proof, and a client that registered other grants was not refused. Both now answer `400` `unauthorized_client`. Migrate a machine client by registering the grant. `IssuanceError` gains `UnauthorizedClient { grant_type }`; migrate an exhaustive `match` by adding the arm.
 - **Breaking:** **Cloud:** `CloudCredentials`, `StoredTenant` and `TenantStore` no longer implement `validator::Validate`. Each has an inherent `validate()` returning `CloudStoreValidationError`, with the same rules: the API URL parses, and a tenant name is not empty. Migrate a caller that imported the trait by dropping the import, and one that matched `validator::ValidationErrors` by matching the new enum.
 
 ### Changed

@@ -32,6 +32,9 @@ pub enum IssuanceError {
     #[error("Invalid client credentials")]
     InvalidClient,
 
+    #[error("Client is not authorized for grant type: {grant_type}")]
+    UnauthorizedClient { grant_type: &'static str },
+
     #[error("Invalid authorization code: {reason}")]
     InvalidGrant { reason: String },
 

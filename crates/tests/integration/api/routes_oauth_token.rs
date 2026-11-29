@@ -463,6 +463,15 @@ async fn seed_client_for_owner(
     user: &UserId,
     scopes: Vec<&str>,
 ) -> anyhow::Result<OAuthClientFixture> {
+    seed_client(user, scopes, "client_credentials", "client_secret_basic").await
+}
+
+async fn seed_client(
+    user: &UserId,
+    scopes: Vec<&str>,
+    grant_type: &str,
+    auth_method: &str,
+) -> anyhow::Result<OAuthClientFixture> {
     ensure_test_bootstrap();
     let pool = test_db_pool().await;
     let p = pool.pool();
@@ -475,20 +484,26 @@ async fn seed_client_for_owner(
     .execute(p.as_ref())
     .await?;
     let client_id = ClientId::new(format!("test-client-cc-{}", Uuid::new_v4().simple()));
-    let secret_hash =
-        hash_client_secret(TEST_CLIENT_SECRET).map_err(|e| anyhow::anyhow!("hash secret: {e}"))?;
+    let secret_hash = if auth_method == "none" {
+        None
+    } else {
+        Some(
+            hash_client_secret(TEST_CLIENT_SECRET)
+                .map_err(|e| anyhow::anyhow!("hash secret: {e}"))?,
+        )
+    };
     let repo = ClientRepository::new(&pool);
     repo.create(CreateClientParams {
         client_id: client_id.clone(),
         owner_user_id: user.clone(),
-        client_secret_hash: Some(secret_hash),
+        client_secret_hash: secret_hash,
         registration_token_hash: None,
         client_name: "test-client-cc".to_owned(),
         redirect_uris: vec![TEST_REDIRECT_URI.to_owned()],
-        grant_types: Some(vec!["client_credentials".to_owned()]),
+        grant_types: Some(vec![grant_type.to_owned()]),
         response_types: Some(vec![]),
         scopes: scopes.iter().map(|s| (*s).to_owned()).collect(),
-        token_endpoint_auth_method: Some("client_secret_basic".to_owned()),
+        token_endpoint_auth_method: Some(auth_method.to_owned()),
         application_type: "web".to_owned(),
         client_uri: None,
         logo_uri: None,
@@ -527,5 +542,53 @@ async fn token_client_credentials_non_uuid_owner_is_issued() -> anyhow::Result<(
         v["access_token"].as_str().is_some_and(|t| !t.is_empty()),
         "{v}"
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn token_client_credentials_is_refused_for_a_public_client() -> anyhow::Result<()> {
+    let user = UserId::new(format!("seeded-owner-{}", Uuid::new_v4().simple()));
+    let client = seed_client(&user, vec!["hook:govern"], "client_credentials", "none").await?;
+    let app = token_app().await?;
+    let body = urlencode(&[
+        ("grant_type", "client_credentials"),
+        ("client_id", client.client_id.as_str()),
+        ("scope", "hook:govern"),
+        ("audience", "hook"),
+    ]);
+    let resp = app.oneshot(form_post("/token", body)).await?;
+    let s = resp.status();
+    let v = read_json(resp).await?;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{s} {v}");
+    assert_eq!(v["error"].as_str(), Some("unauthorized_client"), "{v}");
+    assert!(v["access_token"].is_null(), "{v}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn token_client_credentials_is_refused_when_the_grant_is_not_registered() -> anyhow::Result<()>
+{
+    let user = UserId::new(format!("seeded-owner-{}", Uuid::new_v4().simple()));
+    let client = seed_client(
+        &user,
+        vec!["hook:govern"],
+        "authorization_code",
+        "client_secret_basic",
+    )
+    .await?;
+    let app = token_app().await?;
+    let body = urlencode(&[
+        ("grant_type", "client_credentials"),
+        ("client_id", client.client_id.as_str()),
+        ("client_secret", &client.client_secret),
+        ("scope", "hook:govern"),
+        ("audience", "hook"),
+    ]);
+    let resp = app.oneshot(form_post("/token", body)).await?;
+    let s = resp.status();
+    let v = read_json(resp).await?;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{s} {v}");
+    assert_eq!(v["error"].as_str(), Some("unauthorized_client"), "{v}");
+    assert!(v["access_token"].is_null(), "{v}");
     Ok(())
 }

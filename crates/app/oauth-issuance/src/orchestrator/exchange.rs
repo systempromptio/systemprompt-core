@@ -2,12 +2,17 @@
 //! token-exchange, the RFC 7523 jwt-bearer ID-JAG redemption, and
 //! client-credentials.
 //!
+//! Client-credentials has no subject token and no person in the loop: the
+//! client's own authentication is the only proof. It is issued only to a
+//! client that authenticates with a secret and registered the grant.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::{ClientId, PluginId};
 use systemprompt_oauth::services::validation::id_jag::ID_JAG_TOKEN_TYPE;
 use systemprompt_oauth::services::validation::validate_client_credentials;
+use systemprompt_oauth::{GrantType, OAuthClient, TokenAuthMethod};
 
 use super::TokenIssuanceOrchestrator;
 use crate::client_credentials::{
@@ -18,15 +23,16 @@ use crate::validation::{extract_required_field, parse_required_identifier};
 use crate::{IssuanceError, IssuanceResult, RequestOrigin, TokenRequest, TokenResponse};
 
 impl TokenIssuanceOrchestrator<'_> {
-    async fn authenticated_client(&self, request: &TokenRequest) -> IssuanceResult<ClientId> {
+    async fn authenticated_client(&self, request: &TokenRequest) -> IssuanceResult<OAuthClient> {
         let client_id = parse_required_identifier(
             request.client_id.as_deref(),
             "client_id",
             ClientId::try_new,
         )?;
-        validate_client_credentials(self.repo(), &client_id, request.client_secret.as_deref())
-            .await?;
-        Ok(client_id)
+        Ok(
+            validate_client_credentials(self.repo(), &client_id, request.client_secret.as_deref())
+                .await?,
+        )
     }
 
     pub(super) async fn token_exchange(
@@ -38,7 +44,7 @@ impl TokenIssuanceOrchestrator<'_> {
             extract_required_field(request.subject_token.as_deref(), "subject_token")?;
         let subject_token_type =
             extract_required_field(request.subject_token_type.as_deref(), "subject_token_type")?;
-        let client_id = self.authenticated_client(&request).await?;
+        let client_id = self.authenticated_client(&request).await?.client_id;
 
         let exchange = TokenExchangeRequest {
             subject_token,
@@ -79,7 +85,7 @@ impl TokenIssuanceOrchestrator<'_> {
         origin: RequestOrigin<'_>,
     ) -> IssuanceResult<TokenResponse> {
         let assertion = extract_required_field(request.assertion.as_deref(), "assertion")?;
-        let client_id = self.authenticated_client(&request).await?;
+        let client_id = self.authenticated_client(&request).await?.client_id;
 
         let exchange = TokenExchangeRequest {
             subject_token: assertion,
@@ -117,7 +123,9 @@ impl TokenIssuanceOrchestrator<'_> {
         request: TokenRequest,
         origin: RequestOrigin<'_>,
     ) -> IssuanceResult<TokenResponse> {
-        let client_id = self.authenticated_client(&request).await?;
+        let client = self.authenticated_client(&request).await?;
+        require_machine_grant(&client)?;
+        let client_id = client.client_id;
 
         let options = ClientTokenOptions {
             scope: request.scope.as_deref(),
@@ -140,6 +148,22 @@ impl TokenIssuanceOrchestrator<'_> {
 
         Ok(token_response)
     }
+}
+
+fn require_machine_grant(client: &OAuthClient) -> IssuanceResult<()> {
+    let grant_type = GrantType::ClientCredentials.as_str();
+    let authenticates = client.token_endpoint_auth_method != TokenAuthMethod::None.as_str();
+    let registered = client.grant_types.iter().any(|g| g == grant_type);
+    if authenticates && registered {
+        return Ok(());
+    }
+    tracing::warn!(
+        client_id = %client.client_id,
+        auth_method = %client.token_endpoint_auth_method,
+        registered,
+        "client_credentials refused: the client cannot authenticate or did not register the grant"
+    );
+    Err(IssuanceError::UnauthorizedClient { grant_type })
 }
 
 fn map_client_credentials_error(
