@@ -5,6 +5,12 @@
 //! issuer's JWKS. The `iss` peeked from the unsigned payload only selects the
 //! verification path; issuer and signature are re-validated downstream.
 //!
+//! A subject token that carries a `purpose` claim is refused `invalid_grant`
+//! on both paths: a purpose-bound token (a remote role's, an agent run's) is
+//! good only for what its issuer bound it to, and the token an exchange mints
+//! carries no purpose and a session of its own, so no revocation of that
+//! purpose would reach it.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -107,6 +113,7 @@ pub async fn validate_subject_token(
             e,
         )
     })?;
+    refuse_purpose_bound(&data.claims)?;
 
     Ok(SubjectIdentity {
         scope: data.claims.custom.scope,
@@ -170,12 +177,21 @@ fn validate_self_issued(
     validation.set_required_spec_claims(&REQUIRED_CLAIMS);
     let data = decode::<JwtClaims>(token, key, &validation)
         .map_err(|e| IssuanceError::rejected_grant("subject_token rejected", e))?;
+    refuse_purpose_bound(&data.claims)?;
     Ok(SubjectIdentity {
         scope: data.claims.custom.scope,
         prior_act: data.claims.custom.act,
         interaction: data.claims.custom.interaction,
         principal: None,
         bound_resource: None,
+    })
+}
+
+fn refuse_purpose_bound(claims: &JwtClaims) -> IssuanceResult<()> {
+    claims.custom.purpose.as_deref().map_or(Ok(()), |purpose| {
+        Err(IssuanceError::InvalidGrant {
+            reason: format!("a subject_token bound to purpose `{purpose}` cannot be exchanged"),
+        })
     })
 }
 

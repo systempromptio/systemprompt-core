@@ -13,6 +13,9 @@ mod routes_gateway_auth;
 mod gateway_role_credentials;
 
 #[cfg(test)]
+mod role_token_exchange;
+
+#[cfg(test)]
 mod server_mount_gateway_and_mcp_scope;
 
 #[cfg(test)]

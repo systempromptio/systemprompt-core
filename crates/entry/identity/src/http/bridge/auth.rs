@@ -9,7 +9,9 @@
 //! gateway's role gate judges, so the gate and the handler never disagree on
 //! which credential a request presents. A purpose-bound key's token is bound
 //! to the key's own gateway session, never the caller's `x-session-id`, so it
-//! ends when the key's issuer ends that session.
+//! ends when the key's issuer ends that session. A purpose-bound token
+//! provisions no OAuth client: the client's secret would mint tokens with no
+//! purpose that no revocation of the purpose reaches.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -176,6 +178,11 @@ pub async fn provision_oauth_client(
         .decode_for_gateway(&JwtToken::new(bearer))
         .await
         .map_err(credential_error)?;
+    if claims.purpose.is_some() {
+        return Err(ApiHttpError::forbidden(
+            "a purpose-bound credential cannot provision an OAuth client",
+        ));
+    }
 
     let token_endpoint = build_token_endpoint(&state.config, request.headers())?;
 
