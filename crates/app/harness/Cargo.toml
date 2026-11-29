@@ -78,6 +78,10 @@ client-approvals = ["client"]
 client-inbox = ["client"]
 client-documents = ["client"]
 client-preferences = ["client"]
+# The desktop screen models (`src/client/screen`): plain structs a desktop
+# view reads, built from the engine store's state. Not in `client-all`: a
+# phone does not link the engine.
+client-screens = ["client", "dep:systemprompt-engine"]
 client-all = [
     "client-chat",
     "client-runs",

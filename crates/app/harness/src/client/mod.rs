@@ -10,7 +10,8 @@
 //!
 //! The slices sit behind their own cargo features (`client-chat`,
 //! `client-runs`, `client-approvals`, `client-inbox`, `client-documents`,
-//! `client-preferences`). Sign-in, the signed-in session, home and the
+//! `client-preferences`); the desktop screen models in `screen` sit behind
+//! `client-screens`. Sign-in, the signed-in session, home and the
 //! shared [`core`] are present with `client` alone, so a build that names
 //! one slice links no other.
 //!
@@ -40,3 +41,5 @@ pub mod inbox;
 pub mod preferences;
 #[cfg(feature = "client-runs")]
 pub mod runs;
+#[cfg(feature = "client-screens")]
+pub mod screen;
