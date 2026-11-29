@@ -73,7 +73,6 @@ fn refused() -> BTreeSet<String> {
         v1(ApiPaths::OTEL_REST_ROUTE),
         v1("/me/provider-credentials"),
         v1("/me/provider-credentials/{credential}"),
-        ApiPaths::BRIDGE_PLUGIN_FILE_ROUTE.to_owned(),
         ApiPaths::BRIDGE_DEVICE.to_owned(),
         ApiPaths::BRIDGE_PROFILE_ENABLED_HOSTS.to_owned(),
         ApiPaths::BRIDGE_PROFILE_HOST_MODEL_FILTER.to_owned(),
@@ -138,6 +137,11 @@ fn every_gateway_route_carries_a_role_decision() {
 
 #[test]
 fn a_role_route_is_matched_by_method_and_template() {
+    let file = concrete(ApiPaths::BRIDGE_PLUGIN_FILE_ROUTE);
+    assert!(role_may_reach_gateway(&Method::GET, &file));
+    assert!(!role_may_reach_gateway(&Method::POST, &file));
+    assert!(!role_may_reach_gateway(&Method::GET, "/v1/bridge/plugins/x"));
+    assert!(!role_may_reach_gateway(&Method::GET, "/v1/bridge/plugins//a"));
     assert!(role_may_reach_gateway(&Method::GET, ApiPaths::BRIDGE_PROFILE));
     assert!(!role_may_reach_gateway(&Method::POST, ApiPaths::BRIDGE_PROFILE));
     assert!(!role_may_reach_gateway(&Method::GET, ApiPaths::GATEWAY_MESSAGES));

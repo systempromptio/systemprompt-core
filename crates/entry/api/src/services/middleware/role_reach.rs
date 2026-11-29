@@ -14,7 +14,9 @@
 //! so the mount places [`role_gateway_gate`] over all of it: the role reaches
 //! exactly [`ROLE_GATEWAY_ROUTES`], each by method and route template: its
 //! sign-in exchange, the reads that name its account, profile, manifest and
-//! model catalogue, and the inference routes its engine calls. Anywhere else on
+//! model catalogue, the reads of its owner's entitled plugin bundle files
+//! (where its agents come from; the handler serves only bundles the caller is
+//! granted), and the inference routes its engine calls. Anywhere else on
 //! the gateway every credential the request carries (each value of
 //! `x-systemprompt-authorization`, `Authorization` and `x-api-key`) is read
 //! for its purpose (a token's signed claim, an API key's bound purpose) and
@@ -75,13 +77,14 @@ const fn post(path: &'static str) -> RoleGatewayRoute {
     }
 }
 
-pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 10] = [
+pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 11] = [
     post(ApiPaths::BRIDGE_AUTH_PAT),
     get(ApiPaths::BRIDGE_AUTH_CAPABILITIES),
     get(ApiPaths::BRIDGE_PUBKEY),
     get(ApiPaths::BRIDGE_WHOAMI),
     get(ApiPaths::BRIDGE_PROFILE),
     get(ApiPaths::BRIDGE_MANIFEST),
+    get(ApiPaths::BRIDGE_PLUGIN_FILE_ROUTE),
     get(ApiPaths::GATEWAY_MODELS),
     post(ApiPaths::GATEWAY_MESSAGES),
     post(GATEWAY_COUNT_TOKENS),
