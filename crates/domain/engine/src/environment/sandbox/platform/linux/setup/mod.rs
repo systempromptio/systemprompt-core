@@ -33,15 +33,17 @@ use crate::environment::policy::ProcessLimits;
 mod fds;
 mod limits;
 mod pidns;
+mod probe;
 mod write;
 pub(super) use fds::receive_fds;
 use fds::send_fds;
-pub(super) use pidns::available as pid_namespace_available;
 use pidns::{PidNamespace, SUPERVISORS};
+pub(super) use probe::available as pid_namespace_available;
 use write::{write_fd, write_file};
 
 pub(super) const MAX_ROUTES: usize = 64;
 const CONTROL_WORDS: usize = 64;
+const NAMESPACES: libc::c_int = libc::CLONE_NEWUSER | libc::CLONE_NEWNET | libc::CLONE_NEWNS;
 
 fn cstring(text: &[u8]) -> io::Result<CString> {
     CString::new(text).map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))
@@ -163,7 +165,7 @@ impl Setup {
         if let Some(procs) = self.cgroup_procs {
             write_fd(procs, b"0")?;
         }
-        let mut flags = libc::CLONE_NEWUSER | libc::CLONE_NEWNET | libc::CLONE_NEWNS;
+        let mut flags = NAMESPACES;
         if self.pid.is_some() {
             flags |= libc::CLONE_NEWPID;
         }

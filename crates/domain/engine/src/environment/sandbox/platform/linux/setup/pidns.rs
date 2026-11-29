@@ -2,24 +2,24 @@
 //! is visible or addressable by number. The forked child unshares it with
 //! the other namespaces and stays outside as the supervisor the launcher
 //! holds; its first child is pid 1 inside, mounts a fresh `/proc` that
-//! lists only the namespace, and becomes the reaper; pid 1's child runs the
-//! program. Termination signals sent to the supervisor are passed down to
-//! the program, every orphan is reaped, and the program's exit status comes
-//! back up. The fresh `/proc` is a new mount, so it is added to the
-//! Landlock ruleset as readable before the restriction applies. When pid 1 ends
-//! the kernel ends everything left in the namespace, and pid 1 ends when the
-//! supervisor does.
+//! lists only the namespace's processes and none of the kernel's own files
+//! (`subset=pid`), and becomes the reaper; pid 1's child runs the program.
+//! Termination signals sent to the supervisor are passed down to the
+//! program, every orphan is reaped, and the program's exit status comes back
+//! up. The fresh `/proc` is a new mount, so it is added to the Landlock
+//! ruleset as readable before the restriction applies. When pid 1 ends the
+//! kernel ends everything left in the namespace, and pid 1 ends when the
+//! supervisor does: by the parent-death signal once it is set, and before
+//! that by finding the supervisor's end of a pipe already closed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::ffi::CString;
 use std::io;
-use std::sync::OnceLock;
-
 use std::os::fd::RawFd;
 
-use super::{check, cstring, landlock, write_file};
+use super::{check, cstring, landlock};
 
 const FORWARDED: [libc::c_int; 7] = [
     libc::SIGCHLD,
@@ -36,6 +36,7 @@ pub(super) const SUPERVISORS: u32 = 2;
 pub(super) struct PidNamespace {
     proc_type: CString,
     proc_target: CString,
+    proc_data: CString,
     root: CString,
     signals: libc::sigset_t,
     ruleset: Option<(RawFd, u64)>,
@@ -56,6 +57,7 @@ impl PidNamespace {
         Ok(Self {
             proc_type: cstring(b"proc")?,
             proc_target: cstring(b"/proc")?,
+            proc_data: cstring(b"subset=pid,hidepid=invisible")?,
             root: cstring(b"/")?,
             signals,
             ruleset,
@@ -63,6 +65,12 @@ impl PidNamespace {
     }
 
     pub(super) fn enter(&self) -> io::Result<()> {
+        // Why: a launcher that ignores SIGCHLD would have its children reaped
+        // by the kernel and the supervisor would wait for them forever.
+        // SAFETY: signal with integer arguments only.
+        if unsafe { libc::signal(libc::SIGCHLD, libc::SIG_DFL) } == libc::SIG_ERR {
+            return Err(io::Error::last_os_error());
+        }
         // SAFETY: the mask is built before the fork and alive for the call.
         check(unsafe {
             libc::sigprocmask(
@@ -71,12 +79,33 @@ impl PidNamespace {
                 std::ptr::null_mut(),
             )
         })?;
+        let mut alive: [RawFd; 2] = [-1; 2];
+        // SAFETY: `alive` has room for the two descriptors the call writes.
+        check(unsafe { libc::pipe2(alive.as_mut_ptr(), libc::O_CLOEXEC) })?;
+        let [watch, held] = alive;
         let first = fork()?;
         if first != 0 {
-            self.supervise(first);
+            self.supervise(first, held);
         }
+        // SAFETY: closing pid 1's copy of the supervisor's end.
+        unsafe { libc::close(held) };
         // SAFETY: prctl with integer arguments only.
         check(unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) })?;
+        let mut poll = libc::pollfd {
+            fd: watch,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: `poll` is a live pollfd on the stack; a zero timeout
+        // returns at once.
+        let polled = unsafe { libc::poll(&raw mut poll, 1, 0) };
+        // SAFETY: closing the watched end, so the program never holds it.
+        unsafe { libc::close(watch) };
+        if polled != 0 {
+            // SAFETY: the supervisor is gone or the poll failed; _exit ends
+            // pid 1, and the kernel ends the namespace with it.
+            unsafe { libc::_exit(1) };
+        }
         self.mount_proc()
     }
 
@@ -107,14 +136,14 @@ impl PidNamespace {
                 std::ptr::null(),
             )
         })?;
-        // SAFETY: as above; procfs takes no data.
+        // SAFETY: as above; the data is a NUL-terminated option string.
         check(unsafe {
             libc::mount(
                 self.proc_type.as_ptr(),
                 self.proc_target.as_ptr(),
                 self.proc_type.as_ptr(),
                 libc::MS_NOSUID | libc::MS_NODEV | libc::MS_NOEXEC,
-                std::ptr::null(),
+                self.proc_data.as_ptr().cast(),
             )
         })?;
         self.ruleset.map_or(Ok(()), |(ruleset, access)| {
@@ -122,8 +151,10 @@ impl PidNamespace {
         })
     }
 
-    fn supervise(&self, first: libc::pid_t) -> ! {
-        close_all();
+    fn supervise(&self, first: libc::pid_t, held: RawFd) -> ! {
+        // Why: the supervisor stays outside every restriction pid 1 takes on;
+        // it holds no descriptor but `held` and only waits and forwards.
+        close_all_but(held);
         loop {
             match self.next_signal() {
                 libc::SIGCHLD => {
@@ -141,7 +172,7 @@ impl PidNamespace {
     }
 
     fn reap(&self, program: libc::pid_t) -> ! {
-        close_all();
+        close_all_but(-1);
         loop {
             match self.next_signal() {
                 libc::SIGCHLD => loop {
@@ -170,7 +201,7 @@ impl PidNamespace {
     }
 }
 
-fn fork() -> io::Result<libc::pid_t> {
+pub(super) fn fork() -> io::Result<libc::pid_t> {
     // SAFETY: the caller is the single-threaded forked child, and both sides
     // only make system calls on memory prepared before the first fork.
     let pid = unsafe { libc::fork() };
@@ -195,66 +226,23 @@ fn exit_as(status: libc::c_int) -> ! {
     unsafe { libc::_exit(code) }
 }
 
-fn close_all() {
-    // SAFETY: close_range with integer arguments; nothing here uses a
-    // descriptor afterwards.
-    let closed = unsafe { libc::syscall(libc::SYS_close_range, 0u32, u32::MAX, 0u32) };
-    if closed != 0 {
-        for fd in 0..1024 {
+fn close_all_but(keep: RawFd) {
+    let ranges = u32::try_from(keep).map_or([Some((0, u32::MAX)), None], |kept| {
+        [
+            kept.checked_sub(1).map(|last| (0, last)),
+            kept.checked_add(1).map(|first| (first, u32::MAX)),
+        ]
+    });
+    let mut failed = false;
+    for (first, last) in ranges.into_iter().flatten() {
+        // SAFETY: close_range with integer arguments; nothing here uses a
+        // closed descriptor afterwards.
+        failed |= unsafe { libc::syscall(libc::SYS_close_range, first, last, 0u32) } != 0;
+    }
+    if failed {
+        for fd in (0..1024).filter(|fd| *fd != keep) {
             // SAFETY: closing a descriptor number that may not be open.
             unsafe { libc::close(fd) };
         }
     }
-}
-
-pub(in super::super) fn available() -> bool {
-    static AVAILABLE: OnceLock<bool> = OnceLock::new();
-    *AVAILABLE.get_or_init(|| probe().unwrap_or(false))
-}
-
-fn probe() -> io::Result<bool> {
-    // SAFETY: getuid and getgid cannot fail and touch no memory.
-    let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
-    let maps = [
-        (cstring(b"/proc/self/setgroups")?, b"deny".to_vec()),
-        (
-            cstring(b"/proc/self/uid_map")?,
-            format!("{uid} {uid} 1\n").into_bytes(),
-        ),
-        (
-            cstring(b"/proc/self/gid_map")?,
-            format!("{gid} {gid} 1\n").into_bytes(),
-        ),
-    ];
-    let namespace = PidNamespace::new(None)?;
-    let child = fork()?;
-    if child == 0 {
-        let flags = libc::CLONE_NEWUSER | libc::CLONE_NEWNS | libc::CLONE_NEWPID;
-        // SAFETY: unshare touches no memory.
-        let entered = check(unsafe { libc::unshare(flags) }).is_ok()
-            && maps
-                .iter()
-                .all(|(path, line)| write_file(path, line).is_ok());
-        if !entered {
-            // SAFETY: _exit ends the probe child.
-            unsafe { libc::_exit(1) };
-        }
-        let Ok(inner) = fork() else {
-            // SAFETY: as above.
-            unsafe { libc::_exit(1) };
-        };
-        if inner == 0 {
-            let code = i32::from(namespace.mount_proc().is_err());
-            // SAFETY: as above.
-            unsafe { libc::_exit(code) };
-        }
-        let mut status = 1;
-        // SAFETY: waitpid writes the status into a live integer.
-        unsafe { libc::waitpid(inner, &raw mut status, 0) };
-        exit_as(status);
-    }
-    let mut status = 1;
-    // SAFETY: waitpid writes the status into a live integer.
-    check(unsafe { libc::waitpid(child, &raw mut status, 0) })?;
-    Ok(libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0)
 }
