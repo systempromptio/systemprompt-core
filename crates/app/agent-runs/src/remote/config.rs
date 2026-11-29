@@ -6,8 +6,9 @@
 //! made, [`RemoteRuntimeConfig::provisional`] holds the values the
 //! architecture gives: the `Sandbox` floor (the only level a node without a
 //! container or virtual-machine launcher can start), two concurrent sessions
-//! per user, eight per node, thirty minutes per session, and the governance
-//! store's fifteen-minute approval timeout.
+//! per user, eight per node, thirty minutes per session, the governance
+//! store's fifteen-minute approval timeout, and a checkout of at most one GiB
+//! that takes at most five minutes per step.
 //!
 //! `Remote` is off until its security review is closed:
 //! [`RemoteRuntimeConfig::enabled`] is the one switch, `false` in
@@ -38,6 +39,8 @@ const PROVISIONAL_WALL_CLOCK: Duration = Duration::from_mins(30);
 const PROVISIONAL_APPROVAL_TIMEOUT: Duration = Duration::from_mins(15);
 const PROVISIONAL_PROCESSES: u32 = 256;
 const PROVISIONAL_MEMORY_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const PROVISIONAL_CHECKOUT_TIMEOUT: Duration = Duration::from_mins(5);
+const PROVISIONAL_CHECKOUT_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// Bounds on the processes of one session's role, passed to the sandbox the
 /// launcher starts it in.
@@ -46,6 +49,15 @@ pub struct RoleLimits {
     pub processes: Option<u32>,
     pub memory_bytes: Option<u64>,
     pub cpu_seconds: Option<u64>,
+}
+
+/// Bounds on provisioning one session's repository checkout, which runs on
+/// the host before the role starts: each of the clone and the copy of its
+/// `.git` must finish within `timeout` and stay within `max_bytes` on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CheckoutLimits {
+    pub timeout: Duration,
+    pub max_bytes: u64,
 }
 
 /// How this node runs `Remote` sessions. `sessions_root` holds one directory
@@ -62,6 +74,7 @@ pub struct RemoteRuntimeConfig {
     pub wall_clock: Duration,
     pub approval_timeout: Duration,
     pub process: RoleLimits,
+    pub checkout: CheckoutLimits,
     pub sessions_root: PathBuf,
 }
 
@@ -81,6 +94,10 @@ impl RemoteRuntimeConfig {
                 processes: Some(PROVISIONAL_PROCESSES),
                 memory_bytes: Some(PROVISIONAL_MEMORY_BYTES),
                 cpu_seconds: Some(PROVISIONAL_WALL_CLOCK.as_secs()),
+            },
+            checkout: CheckoutLimits {
+                timeout: PROVISIONAL_CHECKOUT_TIMEOUT,
+                max_bytes: PROVISIONAL_CHECKOUT_BYTES,
             },
             sessions_root: data_root.join(REMOTE_SESSIONS_DIR),
         }

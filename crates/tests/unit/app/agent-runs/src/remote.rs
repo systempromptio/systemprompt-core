@@ -153,7 +153,9 @@ async fn checked_out() -> (tempfile::TempDir, SessionDirs) {
     std::fs::write(dirs.workspace.join("README"), "one\n").unwrap();
     git(&dirs.workspace, &["add", "README"]);
     git(&dirs.workspace, &["commit", "-q", "-m", "first"]);
-    seal_base(&dirs).await.unwrap();
+    seal_base(&dirs, &RemoteRuntimeConfig::provisional(dir.path()).checkout)
+        .await
+        .unwrap();
     (dir, dirs)
 }
 
@@ -219,4 +221,34 @@ async fn a_clone_url_is_refused_unless_public_https_without_credentials() {
         .await
         .unwrap();
     assert_eq!(vetted.port, 443);
+}
+
+#[tokio::test]
+async fn a_checkout_copy_past_its_size_bound_fails_the_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let dirs = SessionDirs::under(dir.path().join("session"));
+    std::fs::create_dir_all(dirs.workspace.join(".git")).unwrap();
+    std::fs::write(dirs.workspace.join(".git/objects"), vec![0_u8; 4096]).unwrap();
+    let mut limits = RemoteRuntimeConfig::provisional(dir.path()).checkout;
+    limits.max_bytes = 1024;
+    let refused = seal_base(&dirs, &limits).await.unwrap_err();
+    assert!(
+        matches!(refused, RemoteStartError::CheckoutTooLarge { limit_bytes: 1024 }),
+        "{refused:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_checkout_copy_past_its_timeout_fails_the_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let dirs = SessionDirs::under(dir.path().join("session"));
+    std::fs::create_dir_all(dirs.workspace.join(".git")).unwrap();
+    std::fs::write(dirs.workspace.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    let mut limits = RemoteRuntimeConfig::provisional(dir.path()).checkout;
+    limits.timeout = std::time::Duration::ZERO;
+    let refused = seal_base(&dirs, &limits).await.unwrap_err();
+    assert!(
+        matches!(refused, RemoteStartError::CheckoutTimedOut { seconds: 0 }),
+        "{refused:?}"
+    );
 }

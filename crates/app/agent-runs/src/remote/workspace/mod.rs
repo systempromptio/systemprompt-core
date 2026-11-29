@@ -34,6 +34,7 @@ use systemprompt_models::sessions::WorkspaceSource;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
+use super::config::CheckoutLimits;
 use super::error::RemoteStartError;
 
 mod checkout;
@@ -125,6 +126,7 @@ fn against_base(dirs: &SessionDirs) -> Command {
 pub(crate) async fn provision(
     dirs: &SessionDirs,
     source: &WorkspaceSource,
+    limits: &CheckoutLimits,
 ) -> Result<(), RemoteStartError> {
     let checkout = match source {
         WorkspaceSource::UploadedBundle { .. } => {
@@ -145,8 +147,8 @@ pub(crate) async fn provision(
         tokio::fs::create_dir_all(&dirs.workspace).await?;
         return Ok(());
     };
-    clone(dirs, checkout, &vetted).await?;
-    seal_base(dirs).await?;
+    clone(dirs, checkout, &vetted, limits).await?;
+    seal_base(dirs, limits).await?;
     Ok(())
 }
 

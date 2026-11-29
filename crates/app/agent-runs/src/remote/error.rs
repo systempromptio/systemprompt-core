@@ -44,6 +44,12 @@ pub enum RemoteStartError {
     #[error("the repository checkout failed with {status}")]
     CheckoutFailed { status: String },
 
+    #[error("the repository checkout did not finish within {seconds} seconds")]
+    CheckoutTimedOut { seconds: u64 },
+
+    #[error("the repository checkout grew past {limit_bytes} bytes")]
+    CheckoutTooLarge { limit_bytes: u64 },
+
     #[error("the headless role did not start")]
     Launch(#[source] BoxedSource),
 

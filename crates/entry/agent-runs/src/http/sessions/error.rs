@@ -54,7 +54,9 @@ fn remote_error(error: RemoteStartError) -> ApiError {
         },
         RemoteStartError::WorkspaceUnsupported
         | RemoteStartError::InvalidCheckout { .. }
-        | RemoteStartError::CheckoutFailed { .. } => ApiError::bad_request(error.to_string()),
+        | RemoteStartError::CheckoutFailed { .. }
+        | RemoteStartError::CheckoutTimedOut { .. }
+        | RemoteStartError::CheckoutTooLarge { .. } => ApiError::bad_request(error.to_string()),
         RemoteStartError::IsolationUnavailable { .. } | RemoteStartError::RuntimeUnavailable => {
             ApiError::service_unavailable("The configured Remote isolation is not available")
         },

@@ -160,7 +160,7 @@ impl RemoteRunHandler {
         let parts = &self.parts;
         let context_id = ContextId::generate();
         let dirs = SessionDirs::under(parts.config.session_root(&context_id));
-        if let Err(error) = provision(&dirs, &request.workspace).await {
+        if let Err(error) = provision(&dirs, &request.workspace, &parts.config.checkout).await {
             discard(&dirs).await;
             return Err(error);
         }
