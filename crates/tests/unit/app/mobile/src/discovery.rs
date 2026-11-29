@@ -14,6 +14,9 @@ fn instances() -> Arc<Instances> {
         app_version: "0.70.0".to_owned(),
         platform: MobilePlatform::Android,
         os_version: "14".to_owned(),
+        cleartext: systemprompt_mobile::CleartextPolicy {
+            allowed_hosts: vec!["127.0.0.1".to_owned()],
+        },
     })
     .expect("an app")
     .instances()
@@ -139,4 +142,67 @@ async fn an_address_that_is_not_an_origin_never_reaches_the_network() {
             .await,
         Err(MobileError::InvalidAddress)
     );
+}
+
+fn release_instances() -> Arc<Instances> {
+    App::new(AppFacts {
+        app_id: "io.systemprompt.mobile".to_owned(),
+        app_version: "0.70.0".to_owned(),
+        platform: MobilePlatform::Android,
+        os_version: "14".to_owned(),
+        cleartext: systemprompt_mobile::CleartextPolicy::default(),
+    })
+    .expect("an app")
+    .instances()
+}
+
+#[tokio::test]
+async fn plain_http_is_refused_before_any_request_without_a_cleartext_policy() {
+    let server = instance(ResponseTemplate::new(200).set_body_json(document("1"))).await;
+
+    assert_eq!(
+        release_instances().discover(server.uri()).await,
+        Err(MobileError::CleartextRefused)
+    );
+    assert!(
+        server
+            .received_requests()
+            .await
+            .unwrap_or_default()
+            .is_empty(),
+        "no connection was made"
+    );
+}
+
+#[tokio::test]
+async fn every_discovery_failure_is_one_of_the_documented_set() {
+    let not_found = instance(ResponseTemplate::new(404)).await;
+    let failing = instance(ResponseTemplate::new(503)).await;
+    let other = instance(ResponseTemplate::new(200).set_body_json(document("2"))).await;
+    let failures = [
+        instances().discover("not an address".to_owned()).await,
+        release_instances().discover(not_found.uri()).await,
+        instances().discover("http://127.0.0.1:1".to_owned()).await,
+        instances().discover(not_found.uri()).await,
+        instances().discover(failing.uri()).await,
+        instances().discover(other.uri()).await,
+    ];
+
+    for failure in failures {
+        let error = failure.expect_err("each scenario fails");
+        assert!(
+            matches!(
+                error,
+                MobileError::InvalidAddress
+                    | MobileError::CleartextRefused
+                    | MobileError::Network
+                    | MobileError::CertificateRefused { .. }
+                    | MobileError::NotFound
+                    | MobileError::Refused { .. }
+                    | MobileError::VersionTooOld
+                    | MobileError::Internal { .. }
+            ),
+            "{error:?} is outside the documented discovery set"
+        );
+    }
 }

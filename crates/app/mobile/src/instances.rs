@@ -9,7 +9,7 @@ use systemprompt_client::SystempromptClient;
 use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
 
-use crate::address::InstanceAddress;
+use crate::address::{CleartextPolicy, InstanceAddress};
 use crate::error::MobileError;
 use crate::runtime;
 
@@ -53,17 +53,26 @@ impl InstanceDiscovery {
     }
 }
 
-/// The instances this app knows: the one it last discovered is the active
-/// one. Owned by [`crate::App`], which hands it out.
+/// The instances this app knows: the one it last discovered is the active one.
+///
+/// Owned by [`crate::App`], which hands it out: discovery obeys the
+/// app's cleartext policy, so there is no `Instances` without an `App`.
+///
+/// `discover` fails with exactly one of `InvalidAddress`,
+/// `CleartextRefused`, `Network`, `CertificateRefused`, `NotFound` (no
+/// instance answers at the address), `Refused`, `VersionTooOld` (another
+/// discovery contract) or `Internal`.
 #[derive(Debug, uniffi::Object)]
 pub struct Instances {
     active: Arc<Mutex<Option<InstanceDiscovery>>>,
+    cleartext: CleartextPolicy,
 }
 
 impl Instances {
-    pub(crate) fn new() -> Arc<Self> {
+    pub(crate) fn new(cleartext: CleartextPolicy) -> Arc<Self> {
         Arc::new(Self {
             active: Arc::new(Mutex::new(None)),
+            cleartext,
         })
     }
 }
@@ -72,8 +81,8 @@ impl Instances {
 impl Instances {
     pub async fn discover(&self, address: String) -> Result<InstanceDiscovery, MobileError> {
         let active = Arc::clone(&self.active);
+        let address = InstanceAddress::parse(&address, &self.cleartext)?;
         runtime::run(async move {
-            let address = InstanceAddress::parse(&address)?;
             let document = SystempromptClient::new(address.as_str())?
                 .get_bridge_discovery()
                 .await?;

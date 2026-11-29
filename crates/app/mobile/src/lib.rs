@@ -55,7 +55,7 @@ pub mod runtime;
 mod session;
 mod sign_in;
 
-pub use address::InstanceAddress;
+pub use address::{CleartextPolicy, InstanceAddress};
 pub use app::{
     App, AppFacts, Feature, MobilePlatform, SignInOptions, VersionCheck, compiled_features,
 };

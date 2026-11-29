@@ -195,3 +195,23 @@ async fn a_repository_address_with_credentials_is_refused() {
     assert_eq!(refused, Err(MobileError::InvalidAddress));
     assert!(!list.state().starting);
 }
+
+#[tokio::test]
+async fn a_run_opened_in_the_background_reports_paused_until_the_foreground() {
+    let (context_id, script) = script(true);
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    phone.app.background();
+
+    let run = phone.app.runs().unwrap().open(context_id).await.unwrap();
+    let waiting = until(|| run.state(), |state| state.stream == StreamPhase::Paused).await;
+    phone.app.foreground();
+    let live = until(|| run.state(), |state| state.stream == StreamPhase::Live).await;
+
+    assert!(waiting.events.is_empty());
+    assert!(!live.events.is_empty());
+}

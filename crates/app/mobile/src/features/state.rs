@@ -9,7 +9,7 @@
 
 use std::time::SystemTime;
 
-use systemprompt_client::{ProtocolFailure, TransportFailure};
+use systemprompt_client::{CertificateRefusal, ProtocolFailure, TransportFailure};
 use systemprompt_harness::client::core::{Fault, Phase};
 
 use crate::error::Limit;
@@ -21,6 +21,15 @@ pub enum TransportFailure {
     Body,
     Request,
     StreamExhausted,
+    Certificate { refusal: CertificateRefusal },
+}
+
+#[uniffi::remote(Enum)]
+pub enum CertificateRefusal {
+    Untrusted,
+    HostnameMismatch,
+    Expired,
+    Other,
 }
 
 /// Why a feature machine's call failed.

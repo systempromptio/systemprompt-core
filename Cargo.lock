@@ -7282,6 +7282,7 @@ dependencies = [
  "chrono",
  "futures",
  "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "sse-stream",
