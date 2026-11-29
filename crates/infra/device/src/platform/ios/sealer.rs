@@ -152,7 +152,9 @@ impl Sealer for KeychainSealer {
             return Err(SecureError::rejected("not a keychain-sealed ciphertext"));
         };
         let Some((nonce, body)) = sealed.split_first_chunk::<NONCE_LEN>() else {
-            return Err(SecureError::rejected("keychain-sealed ciphertext is truncated"));
+            return Err(SecureError::rejected(
+                "keychain-sealed ciphertext is truncated",
+            ));
         };
         let mut opened = Zeroizing::new(body.to_vec());
         let aad = Aad::from(self.label.as_bytes());

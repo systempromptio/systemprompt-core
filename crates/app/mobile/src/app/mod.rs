@@ -162,7 +162,10 @@ impl App {
         let passkey_offered = platform.passkeys.is_some();
         let slot = Arc::clone(&self.signed);
         let established: machine::Established = Arc::new(move |session| {
-            slot.hold(Arc::new(SignedIn::new(session.clone(), Arc::clone(&branding))));
+            slot.hold(Arc::new(SignedIn::new(
+                session.clone(),
+                Arc::clone(&branding),
+            )));
         });
         Ok(SignIn::open(SignInParts {
             machine: machine::SignIn::new(platform, settings).on_established(established),

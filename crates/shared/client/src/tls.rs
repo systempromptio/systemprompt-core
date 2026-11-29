@@ -38,16 +38,19 @@ pub fn certificate_refusal(error: &(dyn Error + 'static)) -> Option<CertificateR
     None
 }
 
-/// The error behind this one. An `std::io::Error`'s `source()` is its inner
-/// error's source, which skips the inner error itself, so a custom
-/// `io::Error` steps to the error it wraps instead.
-fn next_cause<'error>(error: &'error (dyn Error + 'static)) -> Option<&'error (dyn Error + 'static)> {
-    match error.downcast_ref::<std::io::Error>() {
-        Some(io) => io
-            .get_ref()
-            .map(|inner| -> &(dyn Error + 'static) { inner }),
-        None => error.source(),
-    }
+// Why: an `std::io::Error`'s `source()` is its inner error's source, which
+// skips the inner error itself, so a custom `io::Error` steps to the error it
+// wraps instead.
+fn next_cause<'error>(
+    error: &'error (dyn Error + 'static),
+) -> Option<&'error (dyn Error + 'static)> {
+    error.downcast_ref::<std::io::Error>().map_or_else(
+        || error.source(),
+        |io| {
+            io.get_ref()
+                .map(|inner| -> &(dyn Error + 'static) { inner })
+        },
+    )
 }
 
 fn refusal_of(error: &(dyn Error + 'static)) -> Option<CertificateRefusal> {

@@ -75,14 +75,14 @@ impl std::error::Error for Wrapper {
 
 #[test]
 fn a_refusal_behind_a_transport_wrapper_and_a_boxed_io_error_is_found() {
-    let boxed: Box<dyn std::error::Error + Send + Sync> = Box::new(rustls::Error::InvalidCertificate(
-        CertificateError::NotValidForNameContext {
+    let boxed: Box<dyn std::error::Error + Send + Sync> = Box::new(
+        rustls::Error::InvalidCertificate(CertificateError::NotValidForNameContext {
             expected: rustls::pki_types::ServerName::try_from("instance.example")
                 .unwrap()
                 .to_owned(),
             presented: Vec::new(),
-        },
-    ));
+        }),
+    );
     let wrapped = Wrapper(std::io::Error::other(boxed));
     assert_eq!(
         certificate_refusal(&wrapped),

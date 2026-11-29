@@ -73,8 +73,8 @@ pub(super) fn unavailable(error: Error) -> SecureError {
     }
 }
 
-/// A locked device keeps the item and the ciphertext: it is unavailable now,
-/// not broken.
+// Why: a locked device keeps the item and the ciphertext; the keychain is
+// unavailable now, not broken.
 pub(super) fn keystore(error: Error) -> SecureError {
     if matches!(error.code(), NOT_AVAILABLE | INTERACTION_NOT_ALLOWED) {
         unavailable(error)

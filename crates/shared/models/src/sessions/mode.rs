@@ -48,8 +48,8 @@ impl std::fmt::Display for ExecutionMode {
 /// Why a mode cannot be started.
 ///
 /// An unavailable mode is refused with this reason; it is never substituted
-/// by another mode. `NotEnabledOnThisInstance` is the `Remote` runtime's own switch, off
-/// until the node's operator turns it on.
+/// by another mode. `NotEnabledOnThisInstance` is the `Remote` runtime's own
+/// switch, off until the node's operator turns it on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ModeUnavailable {
