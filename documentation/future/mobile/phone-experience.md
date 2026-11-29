@@ -1,0 +1,181 @@
+# The phone experience: design, bar and plan to completion
+
+> **Not current functionality.** Everything under `documentation/future/` describes
+> work that is designed but not built. Section 7 says what exists today.
+
+Written by the mobile session on 2026-11-29 at the owner's request. It says, for
+the Android app drawn by Rune (front-end F5, [`../frontend/stages/f5-android.md`](../frontend/stages/f5-android.md)):
+what each screen does with its states, transitions, gestures and layout; why that
+is past what current phone software does; how each claim is judged; and the plan
+that finishes it. The shared bar is [`../experience-standard.md`](../experience-standard.md)
+(rules E1 to E10, criteria X1 to X19). This file applies it to the phone and does
+not restate it.
+
+## 1. What the phone has that other phone apps do not
+
+| Property | What it lets the interface do | Ordinary practice |
+|---|---|---|
+| One view function per screen draws desktop and phone from a size class (E7) | The phone cannot drift from the desktop in behaviour or look; a fix lands on both | Two hand-built apps that agree by convention |
+| The client state machines in the shared Rust library own order, paging, stale, retry and admission | Every state the phone shows is a state the server contract defines; `shared/screens.yaml` enumerates them and the parity gate fails on a missing or an extra one | A happy path is screenshotted; error states are found by users |
+| Rune draws on the GPU with springs that carry velocity | A gesture and its animation are one object: the finger scrubs the transition, release retargets it, an interruption never restarts it | Fixed-duration transitions that finish before input is read again |
+| The instance is the record of every session | A session streaming on the desktop is at its live edge on the phone within a second; an approval answered on one device resolves on the other as the event arrives | Reload to see what another device did |
+| Governance is data | A held action shows its rule, scope and cost before the person commits; a denial names its rule | A generic "permission denied" |
+| The whole matrix renders headlessly (state, scheme, brand, size class, motion) with a fixed clock | Every cell is a compared element tree, not a picture someone looked at once | Manual review of a few screenshots |
+
+## 2. The shell
+
+| Part | Design | Rune capability | Rule |
+|---|---|---|---|
+| Bottom navigation | One bar built from the admitted features. The selected indicator is one element that travels between tabs; each tab keeps its own route stack and scroll position | `.matched` with the `morph` spring; the kit's bottom navigation (front-end lane UX-K) | E2, E3 |
+| Back | A drag from the edge scrubs the return flight of the screen that is open: the detail shrinks back into the row it came from under the finger. Release past the threshold completes with the finger's velocity; release before it springs back. The system back key plays the same flight | `on_edge_drag`, `VelocityTracker`, `Spring` retarget, `.matched` | E3, E4, E5 |
+| Insets | Content draws under the status bar and gesture area and pads from the safe area; the composer rides the on-screen keyboard with the `reflow` spring so the focused field and the primary action are never covered | `safe_area`, `keyboard_inset`, `.animate_layout` | X18 |
+| Connection strip | One strip under the title for every screen: Reconnecting, Offline with the count of queued actions, Stale with when and why. It opens and closes by disclosure and is a live region. Offline is a state with a visible queue, not an error | The `Offline` component (front-end X-E), `live_region`, the `disclosure` spring | E1, E8 |
+| Badges | Counts on tabs change with a press-scale pulse and are announced once | `announce`, the `control` spring | E8 |
+| Haptics | Commit, deny, snap at a swipe threshold, and arrival at a refresh threshold | `Tx::haptic` | E10 |
+| Reduced motion | Every flight becomes a cross-fade and every layout change is instant; loops stop. It is a designed variant with its own tour cells | `system_reduced_motion` | E9 |
+| Size | Compact is the phone. The same functions draw regular on a tablet or an unfolded device with no phone-specific code | Size classes in `ui-views` (front-end F3-A1) | E7 |
+
+## 3. The screens
+
+States are those of `extensions/mobile/shared/screens.yaml` in the template. Every
+list has loading (a skeleton with the row geometry of the content, X15), empty
+(with the next action), content, error (cause and retry), stale (when and why)
+and offline. Lists show relative time; detail shows absolute time, and the
+accessibility label carries the absolute time in both (X16).
+
+### 3.1 Approvals (first to be ported)
+
+| Moment | Design | Capability |
+|---|---|---|
+| Queue | Rows of held calls, most urgent first; a new approval enters with the `reflow` spring and is announced | `.animate_layout`, `live_region` |
+| Open | The tapped row becomes the request card: its title, agent and tool travel to their places in the card while the rest fades in beneath | `.matched`, `morph` |
+| Before the decision | The card shows the exact call, its arguments (secrets redacted), the rule that held it, the scope a grant would give and the cost so far. One filled primary (Allow); Deny uses the danger tone | E1 "denied (the rule named)", X7 |
+| Decide | The press answers in one frame with the press spring and a haptic. The button shows in flight and the other action is disabled. The card is drawn resolved only when the server confirms; then it flies back into its row, the row leaves, and the list closes the gap | `press`, `Tx::haptic`, `exiting`, `.animate_layout` |
+| Refused | A refusal by policy, a decision made elsewhere, a timeout or a dropped connection returns the card to pending with the reason in a sentence and an error haptic. Nothing was shown as done that was not | E6 as amended |
+| Widening | Allow on a call that widens a sandbox opens a sheet that names the exact root it grants; a second press confirms (two actions, X12) | `overlay` spring |
+| Swipe | A row swiped past the threshold snaps, clicks and shows Allow or Deny under the finger; releasing commits an ordinary approval and opens the sheet for a widening one | `on_drag`, `snap`, `fling` |
+| From a push | The app opens on the request with a skeleton of the card's final geometry; content arrival moves nothing | X15, X19 |
+| Decided elsewhere | The card resolves as the event arrives, with who decided and when | Session stream |
+
+### 3.2 Runs
+
+| Moment | Design | Capability |
+|---|---|---|
+| List | Virtualised rows; filter pills reorder and resize the list by layout animation, never by a reload | `virtual_rows`, `.animate_layout` |
+| Open | The row becomes the run header; the event log grows from under it | `.matched` |
+| Streaming | New events arrive with the `reflow` spring. The log stays pinned only when the person is at the live edge; otherwise a "New below" pill counts what arrived and returns them there | `.animate_layout`, `live_region` |
+| Held | An event that waits for approval shows the approval inline; deciding there follows 3.1 without leaving the run | Shared approvals view |
+| Steer and cancel | The steer composer rides the keyboard; cancel asks once in a sheet and shows in flight until the server confirms | `keyboard_inset`, `overlay` |
+| Reconnecting | The connection strip; the log keeps its place and fills the gap in order when the stream returns | Stream state machine |
+| Start | A sheet with the agent, the mode and why Remote is unavailable when it is; the new run's row is the sheet's primary button travelling into the list | `.matched` |
+| Schedules, outputs | Cadence in words; a refused change stays on its card with the reason | E1 |
+
+### 3.3 Chat
+
+| Moment | Design | Capability |
+|---|---|---|
+| Transcript | One ordered, virtualised transcript that holds its frame time at 10,000 rows | `virtual_rows`, X9 |
+| Send | The message leaves the composer and lands in the transcript as the same element; a failed send returns it to the composer with the draft intact | `.matched`, E6 |
+| Streaming | Tokens append without moving any row above; pinned at the live edge, "New below" otherwise; Stop replaces Send in place | `.animate_layout`, `control` |
+| Held call | The tool call appears inline as a card with its rule; Allow there resumes the reply (ask, held, approve, resume: one flow, no navigation) | Shared approvals view |
+| Attachments, dictation | Upload progress on the chip; a refused upload says why; dictated text arrives as composition | IME bridge |
+| History | A conversation row becomes the conversation | `.matched` |
+| Handoff | A session streaming on the desktop opens on the phone at its live edge within one second with no gap and no duplicate | X11 |
+
+### 3.4 Sign-in and home
+
+Sign-in is one continuous surface: the instance address, the options, pairing by
+camera or typed code, key trust and first sync are steps of one card whose
+content changes by choreography, not five pushed screens; every refusal is drawn
+on the step that caused it. Home is assembled from the admitted features; its
+cards enter staggered on first sync and each card is the origin of the flight
+into its feature (`Choreography`, `Stagger`, `.matched`).
+
+### 3.5 Inbox, documents, preferences
+
+Inbox: swipe to mark read is optimistic with an undo (it has an undo path, so E6
+allows it); opening a notification flies to the run, approval or document it
+names. Documents: the row becomes the document; a comment that is refused keeps
+its draft; folders open in place. Preferences: changing scheme or brand
+re-themes the running app in one animated pass (runtime themes, front-end F6),
+and the reduced-motion preference previews itself.
+
+## 4. The flows judged end to end
+
+| Flow | Actions at most | What is recorded |
+|---|---|---|
+| First run to signed in (pairing code) | The steps the ceremony needs, no dead end | Frame strip, tree per step |
+| A push to the approval to a decision and back | 1 after the push opens the app; 2 for a widening | Frame strip, haptic assertion, live announcement |
+| Start a run, watch it stream, steer it, cancel it | 2 to the first event | Row positions frame to frame while streaming |
+| Ask in chat, a call is held, approve inline, the reply resumes | 1 to approve | Same, plus no navigation event |
+| Open a document and comment | 2 to the composer | Draft kept on refusal |
+| Lose the network mid-stream and recover | 0 | Strip shown, queue count, order kept, no tap needed |
+| Hand off from the desktop | 2 on the phone | Time to live edge, no gap, no duplicate (X11) |
+
+## 5. How it is judged on the phone
+
+A screen is done when its rows pass with evidence linked on the review page. No
+row is marked passed without it.
+
+| Criterion | Phone threshold | Proven on this machine by |
+|---|---|---|
+| X1 state coverage | Every state in `screens.yaml`, light and dark, both brands, compact; none extra | Parity gate source and manifest modes; the compact column of the headless tree tour |
+| X4 motion audit | Every transition names one of the seven tokens; no linear tween; settles under 500 ms; no retarget discontinuity | Gate G5; `RetargetAudit` in the tour |
+| X5 continuity | Every list-to-detail and overlay is matched or tokened; no hard cut in the flows of section 4; a back drag released mid-flight returns without a jump | Frame difference over `--frames`; an interruption script per transition |
+| X6 reduced motion | Every cell passes the same tree with reduced motion | The tour with `set_system_reduced_motion` |
+| X7, E8 accessibility | Contrast with no phone waiver; every element has role, state and action in a sensible order from the first frame; streaming and approvals are live regions; targets 44 | Tree dump per state on the host and from the device; contrast gate |
+| X10, E6 honesty | Each action has the in-flight, confirmed and refused cells; approve and deny are never drawn resolved early | State-machine tests in core; flow tests |
+| X11 handoff | Within 1 s, no gap, no duplicate | The second-client scenario on the scripted instance (harness S4-C2) |
+| X12 economy | The counts of section 4 | Scripted flows |
+| X15 geometry | Skeleton bounds equal content bounds; arrival moves nothing more than one spacing step | Tree comparison of the loading and loaded cells |
+| X16 time and words | Relative in lists, absolute on detail and in the label | Label assertions under the fixed clock |
+| X17 resilience | Process death restores screen and scroll; rotation and split screen reflow | Device suite |
+| X18 text input | Field and primary never covered; composition works | Device suite with the keyboard shown, captured |
+| E10 haptics | The call fires on commit, deny and snap | Assertion on the host |
+| X2, X3, X9, X19 performance | Reported as emulator figures: frame p95, input to response, 10,000 rows, cold start under 800 ms, size per ABI | Host timing. **They cannot pass the hardware threshold here** |
+| X13 | The owner's look at each batch; TalkBack by ear and feel on a real phone | A person |
+| X14 | An independent read-only review of each screen group against E1 to E10 before it merges | A review lane; verdict in the evidence folder |
+
+What counts as past the state of the art, each claimed only with its number
+(experience standard section 6): (a) a shared-element morph that survives an
+interruption mid-flight, on the back drag; (b) live continuation of a session on
+the phone mid-stream; (c) a governed action whose rule, scope and cost are
+visible before the commit, honest about being in flight; (d) a 10,000-row
+streaming transcript at the display rate (an emulator figure here); (e) a
+streaming session operated in full by screen reader. To these the phone adds
+(f): every state of every screen exists as a compared tree in every scheme,
+brand and motion setting, so "complete" is a number and not an impression.
+
+Not claimed: anything on iOS; feel, frame times and haptics on real hardware;
+real push delivery.
+
+## 6. Plan to completion
+
+At most three lanes of the mobile session at once. Each phase ends at a gate and,
+from P3 on, at the owner's look at a review batch.
+
+| Phase | Work | Needs from others | Exit |
+|---|---|---|---|
+| P0 Close the Compose baseline | Merge template `future`, gate the combined tree once, capture the tour, push. Inbox, documents and preferences finished to compiling and passing their flow tests, merged, gated, pushed. One core lane closes the client surface gaps (`risks-and-decisions.md` D10 to D13), handed to the harness session, re-pinned with the app | Harness pushes core | Hosted Gates, Mobile, Harness, Flavours, UI green; the baseline is the proof harness for every later phase |
+| P1 F5-A0, the spike caveats | Accessibility tree populated at launch; the keyboard shown and avoiding the field in a capture; a debug build that runs on the emulator (GLES if Vulkan cannot); whether the system's predictive back preview exists at the pin | Front end lends `extensions/ui/hosts/android` | All three closed with evidence, **or F5 stops and the owner is asked, with Compose as the fallback** |
+| P2 Phone shell and the measuring machinery | Shell of section 2 in `ui-views/src/phone`; bindings from `systemprompt-mobile` state to the view models; the compact column of the tour feeding tree dumps into the parity gate; fixed clock, reduced motion, frame strips, traces and a device tree dump wired; the Kotlin host cut to activity, Keystore, camera, push, pickers, dictation | Front end: size class (F3-A1), bottom navigation (UX-K), tour crate (F3-A2), `Offline` and `Denied` (X-E), the host (F5-A2) | An empty shell passes X1, X4, X6, X7, X17, X18 and reports X19 |
+| P3 Approvals and runs (wave 14) | Section 3.1 and 3.2. The Compose phone scripts and flow assertions are reused unchanged. Compact review is a blocking send-back. The Compose module is deleted in the commit its replacement passes; G6 goes on for that module | Front end: the views at both sizes. Harness: optimistic machines and the offline queue (X-C) | Every row of section 5 that applies, X14 says merge, review batch looked at |
+| P4 Chat, then sign-in and home (wave 15) | Section 3.3 and 3.4; the handoff flow | Harness: the second-client scenario (S4-C2) | The same, plus X9 and X11 reported |
+| P5 Inbox, documents, preferences; removal | Section 3.5; the Compose design module and the last feature modules deleted; G6 on for all Kotlin | Front end: runtime themes (F6) for the live re-theme | No Compose import remains; the phone tour is retaken from Rune |
+| P6 Distribution (M4) | Signing from an untracked throwaway keystore; a release build job as a dry run; the update prompt from the instance's minimum version; the managed configuration schema | | The release APK installed on a wiped emulator from the instance's download address, then signed in |
+| P7 Proof (M5) | The 28 scenarios as data through `systemprompt-mobile` with no unscripted request; one device suite per feature; the 23-state tour including the second brand; the evidence runbook; the final review page with every state, both schemes, both brands, the flows as strips, the score and both commit ids | | Section 5 green or reported as an emulator figure; the owner's sign-off |
+
+Risks carried: the predictive back preview is not confirmed at the Rune pin (the
+edge drag is, and section 2 is designed on it); the two-layer warm shadow has no
+Compose form and is drawn only by Rune; every performance figure is an
+emulator's.
+
+## 7. State on 2026-11-29 22:00
+
+| Item | State |
+|---|---|
+| Compose baseline at pin `ddb65cb0bf` | Gated locally on the combined tree: default device suite 43, approvals 12, runs 5, chat 11, 76 JVM, `preflight-static` green. The capture tour was cut off at 85 of about 240 by a tooling failure and is being rerun on the tree merged with template `future`. Not pushed |
+| Inbox (Compose) | Compiles and lints; one route test red; flow suite not yet run |
+| Documents, preferences (Compose) | Compile, lint and JVM tests green; flow suites not yet run |
+| Rune on the phone | Spike passed with three caveats (P1). No screen ported |
+| Score against section 5 | The Compose baseline passes none of X4, X5, X6, X15, X16; it is the baseline, by the owner's ruling, and gets no polish |
