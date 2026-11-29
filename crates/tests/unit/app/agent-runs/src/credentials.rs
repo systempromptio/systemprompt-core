@@ -250,8 +250,20 @@ async fn the_start_up_sweep_revokes_what_an_abandoned_remote_role_held() {
     std::fs::create_dir_all(&abandoned_dirs.data).unwrap();
     std::fs::create_dir_all(config.session_root(&finished)).unwrap();
 
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let booted = std::time::SystemTime::now();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let started = ContextId::generate();
+    let mut live = request(&user, None);
+    live.purpose = Some(role_purpose(&started));
+    let started_creds = service.issue(live).await.expect("issue a live role's PAT");
+    let started_dirs = SessionDirs::under(config.session_root(&started));
+    std::fs::create_dir_all(&started_dirs.data).unwrap();
+
     let sessions = SessionService::new(SessionRepository::new(&pool), None);
-    let swept = sweep_abandoned(&config, &sessions, &service).await.unwrap();
+    let swept = sweep_abandoned(&config, &sessions, &service, booted)
+        .await
+        .unwrap();
     assert_eq!(swept, 1);
     let keys = ApiKeyService::new(
         std::sync::Arc::new(UserRepository::new(&pool)),
@@ -271,9 +283,19 @@ async fn the_start_up_sweep_revokes_what_an_abandoned_remote_role_held() {
             .is_some(),
         "a session with no data root is not swept"
     );
+    assert!(
+        keys.verify(started_creds.pat.as_str())
+            .await
+            .expect("verify")
+            .is_some(),
+        "a session started after the launcher was composed is not swept"
+    );
+    assert!(started_dirs.data.exists());
     assert!(!abandoned_dirs.data.exists());
     assert_eq!(
-        sweep_abandoned(&config, &sessions, &service).await.unwrap(),
+        sweep_abandoned(&config, &sessions, &service, booted)
+            .await
+            .unwrap(),
         0
     );
 }

@@ -10,7 +10,8 @@
 //! profile that disables `agent_runs`, which then has no `Remote` runtime to
 //! launch for. When the
 //! launcher is provided, a start-up task sweeps what roles this node was
-//! running when it last stopped still hold (`sweep_abandoned`).
+//! running when it last stopped still hold (`sweep_abandoned`), counting only
+//! data roots last changed before the launcher was composed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -74,9 +75,10 @@ impl Extension for RemoteRuntimeExtension {
                     .optional::<SessionService>()
                     .ok_or(ProvideError::Withheld)?;
                 let sweeper = credentials.clone();
+                let booted = std::time::SystemTime::now();
                 let cgroup_parent = remote.cgroup_parent.clone();
                 r.tasks().spawn(SWEEP_TASK, async move {
-                    match sweep_abandoned(&remote, &sessions, &sweeper).await {
+                    match sweep_abandoned(&remote, &sessions, &sweeper, booted).await {
                         Ok(0) => {},
                         Ok(swept) => {
                             tracing::info!(swept, "abandoned remote roles were swept");
