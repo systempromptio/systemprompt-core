@@ -45,8 +45,6 @@ pub use stream::{SessionEvent, StreamPhase};
 pub(crate) use stream::{events, stream_phase};
 #[cfg(any(feature = "chat", feature = "runs", feature = "documents"))]
 pub(crate) use surface::live;
-#[cfg(feature = "chat")]
-pub(crate) use surface::refusal;
 #[cfg(any(
     feature = "chat",
     feature = "runs",

@@ -8,19 +8,13 @@
 use std::future::Future;
 use std::sync::Arc;
 
-#[cfg(feature = "chat")]
-use systemprompt_harness::client::core::Fault;
 use systemprompt_harness::client::core::{ClientContext, NotAdmitted};
 
 use systemprompt_models::bridge::manifest::PhoneFeature;
 
 use crate::app::{App, Feature, SignedIn, compiled_features};
-#[cfg(feature = "chat")]
-use crate::error::Limit;
 use crate::error::MobileError;
 use crate::features::slice;
-#[cfg(feature = "chat")]
-use crate::features::state::status_of;
 use crate::runtime;
 
 pub(crate) fn admitted(
@@ -62,24 +56,6 @@ pub(crate) fn not_admitted(refused: NotAdmitted) -> MobileError {
         || MobileError::internal(&refused),
         |feature| MobileError::FeatureNotAdmitted { feature },
     )
-}
-
-#[cfg(feature = "chat")]
-pub(crate) fn refusal(fault: &Fault) -> MobileError {
-    match fault {
-        Fault::CredentialRefused => MobileError::NotSignedIn,
-        Fault::Forbidden { .. } => MobileError::Forbidden,
-        Fault::NotFound { .. } => MobileError::NotFound,
-        Fault::Limit(limit) => MobileError::LimitRefused {
-            limit: Limit::from(limit.clone()),
-        },
-        Fault::BelowMinimumVersion => MobileError::VersionTooOld,
-        Fault::Network(_) => MobileError::Network,
-        Fault::Protocol(failure) => status_of(failure).map_or_else(
-            || MobileError::internal(failure),
-            |status| MobileError::Refused { status },
-        ),
-    }
 }
 
 pub(crate) const fn phone_feature(feature: Feature) -> PhoneFeature {
