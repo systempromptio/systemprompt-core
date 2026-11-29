@@ -1,7 +1,7 @@
 use super::table::Family::{
-    AgentRuns, Artifacts, Brain, BridgeNotifications, Contexts, Documents, Drive, Folders, Issues,
-    McpExecutions, Notifications, OAuthClients, ProviderCredentials, Subscriptions, Tasks, Uploads,
-    Webhooks,
+    AgentRuns, Approvals, Artifacts, Brain, BridgeNotifications, Contexts, Documents, Drive,
+    Folders, Issues, McpExecutions, Notifications, OAuthClients, ProviderCredentials, Sessions,
+    Subscriptions, Tasks, Uploads, Webhooks,
 };
 use super::table::Payload::{Built, Empty, Json, Multipart, Raw};
 use super::table::Shape::{CallerScoped, Create, Forbidden, Listing, NotFound};
@@ -26,12 +26,16 @@ const BRIDGE_NOTIFY: &str = "notifications/http/mod.rs::bridge_routes";
 const BYOK: &str = "gateway/http/provider_credentials.rs::routes";
 const BRAIN: &str = "brain/http/mount.rs::user_routes";
 const CLIENTS: &str = "identity/http/oauth/clients.rs::router";
+const SESSION: &str = "agent-runs/http/sessions/mod.rs::record_routes";
+const APPROVAL: &str = "agent-runs/http/sessions/mod.rs::approval_routes";
 
 const SHARE: &str = r#"{"subject_kind":"user","subject_value":"sweep-nobody","level":"view"}"#;
 const COMMIT: &str = r#"{"document_id":"$ID","path":"sweep-probe.md","content_sha256":"25be323556dad377abb57fe7ec8c4b99a6527f488dda28d0c9b686528659c909","size_bytes":6,"device_id":"sweep"}"#;
 const PRESENCE: &str =
     r#"{"document_id":"$ID","state":"viewing","source_kind":"bridge","source_ref":"sweep"}"#;
 const FACT_NOTE: &str = r#"{"reason":"sweep"}"#;
+const CONTROL: &str = r#"{"command":{"kind":"cancel"}}"#;
+const DECISION: &str = r#"{"decision":{"kind":"allow"}}"#;
 
 fn context_event(_context: &str) -> String {
     serde_json::to_string(&systemprompt_models::ContextEvent::System(
@@ -122,8 +126,8 @@ pub(super) const OWNED: &[Row] = &[
     owned(UPLOAD, "POST", r#""/""#, Uploads, Create, Json("{}")),
     owned(UPLOAD, "GET", r#""/{id}""#, Uploads, NotFound, Empty),
     owned(UPLOAD, "DELETE", r#""/{id}""#, Uploads, NotFound, Empty),
-    owned_at(UPLOAD, "PUT", r#""/{id}/parts/{part}""#, "/{id}/parts/1", (Uploads, NotFound, Raw)),
-    owned(UPLOAD, "POST", r#""/{id}/complete""#, Uploads, NotFound, Empty),
+    owned_at(UPLOAD, "PUT", "ApiPaths::uploads_relative(ApiPaths::UPLOAD_PART_ROUTE)", "/{id}/parts/1", (Uploads, NotFound, Raw)),
+    owned_at(UPLOAD, "POST", "ApiPaths::uploads_relative(ApiPaths::UPLOAD_COMPLETE_ROUTE)", "/{id}/complete", (Uploads, NotFound, Empty)),
     owned(UPLOAD, "GET", r#""/{id}/content""#, Uploads, NotFound, Empty),
     owned(UPLOAD, "HEAD", r#""/{id}/content""#, Uploads, NotFound, Empty),
     owned(ISSUE, "GET", r#""/""#, Issues, Listing, Empty),
@@ -159,9 +163,10 @@ pub(super) const OWNED: &[Row] = &[
     owned(EXECUTION, "GET", r#""/executions/{id}""#, McpExecutions, NotFound, Empty),
     owned(NOTIFY, "GET", r#""/""#, Notifications, Listing, Empty),
     owned(NOTIFY, "GET", r#""/unread""#, Notifications, CallerScoped, Empty),
-    owned(NOTIFY, "POST", r#""/read""#, Notifications, CallerScoped, Json(r#"{"ids":["$ID"]}"#)),
-    owned(NOTIFY, "POST", r#""/seen""#, Notifications, CallerScoped, Json(r#"{"ids":["$ID"]}"#)),
+    owned_at(NOTIFY, "POST", "ApiPaths::notifications_relative(ApiPaths::NOTIFICATIONS_READ)", "/read", (Notifications, CallerScoped, Json(r#"{"ids":["$ID"]}"#))),
+    owned_at(NOTIFY, "POST", "ApiPaths::notifications_relative(ApiPaths::NOTIFICATIONS_SEEN)", "/seen", (Notifications, CallerScoped, Json(r#"{"ids":["$ID"]}"#))),
     owned(NOTIFY, "POST", r#""/{id}/escalate""#, Notifications, NotFound, Json("{}")),
+    owned_at(NOTIFY, "GET", "ApiPaths::notifications_relative(ApiPaths::NOTIFICATION_TARGET_ROUTE)", "/{notification_id}/target", (Notifications, NotFound, Empty)),
     owned(NOTIFY, "GET", r#""/streams""#, Notifications, CallerScoped, Empty),
     owned(NOTIFY, "GET", r#""/rules""#, Notifications, CallerScoped, Empty),
     owned(NOTIFY, "PUT", r#""/rules""#, Notifications, CallerScoped, Json(r#"{"rules":[]}"#)),
@@ -200,4 +205,11 @@ pub(super) const OWNED: &[Row] = &[
     owned_at(CLIENTS, "GET", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
     owned_at(CLIENTS, "PUT", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Json(r#"{"name":"taken over","redirect_uris":["https://attacker.invalid/cb"],"scopes":["user"]}"#))),
     owned_at(CLIENTS, "DELETE", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
+    owned(SESSION, "GET", r#""/""#, Sessions, Listing, Empty),
+    owned(SESSION, "GET", r#""/{context_id}""#, Sessions, NotFound, Empty),
+    owned(SESSION, "GET", r#""/{context_id}/stream""#, Sessions, NotFound, Empty),
+    owned(SESSION, "POST", r#""/{context_id}/control""#, Sessions, NotFound, Json(CONTROL)),
+    owned(APPROVAL, "GET", r#""/""#, Approvals, Listing, Empty),
+    owned(APPROVAL, "GET", r#""/{call_id}""#, Approvals, Forbidden, Empty),
+    owned(APPROVAL, "POST", r#""/{call_id}/decision""#, Approvals, Forbidden, Json(DECISION)),
 ];

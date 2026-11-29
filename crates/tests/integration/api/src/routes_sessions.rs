@@ -40,7 +40,7 @@ use super::common::{body_to_string, empty_get, json_post, request_context, setup
 
 const SECRET: &str = "sk-live-0123456789";
 
-struct Sessions {
+pub(crate) struct Sessions {
     sessions_router: Router,
     approvals_router: Router,
     sessions: SessionService,
@@ -50,20 +50,20 @@ struct Sessions {
 }
 
 impl Sessions {
-    fn sessions_as(&self, user: &UserId) -> Router {
+    pub(crate) fn sessions_as(&self, user: &UserId) -> Router {
         self.sessions_router
             .clone()
             .layer(Extension(request_context(user.as_str())))
     }
 
-    fn approvals_as(&self, user: &UserId) -> Router {
+    pub(crate) fn approvals_as(&self, user: &UserId) -> Router {
         self.approvals_router
             .clone()
             .layer(Extension(request_context(user.as_str())))
     }
 }
 
-fn mount(pool: &DbPool) -> Result<Sessions> {
+pub(crate) fn mount(pool: &DbPool) -> Result<Sessions> {
     let sessions = SessionService::new(SessionRepository::new(pool), None);
     let store = ApprovalRepository::new(pool.write_pool().as_ref().clone());
     let approvals = ApprovalService::new(
@@ -94,7 +94,7 @@ fn mount(pool: &DbPool) -> Result<Sessions> {
     })
 }
 
-async fn remote_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
+pub(crate) async fn remote_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
     let context_id = ContextId::generate();
     state
         .sessions
@@ -210,7 +210,7 @@ fn event_ids(text: &str) -> Vec<u64> {
         .collect()
 }
 
-async fn hold_call(
+pub(crate) async fn hold_call(
     state: &Sessions,
     owner: &UserId,
     context_id: &ContextId,

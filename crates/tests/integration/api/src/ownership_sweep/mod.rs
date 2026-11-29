@@ -29,6 +29,7 @@ mod notifications;
 mod oauth_clients;
 mod provider_credentials;
 mod runs;
+mod sessions;
 mod table;
 mod table_rows;
 mod uploads;

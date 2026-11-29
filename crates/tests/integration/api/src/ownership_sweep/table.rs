@@ -21,6 +21,8 @@ pub(super) enum Family {
     Brain,
     OAuthClients,
     ProviderCredentials,
+    Sessions,
+    Approvals,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

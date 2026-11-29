@@ -409,24 +409,30 @@ fn a_disabled_members_toolset_is_not_hosted() {
 }
 
 #[test]
-fn agent_runs_api_holds_one_route_set_in_the_agent_group() {
+fn agent_runs_api_holds_its_run_session_and_approval_sets_in_the_agent_group() {
     let admitted = build(reference()).expect("the reference composition admits");
     let sets: Vec<_> = admitted
         .routes()
         .iter()
         .filter(|set| set.owner.as_str() == "agent_runs_api")
         .collect();
-    assert_eq!(sets.len(), 1, "{sets:?}");
-    assert_eq!(
-        sets[0].set.base(),
-        BaseRef::Path(BasePath::Api(ApiBase::AgentRuns))
-    );
-    assert_eq!(
-        sets[0].set.group(),
-        RouteGroup::Agent,
-        "served on every role that serves the agent protocol, workers included"
-    );
-    assert_eq!(sets[0].set.defs().len(), 7);
+    assert_eq!(sets.len(), 3, "{sets:?}");
+    for (base, routes) in [
+        (ApiBase::AgentRuns, 7),
+        (ApiBase::Sessions, 4),
+        (ApiBase::Approvals, 3),
+    ] {
+        let set = sets
+            .iter()
+            .find(|set| set.set.base() == BaseRef::Path(BasePath::Api(base)))
+            .unwrap_or_else(|| panic!("agent_runs_api holds a set at {base:?}"));
+        assert_eq!(
+            set.set.group(),
+            RouteGroup::Agent,
+            "served on every role that serves the agent protocol, workers included"
+        );
+        assert_eq!(set.set.defs().len(), routes, "{base:?}");
+    }
 }
 
 #[test]
