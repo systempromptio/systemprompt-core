@@ -3,7 +3,8 @@
 //! A binary hands over its argument list without the program name, its three
 //! standard streams and a cancellation token it fires on interrupt. `run`
 //! writes its event stream to the output and, under `--control`, reads its
-//! control stream from the input; `login` reads the token from the input and
+//! control stream from the input; `remote` is always controlled and writes
+//! the session projection; `login` reads the token from the input and
 //! writes one JSON line. A usage error is written to the error
 //! stream with the usage text.
 //!
@@ -20,6 +21,7 @@ use crate::command::event::EventWriter;
 use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
 use crate::command::login::{login, read_token};
+use crate::command::remote::run_remote;
 use crate::command::run::{run, run_replied};
 use crate::command::usage::{USAGE, UsageError};
 
@@ -73,6 +75,14 @@ where
                     Box::pin(run(host, request, cancel, &mut out)).await.status
                 },
             }
+        },
+        Ok(Command::Remote(args)) => match args.load() {
+            Err(error) => usage(&mut errors, &error),
+            Ok(request) => {
+                let mut out = EventWriter::session(output);
+                let (controls, _reader) = read_controls(input);
+                Box::pin(run_remote(host, request, (cancel, controls), &mut out)).await
+            },
         },
         Ok(Command::Login(args)) => match read_token(&mut input) {
             Err(error) => usage(&mut errors, &error),

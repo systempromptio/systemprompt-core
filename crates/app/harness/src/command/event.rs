@@ -22,9 +22,11 @@ use systemprompt_engine::store::{
     Change, Message, MessageId, Part, PartId, Session, SessionId, Todo,
 };
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_models::sessions::RemoteRoleLine;
 
 use crate::command::exit::ExitStatus;
 use crate::command::permission::{AnswerSource, PermissionMode, QuestionAnswers, UnusedAnswers};
+use crate::command::session::SessionProjection;
 
 /// Which feed dropped events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -170,18 +172,48 @@ impl RunEvent {
 
 /// Writes events as JSON lines, flushing after each so a reader sees a line as
 /// soon as it is written.
+///
+/// A writer made with [`EventWriter::session`] writes the session
+/// projection of each event instead, the stream the `remote` role gives
+/// the instance.
 #[derive(Debug)]
 pub struct EventWriter<W: Write> {
     out: W,
+    projection: Option<SessionProjection>,
 }
 
 impl<W: Write> EventWriter<W> {
     pub const fn new(out: W) -> Self {
-        Self { out }
+        Self {
+            out,
+            projection: None,
+        }
+    }
+
+    pub fn session(out: W) -> Self {
+        Self {
+            out,
+            projection: Some(SessionProjection::new()),
+        }
     }
 
     pub fn emit(&mut self, event: &RunEvent) -> io::Result<()> {
-        let mut line = serde_json::to_vec(event).map_err(io::Error::other)?;
+        let Some(projection) = self.projection.as_mut() else {
+            let line = serde_json::to_vec(event).map_err(io::Error::other)?;
+            return self.write_line(line);
+        };
+        for line in projection.project(event) {
+            self.emit_line(&line)?;
+        }
+        Ok(())
+    }
+
+    pub fn emit_line(&mut self, line: &RemoteRoleLine) -> io::Result<()> {
+        let line = serde_json::to_vec(line).map_err(io::Error::other)?;
+        self.write_line(line)
+    }
+
+    fn write_line(&mut self, mut line: Vec<u8>) -> io::Result<()> {
         line.push(b'\n');
         self.out.write_all(&line)?;
         self.out.flush()

@@ -15,7 +15,7 @@ fn args(list: &[&str]) -> Vec<String> {
 fn run_args(list: &[&str]) -> RunArgs {
     match parse(args(list)).unwrap() {
         Command::Run(run) => *run,
-        Command::Login(login) => panic!("expected run, got {login:?}"),
+        other => panic!("expected run, got {other:?}"),
     }
 }
 
