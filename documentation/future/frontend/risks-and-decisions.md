@@ -35,7 +35,7 @@
 | F-D10 | Neutrals are the site's warm ramp (hue 45 to 70); corners are the site's notched corners (`--sp-corners-{sm,md,lg}`); shadows are the site's warm shadows. The site authors in OKLCH already, so `theme.json` is a transcription, not a redesign. Decided by the owner, 2026-11-29 | The template's HSL brand ramp, which is drift and is replaced in F1a wave B |
 | F-D11 | The theme module is its own small crate, `systemprompt-theme` in `crates/shared/theme`, depending on `serde`, `serde_json`, `schemars`, `sha2` and `thiserror` only. Decided 2026-11-29 (was F-O4) | Leaving it in `systemprompt-harness`, which pulls 219 crates with no features; making `tokio` and `systemprompt-device` optional there |
 | F-D12 | The accent is split by use. Brand orange, light `oklch(0.67 0.18 50)`, dark `oklch(0.72 0.17 52)`, decorates: borders, focus, icons, highlights. Fills under white text use the site's orange 700, `oklch(0.57 0.16 48)` (4.75:1). Accent-coloured text uses orange 800 on light and orange 300 on dark (the site's `--sp-color-primary-text`). This applies to the admin console, the desktop and the phone; the public marketing pages keep the site's values. The axe check stays as it is. Decided by the owner, 2026-11-29 (was F-O5) | Darkening the brand orange; dark labels on orange; a standing waiver for the pair |
-| F-D13 | The admin console follows the system dark setting. Decided by the owner, 2026-11-29 | |
+| F-D13 | The admin console follows the system dark setting. Decided by the owner, 2026-11-29 | None recorded |
 
 ## 4. Decisions open
 
