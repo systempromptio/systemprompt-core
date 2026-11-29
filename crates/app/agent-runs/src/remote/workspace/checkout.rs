@@ -10,7 +10,12 @@
 //! `index-pack`, with it) and waited for before the error is returned, so
 //! nothing still writes into the tree the caller then removes. The copy
 //! checks both bounds between entries and between the chunks of each file.
-//! The session then fails with `CheckoutTimedOut` or `CheckoutTooLarge`. A
+//! The session then fails with `CheckoutTimedOut` or `CheckoutTooLarge`. The
+//! clone also runs inside a cgroup leaf of its own ([`CheckoutLeaf`]): the
+//! shell that starts git moves itself into the leaf first, so every process
+//! git starts is born there, and the leaf is killed and emptied when the
+//! clone ends whatever its outcome; a helper that calls `setsid` leaves the
+//! process group but not the leaf. A
 //! git older than 2.37 cannot pin the clone to the vetted address and is
 //! refused (`GitTooOld`).
 //!
@@ -28,6 +33,7 @@ use tokio::time::Instant;
 
 use super::super::config::CheckoutLimits;
 use super::super::error::RemoteStartError;
+use super::leaf::CheckoutLeaf;
 use super::{GIT_DIR, SessionDirs, VettedRepository, git};
 use crate::execute::{KillGuard, place_in_own_process_group};
 
@@ -70,18 +76,30 @@ const fn too_large(limits: &CheckoutLimits) -> RemoteStartError {
     }
 }
 
-fn tree_size(path: &Path) -> std::io::Result<u64> {
-    let meta = match std::fs::symlink_metadata(path) {
-        Ok(meta) => meta,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
-        Err(error) => return Err(error),
-    };
-    if !meta.is_dir() {
-        return Ok(meta.len());
-    }
+// Why: the walk keeps its own stack, so a tree nested deeper than a thread's
+// stack (one a role can write) is measured rather than overflowing; an entry
+// removed while it is walked counts as empty.
+pub(super) fn tree_size(path: &Path) -> std::io::Result<u64> {
     let mut total = 0u64;
-    for entry in std::fs::read_dir(path)? {
-        total = total.saturating_add(tree_size(&entry?.path())?);
+    let mut pending = vec![path.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        let meta = match std::fs::symlink_metadata(&next) {
+            Ok(meta) => meta,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        if !meta.is_dir() {
+            total = total.saturating_add(meta.len());
+            continue;
+        }
+        let entries = match std::fs::read_dir(&next) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        for entry in entries {
+            pending.push(entry?.path());
+        }
     }
     Ok(total)
 }
@@ -128,9 +146,10 @@ pub(super) async fn clone(
     checkout: &RepositoryCheckout,
     vetted: &VettedRepository,
     limits: &CheckoutLimits,
+    leaf: &CheckoutLeaf,
 ) -> Result<(), RemoteStartError> {
     require_resolve_pin(&dirs.root).await?;
-    let mut command = git(&dirs.root);
+    let mut command = leaf.git(&dirs.root);
     command
         .args(["-c", &vetted.resolve_pin()])
         .args([
@@ -146,7 +165,9 @@ pub(super) async fn clone(
         .arg(&dirs.workspace)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let status = run_bounded(command, &dirs.workspace, limits).await?;
+    let ran = run_bounded(command, &dirs.workspace, limits).await;
+    leaf.kill_all().await;
+    let status = ran?;
     if !status.success() {
         return Err(RemoteStartError::CheckoutFailed {
             status: status.to_string(),

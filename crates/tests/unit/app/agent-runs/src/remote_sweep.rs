@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use systemprompt_agent_runs::credentials::RunCredentialService;
 use systemprompt_agent_runs::remote::{
-    SessionDirs, SessionOwner, role_cgroup_leaf, sweep_abandoned,
+    SessionDirs, SessionOwner, checkout_cgroup_leaf, role_cgroup_leaf, sweep_abandoned,
 };
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
 use systemprompt_agent_runs::sessions::SessionRepository;
@@ -121,7 +121,10 @@ async fn a_session_whose_lock_is_held_is_not_swept_and_a_released_one_is() {
     assert_eq!(swept, 1);
     assert_eq!(
         killed,
-        vec![role_cgroup_leaf(&abandoned)],
+        vec![
+            role_cgroup_leaf(&abandoned),
+            checkout_cgroup_leaf(&abandoned)
+        ],
         "only the abandoned leaf is killed"
     );
     assert!(
@@ -145,7 +148,10 @@ async fn a_session_whose_lock_is_held_is_not_swept_and_a_released_one_is() {
     drop(live_owner);
     let (swept, killed) = node.sweep().await;
     assert_eq!(swept, 1, "once its holder is gone the session is swept");
-    assert_eq!(killed, vec![role_cgroup_leaf(&live)]);
+    assert_eq!(
+        killed,
+        vec![role_cgroup_leaf(&live), checkout_cgroup_leaf(&live)]
+    );
     assert!(!node.verifies(&live_pat).await);
     assert_eq!(node.sweep().await.0, 0);
     node.close().await;
@@ -163,7 +169,13 @@ async fn a_stepped_clock_changes_nothing_the_sweep_decides() {
 
     let (swept, killed) = node.sweep().await;
     assert_eq!(swept, 1);
-    assert_eq!(killed, vec![role_cgroup_leaf(&abandoned)]);
+    assert_eq!(
+        killed,
+        vec![
+            role_cgroup_leaf(&abandoned),
+            checkout_cgroup_leaf(&abandoned)
+        ]
+    );
     assert!(
         node.verifies(&live_pat).await,
         "a held session long unchanged is not swept"

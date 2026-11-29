@@ -162,7 +162,7 @@ impl RemoteRunHandler {
         let context_id = ContextId::generate();
         let dirs = SessionDirs::under(parts.config.session_root(&context_id));
         let held = SessionOwner::hold(&dirs)?;
-        if let Err(error) = provision(&dirs, &request.workspace, &parts.config.checkout).await {
+        if let Err(error) = provision(&dirs, &request.workspace, &parts.config, &context_id).await {
             discard(&dirs).await;
             return Err(error);
         }
@@ -261,6 +261,7 @@ impl RemoteRunHandler {
             control,
             wall_clock: parts.config.wall_clock,
             approval_timeout: parts.config.approval_timeout,
+            written_bytes: parts.config.written_bytes,
             dirs,
             workspace: request.workspace,
             slot,

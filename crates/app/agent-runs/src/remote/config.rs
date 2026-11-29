@@ -7,8 +7,9 @@
 //! architecture gives: the `Sandbox` floor (the only level a node without a
 //! container or virtual-machine launcher can start), two concurrent sessions
 //! per user, eight per node, thirty minutes per session, the governance
-//! store's fifteen-minute approval timeout, and a checkout of at most one GiB
-//! that takes at most five minutes per step.
+//! store's fifteen-minute approval timeout, a checkout of at most one GiB
+//! that takes at most five minutes per step, and at most one GiB written by
+//! the role into its workspace and data root together while it runs.
 //!
 //! `Remote` is off until its security review is closed:
 //! [`RemoteRuntimeConfig::enabled`] is the one switch, `false` in
@@ -41,6 +42,7 @@ const PROVISIONAL_PROCESSES: u32 = 256;
 const PROVISIONAL_MEMORY_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const PROVISIONAL_CHECKOUT_TIMEOUT: Duration = Duration::from_mins(5);
 const PROVISIONAL_CHECKOUT_BYTES: u64 = 1024 * 1024 * 1024;
+const PROVISIONAL_WRITTEN_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// Bounds on the processes of one session's role, passed to the sandbox the
 /// launcher starts it in.
@@ -62,9 +64,12 @@ pub struct CheckoutLimits {
     pub max_bytes: u64,
 }
 
-/// How this node runs `Remote` sessions. `sessions_root` holds one directory
-/// per session: its workspace, the role's own data root and, for a checkout,
-/// the patch it left.
+/// How this node runs `Remote` sessions.
+///
+/// `sessions_root` holds one directory per session: its workspace, the role's
+/// own data root and, for a checkout, the patch it left. `written_bytes` bounds
+/// what those two hold together while the role runs; past it the session is
+/// ended and its role killed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteRuntimeConfig {
     pub enabled: bool,
@@ -77,6 +82,7 @@ pub struct RemoteRuntimeConfig {
     pub approval_timeout: Duration,
     pub process: RoleLimits,
     pub checkout: CheckoutLimits,
+    pub written_bytes: u64,
     pub sessions_root: PathBuf,
 }
 
@@ -101,6 +107,7 @@ impl RemoteRuntimeConfig {
                 timeout: PROVISIONAL_CHECKOUT_TIMEOUT,
                 max_bytes: PROVISIONAL_CHECKOUT_BYTES,
             },
+            written_bytes: PROVISIONAL_WRITTEN_BYTES,
             sessions_root: data_root.join(REMOTE_SESSIONS_DIR),
         }
     }

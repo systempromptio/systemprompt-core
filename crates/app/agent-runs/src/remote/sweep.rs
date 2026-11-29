@@ -11,8 +11,9 @@
 //! finished; the sweep takes the lock itself and keeps it while it withdraws
 //! the session, so a session another process (or this one) is running is
 //! never taken for abandoned, whatever any clock says.
-//! The sweep first kills and removes the session's leftover cgroup leaf
-//! (`role_cgroup_leaf`) through the caller's `leftover`, then revokes every
+//! The sweep first kills and removes the session's leftover cgroup leaves
+//! (`role_cgroup_leaf` and the checkout's `checkout_cgroup_leaf`) through the
+//! caller's `leftover`, then revokes every
 //! key issued for that session's purpose (and ends the gateway session bound
 //! to it), records the session `Failed` unless the pump already recorded how
 //! it ended (the `ended` marker beside a data root kept because the pump's own
@@ -35,6 +36,31 @@ use crate::sessions::SessionService;
 #[must_use]
 pub fn role_cgroup_leaf(context_id: &ContextId) -> String {
     format!("remote-session-{context_id}")
+}
+
+#[must_use]
+pub fn checkout_cgroup_leaf(context_id: &ContextId) -> String {
+    format!("{}-checkout", role_cgroup_leaf(context_id))
+}
+
+fn remove_leaves<F>(context_id: &ContextId, leftover: &F)
+where
+    F: Fn(&str) -> std::io::Result<bool>,
+{
+    for leaf in [
+        role_cgroup_leaf(context_id),
+        checkout_cgroup_leaf(context_id),
+    ] {
+        match leftover(&leaf) {
+            Ok(true) => {
+                tracing::info!(%context_id, leaf, "an abandoned remote session's cgroup leaf was killed and removed");
+            },
+            Ok(false) => {},
+            Err(error) => {
+                tracing::warn!(%context_id, leaf, %error, "an abandoned remote session's cgroup leaf was not removed");
+            },
+        }
+    }
 }
 
 async fn abandoned(
@@ -75,15 +101,7 @@ where
 {
     let found = abandoned(config).await?;
     for (context_id, dirs, _owner) in &found {
-        match leftover(&role_cgroup_leaf(context_id)) {
-            Ok(true) => {
-                tracing::info!(%context_id, "an abandoned remote role's cgroup leaf was killed and removed");
-            },
-            Ok(false) => {},
-            Err(error) => {
-                tracing::warn!(%context_id, %error, "an abandoned remote role's cgroup leaf was not removed");
-            },
-        }
+        remove_leaves(context_id, &leftover);
         match credentials.revoke_purpose(&role_purpose(context_id)).await {
             Ok(revoked) => {
                 tracing::info!(%context_id, revoked, "an abandoned remote role's credentials were revoked");

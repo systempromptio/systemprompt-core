@@ -48,11 +48,11 @@ pub use availability::mode_report;
 pub use config::{CheckoutLimits, RemoteRuntimeConfig, RoleLimits};
 pub use error::{RemoteRunError, RemoteStartError, RoleNotRevoked};
 pub use handler::{RemoteRunHandler, RemoteRunParts};
-pub use launcher::{DynRoleLauncher, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};
+pub use launcher::{DynRoleLauncher, RoleEnd, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};
 pub use owner::{SessionLiveness, SessionOwner};
 pub use runtime::RemoteSessions;
-pub use sweep::{role_cgroup_leaf, sweep_abandoned};
+pub use sweep::{checkout_cgroup_leaf, role_cgroup_leaf, sweep_abandoned};
 pub use workspace::{
-    SessionDirs, VettedRepository, resolve_pin_supported, run_bounded, seal_base, vet_repository,
-    write_patch,
+    CheckoutLeaf, SessionDirs, VettedRepository, resolve_pin_supported, run_bounded, run_captured,
+    seal_base, vet_repository, write_patch,
 };

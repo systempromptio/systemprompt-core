@@ -3,11 +3,18 @@
 //! is killed and gone before the error is returned. The fake `git` here
 //! starts a child that keeps writing into the workspace; once the bounded run
 //! returns, that child is dead and the file it wrote no longer grows.
+//!
+//! The git steps that leave a checkout's patch are bounded the same way: a
+//! step past its output bound or its deadline is killed with its whole group
+//! and waited for before it fails. A checkout helper that leaves its process
+//! group with `setsid` dies with the checkout's cgroup leaf; that case needs a
+//! delegated cgroup v2 parent (`SYSTEMPROMPT_TEST_CGROUP_PARENT`) and is
+//! skipped without one.
 
 use std::path::Path;
 use std::time::Duration;
 
-use systemprompt_agent_runs::remote::run_bounded;
+use systemprompt_agent_runs::remote::{CheckoutLeaf, run_bounded, run_captured};
 use systemprompt_agent_runs::{RemoteRuntimeConfig, RemoteStartError};
 use tokio::process::Command;
 
@@ -118,4 +125,113 @@ async fn a_clone_that_ends_in_time_reports_its_status() {
     command.args(["-c", "exit 3"]);
     let status = run_bounded(command, dir.path(), &limits).await.unwrap();
     assert_eq!(status.code(), Some(3));
+}
+
+const NOISY_STEP: &str = r#"
+( while :; do echo written >> "$1/grandchild.out"; sleep 0.05; done ) &
+echo $! > "$1/grandchild.pid"
+if [ -n "$2" ]; then head -c "$2" /dev/zero; fi
+sleep 30
+"#;
+
+fn patch_step(workspace: &Path, prints: Option<u64>) -> Command {
+    let mut command = Command::new("/bin/sh");
+    command
+        .arg("-c")
+        .arg(NOISY_STEP)
+        .arg("patch-step")
+        .arg(workspace)
+        .arg(prints.map(|bytes| bytes.to_string()).unwrap_or_default())
+        .kill_on_drop(true);
+    command
+}
+
+#[tokio::test]
+async fn a_patch_step_past_its_output_bound_is_killed_with_every_process_it_started() {
+    let dir = tempfile::tempdir().unwrap();
+    let started = std::time::Instant::now();
+    let refused = run_captured(
+        patch_step(dir.path(), Some(64 * 1024)),
+        1024,
+        Duration::from_secs(20),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(refused.kind(), std::io::ErrorKind::InvalidData, "{refused}");
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "the oversized step was not waited out"
+    );
+    let pid = grandchild_pid(dir.path()).await;
+    assert_nothing_writes(dir.path(), &pid).await;
+}
+
+#[tokio::test]
+async fn a_patch_step_past_its_deadline_is_killed_with_every_process_it_started() {
+    let dir = tempfile::tempdir().unwrap();
+    let started = std::time::Instant::now();
+    let refused = run_captured(
+        patch_step(dir.path(), None),
+        1024 * 1024,
+        Duration::from_millis(500),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(refused.kind(), std::io::ErrorKind::TimedOut, "{refused}");
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "the step was not stopped at its deadline"
+    );
+    let pid = grandchild_pid(dir.path()).await;
+    assert_nothing_writes(dir.path(), &pid).await;
+}
+
+#[tokio::test]
+async fn a_patch_step_that_ends_returns_its_output_and_status() {
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", "printf patch; exit 2"]);
+    let (out, status) = run_captured(command, 1024, Duration::from_secs(20))
+        .await
+        .unwrap();
+    assert_eq!(out, b"patch");
+    assert_eq!(status.code(), Some(2));
+}
+
+const ESCAPING_HELPER: &str = r#"
+setsid sh -c 'while :; do echo written >> "$0/grandchild.out"; sleep 0.05; done' "$1" &
+sleep 0.2
+pgrep -n -f "grandchild.out" > "$1/grandchild.pid"
+sleep 30
+"#;
+
+#[tokio::test]
+async fn a_checkout_helper_that_calls_setsid_dies_with_the_checkout_leaf() {
+    let Some(parent) = std::env::var_os("SYSTEMPROMPT_TEST_CGROUP_PARENT") else {
+        // skip-ok: a checkout leaf needs a cgroup v2 parent the operator
+        // delegated; a plain directory has no kernel-made control files.
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path().join("workspace");
+    std::fs::create_dir_all(&workspace).unwrap();
+    let leaf = CheckoutLeaf::create(
+        Path::new(&parent),
+        &format!("checkout-setsid-{}", std::process::id()),
+    )
+    .expect("a leaf under the delegated parent");
+    let mut command = leaf.run_in("/bin/sh");
+    command
+        .args(["-c", ESCAPING_HELPER, "escaping-git"])
+        .arg(&workspace)
+        .kill_on_drop(true);
+    let mut limits = RemoteRuntimeConfig::provisional(dir.path()).checkout;
+    limits.timeout = Duration::from_secs(1);
+    let refused = run_bounded(command, &workspace, &limits).await.unwrap_err();
+    assert!(
+        matches!(refused, RemoteStartError::CheckoutTimedOut { .. }),
+        "{refused:?}"
+    );
+    leaf.kill_all().await;
+    let pid = grandchild_pid(&workspace).await;
+    assert_nothing_writes(&workspace, &pid).await;
 }
