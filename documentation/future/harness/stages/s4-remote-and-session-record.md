@@ -12,11 +12,13 @@
 |---|---|
 | S4-A1, S4-B1 (contract, session record) | On `future` at `c6b8ab4f72`; database shards pass on a disposable Postgres |
 | S4-B2 Remote runtime | On `future`, **switched off by default**. Route tests and sandbox conformance (19 of 19) pass. Not proven: a real Remote session end to end, because the development machine has no delegated cgroup. Departs from this file: model calls are made by the role with a narrow token, not in the server's process; no disk-size limit; no PID namespace. Provisional limits: 2 sessions per user, 8 per node, 30 minute wall clock, 15 minute approval timeout, 256 processes, 2 GiB |
-| S4-D1, S4-D2 (reviews) | Failed on first pass with 5 blockers. All ten findings (with mobile M1-C2's) are fixed in `lane/s4-d1f` and merged on the integration branch, not yet pushed. Re-reviewed independently on 2026-11-29: nothing rated high, six medium, listed in `../../mobile/risks-and-decisions.md` section 5 (D5) and owed to a follow-up lane, S4-D1F2 |
+| S4-D1, S4-D2 (reviews) | Failed on first pass with 5 blockers. All ten findings (with mobile M1-C2's) are fixed in `lane/s4-d1f`, merged and on `future` (`7c1d60bf63`). Re-reviewed independently on 2026-11-29: nothing rated high, six medium, listed in `../../mobile/risks-and-decisions.md` section 5 (D5) and owed to a follow-up lane, S4-D1F2 |
+| S4-D1F2 (the six medium findings) | Ten commits on `lane/s4-d1f2`, **not merged**. A second independent review (2026-11-29) said do not merge. High, H1: the role's credential is not denied by default, because the whole gateway surface sits outside the authorization gate; a role can change provider credentials, enrol a device and receive a credential nothing revokes, and change the profile. Medium, M1: the start-up sweep is keyed on modification time, so a role that outlives a crash is never swept and a clock stepped back sweeps a live session. Medium, M2: a checkout timeout kills only the top git process. Low: the allow is not bound to the input (L1); `PermissionAsk.input` has no serde default (L2); the copy deadline is checked only between entries (L3); the log is once per attempt (L4). State: a fix lane is open for H1, M1, M2 and L2; a third independent review follows; merge only on "merge" |
+| S4-B3, S4-C1, S4-C2, S4-C4 | Not started |
 | S4-C3 Scheduled sessions | Not started |
 | Stage gate | Not met |
 
-Remote may be on by default only after: model calls in the server's process, the six medium findings closed, and one real Remote session on a node with a delegated cgroup.
+Remote may be on by default only after: model calls in the server's process, the six medium findings and the second review's high and two medium findings closed, and one real Remote session on a node with a delegated cgroup (which also confirms the role's route allowlist). Provisional checkout limits in `lane/s4-d1f2`: 5 minutes and 1 GiB.
 
 ## Wave P — prototypes, two lanes, parallel
 

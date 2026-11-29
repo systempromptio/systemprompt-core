@@ -8,6 +8,24 @@
 
 This stage is local only. `Remote` and the session record are S4.
 
+## Status (2026-11-29)
+
+Part of this stage landed on `future` under mobile lane names, because the mobile programme needed the contract and the Linux backend for `Remote`.
+
+| Lane | State |
+|---|---|
+| S3-P1 Sandbox prototype | The Linux mechanism was chosen by building it (M-B2). No report is written; the macOS backend choice is open |
+| S3-A1 Contract | In: mobile lane M-C1, `dcf2c81716` |
+| S3-A2 Contract review | Not run as its own lane; the S4 security reviews read the mode and availability types |
+| S3-B1 Tools onto the environment | In: mobile lane M-B2, `bdb4a1906e`; the environment-effects gate is on the gate list (`08ea5b25d3`) |
+| S3-B2 Sandbox backends | Partly in: Linux (M-B2, `bdb4a1906e`). macOS not started |
+| S3-B3 Availability and policy | Partly in: availability on the server side (with S4-B2, `3db9521f9a`). The shell's mode selector, the widening request and the presets are not started |
+| S3-B4 Isolated working copies | Not started |
+| S3-C1 Conformance suite | Partly in: 19 cases pass on the Linux backend; one, which reads `/proc/<pid>/cmdline`, is flaky and is to be made deterministic. No macOS backend to run against |
+| S3-C2 Scenarios in both local modes | Not started |
+| S3-D1 Review | Not started |
+| Stage gate | Not met |
+
 ## Wave P — prototype, one lane
 
 | Lane | Repository | Owned paths | Work |
