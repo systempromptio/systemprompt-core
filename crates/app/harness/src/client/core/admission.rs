@@ -67,6 +67,10 @@ pub fn admit(
         offer.mode == ExecutionMode::Remote && offer.availability == ModeAvailability::Available
     });
     let built = |feature: PhoneFeature| compiled.contains(&feature);
+    // A phone starts every session in the Remote mode and a chat's first
+    // message starts one, so chat stands on Remote being offered
+    // (documentation/future/mobile/README.md principle 1,
+    // risks-and-decisions.md M1).
     let chat = remote && policy.admits(PhoneFeature::Chat, built(PhoneFeature::Chat));
     let mut admission = Admission::default();
     for feature in EVERY_FEATURE {

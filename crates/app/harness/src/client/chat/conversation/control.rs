@@ -1,0 +1,56 @@
+//! Stopping the conversation's session and resuming a stream that failed.
+//!
+//! `Stop` sends the session `Cancel` once: `stopping` while it is in
+//! flight, then `stopped` once the instance accepted it (the stream then
+//! ends as the session does), or `control_fault` when it refused. Nothing is
+//! sent before the session exists.
+//!
+//! `Retry` reopens a stream that ended with a failure, after the last event
+//! the conversation holds, so the reply continues with no duplicate and no
+//! gap. It does nothing while the stream is connected, paused or finished.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use systemprompt_models::sessions::ClientControl;
+
+use super::Conversation;
+use crate::client::core::{StreamEnd, StreamPhase};
+
+impl Conversation {
+    pub(super) async fn stop(&self) {
+        let mut target = None;
+        self.inner.cell.update(|state| {
+            if state.stopping || state.stopped {
+                return;
+            }
+            if let Some(context_id) = &state.context_id {
+                state.stopping = true;
+                state.control_fault = None;
+                target = Some(context_id.clone());
+            }
+        });
+        let Some(context_id) = target else {
+            return;
+        };
+        let context = &self.inner.context;
+        let result = context
+            .phone()
+            .control_session(&context_id, ClientControl::Cancel)
+            .await;
+        let fault = result.err().map(|error| context.fault(&error));
+        self.inner.cell.update(|state| {
+            state.stopping = false;
+            state.stopped = fault.is_none();
+            state.control_fault = fault;
+        });
+    }
+
+    pub(super) fn retry(&self) {
+        let state = self.state();
+        let failed = matches!(state.stream, StreamPhase::Ended(StreamEnd::Failed(_)));
+        if let (true, Some(context_id)) = (failed, state.context_id) {
+            self.follow(context_id, state.cursor);
+        }
+    }
+}

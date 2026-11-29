@@ -1,10 +1,10 @@
 //! Scenarios 6, 7 and 25 to 27: agents and a streamed reply, a reply
-//! resumed across a dropped stream, attachments within and over the
-//! instance's limits, and dictated text.
+//! resumed across a dropped stream, attachments uploaded within and refused
+//! over the instance's limits, and dictated text.
 
 use systemprompt_client::LimitRefusal;
 use systemprompt_harness::client::chat::{
-    Agents, AgentsAction, AttachmentSpec, AttachmentState, Conversation, ConversationAction,
+    Agents, AgentsAction, AttachmentFile, AttachmentState, Conversation, ConversationAction,
     ConversationState, SendFault,
 };
 use systemprompt_harness::client::core::{Phase, StreamEnd, StreamPhase};
@@ -16,8 +16,6 @@ use systemprompt_models::sessions::{ExecutionMode, SessionState, TurnIndex};
 use systemprompt_scripted_instance::{Route, ScriptedInstance, SessionScript};
 
 use crate::fixture::{Recorder, agent, requests_on, signed_in, summary, until};
-
-const SHA: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 fn reply(context_id: &ContextId) -> Vec<systemprompt_models::agui::AgUiEvent> {
     let message = MessageId::generate();
@@ -62,12 +60,13 @@ fn limits() -> AttachmentLimits {
     }
 }
 
-fn file(name: &str, mime: &str, size: u64) -> AttachmentSpec {
-    AttachmentSpec {
+pub(crate) fn file(name: &str, mime: &str, size: usize) -> AttachmentFile {
+    AttachmentFile {
         name: name.to_owned(),
         mime: mime.to_owned(),
-        size,
-        sha256: SHA.to_owned(),
+        content: (0..size)
+            .map(|at| u8::try_from(at % 251).unwrap())
+            .collect(),
     }
 }
 
@@ -179,9 +178,20 @@ async fn scenario_25_a_photo_and_a_file_are_uploaded_and_placed_in_the_workspace
         composed
             .attachments
             .iter()
-            .all(|attachment| matches!(attachment.state, AttachmentState::Opened { .. }))
+            .all(|attachment| matches!(attachment.state, AttachmentState::Uploaded { .. }))
     );
-    assert_eq!(requests_on(&instance, Route::Upload).len(), 2);
+    assert_eq!(composed.attachments[0].spec.size, 2048);
+    assert_eq!(
+        requests_on(&instance, Route::Upload).len(),
+        6,
+        "each file is opened, sent in one part and completed"
+    );
+    assert!(
+        instance
+            .uploads()
+            .iter()
+            .all(|upload| upload.status == "completed" && upload.missing_parts.is_empty())
+    );
     let start = requests_on(&instance, Route::Sessions)
         .into_iter()
         .find(|record| record.method == "POST")
@@ -220,6 +230,11 @@ async fn scenario_26_an_attachment_over_the_limit_is_refused_before_upload() {
         .await;
     conversation.act(ConversationAction::Send).await;
     let state = conversation.state();
+    conversation
+        .act(ConversationAction::Detach { index: 0 })
+        .await;
+    conversation.act(ConversationAction::Send).await;
+    let detached = conversation.state();
 
     let AttachmentState::Refused(LimitRefusal::Attachment {
         size,
@@ -235,7 +250,13 @@ async fn scenario_26_an_attachment_over_the_limit_is_refused_before_upload() {
         requests_on(&instance, Route::Upload).is_empty(),
         "nothing was uploaded"
     );
-    assert_eq!(state.send_fault, Some(SendFault::Empty));
+    assert_eq!(
+        state.send_fault,
+        Some(SendFault::AttachmentsRefused),
+        "a refused attachment blocks the send until it is removed"
+    );
+    assert!(state.context_id.is_none());
+    assert_eq!(detached.send_fault, Some(SendFault::Empty));
 }
 
 #[tokio::test]

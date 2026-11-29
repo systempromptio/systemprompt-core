@@ -120,8 +120,15 @@ and inbox and follows them. `HomeAction::Refresh`.
 `Agents`: `phase`, `agents: Vec<AgentCard>`, `refreshed_at`; action `Refresh`.
 Screen `chat.agents.list`.
 
+`History::new(&context)`: the caller's past conversations from the session
+list, newest first: `phase`, `conversations: Vec<SessionSummary>`,
+`next_cursor`, `refreshed_at`; actions `Refresh`, `NextPage` (nothing
+without a `next_cursor`). Each reopens with `Conversation::open` on its
+`context_id`.
+
 `Conversation::start(&context, agent)` (nothing sent yet, phase `Empty`) or
-`Conversation::open(&context, context_id)` (follows the existing session).
+`Conversation::open(&context, context_id)` (follows the existing session;
+`Err(fault)` when the instance refuses the session read).
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -129,23 +136,28 @@ Screen `chat.agents.list`.
 | `agent` | `AgentName` | |
 | `context_id` | `Option<ContextId>` | the session, once started |
 | `events`, `cursor` | `Vec<ObservedEvent>`, `Option<SessionCursor>` | every served event in order |
-| `messages` | `Vec<ChatMessage { message_id, role, text, complete }>` | text deltas assembled per message |
-| `tools` | `Vec<ToolActivity { tool_call_id, name, arguments, finished, has_result }>` | arguments as served (redacted) |
+| `messages` | `Vec<ChatMessage { message_id, role, text, complete }>` | text deltas assembled per message; a `MESSAGES_SNAPSHOT` replaces them with its own (complete) |
+| `tools` | `Vec<ToolActivity { tool_call_id, name, arguments, finished, has_result }>` | arguments as served (redacted); a snapshot replaces them |
+| `transcript` | `Vec<TranscriptEntry>` | the conversation in the order it happened: `Sent { index }`, `Message { index }`, `Tool { index }` into `sent`, `messages`, `tools`. After a snapshot it is the snapshot's order (the snapshot holds the sent messages as user messages), then what followed |
+| `held` | `Vec<HeldCall { call_id, tool, summary, requested_at, expires_at }>` | the session's calls waiting for a decision, from its `approval_requested` events until the matching `approval_decided`; `call_id` opens the approval (`ApprovalsAction::Open`) |
 | `stream` | `StreamPhase` | `Idle`, `Connecting`, `Live`, `Paused`, `Ended(Finished \| Failed(fault))` |
-| `composer` | `Composer { text, dictated, attachments: Vec<Attachment { spec, state }> }` | `AttachmentState`: `Opening`, `Opened { upload_id }`, `Refused(LimitRefusal)` (carries the limit), `Failed(fault)` |
-| `sent` | `Vec<SentMessage { text, attachments, at }>` | what this device sent |
-| `sending`, `send_fault` | `bool`, `Option<SendFault>` | `Empty`, `AttachmentsOpening`, `AttachmentsAfterStart`, `Refused(fault)` |
+| `composer` | `Composer { text, dictated, attachments: Vec<Attachment { spec, state }> }` | `AttachmentState`: `Opening`, `Uploading { upload_id, sent_bytes }` (of `spec.size`), `Uploaded { upload_id, blob_ref }`, `Refused(LimitRefusal)` (carries the limit), `Failed(fault)` |
+| `sent` | `Vec<SentMessage { text, attachments, at }>` | what this device sent; `attachments` holds only the completed uploads it referenced |
+| `sending`, `send_fault` | `bool`, `Option<SendFault>` | `Empty`, `AttachmentsUploading`, `AttachmentsRefused` (a refused or failed attachment is still in the composer), `AttachmentsAfterStart`, `Refused(fault)` |
+| `stopping`, `stopped`, `control_fault` | `bool`, `bool`, `Option<Fault>` | a `Stop` in flight; the instance accepted it; it refused it |
 
 | Action | Effect |
 |---|---|
 | `Edit(text)` | replaces the composer text |
-| `Dictated(text)` | appends recognised text; sends nothing |
-| `Attach(AttachmentSpec { name, mime, size, sha256 })` | checks the instance's limits before any request, then opens the upload |
-| `Detach { index }` | removes an attachment |
-| `Send` | first message: starts a `Remote` session with the opened uploads as its workspace; later: steers the session |
+| `Dictated(text)` | appends recognised text with one space between words (none before `,` `.` `;` `:` `!` `?` `)`); sends nothing |
+| `Attach(AttachmentFile { name, mime, content })` | computes size and SHA-256, checks the instance's limits before any request, opens the upload, sends each part (progress after each) and completes it |
+| `Detach { index }` | removes an attachment; its upload stops after the part in flight |
+| `Send` | refused while an attachment uploads or a refused or failed one remains; first message: starts a `Remote` session with the completed uploads as its workspace; later: steers the session |
+| `Stop` | sends the session `Cancel` once (nothing before the session exists) |
+| `Retry` | after `Ended(Failed(_))`: reopens the stream after `cursor`; otherwise nothing |
 
 Screens: `chat.conversation.streaming` (`stream` `Connecting`/`Live` with
-`messages`/`tools`), `chat.composer.attachments` (`composer.attachments`
+`transcript`), `chat.composer.attachments` (`composer.attachments`
 non-empty), `chat.composer.dictating` (`composer.dictated`).
 
 ## Runs (`runs`, feature `client-runs`)
