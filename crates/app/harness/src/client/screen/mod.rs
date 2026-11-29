@@ -13,3 +13,4 @@ pub mod diff;
 pub mod frame;
 pub mod session_header;
 pub mod sidebar;
+pub mod transcript;
