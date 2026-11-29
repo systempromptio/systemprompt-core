@@ -24,3 +24,4 @@ systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true }
 systemprompt-scripted-instance = { path = "../scripted-instance" }
 tokio = { workspace = true }
+tokio-rustls = { workspace = true }
