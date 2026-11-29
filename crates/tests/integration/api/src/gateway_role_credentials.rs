@@ -2,14 +2,22 @@
 //! gate over every part): a request carrying a role's token in one
 //! credential header and anything in another is refused on every route the
 //! role does not reach, so no second header carries the role past the gate to
-//! a handler that reads a different one.
+//! a handler that reads a different one. A token exchanged from a role's
+//! PAT is bound to the PAT's own gateway session whatever `x-session-id` the
+//! role sends, so it dies when the role's purpose is revoked.
+
+use std::time::Duration;
 
 use anyhow::Result;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use systemprompt_api::routes::gateway::gateway_router;
-use systemprompt_identifiers::ContextId;
+use systemprompt_agent_runs::credentials::{
+    IssueRunCredentials, RunCredentialLimits, RunCredentialService,
+};
+use systemprompt_agent_runs::repository::RunCredentialRepositories;
+use systemprompt_identifiers::{ContextId, SessionId};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::sessions::role_purpose;
 use systemprompt_runtime::AppContext;
@@ -62,11 +70,22 @@ async fn role_key(ctx: &AppContext, pool: &systemprompt_database::DbPool, purpos
 }
 
 async fn exchanged(app: &Router, pat: &str, headers: &[(&str, String)]) -> Result<String> {
+    Ok(exchange(app, pat, headers).await?["token"]
+        .as_str()
+        .expect("token")
+        .to_owned())
+}
+
+async fn exchange(
+    app: &Router,
+    pat: &str,
+    headers: &[(&str, String)],
+) -> Result<serde_json::Value> {
     let mut presented = vec![("authorization", format!("Bearer {pat}"))];
     presented.extend(headers.iter().cloned());
     let (status, access) = send(app, Method::POST, ApiPaths::BRIDGE_AUTH_PAT, &presented).await?;
     assert_eq!(status, StatusCode::OK, "a role's PAT exchanges on its own route: {access}");
-    Ok(access["token"].as_str().expect("token").to_owned())
+    Ok(access)
 }
 
 #[tokio::test]
@@ -96,5 +115,53 @@ async fn a_role_token_behind_a_second_credential_header_is_refused() -> Result<(
         let (status, body) = send(&app, method.clone(), route, &headers).await?;
         assert_eq!(status, StatusCode::FORBIDDEN, "a role token beside a vendor key on {route}: {body}");
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_token_exchanged_from_a_role_pat_dies_with_the_roles_session() -> Result<()> {
+    let (pool, ctx) = setup_ctx().await?;
+    let app = mounted(&ctx)?;
+    let uniq = uuid::Uuid::new_v4();
+    let owner = systemprompt_identifiers::UserId::new(uniq.to_string());
+    systemprompt_test_fixtures::seed_user_row(&pool, &owner, &format!("owner-{uniq}@example.invalid")).await?;
+    let issuer = RunCredentialService::new(
+        RunCredentialRepositories::new(&pool, systemprompt_test_fixtures::oauth_fixture_repository(&pool)),
+        ApiKeyLifetime::unbounded(),
+        systemprompt_test_fixtures::test_token_authority("https://issuer.role-session.test"),
+        &systemprompt_test_fixtures::test_config(),
+    );
+    let purpose = role_purpose(&ContextId::generate());
+    let credentials = issuer
+        .issue(IssueRunCredentials {
+            user_id: owner.clone(),
+            name: "remote-session-test".to_owned(),
+            ttl: Duration::from_secs(600),
+            scopes: Vec::new(),
+            plugin_id: None,
+            limits: RunCredentialLimits::default(),
+            purpose: Some(purpose.clone()),
+        })
+        .await?;
+    let chosen = SessionId::generate();
+    let access = exchange(
+        &app,
+        credentials.pat.as_str(),
+        &[("x-session-id", chosen.to_string())],
+    )
+    .await?;
+    assert_eq!(
+        access["headers"]["x-session-id"],
+        credentials.gateway_session_id.as_str(),
+        "the token is bound to the PAT's own session, not the caller's: {access}"
+    );
+    let token = access["token"].as_str().expect("token").to_owned();
+    let whoami = [("authorization", format!("Bearer {token}"))];
+    let (status, body) = send(&app, Method::GET, ApiPaths::BRIDGE_WHOAMI, &whoami).await?;
+    assert_eq!(status, StatusCode::OK, "the live token reaches whoami: {body}");
+
+    assert_eq!(issuer.revoke_purpose(&purpose).await?, 1);
+    let (status, body) = send(&app, Method::GET, ApiPaths::BRIDGE_WHOAMI, &whoami).await?;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "a token exchanged before revocation is refused: {body}");
     Ok(())
 }

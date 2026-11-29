@@ -7,7 +7,9 @@
 //! wiring an `oauth → users` edge into either domain crate. Both handlers that
 //! take a credential read it with `extract_credential`, the reading the
 //! gateway's role gate judges, so the gate and the handler never disagree on
-//! which credential a request presents.
+//! which credential a request presents. A purpose-bound key's token is bound
+//! to the key's own gateway session, never the caller's `x-session-id`, so it
+//! ends when the key's issuer ends that session.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -79,6 +81,16 @@ pub async fn pat(
         .map_err(users_error)?
         .ok_or_else(|| ApiHttpError::unauthorized("Invalid PAT"))?;
 
+    let own_session = match record.purpose {
+        Some(_) => Some(
+            state
+                .api_keys
+                .own_session(&record.id)
+                .await
+                .map_err(users_error)?,
+        ),
+        None => None,
+    };
     let caller_ip = resolve_client_ip(
         request.headers(),
         request
@@ -99,7 +111,8 @@ pub async fn pat(
                 &record.user_id,
             ),
             &record,
-        ),
+        )
+        .with_session(own_session),
     )
     .await
     .map_err(oauth_error)?;
