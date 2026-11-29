@@ -260,6 +260,7 @@ impl Pump {
         &self,
         call_id: &CallId,
         tool: &str,
+        // JSON: the remote role's tool input, held verbatim for the engine to run.
         arguments: &serde_json::Value,
     ) -> Result<(), RemoteRunError> {
         let opened = self

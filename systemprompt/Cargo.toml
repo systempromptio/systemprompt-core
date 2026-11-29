@@ -158,6 +158,7 @@ agent-runs = ["dep:systemprompt-agent-runs", "dep:systemprompt-agent-runs-entry"
 remote-runtime = [
     "api",
     "agent-runs",
+    "security",
     "dep:systemprompt-engine",
     "dep:systemprompt-device",
     "dep:systemprompt-harness",

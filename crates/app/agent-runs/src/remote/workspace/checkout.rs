@@ -68,7 +68,7 @@ fn tree_size(path: &Path) -> std::io::Result<u64> {
     if !meta.is_dir() {
         return Ok(meta.len());
     }
-    let mut total = 0_u64;
+    let mut total = 0u64;
     for entry in std::fs::read_dir(path)? {
         total = total.saturating_add(tree_size(&entry?.path())?);
     }

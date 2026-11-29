@@ -15,7 +15,7 @@ use crate::environment::policy::{ProcessLimits, SandboxPolicy};
 use crate::environment::sandbox::Guarantee;
 
 /// No cgroup leaf exists off Linux; none is ever made.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum CgroupLeaf {}
 
 impl CgroupLeaf {

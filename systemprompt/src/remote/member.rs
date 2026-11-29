@@ -23,9 +23,9 @@ use std::sync::Arc;
 use systemprompt_agent_runs::SessionService;
 use systemprompt_agent_runs::credentials::RunCredentialService;
 use systemprompt_agent_runs::remote::{DynRoleLauncher, RemoteRuntimeConfig, sweep_abandoned};
-use systemprompt_engine::environment::sandbox;
 use systemprompt_agent_runs::repository::AgentRunRepositories;
 use systemprompt_database::DbPool;
+use systemprompt_engine::environment::sandbox;
 use systemprompt_extension::prelude::*;
 use systemprompt_manifest::Config;
 use systemprompt_oauth::repository::OAuthRepositories;
@@ -81,9 +81,10 @@ impl Extension for RemoteRuntimeExtension {
                 let cgroup_parent = remote.cgroup_parent.clone();
                 let leaf_parent = cgroup_parent.clone();
                 r.tasks().spawn(SWEEP_TASK, async move {
-                    let leftover = |name: &str| match leaf_parent.as_deref() {
-                        Some(parent) => sandbox::remove_cgroup_leaf(parent, name),
-                        None => Ok(false),
+                    let leftover = |name: &str| {
+                        leaf_parent.as_deref().map_or(Ok(false), |parent| {
+                            sandbox::remove_cgroup_leaf(parent, name)
+                        })
                     };
                     match sweep_abandoned(&remote, &sessions, &sweeper, booted, leftover).await {
                         Ok(0) => {},

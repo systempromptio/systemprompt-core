@@ -12,8 +12,9 @@
 //! The sweep first kills and removes the session's leftover cgroup leaf
 //! (`role_cgroup_leaf`) through the caller's `leftover`, then revokes every
 //! key issued for that session's purpose (and ends the gateway session bound
-//! to it), records the session `Failed`, and removes the data root. The sessions root is the node's own, so the sweep never
-//! touches a session another node is running.
+//! to it), records the session `Failed`, and removes the data root. The
+//! sessions root is the node's own, so the sweep never touches a session
+//! another node is running.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

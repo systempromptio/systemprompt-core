@@ -30,7 +30,10 @@ fn every_route_family_outside_the_allowlist_refuses_the_role() {
             continue;
         }
         let allowed = ROLE_ROUTES.iter().any(|route| {
-            path == route || path.strip_prefix(route).is_some_and(|rest| rest.starts_with('/'))
+            path == route
+                || path
+                    .strip_prefix(route)
+                    .is_some_and(|rest| rest.starts_with('/'))
         });
         assert_eq!(
             role_may_reach(path),
@@ -58,7 +61,10 @@ async fn issue_key_as(purpose: Option<String>) -> StatusCode {
         context = context.with_caller_purpose(purpose);
     }
     let app = Router::new()
-        .route("/api/v1/admin/api-keys", post(|| async { StatusCode::CREATED }))
+        .route(
+            "/api/v1/admin/api-keys",
+            post(|| async { StatusCode::CREATED }),
+        )
         .layer(axum::middleware::from_fn(|req, next| async move {
             authz_gate(AuthzPolicy::admin(), req, next).await
         }))

@@ -51,9 +51,11 @@ pub struct RoleLimits {
     pub cpu_seconds: Option<u64>,
 }
 
-/// Bounds on provisioning one session's repository checkout, which runs on
-/// the host before the role starts: each of the clone and the copy of its
-/// `.git` must finish within `timeout` and stay within `max_bytes` on disk.
+/// Bounds on provisioning one session's repository checkout.
+///
+/// The checkout runs on the host before the role starts: each of the clone
+/// and the copy of its `.git` must finish within `timeout` and stay within
+/// `max_bytes` on disk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CheckoutLimits {
     pub timeout: Duration,

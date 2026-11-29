@@ -213,13 +213,11 @@ async fn issue_for_unknown_user_leaves_no_live_key() {
 
 #[tokio::test]
 async fn the_start_up_sweep_revokes_what_an_abandoned_remote_role_held() {
-    use systemprompt_agent_runs::remote::{
-        SessionDirs, role_cgroup_leaf, sweep_abandoned,
-    };
-    use systemprompt_models::sessions::role_purpose;
+    use systemprompt_agent_runs::remote::{SessionDirs, role_cgroup_leaf, sweep_abandoned};
     use systemprompt_agent_runs::sessions::SessionRepository;
     use systemprompt_agent_runs::{RemoteRuntimeConfig, SessionService};
     use systemprompt_identifiers::ContextId;
+    use systemprompt_models::sessions::role_purpose;
 
     let database = DisposableDb::with_schema("agent_run_credentials").await;
     let pool = database.test_pool().await;

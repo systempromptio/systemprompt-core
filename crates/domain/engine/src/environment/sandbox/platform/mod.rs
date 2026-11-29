@@ -21,9 +21,7 @@ mod unsupported;
 #[cfg(target_os = "linux")]
 pub use linux::CgroupLeaf;
 #[cfg(target_os = "linux")]
-pub(super) use linux::{
-    cgroup_leaf, guarantees, is_confined, launch, probe, remove_cgroup_leaf,
-};
+pub(super) use linux::{cgroup_leaf, guarantees, is_confined, launch, probe, remove_cgroup_leaf};
 #[cfg(not(target_os = "linux"))]
 pub use unsupported::CgroupLeaf;
 #[cfg(not(target_os = "linux"))]

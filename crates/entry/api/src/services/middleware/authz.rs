@@ -44,11 +44,12 @@ pub async fn authz_gate(policy: AuthzPolicy, request: Request, next: Next) -> Re
             .get::<OriginalUri>()
             .map_or_else(|| request.uri().path(), |original| original.path());
         if !role_may_reach(path) {
-            tracing::warn!(path, "a remote role's credential was refused outside its routes");
-            return ApiHttpError::forbidden(
-                "a remote role's credential does not reach this route",
-            )
-            .into_response();
+            tracing::warn!(
+                path,
+                "a remote role's credential was refused outside its routes"
+            );
+            return ApiHttpError::forbidden("a remote role's credential does not reach this route")
+                .into_response();
         }
     }
 

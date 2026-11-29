@@ -153,9 +153,12 @@ async fn checked_out() -> (tempfile::TempDir, SessionDirs) {
     std::fs::write(dirs.workspace.join("README"), "one\n").unwrap();
     git(&dirs.workspace, &["add", "README"]);
     git(&dirs.workspace, &["commit", "-q", "-m", "first"]);
-    seal_base(&dirs, &RemoteRuntimeConfig::provisional(dir.path()).checkout)
-        .await
-        .unwrap();
+    seal_base(
+        &dirs,
+        &RemoteRuntimeConfig::provisional(dir.path()).checkout,
+    )
+    .await
+    .unwrap();
     (dir, dirs)
 }
 
@@ -233,7 +236,10 @@ async fn a_checkout_copy_past_its_size_bound_fails_the_session() {
     limits.max_bytes = 1024;
     let refused = seal_base(&dirs, &limits).await.unwrap_err();
     assert!(
-        matches!(refused, RemoteStartError::CheckoutTooLarge { limit_bytes: 1024 }),
+        matches!(
+            refused,
+            RemoteStartError::CheckoutTooLarge { limit_bytes: 1024 }
+        ),
         "{refused:?}"
     );
 }
@@ -255,7 +261,11 @@ async fn a_checkout_copy_past_its_timeout_fails_the_session() {
 
 #[test]
 fn a_git_too_old_to_pin_the_clone_address_is_refused() {
-    for supported in ["git version 2.37.0", "git version 2.43.0", "git version 3.0.1"] {
+    for supported in [
+        "git version 2.37.0",
+        "git version 2.43.0",
+        "git version 3.0.1",
+    ] {
         assert!(resolve_pin_supported(supported), "{supported}");
     }
     for refused in ["git version 2.36.9", "git version 1.9.5", "", "not git"] {
