@@ -36,6 +36,10 @@
 | F-D11 | The theme module is its own small crate, `systemprompt-theme` in `crates/shared/theme`, depending on `serde`, `serde_json`, `schemars`, `sha2` and `thiserror` only. Decided 2026-11-29 (was F-O4) | Leaving it in `systemprompt-harness`, which pulls 219 crates with no features; making `tokio` and `systemprompt-device` optional there |
 | F-D12 | The accent is split by use. Brand orange, light `oklch(0.67 0.18 50)`, dark `oklch(0.72 0.17 52)`, decorates: borders, focus, icons, highlights. Fills under white text use the site's orange 700, `oklch(0.57 0.16 48)` (4.75:1). Accent-coloured text uses orange 800 on light and orange 300 on dark (the site's `--sp-color-primary-text`). This applies to the admin console, the desktop and the phone; the public marketing pages keep the site's values. The axe check stays as it is. Decided by the owner, 2026-11-29 (was F-O5) | Darkening the brand orange; dark labels on orange; a standing waiver for the pair |
 | F-D13 | The admin console follows the system dark setting. Decided by the owner, 2026-11-29 | None recorded |
+| F-D14 | F5 is go: Android screens are drawn by Rune, staged, with Compose as the baseline replaced feature by feature. Conditional on the three spike caveats closing in lane F5-A0 before any screen is ported. Decided by the owner, 2026-11-29 20:00 | Keeping Compose screens |
+| F-D15 | The UX bar (U1 to U12) covers desktop, Android and the web admin console; the public site is out of scope. Decided by the owner, 2026-11-29 | Holding the public site to the bar |
+| F-D16 | RUSTSEC-2026-0620 (`curve25519-dalek` 4.1.3) gets a dated waiver in template `deny.toml`. Reason: 4.1.3 only, reachable only through EdDSA JWTs, and none is constructed. Exit: when `jsonwebtoken` drops `ed25519-dalek` 2. Applied in template commit `cad7f03c` on `future`, not yet pushed; the harness session mirrors it in core. Decided by the owner, 2026-11-29 | Leaving Supply Chain red |
+| F-D17 | The web console keeps a fixed type scale, a deliberate parity exception to the native fluid scale. The owner may reverse it (fluid with a new density bar). Recorded 2026-11-29 | A fluid console scale now |
 
 ## 4. Decisions open
 
@@ -43,7 +47,20 @@
 |---|---|---|---|
 | F-O3 | Pixel tolerance for G7. Measured on 2026-11-29: zero variance over 20 runs in four cells inside the pinned image (template `docs/ui/headless-variance.md`) | Exact match inside the pinned image, goldens re-recorded on any image or Rune move | F2 gate (the gallery) |
 
+| F-O6 | When the GPUI crates are deleted (wave 12, F3-Z) | Agree with the harness session, whose remaining shell work targets `ui-views` from wave 7 | Wave 12 |
+| F-O7 | List timestamps | Relative in lists, absolute on detail and in the accessibility label | Wave 8 |
+
 F-O5 (white text on the site's orange, 3.17:1 light and 2.62:1 dark) is closed by F-D12.
+
+## 4a. Risks from the F5 spike, 2026-11-29
+
+Each must close before any phone screen is ported, or F5 stops and Compose stays (F-D14).
+
+| Risk | Owner | Closes when |
+|---|---|---|
+| Accessibility tree empty until the first input frame | Mobile session, lane F5-A0 | The tree is populated at launch |
+| On-screen keyboard shown but its inset not proven | Mobile session, lane F5-A0 | A capture shows the keyboard shown and avoiding the focused field |
+| Debug native builds crash in the emulator's Vulkan driver | Mobile session, lane F5-A0 | A debug build runs on the emulator (GLES fallback if Vulkan cannot) |
 
 ## 5. Reversed or amended elsewhere, 2026-11-29
 
