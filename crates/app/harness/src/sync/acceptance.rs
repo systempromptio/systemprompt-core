@@ -29,8 +29,6 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    /// The sync status kind this refusal publishes: a replay is `Stale`,
-    /// the rest `Invalid`.
     #[must_use]
     pub const fn kind(self) -> SyncErrorKind {
         match self {

@@ -78,7 +78,6 @@ impl LspManager {
         &self.worktree
     }
 
-    /// The servers on offer. This looks up every built-in's program.
     pub fn available_servers(&self) -> Vec<ServerId> {
         self.servers
             .offered()

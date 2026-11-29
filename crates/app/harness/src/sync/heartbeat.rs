@@ -6,11 +6,12 @@
 //! was built for (the compile-time `target_os` name the bridge sends:
 //! `windows`, `macos`, `linux`), the machine's name and governance's usage
 //! totals. A refused session is minted
-//! once more and sent again. An account found signed out pauses the heartbeat. A failure is logged once until it recovers; an
-//! answer that this version is unsupported or outside the instance's release
-//! window is logged once while it lasts and shown in [`HeartbeatState`].
-//! `BRIDGE_PROTOCOL_VERSION` is the systemprompt-models version this build
-//! links, reported as the bridge protocol version.
+//! once more and sent again. An account found signed out pauses the heartbeat.
+//! A failure is logged once until it recovers; an answer that this version is
+//! unsupported or outside the instance's release window is logged once while it
+//! lasts and shown in [`HeartbeatState`]. `BRIDGE_PROTOCOL_VERSION` is the
+//! systemprompt-models version this build links, reported as the bridge
+//! protocol version.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -67,8 +68,6 @@ pub enum Beat {
 }
 
 impl Beat {
-    /// The beat one heartbeat call comes to: an account found signed out
-    /// pauses the heartbeat, any other failure is a failed beat.
     #[must_use]
     pub fn of(answered: Result<HeartbeatResponse, BeatError>) -> Self {
         match answered {

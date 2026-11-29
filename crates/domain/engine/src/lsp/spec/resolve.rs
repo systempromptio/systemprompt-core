@@ -101,7 +101,6 @@ impl Servers {
         }
     }
 
-    /// The ids of every candidate, without looking any program up.
     pub(crate) fn candidate_names(&self) -> Vec<&str> {
         self.candidates
             .iter()
@@ -109,7 +108,6 @@ impl Servers {
             .collect()
     }
 
-    /// The servers on offer. This looks up the program of every built-in.
     pub(crate) fn offered(&self) -> impl Iterator<Item = &Resolved> {
         self.candidates
             .iter()
