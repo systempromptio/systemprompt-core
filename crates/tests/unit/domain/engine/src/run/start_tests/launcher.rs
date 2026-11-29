@@ -26,9 +26,14 @@ fn widening(context: &ContextId, path: &Path) -> WidenPolicyRequest {
     }
 }
 
-fn writable(launcher: &Launcher, context: &ContextId, current: &[PathBuf]) -> Vec<PathBuf> {
+fn writable(
+    launcher: &Launcher,
+    context: &ContextId,
+    workspace: &Path,
+    current: &[PathBuf],
+) -> Vec<PathBuf> {
     launcher
-        .policy(context, &ceiling(current.to_vec()))
+        .policy(context, workspace, &settings(current.to_vec()))
         .unwrap()
         .writable_roots
         .iter()
@@ -116,10 +121,18 @@ fn a_widening_is_recorded_only_within_the_current_ceiling_and_widens_the_next_la
     assert!(matches!(foreign, LaunchRefused::Widening(_)), "{foreign:?}");
     assert_eq!(launcher.record(&context).unwrap().granted.len(), 1);
     assert_eq!(
-        writable(&launcher, &context, std::slice::from_ref(&scratch)),
+        writable(
+            &launcher,
+            &context,
+            &workspace,
+            std::slice::from_ref(&scratch)
+        ),
         vec![workspace.clone(), scratch.join("a")]
     );
-    assert_eq!(writable(&launcher, &context, &[]), vec![workspace]);
+    assert_eq!(
+        writable(&launcher, &context, &workspace, &[]),
+        vec![workspace.clone()]
+    );
 }
 
 #[test]

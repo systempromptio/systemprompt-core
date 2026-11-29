@@ -75,8 +75,8 @@ pub enum ConfinementRefused {
     #[error("a Remote session runs only in the instance's remote role, never in a local engine")]
     RemoteRole,
     #[error(
-        "a confined session's own working copy is made by its launcher before the runtime is \
-         confined"
+        "a confined session never makes its own working copy inside the sandbox; its launcher \
+         refuses a second sandboxed writer of the repository before it confines the runtime"
     )]
     WorkingCopy,
 }

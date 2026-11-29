@@ -128,10 +128,25 @@ impl Ruleset {
     }
 
     pub(super) fn allow(&self, path: &Path, access: u64) -> io::Result<()> {
+        self.add(path, access, false)
+    }
+
+    // Why: Grants `access` beneath `path` only when no component of it is a
+    // symlink, so the root the rule holds is the one that was checked; a
+    // symlink anywhere on the way fails with `ELOOP`.
+    pub(super) fn allow_exact(&self, path: &Path, access: u64) -> io::Result<()> {
+        self.add(path, access, true)
+    }
+
+    fn add(&self, path: &Path, access: u64, exact: bool) -> io::Result<()> {
         let name = CString::new(path.as_os_str().as_bytes())
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
-        // SAFETY: `name` is a NUL-terminated path; O_PATH opens no content.
-        let raw = unsafe { libc::open(name.as_ptr(), libc::O_PATH | libc::O_CLOEXEC) };
+        let raw = if exact {
+            open_exact(&name)
+        } else {
+            // SAFETY: `name` is a NUL-terminated path; O_PATH opens no content.
+            unsafe { libc::open(name.as_ptr(), libc::O_PATH | libc::O_CLOEXEC) }
+        };
         if raw < 0 {
             let error = io::Error::last_os_error();
             return if error.kind() == io::ErrorKind::NotFound {
@@ -171,6 +186,33 @@ impl Ruleset {
     pub(super) fn raw(&self) -> RawFd {
         self.fd.as_raw_fd()
     }
+}
+
+#[repr(C)]
+struct OpenHow {
+    flags: u64,
+    mode: u64,
+    resolve: u64,
+}
+
+fn open_exact(name: &CString) -> RawFd {
+    let how = OpenHow {
+        flags: u64::from(libc::O_PATH.unsigned_abs() | libc::O_CLOEXEC.unsigned_abs()),
+        mode: 0,
+        resolve: libc::RESOLVE_NO_SYMLINKS,
+    };
+    // SAFETY: `name` is NUL-terminated and `how` a live, initialised structure
+    // of the size passed; O_PATH opens no content.
+    let fd = unsafe {
+        libc::syscall(
+            libc::SYS_openat2,
+            libc::AT_FDCWD,
+            name.as_ptr(),
+            &raw const how,
+            size_of::<OpenHow>(),
+        )
+    };
+    RawFd::try_from(fd).unwrap_or(-1)
 }
 
 pub(super) fn allow_directory(ruleset: RawFd, path: &CString, access: u64) -> io::Result<()> {

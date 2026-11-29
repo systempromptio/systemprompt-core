@@ -7,6 +7,8 @@ mod confined;
 mod fork;
 mod kernel;
 mod launcher;
+mod launcher_paths;
+mod launcher_writers;
 mod modes;
 mod placement;
 mod writers;

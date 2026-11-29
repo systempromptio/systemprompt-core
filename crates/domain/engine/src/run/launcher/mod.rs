@@ -20,66 +20,56 @@
 //! Each record is one JSON file written whole and renamed into place, under
 //! an exclusive lock on the record's own lock file.
 //!
+//! Nothing a confined process wrote is believed at a launch. The record's
+//! initial policy is rebuilt from the preset and the settled workspace the
+//! launcher itself was given, and a record that differs is refused. Every
+//! path is settled here (symlinks resolved) before it is checked against a
+//! ceiling or the store, and the sandbox opens each root without following
+//! a symlink, so a path swapped after the check fails the launch instead of
+//! confining the runtime somewhere else. The runtime's own state (its signed
+//! in instance, its session store, its HOME) lives under the launcher's data
+//! root ([`Launcher::state`]), outside the workspace and every root the
+//! policy grants; that launch alone has it added as a writable root. Tools
+//! the runtime starts inherit its file access, so the state holds nothing a
+//! tool could use: the confined tree has no keyring (the system-call filter
+//! refuses the key calls), so the token is sealed under a key that lives
+//! only in the runtime's memory, which the filter also keeps tools from
+//! reading. A launch holds its repository's writer slot
+//! ([`Launcher::take_writer`]) for as long as it runs.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod error;
 mod record;
+mod settle;
+mod writers;
 
 use std::path::{Path, PathBuf};
 
 use crate::environment::sandbox::{self, ConfinedProcess};
 use crate::environment::{
-    AbsolutePath, EnvironmentError, Exceeds, ExecutionMode, InstanceSandboxCeiling, ProcessSpec,
-    ReadScope, SandboxPolicy, SessionSandboxPolicy, WidenPolicyRequest, WideningRefused, host,
+    AbsolutePath, ExecutionMode, InstanceSandboxCeiling, ProcessSpec, ReadScope, SandboxPolicy,
+    SessionSandboxPolicy, WidenPolicyRequest, host,
 };
 use crate::store::SessionId;
 use systemprompt_identifiers::ContextId;
 
+pub use error::LaunchRefused;
 pub use record::LaunchRecord;
+pub use writers::WriterSlot;
 
-use crate::run::start::{ConfinementRefused, ProcessConfinement, SandboxSettings};
+use crate::run::start::{ProcessConfinement, SandboxSettings};
 
 const LAUNCHER: &str = "launcher";
 const PROBE: &str = "probe";
-
-/// Why the launcher refused.
-#[derive(Debug, thiserror::Error)]
-pub enum LaunchRefused {
-    #[error("the launcher's record could not be read or written")]
-    Store(#[source] std::io::Error),
-    #[error("the launcher has no record of context {context}")]
-    Unknown { context: ContextId },
-    #[error("the launcher's record of context {context} does not decode")]
-    Unreadable {
-        context: ContextId,
-        #[source]
-        source: serde_json::Error,
-    },
-    #[error("the launcher's record of context {context} names another context")]
-    OtherContext { context: ContextId },
-    #[error("the launcher already has a record of context {context}")]
-    Exists { context: ContextId },
-    #[error(
-        "the policy reaches {}, where the launcher keeps its record",
-        root.display()
-    )]
-    StoreReachable { root: PathBuf },
-    #[error("the widening exceeds the instance's current ceiling")]
-    Exceeds(#[from] Exceeds),
-    #[error("the widening does not apply to this session's policy")]
-    Widening(#[from] WideningRefused),
-    #[error("the recorded widenings do not apply")]
-    Confinement(#[from] ConfinementRefused),
-    #[error("the workspace is not an absolute path")]
-    RelativeWorkspace,
-    #[error("the confined runtime could not be launched")]
-    Launch(#[source] EnvironmentError),
-}
+const RUNTIME: &str = "runtime";
 
 /// The launcher's store of confined sessions.
 #[derive(Debug, Clone)]
 pub struct Launcher {
     dir: PathBuf,
+    data: PathBuf,
 }
 
 impl Launcher {
@@ -89,12 +79,33 @@ impl Launcher {
         std::fs::create_dir_all(dir.join(PROBE)).map_err(LaunchRefused::Store)?;
         Ok(Self {
             dir: host::settle(&dir),
+            data: host::settle(data_root),
         })
     }
 
     #[must_use]
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    // Why: Where the runtime of `context` keeps its own state: under the data
+    // root, beside the launcher's store and never inside it.
+    #[must_use]
+    pub fn state(&self, context: &ContextId) -> PathBuf {
+        self.data.join(RUNTIME).join(context.as_str())
+    }
+
+    // Why: The workspace as every check here sees it: absolute, existing and
+    // with every symlink resolved.
+    pub fn settle_workspace(workspace: &Path) -> Result<PathBuf, LaunchRefused> {
+        settle::workspace(workspace).map(|path| path.as_path().to_path_buf())
+    }
+
+    // Why: A widening request with its path settled, which is what the person
+    // is shown and what is recorded.
+    #[must_use]
+    pub fn settle_request(request: &WidenPolicyRequest) -> WidenPolicyRequest {
+        settle::request(request)
     }
 
     // Why: Records a new confined session over `workspace`: a fresh context, the
@@ -104,8 +115,7 @@ impl Launcher {
         workspace: &Path,
         settings: &SandboxSettings,
     ) -> Result<LaunchRecord, LaunchRefused> {
-        let workspace = AbsolutePath::try_new(workspace.to_path_buf())
-            .map_err(|_relative| LaunchRefused::RelativeWorkspace)?;
+        let workspace = settle::workspace(workspace)?;
         let initial = SandboxPolicy::preset(settings.preset, workspace, settings.instance.clone());
         self.separate(&initial)?;
         let launch = LaunchRecord {
@@ -160,6 +170,12 @@ impl Launcher {
         request: WidenPolicyRequest,
         current: &InstanceSandboxCeiling,
     ) -> Result<LaunchRecord, LaunchRefused> {
+        let settled = settle::request(&request);
+        if settled != request {
+            return Err(LaunchRefused::Moved {
+                root: settle::path_of(&request).unwrap_or_default(),
+            });
+        }
         record::update(&self.dir, context, |launch| {
             current.admits(&request.widening)?;
             if launch
@@ -180,20 +196,34 @@ impl Launcher {
         })
     }
 
-    // Why: What the next launch of `context` is confined by: its record's
-    // policy, with only the grants the instance's `current` ceiling still
-    // admits.
+    // Why: What the next launch of `context` over `workspace` is confined by:
+    // its record's policy, refused unless it is the one `settings` start from
+    // over the settled workspace, with only the grants the instance's current
+    // ceiling still admits and whose paths still settle where they did.
     pub fn confinement(
         &self,
         context: &ContextId,
-        current: &InstanceSandboxCeiling,
+        workspace: &Path,
+        settings: &SandboxSettings,
     ) -> Result<ProcessConfinement, LaunchRefused> {
         let launch = self.record(context)?;
+        let expected = SandboxPolicy::preset(
+            settings.preset,
+            settle::workspace(workspace)?,
+            settings.instance.clone(),
+        );
+        if launch.mode != ExecutionMode::Sandboxed || launch.initial != expected {
+            return Err(LaunchRefused::RecordChanged {
+                context: context.clone(),
+            });
+        }
+        let current = &settings.ceiling;
         let granted = launch
             .granted
             .into_iter()
             .filter(|request| current.admits(&request.widening).is_ok())
             .filter(|request| launch.ceiling.admits(&request.widening).is_ok())
+            .filter(|request| &settle::request(request) == request)
             .collect();
         Ok(ProcessConfinement {
             context_id: launch.context_id,
@@ -207,25 +237,44 @@ impl Launcher {
     pub fn policy(
         &self,
         context: &ContextId,
-        current: &InstanceSandboxCeiling,
+        workspace: &Path,
+        settings: &SandboxSettings,
     ) -> Result<SandboxPolicy, LaunchRefused> {
-        let confinement = self.confinement(context, current)?;
+        let confinement = self.confinement(context, workspace, settings)?;
         Ok(confinement.policy()?)
     }
 
     // Why: Starts `spec` confined by `confinement`, with the probe it verifies
-    // itself against. Refused when the policy could reach this store.
+    // itself against and its own state root writable. Refused when a root no
+    // longer settles where it is named, when the policy could reach this
+    // store, or when the state would lie inside a root the policy grants.
     pub fn launch(
         &self,
         confinement: &ProcessConfinement,
         spec: &ProcessSpec,
     ) -> Result<ConfinedProcess, LaunchRefused> {
         let policy = confinement.policy()?;
+        settle::exact(&policy)?;
         self.separate(&policy)?;
+        let state = self.state(&confinement.context_id);
+        std::fs::create_dir_all(&state).map_err(LaunchRefused::Store)?;
+        let state = host::settle(&state);
+        if policy
+            .writable_roots
+            .iter()
+            .any(|root| state.starts_with(root.as_path()) || root.as_path().starts_with(&state))
+        {
+            return Err(LaunchRefused::StateReachable { state });
+        }
+        let mut launched = policy;
+        launched.writable_roots.push(
+            AbsolutePath::try_new(state.clone())
+                .map_err(|_relative| LaunchRefused::StateReachable { state })?,
+        );
         let probe = sandbox::probe_variable(&self.dir.join(PROBE)).map_err(LaunchRefused::Store)?;
         let mut spec = spec.clone();
         spec.env.push(probe);
-        sandbox::launch(&policy, &spec).map_err(LaunchRefused::Launch)
+        sandbox::launch(&launched, &spec).map_err(LaunchRefused::Launch)
     }
 
     // Why: Refuses a policy whose writable roots, or readable roots when it names
