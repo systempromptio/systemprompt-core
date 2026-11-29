@@ -176,7 +176,10 @@ fn presented_credentials_reads_every_credential_header() {
         "x-systemprompt-authorization",
         HeaderValue::from_static("Bearer sp-live-abc"),
     );
-    h.insert("authorization", HeaderValue::from_static("Bearer sk-vendor"));
+    h.insert(
+        "authorization",
+        HeaderValue::from_static("Bearer sk-vendor"),
+    );
     h.append("x-api-key", HeaderValue::from_static("first"));
     h.append("x-api-key", HeaderValue::from_static("second"));
     assert_eq!(

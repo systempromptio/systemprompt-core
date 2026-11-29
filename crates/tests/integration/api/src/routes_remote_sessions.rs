@@ -17,7 +17,8 @@ use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy};
 use systemprompt_agent_runs::credentials::RunCredentialService;
 use systemprompt_agent_runs::remote::{
-    RemoteRunParts, SessionDirs, sweep_abandoned, RoleGuard, RoleLaunch, RoleLauncher, RoleNotRevoked, RoleProcess,
+    RemoteRunParts, RoleGuard, RoleLaunch, RoleLauncher, RoleNotRevoked, RoleProcess, SessionDirs,
+    sweep_abandoned,
 };
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
 use systemprompt_agent_runs::sessions::SessionRepository;
@@ -915,7 +916,8 @@ async fn a_held_remote_call_records_the_tool_input_the_role_would_run() -> Resul
 }
 
 #[tokio::test]
-async fn a_role_whose_revocation_fails_is_left_for_the_sweep_which_keeps_its_outcome() -> Result<()> {
+async fn a_role_whose_revocation_fails_is_left_for_the_sweep_which_keeps_its_outcome() -> Result<()>
+{
     let (pool, _ctx) = setup_ctx().await?;
     let owner = seed_admin_credential(&pool, "remote-revoke-owner")
         .await?
@@ -985,6 +987,9 @@ async fn a_role_whose_revocation_fails_is_left_for_the_sweep_which_keeps_its_out
         &mut log,
     )
     .await?;
-    assert_eq!(done["summary"]["state"], "completed", "the sweep keeps the recorded outcome: {done}");
+    assert_eq!(
+        done["summary"]["state"], "completed",
+        "the sweep keeps the recorded outcome: {done}"
+    );
     Ok(())
 }

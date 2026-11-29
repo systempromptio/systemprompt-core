@@ -140,12 +140,30 @@ fn a_role_route_is_matched_by_method_and_template() {
     let file = concrete(ApiPaths::BRIDGE_PLUGIN_FILE_ROUTE);
     assert!(role_may_reach_gateway(&Method::GET, &file));
     assert!(!role_may_reach_gateway(&Method::POST, &file));
-    assert!(!role_may_reach_gateway(&Method::GET, "/v1/bridge/plugins/x"));
-    assert!(!role_may_reach_gateway(&Method::GET, "/v1/bridge/plugins//a"));
-    assert!(role_may_reach_gateway(&Method::GET, ApiPaths::BRIDGE_PROFILE));
-    assert!(!role_may_reach_gateway(&Method::POST, ApiPaths::BRIDGE_PROFILE));
-    assert!(!role_may_reach_gateway(&Method::GET, ApiPaths::GATEWAY_MESSAGES));
-    assert!(!role_may_reach_gateway(&Method::GET, "/v1/bridge/profile/usage"));
+    assert!(!role_may_reach_gateway(
+        &Method::GET,
+        "/v1/bridge/plugins/x"
+    ));
+    assert!(!role_may_reach_gateway(
+        &Method::GET,
+        "/v1/bridge/plugins//a"
+    ));
+    assert!(role_may_reach_gateway(
+        &Method::GET,
+        ApiPaths::BRIDGE_PROFILE
+    ));
+    assert!(!role_may_reach_gateway(
+        &Method::POST,
+        ApiPaths::BRIDGE_PROFILE
+    ));
+    assert!(!role_may_reach_gateway(
+        &Method::GET,
+        ApiPaths::GATEWAY_MESSAGES
+    ));
+    assert!(!role_may_reach_gateway(
+        &Method::GET,
+        "/v1/bridge/profile/usage"
+    ));
 }
 
 fn method_for(path: &str) -> Option<Method> {
@@ -264,21 +282,43 @@ async fn the_gate_refuses_a_role_everywhere_but_its_allowlist() {
                 );
             }
         }
-        for (first, second) in [(FORMS[0], FORMS[1]), (FORMS[1], FORMS[2]), (FORMS[0], FORMS[2])] {
+        for (first, second) in [
+            (FORMS[0], FORMS[1]),
+            (FORMS[1], FORMS[2]),
+            (FORMS[0], FORMS[2]),
+        ] {
             for role in roles {
                 assert_eq!(
-                    status(&app, &method, path, &[(first, "not-a-credential"), (second, role)]).await,
+                    status(
+                        &app,
+                        &method,
+                        path,
+                        &[(first, "not-a-credential"), (second, role)]
+                    )
+                    .await,
                     expected,
                     "a role credential behind {first} in {second} {path}"
                 );
                 assert_eq!(
-                    status(&app, &method, path, &[(first, role), (second, own_token.as_str())]).await,
+                    status(
+                        &app,
+                        &method,
+                        path,
+                        &[(first, role), (second, own_token.as_str())]
+                    )
+                    .await,
                     expected,
                     "a role credential in {first} beside the owner's in {second} {path}"
                 );
             }
             assert_eq!(
-                status(&app, &method, path, &[(first, own_token.as_str()), (second, "sk-vendor")]).await,
+                status(
+                    &app,
+                    &method,
+                    path,
+                    &[(first, own_token.as_str()), (second, "sk-vendor")]
+                )
+                .await,
                 StatusCode::OK,
                 "the owner's credential beside a vendor key {path}"
             );
