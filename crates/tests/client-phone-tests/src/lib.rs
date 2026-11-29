@@ -13,3 +13,5 @@ mod fixture;
 mod projection_tests;
 #[cfg(test)]
 mod stream_tests;
+#[cfg(test)]
+mod tls_tests;

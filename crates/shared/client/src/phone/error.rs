@@ -14,6 +14,8 @@ use std::fmt;
 use systemprompt_models::bridge::clients::AttachmentLimits;
 use thiserror::Error;
 
+use crate::tls::{CertificateRefusal, certificate_refusal};
+
 pub type PhoneResult<T> = Result<T, PhoneError>;
 
 #[derive(Debug, Error)]
@@ -94,6 +96,8 @@ pub enum TransportFailure {
     Request,
     #[error("the stream could not be resumed within its reconnect budget")]
     StreamExhausted,
+    #[error("the instance's certificate was refused: {refusal}")]
+    Certificate { refusal: CertificateRefusal },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -122,15 +126,20 @@ pub enum ProtocolFailure {
 
 impl PhoneError {
     pub(crate) fn transport(error: reqwest::Error) -> Self {
-        let kind = if error.is_timeout() {
-            TransportFailure::Timeout
-        } else if error.is_connect() {
-            TransportFailure::Connect
-        } else if error.is_body() || error.is_decode() {
-            TransportFailure::Body
-        } else {
-            TransportFailure::Request
-        };
+        let kind = certificate_refusal(&error).map_or_else(
+            || {
+                if error.is_timeout() {
+                    TransportFailure::Timeout
+                } else if error.is_connect() {
+                    TransportFailure::Connect
+                } else if error.is_body() || error.is_decode() {
+                    TransportFailure::Body
+                } else {
+                    TransportFailure::Request
+                }
+            },
+            |refusal| TransportFailure::Certificate { refusal },
+        );
         Self::Transport {
             kind,
             source: Some(error.without_url()),

@@ -33,7 +33,10 @@ pub struct SystempromptClient {
 
 impl SystempromptClient {
     pub fn new(base_url: &str) -> ClientResult<Self> {
-        let client = Client::builder().timeout(HTTP_DEFAULT_TIMEOUT).build()?;
+        let client = Client::builder()
+            .https_only(base_url.trim_start().starts_with("https:"))
+            .timeout(HTTP_DEFAULT_TIMEOUT)
+            .build()?;
 
         Ok(Self {
             base_url: base_url.trim_end_matches('/').to_owned(),

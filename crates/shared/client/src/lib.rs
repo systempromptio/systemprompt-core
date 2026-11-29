@@ -42,6 +42,7 @@ mod phone;
 mod remote_cli;
 mod runs;
 mod streams;
+mod tls;
 
 pub use client::SystempromptClient;
 pub use documents::admit as admit_attachment;
@@ -55,3 +56,4 @@ pub use phone::{
 };
 pub use remote_cli::{OutputSink, RemoteCliExecutor, RemoteCliRequest};
 pub use streams::{SessionStream, StreamPolicy};
+pub use tls::{CertificateRefusal, certificate_refusal};
