@@ -21,4 +21,3 @@ pub mod members;
 pub mod projection;
 #[cfg(feature = "composition")]
 pub mod sync;
-pub mod theme;
