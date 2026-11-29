@@ -236,6 +236,8 @@ jobs:
         with:
           tool: cargo-ndk@4.1.2
       - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 check -p systemprompt-mobile -p systemprompt-client -p systemprompt-models -p systemprompt-identifiers -p systemprompt-wire -p systemprompt-provider-contracts -p systemprompt-traits --locked
+      # Why: code under cfg(target_os = "android") is linted only when built for Android.
+      - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -P 26 -t arm64-v8a -t armeabi-v7a clippy -p systemprompt-mobile --all-features --locked -- -D warnings
 
   phone-ios:
     name: Phone targets (iOS)
