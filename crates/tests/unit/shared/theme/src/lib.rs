@@ -13,6 +13,8 @@ mod fixture;
 #[cfg(test)]
 mod motion_css_tests;
 #[cfg(test)]
+mod motion_tokens_tests;
+#[cfg(test)]
 mod parity_vectors;
 #[cfg(test)]
 mod resolve_tests;

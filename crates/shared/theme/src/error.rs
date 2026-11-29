@@ -8,8 +8,8 @@ use std::fmt;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::decl_motion::SpringName;
-use crate::decl_scale::ElevationLevel;
+use crate::decl_motion::{SceneName, SpringName};
+use crate::decl_scale::{ElevationLevel, ShapeName};
 use crate::names::{CssVar, RampName, TokenName};
 use crate::roles::Role;
 
@@ -39,6 +39,9 @@ pub enum Origin {
     Css(CssVar),
     Elevation(ElevationLevel),
     Spring(SpringName),
+    Scene(SceneName),
+    Stagger,
+    Shape(ShapeName),
     Extra(SchemeName, TokenName),
     Gradient(SchemeName, TokenName),
     Shadow(SchemeName, TokenName),
@@ -53,6 +56,9 @@ impl fmt::Display for Origin {
             Self::Css(name) => write!(f, "css {name}"),
             Self::Elevation(level) => write!(f, "elevation {level}"),
             Self::Spring(name) => write!(f, "motion spring {name}"),
+            Self::Scene(name) => write!(f, "motion scene {name}"),
+            Self::Stagger => f.write_str("motion stagger"),
+            Self::Shape(name) => write!(f, "shape {name}"),
             Self::Extra(scheme, name) => write!(f, "{scheme} extra {name}"),
             Self::Gradient(scheme, name) => write!(f, "{scheme} gradient {name}"),
             Self::Shadow(scheme, name) => write!(f, "{scheme} shadow {name}"),

@@ -1,15 +1,14 @@
 //! The contrast pair table `validate` measures.
 //!
-//! Large text is headings, display type and the brand name. They are set in
+//! Large text is headings and display type. They are set in
 //! the primary and accent text roles, which also sit on a pressed surface (a
-//! pressed tab or row label), and in the brand accent itself on the page and
-//! panel grounds the header and the brand name sit on, which body text never
-//! uses.
+//! pressed tab or row label).
 //!
-//! The accent splits by use: `accent.base` decorates (borders, rings, icons),
-//! `accent.fill` is the surface that carries `text.on_accent`, and
-//! `text.accent` is accent-coloured text. `text.on_accent` is still measured
-//! on base, hover and active because a theme may also fill with those.
+//! The accent splits by use (owner ruling F-D12): `accent.base` decorates
+//! (borders, rings, icons, the brand name), so it is measured as a non-text
+//! colour on every frame ground; `accent.fill` is the surface that carries
+//! `text.on_accent`, which is measured there and on the fill's hover and
+//! active states only; and `text.accent` is accent-coloured text.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -111,12 +110,7 @@ fn accent_pairs(pairs: &mut Vec<ContrastPair>) {
         Role::Accent(AccentRole::Subtle),
         PairKind::Text,
     );
-    for fill in [
-        AccentRole::Fill,
-        AccentRole::Base,
-        AccentRole::Hover,
-        AccentRole::Active,
-    ] {
+    for fill in [AccentRole::Fill, AccentRole::Hover, AccentRole::Active] {
         push(
             pairs,
             Role::Text(TextRole::OnAccent),
@@ -150,6 +144,12 @@ fn frame_pairs(pairs: &mut Vec<ContrastPair>) {
         push(
             pairs,
             Role::Control(ControlRole::Checked),
+            ground,
+            PairKind::Border,
+        );
+        push(
+            pairs,
+            Role::Accent(AccentRole::Base),
             ground,
             PairKind::Border,
         );
@@ -229,14 +229,6 @@ fn large_text_pairs(pairs: &mut Vec<ContrastPair>) {
             pairs,
             Role::Text(level),
             Role::Surface(SurfaceRole::Active),
-            PairKind::LargeText,
-        );
-    }
-    for ground in [SurfaceRole::App, SurfaceRole::Panel] {
-        push(
-            pairs,
-            Role::Accent(AccentRole::Base),
-            Role::Surface(ground),
             PairKind::LargeText,
         );
     }

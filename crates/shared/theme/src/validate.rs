@@ -6,7 +6,9 @@
 //! foreground is composited over its background; a translucent background is
 //! first composited over the scheme's `surface.app`. A pair that falls short
 //! is waived when the theme lists a waiver for it whose floor the ratio
-//! still meets; every waiver that waives nothing is itself a violation. Role
+//! still meets; every waiver that waives nothing is itself a violation. A
+//! web easing that overshoots without declaring `bounce` is a violation, so
+//! no motion overshoots unless its token says it does. Role
 //! completeness and reference cycles are settled earlier, by the types and by
 //! `resolve`.
 //!
@@ -17,6 +19,7 @@ use std::fmt;
 
 use crate::color::{AA_LARGE, AA_TEXT, contrast_ratio};
 use crate::error::SchemeName;
+use crate::names::TokenName;
 use crate::pairs::contrast_pairs;
 use crate::resolve::{ResolvedColor, ResolvedTheme};
 use crate::roles::{Role, Scheme, SurfaceRole};
@@ -80,7 +83,8 @@ pub struct Waived {
 ///
 /// A shortfall with no waiver; a stale waiver, whose
 /// pair now passes; a broken waiver, whose pair measures below its floor; a
-/// waiver naming a pair the table does not have; and a repeated waiver.
+/// waiver naming a pair the table does not have; a repeated waiver; and an
+/// easing that overshoots without declaring bounce.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Violation {
     Shortfall(Shortfall),
@@ -98,6 +102,9 @@ pub enum Violation {
     DuplicateWaiver {
         waiver: Waiver,
     },
+    UndeclaredBounce {
+        easing: TokenName,
+    },
 }
 
 impl fmt::Display for Violation {
@@ -114,6 +121,9 @@ impl fmt::Display for Violation {
                 write!(f, "{waiver} names no pair in the contrast table")
             },
             Self::DuplicateWaiver { waiver } => write!(f, "{waiver} repeats an earlier waiver"),
+            Self::UndeclaredBounce { easing } => {
+                write!(f, "easing {easing} overshoots without declaring bounce")
+            },
         }
     }
 }
@@ -153,6 +163,13 @@ pub fn validate(theme: &ResolvedTheme) -> Report {
     let pairs = contrast_pairs();
     let mut report = Report::default();
     let mut waivers: Vec<&Waiver> = Vec::new();
+    for (name, easing) in &theme.motion.easings {
+        if easing.overshoots() && !easing.declares_bounce() {
+            report.violations.push(Violation::UndeclaredBounce {
+                easing: name.clone(),
+            });
+        }
+    }
     for waiver in &theme.waivers {
         let named =
             |w: &&Waiver| w.scheme == waiver.scheme && w.fg == waiver.fg && w.bg == waiver.bg;

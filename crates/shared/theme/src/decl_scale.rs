@@ -86,6 +86,10 @@ closed_set!(RadiusScale, RadiusStep {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Corners(pub [f64; 4]);
 
+closed_set!(ShapeSet, ShapeName {
+    card => Card, dialog => Dialog, control => Control, brand_mark => BrandMark,
+});
+
 closed_set!(ElevationScale, ElevationLevel { xs => Xs, sm => Sm, md => Md, lg => Lg, xl => Xl });
 
 /// One shadow of an elevation level, offsets and radii in px.

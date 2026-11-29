@@ -1,0 +1,19 @@
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`client::screen::size_class` (`SizeClass` from a layout width: compact under 600 points, wide from 1200) and `client::screen::window_restore` (`WindowRestore` with `clamp_to_screen`, which brings a saved frame onto the current displays at a minimum of 720 by 480)."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`members::brain` reduces its own types to the brain screen's models: `Availability: From<(Option<&EnabledExtensions>, BrainStatus)>`, `BrainFailure: From<&BrainError>` and `FactQuery: From<(&FactFilter, Option<String>)>`."
+
+[[crate]]
+name = "systemprompt-theme"
+section = "Added"
+text = "Optional `motion.scenes` (`page_slide`, `dock_resolve` springs), `motion.stagger` (`step_ms`, `cap_ms`) and `shapes` (`card`, `dialog`, `control`, `brand_mark`, each naming a `corners` entry), resolved on `ResolvedTheme`; a cubic-bezier easing may declare `bounce: true`."
+
+[[crate]]
+name = "systemprompt-theme"
+section = "Changed"
+text = "`validate` reports `Violation::UndeclaredBounce` for an easing that overshoots without declaring `bounce`. The pair table measures `accent.base` as a 3:1 non-text colour on the app, panel, raised and sunken grounds and `text.on_accent` only on `accent.fill`, `accent.hover` and `accent.active`; a waiver for `text.on_accent` on `accent.base` now names no pair."

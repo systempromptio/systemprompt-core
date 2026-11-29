@@ -33,6 +33,8 @@ pub mod error;
 pub mod extension;
 mod http;
 mod memory;
+#[cfg(feature = "client-screens")]
+mod screen;
 /// The shared brain of the applied instance.
 pub mod service;
 /// The person's brain preferences.
