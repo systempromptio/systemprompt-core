@@ -4,7 +4,9 @@
 //!
 //! A decision is sent once; a call decided on another client shows that
 //! client's recorded outcome. [`Approvals::tick`] reports pending calls
-//! whose expiry has passed as timed out.
+//! whose expiry has passed as timed out. A call opened by id stays shown
+//! across refreshes until [`Approvals::close`], another open, or its
+//! decision; `decided` is newest first.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -38,6 +40,7 @@ pub struct ApprovalsSnapshot {
     pub pending: Vec<ApprovalView>,
     pub decided: Vec<DecidedApproval>,
     pub deciding: Vec<CallId>,
+    pub opened: Option<CallId>,
     pub decision_fault: Option<DecisionFault>,
     pub refreshed_at: Option<DateTime<Utc>>,
 }
@@ -95,6 +98,10 @@ impl Approvals {
         self.act(ApprovalsAction::Open(call_id)).await
     }
 
+    pub async fn close(&self) -> Result<(), MobileError> {
+        self.act(ApprovalsAction::Close).await
+    }
+
     pub async fn decide(
         &self,
         call_id: CallId,
@@ -115,6 +122,7 @@ fn snapshot(state: &ApprovalsState) -> ApprovalsSnapshot {
         pending: state.pending.clone(),
         decided: state.decided.clone(),
         deciding: state.deciding.clone(),
+        opened: state.opened.clone(),
         decision_fault: state
             .decision_fault
             .as_ref()

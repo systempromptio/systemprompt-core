@@ -34,6 +34,8 @@ pub enum MobileError {
     NotFound,
     #[error("the instance forbids this for the signed-in user")]
     Forbidden,
+    #[error("the instance's policy does not let a person allow this held call")]
+    PolicyDenied,
     #[error("the instance refused the request with status {status}")]
     Refused { status: u16 },
     #[error("refused by a limit")]
@@ -135,6 +137,7 @@ impl From<PhoneError> for MobileError {
         match error {
             PhoneError::Unauthorised => Self::NotSignedIn,
             PhoneError::Forbidden(_) => Self::Forbidden,
+            PhoneError::PolicyDenied => Self::PolicyDenied,
             PhoneError::NotFound(_) => Self::NotFound,
             PhoneError::LimitRefused(limit) => Self::LimitRefused {
                 limit: Limit::from(limit),

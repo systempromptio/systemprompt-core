@@ -9,6 +9,7 @@ use systemprompt_extension::capability_error_response;
 use systemprompt_extension::router::{ApiHttpError, IntoApiError};
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::api::ApiError;
+use systemprompt_models::sessions::APPROVAL_POLICY_DENIED;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SessionsHttpError {
@@ -69,7 +70,9 @@ fn sessions_error(error: SessionsError) -> ApiError {
         SessionsError::SessionNotFound(_) | SessionsError::ApprovalNotFound(_) => {
             ApiError::not_found(error.to_string())
         },
-        SessionsError::PolicyDenies { .. } => ApiError::forbidden(error.to_string()),
+        SessionsError::PolicyDenies { .. } => {
+            ApiError::forbidden(error.to_string()).with_error_key(APPROVAL_POLICY_DENIED)
+        },
         SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),
         SessionsError::ReservedEvent { .. }
         | SessionsError::CursorOutOfRange { .. }

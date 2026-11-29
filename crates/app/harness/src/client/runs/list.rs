@@ -3,7 +3,10 @@
 //!
 //! A start is queued once: a second start while one is in flight sends
 //! nothing. The modes the instance offers this surface decide whether a
-//! start is offered at all.
+//! start is offered at all: `start_availability` is the instance's answer
+//! for `Remote` on the phone, with the reason when it is unavailable, and
+//! `Unavailable { NotEnabledOnThisInstance }` when the instance offers no
+//! `Remote` mode at all.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,8 +14,8 @@
 use chrono::{DateTime, Utc};
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::{
-    ClientSurface, ExecutionMode, ModeAvailability, SessionListQuery, SessionState, SessionSummary,
-    StartRemoteSessionRequest, StartRemoteSessionResponse,
+    ClientSurface, ExecutionMode, ModeAvailability, ModeUnavailable, SessionListQuery,
+    SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
 };
 
 use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
@@ -38,7 +41,7 @@ pub struct RunListState {
     pub filter: RunFilter,
     pub runs: Vec<SessionSummary>,
     pub next_cursor: Option<String>,
-    pub can_start: Option<bool>,
+    pub start_availability: Option<ModeAvailability>,
     pub starting: bool,
     pub started: Option<Started>,
     pub refreshed_at: Option<DateTime<Utc>>,
@@ -67,7 +70,7 @@ impl RunList {
                 filter: RunFilter::default(),
                 runs: Vec::new(),
                 next_cursor: None,
-                can_start: None,
+                start_availability: None,
                 starting: false,
                 started: None,
                 refreshed_at: None,
@@ -114,7 +117,7 @@ impl RunList {
     }
 
     async fn load(&self, cursor: Option<String>) {
-        if self.state().can_start.is_none() {
+        if self.state().start_availability.is_none() {
             self.read_modes().await;
         }
         let filter = self.state().filter;
@@ -157,11 +160,18 @@ impl RunList {
             .session_modes(ClientSurface::Phone)
             .await
         {
-            let remote = report.modes.iter().any(|offer| {
-                offer.mode == ExecutionMode::Remote
-                    && offer.availability == ModeAvailability::Available
-            });
-            self.cell.update(|state| state.can_start = Some(remote));
+            let remote = report
+                .modes
+                .iter()
+                .find(|offer| offer.mode == ExecutionMode::Remote)
+                .map_or(
+                    ModeAvailability::Unavailable {
+                        reason: ModeUnavailable::NotEnabledOnThisInstance,
+                    },
+                    |offer| offer.availability,
+                );
+            self.cell
+                .update(|state| state.start_availability = Some(remote));
         }
     }
 

@@ -9,6 +9,11 @@
 //! event at or before the cursor is never yielded twice, and an event that
 //! does not follow the cursor is reported as a gap rather than passed on.
 //!
+//! [`SessionStream::reconnects`] reports, as it happens, how many consecutive
+//! reconnects have been tried since the last event: it rises when a
+//! connection drops and returns to zero with the next event, so a follower
+//! can say the stream is reconnecting rather than guess it.
+//!
 //! The stream ends after a terminal event (`RUN_FINISHED` or `RUN_ERROR`),
 //! after the server's `end` frame, which a server sends once the session
 //! is finished and its whole log has been sent, or with one error: a refused
@@ -35,6 +40,7 @@ use futures::{Stream, StreamExt};
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::sessions::{ClientSessionEvent, SessionCursor};
+use tokio::sync::watch;
 
 use crate::phone::{PhoneClient, PhoneResult};
 
@@ -98,6 +104,7 @@ impl SharedCursor {
 pub struct SessionStream {
     inner: BoxStream<'static, PhoneResult<ClientSessionEvent>>,
     cursor: Arc<SharedCursor>,
+    reconnects: watch::Receiver<u32>,
 }
 
 impl std::fmt::Debug for SessionStream {
@@ -112,6 +119,11 @@ impl SessionStream {
     #[must_use]
     pub fn cursor(&self) -> Option<SessionCursor> {
         self.cursor.get()
+    }
+
+    #[must_use]
+    pub fn reconnects(&self) -> watch::Receiver<u32> {
+        self.reconnects.clone()
     }
 }
 
@@ -146,6 +158,7 @@ impl PhoneClient {
         if let Some(after) = after {
             cursor.set(after);
         }
+        let (reconnects, watching) = watch::channel(0);
         let consumer = Consumer {
             client: self.clone(),
             url,
@@ -153,6 +166,7 @@ impl PhoneClient {
             last: after,
             shared: Arc::clone(&cursor),
             attempts: 0,
+            reconnects,
             events: None,
             finished: false,
         };
@@ -160,6 +174,10 @@ impl PhoneClient {
             consumer.next().await.map(|item| (item, consumer))
         })
         .boxed();
-        Ok(SessionStream { inner, cursor })
+        Ok(SessionStream {
+            inner,
+            cursor,
+            reconnects: watching,
+        })
     }
 }

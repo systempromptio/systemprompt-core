@@ -26,8 +26,9 @@ mod schedule;
 mod widen;
 
 pub use approval::{
-    ApprovalDecidedPayload, ApprovalDecision, ApprovalDecisionRequest, ApprovalDecisionResponse,
-    ApprovalOutcome, ApprovalRequestedPayload, ApprovalView, DecisionRecording, PendingApprovals,
+    APPROVAL_POLICY_DENIED, ApprovalDecidedPayload, ApprovalDecision, ApprovalDecisionRequest,
+    ApprovalDecisionResponse, ApprovalOutcome, ApprovalRequestedPayload, ApprovalView,
+    DecisionRecording, PendingApprovals,
 };
 pub use control::{
     ClientControl, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest, DeviceControl,

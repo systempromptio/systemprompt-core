@@ -214,13 +214,18 @@ pub(crate) async fn stream(
             return refuse(StatusCode::BAD_REQUEST, "Last-Event-ID is not a cursor");
         },
     };
-    let (items, hold_open, ends) = {
+    let (items, hold_open, ends, delay) = {
         let mut mobile = lock(&state.mobile);
         let Some(held) = mobile.sessions.get_mut(&context_id) else {
             drop(mobile);
             return unscripted(&state, &admitted, SESSION, &context_id);
         };
         held.connections += 1;
+        let delay = held
+            .script
+            .drop_after
+            .and(held.script.reconnect_delay_ms)
+            .filter(|_later| held.connections > 1);
         let remaining: Vec<SessionEvent> = held
             .script
             .log()
@@ -249,8 +254,12 @@ pub(crate) async fn stream(
             served,
             whole && held.script.hold_open,
             whole && !held.script.hold_open && finished,
+            delay,
         )
     };
+    if let Some(millis) = delay {
+        tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
+    }
     let end = ends.then(|| {
         SseEvent::default()
             .event(END_EVENT)

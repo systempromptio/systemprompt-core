@@ -13,8 +13,8 @@ is built from.
 | State | An immutable value: `Clone + PartialEq`, no secret. Read with `state()`. |
 | Change callback | `cell().on_change(f)` calls `f` with the current state, then once per reported change, in order, on the task that made the change. Drop the returned `Subscription` to stop. `f` must hand the state to the UI thread and return; it must not act on the machine. `cell().watch()` gives a tokio watch receiver of the latest state. |
 | Actions | `act(Action).await`. Every action is cancel-safe: dropping the future leaves the state consistent. |
-| Phase | `Phase<E = Fault>`: `Loading`, `Empty`, `Content`, `Stale { since }` (data shown is from the refresh at `since`; the last one failed), `Waiting` (an action of the user is in flight), `Error(E)` (nothing to show). |
-| Fault | `CredentialRefused`, `Forbidden { error_key }`, `NotFound { error_key }`, `Limit(LimitRefusal)`, `BelowMinimumVersion`, `Network(TransportFailure)`, `Protocol(ProtocolFailure)`. A `CredentialRefused` seen by any machine signs the session out. |
+| Phase | `Phase<E = Fault>`: `Loading`, `Empty`, `Content`, `Stale { since, fault }` (data shown is from the refresh at `since`; the last one failed with `fault`, so a screen tells an unreachable instance from a failing one), `Waiting` (an action of the user is in flight), `Error(E)` (nothing to show). |
+| Fault | `CredentialRefused`, `Forbidden { error_key }`, `PolicyDenied` (a `403` keyed `approval_policy_denied`: the instance's policy does not let a person allow the held call), `NotFound { error_key }`, `Limit(LimitRefusal)`, `BelowMinimumVersion`, `Network(TransportFailure)`, `Protocol(ProtocolFailure)`. A `CredentialRefused` seen by any machine signs the session out. |
 | Construction | A feature machine is built from a `ClientContext` (from `Session::context()`); its constructor returns `Err(NotAdmitted(feature))` when the feature is not admitted. |
 | Streams | Owned by the machine (`Run`, `Conversation`): opened, resumed after a drop from the cursor, closed in the background and resumed in the foreground, de-duplicated by sequence number. Dropping the last clone of the machine closes the stream. |
 | Time | Every recorded instant comes from the injected `Clock`; streams back off under the injected `StreamPolicy`. |
@@ -131,7 +131,7 @@ Screen `chat.agents.list`.
 | `events`, `cursor` | `Vec<ObservedEvent>`, `Option<SessionCursor>` | every served event in order |
 | `messages` | `Vec<ChatMessage { message_id, role, text, complete }>` | text deltas assembled per message |
 | `tools` | `Vec<ToolActivity { tool_call_id, name, arguments, finished, has_result }>` | arguments as served (redacted) |
-| `stream` | `StreamPhase` | `Idle`, `Connecting`, `Live`, `Paused`, `Ended(Finished \| Failed(fault))` |
+| `stream` | `StreamPhase` | `Idle`, `Connecting`, `Reconnecting { attempt }` (the connection dropped and is being resumed after the last cursor; `attempt` counts tries since the last event), `Live`, `Paused`, `Ended(Finished \| Failed(fault))` |
 | `composer` | `Composer { text, dictated, attachments: Vec<Attachment { spec, state }> }` | `AttachmentState`: `Opening`, `Opened { upload_id }`, `Refused(LimitRefusal)` (carries the limit), `Failed(fault)` |
 | `sent` | `Vec<SentMessage { text, attachments, at }>` | what this device sent |
 | `sending`, `send_fault` | `bool`, `Option<SendFault>` | `Empty`, `AttachmentsOpening`, `AttachmentsAfterStart`, `Refused(fault)` |
@@ -151,10 +151,10 @@ non-empty), `chat.composer.dictating` (`composer.dictated`).
 ## Runs (`runs`, feature `client-runs`)
 
 `RunList`: `phase`, `filter: RunFilter { states, modes }`, `runs`, `next_cursor`,
-`can_start: Option<bool>`, `starting`, `started: Option<Started(StartRemoteSessionResponse) | Refused(fault)>`,
+`start_availability: Option<ModeAvailability>` (`Available`, or `Unavailable { reason: ModeUnavailable }`; `NotEnabledOnThisInstance` when no `Remote` mode is offered; `None` before the modes are read), `starting`, `started: Option<Started(StartRemoteSessionResponse) | Refused(fault)>`,
 `refreshed_at`. Actions `Refresh`, `SetFilter(filter)`, `NextPage`, `Start(request)`
 (sent once while one is in flight). Screens `runs.list.filtered` and
-`runs.start.start` (`can_start`, `starting`, `started`).
+`runs.start.start` (`start_availability`, `starting`, `started`).
 
 `Run::open(&context, context_id)`: `phase`, `context_id`, `summary`, `events`,
 `cursor`, `stream: StreamPhase`, `outputs` (the tool results, in order),
@@ -164,7 +164,7 @@ non-empty), `chat.composer.dictating` (`composer.dictated`).
 `summary.state == Cancelled`).
 
 `Schedules`: `phase`, `schedules`, `changing: Vec<Option<ScheduledJobId>>` (`None`
-is a create), `last_change: Option<Saved(id) | Fired { schedule, run } | Refused(fault)>`,
+is a create), `last_change: Option<Saved(id) | Fired { schedule, run } | Refused { schedule: Option<ScheduledJobId>, fault }>` (`None` is a create),
 `refreshed_at`. Actions `Refresh`, `Create(request)`, `Pause(id)`, `Resume(id)`,
 `RunNow(id)`. Screen `runs.schedules.list`.
 
@@ -173,13 +173,15 @@ is a create), `last_change: Option<Saved(id) | Fired { schedule, run } | Refused
 | Field | Type | Meaning |
 |---|---|---|
 | `phase` | `Phase` | `Waiting` while a decision is in flight |
-| `pending` | `Vec<ApprovalView>` | in the instance's order |
-| `decided` | `Vec<DecidedApproval { call_id, view, recording, outcome, decided_by, decided_at }>` | `Recording`: `Recorded` (this device), `DecidedElsewhere` (the recorded outcome of the client that decided first), `Expired` (decided after expiry), `TimedOut` (expired while pending) |
+| `pending` | `Vec<ApprovalView>` | in the instance's order; an opened call the list no longer holds stays, last, until closed |
+| `decided` | `Vec<DecidedApproval { call_id, view, recording, outcome, decided_by, decided_at }>`, newest `decided_at` first | `Recording`: `Recorded` (this device), `DecidedElsewhere` (the recorded outcome of the client that decided first), `Expired` (decided after expiry), `TimedOut` (expired while pending) |
 | `deciding` | `Vec<CallId>` | decisions in flight |
-| `decision_fault` | `Option<(CallId, Fault)>` | |
+| `opened` | `Option<CallId>` | the call opened by id; kept across refreshes and read again by id when the list no longer holds it |
+| `decision_fault` | `Option<(CallId, Fault)>` | the last decision or read by id that failed (`PolicyDenied` when policy refused an allow) |
+| `refresh_fault` | `Option<Fault>` | the last refresh's fault, cleared by one that succeeds; `phase` is `Stale { since, fault }` over shown data until then, whatever other action runs |
 | `refreshed_at` | `Option<DateTime<Utc>>` | |
 
-Actions `Refresh`, `Open(call_id)` (from a notification), `Decide { call_id, decision }`
+Actions `Refresh`, `Open(call_id)` (from a notification; replaces the opened call), `Close` (forgets it), `Decide { call_id, decision }`
 (sent once per call), `Tick` (reports expired pending calls). Screens
 `approvals.request.pending`, `approvals.request.decided_elsewhere`
 (`DecidedElsewhere`), `approvals.request.timed_out` (`TimedOut` or `Expired`),

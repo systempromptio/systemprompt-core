@@ -10,9 +10,10 @@ use systemprompt_harness::client::runs::RunFilter;
 use crate::error::MobileError;
 use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId};
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ExecutionMode, RemoteIsolation, RepositoryCheckout, ScheduleCadence,
-    SchedulePauseReason, ScheduleState, ScheduleSummary, SessionProvenance, SessionState,
-    SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
+    CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
+    RepositoryCheckout, ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary,
+    SessionProvenance, SessionState, SessionSummary, StartRemoteSessionRequest,
+    StartRemoteSessionResponse, WorkspaceSource,
 };
 
 #[uniffi::remote(Enum)]
@@ -91,6 +92,21 @@ pub struct CreateScheduleRequest {
     pub prompt: String,
     pub workspace: WorkspaceSource,
     pub cadence: ScheduleCadence,
+}
+
+#[uniffi::remote(Enum)]
+pub enum ModeUnavailable {
+    NotOnThisSurface,
+    NotEnabledOnThisInstance,
+    NoSandboxBackend,
+    DisabledByInstance,
+    DisabledByAdministrator,
+}
+
+#[uniffi::remote(Enum)]
+pub enum ModeAvailability {
+    Available,
+    Unavailable { reason: ModeUnavailable },
 }
 
 #[uniffi::remote(Enum)]

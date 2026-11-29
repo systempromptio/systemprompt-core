@@ -37,6 +37,7 @@ pub enum CertificateRefusal {
 pub enum FeatureFault {
     CredentialRefused,
     Forbidden { error_key: Option<String> },
+    PolicyDenied,
     NotFound { error_key: Option<String> },
     Limit { limit: Limit },
     BelowMinimumVersion,
@@ -45,16 +46,21 @@ pub enum FeatureFault {
 }
 
 /// Where a feature machine, or one part of it, is: `Stale` holds data from
-/// the refresh at `since` after a later one failed, `Waiting` an action of
-/// the user in flight, `Error` nothing to show.
+/// the refresh at `since` after a later one failed with `fault`, `Waiting` an
+/// action of the user in flight, `Error` nothing to show.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum FeaturePhase {
     Loading,
     Empty,
     Content,
-    Stale { since: SystemTime },
+    Stale {
+        since: SystemTime,
+        fault: FeatureFault,
+    },
     Waiting,
-    Error { fault: FeatureFault },
+    Error {
+        fault: FeatureFault,
+    },
 }
 
 pub(crate) fn fault(fault: &Fault) -> FeatureFault {
@@ -63,6 +69,7 @@ pub(crate) fn fault(fault: &Fault) -> FeatureFault {
         Fault::Forbidden { error_key } => FeatureFault::Forbidden {
             error_key: error_key.clone(),
         },
+        Fault::PolicyDenied => FeatureFault::PolicyDenied,
         Fault::NotFound { error_key } => FeatureFault::NotFound {
             error_key: error_key.clone(),
         },
@@ -82,8 +89,12 @@ pub(crate) fn phase(phase: &Phase) -> FeaturePhase {
         Phase::Loading => FeaturePhase::Loading,
         Phase::Empty => FeaturePhase::Empty,
         Phase::Content => FeaturePhase::Content,
-        Phase::Stale { since } => FeaturePhase::Stale {
+        Phase::Stale {
+            since,
+            fault: failure,
+        } => FeaturePhase::Stale {
             since: SystemTime::from(*since),
+            fault: fault(failure),
         },
         Phase::Waiting => FeaturePhase::Waiting,
         Phase::Error(failure) => FeaturePhase::Error {

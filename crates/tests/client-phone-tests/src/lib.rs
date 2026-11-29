@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod calls_tests;
 #[cfg(test)]
+mod decision_faults_tests;
+#[cfg(test)]
 mod documents_tests;
 #[cfg(test)]
 mod fixture;
