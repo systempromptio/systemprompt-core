@@ -7,14 +7,17 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::Utc;
-use systemprompt_identifiers::NotificationId;
+use systemprompt_identifiers::{ContextId, NotificationId};
 use systemprompt_models::a2a::AgentCard;
+use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::bridge::clients::{AttachmentLimits, DiscoveryClients};
 use systemprompt_models::bridge::heartbeat::HEARTBEAT_INTERVAL_SECS;
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use systemprompt_models::documents::client::{DriveComment, DriveUpload};
 use systemprompt_models::notifications::{CollapseKey, Notification, PushCategory, PushPayload};
-use systemprompt_models::sessions::{ExecutionMode, InstanceModePolicy, ScheduleSummary};
+use systemprompt_models::sessions::{
+    ExecutionMode, InstanceModePolicy, ScheduleSummary, TurnIndex,
+};
 use tokio::net::TcpListener;
 use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
@@ -25,7 +28,7 @@ use crate::event::Event;
 use crate::manifest::ManifestFixture;
 use crate::mobile::{
     AndroidPackage, ApprovalScript, DocumentScript, LivePushToken, MobileStore, ReceivedDecision,
-    RecordedControl, SessionScript,
+    RecordedControl, ScriptedEvent, SessionScript,
 };
 use crate::model::ModelFixture;
 use crate::phone::PhoneScript;
@@ -523,6 +526,19 @@ impl ScriptedInstance {
     /// Every control command a client sent.
     pub fn controls(&self) -> Vec<RecordedControl> {
         lock(&self.state.mobile).controls.clone()
+    }
+
+    /// Appends an event to a held session's log, numbered after the last, as
+    /// a session that went on running would; a later connection serves it.
+    /// False when the instance holds no such session.
+    pub fn append_event(&self, context_id: &ContextId, turn: TurnIndex, event: AgUiEvent) -> bool {
+        let mut mobile = lock(&self.state.mobile);
+        let Some(held) = mobile.sessions.get_mut(context_id.as_str()) else {
+            return false;
+        };
+        held.script.events.push(ScriptedEvent { turn, event });
+        held.delivered = false;
+        true
     }
 
     pub fn schedules(&self) -> Vec<ScheduleSummary> {

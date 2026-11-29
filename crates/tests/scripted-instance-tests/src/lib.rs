@@ -19,6 +19,8 @@ mod hooks_tests;
 #[cfg(test)]
 mod manifest_tests;
 #[cfg(test)]
+mod mobile_chat_tests;
+#[cfg(test)]
 mod mobile_contract_tests;
 #[cfg(test)]
 mod mobile_fixture;
