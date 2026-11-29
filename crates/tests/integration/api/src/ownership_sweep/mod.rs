@@ -23,6 +23,7 @@ mod documents;
 mod drive;
 mod engine;
 mod gateway_prefixes;
+mod gateway_role_reach;
 mod inventory;
 mod issues;
 mod notifications;

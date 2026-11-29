@@ -12,7 +12,11 @@
 //! limit and bearer window and wraps everything in the access log the
 //! `gateway` member's operations layer on; [`gateway_router`] returns the
 //! same routes unlimited for tests. A member that is not admitted contributes
-//! nothing, so its routes answer 404.
+//! nothing, so its routes answer 404. Every part, the public session mint and
+//! each admitted group included, leaves here behind the role gate
+//! ([`role_gateway_gate`](crate::services::middleware::role_gateway_gate)),
+//! so this function is the one place a remote role's credential is refused
+//! on the gateway surface.
 //!
 //! The bridge credential-exchange half is budgeted apart from inference
 //! traffic because the two have opposite shapes: inference is high-volume and
@@ -47,6 +51,8 @@
 pub mod builtin;
 pub mod registered;
 
+use std::sync::Arc;
+
 use axum::Router;
 use systemprompt_extension::Admitted;
 use systemprompt_extension::reserved::CoreId;
@@ -60,6 +66,7 @@ use systemprompt_provider_contracts::DependencyProvider;
 use systemprompt_runtime::{AppContext, Kernel};
 
 use self::builtin::confined;
+use crate::services::middleware::{RoleGatewayGate, role_gateway_gate};
 
 fn surface_routes(
     admitted: &Admitted,
@@ -118,15 +125,26 @@ pub(crate) fn gateway_mount_parts(
             )
         })?;
     let routes = surface_routes(admitted, kernel)?;
-    let registered = registered::admitted_gateway_routes(admitted, kernel, &authenticator)?;
+    let role_gate = RoleGatewayGate {
+        authenticator: Arc::clone(&authenticator),
+        key_purposes: routes.key_purposes,
+    };
+    let gated = |router: Router| role_gateway_gate(router, &role_gate);
+    let registered = registered::admitted_gateway_routes(admitted, kernel, &authenticator)?
+        .into_iter()
+        .map(|group| registered::RegisteredGatewayRoutes {
+            protection: group.protection,
+            router: gated(group.router),
+        })
+        .collect();
     let principal_bound = registered::verified(routes.principal_bound, &authenticator);
     let drive = drive_routes(admitted, kernel)?;
     let traffic = routes.traffic.merge(principal_bound).merge(drive);
     Ok(GatewayMountParts {
-        traffic: confined(traffic),
-        bridge_auth: confined(bridge_auth),
-        bridge_release: confined(routes.bridge_release),
-        public_sessions: routes.public_sessions,
+        traffic: confined(gated(traffic)),
+        bridge_auth: confined(gated(bridge_auth)),
+        bridge_release: confined(gated(routes.bridge_release)),
+        public_sessions: gated(routes.public_sessions),
         consumer_catalog: routes.consumer_catalog,
         registered,
     })

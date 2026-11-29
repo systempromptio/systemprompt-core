@@ -56,7 +56,10 @@ pub use rate_limit::{
     ContextLayer, IdentityOrTrustedIpKey, LayerReach, MemoryRateLimitBuckets, RateLimitState,
     RouterExt, SubjectThrottle, Throttled, TrustedIpKey, with_pre_auth_ip_limit,
 };
-pub use role_reach::{ROLE_ROUTES, role_may_reach};
+pub use role_reach::{
+    GATEWAY_COUNT_TOKENS, ROLE_GATEWAY_ROUTES, ROLE_ROUTES, RoleGatewayGate, role_gateway_gate,
+    role_may_reach, role_may_reach_gateway,
+};
 pub use security_headers::inject_security_headers;
 pub use served_by::inject_served_by;
 pub use session::{SessionMiddleware, should_skip_session_tracking};

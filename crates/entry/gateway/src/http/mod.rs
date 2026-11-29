@@ -11,7 +11,8 @@
 //! when it does not), which it returns principal-bound: the API mount places
 //! them behind the kernel's gateway verifier and wraps everything in the
 //! gateway layering; nothing here verifies a principal, limits, confines or
-//! logs access.
+//! logs access. It also hands the mount the caller purpose its API keys bind,
+//! which the mount's role gate reads over the whole surface.
 //!
 //! The bridge routes ([`bridge`]: profile, manifest, plugin files, device
 //! enrolment, host preferences, usage, heartbeat, event stream, release feed),
@@ -53,7 +54,8 @@ use axum::routing::{get, post};
 use systemprompt_database::DbPool;
 use systemprompt_extension::bridge_catalog::DynBridgeCatalogSource;
 use systemprompt_extension::router::{
-    GatewayRouteState, GatewaySurface, GatewaySurfaceError, GatewaySurfaceRoutes,
+    DynGatewayKeyPurposes, GatewayRouteState, GatewaySurface, GatewaySurfaceError,
+    GatewaySurfaceRoutes,
 };
 use systemprompt_gateway::protocol::inbound::InboundAdapter;
 use systemprompt_gateway::protocol::inbound::anthropic_messages::AnthropicMessagesInbound;
@@ -88,6 +90,7 @@ impl GatewaySurface for GatewayHttpSurface {
         let credentials = resolved.optional::<Arc<systemprompt_ai::PersonalProviderCredentials>>();
         let bridge = bridge_state(&resolved, &own, &host)?;
         let session_mint = resolved.get::<DynGatewaySessionMint>()?;
+        let key_purposes: DynGatewayKeyPurposes = Arc::new(own.api_keys.clone());
         let state = GatewayHttpState {
             authenticator: resolved.get()?,
             api_keys: own.api_keys.clone(),
@@ -133,6 +136,7 @@ impl GatewaySurface for GatewayHttpSurface {
             principal_bound: credential_routes,
             bridge_release,
             consumer_catalog: bridge.as_ref().map(bridge::consumer_catalog),
+            key_purposes: Some(key_purposes),
             public_sessions: sessions::public_router(sessions::SessionsState {
                 mint: session_mint,
                 analytics,

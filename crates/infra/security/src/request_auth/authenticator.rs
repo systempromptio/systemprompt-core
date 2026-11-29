@@ -196,6 +196,15 @@ impl RequestAuthenticator for JwtRequestAuthenticator {
         Ok((jwt_context, user))
     }
 
+    fn signed_purpose(&self, token: &JwtToken) -> Option<String> {
+        match extract_user_context(&self.keyring, token.as_str(), &self.issuer) {
+            Ok(claims) => claims.purpose,
+            // Why: a token that does not verify binds no purpose; the route's own
+            // decode, which checks strictly more, refuses it.
+            Err(_unverified) => None,
+        }
+    }
+
     async fn load_user(
         &self,
         user_id: &UserId,

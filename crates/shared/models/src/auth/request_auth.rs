@@ -52,8 +52,11 @@ pub struct JwtUserContext {
 /// `authenticate` reads the context id from the `x-context-id` header (or
 /// derives it from the session) and admits the given audiences.
 /// `decode_for_audiences` and `decode_for_gateway` verify a presented token and
-/// return its claims and user. Every method checks the user row, the session
-/// row and revocation; nothing on this trait verifies a token less.
+/// return its claims and user. Every method that admits a caller checks the
+/// user row, the session row and revocation; nothing on this trait admits a
+/// caller on less. `signed_purpose` admits no one: it reads the caller purpose
+/// a token's signed claims bind, checking the signature, issuer and lifetime
+/// and reading no row, for a gate that only ever refuses on it.
 #[async_trait]
 pub trait RequestAuthenticator: Send + Sync + std::fmt::Debug {
     async fn authenticate(
@@ -72,6 +75,8 @@ pub trait RequestAuthenticator: Send + Sync + std::fmt::Debug {
         &self,
         token: &JwtToken,
     ) -> Result<(JwtUserContext, AuthUser), ContextExtractionError>;
+
+    fn signed_purpose(&self, token: &JwtToken) -> Option<String>;
 
     async fn load_user(
         &self,

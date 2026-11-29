@@ -10,10 +10,12 @@
 //! feed — is protected as
 //! handler-verified by the gateway credential with its own rate limit and
 //! bearer window, and every admitted gateway route (the bridge inbox) carries
-//! the protection its admission resolved. The parts are merged under the
-//! `gateway` member's access log, which sits outside every limiter so a
-//! refused request is still recorded. The public session routes are a
-//! declaration like every other group.
+//! the protection its admission resolved. Every part arrives behind the role
+//! gate, which refuses a remote role's credential outside its own routes
+//! inside the part's rate limit. The parts are merged under the `gateway`
+//! member's access log, which sits outside every limiter so a refused request
+//! is still recorded. The public session routes are a declaration like every
+//! other group.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
