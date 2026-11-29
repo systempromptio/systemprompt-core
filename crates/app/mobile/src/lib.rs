@@ -19,7 +19,8 @@
 //! exported call returns one.
 //!
 //! On Android the binding library defines its JNI start-up entry with
-//! [`android_initialiser!`] (see `platform::android`).
+//! `android_initialiser!`, which exists only on Android targets (see
+//! `platform::android`).
 //!
 //! # Feature flags
 //!
