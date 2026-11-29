@@ -50,8 +50,8 @@ pub use record::{
     SessionDetail, SessionListQuery, SessionPage, SessionProvenance, SessionState, SessionSummary,
 };
 pub use remote::{
-    RemoteIsolation, RepositoryCheckout, StartRemoteSessionRequest, StartRemoteSessionResponse,
-    WorkspaceSource,
+    ROLE_PURPOSE_PREFIX, RemoteIsolation, RepositoryCheckout, StartRemoteSessionRequest,
+    StartRemoteSessionResponse, WorkspaceSource, is_role_purpose, role_purpose,
 };
 pub use role::{RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome};
 pub use schedule::{

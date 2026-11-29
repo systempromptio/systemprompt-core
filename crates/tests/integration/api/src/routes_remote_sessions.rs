@@ -16,7 +16,7 @@ use http::StatusCode;
 use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy};
 use systemprompt_agent_runs::remote::{
-    RemoteRunParts, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess, role_purpose,
+    RemoteRunParts, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess,
 };
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
@@ -35,7 +35,7 @@ use systemprompt_models::agui::{
 };
 use systemprompt_models::sessions::{
     ModeAvailability, ModeUnavailable, RemoteIsolation, RemoteReply, RemoteRoleControl,
-    RemoteRoleLine, RemoteRoleOutcome,
+    RemoteRoleLine, RemoteRoleOutcome, role_purpose,
 };
 use systemprompt_test_fixtures::{
     fixture_kernel, fixture_notification_sink, seed_admin_credential, seed_user_row_with_roles,

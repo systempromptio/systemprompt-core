@@ -21,28 +21,16 @@
 use std::time::SystemTime;
 
 use systemprompt_identifiers::ContextId;
-use systemprompt_models::sessions::SessionState;
+use systemprompt_models::sessions::{SessionState, role_purpose};
 
 use super::config::RemoteRuntimeConfig;
 use super::workspace::SessionDirs;
 use crate::credentials::RunCredentialService;
 use crate::sessions::SessionService;
 
-pub const ROLE_PURPOSE_PREFIX: &str = "remote-session:";
-
-#[must_use]
-pub fn role_purpose(context_id: &ContextId) -> String {
-    format!("{ROLE_PURPOSE_PREFIX}{context_id}")
-}
-
 #[must_use]
 pub fn role_cgroup_leaf(context_id: &ContextId) -> String {
     format!("remote-session-{context_id}")
-}
-
-#[must_use]
-pub fn is_role_purpose(purpose: &str) -> bool {
-    purpose.starts_with(ROLE_PURPOSE_PREFIX)
 }
 
 async fn abandoned(

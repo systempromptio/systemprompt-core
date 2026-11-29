@@ -40,6 +40,7 @@ use systemprompt_engine::environment::{
 };
 use systemprompt_models::sessions::{
     AbsolutePath, ModeAvailability, ModeUnavailable, NetworkDestination, RemoteIsolation,
+    role_purpose,
 };
 use tokio::io::{AsyncWriteExt, BufReader};
 
@@ -48,7 +49,7 @@ use systemprompt_agent_runs::credentials::{
     IssueRunCredentials, RunCredentialLimits, RunCredentialService, RunCredentials,
 };
 use systemprompt_agent_runs::remote::{
-    RoleLaunch, RoleLauncher, RoleLimits, RoleProcess, role_cgroup_leaf, role_purpose,
+    RoleLaunch, RoleLauncher, RoleLimits, RoleProcess, role_cgroup_leaf,
 };
 use systemprompt_engine::environment::ProcessLimits;
 

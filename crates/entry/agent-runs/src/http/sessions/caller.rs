@@ -10,8 +10,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_agent_runs::remote::is_role_purpose;
 use systemprompt_models::RequestContext;
+use systemprompt_models::sessions::is_role_purpose;
 
 use super::error::SessionsHttpError;
 

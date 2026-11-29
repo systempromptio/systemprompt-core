@@ -58,3 +58,15 @@ pub struct StartRemoteSessionResponse {
     pub mode: ExecutionMode,
     pub isolation: RemoteIsolation,
 }
+
+pub const ROLE_PURPOSE_PREFIX: &str = "remote-session:";
+
+#[must_use]
+pub fn role_purpose(context_id: &ContextId) -> String {
+    format!("{ROLE_PURPOSE_PREFIX}{context_id}")
+}
+
+#[must_use]
+pub fn is_role_purpose(purpose: &str) -> bool {
+    purpose.starts_with(ROLE_PURPOSE_PREFIX)
+}
