@@ -28,8 +28,11 @@ pub enum SessionsError {
     #[error("approval {0} is already held by another session")]
     ApprovalHeldElsewhere(CallId),
 
-    #[error("governance denies the held call {call_id}: {reason}")]
-    PolicyDenies { call_id: CallId, reason: String },
+    #[error("an allow of the held call {call_id} is refused: {refusal}")]
+    ApprovalPolicyDenied {
+        call_id: CallId,
+        refusal: PolicyRefusal,
+    },
 
     #[error(
         "a device may not publish the reserved event {name:?} for a call its session does not hold"
@@ -93,6 +96,16 @@ impl From<sqlx::Error> for SessionsError {
     fn from(error: sqlx::Error) -> Self {
         Self::Repository(RepositoryError::from(error))
     }
+}
+
+/// Why an allow of a held call is refused before it is recorded.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum PolicyRefusal {
+    #[error("governance denies it: {reason}")]
+    Denied { reason: String },
+
+    #[error("no governance engine is configured, so the allow cannot be checked")]
+    Unchecked,
 }
 
 pub type SessionsResult<T> = Result<T, SessionsError>;

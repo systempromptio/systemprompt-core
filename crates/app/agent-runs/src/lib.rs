@@ -63,4 +63,6 @@ pub use retention::AgentRunRetention;
 pub use runner::{
     A2aRunHandler, A2aRunnerConfig, A2aRunnerService, A2aRunnerSources, AGENT_RUN_ORIGIN_KIND,
 };
-pub use sessions::{DynSessionRuntime, SessionRuntime, SessionService, SessionsError};
+pub use sessions::{
+    DynSessionRuntime, PolicyRefusal, SessionRuntime, SessionService, SessionsError,
+};

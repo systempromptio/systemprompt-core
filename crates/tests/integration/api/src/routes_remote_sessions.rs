@@ -272,7 +272,7 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
     );
     let approvals = match policy {
         Some(policy) => approvals.with_policy(policy),
-        None => approvals,
+        None => approvals.with_policy(super::routes_sessions::permitting()?),
     };
     let mut config = RemoteRuntimeConfig::provisional(root.path());
     config.enabled = enabled;

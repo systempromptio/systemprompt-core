@@ -215,16 +215,14 @@ impl ApprovalService {
             .find_by_id(owner)
             .await
             .map_err(SessionsError::Decider)?;
-        if !matches!(decision, ApprovalDecision::Deny { .. })
-            && let Some(policy) = &self.policy
-        {
+        if !matches!(decision, ApprovalDecision::Deny { .. }) {
             let roles = decider
                 .as_ref()
                 .map_or(&[][..], |user| user.roles.as_slice());
-            if let Some(reason) = policy.denial(&request, owner, roles) {
-                return Err(SessionsError::PolicyDenies {
+            if let Some(refusal) = self.refusal(&request, owner, roles) {
+                return Err(SessionsError::ApprovalPolicyDenied {
                     call_id: call_id.clone(),
-                    reason,
+                    refusal,
                 });
             }
         }

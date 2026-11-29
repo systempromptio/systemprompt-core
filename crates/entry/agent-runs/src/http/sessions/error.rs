@@ -69,7 +69,9 @@ fn sessions_error(error: SessionsError) -> ApiError {
         SessionsError::SessionNotFound(_) | SessionsError::ApprovalNotFound(_) => {
             ApiError::not_found(error.to_string())
         },
-        SessionsError::PolicyDenies { .. } => ApiError::forbidden(error.to_string()),
+        SessionsError::ApprovalPolicyDenied { .. } => {
+            ApiError::forbidden(error.to_string()).with_error_key("approval_policy_denied")
+        },
         SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),
         SessionsError::ReservedEvent { .. }
         | SessionsError::CursorOutOfRange { .. }
