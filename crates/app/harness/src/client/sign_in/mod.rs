@@ -142,6 +142,7 @@ pub enum SignInFault {
     Passkey(PasskeyFailure),
     Vault(VaultError),
     NothingKept,
+    Certificate(systemprompt_client::CertificateRefusal),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -530,6 +531,10 @@ async fn discover(base: &Url) -> Result<Discovered, SignInFault> {
         .get_bridge_discovery()
         .await
         .map_err(|error| match error {
+            systemprompt_client::ClientError::HttpError(source) => {
+                systemprompt_client::certificate_refusal(&source)
+                    .map_or(SignInFault::Unreachable, SignInFault::Certificate)
+            },
             systemprompt_client::ClientError::ApiError { status: 404, .. }
             | systemprompt_client::ClientError::JsonError(_) => SignInFault::NotAnInstance,
             _ => SignInFault::Unreachable,
