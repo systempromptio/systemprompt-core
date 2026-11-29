@@ -8,9 +8,17 @@
 //! there opens anything for it, and a runtime inside seals its secrets with a
 //! key held only in its own memory; nor may it read or write another
 //! process's memory (`ptrace`, `process_vm_readv`, `process_vm_writev`), so
-//! a tool cannot take that key from the runtime that started it. Everything
-//! else is allowed. The program is built in
-//! the launcher and installed in the child after `no_new_privs`.
+//! a tool cannot take that key from the runtime that started it; nor may it
+//! take a descriptor out of another process (`pidfd_getfd`) or advise on
+//! another process's memory (`process_madvise`). `pidfd_open` stays allowed
+//! (the runtime's process library waits on its children through it); a pidfd
+//! alone only signals, and signals are scoped to the Landlock domain. The
+//! runtime also makes itself non-dumpable (`forbid_inspection`), so no tool
+//! of the same user opens its `/proc/<pid>/mem` or `environ`. Everything
+//! else is allowed. Refusals return `EPERM`-style errors rather than kill,
+//! so a debugger or a keyring user fails visibly inside a session. A host-side
+//! tool ([`Sockets::None`]) may create no socket at all. The program is built
+//! in the launcher and installed in the child after `no_new_privs`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -63,7 +71,7 @@ fn errno(code: libc::c_int) -> io::Result<u32> {
     Ok(ERRNO | u32::try_from(code).map_err(io::Error::other)?)
 }
 
-const REFUSED: [libc::c_long; 7] = [
+const REFUSED: [libc::c_long; 9] = [
     libc::SYS_io_uring_setup,
     libc::SYS_keyctl,
     libc::SYS_add_key,
@@ -71,13 +79,22 @@ const REFUSED: [libc::c_long; 7] = [
     libc::SYS_ptrace,
     libc::SYS_process_vm_readv,
     libc::SYS_process_vm_writev,
+    libc::SYS_pidfd_getfd,
+    libc::SYS_process_madvise,
 ];
+
+// Why: Which sockets a confined process may create.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Sockets {
+    NoUnix,
+    None,
+}
 
 pub(super) const fn supported() -> bool {
     NATIVE_ARCH.is_some()
 }
 
-pub(super) fn program() -> io::Result<Option<Vec<libc::sock_filter>>> {
+pub(super) fn program(sockets: Sockets) -> io::Result<Option<Vec<libc::sock_filter>>> {
     let Some(arch) = NATIVE_ARCH else {
         return Ok(None);
     };
@@ -95,6 +112,14 @@ pub(super) fn program() -> io::Result<Option<Vec<libc::sock_filter>>> {
     for refused_call in REFUSED {
         program.push(jump(JUMP_EQUAL, number(refused_call)?, 0, 1));
         program.push(statement(RETURN, refused));
+    }
+    if sockets == Sockets::None {
+        program.extend([
+            jump(JUMP_EQUAL, number(libc::SYS_socket)?, 0, 1),
+            statement(RETURN, refused),
+            statement(RETURN, ALLOW),
+        ]);
+        return Ok(Some(program));
     }
     program.extend([
         jump(JUMP_EQUAL, number(libc::SYS_socket)?, 0, 3),

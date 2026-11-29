@@ -20,7 +20,7 @@ use super::confined::ConfinementRefused;
 use super::record::{
     self, HOLDER, ISOLATION, REFUSED, RecordError, SANDBOX, SandboxRecord, WRITER,
 };
-use super::{holder, isolate};
+use super::{holder, isolate, slots};
 use crate::run::db::Db;
 use crate::run::error::EngineError;
 use crate::run::inner::Inner;
@@ -43,6 +43,7 @@ pub(super) async fn working_copy(
 }
 
 pub(super) async fn refuse(db: &Db, id: &SessionId, reason: &str) -> Result<(), EngineError> {
+    slots::release(id);
     let (key, reason) = (id.clone(), Value::String(reason.to_owned()));
     db.run(move |store| {
         store.update_session(&key, |session| {
@@ -56,6 +57,7 @@ pub(super) async fn refuse(db: &Db, id: &SessionId, reason: &str) -> Result<(), 
 }
 
 pub(super) async fn release_writer(db: &Db, id: &SessionId) -> Result<(), EngineError> {
+    slots::release(id);
     let key = id.clone();
     db.run(move |store| {
         store.update_session(&key, |session| {
@@ -194,6 +196,16 @@ pub(crate) async fn claim(
     }
     let config = inner.config(directory).await?;
     let is_repository = config.worktree.git_dir.is_some();
+    let ticket = if slots::holds(&session.id) {
+        None
+    } else {
+        match slots::take(record::mode(session)?, true, &config.worktree.root)? {
+            slots::Scope::Free(ticket) => ticket,
+            slots::Scope::HeldElsewhere(root) => {
+                return Err(IsolationRefused::HeldElsewhere { root }.into());
+            },
+        }
+    };
     let repository = isolate::repository(&config).await;
     let slot = serde_json::to_value(&repository).map_err(StoreError::from)?;
     let token = inner.holder_token();
@@ -223,6 +235,18 @@ pub(crate) async fn claim(
                 Ok(true)
             })
         })
-        .await?;
-    claimed.map(drop).map_err(EngineError::from)
+        .await;
+    match claimed {
+        Ok(Ok(_)) => {},
+        Ok(Err(refused)) => {
+            slots::settle(ticket, None);
+            return Err(refused.into());
+        },
+        Err(error) => {
+            slots::settle(ticket, None);
+            return Err(error);
+        },
+    }
+    slots::settle(ticket, Some(&session.id));
+    Ok(())
 }

@@ -11,6 +11,7 @@ mod launcher_paths;
 mod launcher_writers;
 mod modes;
 mod placement;
+mod registry;
 mod writers;
 
 use std::ffi::OsString;

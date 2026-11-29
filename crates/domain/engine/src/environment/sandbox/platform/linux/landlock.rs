@@ -30,6 +30,7 @@ pub(super) const EXECUTE: u64 = 1 << 0;
 pub(super) const WRITE_FILE: u64 = 1 << 1;
 pub(super) const READ_FILE: u64 = 1 << 2;
 pub(super) const READ_DIR: u64 = 1 << 3;
+pub(super) const REMOVE_DIR: u64 = 1 << 4;
 const REFER: u64 = 1 << 13;
 const TRUNCATE: u64 = 1 << 14;
 pub(super) const IOCTL_DEV: u64 = 1 << 15;

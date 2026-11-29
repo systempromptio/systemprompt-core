@@ -31,6 +31,7 @@ mod isolate;
 pub(crate) mod persist;
 mod reconcile;
 pub(crate) mod record;
+mod slots;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -113,11 +114,17 @@ pub(crate) async fn start(
         },
     };
     let config = inner.config(&start.directory).await?;
+    let is_repository = config.worktree.git_dir.is_some();
+    let (requested, ticket) = slots::placed(
+        (mode, start.writes, is_repository),
+        &config.worktree.root,
+        start.isolation,
+    )?;
     let placement = persist::Placement {
         mode,
-        requested: start.isolation,
+        requested,
         writes: start.writes,
-        is_repository: config.worktree.git_dir.is_some(),
+        is_repository,
         repository: isolate::repository(&config).await,
     };
     let holder = inner.holder_token();
@@ -139,8 +146,16 @@ pub(crate) async fn start(
         let metadata = started.metadata().map_err(EngineError::from)?;
         Ok((metadata, own_copy))
     };
-    let (created, own_copy) = session::create_placed(inner, &start.directory, decide).await?;
+    let placed = session::create_placed(inner, &start.directory, decide).await;
     drop(starting);
+    let (created, own_copy) = match placed {
+        Ok(placed) => placed,
+        Err(error) => {
+            slots::settle(ticket, None);
+            return Err(error);
+        },
+    };
+    slots::settle(ticket, (!own_copy).then_some(&created.id));
     if !own_copy {
         tracing::info!(session = %created.id, mode = %mode, "session started");
         return Ok(created);
@@ -191,6 +206,7 @@ fn sandbox_record(
 }
 
 async fn discard(inner: &Arc<Inner>, id: &SessionId, cause: &EngineError) {
+    slots::release(id);
     let Err(error) = session::delete(inner, id).await else {
         return;
     };

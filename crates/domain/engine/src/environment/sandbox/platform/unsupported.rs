@@ -4,7 +4,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::io;
 use std::path::{Path, PathBuf};
+
+use tokio::process::Child;
 
 use systemprompt_models::sessions::ModeUnavailable;
 
@@ -12,8 +15,8 @@ use super::ConfinedProcess;
 use crate::environment::contract::ProcessSpec;
 use crate::environment::error::EnvironmentError;
 use crate::environment::policy::{ProcessLimits, SandboxPolicy};
-use crate::environment::sandbox::Guarantee;
 use crate::environment::sandbox::verified::Unverified;
+use crate::environment::sandbox::{Guarantee, ToolConfinement};
 
 /// No cgroup leaf exists off Linux; none is ever made.
 #[derive(Debug)]
@@ -64,4 +67,23 @@ pub(in crate::environment::sandbox) const fn launch(
     Err(EnvironmentError::Unavailable(
         ModeUnavailable::NoSandboxBackend,
     ))
+}
+
+pub(in crate::environment::sandbox) const fn tool_available() -> bool {
+    false
+}
+
+pub(in crate::environment::sandbox) const fn launch_tool(
+    _confinement: &ToolConfinement,
+    _spec: &ProcessSpec,
+) -> Result<Child, EnvironmentError> {
+    Err(EnvironmentError::Unavailable(
+        ModeUnavailable::NoSandboxBackend,
+    ))
+}
+
+// Why: No system here offers a non-dumpable flag through this backend; no
+// confined tool runs here either, so there is no tool to keep out.
+pub(in crate::environment::sandbox) const fn forbid_inspection() -> io::Result<()> {
+    Ok(())
 }

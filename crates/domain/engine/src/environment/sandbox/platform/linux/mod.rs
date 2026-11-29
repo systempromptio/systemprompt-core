@@ -27,6 +27,7 @@ mod relay;
 mod routes;
 mod seccomp;
 mod setup;
+mod tool;
 
 use std::io;
 use std::net::SocketAddrV4;
@@ -39,6 +40,9 @@ pub(in crate::environment::sandbox) use self::kernel::verify;
 use self::landlock::Ruleset;
 use self::routes::plan_routes;
 use self::setup::{Confinement, Setup};
+pub(in crate::environment::sandbox) use self::tool::{
+    available as tool_available, forbid_inspection, launch as launch_tool,
+};
 use super::ConfinedProcess;
 use crate::environment::contract::ProcessSpec;
 use crate::environment::error::{EnvironmentError, SandboxDenial};

@@ -8,6 +8,7 @@ use std::fmt;
 use super::copy::IsolatedCopy;
 use super::error::IsolationError;
 use super::git;
+use super::reach::Reach;
 use crate::environment::ExecutionEnvironment;
 
 /// How a removal is asked for.
@@ -51,9 +52,11 @@ impl IsolatedCopy {
         &self,
         environment: &dyn ExecutionEnvironment,
     ) -> Result<HeldWork, IsolationError> {
+        let reach = Reach::writing(&self.repository, &self.path)?;
         let not_elsewhere = git::run(
             environment,
             &self.repository,
+            &reach,
             &git::args(&[
                 "rev-list",
                 self.branch.as_str(),
@@ -66,6 +69,7 @@ impl IsolatedCopy {
         let status = git::run(
             environment,
             &self.path,
+            &reach,
             &git::args(&[
                 "status",
                 "--porcelain",
@@ -98,12 +102,14 @@ impl IsolatedCopy {
                 });
             }
         }
+        let reach = Reach::writing(&self.repository, &self.path)?;
         let mut args = git::args(&["worktree", "remove", "--force"]);
         args.push(self.path.clone().into_os_string());
-        git::run(environment, &self.repository, &args).await?;
+        git::run(environment, &self.repository, &reach, &args).await?;
         git::run(
             environment,
             &self.repository,
+            &reach,
             &git::args(&["branch", "-D", self.branch.as_str()]),
         )
         .await?;

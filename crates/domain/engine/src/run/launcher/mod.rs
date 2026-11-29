@@ -33,26 +33,33 @@
 //! the runtime starts inherit its file access, so the state holds nothing a
 //! tool could use: the confined tree has no keyring (the system-call filter
 //! refuses the key calls), so the token is sealed under a key that lives
-//! only in the runtime's memory, which the filter also keeps tools from
-//! reading. A launch holds its repository's writer slot
-//! ([`Launcher::take_writer`]) for as long as it runs.
+//! only in the runtime's memory, which the runtime makes non-dumpable before
+//! it reads the token and which the filter also keeps tools from reading
+//! (`ptrace`, `process_vm_*`, `pidfd_getfd`, `process_madvise`). The state
+//! directory is created owner-only (0700) and removed when the run ends
+//! ([`Launcher::end`]). A launch holds its workspace's writer slot in the
+//! user's writer registry ([`Launcher::take_writer`]) for as long as it runs,
+//! and a policy that reaches the registry is refused as one that reaches this
+//! store is.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod error;
+mod launch;
+mod platform;
 mod record;
 mod settle;
 mod writers;
 
 use std::path::{Path, PathBuf};
 
-use crate::environment::sandbox::{self, ConfinedProcess};
 use crate::environment::{
-    AbsolutePath, ExecutionMode, InstanceSandboxCeiling, ProcessSpec, ReadScope, SandboxPolicy,
-    SessionSandboxPolicy, WidenPolicyRequest, host,
+    ExecutionMode, InstanceSandboxCeiling, SandboxPolicy, SessionSandboxPolicy, WidenPolicyRequest,
+    host,
 };
 use crate::store::SessionId;
+use crate::workspace::isolation::{RegistryError, WriterRegistry};
 use systemprompt_identifiers::ContextId;
 
 pub use error::LaunchRefused;
@@ -70,16 +77,28 @@ const RUNTIME: &str = "runtime";
 pub struct Launcher {
     dir: PathBuf,
     data: PathBuf,
+    registry: WriterRegistry,
 }
 
 impl Launcher {
-    // Why: Opens the store under `data_root`, making it when it does not exist.
+    // Why: Opens the store under `data_root`, making it when it does not exist,
+    // with the user's writer registry.
     pub fn open(data_root: &Path) -> Result<Self, LaunchRefused> {
+        let registry = WriterRegistry::user().map_err(|error| match error {
+            RegistryError::Io(error) => LaunchRefused::Store(error),
+            other => LaunchRefused::Store(std::io::Error::other(other.to_string())),
+        })?;
+        Self::open_with(data_root, registry)
+    }
+
+    // Why: Opens the store under `data_root` with the writer registry given.
+    pub fn open_with(data_root: &Path, registry: WriterRegistry) -> Result<Self, LaunchRefused> {
         let dir = data_root.join(LAUNCHER);
         std::fs::create_dir_all(dir.join(PROBE)).map_err(LaunchRefused::Store)?;
         Ok(Self {
             dir: host::settle(&dir),
             data: host::settle(data_root),
+            registry,
         })
     }
 
@@ -242,54 +261,5 @@ impl Launcher {
     ) -> Result<SandboxPolicy, LaunchRefused> {
         let confinement = self.confinement(context, workspace, settings)?;
         Ok(confinement.policy()?)
-    }
-
-    // Why: Starts `spec` confined by `confinement`, with the probe it verifies
-    // itself against and its own state root writable. Refused when a root no
-    // longer settles where it is named, when the policy could reach this
-    // store, or when the state would lie inside a root the policy grants.
-    pub fn launch(
-        &self,
-        confinement: &ProcessConfinement,
-        spec: &ProcessSpec,
-    ) -> Result<ConfinedProcess, LaunchRefused> {
-        let policy = confinement.policy()?;
-        settle::exact(&policy)?;
-        self.separate(&policy)?;
-        let state = self.state(&confinement.context_id);
-        std::fs::create_dir_all(&state).map_err(LaunchRefused::Store)?;
-        let state = host::settle(&state);
-        if policy
-            .writable_roots
-            .iter()
-            .any(|root| state.starts_with(root.as_path()) || root.as_path().starts_with(&state))
-        {
-            return Err(LaunchRefused::StateReachable { state });
-        }
-        let mut launched = policy;
-        launched.writable_roots.push(
-            AbsolutePath::try_new(state.clone())
-                .map_err(|_relative| LaunchRefused::StateReachable { state })?,
-        );
-        let probe = sandbox::probe_variable(&self.dir.join(PROBE)).map_err(LaunchRefused::Store)?;
-        let mut spec = spec.clone();
-        spec.env.push(probe);
-        sandbox::launch(&launched, &spec).map_err(LaunchRefused::Launch)
-    }
-
-    // Why: Refuses a policy whose writable roots, or readable roots when it names
-    // them, contain this store or lie inside it.
-    pub fn separate(&self, policy: &SandboxPolicy) -> Result<(), LaunchRefused> {
-        let named = match &policy.readable_roots {
-            ReadScope::Everything => &[][..],
-            ReadScope::Roots(roots) => roots.as_slice(),
-        };
-        for root in policy.writable_roots.iter().chain(named) {
-            let settled = host::settle(root.as_path());
-            if settled.starts_with(&self.dir) || self.dir.starts_with(&settled) {
-                return Err(LaunchRefused::StoreReachable { root: settled });
-            }
-        }
-        Ok(())
     }
 }

@@ -28,6 +28,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod platform;
+mod tool;
 mod verified;
 
 use std::path::{Component, Path, PathBuf};
@@ -40,6 +41,7 @@ use systemprompt_models::sessions::{
 use tokio::process::Child;
 
 pub use self::platform::{CgroupLeaf, ConfinedProcess};
+pub use self::tool::{ToolConfinement, forbid_inspection, launch_tool, tool_confinement_available};
 pub use self::verified::{
     PROBE, Unverified, is_confined, probe_variable, spawn_environment, verify,
 };

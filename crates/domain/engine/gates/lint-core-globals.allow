@@ -1,2 +1,5 @@
 # owner: domain/engine; reason: stated on the entry line
 src/environment/sandbox/platform/linux/setup/probe.rs:AVAILABLE — immutable data: a fact about the running kernel (whether it grants the pid namespace and the restricted /proc), probed once before any confined code exists and never changed
+src/run/start/slots.rs:KEPT — per-process by nature: a registry flock is held by an open file of this process, so which roots this process already holds is a fact about the process, shared by every engine in it, not one engine's state
+src/run/start/slots.rs:TICKETS — the counter that names KEPT's entries; process-wide for the same reason as KEPT
+src/workspace/isolation/binaries.rs:SETTLED — immutable data: the git executable, exec path and loader this process trusts, settled once before the first host-side git and never changed, so a later change on disk cannot widen what confined git may execute

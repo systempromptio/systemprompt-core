@@ -1,0 +1,121 @@
+//! The unconfined engine's side of the user's writer registry.
+//!
+//! An unconfined writing session takes the registry slot of the root it
+//! writes (the repository's working tree, or its directory when it is no
+//! repository) before it is placed, and this process keeps the slot for as
+//! long as the session holds its writer slot in the store. A root a live
+//! writer in another process holds (a sandboxed run's launcher above all,
+//! which the store cannot see) sends a session in a repository to its own
+//! working copy, and refuses one elsewhere with
+//! [`IsolationRefused::HeldElsewhere`]. A slot held by this process is left
+//! to the store's second-writer rule, which knows those writers by session.
+//! Confined sessions take no slot here: their launcher holds it.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use parking_lot::Mutex;
+
+use crate::environment::ExecutionMode;
+use crate::store::SessionId;
+use crate::workspace::isolation::{
+    IsolationRefused, RegistryError, RegistrySlot, WorkspaceIsolation, WriterRegistry,
+};
+
+struct Kept {
+    ticket: u64,
+    session: Option<SessionId>,
+    slot: RegistrySlot,
+}
+
+static KEPT: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
+static TICKETS: AtomicU64 = AtomicU64::new(1);
+
+// Why: What the registry says about a starting writer.
+#[derive(Debug)]
+pub(super) enum Scope {
+    Free(Option<u64>),
+    HeldElsewhere(PathBuf),
+}
+
+// Why: Takes the registry slot of `root` for an unconfined writer, keeping it
+// under a ticket until the session it belongs to is known.
+pub(super) fn take(
+    mode: ExecutionMode,
+    writes: bool,
+    root: &Path,
+) -> Result<Scope, IsolationRefused> {
+    if mode != ExecutionMode::Unrestricted || !writes {
+        return Ok(Scope::Free(None));
+    }
+    let refused = |error: RegistryError| IsolationRefused::Registry {
+        reason: error.to_string(),
+    };
+    let registry = WriterRegistry::user().map_err(refused)?;
+    match registry.take(root, false) {
+        Ok(slot) => {
+            let ticket = TICKETS.fetch_add(1, Ordering::Relaxed);
+            KEPT.lock().push(Kept {
+                ticket,
+                session: None,
+                slot,
+            });
+            Ok(Scope::Free(Some(ticket)))
+        },
+        Err(RegistryError::Held { root }) => {
+            let here = KEPT.lock().iter().any(|kept| kept.slot.overlaps(&root));
+            Ok(if here {
+                Scope::Free(None)
+            } else {
+                Scope::HeldElsewhere(root)
+            })
+        },
+        Err(error) => Err(refused(error)),
+    }
+}
+
+// Why: The placement a starting session may ask for given the registry: as
+// asked when its root is free or held by this process, its own working copy
+// when another process writes in its repository, refused outside one.
+pub(super) fn placed(
+    (mode, writes, is_repository): (ExecutionMode, bool, bool),
+    root: &Path,
+    requested: Option<WorkspaceIsolation>,
+) -> Result<(Option<WorkspaceIsolation>, Option<u64>), IsolationRefused> {
+    match take(mode, writes, root)? {
+        Scope::Free(ticket) => Ok((requested, ticket)),
+        Scope::HeldElsewhere(_) if is_repository => Ok((Some(WorkspaceIsolation::Worktree), None)),
+        Scope::HeldElsewhere(root) => Err(IsolationRefused::HeldElsewhere { root }),
+    }
+}
+
+// Why: Gives a ticket's slot to the session that now holds the writer slot,
+// or releases it when the session did not become a writer.
+pub(super) fn settle(ticket: Option<u64>, session: Option<&SessionId>) {
+    let Some(ticket) = ticket else {
+        return;
+    };
+    let mut kept = KEPT.lock();
+    match session {
+        Some(session) => {
+            for entry in kept.iter_mut().filter(|entry| entry.ticket == ticket) {
+                entry.session = Some(session.clone());
+            }
+        },
+        None => kept.retain(|entry| entry.ticket != ticket),
+    }
+}
+
+pub(super) fn holds(session: &SessionId) -> bool {
+    KEPT.lock()
+        .iter()
+        .any(|entry| entry.session.as_ref() == Some(session))
+}
+
+pub(super) fn release(session: &SessionId) {
+    KEPT.lock()
+        .retain(|entry| entry.session.as_ref() != Some(session));
+}

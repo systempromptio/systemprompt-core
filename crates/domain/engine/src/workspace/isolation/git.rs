@@ -9,22 +9,44 @@
 //! here fetches) and without `core.symlinks=false` (a session's working copy
 //! checks out symlinks as the repository has them).
 //!
-//! The repository's own configuration is read first, without includes, and
-//! either neutralised on the command line or the call is refused
-//! (`config.rs`). Every host-side git call of a working copy goes through
-//! [`output`] or [`run`]; nothing else here starts git.
+//! On the host, every git process runs confined to the git binaries
+//! themselves (`binaries.rs`): it may execute only the settled git
+//! executable, its exec path and its loader, nothing under the repository,
+//! the workspace, HOME or any other root a session can write; it has no
+//! network; and it writes only what its [`Reach`] names (the repository's
+//! own `.git` and the working copy being made or removed). So a filter
+//! driver, hook, include or helper that a session swaps into the
+//! repository's configuration while a call runs fails to start: the check
+//! below is no longer what keeps it from running. Where this system cannot
+//! confine git, host-side git over a repository the writer registry records
+//! a confined writer for is refused ([`IsolationError::Unconfinable`]), and
+//! any other runs unconfined with the overrides alone, with a warning.
+//!
+//! As defence in depth the repository's own configuration is still read
+//! first, without includes, and either neutralised on the command line or
+//! the call is refused (`config.rs`). Every host-side git call of a working
+//! copy goes through [`output`] or [`run`]; nothing else here starts git
+//! over a repository ([`exec_path`] asks the settled executable where its
+//! helpers are, outside any repository).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use super::config;
-use super::error::IsolationError;
-use crate::environment::{ExecutionEnvironment, ProcessSpec};
+use tokio::process::Child;
+
+use super::error::{GitUnsettled, IsolationError};
+use super::reach::Reach;
+use super::registry::WriterRegistry;
+use super::{binaries, config};
+use crate::environment::{
+    ExecutionEnvironment, ExecutionMode, HostEnvironment, ProcessSpec, sandbox,
+};
 
 const NO_CONFIG: &str = "/dev/null";
+const ROOT: &str = "/";
 
 pub(super) const HARDENED: [&str; 14] = [
     "-c",
@@ -59,18 +81,67 @@ pub(super) struct GitOutput {
 pub(super) async fn output(
     environment: &dyn ExecutionEnvironment,
     cwd: &Path,
+    reach: &Reach,
     args: &[OsString],
 ) -> Result<GitOutput, IsolationError> {
     let mut hardened: Vec<OsString> = HARDENED.iter().map(OsString::from).collect();
-    hardened.extend(config::neutralised(environment, cwd).await?);
+    hardened.extend(config::neutralised(environment, reach).await?);
     hardened.extend(args.iter().cloned());
-    invoke(environment, cwd, hardened).await
+    invoke(environment, cwd, reach, hardened).await
+}
+
+// Why: Runs git over `repository` exactly as every host-side call does, but
+// without the configuration check, so a test can prove the confinement alone
+// keeps a program the repository chose from running. With `copy` the call
+// may write the repository's `.git` and that working copy. Returns whether
+// git succeeded and its standard error.
+#[doc(hidden)]
+pub async fn without_the_configuration_check(
+    repository: &Path,
+    copy: Option<&Path>,
+    cwd: &Path,
+    args: &[&str],
+) -> Result<(bool, String), IsolationError> {
+    let reach = match copy {
+        Some(copy) => Reach::writing(repository, copy)?,
+        None => Reach::reading(repository)?,
+    };
+    let mut hardened: Vec<OsString> = HARDENED.iter().map(OsString::from).collect();
+    hardened.extend(args.iter().map(OsString::from));
+    let out = invoke(&HostEnvironment::new(), cwd, &reach, hardened).await?;
+    Ok((out.success, out.stderr))
+}
+
+// Why: Runs git from the root directory with no repository above it, for a
+// call that names its files itself.
+pub(super) async fn invoke_outside(
+    environment: &dyn ExecutionEnvironment,
+    reach: &Reach,
+    hardened: Vec<OsString>,
+) -> Result<GitOutput, IsolationError> {
+    let root = Path::new(ROOT);
+    let ceiling = (
+        OsString::from("GIT_CEILING_DIRECTORIES"),
+        OsString::from(ROOT),
+    );
+    spawned(environment, root, reach, hardened, Some(ceiling)).await
 }
 
 pub(super) async fn invoke(
     environment: &dyn ExecutionEnvironment,
     cwd: &Path,
+    reach: &Reach,
     hardened: Vec<OsString>,
+) -> Result<GitOutput, IsolationError> {
+    spawned(environment, cwd, reach, hardened, None).await
+}
+
+async fn spawned(
+    environment: &dyn ExecutionEnvironment,
+    cwd: &Path,
+    reach: &Reach,
+    hardened: Vec<OsString>,
+    extra: Option<(OsString, OsString)>,
 ) -> Result<GitOutput, IsolationError> {
     let spec = ProcessSpec {
         program: OsString::from("git"),
@@ -79,9 +150,14 @@ pub(super) async fn invoke(
         env: ENVIRONMENT
             .iter()
             .map(|(name, value)| (OsString::from(name), OsString::from(value)))
+            .chain(extra)
             .collect(),
     };
-    let mut child = environment.spawn(&spec)?;
+    let mut child = if environment.mode() == ExecutionMode::Unrestricted {
+        on_the_host(spec, reach).await?
+    } else {
+        environment.spawn(&spec)?
+    };
     // Why: git is never asked anything; closing its input keeps a prompt from
     // waiting forever.
     drop(child.stdin.take());
@@ -97,12 +173,72 @@ pub(super) async fn invoke(
     })
 }
 
+// Why: Starts host-side git confined to its own binaries, or refuses where
+// this system cannot confine it and a confined session has written the
+// repository.
+async fn on_the_host(mut spec: ProcessSpec, reach: &Reach) -> Result<Child, IsolationError> {
+    if !sandbox::tool_confinement_available() {
+        let marked = WriterRegistry::user().map_or_else(
+            |_unreadable| Some(reach.repository.clone()),
+            |registry| registry.marked(&reach.repository),
+        );
+        if let Some(root) = marked {
+            return Err(IsolationError::Unconfinable {
+                path: root,
+                reason: "a confined session has written it (or the writer registry cannot tell), \
+                         and this system cannot confine git",
+            });
+        }
+        tracing::warn!(
+            repository = %reach.repository.display(),
+            "host-side git runs unconfined: this system cannot confine it"
+        );
+        return Ok(HostEnvironment::new().spawn(&spec)?);
+    }
+    let binaries = binaries::settled().await?;
+    spec.program = binaries.git.clone().into_os_string();
+    for name in ["GIT_EXEC_PATH", "PATH"] {
+        spec.env.push((
+            OsString::from(name),
+            binaries.exec_path.clone().into_os_string(),
+        ));
+    }
+    let confinement = reach.confinement(binaries.executable());
+    Ok(sandbox::launch_tool(&confinement, &spec)?)
+}
+
+// Why: Where the settled git executable keeps its helpers. Run from the
+// root directory, outside any repository, with git's own variables only.
+pub(super) async fn exec_path(git: &Path) -> Result<PathBuf, GitUnsettled> {
+    let spec = ProcessSpec {
+        program: git.as_os_str().to_owned(),
+        args: vec![OsString::from("--exec-path")],
+        cwd: PathBuf::from(ROOT),
+        env: ENVIRONMENT
+            .iter()
+            .map(|(name, value)| (OsString::from(name), OsString::from(value)))
+            .collect(),
+    };
+    let mut child = HostEnvironment::new()
+        .spawn(&spec)
+        .map_err(GitUnsettled::ExecPath)?;
+    drop(child.stdin.take());
+    let out = child.wait_with_output().await.map_err(GitUnsettled::Wait)?;
+    if !out.status.success() {
+        return Err(GitUnsettled::ExecPathFailed {
+            stderr: String::from_utf8_lossy(&out.stderr).trim().to_owned(),
+        });
+    }
+    Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
+}
+
 pub(super) async fn run(
     environment: &dyn ExecutionEnvironment,
     cwd: &Path,
+    reach: &Reach,
     args: &[OsString],
 ) -> Result<String, IsolationError> {
-    let out = output(environment, cwd, args).await?;
+    let out = output(environment, cwd, reach, args).await?;
     if out.success {
         return Ok(out.stdout.trim().to_owned());
     }

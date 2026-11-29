@@ -5,8 +5,10 @@
 //! against the repository context of each process it starts, and a checkout
 //! runs in a child whose git directory and branch differ from the caller's.
 //! So no list of driver names read in one context can be trusted for
-//! another. Instead the repository's configuration file is read whole,
-//! without following includes (`git config --local --no-includes`), and:
+//! another. Instead the repository's configuration file (the common git
+//! directory's `config`) is read whole, without following includes and
+//! outside any repository (`git config --no-includes --file`, so git's own
+//! set-up never reads an include either), and:
 //!
 //! - any `include.*` or `includeIf.*` key refuses the call, as does
 //!   `extensions.worktreeConfig` (a per-working-copy file the scan cannot see
@@ -14,9 +16,19 @@
 //! - every filter driver it names is overridden on the command line with empty
 //!   commands and `required=false`, so no smudge, clean or process command
 //!   runs;
-//! - a diff driver command or textconv, a merge driver, `diff.external`, a
-//!   `*.program` for signature checks and any `trace2.*` target refuse the
-//!   call: none can be neutralised by an override that git reads as "none".
+//! - any key whose value git would run as a program refuses the call, at any
+//!   depth (`gpg.program` as well as `gpg.ssh.program`): a variable named or
+//!   ending `program`, `command`, `cmd`, `editor` or `hook`, a `helper`,
+//!   `pager`, `askpass`, `gitproxy`, `textconv`, `driver`, `external`,
+//!   `receivepack` or `uploadpack`, a browser's or man viewer's `path`, any
+//!   `pager.*`, and any `trace2.*` target. So `core.sshCommand`, `core.pager`,
+//!   `core.editor`, `sequence.editor` and `credential.helper` are refused, as
+//!   are diff and merge drivers. Aliases are not: no call here names one.
+//!
+//! This check is defence in depth. git rereads the file in the process the
+//! check guards, so a concurrent writer could change it in between; what
+//! keeps a changed configuration from running anything is the confinement
+//! every host-side git runs under (`git.rs`).
 //!
 //! Hooks, the file-system monitor, the global attributes file, submodule
 //! recursion and signature display are overridden for every call (`git.rs`),
@@ -28,10 +40,10 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::ffi::OsString;
-use std::path::Path;
 
 use super::error::IsolationError;
-use super::git::{GitOutput, HARDENED, invoke};
+use super::git::{GitOutput, HARDENED, invoke_outside};
+use super::reach::Reach;
 use crate::environment::ExecutionEnvironment;
 
 const REFUSED_PREFIXES: [&str; 3] = ["include.", "includeif.", "trace2."];
@@ -40,27 +52,34 @@ const REFUSED_KEYS: [&str; 3] = [
     "core.worktree",
     "diff.external",
 ];
+const EXECUTED: [&str; 9] = [
+    "helper",
+    "pager",
+    "askpass",
+    "gitproxy",
+    "textconv",
+    "driver",
+    "external",
+    "receivepack",
+    "uploadpack",
+];
+const EXECUTED_SUFFIXES: [&str; 5] = ["program", "command", "cmd", "editor", "hook"];
 const FILTER_KEYS: [&str; 4] = ["smudge=", "clean=", "process=", "required=false"];
 
 // Why: The command-line overrides that neutralise the repository's own
-// configuration for one git call over `cwd`, or the key that refuses it.
+// configuration for one git call within `reach`, or the key that refuses it.
 pub(super) async fn neutralised(
     environment: &dyn ExecutionEnvironment,
-    cwd: &Path,
+    reach: &Reach,
 ) -> Result<Vec<OsString>, IsolationError> {
+    let Some(file) = reach.config.as_deref().filter(|file| file.exists()) else {
+        return Ok(Vec::new());
+    };
     let mut query: Vec<OsString> = HARDENED.iter().map(OsString::from).collect();
-    query.extend(
-        [
-            "config",
-            "--local",
-            "--no-includes",
-            "--name-only",
-            "--list",
-        ]
-        .iter()
-        .map(OsString::from),
-    );
-    let out = invoke(environment, cwd, query).await?;
+    query
+        .extend(["config", "--no-includes", "--name-only", "--list", "--file"].map(OsString::from));
+    query.push(file.as_os_str().to_owned());
+    let out = invoke_outside(environment, reach, query).await?;
     let mut names: Vec<String> = Vec::new();
     for key in keys(&out)? {
         if let Some(name) = driver(&key)?
@@ -87,7 +106,7 @@ fn keys(out: &GitOutput) -> Result<Vec<String>, IsolationError> {
             return Ok(Vec::new());
         }
         return Err(IsolationError::Git {
-            args: "config --local --no-includes --list".to_owned(),
+            args: "config --no-includes --list --file".to_owned(),
             code: out.code,
             stderr: out.stderr.clone(),
         });
@@ -125,22 +144,29 @@ fn driver(key: &str) -> Result<Option<String>, IsolationError> {
     let Some((section, rest)) = key.split_once('.') else {
         return Ok(None);
     };
-    let Some((name, variable)) = rest.rsplit_once('.') else {
-        return Ok(None);
+    let (name, variable) = match rest.rsplit_once('.') {
+        Some((name, variable)) => (Some(name), variable),
+        None => (None, rest),
     };
-    match (section, variable) {
-        ("filter", _) => {
+    match (section, name) {
+        ("filter", Some(name)) => {
             if name.is_empty() || name.contains('=') || name.chars().any(char::is_control) {
                 return Err(refuse("the filter driver cannot be overridden"));
             }
             Ok(Some(name.to_owned()))
         },
-        ("diff", "command" | "textconv") | ("merge", "driver") => Err(refuse(
-            "a diff or merge driver runs a program the repository chose",
-        )),
-        (_, "program") => Err(refuse(
-            "a signature program runs a program the repository chose",
+        ("filter" | "alias", _) => Ok(None),
+        ("pager", _) => Err(refuse("a pager runs a program the repository chose")),
+        ("browser" | "man", Some(_)) if variable == "path" => {
+            Err(refuse("a viewer path runs a program the repository chose"))
+        },
+        _ if executes(variable) => Err(refuse(
+            "its value is a program the repository chose, which git would run",
         )),
         _ => Ok(None),
     }
+}
+
+fn executes(variable: &str) -> bool {
+    EXECUTED.contains(&variable) || EXECUTED_SUFFIXES.iter().any(|end| variable.ends_with(end))
 }

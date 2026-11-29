@@ -11,6 +11,7 @@ use systemprompt_identifiers::engine::SessionId;
 use super::branch::BranchName;
 use super::error::{IsolationError, NotARepository};
 use super::git;
+use super::reach::Reach;
 use crate::environment::{ExecutionEnvironment, FileKind};
 
 /// What a session's working copy is made from.
@@ -55,10 +56,14 @@ impl IsolatedCopy {
         let base = resolve_base(environment, &repository, request.base.as_deref()).await?;
         environment.create_dir_all(&request.root).await?;
         let path = request.root.join(request.session.as_str());
+        // Why: the working copy is made empty first, so the confined git that
+        // checks it out is granted that one directory and nothing beside it.
+        environment.create_dir_all(&path).await?;
+        let reach = Reach::writing(&repository, &path)?;
         let mut args = git::args(&["worktree", "add", "-b", branch.as_str()]);
         args.push(path.clone().into_os_string());
         args.push(OsString::from(&base.commit));
-        git::run(environment, &repository, &args).await?;
+        git::run(environment, &repository, &reach, &args).await?;
         Ok(Self {
             session: request.session,
             repository,
@@ -84,9 +89,15 @@ pub(super) async fn repository_root(
         },
         Ok(_) => {},
     }
+    let reach = match Reach::reading(dir) {
+        Ok(reach) => reach,
+        Err(IsolationError::NotARepository { reason, .. }) => return Err(refuse(reason)),
+        Err(error) => return Err(error),
+    };
     let out = git::output(
         environment,
         dir,
+        &reach,
         &git::args(&["rev-parse", "--show-toplevel"]),
     )
     .await?;
@@ -102,9 +113,11 @@ pub async fn common_dir(
     environment: &dyn ExecutionEnvironment,
     dir: &Path,
 ) -> Result<PathBuf, IsolationError> {
+    let reach = Reach::reading(dir)?;
     let out = git::run(
         environment,
         dir,
+        &reach,
         &git::args(&["rev-parse", "--path-format=absolute", "--git-common-dir"]),
     )
     .await?;
@@ -116,12 +129,14 @@ async fn resolve_base(
     repository: &Path,
     base: Option<&str>,
 ) -> Result<BaseRef, IsolationError> {
+    let reach = Reach::reading(repository)?;
     let name = match base {
         Some(name) => git::plain_ref(name)?.to_owned(),
         None => {
             git::run(
                 environment,
                 repository,
+                &reach,
                 &git::args(&["rev-parse", "--abbrev-ref", "HEAD"]),
             )
             .await?
@@ -131,6 +146,7 @@ async fn resolve_base(
     let commit = git::run(
         environment,
         repository,
+        &reach,
         &git::args(&["rev-parse", "--verify", &spec]),
     )
     .await?;

@@ -16,6 +16,7 @@ use systemprompt_engine::environment::{
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+mod inspection;
 mod keys_and_links;
 mod proc_view;
 mod process_isolation;
