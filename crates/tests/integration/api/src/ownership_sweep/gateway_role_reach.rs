@@ -103,9 +103,15 @@ fn refused() -> BTreeSet<String> {
 fn every_gateway_route_carries_a_role_decision() {
     let found = gateway_paths();
     assert!(found.len() > 30, "the gateway surface was read: {found:?}");
-    let allowed: BTreeSet<String> = ROLE_GATEWAY_ROUTES.iter().map(|p| (*p).to_owned()).collect();
+    let allowed: BTreeSet<String> = ROLE_GATEWAY_ROUTES
+        .iter()
+        .map(|p| (*p).to_owned())
+        .collect();
     let refused = refused();
-    assert!(allowed.is_disjoint(&refused), "a route is both allowed and refused");
+    assert!(
+        allowed.is_disjoint(&refused),
+        "a route is both allowed and refused"
+    );
     let decided: BTreeSet<String> = allowed.union(&refused).cloned().collect();
     let undecided: Vec<&String> = found.difference(&decided).collect();
     assert!(
@@ -114,9 +120,16 @@ fn every_gateway_route_carries_a_role_decision() {
          to the refused list here): {undecided:#?}"
     );
     let stale: Vec<&String> = decided.difference(&found).collect();
-    assert!(stale.is_empty(), "decisions for routes that no longer exist: {stale:#?}");
+    assert!(
+        stale.is_empty(),
+        "decisions for routes that no longer exist: {stale:#?}"
+    );
     for path in &found {
-        assert_eq!(role_may_reach_gateway(path), allowed.contains(path), "{path}");
+        assert_eq!(
+            role_may_reach_gateway(path),
+            allowed.contains(path),
+            "{path}"
+        );
     }
 }
 
@@ -128,9 +141,7 @@ struct RoleKeys {
 #[async_trait]
 impl GatewayKeyPurposes for RoleKeys {
     async fn purpose_of(&self, presented: &str) -> Result<Option<String>, BoxedSource> {
-        Ok(presented
-            .ends_with("role")
-            .then(|| self.role.clone()))
+        Ok(presented.ends_with("role").then(|| self.role.clone()))
     }
 }
 
@@ -173,7 +184,12 @@ async fn the_gate_refuses_a_role_everywhere_but_its_allowlist() {
     });
     let app = role_gateway_gate(router, &gate);
     let owner = UserId::new("role-owner");
-    let role_token = mint_bridge_jwt_for(&owner, "owner@test.local", FIXTURE_JWT_ISSUER, Some(purpose));
+    let role_token = mint_bridge_jwt_for(
+        &owner,
+        "owner@test.local",
+        FIXTURE_JWT_ISSUER,
+        Some(purpose),
+    );
     let own_token = mint_bridge_jwt_for(&owner, "owner@test.local", FIXTURE_JWT_ISSUER, None);
     let role_key = format!("{API_KEY_PREFIX}role");
     let own_key = format!("{API_KEY_PREFIX}owner");
@@ -183,11 +199,31 @@ async fn the_gate_refuses_a_role_everywhere_but_its_allowlist() {
         } else {
             StatusCode::FORBIDDEN
         };
-        assert_eq!(status(&app, path, Some(role_token.as_str())).await, expected, "role token {path}");
-        assert_eq!(status(&app, path, Some(&role_key)).await, expected, "role key {path}");
-        assert_eq!(status(&app, path, Some(own_token.as_str())).await, StatusCode::OK, "owner token {path}");
-        assert_eq!(status(&app, path, Some(&own_key)).await, StatusCode::OK, "owner key {path}");
-        assert_eq!(status(&app, path, None).await, StatusCode::OK, "no credential {path}");
+        assert_eq!(
+            status(&app, path, Some(role_token.as_str())).await,
+            expected,
+            "role token {path}"
+        );
+        assert_eq!(
+            status(&app, path, Some(&role_key)).await,
+            expected,
+            "role key {path}"
+        );
+        assert_eq!(
+            status(&app, path, Some(own_token.as_str())).await,
+            StatusCode::OK,
+            "owner token {path}"
+        );
+        assert_eq!(
+            status(&app, path, Some(&own_key)).await,
+            StatusCode::OK,
+            "owner key {path}"
+        );
+        assert_eq!(
+            status(&app, path, None).await,
+            StatusCode::OK,
+            "no credential {path}"
+        );
     }
 }
 

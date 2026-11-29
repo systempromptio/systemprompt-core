@@ -1,7 +1,10 @@
 //! The instance's hold on one `Remote` session's directory for as long as it
 //! runs the session: the liveness the start-up sweep reads.
 //!
-//! [`SessionOwner::hold`] takes an exclusive advisory lock on
+//! [`SessionOwner::probe`] tries the lock without waiting: `Free` holds it
+//! from then on, `Held` means a live process has it.
+//! [`SessionOwner::hold`] (refused when another holder has the lock) takes an
+//! exclusive advisory lock on
 //! `<session root>/owner.lock` before the workspace is provisioned, and the
 //! session's pump keeps it until the role has ended and its data root is
 //! removed. The lock lives on the open file, so it is released exactly when
@@ -34,8 +37,6 @@ pub enum SessionLiveness {
 }
 
 impl SessionOwner {
-    /// Takes the session's lock, creating its root; refused when another
-    /// holder has it.
     pub fn hold(dirs: &SessionDirs) -> std::io::Result<Self> {
         std::fs::create_dir_all(&dirs.root)?;
         match Self::probe(dirs)? {
@@ -47,8 +48,6 @@ impl SessionOwner {
         }
     }
 
-    /// Tries the session's lock without waiting: `Free` holds it from then
-    /// on, `Held` means a live process has it.
     pub fn probe(dirs: &SessionDirs) -> std::io::Result<SessionLiveness> {
         let file = OpenOptions::new()
             .read(true)

@@ -3,7 +3,8 @@
 //!
 //! Both run on the host before the role starts, outside its sandbox and
 //! cgroup, so each is bounded by the node's [`CheckoutLimits`]. The clone
-//! leads a process group of its own ([`run_bounded`]): when it is still
+//! leads a process group of its own ([`run_bounded`], whose size bound is
+//! measured on the directory it is given): when it is still
 //! running at the timeout, or its workspace grows past the size bound, the
 //! whole group is killed (the helpers git starts, `git-remote-https` and
 //! `index-pack`, with it) and waited for before the error is returned, so
@@ -92,10 +93,6 @@ async fn size_of(path: &Path) -> Result<u64, RemoteStartError> {
         .map_err(std::io::Error::other)??)
 }
 
-/// Runs `command` as the leader of a process group of its own, bounded by
-/// `limits`: the size bound is measured on `watched`. A command still
-/// running at the timeout or past the size bound has its whole group killed
-/// and waited for, then the bound it passed is the error.
 pub async fn run_bounded(
     mut command: Command,
     watched: &Path,

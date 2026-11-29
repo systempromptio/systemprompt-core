@@ -33,7 +33,13 @@ fn an_ask_written_without_its_input_reads_back_with_null_input() {
     assert_eq!(removed, Some(json!({"command": "ls"})));
     let read: PermissionAsk = serde_json::from_value(wire).expect("an older ask deserialises");
     assert_eq!(read.input, Value::Null);
-    assert_eq!(read, PermissionAsk { input: Value::Null, ..written });
+    assert_eq!(
+        read,
+        PermissionAsk {
+            input: Value::Null,
+            ..written
+        }
+    );
 }
 
 #[test]

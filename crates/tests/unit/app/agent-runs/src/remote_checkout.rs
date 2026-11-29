@@ -51,11 +51,17 @@ async fn grandchild_pid(workspace: &Path) -> String {
 }
 
 async fn assert_nothing_writes(workspace: &Path, pid: &str) {
-    assert!(!alive(pid), "the clone's child {pid} outlived the killed group");
+    assert!(
+        !alive(pid),
+        "the clone's child {pid} outlived the killed group"
+    );
     let before = std::fs::metadata(workspace.join("grandchild.out")).map_or(0, |m| m.len());
     tokio::time::sleep(Duration::from_millis(300)).await;
     let after = std::fs::metadata(workspace.join("grandchild.out")).map_or(0, |m| m.len());
-    assert_eq!(before, after, "nothing writes into the workspace after the kill");
+    assert_eq!(
+        before, after,
+        "nothing writes into the workspace after the kill"
+    );
 }
 
 #[tokio::test]
@@ -73,7 +79,10 @@ async fn a_clone_past_its_timeout_is_killed_with_every_process_it_started() {
         matches!(refused, RemoteStartError::CheckoutTimedOut { seconds: 1 }),
         "{refused:?}"
     );
-    assert!(started.elapsed() < Duration::from_secs(15), "the kill did not wait out the clone");
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "the kill did not wait out the clone"
+    );
     let pid = grandchild_pid(&workspace).await;
     assert_nothing_writes(&workspace, &pid).await;
 }
@@ -91,7 +100,9 @@ async fn a_clone_past_its_size_bound_is_killed_with_every_process_it_started() {
     assert!(
         matches!(
             refused,
-            RemoteStartError::CheckoutTooLarge { limit_bytes: 65_536 }
+            RemoteStartError::CheckoutTooLarge {
+                limit_bytes: 65_536
+            }
         ),
         "{refused:?}"
     );

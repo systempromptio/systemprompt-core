@@ -129,7 +129,6 @@ async fn refuse_role(gate: RoleGatewayGate, request: Request, next: Next) -> Res
     }
 }
 
-/// Places the gateway role gate over every route of `router`.
 pub fn role_gateway_gate(router: Router, gate: &RoleGatewayGate) -> Router {
     let gate = gate.clone();
     router.layer(axum::middleware::from_fn(move |request, next| {

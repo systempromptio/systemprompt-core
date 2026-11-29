@@ -6,7 +6,9 @@
 use std::time::{Duration, SystemTime};
 
 use systemprompt_agent_runs::credentials::RunCredentialService;
-use systemprompt_agent_runs::remote::{SessionDirs, SessionOwner, role_cgroup_leaf, sweep_abandoned};
+use systemprompt_agent_runs::remote::{
+    SessionDirs, SessionOwner, role_cgroup_leaf, sweep_abandoned,
+};
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{RemoteRuntimeConfig, SessionService};
@@ -59,7 +61,11 @@ impl Node {
         let context_id = ContextId::generate();
         let mut issued = request(&self.user, None);
         issued.purpose = Some(role_purpose(&context_id));
-        let pat = self.credentials.issue(issued).await.expect("issue a role's PAT");
+        let pat = self
+            .credentials
+            .issue(issued)
+            .await
+            .expect("issue a role's PAT");
         let dirs = SessionDirs::under(self.config.session_root(&context_id));
         std::fs::create_dir_all(&dirs.data).unwrap();
         (context_id, dirs, pat.pat.as_str().to_owned())
@@ -113,11 +119,27 @@ async fn a_session_whose_lock_is_held_is_not_swept_and_a_released_one_is() {
 
     let (swept, killed) = node.sweep().await;
     assert_eq!(swept, 1);
-    assert_eq!(killed, vec![role_cgroup_leaf(&abandoned)], "only the abandoned leaf is killed");
-    assert!(!node.verifies(&abandoned_pat).await, "the abandoned role's PAT is revoked");
-    assert!(!abandoned_dirs.data.exists(), "the abandoned data root is removed");
-    assert!(node.verifies(&live_pat).await, "a held session keeps its PAT");
-    assert!(live_dirs.data.exists(), "a held session keeps its data root");
+    assert_eq!(
+        killed,
+        vec![role_cgroup_leaf(&abandoned)],
+        "only the abandoned leaf is killed"
+    );
+    assert!(
+        !node.verifies(&abandoned_pat).await,
+        "the abandoned role's PAT is revoked"
+    );
+    assert!(
+        !abandoned_dirs.data.exists(),
+        "the abandoned data root is removed"
+    );
+    assert!(
+        node.verifies(&live_pat).await,
+        "a held session keeps its PAT"
+    );
+    assert!(
+        live_dirs.data.exists(),
+        "a held session keeps its data root"
+    );
     assert_ne!(live, abandoned);
 
     drop(live_owner);
@@ -142,7 +164,10 @@ async fn a_stepped_clock_changes_nothing_the_sweep_decides() {
     let (swept, killed) = node.sweep().await;
     assert_eq!(swept, 1);
     assert_eq!(killed, vec![role_cgroup_leaf(&abandoned)]);
-    assert!(node.verifies(&live_pat).await, "a held session long unchanged is not swept");
+    assert!(
+        node.verifies(&live_pat).await,
+        "a held session long unchanged is not swept"
+    );
     assert!(
         !node.verifies(&abandoned_pat).await,
         "an unheld session stamped in the future is swept"

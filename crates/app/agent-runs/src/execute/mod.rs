@@ -34,9 +34,9 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 pub use command::INHERITED_ENV;
+pub(crate) use command::place_in_own_process_group;
 pub use diff::{DiffEntry, DiffKind, DiffSummary};
 pub use sink::EventSink;
-pub(crate) use command::place_in_own_process_group;
 pub(crate) use spawn::KillGuard;
 
 use crate::credentials::RunCredentials;
