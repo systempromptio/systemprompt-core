@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Breaking
+
+- **Breaking:** **OAuth (security):** the `client_credentials` grant is issued only to a client that authenticates with a secret and registered `client_credentials` among its grant types. A client whose `token_endpoint_auth_method` is `none` was issued a token for its owner with no proof, and a client that registered other grants was not refused. Both now answer `400` `unauthorized_client`. Migrate a machine client by registering the grant. `IssuanceError` gains `UnauthorizedClient { grant_type }`; migrate an exhaustive `match` by adding the arm.
+
 ## [0.87.0] - 2026-11-24
 
 ### Breaking
