@@ -173,6 +173,39 @@ impl Ruleset {
     }
 }
 
+pub(super) fn allow_directory(ruleset: RawFd, path: &CString, access: u64) -> io::Result<()> {
+    // SAFETY: `path` is NUL-terminated and built before the fork; O_PATH
+    // opens no content and the descriptor is closed below.
+    let parent = unsafe {
+        libc::open(
+            path.as_ptr(),
+            libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC,
+        )
+    };
+    if parent < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let attr = PathBeneathAttr {
+        allowed_access: access,
+        parent_fd: parent,
+    };
+    // SAFETY: `attr` is a live, initialised structure and both descriptors
+    // are open for the duration of the call; nothing is allocated.
+    let added = unsafe {
+        libc::syscall(
+            libc::SYS_landlock_add_rule,
+            ruleset,
+            RULE_PATH_BENEATH,
+            &raw const attr,
+            0u32,
+        )
+    };
+    let error = io::Error::last_os_error();
+    // SAFETY: closing the descriptor opened above.
+    unsafe { libc::close(parent) };
+    if added == 0 { Ok(()) } else { Err(error) }
+}
+
 pub(super) fn restrict_self(ruleset: RawFd) -> io::Result<()> {
     // SAFETY: plain system call on an open descriptor; no memory involved.
     let restricted = unsafe { libc::syscall(libc::SYS_landlock_restrict_self, ruleset, 0u32) };

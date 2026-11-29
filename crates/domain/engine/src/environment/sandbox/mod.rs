@@ -61,6 +61,8 @@ pub fn availability() -> ModeAvailability {
 /// signals and abstract sockets reach only processes in the same domain.
 /// `ProcessTree`: the tree's count, memory and CPU are bounded by a cgroup
 /// leaf of its own, not by per-user limits shared with the server.
+/// `ProcessIsolation`: no process outside the sandbox is visible in its
+/// `/proc` or addressable by pid; it is reported, and no mode requires it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Guarantee {
     FileScope,
@@ -68,6 +70,7 @@ pub enum Guarantee {
     UnixSocketRefusal,
     SignalScope,
     ProcessTree,
+    ProcessIsolation,
 }
 
 /// What this node's backend enforces, for a cgroup parent if one is given.
