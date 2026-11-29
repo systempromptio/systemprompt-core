@@ -12,6 +12,7 @@
 pub mod composer;
 pub mod diff;
 pub mod frame;
+pub mod governance;
 pub mod session_header;
 pub mod sidebar;
 pub mod transcript;
