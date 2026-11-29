@@ -39,6 +39,8 @@ pub enum IsolationError {
         code: Option<i32>,
         stderr: String,
     },
+    #[error("the repository's configuration key {key:?} is refused: {reason}")]
+    UnsafeConfig { key: String, reason: &'static str },
     #[error("could not start git: {0}")]
     Environment(#[from] EnvironmentError),
     #[error("could not wait for git: {0}")]

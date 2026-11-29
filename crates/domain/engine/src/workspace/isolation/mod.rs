@@ -15,6 +15,7 @@
 
 mod branch;
 mod cleanup;
+mod config;
 mod copy;
 mod error;
 mod git;

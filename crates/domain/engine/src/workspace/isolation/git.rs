@@ -9,14 +9,10 @@
 //! here fetches) and without `core.symlinks=false` (a session's working copy
 //! checks out symlinks as the repository has them).
 //!
-//! A repository's own configuration may also name filter drivers, which git
-//! runs on checkout (`smudge`, `process`) and on status (`clean`) for every
-//! path its attributes assign them, from `.gitattributes` in the tree and
-//! `.git/info/attributes`. Before every invocation the configured driver
-//! names are read (`git config --name-only --get-regexp '^filter\.'`, which
-//! follows includes) and each is overridden on the command line with empty
-//! commands and `required=false`, so git applies no filter at all. A driver
-//! name that cannot be written as a command-line override refuses the call.
+//! The repository's own configuration is read first, without includes, and
+//! either neutralised on the command line or the call is refused
+//! (`config.rs`). Every host-side git call of a working copy goes through
+//! [`output`] or [`run`]; nothing else here starts git.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -24,12 +20,13 @@
 use std::ffi::OsString;
 use std::path::Path;
 
+use super::config;
 use super::error::IsolationError;
 use crate::environment::{ExecutionEnvironment, ProcessSpec};
 
 const NO_CONFIG: &str = "/dev/null";
 
-const HARDENED: [&str; 8] = [
+pub(super) const HARDENED: [&str; 14] = [
     "-c",
     "core.fsmonitor=false",
     "-c",
@@ -38,6 +35,12 @@ const HARDENED: [&str; 8] = [
     "core.attributesFile=/dev/null",
     "-c",
     "protocol.allow=never",
+    "-c",
+    "submodule.recurse=false",
+    "-c",
+    "log.showSignature=false",
+    "-c",
+    "commit.gpgSign=false",
 ];
 
 const ENVIRONMENT: [(&str, &str); 3] = [
@@ -53,78 +56,18 @@ pub(super) struct GitOutput {
     pub(super) stderr: String,
 }
 
-const FILTER_KEYS: [&str; 4] = ["smudge=", "clean=", "process=", "required=false"];
-
 pub(super) async fn output(
     environment: &dyn ExecutionEnvironment,
     cwd: &Path,
     args: &[OsString],
 ) -> Result<GitOutput, IsolationError> {
     let mut hardened: Vec<OsString> = HARDENED.iter().map(OsString::from).collect();
-    for name in filter_drivers(environment, cwd).await? {
-        for key in FILTER_KEYS {
-            hardened.push(OsString::from("-c"));
-            hardened.push(OsString::from(format!("filter.{name}.{key}")));
-        }
-    }
+    hardened.extend(config::neutralised(environment, cwd).await?);
     hardened.extend(args.iter().cloned());
     invoke(environment, cwd, hardened).await
 }
 
-// Why: The filter driver names the repository's configuration defines. git
-// exits 1 when there are none; any other failure refuses the call, since the
-// command it guards would read the same configuration.
-async fn filter_drivers(
-    environment: &dyn ExecutionEnvironment,
-    cwd: &Path,
-) -> Result<Vec<String>, IsolationError> {
-    let mut query: Vec<OsString> = HARDENED.iter().map(OsString::from).collect();
-    query.extend(args(&[
-        "config",
-        "--name-only",
-        "--get-regexp",
-        "^filter\\.",
-    ]));
-    let out = invoke(environment, cwd, query).await?;
-    if !out.success {
-        if out.code == Some(1) || out.stderr.contains("not a git repository") {
-            return Ok(Vec::new());
-        }
-        return Err(IsolationError::Git {
-            args: "config --get-regexp ^filter\\.".to_owned(),
-            code: out.code,
-            stderr: out.stderr,
-        });
-    }
-    let mut names = Vec::new();
-    for key in out
-        .stdout
-        .lines()
-        .map(str::trim)
-        .filter(|key| !key.is_empty())
-    {
-        let name = key
-            .strip_prefix("filter.")
-            .and_then(|rest| rest.rsplit_once('.'))
-            .map(|(name, _)| name)
-            .filter(|name| {
-                !name.is_empty() && !name.contains('=') && !name.chars().any(char::is_control)
-            });
-        let Some(name) = name else {
-            return Err(IsolationError::Git {
-                args: "config --get-regexp ^filter\\.".to_owned(),
-                code: out.code,
-                stderr: format!("a filter driver named in {key:?} cannot be overridden"),
-            });
-        };
-        if !names.iter().any(|known| known == name) {
-            names.push(name.to_owned());
-        }
-    }
-    Ok(names)
-}
-
-async fn invoke(
+pub(super) async fn invoke(
     environment: &dyn ExecutionEnvironment,
     cwd: &Path,
     hardened: Vec<OsString>,
