@@ -27,7 +27,7 @@ pub struct PendingLink {
     pub context_id: ContextId,
 }
 
-/// What [`ApprovalLinkRepository::set_session_of`] found.
+/// What linking a held call to a session found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionLink {
     Linked,
