@@ -14,7 +14,7 @@
 //! same routes unlimited for tests. A member that is not admitted contributes
 //! nothing, so its routes answer 404. Every part, the public session mint and
 //! each admitted group included, leaves here behind the role gate
-//! ([`role_gateway_gate`](crate::services::middleware::role_gateway_gate)),
+//! ([`role_gateway_gate`]),
 //! so this function is the one place a remote role's credential is refused
 //! on the gateway surface.
 //!
