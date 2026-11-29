@@ -29,7 +29,7 @@ three validation levels, decisions reserved to people) is the harness's:
 | N5 | **Proven by machine.** Every screen state is rendered headlessly per scheme, brand and size class, with the element tree and contrast checked on every push | G3, G7 |
 | N6 | **A fork rebrands with data only.** Changing `themes/<brand>/` is enough | F6 fork fixture |
 
-Gates G1 to G10 are in [`testing/01-gates.md`](testing/01-gates.md).
+Gates G1 to G10 and U1 to U11 are in [`testing/01-gates.md`](testing/01-gates.md).
 
 ## Layout
 
@@ -39,8 +39,9 @@ Gates G1 to G10 are in [`testing/01-gates.md`](testing/01-gates.md).
 | `stages/f0-…` to `stages/f8-…` | One file per stage: waves, lanes, owned paths, gates, exit criteria |
 | [`architecture/01-theme-source.md`](architecture/01-theme-source.md) | The theme declaration, its resolution in core, the generated outputs, what it replaces |
 | [`architecture/02-rune-integration.md`](architecture/02-rune-integration.md) | The `extensions/ui` workspace, the pin, how a resolved theme becomes Rune's `Theme` and `Kit`, the hosts |
-| [`architecture/03-motion.md`](architecture/03-motion.md) | Every transition in the product, named once with its token; reduced motion |
-| [`testing/01-gates.md`](testing/01-gates.md) | G1 to G10: what runs, when it fails, the stage that introduces it, exemptions, what needs a person |
+| [`architecture/03-motion.md`](architecture/03-motion.md) | Every transition in the product, named once with its token; interruption; reduced motion |
+| [`architecture/04-ux-bar.md`](architecture/04-ux-bar.md) | The UX bar U1 to U12, the owner rubric, the budgets file |
+| [`testing/01-gates.md`](testing/01-gates.md) | G1 to G10 and U1 to U11: what runs, when it fails, the stage that introduces it, exemptions, what needs a person |
 | [`testing/02-headless.md`](testing/02-headless.md) | The headless contract, the tree assertions, the matrix, and the development flow |
 | [`risks-and-decisions.md`](risks-and-decisions.md) | Pinning risks; decisions taken and open; what this set reversed or amended elsewhere |
 
@@ -62,29 +63,50 @@ Detail, alternatives and the open decisions are in [`risks-and-decisions.md`](ri
 
 ## Status
 
-As of 2026-11-29. Commits are on template `future` unless marked otherwise.
+Stock take as of 2026-11-29 20:00 UTC.
 
-| Stage | State |
+| | State |
 |---|---|
-| F0 Foundations and pin | Gate-ready; waits on people. Waves A and B in (`6f523aa7`): the `extensions/ui` workspace on Rune `7b4354bb`, the pin gate (G10), a hello host with the headless flags and a tree test, the `UI` workflow green on Linux, Windows and macOS at `5adaca86`. Headless variance measured: 20 runs in each of four cells inside the pinned lavapipe image, no differing pixel, byte-identical tree (`docs/ui/headless-variance.md`). Three spikes compile and pass headlessly; none has been exercised with a real input method, screen reader or browser. Rune at the pin has an Android host and no iOS host (`docs/ui/phone-hosts.md`). Waiting: the pixel tolerance (F-O3) and the passes on real machines |
-| F1a Theme source and generated web CSS | In on core `future` (`85ce9a01f1`) and template (`453752b2`). The hosted proof of template `453752b2` FAILED on the Gates and Mobile jobs, for three causes: a `var()` fallback that the `frontend_standards` test rejects (fixed in `2f7e7b0f`); a Kotlin digest test reading a deleted staging directory (being fixed in lane A11Y); axe contrast failures on 13 admin pages plus one density-bar spec on access control (being fixed in lane A11Y under F-D12). Not green. Not run: the iOS build (needs a Mac) |
-| F1b `ui-theme` | In on template `future`, under the same failed hosted proof as F1a. `ui-theme` maps a resolved theme to Rune's `Theme` and every `Kit` field; G8 as a test; kit snapshots per theme and scheme; the GPUI shell reads the same theme files and its hand-typed palettes are deleted |
-| F2 Components and gallery | In progress; wave 6 closes it. 25 components in `ui-components` with headless tree tests. Content components (markdown, code block, diff) merged (`4cf34191`). The gallery with 123 stories and the tree tour over 492 cells (both schemes, both brands) merged locally (`90a0b574`). The shell views read the core screen models (frame, title bar, sidebar, session header, diff), merged locally (`0e24fd7b`). The gallery found ten component defects, not fixed yet: select list offset, tooltip placement, dialog body padding, markdown heading sizes, diff views without Tab stops or a label, dividers missing from the tree, menu separator without a key, keys repeated inside components, toast Undo without a key, badges all `status` role ([`stages/f2-components-gallery.md`](stages/f2-components-gallery.md), "Gallery findings"). The transcript, composer and page models are not in core yet |
-| F3 Desktop screens | Not started |
-| F5 Android on Rune | Entry spike in progress: a Rust host with one headless test and a debug APK, nothing run on an emulator, no verdict. The stage opens only on a spike PASS and the owner's go |
-| F6 Runtime themes and forks | Not started |
-| F7 iOS (gated) | Gated: Rune at the pin has no iOS text input and no VoiceOver bridge |
-| F8 Close | Not started |
+| Core `future` | `1f915d56e8` pushed: `accent.fill` role, all screen models in `client::screen` (frame, sidebar, header, diff, transcript, composer, governance, brain, drive, settings; 405 harness tests), front-end plan set as of 16:20. CI and Quality green; Supply Chain red on the advisory only |
+| Template `future` | `bbcf4859` pushed, hosted run in progress. Previous head `d9b2eb0f`: Mobile (Android and iOS), UI, Harness, Flavours green; Gates green on Static, Lint, Test, E2E (211 of 211) and red only on the advisory |
+| F0, F1a, F1b | In and proven hosted. Accent split by use (F-D12) on web, desktop kit and phone; admin console follows the system dark setting (F-D13) |
+| F2 | Closed locally, hosted proof running: 24 components, 124 stories, tree tour over 496 cells, primary button fixed on the accent fill, ten gallery findings fixed or pinned to exact upstream lines, GPUI shell reads every screen model from core (501 tests) |
+| F3 | Opened, then paused before any edit: lanes F3-A1 (frame views), F3-A2 (state tour machinery), F1a-B6 (Compose type, shape, neutrals). Each holds a written plan; worktrees `lanes/tmpl-f3-a1`, `tmpl-f3-a2`, `tmpl-f1a-b6` at `bbcf4859` |
+| F5 | **GO** (owner, 2026-11-29 20:00). Spike PASS on the emulator with three caveats, which must close in lane F5-A0 before any screen is ported or F5 stops and Compose stays ([`stages/f5-android.md`](stages/f5-android.md)) |
+| F6, F8 | Not started. F7 (iOS) gated: no text input or VoiceOver bridge at the pin |
+| Web console | Tokens, contrast and density checks solid on 13 of about 78 templates. No command palette, skeleton defined but never shown, no optimistic updates, no view transitions, dark mode and widths under 1024 untested |
+| Disk | 154 G free. Local server stopped (the harness session needed port 5010) |
 
-Update this table in the commit that closes a stage.
+Open items carried in: advisory waiver (decided, not applied); two Android waivers for the brand mark (the mobile session is filling it with the fill step); console keeps a fixed type scale, a deliberate parity exception the owner may reverse; three `From` impls owed in core `members::brain`; core has no window-restore or size-class model; G9 cannot see font binaries; the shell is pinned apart from `CORE_REF` until the mobile session pushes the five-workspace re-pin.
+
+## Waves
+
+Every screen is held to the UX bar U1 to U12 ([`architecture/04-ux-bar.md`](architecture/04-ux-bar.md)). At most four lanes open, two compiling; the wave gate runs on the merged tree before the push.
+
+| Wave | Stage | Work | Gate |
+|---|---|---|---|
+| 7 | F3 | The bar as machinery (UX-K kit motion and missing parts, UX-G gates and audit tool, F3-C0 core models), the frame (F3-A1, F3-A2), Compose tokens (F1a-B6) | U1 to U11 green for the frame group, hosted; owner sign-off (U12) |
+| 8 | F3 | Transcript and composer; web console W1 | Group rows ported; U1 to U11 green; console checks green in e2e; sign-off |
+| 9 | F3 | Docks and pickers; web console W2 | As wave 8 |
+| 10 | F3 | Settings, sign-in, governance, notifications; web console W3 | As wave 8 |
+| 11 | F3 | Drive and Brain; web console W4 | As wave 8 |
+| 12 | F3 | F3-Z, serial: whole-app motion audit, reduced-motion matrix, cross-group flows, GPUI deletion | `grep -r gpui` empty; `cargo deny` without the nine advisories |
+| 13 | F5 | Android host in the real app, after F5-A0 closes the three caveats | Release native code on the emulator; size and cold-start budgets recorded |
+| 14 | F5 | Approvals and runs on Rune | Compact column green headless |
+| 15 | F5 | Chat, sign-in and home, then inbox, documents, preferences; Compose removed | Instrumented suite on the emulator; TalkBack pass by a person |
+| 16 | F6 | Runtime themes, fork fixture, fork guide (parallel with F5) | Fork fixture passes G1 to G10 and U1 to U11 with only `themes/` changed |
+| 17 | F8 | Gates permanent, runbook, exemptions empty or dated | `just lint-gates` lists G1 to G10 and U1 to U11 |
+
+Update these tables in the commit that closes a stage.
 
 ## Waits on a person (2026-11-29)
 
+- Owner sign-off per wave (U12).
+- Screen-reader and input-method passes on real Windows, macOS, Linux and an Android device.
 - Pixel tolerance for G7 (F-O3). Proposal: exact match inside the pinned image.
-- The looks of the gallery and of each screen wave.
-- Screen-reader and input-method passes on real Windows, macOS and Linux.
-- The iOS build of the generated colours, on a Mac.
-- F5 go or no-go after the spike.
 - The timing of the GPUI deletion (F3-Z).
+- Console type scale: fixed, or fluid with a new density bar.
+- List timestamps. Proposal: relative in lists, absolute in detail.
 - The font licence texts, confirmed.
+- The iOS build of the generated colours, on a Mac.
 - Docker volumes to reclaim.
