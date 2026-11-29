@@ -21,6 +21,13 @@
 //! application context first thing in `Application.onCreate`. A failure is
 //! thrown to Kotlin as a `RuntimeException`; the app shows a fatal screen.
 //!
+//! # Logging
+//!
+//! The initialiser also routes the library's tracing to logcat under the tag
+//! [`LOGCAT_TAG`]: info and above everywhere, and in a debug build the
+//! session stream's trace lines too (each body end, server frame and
+//! reconnect), read with `adb logcat -s systemprompt:V`.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -39,13 +46,38 @@ use systemprompt_device::secure::{Sealer, platform_sealer};
 
 use crate::error::MobileError;
 
+pub const LOGCAT_TAG: &str = "systemprompt";
+
 pub fn initialise_platform<'local>(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     context: JObject<'local>,
 ) {
+    install_logcat();
     env.with_env(|env| initialise(env, context))
         .resolve::<ThrowRuntimeExAndDefault>();
+}
+
+fn install_logcat() {
+    use tracing_subscriber::filter::{LevelFilter, Targets};
+    use tracing_subscriber::layer::SubscriberExt;
+    use tracing_subscriber::util::SubscriberInitExt;
+
+    let streams = if cfg!(debug_assertions) {
+        LevelFilter::TRACE
+    } else {
+        LevelFilter::INFO
+    };
+    let filter = Targets::new()
+        .with_default(LevelFilter::INFO)
+        .with_target("systemprompt_client::streams", streams);
+    let installed = tracing_subscriber::registry()
+        .with(paranoid_android::layer(LOGCAT_TAG))
+        .with(filter)
+        .try_init();
+    if let Err(error) = installed {
+        tracing::debug!(%error, "a tracing subscriber was already installed");
+    }
 }
 
 #[macro_export]
