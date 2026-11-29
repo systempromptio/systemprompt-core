@@ -213,7 +213,9 @@ async fn issue_for_unknown_user_leaves_no_live_key() {
 
 #[tokio::test]
 async fn the_start_up_sweep_revokes_what_an_abandoned_remote_role_held() {
-    use systemprompt_agent_runs::remote::{SessionDirs, role_purpose, sweep_abandoned};
+    use systemprompt_agent_runs::remote::{
+        SessionDirs, role_cgroup_leaf, role_purpose, sweep_abandoned,
+    };
     use systemprompt_agent_runs::sessions::SessionRepository;
     use systemprompt_agent_runs::{RemoteRuntimeConfig, SessionService};
     use systemprompt_identifiers::ContextId;
@@ -261,9 +263,19 @@ async fn the_start_up_sweep_revokes_what_an_abandoned_remote_role_held() {
     std::fs::create_dir_all(&started_dirs.data).unwrap();
 
     let sessions = SessionService::new(SessionRepository::new(&pool), None);
-    let swept = sweep_abandoned(&config, &sessions, &service, booted)
+    let killed = std::sync::Mutex::new(Vec::new());
+    let leftover = |name: &str| {
+        killed.lock().unwrap().push(name.to_owned());
+        Ok(true)
+    };
+    let swept = sweep_abandoned(&config, &sessions, &service, booted, leftover)
         .await
         .unwrap();
+    assert_eq!(
+        *killed.lock().unwrap(),
+        vec![role_cgroup_leaf(&abandoned)],
+        "only the abandoned session's cgroup leaf is killed and removed"
+    );
     assert_eq!(swept, 1);
     let keys = ApiKeyService::new(
         std::sync::Arc::new(UserRepository::new(&pool)),
@@ -293,7 +305,7 @@ async fn the_start_up_sweep_revokes_what_an_abandoned_remote_role_held() {
     assert!(started_dirs.data.exists());
     assert!(!abandoned_dirs.data.exists());
     assert_eq!(
-        sweep_abandoned(&config, &sessions, &service, booted)
+        sweep_abandoned(&config, &sessions, &service, booted, |_: &str| Ok(false))
             .await
             .unwrap(),
         0

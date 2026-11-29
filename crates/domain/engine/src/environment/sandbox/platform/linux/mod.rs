@@ -111,6 +111,13 @@ pub(in crate::environment::sandbox) fn cgroup_leaf(
     CgroupLeaf::create(parent, name, limits).map_err(EnvironmentError::Io)
 }
 
+pub(in crate::environment::sandbox) fn remove_cgroup_leaf(
+    parent: &Path,
+    name: &str,
+) -> io::Result<bool> {
+    cgroup::remove_leftover(parent, name)
+}
+
 pub(in crate::environment::sandbox) fn is_confined() -> bool {
     let marked = std::env::var_os(MARKER).is_some_and(|value| value == "1");
     let no_new_privs = read_trimmed("/proc/self/status").is_some_and(|status| {

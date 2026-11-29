@@ -48,7 +48,7 @@ use systemprompt_agent_runs::credentials::{
     IssueRunCredentials, RunCredentialLimits, RunCredentialService, RunCredentials,
 };
 use systemprompt_agent_runs::remote::{
-    RoleLaunch, RoleLauncher, RoleLimits, RoleProcess, role_purpose,
+    RoleLaunch, RoleLauncher, RoleLimits, RoleProcess, role_cgroup_leaf, role_purpose,
 };
 use systemprompt_engine::environment::ProcessLimits;
 
@@ -191,7 +191,7 @@ impl HeadlessRoleLauncher {
         })?;
         sandbox::cgroup_leaf(
             parent,
-            &format!("remote-session-{}", launch.context_id),
+            &role_cgroup_leaf(launch.context_id),
             limits_of(launch.process),
         )
         .map_err(launch_error)

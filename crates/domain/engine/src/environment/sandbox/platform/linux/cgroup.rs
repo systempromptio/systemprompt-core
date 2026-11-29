@@ -7,7 +7,8 @@
 //! `cgroup.subtree_control` and be writable). The child writes itself into
 //! the leaf's `cgroup.procs` before anything else, through a descriptor the
 //! launcher opened. Dropping the leaf kills whatever is left in it and
-//! removes it.
+//! removes it; a leaf a stopped server left behind is killed and removed the
+//! same way by `remove_leftover`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -42,7 +43,11 @@ pub struct CgroupLeaf {
 }
 
 fn write(dir: &Path, name: &str, value: &str) -> io::Result<()> {
-    std::fs::write(dir.join(name), value)
+    use std::io::Write as _;
+    OpenOptions::new()
+        .write(true)
+        .open(dir.join(name))?
+        .write_all(value.as_bytes())
 }
 
 impl CgroupLeaf {
@@ -103,17 +108,39 @@ impl CgroupLeaf {
     }
 }
 
+fn kill_and_remove(dir: &Path) -> io::Result<()> {
+    if let Err(error) = write(dir, "cgroup.kill", "1") {
+        tracing::debug!(%error, dir = %dir.display(), "the cgroup leaf was not killed");
+    }
+    let mut last = Ok(());
+    for _ in 0..50 {
+        last = std::fs::remove_dir(dir);
+        if last.is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    last
+}
+
+pub(super) fn remove_leftover(parent: &Path, name: &str) -> io::Result<bool> {
+    if name.is_empty() || name.contains(['/', '.']) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{name:?} is not a cgroup leaf name"),
+        ));
+    }
+    let dir = parent.join(name);
+    if !dir.is_dir() {
+        return Ok(false);
+    }
+    kill_and_remove(&dir).map(|()| true)
+}
+
 impl Drop for CgroupLeaf {
     fn drop(&mut self) {
-        if let Err(error) = write(&self.dir, "cgroup.kill", "1") {
-            tracing::debug!(%error, dir = %self.dir.display(), "the cgroup leaf was not killed");
+        if let Err(error) = kill_and_remove(&self.dir) {
+            tracing::warn!(%error, dir = %self.dir.display(), "the cgroup leaf was not removed");
         }
-        for _ in 0..50 {
-            if std::fs::remove_dir(&self.dir).is_ok() {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        tracing::warn!(dir = %self.dir.display(), "the cgroup leaf was not removed");
     }
 }

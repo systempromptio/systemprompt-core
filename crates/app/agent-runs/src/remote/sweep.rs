@@ -9,9 +9,10 @@
 //! provided the data root was last changed before this process composed its
 //! `Remote` launcher (`booted`): no start can reach the launcher before then,
 //! so a session started while the sweep runs is never taken for abandoned.
-//! The sweep revokes every key issued for that session's purpose (and ends the
-//! gateway session bound to it), records the session `Failed`, and removes
-//! the data root. The sessions root is the node's own, so the sweep never
+//! The sweep first kills and removes the session's leftover cgroup leaf
+//! (`role_cgroup_leaf`) through the caller's `leftover`, then revokes every
+//! key issued for that session's purpose (and ends the gateway session bound
+//! to it), records the session `Failed`, and removes the data root. The sessions root is the node's own, so the sweep never
 //! touches a session another node is running.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -32,6 +33,11 @@ pub const ROLE_PURPOSE_PREFIX: &str = "remote-session:";
 #[must_use]
 pub fn role_purpose(context_id: &ContextId) -> String {
     format!("{ROLE_PURPOSE_PREFIX}{context_id}")
+}
+
+#[must_use]
+pub fn role_cgroup_leaf(context_id: &ContextId) -> String {
+    format!("remote-session-{context_id}")
 }
 
 #[must_use]
@@ -69,14 +75,27 @@ async fn abandoned(
     Ok(found)
 }
 
-pub async fn sweep_abandoned(
+pub async fn sweep_abandoned<F>(
     config: &RemoteRuntimeConfig,
     sessions: &SessionService,
     credentials: &RunCredentialService,
     booted: SystemTime,
-) -> std::io::Result<usize> {
+    leftover: F,
+) -> std::io::Result<usize>
+where
+    F: Fn(&str) -> std::io::Result<bool>,
+{
     let found = abandoned(config, booted).await?;
     for (context_id, dirs) in &found {
+        match leftover(&role_cgroup_leaf(context_id)) {
+            Ok(true) => {
+                tracing::info!(%context_id, "an abandoned remote role's cgroup leaf was killed and removed");
+            },
+            Ok(false) => {},
+            Err(error) => {
+                tracing::warn!(%context_id, %error, "an abandoned remote role's cgroup leaf was not removed");
+            },
+        }
         match credentials.revoke_purpose(&role_purpose(context_id)).await {
             Ok(revoked) => {
                 tracing::info!(%context_id, revoked, "an abandoned remote role's credentials were revoked");

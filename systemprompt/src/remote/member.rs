@@ -11,7 +11,8 @@
 //! launch for. When the
 //! launcher is provided, a start-up task sweeps what roles this node was
 //! running when it last stopped still hold (`sweep_abandoned`), counting only
-//! data roots last changed before the launcher was composed.
+//! data roots last changed before the launcher was composed, and kills and
+//! removes each abandoned session's cgroup leaf under the delegated parent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,6 +23,7 @@ use std::sync::Arc;
 use systemprompt_agent_runs::SessionService;
 use systemprompt_agent_runs::credentials::RunCredentialService;
 use systemprompt_agent_runs::remote::{DynRoleLauncher, RemoteRuntimeConfig, sweep_abandoned};
+use systemprompt_engine::environment::sandbox;
 use systemprompt_agent_runs::repository::AgentRunRepositories;
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
@@ -77,8 +79,13 @@ impl Extension for RemoteRuntimeExtension {
                 let sweeper = credentials.clone();
                 let booted = std::time::SystemTime::now();
                 let cgroup_parent = remote.cgroup_parent.clone();
+                let leaf_parent = cgroup_parent.clone();
                 r.tasks().spawn(SWEEP_TASK, async move {
-                    match sweep_abandoned(&remote, &sessions, &sweeper, booted).await {
+                    let leftover = |name: &str| match leaf_parent.as_deref() {
+                        Some(parent) => sandbox::remove_cgroup_leaf(parent, name),
+                        None => Ok(false),
+                    };
+                    match sweep_abandoned(&remote, &sessions, &sweeper, booted, leftover).await {
                         Ok(0) => {},
                         Ok(swept) => {
                             tracing::info!(swept, "abandoned remote roles were swept");

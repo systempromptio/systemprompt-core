@@ -45,6 +45,13 @@ pub(in crate::environment::sandbox) const fn cgroup_leaf(
     ))
 }
 
+pub(in crate::environment::sandbox) const fn remove_cgroup_leaf(
+    _parent: &Path,
+    _name: &str,
+) -> std::io::Result<bool> {
+    Ok(false)
+}
+
 pub(in crate::environment::sandbox) const fn is_confined() -> bool {
     false
 }
