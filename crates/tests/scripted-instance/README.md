@@ -39,7 +39,11 @@ them, so a value is written the way a client would read it.
 | `agents` | `AgentCard` values, served by the agents registry. |
 | `notifications` | `Notification` values already in the feed. |
 | `documents` | Each a `detail` (`DriveDetail`) and its `comments` (`DriveComment`). |
-| `pairing_codes` | Codes the code exchange redeems once each. |
+| `pairing_codes` | Codes the code exchange redeems once each. A code redeemed once answers `401` with `error_key` `exchange_code_expired` after that, and a code never issued answers `401` with `exchange_code_unknown`, as a real instance does. |
+| `refused_pairing_codes` | Each `{"code": ..., "refusal": {"kind": "expired"}}` (answered `401`, `exchange_code_expired`) or `{"kind": "rate_limited", "retry_after_secs": 30}` (answered `429`, with `Retry-After` when given), on every attempt. |
+| `refuse_credential_after_mints` | How many session mints from the personal access token the instance answers (a sign-in's own mint counts); every later one, as at a restore or a refresh, is `401`, and so is every request with a session token from then on, so the app shows the refused-credential sign-out. `1` lets a pairing sign-in through and refuses the next restore. |
+| `appearance` | `branding` (`InstanceBranding`: `display_name`, `logo_url`, `theme_css_url`, `sign_in_hint`, `docs_url`, `contact_email`), `theme` and `theme_mode` (`system`, `light`, `dark`). Discovery serves the branding (its display name defaults to `Scripted Instance`); the manifest signs it in as `branding`, and the theme as the harness settings of one marketplace that carries no plugin. |
+| `manifest_delay_ms` | Holds every manifest answer back by that many milliseconds, so a syncing state can be observed. |
 | `clients` | The discovery document's `clients` section (`DiscoveryClients`), including `attachments` (`AttachmentLimits`). Without `attachments` the instance accepts no upload. |
 | `member_policy` | The phone member policy (`PhoneMemberPolicy`). It is signed into the manifest as `members`. |
 | `mode_policy` | The instance mode policy (`InstanceModePolicy`); every mode when absent. |

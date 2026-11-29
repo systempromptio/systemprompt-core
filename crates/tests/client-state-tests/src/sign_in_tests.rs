@@ -3,6 +3,7 @@
 //! a refused credential and the managed lock.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use systemprompt_device::client::ManifestKey;
 use systemprompt_harness::client::core::{Fault, Phase};
@@ -17,7 +18,7 @@ use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::clients::{AndroidClient, DiscoveryClients};
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use systemprompt_models::devices::AppIdentifier;
-use systemprompt_scripted_instance::{Route, ScriptedInstance};
+use systemprompt_scripted_instance::{PairingRefusal, Route, ScriptedInstance};
 use url::Url;
 
 use crate::fixture::{Recorder, browse, fakes, requests_on, settings, signed_in, until};
@@ -416,4 +417,106 @@ async fn a_kept_credential_restores_the_session() {
         "the pinned key is reused"
     );
     assert!(matches!(session.state().sync, SyncState::Synced { .. }));
+}
+
+#[tokio::test]
+async fn a_refused_pairing_code_returns_to_pairing_with_why_and_a_good_one_then_signs_in() {
+    let instance = ScriptedInstance::builder()
+        .pairing_code("PAIR-GOOD")
+        .refused_pairing_code("PAIR-OLD", PairingRefusal::Expired)
+        .refused_pairing_code(
+            "PAIR-BUSY",
+            PairingRefusal::RateLimited {
+                retry_after_secs: Some(30),
+            },
+        )
+        .start()
+        .await
+        .unwrap();
+    let (sign_in, _fakes) = sign_in_for(None);
+    sign_in
+        .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
+        .await;
+    sign_in
+        .act(SignInAction::ChoosePath(SignInPath::PairingCode))
+        .await;
+
+    let mut seen = Vec::new();
+    for code in ["PAIR-OLD", "PAIR-BUSY", "PAIR-NEVER"] {
+        let session = sign_in.act(SignInAction::PairingCode(code.to_owned())).await;
+        assert!(session.is_none());
+        let state = sign_in.state();
+        assert_eq!(state.step, SignInStep::Pairing, "{code}: back to typing");
+        seen.push(state.phase);
+    }
+    let session = sign_in
+        .act(SignInAction::PairingCode("PAIR-GOOD".to_owned()))
+        .await;
+
+    assert_eq!(
+        seen,
+        vec![
+            Phase::Error(SignInFault::CodeExpired),
+            Phase::Error(SignInFault::RateLimited {
+                retry_after: Some(Duration::from_secs(30)),
+            }),
+            Phase::Error(SignInFault::CodeRejected),
+        ]
+    );
+    assert!(session.is_some());
+    assert_eq!(sign_in.state().step, SignInStep::SignedIn);
+}
+
+#[tokio::test]
+async fn a_refused_browser_exchange_returns_to_the_options() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
+    let (sign_in, _fakes) = sign_in_for(None);
+    sign_in
+        .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
+        .await;
+    sign_in
+        .act(SignInAction::ChoosePath(SignInPath::Browser))
+        .await;
+    let SignInStep::Browser { url } = sign_in.state().step else {
+        panic!("expected the browser step");
+    };
+    let state = url
+        .query_pairs()
+        .find(|(key, _)| key == "state")
+        .map(|(_, value)| value.into_owned())
+        .unwrap();
+    let mut redirect = settings(version(1)).redirect;
+    redirect
+        .query_pairs_mut()
+        .append_pair("code", "code-never-issued")
+        .append_pair("state", &state);
+
+    let session = sign_in.act(SignInAction::BrowserRedirect(redirect)).await;
+
+    assert!(session.is_none());
+    let state = sign_in.state();
+    assert!(matches!(state.step, SignInStep::Options { .. }), "{state:?}");
+    assert_eq!(state.phase, Phase::Error(SignInFault::CodeRejected));
+}
+
+#[tokio::test]
+async fn a_restore_whose_credential_is_refused_forgets_it_and_says_why() {
+    let instance = ScriptedInstance::builder()
+        .refuse_credential_after_mints(1)
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    assert_eq!(phone.fakes.store.len(), 1);
+    let restoring = SignIn::new(phone.fakes.platform.clone(), settings(version(1)));
+
+    let session = restoring
+        .act(SignInAction::Restore(instance.base_url().to_owned()))
+        .await;
+
+    assert!(session.is_none());
+    let state = restoring.state();
+    assert!(matches!(state.step, SignInStep::Options { .. }), "{state:?}");
+    assert_eq!(state.signed_out, Some(SignOutReason::CredentialRefused));
+    assert!(phone.fakes.store.is_empty(), "the refused credential is forgotten");
 }

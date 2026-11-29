@@ -14,6 +14,7 @@ use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use systemprompt_models::notifications::Notification;
 use systemprompt_models::sessions::{InstanceModePolicy, ScheduleSummary};
 
+use crate::access::{AppearanceScript, RefusedPairingCode};
 use crate::error::ScriptedInstanceError;
 use crate::file;
 use crate::mobile::{ApprovalScript, DocumentScript, SessionScript};
@@ -46,6 +47,14 @@ pub struct PhoneScript {
     pub documents: Vec<DocumentScript>,
     #[serde(default)]
     pub pairing_codes: Vec<String>,
+    #[serde(default)]
+    pub refused_pairing_codes: Vec<RefusedPairingCode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refuse_credential_after_mints: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appearance: Option<AppearanceScript>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manifest_delay_ms: Option<u64>,
     #[serde(default)]
     pub clients: DiscoveryClients,
     #[serde(default, skip_serializing_if = "Option::is_none")]

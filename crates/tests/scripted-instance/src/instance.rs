@@ -2,7 +2,7 @@
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,6 +19,7 @@ use tokio::net::TcpListener;
 use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
 
+use crate::access::{AppearanceScript, PairingRefusal, RefusedPairingCode};
 use crate::error::ScriptedInstanceError;
 use crate::event::Event;
 use crate::manifest::ManifestFixture;
@@ -54,6 +55,10 @@ pub struct ScriptedInstanceBuilder {
     bind: Option<IpAddr>,
     public_origin: Option<String>,
     pairing_codes: Vec<String>,
+    refused_pairing_codes: Vec<RefusedPairingCode>,
+    refuse_credential_after_mints: Option<u32>,
+    appearance: Option<AppearanceScript>,
+    manifest_delay: Option<Duration>,
     clients: DiscoveryClients,
     mode_policy: Option<InstanceModePolicy>,
     android_package: Option<AndroidPackage>,
@@ -149,6 +154,37 @@ impl ScriptedInstanceBuilder {
         self
     }
 
+    /// A code the code exchange refuses on every attempt, as `refusal` says.
+    pub fn refused_pairing_code(mut self, code: impl Into<String>, refusal: PairingRefusal) -> Self {
+        self.refused_pairing_codes.push(RefusedPairingCode {
+            code: code.into(),
+            refusal,
+        });
+        self
+    }
+
+    /// Answers `mints` session mints from the personal access token (a
+    /// sign-in's own mint counts), then refuses the credential: every later
+    /// mint, as at a restore or a refresh, and every session-token request
+    /// is `401`.
+    pub const fn refuse_credential_after_mints(mut self, mints: u32) -> Self {
+        self.refuse_credential_after_mints = Some(mints);
+        self
+    }
+
+    /// The appearance discovery and the manifest declare.
+    pub fn appearance(mut self, appearance: AppearanceScript) -> Self {
+        self.appearance = Some(appearance);
+        self
+    }
+
+    /// Holds every manifest answer back by `delay`, so a client's syncing
+    /// state can be observed.
+    pub const fn manifest_delay(mut self, delay: Duration) -> Self {
+        self.manifest_delay = Some(delay);
+        self
+    }
+
     /// The discovery document's `clients` section: each phone app's
     /// identifier, minimum version and where to get it, and the attachment
     /// limits.
@@ -210,6 +246,10 @@ impl ScriptedInstanceBuilder {
             notifications,
             documents,
             pairing_codes,
+            refused_pairing_codes,
+            refuse_credential_after_mints,
+            appearance,
+            manifest_delay_ms,
             clients,
             member_policy,
             mode_policy,
@@ -230,6 +270,16 @@ impl ScriptedInstanceBuilder {
             self = self.mode_policy(policy);
         }
         self = self.clients(clients);
+        self.refused_pairing_codes.extend(refused_pairing_codes);
+        if let Some(mints) = refuse_credential_after_mints {
+            self = self.refuse_credential_after_mints(mints);
+        }
+        if let Some(appearance) = appearance {
+            self = self.appearance(appearance);
+        }
+        if let Some(delay) = manifest_delay_ms {
+            self = self.manifest_delay(Duration::from_millis(delay));
+        }
         self = sessions.into_iter().fold(self, Self::session);
         self = approvals.into_iter().fold(self, Self::approval);
         self = schedules.into_iter().fold(self, Self::schedule);
@@ -293,6 +343,12 @@ impl ScriptedInstanceBuilder {
             hook_secret: format!("{:032x}", rand::random::<u128>()),
             arrivals: watch::Sender::new(0),
             codes: Mutex::new(self.pairing_codes),
+            redeemed: Mutex::new(Vec::new()),
+            pairing_refusals: self.refused_pairing_codes,
+            credential_mints: AtomicU32::new(0),
+            refuse_credential_after_mints: self.refuse_credential_after_mints,
+            appearance: self.appearance,
+            manifest_delay: self.manifest_delay,
             manifests_served: AtomicUsize::new(0),
             manifest_dated: Mutex::new(Utc::now()),
             user: self.user,

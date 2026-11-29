@@ -81,6 +81,10 @@ pub enum VaultFailure {
 }
 
 /// Why the last sign-in action failed.
+///
+/// A refused code is `CodeExpired` (issued, but expired or already used),
+/// `CodeRejected` (never issued) or `RateLimited` (try again after
+/// `retry_after_secs`, when the instance says).
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum SignInFault {
     UnusableAddress,
@@ -91,6 +95,9 @@ pub enum SignInFault {
     OutOfStep,
     ForeignRedirect,
     Refused,
+    CodeExpired,
+    CodeRejected,
+    RateLimited { retry_after_secs: Option<u64> },
     Passkey { failure: PasskeyFailure },
     Vault { failure: VaultFailure },
     NothingKept,
@@ -257,6 +264,11 @@ impl From<machine::SignInFault> for SignInFault {
             machine::SignInFault::OutOfStep => Self::OutOfStep,
             machine::SignInFault::ForeignRedirect => Self::ForeignRedirect,
             machine::SignInFault::Refused => Self::Refused,
+            machine::SignInFault::CodeExpired => Self::CodeExpired,
+            machine::SignInFault::CodeRejected => Self::CodeRejected,
+            machine::SignInFault::RateLimited { retry_after } => Self::RateLimited {
+                retry_after_secs: retry_after.map(|wait| wait.as_secs()),
+            },
             machine::SignInFault::Passkey(failure) => Self::Passkey {
                 failure: PasskeyFailure::from(failure),
             },

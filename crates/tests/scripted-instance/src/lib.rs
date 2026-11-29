@@ -22,6 +22,7 @@
 //! (`systemprompt_models::ApiPaths`, `systemprompt_identifiers::headers`)
 //! and are never spelled in this crate.
 
+mod access;
 mod encode;
 mod error;
 mod event;
@@ -43,6 +44,7 @@ mod token;
 mod user;
 mod verdict;
 
+pub use access::{AppearanceScript, PairingRefusal, RefusedPairingCode};
 pub use error::ScriptedInstanceError;
 pub use event::Event;
 pub use instance::{ScriptedInstance, ScriptedInstanceBuilder};
