@@ -12,10 +12,16 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod presets;
+mod session;
+
 use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
 use systemprompt_models::sessions::{AbsolutePath, NetworkDestination, PathAccess, PolicyWidening};
+
+pub use self::presets::{PACKAGE_REGISTRIES, SandboxPreset, package_registries};
+pub use self::session::{SessionSandboxPolicy, WideningRefused, widening_request};
 
 /// What a sandboxed session may read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,58 +73,6 @@ pub struct SandboxPolicy {
     pub environment: EnvironmentPolicy,
 }
 
-/// The common starting policies. Each writes only to the workspace and can
-/// always reach the instance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SandboxPreset {
-    Workspace,
-    WorkspaceWithRegistries,
-}
-
-const PACKAGE_REGISTRIES: [&str; 9] = [
-    "registry.npmjs.org",
-    "registry.yarnpkg.com",
-    "pypi.org",
-    "files.pythonhosted.org",
-    "crates.io",
-    "index.crates.io",
-    "static.crates.io",
-    "proxy.golang.org",
-    "repo.maven.apache.org",
-];
-
-const BASE_ENVIRONMENT: [&str; 6] = ["PATH", "HOME", "LANG", "LC_ALL", "TERM", "TMPDIR"];
-
-impl SandboxPolicy {
-    #[must_use]
-    pub fn preset(
-        preset: SandboxPreset,
-        workspace: AbsolutePath,
-        instance: NetworkDestination,
-    ) -> Self {
-        let mut destinations = vec![instance];
-        if preset == SandboxPreset::WorkspaceWithRegistries {
-            destinations.extend(PACKAGE_REGISTRIES.iter().map(|host| NetworkDestination {
-                host: (*host).to_owned(),
-                port: 443,
-            }));
-        }
-        Self {
-            writable_roots: vec![workspace],
-            readable_roots: ReadScope::Everything,
-            network: NetworkPolicy::Allowlist(destinations),
-            process: ProcessLimits::default(),
-            environment: EnvironmentPolicy {
-                pass_through: BASE_ENVIRONMENT
-                    .iter()
-                    .map(|name| (*name).to_owned())
-                    .collect(),
-            },
-        }
-    }
-}
-
 /// The most an instance lets any session's policy be widened to: the roots
 /// a widening may write under, what it may read, and the destinations it may
 /// reach.
@@ -148,24 +102,52 @@ fn covered(path: &Path, roots: &[AbsolutePath]) -> bool {
     roots.iter().any(|root| is_under(path, root.as_path()))
 }
 
+impl InstanceSandboxCeiling {
+    /// Whether the ceiling allows one widening, whatever a person approved.
+    pub fn admits(&self, widening: &PolicyWidening) -> Result<(), Exceeds> {
+        let allowed = match widening {
+            PolicyWidening::Path {
+                path,
+                access: PathAccess::Write,
+            } => covered(path.as_path(), &self.max_writable),
+            PolicyWidening::Path {
+                path,
+                access: PathAccess::Read,
+            } => {
+                covered(path.as_path(), &self.max_writable)
+                    || match &self.max_readable {
+                        ReadScope::Everything => !path
+                            .as_path()
+                            .components()
+                            .any(|c| c == Component::ParentDir),
+                        ReadScope::Roots(roots) => covered(path.as_path(), roots),
+                    }
+            },
+            PolicyWidening::Destination(destination) => self.destinations.contains(destination),
+        };
+        if allowed {
+            Ok(())
+        } else {
+            Err(Exceeds {
+                widening: widening.clone(),
+            })
+        }
+    }
+}
+
 impl SandboxPolicy {
     pub fn widen(
         &self,
         widening: &PolicyWidening,
         ceiling: &InstanceSandboxCeiling,
     ) -> Result<Self, Exceeds> {
-        let exceeds = || Exceeds {
-            widening: widening.clone(),
-        };
+        ceiling.admits(widening)?;
         let mut widened = self.clone();
         match widening {
             PolicyWidening::Path {
                 path,
                 access: PathAccess::Write,
             } => {
-                if !covered(path.as_path(), &ceiling.max_writable) {
-                    return Err(exceeds());
-                }
                 if !covered(path.as_path(), &widened.writable_roots) {
                     widened.writable_roots.push(path.clone());
                 }
@@ -174,17 +156,6 @@ impl SandboxPolicy {
                 path,
                 access: PathAccess::Read,
             } => {
-                let allowed = covered(path.as_path(), &ceiling.max_writable)
-                    || match &ceiling.max_readable {
-                        ReadScope::Everything => !path
-                            .as_path()
-                            .components()
-                            .any(|c| c == Component::ParentDir),
-                        ReadScope::Roots(roots) => covered(path.as_path(), roots),
-                    };
-                if !allowed {
-                    return Err(exceeds());
-                }
                 if let ReadScope::Roots(roots) = &mut widened.readable_roots
                     && !covered(path.as_path(), roots)
                     && !covered(path.as_path(), &self.writable_roots)
@@ -192,20 +163,15 @@ impl SandboxPolicy {
                     roots.push(path.clone());
                 }
             },
-            PolicyWidening::Destination(destination) => {
-                if !ceiling.destinations.contains(destination) {
-                    return Err(exceeds());
-                }
-                match &mut widened.network {
-                    NetworkPolicy::None => {
-                        widened.network = NetworkPolicy::Allowlist(vec![destination.clone()]);
-                    },
-                    NetworkPolicy::Allowlist(list) => {
-                        if !list.contains(destination) {
-                            list.push(destination.clone());
-                        }
-                    },
-                }
+            PolicyWidening::Destination(destination) => match &mut widened.network {
+                NetworkPolicy::None => {
+                    widened.network = NetworkPolicy::Allowlist(vec![destination.clone()]);
+                },
+                NetworkPolicy::Allowlist(list) => {
+                    if !list.contains(destination) {
+                        list.push(destination.clone());
+                    }
+                },
             },
         }
         Ok(widened)
