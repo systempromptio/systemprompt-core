@@ -30,13 +30,16 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use systemprompt_models::sessions::{RepositoryCheckout, WorkspaceSource};
+use systemprompt_models::sessions::WorkspaceSource;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 use super::error::RemoteStartError;
 
+mod checkout;
 mod vet;
+use checkout::clone;
+pub use checkout::seal_base;
 pub use vet::{VettedRepository, vet_repository};
 use vet::{plain_ref, refused};
 
@@ -44,7 +47,7 @@ const WORKSPACE_DIR: &str = "workspace";
 const DATA_DIR: &str = "data";
 const BASE_DIR: &str = "base";
 const PATCH_FILE: &str = "changes.patch";
-const GIT_DIR: &str = ".git";
+pub(super) const GIT_DIR: &str = ".git";
 const GIT: &str = "git";
 const HTTPS: &str = "https";
 const NO_CONFIG: &str = "/dev/null";
@@ -92,7 +95,7 @@ impl SessionDirs {
     }
 }
 
-fn git(dir: &Path) -> Command {
+pub(super) fn git(dir: &Path) -> Command {
     let mut command = Command::new(GIT);
     command
         .current_dir(dir)
@@ -145,66 +148,6 @@ pub(crate) async fn provision(
     clone(dirs, checkout, &vetted).await?;
     seal_base(dirs).await?;
     Ok(())
-}
-
-async fn clone(
-    dirs: &SessionDirs,
-    checkout: &RepositoryCheckout,
-    vetted: &VettedRepository,
-) -> Result<(), RemoteStartError> {
-    let output = git(&dirs.root)
-        .args(["-c", &vetted.resolve_pin()])
-        .args([
-            "clone",
-            "--depth",
-            "1",
-            "--no-recurse-submodules",
-            "--branch",
-            &checkout.git_ref,
-            "--",
-        ])
-        .arg(&vetted.url)
-        .arg(&dirs.workspace)
-        .output()
-        .await?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(RemoteStartError::CheckoutFailed {
-            status: output.status.to_string(),
-        })
-    }
-}
-
-fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::create_dir(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let kind = entry.file_type()?;
-        let target = to.join(entry.file_name());
-        if kind.is_dir() {
-            copy_tree(&entry.path(), &target)?;
-        } else if kind.is_file() {
-            std::fs::copy(entry.path(), &target)?;
-        } else {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!(
-                    "{} is neither a file nor a directory",
-                    entry.path().display()
-                ),
-            ));
-        }
-    }
-    Ok(())
-}
-
-pub async fn seal_base(dirs: &SessionDirs) -> std::io::Result<()> {
-    let from = dirs.workspace.join(GIT_DIR);
-    let to = dirs.base.clone();
-    tokio::task::spawn_blocking(move || copy_tree(&from, &to))
-        .await
-        .map_err(std::io::Error::other)?
 }
 
 pub(crate) async fn leave_changes(dirs: &SessionDirs, source: &WorkspaceSource) {
