@@ -37,7 +37,7 @@ closed_set!(InteractionRoles, InteractionRole {
     hover => Hover, press => Press, selected => Selected, disabled => Disabled,
 });
 closed_set!(AccentRoles, AccentRole {
-    base => Base, hover => Hover, active => Active, subtle => Subtle,
+    base => Base, hover => Hover, active => Active, subtle => Subtle, fill => Fill,
 });
 closed_set!(ControlRoles, ControlRole {
     background => Background, foreground => Foreground, border => Border,

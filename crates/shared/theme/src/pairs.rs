@@ -2,9 +2,14 @@
 //!
 //! Large text is headings, display type and the brand name. They are set in
 //! the primary and accent text roles, which also sit on a pressed surface (a
-//! pressed tab or row label), and in the accent fill itself on the page and
+//! pressed tab or row label), and in the brand accent itself on the page and
 //! panel grounds the header and the brand name sit on, which body text never
 //! uses.
+//!
+//! The accent splits by use: `accent.base` decorates (borders, rings, icons),
+//! `accent.fill` is the surface that carries `text.on_accent`, and
+//! `text.accent` is accent-coloured text. `text.on_accent` is still measured
+//! on base, hover and active because a theme may also fill with those.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -106,7 +111,12 @@ fn accent_pairs(pairs: &mut Vec<ContrastPair>) {
         Role::Accent(AccentRole::Subtle),
         PairKind::Text,
     );
-    for fill in [AccentRole::Base, AccentRole::Hover, AccentRole::Active] {
+    for fill in [
+        AccentRole::Fill,
+        AccentRole::Base,
+        AccentRole::Hover,
+        AccentRole::Active,
+    ] {
         push(
             pairs,
             Role::Text(TextRole::OnAccent),
@@ -155,7 +165,7 @@ fn frame_pairs(pairs: &mut Vec<ContrastPair>) {
     push(
         pairs,
         Role::Icon(IconRole::OnAccent),
-        Role::Accent(AccentRole::Base),
+        Role::Accent(AccentRole::Fill),
         PairKind::Icon,
     );
 }

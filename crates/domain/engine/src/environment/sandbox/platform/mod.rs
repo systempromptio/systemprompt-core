@@ -32,6 +32,9 @@ pub(super) use unsupported::{cgroup_leaf, guarantees, is_confined, launch, probe
 ///
 /// The relays run while
 /// this is held and stop when it is dropped; the child is killed then too.
+/// Where the program runs in a pid namespace of its own, the child is its
+/// supervisor, so a program ended by a signal is reported as an exit with
+/// status 128 plus the signal number, not as a signal death.
 #[derive(Debug)]
 pub struct ConfinedProcess {
     child: Child,

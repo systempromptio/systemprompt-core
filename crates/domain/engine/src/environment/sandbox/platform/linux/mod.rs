@@ -8,9 +8,11 @@
 //! a mount namespace of the process's own. Unix-domain sockets: refused by
 //! a system-call filter, since Landlock does not mediate `connect` on a
 //! pathname socket. Signals and abstract sockets: scoped to the Landlock
-//! domain from ABI 6. Limits: resource limits, and a delegated cgroup leaf
-//! when one is given. Only the program file itself is readable, never the
-//! directory it sits in. Nothing here needs a privilege or a helper program.
+//! domain from ABI 6. Processes: a pid namespace with its own `/proc`
+//! where the kernel allows one (see `setup::pidns`). Limits: resource limits,
+//! and a delegated cgroup leaf when one is given. Only the program file itself
+//! is readable, never the directory it sits in. Nothing here needs a privilege
+//! or a helper program.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -96,6 +98,9 @@ pub(in crate::environment::sandbox) fn guarantees(cgroup_parent: Option<&Path>) 
     ];
     if landlock::scopes_signals(abi) {
         enforced.push(Guarantee::SignalScope);
+    }
+    if setup::pid_namespace_available() {
+        enforced.push(Guarantee::ProcessIsolation);
     }
     if cgroup_parent.is_some_and(cgroup::delegated) {
         enforced.push(Guarantee::ProcessTree);
@@ -198,6 +203,8 @@ pub(in crate::environment::sandbox) fn launch(
         &Confinement {
             ruleset: rules.raw(),
             cgroup_procs: leaf.map(CgroupLeaf::procs),
+            pid_namespace: setup::pid_namespace_available(),
+            handled: rules.all(),
         },
     )?;
 
