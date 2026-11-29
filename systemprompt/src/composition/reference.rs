@@ -66,12 +66,15 @@ pub fn reference() -> Composition {
     let mut members = kernel_members();
     members.extend(domain_members());
     members.extend(entry_members());
-    Composition {
+    let composition = Composition {
         members,
         removed: Vec::new(),
         #[cfg(feature = "config")]
         secrets: Vec::new(),
-    }
+    };
+    #[cfg(feature = "remote-runtime")]
+    let composition = composition.with(crate::remote::RemoteRuntimeExtension);
+    composition
 }
 
 fn kernel_members() -> Vec<Member> {

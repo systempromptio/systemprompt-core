@@ -295,6 +295,9 @@ pub mod cloud {
 #[cfg_attr(docsrs, doc(cfg(feature = "core")))]
 pub mod profile;
 
+#[cfg(feature = "remote-runtime")]
+pub mod remote;
+
 #[cfg(feature = "cloud")]
 #[cfg_attr(docsrs, doc(cfg(feature = "cloud")))]
 pub mod credentials {

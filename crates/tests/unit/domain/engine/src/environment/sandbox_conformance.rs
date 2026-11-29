@@ -345,3 +345,92 @@ async fn a_checked_effect_outside_the_policy_names_its_widening() {
     };
     assert_eq!(denial.needed, PolicyWidening::Destination(destination));
 }
+
+fn evidence(name: &str, text: &str) {
+    if let Some(dir) = std::env::var_os("S4B2_EVIDENCE") {
+        std::fs::write(Path::new(&dir).join(name), text).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_confined_role_has_no_new_privileges_and_reaches_no_other_host() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = "grep -E '^(NoNewPrivs|Seccomp|Seccomp_filters):' /proc/self/status; \
+                  if exec 3<>/dev/tcp/1.1.1.1/80; then echo outbound=connected; else echo outbound=refused; fi";
+    // skip-ok: `run` already checked the launch was refused with its reason on a machine with no backend
+    let Some(ran) = run(&policy(dir.path()), dir.path(), script).await else {
+        return;
+    };
+    assert!(ran.stdout.contains("NoNewPrivs:\t1"), "{}", ran.stdout);
+    assert!(ran.stdout.contains("outbound=refused"), "{}", ran.stdout);
+    evidence(
+        "sandbox-evidence.txt",
+        &format!(
+            "$ bash -c {script:?}  (confined, network: none)\n{}\n[stderr]\n{}\nexit: {}\n",
+            ran.stdout, ran.stderr, ran.status
+        ),
+    );
+}
+
+#[tokio::test]
+async fn the_servers_remote_role_proceeds_only_when_confined() {
+    // skip-ok: the server binary is built outside this workspace; SYSTEMPROMPT_BIN names it
+    let Some(bin) = std::env::var_os("SYSTEMPROMPT_BIN") else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path().to_str().unwrap().to_owned();
+    let spec = ProcessSpec {
+        program: bin,
+        args: [
+            "headless",
+            "remote",
+            "--instance",
+            "http://127.0.0.1:9",
+            "--workspace",
+            &workspace,
+            "--data-root",
+            &workspace,
+            "--prompt",
+            "hi",
+        ]
+        .iter()
+        .map(Into::into)
+        .collect(),
+        cwd: dir.path().to_path_buf(),
+        env: Vec::new(),
+    };
+    let mut policy = policy(dir.path());
+    policy.network = NetworkPolicy::Allowlist(vec![NetworkDestination {
+        host: "127.0.0.1".to_owned(),
+        port: 9,
+    }]);
+    // skip-ok: a machine with no backend refuses the launch, which the assertion below checks
+    let Ok(mut confined) = sandbox::launch(&policy, &spec) else {
+        assert!(!sandbox::availability().is_available());
+        return;
+    };
+    let child = confined.child();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(b"sp-redacted-token\n").await.unwrap();
+    drop(stdin);
+    let (mut out, mut err) = (String::new(), String::new());
+    let mut stdout = child.stdout.take().unwrap();
+    let mut stderr = child.stderr.take().unwrap();
+    let (read_out, read_err) = tokio::join!(
+        stdout.read_to_string(&mut out),
+        stderr.read_to_string(&mut err)
+    );
+    read_out.unwrap();
+    read_err.unwrap();
+    let status = confined.wait().await.unwrap();
+    assert!(!out.contains("\"refused\""), "{out}{err}");
+    assert!(out.contains("could not sign in"), "{out}{err}");
+    assert_eq!(status.code(), Some(10), "{out}{err}");
+    evidence(
+        "role-confined-evidence.txt",
+        &format!(
+            "$ systemprompt headless remote --instance http://127.0.0.1:9 ... (confined)\n{out}\n[stderr]\n{err}\nexit: {status}\n"
+        ),
+    );
+}
