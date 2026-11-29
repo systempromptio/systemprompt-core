@@ -11,11 +11,13 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod catalog;
+mod events;
 mod gate;
 mod recorder;
 mod server;
 
 pub use catalog::{HostedCatalog, HostedTool, ToolsetHostError, resolve_tool_access};
+pub use events::{HostedEventType, HostedEvents, McpEventHub, McpEventPublisher, McpEventsConfig};
 pub use recorder::{
     McpAccessEvent, McpAccessOutcome, McpAccessRecorder, McpAccessRecorderRegistration,
     SharedMcpAccessRecorder, discover_mcp_access_recorders,

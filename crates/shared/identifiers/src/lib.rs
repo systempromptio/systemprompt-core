@@ -168,7 +168,8 @@ pub use managed::{
 };
 pub use marketplace::{LibraryArtifactId, MarketplaceId, MarketplaceRuleId, RuleName};
 pub use mcp::{
-    AiToolCallId, ConnectorAppId, ConnectorInstallationId, McpExecutionId, McpServerId, McpToolName,
+    AiToolCallId, ConnectorAppId, ConnectorInstallationId, McpEventId, McpExecutionId, McpServerId,
+    McpToolName,
 };
 pub use notifications::{
     NotificationId, NotificationRuleId, NotificationStreamId, NotificationSubscriptionId,

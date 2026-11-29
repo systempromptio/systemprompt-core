@@ -19,7 +19,8 @@ use systemprompt_identifiers::{McpServerId, UserId};
 
 /// What happened to one request at the host's gate.
 ///
-/// The credential was accepted (`Authenticated`), the tool ran (`Used`),
+/// The credential was accepted (`Authenticated`), the tool ran (`Used`), an
+/// event stream opened (`Subscribed`, with the event type as `tool`),
 /// authentication or the governance chain refused it (`Rejected`), or the
 /// caller is authenticated but the tool's declared access excludes it
 /// (`Forbidden`).
@@ -27,6 +28,7 @@ use systemprompt_identifiers::{McpServerId, UserId};
 pub enum McpAccessOutcome<'a> {
     Authenticated,
     Used,
+    Subscribed,
     Rejected { reason: &'a str },
     Forbidden { reason: &'a str },
 }
@@ -37,6 +39,7 @@ impl McpAccessOutcome<'_> {
         match self {
             Self::Authenticated => "authenticated",
             Self::Used => "used",
+            Self::Subscribed => "subscribed",
             Self::Rejected { .. } => "rejected",
             Self::Forbidden { .. } => "forbidden",
         }

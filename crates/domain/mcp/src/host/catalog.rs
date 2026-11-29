@@ -42,6 +42,18 @@ pub enum ToolsetHostError {
         tool: String,
         hosted: String,
     },
+    #[error("MCP server '{server}': event '{event}' is declared by both '{first}' and '{second}'")]
+    DuplicateEvent {
+        server: McpServerId,
+        event: String,
+        first: String,
+        second: String,
+    },
+    #[error(
+        "MCP server '{server}': event '{event}' annotates a subscription argument with \
+         `x-mcp-header`, which the host does not serve"
+    )]
+    HeaderAnnotatedEvent { server: McpServerId, event: String },
 }
 
 /// One served tool and the index of the toolset that owns it.

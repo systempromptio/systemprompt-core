@@ -30,6 +30,7 @@ mod legacy;
 mod licence;
 mod managed;
 mod masking;
+mod mcp_events;
 mod node_role;
 mod notifications;
 mod observability;
@@ -77,6 +78,7 @@ pub use layered::{BASE_PROFILE_FILE, OVERLAY_PROFILE_FILE, merge_yaml};
 pub use legacy::MIGRATE_COMMAND;
 pub use licence::{LICENCE_SIGNING_SECRET, LicenceConfig};
 pub use managed::ManagedProfile;
+pub use mcp_events::{MAX_HEARTBEAT_SECS, MIN_HEARTBEAT_SECS, McpEventsProfile};
 pub use node_role::{NodeRole, NodeRoleParseError};
 pub use notifications::{ConsumerProfile, NotificationsProfile};
 pub use observability::{
@@ -215,6 +217,9 @@ pub struct Profile {
 
     #[serde(default)]
     pub notifications: NotificationsProfile,
+
+    #[serde(default)]
+    pub mcp_events: McpEventsProfile,
 
     #[serde(default)]
     pub brain: BrainProfile,

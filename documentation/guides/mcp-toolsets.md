@@ -141,8 +141,8 @@ struct AuditRecorder { pool: DbPool }
 impl McpAccessRecorder for AuditRecorder {
     async fn record(&self, event: McpAccessEvent<'_>) {
         // event.server, event.tool, event.user_id, event.outcome
-        // (Authenticated | Used | Rejected { reason } | Forbidden { reason });
-        // outcome.action() is "authenticated" | "used" | "rejected" | "forbidden".
+        // (Authenticated | Used | Subscribed | Rejected { reason } | Forbidden { reason });
+        // outcome.action() is "authenticated" | "used" | "subscribed" | "rejected" | "forbidden".
     }
 }
 
@@ -153,4 +153,87 @@ fn recorder(pool: &DbPool) -> SharedMcpAccessRecorder {
 register_mcp_access_recorder!(recorder);
 ```
 
-Recording is best-effort: `record` returns nothing, so a failed audit write cannot fail the call. For `tools/list` and resource requests, `event.tool` is the method name (`tools/list`, `resources/list`, `resources/read`).
+Recording is best-effort: `record` returns nothing, so a failed audit write cannot fail the call. For `tools/list` and resource requests, `event.tool` is the method name (`tools/list`, `resources/list`, `resources/read`). An opened event stream is recorded as `Subscribed` with the event type as `event.tool`; it is never a tool execution.
+
+## Events
+
+A toolset can declare event types and publish events (MCP Events, SEP-3415, an extension of protocol `2026-07-28`). The host then declares `capabilities.extensions["io.modelcontextprotocol/events"]` in `server/discover` and serves:
+
+- `events/list`: the event types the caller may use, each with `delivery: ["push"]`, its `inputSchema` and its `payloadSchema`.
+- `events/stream`: a request that stays open and carries `notifications/events/active`, `event`, `heartbeat`, `error` and `terminated`. Every notification carries the request id in `_meta["io.modelcontextprotocol/subscriptionId"]`.
+
+Poll and webhook delivery are not served.
+
+### Declaring and publishing
+
+```rust
+use systemprompt::mcp::host::McpEventPublisher;
+use systemprompt::models::mcp::{EventAudience, EventSubscription, ToolsetEvent, ToolsetEventType};
+
+#[async_trait]
+impl McpToolset for HelpdeskToolset {
+    // id, tools and call as above.
+
+    fn event_types(&self) -> Vec<ToolsetEventType> {
+        vec![ToolsetEventType {
+            name: "ticket.created".to_owned(),
+            description: "Fires when a helpdesk ticket is created".to_owned(),
+            input_schema: team_schema(),
+            payload_schema: ticket_schema(),
+        }]
+    }
+
+    fn validate_subscription(&self, subscription: &EventSubscription<'_>) -> Result<(), McpError> {
+        // Refuse arguments the type cannot honour: McpError::invalid_params(..).
+        Ok(())
+    }
+
+    fn accepts(&self, subscription: &EventSubscription<'_>, event: &ToolsetEvent) -> bool {
+        // Decide per event whether this subscription's arguments match it.
+        subscription.arguments.get("team") == event.data.get("team")
+    }
+}
+
+// Built in the toolset factory, or anywhere that shares the database.
+let publisher = McpEventPublisher::new(host.mcp_event_repository().clone(), server.clone());
+publisher.publish("ticket.created", &EventAudience::User(owner), data).await?;
+```
+
+`EventAudience::Everyone` reaches every permitted subscriber of the type. `EventAudience::User` reaches that person's streams only. The publisher need not run in the server's process: a webhook route in the API can publish, and the server's open streams are woken through the database.
+
+An event type whose `inputSchema` annotates a property with `x-mcp-header` fails the server's start. The host validates no `Mcp-Param-*` headers.
+
+### Who receives what
+
+An event type is granted to the callers its toolset's `access` admits, falling back to the server's `oauth.scopes`. A type the caller may not use is absent from `events/list`, and opening its stream is `Forbidden` (`-32024`). An unknown type is `NotFound` (`-32023`), invalid arguments are `-32602`, and a caller at the stream cap is `ResourceExhausted` (`-32025`) with `data.max`. None of these opens a stream.
+
+Access is judged when the stream opens and again on every heartbeat, against the services configuration and group membership current then. A caller who loses access receives `notifications/events/terminated` with `Forbidden`.
+
+### Cursors and replay
+
+The cursor is an opaque string. `events/stream` with no cursor starts at the newest event. With a cursor it replays every later event the caller may see, with the same `eventId` each time, then continues live. `maxAgeMs` moves the start forward to that age. When the start cannot be honoured (an unreadable cursor, or events already past retention or `maxAgeMs`), the stream still opens and `notifications/events/active` reports `truncated: true`.
+
+Published events are kept for 24 hours by default. The `mcp_session_cleanup` job prunes them; its `event_retention_hours` parameter changes the window.
+
+### Limits
+
+The `mcp_events:` profile block bounds every stream:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `heartbeat_secs` | 30 | The interval granted when the subscriber suggests none, and the ceiling for one it suggests. Held between 5 and 60. |
+| `max_stream_lifetime_secs` | 3600 | The host closes the stream with its result after this long. The subscriber reconnects from its cursor with a current credential. |
+| `max_streams_per_user` | 32 | Open streams one person may hold on one server. |
+
+The API proxy forwards `Mcp-Method` and `Mcp-Name` to the server and applies no timeout to an open stream. It authenticates a request when it starts, so the maximum lifetime is what bounds how long a stream outlives the credential that opened it.
+
+### The demo toolset
+
+`demo-events` serves no tools and publishes `tick` once a minute. Host it to exercise a client end to end:
+
+```yaml
+toolsets:
+  - id: demo-events
+```
+
+Its subscription argument `every` (minutes, default 1) keeps only the ticks whose minute it divides.

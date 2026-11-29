@@ -5,7 +5,16 @@
 ### Breaking
 
 - **Breaking:** **OAuth (security):** the `client_credentials` grant is issued only to a client that authenticates with a secret and registered `client_credentials` among its grant types. A client whose `token_endpoint_auth_method` is `none` was issued a token for its owner with no proof, and a client that registered other grants was not refused. Both now answer `400` `unauthorized_client`. Migrate a machine client by registering the grant. `IssuanceError` gains `UnauthorizedClient { grant_type }`; migrate an exhaustive `match` by adding the arm.
+- **Breaking:** **MCP:** `McpAccessOutcome` gains `Subscribed`, and `ToolsetHostError` gains `DuplicateEvent` and `HeaderAnnotatedEvent`. Migrate an exhaustive `match` by adding the arms.
+- **Breaking:** **Manifest:** `Profile` gains `mcp_events`. Migrate a struct literal with `McpEventsProfile::default()`. A profile file needs no change.
 - **Breaking:** **Cloud:** `CloudCredentials`, `StoredTenant` and `TenantStore` no longer implement `validator::Validate`. Each has an inherent `validate()` returning `CloudStoreValidationError`, with the same rules: the API URL parses, and a tenant name is not empty. Migrate a caller that imported the trait by dropping the import, and one that matched `validator::ValidationErrors` by matching the new enum.
+
+### Added
+
+- **MCP:** a hosted toolset can declare event types and publish events (MCP Events, SEP-3415). `McpToolset` gains the defaulted `event_types`, `validate_subscription` and `accepts`, and `McpEventPublisher` publishes to everyone or to one person. The host declares the `io.modelcontextprotocol/events` extension and serves `events/list` and push delivery over `events/stream`, with replay from a cursor, stable event ids and `truncated` when a cursor cannot be honoured. An event type is granted to the callers its toolset's access admits; access is judged again on every heartbeat.
+- **MCP:** the `mcp_events:` profile block bounds an event stream: `heartbeat_secs` (30), `max_stream_lifetime_secs` (3600) and `max_streams_per_user` (32). Published events are pruned by `mcp_session_cleanup` after `event_retention_hours` (24).
+- **MCP:** the `demo-events` toolset publishes a `tick` event once a minute, for exercising a client end to end.
+- **Runtime:** `HostContext::mcp_event_repository()`.
 
 ### Changed
 

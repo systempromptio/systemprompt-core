@@ -154,7 +154,7 @@ fn toolsets(resources: bool) -> Vec<Box<dyn McpToolset>> {
     ]
 }
 
-async fn parts(
+pub(crate) async fn parts(
     server: &str,
     hook: SharedAuthzHook,
     groups: Option<Result<Vec<String>, ()>>,
@@ -208,12 +208,19 @@ pub(crate) fn deny() -> SharedAuthzHook {
 }
 
 fn caller(email: &str, permissions: Vec<Permission>) -> Vec<(String, String)> {
-    let user = AuthenticatedUser::new(
+    caller_as(
         UserId::new(uuid::Uuid::new_v4().to_string()),
-        email.to_owned(),
-        email.to_owned(),
+        email,
         permissions,
-    );
+    )
+}
+
+pub(crate) fn caller_as(
+    id: UserId,
+    email: &str,
+    permissions: Vec<Permission>,
+) -> Vec<(String, String)> {
+    let user = AuthenticatedUser::new(id, email.to_owned(), email.to_owned(), permissions);
     let relay = mint_bridge_jwt(&user.id, email, FIXTURE_EXTERNAL_URL);
     let hop = mint_mcp_hop(&McpServerId::new(SERVER), user, None, FIXTURE_EXTERNAL_URL);
     vec![

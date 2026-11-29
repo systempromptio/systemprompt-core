@@ -65,6 +65,18 @@ const TABLES: &[(&str, &str, &[&str])] = &[
         &["artifact_id", "phase", "category", "scanner"],
     ),
     (
+        "mcp_events",
+        include_str!("../schema/mcp_events.sql"),
+        &[
+            "seq",
+            "event_id",
+            "server_name",
+            "name",
+            "data",
+            "occurred_at",
+        ],
+    ),
+    (
         "tool_result_ingest_marks",
         include_str!("../schema/tool_result_ingest_marks.sql"),
         &[

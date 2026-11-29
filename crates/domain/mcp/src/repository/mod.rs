@@ -8,6 +8,7 @@ mod artifact;
 mod artifact_finding;
 mod artifact_ingest;
 mod artifact_payload;
+mod event;
 mod external_session;
 mod ingest_mark;
 mod ownership;
@@ -23,6 +24,7 @@ pub use artifact_finding::{
 };
 pub use artifact_ingest::ArtifactIngestRepositories;
 pub use artifact_payload::{ArtifactPayloadRecord, ArtifactPayloadRepository};
+pub use event::{EventRead, MCP_EVENTS_CHANNEL, McpEventRepository};
 pub use external_session::ExternalSessionBinding;
 pub use ingest_mark::{IngestMark, IngestMarkKey, ToolResultIngestMarkRepository};
 pub use ownership::McpOwnerReassignment;

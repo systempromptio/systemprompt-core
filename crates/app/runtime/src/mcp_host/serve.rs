@@ -3,7 +3,9 @@
 //! [`build_server`] resolves the deployment's enabled `toolsets:` against the
 //! factory inventory (an id no linked crate registers fails start), builds
 //! each toolset, discovers the registered access recorders and hands the lot
-//! to [`ToolsetServer`], which refuses a `tools:` entry no toolset serves.
+//! to [`ToolsetServer`], which refuses a `tools:` entry no toolset serves. A
+//! server whose toolsets declare event types is also given an event hub with
+//! the profile's `mcp_events` limits, so it serves `events/stream`.
 //! [`serve`] binds the deployment's `port:` on the loopback interface only
 //! (the API proxy on the same host is its one caller, and every request must
 //! carry the proxy's hop token, verified against the context's public key
@@ -16,8 +18,8 @@ use std::sync::Arc;
 
 use systemprompt_identifiers::McpServerId;
 use systemprompt_mcp::host::{
-    ToolsetAuthz, ToolsetHostError, ToolsetServer, ToolsetServerParts,
-    discover_mcp_access_recorders, serve_router,
+    McpEventHub, McpEventsConfig, ToolsetAuthz, ToolsetHostError, ToolsetServer,
+    ToolsetServerParts, discover_mcp_access_recorders, serve_router,
 };
 use systemprompt_mcp::middleware::HopVerifier;
 use systemprompt_mcp::repository::ToolUsageRepository;
@@ -104,7 +106,7 @@ pub fn build_server(
         ctx.artifact_ingest(),
         server_id.clone(),
     );
-    ToolsetServer::new(ToolsetServerParts {
+    let server = ToolsetServer::new(ToolsetServerParts {
         server_id: server_id.clone(),
         executor,
         authz: ToolsetAuthz {
@@ -114,8 +116,24 @@ pub fn build_server(
         },
         recorders: discover_mcp_access_recorders(ctx.db_pool()),
         toolsets,
-    })
-    .map_err(McpHostError::from)
+    })?;
+    if !server.declares_events() {
+        return Ok(server);
+    }
+    let limits = ctx.profile().mcp_events;
+    let hub = McpEventHub::start(
+        ctx.mcp_event_repository().clone(),
+        ctx.db_pool().pool(),
+        server_id,
+        McpEventsConfig {
+            heartbeat: limits.heartbeat(),
+            max_stream_lifetime: limits.max_stream_lifetime(),
+            max_streams_per_user: usize::try_from(limits.max_streams_per_user)
+                .unwrap_or(usize::MAX),
+        },
+        ctx.background_tasks(),
+    );
+    Ok(server.with_events(hub))
 }
 
 pub async fn serve(ctx: Arc<HostContext>, server_id: McpServerId) -> Result<(), McpHostError> {

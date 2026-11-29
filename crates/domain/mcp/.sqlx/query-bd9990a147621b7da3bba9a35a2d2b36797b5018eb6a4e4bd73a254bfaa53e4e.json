@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM mcp_events\n            WHERE seq IN (\n                SELECT seq FROM mcp_events WHERE occurred_at < $1 ORDER BY seq LIMIT 10000\n            )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bd9990a147621b7da3bba9a35a2d2b36797b5018eb6a4e4bd73a254bfaa53e4e"
+}
