@@ -1,6 +1,6 @@
 //! OKLCH to sRGB, gamut fit, `color-mix` in OKLCH, compositing and contrast.
 //!
-//! The conversion uses the OKLab matrices and reduces chroma by bisection,
+//! The conversion uses the `OKLab` matrices and reduces chroma by bisection,
 //! lightness and hue kept, until every linear channel lies within 0.0005 of
 //! the unit range; channels are then clamped, gamma encoded and rounded to
 //! bytes half to even. A mix interpolates lightness, chroma and the shorter
@@ -45,15 +45,39 @@ impl Oklch {
     #[must_use]
     pub fn linear_srgb(self) -> [f64; 3] {
         let Self(lightness, chroma, hue) = self;
-        let a = chroma * hue.to_radians().cos();
-        let b = chroma * hue.to_radians().sin();
-        let l = (lightness + 0.396_337_777_4 * a + 0.215_803_757_3 * b).powf(3.0);
-        let m = (lightness - 0.105_561_345_8 * a - 0.063_854_172_8 * b).powf(3.0);
-        let s = (lightness - 0.089_484_177_5 * a - 1.291_485_548 * b).powf(3.0);
+        let green_red = chroma * hue.to_radians().cos();
+        let blue_yellow = chroma * hue.to_radians().sin();
+        let long = 0.215_803_757_3f64
+            .mul_add(
+                blue_yellow,
+                0.396_337_777_4f64.mul_add(green_red, lightness),
+            )
+            .powi(3);
+        let medium = 0.063_854_172_8f64
+            .mul_add(
+                -blue_yellow,
+                0.105_561_345_8f64.mul_add(-green_red, lightness),
+            )
+            .powi(3);
+        let short = 1.291_485_548f64
+            .mul_add(
+                -blue_yellow,
+                0.089_484_177_5f64.mul_add(-green_red, lightness),
+            )
+            .powi(3);
         [
-            4.076_741_662_1 * l - 3.307_711_591_3 * m + 0.230_969_929_2 * s,
-            -1.268_438_004_6 * l + 2.609_757_401_1 * m - 0.341_319_396_5 * s,
-            -0.004_196_086_3 * l - 0.703_418_614_7 * m + 1.707_614_701 * s,
+            0.230_969_929_2f64.mul_add(
+                short,
+                3.307_711_591_3f64.mul_add(-medium, 4.076_741_662_1 * long),
+            ),
+            0.341_319_396_5f64.mul_add(
+                -short,
+                2.609_757_401_1f64.mul_add(medium, -1.268_438_004_6 * long),
+            ),
+            1.707_614_701f64.mul_add(
+                short,
+                0.703_418_614_7f64.mul_add(-medium, -0.004_196_086_3 * long),
+            ),
         ]
     }
 
@@ -71,7 +95,7 @@ impl Oklch {
         }
         let (mut low, mut high) = (0.0, self.1);
         for _ in 0..FIT_ROUNDS {
-            let middle = (low + high) / 2.0;
+            let middle = f64::midpoint(low, high);
             if Self(self.0, middle, self.2).in_gamut() {
                 low = middle;
             } else {
@@ -101,9 +125,9 @@ impl Oklch {
         let delta = (hue_b - hue_a + 180.0).rem_euclid(360.0) - 180.0;
         let rest = 1.0 - share;
         Self(
-            self.0 * share + other.0 * rest,
-            self.1 * share + other.1 * rest,
-            (hue_a + delta * rest).rem_euclid(360.0),
+            other.0.mul_add(rest, self.0 * share),
+            other.1.mul_add(rest, self.1 * share),
+            delta.mul_add(rest, hue_a).rem_euclid(360.0),
         )
     }
 }
@@ -113,7 +137,7 @@ fn encode(channel: f64) -> f64 {
     if channel <= 0.003_130_8 {
         12.92 * channel
     } else {
-        1.055 * channel.powf(1.0 / 2.4) - 0.055
+        1.055f64.mul_add(channel.powf(1.0 / 2.4), -0.055)
     }
 }
 
@@ -172,7 +196,7 @@ impl Rgba {
         let top = self.bytes();
         let bottom = ground.bytes();
         let blend = |index: usize| {
-            round_byte(f64::from(top[index]) * alpha + f64::from(bottom[index]) * (1.0 - alpha))
+            round_byte(f64::from(bottom[index]).mul_add(1.0 - alpha, f64::from(top[index]) * alpha))
         };
         Self::opaque([blend(0), blend(1), blend(2)])
     }
@@ -187,7 +211,7 @@ impl Rgba {
                 ((value + 0.055) / 1.055).powf(2.4)
             }
         });
-        0.2126 * r + 0.7152 * g + 0.0722 * b
+        0.0722f64.mul_add(b, 0.7152f64.mul_add(g, 0.2126 * r))
     }
 
     #[must_use]

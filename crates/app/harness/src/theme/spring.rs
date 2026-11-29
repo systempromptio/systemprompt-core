@@ -94,24 +94,24 @@ impl Response {
             Self::Critical {
                 a,
                 b,
-                c: b - omega * a,
+                c: omega.mul_add(-a, b),
                 d: -omega * b,
                 omega,
             }
         } else if zeta < 1.0 {
             let sigma = zeta * omega;
-            let wd = omega * (1.0 - zeta * zeta).sqrt();
+            let wd = omega * zeta.mul_add(-zeta, 1.0).sqrt();
             let b = sigma * a / wd;
             Self::Under {
                 a,
                 b,
-                c: b * wd - sigma * a,
-                d: -a * wd - sigma * b,
+                c: sigma.mul_add(-a, b * wd),
+                d: sigma.mul_add(-b, -a * wd),
                 sigma,
                 wd,
             }
         } else {
-            let root = (zeta * zeta - 1.0).sqrt();
+            let root = zeta.mul_add(zeta, -1.0).sqrt();
             let r1 = -omega * (zeta - root);
             let r2 = -omega * (zeta + root);
             let c1 = -r2 * a / (r1 - r2);
@@ -128,9 +128,9 @@ impl Response {
         match self {
             Self::Under {
                 a, b, sigma, wd, ..
-            } => (-sigma * t).exp() * (a * (wd * t).cos() + b * (wd * t).sin()),
-            Self::Critical { a, b, omega, .. } => (a + b * t) * (-omega * t).exp(),
-            Self::Over { c1, c2, r1, r2 } => c1 * (r1 * t).exp() + c2 * (r2 * t).exp(),
+            } => (-sigma * t).exp() * b.mul_add((wd * t).sin(), a * (wd * t).cos()),
+            Self::Critical { a, b, omega, .. } => b.mul_add(t, a) * (-omega * t).exp(),
+            Self::Over { c1, c2, r1, r2 } => c2.mul_add((r2 * t).exp(), c1 * (r1 * t).exp()),
         }
     }
 
@@ -145,7 +145,7 @@ impl Response {
             },
             Self::Critical { a, b, c, d, omega } => {
                 let tail = |p: f64, q: f64, t: f64| {
-                    let at = |t: f64| ((p + q * t) * (-omega * t).exp()).abs();
+                    let at = |t: f64| (q.mul_add(t, p) * (-omega * t).exp()).abs();
                     let peak = if q == 0.0 { -1.0 } else { 1.0 / omega - p / q };
                     at(t).max(if peak > t { at(peak) } else { 0.0 })
                 };
@@ -155,9 +155,12 @@ impl Response {
                 )
             },
             Self::Over { c1, c2, r1, r2 } => {
-                let position = |t: f64| c1.abs() * (r1 * t).exp() + c2.abs() * (r2 * t).exp();
-                let speed =
-                    |t: f64| (c1 * r1).abs() * (r1 * t).exp() + (c2 * r2).abs() * (r2 * t).exp();
+                let position = |t: f64| c2.abs().mul_add((r2 * t).exp(), c1.abs() * (r1 * t).exp());
+                let speed = |t: f64| {
+                    (c2 * r2)
+                        .abs()
+                        .mul_add((r2 * t).exp(), (c1 * r1).abs() * (r1 * t).exp())
+                };
                 bisect(
                     |t| position(t) <= POSITION_EPS && speed(t) <= VELOCITY_EPS,
                     -1.0 / r1,
@@ -185,7 +188,7 @@ fn bisect(ok: impl Fn(f64) -> bool, scale: f64) -> f64 {
     }
     let mut low = 0.0;
     for _ in 0..BISECT_ROUNDS {
-        let middle = 0.5 * (low + high);
+        let middle = f64::midpoint(low, high);
         if ok(middle) {
             high = middle;
         } else {
