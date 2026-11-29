@@ -497,6 +497,13 @@
         },
         "subtle": {
           "role": "surface.selected"
+        },
+        "fill": {
+          "oklch": [
+            0.535,
+            0.2,
+            29.0
+          ]
         }
       },
       "border": {
@@ -1045,6 +1052,13 @@
         },
         "subtle": {
           "role": "surface.selected"
+        },
+        "fill": {
+          "oklch": [
+            0.535,
+            0.2,
+            29.0
+          ]
         }
       },
       "border": {
