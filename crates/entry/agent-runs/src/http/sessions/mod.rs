@@ -22,11 +22,12 @@ mod approvals;
 mod error;
 mod handlers;
 mod query;
+mod remote;
 mod stream;
 
 use axum::http::Method;
 use systemprompt_agent_runs::sessions::SessionEventNotifier;
-use systemprompt_agent_runs::{ApprovalService, SessionService};
+use systemprompt_agent_runs::{ApprovalService, RemoteRunHandler, SessionService};
 use systemprompt_database::DbPool;
 use systemprompt_extension::RouteGroup;
 use systemprompt_extension::prelude::*;
@@ -40,6 +41,7 @@ pub struct SessionsState {
     pub(crate) sessions: SessionService,
     pub(crate) approvals: ApprovalService,
     pub(crate) notifier: SessionEventNotifier,
+    pub(crate) remote: Option<RemoteRunHandler>,
 }
 
 impl std::fmt::Debug for SessionsState {
@@ -55,6 +57,7 @@ impl FromState for SessionsState {
             sessions: r.get::<SessionService>()?,
             approvals: r.get::<ApprovalService>()?,
             notifier: SessionEventNotifier::spawn(r.tasks(), db.notifications()),
+            remote: r.optional::<RemoteRunHandler>(),
         })
     }
 }
@@ -67,7 +70,12 @@ type SessionsBuilder = RouteSetBuilder<SessionsState>;
 #[must_use]
 pub fn session_routes() -> RouteSet {
     let set = RouteSet::at::<SessionsState>(SESSIONS_BASE, RouteGroup::Agent);
-    record_routes(set).build()
+    remote_routes(record_routes(set)).build()
+}
+
+fn remote_routes(set: SessionsBuilder) -> SessionsBuilder {
+    set.route(Method::POST, "/remote", remote::start_remote, USER)
+        .route(Method::GET, "/modes", remote::modes, USER)
 }
 
 fn record_routes(set: SessionsBuilder) -> SessionsBuilder {

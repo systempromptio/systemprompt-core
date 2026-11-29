@@ -81,6 +81,9 @@ mod routes_agent_tasks;
 mod routes_sessions;
 
 #[cfg(test)]
+mod routes_remote_sessions;
+
+#[cfg(test)]
 mod routes_admin_keys;
 
 #[cfg(test)]

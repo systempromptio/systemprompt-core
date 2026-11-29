@@ -4,7 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_agent_runs::SessionsError;
+use systemprompt_agent_runs::{RemoteStartError, SessionsError};
 use systemprompt_extension::capability_error_response;
 use systemprompt_extension::router::{ApiHttpError, IntoApiError};
 use systemprompt_identifiers::error::IdValidationError;
@@ -14,6 +14,8 @@ use systemprompt_models::api::ApiError;
 pub(crate) enum SessionsHttpError {
     #[error(transparent)]
     Sessions(#[from] SessionsError),
+    #[error(transparent)]
+    Remote(#[from] RemoteStartError),
     #[error("request refused by the API error model")]
     Http(ApiHttpError),
 }
@@ -33,26 +35,50 @@ impl From<IdValidationError> for SessionsHttpError {
 impl IntoApiError for SessionsHttpError {
     fn into_api_error(self) -> ApiError {
         match self {
-            Self::Sessions(error) => match error {
-                SessionsError::SessionNotFound(_) | SessionsError::ApprovalNotFound(_) => {
-                    ApiError::not_found(error.to_string())
-                },
-                SessionsError::NotOwner(_) => ApiError::forbidden(error.to_string()),
-                SessionsError::CursorOutOfRange { .. }
-                | SessionsError::MalformedCursor(_)
-                | SessionsError::FilterValue { .. }
-                | SessionsError::FilterLimit { .. }
-                | SessionsError::UnknownFilter { .. } => ApiError::bad_request(error.to_string()),
-                SessionsError::SeqConflict { .. } | SessionsError::DeviceReported(_) => {
-                    ApiError::conflict(error.to_string())
-                },
-                SessionsError::RuntimeUnavailable(_) | SessionsError::Runtime(_) => {
-                    ApiError::service_unavailable("The session runtime is not available")
-                },
-                other => ApiError::internal("Session storage failed", other),
-            },
+            Self::Sessions(error) => sessions_error(error),
+            Self::Remote(error) => remote_error(error),
             Self::Http(error) => error.into_api_error(),
         }
+    }
+}
+
+fn remote_error(error: RemoteStartError) -> ApiError {
+    match error {
+        RemoteStartError::Sessions(error) => sessions_error(error),
+        RemoteStartError::ModeUnavailable(_) => ApiError::forbidden(error.to_string()),
+        RemoteStartError::UserAtLimit { .. } | RemoteStartError::NodeAtLimit { .. } => {
+            ApiError::rate_limited(error.to_string())
+        },
+        RemoteStartError::WorkspaceUnsupported
+        | RemoteStartError::InvalidCheckout { .. }
+        | RemoteStartError::CheckoutFailed { .. } => ApiError::bad_request(error.to_string()),
+        RemoteStartError::IsolationUnavailable { .. } | RemoteStartError::RuntimeUnavailable => {
+            ApiError::service_unavailable("The configured Remote isolation is not available")
+        },
+        other @ (RemoteStartError::Launch(_) | RemoteStartError::Io(_)) => {
+            ApiError::internal("The Remote session did not start", other)
+        },
+    }
+}
+
+fn sessions_error(error: SessionsError) -> ApiError {
+    match error {
+        SessionsError::SessionNotFound(_) | SessionsError::ApprovalNotFound(_) => {
+            ApiError::not_found(error.to_string())
+        },
+        SessionsError::NotOwner(_) => ApiError::forbidden(error.to_string()),
+        SessionsError::CursorOutOfRange { .. }
+        | SessionsError::MalformedCursor(_)
+        | SessionsError::FilterValue { .. }
+        | SessionsError::FilterLimit { .. }
+        | SessionsError::UnknownFilter { .. } => ApiError::bad_request(error.to_string()),
+        SessionsError::SeqConflict { .. } | SessionsError::DeviceReported(_) => {
+            ApiError::conflict(error.to_string())
+        },
+        SessionsError::RuntimeUnavailable(_) | SessionsError::Runtime(_) => {
+            ApiError::service_unavailable("The session runtime is not available")
+        },
+        other => ApiError::internal("Session storage failed", other),
     }
 }
 

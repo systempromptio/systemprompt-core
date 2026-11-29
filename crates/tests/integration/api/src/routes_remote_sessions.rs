@@ -1,0 +1,479 @@
+//! `POST /api/v1/sessions/remote` and `GET /api/v1/sessions/modes` with the
+//! `Remote` runtime mounted over a scripted role: a phone sees only `Remote`,
+//! a started session's stream follows the role to completion, its held call is
+//! decided once by its owner and the decision reaches the role, the list
+//! filters by mode and state, and a node that cannot start the isolation level
+//! or an owner at the cap is refused.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use anyhow::Result;
+use async_trait::async_trait;
+use axum::{Extension, Router};
+use chrono::Utc;
+use http::StatusCode;
+use serde_json::{Value, json};
+use systemprompt_agent_runs::approvals::ApprovalLinkRepository;
+use systemprompt_agent_runs::remote::{
+    RemoteRunParts, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess,
+};
+use systemprompt_agent_runs::sessions::SessionRepository;
+use systemprompt_agent_runs::{
+    ApprovalService, RemoteRunHandler, RemoteRuntimeConfig, RemoteSessions, SessionService,
+};
+use systemprompt_agent_runs_entry::http::sessions::{approval_routes, session_routes};
+use systemprompt_database::DbPool;
+use systemprompt_governance::policy::ApprovalRepository;
+use systemprompt_identifiers::engine::{IdClock, PermissionId};
+use systemprompt_identifiers::{CallId, MessageId, UserId};
+use systemprompt_models::agui::{
+    AgUiEvent, MessageRole, TextMessageContentPayload, TextMessageEndPayload,
+    TextMessageStartPayload,
+};
+use systemprompt_models::sessions::{
+    ModeAvailability, ModeUnavailable, RemoteIsolation, RemoteReply, RemoteRoleControl,
+    RemoteRoleLine, RemoteRoleOutcome,
+};
+use systemprompt_test_fixtures::{
+    fixture_kernel, fixture_notification_sink, seed_admin_credential,
+};
+use systemprompt_traits::{BackgroundTasks, Dependencies};
+use systemprompt_users::UserRepository;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
+use tower::ServiceExt;
+
+use super::common::{body_to_string, empty_get, json_post, request_context, setup_ctx};
+
+const EVIDENCE_ENV: &str = "S4B2_EVIDENCE";
+
+type Replies = Arc<Mutex<Vec<RemoteRoleControl>>>;
+
+struct ScriptedRole {
+    available: bool,
+    replies: Replies,
+}
+
+struct ScriptGuard(tokio::task::JoinHandle<()>);
+
+#[async_trait]
+impl RoleGuard for ScriptGuard {
+    async fn finish(self: Box<Self>) {
+        let _ = tokio::time::timeout(Duration::from_secs(5), self.0).await;
+    }
+}
+
+fn text(id: &str, words: &str) -> Vec<RemoteRoleLine> {
+    let message_id = MessageId::new(id);
+    let now = Utc::now();
+    [
+        AgUiEvent::TextMessageStart {
+            timestamp: now,
+            payload: TextMessageStartPayload {
+                message_id: message_id.clone(),
+                role: MessageRole::Assistant,
+            },
+        },
+        AgUiEvent::TextMessageContent {
+            timestamp: now,
+            payload: TextMessageContentPayload {
+                message_id: message_id.clone(),
+                delta: words.to_owned(),
+            },
+        },
+        AgUiEvent::TextMessageEnd {
+            timestamp: now,
+            payload: TextMessageEndPayload { message_id },
+        },
+    ]
+    .into_iter()
+    .map(|event| RemoteRoleLine::Event { event })
+    .collect()
+}
+
+async fn emit(out: &mut DuplexStream, lines: &[RemoteRoleLine]) {
+    for line in lines {
+        let mut bytes = serde_json::to_vec(line).expect("role line encodes");
+        bytes.push(b'\n');
+        out.write_all(&bytes).await.expect("role writes");
+    }
+}
+
+async fn script(mut out: DuplexStream, input: DuplexStream, call_id: CallId, replies: Replies) {
+    let mut input = BufReader::new(input).lines();
+    emit(&mut out, &text("m-1", "I will list the workspace.")).await;
+    emit(
+        &mut out,
+        &[RemoteRoleLine::ApprovalAsked {
+            call_id,
+            permission_id: PermissionId::mint(&IdClock::new()),
+            tool: "bash".to_owned(),
+            title: "ls".to_owned(),
+        }],
+    )
+    .await;
+    let Ok(Some(line)) = input.next_line().await else {
+        return;
+    };
+    let control: RemoteRoleControl = serde_json::from_str(&line).expect("control decodes");
+    let allowed = matches!(
+        control,
+        RemoteRoleControl::Reply {
+            reply: RemoteReply::Once,
+            ..
+        }
+    );
+    replies.lock().expect("replies").push(control);
+    let words = if allowed {
+        "The workspace is empty."
+    } else {
+        "Not run."
+    };
+    emit(&mut out, &text("m-2", words)).await;
+    emit(
+        &mut out,
+        &[RemoteRoleLine::Finished {
+            outcome: RemoteRoleOutcome::Completed,
+            message: None,
+        }],
+    )
+    .await;
+}
+
+#[async_trait]
+impl RoleLauncher for ScriptedRole {
+    fn isolation(&self, _level: RemoteIsolation) -> ModeAvailability {
+        if self.available {
+            ModeAvailability::Available
+        } else {
+            ModeAvailability::Unavailable {
+                reason: ModeUnavailable::NoSandboxBackend,
+            }
+        }
+    }
+
+    async fn start(
+        &self,
+        launch: RoleLaunch<'_>,
+    ) -> Result<RoleProcess, systemprompt_agent_runs::RemoteStartError> {
+        assert!(launch.workspace.is_dir(), "the workspace is provisioned");
+        let (role_out, instance_in) = tokio::io::duplex(64 * 1024);
+        let (instance_out, role_in) = tokio::io::duplex(64 * 1024);
+        let call_id = CallId::new(format!("call-{}", launch.context_id));
+        let task = tokio::spawn(script(
+            role_out,
+            role_in,
+            call_id,
+            Arc::clone(&self.replies),
+        ));
+        Ok(RoleProcess {
+            output: Box::new(BufReader::new(instance_in)),
+            input: Box::new(instance_out),
+            guard: Box::new(ScriptGuard(task)),
+        })
+    }
+}
+
+struct Remote {
+    sessions_router: Router,
+    approvals_router: Router,
+    replies: Replies,
+    _root: tempfile::TempDir,
+    _kernel: Arc<systemprompt_runtime::Kernel>,
+}
+
+impl Remote {
+    fn sessions_as(&self, user: &UserId) -> Router {
+        self.sessions_router
+            .clone()
+            .layer(Extension(request_context(user.as_str())))
+    }
+
+    fn approvals_as(&self, user: &UserId) -> Router {
+        self.approvals_router
+            .clone()
+            .layer(Extension(request_context(user.as_str())))
+    }
+}
+
+fn mount(pool: &DbPool, available: bool, per_user: u32) -> Result<Remote> {
+    let root = tempfile::tempdir()?;
+    let running = RemoteSessions::new(4);
+    let sessions = SessionService::new(
+        SessionRepository::new(pool),
+        Some(Arc::new(running.clone())),
+    );
+    let store = ApprovalRepository::new(pool.write_pool().as_ref().clone());
+    let approvals = ApprovalService::new(
+        sessions.clone(),
+        ApprovalLinkRepository::new(pool),
+        store.clone(),
+        Arc::new(UserRepository::new(pool)),
+        Some(fixture_notification_sink(pool)),
+    );
+    let mut config = RemoteRuntimeConfig::provisional(root.path());
+    config.per_user_sessions = per_user;
+    let replies: Replies = Arc::default();
+    let remote = RemoteRunHandler::new(RemoteRunParts {
+        config,
+        sessions: sessions.clone(),
+        approvals: approvals.clone(),
+        store,
+        running,
+        launcher: Some(Arc::new(ScriptedRole {
+            available,
+            replies: Arc::clone(&replies),
+        })),
+        tasks: BackgroundTasks::default(),
+    });
+    let seed = Dependencies::default()
+        .with(Arc::clone(pool))
+        .with(sessions)
+        .with(approvals)
+        .with(remote);
+    let kernel = Arc::new(fixture_kernel(pool, seed));
+    let merge = |set: systemprompt_extension::router::RouteSet| -> Result<Router> {
+        Ok(set
+            .materialize(&kernel.resolved())?
+            .into_iter()
+            .fold(Router::new(), Router::merge))
+    };
+    Ok(Remote {
+        sessions_router: merge(session_routes())?,
+        approvals_router: merge(approval_routes())?,
+        replies,
+        _root: root,
+        _kernel: kernel,
+    })
+}
+
+struct Transcript(Vec<String>);
+
+impl Transcript {
+    fn note(&mut self, request: &str, status: StatusCode, body: &str) {
+        self.0.push(format!("> {request}\n< {status}\n{body}\n"));
+    }
+
+    fn save(&self, name: &str) -> Result<()> {
+        if let Some(dir) = std::env::var_os(EVIDENCE_ENV) {
+            std::fs::create_dir_all(&dir)?;
+            std::fs::write(std::path::Path::new(&dir).join(name), self.0.join("\n"))?;
+        }
+        Ok(())
+    }
+}
+
+async fn send(
+    app: Router,
+    req: http::Request<axum::body::Body>,
+    log: &mut Transcript,
+) -> Result<(StatusCode, Value)> {
+    let line = format!("{} {}", req.method(), req.uri());
+    let resp = app.oneshot(req).await?;
+    let (status, body) = body_to_string(resp).await?;
+    log.note(&line, status, &body);
+    Ok((status, serde_json::from_str(&body).unwrap_or(Value::Null)))
+}
+
+async fn pending_call(remote: &Remote, owner: &UserId, log: &mut Transcript) -> Result<String> {
+    for _ in 0..100 {
+        let (status, body) = send(
+            remote.approvals_as(owner),
+            empty_get("/"),
+            &mut Transcript(Vec::new()),
+        )
+        .await?;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        if let Some(call) = body["approvals"][0]["call_id"].as_str() {
+            log.note("GET /api/v1/approvals", status, &body.to_string());
+            return Ok(call.to_owned());
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    anyhow::bail!("no approval was held")
+}
+
+fn start_body() -> Value {
+    json!({ "agent": "developer_agent", "prompt": "List the workspace", "workspace": { "kind": "none" } })
+}
+
+#[tokio::test]
+async fn a_phone_starts_a_remote_session_follows_it_and_decides_its_approval() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-proof-owner")
+        .await?
+        .user_id;
+    let remote = mount(&pool, true, 2)?;
+    let mut log = Transcript(Vec::new());
+
+    let (status, modes) = send(
+        remote.sessions_as(&owner),
+        empty_get("/modes?surface=phone"),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{modes}");
+    assert_eq!(
+        modes["modes"][0]["availability"]["reason"],
+        "not_on_this_surface"
+    );
+    assert_eq!(
+        modes["modes"][1]["availability"]["reason"],
+        "not_on_this_surface"
+    );
+    assert_eq!(modes["modes"][2]["availability"]["state"], "available");
+
+    let (status, started) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_body()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{started}");
+    assert_eq!(started["mode"], "remote");
+    assert_eq!(started["isolation"], "sandbox");
+    let context_id = started["context_id"]
+        .as_str()
+        .expect("context id")
+        .to_owned();
+
+    let call_id = pending_call(&remote, &owner, &mut log).await?;
+    assert_eq!(call_id, format!("call-{context_id}"));
+    let (status, listed) = send(
+        remote.sessions_as(&owner),
+        empty_get("/?modes=remote&states=awaiting_approval"),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    assert_eq!(listed["sessions"][0]["context_id"], context_id.as_str());
+    assert_eq!(listed["sessions"][0]["pending_approvals"], 1);
+
+    let decide = format!("/{call_id}/decision");
+    let (status, decided) = send(
+        remote.approvals_as(&owner),
+        json_post(&decide, json!({ "decision": { "kind": "allow" } })),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{decided}");
+    assert_eq!(decided["recording"], "recorded");
+    let (_, again) = send(
+        remote.approvals_as(&owner),
+        json_post(&decide, json!({ "decision": { "kind": "deny" } })),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(again["recording"], "already_decided");
+
+    let uri = format!("/{context_id}/stream");
+    let resp = tokio::time::timeout(
+        Duration::from_secs(20),
+        body_to_string(remote.sessions_as(&owner).oneshot(empty_get(&uri)).await?),
+    )
+    .await??;
+    log.note(&format!("GET {uri}"), resp.0, &resp.1);
+    assert_eq!(resp.0, StatusCode::OK, "{}", resp.1);
+    assert!(resp.1.contains("The workspace is empty."), "{}", resp.1);
+    assert!(resp.1.contains("I will list the workspace."), "{}", resp.1);
+
+    let (_, done) = send(
+        remote.sessions_as(&owner),
+        empty_get(&format!("/{context_id}")),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(done["summary"]["state"], "completed", "{done}");
+    let (_, local) = send(
+        remote.sessions_as(&owner),
+        empty_get("/?modes=sandboxed"),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(local["sessions"], json!([]));
+    let replies = remote.replies.lock().expect("replies").clone();
+    assert!(matches!(
+        replies.as_slice(),
+        [RemoteRoleControl::Reply {
+            reply: RemoteReply::Once,
+            ..
+        }]
+    ));
+    log.save("proof-transcript.txt")
+}
+
+#[tokio::test]
+async fn an_isolation_level_the_node_cannot_start_is_refused_not_downgraded() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-refused-owner")
+        .await?
+        .user_id;
+    let remote = mount(&pool, false, 2)?;
+    let mut log = Transcript(Vec::new());
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_body()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+    let (_, modes) = send(
+        remote.sessions_as(&owner),
+        empty_get("/modes?surface=desktop"),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(modes["modes"][0]["availability"]["state"], "available");
+    assert_eq!(
+        modes["modes"][2]["availability"]["reason"],
+        "no_sandbox_backend"
+    );
+    let (_, listed) = send(
+        remote.sessions_as(&owner),
+        empty_get("/?modes=remote"),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(listed["sessions"], json!([]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_owner_at_the_per_user_cap_is_refused_and_bundles_are_not_provisioned() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-capped-owner")
+        .await?
+        .user_id;
+    let remote = mount(&pool, true, 1)?;
+    let mut log = Transcript(Vec::new());
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_body()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_body()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
+    let bundle = json!({ "agent": "developer_agent", "prompt": "x", "workspace": { "kind": "uploaded_bundle", "upload_ids": [] } });
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", bundle),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        empty_get("/modes?surface=watch"),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    Ok(())
+}
