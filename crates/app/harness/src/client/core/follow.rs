@@ -2,6 +2,10 @@
 //! close it in the background, resume it from the last cursor in the
 //! foreground, and never pass an event at or before that cursor twice.
 //!
+//! A connection that drops is resumed by the stream itself; while it is,
+//! the follower reports `Reconnecting` with the attempt, and the next event
+//! reports `Live` again.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -19,7 +23,13 @@ use crate::client::core::observed::ObservedEvent;
 /// What the follower tells its machine.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FollowUpdate {
-    Connecting { after: Option<SessionCursor> },
+    Connecting {
+        after: Option<SessionCursor>,
+    },
+    Reconnecting {
+        after: Option<SessionCursor>,
+        attempt: u32,
+    },
     Event(ObservedEvent),
     Paused,
     Ended(StreamEnd),
@@ -37,6 +47,7 @@ pub enum StreamEnd {
 pub enum StreamPhase {
     Idle,
     Connecting,
+    Reconnecting { attempt: u32 },
     Live,
     Paused,
     Ended(StreamEnd),
@@ -47,6 +58,7 @@ impl StreamPhase {
     pub fn after(update: &FollowUpdate) -> Self {
         match update {
             FollowUpdate::Connecting { .. } => Self::Connecting,
+            FollowUpdate::Reconnecting { attempt, .. } => Self::Reconnecting { attempt: *attempt },
             FollowUpdate::Event(_) => Self::Live,
             FollowUpdate::Paused => Self::Paused,
             FollowUpdate::Ended(end) => Self::Ended(end.clone()),
@@ -87,8 +99,20 @@ pub(crate) fn follow(
                 },
             };
             sink(FollowUpdate::Connecting { after: cursor });
+            let mut reconnects = stream.reconnects();
+            let mut watching = true;
             loop {
                 tokio::select! {
+                    changed = reconnects.changed(), if watching => {
+                        if changed.is_err() {
+                            watching = false;
+                            continue;
+                        }
+                        let attempt = *reconnects.borrow_and_update();
+                        if attempt > 0 {
+                            sink(FollowUpdate::Reconnecting { after: cursor, attempt });
+                        }
+                    },
                     item = stream.next() => match item {
                         Some(Ok(event)) => {
                             if cursor.is_some_and(|last| event.seq <= last) {
