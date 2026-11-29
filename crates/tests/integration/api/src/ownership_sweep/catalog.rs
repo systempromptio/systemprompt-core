@@ -36,10 +36,12 @@ const CONSUMER: &str =
     "managed-consumer device protocol authenticated by the device enrollment credential";
 const TOKEN: &str = "issues a Drive sync token for the calling device user only";
 const STATIC: &str = "static site and prerendered page serving; no per-user resource";
+const MODES: &str = "reports the execution modes this node can start for the calling surface; it names no session and reads no stored user resource";
 const AGENT_PROCESS: &str = "the hosted agent process's A2A message endpoint, reached through the authorised agent proxy and checked by the agent's own OAuth middleware; it addresses no stored resource by id";
 
 #[rustfmt::skip]
 pub(super) const NOT_USER_OWNED: &[Row] = &[
+    free("agent-runs/http/sessions/mod.rs::remote_routes", "GET", r#""/modes""#, MODES),
     free("files/http/documents/public_link.rs::router", "GET", r#""/{token}""#, PUBLIC_LINK),
     free("files/http/documents/public_link.rs::router", "POST", r#""/{token}""#, PUBLIC_LINK),
     free("routes/admin/cli.rs::router_with_binary", "POST", r#""/""#, ADMIN),

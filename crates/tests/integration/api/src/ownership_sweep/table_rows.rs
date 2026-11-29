@@ -27,6 +27,7 @@ const BYOK: &str = "gateway/http/provider_credentials.rs::routes";
 const BRAIN: &str = "brain/http/mount.rs::user_routes";
 const CLIENTS: &str = "identity/http/oauth/clients.rs::router";
 const SESSION: &str = "agent-runs/http/sessions/mod.rs::record_routes";
+const REMOTE: &str = "agent-runs/http/sessions/mod.rs::remote_routes";
 const APPROVAL: &str = "agent-runs/http/sessions/mod.rs::approval_routes";
 
 const SHARE: &str = r#"{"subject_kind":"user","subject_value":"sweep-nobody","level":"view"}"#;
@@ -206,6 +207,7 @@ pub(super) const OWNED: &[Row] = &[
     owned_at(CLIENTS, "PUT", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Json(r#"{"name":"taken over","redirect_uris":["https://attacker.invalid/cb"],"scopes":["user"]}"#))),
     owned_at(CLIENTS, "DELETE", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
     owned(SESSION, "GET", r#""/""#, Sessions, Listing, Empty),
+    owned(REMOTE, "POST", r#""/remote""#, Sessions, Create, Json("{}")),
     owned(SESSION, "GET", r#""/{context_id}""#, Sessions, NotFound, Empty),
     owned(SESSION, "GET", r#""/{context_id}/stream""#, Sessions, NotFound, Empty),
     owned(SESSION, "POST", r#""/{context_id}/control""#, Sessions, NotFound, Json(CONTROL)),

@@ -357,7 +357,8 @@ async fn a_confined_role_has_no_new_privileges_and_reaches_no_other_host() {
     let dir = tempfile::tempdir().unwrap();
     let script = "grep -E '^(NoNewPrivs|Seccomp|Seccomp_filters):' /proc/self/status; \
                   if exec 3<>/dev/tcp/1.1.1.1/80; then echo outbound=connected; else echo outbound=refused; fi";
-    // skip-ok: `run` already checked the launch was refused with its reason on a machine with no backend
+    // skip-ok: `run` already checked the launch was refused with its reason on a
+    // machine with no backend
     let Some(ran) = run(&policy(dir.path()), dir.path(), script).await else {
         return;
     };
@@ -374,7 +375,8 @@ async fn a_confined_role_has_no_new_privileges_and_reaches_no_other_host() {
 
 #[tokio::test]
 async fn the_servers_remote_role_proceeds_only_when_confined() {
-    // skip-ok: the server binary is built outside this workspace; SYSTEMPROMPT_BIN names it
+    // skip-ok: the server binary is built outside this workspace; SYSTEMPROMPT_BIN
+    // names it
     let Some(bin) = std::env::var_os("SYSTEMPROMPT_BIN") else {
         return;
     };
@@ -405,7 +407,8 @@ async fn the_servers_remote_role_proceeds_only_when_confined() {
         host: "127.0.0.1".to_owned(),
         port: 9,
     }]);
-    // skip-ok: a machine with no backend refuses the launch, which the assertion below checks
+    // skip-ok: a machine with no backend refuses the launch, which the assertion
+    // below checks
     let Ok(mut confined) = sandbox::launch(&policy, &spec) else {
         assert!(!sandbox::availability().is_available());
         return;

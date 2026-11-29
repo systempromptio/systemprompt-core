@@ -39,6 +39,8 @@ const RESEAL_ADDED: &str = "admin secrets reseal re-seals pre-0.88 ciphertext an
 
 const SESSIONS_ADDED: &str = "the session record and the held-call approvals are served to the caller \
      who owns them, in every execution mode (the mobile surface)";
+const REMOTE_ADDED: &str = "a caller starts a Remote session on the instance and reads which \
+     execution modes this node can run (the Remote runtime)";
 const TARGET_ADDED: &str = "a notification opened from a push resolves what it opens, the session, \
      held call or document its subjects name (the mobile surface)";
 const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is denied by the approval \
@@ -57,6 +59,16 @@ const ROUTE_DELTA: &[(&str, Side, &str)] = &[
         SESSIONS_ADDED,
     ),
     ("GET /api/v1/sessions", Side::OnlyAdmitted, SESSIONS_ADDED),
+    (
+        "GET /api/v1/sessions/modes",
+        Side::OnlyAdmitted,
+        REMOTE_ADDED,
+    ),
+    (
+        "POST /api/v1/sessions/remote",
+        Side::OnlyAdmitted,
+        REMOTE_ADDED,
+    ),
     (
         "GET /api/v1/sessions/{context_id}",
         Side::OnlyAdmitted,

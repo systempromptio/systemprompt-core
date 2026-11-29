@@ -38,6 +38,7 @@ pub const CORE_MEMBER_IDS: &[&str] = &[
     "agent_runs",
     "generator",
     "scheduler",
+    "remote_runtime",
     CoreId::ContentHttp.id(),
     CoreId::AnalyticsHttp.id(),
     CoreId::NotificationsHttp.id(),
@@ -66,15 +67,16 @@ pub fn reference() -> Composition {
     let mut members = kernel_members();
     members.extend(domain_members());
     members.extend(entry_members());
-    let composition = Composition {
+    #[cfg(feature = "remote-runtime")]
+    members.push(Member::core::<crate::remote::RemoteRuntimeExtension>(
+        CoreTerms::OPTIONAL,
+    ));
+    Composition {
         members,
         removed: Vec::new(),
         #[cfg(feature = "config")]
         secrets: Vec::new(),
-    };
-    #[cfg(feature = "remote-runtime")]
-    let composition = composition.with(crate::remote::RemoteRuntimeExtension);
-    composition
+    }
 }
 
 fn kernel_members() -> Vec<Member> {

@@ -4,8 +4,9 @@
 //! The agent-runs member holds no sandbox; this member, at the composition
 //! root that may name both, provides the launcher its `Remote` handler reads.
 //! It issues the role's token with the run-credential issuer, which needs the
-//! signing keys; a node without them provides no launcher and refuses
-//! `Remote` starts.
+//! signing keys and the OAuth repositories; a node without them, such as a
+//! profile that disables `oauth`, withholds the launcher
+//! (`ProvideError::Withheld`) and refuses `Remote` starts.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -44,7 +45,9 @@ impl Extension for RemoteRuntimeExtension {
             |r: &Resolved<'_>| -> Result<DynRoleLauncher, ProvideError> {
                 let config = r.get::<Arc<Config>>()?;
                 let db = r.get::<DbPool>()?;
-                let oauth = r.get::<Arc<OAuthRepositories>>()?;
+                let oauth = r
+                    .optional::<Arc<OAuthRepositories>>()
+                    .ok_or(ProvideError::Withheld)?;
                 let keys = r.get::<SigningKeys>()?;
                 let program = std::env::current_exe()
                     .map_err(|error| ProvideError::Failed(Box::new(error)))?;
