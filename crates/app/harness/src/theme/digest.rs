@@ -40,7 +40,7 @@ pub fn canonical_json(decl: &ThemeDecl) -> String {
 pub fn digest(decl: &ThemeDecl) -> String {
     let hash = Sha256::digest(canonical_json(decl).as_bytes());
     let mut out = String::with_capacity(64);
-    for byte in hash.iter() {
+    for byte in &hash {
         out.push(nibble(byte >> 4));
         out.push(nibble(byte & 0x0F));
     }
@@ -56,6 +56,7 @@ fn nibble(value: u8) -> char {
     char::from_digit(u32::from(value), 16).unwrap_or('0')
 }
 
+// JSON: the canonical form walks arbitrary JSON to sort its keys.
 fn write_value(value: &Value, out: &mut String) {
     match value {
         Value::Null => out.push_str("null"),
@@ -76,6 +77,7 @@ fn write_value(value: &Value, out: &mut String) {
     }
 }
 
+// JSON: the canonical form walks arbitrary JSON to sort its keys.
 fn write_object(map: &Map<String, Value>, out: &mut String) {
     let mut entries: Vec<(&String, &Value)> = map.iter().collect();
     entries.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
