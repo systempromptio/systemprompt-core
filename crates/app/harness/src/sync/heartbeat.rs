@@ -6,7 +6,7 @@
 //! was built for (the compile-time `target_os` name the bridge sends:
 //! `windows`, `macos`, `linux`), the machine's name and governance's usage
 //! totals. A refused session is minted
-//! once more and sent again. A failure is logged once until it recovers; an
+//! once more and sent again. An account found signed out pauses the heartbeat. A failure is logged once until it recovers; an
 //! answer that this version is unsupported or outside the instance's release
 //! window is logged once while it lasts and shown in [`HeartbeatState`].
 //! `BRIDGE_PROTOCOL_VERSION` is the systemprompt-models version this build
@@ -64,6 +64,19 @@ pub enum Beat {
     Paused,
     Answered(HeartbeatResponse),
     Failed,
+}
+
+impl Beat {
+    /// The beat one heartbeat call comes to: an account found signed out
+    /// pauses the heartbeat, any other failure is a failed beat.
+    #[must_use]
+    pub fn of(answered: Result<HeartbeatResponse, BeatError>) -> Self {
+        match answered {
+            Ok(answer) => Self::Answered(answer),
+            Err(error) if error.is_signed_out() => Self::Paused,
+            Err(_) => Self::Failed,
+        }
+    }
 }
 
 /// A change in the heartbeat worth one log line.
@@ -146,6 +159,13 @@ pub enum BeatError {
     NoSession,
     #[error("the heartbeat call failed")]
     Client(#[source] ClientError),
+}
+
+impl BeatError {
+    #[must_use]
+    pub const fn is_signed_out(&self) -> bool {
+        matches!(self, Self::Credential(CredentialError::SignedOut))
+    }
 }
 
 /// What the heartbeat reports about this install besides the usage totals.
@@ -246,16 +266,13 @@ impl<S: Store, T: Target> Heartbeat<S, T> {
                         () = cancel.cancelled() => break,
                         answered = self.reporter.beat(&self.store, &account, self.target.usage()) => answered,
                     };
-                    match answered {
-                        Ok(answer) => Beat::Answered(answer),
-                        Err(BeatError::Credential(CredentialError::SignedOut)) => continue,
-                        Err(error) => {
-                            if tracker.state() != &HeartbeatState::Failing {
-                                tracing::warn!(account = %account, error = %error, "the heartbeat failed");
-                            }
-                            Beat::Failed
-                        },
+                    if let Err(error) = &answered
+                        && !error.is_signed_out()
+                        && tracker.state() != &HeartbeatState::Failing
+                    {
+                        tracing::warn!(account = %account, error = %error, "the heartbeat failed");
                     }
+                    Beat::of(answered)
                 },
             };
             for notice in tracker.record(beat) {
