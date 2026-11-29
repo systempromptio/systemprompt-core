@@ -70,4 +70,9 @@ third-party = [
     { name = "systemprompt-gateway", path = "../app/gateway" },
     { name = "systemprompt-bridge", path = "../../bin/bridge" },
     { name = "systemprompt-cli", path = "../entry/cli" },
+    # The phone binding and the client slices it compiles in: their feature
+    # sets are what the mobile and client-state tests examine (a build with no
+    # slice, a build with every slice), so the hack must not pin one union.
+    { name = "systemprompt-mobile", path = "../app/mobile" },
+    { name = "systemprompt-harness", path = "../app/harness" },
 ]
