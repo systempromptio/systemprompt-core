@@ -131,7 +131,7 @@ impl Composer {
         }
         let separated = self.text.is_empty()
             || self.text.ends_with(char::is_whitespace)
-            || spoken.starts_with(|c: char| matches!(c, ',' | '.' | ';' | ':' | '!' | '?' | ')'));
+            || spoken.starts_with([',', '.', ';', ':', '!', '?', ')']);
         if !separated {
             self.text.push(' ');
         }

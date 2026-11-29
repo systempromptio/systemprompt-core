@@ -14,9 +14,11 @@ use systemprompt_identifiers::{AgentName, ContextId, DocumentUploadId};
 use crate::error::Limit;
 use crate::features::{self, FeatureFault, FeaturePhase, SessionEvent, StreamPhase};
 
-/// Where one attachment's upload is: `Uploading` has stored `sent_bytes` of
-/// `total_bytes`; only an `Uploaded` one is sent. `Refused` names the limit
-/// it broke. A `Refused` or `Failed` one blocks sending until it is detached.
+/// Where one attachment's upload is.
+///
+/// `Uploading` has stored `sent_bytes` of `total_bytes`; only an `Uploaded`
+/// one is sent. `Refused` names the limit it broke. A `Refused` or `Failed`
+/// one blocks sending until it is detached.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum AttachmentProgress {
     Opening,

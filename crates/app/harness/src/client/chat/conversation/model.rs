@@ -38,8 +38,9 @@ pub struct SentMessage {
     pub at: DateTime<Utc>,
 }
 
-/// A call of this conversation's session held for its owner's decision, as
-/// the session's `approval_requested` event names it: the tool and the
+/// A call of this conversation's session held for its owner's decision.
+///
+/// As the session's `approval_requested` event names it: the tool and the
 /// instance's redacted summary of its input. It leaves the list on the
 /// matching `approval_decided`. `call_id` is the approval's key.
 #[derive(Debug, Clone, PartialEq, Eq)]

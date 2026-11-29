@@ -43,7 +43,7 @@ impl Conversation {
         &self,
         key: u64,
         spec: &AttachmentSpec,
-        content: &[u8],
+        body: &[u8],
     ) -> Option<AttachmentState> {
         let context = &self.inner.context;
         let phone = context.phone();
@@ -79,7 +79,7 @@ impl Conversation {
             let bytes = usize::try_from(range.start)
                 .ok()
                 .zip(usize::try_from(range.end).ok())
-                .and_then(|(start, end)| content.get(start..end))
+                .and_then(|(start, end)| body.get(start..end))
                 .unwrap_or_default();
             if let Err(error) = phone
                 .put_attachment_part(&upload_id, part, bytes.to_vec())

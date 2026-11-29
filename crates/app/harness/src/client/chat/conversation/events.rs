@@ -87,10 +87,10 @@ pub(super) fn push_tool(state: &mut ConversationState, tool: ToolActivity) {
 }
 
 fn hold(state: &mut ConversationState, payload: &CustomPayload) {
-    let decoded = serde_json::to_value(payload)
+    let named = serde_json::to_value(payload)
         .ok()
         .and_then(|raw| serde_json::from_value::<SessionCustomEvent>(raw).ok());
-    match decoded {
+    match named {
         Some(SessionCustomEvent::ApprovalRequested(requested)) => {
             let view = requested.approval;
             if !state.held.iter().any(|held| held.call_id == view.call_id) {
