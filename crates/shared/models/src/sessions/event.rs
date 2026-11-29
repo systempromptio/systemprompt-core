@@ -4,16 +4,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use systemprompt_identifiers::{CallId, DeviceId};
 
-use super::approval::{ApprovalDecidedPayload, ApprovalRequestedPayload};
-use super::control::DeviceControl;
-use super::mode::ExecutionMode;
-use super::record::SessionProvenance;
-use super::widen::WidenPolicyRequest;
 use crate::agui::{AgUiEvent, CustomPayload, GenericCustomPayload, JsonPatchOperation};
 
 /// A position in one session's log.
@@ -48,8 +41,8 @@ pub struct TurnIndex(pub u32);
 /// The event set is the AG-UI vocabulary core already defines (run and step
 /// lifecycle, text, reasoning, tool calls, state snapshot and delta,
 /// custom); what a session adds travels as a `CUSTOM` event whose name is a
-/// [`SessionEventName`] and whose value is the matching
-/// [`SessionCustomEvent`] body.
+/// [`super::SessionEventName`] and whose value is the matching
+/// [`super::SessionCustomEvent`] body.
 ///
 /// This is the raw entry, device and instance internal: a device publishes
 /// it ([`super::PublishBatch`]) and the instance stores it, tool-call
@@ -199,118 +192,4 @@ fn redacted_custom(payload: &CustomPayload, redaction: &impl ArgumentRedaction) 
         .to_owned();
     let value = redaction.redact_value(raw.get("value").unwrap_or(&Value::Null));
     CustomPayload::Generic(GenericCustomPayload { name, value })
-}
-
-/// The custom event names a session log carries, beside the AG-UI types.
-///
-/// Who writes them follows the session's provenance. For a session the
-/// instance runs, the instance appends every one, `approval_requested` and
-/// `approval_decided` included. For a device-reported session the instance
-/// appends nothing: on a decision it queues [`super::DeviceControl::Decided`]
-/// and the device publishes `approval_requested` and `approval_decided` in
-/// its own numbering ([`super::PublishBatch`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SessionEventName {
-    SessionOpened,
-    ApprovalRequested,
-    ApprovalDecided,
-    WideningRequested,
-    ControlApplied,
-    DeviceOffline,
-    DeviceOnline,
-}
-
-const RESERVED_PREFIXES: [&str; 5] = ["session_", "approval_", "widening_", "control_", "device_"];
-
-impl SessionEventName {
-    #[must_use]
-    pub fn is_reserved(name: &str) -> bool {
-        RESERVED_PREFIXES
-            .iter()
-            .any(|prefix| name.starts_with(prefix))
-    }
-
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::SessionOpened => "session_opened",
-            Self::ApprovalRequested => "approval_requested",
-            Self::ApprovalDecided => "approval_decided",
-            Self::WideningRequested => "widening_requested",
-            Self::ControlApplied => "control_applied",
-            Self::DeviceOffline => "device_offline",
-            Self::DeviceOnline => "device_online",
-        }
-    }
-}
-
-/// The first event of every session: its mode and who keeps its record. A
-/// client shows both on the session, always.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SessionOpenedPayload {
-    pub mode: ExecutionMode,
-    pub provenance: SessionProvenance,
-}
-
-/// A control command the running session took effect on, recorded so every
-/// client sees what was sent and when it applied.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ControlAppliedPayload {
-    pub command: DeviceControl,
-    pub applied_at: DateTime<Utc>,
-}
-
-/// The device running a local session stopped or resumed answering. Other
-/// clients show the session as offline until `DeviceOnline`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DevicePresencePayload {
-    pub device_id: DeviceId,
-    pub at: DateTime<Utc>,
-}
-
-/// The typed body of a session's custom events: the `name` and `value` of an
-/// AG-UI `CUSTOM` event, decoded. The tag spellings are
-/// [`SessionEventName::as_str`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "name", content = "value", rename_all = "snake_case")]
-pub enum SessionCustomEvent {
-    SessionOpened(SessionOpenedPayload),
-    ApprovalRequested(ApprovalRequestedPayload),
-    ApprovalDecided(ApprovalDecidedPayload),
-    WideningRequested(WidenPolicyRequest),
-    ControlApplied(ControlAppliedPayload),
-    DeviceOffline(DevicePresencePayload),
-    DeviceOnline(DevicePresencePayload),
-}
-
-impl SessionCustomEvent {
-    #[must_use]
-    pub const fn held_call(&self) -> Option<&CallId> {
-        match self {
-            Self::ApprovalRequested(payload) => Some(&payload.approval.call_id),
-            Self::ApprovalDecided(payload) => Some(&payload.call_id),
-            Self::WideningRequested(request) => Some(&request.call_id),
-            Self::SessionOpened(_)
-            | Self::ControlApplied(_)
-            | Self::DeviceOffline(_)
-            | Self::DeviceOnline(_) => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn name(&self) -> SessionEventName {
-        match self {
-            Self::SessionOpened(_) => SessionEventName::SessionOpened,
-            Self::ApprovalRequested(_) => SessionEventName::ApprovalRequested,
-            Self::ApprovalDecided(_) => SessionEventName::ApprovalDecided,
-            Self::WideningRequested(_) => SessionEventName::WideningRequested,
-            Self::ControlApplied(_) => SessionEventName::ControlApplied,
-            Self::DeviceOffline(_) => SessionEventName::DeviceOffline,
-            Self::DeviceOnline(_) => SessionEventName::DeviceOnline,
-        }
-    }
 }

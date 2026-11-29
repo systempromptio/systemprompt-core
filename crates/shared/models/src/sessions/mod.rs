@@ -14,6 +14,7 @@
 
 mod approval;
 mod control;
+mod custom;
 mod event;
 mod mode;
 mod path;
@@ -32,10 +33,12 @@ pub use control::{
     ClientControl, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest, DeviceControl,
     RecordedDecision,
 };
+pub use custom::{
+    ControlAppliedPayload, DevicePresencePayload, SessionCustomEvent, SessionEventName,
+    SessionOpenedPayload,
+};
 pub use event::{
-    ArgumentRedaction, ClientEvent, ClientSessionEvent, ControlAppliedPayload,
-    DevicePresencePayload, SessionCursor, SessionCustomEvent, SessionEvent, SessionEventName,
-    SessionOpenedPayload, TurnIndex,
+    ArgumentRedaction, ClientEvent, ClientSessionEvent, SessionCursor, SessionEvent, TurnIndex,
 };
 pub use mode::{
     ClientSurface, EmptyModePolicy, ExecutionMode, InstanceModePolicy, ModeAvailability,

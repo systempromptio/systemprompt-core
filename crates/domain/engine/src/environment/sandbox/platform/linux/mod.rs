@@ -18,24 +18,25 @@
 mod cgroup;
 mod landlock;
 mod relay;
+mod routes;
 mod seccomp;
 mod setup;
 
-use std::collections::BTreeMap;
 use std::io;
-use std::net::{IpAddr, Ipv4Addr, SocketAddrV4};
+use std::net::SocketAddrV4;
 use std::path::{Path, PathBuf};
 
 use systemprompt_models::sessions::{AbsolutePath, ModeUnavailable, PathAccess, PolicyWidening};
 
 pub use self::cgroup::CgroupLeaf;
 use self::landlock::Ruleset;
-use self::setup::{Confinement, MAX_ROUTES, Setup};
+use self::routes::plan_routes;
+use self::setup::{Confinement, Setup};
 use super::ConfinedProcess;
 use crate::environment::contract::ProcessSpec;
 use crate::environment::error::{EnvironmentError, SandboxDenial};
 use crate::environment::host;
-use crate::environment::policy::{NetworkPolicy, ReadScope, SandboxPolicy};
+use crate::environment::policy::{ReadScope, SandboxPolicy};
 use crate::environment::sandbox::Guarantee;
 
 const MARKER: &str = "SYSTEMPROMPT_SANDBOXED";
@@ -118,64 +119,6 @@ pub(in crate::environment::sandbox) fn is_confined() -> bool {
             .any(|line| line.split_whitespace().eq(["NoNewPrivs:", "1"]))
     });
     marked && no_new_privs
-}
-
-#[derive(Debug, Clone)]
-struct Route {
-    inside: SocketAddrV4,
-    host: String,
-    port: u16,
-}
-
-fn invalid(message: String) -> EnvironmentError {
-    EnvironmentError::Io(io::Error::new(io::ErrorKind::InvalidInput, message))
-}
-
-fn plan_routes(policy: &SandboxPolicy) -> Result<(Vec<Route>, Option<String>), EnvironmentError> {
-    let NetworkPolicy::Allowlist(destinations) = &policy.network else {
-        return Ok((Vec::new(), None));
-    };
-    if destinations.len() > MAX_ROUTES {
-        return Err(invalid(format!(
-            "a sandbox bridges at most {MAX_ROUTES} destinations, the policy names {}",
-            destinations.len()
-        )));
-    }
-    let mut named: BTreeMap<&str, Ipv4Addr> = BTreeMap::new();
-    let mut routes = Vec::with_capacity(destinations.len());
-    for destination in destinations {
-        let host = destination.host.as_str();
-        let ip = match host.parse::<IpAddr>() {
-            Ok(IpAddr::V4(ip)) if ip.is_loopback() => ip,
-            Ok(_) => {
-                return Err(invalid(format!(
-                    "the sandbox reaches destinations by name or loopback address; {host} is \
-                     neither"
-                )));
-            },
-            Err(_) => {
-                let next =
-                    Ipv4Addr::new(127, 1, 0, u8::try_from(named.len() + 1).unwrap_or(u8::MAX));
-                *named.entry(host).or_insert(next)
-            },
-        };
-        routes.push(Route {
-            inside: SocketAddrV4::new(ip, destination.port),
-            host: host.to_owned(),
-            port: destination.port,
-        });
-    }
-    if named.is_empty() {
-        return Ok((routes, None));
-    }
-    let mut hosts = String::new();
-    if !named.contains_key("localhost") {
-        hosts.push_str("127.0.0.1 localhost\n");
-    }
-    for (name, ip) in named {
-        hosts.push_str(&format!("{ip} {name}\n"));
-    }
-    Ok((routes, Some(hosts)))
 }
 
 fn ruleset(policy: &SandboxPolicy, spec: &ProcessSpec) -> io::Result<Ruleset> {

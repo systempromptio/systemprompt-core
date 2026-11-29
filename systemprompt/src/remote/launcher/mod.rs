@@ -48,16 +48,18 @@ use systemprompt_agent_runs::credentials::{
     IssueRunCredentials, RunCredentialLimits, RunCredentialService, RunCredentials,
 };
 use systemprompt_agent_runs::remote::{
-    RoleGuard, RoleLaunch, RoleLauncher, RoleLimits, RoleProcess, role_purpose,
+    RoleLaunch, RoleLauncher, RoleLimits, RoleProcess, role_purpose,
 };
 use systemprompt_engine::environment::ProcessLimits;
+
+mod started;
+use started::{HeadlessGuard, RoleStreams};
 
 const SYSTEM_READ_ROOTS: [&str; 8] = [
     "/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/dev", "/proc",
 ];
 const PASS_THROUGH: [&str; 3] = ["PATH", "LANG", "LC_ALL"];
 const CREDENTIAL_GRACE: Duration = Duration::from_secs(300);
-const FINISH_GRACE: Duration = Duration::from_secs(10);
 const PROMPT_FILE: &str = "prompt.txt";
 
 /// The program and arguments that start this node's headless binary, the
@@ -231,35 +233,6 @@ impl HeadlessRoleLauncher {
             .write_all(format!("{}\n", credentials.pat.as_str()).as_bytes())
             .await?;
         Ok((process, RoleStreams { stdout, stdin }))
-    }
-}
-
-struct RoleStreams {
-    stdout: tokio::process::ChildStdout,
-    stdin: tokio::process::ChildStdin,
-}
-
-struct HeadlessGuard {
-    process: Option<ConfinedProcess>,
-    leaf: Option<CgroupLeaf>,
-    credentials: RunCredentials,
-    issuer: RunCredentialService,
-}
-
-#[async_trait]
-impl RoleGuard for HeadlessGuard {
-    async fn finish(mut self: Box<Self>) {
-        if let Some(mut process) = self.process.take() {
-            match tokio::time::timeout(FINISH_GRACE, process.wait()).await {
-                Ok(Ok(status)) => tracing::debug!(%status, "remote role exited"),
-                Ok(Err(error)) => tracing::warn!(%error, "remote role exit not read"),
-                Err(_elapsed) => tracing::warn!("remote role outlived its grace; killed"),
-            }
-        }
-        drop(self.leaf.take());
-        if let Err(error) = self.issuer.revoke(&self.credentials).await {
-            tracing::warn!(%error, "remote role credentials not revoked");
-        }
     }
 }
 

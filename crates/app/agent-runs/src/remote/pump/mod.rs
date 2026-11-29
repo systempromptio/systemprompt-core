@@ -24,15 +24,17 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use systemprompt_governance::policy::{ApprovalRepository, NewApprovalRequest};
-use systemprompt_identifiers::engine::PermissionId;
 use systemprompt_identifiers::{CallId, ContextId, McpServerId, McpToolName, UserId};
 use systemprompt_models::sessions::{
     ApprovalOutcome, DeviceControl, RemoteReply, RemoteRoleControl, RemoteRoleLine,
     RemoteRoleOutcome, SessionState, TurnIndex,
 };
-use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::sync::{OwnedSemaphorePermit, mpsc};
 use tokio_util::sync::CancellationToken;
+
+mod streams;
+use streams::Streams;
 
 use super::error::RemoteRunError;
 use super::launcher::{RoleGuard, RoleProcess};
@@ -46,8 +48,6 @@ const ENGINE_SERVER: &str = "engine";
 const ASK_RULE: &str = "remote_session_ask";
 const TIMED_OUT_FEEDBACK: &str = "no one answered the approval in time";
 pub(crate) const PROMPT_TURN: TurnIndex = TurnIndex(1);
-const MAX_LINE: usize = 1024 * 1024;
-const MAX_OUTPUT: usize = 64 * 1024 * 1024;
 
 enum Next {
     Shutdown,
@@ -69,56 +69,6 @@ pub(crate) struct Pump {
     pub(crate) dirs: SessionDirs,
     pub(crate) workspace: WorkspaceSource,
     pub(crate) slot: OwnedSemaphorePermit,
-}
-
-struct Streams {
-    output: Box<dyn AsyncBufRead + Send + Unpin>,
-    partial: Vec<u8>,
-    read: usize,
-    input: Box<dyn AsyncWrite + Send + Unpin>,
-    held: HashMap<CallId, PermissionId>,
-}
-
-fn oversized(what: &str) -> std::io::Error {
-    std::io::Error::new(
-        std::io::ErrorKind::InvalidData,
-        format!("the role's {what} is over its limit"),
-    )
-}
-
-impl Streams {
-    async fn next_line(&mut self) -> std::io::Result<Option<String>> {
-        loop {
-            let available = self.output.fill_buf().await?;
-            if available.is_empty() {
-                if self.partial.is_empty() {
-                    return Ok(None);
-                }
-                let rest = std::mem::take(&mut self.partial);
-                return String::from_utf8(rest)
-                    .map(Some)
-                    .map_err(std::io::Error::other);
-            }
-            let newline = available.iter().position(|byte| *byte == b'\n');
-            let used = newline.map_or(available.len(), |at| at + 1);
-            if self.partial.len() + used > MAX_LINE {
-                return Err(oversized("line"));
-            }
-            self.read += used;
-            if self.read > MAX_OUTPUT {
-                return Err(oversized("output"));
-            }
-            self.partial.extend_from_slice(&available[..used]);
-            self.output.consume(used);
-            if newline.is_some() {
-                let mut line = std::mem::take(&mut self.partial);
-                line.pop();
-                return String::from_utf8(line)
-                    .map(Some)
-                    .map_err(std::io::Error::other);
-            }
-        }
-    }
 }
 
 const fn state_of(outcome: RemoteRoleOutcome) -> SessionState {
