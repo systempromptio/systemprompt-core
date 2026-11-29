@@ -19,9 +19,13 @@ mod linux;
 mod unsupported;
 
 #[cfg(target_os = "linux")]
-pub(super) use linux::{is_confined, launch, probe};
+pub use linux::CgroupLeaf;
+#[cfg(target_os = "linux")]
+pub(super) use linux::{cgroup_leaf, guarantees, is_confined, launch, probe};
 #[cfg(not(target_os = "linux"))]
-pub(super) use unsupported::{is_confined, launch, probe};
+pub use unsupported::CgroupLeaf;
+#[cfg(not(target_os = "linux"))]
+pub(super) use unsupported::{cgroup_leaf, guarantees, is_confined, launch, probe};
 
 /// A process started inside the sandbox, with the relays that carry its
 /// allowed connections out of its network namespace.
