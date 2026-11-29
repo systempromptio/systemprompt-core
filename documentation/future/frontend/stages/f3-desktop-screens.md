@@ -1,82 +1,78 @@
 # F3. Desktop screens
 
-**Goal.** Every desktop tour state is drawn by Rune and proven headlessly; then gpui is deleted.
+**Goal.** Every desktop tour state is drawn by Rune, meets the UX bar U1 to U12 ([`../architecture/04-ux-bar.md`](../architecture/04-ux-bar.md)) and is proven headlessly; then gpui is deleted.
 
-**Entry.** F2 closed.
+**Entry.** F2 closed (locally on 2026-11-29; hosted proof running).
 
-**Specification.** `../architecture/02-rune-integration.md`; `../testing/02-headless.md`; the tour list `extensions/harness/tests/tour/states.txt` (58 rows, 30 manual today).
+**Specification.** `../architecture/02-rune-integration.md`; `../architecture/03-motion.md` section 6; `../testing/02-headless.md`; the tour list `extensions/harness/tests/tour/states.txt` (58 rows, 30 manual today).
 
-Waves follow the screen groups of the tour. Tour row numbers are those of `states.txt`; rows the integrator finds in no group are assigned to the nearest wave in its brief. The terminal and preview (23, 24) and parallel sessions (22) land with harness S5 wave D, on these components.
+Programme waves 7 to 12. At most four lanes open and two compiling, `CARGO_BUILD_JOBS=3`, one target directory per lane deleted at hand-off; the wave gate runs on the merged tree before the push. The terminal and preview (rows 23, 24) and parallel sessions (22) land with harness S5 wave D, on these components.
 
-## Wave A: Frame and sidebar, two lanes, parallel (programme wave 7)
+## Wave 7: the bar as machinery, and the frame
 
-| Lane | Repository | Owned paths | Work |
+| Lane | Repo | Work |
+|---|---|---|
+| F3-A1 Frame views (resumed) | template | `ui-views/src/frame/**`: title bar, sidebar, session header, frame; core harness dependency in the UI workspace; `core-pin.sh --ui` |
+| F3-A2 State tour (resumed) | template | `crates/ui-tour` shared by gallery and host; desktop state registry, runner, `tour.sh --states-*`, `PORTED.tsv` ledger gate, reduced-motion and compact columns |
+| UX-K Kit motion and missing parts | template | `ui-components`: overlay enter and exit on `overlay` for dialog, menu, popover, tooltip, select; disclosure and reflow for diff fold, code wrap, list rows; `press_scale` on pressables; a notched-corner `Surface` built on `Shape` paths; toast queue with timeout and undo; command palette on `Combobox`; skeleton shapes per row kind; split pane wrapper; size-class helper; frosted overlay backdrop with the reduced-transparency fallback. Each with stories and `motion_gate` tests |
+| UX-G Gates and audit tool | template | `extensions/ui/tools/motion-audit`: runs scripted flows, records `MotionTrace` and frame statistics, scores U1, U2, U4; `budgets.json` that only tightens; new rule kinds for U7 and U9 in `ui-tour`; intent-coverage and state-completeness gates with self-tests; all wired into `gates=(` and `ui.yml`. Measures the (m) numbers on the hosted runner and freezes them |
+| F3-C0 Core models | core | size class, window restore, the three `From` impls in `members::brain`; theme: reconcile the web's overshooting easings with the native springs; elevation and shape tokens the kit needs |
+| F1a-B6 Compose tokens (resumed) | template | as planned |
+
+F3-A1 also takes a `compact` flag from a size-class value and uses matched ids for the sidebar-to-header flight. F3-A2 builds `crates/ui-tour` with the reduced-motion column (the runtime has `set_system_reduced_motion`) and the state-completeness ledger. Owned paths: F3-A1 `extensions/ui/crates/ui-views/src/frame/**`; F3-A2 `extensions/ui/crates/ui-tour/**` and `extensions/ui/hosts/desktop/tour/frame/**`; UX-K `extensions/ui/crates/ui-components/**`; UX-G `extensions/ui/tools/motion-audit/**` and the new `scripts/check-*.sh`.
+
+Then F3-A2 phase 2: frame states (tour rows 04, 27 to 29, 39, 40) with loading, empty, error and offline rows, the sidebar-to-header flight, keyboard-only flows.
+
+**Gate.** U1 to U11 green for the frame group in the pinned image, hosted; UX-G has measured and frozen the (m) numbers in `budgets.json`; the broken fixtures (a popped overlay, a 60 pt row, an unbound intent, a screen with no loading state) each fail their gate; contact sheet and clips on the status page; owner sign-off (U12).
+
+## Waves 8 to 11: one screen group per wave, three lanes each
+
+Each wave has a Views lane (`ui-views/src/<group>/**`), a States and flows lane (`hosts/desktop/tour/<group>/**`: every old tour row, the missing states for U5, scripted keyboard flows, audit scripts) and one web console lane in parallel.
+
+| Wave | Desktop group | What makes it elite (beyond porting) | Web console lane |
 |---|---|---|---|
-| **F3-A1 Views** | template | `extensions/ui/crates/ui-views/src/frame/**` | The group's screens as view functions: titlebar, window frame and restore, sidebar sections, session header (tour rows 27 to 29, 39, 40) |
-| **F3-A2 States** | template | `extensions/ui/hosts/desktop/tour/frame/**` | Seeds, scripts and tree assertions for each of the group's tour states; a state that was manual becomes reachable headlessly by script |
+| 8 | Transcript and composer | Streamed text reveals on `reflow` with bottom anchoring and no row jump; tool rows expand in place; approval moves from dock into its transcript row as one flight; virtual rows for long sessions; composer attachments animate in; token and cost counters roll | W1: checks on every template (design language, density at four widths, axe light and dark), duration lint |
+| 9 | Docks and pickers | Docks rise on `overlay` and resolve into the transcript; pickers are the command palette with scoped lists; search is instant with fuzzy ranking; one-key approvals; focus returns to the composer | W2: command palette and shortcut sheet; skeletons shown on every list and detail |
+| 10 | Settings, sign-in, governance, notifications | Sign-in is one continuous flow with a matched brand mark; pages change by push and slide with shared headers; every refusal says cause and next step; sync state is a live line, not a page | W3: view transitions list to detail; optimistic updates with undo |
+| 11 | Drive and Brain | Folder tree with disclosure motion; document preview as a matched zoom; sync progress as rolling figures; memory proposals accept and reject with haptic-ready intents | W4: container queries and anchor positioning replace the scattered breakpoints; phone and tablet layouts |
 
-**Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
+Tour rows per group: transcript and composer 5 to 7, 11, 17, 30, 33, 36, 41 to 43, 46; docks and pickers 8, 9, 12, 31, 32, 35, 38; settings group 1 to 3, 13 to 15, 19 to 21; Drive and Brain 16, 25, 26. Rows found in no group go to the nearest wave in its brief.
 
-## Wave B: Transcript and composer, two lanes, parallel (programme wave 8)
+**Gate per wave.** The group's rows in the old tour marked ported; U1 to U11 green for the group; the console lane's checks green in e2e (`just e2e --project chromium`); owner sign-off on the sheet and clips.
 
-| Lane | Repository | Owned paths | Work |
-|---|---|---|---|
-| **F3-B1 Views** | template | `extensions/ui/crates/ui-views/src/transcript/**` | The group's screens as view functions: session stream, tool rows, todo and subagent rows, compaction, composer and attachments, scrolling and reveal (5 to 7, 11, 17, 30, 33, 36, 41 to 43, 46) |
-| **F3-B2 States** | template | `extensions/ui/hosts/desktop/tour/transcript/**` | Seeds, scripts and tree assertions for each of the group's tour states; a state that was manual becomes reachable headlessly by script |
+## Wave 12: F3-Z, serial
 
-**Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
+The deletion lane's timing is agreed with the harness session before the wave opens (F-O6).
 
-## Wave C: Docks and pickers, two lanes, parallel (programme wave 9)
+| Lane | Owned paths | Work |
+|---|---|---|
+| **F3-Z1 Motion audit** | `extensions/ui/tools/motion-audit/**` | Whole-app audit over every transition in `../architecture/03-motion.md` |
+| **F3-Z2 Reduced-motion matrix and cross-group flows** | `extensions/ui/hosts/desktop/tour/reduced/**`, `tour/flows/**` | Every state under reduced motion; first run to first answer; approve, deny, retry; offline and back |
+| **F3-Z3 Deletion** | `extensions/harness/{views,shell,shared,theme}/**`; `deny.toml`; `extensions/harness/Cargo.toml` | Delete the GPUI crates and every gpui dependency; drop the nine toolkit advisories; G6 hard for gpui; installer and Harness workflow build the Rune host |
 
-| Lane | Repository | Owned paths | Work |
-|---|---|---|---|
-| **F3-C1 Views** | template | `extensions/ui/crates/ui-views/src/docks/**` | The group's screens as view functions: permission ask, question dock, model and agent pickers, search popup, overlay lists, dialog layering, dock motion (8, 9, 12, 31, 32, 35, 38) |
-| **F3-C2 States** | template | `extensions/ui/hosts/desktop/tour/docks/**` | Seeds, scripts and tree assertions for each of the group's tour states; a state that was manual becomes reachable headlessly by script |
-
-**Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
-
-## Wave D: Settings, sign-in, governance, notifications, two lanes, parallel (programme wave 10)
-
-| Lane | Repository | Owned paths | Work |
-|---|---|---|---|
-| **F3-D1 Views** | template | `extensions/ui/crates/ui-views/src/settings/**` | The group's screens as view functions: sign-in gate and paste code, key trust, settings pages, governance, signed-out states, about, mode selector, notifications (1 to 3, 13 to 15, 19 to 21) |
-| **F3-D2 States** | template | `extensions/ui/hosts/desktop/tour/settings/**` | Seeds, scripts and tree assertions for each of the group's tour states; a state that was manual becomes reachable headlessly by script |
-
-**Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
-
-## Wave E: Drive and Brain, two lanes, parallel (programme wave 11)
-
-| Lane | Repository | Owned paths | Work |
-|---|---|---|---|
-| **F3-E1 Views** | template | `extensions/ui/crates/ui-views/src/drive/**` | The group's screens as view functions: Drive documents and folder sync, memory, schedules (16, 25, 26) |
-| **F3-E2 States** | template | `extensions/ui/hosts/desktop/tour/drive/**` | Seeds, scripts and tree assertions for each of the group's tour states; a state that was manual becomes reachable headlessly by script |
-
-**Wave gate (L1).** G4, G5; G7 over the group's tour states in light and dark. A person signs the wave's screenshots.
-
-## Wave Z: close, three lanes, serial after A to E (programme wave 12)
-
-The deletion lane's timing is agreed with the harness session before the wave opens, so that no harness lane is still editing the GPUI crates.
-
-| Lane | Repository | Owned paths | Work |
-|---|---|---|---|
-| **F3-Z1 Motion audit** | template | `extensions/ui/tools/motion-audit/**` | Overshoot and stall thresholds for every transition in `../architecture/03-motion.md`; G5's audit half |
-| **F3-Z2 Reduced-motion matrix** | template | `extensions/ui/hosts/desktop/tour/reduced/**` | Every state with motion, rendered with reduced motion (mechanism from F0's spike) |
-| **F3-Z3 Deletion** | template | `extensions/harness/{views,shell,shared,theme}/**`; `deny.toml`; `extensions/harness/Cargo.toml` | Delete the GPUI crates and every gpui dependency; drop the nine toolkit advisories from `deny.toml`; G6's gpui half |
-
-**Wave gate (L1).** G6; G7 over every state.
+**Gate.** `grep -r gpui` finds nothing outside history; `cargo deny` passes without the nine advisories; the installer starts the Rune host on Windows (harness session's evidence run).
 
 ## Stage gate (L2)
 
-- G6.
-- G7 over every desktop tour state, light and dark, both brands, regular size class, plus the reduced-motion matrix.
+- G1 to G10 and U1 to U11 over every desktop state: light and dark, both brands, regular and compact, reduced motion.
 - The S2 suites, unchanged.
 
 ## Exit criteria
 
 1. Stage gate green at one commit.
 2. `rg gpui extensions/ Cargo.lock` returns nothing.
-3. No tour state is manual except one that only a pointer or a menu held by a person reaches; each such state has its reason.
-4. Each wave has a person's dated signature on its screenshots, and one for motion feel.
+3. No tour state is manual except one only a pointer or a menu held by a person reaches; each has its reason.
+4. Each wave has the owner's dated U12 sign-off line below, every rubric line at 8 or more.
+
+## Sign-off (U12)
+
+| Wave | Date | Scores | Signed |
+|---|---|---|---|
+| 7 | | | |
+| 8 | | | |
+| 9 | | | |
+| 10 | | | |
+| 11 | | | |
 
 ## Debt removed
 
@@ -84,4 +80,4 @@ The deletion lane's timing is agreed with the harness session before the wave op
 
 ## Decisions reserved to people
 
-- Visual quality per wave; motion feel.
+- U12 per wave; GPUI deletion timing (F-O6).
