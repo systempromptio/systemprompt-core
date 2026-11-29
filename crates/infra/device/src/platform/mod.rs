@@ -16,9 +16,9 @@
 //! | Per-user base | `%LOCALAPPDATA%` | `~/Library/Application Support` | `$XDG_DATA_HOME`, else `~/.local/share` | `Context.getNoBackupFilesDir()` | the container's `Library/Application Support` |
 //! | Machine base | `%ProgramData%` | `/Library/Application Support` | `/var/lib` | the same as the per-user base | the same as the per-user base |
 //!
-//! The Android implementation needs [`android::initialise`] to have run; its
-//! portable half (the envelope, the container layout, the sealed-file store)
-//! compiles on every target so a host test can drive it.
+//! The Android implementation needs `android::initialise` (Android only) to
+//! have run; its portable half (the envelope, the container layout, the
+//! sealed-file store) compiles on every target so a host test can drive it.
 //!
 //! `unsafe` is confined to the Windows FFI modules; the macOS, iOS and Linux
 //! modules use safe bindings only.
@@ -48,13 +48,13 @@ mod windows;
 #[cfg(target_os = "android")]
 pub(crate) use android::Android as Native;
 pub(crate) use contract::{CredentialStore, Platform};
-#[cfg(target_os = "ios")]
-pub use ios::KeychainSealer;
-#[cfg(target_os = "ios")]
-pub(crate) use ios::Ios as Native;
 pub use dirs::{
     DataRoot, DirsError, Environment, RootName, home_dir, local_data_dir, machine_data_dir,
 };
+#[cfg(target_os = "ios")]
+pub(crate) use ios::Ios as Native;
+#[cfg(target_os = "ios")]
+pub use ios::KeychainSealer;
 #[cfg(target_os = "linux")]
 pub use linux::KeyringSealer;
 #[cfg(target_os = "linux")]
