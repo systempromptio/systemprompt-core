@@ -9,7 +9,8 @@
 //! `Sandbox` is available only on a node that enforces every guarantee in
 //! [`REMOTE_GUARANTEES`]; a node that lacks one (a Landlock ABI below 6, no
 //! delegated cgroup, no user namespaces) reports `Sandbox` unavailable, logs
-//! exactly which guarantees it lacks, and is never started weaker.
+//! exactly which guarantees it lacks, and is never started weaker; with no
+//! cgroup parent a start is refused `IsolationUnavailable`.
 //!
 //! The policy is the instance's: the session's workspace and data root are
 //! the only writable directories, reads are limited to the system's program
@@ -36,7 +37,7 @@ use systemprompt_engine::environment::sandbox::{
     self, CgroupLeaf, ConfinedProcess, REMOTE_GUARANTEES,
 };
 use systemprompt_engine::environment::{
-    EnvironmentPolicy, NetworkPolicy, ProcessSpec, ReadScope, SandboxPolicy,
+    EnvironmentPolicy, NetworkPolicy, ProcessLimits, ProcessSpec, ReadScope, SandboxPolicy,
 };
 use systemprompt_models::sessions::{
     AbsolutePath, ModeAvailability, ModeUnavailable, NetworkDestination, RemoteIsolation,
@@ -51,7 +52,6 @@ use systemprompt_agent_runs::credentials::{
 use systemprompt_agent_runs::remote::{
     RoleLaunch, RoleLauncher, RoleLimits, RoleProcess, role_cgroup_leaf,
 };
-use systemprompt_engine::environment::ProcessLimits;
 
 mod started;
 use started::{HeadlessGuard, RoleStreams};
@@ -185,11 +185,12 @@ impl HeadlessRoleLauncher {
     }
 
     fn leaf(&self, launch: &RoleLaunch<'_>) -> Result<CgroupLeaf, RemoteStartError> {
-        let parent = self.cgroup_parent.as_deref().ok_or_else(|| {
-            launch_error(std::io::Error::other(
-                "no delegated cgroup parent is configured",
-            ))
-        })?;
+        let Some(parent) = self.cgroup_parent.as_deref() else {
+            return Err(RemoteStartError::IsolationUnavailable {
+                isolation: launch.isolation,
+                reason: ModeUnavailable::NoSandboxBackend,
+            });
+        };
         sandbox::cgroup_leaf(
             parent,
             &role_cgroup_leaf(launch.context_id),
