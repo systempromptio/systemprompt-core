@@ -1,0 +1,37 @@
+//! Sessions to build the screen models from.
+
+use std::path::PathBuf;
+
+use systemprompt_engine::store::{DiffSummary, JsonMap, ProjectId, Session, SessionId};
+
+const PROJECT: &str = "prj_00000000000010000000000002";
+
+pub fn id(n: u32) -> SessionId {
+    SessionId::parse(&format!("ses_000000000000100000000{n:05}")).unwrap()
+}
+
+pub fn session(n: u32, title: &str, updated_at: i64) -> Session {
+    Session {
+        id: id(n),
+        project_id: ProjectId::parse(PROJECT).unwrap(),
+        parent_id: None,
+        directory: PathBuf::from("/work/project"),
+        title: title.to_owned(),
+        agent: None,
+        model: None,
+        permission: None,
+        revert: None,
+        summary: DiffSummary::default(),
+        metadata: JsonMap::new(),
+        created_at: updated_at,
+        updated_at,
+        archived_at: None,
+    }
+}
+
+pub fn child(n: u32, parent: u32, title: &str, updated_at: i64) -> Session {
+    Session {
+        parent_id: Some(id(parent)),
+        ..session(n, title, updated_at)
+    }
+}

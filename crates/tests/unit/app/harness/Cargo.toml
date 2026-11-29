@@ -11,7 +11,7 @@ publish = false
 workspace = true
 
 [dependencies]
-systemprompt-harness = { workspace = true, features = ["composition"] }
+systemprompt-harness = { workspace = true, features = ["composition", "client-screens"] }
 
 [dev-dependencies]
 systemprompt-device = { workspace = true }

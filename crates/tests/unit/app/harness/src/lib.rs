@@ -5,6 +5,8 @@
 //! - Test: `crates/tests/unit/app/harness/src/projection/`
 
 #[cfg(test)]
+mod client;
+#[cfg(test)]
 mod command;
 #[cfg(test)]
 mod extension;
