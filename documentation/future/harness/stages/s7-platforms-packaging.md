@@ -31,7 +31,7 @@ After S6, the bridge's implementations are the base for A1 and A3; before S6, A1
 |---|---|---|
 | **S7-B1 Linux headless** | core | `run` and `serve` on Linux; the golden scenarios join the Linux job |
 | **S7-B2 macOS shell** | template | Menu-bar item, deep-link registration, application bundle |
-| **S7-B3 Linux shell** | template | Required. Verify the pinned window toolkit on Wayland and X11 first. If it does not hold, the lane's work becomes raising or patching the toolkit pin, with every view re-checked on the screenshot tour on all three systems |
+| **S7-B3 Linux shell** | template | Required. Verify the pinned window toolkit on Wayland and X11 first. If it does not hold, the lane's work becomes raising or patching the toolkit pin, with every view re-checked on the screenshot tour on all three systems. Amended 2026-11-29: the toolkit is Rune; front-end F0 launches it on Linux, and every view is re-checked by the headless tour (front-end G7) rather than by hand, leaving input methods and the screen reader to a person |
 
 **Wave gate (L1).** Offline check.
 

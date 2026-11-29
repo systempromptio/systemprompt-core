@@ -23,7 +23,7 @@
 | 5 | Device code in a server-shaped layer model | Operating-system code and a SQLite store enter a workspace whose rules assume Postgres and HTTP. The lift's SQLite binding and the server's optional one must resolve to one native library version | Schema, Postgres and HTTP gates path-scoped with a written reason each, coding-standard gates met (`architecture/09-quality-and-gates.md` section 1); closure gate keeps the two closures apart; `platform` confinement |
 | 6 | Three-system checks in core | Windows and macOS runners are slow | Scoped: only when a device crate changes; runs store nothing |
 | 7 | Contributed views | The toolkit's views are not `dyn`-friendly | Prototype in S5 before views are converted |
-| 8 | Toolkit pinned exactly | A bump breaks every fork's views; five advisories arrive through it | Views name toolkit types only through `shared`; advisories live in the template's `deny.toml`; bumps on a minor |
+| 8 | Toolkit pinned exactly | A bump breaks every fork's views; five advisories arrive through it | Views name toolkit types only through `shared`; advisories live in the template's `deny.toml`; bumps on a minor. **Amended 2026-11-29:** `gpui-kit` is replaced by Rune and removed in front-end F3-Z, with the nine advisories `deny.toml` then lists; the new pin's risks and mitigations are in [`../frontend/risks-and-decisions.md`](../frontend/risks-and-decisions.md) section 2 |
 | 9 | Linux desktop is required and unverified | The pinned window toolkit may not support Wayland and X11; raising or patching the pin can break every fork's views | Verify first in S7; if it fails, the pin change is scheduled work with every view re-checked on the tour on three systems |
 | 10 | Rewriting the bridge window | 12.4k lines of Rust and a 35k-line web tree are replaced | Fixture states are the parity checklist; views land after the functions they show are proven |
 | 11 | The elevated policy writer | An administrator-owned copy of the binary runs as SYSTEM | Verbatim in S6; own review; real Windows machine before any handover |
@@ -76,7 +76,7 @@ D1 to D9 are in `README.md`. D10 to D41 were settled on 2026-11-26 and are appli
 | D29 | Session record | The instance records every session in every mode. A local runtime publishes its events and receives control. The stream uses the AG-UI vocabulary core already defines |
 | D30 | Approvals | One mechanism in every mode: the governance approval table keyed by call id |
 | D32 | Surfaces and modes | Phones, the web and scheduled work use `Remote` only. Desktops offer all three, subject to the instance's allowed modes |
-| D31 | Shared client layer | State machines (stream handling, approval queue, notification routing), not screen-shaped models. Not shared with the web console as code; the web consumes the same stream |
+| D31 | Shared client layer | State machines (stream handling, approval queue, notification routing), not screen-shaped models. Not shared with the web console as code; the web consumes the same stream. **Amended 2026-11-29:** the state machines stay; screens are now shared too, as Rune view functions laid out by size class (front-end F-D4, [`../frontend/risks-and-decisions.md`](../frontend/risks-and-decisions.md) section 5) |
 | D33 | Windows | No native Windows sandbox is built. A Windows desktop offers `Unrestricted` and `Remote`; `Sandboxed` is unavailable there, with its reason |
 | D34 | What `Sandboxed` confines | The whole runtime process, not only its tools, so nothing escapes by bypassing the execution environment |
 | D35 | Remote isolation | A typed level: the Linux sandbox always; a container per session by default where more than one organisation's users share an instance; a small virtual machine where the hosting offers it |
@@ -84,7 +84,7 @@ D1 to D9 are in `README.md`. D10 to D41 were settled on 2026-11-26 and are appli
 | D37 | Prototypes | The sandbox stage and the remote stage each begin with a throwaway prototype that fixes the backend, default policy and isolation level |
 | D38 | Parallel sessions | A session may run in its own linked working copy on its own branch; required for a second writing session on one repository. A working copy with unmerged, unpushed work is never removed silently |
 | D39 | Terminal | A user's terminal in the session's workspace, inheriting the session's mode and sandbox |
-| D40 | Preview pane | The platform's web view, confined to the session's preview origin with no bridge into the app. The single exception to the shell having no web view; an opt-in slice |
+| D40 | Preview pane | The platform's web view, confined to the session's preview origin with no bridge into the app. The single exception to the shell having no web view; an opt-in slice. **Amended 2026-11-29:** the toolkit has no web view; the preview opens in the system browser (front-end F-D6), confirmed by the F0 spike |
 | D41 | Scheduled sessions and memory | Built in S4 and shown in S5, not left to the last stage. Schedules start `Remote` sessions only. Memory uses core's memory capability; the runtime keeps no store of its own |
 | D26 | Signing | The reference builds reuse the identities the bridge release uses today; each install signs its own brand |
 

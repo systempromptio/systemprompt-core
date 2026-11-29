@@ -11,6 +11,7 @@ Target: Windows, macOS and Linux, each with a desktop window. Linux comes first,
 | Linux | Ships headless (`proxy`); no window | Not built |
 | Keyrings | Windows native, Apple Keychain, Secret Service and keyutils | Windows only |
 | Platform code style | Real implementations per system | `cfg(windows)` with a stub beside it (50 sites) |
+| Window toolkit (amended 2026-11-29) | Web view | `gpui-kit` `=0.9.1`, replaced by Rune at one pinned commit in front-end F0 to F3 ([`../../frontend/`](../../frontend/README.md)) |
 
 The bridge is ahead on every row except the window toolkit. Its platform code is the base; the harness's Windows-only code is checked against it and deleted where it duplicates.
 
@@ -32,6 +33,7 @@ Stubs are replaced by a `platform` module per concern with one trait and three r
 | Output decoding | Console code pages | UTF-8 | Locale charset | `engine` |
 | Child-tree kill | Job objects | Process groups | Process groups, `PR_SET_PDEATHSIG` | `engine` |
 | Window, tray, notifications | Toolkit; tray | Toolkit; menu-bar item | Toolkit on Wayland and X11, required (**to verify**; if the pinned version does not support it, the pin is raised or patched); tray where the desktop has one | extension `shell` |
+| Toolkit (amended 2026-11-29) | Rune | Rune | Rune on Wayland and X11; hello window launched on all three in front-end F0 | `extensions/ui/hosts/desktop` |
 
 Each product must carry its own identity across all of these: app id, URL scheme, data root, task names. They come from `BrandDecl`, so two brands and several channels install side by side.
 

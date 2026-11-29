@@ -76,7 +76,7 @@ From core's `CLAUDE.md` and the `rust-coding-standards` skill, to device crates 
 | Native tests database-free | Native-matrix test crates do not reach `sqlx` or the fixtures. The scripted-instance crate is one of them (D48) | Core `lint-native-test-deps` (renamed scope) |
 | Compositions | Every named composition builds | Core `scripts/build-compositions.txt`, extended |
 
-Retired with the web tree: CSS tokens, i18n, JS imports, TypeScript bindings.
+Retired with the web tree: i18n, JS imports, TypeScript bindings. CSS tokens are not retired (amended 2026-11-29): they are generated from the theme source, and a hand edit fails front-end G2 ([`../../frontend/testing/01-gates.md`](../../frontend/testing/01-gates.md)). The front-end gates G1 to G10, including the headless tour G7, live there.
 
 ## 4. Test suites
 
@@ -90,6 +90,7 @@ Retired with the web tree: CSS tokens, i18n, JS imports, TypeScript bindings.
 | **Property** | The verdict lattice under layers; acceptance ordering; scoped-token domain separation | Core |
 | **View parity** | Each bridge fixture state (`web/dev/fixtures/*.json`) has a native view that renders it | Template |
 | **Smoke** | The packaged app launches and reaches the sign-in gate | Template and installs, three systems |
+| **Headless tour** (from front-end F2) | Every screen state rendered without a window, per scheme, brand and size class; element-tree assertions ([`../../frontend/testing/02-headless.md`](../../frontend/testing/02-headless.md)) | Template push run, L1 for changed states, L2 for the matrix |
 | **Manual walk** | `08-platforms-and-packaging.md` section 6 | Before the fleet handover |
 
 Rules carried from the `future` programme: a test that never executes its body is a defect (three suites once shipped green that way); a flake seen in a release is fixed at its root; a red push run on `next` or `future` is the next thing to fix.
