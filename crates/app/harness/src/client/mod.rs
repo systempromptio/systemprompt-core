@@ -26,6 +26,7 @@ pub mod core;
     feature = "client-inbox"
 ))]
 pub mod home;
+pub mod optimistic;
 pub mod session;
 pub mod sign_in;
 
