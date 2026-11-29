@@ -39,7 +39,9 @@ pub struct ScriptedEvent {
 /// The log's events are numbered from zero in the order given, as the
 /// contract numbers a session log. With `drop_after` the first connection
 /// closes after that many events, mid reply, and every later connection
-/// resumes after its `Last-Event-ID`. With `hold_open` a connection that has
+/// resumes after its `Last-Event-ID`; with `reconnect_delay_ms` as well,
+/// each later connection waits that long before it answers, so a client is
+/// seen reconnecting. With `hold_open` a connection that has
 /// served the whole log stays open, as a foreground stream does; otherwise it
 /// ends after the last event. A session whose summary is finished
 /// (`completed`, `failed` or `cancelled`) then ends with the `end` frame a
@@ -53,6 +55,8 @@ pub struct SessionScript {
     pub events: Vec<ScriptedEvent>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drop_after: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reconnect_delay_ms: Option<u64>,
     #[serde(default)]
     pub hold_open: bool,
 }
@@ -63,6 +67,7 @@ impl SessionScript {
             summary,
             events: Vec::new(),
             drop_after: None,
+            reconnect_delay_ms: None,
             hold_open: false,
         }
     }
@@ -74,6 +79,11 @@ impl SessionScript {
 
     pub const fn drop_after(mut self, events: usize) -> Self {
         self.drop_after = Some(events);
+        self
+    }
+
+    pub const fn reconnect_delay_ms(mut self, millis: u64) -> Self {
+        self.reconnect_delay_ms = Some(millis);
         self
     }
 
@@ -96,10 +106,23 @@ impl SessionScript {
 
 /// Where a scripted approval starts: waiting for its owner, or already
 /// decided on another client with the outcome a later decision receives.
+///
+/// Two pending states script a decision that fails, so a client can test
+/// each failure: `refused_by_policy` answers an allow (once or for the
+/// session) with the `403` and `approval_policy_denied` key the instance's
+/// governance gives, and records a deny as usual; `decision_drops` breaks
+/// the connection of every decision mid-answer, a transport fault. Both are
+/// listed and read as pending.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ApprovalScript {
     Pending {
+        view: ApprovalView,
+    },
+    RefusedByPolicy {
+        view: ApprovalView,
+    },
+    DecisionDrops {
         view: ApprovalView,
     },
     DecidedElsewhere {
@@ -116,9 +139,24 @@ impl ApprovalScript {
         Self::Pending { view }
     }
 
+    pub const fn refused_by_policy(view: ApprovalView) -> Self {
+        Self::RefusedByPolicy { view }
+    }
+
+    pub const fn decision_drops(view: ApprovalView) -> Self {
+        Self::DecisionDrops { view }
+    }
+
+    pub(crate) const fn is_waiting(&self) -> bool {
+        !matches!(self, Self::DecidedElsewhere { .. })
+    }
+
     pub(crate) const fn view(&self) -> &ApprovalView {
         match self {
-            Self::Pending { view } | Self::DecidedElsewhere { view, .. } => view,
+            Self::Pending { view }
+            | Self::RefusedByPolicy { view }
+            | Self::DecisionDrops { view }
+            | Self::DecidedElsewhere { view, .. } => view,
         }
     }
 }
