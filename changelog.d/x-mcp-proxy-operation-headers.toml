@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "API"
+text = "The MCP proxy forwards `Mcp-Method` and `Mcp-Name` to managed and external servers. They were dropped by the header allow-list, so a server could not check `Mcp-Name` against the request it names."
+
+[[crate]]
+name = "systemprompt-identifiers"
+section = "Added"
+text = "`headers::MCP_NAME`."
