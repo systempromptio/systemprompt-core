@@ -77,6 +77,7 @@ impl SessionProjection {
                 permission_id: ask.id.clone(),
                 tool: ask.tool.clone(),
                 title: ask.title.clone(),
+                input: ask.input.clone(),
             }],
             RunEvent::Status {
                 status: RunStatus::Idle,

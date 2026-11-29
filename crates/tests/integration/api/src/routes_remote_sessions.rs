@@ -120,6 +120,7 @@ async fn script(
             permission_id: PermissionId::mint(&IdClock::new()),
             tool: "bash".to_owned(),
             title: "ls".to_owned(),
+            input: json!({ "command": "ls" }),
         }],
     )
     .await;
@@ -867,5 +868,27 @@ async fn a_person_cannot_allow_a_call_governance_denies() -> Result<()> {
     )
     .await?;
     assert_eq!(status, StatusCode::OK, "{body}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_held_remote_call_records_the_tool_input_the_role_would_run() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-held-input")
+        .await?
+        .user_id;
+    let remote = mount(&pool, true, 2)?;
+    let mut log = Transcript(Vec::new());
+    started(&remote, &owner, &mut log).await?;
+    let call = pending_call(&remote, &owner, &mut log).await?;
+    let held = ApprovalRepository::new(pool.write_pool().as_ref().clone())
+        .find(&CallId::try_new(call.as_str())?)
+        .await?
+        .expect("the held call is recorded");
+    assert_eq!(
+        held.arguments,
+        json!({ "command": "ls" }),
+        "governance re-checks the input the engine runs, not the role's title"
+    );
     Ok(())
 }

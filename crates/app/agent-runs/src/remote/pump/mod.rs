@@ -231,14 +231,15 @@ impl Pump {
                 call_id,
                 permission_id,
                 tool,
-                title,
+                title: _,
+                input,
             } => {
                 if streams.held.contains_key(&call_id) {
                     tracing::warn!(context_id = %self.context_id, %call_id, "the remote role asked twice for one call");
                     return Ok(None);
                 }
                 streams.held.insert(call_id.clone(), permission_id);
-                if let Err(error) = self.hold(&call_id, &tool, &title).await {
+                if let Err(error) = self.hold(&call_id, &tool, &input).await {
                     streams.held.remove(&call_id);
                     return Err(error);
                 }
@@ -255,15 +256,19 @@ impl Pump {
         }
     }
 
-    async fn hold(&self, call_id: &CallId, tool: &str, title: &str) -> Result<(), RemoteRunError> {
-        let arguments = serde_json::json!({ "title": title });
+    async fn hold(
+        &self,
+        call_id: &CallId,
+        tool: &str,
+        arguments: &serde_json::Value,
+    ) -> Result<(), RemoteRunError> {
         let opened = self
             .store
             .open_unique(&NewApprovalRequest {
                 call_id,
                 tool_name: &McpToolName::try_new(tool)?,
                 server_name: &McpServerId::try_new(ENGINE_SERVER)?,
-                arguments: &arguments,
+                arguments,
                 requested_by: &self.owner,
                 session_id: None,
                 trace_id: None,

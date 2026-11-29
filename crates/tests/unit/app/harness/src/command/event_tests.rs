@@ -59,6 +59,7 @@ fn permission_ask() -> PermissionAsk {
         always: vec!["git *".to_owned()],
         title: "git status".to_owned(),
         metadata: json!({ "command": "git status" }),
+        input: json!({ "command": "git status" }),
     }
 }
 

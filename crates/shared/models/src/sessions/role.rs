@@ -4,7 +4,7 @@
 //! The role is the same binary's headless runtime, started confined in the
 //! instance's sandbox. It writes one [`RemoteRoleLine`] per line on its
 //! standard output: the session's AG-UI events in order, each call held for
-//! a person, and how it ended. It reads one [`RemoteRoleControl`] per line
+//! a person with the tool input it would run, and how it ended. It reads one [`RemoteRoleControl`] per line
 //! on its standard input. Both sides serialise these types, so the role and
 //! the instance cannot drift on the shape.
 //!
@@ -12,6 +12,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use systemprompt_identifiers::CallId;
 use systemprompt_identifiers::engine::PermissionId;
 
@@ -43,6 +44,8 @@ pub enum RemoteRoleLine {
         permission_id: PermissionId,
         tool: String,
         title: String,
+        // JSON: the tool input the role's engine runs if the call is allowed.
+        input: Value,
     },
     Finished {
         outcome: RemoteRoleOutcome,
