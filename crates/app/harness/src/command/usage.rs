@@ -16,14 +16,15 @@ usage:
   remote --workspace <dir> (--prompt <text> | --prompt-file <path>)...
       [--model <id>] [--agent <name>] [--data-root <dir>]
       [--sync-timeout <seconds>] [--timeout <seconds>]
+  serve [--data-root <dir>] [--sync-timeout <seconds>]
   login --stdin --instance <url> [--fingerprint sha256:<hex>] [--data-root <dir>]";
 
 /// Why an argument list, or what it names, cannot be used.
 #[derive(Debug, thiserror::Error)]
 pub enum UsageError {
-    #[error("no command was given; expected run, remote or login")]
+    #[error("no command was given; expected run, remote, serve or login")]
     NoCommand,
-    #[error("unknown command `{name}`; expected run, remote or login")]
+    #[error("unknown command `{name}`; expected run, remote, serve or login")]
     UnknownCommand { name: String },
     #[error("`{command}` takes no argument `{argument}`")]
     UnknownArgument {
