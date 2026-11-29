@@ -173,11 +173,32 @@ case "$group" in
 esac
 
 # The confined and golden sandboxed tests skip where the machine has no
-# sandbox backend. On Linux the backend is expected (CI lifts the AppArmor
-# user-namespace restriction before the shards run), so a missing backend
-# fails those tests instead of letting them pass without running.
-if [ "$(uname -s)" = "Linux" ] && [ -z "${SYSTEMPROMPT_SANDBOX_REQUIRED:-}" ]; then
-  export SYSTEMPROMPT_SANDBOX_REQUIRED=1
+# sandbox backend unless SYSTEMPROMPT_SANDBOX_REQUIRED=1, which turns a
+# missing backend into a failure. CI always requires it (it lifts the AppArmor
+# user-namespace restriction before the shards run), so there a missing
+# backend fails rather than skips. Elsewhere the backend is probed once
+# (unprivileged user namespaces and Landlock) and required only where it is
+# there; a host without it skips those tests and says why.
+sandbox_backend_missing() {
+  [ "$(uname -s)" = "Linux" ] || { echo "not Linux"; return 0; }
+  if ! unshare --user --map-current-user --net true 2>/dev/null; then
+    echo "unprivileged user namespaces are refused (on Ubuntu: sysctl kernel.apparmor_restrict_unprivileged_userns=0)"
+    return 0
+  fi
+  if ! python3 -c 'import ctypes,sys; sys.exit(0 if ctypes.CDLL(None).syscall(444, None, 0, 1) >= 1 else 1)' 2>/dev/null; then
+    echo "Landlock is not enabled in this kernel"
+    return 0
+  fi
+  return 1
+}
+if [ -z "${SYSTEMPROMPT_SANDBOX_REQUIRED:-}" ]; then
+  if [ -n "${CI:-}" ]; then
+    export SYSTEMPROMPT_SANDBOX_REQUIRED=1
+  elif reason="$(sandbox_backend_missing)"; then
+    echo "==> sandbox backend unavailable here: $reason; the confined and golden sandboxed tests skip" >&2
+  else
+    export SYSTEMPROMPT_SANDBOX_REQUIRED=1
+  fi
 fi
 
 # Scale to the host but keep the old ceiling: each test opens its own pool of up

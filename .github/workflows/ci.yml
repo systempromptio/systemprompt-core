@@ -476,9 +476,9 @@ jobs:
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=48217-48226
 
       # Why: Ubuntu's AppArmor refuses unprivileged user namespaces, which the
-      # sandbox backend needs; scripts/test-shard.sh sets
-      # SYSTEMPROMPT_SANDBOX_REQUIRED=1 on Linux, so the confined and golden
-      # sandboxed tests fail rather than skip when the backend is missing.
+      # sandbox backend needs. The shard sets SYSTEMPROMPT_SANDBOX_REQUIRED=1
+      # (and scripts/test-shard.sh does whenever CI is set), so the confined
+      # and golden sandboxed tests fail rather than skip when it is missing.
       - name: Allow the sandbox backend's user namespaces
         run: |
           if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
@@ -488,6 +488,7 @@ jobs:
       - name: Run shard
         timeout-minutes: 25
         env:
+          SYSTEMPROMPT_SANDBOX_REQUIRED: "1"
           DATABASE_URL: postgres://test:test@localhost:5432/test
           NEXTEST_PROFILE: ci
           NEXTEST_ARCHIVE_FILE: ${{ github.workspace }}/test-tools/tests.tar.zst
