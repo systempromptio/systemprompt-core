@@ -1,7 +1,8 @@
 //! What the forked child does before it runs its program: a user, network
 //! and mount namespace of its own, loopback up, the name file that points
 //! allowlisted hosts at loopback, one listening socket per destination handed
-//! back to the launcher, the process limits, the system-call filter, and
+//! back to the launcher, a pid namespace with its own `/proc` where the
+//! kernel allows one (`pidns`), the process limits, the system-call filter, and
 //! last the Landlock restriction, after which none of this can be changed
 //! again. A child given a cgroup joins it first, so everything it starts is
 //! counted there.
@@ -30,9 +31,13 @@ use super::{landlock, seccomp};
 use crate::environment::policy::ProcessLimits;
 
 mod fds;
+mod limits;
+mod pidns;
 mod write;
 pub(super) use fds::receive_fds;
 use fds::send_fds;
+pub(super) use pidns::available as pid_namespace_available;
+use pidns::{PidNamespace, SUPERVISORS};
 use write::{write_fd, write_file};
 
 pub(super) const MAX_ROUTES: usize = 64;
@@ -80,11 +85,14 @@ pub(super) struct Setup {
     ruleset: RawFd,
     filter: Option<Vec<libc::sock_filter>>,
     cgroup_procs: Option<RawFd>,
+    pid: Option<PidNamespace>,
 }
 
 pub(super) struct Confinement {
     pub(super) ruleset: RawFd,
     pub(super) cgroup_procs: Option<RawFd>,
+    pub(super) pid_namespace: bool,
+    pub(super) handled: u64,
 }
 
 impl Setup {
@@ -126,10 +134,28 @@ impl Setup {
             listeners: vec![-1; routes.len()],
             routes,
             handback,
-            limits,
+            limits: ProcessLimits {
+                processes: limits.processes.map(|bound| {
+                    bound.saturating_add(if confinement.pid_namespace {
+                        SUPERVISORS
+                    } else {
+                        0
+                    })
+                }),
+                ..limits
+            },
             ruleset: confinement.ruleset,
             filter: seccomp::program()?,
             cgroup_procs: confinement.cgroup_procs,
+            pid: confinement
+                .pid_namespace
+                .then(|| {
+                    PidNamespace::new(Some((
+                        confinement.ruleset,
+                        landlock::READ & confinement.handled,
+                    )))
+                })
+                .transpose()?,
         })
     }
 
@@ -137,10 +163,12 @@ impl Setup {
         if let Some(procs) = self.cgroup_procs {
             write_fd(procs, b"0")?;
         }
+        let mut flags = libc::CLONE_NEWUSER | libc::CLONE_NEWNET | libc::CLONE_NEWNS;
+        if self.pid.is_some() {
+            flags |= libc::CLONE_NEWPID;
+        }
         // SAFETY: unshare touches no memory; the child has one thread.
-        check(unsafe {
-            libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET | libc::CLONE_NEWNS)
-        })?;
+        check(unsafe { libc::unshare(flags) })?;
         write_file(&self.setgroups, b"deny")?;
         write_file(&self.uid_map, &self.uid_line)?;
         write_file(&self.gid_map, &self.gid_line)?;
@@ -149,11 +177,17 @@ impl Setup {
             self.bind_hosts(source, target)?;
         }
         self.listen()?;
-        self.limit()?;
+        if let Some(pid) = &self.pid {
+            pid.enter()?;
+        }
         // SAFETY: prctl with integer arguments only.
         check(unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) })?;
         self.install_filter()?;
-        landlock::restrict_self(self.ruleset)
+        landlock::restrict_self(self.ruleset)?;
+        if let Some(pid) = &self.pid {
+            pid.start_program()?;
+        }
+        limits::apply(&self.limits)
     }
 
     fn install_filter(&mut self) -> io::Result<()> {
@@ -255,25 +289,6 @@ impl Setup {
         for fd in &self.listeners {
             // SAFETY: the launcher now holds its own copies.
             unsafe { libc::close(*fd) };
-        }
-        Ok(())
-    }
-
-    fn limit(&self) -> io::Result<()> {
-        let bounds = [
-            (libc::RLIMIT_NPROC, self.limits.processes.map(u64::from)),
-            (libc::RLIMIT_AS, self.limits.memory_bytes),
-            (libc::RLIMIT_CPU, self.limits.cpu_seconds),
-        ];
-        for (resource, bound) in bounds {
-            if let Some(bound) = bound {
-                let limit = libc::rlimit {
-                    rlim_cur: bound,
-                    rlim_max: bound,
-                };
-                // SAFETY: `limit` is a live rlimit for the call.
-                check(unsafe { libc::setrlimit(resource, &raw const limit) })?;
-            }
         }
         Ok(())
     }

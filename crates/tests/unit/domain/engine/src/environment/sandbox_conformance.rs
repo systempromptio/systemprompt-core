@@ -16,6 +16,8 @@ use systemprompt_engine::environment::{
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+mod process_isolation;
+
 struct Ran {
     status: ExitStatus,
     stdout: String,
@@ -399,31 +401,6 @@ async fn a_process_outside_the_sandbox_cannot_be_signalled() {
         "the outside process was killed"
     );
     outside.kill().await.unwrap();
-}
-
-#[tokio::test]
-async fn another_processs_command_line_is_not_readable() {
-    let root = tempfile::tempdir().unwrap();
-    let mut outside = tokio::process::Command::new("bash")
-        .args(["-c", "sleep 30", "outside-secret-argument"])
-        .kill_on_drop(true)
-        .spawn()
-        .unwrap();
-    let pid = outside.id().unwrap();
-    let visible = std::fs::read_to_string(format!("/proc/{pid}/cmdline")).unwrap();
-    assert!(visible.contains("outside-secret-argument"), "{visible}");
-    let script = format!("cat /proc/{pid}/cmdline");
-    // skip-ok: no sandbox backend on this machine; run() has asserted the launch
-    // was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
-    let Some(ran) = run(&policy(root.path()), root.path(), &script).await else {
-        return;
-    };
-    outside.kill().await.unwrap();
-    assert!(
-        !ran.stdout.contains("outside-secret-argument"),
-        "{}",
-        ran.stdout
-    );
 }
 
 #[tokio::test]
