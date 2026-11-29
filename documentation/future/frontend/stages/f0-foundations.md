@@ -20,7 +20,7 @@
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
 | **F0-B1 Hello window** | template | `extensions/ui/hosts/desktop/**`; the three-desktop job in the template's workflow (through the integrator) | A window with one text and one button, built and launched on Linux, Windows and macOS in CI |
-| **F0-B2 Headless container and variance** | template | `extensions/ui/tools/headless/**`; the container definition | Pinned container with Mesa llvmpipe; `just ui-snap` on the hello window; 20 runs; a variance report; answers to `../testing/02-headless.md` section 7 questions 1 to 3 |
+| **F0-B2 Headless container and variance** | template | `extensions/ui/tools/headless/**`; the container definition | Pinned container with Mesa lavapipe (software Vulkan); `just ui-snap` on the hello window; 20 runs; a variance report; answers to `../testing/02-headless.md` section 7 questions 1 to 3 |
 | **F0-B3 Input-method spike** | template | `extensions/ui/spikes/ime/**` | Text entry with an input method on each system, including CJK on Linux. Written result |
 | **F0-B4 Screen reader and preview spike** | template | `extensions/ui/spikes/{a11y,preview}/**` | The tree read by Narrator, VoiceOver and Orca; the preview pane opened in the system browser. Written result |
 

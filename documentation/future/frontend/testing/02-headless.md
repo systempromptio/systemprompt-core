@@ -21,7 +21,8 @@ Read at commit `7b4354bbbab514357c23e9eee29f9aa67cadac09` (`crates/rune/src/tool
 | Tree fields | `role`, `label`, `text` (none for a secure field), `key`, `path`, `focusable`, `focused`, `focus_visible`, `inert`, `exiting`, `rect`, `target`, `opacity`, `scale` | Confirmed on `ElementInfo` |
 | Reduced motion from the command line | None among the flags; the runtime has `set_system_reduced_motion` | **F0 spike**: a host flag that calls it, or upstream |
 | No display | Offscreen capture opens no window | Confirmed |
-| No GPU | The headless path renders through Rune's GPU offscreen target; its own tests skip without a GPU adapter. A software adapter (Mesa llvmpipe) is the assumption | **F0 spike**: run in the pinned container with llvmpipe |
+| No GPU | `--snap` and `--tree` stop with "no GPU adapter" when none is found. On Linux only the Vulkan backend is compiled in, so a machine without a GPU needs Mesa lavapipe (software Vulkan); llvmpipe's GL is not enough. Measured in F0 wave A on a host with no Vulkan driver | **F0 spike**: run in the pinned container with lavapipe |
+| Tree with no GPU at all | The in-process `rune::Runtime` and its `elements()` need no adapter, so a tree assertion written as a Rust test runs on any machine. The template's first such test is in `extensions/ui` | Confirmed |
 | Tree on Linux without accessibility adapters | `--tree` still reports the tree when the platform adapters are not compiled | Confirmed (`crates/rune/Cargo.toml`) |
 | Same output across systems | A font switch for `--tree` goldens matching across operating systems (`rune-text`) | Confirmed for the tree; pixels are measured in F0 |
 
@@ -40,7 +41,7 @@ Brand is chosen by the host's own `--brand <id>` argument (ours, not Rune's). Ou
 
 Determinism rules:
 
-- A pinned container image with Mesa llvmpipe for every hosted run; the image digest is recorded.
+- A pinned container image with Mesa lavapipe (software Vulkan) for every hosted run; the image digest is recorded.
 - Embedded fonts only; no system font is read.
 - `--settle` always; capture at a script mark, never at a wall-clock delay.
 - The scripted instance (`../../harness/testing/02-scripted-instance.md`) is the only network peer; no inference.
@@ -85,7 +86,7 @@ What remains for a real machine or a person: visual quality; motion feel; screen
 
 ## 7. F0 spike questions
 
-1. Does headless capture run in the pinned container on llvmpipe with no GPU, and what is the pixel variance over 20 runs?
+1. Does headless capture run in the pinned container on lavapipe with no GPU, and what is the pixel variance over 20 runs?
 2. Reduced motion: host flag calling `set_system_reduced_motion`, or an upstream flag?
 3. Is the tree identical across Linux, Windows and macOS for the hello window?
 4. Can `hosts/android` render its screens headlessly on the host (Linux) through the same `ui-views` crate, so compact states need no emulator?
