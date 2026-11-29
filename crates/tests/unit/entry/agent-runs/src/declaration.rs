@@ -1,7 +1,7 @@
 //! The `agent_runs_api` member's contribution: route sets at `Api(AgentRuns)`,
-//! `Api(Sessions)` and `Api(Approvals)` in the `Agent` group, every route behind the
-//! user policy and context, the `agent_runs` tasks-budget rate limit and the
-//! default body limit — the shape the reference composition confers on
+//! `Api(Sessions)` and `Api(Approvals)` in the `Agent` group, every route
+//! behind the user policy and context, the `agent_runs` tasks-budget rate limit
+//! and the default body limit — the shape the reference composition confers on
 //! `agent_runs_api` — and the run repository it requires from `agent_runs`.
 
 use std::any::TypeId;
