@@ -2,10 +2,18 @@
 //! session record, and the session's control into the role.
 //!
 //! Every AG-UI event the role writes is appended after the last recorded
-//! one. A held call becomes a pending governance approval for the session's
-//! owner and an `approval_requested` event, written with the owner's
-//! notification in one transaction; the decision the approval store records
-//! comes back as `Decided` and is answered to the role's engine. Steering
+//! one, except an event only the instance writes (a reserved custom name or
+//! a snapshot), which is dropped. A role line is at most `MAX_LINE` bytes
+//! and its whole output at most `MAX_OUTPUT`; past either the session
+//! fails. A held call becomes a pending governance approval for the
+//! session's owner, opened under an id no other call holds (a call id
+//! already in the store is refused, never taken over), linked to this
+//! session and announced by an `approval_requested` event with the owner's
+//! notification, all in one transaction. A tool the
+//! owner allowed for the session is answered from the live grant, re-checked
+//! against governance, as the owner's own decision. The decision the
+//! approval store records comes back as `Decided` and is answered to the
+//! role's engine. Steering
 //! and cancel pass straight through. The role's `finished` line, the end of
 //! its output, the wall clock and shutdown each end the pump.
 //!
@@ -22,7 +30,7 @@ use systemprompt_models::sessions::{
     ApprovalOutcome, DeviceControl, RemoteReply, RemoteRoleControl, RemoteRoleLine,
     RemoteRoleOutcome, SessionState, TurnIndex,
 };
-use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt, Lines};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{OwnedSemaphorePermit, mpsc};
 use tokio_util::sync::CancellationToken;
 
@@ -31,13 +39,15 @@ use super::launcher::{RoleGuard, RoleProcess};
 use super::runtime::RemoteSessions;
 use super::workspace::{SessionDirs, leave_changes};
 use crate::approvals::ApprovalService;
-use crate::sessions::SessionService;
-use systemprompt_models::sessions::WorkspaceSource;
+use crate::sessions::{SessionService, instance_only};
+use systemprompt_models::sessions::{ApprovalDecision, WorkspaceSource};
 
 const ENGINE_SERVER: &str = "engine";
 const ASK_RULE: &str = "remote_session_ask";
 const TIMED_OUT_FEEDBACK: &str = "no one answered the approval in time";
 pub(crate) const PROMPT_TURN: TurnIndex = TurnIndex(1);
+const MAX_LINE: usize = 1024 * 1024;
+const MAX_OUTPUT: usize = 64 * 1024 * 1024;
 
 enum Next {
     Shutdown,
@@ -62,9 +72,53 @@ pub(crate) struct Pump {
 }
 
 struct Streams {
-    lines: Lines<Box<dyn AsyncBufRead + Send + Unpin>>,
+    output: Box<dyn AsyncBufRead + Send + Unpin>,
+    partial: Vec<u8>,
+    read: usize,
     input: Box<dyn AsyncWrite + Send + Unpin>,
     held: HashMap<CallId, PermissionId>,
+}
+
+fn oversized(what: &str) -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::InvalidData,
+        format!("the role's {what} is over its limit"),
+    )
+}
+
+impl Streams {
+    async fn next_line(&mut self) -> std::io::Result<Option<String>> {
+        loop {
+            let available = self.output.fill_buf().await?;
+            if available.is_empty() {
+                if self.partial.is_empty() {
+                    return Ok(None);
+                }
+                let rest = std::mem::take(&mut self.partial);
+                return String::from_utf8(rest)
+                    .map(Some)
+                    .map_err(std::io::Error::other);
+            }
+            let newline = available.iter().position(|byte| *byte == b'\n');
+            let used = newline.map_or(available.len(), |at| at + 1);
+            if self.partial.len() + used > MAX_LINE {
+                return Err(oversized("line"));
+            }
+            self.read += used;
+            if self.read > MAX_OUTPUT {
+                return Err(oversized("output"));
+            }
+            self.partial.extend_from_slice(&available[..used]);
+            self.output.consume(used);
+            if newline.is_some() {
+                let mut line = std::mem::take(&mut self.partial);
+                line.pop();
+                return String::from_utf8(line)
+                    .map(Some)
+                    .map_err(std::io::Error::other);
+            }
+        }
+    }
 }
 
 const fn state_of(outcome: RemoteRoleOutcome) -> SessionState {
@@ -109,7 +163,9 @@ impl Pump {
             guard,
         } = process;
         let mut streams = Streams {
-            lines: output.lines(),
+            output,
+            partial: Vec::new(),
+            read: 0,
             input,
             held: HashMap::new(),
         };
@@ -151,7 +207,7 @@ impl Pump {
                 () = cancel.cancelled() => Next::Shutdown,
                 () = &mut deadline => Next::Deadline,
                 command = self.control.recv() => Next::Control(command),
-                line = streams.lines.next_line() => Next::Line(line),
+                line = streams.next_line() => Next::Line(line),
             };
             match next {
                 Next::Shutdown => {
@@ -212,6 +268,10 @@ impl Pump {
         };
         match line {
             RemoteRoleLine::Event { event } => {
+                if instance_only(&event) {
+                    tracing::warn!(context_id = %self.context_id, event_type = ?event.event_type(), "a reserved event from the remote role was dropped");
+                    return Ok(None);
+                }
                 self.sessions
                     .append_next(&self.context_id, PROMPT_TURN, vec![event])
                     .await?;
@@ -223,8 +283,15 @@ impl Pump {
                 tool,
                 title,
             } => {
-                self.hold(&call_id, &tool, &title).await?;
-                streams.held.insert(call_id, permission_id);
+                if streams.held.contains_key(&call_id) {
+                    tracing::warn!(context_id = %self.context_id, %call_id, "the remote role asked twice for one call");
+                    return Ok(None);
+                }
+                streams.held.insert(call_id.clone(), permission_id);
+                if let Err(error) = self.hold(&call_id, &tool, &title).await {
+                    streams.held.remove(&call_id);
+                    return Err(error);
+                }
                 Ok(None)
             },
             RemoteRoleLine::Refused { reason } => {
@@ -240,8 +307,9 @@ impl Pump {
 
     async fn hold(&self, call_id: &CallId, tool: &str, title: &str) -> Result<(), RemoteRunError> {
         let arguments = serde_json::json!({ "title": title });
-        self.store
-            .open(&NewApprovalRequest {
+        let opened = self
+            .store
+            .open_unique(&NewApprovalRequest {
                 call_id,
                 tool_name: &McpToolName::try_new(tool)?,
                 server_name: &McpServerId::try_new(ENGINE_SERVER)?,
@@ -256,6 +324,15 @@ impl Pump {
         self.approvals
             .record_requested(&self.context_id, call_id, None)
             .await?;
+        if self
+            .approvals
+            .granted(&self.context_id, &self.owner, &opened)
+            .await?
+        {
+            self.approvals
+                .decide(&self.owner, call_id, &ApprovalDecision::AllowForSession)
+                .await?;
+        }
         Ok(())
     }
 }

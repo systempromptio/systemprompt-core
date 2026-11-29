@@ -1,7 +1,9 @@
 //! Landlock, the kernel's unprivileged file-access restriction, through its
 //! three system calls. A ruleset is built in the launching process; the
 //! child restricts itself to it just before it runs its program, and from
-//! then on neither it nor anything it starts can lift the restriction.
+//! then on neither it nor anything it starts can lift the restriction. From
+//! ABI 6 the ruleset also scopes signals and abstract unix sockets to the
+//! domain, so nothing confined can signal or reach a process outside it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +21,9 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
 
 const CREATE_RULESET_VERSION: libc::c_uint = 1;
+const SCOPE_ABI: u32 = 6;
+const SCOPE_ABSTRACT_UNIX_SOCKET: u64 = 1 << 0;
+const SCOPE_SIGNAL: u64 = 1 << 1;
 const RULE_PATH_BENEATH: libc::c_int = 1;
 
 pub(super) const EXECUTE: u64 = 1 << 0;
@@ -36,6 +41,8 @@ const FILE_RIGHTS: u64 = EXECUTE | WRITE_FILE | READ_FILE | TRUNCATE | IOCTL_DEV
 #[repr(C)]
 struct RulesetAttr {
     handled_access_fs: u64,
+    handled_access_net: u64,
+    scoped: u64,
 }
 
 #[repr(C, packed)]
@@ -56,6 +63,18 @@ pub(super) fn abi() -> Option<u32> {
         )
     };
     u32::try_from(version).ok().filter(|v| *v >= 1)
+}
+
+pub(super) const fn scopes_signals(abi: u32) -> bool {
+    abi >= SCOPE_ABI
+}
+
+const fn scoped(abi: u32) -> u64 {
+    if scopes_signals(abi) {
+        SCOPE_ABSTRACT_UNIX_SOCKET | SCOPE_SIGNAL
+    } else {
+        0
+    }
 }
 
 const fn handled(abi: u32) -> u64 {
@@ -83,6 +102,8 @@ impl Ruleset {
         let handled = handled(abi);
         let attr = RulesetAttr {
             handled_access_fs: handled,
+            handled_access_net: 0,
+            scoped: scoped(abi),
         };
         // SAFETY: `attr` is a live, initialised structure of the size passed.
         let fd = unsafe {

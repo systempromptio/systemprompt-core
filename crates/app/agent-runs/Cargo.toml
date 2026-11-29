@@ -25,7 +25,7 @@ workspace = true
 systemprompt-extension = { workspace = true }
 
 [dependencies]
-tokio = { workspace = true, features = ["process", "io-util", "fs", "time", "macros"] }
+tokio = { workspace = true, features = ["process", "io-util", "fs", "time", "macros", "net"] }
 tokio-util = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -53,6 +53,7 @@ walkdir = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
 semver = { workspace = true }
+url = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 nix = { workspace = true }

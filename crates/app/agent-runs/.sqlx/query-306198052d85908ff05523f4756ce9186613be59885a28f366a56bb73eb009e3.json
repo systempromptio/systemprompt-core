@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(DISTINCT a.call_id) FROM session_events e\n                    JOIN approval_requests a ON a.call_id = e.event #>> '{value,approval,call_id}'\n                    WHERE e.context_id = r.context_id AND e.custom_name = 'approval_requested'\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   r.created_at, r.updated_at\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.context_id = $1 AND r.user_id = $2\n            ",
+  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   r.created_at, r.updated_at\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.context_id = $1 AND r.user_id = $2\n            ",
   "describe": {
     "columns": [
       {
@@ -135,5 +135,5 @@
       false
     ]
   },
-  "hash": "c7ad9bede5fa5229c79eef28733fe91774ecb9f32307e221e24e6e5a16553f2a"
+  "hash": "306198052d85908ff05523f4756ce9186613be59885a28f366a56bb73eb009e3"
 }

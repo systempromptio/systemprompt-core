@@ -100,6 +100,7 @@ pub(super) async fn session_stream(
     Query(query): Query<StreamQuery>,
     headers: HeaderMap,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, SessionsHttpError> {
+    super::caller::not_a_role(&req_ctx)?;
     let context_id = ContextId::try_new(context_id)?;
     let owner = req_ctx.user_id().clone();
     let resume = headers

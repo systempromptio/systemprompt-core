@@ -12,7 +12,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use sqlx::PgConnection;
-use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::{CallId, ContextId};
 use systemprompt_models::agui::AgUiEvent;
 
 use super::SessionRepository;
@@ -280,5 +280,20 @@ impl SessionRepository {
         .fetch_one(self.pool())
         .await?;
         Ok((row.completed, row.turn.unwrap_or(0)))
+    }
+}
+
+impl SessionRepository {
+    pub async fn find_call_holder(&self, call_id: &CallId) -> SessionsResult<Option<ContextId>> {
+        let holder = sqlx::query_scalar!(
+            r#"
+            SELECT context_id AS "context_id!: ContextId" FROM approval_requests
+            WHERE call_id = $1 AND context_id IS NOT NULL
+            "#,
+            call_id as _,
+        )
+        .fetch_optional(self.pool())
+        .await?;
+        Ok(holder)
     }
 }

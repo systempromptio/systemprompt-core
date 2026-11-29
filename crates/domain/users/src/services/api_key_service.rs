@@ -17,7 +17,7 @@ use rand::Rng;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
-use systemprompt_identifiers::{ApiKeyId, UserId};
+use systemprompt_identifiers::{ApiKeyId, SessionId, UserId};
 use systemprompt_models::attribution::ScopeBinding;
 use systemprompt_models::auth::API_KEY_PREFIX;
 
@@ -207,6 +207,13 @@ impl ApiKeyService {
 
     pub async fn revoke(&self, id: &ApiKeyId, user_id: &UserId) -> Result<bool> {
         self.repository.revoke_api_key(id, user_id).await
+    }
+
+    pub async fn revoke_by_purpose(
+        &self,
+        purpose: &str,
+    ) -> Result<Vec<(ApiKeyId, Option<SessionId>)>> {
+        self.repository.revoke_api_keys_by_purpose(purpose).await
     }
 }
 

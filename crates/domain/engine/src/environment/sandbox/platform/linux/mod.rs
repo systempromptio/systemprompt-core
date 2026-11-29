@@ -5,14 +5,20 @@
 //! inside its namespace and hands to the launcher, which accepts on it and
 //! connects to the real destination from outside. Host names resolve to
 //! those loopback addresses through a name file bound over `/etc/hosts` in
-//! a mount namespace of the process's own. Limits: resource limits. Nothing
-//! here needs a privilege or a helper program.
+//! a mount namespace of the process's own. Unix-domain sockets: refused by
+//! a system-call filter, since Landlock does not mediate `connect` on a
+//! pathname socket. Signals and abstract sockets: scoped to the Landlock
+//! domain from ABI 6. Limits: resource limits, and a delegated cgroup leaf
+//! when one is given. Only the program file itself is readable, never the
+//! directory it sits in. Nothing here needs a privilege or a helper program.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod cgroup;
 mod landlock;
 mod relay;
+mod seccomp;
 mod setup;
 
 use std::collections::BTreeMap;
@@ -22,13 +28,15 @@ use std::path::{Path, PathBuf};
 
 use systemprompt_models::sessions::{AbsolutePath, ModeUnavailable, PathAccess, PolicyWidening};
 
+pub use self::cgroup::CgroupLeaf;
 use self::landlock::Ruleset;
-use self::setup::{MAX_ROUTES, Setup};
+use self::setup::{Confinement, MAX_ROUTES, Setup};
 use super::ConfinedProcess;
 use crate::environment::contract::ProcessSpec;
 use crate::environment::error::{EnvironmentError, SandboxDenial};
 use crate::environment::host;
 use crate::environment::policy::{NetworkPolicy, ReadScope, SandboxPolicy};
+use crate::environment::sandbox::Guarantee;
 
 const MARKER: &str = "SYSTEMPROMPT_SANDBOXED";
 
@@ -59,7 +67,7 @@ fn read_trimmed(path: &str) -> Option<String> {
 }
 
 pub(in crate::environment::sandbox) fn probe() -> Result<(), ModeUnavailable> {
-    if landlock::abi().is_none() {
+    if landlock::abi().is_none() || !seccomp::supported() {
         return Err(ModeUnavailable::NoSandboxBackend);
     }
     let namespaces = read_trimmed("/proc/sys/user/max_user_namespaces")
@@ -74,6 +82,32 @@ pub(in crate::environment::sandbox) fn probe() -> Result<(), ModeUnavailable> {
         }
     }
     Ok(())
+}
+
+pub(in crate::environment::sandbox) fn guarantees(cgroup_parent: Option<&Path>) -> Vec<Guarantee> {
+    let Some(abi) = landlock::abi().filter(|_| probe().is_ok()) else {
+        return Vec::new();
+    };
+    let mut enforced = vec![
+        Guarantee::FileScope,
+        Guarantee::NetworkNamespace,
+        Guarantee::UnixSocketRefusal,
+    ];
+    if landlock::scopes_signals(abi) {
+        enforced.push(Guarantee::SignalScope);
+    }
+    if cgroup_parent.is_some_and(cgroup::delegated) {
+        enforced.push(Guarantee::ProcessTree);
+    }
+    enforced
+}
+
+pub(in crate::environment::sandbox) fn cgroup_leaf(
+    parent: &Path,
+    name: &str,
+    limits: crate::environment::policy::ProcessLimits,
+) -> Result<CgroupLeaf, EnvironmentError> {
+    CgroupLeaf::create(parent, name, limits).map_err(EnvironmentError::Io)
 }
 
 pub(in crate::environment::sandbox) fn is_confined() -> bool {
@@ -157,8 +191,8 @@ fn ruleset(policy: &SandboxPolicy, spec: &ProcessSpec) -> io::Result<Ruleset> {
                 rules.allow(root.as_path(), landlock::READ)?;
             }
             let program = Path::new(&spec.program);
-            if let Some(dir) = program.parent().filter(|_| program.is_absolute()) {
-                rules.allow(dir, landlock::READ)?;
+            if program.is_absolute() {
+                rules.allow(program, landlock::READ_FILE | landlock::EXECUTE)?;
             }
         },
     }
@@ -205,6 +239,7 @@ fn spawn_error(error: io::Error, spec: &ProcessSpec) -> EnvironmentError {
 pub(in crate::environment::sandbox) fn launch(
     policy: &SandboxPolicy,
     spec: &ProcessSpec,
+    leaf: Option<&CgroupLeaf>,
 ) -> Result<ConfinedProcess, EnvironmentError> {
     let runtime = tokio::runtime::Handle::try_current().map_err(io::Error::other)?;
     let (routes, hosts) = plan_routes(policy)?;
@@ -217,7 +252,10 @@ pub(in crate::environment::sandbox) fn launch(
         &inside,
         std::os::fd::AsRawFd::as_raw_fd(&theirs),
         policy.process,
-        rules.raw(),
+        &Confinement {
+            ruleset: rules.raw(),
+            cgroup_procs: leaf.map(CgroupLeaf::procs),
+        },
     )?;
 
     let mut command = host::command(spec);

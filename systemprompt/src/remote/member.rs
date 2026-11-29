@@ -6,7 +6,11 @@
 //! It issues the role's token with the run-credential issuer, which needs the
 //! signing keys and the OAuth repositories; a node without them, such as a
 //! profile that disables `oauth`, withholds the launcher
-//! (`ProvideError::Withheld`) and refuses `Remote` starts.
+//! (`ProvideError::Withheld`) and refuses `Remote` starts, as does a
+//! profile that disables `agent_runs`, which then has no `Remote` runtime to
+//! launch for. When the
+//! launcher is provided, a start-up task sweeps what roles this node was
+//! running when it last stopped still hold (`sweep_abandoned`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,8 +18,9 @@
 use std::ffi::OsString;
 use std::sync::Arc;
 
+use systemprompt_agent_runs::SessionService;
 use systemprompt_agent_runs::credentials::RunCredentialService;
-use systemprompt_agent_runs::remote::DynRoleLauncher;
+use systemprompt_agent_runs::remote::{DynRoleLauncher, RemoteRuntimeConfig, sweep_abandoned};
 use systemprompt_agent_runs::repository::AgentRunRepositories;
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
@@ -27,6 +32,8 @@ use systemprompt_users::ApiKeyLifetime;
 
 use super::headless::HEADLESS;
 use super::launcher::HeadlessRoleLauncher;
+
+const SWEEP_TASK: &str = "remote_role_sweep";
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RemoteRuntimeExtension;
@@ -60,11 +67,31 @@ impl Extension for RemoteRuntimeExtension {
                     )),
                     &config,
                 );
+                let remote = r
+                    .optional::<RemoteRuntimeConfig>()
+                    .ok_or(ProvideError::Withheld)?;
+                let sessions = r
+                    .optional::<SessionService>()
+                    .ok_or(ProvideError::Withheld)?;
+                let sweeper = credentials.clone();
+                let cgroup_parent = remote.cgroup_parent.clone();
+                r.tasks().spawn(SWEEP_TASK, async move {
+                    match sweep_abandoned(&remote, &sessions, &sweeper).await {
+                        Ok(0) => {},
+                        Ok(swept) => {
+                            tracing::info!(swept, "abandoned remote roles were swept");
+                        },
+                        Err(error) => {
+                            tracing::warn!(%error, "the abandoned remote role sweep failed");
+                        },
+                    }
+                });
                 let launcher = HeadlessRoleLauncher::new(
                     program,
                     vec![OsString::from(HEADLESS)],
                     &config.api_internal_url,
                     credentials,
+                    cgroup_parent,
                 )
                 .ok_or_else(|| {
                     ProvideError::Failed(Box::new(std::io::Error::other(

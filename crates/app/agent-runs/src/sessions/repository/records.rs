@@ -95,9 +95,8 @@ impl SessionRepository {
             SELECT r.context_id AS "context_id: ContextId", r.user_id AS "user_id: UserId",
                    r.agent_name, r.mode, r.provenance, r.device_id AS "device_id: DeviceId",
                    r.state, COALESCE(c.name, r.agent_name) AS "title!",
-                   (SELECT COUNT(DISTINCT a.call_id) FROM session_events e
-                    JOIN approval_requests a ON a.call_id = e.event #>> '{value,approval,call_id}'
-                    WHERE e.context_id = r.context_id AND e.custom_name = 'approval_requested'
+                   (SELECT COUNT(*) FROM approval_requests a
+                    WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
                    r.created_at, r.updated_at
             FROM session_records r
@@ -130,9 +129,8 @@ impl SessionRepository {
             SELECT r.context_id AS "context_id: ContextId", r.user_id AS "user_id: UserId",
                    r.agent_name, r.mode, r.provenance, r.device_id AS "device_id: DeviceId",
                    r.state, COALESCE(c.name, r.agent_name) AS "title!",
-                   (SELECT COUNT(DISTINCT a.call_id) FROM session_events e
-                    JOIN approval_requests a ON a.call_id = e.event #>> '{value,approval,call_id}'
-                    WHERE e.context_id = r.context_id AND e.custom_name = 'approval_requested'
+                   (SELECT COUNT(*) FROM approval_requests a
+                    WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
                    r.created_at, r.updated_at
             FROM session_records r
@@ -169,9 +167,8 @@ impl SessionRepository {
             SELECT r.context_id AS "context_id: ContextId", r.user_id AS "user_id: UserId",
                    r.agent_name, r.mode, r.provenance, r.device_id AS "device_id: DeviceId",
                    r.state, COALESCE(c.name, r.agent_name) AS "title!",
-                   (SELECT COUNT(DISTINCT a.call_id) FROM session_events e
-                    JOIN approval_requests a ON a.call_id = e.event #>> '{value,approval,call_id}'
-                    WHERE e.context_id = r.context_id AND e.custom_name = 'approval_requested'
+                   (SELECT COUNT(*) FROM approval_requests a
+                    WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
                    r.created_at, r.updated_at
             FROM session_records r
@@ -269,9 +266,8 @@ impl SessionRepository {
             UPDATE session_records r SET state = 'running', updated_at = NOW()
             WHERE r.context_id = $1 AND r.state = 'awaiting_approval'
               AND NOT EXISTS (
-                SELECT 1 FROM session_events e
-                JOIN approval_requests a ON a.call_id = e.event #>> '{value,approval,call_id}'
-                WHERE e.context_id = r.context_id AND e.custom_name = 'approval_requested'
+                SELECT 1 FROM approval_requests a
+                WHERE a.context_id = r.context_id
                   AND a.status = 'pending' AND a.expires_at > NOW())
             "#,
             context_id as _,

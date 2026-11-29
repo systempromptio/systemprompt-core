@@ -16,6 +16,10 @@
 //! [`ModeUnavailable::NotEnabledOnThisInstance`] and every start is refused
 //! with that reason, whatever the launcher could do.
 //!
+//! `cgroup_parent` names the cgroup v2 directory the operator delegated to
+//! this server; each role's process tree gets a leaf of its own under it. A
+//! node with none cannot bound a role's tree, so it cannot start `Remote`.
+//!
 //! [`ModeUnavailable::NotEnabledOnThisInstance`]: systemprompt_models::sessions::ModeUnavailable::NotEnabledOnThisInstance
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -50,6 +54,7 @@ pub struct RoleLimits {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteRuntimeConfig {
     pub enabled: bool,
+    pub cgroup_parent: Option<PathBuf>,
     pub isolation: RemoteIsolation,
     pub modes: InstanceModePolicy,
     pub per_user_sessions: u32,
@@ -65,6 +70,7 @@ impl RemoteRuntimeConfig {
     pub fn provisional(data_root: &Path) -> Self {
         Self {
             enabled: false,
+            cgroup_parent: None,
             isolation: RemoteIsolation::Sandbox,
             modes: InstanceModePolicy::every_mode(),
             per_user_sessions: PROVISIONAL_PER_USER,

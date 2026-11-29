@@ -346,6 +346,138 @@ async fn a_checked_effect_outside_the_policy_names_its_widening() {
     assert_eq!(denial.needed, PolicyWidening::Destination(destination));
 }
 
+fn readable_only(root: &Path) -> SandboxPolicy {
+    let mut confined = policy(root);
+    confined.readable_roots = ReadScope::Roots(vec![abs(root)]);
+    confined
+}
+
+#[tokio::test]
+async fn a_pathname_unix_socket_outside_is_not_reachable() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let socket = outside.path().join("service.sock");
+    let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+    let accepting = tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            stream.write_all(b"served\n").await.unwrap();
+        }
+    });
+    let script = format!(
+        "python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); print(\"connected\", s.recv(16))' {}",
+        socket.display()
+    );
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch
+    // was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
+    let Some(ran) = run(&policy(root.path()), root.path(), &script).await else {
+        accepting.abort();
+        return;
+    };
+    accepting.abort();
+    assert!(!ran.stdout.contains("connected"), "{}", ran.stdout);
+    assert!(!ran.status.success(), "{}", ran.stderr);
+}
+
+#[tokio::test]
+async fn a_process_outside_the_sandbox_cannot_be_signalled() {
+    let root = tempfile::tempdir().unwrap();
+    let mut outside = tokio::process::Command::new("sleep")
+        .arg("30")
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let pid = outside.id().unwrap();
+    let script = format!("if kill -TERM {pid}; then echo signalled; else echo refused; fi");
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch
+    // was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
+    let Some(ran) = run(&policy(root.path()), root.path(), &script).await else {
+        return;
+    };
+    assert!(ran.stdout.contains("refused"), "{}", ran.stdout);
+    assert!(outside.try_wait().unwrap().is_none(), "the outside process was killed");
+    outside.kill().await.unwrap();
+}
+
+#[tokio::test]
+async fn another_processs_command_line_is_not_readable() {
+    let root = tempfile::tempdir().unwrap();
+    let mut outside = tokio::process::Command::new("bash")
+        .args(["-c", "sleep 30", "outside-secret-argument"])
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let pid = outside.id().unwrap();
+    let visible = std::fs::read_to_string(format!("/proc/{pid}/cmdline")).unwrap();
+    assert!(visible.contains("outside-secret-argument"), "{visible}");
+    let script = format!("cat /proc/{pid}/cmdline");
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch
+    // was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
+    let Some(ran) = run(&policy(root.path()), root.path(), &script).await else {
+        return;
+    };
+    outside.kill().await.unwrap();
+    assert!(!ran.stdout.contains("outside-secret-argument"), "{}", ran.stdout);
+}
+
+#[tokio::test]
+async fn the_programs_own_directory_is_not_readable() {
+    let root = tempfile::tempdir().unwrap();
+    let install = tempfile::tempdir().unwrap();
+    let program = install.path().join("bash");
+    std::fs::copy("/bin/bash", &program).unwrap();
+    std::fs::write(install.path().join("secret.txt"), "beside-the-binary").unwrap();
+    let spec = ProcessSpec {
+        program: program.clone().into(),
+        args: vec![
+            "-c".into(),
+            format!("cat {}", install.path().join("secret.txt").display()).into(),
+        ],
+        cwd: root.path().to_path_buf(),
+        env: Vec::new(),
+    };
+    let launched = sandbox::launch(&readable_only(root.path()), &spec);
+    // skip-ok: no sandbox backend on this machine; the launch must then be refused
+    let Ok(mut confined) = launched else {
+        assert!(!sandbox::availability().is_available());
+        return;
+    };
+    let child = confined.child();
+    drop(child.stdin.take());
+    let mut out = child.stdout.take().unwrap();
+    let mut stdout = String::new();
+    out.read_to_string(&mut stdout).await.unwrap();
+    let status = confined.wait().await.unwrap();
+    assert!(!stdout.contains("beside-the-binary"), "{stdout}");
+    assert!(!status.success());
+}
+
+#[test]
+fn a_node_reports_exactly_what_it_cannot_enforce() {
+    let not_a_cgroup = tempfile::tempdir().unwrap();
+    let report = sandbox::enforcement(Some(not_a_cgroup.path()));
+    assert!(!report.enforced.contains(&sandbox::Guarantee::ProcessTree));
+    let missing = report.missing(&sandbox::REMOTE_GUARANTEES);
+    assert!(missing.contains(&sandbox::Guarantee::ProcessTree), "{missing:?}");
+    if !sandbox::availability().is_available() {
+        assert!(report.enforced.is_empty());
+        assert_eq!(missing, sandbox::REMOTE_GUARANTEES.to_vec());
+        // skip-ok: no sandbox backend on this machine; the report was checked to
+        // enforce nothing, which is all there is to check
+        return;
+    }
+    for enforced in [
+        sandbox::Guarantee::FileScope,
+        sandbox::Guarantee::NetworkNamespace,
+        sandbox::Guarantee::UnixSocketRefusal,
+    ] {
+        assert!(report.enforced.contains(&enforced), "{report:?}");
+    }
+    assert!(
+        sandbox::cgroup_leaf(not_a_cgroup.path(), "leaf", ProcessLimits::default()).is_err(),
+        "a leaf is never made under a directory that is not a delegated cgroup"
+    );
+}
+
 fn evidence(name: &str, text: &str) {
     if let Some(dir) = std::env::var_os("S4B2_EVIDENCE") {
         std::fs::write(Path::new(&dir).join(name), text).unwrap();

@@ -24,16 +24,16 @@
 use chrono::{DateTime, Duration, Utc};
 use serde::de::{DeserializeOwned, IntoDeserializer};
 use sqlx::PgConnection;
-use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
+use systemprompt_identifiers::{AgentName, CallId, ContextId, DeviceId, UserId};
 use systemprompt_models::agui::{
-    AgUiEvent, CustomPayload, GenericCustomPayload, MessagesSnapshotPayload,
+    AgUiEvent, AgUiEventType, CustomPayload, GenericCustomPayload, MessagesSnapshotPayload,
 };
 use systemprompt_models::api::KeysetCursor;
 use systemprompt_models::sessions::{
     ClientControl, ClientEvent, ClientSessionEvent, DeviceControl, ExecutionMode, RemoteIsolation,
-    SessionCursor, SessionCustomEvent, SessionDetail, SessionEvent, SessionListQuery,
-    SessionOpenedPayload, SessionPage, SessionProvenance, SessionState, SessionSummary, TurnIndex,
-    WorkspaceSource,
+    SessionCursor, SessionCustomEvent, SessionDetail, SessionEvent, SessionEventName,
+    SessionListQuery, SessionOpenedPayload, SessionPage, SessionProvenance, SessionState,
+    SessionSummary, TurnIndex, WorkspaceSource,
 };
 
 use super::error::{SessionsError, SessionsResult};
@@ -209,6 +209,31 @@ fn custom_name_of(event: &AgUiEvent) -> Option<String> {
         CustomPayload::SkillLoaded(_) => "skill_loaded".to_owned(),
         CustomPayload::Generic(generic) => generic.name.clone(),
     })
+}
+
+#[must_use]
+pub fn instance_only(event: &AgUiEvent) -> bool {
+    matches!(
+        event.event_type(),
+        AgUiEventType::StateSnapshot | AgUiEventType::MessagesSnapshot
+    ) || custom_name_of(event).is_some_and(|name| SessionEventName::is_reserved(&name))
+}
+
+fn reserved_custom(event: &AgUiEvent) -> Option<(String, Option<CallId>)> {
+    let AgUiEvent::Custom { payload, .. } = event else {
+        return None;
+    };
+    let CustomPayload::Generic(generic) = payload.as_ref() else {
+        return None;
+    };
+    if !SessionEventName::is_reserved(&generic.name) {
+        return None;
+    }
+    let call = serde_json::to_value(generic)
+        .and_then(serde_json::from_value::<SessionCustomEvent>)
+        .ok()
+        .and_then(|custom| custom.held_call().cloned());
+    Some((generic.name.clone(), call))
 }
 
 pub(crate) fn custom_event(custom: &SessionCustomEvent) -> SessionsResult<AgUiEvent> {
@@ -521,6 +546,9 @@ impl SessionService {
             .map(pending_event)
             .collect::<SessionsResult<Vec<_>>>()?;
         pending.sort_by_key(|p| p.row.seq);
+        for event in events {
+            self.admit_device_event(context_id, &event.event).await?;
+        }
         let mut tx = self.repo.pool().begin().await?;
         SessionRepository::lock_record(&mut tx, context_id)
             .await?
@@ -528,6 +556,25 @@ impl SessionService {
         let recorded = self.record(&mut tx, context_id, &pending).await?;
         tx.commit().await?;
         recorded.into_iter().map(cursor_of).collect()
+    }
+
+    async fn admit_device_event(
+        &self,
+        context_id: &ContextId,
+        event: &AgUiEvent,
+    ) -> SessionsResult<()> {
+        let Some((name, call)) = reserved_custom(event) else {
+            return Ok(());
+        };
+        let held = match &call {
+            Some(call_id) => self.repo.find_call_holder(call_id).await? == Some(context_id.clone()),
+            None => false,
+        };
+        if held {
+            Ok(())
+        } else {
+            Err(SessionsError::ReservedEvent { name })
+        }
     }
 
     pub async fn append_next(
@@ -772,7 +819,14 @@ impl SessionService {
         state: SessionState,
     ) -> SessionsResult<()> {
         let mut conn = self.repo.pool().acquire().await?;
-        SessionRepository::update_state(&mut conn, context_id, state_str(state)).await
+        SessionRepository::update_state(&mut conn, context_id, state_str(state)).await?;
+        if matches!(
+            state,
+            SessionState::Completed | SessionState::Cancelled | SessionState::Failed
+        ) {
+            SessionRepository::update_grants_expired(&mut conn, context_id).await?;
+        }
+        Ok(())
     }
 
     pub async fn tool_granted(&self, context_id: &ContextId, tool: &str) -> SessionsResult<bool> {

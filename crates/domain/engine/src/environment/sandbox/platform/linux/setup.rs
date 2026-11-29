@@ -1,8 +1,10 @@
 //! What the forked child does before it runs its program: a user, network
 //! and mount namespace of its own, loopback up, the name file that points
 //! allowlisted hosts at loopback, one listening socket per destination handed
-//! back to the launcher, the process limits, and last the Landlock
-//! restriction, after which none of this can be changed again.
+//! back to the launcher, the process limits, the system-call filter, and
+//! last the Landlock restriction, after which none of this can be changed
+//! again. A child given a cgroup joins it first, so everything it starts is
+//! counted there.
 //!
 //! Everything is prepared in the launcher; the child only makes system calls
 //! on memory that already exists, because it runs between fork and exec and
@@ -24,7 +26,7 @@ use std::os::fd::{AsRawFd as _, FromRawFd as _, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
 
-use super::landlock;
+use super::{landlock, seccomp};
 use crate::environment::policy::ProcessLimits;
 
 pub(super) const MAX_ROUTES: usize = 64;
@@ -70,6 +72,13 @@ pub(super) struct Setup {
     handback: RawFd,
     limits: ProcessLimits,
     ruleset: RawFd,
+    filter: Option<Vec<libc::sock_filter>>,
+    cgroup_procs: Option<RawFd>,
+}
+
+pub(super) struct Confinement {
+    pub(super) ruleset: RawFd,
+    pub(super) cgroup_procs: Option<RawFd>,
 }
 
 impl Setup {
@@ -78,7 +87,7 @@ impl Setup {
         routes: &[SocketAddrV4],
         handback: RawFd,
         limits: ProcessLimits,
-        ruleset: RawFd,
+        confinement: &Confinement,
     ) -> io::Result<Self> {
         // SAFETY: getuid and getgid cannot fail and touch no memory.
         let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
@@ -112,11 +121,16 @@ impl Setup {
             routes,
             handback,
             limits,
-            ruleset,
+            ruleset: confinement.ruleset,
+            filter: seccomp::program()?,
+            cgroup_procs: confinement.cgroup_procs,
         })
     }
 
     pub(super) fn run(&mut self) -> io::Result<()> {
+        if let Some(procs) = self.cgroup_procs {
+            write_fd(procs, b"0")?;
+        }
         // SAFETY: unshare touches no memory; the child has one thread.
         check(unsafe {
             libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNET | libc::CLONE_NEWNS)
@@ -132,7 +146,29 @@ impl Setup {
         self.limit()?;
         // SAFETY: prctl with integer arguments only.
         check(unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) })?;
+        self.install_filter()?;
         landlock::restrict_self(self.ruleset)
+    }
+
+    fn install_filter(&mut self) -> io::Result<()> {
+        let Some(filter) = self.filter.as_mut() else {
+            return Err(io::Error::from(io::ErrorKind::Unsupported));
+        };
+        let program = libc::sock_fprog {
+            len: u16::try_from(filter.len()).map_err(io::Error::other)?,
+            filter: filter.as_mut_ptr(),
+        };
+        // SAFETY: `program` points at the filter built before the fork, alive
+        // for the call; no_new_privs is already set.
+        check(unsafe {
+            libc::prctl(
+                libc::PR_SET_SECCOMP,
+                libc::SECCOMP_MODE_FILTER,
+                &raw const program,
+                0,
+                0,
+            )
+        })
     }
 
     fn loopback_up() -> io::Result<()> {
@@ -234,6 +270,16 @@ impl Setup {
             }
         }
         Ok(())
+    }
+}
+
+fn write_fd(fd: RawFd, contents: &[u8]) -> io::Result<()> {
+    // SAFETY: write on a descriptor opened before the fork, from a live slice.
+    let written = unsafe { libc::write(fd, contents.as_ptr().cast(), contents.len()) };
+    if usize::try_from(written).ok() == Some(contents.len()) {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
     }
 }
 

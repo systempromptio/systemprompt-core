@@ -28,7 +28,7 @@ use super::mcp_token::{McpTokenRequest, mint_mcp_token};
 use super::pat::{chrono_ttl, issue_pat, revoke_pat};
 use super::session::{bind_session, end_session, open_session};
 use super::{IssueRunCredentials, RunCredentials};
-use crate::error::AgentRunsResult;
+use crate::error::{AgentRunsError, AgentRunsResult};
 use crate::repository::RunCredentialRepositories;
 
 #[derive(Clone)]
@@ -166,6 +166,22 @@ impl RunCredentialService {
                 Err(error)
             },
         }
+    }
+
+    pub async fn revoke_purpose(&self, purpose: &str) -> AgentRunsResult<usize> {
+        let revoked = self
+            .keys
+            .revoke_by_purpose(purpose)
+            .await
+            .map_err(|source| AgentRunsError::ApiKey {
+                step: "revoke by purpose",
+                source,
+            })?;
+        let mut ended = Ok(());
+        for session in revoked.iter().filter_map(|(_, session)| session.as_ref()) {
+            ended = ended.and(end_session(&self.sessions, session).await);
+        }
+        ended.map(|()| revoked.len())
     }
 
     pub async fn revoke(&self, credentials: &RunCredentials) -> AgentRunsResult<()> {

@@ -1,0 +1,89 @@
+//! The system-call filter a confined process runs under: it may not create a
+//! unix-domain socket (Landlock does not mediate `connect` on a pathname
+//! socket, so a database or container socket would otherwise be reachable
+//! with the server's own identity), may not set up `io_uring` (whose
+//! operations bypass the filter), and may not make a system call of another
+//! architecture or ABI. Everything else is allowed. The program is built in
+//! the launcher and installed in the child after `no_new_privs`.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::io;
+
+const LOAD_WORD: u16 = 0x20;
+const JUMP_EQUAL: u16 = 0x15;
+const JUMP_AT_LEAST: u16 = 0x35;
+const RETURN: u16 = 0x06;
+
+const NR_OFFSET: u32 = 0;
+const ARCH_OFFSET: u32 = 4;
+const FIRST_ARGUMENT_OFFSET: u32 = 16;
+
+const ALLOW: u32 = 0x7fff_0000;
+const KILL_PROCESS: u32 = 0x8000_0000;
+const ERRNO: u32 = 0x0005_0000;
+
+#[cfg(target_arch = "x86_64")]
+const NATIVE_ARCH: Option<u32> = Some(0xc000_003e);
+#[cfg(target_arch = "aarch64")]
+const NATIVE_ARCH: Option<u32> = Some(0xc000_00b7);
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+const NATIVE_ARCH: Option<u32> = None;
+
+#[cfg(target_arch = "x86_64")]
+const FOREIGN_ABI_BIT: Option<u32> = Some(0x4000_0000);
+#[cfg(not(target_arch = "x86_64"))]
+const FOREIGN_ABI_BIT: Option<u32> = None;
+
+const fn statement(code: u16, k: u32) -> libc::sock_filter {
+    libc::sock_filter {
+        code,
+        jt: 0,
+        jf: 0,
+        k,
+    }
+}
+
+const fn jump(code: u16, k: u32, jt: u8, jf: u8) -> libc::sock_filter {
+    libc::sock_filter { code, jt, jf, k }
+}
+
+fn number(nr: libc::c_long) -> io::Result<u32> {
+    u32::try_from(nr).map_err(io::Error::other)
+}
+
+fn errno(code: libc::c_int) -> io::Result<u32> {
+    Ok(ERRNO | u32::try_from(code).map_err(io::Error::other)?)
+}
+
+pub(super) const fn supported() -> bool {
+    NATIVE_ARCH.is_some()
+}
+
+pub(super) fn program() -> io::Result<Option<Vec<libc::sock_filter>>> {
+    let Some(arch) = NATIVE_ARCH else {
+        return Ok(None);
+    };
+    let refused = errno(libc::EACCES)?;
+    let mut program = vec![
+        statement(LOAD_WORD, ARCH_OFFSET),
+        jump(JUMP_EQUAL, arch, 1, 0),
+        statement(RETURN, KILL_PROCESS),
+        statement(LOAD_WORD, NR_OFFSET),
+    ];
+    if let Some(bit) = FOREIGN_ABI_BIT {
+        program.push(jump(JUMP_AT_LEAST, bit, 0, 1));
+        program.push(statement(RETURN, KILL_PROCESS));
+    }
+    program.extend([
+        jump(JUMP_EQUAL, number(libc::SYS_io_uring_setup)?, 0, 1),
+        statement(RETURN, refused),
+        jump(JUMP_EQUAL, number(libc::SYS_socket)?, 0, 3),
+        statement(LOAD_WORD, FIRST_ARGUMENT_OFFSET),
+        jump(JUMP_EQUAL, number(libc::c_long::from(libc::AF_UNIX))?, 0, 1),
+        statement(RETURN, refused),
+        statement(RETURN, ALLOW),
+    ]);
+    Ok(Some(program))
+}

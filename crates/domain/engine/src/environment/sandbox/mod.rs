@@ -37,7 +37,7 @@ use systemprompt_models::sessions::{
 };
 use tokio::process::Child;
 
-pub use self::platform::ConfinedProcess;
+pub use self::platform::{CgroupLeaf, ConfinedProcess};
 use super::contract::{DirEntry, ExecutionEnvironment, FileMetadata, ProcessSpec};
 use super::error::{EnvironmentError, SandboxDenial};
 use super::host::{self, HostEnvironment};
@@ -51,12 +51,80 @@ pub fn availability() -> ModeAvailability {
     }
 }
 
+/// One property the backend enforces on a confined process.
+///
+/// `FileScope`: reads and writes are limited to the policy's roots, and only
+/// the program file itself is readable, never its directory.
+/// `NetworkNamespace`: the only network is loopback and the relays to
+/// allowlisted destinations. `UnixSocketRefusal`: no unix-domain socket can
+/// be created, so no pathname socket outside is reachable. `SignalScope`:
+/// signals and abstract sockets reach only processes in the same domain.
+/// `ProcessTree`: the tree's count, memory and CPU are bounded by a cgroup
+/// leaf of its own, not by per-user limits shared with the server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Guarantee {
+    FileScope,
+    NetworkNamespace,
+    UnixSocketRefusal,
+    SignalScope,
+    ProcessTree,
+}
+
+/// What this node's backend enforces, for a cgroup parent if one is given.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Enforcement {
+    pub enforced: Vec<Guarantee>,
+}
+
+impl Enforcement {
+    #[must_use]
+    pub fn missing(&self, required: &[Guarantee]) -> Vec<Guarantee> {
+        required
+            .iter()
+            .copied()
+            .filter(|guarantee| !self.enforced.contains(guarantee))
+            .collect()
+    }
+}
+
+pub const REMOTE_GUARANTEES: [Guarantee; 5] = [
+    Guarantee::FileScope,
+    Guarantee::NetworkNamespace,
+    Guarantee::UnixSocketRefusal,
+    Guarantee::SignalScope,
+    Guarantee::ProcessTree,
+];
+
+#[must_use]
+pub fn enforcement(cgroup_parent: Option<&Path>) -> Enforcement {
+    Enforcement {
+        enforced: platform::guarantees(cgroup_parent),
+    }
+}
+
+pub fn cgroup_leaf(
+    parent: &Path,
+    name: &str,
+    limits: super::policy::ProcessLimits,
+) -> Result<CgroupLeaf, EnvironmentError> {
+    platform::cgroup_leaf(parent, name, limits)
+}
+
 pub fn launch(
     policy: &SandboxPolicy,
     spec: &ProcessSpec,
 ) -> Result<ConfinedProcess, EnvironmentError> {
     platform::probe().map_err(EnvironmentError::Unavailable)?;
-    platform::launch(policy, spec)
+    platform::launch(policy, spec, None)
+}
+
+pub fn launch_in(
+    policy: &SandboxPolicy,
+    spec: &ProcessSpec,
+    leaf: &CgroupLeaf,
+) -> Result<ConfinedProcess, EnvironmentError> {
+    platform::probe().map_err(EnvironmentError::Unavailable)?;
+    platform::launch(policy, spec, Some(leaf))
 }
 
 /// The environment of a runtime that [`launch`] started.

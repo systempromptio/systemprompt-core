@@ -22,6 +22,7 @@ use systemprompt_models::sessions::{
 };
 
 use super::SessionsState;
+use super::caller::{a_person, not_a_role};
 use super::error::SessionsHttpError;
 use super::query::surface_query;
 
@@ -30,6 +31,7 @@ pub(super) async fn start_remote(
     State(state): State<SessionsState>,
     Json(body): Json<StartRemoteSessionRequest>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
+    a_person(&req_ctx, "start a Remote session")?;
     let handler = state
         .remote
         .as_ref()
@@ -39,9 +41,11 @@ pub(super) async fn start_remote(
 }
 
 pub(super) async fn modes(
+    Extension(req_ctx): Extension<RequestContext>,
     State(state): State<SessionsState>,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
+    not_a_role(&req_ctx)?;
     let surface = surface_query(&pairs)?;
     let report = state.remote.as_ref().map_or_else(
         || {
