@@ -121,7 +121,7 @@ async fn device_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {
             agent: &AgentName::try_new("test-agent")?,
             mode: ExecutionMode::Sandboxed,
             provenance: &SessionProvenance::Device {
-                device_id: DeviceId::new(format!("dev-{context_id}")),
+                device_id: DeviceId::try_new(format!("dev-{context_id}"))?,
             },
             isolation: None,
             workspace: &WorkspaceSource::None,
