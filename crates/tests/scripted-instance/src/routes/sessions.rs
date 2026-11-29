@@ -262,10 +262,12 @@ pub(crate) async fn stream(
     } else {
         stream::empty().boxed()
     };
-    let events = stream::iter(items.into_iter().chain(end)).chain(tail).map(move |item| {
-        let _open = &guard;
-        Ok::<_, Infallible>(item)
-    });
+    let events = stream::iter(items.into_iter().chain(end))
+        .chain(tail)
+        .map(move |item| {
+            let _open = &guard;
+            Ok::<_, Infallible>(item)
+        });
     Sse::new(events).into_response()
 }
 

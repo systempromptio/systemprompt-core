@@ -419,7 +419,7 @@ fn agent_runs_api_holds_its_run_session_and_approval_sets_in_the_agent_group() {
     assert_eq!(sets.len(), 3, "{sets:?}");
     for (base, routes) in [
         (ApiBase::AgentRuns, 7),
-        (ApiBase::Sessions, 4),
+        (ApiBase::Sessions, 6),
         (ApiBase::Approvals, 3),
     ] {
         let set = sets

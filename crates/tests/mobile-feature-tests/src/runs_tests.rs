@@ -148,7 +148,12 @@ async fn a_finished_run_whose_log_has_no_terminal_event_is_followed_to_its_end()
 
     let done = until(
         || run.state(),
-        |state| matches!(state.stream, StreamPhase::Finished | StreamPhase::Failed { .. }),
+        |state| {
+            matches!(
+                state.stream,
+                StreamPhase::Finished | StreamPhase::Failed { .. }
+            )
+        },
     )
     .await;
 
