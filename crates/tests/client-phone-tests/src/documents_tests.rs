@@ -1,9 +1,11 @@
 //! Documents, comments and attachments through the typed calls. An
-//! attachment the limits refuse makes no request at all.
+//! attachment the limits refuse makes no request at all; one they admit is
+//! sent part by part and completed into its blob.
 
-use systemprompt_client::{LimitRefusal, PhoneError};
+use systemprompt_client::{LimitRefusal, PhoneError, ProtocolFailure};
 use systemprompt_models::bridge::clients::AttachmentLimits;
 use systemprompt_models::documents::client::{CommentRequest, OpenUploadRequest};
+use systemprompt_models::documents::content_hash;
 use systemprompt_scripted_instance::{DocumentScript, Route, ScriptedInstance, TestUser};
 
 use crate::fixture::{document, requests_on, sign_in};
@@ -137,4 +139,52 @@ async fn an_attachment_over_the_limit_is_refused_with_the_limit_before_any_reque
     ));
     assert!(requests_on(&instance, Route::Upload).is_empty());
     assert!(instance.uploads().is_empty());
+}
+
+#[tokio::test]
+async fn an_opened_upload_is_sent_part_by_part_and_completed() {
+    let bytes = b"a photo".to_vec();
+    let instance = ScriptedInstance::builder()
+        .attachment_limits(limits())
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+    let request = OpenUploadRequest {
+        sha256: content_hash(&bytes).as_str().to_owned(),
+        ..upload("image/png", 7)
+    };
+
+    let opened = client
+        .open_attachment_upload(Some(&limits()), &request)
+        .await
+        .unwrap();
+    let early = client
+        .complete_attachment_upload(&opened.upload_id)
+        .await
+        .unwrap_err();
+    let part = client
+        .put_attachment_part(&opened.upload_id, 1, bytes.clone())
+        .await
+        .unwrap();
+    let blob = client
+        .complete_attachment_upload(&opened.upload_id)
+        .await
+        .unwrap();
+
+    assert_eq!(opened.part_count, 1);
+    assert!(
+        matches!(
+            &early,
+            PhoneError::Protocol(ProtocolFailure::UnexpectedStatus(refusal))
+                if refusal.status == 409 && refusal.error_key.as_deref() == Some("upload_incomplete")
+        ),
+        "a missing part is refused: {early:?}"
+    );
+    assert_eq!(part.part_number, 1);
+    assert_eq!(part.size_bytes, 7);
+    assert_eq!(blob.upload_id, opened.upload_id);
+    assert_eq!(blob.blob_ref, content_hash(&bytes).as_str());
+    assert_eq!(instance.uploads()[0].status, "completed");
+    assert_eq!(requests_on(&instance, Route::Upload).len(), 4);
 }
