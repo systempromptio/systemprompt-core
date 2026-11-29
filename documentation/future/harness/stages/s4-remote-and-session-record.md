@@ -18,7 +18,11 @@
 | S4-C3 Scheduled sessions | Not started |
 | Stage gate | Not met |
 
-Remote may be on by default only after: model calls in the server's process, the six medium findings and the second review's high and two medium findings closed, and one real Remote session on a node with a delegated cgroup (which also confirms the role's route allowlist). Provisional checkout limits in `lane/s4-d1f2`: 5 minutes and 1 GiB.
+Remote may be on by default only after: model calls in the server's process; one real Remote session on a node with a delegated cgroup (which also confirms the role's route allowlist and runs the `setsid` test); and these seven items. (1) A quota on the session root in place of the polled write bound, which misses inode exhaustion and a burst between polls. (2) The per-user cap checked before the checkout. (3) `/api/v1/health/detail` closed to a role. (4) A finished session's workspace removed. (5) The `setsid` test run on a delegated cgroup. (6) The allow bound to a hash of its input. (7) A minimal root, so `/proc/self/mountinfo` shows nothing of the node. Whether Remote must also refuse a node without process isolation is O12.
+
+## Screens of this stage and the experience bar
+
+Every screen this stage adds is held to [`../../experience-standard.md`](../../experience-standard.md). S4-C1 is where two of its five claims are proven: live continuation on a second device (claim b, criterion X11), with the transcript opened at the live edge, tokens arriving in a live region, device-reported records labelled and approvals resolving across devices; and a 10,000-row transcript on virtual rows at the display's rate (claim d, X2 and X9). Schedules (C3) and memory (C4) each show their states as data, and removal of a recalled fact is an optimistic action with a visible rollback (X10). The optimistic state machines themselves (approve, deny, steer, cancel, widen, mode switch, the offline queue) are built in core's client for this stage.
 
 ## Wave P — prototypes, two lanes, parallel
 

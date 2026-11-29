@@ -30,6 +30,7 @@ per stage.
 | [`architecture/`](architecture/) | The specification the stages implement |
 | [`testing/`](testing/) | Deterministic strategy, scenarios and UI tests, evidence |
 | [`risks-and-decisions.md`](risks-and-decisions.md) | Risks with mitigations; decisions taken and open; what was verified at source |
+| [`../experience-standard.md`](../experience-standard.md) | The shared experience standard (rules E1 to E10, criteria X1 to X19), proposed by the harness integrator on 2026-11-29 for adoption by this set |
 
 The operating model (lanes, hand-off notes, the three validation levels, decisions reserved to people) is the harness's: [`../harness/stages/operating-model.md`](../harness/stages/operating-model.md).
 
