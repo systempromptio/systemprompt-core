@@ -58,6 +58,8 @@ mod owned_run;
 mod release_bound;
 #[cfg(test)]
 mod remote;
+#[cfg(all(test, unix))]
+mod remote_checkout;
 #[cfg(test)]
 mod repository;
 #[cfg(test)]

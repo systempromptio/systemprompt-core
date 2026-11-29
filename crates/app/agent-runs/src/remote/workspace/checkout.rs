@@ -2,27 +2,37 @@
 //! of its `.git` the instance keeps as `base`.
 //!
 //! Both run on the host before the role starts, outside its sandbox and
-//! cgroup, so each is bounded by the node's [`CheckoutLimits`]: a clone still
-//! running at the timeout, or whose workspace grows past the size bound, is
-//! killed, and a copy that would pass either bound stops; the session then
-//! fails with `CheckoutTimedOut` or `CheckoutTooLarge`. A git older than 2.37
-//! cannot pin the clone to the vetted address and is refused (`GitTooOld`).
+//! cgroup, so each is bounded by the node's [`CheckoutLimits`]. The clone
+//! leads a process group of its own ([`run_bounded`]): when it is still
+//! running at the timeout, or its workspace grows past the size bound, the
+//! whole group is killed (the helpers git starts, `git-remote-https` and
+//! `index-pack`, with it) and waited for before the error is returned, so
+//! nothing still writes into the tree the caller then removes. The copy
+//! checks both bounds between entries and between the chunks of each file.
+//! The session then fails with `CheckoutTimedOut` or `CheckoutTooLarge`. A
+//! git older than 2.37 cannot pin the clone to the vetted address and is
+//! refused (`GitTooOld`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::io::{Read, Write};
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use systemprompt_models::sessions::RepositoryCheckout;
+use tokio::process::Command;
 use tokio::time::Instant;
 
 use super::super::config::CheckoutLimits;
 use super::super::error::RemoteStartError;
 use super::{GIT_DIR, SessionDirs, VettedRepository, git};
+use crate::execute::{KillGuard, place_in_own_process_group};
 
 const SIZE_POLL: Duration = Duration::from_millis(250);
+const GROUP_GONE: Duration = Duration::from_secs(5);
+const COPY_CHUNK: usize = 1024 * 1024;
 const RESOLVE_PIN_GIT: (u32, u32) = (2, 37);
 
 fn git_version(text: &str) -> Option<(u32, u32)> {
@@ -82,6 +92,40 @@ async fn size_of(path: &Path) -> Result<u64, RemoteStartError> {
         .map_err(std::io::Error::other)??)
 }
 
+/// Runs `command` as the leader of a process group of its own, bounded by
+/// `limits`: the size bound is measured on `watched`. A command still
+/// running at the timeout or past the size bound has its whole group killed
+/// and waited for, then the bound it passed is the error.
+pub async fn run_bounded(
+    mut command: Command,
+    watched: &Path,
+    limits: &CheckoutLimits,
+) -> Result<ExitStatus, RemoteStartError> {
+    place_in_own_process_group(command.as_std_mut());
+    let mut child = command.spawn()?;
+    let group = KillGuard::of(&child);
+    let deadline = Instant::now() + limits.timeout;
+    let overrun = loop {
+        if let Ok(status) = tokio::time::timeout(SIZE_POLL, child.wait()).await {
+            return Ok(status?);
+        }
+        if Instant::now() >= deadline {
+            break timed_out(limits);
+        }
+        match size_of(watched).await {
+            Ok(size) if size > limits.max_bytes => break too_large(limits),
+            Ok(_) => {},
+            Err(error) => break error,
+        }
+    };
+    group.kill_group();
+    if let Err(error) = child.wait().await {
+        tracing::warn!(%error, "a killed checkout was not waited for");
+    }
+    group.wait_gone(GROUP_GONE).await;
+    Err(overrun)
+}
+
 pub(super) async fn clone(
     dirs: &SessionDirs,
     checkout: &RepositoryCheckout,
@@ -89,7 +133,8 @@ pub(super) async fn clone(
     limits: &CheckoutLimits,
 ) -> Result<(), RemoteStartError> {
     require_resolve_pin(&dirs.root).await?;
-    let mut child = git(&dirs.root)
+    let mut command = git(&dirs.root);
+    command
         .args(["-c", &vetted.resolve_pin()])
         .args([
             "clone",
@@ -103,20 +148,8 @@ pub(super) async fn clone(
         .arg(&vetted.url)
         .arg(&dirs.workspace)
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
-    let deadline = Instant::now() + limits.timeout;
-    let status = loop {
-        if let Ok(status) = tokio::time::timeout(SIZE_POLL, child.wait()).await {
-            break status?;
-        }
-        if Instant::now() >= deadline {
-            return Err(timed_out(limits));
-        }
-        if size_of(&dirs.workspace).await? > limits.max_bytes {
-            return Err(too_large(limits));
-        }
-    };
+        .stderr(Stdio::null());
+    let status = run_bounded(command, &dirs.workspace, limits).await?;
     if !status.success() {
         return Err(RemoteStartError::CheckoutFailed {
             status: status.to_string(),
@@ -125,6 +158,32 @@ pub(super) async fn clone(
     if size_of(&dirs.workspace).await? > limits.max_bytes {
         return Err(too_large(limits));
     }
+    Ok(())
+}
+
+fn copy_file(
+    from: &Path,
+    to: &Path,
+    budget: &mut u64,
+    deadline: std::time::Instant,
+    limits: &CheckoutLimits,
+) -> Result<(), RemoteStartError> {
+    let mut source = std::fs::File::open(from)?;
+    let mut target = std::fs::File::create_new(to)?;
+    let mut chunk = vec![0u8; COPY_CHUNK];
+    loop {
+        if std::time::Instant::now() >= deadline {
+            return Err(timed_out(limits));
+        }
+        let read = source.read(&mut chunk)?;
+        if read == 0 {
+            break;
+        }
+        let len = u64::try_from(read).map_err(std::io::Error::other)?;
+        *budget = budget.checked_sub(len).ok_or_else(|| too_large(limits))?;
+        target.write_all(&chunk[..read])?;
+    }
+    target.set_permissions(source.metadata()?.permissions())?;
     Ok(())
 }
 
@@ -146,9 +205,7 @@ fn copy_tree(
         if kind.is_dir() {
             copy_tree(&entry.path(), &target, budget, deadline, limits)?;
         } else if kind.is_file() {
-            let len = entry.metadata()?.len();
-            *budget = budget.checked_sub(len).ok_or_else(|| too_large(limits))?;
-            std::fs::copy(entry.path(), &target)?;
+            copy_file(&entry.path(), &target, budget, deadline, limits)?;
         } else {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,

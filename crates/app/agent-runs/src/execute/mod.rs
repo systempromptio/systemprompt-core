@@ -36,6 +36,8 @@ use tokio_util::sync::CancellationToken;
 pub use command::INHERITED_ENV;
 pub use diff::{DiffEntry, DiffKind, DiffSummary};
 pub use sink::EventSink;
+pub(crate) use command::place_in_own_process_group;
+pub(crate) use spawn::KillGuard;
 
 use crate::credentials::RunCredentials;
 use crate::error::{AgentRunsError, AgentRunsResult};

@@ -41,7 +41,7 @@ use super::error::RemoteStartError;
 mod checkout;
 mod vet;
 use checkout::clone;
-pub use checkout::{resolve_pin_supported, seal_base};
+pub use checkout::{resolve_pin_supported, run_bounded, seal_base};
 pub use vet::{VettedRepository, vet_repository};
 use vet::{plain_ref, refused};
 
