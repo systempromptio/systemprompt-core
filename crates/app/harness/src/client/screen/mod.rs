@@ -15,6 +15,8 @@
 pub mod brain;
 pub mod composer;
 pub mod diff;
+#[cfg(feature = "composition")]
+pub mod drive;
 pub mod frame;
 pub mod governance;
 pub mod session_header;
