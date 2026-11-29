@@ -23,4 +23,6 @@ pub mod session_header;
 #[cfg(feature = "composition")]
 pub mod settings;
 pub mod sidebar;
+pub mod size_class;
 pub mod transcript;
+pub mod window_restore;
