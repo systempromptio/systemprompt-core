@@ -1,0 +1,76 @@
+//! [`RemoteRuntimeConfig`]: every provisional value of the `Remote` runtime in
+//! one place.
+//!
+//! The isolation level, the per-user and per-node caps, the wall clock and
+//! the approval timeout are decisions reserved to people. Until they are
+//! made, [`RemoteRuntimeConfig::provisional`] holds the values the
+//! architecture gives: the `Sandbox` floor (the only level a node without a
+//! container or virtual-machine launcher can start), two concurrent sessions
+//! per user, eight per node, thirty minutes per session, and the governance
+//! store's fifteen-minute approval timeout.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use systemprompt_identifiers::ContextId;
+use systemprompt_models::sessions::{InstanceModePolicy, RemoteIsolation};
+
+const REMOTE_SESSIONS_DIR: &str = "remote-sessions";
+const PROVISIONAL_PER_USER: u32 = 2;
+const PROVISIONAL_PER_NODE: u32 = 8;
+const PROVISIONAL_WALL_CLOCK: Duration = Duration::from_mins(30);
+const PROVISIONAL_APPROVAL_TIMEOUT: Duration = Duration::from_mins(15);
+const PROVISIONAL_PROCESSES: u32 = 256;
+const PROVISIONAL_MEMORY_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+/// Bounds on the processes of one session's role, passed to the sandbox the
+/// launcher starts it in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RoleLimits {
+    pub processes: Option<u32>,
+    pub memory_bytes: Option<u64>,
+    pub cpu_seconds: Option<u64>,
+}
+
+/// How this node runs `Remote` sessions. `sessions_root` holds one directory
+/// per session: its workspace, the role's own data root and, for a checkout,
+/// the patch it left.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteRuntimeConfig {
+    pub isolation: RemoteIsolation,
+    pub modes: InstanceModePolicy,
+    pub per_user_sessions: u32,
+    pub per_node_sessions: u32,
+    pub wall_clock: Duration,
+    pub approval_timeout: Duration,
+    pub process: RoleLimits,
+    pub sessions_root: PathBuf,
+}
+
+impl RemoteRuntimeConfig {
+    #[must_use]
+    pub fn provisional(data_root: &Path) -> Self {
+        Self {
+            isolation: RemoteIsolation::Sandbox,
+            modes: InstanceModePolicy::every_mode(),
+            per_user_sessions: PROVISIONAL_PER_USER,
+            per_node_sessions: PROVISIONAL_PER_NODE,
+            wall_clock: PROVISIONAL_WALL_CLOCK,
+            approval_timeout: PROVISIONAL_APPROVAL_TIMEOUT,
+            process: RoleLimits {
+                processes: Some(PROVISIONAL_PROCESSES),
+                memory_bytes: Some(PROVISIONAL_MEMORY_BYTES),
+                cpu_seconds: Some(PROVISIONAL_WALL_CLOCK.as_secs()),
+            },
+            sessions_root: data_root.join(REMOTE_SESSIONS_DIR),
+        }
+    }
+
+    #[must_use]
+    pub fn session_root(&self, context_id: &ContextId) -> PathBuf {
+        self.sessions_root.join(context_id.as_str())
+    }
+}

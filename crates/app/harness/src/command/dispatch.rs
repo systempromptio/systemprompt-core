@@ -3,7 +3,8 @@
 //! A binary hands over its argument list without the program name, its three
 //! standard streams and a cancellation token it fires on interrupt. `run`
 //! writes its event stream to the output and, under `--control`, reads its
-//! control stream from the input; `login` reads the token from the input and
+//! control stream from the input; `remote` is always controlled and writes
+//! the session projection; `login` reads the token from the input and
 //! writes one JSON line. A usage error is written to the error
 //! stream with the usage text.
 //!
@@ -14,12 +15,13 @@ use std::io::{BufRead, Write};
 
 use systemprompt_traits::CancellationToken;
 
-use crate::command::args::{Command, parse};
+use crate::command::args::{Command, LoginArgs, RemoteArgs, parse};
 use crate::command::control::read_controls;
 use crate::command::event::EventWriter;
 use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
 use crate::command::login::{login, read_token};
+use crate::command::remote::{confinement, refuse, run_remote};
 use crate::command::run::{run, run_replied};
 use crate::command::usage::{USAGE, UsageError};
 
@@ -71,6 +73,36 @@ where
                 Ok(request) => {
                     let mut out = EventWriter::new(output);
                     Box::pin(run(host, request, cancel, &mut out)).await.status
+                },
+            }
+        },
+        Ok(Command::Remote(args)) => {
+            let RemoteArgs { run, instance } = *args;
+            let data_root = run.data_root.clone();
+            let request = match run.load() {
+                Ok(request) => request,
+                Err(error) => return usage(&mut errors, &error),
+            };
+            let mut out = EventWriter::session(output);
+            if let Err(reason) = confinement(&request.workspace) {
+                return refuse(&mut out, reason);
+            }
+            match read_token(&mut input) {
+                Err(error) => usage(&mut errors, &error),
+                Ok(token) => {
+                    let login = LoginArgs {
+                        instance,
+                        fingerprint: None,
+                        data_root,
+                    };
+                    let (controls, _reader) = read_controls(input);
+                    Box::pin(run_remote(
+                        host,
+                        (login.request(token), request),
+                        (cancel, controls),
+                        &mut out,
+                    ))
+                    .await
                 },
             }
         },

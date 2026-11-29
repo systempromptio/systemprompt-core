@@ -13,14 +13,17 @@ usage:
       [--permission-mode ask|allow|deny] [--answers <path>] [--control]
       [--model <id>] [--agent <name>] [--data-root <dir>]
       [--sync-timeout <seconds>] [--timeout <seconds>]
+  remote --workspace <dir> (--prompt <text> | --prompt-file <path>)...
+      [--model <id>] [--agent <name>] [--data-root <dir>]
+      [--sync-timeout <seconds>] [--timeout <seconds>]
   login --stdin --instance <url> [--fingerprint sha256:<hex>] [--data-root <dir>]";
 
 /// Why an argument list, or what it names, cannot be used.
 #[derive(Debug, thiserror::Error)]
 pub enum UsageError {
-    #[error("no command was given; expected run or login")]
+    #[error("no command was given; expected run, remote or login")]
     NoCommand,
-    #[error("unknown command `{name}`; expected run or login")]
+    #[error("unknown command `{name}`; expected run, remote or login")]
     UnknownCommand { name: String },
     #[error("`{command}` takes no argument `{argument}`")]
     UnknownArgument {

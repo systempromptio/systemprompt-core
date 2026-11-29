@@ -1,5 +1,6 @@
-//! The headless entry: one session run from the command line, and a
-//! non-interactive sign-in.
+//! The headless entry: one session run from the command line, the `remote`
+//! role the instance starts for a `Remote` session, and a non-interactive
+//! sign-in.
 //!
 //! [`run`] starts the same composition the window starts (accounts, the
 //! session store, governance installed as the engine's Governor, the registered
@@ -32,13 +33,15 @@ mod host;
 mod login;
 mod permission;
 mod pump;
+mod remote;
 mod run;
+mod session;
 mod settings;
 mod slot;
 mod stop;
 mod usage;
 
-pub use args::{Command, LoginArgs, PromptSource, RunArgs, parse};
+pub use args::{Command, LoginArgs, PromptSource, RemoteArgs, RunArgs, parse};
 pub use compose::{Composition, StartupError};
 pub use control::{ControlCommand, ControlError, ControlFeed, read_controls};
 pub use dispatch::{Streams, execute};
@@ -49,7 +52,9 @@ pub use login::{LoginFailure, LoginOutcome, LoginReport, LoginRequest, login, re
 pub use permission::{
     AnswerSource, Answers, Decider, PermissionMode, QuestionAnswers, UnusedAnswers, WaitingAsks,
 };
+pub use remote::{confinement, refuse, run_remote};
 pub use run::{DEFAULT_SYNC_TIMEOUT, RunReport, RunRequest, run, run_controlled, run_replied};
+pub use session::SessionProjection;
 pub use settings::MemorySettings;
 pub use slot::GovernorSlot;
 pub use usage::{USAGE, UsageError};

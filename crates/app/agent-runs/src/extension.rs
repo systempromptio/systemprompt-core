@@ -2,9 +2,12 @@
 //!
 //! It contributes the `agent_runs`, `agent_run_events` and session tables
 //! (`session_records`, `session_events`, `session_transcript`,
-//! `session_control_queue`, `session_tool_grants`), the run-directory retention job, the A2A
-//! runner service, the session record ([`SessionService`]), approvals
-//! ([`ApprovalService`]) and the approval timeout job.
+//! `session_control_queue`, `session_tool_grants`), the run-directory retention
+//! job, the A2A runner service, the session record ([`SessionService`]),
+//! approvals ([`ApprovalService`]), the approval timeout job and the `Remote`
+//! runtime ([`RemoteRunHandler`], with [`RemoteSessions`] as the node's
+//! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
+//! [`DynRoleLauncher`]; a node provided none refuses `Remote` starts.
 //!
 //! It is the crate's composition root: it provides the
 //! [`AgentRunRepository`], the [`DynAgentRunLauncher`] over it and the
@@ -36,6 +39,9 @@ use systemprompt_users::UserRepository;
 
 use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob};
 use crate::launcher::RepositoryRunLauncher;
+use crate::remote::{
+    DynRoleLauncher, RemoteRunHandler, RemoteRunParts, RemoteRuntimeConfig, RemoteSessions,
+};
 use crate::repository::AgentRunRepository;
 use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
 use crate::runner::{A2aRunnerService, A2aRunnerSources};
@@ -54,95 +60,168 @@ impl Extension for AgentRunsExtension {
     }
 
     fn contribute(&self, c: &mut Contributions<'_>) -> Result<(), ContributionError> {
-        c.schema(
-            SchemaDefinition::new("agent_runs", include_str!("../schema/agent_runs.sql"))
-                .with_required_columns(vec![
-                    "id".into(),
-                    "user_id".into(),
-                    "status".into(),
-                    "request".into(),
-                    "lease_until".into(),
-                ]),
-        )
-        .schema(
-            SchemaDefinition::new(
-                "agent_run_events",
-                include_str!("../schema/agent_run_events.sql"),
+        schemas(c);
+        remote(c);
+        c.migrations(extension_migrations!())
+            .provide(
+                |r: &Resolved<'_>| -> Result<AgentRunRepository, ProvideError> {
+                    Ok(AgentRunRepository::new(&r.get::<DbPool>()?))
+                },
             )
-            .with_required_columns(vec!["run_id".into(), "seq".into(), "kind".into()]),
-        )
-        .schema(
-            SchemaDefinition::new("session_records", include_str!("../schema/session_records.sql"))
-                .with_required_columns(vec!["context_id".into(), "user_id".into(), "mode".into(), "provenance".into(), "state".into()]),
-        )
-        .schema(
-            SchemaDefinition::new("session_events", include_str!("../schema/session_events.sql"))
-                .with_required_columns(vec!["context_id".into(), "seq".into(), "event".into()]),
-        )
-        .schema(
-            SchemaDefinition::new("session_transcript", include_str!("../schema/session_transcript.sql"))
-                .with_required_columns(vec!["context_id".into(), "turn".into(), "position".into(), "client_part".into()]),
-        )
-        .schema(
-            SchemaDefinition::new("session_control_queue", include_str!("../schema/session_control_queue.sql"))
-                .with_required_columns(vec!["device_id".into(), "seq".into(), "context_id".into(), "command".into()]),
-        )
-        .schema(
-            SchemaDefinition::new("session_tool_grants", include_str!("../schema/session_tool_grants.sql"))
-                .with_required_columns(vec!["context_id".into(), "tool".into()]),
-        )
-        .migrations(extension_migrations!())
-        .provide(
-            |r: &Resolved<'_>| -> Result<AgentRunRepository, ProvideError> {
-                Ok(AgentRunRepository::new(&r.get::<DbPool>()?))
-            },
-        )
-        .provide(|r: &Resolved<'_>| -> Result<SessionService, ProvideError> {
-            Ok(SessionService::new(
-                SessionRepository::new(&r.get::<DbPool>()?),
-                r.optional::<DynSessionRuntime>(),
-            ))
-        })
-        .provide(
-            |r: &Resolved<'_>| -> Result<ApprovalService, ProvideError> {
-                let db = r.get::<DbPool>()?;
-                Ok(ApprovalService::new(
-                    r.get::<SessionService>()?,
-                    ApprovalLinkRepository::new(&db),
-                    ApprovalRepository::new(db.write_pool().as_ref().clone()),
-                    Arc::new(UserRepository::new(&db)),
-                    r.optional::<DynNotificationSink>(),
+            .provide(|r: &Resolved<'_>| -> Result<SessionService, ProvideError> {
+                Ok(SessionService::new(
+                    SessionRepository::new(&r.get::<DbPool>()?),
+                    r.optional::<DynSessionRuntime>(),
                 ))
-            },
-        )
-        .provide(
-            |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {
-                let config = r.get::<Arc<Config>>()?;
-                Ok(AgentRunRetention::of(&config))
-            },
-        )
-        .provide(
-            |r: &Resolved<'_>| -> Result<DynAgentRunLauncher, ProvideError> {
-                let runs = r.get::<AgentRunRepository>()?;
-                Ok(Arc::new(RepositoryRunLauncher::new(runs)))
-            },
-        )
-        .runner_service(
-            |r: &Resolved<'_>| -> Result<Arc<dyn RunnerService>, FactoryError> {
-                Ok(Arc::new(A2aRunnerService::new(
-                    &r.get::<DbPool>()?,
-                    r.get::<Arc<OAuthRepositories>>()?.as_ref(),
-                    &r.get::<Arc<Config>>()?,
-                    r.get::<Arc<AppPaths>>()?.as_ref(),
-                    A2aRunnerSources {
-                        signing_keys: r.get::<SigningKeys>()?,
-                        harness: r.optional::<DynRevisionBundleSource>(),
-                    },
-                )))
-            },
-        )
-        .job(AgentRunDirsCleanupJob)
-        .job(ApprovalTimeoutJob);
+            })
+            .provide(
+                |r: &Resolved<'_>| -> Result<ApprovalService, ProvideError> {
+                    let db = r.get::<DbPool>()?;
+                    Ok(ApprovalService::new(
+                        r.get::<SessionService>()?,
+                        ApprovalLinkRepository::new(&db),
+                        ApprovalRepository::new(db.write_pool().as_ref().clone()),
+                        Arc::new(UserRepository::new(&db)),
+                        r.optional::<DynNotificationSink>(),
+                    ))
+                },
+            )
+            .provide(
+                |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {
+                    let config = r.get::<Arc<Config>>()?;
+                    Ok(AgentRunRetention::of(&config))
+                },
+            )
+            .provide(
+                |r: &Resolved<'_>| -> Result<DynAgentRunLauncher, ProvideError> {
+                    let runs = r.get::<AgentRunRepository>()?;
+                    Ok(Arc::new(RepositoryRunLauncher::new(runs)))
+                },
+            )
+            .runner_service(
+                |r: &Resolved<'_>| -> Result<Arc<dyn RunnerService>, FactoryError> {
+                    Ok(Arc::new(A2aRunnerService::new(
+                        &r.get::<DbPool>()?,
+                        r.get::<Arc<OAuthRepositories>>()?.as_ref(),
+                        &r.get::<Arc<Config>>()?,
+                        r.get::<Arc<AppPaths>>()?.as_ref(),
+                        A2aRunnerSources {
+                            signing_keys: r.get::<SigningKeys>()?,
+                            harness: r.optional::<DynRevisionBundleSource>(),
+                        },
+                    )))
+                },
+            )
+            .job(AgentRunDirsCleanupJob)
+            .job(ApprovalTimeoutJob);
+        remote_handler(c);
         Ok(())
     }
+}
+
+fn schemas(c: &mut Contributions<'_>) {
+    c.schema(
+        SchemaDefinition::new("agent_runs", include_str!("../schema/agent_runs.sql"))
+            .with_required_columns(vec![
+                "id".into(),
+                "user_id".into(),
+                "status".into(),
+                "request".into(),
+                "lease_until".into(),
+            ]),
+    )
+    .schema(
+        SchemaDefinition::new(
+            "agent_run_events",
+            include_str!("../schema/agent_run_events.sql"),
+        )
+        .with_required_columns(vec!["run_id".into(), "seq".into(), "kind".into()]),
+    )
+    .schema(
+        SchemaDefinition::new(
+            "session_records",
+            include_str!("../schema/session_records.sql"),
+        )
+        .with_required_columns(vec![
+            "context_id".into(),
+            "user_id".into(),
+            "mode".into(),
+            "provenance".into(),
+            "state".into(),
+        ]),
+    )
+    .schema(
+        SchemaDefinition::new(
+            "session_events",
+            include_str!("../schema/session_events.sql"),
+        )
+        .with_required_columns(vec!["context_id".into(), "seq".into(), "event".into()]),
+    )
+    .schema(
+        SchemaDefinition::new(
+            "session_transcript",
+            include_str!("../schema/session_transcript.sql"),
+        )
+        .with_required_columns(vec![
+            "context_id".into(),
+            "turn".into(),
+            "position".into(),
+            "client_part".into(),
+        ]),
+    )
+    .schema(
+        SchemaDefinition::new(
+            "session_control_queue",
+            include_str!("../schema/session_control_queue.sql"),
+        )
+        .with_required_columns(vec![
+            "device_id".into(),
+            "seq".into(),
+            "context_id".into(),
+            "command".into(),
+        ]),
+    )
+    .schema(
+        SchemaDefinition::new(
+            "session_tool_grants",
+            include_str!("../schema/session_tool_grants.sql"),
+        )
+        .with_required_columns(vec!["context_id".into(), "tool".into()]),
+    );
+}
+
+fn remote(c: &mut Contributions<'_>) {
+    c.provide(
+        |r: &Resolved<'_>| -> Result<RemoteRuntimeConfig, ProvideError> {
+            let paths = r.get::<Arc<AppPaths>>()?;
+            Ok(RemoteRuntimeConfig::provisional(paths.storage().data()))
+        },
+    )
+    .provide(|r: &Resolved<'_>| -> Result<RemoteSessions, ProvideError> {
+        Ok(RemoteSessions::new(
+            r.get::<RemoteRuntimeConfig>()?.per_node_sessions,
+        ))
+    })
+    .provide(
+        |r: &Resolved<'_>| -> Result<DynSessionRuntime, ProvideError> {
+            Ok(Arc::new(r.get::<RemoteSessions>()?))
+        },
+    );
+}
+
+fn remote_handler(c: &mut Contributions<'_>) {
+    c.provide(
+        |r: &Resolved<'_>| -> Result<RemoteRunHandler, ProvideError> {
+            let db = r.get::<DbPool>()?;
+            Ok(RemoteRunHandler::new(RemoteRunParts {
+                config: r.get::<RemoteRuntimeConfig>()?,
+                sessions: r.get::<SessionService>()?,
+                approvals: r.get::<ApprovalService>()?,
+                store: ApprovalRepository::new(db.write_pool().as_ref().clone()),
+                running: r.get::<RemoteSessions>()?,
+                launcher: r.optional::<DynRoleLauncher>(),
+                tasks: r.tasks().clone(),
+            }))
+        },
+    );
 }

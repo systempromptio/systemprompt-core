@@ -57,6 +57,8 @@ mod owned_run;
 #[cfg(test)]
 mod release_bound;
 #[cfg(test)]
+mod remote;
+#[cfg(test)]
 mod repository;
 #[cfg(test)]
 mod retention;

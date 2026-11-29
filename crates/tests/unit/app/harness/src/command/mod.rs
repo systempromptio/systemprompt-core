@@ -5,5 +5,6 @@ mod event_tests;
 mod exit_tests;
 mod login_tests;
 mod permission_tests;
+mod remote_tests;
 mod run_tests;
 mod support;

@@ -31,6 +31,7 @@ pub mod layout;
 pub mod lease;
 pub mod notify;
 pub mod outcome;
+pub mod remote;
 pub mod repository;
 pub mod request;
 pub mod retention;
@@ -55,6 +56,7 @@ pub use host::{
 pub use launcher::RepositoryRunLauncher;
 pub use layout::RunLayout;
 pub use outcome::{ErrorClass, RunOutcome, RunStatus};
+pub use remote::{RemoteRunHandler, RemoteRuntimeConfig, RemoteSessions, RemoteStartError};
 pub use repository::{AgentRunRepository, AgentRunRow};
 pub use request::{HarnessRef, HostKind, McpServerSpec, PermissionMode, RunRequest, TrafficClass};
 pub use retention::AgentRunRetention;

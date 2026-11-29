@@ -1,10 +1,12 @@
 //! The argument lists of the headless commands.
 //!
-//! `run` and `login` each take named arguments only, as `--name value` or
-//! `--name=value`; `--control` and `--stdin` are switches. `--control` leaves
-//! every permission request to the control stream, so it is refused beside
-//! `--permission-mode` and `--answers`. [`parse`] is pure; [`RunArgs::load`]
-//! then reads the files a `run` names and checks its workspace.
+//! `run`, `remote` and `login` each take named arguments only, as `--name
+//! value` or `--name=value`; `--control` and `--stdin` are switches. `remote`
+//! takes `run`'s arguments but the permission ones, and is always controlled.
+//! `--control` leaves every permission request to the control stream, so it is
+//! refused beside `--permission-mode` and `--answers`. [`parse`] is pure;
+//! [`RunArgs::load`] then reads the files a `run` names and checks its
+//! workspace.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +21,7 @@ use crate::command::run::{DEFAULT_SYNC_TIMEOUT, RunRequest};
 use crate::command::usage::UsageError;
 
 const RUN: &str = "run";
+const REMOTE: &str = "remote";
 const LOGIN: &str = "login";
 const PROMPT: &str = "--prompt";
 const PROMPT_FILE: &str = "--prompt-file";
@@ -48,6 +51,17 @@ const RUN_VALUED: [&str; 10] = [
     TIMEOUT,
 ];
 const RUN_SWITCHES: [&str; 1] = [CONTROL];
+const REMOTE_VALUED: [&str; 9] = [
+    INSTANCE,
+    PROMPT,
+    PROMPT_FILE,
+    WORKSPACE,
+    MODEL,
+    AGENT,
+    DATA_ROOT,
+    SYNC_TIMEOUT,
+    TIMEOUT,
+];
 const CONTROL_EXCLUDES: [&str; 2] = [PERMISSION_MODE, ANSWERS];
 const LOGIN_VALUED: [&str; 3] = [INSTANCE, FINGERPRINT, DATA_ROOT];
 const LOGIN_SWITCHES: [&str; 1] = [STDIN];
@@ -74,6 +88,14 @@ pub struct RunArgs {
     pub timeout: Option<Duration>,
 }
 
+/// The arguments of `remote`: a controlled `run` and the instance it signs
+/// in to with the token the first line of standard input carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteArgs {
+    pub run: RunArgs,
+    pub instance: String,
+}
+
 /// The arguments of `login`. The token is never an argument: it is read from
 /// standard input.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,6 +109,7 @@ pub struct LoginArgs {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Run(Box<RunArgs>),
+    Remote(Box<RemoteArgs>),
     Login(LoginArgs),
 }
 
@@ -103,6 +126,7 @@ where
     match args.next().as_deref() {
         None => Err(UsageError::NoCommand),
         Some(RUN) => parse_run(collect(RUN, args, &RUN_VALUED, &RUN_SWITCHES)?),
+        Some(REMOTE) => parse_remote(collect(REMOTE, args, &REMOTE_VALUED, &[])?),
         Some(LOGIN) => parse_login(&collect(LOGIN, args, &LOGIN_VALUED, &LOGIN_SWITCHES)?),
         Some(name) => Err(UsageError::UnknownCommand {
             name: name.to_owned(),
@@ -231,6 +255,24 @@ fn parse_run(given: Vec<Given>) -> Result<Command, UsageError> {
         });
     }
     Ok(Command::Run(Box::new(args)))
+}
+
+fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
+    let instance = required(&given, REMOTE, INSTANCE)?;
+    let run = given
+        .into_iter()
+        .filter(|entry| entry.flag != INSTANCE)
+        .collect();
+    match parse_run(run)? {
+        Command::Run(mut args) => {
+            args.control = true;
+            Ok(Command::Remote(Box::new(RemoteArgs {
+                run: *args,
+                instance,
+            })))
+        },
+        other => Ok(other),
+    }
 }
 
 fn parse_login(given: &[Given]) -> Result<Command, UsageError> {

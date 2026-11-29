@@ -1,0 +1,59 @@
+//! `POST /api/v1/sessions/remote` and `GET /api/v1/sessions/modes`: starting
+//! a `Remote` session as the caller, and the modes the calling surface may
+//! start.
+//!
+//! A start the node cannot honour is refused with its typed reason: a mode
+//! the instance does not allow is 403, an isolation level this node cannot
+//! start is 503, a caller or node at its cap is 429. A node with no remote
+//! runtime reports `Remote` unavailable and refuses every start.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::IntoResponse;
+use axum::{Extension, Json};
+use systemprompt_agent_runs::RemoteStartError;
+use systemprompt_agent_runs::remote::mode_report;
+use systemprompt_models::RequestContext;
+use systemprompt_models::sessions::{
+    InstanceModePolicy, ModeAvailability, ModeUnavailable, StartRemoteSessionRequest,
+};
+
+use super::SessionsState;
+use super::error::SessionsHttpError;
+use super::query::surface_query;
+
+pub(super) async fn start_remote(
+    Extension(req_ctx): Extension<RequestContext>,
+    State(state): State<SessionsState>,
+    Json(body): Json<StartRemoteSessionRequest>,
+) -> Result<impl IntoResponse, SessionsHttpError> {
+    let handler = state
+        .remote
+        .as_ref()
+        .ok_or(RemoteStartError::RuntimeUnavailable)?;
+    let started = handler.start(req_ctx.user_id(), body).await?;
+    Ok((StatusCode::CREATED, Json(started)))
+}
+
+pub(super) async fn modes(
+    State(state): State<SessionsState>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Result<impl IntoResponse, SessionsHttpError> {
+    let surface = surface_query(&pairs)?;
+    let report = state.remote.as_ref().map_or_else(
+        || {
+            mode_report(
+                surface,
+                &InstanceModePolicy::every_mode(),
+                ModeAvailability::Unavailable {
+                    reason: ModeUnavailable::NoSandboxBackend,
+                },
+            )
+        },
+        |handler| handler.modes(surface),
+    );
+    Ok(Json(report))
+}

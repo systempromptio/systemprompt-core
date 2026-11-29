@@ -151,6 +151,24 @@ teams = ["dep:systemprompt-teams", "dep:systemprompt-teams-entry", "systemprompt
 # run launcher wired into hosted agents. `reference` implies it.
 agent-runs = ["dep:systemprompt-agent-runs", "dep:systemprompt-agent-runs-entry"]
 
+# The Remote runtime's sandboxed half: the launcher that starts this binary's
+# `headless remote` role in the Linux sandbox, and the `headless` entry
+# itself (the harness device composition over the engine). `reference`
+# implies it.
+remote-runtime = [
+    "api",
+    "agent-runs",
+    "dep:systemprompt-engine",
+    "dep:systemprompt-device",
+    "dep:systemprompt-harness",
+    "systemprompt-harness?/composition",
+    "dep:url",
+    "dep:tokio",
+    "dep:tracing",
+    "dep:async-trait",
+    "dep:rustls",
+]
+
 # OpenTelemetry: the gateway's OTLP/HTTP ingest routes and the live OTLP
 # export of the tracing pipeline to a collector. `reference` implies it.
 otel = ["systemprompt-logging?/otel", "systemprompt-api?/otel", "systemprompt-gateway-entry?/otel"]
@@ -211,6 +229,7 @@ reference = [
     "files-pdf",
     "files-collab-loro",
     "agent-runs",
+    "remote-runtime",
     "otel",
     "bridge",
     "notifications",
@@ -243,6 +262,13 @@ systemprompt-events = { workspace = true, optional = true }
 systemprompt-storage = { workspace = true, optional = true }
 systemprompt-client = { workspace = true, optional = true }
 systemprompt-harness = { workspace = true, optional = true }
+systemprompt-engine = { workspace = true, optional = true }
+systemprompt-device = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["process", "io-std"] }
+tracing = { workspace = true, optional = true }
+async-trait = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
 systemprompt-security = { workspace = true, optional = true }
 systemprompt-governance = { workspace = true, optional = true }
 

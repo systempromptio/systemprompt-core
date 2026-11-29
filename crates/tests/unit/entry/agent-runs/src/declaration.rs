@@ -1,7 +1,7 @@
 //! The `agent_runs_api` member's contribution: route sets at `Api(AgentRuns)`,
-//! `Api(Sessions)` and `Api(Approvals)` in the `Agent` group, every route behind the
-//! user policy and context, the `agent_runs` tasks-budget rate limit and the
-//! default body limit — the shape the reference composition confers on
+//! `Api(Sessions)` and `Api(Approvals)` in the `Agent` group, every route
+//! behind the user policy and context, the `agent_runs` tasks-budget rate limit
+//! and the default body limit — the shape the reference composition confers on
 //! `agent_runs_api` — and the run repository it requires from `agent_runs`.
 
 use std::any::TypeId;
@@ -35,7 +35,7 @@ fn the_member_requires_the_run_repository_agent_runs_provides() {
 
 const DECLARED: [(ApiBase, usize); 3] = [
     (ApiBase::AgentRuns, 7),
-    (ApiBase::Sessions, 4),
+    (ApiBase::Sessions, 6),
     (ApiBase::Approvals, 3),
 ];
 

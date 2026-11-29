@@ -8543,8 +8543,10 @@ dependencies = [
 name = "systemprompt"
 version = "0.87.0"
 dependencies = [
+ "async-trait",
  "axum",
  "rmcp",
+ "rustls",
  "sqlx",
  "systemprompt-agent",
  "systemprompt-agent-entry",
@@ -8564,7 +8566,9 @@ dependencies = [
  "systemprompt-content",
  "systemprompt-content-entry",
  "systemprompt-database",
+ "systemprompt-device",
  "systemprompt-documents",
+ "systemprompt-engine",
  "systemprompt-events",
  "systemprompt-extension",
  "systemprompt-files",
@@ -8573,6 +8577,7 @@ dependencies = [
  "systemprompt-gateway-entry",
  "systemprompt-generator",
  "systemprompt-governance",
+ "systemprompt-harness",
  "systemprompt-identifiers",
  "systemprompt-identity-entry",
  "systemprompt-issues",
@@ -8602,6 +8607,9 @@ dependencies = [
  "systemprompt-users",
  "systemprompt-wire",
  "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]
