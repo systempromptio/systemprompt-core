@@ -2,6 +2,7 @@
 //! `systemprompt_harness::client::screen`.
 
 
+mod composer_tests;
 mod diff_tests;
 mod frame_tests;
 mod session_header_tests;
