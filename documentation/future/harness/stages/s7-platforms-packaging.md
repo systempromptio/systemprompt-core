@@ -15,7 +15,7 @@ Windows and macOS already build, test and (on Windows) package from S1. This sta
 | Lane | State |
 |---|---|
 | S7-A1 to S7-A4, S7-A5 | In (core): `5b36a20873`, `fc7fb98d31`, `11f0d3bba8`, `cbed8d0b75`, `3b8c0e3e1c`; the confinement gate is on the gate list |
-| S7-B1 Linux headless | Not started |
+| S7-B1 Linux headless | In (core `5acf03bb3a`): `serve` keeps the headless composition and its live sync running with no window; the golden scenarios run in the device-native job on Linux. The loopback proxy is not in `serve`: `systemprompt-proxy` declares no items until S6 |
 | S7-B2 macOS shell | In (template `dd5c8bb9`, `a2387580`): application menu, stays open without a window, reopen, bundle plist rendered by the binary, hardened-runtime signing in the hosted job. **No menu-bar status item**: the pinned toolkit has no API for one (open decision O11 in `../risks-and-decisions.md`). Run on hosted runners only |
 | S7-B3 Linux shell | In (template `1dee1fe6`): desktop entry and link-scheme registration that trusts only its own image and leaves other handlers and system entries alone; reviewed, findings fixed (`9ea7b386`) |
 | Wave C | Not started (after S6) |
