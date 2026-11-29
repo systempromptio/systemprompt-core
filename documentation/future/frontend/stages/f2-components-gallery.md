@@ -66,20 +66,45 @@ shell is pinned to core `6e2d2652f7`).
 | (inline in `SidebarView::render_row`, `render_list`) | `views/src/sidebar.rs` | a row's title, selection and busy flag; rows or the empty state | `client::screen::sidebar::{SessionEntry, SidebarRow, SidebarModel, SidebarInput}` | Switched. The expanded set and `local_day` stay view state and are passed in; `SidebarView` is drawing |
 | `SessionModel::{title, diff, is_reverted, is_busy}` | `views/src/state/session_model.rs` | the session header: title, run, change summary, revert, subagent, failure | `client::screen::session_header::{HeaderState, SessionHeader, RunPhase}` | Switched: `SessionModel::header()` returns core's `HeaderState`, busy checks read `RunPhase`, and `SessionModel::{is_busy, title, diff, is_reverted}` are gone. Titles are now trimmed. The reducer `SessionModel` itself is state: not moved |
 | `DiffLine`, `Hunk`, `FilePatch`, `FileStatus`, `LineKind`, `Patch`, `Stat`, `Segment`, `fold_unchanged`, the parser | `shared/src/diff/{model,parse}.rs` | a parsed unified diff and its folding | `client::screen::diff` | Switched: the diff view draws core's `Patch`; `shared/src/diff/{model,parse}.rs` are deleted. `DiffView`, `DiffStat`, `rows.rs` are drawing: refused; `ExpandedFolds` is view-local state: refused |
-| `ModelEffect`, transcript upserts | `views/src/state/transcript.rs` | the transcript reducer | `client::screen::transcript` | Not reached; lane F2-A5 |
-| `ToolKind`, `Outcome`, `Phase`, `ToolSummary`, `TodoLine` | `views/src/transcript/tool_info.rs` | tool rows | `client::screen::transcript` | Not reached; lane F2-A5 |
-| `Submission`, `CommandCall`, `Intent`; `SubmitRoute` | `views/src/state/{input,rules}.rs` | composer state | `client::screen::composer` | Not reached; lane F2-A5 |
-| `Ago`, `SyncLine`, `KeyTrust`, `InstanceAction`, `Fix`, `LastSynced`, `InstanceModel`, `Inputs` | `views/src/governance/model.rs` | governance page | `client::screen::governance` | Not reached; lane F2-A5 |
-| `DriveLoad`, `BrowseScope`, `SortKey`, `Browse`, `FolderRow`, `PreviewText`, `SyncFolder`, `DriveTarget` | `views/src/drive/model/*.rs` | drive pages | `client::screen::drive` | Not reached; lane F2-A5 |
-| the `brain/model/*` types | `views/src/brain/model/` | brain screen | `client::screen::brain` | Not reached; lane F2-A5 |
-| `Entry`, `FileRules`, `RuleEdit`, `ShownRule`, `Group` | `views/src/settings/permissions/rules.rs` | permission settings | `client::screen::settings` | Not reached; lane F2-A5 |
+| `ModelEffect`, `upsert_message`, `remove_message`, `upsert_part`, `remove_part`, `append_delta`, `message_mut`, `remove_by` | `views/src/state/transcript.rs` | the transcript reducer's order-keeping edits and their effect | `client::screen::transcript` | Moved; the functions are now `pub` (were `pub(crate)`) |
+| `ToolKind`, `Outcome`, `Phase`, `ToolSummary`, `TodoLine`, `summarize`, `truncate`, `metadata`, `metadata_text`, `output`, `exit_code`, `child_session`, `todos` | `views/src/transcript/tool_info.rs` | tool rows | `client::screen::transcript` | Moved; `ToolSummary.{name, title}` are `pub`. `ToolKind::icon` maps to the shell's `IconName`: drawing, refused, stays in the template as a view-side match on `ToolKind` |
+| `Submission`, `CommandCall`, `Intent`, `classify`, `slash_command` | `views/src/state/input.rs` | the composer's submission | `client::screen::composer` | Moved; `CommandCall` fields are `pub`. `Selection` (the picked agent and model) is view-local state: refused |
+| `SubmitRoute`, `submit_route` | `views/src/state/rules.rs` | where a submission goes | `client::screen::composer` | Moved. The rest of `rules.rs` (`load_applies`, `session_to_restore`, `restore_shows_session`, `LinkedSessionProject`, `owns`, `settle_diffs`) decides app-state navigation, not a screen: not moved |
+| `Ago`, `ago`, `SyncLine`, `KeyTrust`, `InstanceAction`, `Fix`, `fix`, `LastSynced`, `remember_synced` | `views/src/governance/model.rs` | the governance page's sync lines and fixes | `client::screen::governance` | Moved; `LastSynced` fields are `pub`. `SyncLine::tone` returns the shell's `Tone` (a colour role): refused, stays a view-side match |
+| `InstanceModel`, `Inputs`, `instances`, `display_name`, `host`, `short_fingerprint` | `views/src/governance/model.rs` | one instance's row | `client::screen::governance` | Moved; fields are `pub`. `display_name` returned a sentence built by `strings::governance::name_with_host`; it now returns the typed `InstanceName::{Label, Host, LabelAndHost}` and `InstanceModel.name` holds it, so the shell words it |
+| `DriveLoad`, `BrowseScope`, `SortKey`, `sort_documents`, `Browse`, `FolderRow`, `folder_rows`, `AnchorChoice`, `PreviewText`, `PREVIEW_LIMIT`, `EXCERPT_CHARS`, `web_link`, `local_path`, `DriveTarget`, `SyncFolder`, `default_folder` | `views/src/drive/model/*.rs` | drive pages | `client::screen::drive` (behind `composition`: it reads `systemprompt_drive`'s rows) | Moved. `SyncFolder::resolve` now takes `Result<Option<PathBuf>, &E>` (the chosen folder, or the settings error) instead of `Result<DriveSettings, &SettingsError>`: the client layer may not name `members` or `extension` (`lint-module-order`); the caller passes `settings.map(|s| s.folder)` |
+| `FolderNode`, `CommentThread`, `DriveFailure` (with `From<&DriveError>`), `folder_tree`, `comment_threads` | `views/src/drive/items.rs` | the folder tree, comment threads, failure kinds | `client::screen::drive` | Moved. The re-exports of `DocumentItem`, `document_items` and the protocol types (`ShareState`, `ShareGrant`, `ProposalItem`, `RevisionItem`) are not models: the shell imports them from `systemprompt_drive::view` and `systemprompt_models::documents::client` |
+| `FactAction`, `ActionOutcome`, `Decision`, `DecisionOutcome`, `FactDetail`, `FactFilter`, `FilterError`, `PAGE_SIZE`, `FactListing`, `Load`, `ProposalInbox`, `LatestReplies`, `Availability`, `BrainFailure` | `views/src/brain/model/*.rs` | brain screen | `client::screen::brain` | Moved, with three constructors left behind because they name `members` (`lint-module-order`): `Availability::of(&EnabledExtensions, BrainStatus)`, `BrainFailure::of(&BrainError)` and `FactFilter::query -> FactQuery`. Each belongs in `members::brain` as a `From` impl (members may name client); until a core lane adds them the template keeps those three functions. `BrainFailure::of_client` is `pub`. `Load::settle` takes `Result<T, BrainFailure>` and no longer logs: the call site logs the error |
+| `RulesError`, `Entry`, `FileRules`, `EditValue`, `RuleEdit`, `ShownRule`, `Group`, `parse_file`, `add_edit`, `remove_edit`, `to_json`, `group` | `views/src/settings/permissions/rules.rs` | permission settings | `client::screen::settings` (behind `composition`) | Moved. `parse_file` reads JSON with comments through `jsonc-parser`, so the template's `jsonc.rs` (`strip_jsonc`) is not moved and goes with the switch; `RulesError::Parse` carries `jsonc_parser::errors::ParseError`. `Source` (which file a rule came from) is built by `load.rs`, which reads files: not moved |
 | `SessionState`, `SessionStateEvent` | `views/src/state/session_state.rs` | the open session as a toolkit entity | none | Refused: a toolkit entity |
 
-The second half of the inventory is lane F2-A5 (core, wave 6): the transcript
-reducer and tool rows, the composer, governance, Drive, Brain and permission
-settings, each moved into `client::screen` with its tests. Lane F2-A5T follows
-it in the template: the views switch to the core types and delete their
-copies, as F2-A4T did for the first half.
+The second half (lane F2-A5, core, wave 6) moved the transcript reducer and
+tool rows, the composer, governance, Drive, Brain and permission settings
+into `client::screen`, each with its tests in
+`crates/tests/unit/app/harness/src/client/screen/`. Brain, composer,
+governance and transcript need only `client-screens`; Drive and settings
+also need `composition` (they read `systemprompt_drive` and
+`jsonc-parser`), and `Cargo.toml` is unchanged. Nothing in
+`client::screen` names `members` or `extension`. Lane F2-A5T follows in
+the template: the views switch to the core types and delete their copies, as
+F2-A4T did for the first half.
+
+Refused in the second half, with the reason:
+
+- `ToolKind::icon`, `SyncLine::tone`: they return the shell's icon and
+  colour role. That is drawing, so they stay as view-side matches on the
+  core enums.
+- `strings::governance::name_with_host` inside `display_name`: a sentence.
+  Core returns `InstanceName` and the shell words it.
+- `Selection` (composer agent and model picks): view-local state.
+- `rules.rs` navigation decisions other than `SubmitRoute`: app state,
+  not a screen.
+- `Source` and `load.rs` (permissions): file I/O.
+- `jsonc.rs`: replaced by `jsonc-parser`, which core already uses.
+- The protocol re-exports in `drive/items.rs`: not models.
+- `Availability::of`, `BrainFailure::of`, `FactFilter::query`: they name
+  `members`, which the client layer may not name. Each becomes a `From` in
+  `members::brain` in a later core lane. Until then the template keeps them.
 
 ## Gallery findings (wave 6, lane F2-FIX)
 

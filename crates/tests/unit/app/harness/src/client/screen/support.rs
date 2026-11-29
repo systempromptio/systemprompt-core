@@ -35,3 +35,9 @@ pub fn child(n: u32, parent: u32, title: &str, updated_at: i64) -> Session {
         ..session(n, title, updated_at)
     }
 }
+
+pub type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+// One clock for every id the tests mint, so ids a test compares are ordered.
+pub static IDS: systemprompt_identifiers::engine::IdClock =
+    systemprompt_identifiers::engine::IdClock::new();
