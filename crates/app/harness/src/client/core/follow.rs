@@ -9,6 +9,7 @@ use futures::StreamExt;
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::SessionCursor;
 use systemprompt_traits::OwnedTask;
+use tokio::sync::watch;
 
 use crate::client::core::context::ClientContext;
 use crate::client::core::fault::Fault;
@@ -69,22 +70,8 @@ pub(crate) fn follow(
         let mut presence = context.lifecycle().watch();
         let mut revocation = context.revocation();
         loop {
-            if *revocation.borrow_and_update() {
-                sink(FollowUpdate::Ended(StreamEnd::Failed(
-                    Fault::CredentialRefused,
-                )));
+            if !foreground(&mut presence, &mut revocation, &mut sink).await {
                 return;
-            }
-            while *presence.borrow_and_update() == Presence::Background {
-                tokio::select! {
-                    changed = presence.changed() => if changed.is_err() {
-                        return;
-                    },
-                    _ = revocation.changed() => {
-                        sink(FollowUpdate::Ended(StreamEnd::Failed(Fault::CredentialRefused)));
-                        return;
-                    },
-                }
             }
             let mut stream = match context.phone().session_stream_with(
                 &context_id,
@@ -137,4 +124,32 @@ pub(crate) fn follow(
         }
     });
     Follower { _task: task }
+}
+
+async fn foreground(
+    presence: &mut watch::Receiver<Presence>,
+    revocation: &mut watch::Receiver<bool>,
+    sink: &mut impl FnMut(FollowUpdate),
+) -> bool {
+    if *revocation.borrow_and_update() {
+        sink(FollowUpdate::Ended(StreamEnd::Failed(
+            Fault::CredentialRefused,
+        )));
+        return false;
+    }
+    if *presence.borrow_and_update() == Presence::Background {
+        sink(FollowUpdate::Paused);
+    }
+    while *presence.borrow_and_update() == Presence::Background {
+        tokio::select! {
+            changed = presence.changed() => if changed.is_err() {
+                return false;
+            },
+            _ = revocation.changed() => {
+                sink(FollowUpdate::Ended(StreamEnd::Failed(Fault::CredentialRefused)));
+                return false;
+            },
+        }
+    }
+    true
 }

@@ -47,6 +47,7 @@ impl fmt::Debug for PhoneClient {
 impl PhoneClient {
     pub fn new(base_url: &str, token: SessionToken) -> PhoneResult<Self> {
         let http = Client::builder()
+            .https_only(base_url.trim_start().starts_with("https:"))
             .connect_timeout(HTTP_DEFAULT_TIMEOUT)
             .build()
             .map_err(PhoneError::transport)?;

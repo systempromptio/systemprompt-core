@@ -16,4 +16,6 @@ mod discovery;
 #[cfg(test)]
 mod error;
 #[cfg(test)]
+mod readme;
+#[cfg(test)]
 mod sign_in;

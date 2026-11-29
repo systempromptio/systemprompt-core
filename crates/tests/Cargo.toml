@@ -239,6 +239,7 @@ axum = "0.8"
 # `Client::build()` without an installed rustls provider. The `rustls` feature
 # here adds the aws-lc fallback, but cargo unifies features per built package,
 # so every test crate whose graph reaches reqwest declares it directly.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls", "query", "form"] }
 http = "1.5"
 handlebars = "6"

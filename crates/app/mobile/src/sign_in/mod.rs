@@ -29,20 +29,26 @@ use std::sync::Arc;
 use systemprompt_harness::client::sign_in as machine;
 use url::Url;
 
+use crate::address::CleartextPolicy;
 use crate::app::{SignedIn, SignedInSlot};
 use crate::appearance::Branding;
 use crate::error::MobileError;
 use crate::features::{self, FeatureWatch};
 use crate::runtime;
 
-/// One sign-in: its state, its change callback and its actions. Every action
-/// reports its outcome in the state; an action fails only when the address
-/// the app passed cannot be read or the runtime is gone.
+/// One sign-in: its state, its change callback and its actions.
+///
+/// Every action reports its outcome in the state. An action itself fails
+/// with exactly one of `CleartextRefused` (`enter_address`, `restore`: an
+/// `http://` address the cleartext policy does not list, refused before any
+/// connection), `InvalidAddress` (`browser_redirect`: not an address) or
+/// `Internal` (the runtime is gone).
 #[derive(uniffi::Object)]
 pub struct SignIn {
     machine: machine::SignIn,
     browser: Arc<dyn BrowserLauncher>,
     passkey_offered: bool,
+    cleartext: CleartextPolicy,
     branding: Arc<Branding>,
     signed: Arc<SignedInSlot>,
 }
@@ -59,6 +65,7 @@ pub(crate) struct SignInParts {
     pub(crate) machine: machine::SignIn,
     pub(crate) browser: Arc<dyn BrowserLauncher>,
     pub(crate) passkey_offered: bool,
+    pub(crate) cleartext: CleartextPolicy,
     pub(crate) branding: Arc<Branding>,
     pub(crate) signed: Arc<SignedInSlot>,
 }
@@ -69,6 +76,7 @@ impl SignIn {
             machine: parts.machine,
             browser: parts.browser,
             passkey_offered: parts.passkey_offered,
+            cleartext: parts.cleartext,
             branding: parts.branding,
             signed: parts.signed,
         })
@@ -120,10 +128,12 @@ impl SignIn {
     }
 
     pub async fn enter_address(&self, address: String) -> Result<(), MobileError> {
+        self.cleartext.check(&address)?;
         self.act(machine::SignInAction::EnterAddress(address)).await
     }
 
     pub async fn restore(&self, address: String) -> Result<(), MobileError> {
+        self.cleartext.check(&address)?;
         self.act(machine::SignInAction::Restore(address)).await
     }
 

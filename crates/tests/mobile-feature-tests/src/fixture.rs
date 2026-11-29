@@ -52,6 +52,9 @@ pub(crate) fn app() -> Arc<App> {
             app_version: "1.0.0".to_owned(),
             platform: MobilePlatform::Android,
             os_version: "15".to_owned(),
+            cleartext: systemprompt_mobile::CleartextPolicy {
+                allowed_hosts: vec!["127.0.0.1".to_owned()],
+            },
         },
         &data,
     )

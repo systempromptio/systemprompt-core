@@ -31,6 +31,13 @@ use systemprompt_models::sessions::{
 };
 
 use super::{refuse, session, unscripted};
+
+/// The event name a session event is served under, as the instance's stream
+/// names it.
+const SESSION_EVENT: &str = "session_event";
+/// The frame the instance's stream ends a finished session with, after its
+/// whole log; its data is the session's context id.
+const END_EVENT: &str = "end";
 use crate::mobile::{RecordedControl, SessionScript};
 use crate::redact::ScriptedRedaction;
 use crate::state::{Admitted, InstanceState, lock};
@@ -158,7 +165,9 @@ pub(crate) async fn read(
 /// The one place a log entry becomes a stream item: the client projection
 /// of the raw entry, never the entry itself.
 fn stream_item(event: SessionEvent) -> SseEvent {
-    let item = SseEvent::default().id(event.seq.0.to_string());
+    let item = SseEvent::default()
+        .id(event.seq.0.to_string())
+        .event(SESSION_EVENT);
     let projected = ClientSessionEvent::project(event, &ScriptedRedaction);
     match item.clone().json_data(&projected) {
         Ok(item) => item,
@@ -205,7 +214,7 @@ pub(crate) async fn stream(
             return refuse(StatusCode::BAD_REQUEST, "Last-Event-ID is not a cursor");
         },
     };
-    let (items, hold_open) = {
+    let (items, hold_open, ends) = {
         let mut mobile = lock(&state.mobile);
         let Some(held) = mobile.sessions.get_mut(&context_id) else {
             drop(mobile);
@@ -231,15 +240,29 @@ pub(crate) async fn stream(
         if cut.is_none() {
             held.delivered = true;
         }
-        (served, cut.is_none() && held.script.hold_open)
+        let whole = cut.is_none();
+        let finished = matches!(
+            held.script.summary.state,
+            SessionState::Completed | SessionState::Failed | SessionState::Cancelled
+        );
+        (
+            served,
+            whole && held.script.hold_open,
+            whole && !held.script.hold_open && finished,
+        )
     };
+    let end = ends.then(|| {
+        SseEvent::default()
+            .event(END_EVENT)
+            .data(context_id.as_str())
+    });
     let guard = OpenStream::open(&state);
     let tail = if hold_open {
         stream::pending().boxed()
     } else {
         stream::empty().boxed()
     };
-    let events = stream::iter(items).chain(tail).map(move |item| {
+    let events = stream::iter(items.into_iter().chain(end)).chain(tail).map(move |item| {
         let _open = &guard;
         Ok::<_, Infallible>(item)
     });

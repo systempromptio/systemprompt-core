@@ -35,8 +35,12 @@ pub enum AgUiEventType {
     Custom,
 }
 
-/// Where a followed stream is: closed in the background (`Paused`) and
-/// resumed from its last event in the foreground.
+/// Where a followed stream is.
+///
+/// Closed in the background (`Paused`) and resumed from its last event in
+/// the foreground. A stream opened while the
+/// app is in the background (before the first `App::foreground`) reports
+/// `Paused` until the app comes to the foreground.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum StreamPhase {
     Idle,

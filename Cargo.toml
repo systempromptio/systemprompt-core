@@ -230,6 +230,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "str
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging", "tls12"] }
 rustls-platform-verifier = "0.7"
 jni = { version = "0.22", default-features = false }
+paranoid-android = "0.2.2"
 http = "1.5"
 http-body = "1"
 tower-http = { version = "0.7", features = ["catch-panic", "cors", "trace", "fs"] }

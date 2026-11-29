@@ -30,6 +30,7 @@ use systemprompt_harness::client::sign_in::{
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 
+use crate::address::CleartextPolicy;
 use crate::appearance::Branding;
 use crate::error::MobileError;
 use crate::instances::{InstanceDiscovery, Instances};
@@ -46,12 +47,16 @@ pub enum MobilePlatform {
 }
 
 /// What the app says about itself when it constructs the core.
+///
+/// `cleartext` names the hosts plain HTTP may reach; a release build passes
+/// an empty policy, and every `http://` address is then refused.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct AppFacts {
     pub app_id: String,
     pub app_version: String,
     pub platform: MobilePlatform,
     pub os_version: String,
+    pub cleartext: CleartextPolicy,
 }
 
 /// How this app's version stands against an instance's minimum.
@@ -116,6 +121,9 @@ impl App {
         options: SignInOptions,
         browser: Arc<dyn BrowserLauncher>,
     ) -> Result<Arc<SignIn>, MobileError> {
+        if let Some(locked) = &options.locked_instance {
+            self.facts.cleartext.check(locked)?;
+        }
         let vault = self
             .vault
             .clone()
@@ -156,6 +164,7 @@ impl App {
             machine: machine::SignIn::new(platform, settings),
             browser,
             passkey_offered,
+            cleartext: self.facts.cleartext.clone(),
             branding,
             signed: Arc::clone(&self.signed),
         }))
@@ -224,13 +233,14 @@ impl App {
         let vault = platform::credential_vault(&device);
         let pins = platform::key_pins(&device, data);
         let fingerprint = platform::device_fingerprint(&device, data);
+        let instances = Instances::new(facts.cleartext.clone());
         Ok(Arc::new(Self {
             facts,
             version,
             lifecycle: Lifecycle::new(),
             presence: Presence::new(Present::Background),
             device,
-            instances: Instances::new(),
+            instances,
             vault,
             pins,
             fingerprint,

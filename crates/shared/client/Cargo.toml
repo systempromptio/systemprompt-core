@@ -19,6 +19,7 @@ workspace = true
 [dependencies]
 # HTTP client
 reqwest = { workspace = true }
+rustls = { workspace = true }
 sse-stream = { workspace = true }
 tokio = { workspace = true, features = ["net"] }
 

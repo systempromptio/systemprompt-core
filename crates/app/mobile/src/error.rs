@@ -9,7 +9,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_client::{ClientError, LimitRefusal, PhoneError, ProtocolFailure};
+use systemprompt_client::{
+    CertificateRefusal, ClientError, LimitRefusal, PhoneError, ProtocolFailure, TransportFailure,
+    certificate_refusal,
+};
 use uuid::Uuid;
 
 use crate::app::Feature;
@@ -19,6 +22,10 @@ use crate::app::Feature;
 pub enum MobileError {
     #[error("the address does not name an instance")]
     InvalidAddress,
+    #[error("plain HTTP to this host is not allowed by the app's cleartext policy")]
+    CleartextRefused,
+    #[error("the instance's certificate was refused")]
+    CertificateRefused { refusal: CertificateRefusal },
     #[error("the app version is not a semantic version")]
     InvalidAppVersion,
     #[error("the instance could not be reached")]
@@ -102,6 +109,11 @@ impl MobileError {
 
 impl From<ClientError> for MobileError {
     fn from(error: ClientError) -> Self {
+        if let ClientError::HttpError(source) = &error
+            && let Some(refusal) = certificate_refusal(source)
+        {
+            return Self::CertificateRefused { refusal };
+        }
         match &error {
             ClientError::HttpError(source) if source.is_decode() || source.is_builder() => {
                 Self::internal(&error)
@@ -128,6 +140,10 @@ impl From<PhoneError> for MobileError {
                 limit: Limit::from(limit),
             },
             PhoneError::BelowMinimumVersion => Self::VersionTooOld,
+            PhoneError::Transport {
+                kind: TransportFailure::Certificate { refusal },
+                ..
+            } => Self::CertificateRefused { refusal },
             PhoneError::Transport { kind, .. } => {
                 tracing::debug!(%kind, "a phone client call failed in transport");
                 Self::Network

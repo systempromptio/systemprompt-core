@@ -3,16 +3,23 @@
 //! [`PhoneClient::session_stream`] opens the session's server-sent event
 //! stream and yields each event as a [`ClientSessionEvent`], in order. The
 //! consumer tracks the cursor of the last event it yielded. When the
-//! connection drops or ends before a terminal event, it reconnects after a
+//! connection drops, ends before a terminal event or an `end` frame, or
+//! carries the server's `error` frame, it reconnects after a
 //! bounded, doubling backoff with `Last-Event-ID` set to that cursor: an
 //! event at or before the cursor is never yielded twice, and an event that
 //! does not follow the cursor is reported as a gap rather than passed on.
 //!
 //! The stream ends after a terminal event (`RUN_FINISHED` or `RUN_ERROR`),
-//! or with one error: a refused credential, a refusal, or a protocol
-//! failure is yielded once and never retried; a transport failure is retried
-//! until the [`StreamPolicy`] budget of consecutive attempts without an
-//! event is spent. Dropping the stream cancels it and closes its connection.
+//! after the server's `end` frame, which a server sends once the session
+//! is finished and its whole log has been sent, or with one error: a refused
+//! credential, a refusal, or a protocol failure is yielded once and never
+//! retried; a transport failure is retried until the [`StreamPolicy`] budget of
+//! consecutive attempts without an event is spent. Dropping the stream cancels
+//! it and closes its connection.
+//!
+//! A frame is read by its event name: `session_event` (or no name) is an
+//! event, `end` ends the stream, `error` (the server failed to read the
+//! log) is a drop, and a frame of any other name is skipped.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -39,6 +46,9 @@ use crate::runs::served;
 const CONTEXT_ID: &str = "context_id";
 const LAST_EVENT_ID: &str = "last-event-id";
 const EVENT_STREAM: &str = "text/event-stream";
+const SESSION_EVENT: &str = "session_event";
+const END: &str = "end";
+const SERVER_ERROR: &str = "error";
 const MAX_DOUBLINGS: u32 = 16;
 
 /// How a dropped stream is resumed: the first delay, the largest delay, and
@@ -156,6 +166,25 @@ impl PhoneClient {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Frame {
+    Event,
+    End,
+    ServerError,
+    Other,
+}
+
+impl Frame {
+    fn of(sse: &Sse) -> Self {
+        match sse.event.as_deref() {
+            None | Some(SESSION_EVENT) => Self::Event,
+            Some(END) => Self::End,
+            Some(SERVER_ERROR) => Self::ServerError,
+            Some(_other) => Self::Other,
+        }
+    }
+}
+
 type SseEvents = BoxStream<'static, Result<Sse, sse_stream::Error>>;
 
 struct Consumer {
@@ -174,7 +203,9 @@ impl Consumer {
         while !self.finished {
             let Some(events) = self.events.as_mut() else {
                 if self.attempts > 0 {
-                    tokio::time::sleep(self.policy.delay(self.attempts)).await;
+                    let delay = self.policy.delay(self.attempts);
+                    tracing::trace!(attempt = self.attempts, ?delay, cursor = ?self.last, "the session stream reconnects");
+                    tokio::time::sleep(delay).await;
                 }
                 match connect(&self.client, &self.url, self.last).await {
                     Ok(events) => self.events = Some(events),
@@ -187,20 +218,48 @@ impl Consumer {
                 }
                 continue;
             };
-            if let Some(Ok(sse)) = events.next().await {
-                match self.accept(sse) {
-                    Ok(None) => {},
-                    Ok(Some(event)) => return Some(Ok(event)),
-                    Err(error) => return Some(self.finish(error)),
-                }
-            } else {
-                self.events = None;
-                if let Err(spent) = self.spend_attempt() {
-                    return Some(self.finish(spent));
-                }
+            match events.next().await {
+                Some(Ok(sse)) => match Frame::of(&sse) {
+                    Frame::Event => match self.accept(sse) {
+                        Ok(None) => {},
+                        Ok(Some(event)) => return Some(Ok(event)),
+                        Err(error) => return Some(self.finish(error)),
+                    },
+                    Frame::End => {
+                        tracing::trace!(cursor = ?self.last, "the server ended the session stream");
+                        self.finished = true;
+                        self.drop_connection();
+                    },
+                    Frame::ServerError => {
+                        tracing::trace!(cursor = ?self.last, data = ?sse.data, "the server failed the session stream");
+                        self.drop_connection();
+                        if let Err(spent) = self.spend_attempt() {
+                            return Some(self.finish(spent));
+                        }
+                    },
+                    Frame::Other => {},
+                },
+                Some(Err(error)) => {
+                    tracing::trace!(%error, cursor = ?self.last, "the session stream body failed");
+                    self.drop_connection();
+                    if let Err(spent) = self.spend_attempt() {
+                        return Some(self.finish(spent));
+                    }
+                },
+                None => {
+                    tracing::trace!(cursor = ?self.last, "the session stream body ended before a terminal event");
+                    self.drop_connection();
+                    if let Err(spent) = self.spend_attempt() {
+                        return Some(self.finish(spent));
+                    }
+                },
             }
         }
         None
+    }
+
+    fn drop_connection(&mut self) {
+        self.events = None;
     }
 
     fn finish(&mut self, error: PhoneError) -> PhoneResult<ClientSessionEvent> {

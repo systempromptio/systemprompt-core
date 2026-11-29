@@ -41,7 +41,10 @@ pub struct ScriptedEvent {
 /// closes after that many events, mid reply, and every later connection
 /// resumes after its `Last-Event-ID`. With `hold_open` a connection that has
 /// served the whole log stays open, as a foreground stream does; otherwise it
-/// ends after the last event.
+/// ends after the last event. A session whose summary is finished
+/// (`completed`, `failed` or `cancelled`) then ends with the `end` frame a
+/// real instance sends; a running one just closes, which a client reads as a
+/// drop.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionScript {

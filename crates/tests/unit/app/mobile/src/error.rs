@@ -116,3 +116,21 @@ fn a_gated_key_asks_for_the_user_and_a_rejected_seal_asks_for_sign_in() {
         MobileError::SecureStorageUnavailable
     );
 }
+
+#[test]
+fn a_refused_certificate_is_not_a_network_failure() {
+    use systemprompt_client::{CertificateRefusal, PhoneError, TransportFailure};
+
+    for refusal in [
+        CertificateRefusal::Untrusted,
+        CertificateRefusal::HostnameMismatch,
+        CertificateRefusal::Expired,
+        CertificateRefusal::Other,
+    ] {
+        let error = MobileError::from(PhoneError::Transport {
+            kind: TransportFailure::Certificate { refusal },
+            source: None,
+        });
+        assert_eq!(error, MobileError::CertificateRefused { refusal });
+    }
+}

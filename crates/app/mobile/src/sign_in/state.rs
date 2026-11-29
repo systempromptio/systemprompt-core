@@ -6,6 +6,7 @@
 
 use std::time::SystemTime;
 
+use systemprompt_client::CertificateRefusal;
 use systemprompt_harness::client::core::Phase;
 use systemprompt_harness::client::session::SignOutReason as MachineSignOutReason;
 use systemprompt_harness::client::sign_in as machine;
@@ -93,6 +94,7 @@ pub enum SignInFault {
     Passkey { failure: PasskeyFailure },
     Vault { failure: VaultFailure },
     NothingKept,
+    CertificateRefused { refusal: CertificateRefusal },
 }
 
 /// The phase of the sign-in: `Empty` before any address, `Waiting` while
@@ -262,6 +264,7 @@ impl From<machine::SignInFault> for SignInFault {
                 failure: VaultFailure::from(error),
             },
             machine::SignInFault::NothingKept => Self::NothingKept,
+            machine::SignInFault::Certificate(refusal) => Self::CertificateRefused { refusal },
         }
     }
 }

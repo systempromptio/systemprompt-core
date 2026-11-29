@@ -92,6 +92,9 @@ fn app_in(version: &str, data: &Path) -> Arc<App> {
             app_version: version.to_owned(),
             platform: MobilePlatform::Android,
             os_version: "14".to_owned(),
+            cleartext: systemprompt_mobile::CleartextPolicy {
+                allowed_hosts: vec!["127.0.0.1".to_owned()],
+            },
         },
         data,
     )
@@ -669,4 +672,39 @@ async fn no_snapshot_debug_prints_the_users_email() {
         "the email is known"
     );
     assert!(!printed.contains("scripted-user@example.test"), "{printed}");
+}
+
+#[tokio::test]
+async fn sign_in_refuses_plain_http_the_policy_does_not_list() {
+    let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let app = App::with_data_dir(
+        AppFacts {
+            app_id: "io.example.app".to_owned(),
+            app_version: "1.0.0".to_owned(),
+            platform: MobilePlatform::Android,
+            os_version: "14".to_owned(),
+            cleartext: systemprompt_mobile::CleartextPolicy::default(),
+        },
+        &data_dir(),
+    )
+    .expect("an app");
+    let sign_in = sign_in(&app, Arc::new(Opened::default()), None);
+
+    assert_eq!(
+        sign_in.enter_address(instance.base_url().to_owned()).await,
+        Err(MobileError::CleartextRefused)
+    );
+    assert_eq!(
+        sign_in.restore(instance.base_url().to_owned()).await,
+        Err(MobileError::CleartextRefused)
+    );
+    assert!(instance.requests().is_empty(), "no connection was made");
+    assert_eq!(
+        app.sign_in(
+            options(Some(instance.base_url().to_owned())),
+            Arc::new(Opened::default())
+        )
+        .map(|_| ()),
+        Err(MobileError::CleartextRefused)
+    );
 }

@@ -8,21 +8,93 @@ The binding layer of systemprompt.io for phones: the surface the iOS and Android
 
 The crate is annotated for UniFFI. A crate in the extension links it, adds the fork's own annotated members and builds the one library each app loads; the Swift and Kotlin that call it are generated from that library and never committed.
 
+## Start-up order
+
+1. On Android, the application class calls the JNI initialiser first (`android_initialiser!`).
+2. The app constructs one `App` with its `AppFacts`. `Instances` has no constructor of its own: discovery obeys the cleartext policy the app states in `AppFacts`, so the instances are reached through `App::instances()`.
+3. `App` starts in the background. No stream connects until the app calls `App::foreground()`; a run or conversation opened before that reports `StreamPhase::Paused` (waiting for the foreground) rather than looking stalled. The app calls `background()` and `foreground()` from its lifecycle callbacks after that.
+4. `App::sign_in` gives out the sign-in; once it completes, `App::session()` gives out the session, and the feature constructors on `App` give out each admitted feature.
+
+## Cleartext
+
+`AppFacts.cleartext` (`CleartextPolicy { allowed_hosts }`) is the only decision on plain HTTP: Android's network security configuration does not reach the library's own sockets. A release build passes an empty policy, and every `http://` address is refused with `MobileError::CleartextRefused` before any connection, at discovery, at sign-in and for a managed lock. A debug build lists the development hosts (`10.0.2.2`, `localhost`). A client whose instance is HTTPS never follows a redirect to HTTP.
+
+## Errors
+
+Every failure is one `MobileError` (the spec's convention); each method's possible variants are documented on its type. `Instances::discover` fails with exactly one of `InvalidAddress`, `CleartextRefused`, `Network`, `CertificateRefused`, `NotFound`, `Refused`, `VersionTooOld` or `Internal`. `SignIn::enter_address` and `restore` fail only with `CleartextRefused` or `Internal`, and report everything else in the sign-in state. A certificate the platform verifier refuses is `CertificateRefused { refusal: Untrusted | HostnameMismatch | Expired | Other }` (`SignInFault::CertificateRefused` during sign-in), never `Network`; no certificate content is kept.
+
 ## The surface
 
-| Object | Offers |
-|---|---|
-| `App` | Constructed once with `AppFacts`. `foreground`, `background`, `shutdown`; `check_version`; `instances()`; `sign_in(options, browser)`; `session()`; `feature_admission()`, the one call navigation is built from (`NotSynced` until a manifest is applied); one constructor per feature surface |
-| `Instances` | Discover an instance from its address; the active one |
-| `SignIn` | Enter or restore an address; the browser path with PKCE or a pairing code; the version floor and the managed lock as steps and faults. There is no passkey parameter: the sign-in machine offers the passkey path only with an instance-side passkey ceremony, which no instance serves yet, so `passkey_offered` is false and the app shows no passkey button |
-| `Session` | Who is signed in, the manifest key's trust (`accept_key`, `accept_changed_key`), the sync, the instance's `Appearance`, `home()`, `sign_out` |
-| `Home` | The active runs, pending approvals, agents and unread count of the admitted features |
-| `Chat` (`AgentDirectory`, `ChatConversation`), `Runs` (`RunList`, `RunDetail`, `RunSchedules`), `Approvals`, `Inbox`, `Documents`, `Preferences` | One surface per feature slice, each behind its Cargo feature |
-| `diagnostics()`, `compiled_features()` | Build facts |
+Each object reports its machine's state as a snapshot record read with `state()`, and a change callback registered with `watch(listener)`, which returns the `FeatureWatch` that keeps it registered. The first callback carries the current state; every callback arrives on a runtime worker thread, in order. Phases and faults share one vocabulary (`FeaturePhase`, `FeatureFault`); sign-in keeps its own (`SignInPhase`, `SignInFault`). Every exported `async fn` runs on the crate's one runtime. Signing out, or a credential the instance refuses, revokes the session: every object built from it ends its streams, refuses its actions with a `CredentialRefused` phase, and its constructors answer `NotSignedIn`.
 
-Every object reports its machine's state as a snapshot record, read with `state()`, and a change callback registered with `watch(listener)`, which returns the `FeatureWatch` that keeps it registered. Callbacks arrive on a runtime worker thread. Phases and faults share one vocabulary (`FeaturePhase`, `FeatureFault`); sign-in keeps its own (`SignInPhase`, `SignInFault`) because its failures are not a client call's. Every exported `async fn` runs on the crate's one runtime. Signing out, or a credential the instance refuses, revokes the session: every object built from it ends its streams, refuses its actions with a `CredentialRefused` phase, and its constructors answer `NotSignedIn`. Every failure is a `MobileError`.
+The app implements `BrowserLauncher` to present the browser sheet and hands back only the redirect address. There is no passkey parameter: the sign-in machine offers the passkey path only with an instance-side passkey ceremony, which no instance serves yet, so `SignInSnapshot.passkey_offered` is false and the app shows no passkey button. No token, credential or key crosses the boundary: the credential is sealed on the device (Android Keystore; iOS has no vault yet and refuses sign-in), and pinned manifest keys are kept as owner-only files in the app container.
 
-The app implements `BrowserLauncher` to present the browser sheet and hands back only the redirect address. No token, credential or key crosses the boundary: the credential is sealed on the device (Android Keystore; iOS has no vault yet and refuses sign-in), and pinned manifest keys are kept as owner-only files in the app container.
+The exported signatures, as the Rust declares them (the generated Kotlin and Swift follow them; `tests/unit/app/mobile` checks every line against the source):
+
+```rust
+// App (constructed first; there is no Instances without an App)
+pub fn new(facts: AppFacts) -> Result<Arc<Self>, MobileError>
+pub fn instances(&self) -> Arc<Instances>
+pub fn check_version(&self, discovery: InstanceDiscovery) -> VersionCheck
+pub fn sign_in(&self, options: SignInOptions, browser: Arc<dyn BrowserLauncher>) -> Result<Arc<SignIn>, MobileError>
+pub fn session(&self) -> Result<Arc<Session>, MobileError>
+pub fn feature_admission(&self) -> Result<FeatureAdmission, MobileError>
+pub fn foreground(&self)
+pub fn background(&self)
+pub fn shutdown(&self)
+pub fn chat(&self) -> Result<Arc<Chat>, MobileError>
+pub fn runs(&self) -> Result<Arc<Runs>, MobileError>
+pub fn approvals(&self) -> Result<Arc<Approvals>, MobileError>
+pub fn inbox(&self) -> Result<Arc<Inbox>, MobileError>
+pub fn documents(&self) -> Result<Arc<Documents>, MobileError>
+pub fn preferences(&self, store: Arc<dyn SettingsStore>) -> Result<Arc<Preferences>, MobileError>
+
+// Instances
+pub async fn discover(&self, address: String) -> Result<InstanceDiscovery, MobileError>
+pub fn active(&self) -> Option<InstanceDiscovery>
+
+// SignIn
+pub fn state(&self) -> SignInSnapshot
+pub async fn watch(&self, listener: Arc<dyn SignInListener>) -> Result<Arc<FeatureWatch>, MobileError>
+pub async fn enter_address(&self, address: String) -> Result<(), MobileError>
+pub async fn restore(&self, address: String) -> Result<(), MobileError>
+pub async fn choose_path(&self, path: SignInPath) -> Result<(), MobileError>
+pub async fn browser_redirect(&self, redirect: String) -> Result<(), MobileError>
+pub async fn pairing_code(&self, code: String) -> Result<(), MobileError>
+pub async fn back(&self) -> Result<(), MobileError>
+
+// Session
+pub fn state(&self) -> SessionSnapshot
+pub fn appearance(&self) -> Appearance
+pub async fn watch(&self, listener: Arc<dyn SessionListener>) -> Result<Arc<FeatureWatch>, MobileError>
+pub async fn accept_key(&self) -> Result<(), MobileError>
+pub async fn accept_changed_key(&self) -> Result<(), MobileError>
+pub async fn sync(&self) -> Result<(), MobileError>
+pub async fn sign_out(&self) -> Result<(), MobileError>
+pub fn home(&self) -> Result<Arc<Home>, MobileError>
+
+// Home
+pub fn state(&self) -> HomeSnapshot
+pub async fn watch(&self, listener: Arc<dyn HomeListener>) -> Result<Arc<FeatureWatch>, MobileError>
+pub async fn refresh(&self) -> Result<(), MobileError>
+
+// Chat, Runs, Documents (factories over the session)
+pub fn agents(&self) -> Result<Arc<AgentDirectory>, MobileError>
+pub fn start(&self, agent: AgentName) -> Result<Arc<ChatConversation>, MobileError>
+pub async fn open(&self, context_id: ContextId) -> Result<Arc<ChatConversation>, MobileError>
+pub fn list(&self) -> Result<Arc<RunList>, MobileError>
+pub fn schedules(&self) -> Result<Arc<RunSchedules>, MobileError>
+pub async fn open(&self, context_id: ContextId) -> Result<Arc<RunDetail>, MobileError>
+pub fn list(&self) -> Result<Arc<DocumentList>, MobileError>
+pub fn open(&self, id: DocumentId) -> Result<Arc<DocumentView>, MobileError>
+
+// FeatureWatch
+pub fn cancel(&self)
+
+// Free functions
+pub fn diagnostics() -> Diagnostics
+pub fn compiled_features() -> Vec<Feature>
+```
 
 ## Feature flags
 

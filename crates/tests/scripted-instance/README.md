@@ -33,7 +33,7 @@ them, so a value is written the way a client would read it.
 
 | Section | Holds |
 |---|---|
-| `sessions` | Each a `summary` (`SessionSummary`), `events` (each an AG-UI event and its `turn`, numbered from 0 in order), `drop_after` (the first stream connection closes after that many events) and `hold_open` (a stream that has served the log stays open). The stream and the session read serve the redacted client projection: every tool-call argument reads `[redacted]`. |
+| `sessions` | Each a `summary` (`SessionSummary`), `events` (each an AG-UI event and its `turn`, numbered from 0 in order), `drop_after` (the first stream connection closes after that many events) and `hold_open` (a stream that has served the log stays open; otherwise a finished session's stream ends with the `end` frame a real instance sends, and a running one's just closes, which a client reads as a drop). Each event is served as a `session_event` frame. The stream and the session read serve the redacted client projection: every tool-call argument reads `[redacted]`. |
 | `approvals` | Each `{"state": "pending", "view": ApprovalView}` or `{"state": "decided_elsewhere", "view": ..., "outcome": ..., "decided_by": ..., "decided_at": ...}`. |
 | `schedules` | `ScheduleSummary` values. |
 | `agents` | `AgentCard` values, served by the agents registry. |

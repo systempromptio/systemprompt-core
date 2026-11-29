@@ -15,6 +15,9 @@ fn app(version: &str, platform: MobilePlatform) -> Result<Arc<App>, MobileError>
         app_version: version.to_owned(),
         platform,
         os_version: "14".to_owned(),
+        cleartext: systemprompt_mobile::CleartextPolicy {
+            allowed_hosts: vec!["127.0.0.1".to_owned()],
+        },
     })
 }
 
