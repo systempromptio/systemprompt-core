@@ -9,6 +9,7 @@ mod extension_tests;
 mod governed_tests;
 mod output_limit_tests;
 mod registry_tests;
+mod start_tests;
 mod support;
 mod title_tests;
 mod turn_tests;
