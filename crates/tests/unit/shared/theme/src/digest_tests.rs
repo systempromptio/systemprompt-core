@@ -92,6 +92,14 @@ fn the_schema_names_every_top_level_key() {
         "glyphs",
         "metrics",
         "css",
+        "elevation_dark",
+        "extras",
+        "gradients",
+        "shadows",
+        "space_extra",
+        "radius_extra",
+        "corners",
+        "waivers",
     ] {
         assert!(properties.contains_key(key), "{key}");
     }

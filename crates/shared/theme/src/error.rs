@@ -5,12 +5,19 @@
 
 use std::fmt;
 
-use crate::decl::{ElevationLevel, SpringName};
-use crate::names::{CssVar, RampName};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::decl_motion::SpringName;
+use crate::decl_scale::ElevationLevel;
+use crate::names::{CssVar, RampName, TokenName};
 use crate::roles::Role;
 
 /// Which scheme of a theme.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum SchemeName {
     Light,
     Dark,
@@ -32,6 +39,11 @@ pub enum Origin {
     Css(CssVar),
     Elevation(ElevationLevel),
     Spring(SpringName),
+    Extra(SchemeName, TokenName),
+    Gradient(SchemeName, TokenName),
+    Shadow(SchemeName, TokenName),
+    Scale(&'static str, String),
+    Motion(&'static str, TokenName),
 }
 
 impl fmt::Display for Origin {
@@ -41,6 +53,11 @@ impl fmt::Display for Origin {
             Self::Css(name) => write!(f, "css {name}"),
             Self::Elevation(level) => write!(f, "elevation {level}"),
             Self::Spring(name) => write!(f, "motion spring {name}"),
+            Self::Extra(scheme, name) => write!(f, "{scheme} extra {name}"),
+            Self::Gradient(scheme, name) => write!(f, "{scheme} gradient {name}"),
+            Self::Shadow(scheme, name) => write!(f, "{scheme} shadow {name}"),
+            Self::Scale(group, name) => write!(f, "{group} {name}"),
+            Self::Motion(group, name) => write!(f, "motion {group} {name}"),
         }
     }
 }
@@ -55,6 +72,12 @@ pub enum Field {
     Ratio,
     Duration,
     Bounce,
+    Angle,
+    Position,
+    Stops,
+    Length,
+    Size,
+    ControlPoint,
 }
 
 /// Why a declaration does not resolve.
@@ -74,6 +97,37 @@ pub enum ResolveError {
     },
     #[error("{at}: a mix operand is translucent")]
     TranslucentMix { at: Origin },
+    #[error("{scheme}: extra colour reference cycle {}", join(.path))]
+    ExtraCycle {
+        scheme: SchemeName,
+        path: Vec<TokenName>,
+    },
+    #[error("{at}: no extra colour named {extra}")]
+    UnknownExtra { at: Origin, extra: TokenName },
+    #[error("{at}: a role cannot refer to the extra colour {extra}")]
+    ExtraInRole { at: Origin, extra: TokenName },
+    #[error("{group} {name} is set in one scheme only")]
+    SchemeMismatch {
+        group: &'static str,
+        name: TokenName,
+    },
+    #[error("{at}: no {kind} named {name}")]
+    UnknownName {
+        at: Origin,
+        kind: &'static str,
+        name: TokenName,
+    },
+    #[error("{group} {name} repeats a step of the fixed scale")]
+    DuplicateStep {
+        group: &'static str,
+        name: TokenName,
+    },
+    #[error("{at}: {source}")]
+    Spring {
+        at: Origin,
+        #[source]
+        source: crate::spring::SpringError,
+    },
     #[error("{at}: {field:?} {value} is out of range")]
     OutOfRange {
         at: Origin,
@@ -82,7 +136,7 @@ pub enum ResolveError {
     },
 }
 
-fn join(path: &[Role]) -> String {
+fn join<T: ToString>(path: &[T]) -> String {
     path.iter()
         .map(ToString::to_string)
         .collect::<Vec<_>>()
