@@ -16,6 +16,7 @@ use systemprompt_client::{
 use uuid::Uuid;
 
 use crate::app::Feature;
+use crate::features::FeatureFault;
 
 /// What a native app can act on.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
@@ -62,6 +63,8 @@ pub enum MobileError {
     FeatureNotAdmitted { feature: Feature },
     #[error("the push token is not one the instance accepts")]
     InvalidPushToken,
+    #[error("the instance refused the call")]
+    Faulted { fault: FeatureFault },
     #[error("internal error {correlation_id}")]
     Internal { correlation_id: String },
 }

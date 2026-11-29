@@ -10,6 +10,8 @@ mod approvals_queue_tests;
 #[cfg(test)]
 mod approvals_tests;
 #[cfg(test)]
+mod chat_actions_tests;
+#[cfg(test)]
 mod chat_tests;
 #[cfg(test)]
 mod documents_tests;

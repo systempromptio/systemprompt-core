@@ -1,11 +1,16 @@
-//! Chat: the agent directory, and a conversation that streams its reply
-//! assembled into one message.
+//! Chat: the agent directory, a conversation that streams its reply
+//! assembled into one message, attachments uploaded and sent, stopping a
+//! conversation, the history and a refused open carrying its fault.
 
 use systemprompt_identifiers::{ContextId, MessageId, TaskId};
-use systemprompt_mobile::{FeaturePhase, StreamPhase};
+use systemprompt_mobile::{
+    AttachmentProgress, ConversationStatus, FeatureFault, FeaturePhase, MobileError, StreamPhase,
+    TranscriptItem,
+};
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::agui::{AgUiEvent, AgUiEventBuilder, MessageRole};
-use systemprompt_models::sessions::{SessionState, TurnIndex};
+use systemprompt_models::bridge::clients::AttachmentLimits;
+use systemprompt_models::sessions::{ClientControl, SessionState, TurnIndex};
 use systemprompt_scripted_instance::{ScriptedInstance, SessionScript};
 
 use crate::fixture::{AGENT, signed_in, summary, until};
@@ -94,4 +99,97 @@ async fn an_empty_composer_sends_nothing_and_dictated_text_is_held() {
     let composed = conversation.state().composer;
     assert_eq!(composed.text, "tidy the docs");
     assert!(composed.dictated);
+}
+
+#[tokio::test]
+async fn an_attachment_is_uploaded_before_it_is_sent_and_the_session_stops() {
+    let instance = ScriptedInstance::builder()
+        .attachment_limits(AttachmentLimits {
+            max_bytes: 1024 * 1024,
+            allowed_types: vec!["image/*".to_owned()],
+        })
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    let conversation = phone
+        .app
+        .chat()
+        .unwrap()
+        .start(crate::fixture::agent())
+        .unwrap();
+
+    conversation
+        .attach(
+            "photo.jpg".to_owned(),
+            "image/jpeg".to_owned(),
+            vec![7; 2048],
+        )
+        .await
+        .unwrap();
+    conversation
+        .attach("clip.mp4".to_owned(), "video/mp4".to_owned(), vec![1; 16])
+        .await
+        .unwrap();
+    conversation.edit("What is this?".to_owned()).await.unwrap();
+    conversation.send().await.unwrap();
+    let blocked = conversation.state();
+    conversation.detach(1).await.unwrap();
+    conversation.send().await.unwrap();
+    conversation.stop().await.unwrap();
+    let sent = conversation.state();
+
+    assert!(matches!(
+        blocked.composer.attachments[0].progress,
+        AttachmentProgress::Uploaded { .. }
+    ));
+    assert!(matches!(
+        blocked.composer.attachments[1].progress,
+        AttachmentProgress::Refused { .. }
+    ));
+    assert_eq!(
+        blocked.send_fault,
+        Some(systemprompt_mobile::ChatSendFault::AttachmentsRefused)
+    );
+    assert_eq!(sent.sent.len(), 1);
+    assert_eq!(sent.sent[0].attachments.len(), 1);
+    assert_eq!(sent.sent[0].attachments[0].size, 2048);
+    assert_eq!(sent.transcript, vec![TranscriptItem::Sent { index: 0 }]);
+    assert!(sent.stopped);
+    assert_eq!(instance.controls()[0].command, ClientControl::Cancel);
+}
+
+#[tokio::test]
+async fn the_history_lists_past_conversations_and_a_refused_open_names_its_fault() {
+    let held = summary(SessionState::Completed, 3);
+    let instance = ScriptedInstance::builder()
+        .session(SessionScript::new(held.clone()))
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    let chat = phone.app.chat().unwrap();
+    let history = chat.history().unwrap();
+
+    history.refresh().await.unwrap();
+    let listed = history.state();
+    let refused = chat.open(ContextId::generate()).await.unwrap_err();
+
+    assert_eq!(listed.phase, FeaturePhase::Content);
+    assert!(!listed.has_more);
+    assert_eq!(listed.conversations.len(), 1);
+    assert_eq!(listed.conversations[0].context_id, held.context_id);
+    assert_eq!(
+        listed.conversations[0].status,
+        ConversationStatus::Completed
+    );
+    assert!(
+        matches!(
+            refused,
+            MobileError::Faulted {
+                fault: FeatureFault::NotFound { .. }
+            }
+        ),
+        "{refused:?}"
+    );
 }

@@ -1,7 +1,9 @@
 //! Feature admission: which slices a surface shows, from what was compiled
 //! in, the instance's phone member policy and which execution modes the
 //! instance offers this surface. A slice's machine is constructed only
-//! through a context whose admission names it.
+//! through a context whose admission names it. Chat stands on the `Remote`
+//! mode being offered: a phone starts every session in `Remote` and a chat's
+//! first message starts one.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

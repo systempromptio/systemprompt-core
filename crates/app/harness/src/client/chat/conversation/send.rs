@@ -1,60 +1,25 @@
-//! Composing and sending: attaching a file, claiming the composer, delivering
-//! a message (starting the session or steering it) and following its stream.
+//! Claiming the composer, delivering a message (starting the session or
+//! steering it) and following the session's stream.
+//!
+//! A send is refused while an attachment is still uploading, and while one
+//! the instance refused or whose upload failed is still in the composer:
+//! the user removes it first, so nothing is sent without what they attached.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-
 use systemprompt_client::PhoneError;
 use systemprompt_identifiers::ContextId;
-use systemprompt_models::documents::client::OpenUploadRequest;
-use systemprompt_models::sessions::{ClientControl, StartRemoteSessionRequest, WorkspaceSource};
+use systemprompt_models::sessions::{
+    ClientControl, SessionCursor, StartRemoteSessionRequest, WorkspaceSource,
+};
 
 use super::events::absorb;
-use super::{Conversation, ConversationState, SendFault, SentMessage};
-use crate::client::chat::composer::{Attachment, AttachmentSpec, AttachmentState, Composer};
-use crate::client::core::{Phase, StreamPhase, follow};
+use super::{Conversation, ConversationState, SendFault, SentMessage, TranscriptEntry};
+use crate::client::chat::composer::Composer;
+use crate::client::core::{FollowUpdate, Phase, StreamPhase, follow};
 
 impl Conversation {
-    pub(super) async fn attach(&self, spec: AttachmentSpec) {
-        let started = self.state().context_id.is_some();
-        let index = {
-            let mut index = 0;
-            self.inner.cell.update(|state| {
-                index = state.composer.attachments.len();
-                state.composer.attachments.push(Attachment {
-                    spec: spec.clone(),
-                    state: AttachmentState::Opening,
-                });
-                state.send_fault = started.then_some(SendFault::AttachmentsAfterStart);
-            });
-            index
-        };
-        let context = &self.inner.context;
-        let request = OpenUploadRequest {
-            name: spec.name,
-            mime: spec.mime,
-            size: spec.size,
-            sha256: spec.sha256,
-        };
-        let opened = context
-            .phone()
-            .open_attachment_upload(context.attachment_limits(), &request)
-            .await;
-        let outcome = match opened {
-            Ok(upload) => AttachmentState::Opened {
-                upload_id: upload.upload_id,
-            },
-            Err(PhoneError::LimitRefused(limit)) => AttachmentState::Refused(limit),
-            Err(error) => AttachmentState::Failed(context.fault(&error)),
-        };
-        self.inner.cell.update(|state| {
-            if let Some(attachment) = state.composer.attachments.get_mut(index) {
-                attachment.state = outcome;
-            }
-        });
-    }
-
     pub(super) fn claim(&self) -> Option<Composer> {
         let mut claimed: Option<Composer> = None;
         self.inner.cell.update(|state| {
@@ -62,8 +27,10 @@ impl Conversation {
                 return;
             }
             let composer = &state.composer;
-            let fault = if composer.opening() {
-                Some(SendFault::AttachmentsOpening)
+            let fault = if composer.uploading() {
+                Some(SendFault::AttachmentsUploading)
+            } else if composer.unsent() {
+                Some(SendFault::AttachmentsRefused)
             } else if state.context_id.is_some() && !composer.attachments.is_empty() {
                 Some(SendFault::AttachmentsAfterStart)
             } else if composer.text.trim().is_empty() && composer.upload_ids().is_empty() {
@@ -128,13 +95,12 @@ impl Conversation {
             Ok(started) => {
                 self.inner.cell.update(|state| {
                     state.sending = false;
+                    state.transcript.push(TranscriptEntry::Sent {
+                        index: state.sent.len(),
+                    });
                     state.sent.push(SentMessage {
                         text: composer.text.clone(),
-                        attachments: composer
-                            .attachments
-                            .iter()
-                            .map(|attachment| attachment.spec.clone())
-                            .collect(),
+                        attachments: composer.uploaded(),
                         at: now,
                     });
                     state.composer = Composer::default();
@@ -144,7 +110,7 @@ impl Conversation {
                     state.phase = Phase::Content;
                 });
                 if let Some(context_id) = started {
-                    self.follow(context_id);
+                    self.follow(context_id, None);
                 }
             },
             Err(error) => {
@@ -158,16 +124,16 @@ impl Conversation {
         }
     }
 
-    pub(super) fn follow(&self, context_id: ContextId) {
+    pub(super) fn follow(&self, context_id: ContextId, after: Option<SessionCursor>) {
         let cell = self.inner.cell.clone();
         let follower = follow(
             self.inner.context.clone(),
             context_id,
-            None,
+            after,
             move |update| {
                 cell.update(|state| {
                     state.stream = StreamPhase::after(&update);
-                    if let crate::client::core::FollowUpdate::Event(event) = &update {
+                    if let FollowUpdate::Event(event) = &update {
                         absorb(state, event);
                     }
                     if state.phase == Phase::Loading && state.stream != StreamPhase::Connecting {
