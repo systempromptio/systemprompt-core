@@ -38,6 +38,12 @@
 2. Each spike has a written result; a failed spike names the stage it blocks.
 3. A person has recorded the pixel tolerance (F-O3), or recorded that pixels stay advisory.
 
+## Results, 2026-11-29
+
+- **Spikes.** The input-method, screen-reader and preview spikes (`extensions/ui/spikes/{ime,a11y,preview}`) compile and pass headlessly. None has been exercised with a real input method, a real screen reader or a real browser; those passes wait on a person with a machine linked to an agent session.
+- **Phone hosts.** Rune at the pin has an Android host (Rust and Kotlin sides, keyboard, input method and TalkBack paths) and no iOS host: no text input and no VoiceOver bridge (template `docs/ui/phone-hosts.md`). F5 may open its spike; F7 stays gated.
+- **Variance.** Zero over 20 runs in four cells (`docs/ui/headless-variance.md`); answers to the spike questions are in `../testing/02-headless.md` section 7.
+
 ## Debt removed
 
 None; this stage adds the foundation.
