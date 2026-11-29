@@ -59,6 +59,7 @@ fn permission_ask() -> PermissionAsk {
         always: vec!["git *".to_owned()],
         title: "git status".to_owned(),
         metadata: json!({ "command": "git status" }),
+        input: json!({ "command": "git status" }),
     }
 }
 
@@ -233,7 +234,7 @@ fn permission_lines() {
     let asked = RunEvent::of_engine(EngineEvent::PermissionAsked(Box::new(permission_ask())));
     assert_eq!(
         line(&asked.unwrap()),
-        r#"{"type":"permission_asked","ask":{"id":"per_00000000000010000000000005","session":"ses_00000000000010000000000001","call_id":"call-1","tool":"shell","permission":"shell","patterns":["git status"],"always":["git *"],"title":"git status","metadata":{"command":"git status"}}}"#
+        r#"{"type":"permission_asked","ask":{"id":"per_00000000000010000000000005","session":"ses_00000000000010000000000001","call_id":"call-1","tool":"shell","permission":"shell","patterns":["git status"],"always":["git *"],"title":"git status","metadata":{"command":"git status"},"input":{"command":"git status"}}}"#
     );
     let replied = RunEvent::PermissionReplied {
         id: PermissionId::parse(PERMISSION).unwrap(),

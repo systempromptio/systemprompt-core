@@ -31,7 +31,7 @@ mod runtime;
 pub(crate) mod service;
 mod transcript;
 
-pub use error::{SessionsError, SessionsResult};
+pub use error::{PolicyRefusal, SessionsError, SessionsResult};
 pub use notify::{SESSION_EVENTS_CHANNEL, SessionEventNotifier};
 pub use redaction::AuditRedaction;
 pub use repository::{NewSessionRecord, SessionRepository, SessionRow};

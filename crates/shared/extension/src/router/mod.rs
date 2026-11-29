@@ -70,8 +70,9 @@ pub use files_surface::{
 pub use gateway_def::{GatewayDefRefusal, refused_gateway_def};
 #[cfg(feature = "router")]
 pub use gateway_surface::{
-    DynGatewayOperations, DynGatewaySurface, GatewayOperations, GatewayOperationsError,
-    GatewayRouteState, GatewaySurface, GatewaySurfaceError, GatewaySurfaceRoutes,
+    DynGatewayKeyPurposes, DynGatewayOperations, DynGatewaySurface, GatewayKeyPurposes,
+    GatewayOperations, GatewayOperationsError, GatewayRouteState, GatewaySurface,
+    GatewaySurfaceError, GatewaySurfaceRoutes,
 };
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};

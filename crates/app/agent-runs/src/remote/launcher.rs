@@ -7,7 +7,8 @@
 //! standard input takes
 //! [`RemoteRoleControl`](systemprompt_models::sessions::RemoteRoleControl)s;
 //! the [`RoleGuard`] keeps the process (and whatever it was issued) alive
-//! until the pump finishes it.
+//! until the pump finishes it, waiting for a role that was asked to stop or
+//! killing at once one that broke a bound ([`RoleEnd`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,7 +23,7 @@ use systemprompt_models::sessions::{ModeAvailability, RemoteIsolation};
 use tokio::io::{AsyncBufRead, AsyncWrite};
 
 use super::config::RoleLimits;
-use super::error::RemoteStartError;
+use super::error::{RemoteStartError, RoleNotRevoked};
 
 /// One role to start: whose session it is, what it is asked, and the
 /// session's own directories and bounds.
@@ -40,13 +41,22 @@ pub struct RoleLaunch<'a> {
     pub wall_clock: Duration,
 }
 
+/// How the pump finishes a started role: `Exit` waits for a role that ended
+/// or was asked to within a grace; `Kill` kills at once the whole process tree
+/// of a role that broke a bound.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoleEnd {
+    Exit,
+    Kill,
+}
+
 /// What finishes a started role: waits for or stops its process and
-/// releases what was issued to it.
+/// releases what was issued to it, saying when that release failed.
 ///
 /// Held as `Box<dyn RoleGuard>`, so it uses `#[async_trait]`.
 #[async_trait]
 pub trait RoleGuard: Send {
-    async fn finish(self: Box<Self>);
+    async fn finish(self: Box<Self>, end: RoleEnd) -> Result<(), RoleNotRevoked>;
 }
 
 /// A started role's streams and its guard.

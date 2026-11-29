@@ -113,6 +113,12 @@ pub fn cgroup_leaf(
     platform::cgroup_leaf(parent, name, limits)
 }
 
+// Why: a leaf a stopped server left behind is found by name, its processes
+// killed and the leaf removed; `Ok(false)` when there is none.
+pub fn remove_cgroup_leaf(parent: &Path, name: &str) -> std::io::Result<bool> {
+    platform::remove_cgroup_leaf(parent, name)
+}
+
 pub fn launch(
     policy: &SandboxPolicy,
     spec: &ProcessSpec,

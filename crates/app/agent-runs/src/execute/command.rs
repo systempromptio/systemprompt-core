@@ -41,10 +41,10 @@ pub(super) fn build_command(invocation: &HostInvocation) -> tokio::process::Comm
 }
 
 #[cfg(unix)]
-fn place_in_own_process_group(command: &mut std::process::Command) {
+pub(crate) fn place_in_own_process_group(command: &mut std::process::Command) {
     use std::os::unix::process::CommandExt;
     command.process_group(0);
 }
 
 #[cfg(not(unix))]
-const fn place_in_own_process_group(_command: &mut std::process::Command) {}
+pub(crate) const fn place_in_own_process_group(_command: &mut std::process::Command) {}

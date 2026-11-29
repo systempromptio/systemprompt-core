@@ -10,12 +10,14 @@ use axum::{Extension, Router};
 use chrono::Utc;
 use http::StatusCode;
 use serde_json::{Value, json};
-use systemprompt_agent_runs::approvals::ApprovalLinkRepository;
+use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy};
 use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
 use systemprompt_agent_runs::{ApprovalService, SessionService};
 use systemprompt_agent_runs_entry::http::sessions::{approval_routes, session_routes};
 use systemprompt_database::DbPool;
-use systemprompt_governance::policy::{ApprovalRepository, NewApprovalRequest};
+use systemprompt_governance::policy::{
+    ApprovalRepository, GovernanceConfig, GovernanceEngine, NewApprovalRequest, PolicyCatalog,
+};
 use systemprompt_identifiers::{
     AgentName, AiToolCallId, CallId, ContextId, DeviceId, McpServerId, McpToolName, MessageId,
     UserId,
@@ -33,7 +35,7 @@ use systemprompt_runtime::Kernel;
 use systemprompt_test_fixtures::{
     fixture_kernel, fixture_notification_sink, seed_admin_credential,
 };
-use systemprompt_traits::Dependencies;
+use systemprompt_traits::{ConfigWatch, Dependencies};
 use systemprompt_users::UserRepository;
 use tower::ServiceExt;
 
@@ -64,7 +66,20 @@ impl Sessions {
     }
 }
 
+pub(crate) fn permitting() -> Result<DecisionPolicy> {
+    let engine = GovernanceEngine::from_config(
+        &GovernanceConfig::parse("governance:\n  policies: []\n")?,
+        &PolicyCatalog::builtin(),
+        None,
+    )?;
+    Ok(DecisionPolicy::new(ConfigWatch::new(engine)))
+}
+
 pub(crate) fn mount(pool: &DbPool) -> Result<Sessions> {
+    mount_governed(pool, Some(permitting()?))
+}
+
+pub(crate) fn mount_governed(pool: &DbPool, policy: Option<DecisionPolicy>) -> Result<Sessions> {
     let sessions = SessionService::new(SessionRepository::new(pool), None);
     let store = ApprovalRepository::new(pool.write_pool().as_ref().clone());
     let approvals = ApprovalService::new(
@@ -74,6 +89,10 @@ pub(crate) fn mount(pool: &DbPool) -> Result<Sessions> {
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
     );
+    let approvals = match policy {
+        Some(policy) => approvals.with_policy(policy),
+        None => approvals,
+    };
     let seed = Dependencies::default()
         .with(Arc::clone(pool))
         .with(sessions.clone())
@@ -487,6 +506,40 @@ async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
         .await?;
     let log = serde_json::to_string(&log)?;
     assert_eq!(log.matches("approval_decided").count(), 1, "{log}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_allow_with_no_governance_engine_is_refused() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "approvals-ungoverned")
+        .await?
+        .user_id;
+    let state = mount_governed(&pool, None)?;
+    let context_id = remote_session(&state, &owner).await?;
+    let call_id = hold_call(&state, &owner, &context_id, 900).await?;
+    for kind in ["allow", "allow_for_session"] {
+        let (status, refused) = send(
+            state.approvals_as(&owner),
+            json_post(
+                &format!("/{call_id}/decision"),
+                decision(json!({ "kind": kind })),
+            ),
+        )
+        .await?;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
+        assert_eq!(refused["error_key"], json!("approval_policy_denied"));
+    }
+    let (status, denied) = send(
+        state.approvals_as(&owner),
+        json_post(
+            &format!("/{call_id}/decision"),
+            decision(json!({ "kind": "deny" })),
+        ),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{denied}");
+    assert_eq!(denied["outcome"]["kind"], "denied");
     Ok(())
 }
 

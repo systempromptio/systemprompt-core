@@ -2,6 +2,11 @@
 //!
 //! A bridge exchange's `purpose` is the caller purpose bound to the credential
 //! that authenticated it (an API key's `purpose`), stamped into the bridge JWT.
+//! A request that names its `session` (a purpose-bound key's own gateway
+//! session) is bound to that session whatever `x-session-id` the caller sends,
+//! so the token ends with the session its key's issuer ends; the row is
+//! created only when it does not exist yet, so an ended session stays ended.
+//! Any other request adopts the caller's session when the caller owns it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -55,6 +60,7 @@ pub struct BridgeAccessRequest<'a> {
     pub ttl_seconds: u64,
     pub purpose: Option<String>,
     pub interactive: bool,
+    pub session: Option<SessionId>,
 }
 
 impl<'a> BridgeAccessRequest<'a> {
@@ -74,6 +80,7 @@ impl<'a> BridgeAccessRequest<'a> {
             ttl_seconds: DEFAULT_ACCESS_TTL_SECONDS,
             purpose: None,
             interactive: false,
+            session: None,
         }
     }
 
@@ -85,6 +92,11 @@ impl<'a> BridgeAccessRequest<'a> {
 
     pub fn with_purpose(mut self, purpose: Option<String>) -> Self {
         self.purpose = purpose;
+        self
+    }
+
+    pub fn with_session(mut self, session: Option<SessionId>) -> Self {
+        self.session = session;
         self
     }
 }
@@ -138,11 +150,16 @@ pub async fn issue_bridge_access(
         ttl_seconds,
         purpose,
         interactive,
+        session,
     } = request;
 
     let auth_user = load_authenticated_user(users, user_id).await?;
 
-    let session_id = adopt_or_mint_session(sessions, request_headers, user_id).await;
+    let pinned = session.is_some();
+    let session_id = match session {
+        Some(own) => own,
+        None => adopt_or_mint_session(sessions, request_headers, user_id).await,
+    };
     let trace_id = TraceId::generate();
     let policy_version = PolicyVersion::unversioned();
 
@@ -172,17 +189,19 @@ pub async fn issue_bridge_access(
         },
     );
     let expires_at = Utc::now() + ChronoDuration::seconds(i64::try_from(ttl_seconds).unwrap_or(0));
-    sessions
-        .create_session(CreateSessionInput {
-            session_id: &session_id,
-            user_id: Some(user_id),
-            analytics: &session_analytics,
-            session_source,
-            is_bot: false,
-            is_ai_crawler: false,
-            expires_at,
-        })
-        .await?;
+    if !pinned || sessions.find_session_by_id(&session_id).await?.is_none() {
+        sessions
+            .create_session(CreateSessionInput {
+                session_id: &session_id,
+                user_id: Some(user_id),
+                analytics: &session_analytics,
+                session_source,
+                is_bot: false,
+                is_ai_crawler: false,
+                expires_at,
+            })
+            .await?;
+    }
 
     let hdrs = build_bridge_headers(&BridgeHeaderParams {
         user_id,

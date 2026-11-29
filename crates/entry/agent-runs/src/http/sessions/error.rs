@@ -55,8 +55,12 @@ fn remote_error(error: RemoteStartError) -> ApiError {
         },
         RemoteStartError::WorkspaceUnsupported
         | RemoteStartError::InvalidCheckout { .. }
-        | RemoteStartError::CheckoutFailed { .. } => ApiError::bad_request(error.to_string()),
-        RemoteStartError::IsolationUnavailable { .. } | RemoteStartError::RuntimeUnavailable => {
+        | RemoteStartError::CheckoutFailed { .. }
+        | RemoteStartError::CheckoutTimedOut { .. }
+        | RemoteStartError::CheckoutTooLarge { .. } => ApiError::bad_request(error.to_string()),
+        RemoteStartError::IsolationUnavailable { .. }
+        | RemoteStartError::RuntimeUnavailable
+        | RemoteStartError::GitTooOld { .. } => {
             ApiError::service_unavailable("The configured Remote isolation is not available")
         },
         other @ (RemoteStartError::Launch(_) | RemoteStartError::Io(_)) => {
@@ -70,7 +74,7 @@ fn sessions_error(error: SessionsError) -> ApiError {
         SessionsError::SessionNotFound(_) | SessionsError::ApprovalNotFound(_) => {
             ApiError::not_found(error.to_string())
         },
-        SessionsError::PolicyDenies { .. } => {
+        SessionsError::ApprovalPolicyDenied { .. } => {
             ApiError::forbidden(error.to_string()).with_error_key(APPROVAL_POLICY_DENIED)
         },
         SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),

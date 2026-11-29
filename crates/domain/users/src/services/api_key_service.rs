@@ -1,7 +1,8 @@
 //! API-key minting: prefixed secrets with stored hashes.
 //!
 //! A key's `purpose` is bound by its issuer (for example `workflow:<id>`) and
-//! is `None` for a person's own key.
+//! is `None` for a person's own key. [`ApiKeyService::own_session`] is the
+//! gateway session bound to a key, bound to a fresh id when it has none.
 //!
 //! Every key passes through [`ApiKeyLifetime`]: with a ceiling configured, an
 //! omitted expiry becomes `now + max` and an expiry beyond it is refused with
@@ -214,6 +215,15 @@ impl ApiKeyService {
         purpose: &str,
     ) -> Result<Vec<(ApiKeyId, Option<SessionId>)>> {
         self.repository.revoke_api_keys_by_purpose(purpose).await
+    }
+
+    pub async fn own_session(&self, id: &ApiKeyId) -> Result<SessionId> {
+        if let Some(bound) = self.repository.find_api_key_session(id).await? {
+            return Ok(bound);
+        }
+        let minted = SessionId::generate();
+        self.repository.set_api_key_session(id, &minted).await?;
+        Ok(minted)
     }
 }
 

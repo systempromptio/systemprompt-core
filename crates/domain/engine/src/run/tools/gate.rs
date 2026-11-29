@@ -84,6 +84,7 @@ impl Gate {
             always: request.always.clone(),
             title: request.title.clone(),
             metadata: request.metadata.clone(),
+            input: self.governed.input.clone(),
         };
         match self
             .inner

@@ -74,6 +74,10 @@ impl RequestAuthenticator for NoCaller {
         Err(ContextExtractionError::MissingAuthHeader)
     }
 
+    fn signed_purpose(&self, _token: &JwtToken) -> Option<String> {
+        None
+    }
+
     async fn load_user(
         &self,
         _user_id: &UserId,

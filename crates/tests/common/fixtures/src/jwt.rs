@@ -43,6 +43,17 @@ pub fn mint_admin_jwt(user_id: &UserId, email: &str, issuer: &str) -> JwtToken {
 }
 
 pub fn mint_bridge_jwt(user_id: &UserId, email: &str, issuer: &str) -> JwtToken {
+    mint_bridge_jwt_for(user_id, email, issuer, None)
+}
+
+// A bridge JWT whose signed `purpose` claim is `purpose`, as the bridge PAT
+// exchange mints for a purpose-bound key.
+pub fn mint_bridge_jwt_for(
+    user_id: &UserId,
+    email: &str,
+    issuer: &str,
+    purpose: Option<String>,
+) -> JwtToken {
     let session = SessionId::generate();
     let now = Utc::now();
     let expiry = now + Duration::hours(1);
@@ -71,7 +82,7 @@ pub fn mint_bridge_jwt(user_id: &UserId, email: &str, issuer: &str) -> JwtToken 
             rate_limit_tier: Some(RateLimitTier::User),
             plugin_id: None,
             act: None,
-            purpose: None,
+            purpose,
             interaction: None,
             browser_session: false,
             ui_session: false,

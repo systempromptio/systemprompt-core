@@ -15,7 +15,7 @@ use crate::environment::policy::{ProcessLimits, SandboxPolicy};
 use crate::environment::sandbox::Guarantee;
 
 /// No cgroup leaf exists off Linux; none is ever made.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum CgroupLeaf {}
 
 impl CgroupLeaf {
@@ -43,6 +43,13 @@ pub(in crate::environment::sandbox) const fn cgroup_leaf(
     Err(EnvironmentError::Unavailable(
         ModeUnavailable::NoSandboxBackend,
     ))
+}
+
+pub(in crate::environment::sandbox) const fn remove_cgroup_leaf(
+    _parent: &Path,
+    _name: &str,
+) -> std::io::Result<bool> {
+    Ok(false)
 }
 
 pub(in crate::environment::sandbox) const fn is_confined() -> bool {

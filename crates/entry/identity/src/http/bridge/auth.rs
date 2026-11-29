@@ -4,7 +4,14 @@
 //! `issue_bridge_access`. The durable PAT path consumes the same exchange code,
 //! then mints a first-class API key via the users `ApiKeyService` (see
 //! `device_link`) — the two domains are composed in this member, rather than
-//! wiring an `oauth → users` edge into either domain crate.
+//! wiring an `oauth → users` edge into either domain crate. Both handlers that
+//! take a credential read it with `extract_credential`, the reading the
+//! gateway's role gate judges, so the gate and the handler never disagree on
+//! which credential a request presents. A purpose-bound key's token is bound
+//! to the key's own gateway session, never the caller's `x-session-id`, so it
+//! ends when the key's issuer ends that session. A purpose-bound token
+//! provisions no OAuth client: the client's secret would mint tokens with no
+//! purpose that no revocation of the purpose reaches.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,13 +22,13 @@ use axum::http::{HeaderMap, header};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use systemprompt_extension::router::ApiHttpError;
-use systemprompt_identifiers::{JwtToken, headers};
-use systemprompt_models::auth::BEARER_PREFIX;
+use systemprompt_identifiers::JwtToken;
 use systemprompt_oauth::services::{
     BridgeAccessRequest, BridgeAuthResult, BridgeExchangeRequest, BridgeOAuthClient,
     exchange_bridge_session_code, issue_bridge_access, provision_bridge_oauth_client,
 };
 use systemprompt_oauth_issuance::surface::IdentityConfigView;
+use systemprompt_security::extraction::extract_credential;
 use systemprompt_security::http::{ClientIp, resolve_client_ip, resolve_request_base_url};
 
 use super::{BridgeAuthState, credential_error, oauth_error, users_error};
@@ -66,8 +73,8 @@ pub async fn pat(
     state: BridgeAuthState,
     request: Request,
 ) -> Result<Json<AuthResponse>, ApiHttpError> {
-    let pat_token = extract_bearer(request.headers())
-        .ok_or_else(|| ApiHttpError::unauthorized("Missing Authorization: Bearer <pat>"))?;
+    let pat_token = extract_credential(request.headers())
+        .ok_or_else(|| ApiHttpError::unauthorized("Missing credential: a PAT"))?;
 
     let record = state
         .api_keys
@@ -76,6 +83,16 @@ pub async fn pat(
         .map_err(users_error)?
         .ok_or_else(|| ApiHttpError::unauthorized("Invalid PAT"))?;
 
+    let own_session = match record.purpose {
+        Some(_) => Some(
+            state
+                .api_keys
+                .own_session(&record.id)
+                .await
+                .map_err(users_error)?,
+        ),
+        None => None,
+    };
     let caller_ip = resolve_client_ip(
         request.headers(),
         request
@@ -96,7 +113,8 @@ pub async fn pat(
                 &record.user_id,
             ),
             &record,
-        ),
+        )
+        .with_session(own_session),
     )
     .await
     .map_err(oauth_error)?;
@@ -152,14 +170,19 @@ pub async fn provision_oauth_client(
     state: BridgeAuthState,
     request: Request,
 ) -> Result<Json<BridgeOAuthClient>, ApiHttpError> {
-    let bearer = extract_bearer(request.headers())
-        .ok_or_else(|| ApiHttpError::unauthorized("Missing Authorization: Bearer <bridge-jwt>"))?;
+    let bearer = extract_credential(request.headers())
+        .ok_or_else(|| ApiHttpError::unauthorized("Missing credential: a bridge JWT"))?;
 
     let (claims, _user) = state
         .authenticator
         .decode_for_gateway(&JwtToken::new(bearer))
         .await
         .map_err(credential_error)?;
+    if claims.purpose.is_some() {
+        return Err(ApiHttpError::forbidden(
+            "a purpose-bound credential cannot provision an OAuth client",
+        ));
+    }
 
     let token_endpoint = build_token_endpoint(&state.config, request.headers())?;
 
@@ -179,10 +202,4 @@ fn build_token_endpoint(
     let raw_host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
     let base = resolve_request_base_url(raw_host, &configured);
     Ok(format!("{}/api/v1/core/oauth/token", base.as_str()))
-}
-
-fn extract_bearer(hdrs: &HeaderMap) -> Option<String> {
-    let auth = hdrs.get(headers::AUTHORIZATION)?.to_str().ok()?;
-    auth.strip_prefix(BEARER_PREFIX)
-        .map(|s| s.trim().to_owned())
 }

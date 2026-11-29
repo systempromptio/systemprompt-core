@@ -15,9 +15,9 @@ use systemprompt_security::HookTokenValidator;
 use systemprompt_test_fixtures::DisposableDb;
 use systemprompt_users::{ApiKeyService, SessionRepository, UserRepository};
 
-const ISSUER: &str = "https://issuer.headless.test";
+pub(crate) const ISSUER: &str = "https://issuer.headless.test";
 
-async fn seed_user(pool: &systemprompt_database::DbPool) -> UserId {
+pub(crate) async fn seed_user(pool: &systemprompt_database::DbPool) -> UserId {
     let id = UserId::new(uuid::Uuid::new_v4().to_string());
     sqlx::query("INSERT INTO users (id, name, email) VALUES ($1, $2, $3)")
         .bind(id.as_str())
@@ -29,7 +29,7 @@ async fn seed_user(pool: &systemprompt_database::DbPool) -> UserId {
     id
 }
 
-fn request(user_id: &UserId, plugin: Option<&str>) -> IssueRunCredentials {
+pub(crate) fn request(user_id: &UserId, plugin: Option<&str>) -> IssueRunCredentials {
     IssueRunCredentials {
         user_id: user_id.clone(),
         name: "headless:test-run".to_owned(),
@@ -209,71 +209,4 @@ async fn issue_for_unknown_user_leaves_no_live_key() {
     assert_eq!(live, 0, "a failed issue leaves no live PAT");
     pool.write_pool().close().await;
     database.drop_now().await;
-}
-
-#[tokio::test]
-async fn the_start_up_sweep_revokes_what_an_abandoned_remote_role_held() {
-    use systemprompt_agent_runs::remote::{SessionDirs, role_purpose, sweep_abandoned};
-    use systemprompt_agent_runs::sessions::SessionRepository;
-    use systemprompt_agent_runs::{RemoteRuntimeConfig, SessionService};
-    use systemprompt_identifiers::ContextId;
-
-    let database = DisposableDb::with_schema("agent_run_credentials").await;
-    let pool = database.test_pool().await;
-    let user = seed_user(&pool).await;
-    let service = RunCredentialService::new(
-        RunCredentialRepositories::new(
-            &pool,
-            systemprompt_test_fixtures::oauth_fixture_repository(&pool),
-        ),
-        systemprompt_users::ApiKeyLifetime::unbounded(),
-        systemprompt_test_fixtures::test_token_authority(ISSUER),
-        &systemprompt_test_fixtures::test_config(),
-    );
-    let root = tempfile::tempdir().unwrap();
-    let config = RemoteRuntimeConfig::provisional(root.path());
-    let abandoned = ContextId::generate();
-    let finished = ContextId::generate();
-    let mut held = request(&user, None);
-    held.purpose = Some(role_purpose(&abandoned));
-    let abandoned_creds = service
-        .issue(held)
-        .await
-        .expect("issue the abandoned role's PAT");
-    let mut other = request(&user, None);
-    other.purpose = Some(role_purpose(&finished));
-    let finished_creds = service
-        .issue(other)
-        .await
-        .expect("issue a finished role's PAT");
-    let abandoned_dirs = SessionDirs::under(config.session_root(&abandoned));
-    std::fs::create_dir_all(&abandoned_dirs.data).unwrap();
-    std::fs::create_dir_all(config.session_root(&finished)).unwrap();
-
-    let sessions = SessionService::new(SessionRepository::new(&pool), None);
-    let swept = sweep_abandoned(&config, &sessions, &service).await.unwrap();
-    assert_eq!(swept, 1);
-    let keys = ApiKeyService::new(
-        std::sync::Arc::new(UserRepository::new(&pool)),
-        systemprompt_users::ApiKeyLifetime::unbounded(),
-    );
-    assert!(
-        keys.verify(abandoned_creds.pat.as_str())
-            .await
-            .expect("verify")
-            .is_none(),
-        "the abandoned role's PAT is revoked"
-    );
-    assert!(
-        keys.verify(finished_creds.pat.as_str())
-            .await
-            .expect("verify")
-            .is_some(),
-        "a session with no data root is not swept"
-    );
-    assert!(!abandoned_dirs.data.exists());
-    assert_eq!(
-        sweep_abandoned(&config, &sessions, &service).await.unwrap(),
-        0
-    );
 }

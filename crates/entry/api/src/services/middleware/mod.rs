@@ -21,6 +21,7 @@ pub mod load_shed;
 pub mod mount;
 pub mod panic_fence;
 pub mod rate_limit;
+pub mod role_reach;
 pub mod security_headers;
 pub mod served_by;
 pub mod session;
@@ -54,6 +55,10 @@ pub use panic_fence::panic_fence;
 pub use rate_limit::{
     ContextLayer, IdentityOrTrustedIpKey, LayerReach, MemoryRateLimitBuckets, RateLimitState,
     RouterExt, SubjectThrottle, Throttled, TrustedIpKey, with_pre_auth_ip_limit,
+};
+pub use role_reach::{
+    GATEWAY_COUNT_TOKENS, ROLE_GATEWAY_ROUTES, ROLE_ROUTES, RoleGatewayGate, RoleGatewayRoute,
+    role_gateway_gate, role_may_reach, role_may_reach_gateway,
 };
 pub use security_headers::inject_security_headers;
 pub use served_by::inject_served_by;

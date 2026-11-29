@@ -13,9 +13,10 @@
 use std::sync::Arc;
 
 use systemprompt_database::DbPool;
+use systemprompt_extension::router::GatewayKeyPurposes;
 use systemprompt_gateway::{GatewayEngines, GatewayHostHandles, GatewayRepositories};
 use systemprompt_models::auth::DynRequestAuthenticator;
-use systemprompt_traits::DynGatewaySessionMint;
+use systemprompt_traits::{BoxedSource, DynGatewaySessionMint};
 use systemprompt_users::{ApiKeyService, UserApiKey, UserResult};
 
 use crate::http::bridge::BridgeRepositories;
@@ -66,6 +67,17 @@ impl GatewayApiKeys {
 
     pub async fn verify(&self, presented: &str) -> UserResult<Option<UserApiKey>> {
         self.0.verify(presented).await
+    }
+}
+
+#[async_trait::async_trait]
+impl GatewayKeyPurposes for GatewayApiKeys {
+    async fn purpose_of(&self, presented: &str) -> Result<Option<String>, BoxedSource> {
+        let key = self
+            .verify(presented)
+            .await
+            .map_err(|error| -> BoxedSource { Box::new(error) })?;
+        Ok(key.and_then(|key| key.purpose))
     }
 }
 

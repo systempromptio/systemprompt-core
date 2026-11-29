@@ -41,6 +41,10 @@ pub struct PermissionAsk {
     pub title: String,
     // JSON: the details the tool attached to its permission request, shaped by the permission.
     pub metadata: Value,
+    // JSON: the validated input the engine runs the tool with if the call is
+    // allowed; an event written before the field existed reads as null.
+    #[serde(default)]
+    pub input: Value,
 }
 
 /// The user's answer to a [`PermissionAsk`].

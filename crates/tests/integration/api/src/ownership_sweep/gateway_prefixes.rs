@@ -33,7 +33,7 @@ use systemprompt_models::modules::ApiPaths;
 
 use super::inventory::{Source, each_call, enclosing_fn, fn_body, sources, split_first_arg};
 
-fn api_path_constants() -> BTreeMap<String, String> {
+pub(super) fn api_path_constants() -> BTreeMap<String, String> {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../shared/models/src/modules/api_paths/mod.rs");
     let text = fs::read_to_string(&source).expect("read ApiPaths source");
@@ -59,7 +59,7 @@ fn api_path_constants() -> BTreeMap<String, String> {
     constants
 }
 
-fn resolve(site: &str, path_arg: &str, constants: &BTreeMap<String, String>) -> String {
+pub(super) fn resolve(site: &str, path_arg: &str, constants: &BTreeMap<String, String>) -> String {
     let constant = |expr: &str| -> String {
         let name = expr
             .strip_prefix("ApiPaths::")
@@ -101,7 +101,7 @@ const MOUNT_CALLS: [&str; 6] = [
     ".fallback_service(",
 ];
 
-fn route_paths(sources: &[Source]) -> Vec<(String, String)> {
+pub(super) fn route_paths(sources: &[Source]) -> Vec<(String, String)> {
     let mut paths = Vec::new();
     for (rel, code) in sources {
         each_call(code, ".route(", |open, inner| {
@@ -129,7 +129,7 @@ fn mount_calls(sources: &[Source]) -> Vec<MountCall> {
     calls
 }
 
-fn on_builtin_surface(site: &str) -> bool {
+pub(super) fn on_builtin_surface(site: &str) -> bool {
     site.starts_with("routes/gateway/")
         || (site.starts_with("gateway/http/") && !site.starts_with("gateway/http/sessions.rs"))
         || site.starts_with("identity/http/bridge/")

@@ -3,7 +3,9 @@
 //! a started session's stream follows the role to completion, its held call is
 //! decided once by its owner and the decision reaches the role, the list
 //! filters by mode and state, and a node that cannot start the isolation level
-//! or an owner at the cap is refused.
+//! or an owner at the cap is refused. A role that writes past the session's
+//! bound is killed and its session recorded failed with the reason, and a
+//! checkout on a node with no cgroup parent is refused before it is fetched.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -15,9 +17,12 @@ use chrono::Utc;
 use http::StatusCode;
 use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy};
+use systemprompt_agent_runs::credentials::RunCredentialService;
 use systemprompt_agent_runs::remote::{
-    RemoteRunParts, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess, role_purpose,
+    RemoteRunParts, RoleEnd, RoleGuard, RoleLaunch, RoleLauncher, RoleNotRevoked, RoleProcess,
+    SessionDirs, sweep_abandoned,
 };
+use systemprompt_agent_runs::repository::RunCredentialRepositories;
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
     ApprovalService, RemoteRunHandler, RemoteRuntimeConfig, RemoteSessions, SessionService,
@@ -35,7 +40,7 @@ use systemprompt_models::agui::{
 };
 use systemprompt_models::sessions::{
     ModeAvailability, ModeUnavailable, RemoteIsolation, RemoteReply, RemoteRoleControl,
-    RemoteRoleLine, RemoteRoleOutcome,
+    RemoteRoleLine, RemoteRoleOutcome, role_purpose,
 };
 use systemprompt_test_fixtures::{
     fixture_kernel, fixture_notification_sink, seed_admin_credential, seed_user_row_with_roles,
@@ -50,20 +55,38 @@ use super::common::{body_to_string, empty_get, json_post, request_context, setup
 const EVIDENCE_ENV: &str = "S4B2_EVIDENCE";
 
 type Replies = Arc<Mutex<Vec<RemoteRoleControl>>>;
+type Ends = Arc<Mutex<Vec<RoleEnd>>>;
 
 struct ScriptedRole {
     available: bool,
     replies: Replies,
     prelude: Vec<RemoteRoleLine>,
     call_id: Option<CallId>,
+    revoke_fails: bool,
+    writes: Option<usize>,
+    ends: Ends,
 }
 
-struct ScriptGuard(tokio::task::JoinHandle<()>);
+struct ScriptGuard {
+    task: tokio::task::JoinHandle<()>,
+    revoke_fails: bool,
+    ends: Ends,
+}
 
 #[async_trait]
 impl RoleGuard for ScriptGuard {
-    async fn finish(self: Box<Self>) {
-        let _ = tokio::time::timeout(Duration::from_secs(5), self.0).await;
+    async fn finish(self: Box<Self>, end: RoleEnd) -> Result<(), RoleNotRevoked> {
+        self.ends.lock().expect("ends").push(end);
+        if end == RoleEnd::Kill {
+            self.task.abort();
+        }
+        let _ = tokio::time::timeout(Duration::from_secs(5), self.task).await;
+        if self.revoke_fails {
+            return Err(RoleNotRevoked(Box::new(std::io::Error::other(
+                "the scripted revoker failed",
+            ))));
+        }
+        Ok(())
     }
 }
 
@@ -120,6 +143,7 @@ async fn script(
             permission_id: PermissionId::mint(&IdClock::new()),
             tool: "bash".to_owned(),
             title: "ls".to_owned(),
+            input: json!({ "command": "ls" }),
         }],
     )
     .await;
@@ -168,6 +192,10 @@ impl RoleLauncher for ScriptedRole {
         launch: RoleLaunch<'_>,
     ) -> Result<RoleProcess, systemprompt_agent_runs::RemoteStartError> {
         assert!(launch.workspace.is_dir(), "the workspace is provisioned");
+        if let Some(bytes) = self.writes {
+            std::fs::write(launch.workspace.join("written.bin"), vec![0u8; bytes])
+                .expect("the role writes into its workspace");
+        }
         let (role_out, instance_in) = tokio::io::duplex(64 * 1024);
         let (instance_out, role_in) = tokio::io::duplex(64 * 1024);
         let call_id = self
@@ -184,7 +212,11 @@ impl RoleLauncher for ScriptedRole {
         Ok(RoleProcess {
             output: Box::new(BufReader::new(instance_in)),
             input: Box::new(instance_out),
-            guard: Box::new(ScriptGuard(task)),
+            guard: Box::new(ScriptGuard {
+                task,
+                revoke_fails: self.revoke_fails,
+                ends: Arc::clone(&self.ends),
+            }),
         })
     }
 }
@@ -193,6 +225,8 @@ struct Remote {
     sessions_router: Router,
     approvals_router: Router,
     replies: Replies,
+    ends: Ends,
+    config: RemoteRuntimeConfig,
     _root: tempfile::TempDir,
     _kernel: Arc<systemprompt_runtime::Kernel>,
 }
@@ -231,6 +265,9 @@ struct Mount {
     prelude: Vec<RemoteRoleLine>,
     call_id: Option<CallId>,
     policy: Option<DecisionPolicy>,
+    revoke_fails: bool,
+    writes: Option<usize>,
+    written_bytes: Option<u64>,
 }
 
 fn mount(pool: &DbPool, available: bool, per_user: u32) -> Result<Remote> {
@@ -252,6 +289,9 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         prelude,
         call_id,
         policy,
+        revoke_fails,
+        writes,
+        written_bytes,
     } = mount;
     let available = !unavailable;
     let per_user = per_user.unwrap_or(2);
@@ -272,12 +312,17 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
     );
     let approvals = match policy {
         Some(policy) => approvals.with_policy(policy),
-        None => approvals,
+        None => approvals.with_policy(super::routes_sessions::permitting()?),
     };
     let mut config = RemoteRuntimeConfig::provisional(root.path());
     config.enabled = enabled;
     config.per_user_sessions = per_user;
+    if let Some(bound) = written_bytes {
+        config.written_bytes = bound;
+    }
     let replies: Replies = Arc::default();
+    let ends: Ends = Arc::default();
+    let kept = config.clone();
     let remote = RemoteRunHandler::new(RemoteRunParts {
         config,
         sessions: sessions.clone(),
@@ -289,6 +334,9 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
             replies: Arc::clone(&replies),
             prelude,
             call_id,
+            revoke_fails,
+            writes,
+            ends: Arc::clone(&ends),
         })),
         tasks: BackgroundTasks::default(),
     });
@@ -308,6 +356,8 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         sessions_router: merge(session_routes())?,
         approvals_router: merge(approval_routes())?,
         replies,
+        ends,
+        config: kept,
         _root: root,
         _kernel: kernel,
     })
@@ -871,5 +921,190 @@ async fn a_person_cannot_allow_a_call_governance_denies() -> Result<()> {
     )
     .await?;
     assert_eq!(status, StatusCode::OK, "{body}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_held_remote_call_records_the_tool_input_the_role_would_run() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-held-input")
+        .await?
+        .user_id;
+    let remote = mount(&pool, true, 2)?;
+    let mut log = Transcript(Vec::new());
+    started(&remote, &owner, &mut log).await?;
+    let call = pending_call(&remote, &owner, &mut log).await?;
+    let held = ApprovalRepository::new(pool.write_pool().as_ref().clone())
+        .find(&CallId::try_new(call.as_str())?)
+        .await?
+        .expect("the held call is recorded");
+    assert_eq!(
+        held.arguments,
+        json!({ "command": "ls" }),
+        "governance re-checks the input the engine runs, not the role's title"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_role_whose_revocation_fails_is_left_for_the_sweep_which_keeps_its_outcome() -> Result<()>
+{
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-revoke-owner")
+        .await?
+        .user_id;
+    let remote = mount_with(
+        &pool,
+        Mount {
+            revoke_fails: true,
+            ..Mount::default()
+        },
+    )?;
+    let mut log = Transcript(Vec::new());
+    let (status, started) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_body()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{started}");
+    let context_id = ContextId::try_new(started["context_id"].as_str().expect("context id"))?;
+    let call_id = pending_call(&remote, &owner, &mut log).await?;
+    let (status, decided) = send(
+        remote.approvals_as(&owner),
+        json_post(
+            &format!("/{call_id}/decision"),
+            json!({ "decision": { "kind": "allow" } }),
+        ),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{decided}");
+
+    let dirs = SessionDirs::under(remote.config.session_root(&context_id));
+    for _ in 0..200 {
+        if dirs.ended_marker().exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(dirs.ended_marker().exists(), "the recorded end is marked");
+    assert!(dirs.data.exists(), "an unrevoked role keeps its data root");
+
+    let credentials = RunCredentialService::new(
+        RunCredentialRepositories::new(
+            &pool,
+            systemprompt_test_fixtures::oauth_fixture_repository(&pool),
+        ),
+        systemprompt_users::ApiKeyLifetime::unbounded(),
+        systemprompt_test_fixtures::test_token_authority("https://issuer.remote-revoke.test"),
+        &systemprompt_test_fixtures::test_config(),
+    );
+    let sessions = SessionService::new(SessionRepository::new(&pool), None);
+    let mut swept = 0;
+    for _ in 0..100 {
+        swept = sweep_abandoned(&remote.config, &sessions, &credentials, |_leaf| Ok(false)).await?;
+        if swept > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(swept, 1, "the sweep retries the revocation");
+    assert!(!dirs.data.exists(), "the sweep removes the data root");
+    assert!(!dirs.ended_marker().exists(), "and the marker");
+    let (_, done) = send(
+        remote.sessions_as(&owner),
+        empty_get(&format!("/{}", context_id.as_str())),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(
+        done["summary"]["state"], "completed",
+        "the sweep keeps the recorded outcome: {done}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_role_that_writes_past_its_bound_is_killed_and_its_session_fails() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-written-owner")
+        .await?
+        .user_id;
+    let remote = mount_with(
+        &pool,
+        Mount {
+            writes: Some(64 * 1024),
+            written_bytes: Some(1024),
+            ..Mount::default()
+        },
+    )?;
+    let mut log = Transcript(Vec::new());
+    let context_id = started(&remote, &owner, &mut log).await?;
+    let mut state = Value::Null;
+    for _ in 0..200 {
+        state = session_state(&remote, &owner, &context_id).await?;
+        if !matches!(state.as_str(), Some("running" | "awaiting_approval")) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(
+        state, "failed",
+        "a role past its written bound ends the session"
+    );
+    assert_eq!(
+        remote.ends.lock().expect("ends").as_slice(),
+        [RoleEnd::Kill],
+        "the role is killed, not waited for"
+    );
+    let recorded = sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM session_events WHERE context_id = $1 \
+         AND event::text LIKE '%written_bytes_exceeded%'",
+    )
+    .bind(&context_id)
+    .fetch_one(pool.write_pool().as_ref())
+    .await?;
+    assert_eq!(recorded, 1, "the session records why it was ended");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_checkout_on_a_node_with_no_cgroup_parent_is_refused_before_it_is_fetched() -> Result<()>
+{
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-unconfined-owner")
+        .await?
+        .user_id;
+    let remote = mount(&pool, true, 2)?;
+    assert!(remote.config.cgroup_parent.is_none());
+    let mut log = Transcript(Vec::new());
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post(
+            "/remote",
+            json!({
+                "agent": "developer_agent",
+                "prompt": "List the workspace",
+                "workspace": {
+                    "kind": "repository_checkout",
+                    "repository": "https://example.invalid/repository.git",
+                    "git_ref": "main",
+                },
+            }),
+        ),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(
+        status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "an unconfined checkout is refused as isolation unavailable: {body}"
+    );
+    assert!(
+        std::fs::read_dir(&remote.config.sessions_root)
+            .map_or(true, |mut dir| dir.next().is_none()),
+        "nothing is left under the sessions root"
+    );
     Ok(())
 }
