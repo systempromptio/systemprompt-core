@@ -12287,12 +12287,15 @@ dependencies = [
 name = "systemprompt-mobile"
 version = "0.87.0"
 dependencies = [
+ "chrono",
  "jni 0.22.4",
  "rustls",
  "semver",
+ "serde_json",
  "systemprompt-client",
  "systemprompt-device",
  "systemprompt-harness",
+ "systemprompt-identifiers",
  "systemprompt-models",
  "thiserror 2.0.21",
  "tokio",
@@ -12303,14 +12306,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "systemprompt-mobile-feature-tests"
+version = "0.0.11"
+dependencies = [
+ "chrono",
+ "reqwest",
+ "semver",
+ "serde_json",
+ "systemprompt-client",
+ "systemprompt-device",
+ "systemprompt-harness",
+ "systemprompt-identifiers",
+ "systemprompt-mobile",
+ "systemprompt-models",
+ "systemprompt-scripted-instance",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "systemprompt-mobile-tests"
 version = "0.0.11"
 dependencies = [
+ "reqwest",
+ "semver",
  "serde_json",
  "systemprompt-client",
  "systemprompt-device",
  "systemprompt-mobile",
  "systemprompt-models",
+ "systemprompt-scripted-instance",
  "systemprompt-test-hack",
  "tokio",
  "wiremock",

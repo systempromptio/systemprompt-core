@@ -4,7 +4,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_harness::client::core::compiled_features as client_slices;
-use systemprompt_models::bridge::manifest::PhoneFeature;
 
 /// One opt-in feature slice.
 ///
@@ -21,20 +20,11 @@ pub enum Feature {
     Preferences,
 }
 
-const fn slice_of(feature: PhoneFeature) -> Option<Feature> {
-    match feature {
-        PhoneFeature::Chat => Some(Feature::Chat),
-        PhoneFeature::Runs => Some(Feature::Runs),
-        PhoneFeature::Approvals => Some(Feature::Approvals),
-        PhoneFeature::Inbox => Some(Feature::Inbox),
-        PhoneFeature::Documents => Some(Feature::Documents),
-        PhoneFeature::Preferences => Some(Feature::Preferences),
-        PhoneFeature::Attachments | PhoneFeature::Dictation => None,
-    }
-}
-
 #[must_use]
 #[uniffi::export]
 pub fn compiled_features() -> Vec<Feature> {
-    client_slices().into_iter().filter_map(slice_of).collect()
+    client_slices()
+        .into_iter()
+        .filter_map(crate::features::slice)
+        .collect()
 }

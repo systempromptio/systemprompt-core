@@ -43,6 +43,7 @@ members = [
     "unit/shared/models-device",
     "unit/shared/client",
     "unit/app/mobile",
+    "mobile-feature-tests",
     "unit/shared/identifiers",
     "unit/shared/provider-contracts",
     "unit/shared/template-provider",

@@ -128,10 +128,22 @@ impl CredentialVault for SealedVault {
     }
 }
 
+/// Why the pinned manifest key could not be read or written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PinError {
+    #[error("the pinned manifest key is kept but does not read back")]
+    Unreadable,
+    #[error("the manifest key could not be pinned")]
+    Write,
+}
+
 /// The manifest key pinned for each instance on first use.
+///
+/// An absent pin is `Ok(None)`; a pin that is kept but does not read back is
+/// `Err(PinError::Unreadable)`, never first use.
 pub trait KeyPins: Send + Sync + fmt::Debug {
-    fn pinned(&self, instance: &str) -> Option<ManifestKey>;
-    fn pin(&self, instance: &str, key: &ManifestKey);
+    fn pinned(&self, instance: &str) -> Result<Option<ManifestKey>, PinError>;
+    fn pin(&self, instance: &str, key: &ManifestKey) -> Result<(), PinError>;
 }
 
 /// [`KeyPins`] in this process's memory.
@@ -141,12 +153,13 @@ pub struct MemoryPins {
 }
 
 impl KeyPins for MemoryPins {
-    fn pinned(&self, instance: &str) -> Option<ManifestKey> {
-        self.keys.lock().get(instance).cloned()
+    fn pinned(&self, instance: &str) -> Result<Option<ManifestKey>, PinError> {
+        Ok(self.keys.lock().get(instance).cloned())
     }
 
-    fn pin(&self, instance: &str, key: &ManifestKey) {
+    fn pin(&self, instance: &str, key: &ManifestKey) -> Result<(), PinError> {
         self.keys.lock().insert(instance.to_owned(), key.clone());
+        Ok(())
     }
 }
 

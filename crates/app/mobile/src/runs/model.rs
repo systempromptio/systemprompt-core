@@ -1,0 +1,131 @@
+//! The session and schedule contract types the runs slice reports and
+//! accepts, as binding types.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use chrono::{DateTime, Utc};
+use systemprompt_harness::client::runs::RunFilter;
+
+use crate::error::MobileError;
+use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId};
+use systemprompt_models::sessions::{
+    CreateScheduleRequest, ExecutionMode, RemoteIsolation, RepositoryCheckout, ScheduleCadence,
+    SchedulePauseReason, ScheduleState, ScheduleSummary, SessionProvenance, SessionState,
+    SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
+};
+
+#[uniffi::remote(Enum)]
+pub enum SessionState {
+    Running,
+    AwaitingApproval,
+    Idle,
+    Offline,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+#[uniffi::remote(Record)]
+pub struct SessionSummary {
+    pub context_id: ContextId,
+    pub title: String,
+    pub agent: AgentName,
+    pub mode: ExecutionMode,
+    pub provenance: SessionProvenance,
+    pub state: SessionState,
+    pub pending_approvals: u32,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[uniffi::remote(Record)]
+pub struct RunFilter {
+    pub states: Vec<SessionState>,
+    pub modes: Vec<ExecutionMode>,
+}
+
+#[uniffi::remote(Record)]
+pub struct RepositoryCheckout {
+    pub repository: String,
+    pub git_ref: String,
+}
+
+#[uniffi::remote(Enum)]
+pub enum WorkspaceSource {
+    None,
+    RepositoryCheckout(RepositoryCheckout),
+    UploadedBundle { upload_ids: Vec<String> },
+}
+
+#[uniffi::remote(Record)]
+pub struct StartRemoteSessionRequest {
+    pub agent: AgentName,
+    pub prompt: String,
+    pub workspace: WorkspaceSource,
+}
+
+#[uniffi::remote(Enum)]
+pub enum RemoteIsolation {
+    Sandbox,
+    Container,
+    MicroVm,
+}
+
+#[uniffi::remote(Record)]
+pub struct StartRemoteSessionResponse {
+    pub context_id: ContextId,
+    pub mode: ExecutionMode,
+    pub isolation: RemoteIsolation,
+}
+
+#[uniffi::remote(Record)]
+pub struct ScheduleCadence {
+    pub cron: String,
+}
+
+#[uniffi::remote(Record)]
+pub struct CreateScheduleRequest {
+    pub name: String,
+    pub agent: AgentName,
+    pub prompt: String,
+    pub workspace: WorkspaceSource,
+    pub cadence: ScheduleCadence,
+}
+
+#[uniffi::remote(Enum)]
+pub enum SchedulePauseReason {
+    ByOwner,
+    RepeatedFailure,
+}
+
+#[uniffi::remote(Enum)]
+pub enum ScheduleState {
+    Active,
+    Paused { reason: SchedulePauseReason },
+}
+
+#[uniffi::remote(Record)]
+pub struct ScheduleSummary {
+    pub id: ScheduledJobId,
+    pub name: String,
+    pub agent: AgentName,
+    pub workspace: WorkspaceSource,
+    pub cadence: ScheduleCadence,
+    pub state: ScheduleState,
+    pub next_fire_at: Option<DateTime<Utc>>,
+    pub last_fired_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+}
+
+pub(crate) fn without_credentials(workspace: &WorkspaceSource) -> Result<(), MobileError> {
+    let WorkspaceSource::RepositoryCheckout(checkout) = workspace else {
+        return Ok(());
+    };
+    match url::Url::parse(checkout.repository.trim()) {
+        Ok(address) if !address.username().is_empty() || address.password().is_some() => {
+            Err(MobileError::InvalidAddress)
+        },
+        Ok(_) | Err(_) => Ok(()),
+    }
+}

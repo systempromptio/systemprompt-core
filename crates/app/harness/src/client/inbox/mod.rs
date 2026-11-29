@@ -109,6 +109,11 @@ impl Inbox {
     }
 
     pub async fn act(&self, action: InboxAction) {
+        if self.context.is_revoked() {
+            return self
+                .cell
+                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
+        }
         match action {
             InboxAction::Refresh => self.load(None).await,
             InboxAction::NextPage => {

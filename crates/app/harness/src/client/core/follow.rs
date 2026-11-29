@@ -67,10 +67,23 @@ pub(crate) fn follow(
     let task = OwnedTask::spawn("client-follow", async move {
         let mut cursor = after;
         let mut presence = context.lifecycle().watch();
+        let mut revocation = context.revocation();
         loop {
+            if *revocation.borrow_and_update() {
+                sink(FollowUpdate::Ended(StreamEnd::Failed(
+                    Fault::CredentialRefused,
+                )));
+                return;
+            }
             while *presence.borrow_and_update() == Presence::Background {
-                if presence.changed().await.is_err() {
-                    return;
+                tokio::select! {
+                    changed = presence.changed() => if changed.is_err() {
+                        return;
+                    },
+                    _ = revocation.changed() => {
+                        sink(FollowUpdate::Ended(StreamEnd::Failed(Fault::CredentialRefused)));
+                        return;
+                    },
                 }
             }
             let mut stream = match context.phone().session_stream_with(
@@ -105,6 +118,10 @@ pub(crate) fn follow(
                             sink(FollowUpdate::Ended(StreamEnd::Finished));
                             return;
                         },
+                    },
+                    _ = revocation.changed() => {
+                        sink(FollowUpdate::Ended(StreamEnd::Failed(Fault::CredentialRefused)));
+                        return;
                     },
                     changed = presence.changed() => {
                         if changed.is_err() {

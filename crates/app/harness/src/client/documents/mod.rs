@@ -62,6 +62,11 @@ impl DocumentList {
     }
 
     pub async fn act(&self, action: DocumentListAction) {
+        if self.context.is_revoked() {
+            return self
+                .cell
+                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
+        }
         if let DocumentListAction::Search(query) = action {
             self.cell.update(|state| {
                 state.query = query.filter(|text| !text.trim().is_empty());
@@ -145,6 +150,11 @@ impl Document {
     }
 
     pub async fn act(&self, action: DocumentAction) {
+        if self.context.is_revoked() {
+            return self
+                .cell
+                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
+        }
         match action {
             DocumentAction::Refresh => self.refresh().await,
             DocumentAction::Comment(request) => self.comment(&request).await,

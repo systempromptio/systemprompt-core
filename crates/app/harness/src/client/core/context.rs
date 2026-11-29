@@ -22,7 +22,9 @@ use crate::client::core::lifecycle::Lifecycle;
 ///
 /// Cheap
 /// to clone. A refused credential seen by any machine is reported here
-/// once and observed by the session, which signs out.
+/// once and observed by the session, which signs out. Once the session
+/// ends it revokes the context: every machine built from it refuses its
+/// actions with `Fault::CredentialRefused` and every stream it follows ends.
 #[derive(Debug, Clone)]
 pub struct ClientContext {
     inner: Arc<Inner>,
@@ -37,6 +39,7 @@ struct Inner {
     stream_policy: StreamPolicy,
     attachment_limits: Option<AttachmentLimits>,
     refused: watch::Sender<bool>,
+    revoked: watch::Sender<bool>,
 }
 
 impl ClientContext {
@@ -54,6 +57,7 @@ impl ClientContext {
         attachment_limits: Option<AttachmentLimits>,
     ) -> Self {
         let (refused, _receiver) = watch::channel(false);
+        let (revoked, _revocation) = watch::channel(false);
         Self {
             inner: Arc::new(Inner {
                 phone,
@@ -63,6 +67,7 @@ impl ClientContext {
                 stream_policy,
                 attachment_limits,
                 refused,
+                revoked,
             }),
         }
     }
@@ -102,6 +107,9 @@ impl ClientContext {
     }
 
     pub fn fault(&self, error: &PhoneError) -> Fault {
+        if self.is_revoked() {
+            return Fault::CredentialRefused;
+        }
         let fault = Fault::from(error);
         if fault == Fault::CredentialRefused {
             self.inner.refused.send_replace(true);
@@ -112,5 +120,19 @@ impl ClientContext {
     #[must_use]
     pub fn refusals(&self) -> watch::Receiver<bool> {
         self.inner.refused.subscribe()
+    }
+
+    pub fn revoke(&self) {
+        self.inner.revoked.send_replace(true);
+    }
+
+    #[must_use]
+    pub fn is_revoked(&self) -> bool {
+        *self.inner.revoked.borrow()
+    }
+
+    #[must_use]
+    pub fn revocation(&self) -> watch::Receiver<bool> {
+        self.inner.revoked.subscribe()
     }
 }

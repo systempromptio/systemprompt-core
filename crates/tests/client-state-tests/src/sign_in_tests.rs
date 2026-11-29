@@ -265,7 +265,12 @@ async fn scenario_05_a_manifest_signed_by_a_changed_key_stops_sync() {
         }
     );
     assert!(matches!(trusted.sync, SyncState::Synced { .. }));
-    let pinned_now: Option<ManifestKey> = phone.fakes.platform.pins.pinned(instance.base_url());
+    let pinned_now: Option<ManifestKey> = phone
+        .fakes
+        .platform
+        .pins
+        .pinned(instance.base_url())
+        .expect("the pin reads back");
     assert_eq!(
         pinned_now.map(|key| key.fingerprint().clone()),
         Some(offered)

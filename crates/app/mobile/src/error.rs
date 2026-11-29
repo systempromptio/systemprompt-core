@@ -35,6 +35,8 @@ pub enum MobileError {
     VersionTooOld,
     #[error("no one is signed in, or the instance no longer accepts the session")]
     NotSignedIn,
+    #[error("signed in, but no manifest has been applied yet")]
+    NotSynced,
     #[error("sign-in was refused")]
     SignInRefused { reason: SignInRefusal },
     #[error("the app is locked by the managing organisation")]
@@ -49,6 +51,8 @@ pub enum MobileError {
     PlatformNotInitialised,
     #[error("this feature is not admitted in this build or by this instance")]
     FeatureNotAdmitted { feature: Feature },
+    #[error("the push token is not one the instance accepts")]
+    InvalidPushToken,
     #[error("internal error {correlation_id}")]
     Internal { correlation_id: String },
 }
