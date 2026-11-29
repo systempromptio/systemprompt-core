@@ -20,5 +20,7 @@ pub mod drive;
 pub mod frame;
 pub mod governance;
 pub mod session_header;
+#[cfg(feature = "composition")]
+pub mod settings;
 pub mod sidebar;
 pub mod transcript;

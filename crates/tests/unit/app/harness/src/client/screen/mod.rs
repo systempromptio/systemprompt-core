@@ -17,6 +17,7 @@ mod drive_sync_folder_tests;
 mod frame_tests;
 mod governance_tests;
 mod session_header_tests;
+mod settings_tests;
 mod sidebar_tests;
 mod support;
 mod transcript_edit_tests;
