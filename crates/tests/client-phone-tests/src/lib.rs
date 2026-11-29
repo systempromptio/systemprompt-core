@@ -10,4 +10,6 @@ mod documents_tests;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
+mod projection_tests;
+#[cfg(test)]
 mod stream_tests;

@@ -14,7 +14,7 @@ use super::control::DeviceControl;
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
 use super::widen::WidenPolicyRequest;
-use crate::agui::AgUiEvent;
+use crate::agui::{AgUiEvent, CustomPayload, GenericCustomPayload, JsonPatchOperation};
 
 /// A position in one session's log.
 ///
@@ -75,11 +75,20 @@ pub trait ArgumentRedaction {
     // JSON: AG-UI message snapshots are free-form and carry tool-call
     // arguments inside them.
     fn redact_message(&self, raw: &Value) -> Value;
+
+    // JSON: tool results, state and custom values are free-form AG-UI fields;
+    // each is redacted as its JSON text, the way an argument delta is.
+    fn redact_value(&self, raw: &Value) -> Value {
+        let redacted = self.redact_arguments(&raw.to_string());
+        serde_json::from_str(&redacted).unwrap_or(Value::String(redacted))
+    }
 }
 
-/// An AG-UI event as a client may see it: tool-call arguments, in a
-/// `TOOL_CALL_ARGS` delta or inside a `MESSAGES_SNAPSHOT`, are replaced by
-/// their redaction.
+/// An AG-UI event as a client may see it, every free-form field redacted.
+///
+/// Tool-call arguments, in a `TOOL_CALL_ARGS` delta or inside a
+/// `MESSAGES_SNAPSHOT`, are replaced by their redaction, and so are tool
+/// results, state snapshots and deltas and custom event values.
 ///
 /// The field is private, so the only way to hold one is
 /// [`ClientSessionEvent::project`] over a raw [`SessionEvent`].
@@ -135,6 +144,31 @@ impl ClientSessionEvent {
                     .collect();
                 AgUiEvent::MessagesSnapshot { timestamp, payload }
             },
+            AgUiEvent::ToolCallResult {
+                timestamp,
+                mut payload,
+            } => {
+                payload.content = redaction.redact_value(&payload.content);
+                AgUiEvent::ToolCallResult { timestamp, payload }
+            },
+            AgUiEvent::StateSnapshot {
+                timestamp,
+                mut payload,
+            } => {
+                payload.snapshot = redaction.redact_value(&payload.snapshot);
+                AgUiEvent::StateSnapshot { timestamp, payload }
+            },
+            AgUiEvent::StateDelta {
+                timestamp,
+                mut payload,
+            } => {
+                payload.delta = redacted_delta(&payload.delta, redaction);
+                AgUiEvent::StateDelta { timestamp, payload }
+            },
+            AgUiEvent::Custom { timestamp, payload } => AgUiEvent::Custom {
+                timestamp,
+                payload: Box::new(redacted_custom(&payload, redaction)),
+            },
             other => other,
         };
         Self {
@@ -143,6 +177,28 @@ impl ClientSessionEvent {
             event: ClientEvent(event),
         }
     }
+}
+
+fn redacted_delta(
+    delta: &[JsonPatchOperation],
+    redaction: &impl ArgumentRedaction,
+) -> Vec<JsonPatchOperation> {
+    serde_json::to_value(delta)
+        .ok()
+        .map(|raw| redaction.redact_value(&raw))
+        .and_then(|redacted| serde_json::from_value(redacted).ok())
+        .unwrap_or_default()
+}
+
+fn redacted_custom(payload: &CustomPayload, redaction: &impl ArgumentRedaction) -> CustomPayload {
+    let raw = serde_json::to_value(payload).unwrap_or(Value::Null);
+    let name = raw
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let value = redaction.redact_value(raw.get("value").unwrap_or(&Value::Null));
+    CustomPayload::Generic(GenericCustomPayload { name, value })
 }
 
 /// The custom event names a session log carries, beside the AG-UI types.
