@@ -9,7 +9,11 @@
 //! the gate with a role's token, a role's API key, the owner's own token and
 //! key and no credential, each in every credential header, and with two
 //! headers at once: the role is refused everywhere but its allowlist whichever
-//! header carries it, and nothing else is.
+//! header carries it, and nothing else is. The same decision is then read off
+//! the real gateway mount (`gateway_router`, every part as the server builds
+//! it) with a token a role's own PAT signed in for: every refused route that
+//! is mounted answers with the role gate's refusal, and no allowed one does,
+//! so a part left outside the gate fails here, whatever its source says.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -35,7 +39,7 @@ use tower::ServiceExt;
 
 use super::gateway_prefixes::{api_path_constants, on_builtin_surface, resolve, route_paths};
 use super::inventory::sources;
-use crate::common::setup_ctx;
+use crate::common::{edge_view, setup_ctx};
 
 const PUBLIC_SESSIONS_SITE: &str = "gateway/http/sessions.rs";
 
@@ -327,6 +331,109 @@ async fn the_gate_refuses_a_role_everywhere_but_its_allowlist() {
             status(&app, &method, path, &[]).await,
             StatusCode::OK,
             "no credential {path}"
+        );
+    }
+}
+
+const ROLE_REFUSAL: &str = "a remote role's credential does not reach this route";
+
+async fn role_signed_in(ctx: &systemprompt_runtime::AppContext, app: &Router) -> String {
+    let pool = systemprompt_test_fixtures::test_db_pool().await;
+    let user = UserId::new(uuid::Uuid::new_v4().to_string());
+    systemprompt_test_fixtures::seed_user_row(
+        &pool,
+        &user,
+        &format!("{}@role-mount.invalid", user.as_str()),
+    )
+    .await
+    .expect("seed the owner");
+    let pat = systemprompt_users::ApiKeyService::new(
+        systemprompt_test_fixtures::user_repository(ctx),
+        systemprompt_users::ApiKeyLifetime::unbounded(),
+    )
+    .issue(systemprompt_users::IssueApiKeyParams {
+        user_id: &user,
+        name: "remote role",
+        expires_at: None,
+        limits: &systemprompt_users::ApiKeyLimits::default(),
+        scopes: &[],
+        purpose: Some(&role_purpose(&ContextId::generate())),
+        kind: systemprompt_users::ApiKeyKind::User,
+    })
+    .await
+    .expect("issue the role's PAT")
+    .secret;
+    let (status, body) = mounted_call(app, &Method::POST, ApiPaths::BRIDGE_AUTH_PAT, &pat).await;
+    assert_eq!(status, StatusCode::OK, "the role signs in: {body}");
+    serde_json::from_str::<serde_json::Value>(&body).expect("sign-in reply")["token"]
+        .as_str()
+        .expect("token")
+        .to_owned()
+}
+
+async fn mounted_call(
+    app: &Router,
+    method: &Method,
+    path: &str,
+    credential: &str,
+) -> (StatusCode, String) {
+    let request = Request::builder()
+        .method(method.clone())
+        .uri(concrete(path))
+        .header("authorization", format!("Bearer {credential}"))
+        .header("content-type", "application/json")
+        .body(Body::from("{}"))
+        .expect("request");
+    let response = app.clone().oneshot(request).await.expect("response");
+    let status = response.status();
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("body");
+    (status, String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[tokio::test]
+async fn the_real_gateway_mount_refuses_a_role_on_every_refused_route() {
+    let (_db, ctx) = setup_ctx().await.expect("context");
+    let gateway =
+        systemprompt_api::routes::gateway::gateway_router(&ctx, ctx.admitted(), ctx.kernel())
+            .expect("the gateway mount")
+            .layer(axum::Extension(edge_view(&ctx)));
+    let app = Router::new().nest(ApiPaths::GATEWAY_BASE, gateway);
+    let role = role_signed_in(&ctx, &app).await;
+    let mut gated = 0;
+    for path in refused() {
+        if !path.starts_with(ApiPaths::GATEWAY_BASE) {
+            continue;
+        }
+        for method in [Method::GET, Method::POST] {
+            let (status, body) = mounted_call(&app, &method, &path, &role).await;
+            if status == StatusCode::NOT_FOUND && !body.contains(ROLE_REFUSAL) {
+                continue;
+            }
+            assert_eq!(
+                status,
+                StatusCode::FORBIDDEN,
+                "a role reached {method} {path} on the real mount: {body}"
+            );
+            assert!(
+                body.contains(ROLE_REFUSAL),
+                "{method} {path} was refused, but not by the role gate: {body}"
+            );
+            gated += 1;
+        }
+    }
+    assert!(
+        gated >= 20,
+        "the real mount answered {gated} refused routes; the sweep did not reach the gateway"
+    );
+    for route in &ROLE_GATEWAY_ROUTES {
+        let (_, body) = mounted_call(&app, &route.method, route.path, &role).await;
+        assert!(
+            !body.contains(ROLE_REFUSAL),
+            "the role gate refused the allowed {} {}: {body}",
+            route.method,
+            route.path
         );
     }
 }
