@@ -12,15 +12,15 @@
 
 use std::collections::BTreeMap;
 
-use super::color::{Oklch, Rgba};
-use super::decl::{
+use crate::color::{Oklch, Rgba};
+use crate::decl::{
     ColorValue, Corners, CssTarget, ElevationScale, GlyphsDecl, Literal, MetricsDecl, MotionDecl,
     RadiusScale, Ramp, SpaceScale, THEME_SCHEMA_VERSION, ThemeDecl, TypeDecl,
 };
-use super::digest::digest;
-use super::error::{Field, Origin, ResolveError, SchemeName};
-use super::names::{CssVar, RampName, ThemeId};
-use super::roles::{Role, Scheme};
+use crate::digest::digest;
+use crate::error::{Field, Origin, ResolveError, SchemeName};
+use crate::names::{CssVar, RampName, ThemeId};
+use crate::roles::{Role, Scheme};
 
 /// A role's colour: OKLCH as declared or mixed, and its sRGB bytes after gamut
 /// fit.

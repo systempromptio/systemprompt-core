@@ -18,7 +18,7 @@ use schemars::{Schema, schema_for};
 use serde_json::{Map, Number, Value};
 use sha2::{Digest, Sha256};
 
-use super::decl::ThemeDecl;
+use crate::decl::ThemeDecl;
 
 const EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
 

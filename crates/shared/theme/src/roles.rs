@@ -16,7 +16,7 @@ use std::str::FromStr;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 
-use super::names::closed_set;
+use crate::names::closed_set;
 
 closed_set!(SurfaceRoles, SurfaceRole {
     app => App, panel => Panel, raised => Raised, sunken => Sunken,

@@ -2,7 +2,7 @@
 
 **Goal.** One OKLCH declaration per brand, resolved and validated in core, generates every web token file. No Rune code.
 
-**Entry.** Starts beside F0. Wave B needs core S5-C2a merged, or reached through the inert patch table, and the accent and font ruling (F-O1, F-O2).
+**Entry.** Starts beside F0. Wave B needs core S5-C2a merged, or reached through the inert patch table, and the accent and font ruling (given on 2026-11-29: F-D8, F-D9).
 
 **Specification.** `../architecture/01-theme-source.md`; `../../harness/architecture/03-composition-contract.md` section 8.
 
@@ -11,6 +11,8 @@
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
 | **F1a-A1 ThemeDecl data and validation** | core | `crates/app/harness/src/theme/**` (inside `systemprompt-harness`'s `device` data); its tests in the test workspace | `ThemeDecl` with `schemars` schema; `resolve` (port of `systemprompt_palette.py`); `validate` with the contrast pair table, moving `contrast_ratio`, `AA_TEXT`, `AA_LARGE`; `spring_css_linear`; `digest`; G3's unit test |
+
+On 2026-11-29 the module moved out of `systemprompt-harness` into its own crate, `systemprompt-theme` at `crates/shared/theme` (second tranche, wave 1, lane C1), with its tests at `crates/tests/unit/shared/theme`.
 
 **Wave gate (L1).** Offline check of core; the closure gate shows no toolkit, GPU or font crate in `systemprompt-harness`.
 
@@ -42,4 +44,5 @@
 
 ## Decisions reserved to people
 
-- The canonical accent (F-O1) and the font pair (F-O2). This ruling unblocks wave B and everything after it.
+- The canonical accent and the font pair: decided on 2026-11-29 (F-D8, F-D9).
+- White text on the orange accent (F-O5).
