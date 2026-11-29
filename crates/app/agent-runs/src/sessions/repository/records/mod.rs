@@ -3,60 +3,14 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
 
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
 
-/// A session record to create.
-#[derive(Debug, Clone, Copy)]
-pub struct NewSessionRecord<'a> {
-    pub context_id: &'a ContextId,
-    pub user_id: &'a UserId,
-    pub agent: &'a AgentName,
-    pub mode: &'a str,
-    pub provenance: &'a str,
-    pub device_id: Option<&'a DeviceId>,
-    pub isolation: Option<&'a str>,
-    // JSON: the session's `WorkspaceSource`, stored as written.
-    pub workspace: &'a serde_json::Value,
-}
-
-/// A session record with its list fields, as stored.
-#[derive(Debug, Clone)]
-pub struct SessionRow {
-    pub context_id: ContextId,
-    pub user_id: UserId,
-    pub agent_name: AgentName,
-    pub mode: String,
-    pub provenance: String,
-    pub device_id: Option<DeviceId>,
-    pub state: String,
-    pub title: String,
-    pub pending_approvals: i64,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-/// The ownership and addressing of a session, read under its row lock.
-#[derive(Debug, Clone)]
-pub struct LockedRecord {
-    pub user_id: UserId,
-    pub provenance: String,
-    pub device_id: Option<DeviceId>,
-}
-
-/// The list filters as stored text, and the keyset position to continue
-/// after.
-#[derive(Debug, Clone, Copy)]
-pub struct ListFilter<'a> {
-    pub states: &'a [String],
-    pub modes: &'a [String],
-    pub after: Option<(DateTime<Utc>, &'a str)>,
-    pub limit: i64,
-}
+pub(crate) mod rows;
+pub(crate) use rows::{ListFilter, LockedRecord, NewSessionRecord, SessionRow};
 
 impl SessionRepository {
     pub async fn insert_record(

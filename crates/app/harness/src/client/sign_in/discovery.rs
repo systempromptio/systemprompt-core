@@ -1,0 +1,125 @@
+//! Discovering an instance from its address, the update it offers a build
+//! below its floor, and the fault a refused exchange reads as.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+
+use systemprompt_client::SystempromptClient;
+use systemprompt_device::client::{ClientError, HttpClient, Incompatibility, SpClient};
+use systemprompt_models::bridge::clients::DiscoveryClients;
+use systemprompt_models::bridge::gateway::EXCHANGE_CODE_EXPIRED;
+use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
+use systemprompt_models::devices::DevicePlatform;
+use url::Url;
+
+use super::state::{InstanceFacts, SignInFault, UpdateOffer};
+use super::{Discovered, USER_AGENT};
+
+pub(super) fn normalized(address: &str) -> Result<Url, SignInFault> {
+    let trimmed = address.trim().trim_end_matches('/');
+    let url = Url::parse(trimmed).map_err(|_unparsable| SignInFault::UnusableAddress)?;
+    if url.cannot_be_a_base() || url.host().is_none() {
+        return Err(SignInFault::UnusableAddress);
+    }
+    Ok(url)
+}
+
+pub(super) async fn discover(base: &Url) -> Result<Discovered, SignInFault> {
+    let address = base.as_str().trim_end_matches('/').to_owned();
+    let document: BridgeDiscovery = SystempromptClient::new(&address)
+        .map_err(|_unusable| SignInFault::UnusableAddress)?
+        .get_bridge_discovery()
+        .await
+        .map_err(|error| match error {
+            systemprompt_client::ClientError::HttpError(source) => {
+                systemprompt_client::certificate_refusal(&source)
+                    .map_or(SignInFault::Unreachable, SignInFault::Certificate)
+            },
+            systemprompt_client::ClientError::ApiError { status: 404, .. }
+            | systemprompt_client::ClientError::JsonError(_) => SignInFault::NotAnInstance,
+            _ => SignInFault::Unreachable,
+        })?;
+    if document.contract != DISCOVERY_CONTRACT {
+        return Err(SignInFault::Incompatible);
+    }
+    let device_link = base
+        .join(&document.device_link_path)
+        .map_err(|_foreign| SignInFault::NotAnInstance)?;
+    if device_link.origin() != base.origin() {
+        return Err(SignInFault::NotAnInstance);
+    }
+    let http = HttpClient::new(USER_AGENT).map_err(|_no_client| SignInFault::Unreachable)?;
+    let instance =
+        SpClient::new(&address, http).map_err(|_refused| SignInFault::UnusableAddress)?;
+    let floors = document.clients.version_floors();
+    Ok(Discovered {
+        facts: InstanceFacts {
+            address,
+            display_name: document.branding.display_name,
+            sign_in_hint: document.branding.sign_in_hint,
+            attachments: document.clients.attachments.clone(),
+            floors,
+        },
+        clients: document.clients,
+        base: base.clone(),
+        device_link,
+        instance,
+    })
+}
+
+pub(super) fn update_offer(
+    document_clients: &DiscoveryClients,
+    platform: DevicePlatform,
+    address: &str,
+) -> Option<UpdateOffer> {
+    match platform {
+        DevicePlatform::Android => document_clients.android.as_ref().map(|client| UpdateOffer {
+            app_id: client.app_id.as_str().to_owned(),
+            location: format!("{address}{}", client.download_path),
+        }),
+        DevicePlatform::Ios => document_clients.ios.as_ref().map(|client| UpdateOffer {
+            app_id: client.app_id.as_str().to_owned(),
+            location: client.link.clone(),
+        }),
+        DevicePlatform::Macos
+        | DevicePlatform::Windows
+        | DevicePlatform::Linux
+        | DevicePlatform::Unknown => None,
+    }
+}
+
+pub(super) fn exchange_fault(error: &ClientError) -> SignInFault {
+    match error {
+        ClientError::Unauthorized { error_key, .. } => {
+            if error_key.as_deref() == Some(EXCHANGE_CODE_EXPIRED) {
+                SignInFault::CodeExpired
+            } else {
+                SignInFault::CodeRejected
+            }
+        },
+        other => fault_of(other),
+    }
+}
+
+pub(super) const fn fault_of(error: &ClientError) -> SignInFault {
+    match error {
+        ClientError::Unauthorized { .. } | ClientError::SessionMismatch { .. } => {
+            SignInFault::Refused
+        },
+        ClientError::RateLimited { retry_after, .. } => SignInFault::RateLimited {
+            retry_after: *retry_after,
+        },
+        ClientError::Unreachable { .. } => SignInFault::Unreachable,
+        ClientError::Incompatible {
+            what: Incompatibility::NotAnInstance,
+            ..
+        } => SignInFault::NotAnInstance,
+        ClientError::Incompatible { .. } => SignInFault::Incompatible,
+        ClientError::Origin(_) | ClientError::InvalidInput { .. } => SignInFault::UnusableAddress,
+        ClientError::SignatureInvalid { .. }
+        | ClientError::KeyChanged { .. }
+        | ClientError::Protocol { .. }
+        | ClientError::Credential(_) => SignInFault::Refused,
+    }
+}
