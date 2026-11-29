@@ -28,6 +28,7 @@ mod issues;
 mod notifications;
 mod oauth_clients;
 mod provider_credentials;
+mod role_reach;
 mod runs;
 mod sessions;
 mod table;

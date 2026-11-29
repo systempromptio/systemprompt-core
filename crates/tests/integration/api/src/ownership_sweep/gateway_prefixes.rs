@@ -33,7 +33,7 @@ use systemprompt_models::modules::ApiPaths;
 
 use super::inventory::{Source, each_call, enclosing_fn, fn_body, sources, split_first_arg};
 
-fn api_path_constants() -> BTreeMap<String, String> {
+pub(super) fn api_path_constants() -> BTreeMap<String, String> {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../shared/models/src/modules/api_paths/mod.rs");
     let text = fs::read_to_string(&source).expect("read ApiPaths source");
