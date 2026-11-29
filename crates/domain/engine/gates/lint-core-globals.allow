@@ -1,0 +1,2 @@
+# owner: domain/engine; reason: stated on the entry line
+src/environment/sandbox/platform/linux/setup/probe.rs:AVAILABLE — immutable data: a fact about the running kernel (whether it grants the pid namespace and the restricted /proc), probed once before any confined code exists and never changed
