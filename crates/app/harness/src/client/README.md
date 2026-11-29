@@ -58,12 +58,15 @@ binding implements: `CredentialVault` (`SealedVault` over the device
 | `Options { paths }` | `sign_in.options.options`; with `signed_out == Some(CredentialRefused)`: `sign_in.options.refused_credential` | `ChoosePath(path)`, `Back` |
 | `Browser { url }` | the browser sheet opened at `url` | `BrowserRedirect(url)`, `Back` |
 | `Passkey { request }` | the passkey sheet with `PasskeyRequest { relying_party, challenge, allow_credentials }` | `PasskeyAnswered(PasskeyResponse)`, `Back` |
-| `Pairing` | `sign_in.pairing.scanning` | `PairingCode(code)`, `Back` |
-| `Exchanging { path }` | (phase `Waiting`) | the session is minted |
+| `Pairing` | `sign_in.pairing.scanning`; after a refused code, the same screen with the fault in `phase` | `PairingCode(code)`, `Back` |
+| `Exchanging { path }` | (phase `Waiting`) | the session is minted; a failed exchange returns to `Pairing` (pairing code) or `Options` (browser, passkey) with `phase == Error(fault)`; a restore whose kept credential is refused forgets it and returns to `Options` with `signed_out == Some(CredentialRefused)` |
 | `SignedIn` | hand over to the session | the session signs out (back to `Options`) |
 
 `SignInFault`: `UnusableAddress`, `NotAnInstance`, `Unreachable`, `Incompatible`,
 `Locked { instance }`, `OutOfStep`, `ForeignRedirect`, `Refused`,
+`CodeExpired` (the code was issued but has expired or was already used),
+`CodeRejected` (the instance never issued it), `RateLimited { retry_after }`
+(the instance's `Retry-After`, when it sends one),
 `Passkey(NotOffered | Refused | Unreachable)`, `Vault(Unavailable | Unreadable | Write)`,
 `NothingKept`. `act` returns `Some(Session)` on the action that completed a sign-in.
 
@@ -76,7 +79,7 @@ binding implements: `CredentialVault` (`SealedVault` over the device
 | `user` | `Option<SessionUser { user_id, display_name, email }>` | who is signed in |
 | `trust` | `KeyTrust` | `Checking`, `Prompt { offered }`, `Trusted { pinned }`, `Changed { pinned, offered }` (fingerprints) |
 | `sync` | `SyncState` | `NotStarted`, `Syncing`, `Synced { at, etag }`, `Stopped(AwaitingKeyTrust \| KeyChanged \| SignedOut \| BuildRefused { missing })`, `Failed { fault: SyncFault, last_synced }` |
-| `features` | `Option<Features { admitted, disabled }>` | what the applied policy admits; `None` before the first applied manifest |
+| `features` | `Option<Features { admitted, disabled }>` | what the applied policy admits; `None` before the first applied manifest; the same admission the `ClientContext` holds |
 | `signed_out` | `Option<SignedOut { reason, credential_removed, push_token_revoked }>` | set once the session ended |
 
 | Action | Effect |

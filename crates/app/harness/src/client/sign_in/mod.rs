@@ -13,6 +13,14 @@
 //! browser URL, the passkey request) and consumes what it answers (the
 //! redirect, the assertion).
 //!
+//! A refused code exchange says why: `CodeExpired` (issued, but expired or
+//! already redeemed), `CodeRejected` (never issued) or `RateLimited` with
+//! the instance's `Retry-After`. Any failed exchange returns to the step the
+//! person acts from (`Pairing` to type the code again, `Options` after a
+//! browser or passkey exchange) with the fault in the phase. A restore whose
+//! kept credential the instance refuses forgets it and returns to `Options`
+//! with `signed_out == CredentialRefused`.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -20,6 +28,7 @@ mod pkce;
 pub mod platform;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use systemprompt_client::{StreamPolicy, SystempromptClient};
 use systemprompt_device::client::{ClientError, HttpClient, Incompatibility, SpClient};
@@ -28,6 +37,7 @@ use systemprompt_identifiers::SessionToken;
 use systemprompt_models::bridge::clients::{
     AttachmentLimits, ClientVersionFloors, DiscoveryClients,
 };
+use systemprompt_models::bridge::gateway::EXCHANGE_CODE_EXPIRED;
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, WindowStatus};
 use systemprompt_models::devices::DevicePlatform;
 use tokio::sync::Mutex;
@@ -139,6 +149,9 @@ pub enum SignInFault {
     OutOfStep,
     ForeignRedirect,
     Refused,
+    CodeExpired,
+    CodeRejected,
+    RateLimited { retry_after: Option<Duration> },
     Passkey(PasskeyFailure),
     Vault(VaultError),
     NothingKept,
@@ -343,7 +356,25 @@ impl SignIn {
             .open(&discovered.facts.address)
             .map_err(SignInFault::Vault)?
             .ok_or(SignInFault::NothingKept)?;
-        self.establish(discovered, None, &pat).await.map(Some)
+        let established = self.establish(discovered, None, &pat).await;
+        let paths = self.paths();
+        match established {
+            Ok(session) => Ok(Some(session)),
+            Err(SignInFault::Refused) => {
+                let forgotten = self.platform.vault.forget(&discovered.facts.address);
+                self.cell.update(|state| {
+                    state.step = SignInStep::Options { paths };
+                    state.phase = Phase::Content;
+                    state.signed_out = Some(SignOutReason::CredentialRefused);
+                });
+                forgotten.map(|()| None).map_err(SignInFault::Vault)
+            },
+            Err(fault) => {
+                self.cell
+                    .update(|state| state.step = SignInStep::Options { paths });
+                Err(fault)
+            },
+        }
     }
 
     async fn choose(
@@ -453,6 +484,25 @@ impl SignIn {
         code: &str,
     ) -> Result<Option<Session>, SignInFault> {
         let discovered = flow.discovered.as_ref().ok_or(SignInFault::OutOfStep)?;
+        let redeemed = self.redeem(discovered, path, code).await;
+        if redeemed.is_err() {
+            let step = match path {
+                SignInPath::PairingCode => SignInStep::Pairing,
+                SignInPath::Browser | SignInPath::Passkey => SignInStep::Options {
+                    paths: self.paths(),
+                },
+            };
+            self.cell.update(|state| state.step = step);
+        }
+        redeemed
+    }
+
+    async fn redeem(
+        &self,
+        discovered: &Discovered,
+        path: SignInPath,
+        code: &str,
+    ) -> Result<Option<Session>, SignInFault> {
         self.cell.update(|state| {
             state.step = SignInStep::Exchanging { path: Some(path) };
             state.phase = Phase::Waiting;
@@ -462,7 +512,7 @@ impl SignIn {
             .instance
             .exchange_code(&code, self.settings.app.device_name.as_deref())
             .await
-            .map_err(|error| fault_of(&error))?;
+            .map_err(|error| exchange_fault(&error))?;
         self.platform
             .vault
             .keep(&discovered.facts.address, &pat)
@@ -588,14 +638,28 @@ fn update_offer(
     }
 }
 
+fn exchange_fault(error: &ClientError) -> SignInFault {
+    match error {
+        ClientError::Unauthorized { error_key, .. } => {
+            if error_key.as_deref() == Some(EXCHANGE_CODE_EXPIRED) {
+                SignInFault::CodeExpired
+            } else {
+                SignInFault::CodeRejected
+            }
+        },
+        other => fault_of(other),
+    }
+}
+
 const fn fault_of(error: &ClientError) -> SignInFault {
     match error {
         ClientError::Unauthorized { .. } | ClientError::SessionMismatch { .. } => {
             SignInFault::Refused
         },
-        ClientError::Unreachable { .. } | ClientError::RateLimited { .. } => {
-            SignInFault::Unreachable
+        ClientError::RateLimited { retry_after, .. } => SignInFault::RateLimited {
+            retry_after: *retry_after,
         },
+        ClientError::Unreachable { .. } => SignInFault::Unreachable,
         ClientError::Incompatible {
             what: Incompatibility::NotAnInstance,
             ..
