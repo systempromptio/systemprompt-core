@@ -92,56 +92,104 @@ const CODE_GROUNDS: [Role; 4] = [
 #[must_use]
 pub fn contrast_pairs() -> Vec<ContrastPair> {
     let mut pairs = Vec::new();
-    let mut add = |fg: Role, bg: Role, kind: PairKind| pairs.push(ContrastPair { fg, bg, kind });
-    let text_levels = [
+    text_pairs(&mut pairs);
+    status_pairs(&mut pairs);
+    accent_pairs(&mut pairs);
+    frame_pairs(&mut pairs);
+    control_pairs(&mut pairs);
+    code_pairs(&mut pairs);
+    pairs
+}
+
+fn push(pairs: &mut Vec<ContrastPair>, fg: Role, bg: Role, kind: PairKind) {
+    pairs.push(ContrastPair { fg, bg, kind });
+}
+
+fn text_pairs(pairs: &mut Vec<ContrastPair>) {
+    let levels = [
         TextRole::Primary,
         TextRole::Secondary,
         TextRole::Muted,
         TextRole::Accent,
     ];
     for ground in TEXT_GROUNDS {
-        for level in text_levels {
-            add(Role::Text(level), Role::Surface(ground), PairKind::Text);
+        for level in levels {
+            push(
+                pairs,
+                Role::Text(level),
+                Role::Surface(ground),
+                PairKind::Text,
+            );
         }
     }
+}
+
+fn status_pairs(pairs: &mut Vec<ContrastPair>) {
     for tone in Tone::ALL {
         let status = |role| Role::Status(*tone, role);
-        add(
+        push(
+            pairs,
             status(StatusRole::Fg),
             status(StatusRole::Bg),
             PairKind::Text,
         );
-        add(
+        push(
+            pairs,
             status(StatusRole::OnSolid),
             status(StatusRole::Solid),
             PairKind::Text,
         );
         for ground in TEXT_GROUNDS {
-            add(
+            push(
+                pairs,
                 status(StatusRole::Fg),
                 Role::Surface(ground),
                 PairKind::Text,
             );
         }
     }
-    add(
+}
+
+fn accent_pairs(pairs: &mut Vec<ContrastPair>) {
+    push(
+        pairs,
         Role::Text(TextRole::Accent),
         Role::Accent(AccentRole::Subtle),
         PairKind::Text,
     );
     for fill in [AccentRole::Base, AccentRole::Hover, AccentRole::Active] {
-        add(
+        push(
+            pairs,
             Role::Text(TextRole::OnAccent),
             Role::Accent(fill),
             PairKind::Text,
         );
     }
+}
+
+fn frame_pairs(pairs: &mut Vec<ContrastPair>) {
     for ground in FRAME_GROUNDS {
         let ground = Role::Surface(ground);
-        add(Role::Border(BorderRole::Focus), ground, PairKind::Focus);
-        add(Role::Border(BorderRole::Strong), ground, PairKind::Border);
-        add(Role::Control(ControlRole::Border), ground, PairKind::Border);
-        add(
+        push(
+            pairs,
+            Role::Border(BorderRole::Focus),
+            ground,
+            PairKind::Focus,
+        );
+        push(
+            pairs,
+            Role::Border(BorderRole::Strong),
+            ground,
+            PairKind::Border,
+        );
+        push(
+            pairs,
+            Role::Control(ControlRole::Border),
+            ground,
+            PairKind::Border,
+        );
+        push(
+            pairs,
             Role::Control(ControlRole::Checked),
             ground,
             PairKind::Border,
@@ -152,56 +200,68 @@ pub fn contrast_pairs() -> Vec<ContrastPair> {
             IconRole::Muted,
             IconRole::Accent,
         ] {
-            add(Role::Icon(icon), ground, PairKind::Icon);
+            push(pairs, Role::Icon(icon), ground, PairKind::Icon);
         }
     }
-    add(
+    push(
+        pairs,
         Role::Icon(IconRole::OnAccent),
         Role::Accent(AccentRole::Base),
         PairKind::Icon,
     );
+}
+
+fn control_pairs(pairs: &mut Vec<ContrastPair>) {
     let field = Role::Control(ControlRole::Background);
-    add(
+    push(
+        pairs,
         Role::Control(ControlRole::Foreground),
         field,
         PairKind::Text,
     );
-    add(
+    push(
+        pairs,
         Role::Control(ControlRole::Placeholder),
         field,
         PairKind::Text,
     );
-    add(
+    push(
+        pairs,
         Role::Control(ControlRole::OnChecked),
         Role::Control(ControlRole::Checked),
         PairKind::Icon,
     );
+}
+
+fn code_pairs(pairs: &mut Vec<ContrastPair>) {
     for syntax in SyntaxRole::ALL {
         for ground in CODE_GROUNDS {
-            add(Role::Syntax(*syntax), ground, PairKind::Text);
+            push(pairs, Role::Syntax(*syntax), ground, PairKind::Text);
         }
     }
     for ground in [DiffRole::AddedBg, DiffRole::RemovedBg, DiffRole::HunkBg] {
         for level in BODY_TEXT {
-            add(Role::Text(level), Role::Diff(ground), PairKind::Text);
+            push(pairs, Role::Text(level), Role::Diff(ground), PairKind::Text);
         }
     }
-    add(
+    push(
+        pairs,
         Role::Diff(DiffRole::AddedFg),
         Role::Diff(DiffRole::AddedBg),
         PairKind::Text,
     );
-    add(
+    push(
+        pairs,
         Role::Diff(DiffRole::RemovedFg),
         Role::Diff(DiffRole::RemovedBg),
         PairKind::Text,
     );
-    add(
+    push(
+        pairs,
         Role::Text(TextRole::Primary),
         Role::Selection(SelectionRole::Background),
         PairKind::Text,
     );
-    pairs
 }
 
 #[must_use]
