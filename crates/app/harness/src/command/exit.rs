@@ -82,9 +82,11 @@ impl ExitStatus {
     pub const fn of_sync(kind: SyncErrorKind) -> Self {
         match kind {
             SyncErrorKind::Unreachable | SyncErrorKind::RateLimited => Self::Unavailable,
-            SyncErrorKind::Refused | SyncErrorKind::KeyChanged | SyncErrorKind::Invalid => {
-                Self::Refused
-            },
+            SyncErrorKind::Refused
+            | SyncErrorKind::KeyChanged
+            | SyncErrorKind::BadSignature
+            | SyncErrorKind::Stale
+            | SyncErrorKind::Invalid => Self::Refused,
             SyncErrorKind::Insecure => Self::NotSignedIn,
             SyncErrorKind::Service => Self::Internal,
         }

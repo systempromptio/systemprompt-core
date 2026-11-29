@@ -57,7 +57,8 @@ impl PollError {
     pub(crate) fn kind(&self) -> SyncErrorKind {
         match self {
             Self::Client(error) => error.sync_error_kind(),
-            Self::Refused(_) | Self::NoManifest => SyncErrorKind::Invalid,
+            Self::Refused(refusal) => refusal.kind(),
+            Self::NoManifest => SyncErrorKind::Invalid,
             Self::KeyChanged => SyncErrorKind::KeyChanged,
             Self::Accounts(error) => accounts_kind(error),
             Self::Apply(_) => SyncErrorKind::Service,
@@ -93,7 +94,10 @@ pub(crate) const fn is_refusal(status: &SyncStatus) -> bool {
     matches!(
         status,
         SyncStatus::Error {
-            kind: SyncErrorKind::Refused | SyncErrorKind::Invalid,
+            kind: SyncErrorKind::Refused
+                | SyncErrorKind::BadSignature
+                | SyncErrorKind::Stale
+                | SyncErrorKind::Invalid,
             ..
         }
     )

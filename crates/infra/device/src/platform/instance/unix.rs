@@ -34,6 +34,12 @@ pub(super) struct SocketEndpoint<const LIMIT: usize> {
 fn socket_path<const LIMIT: usize>(data_root: &Path) -> Result<PathBuf, InstanceError> {
     let path = data_root.join(SOCKET_FILE);
     if path.as_os_str().len() >= LIMIT {
+        tracing::error!(
+            path = %path.display(),
+            length = path.as_os_str().len(),
+            limit = LIMIT,
+            "the instance socket path is too long for a socket address"
+        );
         return Err(InstanceError::EndpointTooLong { path, limit: LIMIT });
     }
     Ok(path)

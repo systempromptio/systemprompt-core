@@ -135,8 +135,8 @@ impl ClientError {
             Self::RateLimited { .. } => SyncErrorKind::RateLimited,
             Self::Unreachable { .. } => SyncErrorKind::Unreachable,
             Self::KeyChanged { .. } => SyncErrorKind::KeyChanged,
-            Self::SignatureInvalid { .. }
-            | Self::Incompatible { .. }
+            Self::SignatureInvalid { .. } => SyncErrorKind::BadSignature,
+            Self::Incompatible { .. }
             | Self::Protocol { .. }
             | Self::InvalidInput { .. }
             | Self::Origin(_) => SyncErrorKind::Invalid,

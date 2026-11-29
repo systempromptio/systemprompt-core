@@ -1,6 +1,7 @@
 use chrono::TimeDelta;
 use serde_json::json;
 use systemprompt_device::protocol::manifest::Manifest;
+use systemprompt_device::view::SyncErrorKind;
 use systemprompt_identifiers::UserId;
 use systemprompt_models::bridge::manifest_version::ManifestVersion;
 
@@ -73,4 +74,11 @@ fn a_manifest_without_version_or_not_before_is_refused() {
             assert!(refused.is_err(), "{field}: {refused:?}");
         }
     }
+}
+
+#[test]
+fn a_replay_publishes_stale_and_the_other_refusals_invalid() {
+    assert_eq!(Refusal::Replay.kind(), SyncErrorKind::Stale);
+    assert_eq!(Refusal::User.kind(), SyncErrorKind::Invalid);
+    assert_eq!(Refusal::Skew.kind(), SyncErrorKind::Invalid);
 }

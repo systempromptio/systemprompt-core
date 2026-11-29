@@ -14,6 +14,7 @@
 use chrono::{DateTime, Utc};
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::version::dated_beyond_skew;
+use systemprompt_device::view::SyncErrorKind;
 use systemprompt_identifiers::UserId;
 use systemprompt_models::bridge::manifest_version::ManifestVersion;
 
@@ -25,6 +26,16 @@ pub enum Refusal {
     Skew,
     #[error("the manifest is older than the last one applied")]
     Replay,
+}
+
+impl Refusal {
+    #[must_use]
+    pub const fn kind(self) -> SyncErrorKind {
+        match self {
+            Self::Replay => SyncErrorKind::Stale,
+            Self::User | Self::Skew => SyncErrorKind::Invalid,
+        }
+    }
 }
 
 pub fn accept(

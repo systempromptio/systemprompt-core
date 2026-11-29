@@ -1,10 +1,10 @@
-use systemprompt_device::client::{ClientError, Freshness};
+use systemprompt_device::client::{ClientError, CredentialError, Freshness};
 use systemprompt_device::protocol::ids::AccountId;
 use systemprompt_models::bridge::heartbeat::{ClientState, HeartbeatResponse};
 use systemprompt_models::bridge::instance::WindowStatus;
 
 use systemprompt_harness::sync::heartbeat::{
-    BRIDGE_PROTOCOL_VERSION, Beat, HeartbeatState, Notice, Reporter, Tracker,
+    BRIDGE_PROTOCOL_VERSION, Beat, BeatError, HeartbeatState, Notice, Reporter, Tracker,
 };
 
 use crate::sync::fake_ports::FakeStore;
@@ -154,4 +154,17 @@ fn an_unsupported_answer_is_noticed_once_while_it_lasts() {
         tracker.record(Beat::Answered(answer(true, Some(WindowStatus::Above)))),
         vec![Notice::Unsupported]
     );
+}
+
+#[test]
+fn a_signed_out_account_pauses_the_heartbeat_and_says_so_once() {
+    let mut tracker = Tracker::default();
+    tracker.record(Beat::Answered(answer(true, None)));
+    assert_eq!(tracker.state(), &HeartbeatState::Online);
+    let signed_out = || Beat::of(Err(BeatError::Credential(CredentialError::SignedOut)));
+    assert!(matches!(signed_out(), Beat::Paused));
+    assert_eq!(tracker.record(signed_out()), vec![Notice::Paused]);
+    assert_eq!(tracker.state(), &HeartbeatState::Paused);
+    assert_eq!(tracker.record(signed_out()), Vec::<Notice>::new());
+    assert!(matches!(Beat::of(Err(BeatError::NoSession)), Beat::Failed));
 }

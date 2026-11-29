@@ -128,6 +128,8 @@ impl Planner {
                     SyncErrorKind::Service => service_delay(self.failures, interval),
                     SyncErrorKind::Refused
                     | SyncErrorKind::KeyChanged
+                    | SyncErrorKind::BadSignature
+                    | SyncErrorKind::Stale
                     | SyncErrorKind::Invalid
                     | SyncErrorKind::Insecure => interval,
                 })
