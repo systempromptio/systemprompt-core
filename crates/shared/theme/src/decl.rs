@@ -27,7 +27,7 @@ use crate::css_target::CssTarget;
 use crate::decl_motion::MotionDecl;
 use crate::decl_scale::{
     Corners, ElevationScale, GlyphsDecl, Gradient, MetricsDecl, RadiusScale, Shadow, ShadowLayer,
-    SpaceScale, TypeDecl,
+    ShapeSet, SpaceScale, TypeDecl,
 };
 use crate::error::SchemeName;
 use crate::names::{CssVar, RampName, ThemeId, TokenName};
@@ -42,6 +42,8 @@ pub const THEME_SCHEMA_VERSION: u32 = 1;
 /// are named stacks whose layer colours resolve in each scheme; `space_extra`
 /// and `radius_extra` are steps beyond the fixed scales, and `corners` the
 /// corner sets beside the radius scale, such as the brand's notched card.
+/// `shapes` names, for each surface that carries a corner set of its own
+/// (cards, dialogs, controls, the brand mark), an entry of `corners`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ThemeDecl {
@@ -71,6 +73,8 @@ pub struct ThemeDecl {
     pub radius_extra: BTreeMap<TokenName, Corners>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub corners: BTreeMap<TokenName, Corners>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shapes: Option<ShapeSet<TokenName>>,
     pub motion: MotionDecl,
     pub glyphs: GlyphsDecl,
     pub metrics: MetricsDecl,

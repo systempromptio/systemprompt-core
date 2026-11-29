@@ -17,14 +17,15 @@ use crate::color::{Oklch, Rgba};
 use crate::css::css_table;
 use crate::css_target::CssTarget;
 use crate::decl::{PerScheme, THEME_SCHEMA_VERSION, ThemeDecl};
-use crate::decl_motion::{MotionDecl, SpringSet};
+use crate::decl_motion::{MotionDecl, SceneSet, SpringSet, Stagger};
 use crate::decl_scale::{
     Corners, ElevationScale, FontFamilies, FontSize, GlyphsDecl, LeadingScale, MetricsDecl,
-    RadiusScale, SpaceScale, TypeScale, WeightScale,
+    RadiusScale, ShapeSet, SpaceScale, TypeScale, WeightScale,
 };
 use crate::digest::digest;
 use crate::error::{ResolveError, SchemeName};
 use crate::names::{CssVar, RampName, ThemeId, TokenName};
+use crate::resolve_motion::{scenes, shapes, stagger};
 use crate::resolve_style::{check_scales, elevation, ramps, scheme_colors, springs};
 use crate::roles::Scheme;
 use crate::spring::SpringEasing;
@@ -91,10 +92,13 @@ pub struct ResolvedTheme {
     pub radius: RadiusScale<Corners>,
     pub radius_extra: BTreeMap<TokenName, Corners>,
     pub corners: BTreeMap<TokenName, Corners>,
+    pub shapes: Option<ShapeSet<Corners>>,
     pub elevation: ElevationScale<Vec<ResolvedShadow>>,
     pub elevation_dark: ElevationScale<Vec<ResolvedShadow>>,
     pub motion: MotionDecl,
     pub springs: SpringSet<SpringEasing>,
+    pub scenes: Option<SceneSet<SpringEasing>>,
+    pub stagger: Option<Stagger>,
     pub glyphs: GlyphsDecl,
     pub metrics: MetricsDecl,
     pub css: BTreeMap<CssVar, CssTarget>,
@@ -171,10 +175,13 @@ pub fn resolve(decl: &ThemeDecl) -> Result<ResolvedTheme, ResolveError> {
         radius: decl.radius.clone(),
         radius_extra: decl.radius_extra.clone(),
         corners: decl.corners.clone(),
+        shapes: shapes(decl.shapes.as_ref(), &decl.corners)?,
         elevation: light_elevation,
         elevation_dark: dark_elevation,
         motion: decl.motion.clone(),
         springs,
+        scenes: scenes(decl.motion.scenes.as_ref())?,
+        stagger: stagger(decl.motion.stagger)?,
         glyphs: decl.glyphs.clone(),
         metrics: decl.metrics.clone(),
         css: decl.css.clone(),

@@ -16,8 +16,9 @@ use crate::error::{Field, Origin, ResolveError, SchemeName};
 use crate::names::{RampName, TokenName};
 use crate::paint::{Painter, check, literal, ramp_step, resolve_roles};
 use crate::resolve::{ResolvedColor, ResolvedGradient, ResolvedShadow};
+use crate::resolve_motion::spring;
 use crate::roles::Scheme;
-use crate::spring::{SpringEasing, spring_css_linear};
+use crate::spring::SpringEasing;
 
 pub(crate) struct SchemeColors {
     pub(crate) roles: Scheme<ResolvedColor>,
@@ -140,15 +141,9 @@ pub(crate) fn ramps(
 }
 
 pub(crate) fn springs(motion: &MotionDecl) -> Result<SpringSet<SpringEasing>, ResolveError> {
-    motion.springs.try_map(|name, spring| {
-        let at = Origin::Spring(name);
-        check(&at, Field::Duration, spring.duration, |d| {
-            d > 0.0 && d < 1e4
-        })?;
-        check(&at, Field::Bounce, spring.bounce, |b| b > -1.0 && b < 1.0)?;
-        spring_css_linear(spring.duration, spring.bounce)
-            .map_err(|source| ResolveError::Spring { at, source })
-    })
+    motion
+        .springs
+        .try_map(|name, decl| spring(Origin::Spring(name), decl))
 }
 
 fn same_keys<V, W>(
