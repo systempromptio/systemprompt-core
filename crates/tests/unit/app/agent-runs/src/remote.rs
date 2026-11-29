@@ -1,8 +1,11 @@
 use std::path::Path;
 
-use systemprompt_agent_runs::remote::mode_report;
-use systemprompt_agent_runs::remote::{SessionDirs, seal_base, vet_repository, write_patch};
-use systemprompt_agent_runs::{RemoteRuntimeConfig, RemoteSessions, RemoteStartError, SessionRuntime};
+use systemprompt_agent_runs::remote::{
+    SessionDirs, mode_report, seal_base, vet_repository, write_patch,
+};
+use systemprompt_agent_runs::{
+    RemoteRuntimeConfig, RemoteSessions, RemoteStartError, SessionRuntime,
+};
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::{
     ClientSurface, DeviceControl, ExecutionMode, InstanceModePolicy, ModeAvailability,
@@ -128,7 +131,14 @@ fn git(dir: &Path, args: &[&str]) {
         .current_dir(dir)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
-        .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"])
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "init.defaultBranch=main",
+        ])
         .args(args)
         .status()
         .expect("git runs");
@@ -205,6 +215,8 @@ async fn a_clone_url_is_refused_unless_public_https_without_credentials() {
             "{refused} was not refused"
         );
     }
-    let vetted = vet_repository("https://93.184.215.14/repo.git").await.unwrap();
+    let vetted = vet_repository("https://93.184.215.14/repo.git")
+        .await
+        .unwrap();
     assert_eq!(vetted.port, 443);
 }

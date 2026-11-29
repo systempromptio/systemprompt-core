@@ -236,10 +236,16 @@ async fn the_start_up_sweep_revokes_what_an_abandoned_remote_role_held() {
     let finished = ContextId::generate();
     let mut held = request(&user, None);
     held.purpose = Some(role_purpose(&abandoned));
-    let abandoned_creds = service.issue(held).await.expect("issue the abandoned role's PAT");
+    let abandoned_creds = service
+        .issue(held)
+        .await
+        .expect("issue the abandoned role's PAT");
     let mut other = request(&user, None);
     other.purpose = Some(role_purpose(&finished));
-    let finished_creds = service.issue(other).await.expect("issue a finished role's PAT");
+    let finished_creds = service
+        .issue(other)
+        .await
+        .expect("issue a finished role's PAT");
     let abandoned_dirs = SessionDirs::under(config.session_root(&abandoned));
     std::fs::create_dir_all(&abandoned_dirs.data).unwrap();
     std::fs::create_dir_all(config.session_root(&finished)).unwrap();
@@ -252,13 +258,22 @@ async fn the_start_up_sweep_revokes_what_an_abandoned_remote_role_held() {
         systemprompt_users::ApiKeyLifetime::unbounded(),
     );
     assert!(
-        keys.verify(abandoned_creds.pat.as_str()).await.expect("verify").is_none(),
+        keys.verify(abandoned_creds.pat.as_str())
+            .await
+            .expect("verify")
+            .is_none(),
         "the abandoned role's PAT is revoked"
     );
     assert!(
-        keys.verify(finished_creds.pat.as_str()).await.expect("verify").is_some(),
+        keys.verify(finished_creds.pat.as_str())
+            .await
+            .expect("verify")
+            .is_some(),
         "a session with no data root is not swept"
     );
     assert!(!abandoned_dirs.data.exists());
-    assert_eq!(sweep_abandoned(&config, &sessions, &service).await.unwrap(), 0);
+    assert_eq!(
+        sweep_abandoned(&config, &sessions, &service).await.unwrap(),
+        0
+    );
 }

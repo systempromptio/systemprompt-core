@@ -394,7 +394,10 @@ async fn a_process_outside_the_sandbox_cannot_be_signalled() {
         return;
     };
     assert!(ran.stdout.contains("refused"), "{}", ran.stdout);
-    assert!(outside.try_wait().unwrap().is_none(), "the outside process was killed");
+    assert!(
+        outside.try_wait().unwrap().is_none(),
+        "the outside process was killed"
+    );
     outside.kill().await.unwrap();
 }
 
@@ -416,7 +419,11 @@ async fn another_processs_command_line_is_not_readable() {
         return;
     };
     outside.kill().await.unwrap();
-    assert!(!ran.stdout.contains("outside-secret-argument"), "{}", ran.stdout);
+    assert!(
+        !ran.stdout.contains("outside-secret-argument"),
+        "{}",
+        ran.stdout
+    );
 }
 
 #[tokio::test]
@@ -457,7 +464,10 @@ fn a_node_reports_exactly_what_it_cannot_enforce() {
     let report = sandbox::enforcement(Some(not_a_cgroup.path()));
     assert!(!report.enforced.contains(&sandbox::Guarantee::ProcessTree));
     let missing = report.missing(&sandbox::REMOTE_GUARANTEES);
-    assert!(missing.contains(&sandbox::Guarantee::ProcessTree), "{missing:?}");
+    assert!(
+        missing.contains(&sandbox::Guarantee::ProcessTree),
+        "{missing:?}"
+    );
     if !sandbox::availability().is_available() {
         assert!(report.enforced.is_empty());
         assert_eq!(missing, sandbox::REMOTE_GUARANTEES.to_vec());

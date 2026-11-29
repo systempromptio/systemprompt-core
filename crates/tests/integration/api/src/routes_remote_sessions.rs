@@ -24,9 +24,11 @@ use systemprompt_agent_runs::{
 };
 use systemprompt_agent_runs_entry::http::sessions::{approval_routes, session_routes};
 use systemprompt_database::DbPool;
-use systemprompt_governance::policy::ApprovalRepository;
+use systemprompt_governance::policy::{
+    ApprovalRepository, GovernanceConfig, GovernanceEngine, PolicyCatalog,
+};
 use systemprompt_identifiers::engine::{IdClock, PermissionId};
-use systemprompt_identifiers::{CallId, MessageId, UserId};
+use systemprompt_identifiers::{CallId, ContextId, MessageId, UserId};
 use systemprompt_models::agui::{
     AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, TextMessageContentPayload,
     TextMessageEndPayload, TextMessageStartPayload,
@@ -35,13 +37,10 @@ use systemprompt_models::sessions::{
     ModeAvailability, ModeUnavailable, RemoteIsolation, RemoteReply, RemoteRoleControl,
     RemoteRoleLine, RemoteRoleOutcome,
 };
-use systemprompt_governance::policy::{GovernanceConfig, GovernanceEngine, PolicyCatalog};
-use systemprompt_identifiers::ContextId;
 use systemprompt_test_fixtures::{
     fixture_kernel, fixture_notification_sink, seed_admin_credential, seed_user_row_with_roles,
 };
-use systemprompt_traits::ConfigWatch;
-use systemprompt_traits::{BackgroundTasks, Dependencies};
+use systemprompt_traits::{BackgroundTasks, ConfigWatch, Dependencies};
 use systemprompt_users::UserRepository;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
 use tower::ServiceExt;
@@ -659,12 +658,26 @@ async fn a_role_credential_reaches_no_session_or_approval_route() -> Result<()> 
         )
     };
     let (status, body) = send(remote.approvals_with(&owner, &purpose), decide(), &mut log).await?;
-    assert_eq!(status, StatusCode::FORBIDDEN, "the role cannot answer its own call: {body}");
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "the role cannot answer its own call: {body}"
+    );
     for path in ["/", &format!("/{call}")] {
-        let (status, _) = send(remote.approvals_with(&owner, &purpose), empty_get(path), &mut log).await?;
+        let (status, _) = send(
+            remote.approvals_with(&owner, &purpose),
+            empty_get(path),
+            &mut log,
+        )
+        .await?;
         assert_eq!(status, StatusCode::FORBIDDEN, "{path}");
     }
-    let (status, _) = send(remote.sessions_with(&owner, &purpose), empty_get("/"), &mut log).await?;
+    let (status, _) = send(
+        remote.sessions_with(&owner, &purpose),
+        empty_get("/"),
+        &mut log,
+    )
+    .await?;
     assert_eq!(status, StatusCode::FORBIDDEN);
     let (status, _) = send(
         remote.sessions_with(&owner, &purpose),
@@ -672,8 +685,17 @@ async fn a_role_credential_reaches_no_session_or_approval_route() -> Result<()> 
         &mut log,
     )
     .await?;
-    assert_eq!(status, StatusCode::FORBIDDEN, "the role cannot start another session");
-    let (status, _) = send(remote.approvals_with(&owner, "farm:other-run"), decide(), &mut log).await?;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "the role cannot start another session"
+    );
+    let (status, _) = send(
+        remote.approvals_with(&owner, "farm:other-run"),
+        decide(),
+        &mut log,
+    )
+    .await?;
     assert_eq!(status, StatusCode::FORBIDDEN, "no agent credential decides");
     let (status, body) = send(remote.approvals_as(&owner), decide(), &mut log).await?;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -683,8 +705,12 @@ async fn a_role_credential_reaches_no_session_or_approval_route() -> Result<()> 
 #[tokio::test]
 async fn a_reserved_event_from_the_role_is_dropped_and_claims_no_call() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let victim = seed_admin_credential(&pool, "remote-forge-victim").await?.user_id;
-    let attacker = seed_admin_credential(&pool, "remote-forge-attacker").await?.user_id;
+    let victim = seed_admin_credential(&pool, "remote-forge-victim")
+        .await?
+        .user_id;
+    let attacker = seed_admin_credential(&pool, "remote-forge-attacker")
+        .await?
+        .user_id;
     let honest = mount(&pool, true, 2)?;
     let mut log = Transcript(Vec::new());
     started(&honest, &victim, &mut log).await?;
@@ -698,17 +724,38 @@ async fn a_reserved_event_from_the_role_is_dropped_and_claims_no_call() -> Resul
     )?;
     let forged_in = started(&forging, &attacker, &mut log).await?;
     pending_call(&forging, &attacker, &mut log).await?;
-    assert_eq!(forged_events(&pool, &forged_in).await?, 0, "the forged event was recorded");
-    let (status, _) = send(forging.approvals_as(&attacker), empty_get(&format!("/{call}")), &mut log).await?;
-    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        forged_events(&pool, &forged_in).await?,
+        0,
+        "the forged event was recorded"
+    );
     let (status, _) = send(
         forging.approvals_as(&attacker),
-        json_post(&format!("/{call}/decision"), json!({ "decision": { "kind": "allow" } })),
+        empty_get(&format!("/{call}")),
         &mut log,
     )
     .await?;
-    assert_eq!(status, StatusCode::NOT_FOUND, "the attacker cannot decide the victim's call");
-    let (status, view) = send(honest.approvals_as(&victim), empty_get(&format!("/{call}")), &mut log).await?;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = send(
+        forging.approvals_as(&attacker),
+        json_post(
+            &format!("/{call}/decision"),
+            json!({ "decision": { "kind": "allow" } }),
+        ),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "the attacker cannot decide the victim's call"
+    );
+    let (status, view) = send(
+        honest.approvals_as(&victim),
+        empty_get(&format!("/{call}")),
+        &mut log,
+    )
+    .await?;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert_ne!(view["context_id"], forged_in.as_str());
     Ok(())
@@ -717,8 +764,12 @@ async fn a_reserved_event_from_the_role_is_dropped_and_claims_no_call() -> Resul
 #[tokio::test]
 async fn a_colliding_call_id_is_refused_and_its_holder_keeps_it() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let victim = seed_admin_credential(&pool, "remote-collide-victim").await?.user_id;
-    let attacker = seed_admin_credential(&pool, "remote-collide-attacker").await?.user_id;
+    let victim = seed_admin_credential(&pool, "remote-collide-victim")
+        .await?
+        .user_id;
+    let attacker = seed_admin_credential(&pool, "remote-collide-attacker")
+        .await?
+        .user_id;
     let honest = mount(&pool, true, 2)?;
     let mut log = Transcript(Vec::new());
     let held_in = started(&honest, &victim, &mut log).await?;
@@ -731,10 +782,23 @@ async fn a_colliding_call_id_is_refused_and_its_holder_keeps_it() -> Result<()> 
         },
     )?;
     let collided_in = started(&colliding, &attacker, &mut log).await?;
-    assert_eq!(until_ended(&colliding, &attacker, &collided_in).await?, "failed");
-    let (status, _) = send(colliding.approvals_as(&attacker), empty_get(&format!("/{call}")), &mut log).await?;
+    assert_eq!(
+        until_ended(&colliding, &attacker, &collided_in).await?,
+        "failed"
+    );
+    let (status, _) = send(
+        colliding.approvals_as(&attacker),
+        empty_get(&format!("/{call}")),
+        &mut log,
+    )
+    .await?;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    let (status, view) = send(honest.approvals_as(&victim), empty_get(&format!("/{call}")), &mut log).await?;
+    let (status, view) = send(
+        honest.approvals_as(&victim),
+        empty_get(&format!("/{call}")),
+        &mut log,
+    )
+    .await?;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert_eq!(view["context_id"], held_in.as_str());
     Ok(())
@@ -756,8 +820,13 @@ fn denying(tool: &str) -> Result<DecisionPolicy> {
 async fn a_person_cannot_allow_a_call_governance_denies() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
     let owner = UserId::new(format!("remote-policy-{}", uuid::Uuid::new_v4()));
-    seed_user_row_with_roles(&pool, &owner, &format!("{owner}@remote.test"), &["user".to_owned()])
-        .await?;
+    seed_user_row_with_roles(
+        &pool,
+        &owner,
+        &format!("{owner}@remote.test"),
+        &["user".to_owned()],
+    )
+    .await?;
     let remote = mount_with(
         &pool,
         Mount {
@@ -770,21 +839,30 @@ async fn a_person_cannot_allow_a_call_governance_denies() -> Result<()> {
     let call = pending_call(&remote, &owner, &mut log).await?;
     let (status, body) = send(
         remote.approvals_as(&owner),
-        json_post(&format!("/{call}/decision"), json!({ "decision": { "kind": "allow" } })),
+        json_post(
+            &format!("/{call}/decision"),
+            json!({ "decision": { "kind": "allow" } }),
+        ),
         &mut log,
     )
     .await?;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
     let (status, body) = send(
         remote.approvals_as(&owner),
-        json_post(&format!("/{call}/decision"), json!({ "decision": { "kind": "allow_for_session" } })),
+        json_post(
+            &format!("/{call}/decision"),
+            json!({ "decision": { "kind": "allow_for_session" } }),
+        ),
         &mut log,
     )
     .await?;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
     let (status, body) = send(
         remote.approvals_as(&owner),
-        json_post(&format!("/{call}/decision"), json!({ "decision": { "kind": "deny" } })),
+        json_post(
+            &format!("/{call}/decision"),
+            json!({ "decision": { "kind": "deny" } }),
+        ),
         &mut log,
     )
     .await?;

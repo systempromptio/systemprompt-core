@@ -643,18 +643,34 @@ async fn a_device_publishes_reserved_events_only_for_its_own_held_calls() -> Res
         json!({ "approval": serde_json::to_value(&view)? }),
     );
     assert!(
-        state.sessions.append(&local, &[at(0, forged)]).await.is_err(),
+        state
+            .sessions
+            .append(&local, &[at(0, forged)])
+            .await
+            .is_err(),
         "a device cannot publish another session's held call"
     );
-    let opened = reserved("session_opened", json!({ "mode": "sandboxed", "provenance": { "kind": "instance" } }));
-    assert!(state.sessions.append(&local, &[at(0, opened)]).await.is_err());
+    let opened = reserved(
+        "session_opened",
+        json!({ "mode": "sandboxed", "provenance": { "kind": "instance" } }),
+    );
+    assert!(
+        state
+            .sessions
+            .append(&local, &[at(0, opened)])
+            .await
+            .is_err()
+    );
     let (status, _) = send(
         state.approvals_as(&attacker),
         empty_get(&format!("/{call_id}")),
     )
     .await?;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(state.approvals.view(&victim, &call_id).await?.context_id, held_in);
+    assert_eq!(
+        state.approvals.view(&victim, &call_id).await?.context_id,
+        held_in
+    );
 
     let own_call = hold_call(&state, &attacker, &local, 900).await?;
     let own_view = state.approvals.view(&attacker, &own_call).await?;
