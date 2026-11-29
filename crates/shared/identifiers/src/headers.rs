@@ -68,6 +68,7 @@ pub const UPLOAD_TOKEN: &str = "x-upload-token";
 pub const MCP_SESSION_ID: &str = "mcp-session-id";
 pub const MCP_PROTOCOL_VERSION: &str = "mcp-protocol-version";
 pub const MCP_METHOD: &str = "mcp-method";
+pub const MCP_NAME: &str = "mcp-name";
 pub const A2A_VERSION: &str = "a2a-version";
 
 pub const ALL: &[&str] = &[
@@ -110,6 +111,7 @@ pub const ALL: &[&str] = &[
     MCP_SESSION_ID,
     MCP_PROTOCOL_VERSION,
     MCP_METHOD,
+    MCP_NAME,
     A2A_VERSION,
 ];
 

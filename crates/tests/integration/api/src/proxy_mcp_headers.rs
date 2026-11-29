@@ -71,6 +71,38 @@ fn managed_mcp_headers_carry_only_protocol_headers_and_the_proxy_hop_token() {
 }
 
 #[test]
+fn mcp_operation_headers_reach_a_managed_and_an_external_server() {
+    let mut incoming = forged();
+    incoming.insert(
+        "mcp-protocol-version",
+        HeaderValue::from_static("2026-07-28"),
+    );
+    incoming.insert("mcp-method", HeaderValue::from_static("events/stream"));
+    incoming.insert("mcp-name", HeaderValue::from_static("tick"));
+    incoming.insert("last-event-id", HeaderValue::from_static("41"));
+
+    let rc = request_context("headers-mcp-operation");
+    let managed = managed_mcp_headers(&incoming, &rc, &HeaderValue::from_static("proxy-hop"));
+    let external = outbound_headers(&incoming, &HeaderMap::new());
+    for out in [&managed, &external] {
+        for (name, value) in [
+            ("mcp-protocol-version", "2026-07-28"),
+            ("mcp-method", "events/stream"),
+            ("mcp-name", "tick"),
+            ("last-event-id", "41"),
+        ] {
+            assert_eq!(
+                out.get(name).and_then(|v| v.to_str().ok()),
+                Some(value),
+                "{name}"
+            );
+        }
+        assert!(out.get("authorization").is_none());
+        assert!(out.get("cookie").is_none());
+    }
+}
+
+#[test]
 fn agent_headers_carry_only_the_allow_list_and_proxy_context() {
     let rc = request_context("headers-agent");
     let out = agent_headers(&forged(), &rc);
