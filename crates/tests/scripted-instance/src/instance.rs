@@ -155,7 +155,11 @@ impl ScriptedInstanceBuilder {
     }
 
     /// A code the code exchange refuses on every attempt, as `refusal` says.
-    pub fn refused_pairing_code(mut self, code: impl Into<String>, refusal: PairingRefusal) -> Self {
+    pub fn refused_pairing_code(
+        mut self,
+        code: impl Into<String>,
+        refusal: PairingRefusal,
+    ) -> Self {
         self.refused_pairing_codes.push(RefusedPairingCode {
             code: code.into(),
             refusal,

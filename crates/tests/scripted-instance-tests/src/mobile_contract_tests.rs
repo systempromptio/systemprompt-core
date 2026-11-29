@@ -442,7 +442,8 @@ async fn served_manifest(instance: &ScriptedInstance) -> SignedManifest {
 }
 
 fn readme_example() -> String {
-    let readme = include_str!("../../scripted-instance/README.md");
+    // Why: a Windows checkout may hold the README with CRLF line ends.
+    let readme = include_str!("../../scripted-instance/README.md").replace("\r\n", "\n");
     let start = readme.find("```json\n").unwrap() + "```json\n".len();
     let end = start + readme[start..].find("```").unwrap();
     readme[start..end].to_owned()

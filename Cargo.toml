@@ -368,6 +368,7 @@ windows-sys = "0.61"
 security-framework = { version = "3.7", default-features = false }
 aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
 core-foundation = "0.10"
+ring = { version = "0.17", default-features = false }
 
 
 # Internal workspace crates (use workspace = true in dependencies)

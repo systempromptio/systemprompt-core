@@ -1,5 +1,5 @@
-//! One platform contract with a Windows, a macOS, a Linux and an Android
-//! implementation.
+//! One platform contract with a Windows, a macOS, a Linux, an Android and an
+//! iOS implementation.
 //!
 //! The contract is every operation of this crate that differs between
 //! systems: sealing a secret for the current user, the OS credential store,
@@ -8,19 +8,19 @@
 //! built, so a target without one does not compile, and no caller branches on
 //! the system: this module is the only place in the crate that names one.
 //!
-//! | Concern | Windows | macOS | Linux | Android |
-//! |---|---|---|---|---|
-//! | Sealing | DPAPI, current user | AES-256-GCM under a login keychain key | AES-256-GCM under a Secret Service key, else a kernel keyring key, else a key in this process's memory | AES-256-GCM inside the Android Keystore, key non-exportable |
-//! | Credential store | Credential Manager | login keychain | Secret Service, else the kernel keyring | Keystore-sealed files in the container |
-//! | Owner-only files | protected DACL | `0600`, `O_NOFOLLOW`, owned by the user | the same | the same |
-//! | Per-user base | `%LOCALAPPDATA%` | `~/Library/Application Support` | `$XDG_DATA_HOME`, else `~/.local/share` | `Context.getNoBackupFilesDir()` |
-//! | Machine base | `%ProgramData%` | `/Library/Application Support` | `/var/lib` | the same as the per-user base |
+//! | Concern | Windows | macOS | Linux | Android | iOS |
+//! |---|---|---|---|---|---|
+//! | Sealing | DPAPI, current user | AES-256-GCM under a login keychain key | AES-256-GCM under a Secret Service key, else a kernel keyring key, else a key in this process's memory | AES-256-GCM inside the Android Keystore, key non-exportable | AES-256-GCM under an app keychain key |
+//! | Credential store | Credential Manager | login keychain | Secret Service, else the kernel keyring | Keystore-sealed files in the container | app keychain |
+//! | Owner-only files | protected DACL | `0600`, `O_NOFOLLOW`, owned by the user | the same | the same | the same |
+//! | Per-user base | `%LOCALAPPDATA%` | `~/Library/Application Support` | `$XDG_DATA_HOME`, else `~/.local/share` | `Context.getNoBackupFilesDir()` | the container's `Library/Application Support` |
+//! | Machine base | `%ProgramData%` | `/Library/Application Support` | `/var/lib` | the same as the per-user base | the same as the per-user base |
 //!
-//! The Android implementation needs [`android::initialise`] to have run; its
-//! portable half (the envelope, the container layout, the sealed-file store)
-//! compiles on every target so a host test can drive it.
+//! The Android implementation needs `android::initialise` (Android only) to
+//! have run; its portable half (the envelope, the container layout, the
+//! sealed-file store) compiles on every target so a host test can drive it.
 //!
-//! `unsafe` is confined to the Windows FFI modules; the macOS and Linux
+//! `unsafe` is confined to the Windows FFI modules; the macOS, iOS and Linux
 //! modules use safe bindings only.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -32,6 +32,8 @@ pub mod android;
 mod contract;
 mod dirs;
 pub mod instance;
+#[cfg(target_os = "ios")]
+mod ios;
 #[cfg(any(windows, target_os = "linux"))]
 mod keyring;
 #[cfg(target_os = "linux")]
@@ -49,6 +51,10 @@ pub(crate) use contract::{CredentialStore, Platform};
 pub use dirs::{
     DataRoot, DirsError, Environment, RootName, home_dir, local_data_dir, machine_data_dir,
 };
+#[cfg(target_os = "ios")]
+pub(crate) use ios::Ios as Native;
+#[cfg(target_os = "ios")]
+pub use ios::KeychainSealer;
 #[cfg(target_os = "linux")]
 pub use linux::KeyringSealer;
 #[cfg(target_os = "linux")]

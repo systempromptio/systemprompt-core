@@ -37,7 +37,7 @@ group_prefixes() {
                              /tests/integration/oauth/ /tests/integration/runtime/ \
                              /tests/integration/security/ /tests/integration/scheduler/ \
                              /tests/integration/users/" ;;
-    edge)          echo "/tests/concurrency/ /tests/property/ /tests/contract/ /tests/scripted-instance/ /tests/scripted-instance-tests/ /tests/golden/runner/ /tests/parity/compare/" ;;
+    edge)          echo "/tests/concurrency/ /tests/property/ /tests/contract/ /tests/scripted-instance/ /tests/scripted-instance-tests/ /tests/client-state-tests/ /tests/client-phone-tests/ /tests/mobile-feature-tests/ /tests/golden/runner/ /tests/parity/compare/" ;;
     *) echo "unknown shard group: $1" >&2; exit 2 ;;
   esac
 }
@@ -81,6 +81,24 @@ packages_under() {
       | .name'
 }
 
+# Test crates that no shard group's prefixes reach, one per line.
+unsharded() {
+  local prefixes="" g
+  for g in $SHARD_GROUPS; do prefixes="$prefixes $(group_prefixes "$g")"; done
+  comm -23 \
+    <(printf '%s' "$PACKAGE_JSON" | jq -r '.packages[] | select(.manifest_path | contains("/tests/common/") | not) | .name' | sort -u) \
+    <(packages_under "$prefixes" | sort -u)
+}
+
+# `--check` refuses a test crate that no shard group runs, without building
+# anything: the source-gate form of the archive's own refusal.
+if [ "${1:-}" = "--check" ]; then
+  UNSHARDED=$(unsharded)
+  test -z "$UNSHARDED" || { echo "test crates in no shard group (their tests never run):" >&2; echo "$UNSHARDED" >&2; exit 1; }
+  echo "test-shard: every test crate is in a shard group"
+  exit 0
+fi
+
 # `--archive FILE` builds every shard's test binaries once into a nextest
 # archive; `--archive FILE --set NAME` builds one archive set's. A shard then
 # runs from it with NEXTEST_ARCHIVE_FILE=FILE, selecting its packages with the
@@ -99,9 +117,7 @@ if [ "${1:-}" = "--archive" ]; then
   for g in $archive_groups; do archive_prefixes="$archive_prefixes $(group_prefixes "$g")"; done
   ALL_PKGS=$(packages_under "$archive_prefixes" | sort -u | sed 's/^/-p /' | tr '\n' ' ')
   test -n "$ALL_PKGS" || { echo "no packages matched any shard group" >&2; exit 1; }
-  UNSHARDED=$(comm -23 \
-    <(printf '%s' "$PACKAGE_JSON" | jq -r '.packages[] | select(.manifest_path | contains("/tests/common/") | not) | .name' | sort -u) \
-    <(packages_under "$all_prefixes" | sort -u))
+  UNSHARDED=$(unsharded)
   test -z "$UNSHARDED" || { echo "test crates in no shard group (their tests never run):" >&2; echo "$UNSHARDED" >&2; exit 1; }
   cargo nextest archive --manifest-path crates/tests/Cargo.toml \
     --lib --tests $ALL_PKGS --archive-file "$archive" "$@"

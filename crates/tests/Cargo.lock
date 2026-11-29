@@ -10186,7 +10186,9 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-scripted-instance",
+ "systemprompt-test-hack",
  "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]
@@ -10204,6 +10206,7 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-scripted-instance",
+ "systemprompt-test-hack",
  "tokio",
  "url",
 ]
@@ -10695,6 +10698,7 @@ dependencies = [
  "nix",
  "parking_lot 0.13.0",
  "reqwest",
+ "ring",
  "rustls",
  "rustls-platform-verifier",
  "security-framework",
@@ -12356,6 +12360,7 @@ dependencies = [
  "systemprompt-mobile",
  "systemprompt-models",
  "systemprompt-scripted-instance",
+ "systemprompt-test-hack",
  "tokio",
  "url",
 ]

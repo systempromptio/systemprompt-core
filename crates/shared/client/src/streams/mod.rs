@@ -32,16 +32,14 @@ use std::time::Duration;
 
 use futures::stream::{self, BoxStream};
 use futures::{Stream, StreamExt};
-use reqwest::Method;
-use sse_stream::{Sse, SseStream};
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::ApiPaths;
-use systemprompt_models::agui::AgUiEvent;
-use systemprompt_models::sessions::{ClientSessionEvent, SessionCursor, SessionEvent};
-use url::Url;
+use systemprompt_models::sessions::{ClientSessionEvent, SessionCursor};
 
-use crate::phone::{PhoneClient, PhoneError, PhoneResult, ProtocolFailure, TransportFailure, send};
-use crate::runs::served;
+use crate::phone::{PhoneClient, PhoneResult};
+
+mod consumer;
+use consumer::Consumer;
 
 const CONTEXT_ID: &str = "context_id";
 const LAST_EVENT_ID: &str = "last-event-id";
@@ -164,177 +162,4 @@ impl PhoneClient {
         .boxed();
         Ok(SessionStream { inner, cursor })
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Frame {
-    Event,
-    End,
-    ServerError,
-    Other,
-}
-
-impl Frame {
-    fn of(sse: &Sse) -> Self {
-        match sse.event.as_deref() {
-            None | Some(SESSION_EVENT) => Self::Event,
-            Some(END) => Self::End,
-            Some(SERVER_ERROR) => Self::ServerError,
-            Some(_other) => Self::Other,
-        }
-    }
-}
-
-type SseEvents = BoxStream<'static, Result<Sse, sse_stream::Error>>;
-
-struct Consumer {
-    client: PhoneClient,
-    url: Url,
-    policy: StreamPolicy,
-    last: Option<SessionCursor>,
-    shared: Arc<SharedCursor>,
-    attempts: u32,
-    events: Option<SseEvents>,
-    finished: bool,
-}
-
-impl Consumer {
-    async fn next(&mut self) -> Option<PhoneResult<ClientSessionEvent>> {
-        while !self.finished {
-            let Some(events) = self.events.as_mut() else {
-                if self.attempts > 0 {
-                    let delay = self.policy.delay(self.attempts);
-                    tracing::trace!(attempt = self.attempts, ?delay, cursor = ?self.last, "the session stream reconnects");
-                    tokio::time::sleep(delay).await;
-                }
-                match connect(&self.client, &self.url, self.last).await {
-                    Ok(events) => self.events = Some(events),
-                    Err(error) if error.is_transient() => {
-                        if let Err(spent) = self.spend_attempt() {
-                            return Some(self.finish(spent));
-                        }
-                    },
-                    Err(error) => return Some(self.finish(error)),
-                }
-                continue;
-            };
-            match events.next().await {
-                Some(Ok(sse)) => match Frame::of(&sse) {
-                    Frame::Event => match self.accept(sse) {
-                        Ok(None) => {},
-                        Ok(Some(event)) => return Some(Ok(event)),
-                        Err(error) => return Some(self.finish(error)),
-                    },
-                    Frame::End => {
-                        tracing::trace!(cursor = ?self.last, "the server ended the session stream");
-                        self.finished = true;
-                        self.drop_connection();
-                    },
-                    Frame::ServerError => {
-                        tracing::trace!(cursor = ?self.last, data = ?sse.data, "the server failed the session stream");
-                        self.drop_connection();
-                        if let Err(spent) = self.spend_attempt() {
-                            return Some(self.finish(spent));
-                        }
-                    },
-                    Frame::Other => {},
-                },
-                Some(Err(error)) => {
-                    tracing::trace!(%error, cursor = ?self.last, "the session stream body failed");
-                    self.drop_connection();
-                    if let Err(spent) = self.spend_attempt() {
-                        return Some(self.finish(spent));
-                    }
-                },
-                None => {
-                    tracing::trace!(cursor = ?self.last, "the session stream body ended before a terminal event");
-                    self.drop_connection();
-                    if let Err(spent) = self.spend_attempt() {
-                        return Some(self.finish(spent));
-                    }
-                },
-            }
-        }
-        None
-    }
-
-    fn drop_connection(&mut self) {
-        self.events = None;
-    }
-
-    fn finish(&mut self, error: PhoneError) -> PhoneResult<ClientSessionEvent> {
-        self.finished = true;
-        self.events = None;
-        Err(error)
-    }
-
-    const fn spend_attempt(&mut self) -> PhoneResult<()> {
-        self.attempts = self.attempts.saturating_add(1);
-        if self.attempts > self.policy.max_attempts {
-            Err(PhoneError::Transport {
-                kind: TransportFailure::StreamExhausted,
-                source: None,
-            })
-        } else {
-            Ok(())
-        }
-    }
-
-    fn accept(&mut self, sse: Sse) -> PhoneResult<Option<ClientSessionEvent>> {
-        let Some(data) = sse.data else {
-            return Ok(None);
-        };
-        let event: SessionEvent =
-            serde_json::from_str(&data).map_err(|error| PhoneError::undecodable(&error))?;
-        let seq = event.seq;
-        if let Some(id) = sse.id
-            && id.trim() != seq.0.to_string()
-        {
-            return Err(PhoneError::Protocol(ProtocolFailure::StreamIdMismatch {
-                id,
-                seq: seq.0,
-            }));
-        }
-        if let Some(last) = self.last {
-            if seq <= last {
-                return Ok(None);
-            }
-            if seq != last.next() {
-                return Err(PhoneError::Protocol(ProtocolFailure::StreamGap {
-                    after: last.0,
-                    got: seq.0,
-                }));
-            }
-        }
-        self.last = Some(seq);
-        self.shared.set(seq);
-        self.attempts = 0;
-        if is_terminal(&event.event) {
-            self.finished = true;
-            self.events = None;
-        }
-        Ok(Some(served(event.seq, event.turn, event.event)))
-    }
-}
-
-async fn connect(
-    client: &PhoneClient,
-    url: &Url,
-    last: Option<SessionCursor>,
-) -> PhoneResult<SseEvents> {
-    let mut request = client
-        .request(Method::GET, url.clone())
-        .header(reqwest::header::ACCEPT, EVENT_STREAM);
-    if let Some(last) = last {
-        request = request.header(LAST_EVENT_ID, last.0.to_string());
-    }
-    let response = send(request).await?;
-    Ok(SseStream::from_bytes_stream(response.bytes_stream()).boxed())
-}
-
-const fn is_terminal(event: &AgUiEvent) -> bool {
-    matches!(
-        event,
-        AgUiEvent::RunFinished { .. } | AgUiEvent::RunError { .. }
-    )
 }

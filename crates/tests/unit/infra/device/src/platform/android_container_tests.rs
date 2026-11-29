@@ -10,6 +10,14 @@ use systemprompt_device::secure::{MemorySealer, SecureError, write_private};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+// Why: a container directory is an absolute path, and `/data` is not one on
+// Windows; a drive prefix makes each one absolute on the host running the test.
+const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
+
+fn host(path: &str) -> PathBuf {
+    PathBuf::from(format!("{ROOT}{path}"))
+}
+
 fn container(root: &Path) -> Result<AppDirs, DirsError> {
     AppDirs::new(
         root.join("files"),
@@ -20,18 +28,14 @@ fn container(root: &Path) -> Result<AppDirs, DirsError> {
 
 #[test]
 fn a_relative_container_directory_is_refused() {
-    let refused = AppDirs::new(
-        PathBuf::from("files"),
-        PathBuf::from("/c"),
-        PathBuf::from("/n"),
-    );
+    let refused = AppDirs::new(PathBuf::from("files"), host("/c"), host("/n"));
     assert!(matches!(
         refused,
         Err(DirsError::NotAbsolute {
             variable: "Context.getFilesDir()"
         })
     ));
-    let refused = AppDirs::new(PathBuf::from("/f"), PathBuf::from("/c"), PathBuf::from("n"));
+    let refused = AppDirs::new(host("/f"), host("/c"), PathBuf::from("n"));
     assert!(matches!(
         refused,
         Err(DirsError::NotAbsolute {
@@ -42,10 +46,10 @@ fn a_relative_container_directory_is_refused() {
 
 #[test]
 fn everything_lives_under_the_no_backup_directory() -> TestResult {
-    let dirs = container(Path::new("/data/user/0/io.example.app"))?;
-    let no_backup = Path::new("/data/user/0/io.example.app/no_backup");
-    assert_eq!(dirs.files(), Path::new("/data/user/0/io.example.app/files"));
-    assert_eq!(dirs.cache(), Path::new("/data/user/0/io.example.app/cache"));
+    let dirs = container(&host("/data/user/0/io.example.app"))?;
+    let no_backup = host("/data/user/0/io.example.app/no_backup");
+    assert_eq!(dirs.files(), host("/data/user/0/io.example.app/files"));
+    assert_eq!(dirs.cache(), host("/data/user/0/io.example.app/cache"));
     assert_eq!(dirs.data_base(), no_backup);
     assert_eq!(dirs.credentials(), no_backup.join("credentials"));
     assert_eq!(dirs.install_id_file(), no_backup.join("install-id"));
@@ -63,7 +67,7 @@ fn everything_lives_under_the_no_backup_directory() -> TestResult {
 
 #[test]
 fn entries_whose_service_and_account_concatenate_alike_have_their_own_files() -> TestResult {
-    let dirs = container(Path::new("/data/app"))?;
+    let dirs = container(&host("/data/app"))?;
     assert_ne!(
         dirs.credential_file("ab", "c"),
         dirs.credential_file("a", "bc")

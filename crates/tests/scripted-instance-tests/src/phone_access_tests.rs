@@ -34,7 +34,11 @@ async fn exchange(instance: &ScriptedInstance, code: &str) -> (StatusCode, Optio
 
 async fn mint(instance: &ScriptedInstance) -> StatusCode {
     Client::new()
-        .post(format!("{}{}", instance.base_url(), ApiPaths::BRIDGE_AUTH_PAT))
+        .post(format!(
+            "{}{}",
+            instance.base_url(),
+            ApiPaths::BRIDGE_AUTH_PAT
+        ))
         .bearer_auth(instance.pat().as_str())
         .send()
         .await
@@ -73,7 +77,10 @@ async fn each_refused_pairing_code_answers_as_a_real_instance_does() {
     assert_eq!(first, StatusCode::OK);
     let (again, _, body) = exchange(&instance, "PAIR-GOOD").await;
     assert_eq!(again, StatusCode::UNAUTHORIZED);
-    assert_eq!(body["error_key"], EXCHANGE_CODE_EXPIRED, "a spent code reads as expired");
+    assert_eq!(
+        body["error_key"], EXCHANGE_CODE_EXPIRED,
+        "a spent code reads as expired"
+    );
 }
 
 #[tokio::test]
@@ -122,7 +129,11 @@ async fn a_scripted_appearance_reaches_discovery_and_the_signed_manifest() {
         .unwrap();
 
     let discovery: Value = Client::new()
-        .get(format!("{}{}", instance.base_url(), ApiPaths::WELLKNOWN_BRIDGE))
+        .get(format!(
+            "{}{}",
+            instance.base_url(),
+            ApiPaths::WELLKNOWN_BRIDGE
+        ))
         .send()
         .await
         .unwrap()
@@ -130,7 +141,10 @@ async fn a_scripted_appearance_reaches_discovery_and_the_signed_manifest() {
         .await
         .unwrap();
     assert_eq!(discovery["branding"]["display_name"], "Acme Agents");
-    assert_eq!(discovery["branding"]["sign_in_hint"], "Use your Acme account");
+    assert_eq!(
+        discovery["branding"]["sign_in_hint"],
+        "Use your Acme account"
+    );
 
     let phone = Phone::sign_in(&instance).await;
     let envelope: Value = phone

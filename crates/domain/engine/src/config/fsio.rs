@@ -13,9 +13,16 @@ use std::time::UNIX_EPOCH;
 
 use crate::config::error::ConfigError;
 
-/// A cheap digest of the size and modification time of every file and directory
-/// a load consulted, including the ones that did not exist. Equal fingerprints
-/// mean nothing the load depends on has changed.
+/// A cheap digest of everything a load consulted.
+///
+/// It covers the size and modification time of every file and directory the
+/// load read, including the ones that did not exist, and the entry names of
+/// every directory. Equal fingerprints mean nothing the load depends on has
+/// changed.
+///
+/// The names are part of it because a directory's modification time is not a
+/// reliable witness of an entry added or removed: NTFS may report the time
+/// from before the change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Fingerprint(u64);
 
@@ -38,12 +45,24 @@ impl Fingerprint {
                         .ok()
                         .and_then(|time| time.duration_since(UNIX_EPOCH).ok());
                     modified.map(|elapsed| elapsed.as_nanos()).hash(&mut hasher);
+                    if meta.is_dir() {
+                        entry_names(path).hash(&mut hasher);
+                    }
                 },
                 Err(_) => false.hash(&mut hasher),
             }
         }
         Self(hasher.finish())
     }
+}
+
+fn entry_names(dir: &Path) -> Option<BTreeSet<std::ffi::OsString>> {
+    fs::read_dir(dir).ok().map(|entries| {
+        entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name())
+            .collect()
+    })
 }
 
 #[derive(Debug, Clone)]

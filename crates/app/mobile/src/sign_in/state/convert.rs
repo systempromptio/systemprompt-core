@@ -1,174 +1,17 @@
-//! The sign-in machine's state as the app reads it, and the change callback
-//! it arrives through.
+//! The harness sign-in machine's values as the app reads them.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::time::SystemTime;
 
-use systemprompt_client::CertificateRefusal;
+use super::{
+    AttachmentLimits, InstanceFacts, PasskeyFailure, PasskeyRequest, SignInFault, SignInPath,
+    SignInPhase, SignInStep, SignOutReason, UpdateOffer, VaultFailure, VersionFloors,
+};
 use systemprompt_harness::client::core::Phase;
 use systemprompt_harness::client::session::SignOutReason as MachineSignOutReason;
 use systemprompt_harness::client::sign_in as machine;
-
-/// One of the three ways to sign in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum SignInPath {
-    Browser,
-    Passkey,
-    PairingCode,
-}
-
-/// Where a newer app is offered: the instance's own download on Android, the
-/// publisher's link on iOS.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct UpdateOffer {
-    pub app_id: String,
-    pub location: String,
-}
-
-/// The request the passkey sheet is shown with. Every byte field is
-/// `base64url` without padding, as `WebAuthn` carries it.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct PasskeyRequest {
-    pub relying_party: String,
-    pub challenge: String,
-    pub allow_credentials: Vec<String>,
-}
-
-/// The step the sign-in is at.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
-pub enum SignInStep {
-    EnterAddress,
-    Discovering {
-        address: String,
-    },
-    BelowMinimumVersion {
-        floor: String,
-        running: String,
-        update: Option<UpdateOffer>,
-    },
-    Options {
-        paths: Vec<SignInPath>,
-    },
-    Browser {
-        url: String,
-    },
-    Passkey {
-        request: PasskeyRequest,
-    },
-    Pairing,
-    Exchanging {
-        path: Option<SignInPath>,
-    },
-    SignedIn,
-}
-
-/// Why a passkey ceremony produced no sign-in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum PasskeyFailure {
-    NotOffered,
-    Refused,
-    Unreachable,
-}
-
-/// Why the sealed credential could not be kept or opened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum VaultFailure {
-    Unavailable,
-    Unreadable,
-    Write,
-}
-
-/// Why the last sign-in action failed.
-///
-/// A refused code is `CodeExpired` (issued, but expired or already used),
-/// `CodeRejected` (never issued) or `RateLimited` (try again after
-/// `retry_after_secs`, when the instance says).
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
-pub enum SignInFault {
-    UnusableAddress,
-    NotAnInstance,
-    Unreachable,
-    Incompatible,
-    Locked { instance: String },
-    OutOfStep,
-    ForeignRedirect,
-    Refused,
-    CodeExpired,
-    CodeRejected,
-    RateLimited { retry_after_secs: Option<u64> },
-    Passkey { failure: PasskeyFailure },
-    Vault { failure: VaultFailure },
-    NothingKept,
-    CertificateRefused { refusal: CertificateRefusal },
-}
-
-/// The phase of the sign-in: `Empty` before any address, `Waiting` while
-/// discovering or exchanging, `Error` when the last action failed.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
-pub enum SignInPhase {
-    Loading,
-    Empty,
-    Content,
-    Stale { since: SystemTime },
-    Waiting,
-    Error { fault: SignInFault },
-}
-
-/// Why the last session ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum SignOutReason {
-    UserSignedOut,
-    CredentialRefused,
-}
-
-/// The attachments the instance accepts: the largest size in bytes and the
-/// MIME types (a `type/*` entry admits the family).
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct AttachmentLimits {
-    pub max_bytes: u64,
-    pub allowed_types: Vec<String>,
-}
-
-/// The oldest app version the instance admits on each phone platform.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct VersionFloors {
-    pub ios: Option<String>,
-    pub android: Option<String>,
-}
-
-/// What discovery learned about the instance.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct InstanceFacts {
-    pub address: String,
-    pub display_name: Option<String>,
-    pub sign_in_hint: Option<String>,
-    pub attachments: Option<AttachmentLimits>,
-    pub floors: VersionFloors,
-}
-
-/// The sign-in machine's state.
-///
-/// `locked_instance` is the address a managed configuration locks the app to;
-/// `passkey_offered` is false when the instance offers no passkey ceremony, so
-/// the app shows no passkey button.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct SignInSnapshot {
-    pub passkey_offered: bool,
-    pub step: SignInStep,
-    pub phase: SignInPhase,
-    pub locked_instance: Option<String>,
-    pub instance: Option<InstanceFacts>,
-    pub signed_out: Option<SignOutReason>,
-}
-
-/// Receives every sign-in state, the current one first, on a runtime worker
-/// thread. It hands the state to the UI thread and returns.
-#[uniffi::export(with_foreign)]
-pub trait SignInListener: Send + Sync {
-    fn changed(&self, state: SignInSnapshot);
-}
 
 impl From<machine::SignInPath> for SignInPath {
     fn from(path: machine::SignInPath) -> Self {
@@ -321,19 +164,6 @@ impl From<&machine::InstanceFacts> for InstanceFacts {
                 ios: facts.floors.ios.as_ref().map(ToString::to_string),
                 android: facts.floors.android.as_ref().map(ToString::to_string),
             },
-        }
-    }
-}
-
-impl SignInSnapshot {
-    pub(crate) fn of(state: machine::SignInState, passkey_offered: bool) -> Self {
-        Self {
-            passkey_offered,
-            step: SignInStep::from(state.step),
-            phase: SignInPhase::from(state.phase),
-            locked_instance: state.locked_instance,
-            instance: state.instance.as_ref().map(InstanceFacts::from),
-            signed_out: state.signed_out.map(SignOutReason::from),
         }
     }
 }

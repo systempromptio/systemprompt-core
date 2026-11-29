@@ -3,8 +3,12 @@ use systemprompt_engine::environment::{
     PolicyWidening, ReadScope, SandboxPolicy, SandboxPreset,
 };
 
+// Why: `/work` is not absolute on Windows; a drive prefix makes every path
+// here absolute on the host that runs the test.
+const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
+
 fn abs(path: &str) -> AbsolutePath {
-    AbsolutePath::try_new(path).expect("absolute")
+    AbsolutePath::try_new(format!("{ROOT}{path}")).expect("absolute")
 }
 
 fn dest(host: &str) -> NetworkDestination {

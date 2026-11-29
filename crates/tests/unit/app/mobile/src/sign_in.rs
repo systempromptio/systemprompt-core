@@ -224,6 +224,73 @@ async fn the_browser_path_opens_the_sheet_and_hands_over_a_session() {
     assert_eq!(requests_on(&instance, Route::CodeExchange), 1);
 }
 
+/// On `SignedIn`, reads the session from inside the callback: the user the
+/// session knows, or `None` when `App::session` had nothing to give yet.
+#[derive(Debug)]
+struct ReadsSession {
+    app: Arc<App>,
+    read: Mutex<Vec<Option<String>>>,
+}
+
+impl SignInListener for ReadsSession {
+    fn changed(&self, state: SignInSnapshot) {
+        if state.step == SignInStep::SignedIn {
+            let user = self.app.session().ok().map(|session| {
+                session
+                    .state()
+                    .user
+                    .and_then(|user| user.display_name)
+                    .unwrap_or_default()
+            });
+            self.read
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(user);
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_session_is_readable_inside_the_signed_in_callback() {
+    let instance = ScriptedInstance::builder().start().await.expect("instance");
+    let app = app("1.0.0");
+    let browser = Arc::new(Opened::default());
+    let sign_in = sign_in(&app, Arc::clone(&browser), None);
+    let reads = Arc::new(ReadsSession {
+        app: Arc::clone(&app),
+        read: Mutex::new(Vec::new()),
+    });
+    let _watching = sign_in
+        .watch(Arc::clone(&reads) as _)
+        .await
+        .expect("watched");
+
+    sign_in
+        .enter_address(instance.base_url().to_owned())
+        .await
+        .expect("entered");
+    sign_in
+        .choose_path(SignInPath::Browser)
+        .await
+        .expect("chosen");
+    let url = browser.all().pop().expect("the browser sheet was opened");
+    sign_in
+        .browser_redirect(browse(&url).await)
+        .await
+        .expect("redirected");
+
+    let read = reads
+        .read
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    assert_eq!(
+        read,
+        vec![Some("Scripted User".to_owned())],
+        "one SignedIn callback, and the session it announces is already handed out"
+    );
+}
+
 #[tokio::test]
 async fn accepting_the_key_runs_the_first_sync_and_admits_features() {
     let instance = ScriptedInstance::builder().start().await.expect("instance");

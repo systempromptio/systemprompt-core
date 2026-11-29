@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gate: the gateway's bridge-facing paths are spelled once, in `ApiPaths`.
 #
-# `systemprompt_models::ApiPaths` (crates/shared/models/src/modules/api_paths.rs)
+# `systemprompt_models::ApiPaths` (crates/shared/models/src/modules/api_paths/mod.rs)
 # holds the `/v1/bridge/*`, `/v1/auth/bridge/*`, `/otel`, `/mcp`,
 # `/api/public/hooks` and `/api/v1/consumer/*` paths plus the two predicates
 # (`is_otel`, `is_mcp`) that say what a prefix match means. The server
@@ -24,7 +24,7 @@ gate_scope_parse "$@"
 set -- "${GATE_ARGS[@]}"
 cd "$GATE_ROOT"
 
-canonical="crates/shared/models/src/modules/api_paths.rs"
+canonical="crates/shared/models/src/modules/api_paths/mod.rs"
 pattern='"/(v1/bridge|v1/auth/bridge|otel|mcp|api/public/hooks|api/v1/)[^"]*"'
 
 allowlist=$(cat <<'LIST'

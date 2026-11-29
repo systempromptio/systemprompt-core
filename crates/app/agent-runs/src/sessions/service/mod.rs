@@ -1,0 +1,218 @@
+//! [`SessionService`]: the session record's read and write API.
+//!
+//! The service is the only place a session event becomes a client event:
+//! every [`ClientSessionEvent`] it returns is built by
+//! [`ClientSessionEvent::project`] over the raw log with [`AuditRedaction`].
+//!
+//! Appends come in two forms. [`SessionService::append`] records events at
+//! the positions they carry and is idempotent on `(context_id, seq)`: a
+//! device's upload or a runtime's resend records nothing twice.
+//! [`SessionService::append_next`] numbers events after the last recorded
+//! one, under the record's row lock, and is only for a session the instance
+//! runs: a device-reported log holds only what its device reported.
+//!
+//! The snapshot a client opens a session with covers the log up to its
+//! `cursor` exactly. The cursor stops before the first text message or tool
+//! call that has started and not ended, and before the first state delta
+//! after the state snapshot it serves, so resuming the stream after the
+//! cursor shows the client every event the snapshot does not hold, and none
+//! that it does.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use chrono::{DateTime, Duration, Utc};
+use sqlx::PgConnection;
+use systemprompt_identifiers::{AgentName, ContextId, UserId};
+use systemprompt_models::sessions::{
+    DeviceControl, ExecutionMode, RemoteIsolation, SessionCursor, SessionCustomEvent, SessionEvent,
+    SessionOpenedPayload, SessionProvenance, SessionSummary, TurnIndex, WorkspaceSource,
+};
+
+use super::error::{SessionsError, SessionsResult};
+use super::redaction::AuditRedaction;
+use super::repository::{NewSessionRecord, SessionRepository};
+use super::runtime::DynSessionRuntime;
+
+mod convert;
+pub use convert::instance_only;
+pub(crate) use convert::{custom_event, state_str, summary_of};
+use convert::{isolation_str, pending_event, provenance_str};
+
+mod read;
+
+mod events;
+
+mod control;
+
+pub const SESSION_EVENT_PAGE: i64 = 500;
+const DEFAULT_LIST_LIMIT: u32 = 50;
+const MAX_LIST_LIMIT: u32 = 200;
+pub const CONTROL_TTL: Duration = Duration::minutes(15);
+
+/// A session to create.
+#[derive(Debug, Clone, Copy)]
+pub struct NewSession<'a> {
+    pub context_id: &'a ContextId,
+    pub owner: &'a UserId,
+    pub agent: &'a AgentName,
+    pub mode: ExecutionMode,
+    pub provenance: &'a SessionProvenance,
+    pub isolation: Option<RemoteIsolation>,
+    pub workspace: &'a WorkspaceSource,
+}
+
+/// What a capped start did: created the record, found it already there, or
+/// refused because the owner already holds `active` sessions at the cap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CappedStart {
+    Created,
+    Exists,
+    AtLimit { active: i64 },
+}
+
+/// A session's record with the user who owns it.
+#[derive(Debug, Clone)]
+pub struct SessionOwner {
+    pub owner: UserId,
+    pub summary: SessionSummary,
+}
+
+/// Where a control command went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ControlDelivery {
+    Queued { seq: u64, expires_at: DateTime<Utc> },
+    HandedToRuntime,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Handoff {
+    pub(crate) context_id: ContextId,
+    pub(crate) command: DeviceControl,
+    pub(crate) sent_by: Option<UserId>,
+}
+
+#[derive(Clone)]
+pub struct SessionService {
+    repo: SessionRepository,
+    runtime: Option<DynSessionRuntime>,
+    redaction: AuditRedaction,
+}
+
+impl std::fmt::Debug for SessionService {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SessionService")
+            .field("runtime", &self.runtime.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl SessionService {
+    #[must_use]
+    pub const fn new(repo: SessionRepository, runtime: Option<DynSessionRuntime>) -> Self {
+        Self {
+            repo,
+            runtime,
+            redaction: AuditRedaction,
+        }
+    }
+
+    #[must_use]
+    pub const fn repository(&self) -> &SessionRepository {
+        &self.repo
+    }
+
+    #[must_use]
+    pub const fn redaction(&self) -> &AuditRedaction {
+        &self.redaction
+    }
+
+    pub async fn create(&self, session: NewSession<'_>) -> SessionsResult<bool> {
+        let mut tx = self.repo.pool().begin().await?;
+        let created = self.create_in_tx(&mut tx, session).await?;
+        tx.commit().await?;
+        Ok(created)
+    }
+
+    pub async fn create_capped(
+        &self,
+        session: NewSession<'_>,
+        limit: u32,
+    ) -> SessionsResult<CappedStart> {
+        let mut tx = self.repo.pool().begin().await?;
+        SessionRepository::lock_owner_starts(&mut tx, session.owner).await?;
+        let active = SessionRepository::count_active_remote(&mut tx, session.owner).await?;
+        if active >= i64::from(limit) {
+            return Ok(CappedStart::AtLimit { active });
+        }
+        let created = self.create_in_tx(&mut tx, session).await?;
+        tx.commit().await?;
+        Ok(if created {
+            CappedStart::Created
+        } else {
+            CappedStart::Exists
+        })
+    }
+
+    async fn create_in_tx(
+        &self,
+        tx: &mut PgConnection,
+        session: NewSession<'_>,
+    ) -> SessionsResult<bool> {
+        let workspace = serde_json::to_value(session.workspace)?;
+        let device_id = match session.provenance {
+            SessionProvenance::Instance => None,
+            SessionProvenance::Device { device_id } => Some(device_id),
+        };
+        let created = SessionRepository::insert_record(
+            &mut *tx,
+            NewSessionRecord {
+                context_id: session.context_id,
+                user_id: session.owner,
+                agent: session.agent,
+                mode: session.mode.as_str(),
+                provenance: provenance_str(session.provenance),
+                device_id,
+                isolation: session.isolation.map(isolation_str),
+                workspace: &workspace,
+            },
+        )
+        .await?;
+        if created && matches!(session.provenance, SessionProvenance::Instance) {
+            let opened = custom_event(&SessionCustomEvent::SessionOpened(SessionOpenedPayload {
+                mode: session.mode,
+                provenance: session.provenance.clone(),
+            }))?;
+            let event = SessionEvent {
+                seq: SessionCursor(0),
+                turn: TurnIndex(0),
+                event: opened,
+            };
+            self.record(tx, session.context_id, &[pending_event(&event)?])
+                .await?;
+        }
+        Ok(created)
+    }
+
+    pub async fn owned(
+        &self,
+        owner: &UserId,
+        context_id: &ContextId,
+    ) -> SessionsResult<SessionOwner> {
+        let row = self
+            .repo
+            .find_owned_session(context_id, owner)
+            .await?
+            .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
+        Ok(SessionOwner {
+            owner: row.user_id.clone(),
+            summary: summary_of(&row)?,
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum Routed {
+    Queued(ControlDelivery),
+    Handoff(Handoff),
+}

@@ -624,6 +624,10 @@ file-size:
     fi
     echo "file-size: no source file exceeds 300 lines"
 
+# Every test crate is in a shard group of scripts/test-shard.sh, so CI runs it
+check-test-shards:
+    bash scripts/test-shard.sh --check
+
 # Verify every production file has a doc head + BSL-1.1 license reference
 check-headers *ARGS:
     ./scripts/check-file-headers.sh {{ARGS}}

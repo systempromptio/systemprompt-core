@@ -4,9 +4,9 @@
 //! the Unix owner-only files, and the base directories are the container's,
 //! read from the application `Context` at start-up.
 //!
-//! The JVM is reached only through [`initialise`], which the binding
-//! library's JNI entry point calls once before anything else, and through
-//! the Keystore calls after it. Until it has run the sealer and the
+//! The JVM is reached only through `initialise` (built for Android only), which
+//! the binding library's JNI entry point calls once before anything else, and
+//! through the Keystore calls after it. Until it has run the sealer and the
 //! credential store report themselves unavailable and no base directory is
 //! known. No secret crosses to Kotlin: the app hands its `Context` in and
 //! answers a [`crate::secure::SecureError::UserPresenceRequired`] by showing

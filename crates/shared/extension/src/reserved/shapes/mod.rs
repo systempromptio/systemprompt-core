@@ -15,6 +15,9 @@ use crate::router::{
     Allowance, ApiBase, BasePath, BaseRef, BodyLimit, GatewayPath, RouteLimits, RouteShape, WebBase,
 };
 
+mod joined;
+pub use joined::PRIVILEGED_SHAPES;
+
 pub(super) const fn limits(rate: RateLimit) -> RouteLimits {
     RouteLimits {
         rate,
@@ -277,28 +280,3 @@ const ALWAYS: [PrivilegedShape; 22] = [
         routes: None,
     },
 ];
-
-use super::messaging_shapes::{slack, teams};
-
-const SHAPE_COUNT: usize = ALWAYS.len() + slack::SHAPES.len() + teams::SHAPES.len();
-
-const fn joined() -> [PrivilegedShape; SHAPE_COUNT] {
-    let mut out = [ALWAYS[0]; SHAPE_COUNT];
-    let mut at = 0;
-    let parts: [&[PrivilegedShape]; 3] = [&ALWAYS, slack::SHAPES, teams::SHAPES];
-    let mut part = 0;
-    while part < parts.len() {
-        let mut i = 0;
-        while i < parts[part].len() {
-            out[at] = parts[part][i];
-            at += 1;
-            i += 1;
-        }
-        part += 1;
-    }
-    out
-}
-
-const JOINED: [PrivilegedShape; SHAPE_COUNT] = joined();
-
-pub const PRIVILEGED_SHAPES: &[PrivilegedShape] = &JOINED;
