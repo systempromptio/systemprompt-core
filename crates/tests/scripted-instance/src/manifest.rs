@@ -206,15 +206,19 @@ pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureErro
             .host_extensions
             .insert(HostKind::Harness, state.manifest.extensions.clone());
     }
-    let payload = match state.appearance.as_ref().filter(|appearance| {
-        appearance.theme.is_some() || appearance.theme_mode.is_some()
-    }) {
+    let payload = match state
+        .appearance
+        .as_ref()
+        .filter(|appearance| appearance.theme.is_some() || appearance.theme_mode.is_some())
+    {
         Some(appearance) => {
             let mut body = serde_json::to_value(&manifest)?;
-            if let Some(marketplaces) = body
-                .as_object_mut()
-                .and_then(|object| object.entry("marketplaces").or_insert_with(|| json!([])).as_array_mut())
-            {
+            if let Some(marketplaces) = body.as_object_mut().and_then(|object| {
+                object
+                    .entry("marketplaces")
+                    .or_insert_with(|| json!([]))
+                    .as_array_mut()
+            }) {
                 marketplaces.push(json!({
                     "id": THEME_MARKETPLACE,
                     "name": THEME_MARKETPLACE,

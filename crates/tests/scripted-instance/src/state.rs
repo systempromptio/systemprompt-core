@@ -2,8 +2,8 @@
 //! keys, the request log, the script cursor and the in-memory stores.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
-use std::time::Duration;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use axum::http::{HeaderMap, Method};
 use chrono::{DateTime, Utc};

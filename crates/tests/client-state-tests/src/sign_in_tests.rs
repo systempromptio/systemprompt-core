@@ -443,7 +443,9 @@ async fn a_refused_pairing_code_returns_to_pairing_with_why_and_a_good_one_then_
 
     let mut seen = Vec::new();
     for code in ["PAIR-OLD", "PAIR-BUSY", "PAIR-NEVER"] {
-        let session = sign_in.act(SignInAction::PairingCode(code.to_owned())).await;
+        let session = sign_in
+            .act(SignInAction::PairingCode(code.to_owned()))
+            .await;
         assert!(session.is_none());
         let state = sign_in.state();
         assert_eq!(state.step, SignInStep::Pairing, "{code}: back to typing");
@@ -495,7 +497,10 @@ async fn a_refused_browser_exchange_returns_to_the_options() {
 
     assert!(session.is_none());
     let state = sign_in.state();
-    assert!(matches!(state.step, SignInStep::Options { .. }), "{state:?}");
+    assert!(
+        matches!(state.step, SignInStep::Options { .. }),
+        "{state:?}"
+    );
     assert_eq!(state.phase, Phase::Error(SignInFault::CodeRejected));
 }
 
@@ -516,7 +521,13 @@ async fn a_restore_whose_credential_is_refused_forgets_it_and_says_why() {
 
     assert!(session.is_none());
     let state = restoring.state();
-    assert!(matches!(state.step, SignInStep::Options { .. }), "{state:?}");
+    assert!(
+        matches!(state.step, SignInStep::Options { .. }),
+        "{state:?}"
+    );
     assert_eq!(state.signed_out, Some(SignOutReason::CredentialRefused));
-    assert!(phone.fakes.store.is_empty(), "the refused credential is forgotten");
+    assert!(
+        phone.fakes.store.is_empty(),
+        "the refused credential is forgotten"
+    );
 }
