@@ -8,7 +8,10 @@
 //! passkey path is not offered until an instance serves a passkey ceremony. The
 //! one-time code, the personal access token and the session token stay in
 //! Rust: the credential is sealed on the device and the signed-in session is
-//! handed to the composition, which gives it out as `App::session`.
+//! handed to the composition, which gives it out as `App::session`. It is
+//! handed over before `SignedIn` is announced, so a listener told of that
+//! step reads the session (and, once synced, `App::feature_admission`)
+//! inside its own callback.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -30,8 +33,6 @@ use systemprompt_harness::client::sign_in as machine;
 use url::Url;
 
 use crate::address::CleartextPolicy;
-use crate::app::{SignedIn, SignedInSlot};
-use crate::appearance::Branding;
 use crate::error::MobileError;
 use crate::features::{self, FeatureWatch};
 use crate::runtime;
@@ -49,8 +50,6 @@ pub struct SignIn {
     browser: Arc<dyn BrowserLauncher>,
     passkey_offered: bool,
     cleartext: CleartextPolicy,
-    branding: Arc<Branding>,
-    signed: Arc<SignedInSlot>,
 }
 
 impl fmt::Debug for SignIn {
@@ -66,8 +65,6 @@ pub(crate) struct SignInParts {
     pub(crate) browser: Arc<dyn BrowserLauncher>,
     pub(crate) passkey_offered: bool,
     pub(crate) cleartext: CleartextPolicy,
-    pub(crate) branding: Arc<Branding>,
-    pub(crate) signed: Arc<SignedInSlot>,
 }
 
 impl SignIn {
@@ -77,18 +74,14 @@ impl SignIn {
             browser: parts.browser,
             passkey_offered: parts.passkey_offered,
             cleartext: parts.cleartext,
-            branding: parts.branding,
-            signed: parts.signed,
         })
     }
 
     async fn act(&self, action: machine::SignInAction) -> Result<(), MobileError> {
         let machine = self.machine.clone();
-        let session = runtime::run(async move { Ok(machine.act(action).await) }).await?;
-        if let Some(session) = session {
-            self.signed
-                .hold(Arc::new(SignedIn::new(session, Arc::clone(&self.branding))));
-        }
+        // Why: discard-ok: an established session was already held through
+        // the machine's `on_established` hook, before `SignedIn` was announced.
+        let _established = runtime::run(async move { Ok(machine.act(action).await) }).await?;
         Ok(())
     }
 

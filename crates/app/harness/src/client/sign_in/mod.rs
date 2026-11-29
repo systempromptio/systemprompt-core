@@ -198,7 +198,12 @@ pub struct SignIn {
     platform: SignInPlatform,
     settings: SignInSettings,
     flow: Arc<Mutex<Flow>>,
+    established: Option<Established>,
 }
+
+/// Called with a session the moment it is established, before the sign-in
+/// announces `SignedIn`, so whoever is told can already read it.
+pub type Established = Arc<dyn Fn(&Session) + Send + Sync>;
 
 impl std::fmt::Debug for SignIn {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -226,7 +231,16 @@ impl SignIn {
                 discovered: None,
                 pkce: None,
             })),
+            established: None,
         }
+    }
+
+    /// Hands every session this sign-in establishes to `established` before
+    /// the `SignedIn` step is announced.
+    #[must_use]
+    pub fn on_established(mut self, established: Established) -> Self {
+        self.established = Some(established);
+        self
     }
 
     #[must_use]
@@ -554,6 +568,9 @@ impl SignIn {
             paths: self.paths(),
         })
         .await;
+        if let Some(established) = &self.established {
+            established(&session);
+        }
         self.cell.update(|state| {
             if state.step == (SignInStep::Exchanging { path }) {
                 state.step = SignInStep::SignedIn;
