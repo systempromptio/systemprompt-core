@@ -21,7 +21,8 @@ use crate::error::MobileError;
 use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
 use crate::runs::model::without_credentials;
 
-/// The outcome of the last change to a schedule.
+/// The outcome of the last change to a schedule. A refusal names the
+/// schedule it was for; `None` is a create.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum ScheduleOutcome {
     Saved {
@@ -32,6 +33,7 @@ pub enum ScheduleOutcome {
         run: StartRemoteSessionResponse,
     },
     Refused {
+        schedule: Option<ScheduledJobId>,
         fault: FeatureFault,
     },
 }
@@ -121,7 +123,8 @@ fn snapshot(state: &SchedulesState) -> RunSchedulesSnapshot {
                 schedule: schedule.clone(),
                 run: run.clone(),
             },
-            ScheduleChange::Refused(fault) => ScheduleOutcome::Refused {
+            ScheduleChange::Refused { schedule, fault } => ScheduleOutcome::Refused {
+                schedule: schedule.clone(),
                 fault: features::fault(fault),
             },
         }),

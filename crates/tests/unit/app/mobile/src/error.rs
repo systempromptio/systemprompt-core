@@ -50,6 +50,17 @@ fn two_internal_failures_have_distinct_correlation_ids() {
 }
 
 #[test]
+fn a_policy_refusal_of_an_allow_is_its_own_error() {
+    let refused = PhoneError::from_status(403, Some("approval_policy_denied".to_owned()));
+    assert!(matches!(refused, PhoneError::PolicyDenied));
+    assert_eq!(MobileError::from(refused), MobileError::PolicyDenied);
+    assert!(matches!(
+        PhoneError::from_status(403, Some("forbidden".to_owned())),
+        PhoneError::Forbidden(_)
+    ));
+}
+
+#[test]
 fn every_phone_client_failure_maps_to_what_the_app_acts_on() {
     let refusal = || Refusal {
         status: 403,

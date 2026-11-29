@@ -8,6 +8,24 @@
 
 This stage is local only. `Remote` and the session record are S4.
 
+## Status (2026-11-29)
+
+Part of this stage landed on `future` under mobile lane names, because the mobile programme needed the contract and the Linux backend for `Remote`.
+
+| Lane | State |
+|---|---|
+| S3-P1 Sandbox prototype | The Linux mechanism was chosen by building it (M-B2). No report is written; the macOS backend choice is open |
+| S3-A1 Contract | In: mobile lane M-C1, `dcf2c81716` |
+| S3-A2 Contract review | Not run as its own lane; the S4 security reviews read the mode and availability types |
+| S3-B1 Tools onto the environment | In: mobile lane M-B2, `bdb4a1906e`; the environment-effects gate is on the gate list (`08ea5b25d3`) |
+| S3-B2 Sandbox backends | Partly in: Linux (M-B2, `bdb4a1906e`). macOS not started |
+| S3-B3 Availability and policy | Core half in (`5ea3c5c3a6`): availability per surface and platform with a typed reason, never substituting a mode; a widening request built from a denial, checked against the instance ceiling and applied to one session; presets in one module. Not wired into session start in `run/`. The shell's mode selector is not started (it follows the front-end's screen-model move) |
+| S3-B4 Isolated working copies | In (`fb254a1de3`): a linked working copy on its own branch per session, the second-writer rule, cleanup refused while work is held. Not wired into `run/`; the session record has no field for it yet |
+| S3-C1 Conformance suite | Partly in on the Linux backend. **Open finding (2026-11-29):** the case that reads another process's `/proc/<pid>/cmdline` is not flaky. The Linux backend leaves the host's process table visible; the test passed only when a race dropped the argument it looks for, and fails every time once the outside process keeps it. Lane S3-B2L gives the backend process isolation and makes the test strict. No macOS backend to run against |
+| S3-C2 Scenarios in both local modes | Not started |
+| S3-D1 Review | Not started |
+| Stage gate | Not met |
+
 ## Wave P — prototype, one lane
 
 | Lane | Repository | Owned paths | Work |

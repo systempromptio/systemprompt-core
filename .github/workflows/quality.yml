@@ -299,7 +299,9 @@ jobs:
     # The lifted device crates (engine, device, harness, Drive) hold code that
     # is cfg-gated to Windows or macOS: keyrings, sealing, directory ACLs, job
     # objects, console suppression. The ubuntu jobs configure it out, so this
-    # job compiles and tests it natively. It runs only when the selection
+    # job compiles and tests it natively. The Linux entry runs the same set
+    # (the golden scenarios among it) with no database, as the headless
+    # binary runs on a server. It runs only when the selection
     # reaches a test crate of scripts/device-native-crates.txt
     # (`device_native` of scripts/affected.py): a change to one of the four
     # crates, to a crate one depends on, or to their tests. It sets no secret
@@ -313,11 +315,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.event.pull_request.head.sha || github.sha }}
+      - name: Install system dependencies
+        if: matrix.os == 'ubuntu-latest'
+        timeout-minutes: 12
+        run: bash scripts/ci-install-system-deps.sh libdbus-1-dev pkg-config
       - run: rustup show
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:

@@ -35,7 +35,7 @@ Dependencies flow in one direction only — downward. A crate may depend on crat
 ┌───────────────────▼───────────────────────────┐
 │  SHARED   models traits identifiers extension  │  types and shared contracts
 │           provider-contracts client            │
-│           template-provider                    │
+│           template-provider theme              │
 └─────────────────────────────────────────────────┘
 ```
 

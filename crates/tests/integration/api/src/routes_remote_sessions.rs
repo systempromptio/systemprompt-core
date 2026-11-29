@@ -870,6 +870,10 @@ async fn a_person_cannot_allow_a_call_governance_denies() -> Result<()> {
     )
     .await?;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(
+        body["error_key"], "approval_policy_denied",
+        "a policy refusal has its own key: {body}"
+    );
     let (status, body) = send(
         remote.approvals_as(&owner),
         json_post(

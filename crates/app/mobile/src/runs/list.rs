@@ -12,7 +12,7 @@ use systemprompt_harness::client::runs::{
     RunFilter, RunList as Machine, RunListAction, RunListState, Started,
 };
 use systemprompt_models::sessions::{
-    SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
+    ModeAvailability, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
 };
 
 use crate::error::MobileError;
@@ -26,15 +26,19 @@ pub enum RunStart {
     Refused { fault: FeatureFault },
 }
 
-/// The run list's state. `has_next_page` says whether
-/// [`RunList::next_page`] has more to read.
+/// The run list's state.
+///
+/// `has_next_page` says whether [`RunList::next_page`] has more to read.
+/// `start_availability` is whether
+/// a `Remote` run can be started from the phone and, when not, why; `None`
+/// until the instance's modes have been read.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct RunListSnapshot {
     pub phase: FeaturePhase,
     pub filter: RunFilter,
     pub runs: Vec<SessionSummary>,
     pub has_next_page: bool,
-    pub can_start: Option<bool>,
+    pub start_availability: Option<ModeAvailability>,
     pub starting: bool,
     pub started: Option<RunStart>,
     pub refreshed_at: Option<DateTime<Utc>>,
@@ -104,7 +108,7 @@ fn snapshot(state: &RunListState) -> RunListSnapshot {
         filter: state.filter.clone(),
         runs: state.runs.clone(),
         has_next_page: state.next_cursor.is_some(),
-        can_start: state.can_start,
+        start_availability: state.start_availability,
         starting: state.starting,
         started: state.started.as_ref().map(|started| match started {
             Started::Started(session) => RunStart::Started {

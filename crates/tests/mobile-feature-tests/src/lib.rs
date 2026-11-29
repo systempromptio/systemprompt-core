@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod admission_tests;
 #[cfg(test)]
+mod approvals_faults_tests;
+#[cfg(test)]
 mod approvals_tests;
 #[cfg(test)]
 mod chat_tests;

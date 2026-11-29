@@ -1,0 +1,17 @@
+[package]
+name = "systemprompt-theme-tests"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Unit tests for systemprompt-theme crate"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+systemprompt-theme = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

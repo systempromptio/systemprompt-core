@@ -11,6 +11,8 @@
 //!   broadcast channel.
 //! - [`VcsInfo`]: branch, head commit and a dirty flag read from `.git` without
 //!   spawning git.
+//! - [`isolation`]: a session's own linked working copy and branch, and the
+//!   rule that requires one for a second writing session on a repository.
 //! - [`Workspace`]: one directory's bundle of the above, cheap to clone.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -18,6 +20,7 @@
 
 mod diff;
 mod format;
+pub mod isolation;
 mod paths;
 mod platform;
 mod services;

@@ -12,10 +12,13 @@ How the work is run so that several agents or people can proceed at once, and so
 
 A lane is one agent or one person. A lane is never reused past two rounds; a fix round gets a fresh lane that treats earlier work on the branch as an unreviewed draft.
 
+**Several integrators on one branch (added 2026-11-29).** When more than one programme integrates into the same branches, each integrator works in its own working tree and never pushes from a tree another session commits in. One named integrator pushes core's shared branch; the others hand it validated commits. Each tells the others before pushing the template's shared branch. Before every push the pushing integrator runs, locally and on the workspace touched: the formatting check, the source gates, lints with warnings as errors, and the full tests of that workspace. It then reads the hosted runs once on that commit. Worktrees are removed without force.
+
 ## 2. Concurrency
 
 - At most **four** lanes open at once across all repositories; three is the default. A wave with more lanes than the cap runs them as they free up, in the order listed.
 - Read-only lanes (inventories, reviews) count toward the cap.
+- On a shared machine the cap follows memory, not the number above: while three sessions build on 23 GB, at most three lanes per session and builds capped at 6 jobs.
 - Each lane has its own branch, its own working tree and its own cargo target directory.
 
 ## 3. A lane brief

@@ -14,7 +14,8 @@ use systemprompt_models::sessions::{
 
 use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
 
-/// The outcome of the last change.
+/// The outcome of the last change. A refusal names the schedule it was
+/// for: `None` is a create.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScheduleChange {
     Saved(ScheduledJobId),
@@ -22,7 +23,10 @@ pub enum ScheduleChange {
         schedule: ScheduledJobId,
         run: StartRemoteSessionResponse,
     },
-    Refused(Fault),
+    Refused {
+        schedule: Option<ScheduledJobId>,
+        fault: Fault,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -121,7 +125,10 @@ impl Schedules {
         let outcome = match change {
             Ok(Changed::Saved(summary)) => ScheduleChange::Saved(summary.id),
             Ok(Changed::Fired(schedule, run)) => ScheduleChange::Fired { schedule, run },
-            Err(error) => ScheduleChange::Refused(self.context.fault(&error)),
+            Err(error) => ScheduleChange::Refused {
+                schedule: target.clone(),
+                fault: self.context.fault(&error),
+            },
         };
         self.cell.update(|state| {
             state.changing.retain(|held| *held != target);

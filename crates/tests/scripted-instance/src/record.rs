@@ -123,6 +123,7 @@ impl Route {
             ApiPaths::NOTIFICATIONS_PUSH_TOKEN => Self::PushToken,
             ApiPaths::AGENTS_REGISTRY => Self::Agents,
             ApiPaths::UPLOADS => Self::Upload,
+            _ if under(path, ApiPaths::UPLOADS) => Self::Upload,
             ApiPaths::SESSION_SCHEDULES => Self::Schedules,
             _ if under(path, ApiPaths::SESSION_SCHEDULES) => Self::Schedules,
             ApiPaths::SESSIONS => Self::Sessions,

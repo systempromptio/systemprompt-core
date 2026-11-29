@@ -19,7 +19,11 @@ mod hooks_tests;
 #[cfg(test)]
 mod manifest_tests;
 #[cfg(test)]
+mod mobile_chat_tests;
+#[cfg(test)]
 mod mobile_contract_tests;
+#[cfg(test)]
+mod mobile_faults_tests;
 #[cfg(test)]
 mod mobile_fixture;
 #[cfg(test)]
@@ -28,5 +32,7 @@ mod mobile_notify_tests;
 mod mobile_tests;
 #[cfg(test)]
 mod phone_access_tests;
+#[cfg(test)]
+mod serve_tests;
 #[cfg(test)]
 mod session_tests;

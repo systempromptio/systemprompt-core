@@ -12,8 +12,8 @@ use systemprompt_identifiers::{AiToolCallId, ContextId, MessageId, TaskId, UserI
 use systemprompt_models::agui::{AgUiEventBuilder, MessageRole};
 use systemprompt_models::notifications::{CollapseKey, PushCategory};
 use systemprompt_models::sessions::{
-    ClientControl, CreateScheduleRequest, ExecutionMode, ScheduleCadence, ScheduleState,
-    SessionState, StartRemoteSessionRequest, TurnIndex, WorkspaceSource,
+    ClientControl, CreateScheduleRequest, ExecutionMode, ModeAvailability, ScheduleCadence,
+    ScheduleState, SessionState, StartRemoteSessionRequest, TurnIndex, WorkspaceSource,
 };
 use systemprompt_scripted_instance::{Route, ScriptedInstance, SessionScript, TestUser};
 
@@ -146,7 +146,7 @@ async fn scenario_09_runs_are_listed_under_a_filter_page_by_page() {
             .iter()
             .all(|run| run.state == SessionState::Running)
     );
-    assert_eq!(first.can_start, Some(true));
+    assert_eq!(first.start_availability, Some(ModeAvailability::Available));
     let listed: Vec<_> = requests_on(&instance, Route::Sessions)
         .into_iter()
         .filter(|record| {

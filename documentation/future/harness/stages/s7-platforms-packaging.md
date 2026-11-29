@@ -10,6 +10,19 @@ Windows and macOS already build, test and (on Windows) package from S1. This sta
 
 **Catalogue rows deferred to this stage.** 15 rows of the reference-test catalogue wait here (`../testing/04-test-migration.md` section 1.1): the update flow, including replacing a running binary and release notes after an upgrade; installers and install-method handling for macOS and Linux; shell selection and environment on macOS and Linux; child-process-tree kill on real platform modules. The lane that delivers the feature ports its rows: S7-A2 the shell and process-tree rows, S7-C1 the installer rows, S7-C3 the update rows.
 
+## Status (2026-11-29)
+
+| Lane | State |
+|---|---|
+| S7-A1 to S7-A4, S7-A5 | In (core): `5b36a20873`, `fc7fb98d31`, `11f0d3bba8`, `cbed8d0b75`, `3b8c0e3e1c`; the confinement gate is on the gate list |
+| S7-B1 Linux headless | In (core `5acf03bb3a`): `serve` keeps the headless composition and its live sync running with no window; the golden scenarios run in the device-native job on Linux. The loopback proxy is not in `serve`: `systemprompt-proxy` declares no items until S6 |
+| S7-B2 macOS shell | In (template `dd5c8bb9`, `a2387580`): application menu, stays open without a window, reopen, bundle plist rendered by the binary, hardened-runtime signing in the hosted job. **No menu-bar status item**: the pinned toolkit has no API for one (open decision O11 in `../risks-and-decisions.md`). Run on hosted runners only |
+| S7-B3 Linux shell | In (template `1dee1fe6`): desktop entry and link-scheme registration that trusts only its own image and leaves other handlers and system entries alone; reviewed, findings fixed (`9ea7b386`) |
+| Wave C | Not started (after S6) |
+| Stage gate | Not met |
+
+Also in since wave A: a start the single instance refuses prints why, logs it and exits 1 (template `4e65e115`); the brand version is the shell workspace version, and the Windows installer script and the workflow read it from the manifest (template `a2387580`, `d10483bc`, `706d67f3`).
+
 ## Wave A — platform modules, four lanes, parallel
 
 One lane per concern group; each owns its `platform` module in one crate.

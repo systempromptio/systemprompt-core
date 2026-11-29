@@ -4,7 +4,10 @@
 //! Every tool-call argument becomes [`ScriptedRedaction::REDACTED`], in a
 //! `TOOL_CALL_ARGS` delta and under every `arguments` key of a message
 //! snapshot, so a test can tell from the served text alone that no raw
-//! argument left the instance.
+//! argument left the instance. Tool results, state and custom values keep
+//! their structure with every `arguments` key inside them redacted, as the
+//! instance's audit redaction keeps theirs, so a client decodes a custom
+//! event such as `approval_requested` from what was served.
 
 use serde_json::Value;
 use systemprompt_models::sessions::ArgumentRedaction;
@@ -24,6 +27,10 @@ impl ArgumentRedaction for ScriptedRedaction {
     }
 
     fn redact_message(&self, raw: &Value) -> Value {
+        redacted(raw)
+    }
+
+    fn redact_value(&self, raw: &Value) -> Value {
         redacted(raw)
     }
 }

@@ -1,5 +1,6 @@
-//! Chat: the agents a user may talk to ([`Agents`]) and one conversation
-//! with its streamed reply, tool activity and composer ([`Conversation`]).
+//! Chat: the agents a user may talk to ([`Agents`]), their past
+//! conversations ([`History`]) and one conversation with its streamed
+//! reply, tool activity, held calls and composer ([`Conversation`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,10 +8,12 @@
 mod agents;
 mod composer;
 mod conversation;
+mod history;
 
 pub use agents::{Agents, AgentsAction, AgentsState};
-pub use composer::{Attachment, AttachmentSpec, AttachmentState, Composer};
+pub use composer::{Attachment, AttachmentFile, AttachmentSpec, AttachmentState, Composer};
 pub use conversation::{
-    ChatMessage, Conversation, ConversationAction, ConversationState, SendFault, SentMessage,
-    ToolActivity,
+    ChatMessage, Conversation, ConversationAction, ConversationState, HeldCall, SendFault,
+    SentMessage, ToolActivity, TranscriptEntry,
 };
+pub use history::{History, HistoryAction, HistoryState};

@@ -7,4 +7,5 @@ mod login_tests;
 mod permission_tests;
 mod remote_tests;
 mod run_tests;
+mod serve_tests;
 mod support;

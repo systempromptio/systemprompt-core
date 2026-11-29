@@ -13,6 +13,7 @@ use reqwest::Method;
 use sse_stream::{Sse, SseStream};
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{ClientSessionEvent, SessionCursor, SessionEvent};
+use tokio::sync::watch;
 use url::Url;
 
 use super::{
@@ -49,6 +50,7 @@ pub(super) struct Consumer {
     pub(super) last: Option<SessionCursor>,
     pub(super) shared: Arc<SharedCursor>,
     pub(super) attempts: u32,
+    pub(super) reconnects: watch::Sender<u32>,
     pub(super) events: Option<SseEvents>,
     pub(super) finished: bool,
 }
@@ -123,8 +125,9 @@ impl Consumer {
         Err(error)
     }
 
-    pub(super) const fn spend_attempt(&mut self) -> PhoneResult<()> {
+    pub(super) fn spend_attempt(&mut self) -> PhoneResult<()> {
         self.attempts = self.attempts.saturating_add(1);
+        self.reconnects.send_replace(self.attempts);
         if self.attempts > self.policy.max_attempts {
             Err(PhoneError::Transport {
                 kind: TransportFailure::StreamExhausted,
@@ -164,6 +167,8 @@ impl Consumer {
         self.last = Some(seq);
         self.shared.set(seq);
         self.attempts = 0;
+        self.reconnects
+            .send_if_modified(|attempts| std::mem::replace(attempts, 0) != 0);
         if is_terminal(&event.event) {
             self.finished = true;
             self.events = None;

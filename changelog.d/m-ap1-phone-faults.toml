@@ -1,0 +1,29 @@
+[root]
+section = "Breaking"
+area = "Phone"
+text = "A stale phase carries the fault of the refresh that failed, an allow refused by the instance's policy is its own fault (`approval_policy_denied`), an opened approval stays shown across refreshes until closed and the recent list is newest first, a dropped session stream reports `Reconnecting`, a run list states why a `Remote` start is unavailable, and a refused schedule change names its schedule."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::APPROVAL_POLICY_DENIED`, the `error_key` of the `403` a decision receives when governance refuses to let a person allow the call."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "A decision refused by the approval policy answers `403` with the `approval_policy_denied` error key instead of the generic forbidden key."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Breaking"
+text = "`PhoneError::PolicyDenied` is the `403` keyed `approval_policy_denied`; `SessionStream::reconnects` reports the consecutive reconnects tried since the last event."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`Phase::Stale` carries `fault`; `Fault::PolicyDenied`; the approval queue keeps an opened call (`opened`, `ApprovalsAction::Close`), records `refresh_fault`, stays `Stale` until a refresh succeeds and lists `decided` newest first; `StreamPhase::Reconnecting { attempt }`; `RunListState::start_availability` replaces `can_start`; `ScheduleChange::Refused` names its schedule."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`FeaturePhase::Stale` and `SignInPhase::Stale` carry `fault`; `FeatureFault::PolicyDenied` and `MobileError::PolicyDenied`; `ApprovalsSnapshot.opened` and `Approvals::close`; `StreamPhase::Reconnecting { attempt }`; `RunListSnapshot.start_availability` (with `ModeAvailability` and `ModeUnavailable`) replaces `can_start`; `ScheduleOutcome::Refused` carries `schedule`."

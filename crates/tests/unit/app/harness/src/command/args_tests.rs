@@ -163,8 +163,8 @@ fn a_token_is_never_an_argument() {
 fn the_command_must_be_named_and_known() {
     assert!(matches!(refusal(&[]), UsageError::NoCommand));
     assert!(matches!(
-        refusal(&["serve"]),
-        UsageError::UnknownCommand { name } if name == "serve"
+        refusal(&["frobnicate"]),
+        UsageError::UnknownCommand { name } if name == "frobnicate"
     ));
 }
 

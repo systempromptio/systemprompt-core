@@ -4,7 +4,8 @@
 //! standard streams and a cancellation token it fires on interrupt. `run`
 //! writes its event stream to the output and, under `--control`, reads its
 //! control stream from the input; `remote` is always controlled and writes
-//! the session projection; `login` reads the token from the input and
+//! the session projection; `serve` writes its `serving` and `stopped`
+//! lines; `login` reads the token from the input and
 //! writes one JSON line. A usage error is written to the error
 //! stream with the usage text.
 //!
@@ -23,6 +24,7 @@ use crate::command::host::HeadlessHost;
 use crate::command::login::{login, read_token};
 use crate::command::remote::{confinement, refuse, run_remote};
 use crate::command::run::{run, run_replied};
+use crate::command::serve::serve;
 use crate::command::usage::{USAGE, UsageError};
 
 /// The three standard streams of an invocation.
@@ -38,6 +40,52 @@ fn usage(errors: &mut impl Write, error: &UsageError) -> ExitStatus {
         tracing::warn!(error = %failure, "the usage error could not be written");
     }
     ExitStatus::Usage
+}
+
+async fn remote_role<R, W, E>(
+    host: &HeadlessHost,
+    args: RemoteArgs,
+    streams: Streams<R, W, E>,
+    cancel: &CancellationToken,
+) -> ExitStatus
+where
+    R: BufRead + Send + 'static,
+    W: Write + Send,
+    E: Write + Send,
+{
+    let Streams {
+        mut input,
+        output,
+        mut errors,
+    } = streams;
+    let RemoteArgs { run, instance } = args;
+    let data_root = run.data_root.clone();
+    let request = match run.load() {
+        Ok(request) => request,
+        Err(error) => return usage(&mut errors, &error),
+    };
+    let mut out = EventWriter::session(output);
+    if let Err(reason) = confinement(&request.workspace) {
+        return refuse(&mut out, reason);
+    }
+    match read_token(&mut input) {
+        Err(error) => usage(&mut errors, &error),
+        Ok(token) => {
+            let login = LoginArgs {
+                instance,
+                fingerprint: None,
+                data_root,
+            };
+            let (controls, _reader) = read_controls(input);
+            Box::pin(run_remote(
+                host,
+                (login.request(token), request),
+                (cancel, controls),
+                &mut out,
+            ))
+            .await
+        },
+    }
 }
 
 pub async fn execute<R, W, E>(
@@ -77,35 +125,14 @@ where
             }
         },
         Ok(Command::Remote(args)) => {
-            let RemoteArgs { run, instance } = *args;
-            let data_root = run.data_root.clone();
-            let request = match run.load() {
-                Ok(request) => request,
-                Err(error) => return usage(&mut errors, &error),
+            let streams = Streams {
+                input,
+                output,
+                errors,
             };
-            let mut out = EventWriter::session(output);
-            if let Err(reason) = confinement(&request.workspace) {
-                return refuse(&mut out, reason);
-            }
-            match read_token(&mut input) {
-                Err(error) => usage(&mut errors, &error),
-                Ok(token) => {
-                    let login = LoginArgs {
-                        instance,
-                        fingerprint: None,
-                        data_root,
-                    };
-                    let (controls, _reader) = read_controls(input);
-                    Box::pin(run_remote(
-                        host,
-                        (login.request(token), request),
-                        (cancel, controls),
-                        &mut out,
-                    ))
-                    .await
-                },
-            }
+            Box::pin(remote_role(host, *args, streams, cancel)).await
         },
+        Ok(Command::Serve(args)) => Box::pin(serve(host, &args, cancel, &mut output)).await,
         Ok(Command::Login(args)) => match read_token(&mut input) {
             Err(error) => usage(&mut errors, &error),
             Ok(token) => {

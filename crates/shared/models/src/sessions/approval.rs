@@ -1,6 +1,10 @@
 //! Approvals as a phone, the web and the desktop see them: the held call, the
 //! decision, and the outcome the instance recorded.
 //!
+//! An `Allow` or an `AllowForSession` is checked against governance at
+//! decision time; one it refuses is answered `403` with the
+//! [`APPROVAL_POLICY_DENIED`] `error_key`. A `Deny` is never refused this way.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -11,6 +15,8 @@ use systemprompt_identifiers::{AgentName, CallId, ContextId, UserId};
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
 use super::widen::PolicyWidening;
+
+pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
 
 /// A held call as its owner sees it, from `GET`
 /// [`crate::ApiPaths::APPROVALS`] or [`crate::ApiPaths::APPROVAL_ROUTE`].

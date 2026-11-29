@@ -53,7 +53,7 @@ ORDERS = {
     ),
     "crates/app/harness/src": (
         "systemprompt_harness",
-        ("theme", "client", "projection", "extension", "governance", "members", "sync", "command"),
+        ("client", "projection", "extension", "governance", "members", "sync", "command"),
     ),
 }
 

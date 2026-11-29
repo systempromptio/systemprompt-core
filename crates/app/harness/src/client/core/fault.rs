@@ -10,6 +10,7 @@ use systemprompt_client::{LimitRefusal, PhoneError, ProtocolFailure, TransportFa
 pub enum Fault {
     CredentialRefused,
     Forbidden { error_key: Option<String> },
+    PolicyDenied,
     NotFound { error_key: Option<String> },
     Limit(LimitRefusal),
     BelowMinimumVersion,
@@ -24,6 +25,7 @@ impl From<&PhoneError> for Fault {
             PhoneError::Forbidden(refusal) => Self::Forbidden {
                 error_key: refusal.error_key.clone(),
             },
+            PhoneError::PolicyDenied => Self::PolicyDenied,
             PhoneError::NotFound(refusal) => Self::NotFound {
                 error_key: refusal.error_key.clone(),
             },

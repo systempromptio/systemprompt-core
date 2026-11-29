@@ -21,7 +21,7 @@ The crate is annotated for UniFFI. A crate in the extension links it, adds the f
 
 ## Errors
 
-Every failure is one `MobileError` (the spec's convention); each method's possible variants are documented on its type. `Instances::discover` fails with exactly one of `InvalidAddress`, `CleartextRefused`, `Network`, `CertificateRefused`, `NotFound`, `Refused`, `VersionTooOld` or `Internal`. `SignIn::enter_address` and `restore` fail only with `CleartextRefused` or `Internal`, and report everything else in the sign-in state. A refused pairing or browser code is `SignInFault::CodeExpired`, `CodeRejected` or `RateLimited { retry_after_secs }`, and the sign-in returns to the step the person acts from (`Pairing`, or `Options`) with the fault in its phase. `SessionSnapshot.features` is the `FeatureAdmission` the applied manifest admits (`None` before the first), the value `feature_admission()` returns, so one session listener can drive navigation. A certificate the platform verifier refuses is `CertificateRefused { refusal: Untrusted | HostnameMismatch | Expired | Other }` (`SignInFault::CertificateRefused` during sign-in), never `Network`; no certificate content is kept.
+Every failure is one `MobileError` (the spec's convention); each method's possible variants are documented on its type. `Instances::discover` fails with exactly one of `InvalidAddress`, `CleartextRefused`, `Network`, `CertificateRefused`, `NotFound`, `Refused`, `VersionTooOld` or `Internal`. `SignIn::enter_address` and `restore` fail only with `CleartextRefused` or `Internal`, and report everything else in the sign-in state. A refused pairing or browser code is `SignInFault::CodeExpired`, `CodeRejected` or `RateLimited { retry_after_secs }`, and the sign-in returns to the step the person acts from (`Pairing`, or `Options`) with the fault in its phase. `SessionSnapshot.features` is the `FeatureAdmission` the applied manifest admits (`None` before the first), the value `feature_admission()` returns, so one session listener can drive navigation. `Chat::open` on a session the instance refuses to read fails with `Faulted { fault }`, the typed `FeatureFault` (with the instance's `error_key`). A certificate the platform verifier refuses is `CertificateRefused { refusal: Untrusted | HostnameMismatch | Expired | Other }` (`SignInFault::CertificateRefused` during sign-in), never `Network`; no certificate content is kept.
 
 ## The surface
 
@@ -80,6 +80,7 @@ pub async fn refresh(&self) -> Result<(), MobileError>
 
 // Chat, Runs, Documents (factories over the session)
 pub fn agents(&self) -> Result<Arc<AgentDirectory>, MobileError>
+pub fn history(&self) -> Result<Arc<ChatHistory>, MobileError>
 pub fn start(&self, agent: AgentName) -> Result<Arc<ChatConversation>, MobileError>
 pub async fn open(&self, context_id: ContextId) -> Result<Arc<ChatConversation>, MobileError>
 pub fn list(&self) -> Result<Arc<RunList>, MobileError>
@@ -87,6 +88,19 @@ pub fn schedules(&self) -> Result<Arc<RunSchedules>, MobileError>
 pub async fn open(&self, context_id: ContextId) -> Result<Arc<RunDetail>, MobileError>
 pub fn list(&self) -> Result<Arc<DocumentList>, MobileError>
 pub fn open(&self, id: DocumentId) -> Result<Arc<DocumentView>, MobileError>
+
+// ChatConversation (state and watch as every object)
+pub async fn edit(&self, text: String) -> Result<(), MobileError>
+pub async fn dictated(&self, text: String) -> Result<(), MobileError>
+pub async fn attach(&self, name: String, mime: String, content: Vec<u8>) -> Result<(), MobileError>
+pub async fn detach(&self, index: u32) -> Result<(), MobileError>
+pub async fn send(&self) -> Result<(), MobileError>
+pub async fn stop(&self) -> Result<(), MobileError>
+pub async fn retry(&self) -> Result<(), MobileError>
+
+// ChatHistory
+pub async fn refresh(&self) -> Result<(), MobileError>
+pub async fn next_page(&self) -> Result<(), MobileError>
 
 // FeatureWatch
 pub fn cancel(&self)

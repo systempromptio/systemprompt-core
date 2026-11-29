@@ -1,6 +1,6 @@
 //! The chat slice: the agents the caller may talk to
-//! ([`AgentDirectory`]) and one conversation with its streamed reply
-//! ([`ChatConversation`]).
+//! ([`AgentDirectory`]), their past conversations ([`ChatHistory`]) and
+//! one conversation with its streamed reply ([`ChatConversation`]).
 //!
 //! Releasing a conversation closes its stream; the stream closes with the
 //! app in the background and resumes from its last event in the
@@ -11,7 +11,9 @@
 
 mod agents;
 mod conversation;
+mod history;
 mod model;
+mod snapshot;
 
 pub(crate) use agents::profile;
 
@@ -23,9 +25,13 @@ use systemprompt_identifiers::{AgentName, ContextId};
 pub use agents::{
     AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile, AgentSkillProfile,
 };
-pub use conversation::{
-    AttachmentProgress, ChatConversation, ChatSendFault, ComposerAttachment, ComposerSnapshot,
-    ConversationListener, ConversationSnapshot,
+pub use conversation::{ChatConversation, ConversationListener};
+pub use history::{
+    ChatHistory, ChatHistoryListener, ChatHistorySnapshot, ConversationStatus, PastConversation,
+};
+pub use snapshot::{
+    AttachmentProgress, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationSnapshot,
+    TranscriptItem,
 };
 
 use crate::app::{App, Feature};
@@ -50,6 +56,10 @@ impl App {
 impl Chat {
     pub fn agents(&self) -> Result<Arc<AgentDirectory>, MobileError> {
         AgentDirectory::build(features::live(&self.context)?)
+    }
+
+    pub fn history(&self) -> Result<Arc<ChatHistory>, MobileError> {
+        ChatHistory::build(features::live(&self.context)?)
     }
 
     pub fn start(&self, agent: AgentName) -> Result<Arc<ChatConversation>, MobileError> {

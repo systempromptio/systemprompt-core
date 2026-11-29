@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "The `client-screens` feature adds `client::screen`: plain models a desktop screen reads, built by pure functions from the engine store's state. `frame` (`Route`, `FrameModel`, `MainArea`, `TitleBarModel`), `sidebar` (`SessionList`, `SessionRow`, `DayBucket`, `EmptyList`, `SidebarModel`), `session_header` (`HeaderState`, `SessionHeader`, `RunPhase`) and `diff` (a parsed unified diff with `fold_unchanged`)."

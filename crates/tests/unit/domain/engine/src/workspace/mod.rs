@@ -2,6 +2,7 @@
 
 mod diff_tests;
 mod format_tests;
+mod isolation_tests;
 mod paths_tests;
 mod revert_tests;
 mod snapshot_tests;

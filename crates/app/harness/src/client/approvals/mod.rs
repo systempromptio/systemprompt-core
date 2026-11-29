@@ -9,8 +9,19 @@
 //! timeout. A pending call whose expiry passes on the injected clock is
 //! reported as timed out on the next [`ApprovalsAction::Tick`].
 //!
+//! A call opened by id (from a notification) stays shown across refreshes
+//! until it is closed, another is opened or it is decided: a refresh whose
+//! list no longer holds it reads it again by id, so it is shown pending,
+//! timed out once its expiry passes, or with the recorded outcome once
+//! decided here; a call the instance no longer has is reported as that
+//! read's fault. The recent list is newest first. A refresh that fails over
+//! data already shown leaves the queue `Stale` with its fault until a
+//! refresh succeeds; no other action clears it.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
+
+mod listing;
 
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{CallId, UserId};
@@ -46,7 +57,9 @@ pub struct ApprovalsState {
     pub pending: Vec<ApprovalView>,
     pub decided: Vec<DecidedApproval>,
     pub deciding: Vec<CallId>,
+    pub opened: Option<CallId>,
     pub decision_fault: Option<(CallId, Fault)>,
+    pub refresh_fault: Option<Fault>,
     pub refreshed_at: Option<DateTime<Utc>>,
 }
 
@@ -54,6 +67,7 @@ pub struct ApprovalsState {
 pub enum ApprovalsAction {
     Refresh,
     Open(CallId),
+    Close,
     Decide {
         call_id: CallId,
         decision: ApprovalDecision,
@@ -77,7 +91,9 @@ impl Approvals {
                 pending: Vec::new(),
                 decided: Vec::new(),
                 deciding: Vec::new(),
+                opened: None,
                 decision_fault: None,
+                refresh_fault: None,
                 refreshed_at: None,
             }),
             context: context.clone(),
@@ -102,7 +118,8 @@ impl Approvals {
         }
         match action {
             ApprovalsAction::Refresh => self.refresh().await,
-            ApprovalsAction::Open(call_id) => self.open(&call_id).await,
+            ApprovalsAction::Open(call_id) => self.open(call_id).await,
+            ApprovalsAction::Close => self.cell.update(|state| state.opened = None),
             ApprovalsAction::Decide { call_id, decision } => self.decide(call_id, decision).await,
             ApprovalsAction::Tick => self.tick(),
         }
@@ -112,47 +129,47 @@ impl Approvals {
         match self.context.phone().pending_approvals().await {
             Ok(listed) => {
                 let now = self.context.now();
+                let mut reread = None;
                 self.cell.update(|state| {
-                    state.pending = listed
-                        .approvals
-                        .into_iter()
-                        .filter(|view| {
-                            !state.deciding.contains(&view.call_id)
-                                && !state
-                                    .decided
-                                    .iter()
-                                    .any(|done| done.call_id == view.call_id)
-                        })
-                        .collect();
+                    reread = listing::merge(state, listed.approvals);
                     state.refreshed_at = Some(now);
-                    state.phase = Self::listing_phase(state);
+                    state.refresh_fault = None;
+                    state.phase = listing::phase(state);
                 });
+                if let Some(call_id) = reread {
+                    self.read(&call_id).await;
+                }
                 self.tick();
             },
             Err(error) => {
                 let fault = self.context.fault(&error);
                 self.cell.update(|state| {
-                    state.phase = Phase::failed(fault, state.refreshed_at);
+                    state.refresh_fault = Some(fault);
+                    state.phase = listing::phase(state);
                 });
             },
         }
     }
 
-    async fn open(&self, call_id: &CallId) {
+    async fn open(&self, call_id: CallId) {
+        self.cell
+            .update(|state| state.opened = Some(call_id.clone()));
+        self.read(&call_id).await;
+        self.tick();
+    }
+
+    async fn read(&self, call_id: &CallId) {
         match self.context.phone().read_approval(call_id).await {
             Ok(view) => self.cell.update(|state| {
-                let known = state
-                    .pending
-                    .iter()
-                    .any(|held| held.call_id == view.call_id)
-                    || state
-                        .decided
-                        .iter()
-                        .any(|done| done.call_id == view.call_id);
-                if !known {
-                    state.pending.push(view);
+                if state
+                    .decision_fault
+                    .as_ref()
+                    .is_some_and(|(held, _)| held == call_id)
+                {
+                    state.decision_fault = None;
                 }
-                state.phase = Self::listing_phase(state);
+                listing::hold(state, view);
+                state.phase = listing::phase(state);
             }),
             Err(error) => {
                 let fault = self.context.fault(&error);
@@ -184,27 +201,30 @@ impl Approvals {
         match answer {
             Ok(response) => self.cell.update(|state| {
                 state.deciding.retain(|held| *held != call_id);
-                let view = take(&mut state.pending, &call_id);
-                state.decided.push(DecidedApproval {
-                    call_id: response.call_id,
-                    view,
-                    recording: match response.recording {
-                        DecisionRecording::Recorded => Recording::Recorded,
-                        DecisionRecording::AlreadyDecided => Recording::DecidedElsewhere,
-                        DecisionRecording::Expired => Recording::Expired,
+                let view = listing::take(&mut state.pending, &call_id);
+                listing::record(
+                    state,
+                    DecidedApproval {
+                        call_id: response.call_id,
+                        view,
+                        recording: match response.recording {
+                            DecisionRecording::Recorded => Recording::Recorded,
+                            DecisionRecording::AlreadyDecided => Recording::DecidedElsewhere,
+                            DecisionRecording::Expired => Recording::Expired,
+                        },
+                        outcome: response.outcome,
+                        decided_by: response.decided_by,
+                        decided_at: response.decided_at,
                     },
-                    outcome: response.outcome,
-                    decided_by: response.decided_by,
-                    decided_at: response.decided_at,
-                });
-                state.phase = Self::listing_phase(state);
+                );
+                state.phase = listing::phase(state);
             }),
             Err(error) => {
                 let fault = self.context.fault(&error);
                 self.cell.update(|state| {
                     state.deciding.retain(|held| *held != call_id);
                     state.decision_fault = Some((call_id.clone(), fault));
-                    state.phase = Self::listing_phase(state);
+                    state.phase = listing::phase(state);
                 });
             },
         }
@@ -213,36 +233,8 @@ impl Approvals {
     fn tick(&self) {
         let now = self.context.now();
         self.cell.update(|state| {
-            let (expired, live): (Vec<_>, Vec<_>) = std::mem::take(&mut state.pending)
-                .into_iter()
-                .partition(|view| {
-                    view.expires_at <= now && !state.deciding.contains(&view.call_id)
-                });
-            state.pending = live;
-            state
-                .decided
-                .extend(expired.into_iter().map(|view| DecidedApproval {
-                    call_id: view.call_id.clone(),
-                    decided_at: view.expires_at,
-                    view: Some(view),
-                    recording: Recording::TimedOut,
-                    outcome: ApprovalOutcome::TimedOut,
-                    decided_by: None,
-                }));
-            state.phase = Self::listing_phase(state);
+            listing::expire(state, now);
+            state.phase = listing::phase(state);
         });
     }
-
-    const fn listing_phase(state: &ApprovalsState) -> Phase {
-        if state.deciding.is_empty() {
-            Phase::loaded(!state.pending.is_empty() || !state.decided.is_empty())
-        } else {
-            Phase::Waiting
-        }
-    }
-}
-
-fn take(pending: &mut Vec<ApprovalView>, call_id: &CallId) -> Option<ApprovalView> {
-    let index = pending.iter().position(|view| view.call_id == *call_id)?;
-    Some(pending.remove(index))
 }
