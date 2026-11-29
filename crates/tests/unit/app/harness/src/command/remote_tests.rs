@@ -67,6 +67,8 @@ async fn the_remote_role_refuses_to_run_outside_the_sandbox() {
         &host,
         [
             "remote",
+            "--instance",
+            "http://127.0.0.1:9",
             "--workspace",
             workspace.to_str().unwrap(),
             "--prompt",
@@ -101,6 +103,8 @@ fn remote_takes_no_permission_mode() {
     let refused = systemprompt_harness::command::parse(
         [
             "remote",
+            "--instance",
+            "http://127.0.0.1:9",
             "--workspace",
             "/w",
             "--prompt",
@@ -110,6 +114,16 @@ fn remote_takes_no_permission_mode() {
         ]
         .iter()
         .map(|argument| (*argument).to_owned()),
+    );
+    assert!(refused.is_err());
+}
+
+#[test]
+fn remote_needs_the_instance_it_signs_in_to() {
+    let refused = systemprompt_harness::command::parse(
+        ["remote", "--workspace", "/w", "--prompt", "p"]
+            .iter()
+            .map(|argument| (*argument).to_owned()),
     );
     assert!(refused.is_err());
 }

@@ -51,7 +51,8 @@ const RUN_VALUED: [&str; 10] = [
     TIMEOUT,
 ];
 const RUN_SWITCHES: [&str; 1] = [CONTROL];
-const REMOTE_VALUED: [&str; 8] = [
+const REMOTE_VALUED: [&str; 9] = [
+    INSTANCE,
     PROMPT,
     PROMPT_FILE,
     WORKSPACE,
@@ -87,6 +88,14 @@ pub struct RunArgs {
     pub timeout: Option<Duration>,
 }
 
+/// The arguments of `remote`: a controlled `run` and the instance it signs
+/// in to with the token the first line of standard input carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteArgs {
+    pub run: RunArgs,
+    pub instance: String,
+}
+
 /// The arguments of `login`. The token is never an argument: it is read from
 /// standard input.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,7 +109,7 @@ pub struct LoginArgs {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Run(Box<RunArgs>),
-    Remote(Box<RunArgs>),
+    Remote(Box<RemoteArgs>),
     Login(LoginArgs),
 }
 
@@ -249,10 +258,18 @@ fn parse_run(given: Vec<Given>) -> Result<Command, UsageError> {
 }
 
 fn parse_remote(given: Vec<Given>) -> Result<Command, UsageError> {
-    match parse_run(given)? {
+    let instance = required(&given, REMOTE, INSTANCE)?;
+    let run = given
+        .into_iter()
+        .filter(|entry| entry.flag != INSTANCE)
+        .collect();
+    match parse_run(run)? {
         Command::Run(mut args) => {
             args.control = true;
-            Ok(Command::Remote(args))
+            Ok(Command::Remote(Box::new(RemoteArgs {
+                run: *args,
+                instance,
+            })))
         },
         other => Ok(other),
     }

@@ -41,7 +41,7 @@ mod slot;
 mod stop;
 mod usage;
 
-pub use args::{Command, LoginArgs, PromptSource, RunArgs, parse};
+pub use args::{Command, LoginArgs, PromptSource, RemoteArgs, RunArgs, parse};
 pub use compose::{Composition, StartupError};
 pub use control::{ControlCommand, ControlError, ControlFeed, read_controls};
 pub use dispatch::{Streams, execute};
@@ -52,7 +52,7 @@ pub use login::{LoginFailure, LoginOutcome, LoginReport, LoginRequest, login, re
 pub use permission::{
     AnswerSource, Answers, Decider, PermissionMode, QuestionAnswers, UnusedAnswers, WaitingAsks,
 };
-pub use remote::{confinement, run_remote};
+pub use remote::{confinement, refuse, run_remote};
 pub use run::{DEFAULT_SYNC_TIMEOUT, RunReport, RunRequest, run, run_controlled, run_replied};
 pub use session::SessionProjection;
 pub use settings::MemorySettings;
