@@ -18,6 +18,8 @@ mod home_tests;
 #[cfg(test)]
 mod inbox_tests;
 #[cfg(test)]
+mod machine_tests;
+#[cfg(test)]
 mod runs_tests;
 #[cfg(test)]
 mod sign_in_tests;

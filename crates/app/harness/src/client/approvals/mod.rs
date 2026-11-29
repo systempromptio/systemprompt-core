@@ -95,6 +95,11 @@ impl Approvals {
     }
 
     pub async fn act(&self, action: ApprovalsAction) {
+        if self.context.is_revoked() {
+            return self
+                .cell
+                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
+        }
         match action {
             ApprovalsAction::Refresh => self.refresh().await,
             ApprovalsAction::Open(call_id) => self.open(&call_id).await,

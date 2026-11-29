@@ -75,6 +75,11 @@ impl Schedules {
     }
 
     pub async fn act(&self, action: SchedulesAction) {
+        if self.context.is_revoked() {
+            return self
+                .cell
+                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
+        }
         let phone = self.context.phone();
         let (target, change) = match action {
             SchedulesAction::Refresh => return self.refresh().await,

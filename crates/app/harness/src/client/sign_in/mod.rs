@@ -38,8 +38,8 @@ use crate::client::session::{Session, SessionParts, SignOutReason};
 use pkce::Pkce;
 pub use platform::{
     CredentialVault, KeyPins, LockedTo, ManagedConfiguration, MemberPolicySource, MemoryPins,
-    MemoryStore, PasskeyAuthority, PasskeyFailure, PasskeyRequest, PasskeyResponse, SealedStore,
-    SealedVault, Unmanaged, VaultError,
+    MemoryStore, PasskeyAuthority, PasskeyFailure, PasskeyRequest, PasskeyResponse, PinError,
+    SealedStore, SealedVault, Unmanaged, VaultError,
 };
 
 const USER_AGENT: &str = "systemprompt-harness-client";

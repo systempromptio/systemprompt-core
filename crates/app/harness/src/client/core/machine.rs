@@ -8,7 +8,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use parking_lot::Mutex;
+use parking_lot::{Mutex, ReentrantMutex};
 use tokio::sync::watch;
 
 use crate::client::core::fault::Fault;
@@ -50,8 +50,12 @@ impl<E> Phase<E> {
 ///
 /// A change callback runs synchronously on the task that made the change,
 /// once per change and in order, so a listener sees every state the
-/// machine reported. It must not act on the machine from inside the
-/// callback; a binding hands the state to its UI thread and returns.
+/// machine reported: registering delivers the current state and every
+/// update delivers its state under one delivery lock, so no newer state
+/// overtakes an older one. The lock is re-entrant: a callback that reads or
+/// updates the same cell on its own thread does not deadlock. It must not act
+/// on the machine from inside the callback; a binding hands the state to its UI
+/// thread and returns.
 pub struct StateCell<S> {
     sender: Arc<watch::Sender<S>>,
     listeners: Arc<Listeners<S>>,
@@ -62,6 +66,7 @@ type Listener<S> = Arc<dyn Fn(&S) + Send + Sync>;
 struct Listeners<S> {
     next: Mutex<u64>,
     all: Mutex<Vec<(u64, Listener<S>)>>,
+    delivery: ReentrantMutex<()>,
 }
 
 impl<S> fmt::Debug for StateCell<S> {
@@ -90,6 +95,7 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
             listeners: Arc::new(Listeners {
                 next: Mutex::new(0),
                 all: Mutex::new(Vec::new()),
+                delivery: ReentrantMutex::new(()),
             }),
         }
     }
@@ -111,9 +117,11 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
             *next += 1;
             *next
         };
+        let delivering = self.listeners.delivery.lock();
         let current = self.get();
-        self.listeners.all.lock().push((id, Arc::clone(&listener)));
         listener(&current);
+        self.listeners.all.lock().push((id, Arc::clone(&listener)));
+        drop(delivering);
         let listeners = Arc::downgrade(&self.listeners);
         Subscription {
             cancel: Box::new(move || {
@@ -125,6 +133,7 @@ impl<S: Clone + PartialEq + Send + Sync + 'static> StateCell<S> {
     }
 
     pub fn update(&self, change: impl FnOnce(&mut S)) {
+        let _delivering = self.listeners.delivery.lock();
         let changed = self.sender.send_if_modified(|state| {
             let before = state.clone();
             change(state);

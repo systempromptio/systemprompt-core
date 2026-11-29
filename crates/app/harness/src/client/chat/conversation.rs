@@ -164,6 +164,12 @@ impl Conversation {
     }
 
     pub async fn act(&self, action: ConversationAction) {
+        if self.inner.context.is_revoked() {
+            return self
+                .inner
+                .cell
+                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
+        }
         match action {
             ConversationAction::Edit(text) => self.inner.cell.update(|state| {
                 if text.is_empty() {

@@ -108,6 +108,12 @@ impl Run {
     }
 
     pub async fn act(&self, action: RunAction) {
+        if self.inner.context.is_revoked() {
+            return self
+                .inner
+                .cell
+                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
+        }
         match action {
             RunAction::Refresh => self.refresh().await,
             RunAction::Cancel => self.control(ClientControl::Cancel).await,

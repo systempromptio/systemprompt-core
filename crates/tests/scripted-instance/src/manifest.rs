@@ -202,9 +202,9 @@ pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureErro
     }
     let payload = serde_jcs::to_string(&manifest)?;
 
-    let key = state.keys.manifest_key(
-        fault == Some(ManifestFault::ChangedKey) || state.key_rotated.load(Ordering::SeqCst),
-    );
+    let rotated =
+        fault == Some(ManifestFault::ChangedKey) || state.key_rotated.load(Ordering::SeqCst);
+    let key = state.keys.manifest_key(rotated);
     let signature = if fault == Some(ManifestFault::BadSignature) {
         token::sign(key, &format!("{payload} "))
     } else {
@@ -212,7 +212,11 @@ pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureErro
     };
     state.manifests_served.fetch_add(1, Ordering::SeqCst);
     Ok(ServedManifest {
-        etag: format!("\"{version}\""),
+        etag: if rotated {
+            format!("\"{version}-rotated\"")
+        } else {
+            format!("\"{version}\"")
+        },
         envelope: SignedManifestEnvelope {
             payload,
             signature: ManifestSignature::new(signature),

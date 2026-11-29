@@ -87,6 +87,11 @@ impl RunList {
     }
 
     pub async fn act(&self, action: RunListAction) {
+        if self.context.is_revoked() {
+            return self
+                .cell
+                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
+        }
         match action {
             RunListAction::Refresh => self.load(None).await,
             RunListAction::SetFilter(filter) => {

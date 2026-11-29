@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use systemprompt_models::AgentCard;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 
-use crate::client::core::{ClientContext, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AgentsState {
@@ -51,6 +51,11 @@ impl Agents {
     }
 
     pub async fn act(&self, action: AgentsAction) {
+        if self.context.is_revoked() {
+            return self
+                .cell
+                .update(|state| state.phase = Phase::Error(Fault::CredentialRefused));
+        }
         match action {
             AgentsAction::Refresh => match self.context.phone().list_agents().await {
                 Ok(agents) => {

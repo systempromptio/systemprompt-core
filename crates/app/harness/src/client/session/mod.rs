@@ -26,7 +26,9 @@ use systemprompt_models::sessions::ClientSurface;
 use systemprompt_traits::OwnedTask;
 
 use crate::client::core::{ClientContext, Fault, Phase, StateCell, admit, compiled_features};
-use crate::client::sign_in::{InstanceFacts, SignInPath, SignInPlatform, SignInState, SignInStep};
+use crate::client::sign_in::{
+    InstanceFacts, PinError, SignInPath, SignInPlatform, SignInState, SignInStep,
+};
 
 /// Why a session ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +75,8 @@ pub enum SyncFault {
     Incompatible,
     Refused,
     Modes(Fault),
+    PinUnreadable,
+    PinUnwritable,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -245,7 +249,11 @@ impl Session {
             },
             Err(_unknown_user) => {},
         }
-        if let Some(pinned) = parts.platform.pins.pinned(&parts.facts.address) {
+        let kept = match parts.platform.pins.pinned(&parts.facts.address) {
+            Ok(kept) => kept,
+            Err(error) => return self.pin_failed(error),
+        };
+        if let Some(pinned) = kept {
             self.inner.cell.update(|state| {
                 state.trust = KeyTrust::Trusted {
                     pinned: pinned.fingerprint().clone(),
@@ -282,11 +290,10 @@ impl Session {
         };
         if served.fingerprint() != &offered {
             *self.inner.offered.lock() = Some(served.clone());
-            let pinned = parts
-                .platform
-                .pins
-                .pinned(&parts.facts.address)
-                .map(|key| key.fingerprint().clone());
+            let pinned = match parts.platform.pins.pinned(&parts.facts.address) {
+                Ok(kept) => kept.map(|key| key.fingerprint().clone()),
+                Err(error) => return self.pin_failed(error),
+            };
             self.inner.cell.update(|state| {
                 state.trust = pinned.map_or_else(
                     || KeyTrust::Prompt {
@@ -300,7 +307,9 @@ impl Session {
             });
             return;
         }
-        parts.platform.pins.pin(&parts.facts.address, &served);
+        if let Err(error) = parts.platform.pins.pin(&parts.facts.address, &served) {
+            return self.pin_failed(error);
+        }
         *self.inner.etag.lock() = None;
         self.inner.cell.update(|state| {
             state.trust = KeyTrust::Trusted { pinned: offered };
@@ -310,14 +319,19 @@ impl Session {
 
     async fn sync(&self) {
         let parts = &self.inner.parts;
-        let Some(key) = parts.platform.pins.pinned(&parts.facts.address) else {
-            return;
+        let key = match parts.platform.pins.pinned(&parts.facts.address) {
+            Ok(Some(key)) => key,
+            Ok(None) => return,
+            Err(error) => return self.pin_failed(error),
         };
         self.inner
             .cell
             .update(|state| state.sync = SyncState::Syncing);
         let etag = self.inner.etag.lock().clone();
-        let fetched = parts.instance.manifest(&parts.jwt, &key, None, true).await;
+        let fetched = parts
+            .instance
+            .manifest(&parts.jwt, &key, etag.as_deref(), true)
+            .await;
         let now = parts.platform.clock.now();
         match fetched {
             Ok(ManifestFetch::NotModified) => self.inner.cell.update(|state| {
@@ -395,6 +409,18 @@ impl Session {
         }
     }
 
+    fn pin_failed(&self, error: PinError) {
+        let fault = match error {
+            PinError::Unreadable => SyncFault::PinUnreadable,
+            PinError::Write => SyncFault::PinUnwritable,
+        };
+        let last_synced = self.last_synced();
+        self.inner.cell.update(|state| {
+            state.phase = Phase::Content;
+            state.sync = SyncState::Failed { fault, last_synced };
+        });
+    }
+
     fn sync_failed(&self, error: &ClientError) {
         let fault = match error {
             ClientError::SignatureInvalid { .. } => SyncFault::SignatureInvalid,
@@ -444,7 +470,10 @@ impl Session {
             SignOutReason::CredentialRefused => false,
         };
         let credential_removed = parts.platform.vault.forget(&parts.facts.address).is_ok();
-        self.inner.context.lock().take();
+        let ended = self.inner.context.lock().take();
+        if let Some(context) = ended {
+            context.revoke();
+        }
         drop(self.inner.watcher.lock().take());
         self.inner.cell.update(|state| {
             state.phase = Phase::Content;
