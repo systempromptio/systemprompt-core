@@ -39,7 +39,8 @@
 
 | # | Decision | Recommendation | Needed by |
 |---|---|---|---|
-| F-O3 | Pixel tolerance for G7 | From F0's variance report | F0 gate |
+| F-O3 | Pixel tolerance for G7. Measured on 2026-11-29: zero variance over 20 runs in four cells inside the pinned image (template `docs/ui/headless-variance.md`) | Exact match inside the pinned image, goldens re-recorded on any image or Rune move | F2 gate (the gallery) |
+| F-O5 | White text on the site's orange. The site sets `--sp-color-text-on-primary` to white on `oklch(0.67 0.18 50)`, which measures 3.17:1 against the 4.5:1 the contrast table requires (2.62:1 on the dark scheme's `oklch(0.72 0.17 52)`). Either the fill darkens to about `oklch(0.58 0.18 50)`, or the label turns dark, or the pair is accepted as it ships today | Keep the site's values, which F-D8 fixes, and carry the pair as a dated, listed waiver in the theme file that fails once the pair passes; a person chooses between the three | F1a gate |
 
 ## 5. Reversed or amended elsewhere, 2026-11-29
 

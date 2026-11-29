@@ -2,7 +2,7 @@
 
 **Goal.** One OKLCH declaration per brand, resolved and validated in core, generates every web token file. No Rune code.
 
-**Entry.** Starts beside F0. Wave B needs core S5-C2a merged, or reached through the inert patch table, and the accent and font ruling (F-O1, F-O2).
+**Entry.** Starts beside F0. Wave B needs core S5-C2a merged, or reached through the inert patch table, and the accent and font ruling (given on 2026-11-29: F-D8, F-D9).
 
 **Specification.** `../architecture/01-theme-source.md`; `../../harness/architecture/03-composition-contract.md` section 8.
 
@@ -44,4 +44,5 @@ On 2026-11-29 the module moved out of `systemprompt-harness` into its own crate,
 
 ## Decisions reserved to people
 
-- The canonical accent (F-O1) and the font pair (F-O2). This ruling unblocks wave B and everything after it.
+- The canonical accent and the font pair: decided on 2026-11-29 (F-D8, F-D9).
+- White text on the orange accent (F-O5).
