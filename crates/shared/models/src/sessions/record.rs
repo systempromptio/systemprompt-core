@@ -3,6 +3,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::path::PathBuf;
+
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId};
@@ -28,6 +30,25 @@ impl SessionProvenance {
     pub const fn is_device_reported(&self) -> bool {
         matches!(self, Self::Device { .. })
     }
+}
+
+/// Where a session works: the directory it was opened on, or its own linked
+/// working copy of the repository on its own branch.
+///
+/// A working copy keeps the repository it was made from and the ref and
+/// commit it was branched at, so it can still be cleaned up after a restart.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SessionIsolation {
+    #[default]
+    None,
+    WorkingCopy {
+        path: PathBuf,
+        branch: String,
+        repository: PathBuf,
+        base: String,
+        base_commit: String,
+    },
 }
 
 /// Where a session is in its life, as the session list filters it.
