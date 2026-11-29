@@ -34,13 +34,16 @@
 | F-D9 | OpenSans for body, Inter for headings and brand, the system mono stack (`--sp-font-sans`, `--sp-font-heading`, `--sp-font-brand`). Decided by the owner, 2026-11-29 (was F-O2) | Inter throughout with a bundled mono |
 | F-D10 | Neutrals are the site's warm ramp (hue 45 to 70); corners are the site's notched corners (`--sp-corners-{sm,md,lg}`); shadows are the site's warm shadows. The site authors in OKLCH already, so `theme.json` is a transcription, not a redesign. Decided by the owner, 2026-11-29 | The template's HSL brand ramp, which is drift and is replaced in F1a wave B |
 | F-D11 | The theme module is its own small crate, `systemprompt-theme` in `crates/shared/theme`, depending on `serde`, `serde_json`, `schemars`, `sha2` and `thiserror` only. Decided 2026-11-29 (was F-O4) | Leaving it in `systemprompt-harness`, which pulls 219 crates with no features; making `tokio` and `systemprompt-device` optional there |
+| F-D12 | The accent is split by use. Brand orange, light `oklch(0.67 0.18 50)`, dark `oklch(0.72 0.17 52)`, decorates: borders, focus, icons, highlights. Fills under white text use the site's orange 700, `oklch(0.57 0.16 48)` (4.75:1). Accent-coloured text uses orange 800 on light and orange 300 on dark (the site's `--sp-color-primary-text`). This applies to the admin console, the desktop and the phone; the public marketing pages keep the site's values. The axe check stays as it is. Decided by the owner, 2026-11-29 (was F-O5) | Darkening the brand orange; dark labels on orange; a standing waiver for the pair |
+| F-D13 | The admin console follows the system dark setting. Decided by the owner, 2026-11-29 | |
 
 ## 4. Decisions open
 
 | # | Decision | Recommendation | Needed by |
 |---|---|---|---|
 | F-O3 | Pixel tolerance for G7. Measured on 2026-11-29: zero variance over 20 runs in four cells inside the pinned image (template `docs/ui/headless-variance.md`) | Exact match inside the pinned image, goldens re-recorded on any image or Rune move | F2 gate (the gallery) |
-| F-O5 | White text on the site's orange. The site sets `--sp-color-text-on-primary` to white on `oklch(0.67 0.18 50)`, which measures 3.17:1 against the 4.5:1 the contrast table requires (2.62:1 on the dark scheme's `oklch(0.72 0.17 52)`). Either the fill darkens to about `oklch(0.58 0.18 50)`, or the label turns dark, or the pair is accepted as it ships today | Keep the site's values, which F-D8 fixes, and carry the pair as a dated, listed waiver in the theme file that fails once the pair passes; a person chooses between the three | F1a gate |
+
+F-O5 (white text on the site's orange, 3.17:1 light and 2.62:1 dark) is closed by F-D12.
 
 ## 5. Reversed or amended elsewhere, 2026-11-29
 
