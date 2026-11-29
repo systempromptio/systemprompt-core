@@ -212,6 +212,6 @@ pub(super) const OWNED: &[Row] = &[
     owned(SESSION, "GET", r#""/{context_id}/stream""#, Sessions, NotFound, Empty),
     owned(SESSION, "POST", r#""/{context_id}/control""#, Sessions, NotFound, Json(CONTROL)),
     owned(APPROVAL, "GET", r#""/""#, Approvals, Listing, Empty),
-    owned(APPROVAL, "GET", r#""/{call_id}""#, Approvals, Forbidden, Empty),
-    owned(APPROVAL, "POST", r#""/{call_id}/decision""#, Approvals, Forbidden, Json(DECISION)),
+    owned(APPROVAL, "GET", r#""/{call_id}""#, Approvals, NotFound, Empty),
+    owned(APPROVAL, "POST", r#""/{call_id}/decision""#, Approvals, NotFound, Json(DECISION)),
 ];

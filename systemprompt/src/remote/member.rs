@@ -6,7 +6,9 @@
 //! It issues the role's token with the run-credential issuer, which needs the
 //! signing keys and the OAuth repositories; a node without them, such as a
 //! profile that disables `oauth`, withholds the launcher
-//! (`ProvideError::Withheld`) and refuses `Remote` starts. When the
+//! (`ProvideError::Withheld`) and refuses `Remote` starts, as does a
+//! profile that disables `agent_runs`, which then has no `Remote` runtime to
+//! launch for. When the
 //! launcher is provided, a start-up task sweeps what roles this node was
 //! running when it last stopped still hold (`sweep_abandoned`).
 //!
@@ -65,8 +67,12 @@ impl Extension for RemoteRuntimeExtension {
                     )),
                     &config,
                 );
-                let remote = r.get::<RemoteRuntimeConfig>()?;
-                let sessions = r.get::<SessionService>()?;
+                let remote = r
+                    .optional::<RemoteRuntimeConfig>()
+                    .ok_or(ProvideError::Withheld)?;
+                let sessions = r
+                    .optional::<SessionService>()
+                    .ok_or(ProvideError::Withheld)?;
                 let sweeper = credentials.clone();
                 let cgroup_parent = remote.cgroup_parent.clone();
                 r.tasks().spawn(SWEEP_TASK, async move {
