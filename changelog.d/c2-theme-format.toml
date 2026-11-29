@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Theme"
+text = "a theme declaration can carry extra colours per scheme, gradients, named shadows and dark elevation, corner sets, extra space, radius and type steps, fluid sizes, letter spacing, plain durations, easings and transitions, and contrast waivers; `css_table` writes the `--sp-*` alias table as light and dark text."
+
+[[crate]]
+name = "systemprompt-theme"
+section = "Added"
+text = "`extras`, `gradients`, `shadows`, `elevation_dark`, `corners`, `space_extra`, `radius_extra`, `type.extra_sizes`, `type.tracking`, fluid font sizes, `motion.durations`, `motion.easings`, `motion.transitions` and `waivers`; `transparent` and extra references in colour expressions; channel, spring easing and the other new css targets; `css_table`."
+
+[[crate]]
+name = "systemprompt-theme"
+section = "Breaking"
+text = "`validate` returns a `Report` of violations and waived pairs; a contrast shortfall is `Violation::Shortfall`. `ResolvedTheme::ty` is a `ResolvedType` whose `sizes` are px numbers. `ResolvedShadow` carries its `oklch`."
