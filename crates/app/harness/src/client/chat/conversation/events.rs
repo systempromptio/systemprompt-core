@@ -86,9 +86,6 @@ pub(super) fn push_tool(state: &mut ConversationState, tool: ToolActivity) {
     state.tools.push(tool);
 }
 
-/// A custom event naming a held call adds it to `held` or, decided,
-/// removes it. Any other custom event, or one whose served value is not the
-/// contract's, changes nothing.
 fn hold(state: &mut ConversationState, payload: &CustomPayload) {
     let decoded = serde_json::to_value(payload)
         .ok()

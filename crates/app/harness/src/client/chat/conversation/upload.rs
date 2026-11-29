@@ -39,7 +39,6 @@ impl Conversation {
         }
     }
 
-    /// The upload's final state, or `None` once the attachment was removed.
     async fn upload(
         &self,
         key: u64,
@@ -108,7 +107,6 @@ impl Conversation {
         })
     }
 
-    /// Sets the state of the attachment `key` names; false once it is gone.
     fn place(&self, key: u64, outcome: AttachmentState) -> bool {
         let mut present = false;
         self.inner.cell.update(|state| {

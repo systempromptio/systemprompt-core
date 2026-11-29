@@ -25,6 +25,7 @@ use super::{ChatMessage, ConversationState, ToolActivity};
 struct Snapshotted {
     id: String,
     role: MessageRole,
+    // JSON: an AG-UI message's content is free-form; only a string is text.
     #[serde(default)]
     content: Option<Value>,
     #[serde(default)]

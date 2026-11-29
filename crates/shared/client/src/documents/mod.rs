@@ -1,6 +1,11 @@
 //! Documents: the listing, one document, its comments, and an attachment
 //! upload: opening it, sending its parts and completing it into a blob.
 //!
+//! A part (numbered from 1) is exactly the bytes `DriveUpload::part_range`
+//! names, and sending one again replaces it. Completion is refused while a
+//! part is missing or when the joined parts do not hash to the declared
+//! SHA-256.
+//!
 //! An attachment is checked against the instance's [`AttachmentLimits`]
 //! before any request is made: one the limits do not admit, or any attachment
 //! on an instance that names no limits, is refused here with
@@ -70,9 +75,6 @@ impl PhoneClient {
             .await
     }
 
-    /// Sends part `part` (numbered from 1) of an open upload: exactly the
-    /// bytes [`DriveUpload::part_range`] names. Sending a part again
-    /// replaces it.
     pub async fn put_attachment_part(
         &self,
         upload_id: &DocumentUploadId,
@@ -87,9 +89,6 @@ impl PhoneClient {
         self.call(self.request(Method::PUT, url).body(bytes)).await
     }
 
-    /// Completes an upload whose every part is stored into its blob; the
-    /// instance refuses while a part is missing or when the joined parts do
-    /// not hash to the declared SHA-256.
     pub async fn complete_attachment_upload(
         &self,
         upload_id: &DocumentUploadId,

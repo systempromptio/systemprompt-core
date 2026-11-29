@@ -81,7 +81,6 @@ pub struct Composer {
 }
 
 impl Composer {
-    /// The completed uploads, in the order they were attached.
     #[must_use]
     pub fn upload_ids(&self) -> Vec<DocumentUploadId> {
         self.attachments
@@ -96,7 +95,6 @@ impl Composer {
             .collect()
     }
 
-    /// The specs of the completed uploads, as a sent message records them.
     #[must_use]
     pub fn uploaded(&self) -> Vec<AttachmentSpec> {
         self.attachments
@@ -106,7 +104,6 @@ impl Composer {
             .collect()
     }
 
-    /// An attachment is still being opened or uploaded.
     #[must_use]
     pub fn uploading(&self) -> bool {
         self.attachments.iter().any(|attachment| {
@@ -117,8 +114,6 @@ impl Composer {
         })
     }
 
-    /// An attachment the instance refused or whose upload failed: it must
-    /// be removed before the composer sends.
     #[must_use]
     pub fn unsent(&self) -> bool {
         self.attachments.iter().any(|attachment| {
@@ -129,8 +124,6 @@ impl Composer {
         })
     }
 
-    /// Appends recognised speech, with one space between it and the text
-    /// already composed unless either side already separates them.
     pub fn dictate(&mut self, spoken: &str) {
         let spoken = spoken.trim();
         if spoken.is_empty() {

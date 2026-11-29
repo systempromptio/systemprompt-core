@@ -45,8 +45,6 @@ impl ChatConversation {
         Ok(Arc::new(Self { machine }))
     }
 
-    /// A refused read of the session is `MobileError::Faulted` with the
-    /// instance's typed fault.
     pub(crate) async fn open(
         context: ClientContext,
         context_id: ContextId,

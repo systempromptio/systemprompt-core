@@ -124,7 +124,6 @@ impl Conversation {
         }
     }
 
-    /// Follows the session's stream after `after`, replacing any follower.
     pub(super) fn follow(&self, context_id: ContextId, after: Option<SessionCursor>) {
         let cell = self.inner.cell.clone();
         let follower = follow(
