@@ -12,6 +12,8 @@
 |---|---|---|---|
 | **F1a-A1 ThemeDecl data and validation** | core | `crates/app/harness/src/theme/**` (inside `systemprompt-harness`'s `device` data); its tests in the test workspace | `ThemeDecl` with `schemars` schema; `resolve` (port of `systemprompt_palette.py`); `validate` with the contrast pair table, moving `contrast_ratio`, `AA_TEXT`, `AA_LARGE`; `spring_css_linear`; `digest`; G3's unit test |
 
+On 2026-11-29 the module moved out of `systemprompt-harness` into its own crate, `systemprompt-theme` at `crates/shared/theme` (second tranche, wave 1, lane C1), with its tests at `crates/tests/unit/shared/theme`.
+
 **Wave gate (L1).** Offline check of core; the closure gate shows no toolkit, GPU or font crate in `systemprompt-harness`.
 
 ## Wave B: template, three lanes, parallel

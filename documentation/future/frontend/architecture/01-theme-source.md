@@ -41,13 +41,13 @@ Fonts and icons sit beside the file (`themes/<brand>/{fonts,icons}/`) and are em
 
 ## 3. Core: data and pure functions
 
-In `systemprompt-harness`'s `device` data, beside `BrandDecl`. Toolkit-free: no window, GPU or font crate. This extends `../../harness/architecture/03-composition-contract.md` section 3.4 and section 8; it is not a parallel contract.
+In the core crate `systemprompt-theme` (`crates/shared/theme`), whose only dependencies are `serde`, `serde_json`, `schemars`, `sha2` and `thiserror`; the crate path is `systemprompt_theme`. Toolkit-free: no window, GPU or font crate, and no other workspace crate, so a generator links it alone. This extends `../../harness/architecture/03-composition-contract.md` section 3.4 and section 8; it is not a parallel contract.
 
 | Item | Does |
 |---|---|
 | `ThemeDecl { schema, id, name, ramps, schemes { light, dark }, ty, space, radius, elevation, motion, glyphs, metrics }` | `serde`-readable; JSON schema by `schemars` |
 | `resolve(&ThemeDecl) -> ResolvedTheme` | OKLCH to sRGB with gamut fit; `color-mix` evaluation; references followed with cycle detection. Ported from `systemprompt_palette.py`, which is then deleted |
-| `validate(&ResolvedTheme) -> Vec<Violation>` | The contrast pair table: 4.5 for text, 3.0 for large text, icons, borders and focus; every role set; no reference cycle. Reuses `contrast_ratio`, `AA_TEXT` and `AA_LARGE`, moved from `extensions/harness/theme/src/color.rs` |
+| `validate(&ResolvedTheme) -> Vec<Violation>` | The contrast pair table: 4.5 for text, 3.0 for large text, icons, borders and focus. Large text is headings, display type and the brand name: `text.primary` and `text.accent` on `surface.active`, and `accent.base` on `surface.app` and `surface.panel`; every role set; no reference cycle. Reuses `contrast_ratio`, `AA_TEXT` and `AA_LARGE`, moved from `extensions/harness/theme/src/color.rs` |
 | `spring_css_linear(duration, bounce)` | A pure sampler for CSS `linear()` easing, so the CSS generator needs no toolkit (`03-motion.md` section 3) |
 | `digest()` | SHA-256 over canonical JSON. Every built artefact reports it (G9) |
 

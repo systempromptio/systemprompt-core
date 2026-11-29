@@ -1,0 +1,14 @@
+[root]
+section = "Changed"
+area = "Theme"
+text = "The theme declaration and its pure functions are the crate `systemprompt-theme` (`crates/shared/theme`), which depends on no other workspace crate; the API is unchanged and `systemprompt_harness::theme` is gone. The contrast table now holds large-text pairs at 3:1: `text.primary` and `text.accent` on `surface.active`, and `accent.base` on `surface.app` and `surface.panel`."
+
+[[crate]]
+name = "systemprompt-theme"
+section = "Added"
+text = "The crate: `ThemeDecl` read from JSON and authored in OKLCH, `resolve` to `ResolvedTheme`, `validate` over `contrast_pairs` (text 4.5:1; large text, icons, borders and focus 3:1), `contrast_ratio` with `AA_TEXT` and `AA_LARGE`, `spring_css_linear`, `digest`, `canonical_json` and `theme_schema`. Depends only on `serde`, `serde_json`, `schemars`, `sha2` and `thiserror`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Removed"
+text = "The `theme` module; use `systemprompt-theme`. `schemars` is no longer a dependency and `sha2` is optional again, behind the `client` feature."
