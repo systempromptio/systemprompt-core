@@ -11,6 +11,7 @@ use super::{Admission, Delivery};
 use crate::prompt::notices::{self, BackgroundJob};
 use crate::run::error::EngineError;
 use crate::run::inner::Inner;
+use crate::run::start;
 use crate::store::{MessagePage, PartBody};
 use crate::tools::{JobReport, JobState};
 
@@ -22,6 +23,7 @@ pub(crate) async fn job_finished(inner: &Arc<Inner>, report: JobReport) -> Resul
     let Some(session) = inner.db.run(move |store| store.get_session(&key)).await? else {
         return Ok(());
     };
+    start::admissible(inner, &session)?;
     let key = session_id.clone();
     let recent = inner
         .db

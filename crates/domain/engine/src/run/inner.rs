@@ -29,7 +29,7 @@ use crate::run::events::{EngineEvent, publish};
 use crate::run::governed::Governed;
 use crate::run::options::EngineOptions;
 use crate::run::session::Runs;
-use crate::run::start::Confined;
+use crate::run::start::{Confined, Holder};
 use crate::run::tools::asks::Asks;
 use crate::run::tools::hooks::{JobNotices, StoreTodos};
 
@@ -62,6 +62,8 @@ pub(crate) struct Inner {
     pub(crate) files: FileLocks,
     pub(crate) confined: Confined,
     pub(crate) starting: tokio::sync::Mutex<()>,
+    pub(crate) reconciled: tokio::sync::OnceCell<()>,
+    holder: std::sync::OnceLock<Option<Holder>>,
     dirs: tokio::sync::Mutex<HashMap<PathBuf, Arc<DirState>>>,
     workspaces: Mutex<HashMap<PathBuf, Workspace>>,
     rules: Mutex<HashMap<SessionId, Ruleset>>,
@@ -100,6 +102,8 @@ impl Inner {
             files: FileLocks::default(),
             confined: Confined::default(),
             starting: tokio::sync::Mutex::new(()),
+            reconciled: tokio::sync::OnceCell::new(),
+            holder: std::sync::OnceLock::new(),
             dirs: tokio::sync::Mutex::new(HashMap::new()),
             workspaces: Mutex::new(HashMap::new()),
             rules: Mutex::new(HashMap::new()),
@@ -110,6 +114,20 @@ impl Inner {
             .jobs
             .set_listener(Arc::new(JobNotices::new(Arc::downgrade(&inner))));
         inner
+    }
+
+    // Why: The token naming this engine as the holder of the writer slots it
+    // takes, made on first use; none when its lock file cannot be made, and a
+    // slot without a holder is always counted.
+    pub(crate) fn holder_token(&self) -> Option<String> {
+        let holder = self.holder.get_or_init(|| match Holder::acquire(&self.paths.data) {
+            Ok(holder) => Some(holder),
+            Err(error) => {
+                tracing::warn!(error = %error, "this engine could not take its writer-slot lock");
+                None
+            },
+        });
+        holder.as_ref().map(|holder| holder.token().to_owned())
     }
 
     pub(crate) fn emit(&self, event: EngineEvent) {

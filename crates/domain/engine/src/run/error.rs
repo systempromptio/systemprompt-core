@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::environment::{ExecutionMode, ModeUnavailable};
 use crate::run::governor::GovernError;
-use crate::run::start::ConfinementRefused;
+use crate::run::start::{ConfinementRefused, RecordError};
 use crate::workspace::isolation::{IsolationError, IsolationRefused};
 
 /// What class of problem an [`EngineError`] is.
@@ -110,8 +110,8 @@ pub enum EngineError {
     IsolationRefused(#[from] IsolationRefused),
     #[error("the session's working copy failed")]
     Isolation(#[from] IsolationError),
-    #[error("the session's record cannot be read: {reason}")]
-    UnreadableRecord { reason: String },
+    #[error("the session's record cannot be read: {0}")]
+    UnreadableRecord(#[from] RecordError),
     #[error("the {mode} mode cannot run in this process: {reason}")]
     Unconfined {
         mode: ExecutionMode,
@@ -149,7 +149,7 @@ impl EngineError {
             Self::Refused { .. } => ErrorKind::Governance,
             Self::Model(error) => model_kind(error),
             Self::Aborted => ErrorKind::Aborted,
-            Self::Task(_) | Self::NoRuntime(_) | Self::ShutDown | Self::UnreadableRecord { .. } => {
+            Self::Task(_) | Self::NoRuntime(_) | Self::ShutDown | Self::UnreadableRecord(_) => {
                 ErrorKind::Internal
             },
         }

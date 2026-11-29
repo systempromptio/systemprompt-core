@@ -8,11 +8,14 @@
 //!
 //! In `Sandboxed`, a denial becomes a request to widen the policy, asked of
 //! the user like any approval. The running sandbox cannot be widened from
-//! inside, so an approved widening is recorded for this session only, within
-//! the instance's ceiling, and the call fails saying it takes effect when the
-//! session's runtime is relaunched with the wider policy; it does not run the
-//! call again. A widening the ceiling does not cover is never asked, since no
-//! answer could apply it; it and a refused one leave the denial standing.
+//! inside: the ask travels out through the run's event stream, the user's
+//! answer comes back through the session's launcher, which records an
+//! approved widening in its own store, and the call fails saying it takes
+//! effect when the session's runtime is relaunched with the wider policy; it
+//! does not run the call again. This process only notes the approval in its
+//! own copy of the record, for display. A widening the ceiling does not cover
+//! is never asked, since no answer could apply it; it and a refused one leave
+//! the denial standing.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,20 +23,38 @@
 use std::sync::Arc;
 
 use crate::environment::{
-    ExecutionMode, InstanceSandboxCeiling, PathAccess, PolicyWidening, SandboxEnvironment,
-    SharedEnvironment, WidenPolicyRequest, widening_request,
+    ExecutionMode, PathAccess, PolicyWidening, SandboxEnvironment, SharedEnvironment,
+    WidenPolicyRequest, widening_request,
 };
 use crate::store::Session;
 use crate::tools::ToolError;
 use systemprompt_identifiers::engine::PermissionId;
 
 use super::exec::Invocation;
+use crate::run::error::EngineError;
 use crate::run::events::{PermissionAsk, Reply};
 use crate::run::inner::Inner;
-use crate::run::start::record::{self, SandboxRecord};
-use crate::run::start::{ConfinementRefused, persist};
+use crate::run::start::record::{self, RecordError, SandboxRecord};
+use crate::run::start::{ConfinementRefused, ProcessConfinement, persist};
 
 pub const SANDBOX_WIDEN: &str = "sandbox_widen";
+
+// Why: Why a session's tools cannot run in this process.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum Unconfinable {
+    #[error(transparent)]
+    Session(#[from] Box<EngineError>),
+    #[error(transparent)]
+    Record(#[from] RecordError),
+    #[error(transparent)]
+    Refused(#[from] ConfinementRefused),
+}
+
+impl From<EngineError> for Unconfinable {
+    fn from(error: EngineError) -> Self {
+        Self::Session(Box::new(error))
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
@@ -47,7 +68,7 @@ pub(super) struct PendingRelaunch {
 struct Confined {
     record: SandboxRecord,
     environment: SandboxEnvironment,
-    ceiling: InstanceSandboxCeiling,
+    process: ProcessConfinement,
 }
 
 pub(super) struct Confinement {
@@ -58,31 +79,27 @@ pub(super) struct Confinement {
 impl Confinement {
     // Why: Read from the store for each call, so a grant another call just made
     // Why: is seen.
-    pub(super) async fn of(inner: &Inner, session: &Session) -> Result<Self, String> {
-        let session = inner
-            .session(&session.id)
-            .await
-            .map_err(|error| error.describe())?;
+    pub(super) async fn of(inner: &Inner, session: &Session) -> Result<Self, Unconfinable> {
+        let session = inner.session(&session.id).await?;
         let mode = effective_mode(inner, &session).await?;
         match mode {
             ExecutionMode::Unrestricted => Ok(Self {
                 mode,
                 sandbox: None,
             }),
-            ExecutionMode::Remote => Err(ConfinementRefused::RemoteRole.to_string()),
+            ExecutionMode::Remote => Err(ConfinementRefused::RemoteRole.into()),
             ExecutionMode::Sandboxed => {
-                let (environment, process) = inner
-                    .confined
-                    .environment()
-                    .map_err(|reason| reason.to_string())?;
+                let (environment, process) = inner.confined.environment()?;
                 let stored = record::sandbox(&session)?;
-                stored.in_effect(&process.policy, Some(&process.ceiling))?;
+                if stored.context_id != process.context_id {
+                    return Err(ConfinementRefused::OtherLaunch.into());
+                }
                 Ok(Self {
                     mode,
                     sandbox: Some(Confined {
                         record: stored,
                         environment,
-                        ceiling: process.ceiling,
+                        process,
                     }),
                 })
             },
@@ -110,18 +127,22 @@ impl Confinement {
         }
         let confined = self.sandbox.as_ref()?;
         let call_id = systemprompt_identifiers::CallId::new(invocation.call_id().as_str());
-        let request = widening_request(denial, confined.record.context_id.clone(), call_id);
+        let request = widening_request(denial, confined.process.context_id.clone(), call_id);
         let pending = PendingRelaunch {
             denied: error.to_string(),
         };
-        let recorded = confined.record.granted.iter();
+        let recorded = confined
+            .record
+            .granted
+            .iter()
+            .chain(&confined.process.granted);
         if recorded
             .map(|granted| &granted.widening)
             .any(|w| w == &request.widening)
         {
             return Some(pending);
         }
-        for ceiling in [&confined.record.ceiling, &confined.ceiling] {
+        for ceiling in [&confined.record.ceiling, &confined.process.ceiling] {
             if let Err(exceeds) = ceiling.admits(&request.widening) {
                 tracing::info!(error = %exceeds, "a widening above the instance ceiling was not asked");
                 return None;
@@ -131,7 +152,7 @@ impl Confinement {
             return None;
         }
         let ctx = invocation.ctx;
-        let ceiling = Some(confined.ceiling.clone());
+        let ceiling = Some(confined.process.ceiling.clone());
         match persist::grant(&ctx.inner.db, &ctx.session.id, request, ceiling).await {
             Ok(Ok(_)) => Some(pending),
             Ok(Err(reason)) => {
@@ -148,19 +169,17 @@ impl Confinement {
 
 // Why: a child made before modes were copied has no record of its own; it is
 // unconfined only when every session above it is.
-async fn effective_mode(inner: &Inner, session: &Session) -> Result<ExecutionMode, String> {
+async fn effective_mode(inner: &Inner, session: &Session) -> Result<ExecutionMode, Unconfinable> {
     if record::has_mode(session) {
-        return record::mode(session);
+        return Ok(record::mode(session)?);
     }
     let mut parent = session.parent_id.clone();
     while let Some(id) = parent {
-        let above = inner.session(&id).await.map_err(|error| error.describe())?;
+        let above = inner.session(&id).await?;
         if record::has_mode(&above) {
             return match record::mode(&above)? {
                 ExecutionMode::Unrestricted => Ok(ExecutionMode::Unrestricted),
-                _ => {
-                    Err("a child of a confined session has no sandbox record of its own".to_owned())
-                },
+                _ => Err(RecordError::NoChildRecord.into()),
             };
         }
         parent = above.parent_id;

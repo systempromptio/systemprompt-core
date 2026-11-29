@@ -10,7 +10,7 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use crate::config::{AgentDef, Command, Skill};
-use crate::environment::{ExecutionMode, InstanceSandboxCeiling, SandboxPolicy};
+use crate::environment::ExecutionMode;
 use crate::llm::ModelSpec;
 use crate::mcp::StatusMap;
 use crate::store::{MessageId, MessagePage, MessageWithParts, Session, SessionId, Store};
@@ -22,7 +22,6 @@ use tokio::sync::broadcast;
 
 use crate::run::error::EngineError;
 use crate::run::events::{EngineEvent, PermissionAsk, QuestionAsk, Reply, RunStatus};
-use crate::run::governor::SessionEvent;
 use crate::run::inner::{Inner, project_name};
 use crate::run::options::EngineOptions;
 use crate::run::session::{self, Admitted, CommandInfo, CommandInput, CommandOutcome, PromptInput};
@@ -75,7 +74,7 @@ impl Engine {
     }
 
     // Why: States the confinement the launcher started this process in. Refused
-    // unless the sandbox confirms the process is confined.
+    // unless the kernel confirms the process is confined by that policy.
     pub fn confine(&self, confinement: ProcessConfinement) -> Result<(), EngineError> {
         self.inner
             .confined
@@ -86,12 +85,18 @@ impl Engine {
             })
     }
 
-    pub async fn relaunch_policy(
-        &self,
-        session: &SessionId,
-        ceiling: Option<&InstanceSandboxCeiling>,
-    ) -> Result<SandboxPolicy, EngineError> {
-        start::relaunch_policy(&self.inner, session, ceiling).await
+    // Why: Continues a confined session in a relaunched runtime, its record
+    // rewritten from the launcher's statement. What policy a relaunch gets is
+    // the launcher's decision from its own store, never this engine's.
+    pub async fn resume(&self, session: &SessionId) -> Result<Session, EngineError> {
+        start::resume(&self.inner, session).await
+    }
+
+    // Why: Gives up a session's writer slot when it ends, so another session
+    // may write in its checkout; the session takes it again at its next
+    // prompt if no other writer holds it then.
+    pub async fn release_writer(&self, session: &SessionId) -> Result<(), EngineError> {
+        start::release_writer(&self.inner, session).await
     }
 
     pub async fn remove_working_copy(
@@ -166,19 +171,7 @@ impl Engine {
         session: &SessionId,
         before: Option<&MessageId>,
     ) -> Result<Session, EngineError> {
-        let id = session.clone();
-        let cut = before.cloned();
-        let forked = self
-            .inner
-            .db
-            .run(move |store| store.fork_session(&id, cut.as_ref()))
-            .await?;
-        self.inner.governed.session_event(&SessionEvent::Created {
-            session_id: forked.id.clone(),
-            parent_id: None,
-            directory: forked.directory.clone(),
-        });
-        Ok(forked)
+        start::fork(&self.inner, session, before).await
     }
 
     pub async fn delete(&self, session: &SessionId) -> Result<bool, EngineError> {

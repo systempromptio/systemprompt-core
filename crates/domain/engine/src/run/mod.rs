@@ -15,7 +15,9 @@
 //! reason where the mode is unavailable; `Sandboxed` only in a process its
 //! launcher confined with the session's policy ([`Engine::confine`]),
 //! `Remote` never locally; and placed in its own working copy when another
-//! session already writes in the repository.
+//! session already writes in the repository. The authority on a confined
+//! session's policy is its launcher's record ([`launcher::Launcher`]), never
+//! the confined engine's own store.
 //!
 //! The shell drives sessions through [`Engine`]'s methods, listens to
 //! [`Engine::subscribe`] for run status, permission requests, questions and
@@ -39,6 +41,7 @@ pub mod extension;
 mod governed;
 mod governor;
 mod inner;
+pub mod launcher;
 mod options;
 mod session;
 mod start;
@@ -63,7 +66,9 @@ pub use options::EngineOptions;
 pub use session::{
     Admitted, AttachmentInput, CommandInfo, CommandInput, CommandOutcome, Delivery, PromptInput,
 };
-pub use start::{ConfinementRefused, ProcessConfinement, SandboxSettings, SessionStart};
+pub use start::{
+    ConfinementRefused, ProcessConfinement, RecordError, SandboxSettings, SessionStart,
+};
 pub use systemprompt_identifiers::engine::{CallId, ExtensionId, PermissionId, QuestionId};
 pub use systemprompt_models::sessions::SessionIsolation;
 pub use tools::widen::SANDBOX_WIDEN;

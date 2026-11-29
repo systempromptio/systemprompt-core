@@ -27,7 +27,7 @@ use super::{persist, record};
 use crate::run::error::EngineError;
 use crate::run::inner::Inner;
 
-const WORKTREES: &str = "worktrees";
+pub(super) const WORKTREES: &str = "worktrees";
 
 pub(super) async fn repository(config: &Loaded) -> PathBuf {
     let root = config.worktree.root.clone();
@@ -95,8 +95,7 @@ pub(super) async fn remove(
             id: session.id.clone(),
         });
     }
-    let isolation =
-        record::isolation(session).map_err(|reason| EngineError::UnreadableRecord { reason })?;
+    let isolation = record::isolation(session)?;
     let SessionIsolation::WorkingCopy {
         path,
         branch,

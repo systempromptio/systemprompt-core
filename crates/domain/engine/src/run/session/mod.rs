@@ -135,14 +135,36 @@ pub(crate) async fn create(
     insert(inner, directory, parent, (title, agent), JsonMap::new()).await
 }
 
-// Why: Creates a root session with its start record in the same store operation.
-pub(crate) async fn create_with(
+// Why: Creates a root session whose start record `decide` chooses from every
+// live root session, in the store write transaction that creates it.
+pub(crate) async fn create_placed<T>(
     inner: &Inner,
     directory: &Path,
-    title: Option<String>,
-    metadata: JsonMap,
-) -> Result<Session, EngineError> {
-    insert(inner, directory, None, (title, None), metadata).await
+    decide: impl FnOnce(&[Session]) -> Result<(JsonMap, T), EngineError> + Send + 'static,
+) -> Result<(Session, T), EngineError>
+where
+    T: Send + 'static,
+{
+    let config = inner.config(directory).await?;
+    let root = config.worktree.root.clone();
+    let name = project_name(&root);
+    let project = inner
+        .db
+        .run(move |store| store.ensure_project(&root, &name))
+        .await?;
+    let new = NewSession::new(project.id, directory);
+    let created = inner
+        .db
+        .run(move |store| store.create_root_session_with(new, decide))
+        .await?;
+    let (session, decided) = created?;
+    inner.governed.session_event(&SessionEvent::Created {
+        session_id: session.id.clone(),
+        parent_id: None,
+        directory: session.directory.clone(),
+    });
+    tracing::debug!(session = %session.id, directory = %session.directory.display(), "session started");
+    Ok((session, decided))
 }
 
 // Why: a child copies its parent's mode, sandbox record and isolation in the
@@ -164,8 +186,7 @@ async fn insert(
     let mut new = NewSession::new(project.id, directory);
     if let Some(parent) = &parent {
         let record = inner.session(parent).await?;
-        let inherited = start_record::inherited(&record)
-            .map_err(|reason| EngineError::UnreadableRecord { reason })?;
+        let inherited = start_record::inherited(&record)?;
         metadata.extend(inherited);
         let rules = inner.session_rules(parent).await?;
         if !rules.is_empty() {

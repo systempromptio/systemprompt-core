@@ -1,18 +1,26 @@
-//! The store writes of a session's start record: its working copy once
-//! made, its refusal, its grants and its writer slot. Each is one store
-//! update, read and written in the same transaction.
+//! The store writes of a session's start record: its placement and writer
+//! slot, its working copy once made, its refusal, and the runtime's copy of
+//! its grants. Each is one store write transaction that reads what it
+//! decides on, so two engines over one store, in two processes, never both
+//! see a repository without a writer.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use crate::environment::{InstanceSandboxCeiling, WidenPolicyRequest};
+use crate::environment::{Exceeds, ExecutionMode, InstanceSandboxCeiling, WidenPolicyRequest};
 use crate::store::{Session, SessionId, StoreError};
+use crate::workspace::isolation::{IsolationRefused, WorkspaceIsolation, required_isolation};
 use serde_json::Value;
 use systemprompt_models::sessions::SessionIsolation;
 
-use super::record::{self, ISOLATION, REFUSED, SANDBOX, SandboxRecord, WRITER};
+use super::confined::ConfinementRefused;
+use super::record::{
+    self, HOLDER, ISOLATION, REFUSED, RecordError, SANDBOX, SandboxRecord, WRITER,
+};
+use super::{holder, isolate};
 use crate::run::db::Db;
 use crate::run::error::EngineError;
 use crate::run::inner::Inner;
@@ -40,6 +48,7 @@ pub(super) async fn refuse(db: &Db, id: &SessionId, reason: &str) -> Result<(), 
         store.update_session(&key, |session| {
             session.metadata.insert(REFUSED.to_owned(), reason);
             session.metadata.remove(WRITER);
+            session.metadata.remove(HOLDER);
         })
     })
     .await?;
@@ -51,24 +60,26 @@ pub(super) async fn release_writer(db: &Db, id: &SessionId) -> Result<(), Engine
     db.run(move |store| {
         store.update_session(&key, |session| {
             session.metadata.remove(WRITER);
+            session.metadata.remove(HOLDER);
         })
     })
     .await?;
     Ok(())
 }
 
-// Why: Adds an approved widening to the session's record in one store update,
-// so two grants made at once are both kept. The grant must apply over every
-// grant already recorded, within the recorded ceiling and the current one.
+// Why: Adds an approved widening to the runtime's copy of the session's record
+// in one store update, so two grants made at once are both shown. The copy
+// is for display: the launcher records the grant it saw approved in its own
+// store, and only that record decides the next launch.
 pub(crate) async fn grant(
     db: &Db,
     id: &SessionId,
     request: WidenPolicyRequest,
     current: Option<InstanceSandboxCeiling>,
-) -> Result<Result<SandboxRecord, String>, EngineError> {
+) -> Result<Result<SandboxRecord, GrantRefused>, EngineError> {
     let key = id.clone();
     db.run(move |store| {
-        let mut outcome = Err("the session was not updated".to_owned());
+        let mut outcome = Err(GrantRefused::NotUpdated);
         store.update_session(&key, |session| {
             outcome = add_grant(session, request, current.as_ref());
         })?;
@@ -77,12 +88,28 @@ pub(crate) async fn grant(
     .await
 }
 
+// Why: Why the runtime's copy of a grant was not written.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum GrantRefused {
+    #[error("the session was not updated")]
+    NotUpdated,
+    #[error(transparent)]
+    Record(#[from] RecordError),
+    #[error(transparent)]
+    Exceeds(#[from] Exceeds),
+    #[error("the grant could not be recorded")]
+    Encode(#[from] serde_json::Error),
+}
+
 fn add_grant(
     session: &mut Session,
     request: WidenPolicyRequest,
     current: Option<&InstanceSandboxCeiling>,
-) -> Result<SandboxRecord, String> {
+) -> Result<SandboxRecord, GrantRefused> {
     let mut stored = record::sandbox(session)?;
+    if let Some(ceiling) = current {
+        ceiling.admits(&request.widening)?;
+    }
     if !stored
         .granted
         .iter()
@@ -90,34 +117,112 @@ fn add_grant(
     {
         stored.granted.push(request);
     }
-    stored.policy(current)?;
-    let value = serde_json::to_value(&stored).map_err(|error| error.to_string())?;
+    let value = serde_json::to_value(&stored)?;
     session.metadata.insert(SANDBOX.to_owned(), value);
     Ok(stored)
 }
 
-// Why: The live writing sessions of a repository, read from the store so they
-// survive a restart: every session not archived, not refused, whose record
-// says it writes in the repository's own directory.
-pub(super) async fn writers(
-    inner: &Inner,
+// Why: Where a session that is being started or forked is placed, decided
+// against the store's live writers in the transaction that writes it.
+pub(super) struct Placement {
+    pub(super) mode: ExecutionMode,
+    pub(super) requested: Option<WorkspaceIsolation>,
+    pub(super) writes: bool,
+    pub(super) is_repository: bool,
+    pub(super) repository: PathBuf,
+}
+
+impl Placement {
+    // Why: Whether the session needs its own working copy. A confined session
+    // never gets one made by an unconfined engine.
+    pub(super) fn own_copy(&self, live: &[Session]) -> Result<bool, EngineError> {
+        let writing = live_writers(live, &self.repository, None);
+        let isolation =
+            required_isolation(self.requested, self.writes, self.is_repository, &writing)?;
+        let own = isolation == WorkspaceIsolation::Worktree;
+        if own && self.mode != ExecutionMode::Unrestricted {
+            return Err(EngineError::Unconfined {
+                mode: self.mode,
+                reason: ConfinementRefused::WorkingCopy,
+            });
+        }
+        Ok(own)
+    }
+}
+
+// Why: The live writing sessions of a repository: every live root session not
+// refused whose slot is in the repository's own directory and whose holder
+// has not stopped.
+pub(super) fn live_writers(
+    live: &[Session],
     repository: &Path,
-) -> Result<Vec<SessionId>, EngineError> {
-    let repository = repository.to_path_buf();
-    inner
+    except: Option<&SessionId>,
+) -> Vec<SessionId> {
+    live.iter()
+        .filter(|session| Some(&session.id) != except)
+        .filter(|session| !session.metadata.contains_key(REFUSED))
+        .filter(|session| record::writer(session).as_deref() == Some(repository))
+        .filter(|session| record::holder(session).is_none_or(holder::alive))
+        .map(|session| session.id.clone())
+        .collect()
+}
+
+// Why: A writing root session re-enters the second-writer rule at every
+// prompt: its slot moves with its directory, a slot released because its
+// holder stopped or the session was archived is taken again only when no
+// other live writer holds the repository, and an isolated session never
+// leaves its own working copy.
+pub(crate) async fn claim(
+    inner: &Arc<Inner>,
+    session: &Session,
+    directory: &Path,
+) -> Result<(), EngineError> {
+    if session.parent_id.is_some() {
+        return Ok(());
+    }
+    let isolation = record::isolation(session)?;
+    if let SessionIsolation::WorkingCopy { path, .. } = &isolation {
+        if directory.starts_with(path) {
+            return Ok(());
+        }
+        return Err(EngineError::UnexpectedWorkingCopy {
+            path: directory.to_path_buf(),
+        });
+    }
+    if !record::writes(session) {
+        return Ok(());
+    }
+    let config = inner.config(directory).await?;
+    let is_repository = config.worktree.git_dir.is_some();
+    let repository = isolate::repository(&config).await;
+    let slot = serde_json::to_value(&repository).map_err(StoreError::from)?;
+    let token = inner.holder_token();
+    let id = session.id.clone();
+    let claimed = inner
         .db
         .run(move |store| {
-            let mut writing = Vec::new();
-            for project in store.list_projects()? {
-                for session in store.root_sessions(&project.id, false)? {
-                    let refused = session.metadata.contains_key(REFUSED);
-                    if !refused && record::writer(&session).as_deref() == Some(repository.as_path())
-                    {
-                        writing.push(session.id);
-                    }
+            store.update_session_with(&id, |me, live| {
+                let others = live_writers(live, &repository, Some(&me.id));
+                if let Some(active) = others.first().cloned() {
+                    return Err(if is_repository {
+                        IsolationRefused::SharedWhileWriting { active }
+                    } else {
+                        IsolationRefused::SecondWriterOutsideRepository { active }
+                    });
                 }
-            }
-            Ok(writing)
+                let moved = record::writer(me).as_deref() != Some(repository.as_path());
+                let rehold = record::holder(me) != token.as_deref();
+                if !moved && !rehold {
+                    return Ok(false);
+                }
+                me.metadata.insert(WRITER.to_owned(), slot);
+                if let Some(token) = &token {
+                    me.metadata
+                        .insert(HOLDER.to_owned(), Value::String(token.clone()));
+                }
+                Ok(true)
+            })
         })
-        .await
+        .await?;
+    claimed.map(drop).map_err(EngineError::from)
 }

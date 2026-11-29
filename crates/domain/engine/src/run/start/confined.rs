@@ -1,33 +1,60 @@
-//! The confinement of this process, as the launcher that confined it
-//! states it.
+//! The confinement of this process, as its launcher states it and the
+//! kernel confirms it.
 //!
-//! A confined session's engine runs inside a process the launcher already
+//! A confined session's engine runs inside a process its launcher already
 //! started in the sandbox, so its tools, language servers, MCP servers, git
-//! and every child are bounded by the operating system. The launcher tells
-//! the engine which policy it confined the process with and the instance's
-//! current ceiling; the engine accepts that only when the sandbox confirms
-//! this process is confined, and never builds a sandbox environment in a
-//! process that is not.
+//! and every child are bounded by the operating system. The launcher, which
+//! runs outside the sandbox and owns the session's authoritative record,
+//! states the launch this process serves: its context, the session's initial
+//! policy, the instance's current ceiling and every widening it recorded.
+//! The engine accepts that statement only when the kernel confirms the
+//! process is confined at least as narrowly as the policy it names
+//! (`sandbox::verify`), and never builds a sandbox environment in a process
+//! that is not.
 //!
 //! The running sandbox cannot be widened from inside. A widening approved in
-//! the session is recorded and takes effect when the launcher relaunches the
-//! session's runtime with the wider policy.
+//! the session is recorded by the launcher and takes effect when it
+//! relaunches the session's runtime with the wider policy.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use crate::environment::sandbox::{self, Unverified};
 use crate::environment::{
     EnvironmentPolicy, InstanceSandboxCeiling, NetworkPolicy, ProcessLimits, ReadScope,
-    SandboxEnvironment, SandboxPolicy,
+    SandboxEnvironment, SandboxPolicy, SessionSandboxPolicy, WidenPolicyRequest,
 };
 use parking_lot::RwLock;
+use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::ContextId;
 
-/// What the launcher confined this process with: the policy, and the
-/// instance's ceiling as it stands now.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What the launcher confined this process with.
+///
+/// The launch's context, the session's initial policy, the instance's
+/// ceiling as it stands now, and the widenings the launcher recorded, in
+/// order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProcessConfinement {
-    pub policy: SandboxPolicy,
+    pub context_id: ContextId,
+    pub initial: SandboxPolicy,
     pub ceiling: InstanceSandboxCeiling,
+    #[serde(default)]
+    pub granted: Vec<WidenPolicyRequest>,
+}
+
+impl ProcessConfinement {
+    // Why: The policy the process is confined by: the initial one with every
+    // recorded widening applied within the ceiling.
+    pub fn policy(&self) -> Result<SandboxPolicy, ConfinementRefused> {
+        let mut policy = SessionSandboxPolicy::new(self.context_id.clone(), self.initial.clone());
+        for request in &self.granted {
+            policy
+                .apply(request, &self.ceiling)
+                .map_err(|_refused| ConfinementRefused::OtherPolicy)?;
+        }
+        Ok(policy.current().clone())
+    }
 }
 
 /// Why a confined session cannot start or run in this process.
@@ -35,10 +62,14 @@ pub struct ProcessConfinement {
 pub enum ConfinementRefused {
     #[error("this process was not started inside the sandbox")]
     ProcessNotConfined,
+    #[error("the kernel does not confirm this process is confined: {0}")]
+    Unverified(Unverified),
     #[error("the launcher has not stated the policy this process is confined by")]
     NotDeclared,
     #[error("this process is confined by a policy other than the session's")]
     OtherPolicy,
+    #[error("the session belongs to another launch than the one this process serves")]
+    OtherLaunch,
     #[error("this process already stated a different confinement")]
     AlreadyDeclared,
     #[error("a Remote session runs only in the instance's remote role, never in a local engine")]
@@ -58,9 +89,11 @@ impl Confined {
         &self,
         confinement: ProcessConfinement,
     ) -> Result<(), ConfinementRefused> {
-        if SandboxEnvironment::inside(confinement.policy.clone()).is_err() {
+        let policy = confinement.policy()?;
+        if SandboxEnvironment::inside(policy.clone()).is_err() {
             return Err(ConfinementRefused::ProcessNotConfined);
         }
+        sandbox::verify(&policy).map_err(ConfinementRefused::Unverified)?;
         let mut slot = self.0.write();
         if slot
             .as_ref()
@@ -74,8 +107,9 @@ impl Confined {
     }
 
     // Why: The environment of this confined process and what confines it, or why
-    // there is none. Checked again on every call: a process the sandbox no
-    // longer reports as confined gets no sandbox environment.
+    // there is none. The kernel confirmed the statement when it was declared
+    // and a confinement cannot be lifted from inside; the hint is checked
+    // again on every call.
     pub(crate) fn environment(
         &self,
     ) -> Result<(SandboxEnvironment, ProcessConfinement), ConfinementRefused> {
@@ -90,7 +124,7 @@ impl Confined {
             environment(nothing())?;
             return Err(ConfinementRefused::NotDeclared);
         };
-        Ok((environment(confinement.policy.clone())?, confinement))
+        Ok((environment(confinement.policy()?)?, confinement))
     }
 }
 

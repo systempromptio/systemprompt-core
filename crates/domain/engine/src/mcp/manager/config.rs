@@ -162,7 +162,7 @@ impl ManagerConfig {
             request_timeout: Duration::from_secs(30),
             call_timeout: Duration::from_secs(300),
             http: None,
-            environment: SharedEnvironment::default(),
+            environment: crate::environment::sandbox::spawn_environment(),
         }
     }
 }

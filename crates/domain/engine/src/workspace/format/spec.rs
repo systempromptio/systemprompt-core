@@ -69,7 +69,7 @@ impl Default for FormatterConfig {
             disabled: Vec::new(),
             timeout: DEFAULT_TIMEOUT,
             search_path: None,
-            environment: SharedEnvironment::default(),
+            environment: crate::environment::sandbox::spawn_environment(),
         }
     }
 }

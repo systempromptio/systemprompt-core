@@ -153,7 +153,7 @@ impl Default for LspConfig {
             timeouts: LspTimeouts::default(),
             client_name: env!("CARGO_PKG_NAME").to_owned(),
             client_version: env!("CARGO_PKG_VERSION").to_owned(),
-            environment: SharedEnvironment::default(),
+            environment: crate::environment::sandbox::spawn_environment(),
         }
     }
 }
