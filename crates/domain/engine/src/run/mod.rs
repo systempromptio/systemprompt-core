@@ -11,6 +11,11 @@
 //! instructions), the session store, the model clients, the tools, MCP servers,
 //! workspace snapshots, language servers and the prompt texts.
 //!
+//! [`Engine::start`] starts a session in an execution mode: refused with its
+//! reason where the mode is unavailable, confined by its sandbox policy, and
+//! placed in its own working copy when another session already writes in the
+//! repository.
+//!
 //! The shell drives sessions through [`Engine`]'s methods, listens to
 //! [`Engine::subscribe`] for run status, permission requests, questions and
 //! failures, and renders messages and parts from the store's own change feed.
@@ -35,6 +40,7 @@ mod governor;
 mod inner;
 mod options;
 mod session;
+mod start;
 mod tools;
 
 pub use crate::llm::{Endpoint, ModelSpec, Protocol, Usage};
@@ -56,4 +62,7 @@ pub use options::EngineOptions;
 pub use session::{
     Admitted, AttachmentInput, CommandInfo, CommandInput, CommandOutcome, Delivery, PromptInput,
 };
+pub use start::{SandboxSettings, SessionStart};
 pub use systemprompt_identifiers::engine::{CallId, ExtensionId, PermissionId, QuestionId};
+pub use systemprompt_models::sessions::SessionIsolation;
+pub use tools::widen::SANDBOX_WIDEN;

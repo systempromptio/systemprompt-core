@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use crate::environment::SharedEnvironment;
 use crate::prompt::{notices, tool_names};
+use crate::run::tools::widen::Confinement;
 use crate::store::{JsonMap, MessageId, ToolState, now_ms};
 use crate::tools::{PermissionGate, PermissionRequest, ToolContext};
 use futures_util::future::join_all;
@@ -26,6 +27,10 @@ use crate::run::session::run::StepContext;
 use crate::run::session::stream::PendingCall;
 
 const MALFORMED_EXCERPT: usize = 500;
+
+// Why: each denial names one addition, so a call may need a few in turn;
+// past this many the denial stands rather than asking without end.
+const MAX_WIDENINGS: usize = 4;
 
 pub(crate) const CUT_OFF: &str =
     "the reply reached the output limit before this call was finished, so it was not run";
@@ -131,11 +136,47 @@ impl Invocation<'_> {
         {
             return outcome::failure(self, &gate, &governed, input, error).await;
         }
-        let tool_ctx = self.tool_context(Arc::clone(&gate), cancel, progress);
-        match tool.run(input.clone(), &tool_ctx).await {
-            Ok(output) => outcome::completed(self, &gate, &governed, input, output).await,
-            Err(error) => outcome::failure(self, &gate, &governed, input, error).await,
+        let mut confinement = match Confinement::of(&self.ctx.session) {
+            Ok(confinement) => confinement,
+            Err(reason) => {
+                let error = format!("the session's sandbox policy cannot be read: {reason}");
+                return Finished::failed(input, error, self.started);
+            },
+        };
+        let mut tool_ctx = self.tool_context(
+            Arc::clone(&gate),
+            cancel,
+            progress,
+            confinement.environment(),
+        );
+        let mut widenings = 0;
+        loop {
+            match tool.run(input.clone(), &tool_ctx).await {
+                Ok(output) => {
+                    return outcome::completed(self, &gate, &governed, input, output).await;
+                },
+                Err(error) => {
+                    let widened = if widenings < MAX_WIDENINGS {
+                        confinement.widen(self, &error).await
+                    } else {
+                        None
+                    };
+                    let Some(environment) = widened else {
+                        return outcome::failure(self, &gate, &governed, input, error).await;
+                    };
+                    widenings += 1;
+                    tool_ctx.environment = environment;
+                },
+            }
         }
+    }
+
+    pub(super) const fn call_id(&self) -> &systemprompt_identifiers::engine::CallId {
+        &self.call.id
+    }
+
+    pub(super) const fn tool_name(&self) -> &str {
+        self.call.name.as_str()
     }
 
     // JSON: the validated tool input, carried to the Governor as the model wrote
@@ -174,6 +215,7 @@ impl Invocation<'_> {
         gate: Arc<Gate>,
         cancel: CancellationToken,
         progress: Arc<PartProgress>,
+        environment: SharedEnvironment,
     ) -> ToolContext {
         let ctx = self.ctx;
         let worktree = ctx.config.worktree.root.clone();
@@ -194,7 +236,7 @@ impl Invocation<'_> {
             gate,
             observer: Some(Arc::new(observer)),
             progress: Some(progress),
-            environment: SharedEnvironment::default(),
+            environment,
             files: ctx.inner.files.clone(),
         }
     }

@@ -181,6 +181,7 @@ pub(crate) async fn delete(inner: &Arc<Inner>, id: &SessionId) -> Result<bool, E
         }
         inner.asks.cancel_session(inner, session);
         inner.forget_session(session);
+        inner.writers.release(session);
     }
     let key = id.clone();
     let removed = inner

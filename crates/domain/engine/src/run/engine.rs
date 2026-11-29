@@ -14,6 +14,7 @@ use crate::llm::ModelSpec;
 use crate::mcp::StatusMap;
 use crate::store::{MessageId, MessagePage, MessageWithParts, Session, SessionId, Store};
 use crate::workspace::FileDiff;
+use crate::workspace::isolation::Cleanup;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast;
@@ -24,6 +25,7 @@ use crate::run::governor::SessionEvent;
 use crate::run::inner::{Inner, project_name};
 use crate::run::options::EngineOptions;
 use crate::run::session::{self, Admitted, CommandInfo, CommandInput, CommandOutcome, PromptInput};
+use crate::run::start::{self, SessionStart};
 
 const GENERATION_POLL: Duration = Duration::from_secs(2);
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
@@ -65,6 +67,18 @@ impl Engine {
 
     pub async fn create(&self, directory: &Path) -> Result<Session, EngineError> {
         session::create(&self.inner, directory, None, None, None).await
+    }
+
+    pub async fn start(&self, request: SessionStart<'_>) -> Result<Session, EngineError> {
+        start::start(&self.inner, request).await
+    }
+
+    pub async fn remove_working_copy(
+        &self,
+        session: &SessionId,
+        cleanup: Cleanup,
+    ) -> Result<bool, EngineError> {
+        start::remove_working_copy(&self.inner, session, cleanup).await
     }
 
     pub async fn list(&self, directory: &Path) -> Result<Vec<Session>, EngineError> {
