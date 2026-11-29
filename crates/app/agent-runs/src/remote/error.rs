@@ -50,6 +50,9 @@ pub enum RemoteStartError {
     #[error("the repository checkout grew past {limit_bytes} bytes")]
     CheckoutTooLarge { limit_bytes: u64 },
 
+    #[error("git {found:?} cannot pin a clone to its vetted address; 2.37 or later is required")]
+    GitTooOld { found: String },
+
     #[error("the headless role did not start")]
     Launch(#[source] BoxedSource),
 

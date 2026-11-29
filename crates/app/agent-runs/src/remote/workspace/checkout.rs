@@ -5,7 +5,8 @@
 //! cgroup, so each is bounded by the node's [`CheckoutLimits`]: a clone still
 //! running at the timeout, or whose workspace grows past the size bound, is
 //! killed, and a copy that would pass either bound stops; the session then
-//! fails with `CheckoutTimedOut` or `CheckoutTooLarge`.
+//! fails with `CheckoutTimedOut` or `CheckoutTooLarge`. A git older than 2.37
+//! cannot pin the clone to the vetted address and is refused (`GitTooOld`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,6 +23,29 @@ use super::super::error::RemoteStartError;
 use super::{GIT_DIR, SessionDirs, VettedRepository, git};
 
 const SIZE_POLL: Duration = Duration::from_millis(250);
+const RESOLVE_PIN_GIT: (u32, u32) = (2, 37);
+
+fn git_version(text: &str) -> Option<(u32, u32)> {
+    let mut parts = text.split_whitespace().nth(2)?.split('.');
+    Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
+}
+
+#[must_use]
+pub fn resolve_pin_supported(version: &str) -> bool {
+    git_version(version).is_some_and(|found| found >= RESOLVE_PIN_GIT)
+}
+
+// Why: older git ignores http.curloptResolve, so its clone resolves the host
+// again and the address vetting no longer binds it.
+async fn require_resolve_pin(dir: &Path) -> Result<(), RemoteStartError> {
+    let output = git(dir).arg("--version").output().await?;
+    let found = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    if output.status.success() && resolve_pin_supported(&found) {
+        Ok(())
+    } else {
+        Err(RemoteStartError::GitTooOld { found })
+    }
+}
 
 const fn timed_out(limits: &CheckoutLimits) -> RemoteStartError {
     RemoteStartError::CheckoutTimedOut {
@@ -64,6 +88,7 @@ pub(super) async fn clone(
     vetted: &VettedRepository,
     limits: &CheckoutLimits,
 ) -> Result<(), RemoteStartError> {
+    require_resolve_pin(&dirs.root).await?;
     let mut child = git(&dirs.root)
         .args(["-c", &vetted.resolve_pin()])
         .args([

@@ -22,7 +22,8 @@
 //! `changes.patch`, computed against `base` with the workspace only as the
 //! work tree: no configuration, hook, attribute driver or file monitor the
 //! role could have written into the workspace's own `.git` is read, and the
-//! patch is created anew, never through a link. The data root is removed.
+//! patch is created anew, never through a link, and is left only when it is
+//! at most `MAX_PATCH_BYTES`. The data root is removed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -31,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use systemprompt_models::sessions::WorkspaceSource;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
 use super::config::CheckoutLimits;
@@ -40,7 +41,7 @@ use super::error::RemoteStartError;
 mod checkout;
 mod vet;
 use checkout::clone;
-pub use checkout::seal_base;
+pub use checkout::{resolve_pin_supported, seal_base};
 pub use vet::{VettedRepository, vet_repository};
 use vet::{plain_ref, refused};
 
@@ -52,6 +53,7 @@ pub(super) const GIT_DIR: &str = ".git";
 const GIT: &str = "git";
 const HTTPS: &str = "https";
 const NO_CONFIG: &str = "/dev/null";
+const MAX_PATCH_BYTES: u64 = 64 * 1024 * 1024;
 
 const HARDENED: [&str; 14] = [
     "-c",
@@ -177,13 +179,28 @@ fn no_follow(options: &mut tokio::fs::OpenOptions) {
 const fn no_follow(_options: &mut tokio::fs::OpenOptions) {}
 
 async fn checked(command: &mut Command, step: &str) -> std::io::Result<Vec<u8>> {
-    let output = command.output().await?;
-    if output.status.success() {
-        Ok(output.stdout)
+    let mut child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut stdout = Vec::new();
+    if let Some(out) = child.stdout.take() {
+        out.take(MAX_PATCH_BYTES + 1)
+            .read_to_end(&mut stdout)
+            .await?;
+    }
+    if u64::try_from(stdout.len()).unwrap_or(u64::MAX) > MAX_PATCH_BYTES {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("git {step} wrote more than {MAX_PATCH_BYTES} bytes"),
+        ));
+    }
+    let status = child.wait().await?;
+    if status.success() {
+        Ok(stdout)
     } else {
         Err(std::io::Error::other(format!(
-            "git {step} failed with {}",
-            output.status
+            "git {step} failed with {status}"
         )))
     }
 }

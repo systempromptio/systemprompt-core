@@ -2,6 +2,9 @@
 //! and CPU rate are counted across everything it starts, whatever user the
 //! processes run as, which per-user resource limits cannot do.
 //!
+//! The leaf always bounds its process count: a policy that names no count
+//! gets `DEFAULT_PIDS_MAX`.
+//!
 //! The leaf is made under a directory the operator delegated to this server
 //! (the parent must list `pids`, `memory` and `cpu` in its
 //! `cgroup.subtree_control` and be writable). The child writes itself into
@@ -22,6 +25,7 @@ use crate::environment::policy::ProcessLimits;
 
 const CONTROLLERS: [&str; 3] = ["pids", "memory", "cpu"];
 const CPU_PERIOD_MICROS: u64 = 100_000;
+const DEFAULT_PIDS_MAX: u32 = 256;
 
 pub(super) fn delegated(parent: &Path) -> bool {
     let Ok(enabled) = std::fs::read_to_string(parent.join("cgroup.subtree_control")) else {
@@ -78,9 +82,8 @@ impl CgroupLeaf {
     }
 
     fn limit(dir: &Path, limits: ProcessLimits) -> io::Result<()> {
-        if let Some(processes) = limits.processes {
-            write(dir, "pids.max", &processes.to_string())?;
-        }
+        let processes = limits.processes.unwrap_or(DEFAULT_PIDS_MAX);
+        write(dir, "pids.max", &processes.to_string())?;
         if let Some(memory) = limits.memory_bytes {
             write(dir, "memory.max", &memory.to_string())?;
             write(dir, "memory.swap.max", "0").or_else(|error| {

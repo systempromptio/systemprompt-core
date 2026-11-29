@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use systemprompt_agent_runs::remote::{
-    SessionDirs, mode_report, seal_base, vet_repository, write_patch,
+    SessionDirs, mode_report, resolve_pin_supported, seal_base, vet_repository, write_patch,
 };
 use systemprompt_agent_runs::{
     RemoteRuntimeConfig, RemoteSessions, RemoteStartError, SessionRuntime,
@@ -251,4 +251,32 @@ async fn a_checkout_copy_past_its_timeout_fails_the_session() {
         matches!(refused, RemoteStartError::CheckoutTimedOut { seconds: 0 }),
         "{refused:?}"
     );
+}
+
+#[test]
+fn a_git_too_old_to_pin_the_clone_address_is_refused() {
+    for supported in ["git version 2.37.0", "git version 2.43.0", "git version 3.0.1"] {
+        assert!(resolve_pin_supported(supported), "{supported}");
+    }
+    for refused in ["git version 2.36.9", "git version 1.9.5", "", "not git"] {
+        assert!(!resolve_pin_supported(refused), "{refused:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_patch_larger_than_its_cap_is_not_left() {
+    let (_dir, dirs) = checked_out().await;
+    let mut state = 0x2545_f491_u64;
+    let noise: Vec<u8> = (0..65 * 1024 * 1024)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state.to_le_bytes()[0]
+        })
+        .collect();
+    std::fs::write(dirs.workspace.join("noise.bin"), noise).unwrap();
+    let refused = write_patch(&dirs).await.unwrap_err();
+    assert_eq!(refused.kind(), std::io::ErrorKind::InvalidData, "{refused}");
+    assert!(!dirs.patch().exists(), "no partial patch is left");
 }

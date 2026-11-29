@@ -579,3 +579,18 @@ async fn the_servers_remote_role_proceeds_only_when_confined() {
         ),
     );
 }
+
+#[test]
+fn a_leaf_with_no_process_count_still_bounds_its_processes() {
+    let Some(parent) = std::env::var_os("SYSTEMPROMPT_TEST_CGROUP_PARENT") else {
+        return;
+    };
+    let leaf = sandbox::cgroup_leaf(
+        Path::new(&parent),
+        &format!("pids-default-{}", std::process::id()),
+        ProcessLimits::default(),
+    )
+    .expect("a leaf under the delegated parent");
+    let pids = std::fs::read_to_string(leaf.path().join("pids.max")).unwrap();
+    assert_ne!(pids.trim(), "max", "a leaf is never left without a process bound");
+}

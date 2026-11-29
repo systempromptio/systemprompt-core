@@ -50,4 +50,6 @@ pub use handler::{RemoteRunHandler, RemoteRunParts};
 pub use launcher::{DynRoleLauncher, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};
 pub use runtime::RemoteSessions;
 pub use sweep::{role_cgroup_leaf, sweep_abandoned};
-pub use workspace::{SessionDirs, VettedRepository, seal_base, vet_repository, write_patch};
+pub use workspace::{
+    SessionDirs, VettedRepository, resolve_pin_supported, seal_base, vet_repository, write_patch,
+};
