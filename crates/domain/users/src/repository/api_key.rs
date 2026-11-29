@@ -5,7 +5,7 @@
 
 use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
-use systemprompt_identifiers::{ApiKeyId, UserId};
+use systemprompt_identifiers::{ApiKeyId, SessionId, UserId};
 use systemprompt_models::attribution::ScopeBinding;
 
 use crate::error::Result;
@@ -151,6 +151,29 @@ impl UserRepository {
         .execute(&*self.write_pool)
         .await?;
         Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn revoke_api_keys_by_purpose(
+        &self,
+        purpose: &str,
+    ) -> Result<Vec<(ApiKeyId, Option<SessionId>)>> {
+        let rows = sqlx::query!(
+            r#"
+            WITH revoked AS (
+                UPDATE user_api_keys
+                SET revoked_at = CURRENT_TIMESTAMP
+                WHERE purpose = $1 AND revoked_at IS NULL
+                RETURNING id
+            )
+            SELECT r.id AS "id!: ApiKeyId", s.session_id AS "session_id?: SessionId"
+            FROM revoked r
+            LEFT JOIN api_key_sessions s ON s.api_key_id = r.id
+            "#,
+            purpose,
+        )
+        .fetch_all(&*self.write_pool)
+        .await?;
+        Ok(rows.into_iter().map(|r| (r.id, r.session_id)).collect())
     }
 
     pub async fn is_device_key_active(&self, id: &ApiKeyId) -> Result<bool> {

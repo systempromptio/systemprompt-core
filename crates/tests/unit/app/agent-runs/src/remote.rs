@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use systemprompt_agent_runs::remote::mode_report;
-use systemprompt_agent_runs::{RemoteRuntimeConfig, RemoteSessions, SessionRuntime};
+use systemprompt_agent_runs::remote::{SessionDirs, seal_base, vet_repository, write_patch};
+use systemprompt_agent_runs::{RemoteRuntimeConfig, RemoteSessions, RemoteStartError, SessionRuntime};
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::{
     ClientSurface, DeviceControl, ExecutionMode, InstanceModePolicy, ModeAvailability,
@@ -120,4 +121,90 @@ async fn control_for_a_session_not_running_on_this_node_is_refused() {
         .await;
     assert!(refused.is_err());
     assert_eq!(sessions.running(), 0);
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let status = std::process::Command::new("git")
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"])
+        .args(args)
+        .status()
+        .expect("git runs");
+    assert!(status.success(), "git {args:?}");
+}
+
+async fn checked_out() -> (tempfile::TempDir, SessionDirs) {
+    let dir = tempfile::tempdir().unwrap();
+    let dirs = SessionDirs::under(dir.path().join("session"));
+    std::fs::create_dir_all(&dirs.workspace).unwrap();
+    git(&dirs.workspace, &["init", "-q"]);
+    std::fs::write(dirs.workspace.join("README"), "one\n").unwrap();
+    git(&dirs.workspace, &["add", "README"]);
+    git(&dirs.workspace, &["commit", "-q", "-m", "first"]);
+    seal_base(&dirs).await.unwrap();
+    (dir, dirs)
+}
+
+#[tokio::test]
+async fn a_hostile_git_config_in_the_workspace_runs_nothing_on_the_host() {
+    let (dir, dirs) = checked_out().await;
+    let marker = dir.path().join("ran");
+    let hook = format!("touch {}", marker.display());
+    let config = dirs.workspace.join(".git/config");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str(&format!(
+        "[core]\n\tfsmonitor = \"{hook}; false\"\n[filter \"x\"]\n\tclean = \"{hook}; cat\"\n\tsmudge = cat\n[diff \"x\"]\n\ttextconv = \"{hook}; cat\"\n"
+    ));
+    std::fs::write(&config, text).unwrap();
+    std::fs::write(dirs.workspace.join(".gitattributes"), "* filter=x diff=x\n").unwrap();
+    std::fs::write(dirs.workspace.join("README"), "two\n").unwrap();
+    let bytes = write_patch(&dirs).await.unwrap();
+    assert!(bytes > 0);
+    assert!(!marker.exists(), "the role's git config ran on the host");
+    let patch = std::fs::read_to_string(dirs.patch()).unwrap();
+    assert!(patch.contains("+two"), "{patch}");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_patch_path_planted_as_a_link_is_never_written_through() {
+    let (dir, dirs) = checked_out().await;
+    let victim = dir.path().join("authorized_keys");
+    std::fs::write(&victim, "kept\n").unwrap();
+    std::os::unix::fs::symlink(&victim, dirs.patch()).unwrap();
+    std::fs::write(dirs.workspace.join("README"), "two\n").unwrap();
+    assert!(write_patch(&dirs).await.is_err());
+    assert_eq!(std::fs::read_to_string(&victim).unwrap(), "kept\n");
+}
+
+#[tokio::test]
+async fn a_clone_url_is_refused_unless_public_https_without_credentials() {
+    for refused in [
+        "http://example.com/repo.git",
+        "https://user:secret@example.com/repo.git",
+        "https://token@example.com/repo.git",
+        "https://127.0.0.1/repo.git",
+        "https://localhost:5432/repo.git",
+        "https://10.1.2.3/repo.git",
+        "https://169.254.169.254/latest/meta-data",
+        "https://[::1]/repo.git",
+        "https://[fd00::1]/repo.git",
+        "https://192.168.0.10/repo.git",
+        "https://example.com/repo.git?x=1",
+        "ssh://git@example.com/repo.git",
+        "file:///etc/passwd",
+        "https://exa mple.com/repo.git",
+    ] {
+        assert!(
+            matches!(
+                vet_repository(refused).await,
+                Err(RemoteStartError::InvalidCheckout { .. })
+            ),
+            "{refused} was not refused"
+        );
+    }
+    let vetted = vet_repository("https://93.184.215.14/repo.git").await.unwrap();
+    assert_eq!(vetted.port, 443);
 }

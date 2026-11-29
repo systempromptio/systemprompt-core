@@ -40,6 +40,7 @@ mod handler;
 mod launcher;
 mod pump;
 mod runtime;
+mod sweep;
 mod workspace;
 
 pub use availability::mode_report;
@@ -48,4 +49,5 @@ pub use error::{RemoteRunError, RemoteStartError};
 pub use handler::{RemoteRunHandler, RemoteRunParts};
 pub use launcher::{DynRoleLauncher, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};
 pub use runtime::RemoteSessions;
-pub use workspace::SessionDirs;
+pub use sweep::{ROLE_PURPOSE_PREFIX, is_role_purpose, role_purpose, sweep_abandoned};
+pub use workspace::{SessionDirs, VettedRepository, seal_base, vet_repository, write_patch};
