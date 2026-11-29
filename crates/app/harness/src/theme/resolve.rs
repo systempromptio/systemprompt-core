@@ -273,7 +273,7 @@ impl Resolver<'_> {
                 })
             },
             ColorValue::Mix(value) => {
-                let [first, second] = value.mix.as_ref();
+                let [first, second] = value.operands.as_ref();
                 let first = self.value(role, first)?;
                 let second = self.value(role, second)?;
                 if first.alpha < 1.0 || second.alpha < 1.0 {

@@ -114,7 +114,8 @@ pub struct RoleRef {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Mix {
-    pub mix: Box<[ColorValue; 2]>,
+    #[serde(rename = "mix")]
+    pub operands: Box<[ColorValue; 2]>,
     pub ratio: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alpha: Option<f64>,
