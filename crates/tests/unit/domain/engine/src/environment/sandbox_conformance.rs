@@ -16,6 +16,7 @@ use systemprompt_engine::environment::{
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+mod proc_view;
 mod process_isolation;
 
 struct Ran {

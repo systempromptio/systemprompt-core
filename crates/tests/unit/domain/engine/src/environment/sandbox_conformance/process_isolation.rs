@@ -10,7 +10,7 @@ use tokio::process::{Child, Command};
 
 use super::{policy, readable_only, run};
 
-fn isolated() -> bool {
+pub(super) fn isolated() -> bool {
     sandbox::enforcement(None)
         .enforced
         .contains(&Guarantee::ProcessIsolation)
@@ -119,6 +119,17 @@ async fn the_programs_own_children_and_self_are_visible() {
         return;
     };
     let seen = format!("{}{}", ran.stdout, ran.stderr);
+    assert!(seen.contains("self-status"), "{seen}");
+    if !isolated() {
+        assert!(
+            sandbox::enforcement(None)
+                .missing(&[Guarantee::ProcessIsolation])
+                .contains(&Guarantee::ProcessIsolation)
+        );
+        // skip-ok: this node gives no pid namespace and reports the guarantee
+        // missing, which is what is checked
+        return;
+    }
     assert!(seen.contains("own-child-argument"), "{seen}");
     assert!(seen.contains("signalled-own"), "{seen}");
     assert!(seen.contains("self-status"), "{seen}");
