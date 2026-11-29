@@ -10,23 +10,24 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::extract::{Query, State};
-use axum::http::header::LOCATION;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::{LOCATION, RETRY_AFTER};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use serde_json::{Map, Value, json};
 use systemprompt_identifiers::{SessionId, headers as names};
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::gateway::{DevicePatResponse, WhoamiResponse};
-use systemprompt_models::bridge::host::HostKind;
-use systemprompt_models::bridge::instance::{
-    BridgeDiscovery, DISCOVERY_CONTRACT, InstanceBranding,
+use systemprompt_models::bridge::gateway::{
+    DevicePatResponse, EXCHANGE_CODE_EXPIRED, EXCHANGE_CODE_UNKNOWN, WhoamiResponse,
 };
+use systemprompt_models::bridge::host::HostKind;
+use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
 use systemprompt_models::bridge::session::{Capabilities, Health};
 use systemprompt_models::documents::BRIDGE_DEVICE_AUDIENCE;
 
-use super::{bearer, refuse, session, unauthorized};
-use crate::state::{Admitted, InstanceState};
+use super::{bearer, refuse, refuse_as, session, unauthorized};
+use crate::access::PairingRefusal;
+use crate::state::{Admitted, InstanceState, Redemption};
 use crate::token::{DEVICE_TOKEN_USE, SESSION_USE, TOKEN_TTL_SECS};
 
 const DISPLAY_NAME: &str = "Scripted Instance";
@@ -40,14 +41,19 @@ pub(crate) async fn health() -> Json<Health> {
 }
 
 pub(crate) async fn discovery(State(state): State<Arc<InstanceState>>) -> Json<BridgeDiscovery> {
+    let mut branding = state
+        .appearance
+        .as_ref()
+        .map(|appearance| appearance.branding.clone())
+        .unwrap_or_default();
+    branding
+        .display_name
+        .get_or_insert_with(|| DISPLAY_NAME.to_owned());
     Json(BridgeDiscovery {
         contract: DISCOVERY_CONTRACT.to_owned(),
         device_link_path: ApiPaths::BRIDGE_DEVICE_LINK_FALLBACK.to_owned(),
         identity_path: ApiPaths::BRIDGE_WHOAMI.to_owned(),
-        branding: InstanceBranding {
-            display_name: Some(DISPLAY_NAME.to_owned()),
-            ..InstanceBranding::default()
-        },
+        branding,
         enabled_hosts: vec![HostKind::Harness],
         clients: state.clients.clone(),
     })
@@ -88,8 +94,8 @@ pub(crate) async fn code_to_pat(
     State(state): State<Arc<InstanceState>>,
     Extension(admitted): Extension<Admitted>,
 ) -> Response {
-    if !redeems(&state, &admitted) {
-        return unauthorized("the one-time code is unknown or already used");
+    if let Err(refused) = redeemed(&state, &admitted) {
+        return refused;
     }
     Json(DevicePatResponse {
         pat: state.pat.as_str().to_owned(),
@@ -103,8 +109,8 @@ pub(crate) async fn code_to_session(
     headers: HeaderMap,
     Extension(admitted): Extension<Admitted>,
 ) -> Response {
-    if !redeems(&state, &admitted) {
-        return unauthorized("the one-time code is unknown or already used");
+    if let Err(refused) = redeemed(&state, &admitted) {
+        return refused;
     }
     Json(mint_session(&state, &headers)).into_response()
 }
@@ -115,6 +121,9 @@ pub(crate) async fn pat_to_session(
 ) -> Response {
     if bearer(&headers) != Some(state.pat.as_str()) {
         return unauthorized("the personal access token is not this instance's");
+    }
+    if !state.mint_honoured() {
+        return unauthorized("the instance refuses this credential");
     }
     Json(mint_session(&state, &headers)).into_response()
 }
@@ -137,12 +146,37 @@ pub(crate) async fn whoami(
     .into_response()
 }
 
-fn redeems(state: &InstanceState, admitted: &Admitted) -> bool {
-    admitted
+fn redeemed(state: &InstanceState, admitted: &Admitted) -> Result<(), Response> {
+    let code = admitted
         .json()
         .get("code")
         .and_then(Value::as_str)
-        .is_some_and(|code| state.redeem_code(code))
+        .unwrap_or_default();
+    match state.redeem_code(code) {
+        Redemption::Redeemed => Ok(()),
+        Redemption::Spent | Redemption::Refused(PairingRefusal::Expired) => Err(refuse_as(
+            StatusCode::UNAUTHORIZED,
+            Some(EXCHANGE_CODE_EXPIRED),
+            "the one-time code has expired or was already used",
+        )),
+        Redemption::Unknown => Err(refuse_as(
+            StatusCode::UNAUTHORIZED,
+            Some(EXCHANGE_CODE_UNKNOWN),
+            "the one-time code is unknown",
+        )),
+        Redemption::Refused(PairingRefusal::RateLimited { retry_after_secs }) => {
+            let mut refused = refuse(
+                StatusCode::TOO_MANY_REQUESTS,
+                "too many code exchanges; try again later",
+            );
+            if let Some(secs) = retry_after_secs {
+                refused
+                    .headers_mut()
+                    .insert(RETRY_AFTER, HeaderValue::from(secs));
+            }
+            Err(refused)
+        },
+    }
 }
 
 fn mint_session(state: &InstanceState, headers: &HeaderMap) -> Value {

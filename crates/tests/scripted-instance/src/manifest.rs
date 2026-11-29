@@ -9,7 +9,9 @@
 //! harness host in `host_extensions`, as core's gateway lists an instance's.
 //!
 //! The fixture's phone member policy is signed into the payload as
-//! `members`; without one the field is absent.
+//! `members`; without one the field is absent. A scripted appearance signs
+//! its branding in as `branding`, and its theme as the harness settings of
+//! one extra marketplace that carries no plugin.
 //!
 //! A stale version is dated a day back. It is served after the first manifest
 //! of this process, and from the first one when the instance started on a key
@@ -34,6 +36,7 @@ use crate::token;
 const REDATE_AFTER_MINUTES: i64 = 4;
 const VERSION_SUFFIX: &str = "5c21b7ed";
 const OTHER_USER: &str = "scripted-other-user";
+const THEME_MARKETPLACE: &str = "scripted-appearance";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ManifestFixture {
@@ -195,12 +198,37 @@ pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureErro
         "host_model_protocols": { HostKind::Harness.as_str(): protocols },
     }))?;
     manifest.members.clone_from(&state.manifest.member_policy);
+    if let Some(appearance) = &state.appearance {
+        manifest.branding = Some(appearance.branding.clone());
+    }
     if !state.manifest.extensions.is_empty() {
         manifest
             .host_extensions
             .insert(HostKind::Harness, state.manifest.extensions.clone());
     }
-    let payload = serde_jcs::to_string(&manifest)?;
+    let payload = match state.appearance.as_ref().filter(|appearance| {
+        appearance.theme.is_some() || appearance.theme_mode.is_some()
+    }) {
+        Some(appearance) => {
+            let mut body = serde_json::to_value(&manifest)?;
+            if let Some(marketplaces) = body
+                .as_object_mut()
+                .and_then(|object| object.entry("marketplaces").or_insert_with(|| json!([])).as_array_mut())
+            {
+                marketplaces.push(json!({
+                    "id": THEME_MARKETPLACE,
+                    "name": THEME_MARKETPLACE,
+                    "plugin_ids": [],
+                    "harness": {
+                        "default_theme": appearance.theme,
+                        "theme_mode": appearance.theme_mode,
+                    },
+                }));
+            }
+            serde_jcs::to_string(&body)?
+        },
+        None => serde_jcs::to_string(&manifest)?,
+    };
 
     let rotated =
         fault == Some(ManifestFault::ChangedKey) || state.key_rotated.load(Ordering::SeqCst);

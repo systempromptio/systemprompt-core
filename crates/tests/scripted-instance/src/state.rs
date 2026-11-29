@@ -1,7 +1,8 @@
 //! What a started instance holds and its router reads: the fixtures, the
 //! keys, the request log, the script cursor and the in-memory stores.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::time::Duration;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use axum::http::{HeaderMap, Method};
@@ -13,6 +14,7 @@ use systemprompt_models::sessions::InstanceModePolicy;
 use crate::mobile::AndroidPackage;
 use tokio::sync::watch;
 
+use crate::access::{AppearanceScript, PairingRefusal, RefusedPairingCode};
 use crate::guard;
 use crate::manifest::ManifestFixture;
 use crate::mobile::MobileStore;
@@ -41,6 +43,12 @@ pub(crate) struct InstanceState {
     pub(crate) consumed_turns: AtomicUsize,
     pub(crate) arrivals: watch::Sender<u64>,
     pub(crate) codes: Mutex<Vec<String>>,
+    pub(crate) redeemed: Mutex<Vec<String>>,
+    pub(crate) pairing_refusals: Vec<RefusedPairingCode>,
+    pub(crate) credential_mints: AtomicU32,
+    pub(crate) refuse_credential_after_mints: Option<u32>,
+    pub(crate) appearance: Option<AppearanceScript>,
+    pub(crate) manifest_delay: Option<Duration>,
     pub(crate) manifests_served: AtomicUsize,
     pub(crate) manifest_dated: Mutex<DateTime<Utc>>,
     pub(crate) consumer: Mutex<ConsumerStore>,
@@ -65,6 +73,15 @@ pub(crate) struct Arrival {
     pub(crate) query: Option<String>,
     pub(crate) headers: HeaderMap,
     pub(crate) body: RecordedBody,
+}
+
+/// What the code exchange makes of one code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Redemption {
+    Redeemed,
+    Spent,
+    Unknown,
+    Refused(PairingRefusal),
 }
 
 #[derive(Debug, Clone)]
@@ -191,9 +208,42 @@ impl InstanceState {
         code
     }
 
-    pub(crate) fn redeem_code(&self, code: &str) -> bool {
+    pub(crate) fn redeem_code(&self, code: &str) -> Redemption {
+        if let Some(refused) = self.pairing_refusals.iter().find(|held| held.code == code) {
+            return Redemption::Refused(refused.refusal.clone());
+        }
         let mut codes = lock(&self.codes);
-        let found = codes.iter().position(|issued| issued == code);
-        found.map(|at| codes.swap_remove(at)).is_some()
+        let found = codes
+            .iter()
+            .position(|issued| issued == code)
+            .map(|at| codes.swap_remove(at));
+        drop(codes);
+        let mut redeemed = lock(&self.redeemed);
+        if let Some(code) = found {
+            redeemed.push(code);
+            return Redemption::Redeemed;
+        }
+        if redeemed.iter().any(|spent| spent == code) {
+            Redemption::Spent
+        } else {
+            Redemption::Unknown
+        }
+    }
+
+    /// Counts a session mint from the personal access token, and answers
+    /// whether the credential is still honoured; once it is not, every
+    /// session-token request is refused too.
+    pub(crate) fn mint_honoured(&self) -> bool {
+        let mints = self
+            .credential_mints
+            .fetch_add(1, Ordering::SeqCst)
+            .saturating_add(1);
+        let honoured = self
+            .refuse_credential_after_mints
+            .is_none_or(|after| mints <= after);
+        if !honoured {
+            self.refusing.store(true, Ordering::SeqCst);
+        }
+        honoured
     }
 }

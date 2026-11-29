@@ -27,4 +27,6 @@ mod mobile_notify_tests;
 #[cfg(test)]
 mod mobile_tests;
 #[cfg(test)]
+mod phone_access_tests;
+#[cfg(test)]
 mod session_tests;

@@ -83,6 +83,9 @@ pub(crate) async fn manifest(
     if let Err(refused) = session(&state, &headers) {
         return refused;
     }
+    if let Some(delay) = state.manifest_delay {
+        tokio::time::sleep(delay).await;
+    }
     let served = match manifest::serve(&state) {
         Ok(served) => served,
         Err(error) => {
