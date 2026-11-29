@@ -12,10 +12,10 @@
 
 use std::fmt;
 
-use super::color::{AA_LARGE, AA_TEXT, contrast_ratio};
-use super::error::SchemeName;
-use super::resolve::{ResolvedColor, ResolvedTheme};
-use super::roles::{
+use crate::color::{AA_LARGE, AA_TEXT, contrast_ratio};
+use crate::error::SchemeName;
+use crate::resolve::{ResolvedColor, ResolvedTheme};
+use crate::roles::{
     AccentRole, BorderRole, ControlRole, DiffRole, IconRole, Role, Scheme, SelectionRole,
     StatusRole, SurfaceRole, SyntaxRole, TextRole, Tone,
 };

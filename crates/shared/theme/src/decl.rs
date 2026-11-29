@@ -15,9 +15,9 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::color::Oklch;
-use super::names::{CssVar, RampName, ThemeId, closed_set};
-use super::roles::{Role, Scheme};
+use crate::color::Oklch;
+use crate::names::{CssVar, RampName, ThemeId, closed_set};
+use crate::roles::{Role, Scheme};
 
 pub const THEME_SCHEMA_VERSION: u32 = 1;
 

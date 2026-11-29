@@ -5,9 +5,9 @@
 
 use std::fmt;
 
-use super::decl::{ElevationLevel, SpringName};
-use super::names::{CssVar, RampName};
-use super::roles::Role;
+use crate::decl::{ElevationLevel, SpringName};
+use crate::names::{CssVar, RampName};
+use crate::roles::Role;
 
 /// Which scheme of a theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

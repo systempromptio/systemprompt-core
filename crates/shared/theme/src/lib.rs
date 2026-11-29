@@ -1,4 +1,5 @@
-//! Theme data and the pure functions over it, free of any window toolkit.
+//! `systemprompt-theme`: theme data and the pure functions over it, free of
+//! any window toolkit.
 //!
 //! A brand's theme is one [`ThemeDecl`], read from JSON and authored in
 //! OKLCH. [`resolve`] follows its references and converts every colour to
@@ -6,8 +7,8 @@
 //! [`spring_css_linear`] bakes a motion spring into a CSS easing, and
 //! [`digest`] names the declaration so every generated artefact can report
 //! the same value. [`theme_schema`] is the JSON schema theme files are
-//! written against. The module needs no crate feature, so a generator can
-//! depend on this crate with default features off.
+//! written against. The crate depends on no other workspace crate and has no
+//! features, so a generator links it and nothing else.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
