@@ -4,6 +4,8 @@
 
 **Entry.** F5 wave A closed; harness S5 manifest sync and S5-C2b (`BrandDecl` replacing the enum) merged.
 
+Programme wave 16.
+
 **Specification.** `../architecture/01-theme-source.md` section 3; `../../harness/architecture/03-composition-contract.md` section 8.
 
 ## Wave A: three lanes, parallel
