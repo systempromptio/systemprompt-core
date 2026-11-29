@@ -24,6 +24,7 @@ indexmap = { workspace = true, optional = true }
 jsonc-parser = { workspace = true, optional = true }
 parking_lot.workspace = true
 rand = { workspace = true, optional = true }
+schemars.workspace = true
 reqwest = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
@@ -38,7 +39,7 @@ systemprompt-client = { workspace = true, optional = true }
 base64 = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
 semver = { workspace = true, optional = true }
-sha2 = { workspace = true, optional = true }
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util = { workspace = true, optional = true }
@@ -70,7 +71,6 @@ client = [
     "dep:base64",
     "dep:futures",
     "dep:semver",
-    "dep:sha2",
 ]
 client-chat = ["client"]
 client-runs = ["client"]
