@@ -83,8 +83,10 @@ pub struct SyncCounts {
 /// `unreachable` (no answer, a timeout or a 5xx), `rate-limited`,
 /// `refused` (the instance refused the credential), `key-changed` (the instance
 /// signs with a key the user has not trusted; sync stops until it is),
-/// `invalid` (a manifest that does not verify, decode, belong to the user, or
-/// is not newer than the last one), `insecure` (the OS secure store does not
+/// `bad-signature` (a manifest whose signature does not verify against the
+/// trusted key), `stale` (a manifest older than the one last applied),
+/// `invalid` (any other manifest or answer that does not decode, belong to the
+/// user or fit the protocol), `insecure` (the OS secure store does not
 /// open the PAT right now) and `service` (the harness's own apply step failed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -93,6 +95,8 @@ pub enum SyncErrorKind {
     RateLimited,
     Refused,
     KeyChanged,
+    BadSignature,
+    Stale,
     Invalid,
     Insecure,
     Service,

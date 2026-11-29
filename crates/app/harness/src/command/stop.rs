@@ -83,6 +83,10 @@ const fn sync_failure(kind: SyncErrorKind) -> &'static str {
         SyncErrorKind::RateLimited => "the instance is rate limiting this device",
         SyncErrorKind::Refused => "the instance refused the stored credential",
         SyncErrorKind::KeyChanged => "the instance signs with a manifest key that is not trusted",
+        SyncErrorKind::BadSignature => {
+            "the instance served a manifest whose signature does not verify"
+        },
+        SyncErrorKind::Stale => "the instance served a manifest older than the one applied",
         SyncErrorKind::Invalid => "the instance served a manifest that was not accepted",
         SyncErrorKind::Insecure => "the stored credential could not be opened",
         SyncErrorKind::Service => "the instance's content could not be applied",

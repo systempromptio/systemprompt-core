@@ -46,3 +46,18 @@ fn fingerprints_come_from_key_bytes() {
     assert!(fingerprint.as_str().starts_with("sha256:"));
     assert_eq!(fingerprint.as_str().len(), 7 + 64);
 }
+
+#[test]
+fn rejected_manifest_kinds_serialize_in_kebab_case() {
+    for (kind, name) in [
+        (SyncErrorKind::BadSignature, "bad-signature"),
+        (SyncErrorKind::Stale, "stale"),
+        (SyncErrorKind::Invalid, "invalid"),
+    ] {
+        assert_eq!(serde_json::to_value(kind).unwrap(), serde_json::json!(name));
+        assert_eq!(
+            serde_json::from_value::<SyncErrorKind>(serde_json::json!(name)).unwrap(),
+            kind
+        );
+    }
+}

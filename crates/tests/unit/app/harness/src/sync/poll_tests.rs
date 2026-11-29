@@ -135,7 +135,7 @@ async fn a_manifest_not_newer_than_the_persisted_version_is_refused() {
     assert_eq!(
         outcome,
         Outcome::Failed {
-            kind: SyncErrorKind::Invalid,
+            kind: SyncErrorKind::Stale,
             retry_after: None
         }
     );

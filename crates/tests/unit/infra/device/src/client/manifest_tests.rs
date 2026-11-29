@@ -106,7 +106,7 @@ async fn a_tampered_payload_is_refused() {
         .await
         .unwrap_err();
     assert!(matches!(error, ClientError::SignatureInvalid { .. }));
-    assert_eq!(error.sync_error_kind(), SyncErrorKind::Invalid);
+    assert_eq!(error.sync_error_kind(), SyncErrorKind::BadSignature);
 }
 
 #[tokio::test]
