@@ -2,7 +2,7 @@
 
 ## 1. What was verified, and what was not
 
-The core side of M0 and M1 (lanes A1, B1, B2, B4) has been built and its tests run; no app has run on a device against it yet.
+The core side of M0, M1 and M2 has been built and its tests run. The Android app has run on an emulator against the scripted instance (sign-in and home; approvals and runs in progress), and the template has booted a real instance on this core. No app has run on a real phone, and nothing has run on iOS. State as of 2026-11-29; the Status table in `README.md` carries the detail.
 
 **Confirmed by building, 2026-11-27:** UniFFI 0.33 proc-macro mode compiles the first surface (an object with an async method, records, one error enum) for the three Android targets with cargo-ndk. The iOS targets and async listener callbacks are still unproven.
 
@@ -89,5 +89,21 @@ M0-A1 closes the unconfirmed and assumed items.
 | O7 | A phone names its device with the header `x-systemprompt-device-fingerprint`. It is a bearer value checked against the caller's own enrolled devices, not proof of possession; the principal carries no device identity today. Implemented this way in M1-B2 | Keep for M1; bind the device into the token when the principal gains a device identity | Owner's word, before M2 |
 | O8 | APNs sends a background push only (no alert), because the payload carries nothing else (M10). iOS may throttle background pushes, which would delay approval prompts | Measure on a device in M3; if throttled, send an alert with fixed local text and still no server content | Owner's word, before M3 |
 | O9 | Push is suppressed when the recipient has any live stream on that replica, including a web tab, so an open browser can silence the phone | Keep for M1; narrow to streams from the same device once streams carry a device identity | Owner's word, before M3 |
+| O11 | The provisional Remote limits, set so the runtime could be built and tested: 2 sessions per user, 8 per node, a 30 minute wall clock, a 15 minute approval timeout (O2), 256 processes and 2 GiB of memory per session | These are placeholders, not recommendations; the per-user and per-node limits and the default `RemoteIsolation` are reserved to the owner (harness S4) | Owner's word, before Remote is on by default |
+| O12 | Passkey sign-in on the phone. The app offers browser sign-in and pairing; the instance has no passkey ceremony a phone could call | Build the instance-side ceremony as a server feature if wanted; the app side is small | Owner's word |
 | O4 | Who holds the developer accounts and signing secrets for the reference app | The maintainers; each install its own | M0 |
 | O5 | Whether tablets get an adapted layout | Not in these stages; the phone layout runs on them | After M5 |
+
+## 5. Where the build departs from the specification (2026-11-29)
+
+Each of these is open. None is hidden by a passing test.
+
+| # | Departure | Consequence | What closes it |
+|---|---|---|---|
+| D1 | The Remote role makes its model calls itself, holding a narrow purpose-bound token, instead of the server making them in its own process over the role's control wire | A credential exists inside the sandbox. Remote is therefore **off by default** | Model calls moved into the server's process; then the role holds no credential |
+| D2 | The Linux sandbox sets no disk-size limit and no PID namespace. Processes are bounded by cgroup count and signals are scoped | A session can fill its workspace volume; process ids of the node are visible | A quota on the workspace and a PID namespace in the sandbox backend |
+| D3 | Remote needs a delegated cgroup. The development machine has none | A real Remote session has not run end to end. What is proven is the route tests and sandbox conformance (19 of 19) | A run on a node with a delegated cgroup (a rootless delegated slice under the user's systemd is the first thing to try) |
+| D4 | Passkey sign-in is absent (O12) | Sign-in is browser or pairing only | O12 |
+| D5 | The first security review of Remote, the record and approvals (harness S4-D1, S4-D2; M1-C2) failed with 5 blockers | All ten findings are fixed and their shards pass. An independent re-review on 2026-11-29 rated nothing high and six medium: the governance re-check evaluates the role's label and title instead of the real call input; it fails open, unlogged, when no governance engine is provided; the start-up sweep runs beside route serving and can revoke a session started meanwhile; the sweep leaves a crashed session's cgroup leaf; the role's purpose-bound token is refused only on session routes; a checkout clone has no timeout or size bound | A follow-up fix lane (harness S4-D1F2) for the six |
+| D6 | A second brand has not been built | Tour state 20 is excepted | Harness S5 |
+| D7 | Three faults in the approvals client surface, found by the Android app: a request opened by id is dropped by the next refresh when the list no longer holds it; a stale phase does not say why the refresh failed; a refusal by policy at decision time answers with the generic forbidden key | The app works around the first and cannot distinguish the other two | Fixes in the client state machine and a distinct error key |

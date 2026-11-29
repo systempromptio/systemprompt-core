@@ -1,8 +1,9 @@
 # Mobile: iOS and Android apps from the extension
 
 > **Not current functionality.** Everything under `documentation/future/` describes
-> work that is designed but not built. Nothing here is shipped, and nothing here
-> has been built or run. For what the platform does today, see
+> work that is designed and, in part, built on the `future` branch. Nothing here is
+> shipped. The Status table below states what has been built and run. For what the
+> platform does today, see
 > [`documentation/`](../../README.md).
 
 This directory is the specification and the staged implementation sequence for
@@ -62,9 +63,14 @@ Further decisions and their alternatives are in [`risks-and-decisions.md`](risks
 |---|---|
 | M0 Foundations | Done except the iOS binding (XCFramework and Swift package), which needs a Mac: the `systemprompt-mobile` crate, the phone closure gate, phone-target CI jobs and the first UniFFI surface are on `future` |
 | M1 Core server | Lanes A1 (contract types), B1 (APNs and FCM channels, `push.yaml`), B2 (migration 035, push tokens, device routes) and B4 (association files, discovery `clients`, the Android package in the release proxy) are on `future` at `c1d24b20a`. B3 (sessions and approvals from a phone) waits on harness S4, and review C2 waits with it. Reviews C1 and C3 found no high finding; what they changed and what they left open is in `risks-and-decisions.md` section 4. The item C1 left open is closed: a provider verdict now revokes the token by its value, so a token the device registered in the meantime is kept. The release routes an anonymous caller reaches carry their own request budget, and the 404 such a caller reads is one fixed message. All of it was exercised on a running instance on 2026-11-27 |
-| M2 Shared core | Not started |
-| M3 Native apps | Not started as a stage. Ahead of it, the template's Android app has its first screen: it takes an instance address, discovers the instance through the shared library and shows its name and app entries, or says why it could not. No sign-in, no feature slice, nothing drawn on iOS |
+| M1 Core server, later lanes | B3 (sessions and approvals from a phone: remote start, modes, filters, the approvals list) is on `future` at `c6b8ab4f72` behind the Remote switch, which is off by default. Review C2 failed its first pass together with harness reviews S4-D1 and S4-D2 (5 blockers, 10 findings in all); all ten are fixed in `lane/s4-d1f`, merged on the integration branch, not yet pushed. An independent re-review on 2026-11-29 rated nothing high and six medium (`risks-and-decisions.md` section 5, D5); a follow-up lane owes those |
+| M2 Shared core | Done for Android, on `future` at `c6b8ab4f72`: typed client calls, the Android platform module, the client state machines for sign-in, session, home and the six features, and the UniFFI surface over them. Independently reviewed; 3 blockers and 7 findings closed. Tests: mobile 48 and 19, client state 40, client phone 23, scripted instance 33; the three Android ABIs check and lint clean. In the template: the binding library, its AAR and the drift gate. **Not done:** the iOS platform module compiles only against a stub SDK and has never run; no XCFramework or Swift package |
+| M3 Native apps | Android only. Done and pushed (template `future` at `934169bf`): modules, navigation built from the admitted features, the whole of sign-in (browser, pairing with camera scan, key trust, sync, managed device) and home; 29 instrumented and 24 JVM tests; 29 states captured in light and dark from a 1080 by 2400 emulator. In progress: approvals and runs. Not started: chat, inbox, documents, preferences, the parity gate against `shared/screens.yaml`. Passkey sign-in is absent because the instance has no ceremony for it. Nothing is drawn on iOS |
 | M4 Build and distribution | Not started |
-| M5 Parity and proof | Not started as a stage. Ahead of it, for that first screen on Android: three instrumented tests against a stub instance, a screenshot recipe that captures each state and one against a real instance, and an evidence runbook, all in the template |
+| M5 Parity and proof | Not started as a stage. The screenshot tour, the scripted instance and the per-suite instrumented tests it will use exist for what M3 has built |
+
+What this machine cannot prove, and so stays open whatever the table says: iOS at runtime, a real phone, real push delivery, Android developer verification, any release, and a second brand (harness S5).
+
+Hosted runs on 2026-11-29: template Gates, Mobile, Harness and Flavours green at `934169bf`; core Supply Chain and Parity green and **CI and Quality red** at `c6b8ab4f72`. The fixes (`lane/m-ci1`) reproduce and pass every failed job locally except those that need macOS or Windows; they are not yet pushed.
 
 Update this table in the commit that closes a stage.
