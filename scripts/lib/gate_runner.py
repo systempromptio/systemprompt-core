@@ -126,6 +126,10 @@ def phase_doc(selection, changed, group=None):
 
 def phase_gates(selection, changed, group=None):
     table = gate_scope.gate_table()
+    unscoped = [gate for gate in gate_scope.gate_list() if gate not in table]
+    if unscoped:
+        raise SystemExit("gate.sh: scripts/check-gates.txt names gates without a row in scripts/gate-scopes.txt: "
+                         + ", ".join(unscoped))
     gates = [gate for gate in gate_scope.gate_list() if group is None or table[gate]["group"] == group]
     contracts = group in (None, RUST_CONTRACTS_GROUP)
     if selection["mode"] == "full":
