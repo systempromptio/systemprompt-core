@@ -158,5 +158,5 @@ fn role_names_round_trip() {
         let text = role.to_string();
         assert_eq!(text.parse::<Role>().expect("parses"), role, "{text}");
     }
-    assert_eq!(Role::all().len(), 80);
+    assert_eq!(Role::all().len(), 81);
 }
