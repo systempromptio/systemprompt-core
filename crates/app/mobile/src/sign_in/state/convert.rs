@@ -130,8 +130,9 @@ impl From<Phase<machine::SignInFault>> for SignInPhase {
             Phase::Loading => Self::Loading,
             Phase::Empty => Self::Empty,
             Phase::Content => Self::Content,
-            Phase::Stale { since } => Self::Stale {
+            Phase::Stale { since, fault } => Self::Stale {
                 since: SystemTime::from(since),
+                fault: SignInFault::from(fault),
             },
             Phase::Waiting => Self::Waiting,
             Phase::Error(fault) => Self::Error {

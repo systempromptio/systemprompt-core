@@ -16,14 +16,16 @@ use crate::client::core::fault::Fault;
 /// The domain phase of a machine or of one of its parts.
 ///
 /// `Content` and `Stale` both mean the state holds data; `Stale` says the
-/// data is known to be old (the last refresh failed) and since when it was
-/// last current. `Waiting` means an action the user took is in flight.
+/// data is known to be old: since when it was last current, and the fault
+/// the last refresh failed with, so a screen can tell an unreachable
+/// instance from a failing one. `Waiting` means an action the user took is in
+/// flight.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Phase<E = Fault> {
     Loading,
     Empty,
     Content,
-    Stale { since: DateTime<Utc> },
+    Stale { since: DateTime<Utc>, fault: E },
     Waiting,
     Error(E),
 }
@@ -39,8 +41,14 @@ impl<E> Phase<E> {
     }
 
     #[must_use]
-    pub fn failed(error: E, last_current: Option<DateTime<Utc>>) -> Self {
-        last_current.map_or_else(|| Self::Error(error), |since| Self::Stale { since })
+    pub const fn failed(error: E, last_current: Option<DateTime<Utc>>) -> Self {
+        match last_current {
+            Some(since) => Self::Stale {
+                since,
+                fault: error,
+            },
+            None => Self::Error(error),
+        }
     }
 }
 

@@ -69,6 +69,7 @@ pub(crate) fn refusal(fault: &Fault) -> MobileError {
     match fault {
         Fault::CredentialRefused => MobileError::NotSignedIn,
         Fault::Forbidden { .. } => MobileError::Forbidden,
+        Fault::PolicyDenied => MobileError::PolicyDenied,
         Fault::NotFound { .. } => MobileError::NotFound,
         Fault::Limit(limit) => MobileError::LimitRefused {
             limit: Limit::from(limit.clone()),
