@@ -6,7 +6,7 @@
 
 **Specification.** `../testing/01-gates.md`.
 
-## Wave A — two lanes, parallel
+## Wave A: two lanes, parallel
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|

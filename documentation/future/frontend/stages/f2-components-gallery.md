@@ -6,7 +6,7 @@
 
 **Specification.** `../architecture/02-rune-integration.md` section 4; `../architecture/03-motion.md`; `../testing/02-headless.md`.
 
-## Wave A — models and components, two lanes, parallel
+## Wave A: models and components, two lanes, parallel
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 
 **Wave gate (L1).** Offline check of core and `extensions/ui`.
 
-## Wave B — rich views, gallery, gates, three lanes, parallel
+## Wave B: rich views, gallery, gates, three lanes, parallel
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|

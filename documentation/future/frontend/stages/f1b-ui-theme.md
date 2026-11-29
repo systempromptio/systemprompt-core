@@ -6,7 +6,7 @@
 
 **Specification.** `../architecture/02-rune-integration.md` section 3.
 
-## Wave A — two lanes, parallel
+## Wave A: two lanes, parallel
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|

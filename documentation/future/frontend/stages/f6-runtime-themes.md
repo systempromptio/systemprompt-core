@@ -6,7 +6,7 @@
 
 **Specification.** `../architecture/01-theme-source.md` section 3; `../../harness/architecture/03-composition-contract.md` section 8.
 
-## Wave A — three lanes, parallel
+## Wave A: three lanes, parallel
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|

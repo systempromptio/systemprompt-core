@@ -6,7 +6,7 @@
 
 **Specification.** `../architecture/02-rune-integration.md` section 5; `../../mobile/architecture/05-native-apps.md`.
 
-## Wave A — spike, then host, two lanes, serial
+## Wave A: spike, then host, two lanes, serial
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
@@ -15,14 +15,14 @@
 
 **Wave gate (L1).** Offline check for the Android targets.
 
-## Wave B — sign-in, two lanes, parallel
+## Wave B: sign-in, two lanes, parallel
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
 | **F5-B1 Sign-in on Rune** | template | `extensions/ui/crates/ui-views/src/signin/compact/**`; `extensions/mobile/android/feature/sign-in/**` (removed as replaced) | Replace the Compose flow feature by feature |
 | **F5-B2 Tests** | template | `extensions/ui/hosts/android/tests/**`; `extensions/mobile/android/app/src/androidTest/**` | The 53 existing tests (29 instrumented, 24 JVM unit) become headless Rust tests at compact size plus one emulator smoke run |
 
-## Wave C — remaining features, three lanes
+## Wave C: remaining features, three lanes
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|

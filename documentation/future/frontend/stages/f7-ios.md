@@ -8,7 +8,7 @@
 
 **Specification.** `../architecture/02-rune-integration.md` section 5.
 
-## Wave A — spike, then host, two lanes, serial
+## Wave A: spike, then host, two lanes, serial
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|

@@ -6,7 +6,7 @@
 
 **Specification.** `../architecture/02-rune-integration.md` sections 1 and 2; `../testing/02-headless.md`.
 
-## Wave A — documents and pin, two lanes, parallel
+## Wave A: documents and pin, two lanes, parallel
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 
 **Wave gate (L1).** G10 green; `extensions/ui` checks offline.
 
-## Wave B — hello window, headless and spikes, four lanes, parallel
+## Wave B: hello window, headless and spikes, four lanes, parallel
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|

@@ -6,7 +6,7 @@
 
 **Specification.** `../architecture/01-theme-source.md`; `../../harness/architecture/03-composition-contract.md` section 8.
 
-## Wave A — core, one lane (harness S5-C2a)
+## Wave A: core, one lane (harness S5-C2a)
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
@@ -14,7 +14,7 @@
 
 **Wave gate (L1).** Offline check of core; the closure gate shows no toolkit, GPU or font crate in `systemprompt-harness`.
 
-## Wave B — template, three lanes, parallel
+## Wave B: template, three lanes, parallel
 
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
