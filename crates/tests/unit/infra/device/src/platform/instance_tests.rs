@@ -211,10 +211,17 @@ async fn data_root_too_deep_for_a_socket_address_is_refused() {
 
     let outcome = acquire(&data_root);
 
-    assert!(
-        matches!(outcome, Err(InstanceError::EndpointTooLong { .. })),
-        "got {outcome:?}"
-    );
+    let Err(error @ InstanceError::EndpointTooLong { .. }) = outcome else {
+        panic!("got {outcome:?}");
+    };
+    let shown = error.to_string();
+    assert!(shown.contains("instance.sock"), "{shown}");
+    let limit = if cfg!(target_os = "macos") {
+        "104"
+    } else {
+        "108"
+    };
+    assert!(shown.contains(limit), "{shown}");
 }
 
 #[tokio::test]
