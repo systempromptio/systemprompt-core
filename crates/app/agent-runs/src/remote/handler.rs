@@ -104,6 +104,11 @@ impl RemoteRunHandler {
 
     #[must_use]
     pub fn remote_availability(&self) -> ModeAvailability {
+        if !self.parts.config.enabled {
+            return ModeAvailability::Unavailable {
+                reason: ModeUnavailable::NotEnabledOnThisInstance,
+            };
+        }
         self.parts.launcher.as_ref().map_or(
             ModeAvailability::Unavailable {
                 reason: ModeUnavailable::NoSandboxBackend,
@@ -123,6 +128,11 @@ impl RemoteRunHandler {
 
     fn admit(&self) -> Result<&DynRoleLauncher, RemoteStartError> {
         let config = &self.parts.config;
+        if !config.enabled {
+            return Err(RemoteStartError::ModeUnavailable(
+                ModeUnavailable::NotEnabledOnThisInstance,
+            ));
+        }
         if !config.modes.allows(ExecutionMode::Remote) {
             return Err(RemoteStartError::ModeUnavailable(
                 ModeUnavailable::DisabledByInstance,

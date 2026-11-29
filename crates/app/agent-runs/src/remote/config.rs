@@ -9,6 +9,15 @@
 //! per user, eight per node, thirty minutes per session, and the governance
 //! store's fifteen-minute approval timeout.
 //!
+//! `Remote` is off until its security review is closed:
+//! [`RemoteRuntimeConfig::enabled`] is the one switch, `false` in
+//! [`RemoteRuntimeConfig::provisional`]. While it is off the mode report
+//! offers `Remote` as unavailable with
+//! [`ModeUnavailable::NotEnabledOnThisInstance`] and every start is refused
+//! with that reason, whatever the launcher could do.
+//!
+//! [`ModeUnavailable::NotEnabledOnThisInstance`]: systemprompt_models::sessions::ModeUnavailable::NotEnabledOnThisInstance
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -40,6 +49,7 @@ pub struct RoleLimits {
 /// the patch it left.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteRuntimeConfig {
+    pub enabled: bool,
     pub isolation: RemoteIsolation,
     pub modes: InstanceModePolicy,
     pub per_user_sessions: u32,
@@ -54,6 +64,7 @@ impl RemoteRuntimeConfig {
     #[must_use]
     pub fn provisional(data_root: &Path) -> Self {
         Self {
+            enabled: false,
             isolation: RemoteIsolation::Sandbox,
             modes: InstanceModePolicy::every_mode(),
             per_user_sessions: PROVISIONAL_PER_USER,

@@ -45,6 +45,7 @@ pub enum ModeAvailability {
 
 pub enum ModeUnavailable {
     NotOnThisSurface,
+    NotEnabledOnThisInstance,
     NoSandboxBackend,
     DisabledByInstance,
     DisabledByAdministrator,

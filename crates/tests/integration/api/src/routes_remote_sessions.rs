@@ -197,6 +197,10 @@ impl Remote {
 }
 
 fn mount(pool: &DbPool, available: bool, per_user: u32) -> Result<Remote> {
+    mount_with(pool, available, per_user, true)
+}
+
+fn mount_with(pool: &DbPool, available: bool, per_user: u32, enabled: bool) -> Result<Remote> {
     let root = tempfile::tempdir()?;
     let running = RemoteSessions::new(4);
     let sessions = SessionService::new(
@@ -212,6 +216,7 @@ fn mount(pool: &DbPool, available: bool, per_user: u32) -> Result<Remote> {
         Some(fixture_notification_sink(pool)),
     );
     let mut config = RemoteRuntimeConfig::provisional(root.path());
+    config.enabled = enabled;
     config.per_user_sessions = per_user;
     let replies: Replies = Arc::default();
     let remote = RemoteRunHandler::new(RemoteRunParts {
@@ -400,6 +405,41 @@ async fn a_phone_starts_a_remote_session_follows_it_and_decides_its_approval() -
         }]
     ));
     log.save("proof-transcript.txt")
+}
+
+#[tokio::test]
+async fn remote_is_off_until_the_instance_turns_it_on() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-off-owner")
+        .await?
+        .user_id;
+    let remote = mount_with(&pool, true, 2, false)?;
+    let mut log = Transcript(Vec::new());
+    let (_, modes) = send(
+        remote.sessions_as(&owner),
+        empty_get("/modes?surface=phone"),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(
+        modes["modes"][2]["availability"]["reason"],
+        "not_enabled_on_this_instance"
+    );
+    let (status, body) = send(
+        remote.sessions_as(&owner),
+        json_post("/remote", start_body()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    let (_, listed) = send(
+        remote.sessions_as(&owner),
+        empty_get("/?modes=remote"),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(listed["sessions"], json!([]));
+    Ok(())
 }
 
 #[tokio::test]

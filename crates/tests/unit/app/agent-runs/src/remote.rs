@@ -99,6 +99,7 @@ fn remote_carries_the_nodes_isolation_answer_and_a_disallowed_remote_says_so() {
 #[test]
 fn the_provisional_defaults_are_the_documented_ones() {
     let config = RemoteRuntimeConfig::provisional(Path::new("/data"));
+    assert!(!config.enabled);
     assert_eq!(config.isolation, RemoteIsolation::Sandbox);
     assert_eq!(config.per_user_sessions, 2);
     assert_eq!(config.per_node_sessions, 8);
