@@ -103,7 +103,6 @@ fn covered(path: &Path, roots: &[AbsolutePath]) -> bool {
 }
 
 impl InstanceSandboxCeiling {
-    /// Whether the ceiling allows one widening, whatever a person approved.
     pub fn admits(&self, widening: &PolicyWidening) -> Result<(), Exceeds> {
         let allowed = match widening {
             PolicyWidening::Path {

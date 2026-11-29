@@ -9,7 +9,6 @@ use std::path::Path;
 use super::error::IsolationError;
 use crate::environment::{ExecutionEnvironment, ProcessSpec};
 
-/// What a finished git command printed and how it exited.
 pub(super) struct GitOutput {
     pub(super) success: bool,
     pub(super) code: Option<i32>,
@@ -44,7 +43,6 @@ pub(super) async fn output(
     })
 }
 
-/// Runs git and returns its trimmed output, or the failure naming the command.
 pub(super) async fn run(
     environment: &dyn ExecutionEnvironment,
     cwd: &Path,

@@ -17,14 +17,9 @@ use crate::environment::{ExecutionEnvironment, FileKind};
 #[derive(Debug, Clone)]
 pub struct WorktreeRequest {
     pub session: SessionId,
-    /// The directory the session was opened on, inside the repository.
     pub repository: PathBuf,
-    /// The directory the harness owns; the copy is made in a child of it
-    /// named for the session.
     pub root: PathBuf,
-    /// The ref to branch from; `None` is the repository's current branch.
     pub base: Option<String>,
-    /// The new branch; `None` is [`BranchName::for_session`].
     pub branch: Option<BranchName>,
 }
 
@@ -41,7 +36,6 @@ pub struct BaseRef {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IsolatedCopy {
     pub session: SessionId,
-    /// The top level of the repository the copy is linked to.
     pub repository: PathBuf,
     pub path: PathBuf,
     pub branch: BranchName,
@@ -49,8 +43,6 @@ pub struct IsolatedCopy {
 }
 
 impl IsolatedCopy {
-    /// Makes the copy: a new branch from the base, checked out in
-    /// `root/<session id>`.
     pub async fn create(
         environment: &dyn ExecutionEnvironment,
         request: WorktreeRequest,
@@ -77,7 +69,6 @@ impl IsolatedCopy {
     }
 }
 
-/// The repository's top level, or why `dir` is not in one.
 pub(super) async fn repository_root(
     environment: &dyn ExecutionEnvironment,
     dir: &Path,

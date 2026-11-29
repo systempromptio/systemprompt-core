@@ -1,7 +1,8 @@
-//! The headless entry: one session run from the command line, the `remote`
-//! role the instance starts for a `Remote` session, the `serve` role that
-//! keeps the composition and its sync running without a window, and a
-//! non-interactive sign-in.
+//! The headless entry: `run`, `remote`, `serve` and `login`.
+//!
+//! One session run from the command line, the `remote` role the instance
+//! starts for a `Remote` session, the `serve` role that keeps the composition
+//! and its sync running without a window, and a non-interactive sign-in.
 //!
 //! [`run`] starts the same composition the window starts (accounts, the
 //! session store, governance installed as the engine's Governor, the registered

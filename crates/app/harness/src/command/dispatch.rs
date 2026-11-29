@@ -42,6 +42,52 @@ fn usage(errors: &mut impl Write, error: &UsageError) -> ExitStatus {
     ExitStatus::Usage
 }
 
+async fn remote_role<R, W, E>(
+    host: &HeadlessHost,
+    args: RemoteArgs,
+    streams: Streams<R, W, E>,
+    cancel: &CancellationToken,
+) -> ExitStatus
+where
+    R: BufRead + Send + 'static,
+    W: Write + Send,
+    E: Write + Send,
+{
+    let Streams {
+        mut input,
+        output,
+        mut errors,
+    } = streams;
+    let RemoteArgs { run, instance } = args;
+    let data_root = run.data_root.clone();
+    let request = match run.load() {
+        Ok(request) => request,
+        Err(error) => return usage(&mut errors, &error),
+    };
+    let mut out = EventWriter::session(output);
+    if let Err(reason) = confinement(&request.workspace) {
+        return refuse(&mut out, reason);
+    }
+    match read_token(&mut input) {
+        Err(error) => usage(&mut errors, &error),
+        Ok(token) => {
+            let login = LoginArgs {
+                instance,
+                fingerprint: None,
+                data_root,
+            };
+            let (controls, _reader) = read_controls(input);
+            Box::pin(run_remote(
+                host,
+                (login.request(token), request),
+                (cancel, controls),
+                &mut out,
+            ))
+            .await
+        },
+    }
+}
+
 pub async fn execute<R, W, E>(
     host: &HeadlessHost,
     args: Vec<String>,
@@ -79,34 +125,12 @@ where
             }
         },
         Ok(Command::Remote(args)) => {
-            let RemoteArgs { run, instance } = *args;
-            let data_root = run.data_root.clone();
-            let request = match run.load() {
-                Ok(request) => request,
-                Err(error) => return usage(&mut errors, &error),
+            let streams = Streams {
+                input,
+                output,
+                errors,
             };
-            let mut out = EventWriter::session(output);
-            if let Err(reason) = confinement(&request.workspace) {
-                return refuse(&mut out, reason);
-            }
-            match read_token(&mut input) {
-                Err(error) => usage(&mut errors, &error),
-                Ok(token) => {
-                    let login = LoginArgs {
-                        instance,
-                        fingerprint: None,
-                        data_root,
-                    };
-                    let (controls, _reader) = read_controls(input);
-                    Box::pin(run_remote(
-                        host,
-                        (login.request(token), request),
-                        (cancel, controls),
-                        &mut out,
-                    ))
-                    .await
-                },
-            }
+            Box::pin(remote_role(host, *args, streams, cancel)).await
         },
         Ok(Command::Serve(args)) => Box::pin(serve(host, &args, cancel, &mut output)).await,
         Ok(Command::Login(args)) => match read_token(&mut input) {

@@ -73,7 +73,6 @@ pub struct AvailabilityInputs<'a> {
 }
 
 impl<'a> AvailabilityInputs<'a> {
-    /// The inputs for this machine: its platform and its own backend probe.
     #[must_use]
     pub fn this_machine(
         surface: RuntimeSurface,
@@ -91,7 +90,7 @@ impl<'a> AvailabilityInputs<'a> {
         }
     }
 
-    fn backend(&self) -> Result<(), ModeUnavailable> {
+    const fn backend(&self) -> Result<(), ModeUnavailable> {
         if matches!(self.platform, HostPlatform::Windows | HostPlatform::Other) {
             return Err(ModeUnavailable::NoSandboxBackend);
         }
@@ -116,18 +115,16 @@ impl<'a> AvailabilityInputs<'a> {
             return Err(ModeUnavailable::DisabledByInstance);
         }
         match mode {
-            ExecutionMode::Unrestricted => Ok(()),
-            ExecutionMode::Sandboxed => self.backend(),
             ExecutionMode::Remote if !self.remote_enabled => {
                 Err(ModeUnavailable::NotEnabledOnThisInstance)
             },
+            ExecutionMode::Sandboxed => self.backend(),
             ExecutionMode::Remote if self.surface == RuntimeSurface::ServerRole => self.backend(),
-            ExecutionMode::Remote => Ok(()),
+            ExecutionMode::Unrestricted | ExecutionMode::Remote => Ok(()),
         }
     }
 }
 
-/// The availability of one mode.
 #[must_use]
 pub fn mode_availability(inputs: &AvailabilityInputs<'_>, mode: ExecutionMode) -> ModeAvailability {
     match inputs.judge(mode) {
@@ -136,7 +133,6 @@ pub fn mode_availability(inputs: &AvailabilityInputs<'_>, mode: ExecutionMode) -
     }
 }
 
-/// Every mode with its availability, in [`ExecutionMode::ALL`] order.
 #[must_use]
 pub fn offers(inputs: &AvailabilityInputs<'_>) -> Vec<ModeOffer> {
     ExecutionMode::ALL
@@ -148,8 +144,6 @@ pub fn offers(inputs: &AvailabilityInputs<'_>) -> Vec<ModeOffer> {
         .collect()
 }
 
-/// Admits the requested mode or refuses it with its reason. Never another
-/// mode in its place.
 pub fn require(
     inputs: &AvailabilityInputs<'_>,
     mode: ExecutionMode,

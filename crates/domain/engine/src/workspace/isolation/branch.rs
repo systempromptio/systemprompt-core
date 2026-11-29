@@ -27,7 +27,7 @@ impl BranchName {
         if name.starts_with('-') || name.starts_with('/') || name.ends_with('/') {
             return Err(invalid("it starts with '-' or '/', or ends with '/'"));
         }
-        if name.contains("..") || name.contains("//") || name.ends_with(".lock") {
+        if name.contains("..") || name.contains("//") || name.strip_suffix(".lock").is_some() {
             return Err(invalid("it contains '..' or '//', or ends with '.lock'"));
         }
         if !name
@@ -41,7 +41,6 @@ impl BranchName {
         Ok(Self(name.to_owned()))
     }
 
-    /// The branch a session gets when none is named: `session/<session id>`.
     pub fn for_session(session: &SessionId) -> Result<Self, IsolationError> {
         Self::parse(&format!("session/{session}"))
     }

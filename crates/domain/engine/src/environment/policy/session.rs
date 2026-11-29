@@ -15,7 +15,6 @@ use systemprompt_models::sessions::{PolicyWidening, WidenPolicyRequest};
 use super::{Exceeds, InstanceSandboxCeiling, SandboxPolicy};
 use crate::environment::error::SandboxDenial;
 
-/// The request a denial raises, for the session and call that hit it.
 #[must_use]
 pub fn widening_request(
     denial: &SandboxDenial,
@@ -82,7 +81,6 @@ impl SessionSandboxPolicy {
         &self.granted
     }
 
-    /// Applies an approved request to this session's policy only.
     pub fn apply(
         &mut self,
         request: &WidenPolicyRequest,

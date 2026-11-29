@@ -22,7 +22,6 @@ impl SandboxPreset {
     pub const ALL: [Self; 2] = [Self::Workspace, Self::WorkspaceWithRegistries];
 }
 
-/// The hosts of the common package registries, all reached over TLS on 443.
 pub const PACKAGE_REGISTRIES: [&str; 9] = [
     "registry.npmjs.org",
     "registry.yarnpkg.com",
@@ -39,7 +38,6 @@ const REGISTRY_PORT: u16 = 443;
 
 const BASE_ENVIRONMENT: [&str; 6] = ["PATH", "HOME", "LANG", "LC_ALL", "TERM", "TMPDIR"];
 
-/// [`PACKAGE_REGISTRIES`] as network destinations.
 #[must_use]
 pub fn package_registries() -> Vec<NetworkDestination> {
     PACKAGE_REGISTRIES

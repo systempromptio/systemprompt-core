@@ -13,9 +13,7 @@ use crate::environment::ExecutionEnvironment;
 /// How a removal is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cleanup {
-    /// Remove only if the copy holds nothing that exists nowhere else.
     IfNothingHeld,
-    /// The user confirmed: remove the copy and its branch whatever they hold.
     Confirmed,
 }
 
@@ -30,7 +28,7 @@ pub struct HeldWork {
 
 impl HeldWork {
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.unpushed_commits.is_empty() && self.uncommitted_paths.is_empty()
     }
 }
@@ -47,7 +45,6 @@ impl fmt::Display for HeldWork {
 }
 
 impl IsolatedCopy {
-    /// What the copy holds that exists nowhere else.
     pub async fn held_work(
         &self,
         environment: &dyn ExecutionEnvironment,
@@ -80,8 +77,6 @@ impl IsolatedCopy {
         })
     }
 
-    /// Removes the copy and its branch. Without confirmation, a copy that
-    /// holds work is kept and the refusal says what it holds.
     pub async fn remove(
         &self,
         environment: &dyn ExecutionEnvironment,
