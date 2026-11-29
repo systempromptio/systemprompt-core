@@ -17,9 +17,11 @@ pub enum Cleanup {
     Confirmed,
 }
 
-/// Work a copy holds that exists nowhere else: commits on its branch that
-/// neither its base nor any remote-tracking branch contains, and paths with
-/// changes not committed.
+/// Work a copy holds that exists nowhere else.
+///
+/// Commits on its branch that neither its base nor any remote-tracking
+/// branch contains, and paths with changes not committed, ignored files
+/// included, since a removal deletes them.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HeldWork {
     pub unpushed_commits: Vec<String>,
@@ -56,7 +58,7 @@ impl IsolatedCopy {
                 "rev-list",
                 self.branch.as_str(),
                 "--not",
-                &self.base.name,
+                git::plain_ref(&self.base.name)?,
                 "--remotes",
             ]),
         )
@@ -64,7 +66,12 @@ impl IsolatedCopy {
         let status = git::run(
             environment,
             &self.path,
-            &git::args(&["status", "--porcelain", "--untracked-files=all"]),
+            &git::args(&[
+                "status",
+                "--porcelain",
+                "--untracked-files=all",
+                "--ignored",
+            ]),
         )
         .await?;
         Ok(HeldWork {

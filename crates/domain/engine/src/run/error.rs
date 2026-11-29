@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::environment::{ExecutionMode, ModeUnavailable};
 use crate::run::governor::GovernError;
+use crate::run::start::ConfinementRefused;
 use crate::workspace::isolation::{IsolationError, IsolationRefused};
 
 /// What class of problem an [`EngineError`] is.
@@ -111,6 +112,13 @@ pub enum EngineError {
     Isolation(#[from] IsolationError),
     #[error("the session's record cannot be read: {reason}")]
     UnreadableRecord { reason: String },
+    #[error("the {mode} mode cannot run in this process: {reason}")]
+    Unconfined {
+        mode: ExecutionMode,
+        reason: ConfinementRefused,
+    },
+    #[error("{} is not this session's own working copy", .path.display())]
+    UnexpectedWorkingCopy { path: PathBuf },
 }
 
 impl EngineError {
@@ -130,10 +138,13 @@ impl EngineError {
             Self::Busy { .. } => ErrorKind::Busy,
             Self::Store(error) => store_kind(error),
             Self::Config { .. } => ErrorKind::Config,
-            Self::Snapshot(_) | Self::IsolationRefused(_) | Self::Isolation(_) => {
-                ErrorKind::Workspace
+            Self::Snapshot(_)
+            | Self::IsolationRefused(_)
+            | Self::Isolation(_)
+            | Self::UnexpectedWorkingCopy { .. } => ErrorKind::Workspace,
+            Self::Mcp(_) | Self::ModeUnavailable { .. } | Self::Unconfined { .. } => {
+                ErrorKind::Unavailable
             },
-            Self::Mcp(_) | Self::ModeUnavailable { .. } => ErrorKind::Unavailable,
             Self::Governance(error) => governance_kind(error),
             Self::Refused { .. } => ErrorKind::Governance,
             Self::Model(error) => model_kind(error),

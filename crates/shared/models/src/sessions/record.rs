@@ -37,11 +37,14 @@ impl SessionProvenance {
 ///
 /// A working copy keeps the repository it was made from and the ref and
 /// commit it was branched at, so it can still be cleaned up after a restart.
+/// `Pending` is a session whose working copy is still being made: it runs
+/// nothing until the copy is recorded.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SessionIsolation {
     #[default]
     None,
+    Pending,
     WorkingCopy {
         path: PathBuf,
         branch: String,

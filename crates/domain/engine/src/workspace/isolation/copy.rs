@@ -96,13 +96,28 @@ pub(super) async fn repository_root(
     Ok(PathBuf::from(out.stdout.trim()))
 }
 
+// Why: The repository's common git directory, the one every linked working
+// copy of it shares, so two openings of one repository are one key.
+pub async fn common_dir(
+    environment: &dyn ExecutionEnvironment,
+    dir: &Path,
+) -> Result<PathBuf, IsolationError> {
+    let out = git::run(
+        environment,
+        dir,
+        &git::args(&["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+    )
+    .await?;
+    Ok(PathBuf::from(out))
+}
+
 async fn resolve_base(
     environment: &dyn ExecutionEnvironment,
     repository: &Path,
     base: Option<&str>,
 ) -> Result<BaseRef, IsolationError> {
     let name = match base {
-        Some(name) => name.to_owned(),
+        Some(name) => git::plain_ref(name)?.to_owned(),
         None => {
             git::run(
                 environment,
@@ -112,7 +127,7 @@ async fn resolve_base(
             .await?
         },
     };
-    let spec = format!("{name}^{{commit}}");
+    let spec = format!("{}^{{commit}}", git::plain_ref(&name)?);
     let commit = git::run(
         environment,
         repository,

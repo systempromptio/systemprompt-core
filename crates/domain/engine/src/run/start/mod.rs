@@ -2,18 +2,24 @@
 //!
 //! The mode is judged first, for this surface and platform, and an
 //! unavailable one refuses the start with its reason; nothing substitutes
-//! another mode. The session is then placed: in the directory it was opened
-//! on, or in its own working copy when another session already writes there
-//! or the caller asked for one. A confined mode builds its sandbox policy
-//! from the instance's preset over the directory the session works in, with
-//! the instance's ceiling kept beside it for every later widening. All of it
-//! is recorded on the session, so a restart reads the same mode, policy and
-//! placement back.
+//! another mode. `Remote` never starts in a local engine: it runs in the
+//! instance's remote role. `Sandboxed` starts only in a process its launcher
+//! already confined, with the session's own policy: the engine never builds
+//! a sandbox around tools in an unconfined process.
+//!
+//! The session is then placed: in the directory it was opened on, or in its
+//! own working copy when another session already writes there or the caller
+//! asked for one. Its mode, sandbox record and writer slot are written in the
+//! store operation that creates it, so no started session is ever read
+//! without its mode; a start that fails afterwards discards the session, or
+//! marks it refused when it cannot be discarded.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod confined;
 mod isolate;
+pub(crate) mod persist;
 pub(crate) mod record;
 
 use std::path::PathBuf;
@@ -25,10 +31,12 @@ use crate::environment::{
     SandboxPreset,
 };
 use crate::store::{Session, SessionId};
-use crate::workspace::isolation::{Cleanup, WorkspaceIsolation};
+use crate::workspace::isolation::{Cleanup, WorkspaceIsolation, required_isolation};
 use systemprompt_identifiers::ContextId;
+use systemprompt_models::sessions::SessionIsolation;
 
-pub(crate) use isolate::Writers;
+pub(crate) use confined::Confined;
+pub use confined::{ConfinementRefused, ProcessConfinement};
 
 use crate::run::error::EngineError;
 use crate::run::inner::Inner;
@@ -73,61 +81,118 @@ pub(crate) async fn start(
             reason,
         }
     })?;
+    let unconfined = |reason| EngineError::Unconfined { mode, reason };
+    if mode == ExecutionMode::Remote {
+        return Err(unconfined(ConfinementRefused::RemoteRole));
+    }
     let settings = match (mode, start.sandbox.clone()) {
         (ExecutionMode::Unrestricted, _) => None,
         (_, Some(settings)) => Some(settings),
         (_, None) => return Err(EngineError::NoSandboxSettings { mode }),
     };
-    let config = inner.config(&start.directory).await?;
-    let repository = config.worktree.root.clone();
-    let is_repository = config.worktree.git_dir.is_some();
-    let created = session::create(inner, &start.directory, None, None, None).await?;
-    let placed = isolate::place(inner, &created.id, &repository, is_repository, &start).await;
-    let placement = match placed {
-        Ok(placement) => placement,
-        Err(error) => {
-            discard(inner, &created.id).await;
-            return Err(error);
+    let sandbox = match &settings {
+        None => None,
+        Some(settings) => {
+            Some(sandbox_record(inner, &start.directory, settings).map_err(unconfined)?)
         },
     };
-    let sandbox = if let Some(settings) = settings {
-        let Ok(workspace) = AbsolutePath::try_new(placement.directory.clone()) else {
-            discard(inner, &created.id).await;
-            return Err(EngineError::RelativeDirectory {
-                path: placement.directory,
-            });
-        };
-        Some(record::SandboxRecord {
-            context_id: ContextId::generate(),
-            initial: SandboxPolicy::preset(settings.preset, workspace, settings.instance),
-            ceiling: settings.ceiling,
-            granted: Vec::new(),
-        })
-    } else {
-        None
-    };
+    let config = inner.config(&start.directory).await?;
+    let is_repository = config.worktree.git_dir.is_some();
+    let repository = isolate::repository(&config).await;
+    let starting = inner.starting.lock().await;
+    let writing = persist::writers(inner, &repository).await?;
+    let isolation = required_isolation(start.isolation, start.writes, is_repository, &writing)?;
+    let own_copy = isolation == WorkspaceIsolation::Worktree;
+    if own_copy && sandbox.is_some() {
+        return Err(unconfined(ConfinementRefused::WorkingCopy));
+    }
     let started = record::Started {
         mode,
-        directory: placement.directory,
-        isolation: placement.isolation,
+        isolation: if own_copy {
+            SessionIsolation::Pending
+        } else {
+            SessionIsolation::None
+        },
         sandbox,
+        writer: (!own_copy && start.writes).then_some(repository),
     };
-    match record::write_started(&inner.db, &created.id, &started).await {
+    let metadata = started.metadata().map_err(EngineError::from)?;
+    let created = session::create_with(inner, &start.directory, None, metadata).await?;
+    drop(starting);
+    if !own_copy {
+        tracing::info!(session = %created.id, mode = %mode, "session started");
+        return Ok(created);
+    }
+    let placed = isolate::working_copy(inner, &created.id, &start.directory, start.base).await;
+    let recorded = match placed {
+        Ok((directory, isolation)) => {
+            persist::working_copy(&inner.db, &created.id, directory, &isolation).await
+        },
+        Err(error) => Err(error),
+    };
+    match recorded {
         Ok(session) => {
             tracing::info!(session = %session.id, mode = %mode, "session started");
             Ok(session)
         },
         Err(error) => {
-            discard(inner, &created.id).await;
+            discard(inner, &created.id, &error).await;
             Err(error)
         },
     }
 }
 
-async fn discard(inner: &Arc<Inner>, id: &SessionId) {
-    if let Err(error) = session::delete(inner, id).await {
-        tracing::warn!(session = %id, error = %error, "a session that failed to start was kept");
+fn sandbox_record(
+    inner: &Inner,
+    directory: &std::path::Path,
+    settings: &SandboxSettings,
+) -> Result<record::SandboxRecord, ConfinementRefused> {
+    let (_, process) = inner.confined.environment()?;
+    let workspace = AbsolutePath::try_new(directory.to_path_buf())
+        .map_err(|_relative| ConfinementRefused::OtherPolicy)?;
+    let initial = SandboxPolicy::preset(settings.preset, workspace, settings.instance.clone());
+    if initial != process.policy {
+        return Err(ConfinementRefused::OtherPolicy);
     }
+    Ok(record::SandboxRecord {
+        context_id: ContextId::generate(),
+        initial,
+        ceiling: settings.ceiling.clone(),
+        granted: Vec::new(),
+    })
+}
+
+async fn discard(inner: &Arc<Inner>, id: &SessionId, cause: &EngineError) {
+    let Err(error) = session::delete(inner, id).await else {
+        return;
+    };
+    tracing::warn!(session = %id, error = %error, "a session that failed to start was kept");
+    if let Err(error) = persist::refuse(&inner.db, id, &cause.describe()).await {
+        tracing::error!(session = %id, error = %error, "a session that failed to start could not be marked refused");
+    }
+}
+
+// Why: Whether a session may run a turn in this process: never one refused at
+// start or whose working copy is still being made, a `Remote` one never,
+// and a `Sandboxed` one only in a process confined for it. Checked before
+// the turn opens its directory, so a confined session never makes an
+// unconfined process start its language or MCP servers.
+pub(crate) fn admissible(inner: &Inner, session: &Session) -> Result<(), EngineError> {
+    let mode = record::mode(session).map_err(|reason| EngineError::UnreadableRecord { reason })?;
+    let unconfined = |reason| EngineError::Unconfined { mode, reason };
+    match mode {
+        ExecutionMode::Unrestricted => {},
+        ExecutionMode::Remote => return Err(unconfined(ConfinementRefused::RemoteRole)),
+        ExecutionMode::Sandboxed => {
+            inner.confined.environment().map_err(unconfined)?;
+        },
+    }
+    if record::isolation(session).is_ok_and(|isolation| isolation == SessionIsolation::Pending) {
+        return Err(EngineError::Busy {
+            id: session.id.clone(),
+        });
+    }
+    Ok(())
 }
 
 pub(crate) async fn remove_working_copy(
@@ -136,5 +201,21 @@ pub(crate) async fn remove_working_copy(
     cleanup: Cleanup,
 ) -> Result<bool, EngineError> {
     let session = inner.session(id).await?;
-    isolate::remove(&session, cleanup).await
+    isolate::remove(inner, &session, cleanup).await
+}
+
+// Why: The policy a launcher relaunches a confined session's runtime with: the
+// recorded policy with every grant applied, within the current ceiling.
+pub(crate) async fn relaunch_policy(
+    inner: &Inner,
+    id: &SessionId,
+    current: Option<&InstanceSandboxCeiling>,
+) -> Result<SandboxPolicy, EngineError> {
+    let session = inner.session(id).await?;
+    let stored =
+        record::sandbox(&session).map_err(|reason| EngineError::UnreadableRecord { reason })?;
+    let policy = stored
+        .policy(current)
+        .map_err(|reason| EngineError::UnreadableRecord { reason })?;
+    Ok(policy.current().clone())
 }

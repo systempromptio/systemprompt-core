@@ -29,7 +29,7 @@ use crate::run::events::{EngineEvent, publish};
 use crate::run::governed::Governed;
 use crate::run::options::EngineOptions;
 use crate::run::session::Runs;
-use crate::run::start::Writers;
+use crate::run::start::Confined;
 use crate::run::tools::asks::Asks;
 use crate::run::tools::hooks::{JobNotices, StoreTodos};
 
@@ -60,7 +60,8 @@ pub(crate) struct Inner {
     pub(crate) tasks: BackgroundTasks,
     pub(crate) closing: CancellationToken,
     pub(crate) files: FileLocks,
-    pub(crate) writers: Writers,
+    pub(crate) confined: Confined,
+    pub(crate) starting: tokio::sync::Mutex<()>,
     dirs: tokio::sync::Mutex<HashMap<PathBuf, Arc<DirState>>>,
     workspaces: Mutex<HashMap<PathBuf, Workspace>>,
     rules: Mutex<HashMap<SessionId, Ruleset>>,
@@ -97,7 +98,8 @@ impl Inner {
             tasks,
             closing: CancellationToken::new(),
             files: FileLocks::default(),
-            writers: Writers::default(),
+            confined: Confined::default(),
+            starting: tokio::sync::Mutex::new(()),
             dirs: tokio::sync::Mutex::new(HashMap::new()),
             workspaces: Mutex::new(HashMap::new()),
             rules: Mutex::new(HashMap::new()),

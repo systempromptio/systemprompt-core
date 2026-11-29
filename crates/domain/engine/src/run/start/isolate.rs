@@ -1,96 +1,65 @@
-//! Placing a starting session: the live writing sessions of each
-//! repository, the second-writer rule over them, and the working copy a
-//! session gets when the rule or the caller asks for one.
+//! Placing a starting session: the repository it writes in, the
+//! second-writer rule over that repository's live writers, and the working
+//! copy a session gets when the rule or the caller asks for one; and
+//! removing that copy again.
 //!
-//! Only sessions that share a repository's directory are its writers: a
-//! session in its own working copy writes elsewhere. The writers are the
-//! live sessions of this engine, released when a session is deleted.
+//! A repository is keyed by its canonical common git directory, so a linked
+//! working copy or a symlinked path opens the same repository. Only sessions
+//! that share a repository's directory are its writers: a session in its own
+//! working copy writes elsewhere. The writers are read from the store, so
+//! they survive a restart, and a session stops being one when it is deleted,
+//! archived, refused, or its working copy is removed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use crate::config::Loaded;
 use crate::environment::HostEnvironment;
 use crate::store::{Session, SessionId};
 use crate::workspace::isolation::{
-    BaseRef, BranchName, Cleanup, IsolatedCopy, IsolationRefused, WorkspaceIsolation,
-    WorktreeRequest, required_isolation,
+    BaseRef, BranchName, Cleanup, IsolatedCopy, WorktreeRequest, common_dir,
 };
-use parking_lot::Mutex;
 use systemprompt_models::sessions::SessionIsolation;
 
-use super::{SessionStart, record};
+use super::{persist, record};
 use crate::run::error::EngineError;
 use crate::run::inner::Inner;
 
 const WORKTREES: &str = "worktrees";
 
-#[derive(Debug, Default)]
-pub(crate) struct Writers(Mutex<HashMap<PathBuf, Vec<SessionId>>>);
-
-impl Writers {
-    fn claim(
-        &self,
-        repository: &Path,
-        session: &SessionId,
-        start: &SessionStart<'_>,
-        is_repository: bool,
-    ) -> Result<WorkspaceIsolation, IsolationRefused> {
-        let mut writers = self.0.lock();
-        let writing = writers.get(repository).map_or(&[][..], Vec::as_slice);
-        let isolation = required_isolation(start.isolation, start.writes, is_repository, writing)?;
-        if isolation == WorkspaceIsolation::Shared && start.writes {
-            writers
-                .entry(repository.to_path_buf())
-                .or_default()
-                .push(session.clone());
+pub(super) async fn repository(config: &Loaded) -> PathBuf {
+    let root = config.worktree.root.clone();
+    let key = if config.worktree.git_dir.is_some() {
+        match common_dir(&HostEnvironment::new(), &root).await {
+            Ok(common) => common,
+            Err(error) => {
+                tracing::debug!(error = %error, "the repository's git directory was not found");
+                root
+            },
         }
-        drop(writers);
-        Ok(isolation)
-    }
-
-    pub(crate) fn release(&self, session: &SessionId) {
-        let mut writers = self.0.lock();
-        for list in writers.values_mut() {
-            list.retain(|writer| writer != session);
-        }
-        writers.retain(|_, list| !list.is_empty());
-    }
+    } else {
+        root
+    };
+    std::fs::canonicalize(&key).unwrap_or(key)
 }
 
-pub(super) struct Placement {
-    pub(super) directory: PathBuf,
-    pub(super) isolation: SessionIsolation,
-}
-
-pub(super) async fn place(
+pub(super) async fn working_copy(
     inner: &Inner,
     session: &SessionId,
-    repository: &Path,
-    is_repository: bool,
-    start: &SessionStart<'_>,
-) -> Result<Placement, EngineError> {
-    let isolation = inner
-        .writers
-        .claim(repository, session, start, is_repository)?;
-    if isolation == WorkspaceIsolation::Shared {
-        return Ok(Placement {
-            directory: start.directory.clone(),
-            isolation: SessionIsolation::None,
-        });
-    }
+    directory: &Path,
+    base: Option<String>,
+) -> Result<(PathBuf, SessionIsolation), EngineError> {
     let request = WorktreeRequest {
         session: session.clone(),
-        repository: start.directory.clone(),
+        repository: directory.to_path_buf(),
         root: inner.paths.data.join(WORKTREES),
-        base: start.base.clone(),
+        base,
         branch: None,
     };
     let copy = IsolatedCopy::create(&HostEnvironment::new(), request).await?;
-    let directory = start
-        .directory
+    let placed = directory
         .strip_prefix(&copy.repository)
         .map_or_else(|_| copy.path.clone(), |inside| copy.path.join(inside));
     tracing::info!(
@@ -99,19 +68,33 @@ pub(super) async fn place(
         branch = %copy.branch,
         "session works in its own working copy"
     );
-    Ok(Placement {
-        directory,
-        isolation: SessionIsolation::WorkingCopy {
+    Ok((
+        placed,
+        SessionIsolation::WorkingCopy {
             path: copy.path,
             branch: copy.branch.as_str().to_owned(),
             repository: copy.repository,
             base: copy.base.name,
             base_commit: copy.base.commit,
         },
-    })
+    ))
 }
 
-pub(super) async fn remove(session: &Session, cleanup: Cleanup) -> Result<bool, EngineError> {
+// Why: Removes a session's working copy. Refused while the session runs, and
+// unless the recorded path is this engine's copy for this session and the
+// branch is the session's own, so an edited record cannot choose what is
+// force-removed or which branch is deleted. The session's writer slot is
+// released either way the copy goes.
+pub(super) async fn remove(
+    inner: &Inner,
+    session: &Session,
+    cleanup: Cleanup,
+) -> Result<bool, EngineError> {
+    if inner.runs.is_running(&session.id) {
+        return Err(EngineError::Busy {
+            id: session.id.clone(),
+        });
+    }
     let isolation =
         record::isolation(session).map_err(|reason| EngineError::UnreadableRecord { reason })?;
     let SessionIsolation::WorkingCopy {
@@ -122,18 +105,25 @@ pub(super) async fn remove(session: &Session, cleanup: Cleanup) -> Result<bool, 
         base_commit,
     } = isolation
     else {
+        persist::release_writer(&inner.db, &session.id).await?;
         return Ok(false);
     };
+    let expected = inner.paths.data.join(WORKTREES).join(session.id.as_str());
+    let own = BranchName::for_session(&session.id)?;
+    if path != expected || branch != own.as_str() {
+        return Err(EngineError::UnexpectedWorkingCopy { path });
+    }
     let copy = IsolatedCopy {
         session: session.id.clone(),
         repository,
         path,
-        branch: BranchName::parse(&branch)?,
+        branch: own,
         base: BaseRef {
             name: base,
             commit: base_commit,
         },
     };
     copy.remove(&HostEnvironment::new(), cleanup).await?;
+    persist::release_writer(&inner.db, &session.id).await?;
     Ok(true)
 }

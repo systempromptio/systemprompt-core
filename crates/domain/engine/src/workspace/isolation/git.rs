@@ -1,4 +1,13 @@
-//! Running git through the execution environment.
+//! Running git through the execution environment, hardened against the
+//! repository it runs over.
+//!
+//! A session may write the repository's `.git` (its hooks, its config), so
+//! nothing there may choose what git runs: every invocation disables hooks,
+//! the file-system monitor and attribute files, refuses every transport, and
+//! reads neither the system nor the global configuration. The list mirrors
+//! the one the remote workspace uses, without its HTTPS allowance (nothing
+//! here fetches) and without `core.symlinks=false` (a session's working copy
+//! checks out symlinks as the repository has them).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -8,6 +17,25 @@ use std::path::Path;
 
 use super::error::IsolationError;
 use crate::environment::{ExecutionEnvironment, ProcessSpec};
+
+const NO_CONFIG: &str = "/dev/null";
+
+const HARDENED: [&str; 8] = [
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "core.hooksPath=/dev/null",
+    "-c",
+    "core.attributesFile=/dev/null",
+    "-c",
+    "protocol.allow=never",
+];
+
+const ENVIRONMENT: [(&str, &str); 3] = [
+    ("GIT_TERMINAL_PROMPT", "0"),
+    ("GIT_CONFIG_NOSYSTEM", "1"),
+    ("GIT_CONFIG_GLOBAL", NO_CONFIG),
+];
 
 pub(super) struct GitOutput {
     pub(super) success: bool,
@@ -21,11 +49,16 @@ pub(super) async fn output(
     cwd: &Path,
     args: &[OsString],
 ) -> Result<GitOutput, IsolationError> {
+    let mut hardened: Vec<OsString> = HARDENED.iter().map(OsString::from).collect();
+    hardened.extend(args.iter().cloned());
     let spec = ProcessSpec {
         program: OsString::from("git"),
-        args: args.to_vec(),
+        args: hardened,
         cwd: cwd.to_path_buf(),
-        env: vec![(OsString::from("GIT_TERMINAL_PROMPT"), OsString::from("0"))],
+        env: ENVIRONMENT
+            .iter()
+            .map(|(name, value)| (OsString::from(name), OsString::from(value)))
+            .collect(),
     };
     let mut child = environment.spawn(&spec)?;
     // Why: git is never asked anything; closing its input keeps a prompt from
@@ -65,4 +98,25 @@ pub(super) async fn run(
 
 pub(super) fn args(parts: &[&str]) -> Vec<OsString> {
     parts.iter().map(OsString::from).collect()
+}
+
+// Why: A ref name a caller gave, refused when git could read it as an option or
+// it carries whitespace or control characters.
+pub(super) fn plain_ref(name: &str) -> Result<&str, IsolationError> {
+    let refuse = |reason: &'static str| IsolationError::InvalidBase {
+        name: name.to_owned(),
+        reason,
+    };
+    if name.is_empty() {
+        return Err(refuse("it is empty"));
+    }
+    if name.starts_with('-') {
+        return Err(refuse(
+            "it starts with '-', so git would read it as an option",
+        ));
+    }
+    if name.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(refuse("it contains whitespace or a control character"));
+    }
+    Ok(name)
 }

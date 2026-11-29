@@ -10,6 +10,7 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use crate::config::{AgentDef, Command, Skill};
+use crate::environment::{ExecutionMode, InstanceSandboxCeiling, SandboxPolicy};
 use crate::llm::ModelSpec;
 use crate::mcp::StatusMap;
 use crate::store::{MessageId, MessagePage, MessageWithParts, Session, SessionId, Store};
@@ -25,7 +26,7 @@ use crate::run::governor::SessionEvent;
 use crate::run::inner::{Inner, project_name};
 use crate::run::options::EngineOptions;
 use crate::run::session::{self, Admitted, CommandInfo, CommandInput, CommandOutcome, PromptInput};
-use crate::run::start::{self, SessionStart};
+use crate::run::start::{self, ProcessConfinement, SessionStart};
 
 const GENERATION_POLL: Duration = Duration::from_secs(2);
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
@@ -71,6 +72,26 @@ impl Engine {
 
     pub async fn start(&self, request: SessionStart<'_>) -> Result<Session, EngineError> {
         start::start(&self.inner, request).await
+    }
+
+    // Why: States the confinement the launcher started this process in. Refused
+    // unless the sandbox confirms the process is confined.
+    pub fn confine(&self, confinement: ProcessConfinement) -> Result<(), EngineError> {
+        self.inner
+            .confined
+            .declare(confinement)
+            .map_err(|reason| EngineError::Unconfined {
+                mode: ExecutionMode::Sandboxed,
+                reason,
+            })
+    }
+
+    pub async fn relaunch_policy(
+        &self,
+        session: &SessionId,
+        ceiling: Option<&InstanceSandboxCeiling>,
+    ) -> Result<SandboxPolicy, EngineError> {
+        start::relaunch_policy(&self.inner, session, ceiling).await
     }
 
     pub async fn remove_working_copy(

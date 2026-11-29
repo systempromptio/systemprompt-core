@@ -22,6 +22,6 @@ mod required;
 
 pub use branch::BranchName;
 pub use cleanup::{Cleanup, HeldWork};
-pub use copy::{BaseRef, IsolatedCopy, WorktreeRequest};
+pub use copy::{BaseRef, IsolatedCopy, WorktreeRequest, common_dir};
 pub use error::{IsolationError, IsolationRefused, NotARepository};
 pub use required::{WorkspaceIsolation, required_isolation};

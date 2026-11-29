@@ -31,6 +31,8 @@ pub enum IsolationError {
     },
     #[error("invalid branch name {name:?}: {reason}")]
     InvalidBranch { name: String, reason: &'static str },
+    #[error("invalid base {name:?}: {reason}")]
+    InvalidBase { name: String, reason: &'static str },
     #[error("git {args} exited with {code:?}: {stderr}")]
     Git {
         args: String,

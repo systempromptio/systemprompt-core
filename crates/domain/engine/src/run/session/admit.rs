@@ -16,6 +16,7 @@ use super::{Admission, Admit, Admitted, Delivery, PromptInput, attachments, meta
 use crate::run::error::EngineError;
 use crate::run::governor::UserPrompt;
 use crate::run::inner::Inner;
+use crate::run::start;
 use systemprompt_identifiers::ModelId;
 
 pub(crate) async fn prompt(
@@ -28,6 +29,7 @@ pub(crate) async fn prompt(
         });
     }
     let session = inner.session(&input.session_id).await?;
+    start::admissible(inner, &session)?;
     let config = inner.config(&input.directory).await?;
     let agent = resolve_agent(&config, input.agent.as_deref().or(session.agent.as_deref()))?;
     let model = resolve_model(inner, &config, &agent, &session, input.model.as_deref())?;
