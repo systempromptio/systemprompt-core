@@ -12,12 +12,13 @@ use serde_json::{Value, json};
 use systemprompt_engine::environment::availability::HostPlatform;
 use systemprompt_engine::environment::{
     AbsolutePath, EnvironmentError, ExecutionMode, ModeAvailability, ModeUnavailable, ProcessSpec,
-    SandboxPolicy, SandboxPreset, sandbox,
+    SandboxPolicy, SandboxPreset, SessionSandboxPolicy, WidenPolicyRequest, sandbox,
 };
 use systemprompt_engine::run::{
     Delivery, Engine, ProcessConfinement, PromptInput, Reply, SANDBOX_WIDEN,
 };
 use systemprompt_engine::store::{Session, Store, ToolState};
+use systemprompt_identifiers::ContextId;
 use tokio::io::AsyncReadExt;
 
 use super::{
@@ -60,12 +61,15 @@ where
             "--test-threads=1".into(),
         ],
         cwd: workspace.clone(),
-        env: vec![(SCENARIO.into(), workspace.clone().into_os_string())],
+        env: vec![
+            (SCENARIO.into(), workspace.clone().into_os_string()),
+            sandbox::probe_variable(&dir.path().join("probe")).unwrap(),
+        ],
     };
     let launched = sandbox::launch(&policy(&workspace), &spec);
     if let ModeAvailability::Unavailable { reason } = sandbox::availability() {
         assert!(
-            std::env::var_os("SYSTEMPROMPT_SANDBOX_REQUIRED").is_none(),
+            std::env::var_os("SYSTEMPROMPT_SANDBOX_REQUIRED").is_none_or(|value| value.is_empty()),
             "this machine must have a sandbox backend"
         );
         assert_eq!(reason, ModeUnavailable::NoSandboxBackend);
@@ -119,8 +123,10 @@ async fn play(
     );
     engine
         .confine(ProcessConfinement {
-            policy: policy(workspace),
+            context_id: ContextId::generate(),
+            initial: policy(workspace),
             ceiling: ceiling(vec![scratch.clone()]),
+            granted: Vec::new(),
         })
         .unwrap();
     let policies = policies();
@@ -239,13 +245,17 @@ async fn a_confined_session_runs_inside_and_a_granted_widening_waits_for_its_rel
                 assert!(always.is_empty());
             }
             assert_eq!(granted(&run.session), 1);
-            let wider = run
-                .engine
-                .relaunch_policy(&run.session.id, Some(&ceiling(vec![scratch.clone()])))
-                .await
+            let copy = &run.session.metadata["sandbox"];
+            let request: WidenPolicyRequest =
+                serde_json::from_value(copy["granted"][0].clone()).unwrap();
+            let mut wider =
+                SessionSandboxPolicy::new(request.context_id.clone(), policy(&workspace));
+            wider
+                .apply(&request, &ceiling(vec![scratch.clone()]))
                 .unwrap();
             assert!(
                 wider
+                    .current()
                     .writable_roots
                     .iter()
                     .any(|root| Some(root.as_path()) == yes.parent())
@@ -317,6 +327,100 @@ async fn a_child_of_a_confined_session_is_confined_by_the_parents_record() {
                 matches!(read[0], ToolState::Completed { .. }),
                 "{:?}",
                 read[0]
+            );
+        },
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn the_kernel_confirms_a_confined_process_and_refuses_a_policy_over_the_probe() {
+    confined(
+        "the_kernel_confirms_a_confined_process_and_refuses_a_policy_over_the_probe",
+        |workspace| async move {
+            assert!(sandbox::is_confined());
+            assert_eq!(sandbox::verify(&policy(&workspace)), Ok(()));
+            let over = policy(workspace.parent().unwrap());
+            assert_eq!(
+                sandbox::verify(&over),
+                Err(sandbox::Unverified::ProbeWritableByPolicy)
+            );
+        },
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_resumed_session_takes_its_record_from_the_launchers_statement() {
+    confined(
+        "a_resumed_session_takes_its_record_from_the_launchers_statement",
+        |workspace| async move {
+            let scratch = scratch(&workspace);
+            let store = Store::open_in_memory().unwrap();
+            let first = engine_over(
+                &store,
+                &workspace.join(".engine"),
+                Arc::new(Scripted::with(Vec::new())),
+            );
+            let context = ContextId::generate();
+            let statement = ProcessConfinement {
+                context_id: context.clone(),
+                initial: policy(&workspace),
+                ceiling: ceiling(vec![scratch.clone()]),
+                granted: Vec::new(),
+            };
+            first.confine(statement.clone()).unwrap();
+            let policies = policies();
+            let mut start = request(
+                &workspace,
+                ExecutionMode::Sandboxed,
+                on(HostPlatform::Linux, &policies),
+            );
+            start.sandbox = Some(settings(vec![scratch.clone()]));
+            let session = first.start(start).await.unwrap();
+            store
+                .update_session(&session.id, |session| {
+                    session
+                        .metadata
+                        .insert("mode".to_owned(), json!("unrestricted"));
+                    session.metadata["sandbox"]["granted"] = json!([{
+                        "context_id": context, "call_id": "call_x",
+                        "widening": {"kind": "path", "path": "/", "access": "write"}
+                    }]);
+                    session.metadata["sandbox"]["ceiling"]["max_writable"] = json!(["/"]);
+                })
+                .unwrap();
+            first.shutdown().await;
+
+            let granted = WidenPolicyRequest {
+                context_id: context.clone(),
+                call_id: systemprompt_identifiers::CallId::new("call_1"),
+                widening: systemprompt_engine::environment::PolicyWidening::Path {
+                    path: AbsolutePath::try_new(scratch.join("yes")).unwrap(),
+                    access: systemprompt_engine::environment::PathAccess::Write,
+                },
+            };
+            let relaunched = ProcessConfinement {
+                granted: vec![granted],
+                ..statement
+            };
+            let second = engine_over(
+                &store,
+                &workspace.join(".engine"),
+                Arc::new(Scripted::with(Vec::new())),
+            );
+            second.confine(relaunched.clone()).unwrap();
+            let resumed = second.resume(&session.id).await.unwrap();
+
+            assert_eq!(resumed.metadata.get("mode"), Some(&json!("sandboxed")));
+            assert_eq!(
+                resumed.metadata["sandbox"],
+                json!({
+                    "context_id": relaunched.context_id,
+                    "initial": relaunched.initial,
+                    "ceiling": relaunched.ceiling,
+                    "granted": relaunched.granted,
+                })
             );
         },
     )

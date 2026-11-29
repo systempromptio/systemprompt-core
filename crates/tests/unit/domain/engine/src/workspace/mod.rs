@@ -1,6 +1,7 @@
 //! Tests for `systemprompt_engine::workspace`, through its public API.
 
 mod diff_tests;
+mod filter_tests;
 mod format_tests;
 mod isolation_tests;
 mod paths_tests;

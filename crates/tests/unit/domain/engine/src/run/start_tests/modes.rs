@@ -12,6 +12,7 @@ use systemprompt_engine::run::{
     ConfinementRefused, Delivery, EngineError, ErrorKind, ProcessConfinement,
 };
 use systemprompt_engine::store::Change;
+use systemprompt_identifiers::ContextId;
 
 use super::{Policies, ceiling, every_session, idle, instance, on, policies, request, settings};
 use crate::run::support::{Scripted, TestGovernor, harness, prompt, text_reply, titled_session};
@@ -146,8 +147,10 @@ async fn an_unconfined_process_cannot_state_a_confinement() {
     let error = harness
         .engine
         .confine(ProcessConfinement {
-            policy,
+            context_id: ContextId::generate(),
+            initial: policy,
             ceiling: ceiling(Vec::new()),
+            granted: Vec::new(),
         })
         .unwrap_err();
 
