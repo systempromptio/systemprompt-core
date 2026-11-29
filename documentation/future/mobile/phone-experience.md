@@ -26,11 +26,11 @@ not restate it.
 
 | Part | Design | Rune capability | Rule |
 |---|---|---|---|
-| Bottom navigation | One bar built from the admitted features. The selected indicator is one element that travels between tabs; each tab keeps its own route stack and scroll position | `.matched` with the `morph` spring; the kit's bottom navigation (front-end lane UX-K) | E2, E3 |
-| Back | A drag from the edge scrubs the return flight of the screen that is open: the detail shrinks back into the row it came from under the finger. Release past the threshold completes with the finger's velocity; release before it springs back. The system back key plays the same flight | `on_edge_drag`, `VelocityTracker`, `Spring` retarget, `.matched` | E3, E4, E5 |
-| Insets | Content draws under the status bar and gesture area and pads from the safe area; the composer rides the on-screen keyboard with the `reflow` spring so the focused field and the primary action are never covered | `safe_area`, `keyboard_inset`, `.animate_layout` | X18 |
+| Navigation | **No bottom bar (owner ruling F-D18, 2026-11-29 22:35).** Desktop and phone share one layout: a session sidebar, a conversation-first main column, a composer docked at the bottom. On the phone the sidebar is an off-canvas drawer of about 85 percent of the width, the only navigation surface: New session, search, sessions grouped by day, and at its foot Approvals or Inbox with a rolling unread count, Drive, Brain, Settings and the account line with the live sync state. It opens from the toggle or a finger-tracked drag from the left edge; a scrim fades in with progress and the page beneath shifts and dims; release retargets with the finger's velocity; Back or a tap on the scrim closes it; focus is trapped while open and returns to the toggle. Choosing a session closes the drawer while the row's title flies to the header | The kit's `Drawer` driven by one spring value (front-end lane UX-K2), `on_edge_drag`, `.matched` | E2 to E5, E7, E8 |
+| Back | On a pushed page (a request, a document, the inspector) a drag from the edge scrubs the return flight: the page shrinks back into what it came from under the finger; release past the threshold completes with the finger's velocity, release before it springs back. The system back key plays the same flight. At the root the same left-edge drag opens the drawer instead, so one gesture always means "toward where I came from" | `on_edge_drag`, `VelocityTracker`, `Spring` retarget, `.matched` | E3, E4, E5 |
+| Insets | Content draws under the status bar and gesture area and pads from the safe area; the composer is a floating notched surface that rides the on-screen keyboard with the `reflow` spring so the focused field and the primary action are never covered | `safe_area`, `keyboard_inset`, `.animate_layout` | X18 |
 | Connection strip | One strip under the title for every screen: Reconnecting, Offline with the count of queued actions, Stale with when and why. It opens and closes by disclosure and is a live region. Offline is a state with a visible queue, not an error | The `Offline` component (front-end X-E), `live_region`, the `disclosure` spring | E1, E8 |
-| Badges | Counts on tabs change with a press-scale pulse and are announced once | `announce`, the `control` spring | E8 |
+| Counts | The unread and waiting counts at the drawer's foot roll to their new value and are announced once; the toggle carries a dot when the drawer is closed and something waits | `announce`, the `control` spring | E8 |
 | Haptics | Commit, deny, snap at a swipe threshold, and arrival at a refresh threshold | `Tx::haptic` | E10 |
 | Reduced motion | Every flight becomes a cross-fade and every layout change is instant; loops stop. It is a designed variant with its own tour cells | `system_reduced_motion` | E9 |
 | Size | Compact is the phone. The same functions draw regular on a tablet or an unfolded device with no phone-specific code | Size classes in `ui-views` (front-end F3-A1) | E7 |
@@ -47,7 +47,7 @@ accessibility label carries the absolute time in both (X16).
 
 | Moment | Design | Capability |
 |---|---|---|
-| Queue | Rows of held calls, most urgent first; a new approval enters with the `reflow` spring and is announced | `.animate_layout`, `live_region` |
+| Queue | Reached from the drawer's foot, where its count is always visible, and from a held call inline in any transcript. Rows of held calls, most urgent first; a new approval enters with the `reflow` spring and is announced | `.animate_layout`, `live_region` |
 | Open | The tapped row becomes the request card: its title, agent and tool travel to their places in the card while the rest fades in beneath | `.matched`, `morph` |
 | Before the decision | The card shows the exact call, its arguments (secrets redacted), the rule that held it, the scope a grant would give and the cost so far. One filled primary (Allow); Deny uses the danger tone | E1 "denied (the rule named)", X7 |
 | Decide | The press answers in one frame with the press spring and a haptic. The button shows in flight and the other action is disabled. The card is drawn resolved only when the server confirms; then it flies back into its row, the row leaves, and the list closes the gap | `press`, `Tx::haptic`, `exiting`, `.animate_layout` |
@@ -79,7 +79,7 @@ accessibility label carries the absolute time in both (X16).
 | Streaming | Tokens append without moving any row above; pinned at the live edge, "New below" otherwise; Stop replaces Send in place | `.animate_layout`, `control` |
 | Held call | The tool call appears inline as a card with its rule; Allow there resumes the reply (ask, held, approve, resume: one flow, no navigation) | Shared approvals view |
 | Attachments, dictation | Upload progress on the chip; a refused upload says why; dictated text arrives as composition | IME bridge |
-| History | A conversation row becomes the conversation | `.matched` |
+| History | The sessions in the drawer, grouped by day and searchable, are the history; a row's title flies to the header as the drawer closes | `.matched`, `Drawer` |
 | Handoff | A session streaming on the desktop opens on the phone at its live edge within one second with no gap and no duplicate | X11 |
 
 ### 3.4 Sign-in and home
@@ -87,9 +87,11 @@ accessibility label carries the absolute time in both (X16).
 Sign-in is one continuous surface: the instance address, the options, pairing by
 camera or typed code, key trust and first sync are steps of one card whose
 content changes by choreography, not five pushed screens; every refusal is drawn
-on the step that caused it. Home is assembled from the admitted features; its
-cards enter staggered on first sync and each card is the origin of the flight
-into its feature (`Choreography`, `Stagger`, `.matched`).
+on the step that caused it. Home is the empty conversation: a greeting, the
+composer centred in the page and a few suggestion chips built from the admitted
+features; on the first send the composer travels to its docked position as one
+matched flight (`Choreography`, `Stagger`, `.matched`). There is no dashboard of
+cards to go through first.
 
 ### 3.5 Inbox, documents, preferences
 
@@ -158,7 +160,7 @@ from P3 on, at the owner's look at a review batch.
 |---|---|---|---|
 | P0 Close the Compose baseline | Merge template `future`, gate the combined tree once, capture the tour, push. Inbox, documents and preferences finished to compiling and passing their flow tests, merged, gated, pushed. One core lane closes the client surface gaps (`risks-and-decisions.md` D10 to D13), handed to the harness session, re-pinned with the app | Harness pushes core | Hosted Gates, Mobile, Harness, Flavours, UI green; the baseline is the proof harness for every later phase |
 | P1 F5-A0, the spike caveats | Accessibility tree populated at launch; the keyboard shown and avoiding the field in a capture; a debug build that runs on the emulator (GLES if Vulkan cannot); whether the system's predictive back preview exists at the pin | Front end lends `extensions/ui/hosts/android` | All three closed with evidence, **or F5 stops and the owner is asked, with Compose as the fallback** |
-| P2 Phone shell and the measuring machinery | Shell of section 2 in `ui-views/src/phone`; bindings from `systemprompt-mobile` state to the view models; the compact column of the tour feeding tree dumps into the parity gate; fixed clock, reduced motion, frame strips, traces and a device tree dump wired; the Kotlin host cut to activity, Keystore, camera, push, pickers, dictation | Front end: size class (F3-A1), bottom navigation (UX-K), tour crate (F3-A2), `Offline` and `Denied` (X-E), the host (F5-A2) | An empty shell passes X1, X4, X6, X7, X17, X18 and reports X19 |
+| P2 Phone shell and the measuring machinery | The route stack, system Back, insets and bindings of section 2 in `ui-views/src/phone` (navigation itself is the shared frame's drawer); bindings from `systemprompt-mobile` state to the view models; the compact column of the tour feeding tree dumps into the parity gate; fixed clock, reduced motion, frame strips, traces and a device tree dump wired; the Kotlin host cut to activity, Keystore, camera, push, pickers, dictation | Front end: size class (F3-A1), the drawer (UX-K2) and the shared frame at compact (F3-A1B), tour crate (F3-A2), `Offline` and `Denied` (X-E), the host (F5-A2) | An empty shell passes X1, X4, X6, X7, X17, X18 and reports X19 |
 | P3 Approvals and runs (wave 14) | Section 3.1 and 3.2. The Compose phone scripts and flow assertions are reused unchanged. Compact review is a blocking send-back. The Compose module is deleted in the commit its replacement passes; G6 goes on for that module | Front end: the views at both sizes. Harness: optimistic machines and the offline queue (X-C) | Every row of section 5 that applies, X14 says merge, review batch looked at |
 | P4 Chat, then sign-in and home (wave 15) | Section 3.3 and 3.4; the handoff flow | Harness: the second-client scenario (S4-C2) | The same, plus X9 and X11 reported |
 | P5 Inbox, documents, preferences; removal | Section 3.5; the Compose design module and the last feature modules deleted; G6 on for all Kotlin | Front end: runtime themes (F6) for the live re-theme | No Compose import remains; the phone tour is retaken from Rune |
