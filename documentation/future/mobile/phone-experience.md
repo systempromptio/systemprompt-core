@@ -165,8 +165,13 @@ from P3 on, at the owner's look at a review batch.
 | P6 Distribution (M4) | Signing from an untracked throwaway keystore; a release build job as a dry run; the update prompt from the instance's minimum version; the managed configuration schema | | The release APK installed on a wiped emulator from the instance's download address, then signed in |
 | P7 Proof (M5) | The 28 scenarios as data through `systemprompt-mobile` with no unscripted request; one device suite per feature; the 23-state tour including the second brand; the evidence runbook; the final review page with every state, both schemes, both brands, the flows as strips, the score and both commit ids | | Section 5 green or reported as an emulator figure; the owner's sign-off |
 
-Risks carried: the predictive back preview is not confirmed at the Rune pin (the
-edge drag is, and section 2 is designed on it); the two-layer warm shadow has no
+Risks carried: the predictive back preview is not confirmed at the Rune pin. An
+edge drag that scrubs a matched return flight and retargets on release is not
+proven there either: `on_edge_drag` exists and springs retarget with velocity,
+but nobody has driven a matched flight's progress from a drag. P1 tries it on the
+emulator. The fallback, if it cannot be done at the pin: the edge drag translates
+the detail page on the `overlay` token under the finger and the matched flight
+plays on release; the two-layer warm shadow has no
 Compose form and is drawn only by Rune; every performance figure is an
 emulator's.
 
