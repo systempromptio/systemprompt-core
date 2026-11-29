@@ -7,6 +7,13 @@
 //! values, so a file that omits a key, adds an unknown one, or names a role
 //! that does not exist is refused when it is read.
 //!
+//! Beside the roles a scheme may carry extra colours: an open map of named
+//! values for page, chart and brand colours no role stands for. An extra may
+//! refer to roles, ramps and other extras; a role may not refer to an extra,
+//! so the role set a toolkit reads stays closed. Every group added after the
+//! first schema is optional and omitted from the canonical form when empty,
+//! so older files keep their digest.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -16,8 +23,16 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::color::Oklch;
-use crate::names::{CssVar, RampName, ThemeId, closed_set};
+use crate::css_target::CssTarget;
+use crate::decl_motion::MotionDecl;
+use crate::decl_scale::{
+    Corners, ElevationScale, GlyphsDecl, Gradient, MetricsDecl, RadiusScale, Shadow, ShadowLayer,
+    SpaceScale, TypeDecl,
+};
+use crate::error::SchemeName;
+use crate::names::{CssVar, RampName, ThemeId, TokenName};
 use crate::roles::{Role, Scheme};
+use crate::waiver::Waiver;
 
 pub const THEME_SCHEMA_VERSION: u32 = 1;
 
@@ -37,10 +52,56 @@ pub struct ThemeDecl {
     pub space: SpaceScale<f64>,
     pub radius: RadiusScale<Corners>,
     pub elevation: ElevationScale<Vec<Shadow>>,
+    /// The dark scheme's elevation; absent, dark uses `elevation`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elevation_dark: Option<ElevationScale<Vec<Shadow>>>,
+    #[serde(default, skip_serializing_if = "PerScheme::is_empty")]
+    pub extras: PerScheme<BTreeMap<TokenName, ColorValue>>,
+    #[serde(default, skip_serializing_if = "PerScheme::is_empty")]
+    pub gradients: PerScheme<BTreeMap<TokenName, Gradient>>,
+    /// Named shadow stacks; layer colours resolve in each scheme.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub shadows: BTreeMap<TokenName, Vec<ShadowLayer>>,
+    /// Space steps beyond the fixed scale, in px.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub space_extra: BTreeMap<TokenName, f64>,
+    /// Radius steps beyond the fixed scale.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub radius_extra: BTreeMap<TokenName, Corners>,
+    /// Corner sets beside the radius scale, such as the brand's notched card.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub corners: BTreeMap<TokenName, Corners>,
     pub motion: MotionDecl,
     pub glyphs: GlyphsDecl,
     pub metrics: MetricsDecl,
     pub css: BTreeMap<CssVar, CssTarget>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waivers: Vec<Waiver>,
+}
+
+/// One value per scheme for a group both schemes may extend.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PerScheme<V> {
+    pub light: V,
+    pub dark: V,
+}
+
+impl<V> PerScheme<V> {
+    #[must_use]
+    pub const fn get(&self, scheme: SchemeName) -> &V {
+        match scheme {
+            SchemeName::Light => &self.light,
+            SchemeName::Dark => &self.dark,
+        }
+    }
+}
+
+impl<K, V> PerScheme<BTreeMap<K, V>> {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.light.is_empty() && self.dark.is_empty()
+    }
 }
 
 /// The light and dark role sets of a theme.
@@ -79,7 +140,26 @@ pub enum ColorValue {
     Literal(Literal),
     Ramp(RampRef),
     Role(RoleRef),
+    Extra(ExtraRef),
     Mix(Mix),
+    Keyword(ColorKeyword),
+}
+
+/// A colour named by a CSS keyword.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ColorKeyword {
+    /// No colour: as a mix operand it lends no hue and scales the alpha.
+    Transparent,
+}
+
+/// An extra colour of the same scheme; an alpha here replaces its own.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExtraRef {
+    pub extra: TokenName,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alpha: Option<f64>,
 }
 
 /// An OKLCH colour written out, with an optional alpha.
@@ -110,7 +190,8 @@ pub struct RoleRef {
     pub alpha: Option<f64>,
 }
 
-/// `color-mix(in oklch, mix[0] ratio, mix[1])` with an optional alpha.
+/// `color-mix(in oklch, mix[0] ratio, mix[1])`; an alpha multiplies the
+/// mixed alpha, which is 1 unless an operand is `transparent`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Mix {
@@ -119,132 +200,4 @@ pub struct Mix {
     pub ratio: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alpha: Option<f64>,
-}
-
-closed_set!(FontFamilies, FontRole { ui => Ui, mono => Mono, display => Display });
-closed_set!(TypeScale, TypeStep {
-    caption => Caption, small => Small, body => Body, body_large => BodyLarge,
-    title => Title, heading => Heading, display => Display, mono => Mono,
-});
-closed_set!(WeightScale, WeightStep {
-    normal => Normal, medium => Medium, semibold => Semibold, bold => Bold,
-});
-closed_set!(LeadingScale, LeadingStep {
-    tight => Tight, snug => Snug, normal => Normal, relaxed => Relaxed,
-});
-
-/// Font stacks, sizes in px, weights and line heights.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct TypeDecl {
-    pub families: FontFamilies<Vec<String>>,
-    pub sizes: TypeScale<f64>,
-    pub weights: WeightScale<u16>,
-    pub leading: LeadingScale<f64>,
-}
-
-closed_set!(SpaceScale, SpaceStep {
-    none => None, xxs => Xxs, xs => Xs, sm => Sm, md => Md, lg => Lg,
-    xl => Xl, xxl => Xxl, xxxl => Xxxl,
-});
-closed_set!(RadiusScale, RadiusStep {
-    none => None, xs => Xs, sm => Sm, md => Md, lg => Lg, xl => Xl, full => Full,
-});
-
-/// Corner radii in px, `[top-left, top-right, bottom-right, bottom-left]`.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct Corners(pub [f64; 4]);
-
-closed_set!(ElevationScale, ElevationLevel { xs => Xs, sm => Sm, md => Md, lg => Lg, xl => Xl });
-
-/// One shadow of an elevation level, offsets and radii in px.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Shadow {
-    pub x: f64,
-    pub y: f64,
-    pub blur: f64,
-    pub spread: f64,
-    pub color: Literal,
-    #[serde(default)]
-    pub inset: bool,
-}
-
-closed_set!(SpringSet, SpringName {
-    control => Control, hover => Hover, press => Press, overlay => Overlay,
-    disclosure => Disclosure, reflow => Reflow, morph => Morph,
-});
-closed_set!(LoopSet, LoopName { pulse => Pulse });
-
-/// A spring by perceptual duration in seconds and bounce in (-1, 1).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct SpringDecl {
-    pub duration: f64,
-    pub bounce: f64,
-}
-
-/// A repeating motion with its period in seconds.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct LoopDecl {
-    pub period: f64,
-}
-
-/// The named springs and loops every transition draws from.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct MotionDecl {
-    pub springs: SpringSet<SpringDecl>,
-    pub loops: LoopSet<LoopDecl>,
-}
-
-closed_set!(GlyphScale, GlyphStep { sm => Sm, md => Md, lg => Lg });
-
-/// The icon set by name, its sizes in px and stroke width.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct GlyphsDecl {
-    pub set: String,
-    pub sizes: GlyphScale<f64>,
-    pub stroke: f64,
-}
-
-closed_set!(ControlScale, ControlSize { sm => Sm, md => Md, lg => Lg });
-
-/// Control heights by size, row heights and the minimum hit target, in px.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct MetricsDecl {
-    pub control: ControlScale<f64>,
-    pub row: f64,
-    pub row_tall: f64,
-    pub min_hit_target: f64,
-}
-
-/// What a `--sp-*` custom property stands for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum CssTarget {
-    Role(Role),
-    Ramp(RampTarget),
-    Space(SpaceStep),
-    Radius(RadiusStep),
-    Shadow(ElevationLevel),
-    Spring(SpringName),
-    Loop(LoopName),
-    Font(FontRole),
-    Size(TypeStep),
-    Weight(WeightStep),
-    Leading(LeadingStep),
-    Glyph(GlyphStep),
-    Control(ControlSize),
-}
-
-/// A ramp step named by a CSS alias.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct RampTarget {
-    pub ramp: RampName,
-    pub step: u16,
 }
