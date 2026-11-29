@@ -2,11 +2,21 @@
 //! fields the launch sets, the interfaces of its network namespace, and a
 //! write Landlock must refuse.
 //!
+//! What this proves, precisely: the process cannot gain privileges, runs
+//! under a system-call filter, has no network but loopback, and is refused,
+//! with Landlock's `EACCES` (not a read-only mount's `EROFS`), the creation
+//! of a file in a directory its launcher made outside the stated writable
+//! roots. It does not prove the
+//! writable roots in force are exactly the stated ones: another confinement
+//! built to pass these checks would pass them. The statement is trusted
+//! because only the launcher, outside the sandbox, starts the runtime and
+//! hands it the probe; the checks defeat a process that merely claims to be
+//! confined, not a launcher that lies.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::fs::OpenOptions;
-use std::io::ErrorKind;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -89,7 +99,7 @@ fn files(writable: &[PathBuf], uid: Option<u32>) -> Result<(), Unverified> {
             }
             Err(Unverified::FilesNotEnforced)
         },
-        Err(error) if error.kind() == ErrorKind::PermissionDenied => Ok(()),
+        Err(error) if error.raw_os_error() == Some(libc::EACCES) => Ok(()),
         Err(_other) => Err(Unverified::FilesNotEnforced),
     }
 }
