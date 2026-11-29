@@ -5,10 +5,19 @@
 //! renamed here changes both sides at once; a shipped bridge still reads the
 //! old shape, which is why fields are only ever added as optional.
 //!
+//! A refused code exchange (`POST /v1/auth/bridge/session-pat`) is a `401`
+//! whose `error_key` says why: [`EXCHANGE_CODE_UNKNOWN`] for a code the
+//! instance never issued, [`EXCHANGE_CODE_EXPIRED`] for one it issued that
+//! has expired or was already redeemed. Too many attempts are a `429` with
+//! `Retry-After`.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::BTreeMap;
+
+pub const EXCHANGE_CODE_UNKNOWN: &str = "exchange_code_unknown";
+pub const EXCHANGE_CODE_EXPIRED: &str = "exchange_code_expired";
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

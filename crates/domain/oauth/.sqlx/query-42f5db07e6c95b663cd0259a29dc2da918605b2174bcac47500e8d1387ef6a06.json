@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM bridge_exchange_codes WHERE code_hash = $1) AS \"issued!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "issued!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "42f5db07e6c95b663cd0259a29dc2da918605b2174bcac47500e8d1387ef6a06"
+}

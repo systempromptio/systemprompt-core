@@ -9,6 +9,10 @@
 //! revoked. A device key whose UI code cannot be minted is revoked and the
 //! request fails; no key is handed out without the session the link asked for.
 //!
+//! A code that redeems nothing is refused with an `error_key`:
+//! `exchange_code_expired` when the instance issued it (it has expired or
+//! was already redeemed), `exchange_code_unknown` when it never did.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -16,7 +20,10 @@ use axum::Json;
 use serde::Deserialize;
 use systemprompt_extension::router::ApiHttpError;
 use systemprompt_identifiers::{ApiKeyId, UserId};
-use systemprompt_models::bridge::gateway::DevicePatResponse;
+use systemprompt_models::api::ApiError;
+use systemprompt_models::bridge::gateway::{
+    DevicePatResponse, EXCHANGE_CODE_EXPIRED, EXCHANGE_CODE_UNKNOWN,
+};
 use systemprompt_oauth::repository::{MintAuthCodeParams, OAuthRepository, StoredUiGrant};
 use systemprompt_oauth::services::{hash_exchange_code, refuse_service_account};
 use systemprompt_users::{ApiKeyKind, ApiKeyLimits, IssueApiKeyParams};
@@ -49,13 +56,14 @@ pub async fn session_pat(
         .unwrap_or(DEFAULT_DEVICE_NAME);
 
     let repo = &state.oauth;
-    let link = repo
-        .consume_device_link_code(&hash_exchange_code(code))
+    let code_hash = hash_exchange_code(code);
+    let Some(link) = repo
+        .consume_device_link_code(&code_hash)
         .await
         .map_err(oauth_error)?
-        .ok_or_else(|| {
-            ApiHttpError::unauthorized("exchange code invalid, expired, or already consumed")
-        })?;
+    else {
+        return Err(refused_code(repo, &code_hash).await);
+    };
     let user = state
         .users
         .find_by_id(&link.user_id)
@@ -102,6 +110,19 @@ pub async fn session_pat(
         pat: issued.secret,
         ui_code,
     }))
+}
+
+async fn refused_code(repo: &OAuthRepository, code_hash: &str) -> ApiHttpError {
+    match repo.device_link_code_issued(code_hash).await {
+        Ok(true) => ApiHttpError::from(
+            ApiError::unauthorized("exchange code expired or already consumed")
+                .with_error_key(EXCHANGE_CODE_EXPIRED),
+        ),
+        Ok(false) => ApiHttpError::from(
+            ApiError::unauthorized("exchange code unknown").with_error_key(EXCHANGE_CODE_UNKNOWN),
+        ),
+        Err(error) => oauth_error(error),
+    }
 }
 
 async fn mint_ui_code(

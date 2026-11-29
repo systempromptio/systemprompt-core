@@ -124,6 +124,16 @@ impl OAuthRepository {
         }))
     }
 
+    pub async fn device_link_code_issued(&self, code_hash: &str) -> Result<bool> {
+        let issued = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM bridge_exchange_codes WHERE code_hash = $1) AS "issued!""#,
+            code_hash,
+        )
+        .fetch_one(self.write_pool_ref())
+        .await?;
+        Ok(issued)
+    }
+
     pub async fn create_bridge_exchange_code(
         &self,
         params: CreateExchangeCodeParams<'_>,
