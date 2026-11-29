@@ -16,7 +16,9 @@
 //! redirect, speaks only https, fetches no LFS object, checks no symlink out
 //! and runs no hook. The clone's `.git` is then copied to `base`, the
 //! instance's own record of what was checked out. An uploaded bundle is
-//! refused: this node does not provision one.
+//! refused: this node does not provision one. The session root also holds
+//! `owner.lock`, the lock the instance holds while it runs the session
+//! (`SessionOwner`).
 //!
 //! When the role ends, a checkout's changes are left beside the workspace as
 //! `changes.patch`, computed against `base` with the workspace only as the
@@ -49,6 +51,7 @@ const WORKSPACE_DIR: &str = "workspace";
 const DATA_DIR: &str = "data";
 const BASE_DIR: &str = "base";
 const PATCH_FILE: &str = "changes.patch";
+const OWNER_LOCK: &str = "owner.lock";
 pub(super) const GIT_DIR: &str = ".git";
 const GIT: &str = "git";
 const HTTPS: &str = "https";
@@ -95,6 +98,11 @@ impl SessionDirs {
     #[must_use]
     pub fn patch(&self) -> PathBuf {
         self.root.join(PATCH_FILE)
+    }
+
+    #[must_use]
+    pub fn owner_lock(&self) -> PathBuf {
+        self.root.join(OWNER_LOCK)
     }
 }
 

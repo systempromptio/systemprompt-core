@@ -24,6 +24,7 @@ use super::availability::mode_report;
 use super::config::RemoteRuntimeConfig;
 use super::error::RemoteStartError;
 use super::launcher::{DynRoleLauncher, RoleLaunch, RoleProcess};
+use super::owner::SessionOwner;
 use super::pump::{PROMPT_TURN, Pump};
 use super::runtime::RemoteSessions;
 use super::workspace::{SessionDirs, discard, provision};
@@ -156,10 +157,11 @@ impl RemoteRunHandler {
         &self,
         owner: &UserId,
         request: &StartRemoteSessionRequest,
-    ) -> Result<(ContextId, SessionDirs), RemoteStartError> {
+    ) -> Result<(ContextId, SessionDirs, SessionOwner), RemoteStartError> {
         let parts = &self.parts;
         let context_id = ContextId::generate();
         let dirs = SessionDirs::under(parts.config.session_root(&context_id));
+        let held = SessionOwner::hold(&dirs)?;
         if let Err(error) = provision(&dirs, &request.workspace, &parts.config.checkout).await {
             discard(&dirs).await;
             return Err(error);
@@ -197,7 +199,7 @@ impl RemoteRunHandler {
             .sessions
             .update_state(&context_id, SessionState::Running)
             .await?;
-        Ok((context_id, dirs))
+        Ok((context_id, dirs, held))
     }
 
     async fn launch(
@@ -229,7 +231,7 @@ impl RemoteRunHandler {
         let launcher = self.admit()?;
         let parts = &self.parts;
         let slot = parts.running.take_slot()?;
-        let (context_id, dirs) = self.record(owner, &request).await?;
+        let (context_id, dirs, held) = self.record(owner, &request).await?;
         let process = self
             .launch(
                 launcher,
@@ -262,6 +264,7 @@ impl RemoteRunHandler {
             dirs,
             workspace: request.workspace,
             slot,
+            held,
         };
         parts
             .tasks

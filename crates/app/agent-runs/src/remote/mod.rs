@@ -38,6 +38,7 @@ mod config;
 mod error;
 mod handler;
 mod launcher;
+mod owner;
 mod pump;
 mod runtime;
 mod sweep;
@@ -48,6 +49,7 @@ pub use config::{CheckoutLimits, RemoteRuntimeConfig, RoleLimits};
 pub use error::{RemoteRunError, RemoteStartError};
 pub use handler::{RemoteRunHandler, RemoteRunParts};
 pub use launcher::{DynRoleLauncher, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};
+pub use owner::{SessionLiveness, SessionOwner};
 pub use runtime::RemoteSessions;
 pub use sweep::{role_cgroup_leaf, sweep_abandoned};
 pub use workspace::{

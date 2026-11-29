@@ -3,12 +3,14 @@
 //!
 //! A role's PAT is bound to its session's own purpose,
 //! [`role_purpose`] (`remote-session:<context id>`), and its data root
-//! exists only while it runs: the pump removes it when the role ends. A
-//! session directory under this node's sessions root that still holds a data
-//! root therefore names a role that was running when the server stopped,
-//! provided the data root was last changed before this process composed its
-//! `Remote` launcher (`booted`): no start can reach the launcher before then,
-//! so a session started while the sweep runs is never taken for abandoned.
+//! exists only while it runs: the pump removes it when the role ends. The
+//! process running a session holds its [`SessionOwner`] lock from before the
+//! data root exists until after it is removed. A session directory under this
+//! node's sessions root that holds a data root while no live process holds
+//! its lock therefore names a role whose instance stopped before the role was
+//! finished; the sweep takes the lock itself and keeps it while it withdraws
+//! the session, so a session another process (or this one) is running is
+//! never taken for abandoned, whatever any clock says.
 //! The sweep first kills and removes the session's leftover cgroup leaf
 //! (`role_cgroup_leaf`) through the caller's `leftover`, then revokes every
 //! key issued for that session's purpose (and ends the gateway session bound
@@ -19,12 +21,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::time::SystemTime;
-
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::{SessionState, role_purpose};
 
 use super::config::RemoteRuntimeConfig;
+use super::owner::{SessionLiveness, SessionOwner};
 use super::workspace::SessionDirs;
 use crate::credentials::RunCredentialService;
 use crate::sessions::SessionService;
@@ -36,8 +37,7 @@ pub fn role_cgroup_leaf(context_id: &ContextId) -> String {
 
 async fn abandoned(
     config: &RemoteRuntimeConfig,
-    booted: SystemTime,
-) -> std::io::Result<Vec<(ContextId, SessionDirs)>> {
+) -> std::io::Result<Vec<(ContextId, SessionDirs, SessionOwner)>> {
     let mut entries = match tokio::fs::read_dir(&config.sessions_root).await {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -52,13 +52,11 @@ async fn abandoned(
             continue;
         };
         let dirs = SessionDirs::under(entry.path());
-        let changed = match tokio::fs::metadata(&dirs.data).await {
-            Ok(meta) => meta.modified()?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(error),
-        };
-        if changed < booted {
-            found.push((context_id, dirs));
+        if !tokio::fs::try_exists(&dirs.data).await? {
+            continue;
+        }
+        if let SessionLiveness::Free(owner) = SessionOwner::probe(&dirs)? {
+            found.push((context_id, dirs, owner));
         }
     }
     Ok(found)
@@ -68,14 +66,13 @@ pub async fn sweep_abandoned<F>(
     config: &RemoteRuntimeConfig,
     sessions: &SessionService,
     credentials: &RunCredentialService,
-    booted: SystemTime,
     leftover: F,
 ) -> std::io::Result<usize>
 where
     F: Fn(&str) -> std::io::Result<bool>,
 {
-    let found = abandoned(config, booted).await?;
-    for (context_id, dirs) in &found {
+    let found = abandoned(config).await?;
+    for (context_id, dirs, _owner) in &found {
         match leftover(&role_cgroup_leaf(context_id)) {
             Ok(true) => {
                 tracing::info!(%context_id, "an abandoned remote role's cgroup leaf was killed and removed");

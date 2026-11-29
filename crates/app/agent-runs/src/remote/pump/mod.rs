@@ -38,6 +38,7 @@ use streams::Streams;
 
 use super::error::RemoteRunError;
 use super::launcher::{RoleGuard, RoleProcess};
+use super::owner::SessionOwner;
 use super::runtime::RemoteSessions;
 use super::workspace::{SessionDirs, leave_changes};
 use crate::approvals::ApprovalService;
@@ -69,6 +70,7 @@ pub(crate) struct Pump {
     pub(crate) dirs: SessionDirs,
     pub(crate) workspace: WorkspaceSource,
     pub(crate) slot: OwnedSemaphorePermit,
+    pub(crate) held: SessionOwner,
 }
 
 const fn state_of(outcome: RemoteRoleOutcome) -> SessionState {
@@ -134,6 +136,7 @@ impl Pump {
         drop(streams);
         guard.finish().await;
         leave_changes(&self.dirs, &self.workspace).await;
+        drop(self.held);
         if let Err(error) = self
             .sessions
             .update_state(&self.context_id, state_of(outcome))
