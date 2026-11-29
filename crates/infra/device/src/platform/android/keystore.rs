@@ -281,7 +281,7 @@ fn update_aad(env: &mut Env<'_>, cipher: &JObject<'_>, aad: &[u8]) -> Result<(),
     Ok(())
 }
 
-fn byte_array<'local>(env: &mut Env<'local>, value: JObject<'local>) -> Result<Vec<u8>, Failure> {
+fn byte_array<'local>(env: &Env<'local>, value: JObject<'local>) -> Result<Vec<u8>, Failure> {
     let array = env.cast_local::<JByteArray>(value)?;
     Ok(env.convert_byte_array(&array)?)
 }
@@ -319,15 +319,14 @@ impl KeystoreCipher for JniKeystore {
         plaintext: &[u8],
     ) -> Result<Encrypted, CipherError> {
         with_env(|env| {
-            let secret = match existing_key(env, key)? {
-                Some(secret) => secret,
-                None => {
-                    let _creating = self.creating.lock();
-                    match existing_key(env, key)? {
-                        Some(secret) => secret,
-                        None => create_key(env, key)?,
-                    }
-                },
+            let secret = if let Some(secret) = existing_key(env, key)? {
+                secret
+            } else {
+                let _creating = self.creating.lock();
+                match existing_key(env, key)? {
+                    Some(secret) => secret,
+                    None => create_key(env, key)?,
+                }
             };
             let cipher = cipher(env)?;
             env.call_method(
