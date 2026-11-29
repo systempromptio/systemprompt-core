@@ -18,6 +18,7 @@ mod decl;
 mod digest;
 mod error;
 mod names;
+mod pairs;
 mod resolve;
 mod roles;
 mod spring;
@@ -35,6 +36,7 @@ pub use decl::{
 pub use digest::{canonical_json, digest, theme_schema};
 pub use error::{Field, Origin, ResolveError, SchemeName};
 pub use names::{CssVar, NameError, RampName, ThemeId};
+pub use pairs::contrast_pairs;
 pub use resolve::{ResolvedColor, ResolvedShadow, ResolvedTheme, resolve};
 pub use roles::{
     AccentRole, AccentRoles, BorderRole, BorderRoles, ControlRole, ControlRoles, DiffRole,
@@ -43,4 +45,4 @@ pub use roles::{
     SurfaceRoles, SyntaxRole, SyntaxRoles, TextRole, TextRoles, Tone, UnknownRole,
 };
 pub use spring::{SpringEasing, SpringError, spring_css_linear};
-pub use validate::{ContrastPair, PairKind, Violation, contrast_pairs, measure, validate};
+pub use validate::{ContrastPair, PairKind, Violation, measure, validate};
