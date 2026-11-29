@@ -66,6 +66,15 @@ pub struct NewSession<'a> {
     pub workspace: &'a WorkspaceSource,
 }
 
+/// What a capped start did: created the record, found it already there, or
+/// refused because the owner already holds `active` sessions at the cap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CappedStart {
+    Created,
+    Exists,
+    AtLimit { active: i64 },
+}
+
 /// A session's record with the user who owns it.
 #[derive(Debug, Clone)]
 pub struct SessionOwner {
@@ -252,14 +261,44 @@ impl SessionService {
     }
 
     pub async fn create(&self, session: NewSession<'_>) -> SessionsResult<bool> {
+        let mut tx = self.repo.pool().begin().await?;
+        let created = self.create_in_tx(&mut tx, session).await?;
+        tx.commit().await?;
+        Ok(created)
+    }
+
+    pub async fn create_capped(
+        &self,
+        session: NewSession<'_>,
+        limit: u32,
+    ) -> SessionsResult<CappedStart> {
+        let mut tx = self.repo.pool().begin().await?;
+        SessionRepository::lock_owner_starts(&mut tx, session.owner).await?;
+        let active = SessionRepository::count_active_remote(&mut tx, session.owner).await?;
+        if active >= i64::from(limit) {
+            return Ok(CappedStart::AtLimit { active });
+        }
+        let created = self.create_in_tx(&mut tx, session).await?;
+        tx.commit().await?;
+        Ok(if created {
+            CappedStart::Created
+        } else {
+            CappedStart::Exists
+        })
+    }
+
+    async fn create_in_tx(
+        &self,
+        tx: &mut PgConnection,
+        session: NewSession<'_>,
+    ) -> SessionsResult<bool> {
         let workspace = serde_json::to_value(session.workspace)?;
         let device_id = match session.provenance {
             SessionProvenance::Instance => None,
             SessionProvenance::Device { device_id } => Some(device_id),
         };
-        let mut tx = self.repo.pool().begin().await?;
         let created = SessionRepository::insert_record(
-            &mut tx,
+            &mut *tx,
             NewSessionRecord {
                 context_id: session.context_id,
                 user_id: session.owner,
@@ -282,10 +321,9 @@ impl SessionService {
                 turn: TurnIndex(0),
                 event: opened,
             };
-            self.record(&mut tx, session.context_id, &[pending_event(&event)?])
+            self.record(tx, session.context_id, &[pending_event(&event)?])
                 .await?;
         }
-        tx.commit().await?;
         Ok(created)
     }
 

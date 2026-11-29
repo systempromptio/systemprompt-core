@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT COUNT(*) AS \"count!\" FROM session_records\n            WHERE user_id = $1 AND mode = 'remote'\n              AND state IN ('running', 'awaiting_approval', 'idle')\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "322986f8f869c383c70ad54c15d86f911d24d4de6058631df851c138d531f320"
+}

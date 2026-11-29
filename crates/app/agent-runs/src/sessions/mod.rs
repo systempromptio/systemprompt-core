@@ -37,6 +37,7 @@ pub use redaction::AuditRedaction;
 pub use repository::{NewSessionRecord, SessionRepository, SessionRow};
 pub use runtime::{DynSessionRuntime, SessionRuntime, SessionRuntimeError};
 pub use service::{
-    CONTROL_TTL, ControlDelivery, NewSession, SESSION_EVENT_PAGE, SessionOwner, SessionService,
+    CONTROL_TTL, CappedStart, ControlDelivery, NewSession, SESSION_EVENT_PAGE, SessionOwner,
+    SessionService,
 };
 pub use transcript::{PartKind, TranscriptMessage, TranscriptPart};

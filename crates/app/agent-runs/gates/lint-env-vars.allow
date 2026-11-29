@@ -1,2 +1,3 @@
 # owner: app/agent-runs; reason: stated on the entry line
 src/execute/command.rs  # PATH, LANG, LC_ALL, TERM, TZ: the only server variables a headless host child inherits after env_clear()
+src/remote/workspace.rs  # PATH: the only server variable the git that clones a Remote checkout inherits after env_clear()

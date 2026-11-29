@@ -1,0 +1,51 @@
+//! The `Remote` runtime: this binary's headless role, started confined.
+//!
+//! The instance starts the role for a session at the configured isolation
+//! level, over a workspace it provisions, and keeps the session's record from
+//! what the role writes.
+//!
+//! [`RemoteRunHandler::start`] is the one way a `Remote` session begins. It
+//! refuses, with a typed [`RemoteStartError`], a mode the instance does not
+//! allow, an isolation level this node cannot start (never substituting a
+//! weaker one), an owner already at the per-user cap and a node at its
+//! per-node cap. It then provisions the workspace (none, or a repository
+//! checkout), records the session and the prompt, starts the role through
+//! the [`RoleLauncher`] and hands the role's output to one pump task owned by
+//! the instance's [`BackgroundTasks`](systemprompt_traits::BackgroundTasks).
+//!
+//! The pump appends each AG-UI event the role writes to the session log,
+//! opens a governance approval for each call the role holds (which writes
+//! the owner's notification in the same transaction), and passes the
+//! recorded decision, steering and cancel back to the role through
+//! [`RemoteSessions`], the node's [`SessionRuntime`](crate::SessionRuntime).
+//! When the role ends, the session's state is its outcome, a checkout's
+//! changes are left as a patch beside the workspace, and the role's
+//! credentials are revoked.
+//!
+//! Every provisional value (isolation level, caps, wall clock, approval
+//! timeout) is one field of [`RemoteRuntimeConfig`].
+//!
+//! This crate holds no sandbox: the [`RoleLauncher`] that starts the role
+//! confined is provided to the resolver by the composition (as a
+//! [`DynRoleLauncher`]), since the sandbox backend is another capability's.
+//! A node provided none reports `Remote` unavailable and refuses every start.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+mod availability;
+mod config;
+mod error;
+mod handler;
+mod launcher;
+mod pump;
+mod runtime;
+mod workspace;
+
+pub use availability::mode_report;
+pub use config::{RemoteRuntimeConfig, RoleLimits};
+pub use error::{RemoteRunError, RemoteStartError};
+pub use handler::{RemoteRunHandler, RemoteRunParts};
+pub use launcher::{DynRoleLauncher, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};
+pub use runtime::RemoteSessions;
+pub use workspace::SessionDirs;

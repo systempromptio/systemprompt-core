@@ -280,4 +280,34 @@ impl SessionRepository {
         .await?;
         Ok(())
     }
+
+    pub async fn lock_owner_starts(
+        conn: &mut PgConnection,
+        user_id: &UserId,
+    ) -> SessionsResult<()> {
+        sqlx::query!(
+            r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended($1, 4021))) AS held"#,
+            user_id as _,
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn count_active_remote(
+        conn: &mut PgConnection,
+        user_id: &UserId,
+    ) -> SessionsResult<i64> {
+        let count = sqlx::query_scalar!(
+            r#"
+            SELECT COUNT(*) AS "count!" FROM session_records
+            WHERE user_id = $1 AND mode = 'remote'
+              AND state IN ('running', 'awaiting_approval', 'idle')
+            "#,
+            user_id as _,
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+        Ok(count)
+    }
 }
