@@ -3,14 +3,14 @@
 //!
 //! A read answers the scripted detail; a document seeded into the Drive sync
 //! store by path (`--document PATH=FILE`) is read as the detail its listing
-//! entry and head revision make, under the id the listing names. A body read (`view=outline`)
-//! answers the scripted outline; a document scripted without one, and any
-//! other view, is flagged as unscripted. The people lookup answers the
-//! scripted people among the comma-separated `ids`, leaving out the others.
+//! entry and head revision make, under the id the listing names. A body read
+//! (`view=outline`) answers the scripted outline; a document scripted without
+//! one, and any other view, is flagged as unscripted. The people lookup answers
+//! the scripted people among the comma-separated `ids`, leaving out the others.
 //! Resolving a comment stamps `resolved_at` and `resolved_by` (the signed-in
-//! user); reopening clears both. Each answers the comment. The comments route lists the
-//! document's comments and adds one from a `CommentRequest`, written by the
-//! signed-in user; a reply names a parent the document holds. A document
+//! user); reopening clears both. Each answers the comment. The comments route
+//! lists the document's comments and adds one from a `CommentRequest`, written
+//! by the signed-in user; a reply names a parent the document holds. A document
 //! the script does not hold is flagged as unscripted.
 
 use std::sync::Arc;

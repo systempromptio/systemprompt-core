@@ -2,8 +2,7 @@
 //! it leads and cleared, a refused mark read naming its ids, one live push
 //! token per device, and a token refused before it is sent.
 
-use systemprompt_harness::client::inbox::Destination;
-use systemprompt_harness::client::inbox::{MarkAction, Marking};
+use systemprompt_harness::client::inbox::{Destination, MarkAction, Marking};
 use systemprompt_identifiers::{CallId, NotificationId};
 use systemprompt_mobile::{
     FeatureFault, FeaturePhase, MarkFault, PushState, PushTokenRefusal, ResolutionOutcome,

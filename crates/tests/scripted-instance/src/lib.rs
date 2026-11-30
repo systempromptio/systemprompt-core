@@ -12,11 +12,12 @@
 //! and verdict routes, the heartbeat, device enrolment, plugin bundle
 //! files, installation plans, receipts, session bindings and the Drive sync
 //! feed. For a phone it serves sessions (their redacted client stream and
-//! detail), approvals, schedules, documents with their folders, bodies, people and comments, the
-//! notifications feed with read and seen, push tokens, agents, opening an
-//! attachment upload, and the Android package. Every request is recorded,
-//! the ones no route answers included, and a request naming a session,
-//! approval, document or schedule no fixture holds is flagged unscripted.
+//! detail), approvals, schedules, documents with their folders, bodies, people
+//! and comments, the notifications feed with read and seen, push tokens,
+//! agents, opening an attachment upload, and the Android package. Every request
+//! is recorded, the ones no route answers included, and a request naming a
+//! session, approval, document or schedule no fixture holds is flagged
+//! unscripted.
 //!
 //! Routes and header names are taken from the linked core crates
 //! (`systemprompt_models::ApiPaths`, `systemprompt_identifiers::headers`)
