@@ -38,14 +38,14 @@ The three sessions executing this stage and their path ownership are in the temp
 |---|---|---|
 | F3-A1 Frame views (resumed) | template | `ui-views/src/frame/**`: title bar, sidebar, session header, frame; core harness dependency in the UI workspace; `core-pin.sh --ui` |
 | F3-A2 State tour (resumed) | template | `crates/ui-tour` shared by gallery and host; desktop state registry, runner, `tour.sh --states-*`, `PORTED.tsv` ledger gate, reduced-motion and compact columns |
-| UX-K Kit motion and missing parts | template | `ui-components`: overlay enter and exit on `overlay` for dialog, menu, popover, tooltip, select; disclosure and reflow for diff fold, code wrap, list rows; `press_scale` on pressables; a notched-corner `Surface` built on `Shape` paths; toast queue with timeout and undo; command palette on `Combobox`; skeleton shapes per row kind; split pane wrapper; size-class helper; frosted overlay backdrop with the reduced-transparency fallback. Each with stories and `motion_gate` tests |
+| UX-K Kit motion and missing parts | template | `ui-components`: overlays fade in and out on `overlay_in` and `overlay_out` for dialog, menu, popover, tooltip, select; `disclosure` for diff fold, code wrap, list rows; `panel` for the sidebar and details panel; instant hover and press colour on pressables; one quiet `Surface` on the theme's `corners.surface`; toast queue with timeout and undo; command palette on `Combobox`; skeleton shapes per row kind; split pane wrapper; size-class helper. Each with stories and `motion_gate` tests |
 | UX-G Gates and audit tool | template | `extensions/ui/tools/motion-audit`: runs scripted flows, records `MotionTrace` and frame statistics, scores U1, U2, U4; `budgets.json` that only tightens; new rule kinds for U7 and U9 in `ui-tour`; intent-coverage and state-completeness gates with self-tests; all wired into `gates=(` and `ui.yml`. Measures the (m) numbers on the hosted runner and freezes them |
-| F3-C0 Core models | core | size class, window restore, the three `From` impls in `members::brain`; theme: reconcile the web's overshooting easings with the native springs; elevation and shape tokens the kit needs |
+| F3-C0 Core models | core | size class, window restore, the three `From` impls in `members::brain`; theme: the motion tokens of `../architecture/03-motion.md` section 6 for the web as well, with no overshoot; the surface and radius tokens the kit needs |
 | F1a-B6 Compose tokens (resumed) | template | as planned |
 
-F3-A1 also takes a `compact` flag from a size-class value and uses matched ids for the sidebar-to-header flight. F3-A2 builds `crates/ui-tour` with the reduced-motion column (the runtime has `set_system_reduced_motion`) and the state-completeness ledger. Owned paths: F3-A1 `extensions/ui/crates/ui-views/src/frame/**`; F3-A2 `extensions/ui/crates/ui-tour/**` and `extensions/ui/hosts/desktop/tour/frame/**`; UX-K `extensions/ui/crates/ui-components/**`; UX-G `extensions/ui/tools/motion-audit/**` and the new `scripts/check-*.sh`.
+F3-A1 also takes a `compact` flag from a size-class value. F3-A2 builds `crates/ui-tour` with the reduced-motion column (the runtime has `set_system_reduced_motion`) and the state-completeness ledger. Owned paths: F3-A1 `extensions/ui/crates/ui-views/src/frame/**`; F3-A2 `extensions/ui/crates/ui-tour/**` and `extensions/ui/hosts/desktop/tour/frame/**`; UX-K `extensions/ui/crates/ui-components/**`; UX-G `extensions/ui/tools/motion-audit/**` and the new `scripts/check-*.sh`.
 
-Then F3-A2 phase 2: frame states (tour rows 04, 27 to 29, 39, 40) with loading, empty, error and offline rows, the sidebar-to-header flight, keyboard-only flows.
+Then F3-A2 phase 2: frame states (tour rows 04, 27 to 29, 39, 40) with loading, empty, error and offline rows, keyboard-only flows.
 
 **Gate.** U1 to U11 green for the frame group in the pinned image, hosted; UX-G has measured and frozen the (m) numbers in `budgets.json`; the broken fixtures (a popped overlay, a 60 pt row, an unbound intent, a screen with no loading state) each fail their gate; contact sheet and clips on the status page; owner sign-off (U12).
 
@@ -53,12 +53,12 @@ Then F3-A2 phase 2: frame states (tour rows 04, 27 to 29, 39, 40) with loading, 
 
 Each wave has a Views lane (`ui-views/src/<group>/**`), a States and flows lane (`hosts/desktop/tour/<group>/**`: every old tour row, the missing states for U5, scripted keyboard flows, audit scripts) and one web console lane in parallel.
 
-| Wave | Desktop group | What makes it elite (beyond porting) | Web console lane |
-|---|---|---|---|
-| 8 | Transcript and composer | Streamed text reveals on `reflow` with bottom anchoring and no row jump; tool rows expand in place; approval moves from dock into its transcript row as one flight; virtual rows for long sessions; composer attachments animate in; token and cost counters roll | W1: checks on every template (design language, density at four widths, axe light and dark), duration lint |
-| 9 | Docks and pickers | Docks rise on `overlay` and resolve into the transcript; pickers are the command palette with scoped lists; search is instant with fuzzy ranking; one-key approvals; focus returns to the composer | W2: command palette and shortcut sheet; skeletons shown on every list and detail |
-| 10 | Settings, sign-in, governance, notifications | Sign-in is one continuous flow with a matched brand mark; pages change by push and slide with shared headers; every refusal says cause and next step; sync state is a live line, not a page | W3: view transitions list to detail; optimistic updates with undo |
-| 11 | Drive and Brain | Folder tree with disclosure motion; document preview as a matched zoom; sync progress as rolling figures; memory proposals accept and reject with haptic-ready intents | W4: container queries and anchor positioning replace the scattered breakpoints; phone and tablet layouts |
+| Wave | Desktop group | Web console lane |
+|---|---|---|
+| 8 | Transcript and composer | W1: checks on every template (design language, density at four widths, axe light and dark), duration lint |
+| 9 | Docks and pickers | W2: command palette and shortcut sheet; skeletons shown on every list and detail |
+| 10 | Settings, sign-in, governance, notifications | W3: view transitions list to detail; optimistic updates with undo |
+| 11 | Drive and Brain | W4: container queries and anchor positioning replace the scattered breakpoints; phone and tablet layouts |
 
 Tour rows per group: transcript and composer 5 to 7, 11, 17, 30, 33, 36, 41 to 43, 46; docks and pickers 8, 9, 12, 31, 32, 35, 38; settings group 1 to 3, 13 to 15, 19 to 21; Drive and Brain 16, 25, 26. Rows found in no group go to the nearest wave in its brief.
 
