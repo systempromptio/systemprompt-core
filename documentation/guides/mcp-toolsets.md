@@ -167,6 +167,7 @@ Poll and webhook delivery are not served.
 ### Declaring and publishing
 
 ```rust
+use systemprompt::identifiers::McpEventKey;
 use systemprompt::mcp::host::McpEventPublisher;
 use systemprompt::models::mcp::{EventAudience, EventSubscription, ToolsetEvent, ToolsetEventType};
 
@@ -196,10 +197,15 @@ impl McpToolset for HelpdeskToolset {
 
 // Built in the toolset factory, or anywhere that shares the database.
 let publisher = McpEventPublisher::new(host.mcp_event_repository().clone(), server.clone());
-publisher.publish("ticket.created", &EventAudience::User(owner), data).await?;
+let key = McpEventKey::new(format!("ticket:{ticket_id}:created"));
+publisher.publish("ticket.created", &key, &EventAudience::User(owner), data).await?;
 ```
 
-`EventAudience::Everyone` reaches every permitted subscriber of the type. `EventAudience::User` reaches that person's streams only. The publisher need not run in the server's process: a webhook route in the API can publish, and the server's open streams are woken through the database.
+`EventAudience::Everyone` reaches every permitted subscriber of the type. `EventAudience::User` reaches that person's streams only. The publisher need not run in the server's process: a webhook route in the API can publish, and the server's open streams are woken through the database. An extension's router finds the repository in its context, `ctx.dependencies().get::<McpEventRepository>()`, and the API's own code reads `AppContext::mcp_event_repository()`.
+
+The key names the occurrence in the publisher's own terms: the source record and what happened to it. Publishing a key that is already stored for the same event type returns the stored event, with the same `eventId` and cursor, and wakes no stream, so a webhook delivered twice or two polls that overlap produce one event. A key is remembered for as long as its event is retained.
+
+An event's `data` is at most 64 KiB when serialised (`MAX_EVENT_DATA_BYTES`). A larger one is refused with `McpDomainError::EventTooLarge` and nothing is stored. Publish a reference to a large record, not the record.
 
 An event type whose `inputSchema` annotates a property with `x-mcp-header` fails the server's start. The host validates no `Mcp-Param-*` headers.
 
@@ -208,6 +214,8 @@ An event type whose `inputSchema` annotates a property with `x-mcp-header` fails
 An event type is granted to the callers its toolset's `access` admits, falling back to the server's `oauth.scopes`. A type the caller may not use is absent from `events/list`, and opening its stream is `Forbidden` (`-32024`). An unknown type is `NotFound` (`-32023`), invalid arguments are `-32602`, and a caller at the stream cap is `ResourceExhausted` (`-32025`) with `data.max`. None of these opens a stream.
 
 Access is judged when the stream opens and again on every heartbeat, against the services configuration and group membership current then. A caller who loses access receives `notifications/events/terminated` with `Forbidden`.
+
+The same heartbeat re-attests the caller: the account must still be active and the session its credential belongs to must not have been revoked. A caller who fails receives `notifications/events/terminated` with `Forbidden` and the reason `Credential no longer valid`. When the attestation cannot be read, the stream closes with its result and the subscriber reconnects.
 
 ### Cursors and replay
 
@@ -224,8 +232,9 @@ The `mcp_events:` profile block bounds every stream:
 | `heartbeat_secs` | 30 | The interval granted when the subscriber suggests none, and the ceiling for one it suggests. Held between 5 and 60. |
 | `max_stream_lifetime_secs` | 3600 | The host closes the stream with its result after this long. The subscriber reconnects from its cursor with a current credential. |
 | `max_streams_per_user` | 32 | Open streams one person may hold on one server. |
+| `max_streams_per_service_account` | 256 | Open streams one service account may hold on one server. A service account holds one stream for each automation it owns, so it is counted against this cap and not the person's. |
 
-The API proxy forwards `Mcp-Method` and `Mcp-Name` to the server and applies no timeout to an open stream. It authenticates a request when it starts, so the maximum lifetime is what bounds how long a stream outlives the credential that opened it.
+The API proxy forwards `Mcp-Method` and `Mcp-Name` to the server and applies no timeout to an open stream. It authenticates a request when it starts and tells the server when the presented credential expires. The server closes the stream with its result at that moment or at the maximum lifetime, whichever comes first, so a stream never outlives the credential that opened it.
 
 ### The demo toolset
 

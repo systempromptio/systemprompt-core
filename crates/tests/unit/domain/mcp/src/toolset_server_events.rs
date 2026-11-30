@@ -2,8 +2,9 @@
 // `events/list` per caller, the refusals that open no stream, replay from a
 // cursor with stable ids, per-person delivery and the stream cap.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use rmcp::model::{
@@ -12,15 +13,17 @@ use rmcp::model::{
 use rmcp::service::NotificationContext;
 use rmcp::{ErrorData as McpError, RoleClient, ServerHandler, ServiceError};
 use serde_json::{Map, Value, json};
-use systemprompt_identifiers::{McpServerId, UserId};
+use systemprompt_identifiers::{McpEventKey, McpServerId, SessionId, UserId};
 use systemprompt_mcp::host::{McpEventHub, McpEventPublisher, McpEventsConfig, ToolsetServer};
 use systemprompt_mcp::repository::McpEventRepository;
-use systemprompt_mcp::{McpToolset, ToolsetCall};
-use systemprompt_models::auth::Permission;
+use systemprompt_mcp::{McpDomainError, McpToolset, ToolsetCall};
+use systemprompt_models::auth::{AuthenticatedUser, McpHopIdentity, Permission, UserType};
 use systemprompt_models::mcp::{
-    EVENTS_EXTENSION_ID, EventAudience, EventSubscription, ToolsetEvent, ToolsetEventType,
+    EVENTS_EXTENSION_ID, EventAudience, EventSubscription, MAX_EVENT_DATA_BYTES, ToolsetEvent,
+    ToolsetEventType,
 };
-use systemprompt_traits::BackgroundTasks;
+use systemprompt_test_fixtures::{FIXTURE_EXTERNAL_URL, mint_bridge_jwt, mint_mcp_hop_identity};
+use systemprompt_traits::{BackgroundTasks, BoxedSource, CallerLiveness, DynCallerLiveness};
 
 use crate::toolset_server_gate::{connect, connect_with};
 use crate::toolset_server_live::{SERVER, admin_caller, allow, caller_as, parts, user_caller};
@@ -85,10 +88,63 @@ fn limits(max_streams_per_user: usize) -> McpEventsConfig {
         heartbeat: Duration::from_millis(100),
         max_stream_lifetime: Duration::from_millis(600),
         max_streams_per_user,
+        max_streams_per_service_account: max_streams_per_user,
     }
 }
 
+fn key() -> McpEventKey {
+    McpEventKey::new(uuid::Uuid::new_v4().simple().to_string())
+}
+
+#[derive(Debug)]
+struct Switch(Arc<AtomicBool>);
+
+#[async_trait]
+impl CallerLiveness for Switch {
+    async fn is_live(&self, _user: &UserId, _session: &SessionId) -> Result<bool, BoxedSource> {
+        Ok(self.0.load(Ordering::SeqCst))
+    }
+}
+
+fn hop_caller(user_type: UserType, credential_exp: Option<i64>) -> Vec<(String, String)> {
+    let email = "events-hop@test.invalid";
+    let user = AuthenticatedUser::new(
+        UserId::new(uuid::Uuid::new_v4().to_string()),
+        email.to_owned(),
+        email.to_owned(),
+        vec![Permission::User],
+    );
+    let relay = mint_bridge_jwt(&user.id, email, FIXTURE_EXTERNAL_URL);
+    let identity = McpHopIdentity {
+        user_id: user.id.clone(),
+        user: Some(user),
+        session_id: SessionId::generate(),
+        user_type,
+        client_id: None,
+        act_chain: Vec::new(),
+        purpose: None,
+        interaction: None,
+        mcp_session: None,
+        credential_exp,
+    };
+    let hop = mint_mcp_hop_identity(&McpServerId::new(SERVER), &identity, FIXTURE_EXTERNAL_URL);
+    vec![
+        ("x-systemprompt-mcp-hop".to_owned(), hop),
+        (
+            "authorization".to_owned(),
+            format!("Bearer {}", relay.as_str()),
+        ),
+    ]
+}
+
 async fn hosted(config: Option<McpEventsConfig>) -> Hosted {
+    hosted_with(config, None).await
+}
+
+async fn hosted_with(
+    config: Option<McpEventsConfig>,
+    liveness: Option<DynCallerLiveness>,
+) -> Hosted {
     let suffix = uuid::Uuid::new_v4().simple().to_string();
     let open_event = format!("tick.{suffix}");
     let admin_event = format!("ticket.{suffix}");
@@ -104,7 +160,10 @@ async fn hosted(config: Option<McpEventsConfig>) -> Hosted {
             event: admin_event.clone(),
         }),
     ];
-    let (parts, _recorded) = parts(SERVER, allow(), None, sets).await;
+    let (mut parts, _recorded) = parts(SERVER, allow(), None, sets).await;
+    if let Some(liveness) = liveness {
+        parts.authz.liveness = liveness;
+    }
     let db = systemprompt_test_fixtures::test_db_pool().await;
     let server_id = McpServerId::new(SERVER);
     let server = ToolsetServer::new(parts).expect("server builds");
@@ -275,16 +334,16 @@ async fn a_stream_replays_from_its_cursor_with_stable_ids_and_closes_at_its_life
     let everyone = EventAudience::Everyone;
     let before = fx
         .publisher
-        .publish(&fx.open_event, &everyone, data("before"))
+        .publish(&fx.open_event, &key(), &everyone, data("before"))
         .await
         .expect("publish");
     let first = fx
         .publisher
-        .publish(&fx.open_event, &everyone, data("keep"))
+        .publish(&fx.open_event, &key(), &everyone, data("keep"))
         .await
         .expect("publish");
     fx.publisher
-        .publish(&fx.open_event, &everyone, data("drop"))
+        .publish(&fx.open_event, &key(), &everyone, data("drop"))
         .await
         .expect("publish");
 
@@ -310,7 +369,7 @@ async fn a_stream_replays_from_its_cursor_with_stable_ids_and_closes_at_its_life
     let live = tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(200)).await;
         publisher
-            .publish(&live_event, &EventAudience::Everyone, data("keep"))
+            .publish(&live_event, &key(), &EventAudience::Everyone, data("keep"))
             .await
             .expect("publish")
     });
@@ -369,13 +428,19 @@ async fn an_event_addressed_to_one_person_reaches_no_other_stream() {
     let other = seeded_user("events-other").await;
     let start = fx
         .publisher
-        .publish(&fx.open_event, &EventAudience::Everyone, data("start"))
+        .publish(
+            &fx.open_event,
+            &key(),
+            &EventAudience::Everyone,
+            data("start"),
+        )
         .await
         .expect("publish");
     let private = fx
         .publisher
         .publish(
             &fx.open_event,
+            &key(),
             &EventAudience::User(owner.clone()),
             data("private"),
         )
@@ -406,4 +471,132 @@ async fn an_event_addressed_to_one_person_reaches_no_other_stream() {
     };
     assert_eq!(received(owner).await, [private.id.as_str().to_owned()]);
     assert!(received(other).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_repeated_key_is_the_same_event_and_oversized_data_is_refused() {
+    let fx = hosted(Some(limits(4))).await;
+    let everyone = EventAudience::Everyone;
+    let repeated = key();
+    let first = fx
+        .publisher
+        .publish(&fx.open_event, &repeated, &everyone, data("first"))
+        .await
+        .expect("publish");
+    let again = fx
+        .publisher
+        .publish(&fx.open_event, &repeated, &everyone, data("second"))
+        .await
+        .expect("publish");
+    assert_eq!(again.id, first.id);
+    assert_eq!(again.cursor, first.cursor);
+    assert_eq!(again.data["kind"], "first");
+
+    let other = fx
+        .publisher
+        .publish(&fx.open_event, &key(), &everyone, data("second"))
+        .await
+        .expect("publish");
+    assert_ne!(other.id, first.id);
+    assert!(other.cursor > first.cursor);
+
+    let mut oversized = data("big");
+    oversized.insert(
+        "blob".to_owned(),
+        Value::String("x".repeat(MAX_EVENT_DATA_BYTES)),
+    );
+    let refused = fx
+        .publisher
+        .publish(&fx.open_event, &key(), &everyone, oversized)
+        .await
+        .expect_err("oversized data");
+    assert!(matches!(
+        refused,
+        McpDomainError::EventTooLarge { max, .. } if max == MAX_EVENT_DATA_BYTES
+    ));
+}
+
+#[tokio::test]
+async fn a_service_account_is_counted_against_its_own_cap() {
+    let fx = hosted(Some(McpEventsConfig {
+        heartbeat: Duration::from_millis(100),
+        max_stream_lifetime: Duration::from_millis(300),
+        max_streams_per_user: 0,
+        max_streams_per_service_account: 1,
+    }))
+    .await;
+    let stream = || request("events/stream", json!({ "name": fx.open_event }));
+
+    let person = connect(&fx.server, hop_caller(UserType::User, None)).await;
+    let exhausted = person.send_request(stream()).await.expect_err("cap");
+    assert_eq!(code(exhausted), -32025);
+
+    let service = connect(&fx.server, hop_caller(UserType::Service, None)).await;
+    service
+        .send_request(stream())
+        .await
+        .expect("a service account opens a stream");
+}
+
+#[tokio::test]
+async fn a_caller_who_is_no_longer_live_is_terminated_on_the_heartbeat() {
+    let live = Arc::new(AtomicBool::new(true));
+    let fx = hosted_with(
+        Some(McpEventsConfig {
+            heartbeat: Duration::from_millis(100),
+            max_stream_lifetime: Duration::from_secs(30),
+            max_streams_per_user: 4,
+            max_streams_per_service_account: 4,
+        }),
+        Some(Arc::new(Switch(Arc::clone(&live)))),
+    )
+    .await;
+    let collector = Collector::default();
+    let client = connect_with(&fx.server, user_caller(), collector.clone()).await;
+    let revoke = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        live.store(false, Ordering::SeqCst);
+    });
+    let started = Instant::now();
+    client
+        .send_request(request("events/stream", json!({ "name": fx.open_event })))
+        .await
+        .expect("stream closes");
+    revoke.await.expect("join");
+
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert!(!collector.of("notifications/events/heartbeat").is_empty());
+    let terminated = collector.of("notifications/events/terminated");
+    assert_eq!(terminated.len(), 1);
+    assert_eq!(
+        terminated[0]["error"]["data"]["reason"],
+        "Credential no longer valid"
+    );
+}
+
+#[tokio::test]
+async fn a_stream_closes_when_the_credential_that_opened_it_expires() {
+    let fx = hosted(Some(McpEventsConfig {
+        heartbeat: Duration::from_millis(100),
+        max_stream_lifetime: Duration::from_secs(30),
+        max_streams_per_user: 4,
+        max_streams_per_service_account: 4,
+    }))
+    .await;
+    let collector = Collector::default();
+    let expiry = chrono::Utc::now().timestamp() + 1;
+    let caller = hop_caller(UserType::User, Some(expiry));
+    let client = connect_with(&fx.server, caller, collector.clone()).await;
+    let started = Instant::now();
+    let closed = client
+        .send_request(request("events/stream", json!({ "name": fx.open_event })))
+        .await
+        .expect("stream closes with a result");
+
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert_eq!(
+        serde_json::to_value(closed).expect("json")["resultType"],
+        "complete"
+    );
+    assert!(collector.of("notifications/events/terminated").is_empty());
 }

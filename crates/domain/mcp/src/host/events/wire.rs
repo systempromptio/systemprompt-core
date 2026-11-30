@@ -142,6 +142,20 @@ pub(super) fn terminated_forbidden(subscription: &RequestId) -> ServerNotificati
     )
 }
 
+pub(super) fn terminated_unauthenticated(subscription: &RequestId) -> ServerNotification {
+    notification(
+        TERMINATED,
+        json!({
+            "error": {
+                "code": FORBIDDEN.0,
+                "message": "Forbidden",
+                "data": { "reason": "Credential no longer valid" },
+            },
+        }),
+        subscription,
+    )
+}
+
 pub(super) fn method_not_found(method: &str) -> McpError {
     McpError::new(ErrorCode::METHOD_NOT_FOUND, method.to_owned(), None)
 }

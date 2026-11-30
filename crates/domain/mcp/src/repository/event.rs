@@ -7,6 +7,11 @@
 //! transaction notifies [`MCP_EVENTS_CHANNEL`] with the server's name, which
 //! is what wakes that server's open streams.
 //!
+//! A publisher names each event with a key. A key already stored for the
+//! server and event type returns that row unchanged and wakes nothing, for as
+//! long as the row is retained. An event whose `data` serialises past
+//! [`MAX_EVENT_DATA_BYTES`] is refused.
+//!
 //! A read is scoped to one server and event type, and returns only rows
 //! addressed to everyone or to the reading user.
 //!
@@ -17,12 +22,12 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use serde_json::{Map, Value};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 use systemprompt_database::DbPool;
-use systemprompt_identifiers::{McpEventId, McpServerId, UserId};
-use systemprompt_models::mcp::{EventAudience, ToolsetEvent};
+use systemprompt_identifiers::{McpEventId, McpEventKey, McpServerId, UserId};
+use systemprompt_models::mcp::{EventAudience, MAX_EVENT_DATA_BYTES, ToolsetEvent};
 
-use crate::error::McpDomainResult;
+use crate::error::{McpDomainError, McpDomainResult};
 
 pub const MCP_EVENTS_CHANNEL: &str = "mcp_events";
 
@@ -35,6 +40,30 @@ pub struct EventRead<'a> {
     pub user: Option<&'a UserId>,
     pub after: i64,
     pub limit: i64,
+}
+
+// JSON: toolset-owned event payload, stored as a JSONB object
+fn object(value: Value) -> Map<String, Value> {
+    match value {
+        Value::Object(data) => data,
+        _ => Map::new(),
+    }
+}
+
+fn audience_of(user: Option<String>) -> EventAudience {
+    user.map_or(EventAudience::Everyone, |user| {
+        EventAudience::User(UserId::new(user))
+    })
+}
+
+/// One event to publish: its type, the key its publisher names it by, who may
+/// receive it and its payload.
+#[derive(Debug, Clone)]
+pub struct NewEvent<'a> {
+    pub name: &'a str,
+    pub key: &'a McpEventKey,
+    pub audience: &'a EventAudience,
+    pub data: Map<String, Value>, // JSON: toolset-owned payload matching the type's payload schema
 }
 
 #[derive(Debug, Clone)]
@@ -54,13 +83,24 @@ impl McpEventRepository {
     pub async fn publish(
         &self,
         server: &McpServerId,
-        name: &str,
-        audience: &EventAudience,
-        // JSON: toolset-owned payload matching the type's payload schema
-        data: Map<String, Value>,
+        event: NewEvent<'_>,
     ) -> McpDomainResult<ToolsetEvent> {
+        let NewEvent {
+            name,
+            key,
+            audience,
+            data,
+        } = event;
+        let payload = Value::Object(data);
+        let size = serde_json::to_vec(&payload)?.len();
+        if size > MAX_EVENT_DATA_BYTES {
+            return Err(McpDomainError::EventTooLarge {
+                name: name.to_owned(),
+                size,
+                max: MAX_EVENT_DATA_BYTES,
+            });
+        }
         let id = McpEventId::generate();
-        let payload = Value::Object(data.clone());
         let mut tx = self.write_pool.begin().await?;
         sqlx::query!(
             "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
@@ -68,20 +108,27 @@ impl McpEventRepository {
         )
         .execute(&mut *tx)
         .await?;
-        let row = sqlx::query!(
+        let inserted = sqlx::query!(
             r#"
-            INSERT INTO mcp_events (event_id, server_name, name, audience_user_id, data)
-            VALUES ($1, $2, $3, $4, $5)
+            INSERT INTO mcp_events (event_id, server_name, name, event_key, audience_user_id, data)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            ON CONFLICT (server_name, name, event_key) DO NOTHING
             RETURNING seq, occurred_at
             "#,
             id.as_str(),
             server.as_str(),
             name,
+            key.as_str(),
             audience.user().map(UserId::as_str),
-            payload
+            &payload
         )
-        .fetch_one(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
+        let Some(row) = inserted else {
+            let stored = Self::stored(&mut tx, server, name, key).await?;
+            tx.commit().await?;
+            return Ok(stored);
+        };
         sqlx::query!(
             "SELECT pg_notify($1, $2)",
             MCP_EVENTS_CHANNEL,
@@ -96,7 +143,35 @@ impl McpEventRepository {
             name: name.to_owned(),
             audience: audience.clone(),
             occurred_at: row.occurred_at,
-            data,
+            data: object(payload),
+        })
+    }
+
+    async fn stored(
+        tx: &mut Transaction<'_, Postgres>,
+        server: &McpServerId,
+        name: &str,
+        key: &McpEventKey,
+    ) -> McpDomainResult<ToolsetEvent> {
+        let stored = sqlx::query!(
+            r#"
+                SELECT seq, event_id, audience_user_id, data, occurred_at
+                FROM mcp_events
+                WHERE server_name = $1 AND name = $2 AND event_key = $3
+                "#,
+            server.as_str(),
+            name,
+            key.as_str()
+        )
+        .fetch_one(&mut **tx)
+        .await?;
+        Ok(ToolsetEvent {
+            id: McpEventId::new(stored.event_id),
+            cursor: stored.seq,
+            name: name.to_owned(),
+            audience: audience_of(stored.audience_user_id),
+            occurred_at: stored.occurred_at,
+            data: object(stored.data),
         })
     }
 
@@ -126,16 +201,9 @@ impl McpEventRepository {
                 id: McpEventId::new(row.event_id),
                 cursor: row.seq,
                 name: row.name,
-                audience: row
-                    .audience_user_id
-                    .map_or(EventAudience::Everyone, |user| {
-                        EventAudience::User(UserId::new(user))
-                    }),
+                audience: audience_of(row.audience_user_id),
                 occurred_at: row.occurred_at,
-                data: match row.data {
-                    Value::Object(data) => data,
-                    _ => Map::new(),
-                },
+                data: object(row.data),
             })
             .collect())
     }

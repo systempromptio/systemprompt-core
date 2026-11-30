@@ -47,6 +47,8 @@ pub struct McpHopIdentity {
     pub interaction: Option<TokenInteraction>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp_session: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential_exp: Option<i64>,
 }
 
 /// Wire claims of a hop token: the registered claims and the identity.

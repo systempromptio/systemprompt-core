@@ -170,6 +170,9 @@ impl VerifiedHop {
         if let Some(purpose) = identity.purpose.clone() {
             context = context.with_caller_purpose(purpose);
         }
+        if let Some(expiry) = identity.credential_exp {
+            context = context.with_token_exp(expiry);
+        }
         if let Some(interaction) = identity.interaction {
             context = context.with_interaction_mode(match interaction {
                 TokenInteraction::Interactive => UserInteractionMode::Interactive,

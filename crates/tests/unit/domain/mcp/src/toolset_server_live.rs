@@ -10,7 +10,7 @@ use systemprompt_governance::authz::{
     AllowAllHook, AuthzError, DenyAllHook, SharedAuthzHook, SubjectAttributeProvider,
     SubjectDimension, SubjectProviderSet,
 };
-use systemprompt_identifiers::{McpServerId, UserId};
+use systemprompt_identifiers::{McpServerId, SessionId, UserId};
 use systemprompt_mcp::host::{
     McpAccessEvent, McpAccessRecorder, ToolsetAuthz, ToolsetHostError, ToolsetServer,
     ToolsetServerParts,
@@ -20,6 +20,7 @@ use systemprompt_mcp::{ArtifactIngest, McpToolExecutor, McpToolset, ToolsetCall}
 use systemprompt_models::auth::{AuthenticatedUser, Permission};
 use systemprompt_models::authz::RuleType;
 use systemprompt_test_fixtures::{FIXTURE_EXTERNAL_URL, mint_bridge_jwt, mint_mcp_hop};
+use systemprompt_traits::{BoxedSource, CallerLiveness};
 
 use crate::harness::bootstrap_with_services;
 
@@ -154,6 +155,16 @@ fn toolsets(resources: bool) -> Vec<Box<dyn McpToolset>> {
     ]
 }
 
+#[derive(Debug)]
+struct AlwaysLive;
+
+#[async_trait]
+impl CallerLiveness for AlwaysLive {
+    async fn is_live(&self, _user: &UserId, _session: &SessionId) -> Result<bool, BoxedSource> {
+        Ok(true)
+    }
+}
+
 pub(crate) async fn parts(
     server: &str,
     hook: SharedAuthzHook,
@@ -180,6 +191,7 @@ pub(crate) async fn parts(
             hook,
             services: crate::harness::services_state().view(),
             subjects,
+            liveness: Arc::new(AlwaysLive),
         },
         recorders: vec![Arc::clone(&recorded) as Arc<dyn McpAccessRecorder>],
         toolsets: sets,

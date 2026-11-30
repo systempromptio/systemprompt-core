@@ -52,6 +52,8 @@ pub mod backoff;
 pub use background_tasks::{BackgroundTasks, DrainOutcome, OwnedTask};
 pub mod cache_epoch;
 pub use cache_epoch::{CacheDomain, CacheEpochs};
+pub mod caller_liveness;
+pub use caller_liveness::{CallerLiveness, DynCallerLiveness};
 pub mod provider_tokens;
 pub use provider_tokens::ProviderTokenCache;
 pub mod config_watch;

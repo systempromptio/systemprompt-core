@@ -72,6 +72,7 @@ const TABLES: &[(&str, &str, &[&str])] = &[
             "event_id",
             "server_name",
             "name",
+            "event_key",
             "data",
             "occurred_at",
         ],

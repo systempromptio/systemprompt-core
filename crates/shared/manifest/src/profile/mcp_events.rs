@@ -5,7 +5,8 @@
 //! reconnects from its cursor with a current credential. `heartbeat_secs` is
 //! the interval granted when the subscriber suggests none and the ceiling for
 //! one it does suggest. `max_streams_per_user` caps one person's open streams
-//! on one server.
+//! on one server, and `max_streams_per_service_account` caps a service
+//! account's, which holds one stream per automation it owns.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -27,6 +28,8 @@ pub struct McpEventsProfile {
     pub max_stream_lifetime_secs: u64,
     #[serde(default = "default_max_streams_per_user")]
     pub max_streams_per_user: u32,
+    #[serde(default = "default_max_streams_per_service_account")]
+    pub max_streams_per_service_account: u32,
 }
 
 impl Default for McpEventsProfile {
@@ -35,6 +38,7 @@ impl Default for McpEventsProfile {
             heartbeat_secs: default_heartbeat_secs(),
             max_stream_lifetime_secs: default_max_stream_lifetime_secs(),
             max_streams_per_user: default_max_streams_per_user(),
+            max_streams_per_service_account: default_max_streams_per_service_account(),
         }
     }
 }
@@ -64,4 +68,8 @@ const fn default_max_stream_lifetime_secs() -> u64 {
 
 const fn default_max_streams_per_user() -> u32 {
     32
+}
+
+const fn default_max_streams_per_service_account() -> u32 {
+    256
 }

@@ -46,6 +46,7 @@ impl std::fmt::Debug for DataPlane {
             .field("analytics_repositories", &"AnalyticsRepositories")
             .field("file_repository", &"FileRepository")
             .field("mcp_session_repository", &"McpSessionRepository")
+            .field("mcp_event_repository", &"McpEventRepository")
             .field("managed_repository", &"ManagedRepository")
             .finish()
     }

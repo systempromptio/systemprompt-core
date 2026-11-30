@@ -7,7 +7,9 @@
 //! exactly the principal the edge binds the MCP session to, so the server's
 //! session restore matches the binding. A follow-up request also carries the
 //! MCP session id the edge confirmed is bound to that principal, so the
-//! server refuses a token presented with any other session.
+//! server refuses a token presented with any other session. It also carries
+//! the expiry of the credential the caller presented, so a stream the server
+//! holds open ends when that credential does.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -52,6 +54,7 @@ pub fn hop_identity(grant: &HopGrant<'_>) -> McpHopIdentity {
                 UserInteractionMode::NonInteractive => TokenInteraction::NonInteractive,
             }),
         mcp_session: session_id_header(grant.request_headers).map(|id| id.as_str().to_owned()),
+        credential_exp: context.token_exp(),
     }
 }
 

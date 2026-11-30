@@ -35,6 +35,7 @@ pub(super) fn build_data_plane(
         analytics_repositories: repositories.analytics,
         file_repository: repositories.files,
         mcp_session_repository: repositories.mcp_sessions,
+        mcp_event_repository: repositories.mcp_events,
         managed_repository: repositories.managed,
     }
 }
@@ -62,6 +63,7 @@ pub(super) struct RepositoryBundles {
     analytics: Arc<systemprompt_analytics::repository::AnalyticsRepositories>,
     files: Arc<systemprompt_files::FileRepository>,
     mcp_sessions: Arc<systemprompt_mcp::repository::McpSessionRepository>,
+    mcp_events: systemprompt_mcp::repository::McpEventRepository,
     managed: Arc<systemprompt_marketplace::managed::ManagedRepository>,
 }
 
@@ -156,6 +158,7 @@ pub(super) fn build_repositories(
         mcp_sessions: Arc::new(systemprompt_mcp::repository::McpSessionRepository::new(
             database,
         )),
+        mcp_events: systemprompt_mcp::repository::McpEventRepository::new(database),
         managed,
     })
 }

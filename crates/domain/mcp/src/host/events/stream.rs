@@ -9,9 +9,12 @@
 //! `truncated: true`; it is never an error.
 //!
 //! The loop reads on every publish wake and on every heartbeat. The heartbeat
-//! also re-authorises the subscriber, and a refusal ends the stream with
-//! `notifications/events/terminated`. Every other ending is the closing
-//! result, after which the subscriber reconnects from its cursor.
+//! also re-authorises the subscriber and re-attests its account and session;
+//! a refusal of either ends the stream with `notifications/events/terminated`.
+//! Every other ending is the closing result, after which the subscriber
+//! reconnects from its cursor: the maximum lifetime, the expiry of the
+//! credential that opened the stream when that comes first, and an
+//! attestation that could not be read.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -70,7 +73,7 @@ impl OpenStream<'_> {
         let mut woken = true;
         let mut ticker =
             tokio::time::interval_at(tokio::time::Instant::now() + heartbeat, heartbeat);
-        let lifetime = tokio::time::sleep(self.hub.config.max_stream_lifetime);
+        let lifetime = tokio::time::sleep(self.lifetime());
         tokio::pin!(lifetime);
 
         loop {
@@ -86,6 +89,18 @@ impl OpenStream<'_> {
                         tracing::warn!(event = %self.params.name, "event stream ended: access revoked");
                         send(ctx, wire::terminated_forbidden(subscription)).await;
                         break;
+                    }
+                    match self.server.caller_live(self.context).await {
+                        Ok(true) => {},
+                        Ok(false) => {
+                            tracing::warn!(event = %self.params.name, "event stream ended: credential no longer valid");
+                            send(ctx, wire::terminated_unauthenticated(subscription)).await;
+                            break;
+                        },
+                        Err(error) => {
+                            tracing::warn!(event = %self.params.name, error = %error, "event stream closed: the caller could not be re-attested");
+                            break;
+                        },
                     }
                     if !send(ctx, wire::heartbeat(position, subscription)).await {
                         break;
@@ -179,6 +194,14 @@ impl OpenStream<'_> {
             }
         }
         Start { cursor, truncated }
+    }
+
+    fn lifetime(&self) -> Duration {
+        let max = self.hub.config.max_stream_lifetime;
+        self.context.token_exp().map_or(max, |expiry| {
+            let left = expiry.saturating_sub(Utc::now().timestamp());
+            max.min(Duration::from_secs(u64::try_from(left).unwrap_or(0)))
+        })
     }
 
     fn subscription(&self) -> EventSubscription<'_> {

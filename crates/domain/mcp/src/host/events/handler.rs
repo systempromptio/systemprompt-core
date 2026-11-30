@@ -12,7 +12,9 @@ use rmcp::model::{CustomRequest, CustomResult};
 use rmcp::service::{RequestContext, RoleServer};
 use systemprompt_identifiers::headers;
 use systemprompt_models::RequestContext as SysRequestContext;
+use systemprompt_models::auth::UserType;
 use systemprompt_models::mcp::{EventSubscription, ResolvedAccess, ToolsetEventType};
+use systemprompt_traits::BoxedSource;
 
 use super::super::recorder::McpAccessOutcome;
 use super::super::server::ToolsetServer;
@@ -93,11 +95,10 @@ impl ToolsetServer {
             .user
             .as_ref()
             .map_or(ANONYMOUS_HOLDER, |user| user.id.as_str());
-        let Some(slot) = hub.acquire(holder) else {
-            return Err(wire::subscriptions_exhausted(
-                hub.config.max_streams_per_user,
-            ));
-        };
+        let service_account = matches!(context.user_type(), UserType::Service);
+        let slot = hub
+            .acquire(holder, service_account)
+            .map_err(wire::subscriptions_exhausted)?;
         self.record(&params.name, Some(&context), McpAccessOutcome::Subscribed)
             .await;
         let stream = OpenStream {
@@ -110,6 +111,20 @@ impl ToolsetServer {
         let closed = stream.run(&ctx).await;
         drop(slot);
         Ok(closed)
+    }
+
+    pub(super) async fn caller_live(
+        &self,
+        context: &SysRequestContext,
+    ) -> Result<bool, BoxedSource> {
+        let Some(user) = context.user.as_ref() else {
+            return Ok(true);
+        };
+        self.inner
+            .authz
+            .liveness
+            .is_live(&user.id, context.session_id())
+            .await
     }
 
     pub(super) async fn event_permitted(

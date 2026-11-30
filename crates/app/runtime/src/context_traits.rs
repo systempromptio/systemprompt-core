@@ -141,7 +141,8 @@ impl ExtensionContext for AppContext {
             .with(Arc::clone(self.files_config()))
             .with(Arc::new(self.profile().notifications))
             .with(Arc::clone(self.oauth_repositories()))
-            .with(Arc::clone(self.ai_repositories()));
+            .with(Arc::clone(self.ai_repositories()))
+            .with(self.mcp_event_repository().clone());
         if self.files_config().documents_config().is_enabled() {
             dependencies.insert(Arc::clone(self.documents().service()));
         }

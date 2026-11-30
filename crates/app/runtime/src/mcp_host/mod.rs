@@ -16,6 +16,7 @@
 mod core_toolsets;
 mod demo_events;
 mod factory;
+mod liveness;
 mod serve;
 
 pub use core_toolsets::{DOCUMENTS_TOOLSET, ISSUES_TOOLSET};
@@ -24,4 +25,5 @@ pub use factory::{
     ToolsetBuildError, ToolsetBuildResult, ToolsetFactory, find_toolset_factory,
     registered_toolset_ids, toolset_factories,
 };
+pub use liveness::AccountLiveness;
 pub use serve::{McpHostError, build_server, serve, serve_on};

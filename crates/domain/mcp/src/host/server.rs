@@ -28,6 +28,7 @@ use systemprompt_governance::authz::{SharedAuthzHook, SubjectProviderSet};
 use systemprompt_identifiers::McpServerId;
 use systemprompt_manifest::services::ServicesView;
 use systemprompt_models::mcp::EVENTS_EXTENSION_ID;
+use systemprompt_traits::DynCallerLiveness;
 
 use super::catalog::{HostedCatalog, ToolsetHostError};
 use super::events::{HostedEvents, McpEventHub};
@@ -45,6 +46,7 @@ pub struct ToolsetAuthz {
     pub hook: SharedAuthzHook,
     pub services: ServicesView,
     pub subjects: SubjectProviderSet,
+    pub liveness: DynCallerLiveness,
 }
 
 impl std::fmt::Debug for ToolsetAuthz {

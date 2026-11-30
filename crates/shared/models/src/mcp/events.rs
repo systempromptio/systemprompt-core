@@ -7,6 +7,11 @@
 //! is its position in the server's event log. [`EventAudience`] bounds who may
 //! receive it: every permitted subscriber of the type, or one person.
 //!
+//! A publisher names each occurrence with a key of its own. Publishing the
+//! same key again for the same type yields the event already stored, so a
+//! source that retries does not produce a second event. An event's `data` is
+//! at most [`MAX_EVENT_DATA_BYTES`] when serialised.
+//!
 //! An event type is visible to the callers its toolset's access admits, so a
 //! type needs no access block of its own.
 //!
@@ -21,6 +26,7 @@ use crate::auth::AuthenticatedUser;
 
 pub const EVENTS_EXTENSION_ID: &str = "io.modelcontextprotocol/events";
 pub const EVENT_HEADER_ANNOTATION: &str = "x-mcp-header";
+pub const MAX_EVENT_DATA_BYTES: usize = 64 * 1024;
 
 /// One event type a toolset declares.
 #[derive(Debug, Clone, PartialEq)]

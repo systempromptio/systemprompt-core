@@ -2,14 +2,16 @@
 //! `events/stream`.
 //!
 //! A toolset declares event types and publishes through
-//! [`McpEventPublisher`], from any process that shares the database. The host
+//! [`McpEventPublisher`], from any process that shares the database, naming
+//! each event with a key so that a repeated publish is the same event. The host
 //! answers `events/list` with the types the caller's access admits and holds
 //! `events/stream` open, replaying from the caller's cursor and then
 //! delivering new events as they are published.
 //!
 //! [`McpEventHub`] is what one hosted server needs to do that: the event log,
 //! the wake signal a `LISTEN` on the publish channel feeds, the stream limits
-//! and the count of streams each person holds open. A server built without a
+//! and the count of streams each person holds open. A service account is
+//! counted against its own, separate cap. A server built without a
 //! hub declares no events capability and refuses `events/stream` as
 //! unsupported.
 //!
@@ -33,7 +35,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value};
 use sqlx::PgPool;
-use systemprompt_identifiers::McpServerId;
+use systemprompt_identifiers::{McpEventKey, McpServerId};
 use systemprompt_models::mcp::{EventAudience, ToolsetEvent};
 use systemprompt_traits::BackgroundTasks;
 use tokio::sync::watch;
@@ -41,7 +43,7 @@ use tokio::sync::watch;
 pub use catalogue::{HostedEventType, HostedEvents};
 
 use crate::error::McpDomainResult;
-use crate::repository::McpEventRepository;
+use crate::repository::{McpEventRepository, NewEvent};
 
 const MIN_HEARTBEAT: Duration = Duration::from_secs(5);
 
@@ -51,6 +53,7 @@ pub struct McpEventsConfig {
     pub heartbeat: Duration,
     pub max_stream_lifetime: Duration,
     pub max_streams_per_user: usize,
+    pub max_streams_per_service_account: usize,
 }
 
 impl McpEventsConfig {
@@ -76,12 +79,21 @@ impl McpEventPublisher {
     pub async fn publish(
         &self,
         name: &str,
+        key: &McpEventKey,
         audience: &EventAudience,
         // JSON: toolset-owned payload matching the type's payload schema
         data: Map<String, Value>,
     ) -> McpDomainResult<ToolsetEvent> {
         self.repository
-            .publish(&self.server, name, audience, data)
+            .publish(
+                &self.server,
+                NewEvent {
+                    name,
+                    key,
+                    audience,
+                    data,
+                },
+            )
             .await
     }
 }
@@ -111,15 +123,20 @@ impl McpEventHub {
         }
     }
 
-    pub(super) fn acquire(&self, holder: &str) -> Option<StreamSlot> {
+    pub(super) fn acquire(&self, holder: &str, service_account: bool) -> Result<StreamSlot, usize> {
+        let cap = if service_account {
+            self.config.max_streams_per_service_account
+        } else {
+            self.config.max_streams_per_user
+        };
         let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         let held = open.entry(holder.to_owned()).or_insert(0);
-        let granted = *held < self.config.max_streams_per_user;
-        if granted {
-            *held += 1;
+        if *held >= cap {
+            return Err(cap);
         }
+        *held += 1;
         drop(open);
-        granted.then(|| StreamSlot {
+        Ok(StreamSlot {
             open: Arc::clone(&self.open),
             holder: holder.to_owned(),
         })

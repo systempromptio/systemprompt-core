@@ -24,9 +24,11 @@ use systemprompt_mcp::host::{
 use systemprompt_mcp::middleware::HopVerifier;
 use systemprompt_mcp::repository::ToolUsageRepository;
 use systemprompt_mcp::{McpHttpConfig, McpToolExecutor, McpToolset, create_router};
+use systemprompt_users::SessionRepository;
 use tokio::net::TcpListener;
 
 use super::factory::{ToolsetBuildError, find_toolset_factory, registered_toolset_ids};
+use super::liveness::AccountLiveness;
 use crate::HostContext;
 
 #[derive(Debug, thiserror::Error)]
@@ -113,6 +115,10 @@ pub fn build_server(
             hook: Arc::clone(ctx.authz_hook()),
             services,
             subjects: ctx.subject_providers().clone(),
+            liveness: Arc::new(AccountLiveness::new(
+                Arc::clone(ctx.user_repository()),
+                SessionRepository::new(ctx.db_pool()),
+            )),
         },
         recorders: discover_mcp_access_recorders(ctx.db_pool()),
         toolsets,
@@ -130,6 +136,10 @@ pub fn build_server(
             max_stream_lifetime: limits.max_stream_lifetime(),
             max_streams_per_user: usize::try_from(limits.max_streams_per_user)
                 .unwrap_or(usize::MAX),
+            max_streams_per_service_account: usize::try_from(
+                limits.max_streams_per_service_account,
+            )
+            .unwrap_or(usize::MAX),
         },
         ctx.background_tasks(),
     );

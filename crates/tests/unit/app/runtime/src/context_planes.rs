@@ -94,6 +94,7 @@ async fn plane_debug_impls_flag_optional_members() {
         mcp_session_repository: Arc::new(systemprompt_mcp::repository::McpSessionRepository::new(
             &pool,
         )),
+        mcp_event_repository: systemprompt_mcp::repository::McpEventRepository::new(&pool),
         managed_repository: Arc::new(systemprompt_marketplace::managed::ManagedRepository::new(
             &pool,
         )),

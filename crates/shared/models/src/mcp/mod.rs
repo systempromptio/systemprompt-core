@@ -38,8 +38,8 @@ pub use deployment::{
     ToolMetadata, validate_child_env,
 };
 pub use events::{
-    EVENT_HEADER_ANNOTATION, EVENTS_EXTENSION_ID, EventAudience, EventSubscription, ToolsetEvent,
-    ToolsetEventType,
+    EVENT_HEADER_ANNOTATION, EVENTS_EXTENSION_ID, EventAudience, EventSubscription,
+    MAX_EVENT_DATA_BYTES, ToolsetEvent, ToolsetEventType,
 };
 pub use execution_source::{Correlation, ExecutionSource};
 pub use execution_status::{McpToolExecutionStatus, UnknownMcpToolExecutionStatus};

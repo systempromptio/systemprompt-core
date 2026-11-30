@@ -8,6 +8,7 @@ fn mcp_events_defaults_bound_a_stream() {
     assert_eq!(profile.heartbeat(), Duration::from_secs(30));
     assert_eq!(profile.max_stream_lifetime(), Duration::from_secs(3600));
     assert_eq!(profile.max_streams_per_user, 32);
+    assert_eq!(profile.max_streams_per_service_account, 256);
 }
 
 #[test]
@@ -16,6 +17,7 @@ fn a_partial_mcp_events_block_keeps_the_other_defaults_and_clamps_the_heartbeat(
         serde_yaml::from_str("heartbeat_secs: 600\nmax_streams_per_user: 4\n").expect("parses");
     assert_eq!(profile.heartbeat(), Duration::from_secs(60));
     assert_eq!(profile.max_streams_per_user, 4);
+    assert_eq!(profile.max_streams_per_service_account, 256);
     assert_eq!(profile.max_stream_lifetime(), Duration::from_secs(3600));
     let low: McpEventsProfile = serde_yaml::from_str("heartbeat_secs: 1\n").expect("parses");
     assert_eq!(low.heartbeat(), Duration::from_secs(5));

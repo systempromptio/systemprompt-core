@@ -5,7 +5,8 @@
 //! `toolsets: [{id: demo-events}]` to exercise MCP Events end to end —
 //! `events/list`, `events/stream`, the cursor and replay after a reconnect —
 //! before any business event exists. The subscription argument `every`
-//! (minutes, default 1) keeps only the ticks whose minute it divides.
+//! (minutes, default 1) keeps only the ticks whose minute it divides. A tick
+//! is keyed by its minute, so two processes hosting the toolset publish one.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,7 +17,7 @@ use async_trait::async_trait;
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResult, Tool};
 use serde_json::{Map, Value, json};
-use systemprompt_identifiers::McpServerId;
+use systemprompt_identifiers::{McpEventKey, McpServerId};
 use systemprompt_mcp::host::McpEventPublisher;
 use systemprompt_mcp::{McpToolset, ToolsetCall};
 use systemprompt_models::mcp::{EventAudience, EventSubscription, ToolsetEvent, ToolsetEventType};
@@ -126,8 +127,9 @@ impl McpToolset for DemoEventsToolset {
 async fn tick(publisher: &McpEventPublisher) {
     let minute = chrono::Utc::now().timestamp().div_euclid(60);
     let data = object(json!({ MINUTE_FIELD: minute }));
+    let key = McpEventKey::new(minute.to_string());
     if let Err(error) = publisher
-        .publish(TICK_EVENT, &EventAudience::Everyone, data)
+        .publish(TICK_EVENT, &key, &EventAudience::Everyone, data)
         .await
     {
         tracing::warn!(error = %error, "demo tick was not published");
