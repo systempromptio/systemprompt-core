@@ -60,6 +60,8 @@ The walk (harness milestone 2: the host launched against `just start`). One row 
 | 7 | Quit | not run | not covered by the run | 2026-11-30 |
 | 8 | Relaunch restores the session | not run | not covered by the run | 2026-11-30 |
 
+First launch on Windows 11 by the owner, 2026-11-30 12:07 (the Dev installer, template `759ef4c4`): the window opens. Four findings. (1) A console window opened beside it: the binary was a console program; fixed in template `405dfedb`. (2) With Rune's default renderer mode (CPU first, GPU when a device is found) letters and whole icons were missing ("Sea ch", "Ask f r a change, a r view", no Retry, no Send, no wordmark); with `HARNESS_RENDERER=cpu` everything drew. Windows now stays on the CPU renderer (template `39d61a74`) and the fault is owed upstream. (3) The installer showed the classic NSIS page and started nothing; it is now one modern progress page that opens the app (template `d7096f1e`). (4) No sign-in gate and no models: the data root held an account from the evidence run of 2026-11-28 against a scripted instance that is gone, and no instance was listening on 8080. The owner also judged the Retry and Send buttons blocky beside the rounded fields (request to theming, master plan section 11). No step of the walk was reached.
+
 Before the walk: launch, pass on WSL (the window opened and stayed up for 25 s, nothing pressed; this host has no input tool). The Windows window has not been opened: the Dev installer is at `C:\Users\ejb50\harness-evidence\template\dist\sp-harness-dev-0.70.0-windows-x64-setup.exe` for the owner.
 
 Owed by the Rune host: what the old shell did that the one app does not do yet. None of it is kept alive anywhere else.
