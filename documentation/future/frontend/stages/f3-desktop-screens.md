@@ -22,7 +22,20 @@ Programme waves 7 to 12. At most four lanes open and two compiling, `CARGO_BUILD
 
 The GPUI shell gets no work and is deleted inside this stage, as soon as the Rune window covers sign-in, sessions, send, stream, approve and the picker (N13, F-D24; was wave 12). That closes NF-01, NF-02, NF-07 and NF-08. There is one `harness` binary and one installer.
 
-State, 2026-11-30: N-B is split into the theming session's lanes T1 to T4. T1 (kit motion: overlays fade only, one panel curve, hover and press in one frame) landed at template `50dd2c64`; T2 to T4 and N-D (T5) are in progress and uncompiled until milestone 1.
+State, 2026-11-30: N-B is split into the theming session's lanes T1 to T4. T1 (kit motion: overlays fade only, one panel curve, hover and press in one frame) landed at template `50dd2c64`.
+
+Theming session, 2026-11-30 10:45 (lanes N-B and N-D). All on `future` at template `a909b3a7`; the workspace type-checks with both hosts; `ui-test` is 568 pass, 6 fail; the state sheet is not rendered, so the NF rows are closed in the views pending the sheet.
+
+| Lane | On `future` | What it is |
+|---|---|---|
+| T1 kit motion | template `50dd2c64`, `d7ebd1a0` | Overlays fade only, one panel curve, hover and press in one frame, static skeletons, overlay exit, drawer fixes |
+| T2 chrome, surfaces, theme | template `abe746aa`, `c871056d` | One surface language and radius; the notch on the brand mark only (`NOTCHED_SURFACES` in `ui-theme/src/fixed.rs`, F-D25); native motion tokens in `ui-theme`; the web console's tokens byte-identical |
+| T3 frame, conversation, composer, pickers, docks | template `6940b97d`, `66f83bb3`, `2fa8c551`, `954d857e` | Icon destinations with tooltips, key hints out of controls, disabled destinations with their reason (N11), controls a host can leave out (N13), the failed session list |
+| T4 sign-in, settings, governance, notifications, Drive, Brain | template `0289d584`, `3562f41c`, `2e21ea46` | One-line empty states, compact rows, three sign-in refusals |
+| T5 proof (N-D) | template `b0e8d98c`, `3fbba54d` | Tree rules N1, N3, N6, N8; the motion audit fails on motion outside section 4; `KNOWN.tsv` 233 to 187; stale gate exemptions cleared. Expectations are re-recorded at milestone 2 |
+| T6 views off the engine | template `7addfc33`, `f1a4a122` | Nothing in `ui-views` outside `src/phone` names the engine, the harness or the device (blocker B1, template half) |
+| T7 specification | core `2e17b5c27f` | `03-motion.md`, `04-ux-bar.md`, the experience standard and the waves table follow the native bar |
+| Still by default | template `44b18cb4` | `motion::still_root` at the frame root: Rune's 0.3 s fade on late mounts is off unless the kit's overlay, panel or disclosure helpers opt back in |
 
 Harness session, 2026-11-30 (lanes N-A, N-C, N-E, the deletion, core F3-C3). All written and on `future`; the host is **not yet compiled**, because `just ui-check` stops in the view crates at the new pin, so nothing below is proven and no NF row of the host is closed.
 

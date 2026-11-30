@@ -82,20 +82,20 @@ Found on 2026-11-30 on a Windows 11 machine running the Linux debug builds throu
 | NF-06 | Text falls back to whatever the system has ("Ubuntu", "DejaVu Sans"): the shell asks for Segoe UI and embeds no font | GPUI shell | N6, N10 | Host |
 | NF-07 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** Stock blue fills and square controls: the brand theme is not applied to the shipped shell | GPUI shell | N5 | Theme |
 | NF-08 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** Hover gives no or abrupt feedback on rows, toolbar buttons and the composer controls | GPUI shell | N2 | Interaction |
-| NF-09 | Empty states are a centred icon, a heading and a sentence floating in the sidebar and the main area | Both | N4 | Design |
-| NF-10 | Drive, Brain and Governance are missing with no explanation when the instance admits no extension (the local `full` flavour reports `enabled=0` and has no bridge discovery) | GPUI shell; instance config | N11 | Product |
-| NF-11 | First launch points at `https://systemprompt.io`, which has no harness host, and sign-in fails without saying why | Brand default, sign-in | N11 | Product |
-| NF-12 | Key hints are boxed inside controls ("Ctrl N" in New session) | Rune views | N3 | Design |
-| NF-13 | The header shows the absolute project path | Rune views | N3 | Design |
-| NF-14 | An unlabelled "24,630 tokens" in the composer | Rune views | N3 | Design |
-| NF-15 | Shared-element flights, staggered entrances and rolling figures | Rune views, by specification | N1 | Design |
-| NF-16 | The text caret is drawn over the placeholder | Rune at the pin (`runtime/selection/caret.rs:274`) | N6 | Upstream |
-| NF-17 | The details panel holds placeholder copy | Rune views | N4 | Missing |
+| NF-09 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** Empty states are a centred icon, a heading and a sentence floating in the sidebar and the main area | Both | N4 | Design |
+| NF-10 | **View half done 2026-11-30: a destination the instance does not admit is drawn disabled with its reason (template `954d857e`).** Drive, Brain and Governance are missing with no explanation when the instance admits no extension (the local `full` flavour reports `enabled=0` and has no bridge discovery) | GPUI shell; instance config | N11 | Product |
+| NF-11 | **View half done 2026-11-30: sign-in names its refusals (template `2e21ea46`).** First launch points at `https://systemprompt.io`, which has no harness host, and sign-in fails without saying why | Brand default, sign-in | N11 | Product |
+| NF-12 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** Key hints are boxed inside controls ("Ctrl N" in New session) | Rune views | N3 | Design |
+| NF-13 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** The header shows the absolute project path | Rune views | N3 | Design |
+| NF-14 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** An unlabelled "24,630 tokens" in the composer | Rune views | N3 | Design |
+| NF-15 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** Shared-element flights, staggered entrances and rolling figures | Rune views, by specification | N1 | Design |
+| NF-16 | **Upstream request R1 (template `extensions/ui/tools/UPSTREAM-REQUESTS.md`).** The text caret is drawn over the placeholder | Rune at the pin (`runtime/selection/caret.rs:274`) | N6 | Upstream |
+| NF-17 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** The details panel holds placeholder copy | Rune views | N4 | Missing |
 | NF-18 | The Rune window fails to connect over Wayland on WSL ("the display connection failed") and runs only over X11 | Rune host, Linux | N10 | Host |
 | NF-19 | Rune finds no GPU device on WSL and stays on its CPU renderer; how the result looks there is unverified | Rune host | N10 | Host |
 | NF-20 | The Rune screens are wired to no instance, so nothing real can be judged in them | Rune host | N12 | Missing |
-| NF-21 | Sidebar destinations and the session list are text-heavy where the reference uses icons | Rune views | N3 | Design |
-| NF-22 | Tour expectations and 233 known failures predate this file; many assert the motion section 4 removes | Tour, motion audit | N1 | Proof |
+| NF-21 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** Sidebar destinations and the session list are text-heavy where the reference uses icons | Rune views | N3 | Design |
+| NF-22 | **Rules and audit rewritten 2026-11-30 (template `3fbba54d`, 187 known failures); closes when the expectations are re-recorded and `--states-check` is green.** Tour expectations and 233 known failures predate this file; many assert the motion section 4 removes | Tour, motion audit | N1 | Proof |
 
 Not defects of the product: the "(Ubuntu)" suffix in the window title and the WSL window frame, which are WSLg's. They are the reason for N12's "native build of that system".
 
