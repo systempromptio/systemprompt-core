@@ -22,20 +22,12 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, Utc};
 
 use crate::client::core::{Clock, Fault};
 use crate::client::optimistic::action::{Action, ActionEffect, ActionEvent, RollbackReason};
 use crate::client::optimistic::kind::ActionKind;
-
-/// An action's id, issued by the outbox in submission order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ActionId(pub u64);
-
-/// What an action acts on (a session, an approval): the unit of order
-/// dependence in the queue.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Target(pub String);
+pub use systemprompt_screens::optimistic::{ActionId, QueueView, QueuedItem, Target};
 
 /// What befalls the outbox.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,22 +51,6 @@ pub enum OutboxEffect {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutboxRefusal {
     Full { capacity: usize },
-}
-
-/// One action waiting in the offline queue.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QueuedItem {
-    pub id: ActionId,
-    pub kind: ActionKind,
-    pub target: Target,
-    pub age: TimeDelta,
-}
-
-/// The offline queue as data: the actions not yet sent, oldest first.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct QueueView {
-    pub count: usize,
-    pub items: Vec<QueuedItem>,
 }
 
 #[derive(Debug, Clone)]

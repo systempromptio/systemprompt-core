@@ -6,9 +6,9 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use systemprompt_identifiers::engine::{CallId, IdClock, MessageId, PartId, SessionId, now_ms};
 
-use crate::store::id::{CallId, IdClock, MessageId, PartId, SessionId, now_ms};
-use crate::store::model::{FinishReason, JsonMap, Usage};
+use crate::store::{FinishReason, JsonMap, Usage};
 
 /// A file a tool produced alongside its output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

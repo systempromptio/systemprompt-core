@@ -10,15 +10,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod matching;
-mod platform;
 mod ruleset;
-
-use std::fmt;
-
-use serde::{Deserialize, Serialize};
 
 pub use matching::{inside, wildcard};
 pub use ruleset::Ruleset;
+pub use systemprompt_screens::config::{Action, Rule};
 
 pub const READ: &str = "read";
 pub const EDIT: &str = "edit";
@@ -32,67 +28,6 @@ pub const SKILL: &str = "skill";
 pub const QUESTION: &str = "question";
 pub const EXTERNAL_DIRECTORY: &str = "external_directory";
 pub const REPEATED_CALL: &str = "repeated_call";
-
-/// What a matching rule decides.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Action {
-    Allow,
-    Ask,
-    Deny,
-}
-
-impl Action {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Allow => "allow",
-            Self::Ask => "ask",
-            Self::Deny => "deny",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "allow" => Some(Self::Allow),
-            "ask" => Some(Self::Ask),
-            "deny" => Some(Self::Deny),
-            _ => None,
-        }
-    }
-}
-
-impl fmt::Display for Action {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
-/// One rule: for tool permission `permission` and subject `pattern` (a path, a
-/// command line, a URL), do `action`.
-///
-/// Both fields are wildcard patterns: `*` matches any run of characters, `?`
-/// one character, and a trailing `" *"` also matches nothing, so `"git *"`
-/// covers `"git"` as well as `"git status"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct Rule {
-    pub permission: String,
-    pub pattern: String,
-    pub action: Action,
-}
-
-impl Rule {
-    pub fn new(permission: impl Into<String>, pattern: impl Into<String>, action: Action) -> Self {
-        Self {
-            permission: permission.into(),
-            pattern: pattern.into(),
-            action,
-        }
-    }
-
-    pub fn matches(&self, permission: &str, pattern: &str) -> bool {
-        wildcard(&self.permission, permission) && wildcard(&self.pattern, pattern)
-    }
-}
 
 /// A rule list that settings could not be turned into. Refused rather than
 /// skipped, since a dropped deny widens.

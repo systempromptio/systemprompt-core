@@ -19,13 +19,9 @@
 use crate::store::JsonMap;
 use serde_json::Value;
 
-pub const KEY: &str = "denied";
-pub const POLICY: &str = "policy";
-pub const RULE: &str = "rule";
-pub const REJECTED: &str = "rejected";
-pub const ABORTED: &str = "aborted";
-pub const REASON: &str = "reason";
-pub const FEEDBACK: &str = "feedback";
+pub use systemprompt_screens::run::denied::{
+    ABORTED, FEEDBACK, KEY, POLICY, REASON, REJECTED, RULE,
+};
 
 pub(crate) fn marker(kind: &str, detail: Option<(&str, &str)>) -> JsonMap {
     let mut metadata = JsonMap::new();

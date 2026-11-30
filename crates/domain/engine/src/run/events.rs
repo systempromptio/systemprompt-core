@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use systemprompt_identifiers::engine::{CallId, PermissionId, QuestionId, SessionId};
+pub use systemprompt_screens::run::{Question, QuestionAsk, QuestionOption};
 use tokio::sync::broadcast;
 
 use crate::run::error::{EngineError, ErrorKind};
@@ -54,42 +55,6 @@ pub enum Reply {
     Once,
     Always,
     Reject { feedback: Option<String> },
-}
-
-/// One option of a question.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct QuestionOption {
-    pub label: String,
-    #[serde(default)]
-    pub description: String,
-}
-
-/// One question the model asks the user.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Question {
-    #[expect(
-        clippy::struct_field_names,
-        reason = "`question` is the key the model writes in the question tool's input"
-    )]
-    pub question: String,
-    #[serde(default)]
-    pub header: String,
-    pub options: Vec<QuestionOption>,
-    #[serde(default)]
-    pub multiple: bool,
-    // Why: a question written before the flag existed offers only its options,
-    // and an unset flag is left out so the headless event lines are unchanged.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub free_text: bool,
-}
-
-/// Questions waiting for the user's answers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct QuestionAsk {
-    pub id: QuestionId,
-    pub session: SessionId,
-    pub call_id: CallId,
-    pub questions: Vec<Question>,
 }
 
 /// A run failure, ready to show.

@@ -4,30 +4,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_engine::run::{AttachmentInput, CommandInfo, Delivery};
-
-/// A prompt as the composer submits it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Submission {
-    pub text: String,
-    pub attachments: Vec<AttachmentInput>,
-    pub delivery: Delivery,
-}
-
-impl Submission {
-    pub fn text(text: impl Into<String>, delivery: Delivery) -> Self {
-        Self {
-            text: text.into(),
-            attachments: Vec::new(),
-            delivery,
-        }
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.text.trim().is_empty() && self.attachments.is_empty()
-    }
-}
+use systemprompt_engine::run::{CommandInfo, Delivery};
+pub use systemprompt_screens::composer::Submission;
 
 /// A known slash command and its arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
