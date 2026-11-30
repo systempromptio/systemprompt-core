@@ -192,12 +192,14 @@ views do not build for Android until the screen models move to a crate without
 the engine (front-end lane F3-C2); the two-layer warm shadow is drawn only by
 Rune; every performance figure is an emulator's.
 
-## 7. State on 2026-11-29 22:00
+## 7. State on 2026-11-30 06:30
 
 | Item | State |
 |---|---|
-| Compose baseline at pin `ddb65cb0bf` | Gated locally on the combined tree: default device suite 43, approvals 12, runs 5, chat 11, 76 JVM, `preflight-static` green. The capture tour was cut off at 85 of about 240 by a tooling failure and is being rerun on the tree merged with template `future`. Not pushed |
-| Inbox (Compose) | Compiles and lints; one route test red; flow suite not yet run |
-| Documents, preferences (Compose) | Compile, lint and JVM tests green; flow suites not yet run |
-| Rune on the phone | Spike passed with three caveats (P1). No screen ported |
-| Score against section 5 | The Compose baseline passes none of X4, X5, X6, X15, X16; it is the baseline, by the owner's ruling, and gets no polish |
+| Compose baseline, all seven features | **Pushed**, template `future` at `fe72a146`, pin `ddb65cb0bf`. Gated on one tree: 114 JVM tests; default device suite 49; flow suites approvals 12, runs 5, chat 11, inbox 10, documents 6, preferences 4; galleries 13; the tour's 335 captures (169 light, 166 dark) pass the parity gate in manifest mode with two exemptions left, both unreachable states (the second brand, the restore at launch); `preflight-static` with all 50 source gates. No full device run covers the very last commits (two tour-script fixes and the README) |
+| Hosted runs | At `6c48b990` (the push before): Mobile, Harness, Flavours green; Gates and UI red on the front end's console and image work, none in mobile paths. `fe72a146` not yet read |
+| Client surface gaps D10 to D13 | Closed in core lane `lane/m-gap1` (`15e2e81a93`), merged in the harness session's tree, waiting for its push; the app follows when it is pinned |
+| P1, the owner's condition (lane F5-A0, `2ac77a5a`) | (a) accessibility tree at launch: **closed**. (c) a debug build on the emulator: **closed**. (b) keyboard: the layout is proven (the field and the primary sit above the keyboard's area, by tree bounds and a host test) and the keyboard window is above Rune's surface, but **no capture can show it**: this emulator's keyboard draws no pixels in any app, under any graphics mode. Open for the owner: accept that proof, or wait for a real phone |
+| Rune at phone size | The shared frame, conversation, approval card, drawer, offline and policy states exist as headless pictures in both brands; two rounds of compact review sent back twelve blocking findings, seven answered and five open with the front-end session. No screen is drawn on the phone |
+| Blocking the phone shell (P2) | The shared views do not build for Android until the screen models leave the engine's crate (front-end core lane F3-C2, open) |
+| Score against section 5 | The Compose baseline passes X1 in source and manifest modes for one brand, and none of X4, X5, X6, X15, X16; by the owner's ruling it gets no polish |
