@@ -4,7 +4,18 @@
 
 This page is the single entry for the three programmes on `future`: **harness** (the desktop agent and the retirement of the bridge), **mobile** (phone apps from the same extension) and **front end** (one theme source and one way of writing screens, called theming below). It says where each stands, what blocks it, what the owner must decide and what happens next. Detail lives in the three sets it links to; when this page and a stage file disagree, fix this page.
 
-State as of 2026-11-30 09:00 UTC. Update this page in the commit that closes a stage or changes a blocker.
+State as of 2026-11-30 10:30 UTC. Update this page in the commit that closes a stage or changes a blocker.
+
+## 0. First priority: the desktop must feel native
+
+On 2026-11-30 the owner ran the harness beside a native reference app (OpenCode's desktop app) and judged ours "a toy". Two separate causes:
+
+- **The build that works is the old one.** The `harness` binary is the GPUI shell lifted from the harness repository: stock blue, a system fallback font, overlapping picker rows, a generic taskbar icon, a pointer that never changes. It is the only build wired to an instance.
+- **The build that was designed is not wired, and was designed to the wrong bar.** The Rune screens run on fixtures only, and the UX bar asked them to animate every state change with flights, staggers and rolling figures, to box key hints inside controls and to decorate every surface.
+
+The same two builds explain why "one harness has Drive and Governance and the other does not": the GPUI shell shows those destinations only when the instance admits the extensions (the local `full` flavour admits none, so they are hidden without a word), while the Rune example draws them from fixture data.
+
+**Decision F-D23: native feel comes first, for desktop and phone.** The standard is [`frontend/architecture/05-native-feel.md`](frontend/architecture/05-native-feel.md): twelve rules (N1 to N12), the only motion allowed, 22 registered defects, and a side-by-side validation on native Windows and macOS builds signed by the owner. Stage **F3-N** ([`frontend/stages/f3-desktop-screens.md`](frontend/stages/f3-desktop-screens.md)) runs before everything else in sections 3 and 6; the phone port and the remaining desktop waves wait on its gate.
 
 ## 1. Where the code is
 
@@ -89,7 +100,8 @@ M3 on Android is carried by front end F5 and runs as phases:
 |---|---|---|
 | F0, F1a, F1b Pin, theme source, `ui-theme` | done | Scene and stagger CSS variables once the template pins the core head |
 | F2 Components and gallery | done | `Banner` and `Badge` can now be deleted (lane V1 landed) |
-| **F3 Desktop screens** | **in part, below the bar** | Proof is red: 233 dated known failures, all ten motion-audit flows fail, tour expectations not re-recorded; 25 of 58 old tour rows ported; the review's gaps (governance line in the header, a real inspector, streaming design, Wide layout, large text); a second review; the owner's sign-off per wave (U12); then wave 12 deletes the GPUI shell |
+| **F3-N Native feel** | **not started, first** | Opened 2026-11-30. Lanes N-A to N-E and the side-by-side gate; everything below waits on it |
+| F3 Desktop screens | in part, paused | Proof is red: 233 dated known failures, all ten motion-audit flows fail, tour expectations not re-recorded; 25 of 58 old tour rows ported; the review's gaps (governance line in the header, a real inspector, streaming design, Wide layout, large text); a second review; the owner's sign-off per wave (U12); then wave 12 deletes the GPUI shell |
 | Web console | done | Six layout waivers on pages with no seed data |
 | F5 Android on Rune | blocked | Blocker B1; then waves 13 to 15 (the mobile phases P2 to P5) |
 | F6 Runtime themes and forks | not started | Needs F5 wave A and harness S5 |
@@ -100,6 +112,7 @@ M3 on Android is carried by front end F5 and runs as phases:
 
 | # | Blocker | Blocks | Unblocked by |
 |---|---|---|---|
+| B0 | **The desktop does not feel native, and no build is both real and good** (22 defects, `frontend/architecture/05-native-feel.md` section 5) | Every front-end and phone stage; any demo | Stage F3-N: one real Rune window, the quiet kit, the native host, the proof rewritten, a working first run; then the owner's side-by-side sign-off |
 | B1 | `ui-views` depends on the engine, so it does not build for Android | P2 to P5, all of F5 | Core lane F3-C3 (plain engine types moved down), then `ui-views` onto `systemprompt-screens` only, then the template pins the core head |
 | B2 | The unified template head is not green | Trust in every later gate | Section 5 lists each red check; step 1 of section 6 |
 | B3 | Desktop screens are below the bar and unsigned | F3 close, GPUI deletion, F8 | The measured debt, a second review, then U12 |
@@ -128,21 +141,25 @@ Hosted runs: template `20057c28` (the merge, before the fixes): Mobile failed (t
 
 ## 6. Next steps, in order
 
-1. **Make `future` green.** Re-record the desktop state tour (`bash scripts/ui/tour.sh --states-update`), read the diff, delete the `KNOWN.tsv` rows that now hold; fix whatever section 5 shows red; read the five template workflows and the four core workflows on the heads above.
-2. **One core pin.** Move every template workspace to the core head with `just core-pin` and `scripts/core-pin.sh --ui`, so the UI workspace sees the screens crate.
-3. **Unblock the phone (B1).** Core lane F3-C3; `ui-views` onto `systemprompt-screens` only; the Android host back onto `ui-views`; then open P2.
-4. **Desktop to the bar (B3).** The ten motion-audit flows; the known failures; the review's five headline gaps; a second independent review; then ask for U12.
-5. **Harness S4, then S3.** The nine items before Remote is on; S4-B3 and S4-C1 to C4; the S3 conformance and scenario lanes; the macOS backend once O18 is confirmed.
-6. **Phone port, P3 to P5**, each closing with the Compose module deleted.
-7. **Harness S5, S6**, with F6 beside S5 and S7 wave C after S6.
-8. **Close-out:** F3 wave 12 (GPUI deletion), F8, M4 and M5 (P6, P7), S8, S9.
+1. **Stage F3-N, native feel, to its signed gate.** Five lanes: N-A one real Rune window on a live instance (frame, conversation, composer, picker); N-B the quiet kit (motion removed, icons with tooltips, one surface language, anchored popups); N-C the native host (icon, tray, pointer, embedded fonts, Wayland and software paths, Windows and macOS installers); N-D the proof rewritten to the native bar; N-E a first run that can sign in. Then the GPUI shell is deleted. Steps 3, 5 and 7 below are paused until this is signed; step 2 runs beside it.
+2. **Make `future` green.** Re-record the desktop state tour (`bash scripts/ui/tour.sh --states-update`), read the diff, delete the `KNOWN.tsv` rows that now hold; fix whatever section 5 shows red; read the five template workflows and the four core workflows on the heads above.
+3. **One core pin.** Move every template workspace to the core head with `just core-pin` and `scripts/core-pin.sh --ui`, so the UI workspace sees the screens crate.
+4. **Unblock the phone (B1).** Core lane F3-C3; `ui-views` onto `systemprompt-screens` only; the Android host back onto `ui-views`; then open P2.
+5. **Desktop to the bar (B3), re-read against the native bar.** The ten motion-audit flows; the known failures; the review's five headline gaps; a second independent review; then ask for U12.
+6. **Harness S4, then S3.** The nine items before Remote is on; S4-B3 and S4-C1 to C4; the S3 conformance and scenario lanes; the macOS backend once O18 is confirmed.
+7. **Phone port, P3 to P5**, to the native bar's section 7, each closing with the Compose module deleted.
+8. **Harness S5, S6**, with F6 beside S5 and S7 wave C after S6.
+9. **Close-out:** F3 wave 12 (GPUI deletion), F8, M4 and M5 (P6, P7), S8, S9.
 
-Steps 3, 4 and 5 are independent of each other and can run as three lanes at once. Step 6 needs 3. Step 7 needs 5.
+Step 1 is the only front-end work until its gate. Steps 2, 3, 4 (core side) and 6 can run beside it. Step 7 needs 1 and 4. Step 8 needs 6.
 
 ## 7. Decisions waiting on the owner
 
 | # | Decision | Proposal on file | Blocks |
 |---|---|---|---|
+| 0a | F-D24: delete the GPUI shell directly after the F3-N gate, with no fixes to it meanwhile | Yes | Whether NF-01, 02, 07, 08 get fixed or deleted |
+| 0b | F-D25: the notched corner on the brand mark and at most one hero surface only (amends F-D10) | Yes | Lane N-B |
+| 0c | Who else, besides the owner, runs the side-by-side script, and on which Mac | The owner on Windows; a named person with a Mac | The F3-N gate |
 | 1 | Confirm D55, the dependency-light `systemprompt-screens` crate | Yes (taken provisionally) | Step 3 |
 | 2 | A run is shown as a session with a mode chip; Schedules is a sidebar destination | Yes (taken by two sessions, reversible) | Phone and desktop navigation |
 | 3 | O18: the macOS sandbox backend | Seatbelt with a filtering proxy | S3 macOS |

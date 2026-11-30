@@ -8,6 +8,8 @@
 
 Programme waves 13 to 15, run with the mobile session. F5-A0 comes first.
 
+**Order changed 2026-11-30 (F-D23).** No phone screen is ported until the desktop native-feel gate (F3-N) is signed. The phone is held to the same rules, section 7 of [`../architecture/05-native-feel.md`](../architecture/05-native-feel.md): a Rune screen that feels less native than the Compose screen it replaces does not replace it. The matched return flight, haptic flourishes and custom page motion named in waves 14 and 15 below are withdrawn in favour of the system's own navigation motion.
+
 ## Spike verdict
 
 PASS on the emulator (template `docs/ui/android-spike.md`): a Rune surface in a Gradle app, themed view drawn from release native code, tap focuses the field, soft keyboard requested (`mInputShown=true`), typed text reaches the state, button presses counted, accessibility tree correct after first input, rotation keeps the process and focus. Cold launch 575 to 789 ms over three runs. Evidence outside the repository in `/var/www/html/lanes/evidence-f/f5-spike/`.

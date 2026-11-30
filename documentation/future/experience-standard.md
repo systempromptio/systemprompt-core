@@ -17,6 +17,9 @@ session's changes (approvals, the widening count, emulator figures, X15 to X19)
 are in the text, and the front end's own gates U1 to U12 enforce it
 (`frontend/architecture/04-ux-bar.md`, in preparation, maps one to the other).
 
+
+> **Amended 2026-11-30.** The native bar in [`frontend/architecture/05-native-feel.md`](frontend/architecture/05-native-feel.md) is checked first on every surface, desktop and phone. Where a rule or criterion here asks for motion or decoration that file does not allow (E2, E3, X4, X5 in particular), that file holds.
+
 ## 1. Surfaces
 
 | Surface | Screens | Toolkit today | Toolkit intended |

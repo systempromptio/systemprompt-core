@@ -2,6 +2,8 @@
 
 Status: specification. Fixed by the owner on 2026-11-29; numbers marked (m) are set by measurement in wave 7 and then frozen.
 
+> **Amended 2026-11-30 (F-D23).** [`05-native-feel.md`](05-native-feel.md) comes first and overrides this file where they disagree: N1 to N12 are checked before U1 to U12. U1 no longer asks that every change travels; U3 (flights, stagger, rolling figures) is withdrawn; U8 is reduced to one quiet surface language; key hints are not drawn inside controls.
+
 ## 1. Where this sits
 
 The experience standard ([`../../experience-standard.md`](../../experience-standard.md)) is the shared statement of the bar for every surface that draws a screen: rules E1 to E10 and criteria X1 to X19. U1 to U12 below are the front end's measurable gates for it on desktop, Android and the web admin console. The public site is out of scope for this bar (risks-and-decisions, F-D15).

@@ -61,7 +61,7 @@ Further decisions and their alternatives are in [`risks-and-decisions.md`](risks
 
 ## Status
 
-State after the integration of 2026-11-30 09:00 UTC is on the [master plan](../README.md). No lane is open and no work is off `future`.
+State after the integration of 2026-11-30 09:00 UTC is on the [master plan](../README.md). No lane is open and no work is off `future`. From 2026-11-30 the phone is held to the native bar ([`../frontend/architecture/05-native-feel.md`](../frontend/architecture/05-native-feel.md) section 7) and its Rune port waits on the desktop gate F3-N.
 
 | Stage | State |
 |---|---|

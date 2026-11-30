@@ -40,6 +40,7 @@ Gates G1 to G10 and U1 to U11 are in [`testing/01-gates.md`](testing/01-gates.md
 | [`architecture/01-theme-source.md`](architecture/01-theme-source.md) | The theme declaration, its resolution in core, the generated outputs, what it replaces |
 | [`architecture/02-rune-integration.md`](architecture/02-rune-integration.md) | The `extensions/ui` workspace, the pin, how a resolved theme becomes Rune's `Theme` and `Kit`, the hosts |
 | [`architecture/03-motion.md`](architecture/03-motion.md) | Every transition in the product, named once with its token; interruption; reduced motion |
+| [`architecture/05-native-feel.md`](architecture/05-native-feel.md) | **Read first.** The native bar N1 to N12, the only motion allowed, the defect register, how it is validated |
 | [`architecture/04-ux-bar.md`](architecture/04-ux-bar.md) | The UX bar U1 to U12, the owner rubric, the budgets file |
 | [`testing/01-gates.md`](testing/01-gates.md) | G1 to G10 and U1 to U11: what runs, when it fails, the stage that introduces it, exemptions, what needs a person |
 | [`testing/02-headless.md`](testing/02-headless.md) | The headless contract, the tree assertions, the matrix, and the development flow |
@@ -65,6 +66,8 @@ Detail, alternatives and the open decisions are in [`risks-and-decisions.md`](ri
 ## Status
 
 Exact state at the owner's stop, 2026-11-30 08:10 UTC. Nothing below is shipped.
+
+**Priority changed, 2026-11-30 10:30 UTC (F-D23).** The owner used the desktop harness beside a native reference app and found it "a toy": stock look and layout bugs in the shipped GPUI shell, and Rune screens that are over-animated and over-labelled because the UX bar asked for it. **Stage F3-N, native feel, now runs first** and everything else in this set is paused behind its gate: the standard is [`architecture/05-native-feel.md`](architecture/05-native-feel.md) (N1 to N12, the allowed motion, 22 registered defects, the side-by-side validation), the lanes are at the top of [`stages/f3-desktop-screens.md`](stages/f3-desktop-screens.md). The wave table below resumes after that gate, with its flights, rolls and slides withdrawn.
 
 **After the stop (integration, 2026-11-30 09:00 UTC).** Template `future` is `6e9c8e6a`: lane V1 is merged (the `look.rs` conflict resolved by dropping the unused `key_hints`, `frame/window.rs` split into `frame/reading.rs`), the root, tests and mobile workspaces pin core `e6f8b2f83b`, and `preflight-static`, `ui-check`, `harness-check`, `mobile-android-check` and the root build pass locally. Core `future` carries F3-C2. F5 condition (b) is closed by the owner (F-D22). The table below is the state at the stop; the [master plan](../README.md) is current.
 
@@ -117,6 +120,7 @@ Update these tables in the commit that closes a stage.
 
 ## What to do next, in order
 
+0. **Stage F3-N, native feel** (lanes N-A to N-E), to its signed gate. The steps below resume after it and are re-read against `05-native-feel.md` first.
 1. Run `tour.sh --states-update` on template `future`, read the diff, delete the `KNOWN.tsv` rows that now hold, push; confirm all five workflows.
 2. Done on 2026-11-30 (`6e9c8e6a`): lane V1 landed. Remaining from it: delete `Banner` and `Badge`, and run the crate's tests.
 3. The measured debt: the ten motion-audit flows, then the remaining known failures.

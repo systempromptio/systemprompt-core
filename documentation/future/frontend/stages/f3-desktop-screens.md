@@ -8,6 +8,26 @@
 
 Programme waves 7 to 12. At most four lanes open and two compiling, `CARGO_BUILD_JOBS=3`, one target directory per lane deleted at hand-off; the wave gate runs on the merged tree before the push. The terminal and preview (rows 23, 24) and parallel sessions (22) land with harness S5 wave D, on these components.
 
+## Stage F3-N: native feel, first (opened 2026-11-30)
+
+**Everything below this section is paused until this gate is signed.** Specification: [`../architecture/05-native-feel.md`](../architecture/05-native-feel.md). No more than three lanes; none adds a screen.
+
+| Lane | Repo | Work |
+|---|---|---|
+| **N-A One real window** | template, core | The Rune desktop host runs frame, conversation, composer and model picker against a live instance (sign-in, sessions, send, stream, approve). Needs core lane F3-C3 only where the views still import the engine. Closes NF-20 |
+| **N-B Quiet kit** | template | `ui-components` and `ui-views`: remove flights, staggers, rolls, press scale and page slides (N1); hover and press as colour only (N2); icon buttons with tooltips carrying name and shortcut, key hints out of controls (N3); one surface language and radius, notch on the brand mark only (N5); muted one-line empty states (N4); popups anchored and contained (N8); compact rows (N9). Closes NF-09, NF-12 to NF-15, NF-17, NF-21 |
+| **N-C Native host** | template | App icon on the window, taskbar and tray on Windows, macOS and Linux; a tray or menu-bar item; pointer shapes with a bundled fallback; embedded fonts verified as the drawn family; Wayland and software-rendering paths; native window controls; Windows and macOS installers of the Rune host. Closes NF-03 to NF-06, NF-18, NF-19 |
+| **N-D Proof rewritten** | template | Tree rules for N1, N3, N6, N8; the motion audit fails on motion outside the allowed table; tour expectations re-recorded once N-B lands; the 233 known failures re-triaged against the new bar. Closes NF-22 |
+| **N-E First run** | template, core | The default instance and the sign-in gate (NF-11); an instance that admits no extension says so in place (NF-10); the local flavours enable bridge discovery |
+
+The GPUI shell gets no work: NF-01, NF-02, NF-07 and NF-08 are closed by its deletion, which moves up to directly after this gate (was wave 12).
+
+**Gate.** Section 6 of the specification: the side-by-side script on native Windows and macOS builds, the machine checks green, every NF row closed or assigned to the deletion, and the owner's dated line below.
+
+| Date | N1 to N12 | Signed |
+|---|---|---|
+| | | |
+
 ## Wave 7: the bar as machinery, and the frame
 
 | Lane | Repo | Work |

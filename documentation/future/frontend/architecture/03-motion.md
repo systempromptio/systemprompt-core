@@ -2,6 +2,8 @@
 
 Status: specification draft. Token names and values are fixed by F1a in `themes/<brand>/theme.json`; this file names every transition once.
 
+> **Amended 2026-11-30 (F-D23).** [`05-native-feel.md`](05-native-feel.md) comes first and overrides this file where they disagree: only the motion in its section 4 is allowed. The flights, staggers, rolls and slides in section 6 below are withdrawn; `morph`, `scenes` and `stagger` are unused.
+
 ## 1. Rule
 
 Every transition in the product names a motion token. A view never constructs a spring, a duration or a curve; it uses `.motion`, `.transition_motion`, `.animate_layout`, `.matched`, `.hover_motion` or `.press_motion` with a token from `ui_theme::Motion`. CSS transitions name a `--sp-motion-*` variable. G5 enforces both.
