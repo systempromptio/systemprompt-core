@@ -209,4 +209,6 @@ Work stopped on the owner's instruction with everything validated put on `future
 | Hosted runs | Template `future` `f1f18084`: Mobile green; Gates and Harness red (the shell's pin and the front end's console work, neither in mobile paths); UI and Flavours running. Core: the harness session's to report |
 | Score against section 5 | The Compose baseline passes X1 in source and manifest modes for one brand, and none of X4, X5, X6, X15, X16; by the owner's ruling it gets no polish. Nothing is scored for Rune on the phone, because nothing is drawn there |
 
-What the next session does first: read the owner's answer on (b); when the views build for Android, open P2 from section 6; before that, take a third look at the compact pictures in the front-end session's evidence folder.
+**Outcome for the re-pin:** not on `future`. `just mobile-android-check` failed again on the rerun; the root build and `preflight-static` were stopped. The three commits are pushed as the template branch `lane/mobile-repin-e6f8` (`2027ae4d`). Template `future` stays at core pin `ddb65cb0bf` for root, tests and mobile.
+
+What the next session does first: make `just mobile-android-check` pass on `lane/mobile-repin-e6f8`, run the root build, `preflight-static` and the documents tour part, then merge it; read the owner's answer on (b); when the views build for Android, open P2 from section 6; before that, take a third look at the compact pictures in the front-end session's evidence folder.
