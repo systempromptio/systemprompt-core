@@ -76,10 +76,10 @@ Found on 2026-11-30 on a Windows 11 machine running the Linux debug builds throu
 |---|---|---|---|---|
 | NF-01 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** Model picker rows overlap: the name of one row is drawn over the model id of the row above | GPUI shell, composer model picker | N8 | Layout bug |
 | NF-02 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** The model picker opens over the greeting, is not anchored to its button and is cut off at the bottom of the window | GPUI shell | N8 | Layout bug |
-| NF-03 | The taskbar shows a generic icon (a penguin under WSL), not the app's | Host, Linux | N7 | Host |
+| NF-03 | **Seen on WSL, 2026-11-30 (Rune host, template `759ef4c4`), not closed until the side-by-side:** the host wrote its desktop entry and icon at start; the taskbar itself was not looked at, and the Windows build embeds the icon but has not been launched. The taskbar shows a generic icon (a penguin under WSL), not the app's | Host, Linux | N7 | Host |
 | NF-04 | No tray or menu-bar item on any system (harness O11 for macOS; never specified for Windows and Linux) | Host | N7 | Missing |
 | NF-05 | The pointer never changes shape; the log repeats "Unable to fallback on default cursor icon" | Host, Linux | N7, N10 | Host |
-| NF-06 | Text falls back to whatever the system has ("Ubuntu", "DejaVu Sans"): the shell asks for Segoe UI and embeds no font | GPUI shell | N6, N10 | Host |
+| NF-06 | **Seen on WSL, 2026-11-30 (Rune host, template `759ef4c4`), not closed until the side-by-side:** the host logged "the UI is drawn in the embedded brand family family=Open Sans". Text falls back to whatever the system has ("Ubuntu", "DejaVu Sans"): the shell asks for Segoe UI and embeds no font | GPUI shell | N6, N10 | Host |
 | NF-07 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** Stock blue fills and square controls: the brand theme is not applied to the shipped shell | GPUI shell | N5 | Theme |
 | NF-08 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** Hover gives no or abrupt feedback on rows, toolbar buttons and the composer controls | GPUI shell | N2 | Interaction |
 | NF-09 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** Empty states are a centred icon, a heading and a sentence floating in the sidebar and the main area | Both | N4 | Design |
@@ -91,8 +91,8 @@ Found on 2026-11-30 on a Windows 11 machine running the Linux debug builds throu
 | NF-15 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** Shared-element flights, staggered entrances and rolling figures | Rune views, by specification | N1 | Design |
 | NF-16 | **Upstream request R1 (template `extensions/ui/tools/UPSTREAM-REQUESTS.md`).** The text caret is drawn over the placeholder | Rune at the pin (`runtime/selection/caret.rs:274`) | N6 | Upstream |
 | NF-17 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** The details panel holds placeholder copy | Rune views | N4 | Missing |
-| NF-18 | The Rune window fails to connect over Wayland on WSL ("the display connection failed") and runs only over X11 | Rune host, Linux | N10 | Host |
-| NF-19 | Rune finds no GPU device on WSL and stays on its CPU renderer; how the result looks there is unverified | Rune host | N10 | Host |
+| NF-18 | **Seen on WSL, 2026-11-30 (Rune host, template `759ef4c4`), not closed until the side-by-side:** Wayland refused, the host took its X11 fallback and the window opened. The Rune window fails to connect over Wayland on WSL ("the display connection failed") and runs only over X11 | Rune host, Linux | N10 | Host |
+| NF-19 | **Seen on WSL, 2026-11-30 (Rune host, template `759ef4c4`), not closed until the side-by-side:** the host chose the CPU renderer and the window stayed up for 25 s; how it looks there is still unjudged (no capture was read). Rune finds no GPU device on WSL and stays on its CPU renderer; how the result looks there is unverified | Rune host | N10 | Host |
 | NF-20 | The Rune screens are wired to no instance, so nothing real can be judged in them | Rune host | N12 | Missing |
 | NF-21 | **Closed in the views 2026-11-30 (template `a909b3a7`), pending the state sheet.** Sidebar destinations and the session list are text-heavy where the reference uses icons | Rune views | N3 | Design |
 | NF-22 | **Rules and audit rewritten 2026-11-30 (template `3fbba54d`, 187 known failures); closes when the expectations are re-recorded and `--states-check` is green.** Tour expectations and 233 known failures predate this file; many assert the motion section 4 removes | Tour, motion audit | N1 | Proof |

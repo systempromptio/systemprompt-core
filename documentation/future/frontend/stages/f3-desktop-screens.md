@@ -37,28 +37,44 @@ Theming session, 2026-11-30 10:45 (lanes N-B and N-D). All on `future` at templa
 | T7 specification | core `2e17b5c27f` | `03-motion.md`, `04-ux-bar.md`, the experience standard and the waves table follow the native bar |
 | Still by default | template `44b18cb4` | `motion::still_root` at the frame root: Rune's 0.3 s fade on late mounts is off unless the kit's overlay, panel or disclosure helpers opt back in |
 
-Harness session, 2026-11-30 (lanes N-A, N-C, N-E, the deletion, core F3-C3). All written and on `future`; the host is **not yet compiled**, because `just ui-check` stops in the view crates at the new pin, so nothing below is proven and no NF row of the host is closed.
+Harness session, 2026-11-30 10:55 (lanes N-A, N-C, N-E, the deletion, core F3-C3). All written and on `future` at core `a04a9c9ae3`, template `759ef4c4`. The host compiles clean on Linux and for Windows (library, binary, tests, no warning) and the window has opened once on WSL; **no step of the walk has been done by a person or a machine**, so no NF row of the host is closed.
 
 | Lane | On `future` | What it is |
 |---|---|---|
-| F3-C3 (H1) | core `82addc82c9` | Plain engine and client types in `systemprompt-screens`, re-exported at their old paths. Compiles (root build) |
-| N-A (H2) | template `8e6a8384`, `c1872e03` and the live follow-up | `hosts/desktop/src/live`: the default run mode is the live app (sign-in gate, session list, new session, send, streamed reply, approvals, model picker, relaunch restore) on the harness client; the tour keeps `--state`, `--scene`, `--tour` |
-| N-C (H3) | template `4fc15bff`, `bc6dd825` | `hosts/desktop/src/platform`: icon, tray or menu-bar item, Wayland with an X11 fallback, CPU renderer when there is no GPU, the drawn-font check, logging, single instance; installers and the Harness workflow build the Rune host as `harness`; headless `login` and `run`; the deep-link parser |
-| N-E (H4) | core `7ed0691147`, `79490d37d9`; template `047224af` | Dev opens on `http://127.0.0.1:8080`, release channels ask; discovery says whether the instance serves the harness and which extensions it admits; the manifest refuses a harness by name; sign-in names both refusals; `systemprompt admin bridge enable-harness --user-id <user>`; the local flavours configure discovery and admit Drive, Brain and Governance |
+| F3-C3 (H1) | core `82addc82c9`, `e03e8fb98c` | Plain engine and client types in `systemprompt-screens`, re-exported at their old paths, and the tool-row functions theming asked for. Compiles (root build); pinned by every template workspace |
+| N-A (H2) | template `8e6a8384`, `c1872e03` and the live follow-up | `hosts/desktop/src/live`: the default run mode is the live app (sign-in gate, session list, new session, send, streamed reply, approvals, model picker, relaunch restore) on the harness client; the tour keeps `--state`, `--scene`, `--tour`. Compiles; opened on WSL for 25 s; unproven against an instance (walk table below) |
+| N-C (H3) | template `4fc15bff`, `bc6dd825` | `hosts/desktop/src/platform`: icon, tray or menu-bar item, Wayland with an X11 fallback, CPU renderer when there is no GPU, the drawn-font check, logging, single instance; installers and the Harness workflow build the Rune host as `harness`; headless `login` and `run`; the deep-link parser. Compiles on Linux and Windows; the hosted Harness workflow is green on `759ef4c4` (Windows installer and test install, Linux, macOS app bundle); a Windows Dev installer is built on the owner's machine and not yet run. Seen on WSL: X11 fallback, CPU renderer, embedded family, desktop entry and icon. Not seen: the tray (no session bus in that shell), any pointer shape |
+| N-E (H4) | core `7ed0691147`, `79490d37d9`; template `047224af` | Dev opens on `http://127.0.0.1:8080`, release channels ask; discovery says whether the instance serves the harness and which extensions it admits; the manifest refuses a harness by name; sign-in names both refusals; `systemprompt admin bridge enable-harness --user-id <user>`; the local flavours configure discovery and admit Drive, Brain and Governance. Compiles, core and template; no sign-in has been tried |
 | Deletion (H8) | template `798bec04`, `1e4b19a5` | The four GPUI crates, six test crates, `gpui-kit` and its licence exceptions are gone (68,905 lines). Closes NF-01, NF-02, NF-07, NF-08 |
+
+The walk (harness milestone 2: the host launched against `just start`). One row per step, updated the day a result exists. "Blocked" is the e2e run of 2026-11-30, which never started the harness: its server could not take MCP port 5010, held by another session's server. The run now stages its own MCP ports (`scripts/harness/e2e/run.sh --mcp-port`, default 15010).
+
+| # | Step | In the window (a person) | By machine (`just harness-e2e`, headless) | Date |
+|---|---|---|---|---|
+| 1 | Sign in | not run | blocked | 2026-11-30 |
+| 2 | New session | not run | blocked | 2026-11-30 |
+| 3 | Send | not run | blocked | 2026-11-30 |
+| 4 | Stream | not run | blocked | 2026-11-30 |
+| 5 | Approve (allow and deny) | not run | blocked | 2026-11-30 |
+| 6 | Model picker | not run | not covered by the run | 2026-11-30 |
+| 7 | Quit | not run | not covered by the run | 2026-11-30 |
+| 8 | Relaunch restores the session | not run | not covered by the run | 2026-11-30 |
+
+Before the walk: launch, pass on WSL (the window opened and stayed up for 25 s, nothing pressed; this host has no input tool). The Windows window has not been opened: the Dev installer is at `C:\Users\ejb50\harness-evidence\template\dist\sp-harness-dev-0.70.0-windows-x64-setup.exe` for the owner.
 
 Owed by the Rune host: what the old shell did that the one app does not do yet. None of it is kept alive anywhere else.
 
 - **Destinations**: Drive, Brain, the Governance page and its pill menu with instance switching, Notifications (bell, inbox, Slack pane), Settings (General, Themes, Shortcuts, MCP servers, Agents and skills, Permissions, About, extension panes). Absent from the live window until wired.
-- **Sign-in**: the key-trust step (the host trusts the first key on first use; master plan decision 14), paste-code and token sign-in, choosing among several instances.
+- **Sign-in**: the key-trust step (the host trusts the first key on first use and passes `key_review: false`, so no Review key control is drawn; master plan decision 14), paste-code and token sign-in, choosing among several instances.
 - **Projects**: the switcher and the folder dialog; the project is the saved one or the home directory.
 - **Deep links**: parsed and tested, not acted on: the live app takes no link yet and the scheme is not claimed through Rune.
 - **Composer**: `@` file mentions, `/` commands, attachments (picker, pasted images, drag and drop), per-session drafts.
 - **Transcript**: the changes panel with per-file diffs, todo progress in the header, message actions (copy, revert); the session menu (compact, delete with confirmation).
 - **Chrome**: the command palette, the details panel, the macOS application menu and the keymap, toasts, a window that explains a failed start.
 - **Window**: position is not restored (Rune reports size, scale and maximised only).
+- **Small defects seen on 2026-11-30**: the Windows version block had no `LegalCopyright` (added, unbuilt).
 - **Tests to rewrite on the Rune host** from the deleted suites: settings store, session list and model, composer, docks, pickers, transcript rows and tool display, governance pill, extension services (the behaviours are listed in the hand-off of template `798bec04`).
-- **Proof**: `just harness-e2e` drives the Rune host's headless mode and has not run since the deletion; the old live screenshot tour is replaced in the evidence run by the fixture state tour.
+- **Proof**: `just harness-e2e` drives the Rune host's headless mode and has not completed since the deletion (one attempt, blocked on a port; see the walk); the old live screenshot tour is replaced in the evidence run by the fixture state tour.
 
 The three sessions executing this stage and their path ownership are in the template checkout: `harness.md` (N-A, N-C, N-E, the deletion, core lane F3-C3), `theming.md` (N-B, N-D), `mobile.md` (the phone on the same kit).
 
