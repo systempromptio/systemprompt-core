@@ -36,8 +36,8 @@ pub use endpoint::Endpoint;
 pub use error::{LlmError, TransportError};
 pub use event::{Event, FinishReason, Usage};
 pub use model::{
-    Attachment, Content, Message, ModelSpec, Params, Protocol, Reasoning, ReasoningEffort, Request,
-    Role, Supports, ToolChoice, ToolDef,
+    Attachment, Content, Message, ModelCost, ModelSpec, Params, Protocol, Reasoning,
+    ReasoningEffort, Request, Role, Supports, ToolChoice, ToolDef,
 };
 pub use overflow::is_context_overflow;
 pub use prepare::{prepare, request_body};

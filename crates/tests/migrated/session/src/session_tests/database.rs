@@ -260,6 +260,7 @@ fn finishing_the_newest_reply_leaves_an_earlier_unfinished_reply_untouched() {
         reasoning: 2,
         cache_read: 3,
         cache_write: 1,
+        cost_microdollars: None,
     };
     newest.finish = Some(FinishReason::Stop);
     newest.completed_at = Some(now_ms());

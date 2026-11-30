@@ -17,6 +17,7 @@ fn spec() -> ModelSpec {
             tool_calls: true,
             caching: false,
         },
+        cost: None,
     }
 }
 

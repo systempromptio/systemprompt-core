@@ -40,6 +40,21 @@ pub struct ModelSpec {
     pub max_output: u32,
     #[serde(default)]
     pub supports: Supports,
+    // Why: an instance that publishes no price leaves the model unpriced, so a
+    // catalogue written before the field existed still reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<ModelCost>,
+}
+
+/// What a model costs, in microdollars per million tokens of each kind.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelCost {
+    pub input: i64,
+    pub output: i64,
+    #[serde(default)]
+    pub cache_read: i64,
+    #[serde(default)]
+    pub cache_write: i64,
 }
 
 /// A named reasoning level, for models that take an effort rather than a token

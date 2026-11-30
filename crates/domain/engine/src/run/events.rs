@@ -77,6 +77,9 @@ pub struct Question {
     pub options: Vec<QuestionOption>,
     #[serde(default)]
     pub multiple: bool,
+    // Why: a question written before the flag existed offers only its options.
+    #[serde(default)]
+    pub free_text: bool,
 }
 
 /// Questions waiting for the user's answers.

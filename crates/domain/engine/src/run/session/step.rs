@@ -241,6 +241,7 @@ pub(crate) const fn store_usage(usage: &crate::llm::Usage) -> Usage {
         reasoning: usage.reasoning,
         cache_read: usage.cache_read,
         cache_write: usage.cache_write,
+        cost_microdollars: None,
     }
 }
 

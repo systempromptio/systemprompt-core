@@ -15,6 +15,10 @@ pub struct Usage {
     pub reasoning: u64,
     pub cache_read: u64,
     pub cache_write: u64,
+    // Why: the cost is known only where the gateway priced the step; a usage
+    // read from an older row or a self-priced run carries none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_microdollars: Option<i64>,
 }
 
 impl Usage {
