@@ -7639,6 +7639,7 @@ dependencies = [
  "similar",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-screens",
  "systemprompt-traits",
  "thiserror 2.0.21",
  "tokio",
@@ -8583,6 +8584,7 @@ version = "0.87.0"
 dependencies = [
  "chrono",
  "serde",
+ "serde_json",
  "systemprompt-identifiers",
  "systemprompt-models",
  "thiserror 2.0.21",
