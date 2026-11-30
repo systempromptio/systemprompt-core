@@ -37,6 +37,8 @@ pub(super) struct IssueApiKeyRequest {
     pub limits: ApiKeyLimits,
     #[serde(default)]
     pub scopes: Vec<ScopeBinding>,
+    #[serde(default)]
+    pub purpose: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -50,6 +52,7 @@ pub(super) struct IssueApiKeyResponse {
     #[serde(flatten)]
     pub limits: ApiKeyLimits,
     pub scopes: Vec<ScopeBinding>,
+    pub purpose: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -64,6 +67,7 @@ pub(super) struct ApiKeyView {
     #[serde(flatten)]
     pub limits: ApiKeyLimits,
     pub scopes: Vec<ScopeBinding>,
+    pub purpose: Option<String>,
 }
 
 impl From<UserApiKey> for ApiKeyView {
@@ -78,6 +82,7 @@ impl From<UserApiKey> for ApiKeyView {
             revoked_at: k.revoked_at,
             limits: k.limits,
             scopes: k.scopes,
+            purpose: k.purpose,
         }
     }
 }
@@ -91,15 +96,18 @@ async fn issue_key(
         Some(value) if !value.is_empty() => UserId::try_new(value).map_err(ApiError::from)?,
         _ => req_ctx.user_id().clone(),
     };
+    let service = ApiKeyService::new(
+        Arc::clone(ctx.user_repository()),
+        systemprompt_users::ApiKeyLifetime::from_max_days(ctx.config().api_key_max_lifetime_days),
+    );
+    service
+        .authorize_issued_purpose(&target_user, body.purpose.as_deref())
+        .await?;
     if !body.scopes.is_empty() {
         ctx.subject_providers()
             .verify_scope_bindings(&target_user, &body.scopes)
             .await?;
     }
-    let service = ApiKeyService::new(
-        Arc::clone(ctx.user_repository()),
-        systemprompt_users::ApiKeyLifetime::from_max_days(ctx.config().api_key_max_lifetime_days),
-    );
 
     let issued = service
         .issue(IssueApiKeyParams {
@@ -108,10 +116,21 @@ async fn issue_key(
             expires_at: body.expires_at,
             limits: &body.limits,
             scopes: &body.scopes,
-            purpose: None,
+            purpose: body.purpose.as_deref(),
             kind: systemprompt_users::ApiKeyKind::User,
         })
         .await?;
+
+    if let Some(purpose) = issued.record.purpose.as_deref() {
+        tracing::info!(
+            target: "api_key_issuance",
+            key_id = %issued.record.id,
+            target_user = %target_user,
+            issued_by = %req_ctx.user_id(),
+            purpose = purpose,
+            "api key issued with a caller purpose"
+        );
+    }
 
     Ok((
         StatusCode::CREATED,
@@ -124,6 +143,7 @@ async fn issue_key(
             expires_at: issued.record.expires_at,
             limits: issued.record.limits,
             scopes: issued.record.scopes,
+            purpose: issued.record.purpose,
         }),
     ))
 }

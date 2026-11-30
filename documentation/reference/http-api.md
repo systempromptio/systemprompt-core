@@ -392,8 +392,9 @@ Policies may also declare `rate_windows`, request-rate throttles counted across 
 | `max_requests` | integer | Request ceiling for the key over `request_window_seconds`. |
 | `request_window_seconds` | integer | Required (positive) when either ceiling is set. |
 | `scopes` | `[{dimension, value}]` | One bound value per scope dimension; each must be a value the key's owner holds (`403` otherwise, `400` for an unregistered dimension). |
+| `purpose` | string | The caller purpose the key carries into the JWT of its bridge exchange (`POST /v1/auth/bridge/pat`). Only `farm:<id>` and `workflow:<id>:write` (at most 256 bytes, no control characters), and only when `target_user_id` is a service account: `400` for any other value or for a person, `404` for an unknown user. Omit for a key without a purpose. |
 
-The ceilings run as a quota window with `subject: api_key`, so they reserve, settle and answer `429` exactly as policy windows do. `GET /api/v1/admin/api-keys` returns the same fields.
+The ceilings run as a quota window with `subject: api_key`, so they reserve, settle and answer `429` exactly as policy windows do. `GET /api/v1/admin/api-keys` returns the same fields, including `purpose`, and the issuing response carries it too. Issuing a key with a `purpose` logs the key id, the target user, the issuing admin and the purpose under the `api_key_issuance` target, never the secret.
 
 ## Webhooks
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `POST /admin/api-keys` accepts `purpose` (`farm:<id>` or `workflow:<id>:write`) for a service account's key; the issue response and `GET /admin/api-keys` return it, and issuing one logs the key, the target, the issuing admin and the purpose under `api_key_issuance`. A person's key or any other value answers `400`, an unknown user `404`, and no key is created.
+
 ## [0.88.0] - 2026-11-30
 
 ### Changed

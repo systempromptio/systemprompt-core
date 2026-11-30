@@ -22,6 +22,7 @@
 - **MCP:** the `demo-events` toolset publishes a `tick` event once a minute, for exercising a client end to end.
 - **Runtime:** `HostContext::mcp_event_repository()`.
 - **Users:** `ApiKeyService::authorize_issued_purpose` checks the caller purpose an administrator binds to an issued key: only `farm:<id>` and `workflow:<id>:write`, at most 256 bytes and without control characters, and only on a service account's key. A person's key is refused, and an unknown user is reported as not found.
+- **API:** `POST /api/v1/admin/api-keys` accepts `purpose` (`farm:<id>` or `workflow:<id>:write`) on a service account's key, so the key's bridge exchange yields a JWT with that `purpose`. `ApiKeyView` and the issue response carry it. A person's key or any other value answers `400`, an unknown user `404`.
 
 ### Changed
 
