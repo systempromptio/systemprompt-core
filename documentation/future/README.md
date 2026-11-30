@@ -15,7 +15,11 @@ On 2026-11-30 the owner ran the harness beside a native reference app (OpenCode'
 
 The same two builds explain why "one harness has Drive and Governance and the other does not": the GPUI shell shows those destinations only when the instance admits the extensions (the local `full` flavour admits none, so they are hidden without a word), while the Rune example draws them from fixture data.
 
-**Decision F-D23: native feel comes first, for desktop and phone.** The standard is [`frontend/architecture/05-native-feel.md`](frontend/architecture/05-native-feel.md): twelve rules (N1 to N12), the only motion allowed, 22 registered defects, and a side-by-side validation on native Windows and macOS builds signed by the owner. Stage **F3-N** ([`frontend/stages/f3-desktop-screens.md`](frontend/stages/f3-desktop-screens.md)) runs before everything else in sections 3 and 6; the phone port and the remaining desktop waves wait on its gate.
+**Decision F-D23: native feel comes first, for desktop and phone.** The standard is [`frontend/architecture/05-native-feel.md`](frontend/architecture/05-native-feel.md): twelve rules (N1 to N12), the only motion allowed, 22 registered defects, and a side-by-side validation on native Windows and macOS builds signed by the owner. Stage **F3-N** ([`frontend/stages/f3-desktop-screens.md`](frontend/stages/f3-desktop-screens.md)) runs before the remaining desktop waves.
+
+**Decision F-D24: one app, nothing interim.** Nothing has been released, so there is one desktop harness and one mobile app, both drawn by Rune. The GPUI shell is deleted inside F3-N and the Compose app module by module as its replacement lands; neither is patched, and no placeholder asset or half-wired destination is committed.
+
+**Execution.** Three sessions run in parallel on `future`, each with a brief in the template checkout that fixes its lanes, its paths and its few validation milestones: `harness.md` (the one real native window, first run, the shell's deletion, core lane F3-C3, then S4), `theming.md` (the quiet kit, the views, the proof rewritten), `mobile.md` (the phone shell and host, the port, distribution, proof). Each keeps its own rows of this page current as it works.
 
 ## 1. Where the code is
 
@@ -87,7 +91,7 @@ M3 on Android is carried by front end F5 and runs as phases:
 |---|---|---|
 | P0 Compose baseline | done | Seven features on `future`, now at core `e6f8b2f83b` |
 | P1 Spike conditions | done | (a) and (c) closed by evidence; (b) closed by the owner on 2026-11-30: the layout proof is accepted, a real-phone check stays an F5 exit criterion |
-| **P2 Phone shell** | **blocked** | The shared views do not build for Android (blocker B1) |
+| **P2 Phone shell** | **in progress** | Shell and host are being written now (`mobile.md` lane M-1); it builds once B1 closes |
 | P3 Approvals and runs | not started | |
 | P4 Chat, sign-in, home | not started | Needs harness S4-C2 |
 | P5 Inbox, documents, preferences; Compose removed | not started | Live re-theme needs F6 |
@@ -141,7 +145,7 @@ Hosted runs: template `20057c28` (the merge, before the fixes): Mobile failed (t
 
 ## 6. Next steps, in order
 
-1. **Stage F3-N, native feel, to its signed gate.** Five lanes: N-A one real Rune window on a live instance (frame, conversation, composer, picker); N-B the quiet kit (motion removed, icons with tooltips, one surface language, anchored popups); N-C the native host (icon, tray, pointer, embedded fonts, Wayland and software paths, Windows and macOS installers); N-D the proof rewritten to the native bar; N-E a first run that can sign in. Then the GPUI shell is deleted. Steps 3, 5 and 7 below are paused until this is signed; step 2 runs beside it.
+1. **Stage F3-N, native feel, to its signed gate.** Five lanes: N-A one real Rune window on a live instance (frame, conversation, composer, picker); N-B the quiet kit (motion removed, icons with tooltips, one surface language, anchored popups); N-C the native host (icon, tray, pointer, embedded fonts, Wayland and software paths, Windows and macOS installers); N-D the proof rewritten to the native bar; N-E a first run that can sign in. The GPUI shell is deleted inside this stage. Step 5 is paused until it is signed; the phone port (step 7) runs beside it on the same kit.
 2. **Make `future` green.** Re-record the desktop state tour (`bash scripts/ui/tour.sh --states-update`), read the diff, delete the `KNOWN.tsv` rows that now hold; fix whatever section 5 shows red; read the five template workflows and the four core workflows on the heads above.
 3. **One core pin.** Move every template workspace to the core head with `just core-pin` and `scripts/core-pin.sh --ui`, so the UI workspace sees the screens crate.
 4. **Unblock the phone (B1).** Core lane F3-C3; `ui-views` onto `systemprompt-screens` only; the Android host back onto `ui-views`; then open P2.
@@ -151,13 +155,12 @@ Hosted runs: template `20057c28` (the merge, before the fixes): Mobile failed (t
 8. **Harness S5, S6**, with F6 beside S5 and S7 wave C after S6.
 9. **Close-out:** F3 wave 12 (GPUI deletion), F8, M4 and M5 (P6, P7), S8, S9.
 
-Step 1 is the only front-end work until its gate. Steps 2, 3, 4 (core side) and 6 can run beside it. Step 7 needs 1 and 4. Step 8 needs 6.
+Steps 1 to 4 and 7 are what the three sessions execute now. Step 7 needs 4. Step 5 needs the gate of 1. Step 8 needs 6.
 
 ## 7. Decisions waiting on the owner
 
 | # | Decision | Proposal on file | Blocks |
 |---|---|---|---|
-| 0a | F-D24: delete the GPUI shell directly after the F3-N gate, with no fixes to it meanwhile | Yes | Whether NF-01, 02, 07, 08 get fixed or deleted |
 | 0b | F-D25: the notched corner on the brand mark and at most one hero surface only (amends F-D10) | Yes | Lane N-B |
 | 0c | Who else, besides the owner, runs the side-by-side script, and on which Mac | The owner on Windows; a named person with a Mac | The F3-N gate |
 | 1 | Confirm D55, the dependency-light `systemprompt-screens` crate | Yes (taken provisionally) | Step 3 |
