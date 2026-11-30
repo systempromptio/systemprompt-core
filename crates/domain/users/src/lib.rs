@@ -58,7 +58,7 @@ pub use services::{
     API_KEY_PREFIX, ApiKeyLifetime, ApiKeyService, DEVICE_FINGERPRINT_FOREIGN_USER, DemoteResult,
     DeviceCertService, EnrollDeviceCertServiceParams, EnsuredApiKey, IssueApiKeyParams,
     OUTCOME_REFUSED, OUTCOME_SUCCESS, PostgresAuthEventSink, PromoteResult, UpdateUserParams,
-    UserAdminService, UserService,
+    UserAdminService, UserService, validate_issued_purpose,
 };
 
 pub use systemprompt_traits::auth::{RoleProvider, UserProvider};

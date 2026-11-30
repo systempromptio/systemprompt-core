@@ -21,6 +21,7 @@
 - **Runtime:** `AppContext::mcp_event_repository()`, and `McpEventRepository` in the dependencies an extension's context carries.
 - **MCP:** the `demo-events` toolset publishes a `tick` event once a minute, for exercising a client end to end.
 - **Runtime:** `HostContext::mcp_event_repository()`.
+- **Users:** `ApiKeyService::authorize_issued_purpose` checks the caller purpose an administrator binds to an issued key: only `farm:<id>` and `workflow:<id>:write`, at most 256 bytes and without control characters, and only on a service account's key. A person's key is refused, and an unknown user is reported as not found.
 
 ### Changed
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `ApiKeyService::authorize_issued_purpose` and `validate_issued_purpose`: the caller purpose an administrator may bind to an issued key. Only `farm:<id>` and `workflow:<id>:write` are admitted (at most 256 bytes, no control characters), and only on a service account's key. A person's key is refused with `UserError::Validation` and an unknown user with `UserError::NotFound`. `None` is always admitted. `ApiKeyService::issue` is unchanged.
+
 ## [0.86.0] - 2026-11-23
 
 ### Added

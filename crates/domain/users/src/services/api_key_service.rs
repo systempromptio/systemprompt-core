@@ -1,7 +1,11 @@
 //! API-key minting: prefixed secrets with stored hashes.
 //!
 //! A key's `purpose` is bound by its issuer (for example `workflow:<id>`) and
-//! is `None` for a person's own key.
+//! is `None` for a person's own key. [`ApiKeyService::issue`] binds whatever
+//! purpose its caller passes; an administrator's request is checked first by
+//! [`ApiKeyService::authorize_issued_purpose`], which admits only the
+//! `farm:<id>` and `workflow:<id>:write` families and only on a service
+//! account's key.
 //!
 //! Every key passes through [`ApiKeyLifetime`]: with a ceiling configured, an
 //! omitted expiry becomes `now + max` and an expiry beyond it is refused with
@@ -23,7 +27,9 @@ use systemprompt_models::attribution::ScopeBinding;
 use crate::error::{Result, UserError};
 use crate::models::{ApiKeyKind, ApiKeyLimits, NewApiKey, UserApiKey};
 use crate::repository::{CreateApiKeyParams, EnsuredApiKeyRecord, UserRepository};
-use crate::services::api_key_validation::{validate_limits, validate_scopes};
+use crate::services::api_key_validation::{
+    validate_issued_purpose, validate_limits, validate_scopes,
+};
 
 pub const API_KEY_PREFIX: &str = "sp-live-";
 const SECRET_BYTES: usize = 32;
@@ -145,6 +151,28 @@ impl ApiKeyService {
                 secret: prepared.secret,
             }),
         })
+    }
+
+    pub async fn authorize_issued_purpose(
+        &self,
+        target: &UserId,
+        purpose: Option<&str>,
+    ) -> Result<()> {
+        let Some(purpose) = purpose else {
+            return Ok(());
+        };
+        validate_issued_purpose(purpose)?;
+        let user = self
+            .repository
+            .find_by_id(target)
+            .await?
+            .ok_or_else(|| UserError::NotFound(target.clone()))?;
+        if !user.is_service_account() {
+            return Err(UserError::Validation(
+                "a purpose can only be bound to a service account's key".into(),
+            ));
+        }
+        Ok(())
     }
 
     fn prepare(&self, params: &IssueApiKeyParams<'_>) -> Result<PreparedKey> {
