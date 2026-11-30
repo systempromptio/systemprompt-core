@@ -1,18 +1,20 @@
-//! A tool call's row read from the stored tool state: its summary, the
-//! metadata it carries and the todo lines it wrote. The row models are
-//! `systemprompt_screens::transcript`.
+//! A tool call's row read from its stored tool state: its summary, the
+//! metadata it carries, its output and exit code, the child session it
+//! started and the todo lines it wrote. Pure functions over `ToolState`, so
+//! a view calls them without linking the engine.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_engine::run::denied;
-use systemprompt_engine::store::{JsonMap, SessionId, TodoStatus, ToolState};
-use systemprompt_screens::transcript::{
-    Outcome, Phase, TodoLine, TodoProgress, ToolKind, ToolSummary, truncate,
-};
 // JSON: a tool call's input and metadata are the tool's own JSON, stored by
 // the engine as the model and the tool wrote them.
 use serde_json::Value;
+
+use crate::run::denied;
+use crate::store::{JsonMap, SessionId, TodoStatus, ToolState};
+use crate::transcript::tool::{
+    Outcome, Phase, TodoLine, TodoProgress, ToolKind, ToolSummary, truncate,
+};
 
 const SUBJECT_LIMIT: usize = 160;
 

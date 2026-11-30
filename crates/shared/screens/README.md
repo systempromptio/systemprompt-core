@@ -24,7 +24,7 @@ The plain types the engine and the client machines publish also live here, so a 
 | `frame` | The root view and title bar models |
 | `session_header` | `HeaderState`, `SessionHeader`, `RunPhase`, `ChangeSummary` |
 | `sidebar` | `SidebarModel`, its rows and empty states, day buckets |
-| `transcript` | A tool call's row and todo lines |
+| `transcript` | A tool call's row and todo lines, and the functions that read them from a `ToolState` (`summarize`, `metadata`, `metadata_text`, `output`, `exit_code`, `child_session`, `todos`, `todo_progress`) |
 | `diff` | A patch parsed into files, hunks and lines |
 | `brain` | The brain screens: listing, detail, proposals, actions, failures |
 | `governance` | An instance's sync line, the fix for a failed sync, instance names |
