@@ -91,7 +91,7 @@ M3 on Android is carried by front end F5 and runs as phases:
 |---|---|---|
 | P0 Compose baseline | done | Seven features on `future`, now at core `e6f8b2f83b` |
 | P1 Spike conditions | done | (a) and (c) closed by evidence; (b) closed by the owner on 2026-11-30: the layout proof is accepted, a real-phone check stays an F5 exit criterion |
-| **P2 Phone shell** | **in progress** | Shell and host are being written now (`mobile.md` lane M-1); it builds once B1 closes |
+| **P2 Phone shell** | **in progress** | Shell and host are being written now (`mobile.md` lane M-1); it builds once B1 closes. Owner's decision of 2026-11-30: the `:app` module becomes the Rune host in lane M-1, so there is one APK and one application id from then on; the Compose shell goes in that commit and the Compose feature and design modules stay in the tree, frozen and out of the Gradle build, until the lane that replaces each deletes it |
 | P3 Approvals and runs | not started | |
 | P4 Chat, sign-in, home | not started | Needs harness S4-C2 |
 | P5 Inbox, documents, preferences; Compose removed | not started | Live re-theme needs F6 |
@@ -244,3 +244,13 @@ Left in place on 2026-11-30 because they carry unmerged or uncommitted work that
 - Master plan as a review page, with captures of the builds: https://claude.ai/artifact/SdLZW7KWSvo6ibusN8zZmC
 
 The earlier status and review pages are superseded by this one and are being removed by the owner; links to them elsewhere in these sets may no longer open.
+
+## 11. Integration requests
+
+One line per request: who asks, who owns the file, what is needed and why. The owning session applies it and deletes the line.
+
+- Mobile to harness: `extensions/ui/hosts/android/Cargo.toml` and the UI workspace manifest and lockfile. The Android host needs `systemprompt-ui-views` (once B1 closes), `systemprompt-mobile` and whatever lane M-1 lists in `extensions/ui/hosts/android/README.md` under "Dependencies owed"; today it depends on `systemprompt-ui-components` alone.
+- Mobile to harness: `extensions/ui/crates/ui-views/Cargo.toml`. The phone shell module (`ui-views/src/phone`) binds `systemprompt-mobile` state to the screen models and needs that crate as a dependency for `target_os = "android"` and the host tests.
+- Mobile to theming: `extensions/ui/crates/ui-views/src/lib.rs` gains `pub mod phone;`.
+- Mobile to harness: `mobile.just`. `mobile-android` and `mobile-android-install` build and install the Rune host app (`:app` no longer has Compose; the build steps are in `extensions/mobile/shared/build-android.sh`); new recipes `mobile-android-release` (`build-android.sh release`) and `mobile-android-release-install` (`scripts/mobile/release-install.sh`).
+- Mobile to harness: `extensions/ui/spikes/android` is in no session's column. Its Gradle project is replaced by `extensions/mobile/android/app` when lane M-1 lands; delete it then.
