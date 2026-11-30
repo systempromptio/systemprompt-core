@@ -13,6 +13,7 @@ use crate::decl_scale::{
     Corners, ElevationScale, FontSize, RadiusStep, Shadow, SpaceStep, TypeStep,
 };
 use crate::error::{Field, Origin, ResolveError, SchemeName};
+use crate::metrics::check_metrics;
 use crate::names::{RampName, TokenName};
 use crate::paint::{Painter, check, literal, ramp_step, resolve_roles};
 use crate::resolve::{ResolvedColor, ResolvedGradient, ResolvedShadow};
@@ -25,6 +26,7 @@ pub(crate) struct SchemeColors {
     pub(crate) extras: BTreeMap<TokenName, ResolvedColor>,
     pub(crate) gradients: BTreeMap<TokenName, ResolvedGradient>,
     pub(crate) shadows: BTreeMap<TokenName, Vec<ResolvedShadow>>,
+    pub(crate) danger_fill: Option<ResolvedColor>,
 }
 
 pub(crate) fn scheme_colors(
@@ -88,11 +90,20 @@ pub(crate) fn scheme_colors(
         }
         shadows.insert(name.clone(), resolved);
     }
+    let danger_fill = match &decl.danger_fill {
+        Some(fill) => Some(
+            painter
+                .eval(&Origin::DangerFill(scheme), fill.get(scheme))?
+                .finish(),
+        ),
+        None => None,
+    };
     Ok(SchemeColors {
         roles,
         extras: resolved_extras,
         gradients,
         shadows,
+        danger_fill,
     })
 }
 
@@ -230,6 +241,7 @@ pub(crate) fn check_scales(decl: &ThemeDecl) -> Result<(), ResolveError> {
     open_steps("tracking", &decl.ty.tracking, none, |at, em| {
         check(at, Field::Length, *em, |_| true)
     })?;
+    check_metrics(&decl.metrics)?;
     check_motion(&decl.motion)
 }
 
