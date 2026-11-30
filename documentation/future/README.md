@@ -11,7 +11,7 @@ State as of 2026-11-30 09:00 UTC. Update this page in the commit that closes a s
 | | Core | Template |
 |---|---|---|
 | Branch | `future` | `future` |
-| Head | `(this commit; parent `b0ab6ebbb3`)` | `6e9c8e6a` |
+| Head | the commit that carries this page (parent `b0ab6ebbb3`) | `6e9c8e6a` |
 | Work on any other branch | none | none |
 | Core pin | n/a | root, tests, mobile, shell and `bridge/CORE_REF`: `e6f8b2f83b`. UI workspace: `cb166998bf` |
 
@@ -221,7 +221,7 @@ Left in place on 2026-11-30 because they carry unmerged or uncommitted work that
 
 ## 10. Review pages
 
-- Master plan (this page as a review page, with captures): link added in the commit after publishing.
+- Master plan as a review page, with captures of the builds: https://claude.ai/artifact/SdLZW7KWSvo6ibusN8zZmC
 - Harness and Mobile Status, as of the stop: https://claude.ai/artifact/U4PbCY5BM98azuZGc4X9Hm
 - Android App Review, as of the stop: https://claude.ai/artifact/Mjn7nV1R8RcHzPcPzc8Rtw
 - Harness Screenshot Review (S2 evidence): https://claude.ai/artifact/RZ5Cf2Xn6fV5EbK2NtRgZk
