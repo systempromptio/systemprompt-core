@@ -24,7 +24,7 @@ The GPUI shell gets no work and is deleted inside this stage, as soon as the Run
 
 State, 2026-11-30: N-B is split into the theming session's lanes T1 to T4. T1 (kit motion: overlays fade only, one panel curve, hover and press in one frame) landed at template `50dd2c64`.
 
-Theming session, 2026-11-30 10:45 (lanes N-B and N-D). All on `future` at template `a909b3a7`; the workspace type-checks with both hosts; `ui-test` is 568 pass, 6 fail; the state sheet is not rendered, so the NF rows are closed in the views pending the sheet.
+Theming session, 2026-11-30 14:30 (lanes N-B and N-D). All on `future` at template `55b2aed7`: `ui-check` clean, `ui-test` 775 pass and 0 fail, the tour green over 1512 cells (ledger 80), `ui-views` type-checks for Android. The table below is the morning's lanes; the afternoon's work answers the owner's Windows review (NF-23 to NF-34, NF-39, decision 18; register in `../architecture/05-native-feel.md` section 5.1, what the hosts must pass in the master plan section 11). No NF row is closed by theming: each waits for a capture read by the owner.
 
 | Lane | On `future` | What it is |
 |---|---|---|
