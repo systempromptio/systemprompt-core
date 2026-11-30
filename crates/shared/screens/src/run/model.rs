@@ -5,6 +5,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::ProviderId;
 
 /// The wire protocol a model is served on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -44,6 +45,19 @@ pub struct ModelSpec {
     // catalogue written before the field existed still reads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<ModelCost>,
+    // Why: a picker groups models by who serves them; an instance that does
+    // not name the provider leaves it unknown, and older payloads still read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<ModelProvider>,
+}
+
+/// The provider that serves a model: its catalog id, and the display name the
+/// instance gives it when it gives one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelProvider {
+    pub id: ProviderId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// What a model costs, in microdollars per million tokens of each kind.

@@ -58,6 +58,7 @@ impl Governor for RigGovernor {
     fn models(&self) -> Vec<ModelSpec> {
         vec![ModelSpec {
             cost: None,
+            provider: None,
             id: MODEL.to_owned(),
             name: "Sized model".to_owned(),
             protocol: Protocol::Messages,

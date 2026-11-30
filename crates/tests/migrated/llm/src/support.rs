@@ -95,6 +95,7 @@ pub(crate) fn model(protocol: Protocol, supports: Supports) -> ModelSpec {
         max_output: 8_000,
         supports,
         cost: None,
+        provider: None,
     }
 }
 

@@ -21,6 +21,8 @@ use std::collections::HashSet;
 use systemprompt_device::protocol::names::is_plain_id;
 use systemprompt_device::protocol::origin::normalize_instance_url;
 use systemprompt_models::bridge::catalog::{ModelCatalog, base_model_id};
+use systemprompt_engine::llm::ModelProvider;
+use systemprompt_identifiers::ProviderId;
 use systemprompt_models::bridge::profile::{BridgeProfileResponse as Profile, ProviderHealth};
 
 use crate::projection::input::ProjectionInput;
@@ -100,7 +102,7 @@ fn listed(
         );
         return None;
     }
-    let families = served_families(&profile.providers, id)?;
+    let (families, provider) = served_families(&profile.providers, id)?;
     let protocol = route(&families, allowed)?;
     let limits = profile
         .model_limits
@@ -126,10 +128,14 @@ fn listed(
             entry.and_then(|entry| entry.max_tokens),
         ]),
         families,
+        provider,
     })
 }
 
-fn served_families(providers: &[ProviderHealth], id: &str) -> Option<Vec<String>> {
+fn served_families(
+    providers: &[ProviderHealth],
+    id: &str,
+) -> Option<(Vec<String>, Option<ModelProvider>)> {
     let serving: Vec<&ProviderHealth> = providers
         .iter()
         .filter(|provider| provider.models.iter().any(|model| model == id))
@@ -140,18 +146,28 @@ fn served_families(providers: &[ProviderHealth], id: &str) -> Option<Vec<String>
         .or_else(|| serving.first())
         .copied();
     let Some(provider) = chosen else {
-        return Some(vec![CLAUDE.to_owned()]);
+        return Some((vec![CLAUDE.to_owned()], None));
     };
     if !provider.configured {
         return None;
     }
-    Some(
-        provider
-            .clients
-            .iter()
-            .map(|family| family.as_tag().to_owned())
-            .collect(),
-    )
+    let families = provider
+        .clients
+        .iter()
+        .map(|family| family.as_tag().to_owned())
+        .collect();
+    Some((families, model_provider(provider)))
+}
+
+fn model_provider(provider: &ProviderHealth) -> Option<ModelProvider> {
+    let id = ProviderId::try_new(provider.name.as_str()).ok()?;
+    let name = provider
+        .display_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned);
+    Some(ModelProvider { id, name })
 }
 
 fn route(families: &[String], allowed: &[String]) -> Option<Protocol> {

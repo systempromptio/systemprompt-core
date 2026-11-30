@@ -66,6 +66,7 @@ impl Governor for ScriptedGovernor {
     fn models(&self) -> Vec<ModelSpec> {
         vec![ModelSpec {
             cost: None,
+            provider: None,
             id: MODEL.to_owned(),
             name: "Scripted model".to_owned(),
             protocol: Protocol::Messages,
