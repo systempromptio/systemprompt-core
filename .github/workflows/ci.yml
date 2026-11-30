@@ -236,6 +236,8 @@ jobs:
         with:
           tool: cargo-ndk@4.1.2
       - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 check -p systemprompt-mobile -p systemprompt-screens -p systemprompt-client -p systemprompt-models -p systemprompt-identifiers -p systemprompt-wire -p systemprompt-provider-contracts -p systemprompt-traits --locked
+      # Why: the probe names every screen model, so a change that drags the engine back in fails here.
+      - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -t arm64-v8a -t x86_64 check -p systemprompt-screens --examples --locked
       # Why: code under cfg(target_os = "android") is linted only when built for Android.
       - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -P 26 -t arm64-v8a -t armeabi-v7a clippy -p systemprompt-mobile --all-features --locked -- -D warnings
 
@@ -254,6 +256,7 @@ jobs:
       - uses: ./.github/actions/sccache
       - run: |
           for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
+            cargo check --target "$target" -p systemprompt-screens --examples --locked
             cargo check --target "$target" -p systemprompt-mobile -p systemprompt-screens -p systemprompt-client -p systemprompt-models -p systemprompt-identifiers -p systemprompt-wire -p systemprompt-provider-contracts -p systemprompt-traits --locked
           done
 

@@ -3,7 +3,9 @@
 //! The sidebar model is built from it; the model itself is
 //! `systemprompt_screens::sidebar`. A root is listed when it or a child
 //! matches the search, a hit on a child opens its parent, and
-//! `SessionList::upsert` removes an archived session.
+//! `SessionList::upsert` removes an archived session. `sidebar_model`'s
+//! `day_of` turns an update time into the surface's local day, so grouping
+//! follows the user's time zone.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -169,9 +171,6 @@ pub struct SidebarInput<'a> {
     pub statuses: &'a HashMap<SessionId, RunStatus>,
 }
 
-/// The sidebar's model from the list and the state around it. `day_of` turns
-/// an update time into the surface's local day, so grouping follows the
-/// user's time zone.
 #[must_use]
 pub fn sidebar_model(input: SidebarInput<'_>, day_of: impl Fn(i64) -> NaiveDate) -> SidebarModel {
     let rows = input

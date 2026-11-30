@@ -25,3 +25,5 @@ pub mod states;
 pub mod suggestions;
 pub mod transcript;
 pub mod window_restore;
+
+pub use systemprompt_identifiers::engine::SessionId;
