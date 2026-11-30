@@ -154,12 +154,19 @@ impl HeadlessRoleLauncher {
     fn policy(&self, launch: &RoleLaunch<'_>) -> Result<SandboxPolicy, RemoteStartError> {
         let data = absolute(launch.data_root)?;
         let workspace = absolute(launch.workspace)?;
-        let mut readable: Vec<AbsolutePath> = SYSTEM_READ_ROOTS
-            .iter()
-            .map(Path::new)
-            .filter(|path| path.exists())
-            .map(absolute)
-            .collect::<Result<_, _>>()?;
+        // Why: the sandbox opens every root without following a symlink, and
+        // on a merged-/usr host `/lib`, `/bin` and `/sbin` are symlinks into
+        // `/usr`; each is named by what it resolves to, once.
+        let mut readable: Vec<AbsolutePath> = Vec::new();
+        for root in SYSTEM_READ_ROOTS {
+            let Ok(settled) = std::fs::canonicalize(root) else {
+                continue;
+            };
+            let settled = absolute(&settled)?;
+            if !readable.contains(&settled) {
+                readable.push(settled);
+            }
+        }
         readable.push(workspace.clone());
         readable.push(data.clone());
         Ok(SandboxPolicy {
