@@ -25,6 +25,7 @@ use tokio::task::JoinHandle;
 use crate::access::{AppearanceScript, PairingRefusal, RefusedPairingCode};
 use crate::error::ScriptedInstanceError;
 use crate::event::Event;
+use crate::harness::HarnessScript;
 use crate::manifest::ManifestFixture;
 use crate::mobile::{
     AndroidPackage, ApprovalScript, DocumentScript, LivePushToken, MobileStore, ReceivedDecision,
@@ -63,6 +64,7 @@ pub struct ScriptedInstanceBuilder {
     appearance: Option<AppearanceScript>,
     manifest_delay: Option<Duration>,
     clients: DiscoveryClients,
+    harness: HarnessScript,
     mode_policy: Option<InstanceModePolicy>,
     android_package: Option<AndroidPackage>,
     mobile: MobileStore,
@@ -197,6 +199,14 @@ impl ScriptedInstanceBuilder {
     /// limits.
     pub fn clients(mut self, clients: DiscoveryClients) -> Self {
         self.clients = clients;
+        self
+    }
+
+    /// Whether the instance serves the harness host: its discovery offer
+    /// and the manifest's refusal of a harness. Served with Drive, Brain and
+    /// Governance admitted when not given.
+    pub fn harness(mut self, harness: HarnessScript) -> Self {
+        self.harness = harness;
         self
     }
 
@@ -408,6 +418,7 @@ impl ScriptedInstanceBuilder {
             mobile: Mutex::new(self.mobile),
             mode_policy,
             clients: self.clients,
+            harness: self.harness,
             android_package: self.android_package,
             open_streams: AtomicUsize::new(0),
             refusing: AtomicBool::new(false),

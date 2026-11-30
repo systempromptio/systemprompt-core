@@ -90,6 +90,10 @@ const fn sync_failure(kind: SyncErrorKind) -> &'static str {
         SyncErrorKind::Invalid => "the instance served a manifest that was not accepted",
         SyncErrorKind::Insecure => "the stored credential could not be opened",
         SyncErrorKind::Service => "the instance's content could not be applied",
+        SyncErrorKind::HarnessHostWithheld => "the instance serves no harness",
+        SyncErrorKind::HarnessNotEnabledForUser => {
+            "the harness is not enabled for this account; ask an administrator"
+        },
     }
 }
 

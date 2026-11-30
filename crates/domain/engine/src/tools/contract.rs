@@ -15,6 +15,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
+pub use systemprompt_screens::tools::PermissionRequest;
 use tokio_util::sync::CancellationToken;
 
 use crate::environment::SharedEnvironment;
@@ -86,22 +87,6 @@ impl Attachment {
     pub fn data_url(&self) -> String {
         format!("data:{};base64,{}", self.mime, self.data)
     }
-}
-
-/// One question to the permission layer.
-///
-/// `permission` names it (`shell`, `edit`, `read`,
-/// `external_directory`, …); every pattern in `patterns` must be allowed;
-/// `always` holds the patterns remembered when the user approves "always",
-/// where a trailing ` *` means "with any arguments".
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct PermissionRequest {
-    pub permission: String,
-    pub patterns: Vec<String>,
-    pub always: Vec<String>,
-    pub title: String,
-    // JSON: details shown with the question; their shape depends on the permission.
-    pub metadata: Value,
 }
 
 /// Decides whether a tool may go ahead, held as `dyn PermissionGate` in every

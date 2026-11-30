@@ -11,6 +11,8 @@
 
 use std::time::Duration;
 
+use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
+
 use crate::protocol::OriginError;
 use crate::view::{KeyFingerprint, SignInFailure, SyncErrorKind};
 
@@ -27,6 +29,13 @@ const ERROR_KEY_MAX: usize = 64;
 pub enum ClientError {
     #[error("{endpoint}: the instance refused the credential")]
     Unauthorized {
+        endpoint: &'static str,
+        error_key: Option<String>,
+    },
+    /// A `403` with the instance's `error_key`, kept typed so a caller
+    /// names the refusal from the key, never from words.
+    #[error("{endpoint}: the instance forbids this request")]
+    Forbidden {
         endpoint: &'static str,
         error_key: Option<String>,
     },
@@ -111,7 +120,17 @@ impl ClientError {
     #[must_use]
     pub fn sign_in_failure(&self) -> SignInFailure {
         match self {
-            Self::Unauthorized { .. } | Self::SessionMismatch { .. } => SignInFailure::Refused,
+            Self::Forbidden {
+                error_key: Some(key),
+                ..
+            } if key == HARNESS_HOST_WITHHELD => SignInFailure::HarnessHostWithheld,
+            Self::Forbidden {
+                error_key: Some(key),
+                ..
+            } if key == HARNESS_NOT_ENABLED_FOR_USER => SignInFailure::HarnessNotEnabledForUser,
+            Self::Unauthorized { .. }
+            | Self::SessionMismatch { .. }
+            | Self::Forbidden { .. } => SignInFailure::Refused,
             Self::RateLimited { .. } => SignInFailure::RateLimited,
             Self::Unreachable { .. } => SignInFailure::Unreachable,
             Self::Incompatible { .. } => SignInFailure::Incompatible,
@@ -131,12 +150,21 @@ impl ClientError {
     #[must_use]
     pub fn sync_error_kind(&self) -> SyncErrorKind {
         match self {
+            Self::Forbidden {
+                error_key: Some(key),
+                ..
+            } if key == HARNESS_HOST_WITHHELD => SyncErrorKind::HarnessHostWithheld,
+            Self::Forbidden {
+                error_key: Some(key),
+                ..
+            } if key == HARNESS_NOT_ENABLED_FOR_USER => SyncErrorKind::HarnessNotEnabledForUser,
             Self::Unauthorized { .. } | Self::SessionMismatch { .. } => SyncErrorKind::Refused,
             Self::RateLimited { .. } => SyncErrorKind::RateLimited,
             Self::Unreachable { .. } => SyncErrorKind::Unreachable,
             Self::KeyChanged { .. } => SyncErrorKind::KeyChanged,
             Self::SignatureInvalid { .. } => SyncErrorKind::BadSignature,
             Self::Incompatible { .. }
+            | Self::Forbidden { .. }
             | Self::Protocol { .. }
             | Self::InvalidInput { .. }
             | Self::Origin(_) => SyncErrorKind::Invalid,
@@ -160,6 +188,7 @@ impl ClientError {
     pub const fn status(&self) -> Option<u16> {
         match self {
             Self::Unauthorized { .. } | Self::SessionMismatch { .. } => Some(401),
+            Self::Forbidden { .. } => Some(403),
             Self::RateLimited { .. } => Some(429),
             Self::Unreachable {
                 cause: TransportFailure::Status { status },

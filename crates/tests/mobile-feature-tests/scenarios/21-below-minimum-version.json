@@ -1,0 +1,43 @@
+{
+  "number": 21,
+  "title": "App below the minimum version",
+  "slice": "sign_in",
+  "screen": "Sign-in",
+  "app_version": "1.0.0",
+  "instance": {
+    "clients": {
+      "android": {
+        "app_id": "io.systemprompt.mobile",
+        "min_version": "2.0.0",
+        "download_path": "/v1/bridge/download/android"
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "open_sign_in"
+    },
+    {
+      "do": "enter_address"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "sign_in_step",
+      "step": "below_minimum_version"
+    },
+    {
+      "fact": "browser_opened",
+      "times": 0
+    },
+    {
+      "fact": "no_session"
+    }
+  ],
+  "requests": [
+    {
+      "route": "code_exchange",
+      "count": 0
+    }
+  ]
+}

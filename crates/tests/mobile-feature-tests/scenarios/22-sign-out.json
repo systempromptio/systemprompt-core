@@ -1,0 +1,43 @@
+{
+  "number": 22,
+  "title": "Sign out",
+  "slice": "preferences",
+  "screen": "Preferences",
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "register_push",
+      "provider": "fcm",
+      "token": "token-22"
+    },
+    {
+      "do": "sign_out_from_preferences"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "signed_out",
+      "reason": "user_signed_out",
+      "credential_removed": true,
+      "push_token_revoked": true
+    },
+    {
+      "fact": "live_push_tokens",
+      "count": 0
+    },
+    {
+      "fact": "no_session"
+    }
+  ],
+  "requests": [
+    {
+      "route": "push_token",
+      "count": 2
+    }
+  ],
+  "unasserted": [
+    "the personal access token revoked on the instance: sign-out revokes the push token and forgets the sealed credential, and the scripted instance has no credential revocation route to record"
+  ]
+}

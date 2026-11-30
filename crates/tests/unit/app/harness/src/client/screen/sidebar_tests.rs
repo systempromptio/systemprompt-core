@@ -4,7 +4,7 @@ use chrono::NaiveDate;
 use systemprompt_engine::run::RunStatus;
 use systemprompt_harness::client::screen::sidebar::{
     DayBucket, EmptyList, SessionEntry, SessionList, SessionRow, SidebarInput, SidebarModel,
-    SidebarRow, bucket, empty_list,
+    SidebarRow, bucket, empty_list, sidebar_model,
 };
 
 use super::support::{child, id, session};
@@ -132,7 +132,7 @@ fn model(
     statuses: &HashMap<systemprompt_engine::store::SessionId, RunStatus>,
 ) -> SidebarModel {
     let expanded = HashSet::new();
-    SidebarModel::new(
+    sidebar_model(
         SidebarInput {
             list,
             query,
@@ -192,6 +192,9 @@ fn rows_carry_title_selection_and_busy() {
             expanded: false,
             selected: true,
             busy: false,
+            last_activity: Some(NOW),
+            notice: None,
+            mode: None,
         })
     );
     let SidebarRow::Session(untitled) = &rows[2] else {

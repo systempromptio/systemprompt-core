@@ -17,14 +17,21 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use systemprompt_harness::client::approvals::{
-    Approvals as Machine, ApprovalsAction, ApprovalsState, DecidedApproval,
+    Approvals as Machine, ApprovalsAction, ApprovalsState,
 };
-use systemprompt_identifiers::CallId;
-use systemprompt_models::sessions::{ApprovalDecision, ApprovalView};
 
 use crate::app::{App, Feature};
 use crate::error::MobileError;
 use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
+
+// Why: a phone host draws and answers these, so it names them through this
+// crate rather than depending on the harness and the models itself.
+pub use systemprompt_harness::client::approvals::{DecidedApproval, Recording};
+pub use systemprompt_identifiers::CallId;
+pub use systemprompt_models::sessions::{
+    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalView, NetworkDestination, PathAccess,
+    PolicyWidening,
+};
 
 /// The last decision that failed, and why.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]

@@ -1,0 +1,55 @@
+{
+  "number": 27,
+  "title": "Dictated text",
+  "slice": "chat",
+  "screen": "Chat",
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "start_conversation",
+      "agent": "scripted-agent"
+    },
+    {
+      "do": "dictate",
+      "text": "tidy the docs"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "composer",
+          "text": "tidy the docs",
+          "dictated": true,
+          "attachments": 0
+        },
+        {
+          "fact": "sent",
+          "texts": [],
+          "attachments": []
+        }
+      ]
+    },
+    {
+      "do": "send"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "sent",
+      "texts": [
+        "tidy the docs"
+      ],
+      "attachments": [
+        0
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "route": "upload",
+      "count": 0
+    }
+  ]
+}

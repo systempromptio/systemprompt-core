@@ -101,7 +101,9 @@ impl ExitStatus {
             | SyncErrorKind::KeyChanged
             | SyncErrorKind::BadSignature
             | SyncErrorKind::Stale
-            | SyncErrorKind::Invalid => Self::Refused,
+            | SyncErrorKind::Invalid
+            | SyncErrorKind::HarnessHostWithheld
+            | SyncErrorKind::HarnessNotEnabledForUser => Self::Refused,
             SyncErrorKind::Insecure => Self::NotSignedIn,
             SyncErrorKind::Service => Self::Internal,
         }
@@ -110,7 +112,9 @@ impl ExitStatus {
     pub const fn of_sign_in(failure: SignInFailure) -> Self {
         match failure {
             SignInFailure::Unreachable | SignInFailure::RateLimited => Self::Unavailable,
-            SignInFailure::Refused => Self::Refused,
+            SignInFailure::Refused
+            | SignInFailure::HarnessHostWithheld
+            | SignInFailure::HarnessNotEnabledForUser => Self::Refused,
             SignInFailure::Incompatible | SignInFailure::Insecure | SignInFailure::Failed => {
                 Self::Failed
             },

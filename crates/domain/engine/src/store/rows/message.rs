@@ -117,6 +117,7 @@ impl MessageRow {
                 reasoning: to_u64(reasoning),
                 cache_read: to_u64(cache_read),
                 cache_write: to_u64(cache_write),
+                cost_microdollars: None,
             },
             finish,
             created_at: self.created_at,

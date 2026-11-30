@@ -18,6 +18,8 @@ mod documents_tests;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
+mod harness_first_run_tests;
+#[cfg(test)]
 mod history_tests;
 #[cfg(test)]
 mod home_tests;

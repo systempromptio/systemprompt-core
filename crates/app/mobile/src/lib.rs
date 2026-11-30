@@ -62,11 +62,16 @@ mod sign_in;
 
 pub use address::{CleartextPolicy, InstanceAddress};
 pub use app::{
-    App, AppFacts, Feature, MobilePlatform, SignInOptions, VersionCheck, compiled_features,
+    App, AppFacts, Feature, ManagedConfig, ManagedConfigFault, MobilePlatform, SignInOptions,
+    VersionCheck, compiled_features,
 };
 pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
 #[cfg(feature = "approvals")]
-pub use approvals::{Approvals, ApprovalsListener, ApprovalsSnapshot, DecisionFault};
+pub use approvals::{
+    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalView, Approvals, ApprovalsListener,
+    ApprovalsSnapshot, CallId, DecidedApproval, DecisionFault, NetworkDestination, PathAccess,
+    PolicyWidening, Recording,
+};
 #[cfg(feature = "chat")]
 pub use chat::{
     AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile,
@@ -83,6 +88,7 @@ pub use documents::{
 };
 pub use error::{Limit, MobileError, SignInRefusal};
 pub use features::{FeatureAdmission, FeatureFault, FeaturePhase, FeatureWatch};
+// Why: a host matches a network fault's failure, and a test builds one.
 #[cfg(any(feature = "chat", feature = "runs"))]
 pub use features::{SessionEvent, StreamPhase};
 #[cfg(feature = "inbox")]
@@ -90,6 +96,9 @@ pub use inbox::{
     Inbox, InboxListener, InboxSnapshot, MarkFault, PushState, PushTokenRefusal, Resolution,
     ResolutionOutcome,
 };
+pub use systemprompt_client::TransportFailure;
+// Why: a Rust host names the provider it registers a token with, matches
+// where a resolved notification leads, and opens a notification by its id.
 pub use instances::{AppRelease, InstanceDiscovery, Instances};
 pub use lifecycle::{AppState, Lifecycle};
 #[cfg(target_os = "ios")]
@@ -114,5 +123,11 @@ pub use sign_in::{
     SignInFault, SignInListener, SignInPath, SignInPhase, SignInSnapshot, SignInStep,
     SignOutReason, UpdateOffer, VaultFailure, VersionFloors,
 };
+#[cfg(feature = "inbox")]
+pub use systemprompt_harness::client::inbox::Destination;
+#[cfg(feature = "inbox")]
+pub use systemprompt_identifiers::NotificationId;
+#[cfg(feature = "inbox")]
+pub use systemprompt_models::notifications::PushProvider;
 
 uniffi::setup_scaffolding!();

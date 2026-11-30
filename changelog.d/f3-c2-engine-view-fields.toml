@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "Optional fields the views read, each defaulted so older data still reads: `store::Usage::cost_microdollars`, `llm::ModelSpec::cost` (the new `llm::ModelCost`, microdollars per million input, output, cache-read and cache-write tokens) and `run::Question::free_text` (the person may answer in their own words). Nothing in the engine sets them yet."

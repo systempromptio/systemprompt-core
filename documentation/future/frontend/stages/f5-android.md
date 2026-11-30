@@ -8,6 +8,8 @@
 
 Programme waves 13 to 15, run with the mobile session. F5-A0 comes first.
 
+**Order changed 2026-11-30 (F-D23).** The phone is ported now, in parallel with the desktop stage F3-N, on the same kit and views, and is held to section 7 of [`../architecture/05-native-feel.md`](../architecture/05-native-feel.md). There is one mobile app (N13): Compose gets no work and each module is deleted in the commit its Rune replacement lands. The matched return flight, haptic flourishes and custom page motion named in waves 14 and 15 below are withdrawn in favour of the system's own navigation motion.
+
 ## Spike verdict
 
 PASS on the emulator (template `docs/ui/android-spike.md`): a Rune surface in a Gradle app, themed view drawn from release native code, tap focuses the field, soft keyboard requested (`mInputShown=true`), typed text reaches the state, button presses counted, accessibility tree correct after first input, rotation keeps the process and focus. Cold launch 575 to 789 ms over three runs. Evidence outside the repository in `/var/www/html/lanes/evidence-f/f5-spike/`.
@@ -27,6 +29,8 @@ Before any screen is ported, the three caveats close, or F5 stops and Compose st
 - (a) the accessibility tree is populated at launch, not only after first input;
 - (b) the on-screen keyboard is shown and avoids the focused field, seen in a capture;
 - (c) a debug build runs on the emulator (a GLES fallback if Vulkan cannot).
+
+**Closed.** (a) and (c) closed by evidence in lane F5-A0. (b) was closed by the owner on 2026-11-30: the layout and window-order proof is accepted, because this emulator's keyboard draws nothing in any app; seeing the keyboard over the Rune surface on a real phone stays in exit criterion 3 (F-D22). Porting is now blocked only by `ui-views` not building for Android (core lane F3-C3).
 
 These are lane **F5-A0**, run by the mobile session in `extensions/ui/hosts/android`, a path the front-end session lends for that lane only.
 

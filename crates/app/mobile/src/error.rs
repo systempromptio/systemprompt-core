@@ -15,7 +15,7 @@ use systemprompt_client::{
 };
 use uuid::Uuid;
 
-use crate::app::Feature;
+use crate::app::{Feature, ManagedConfigFault};
 use crate::features::FeatureFault;
 
 /// What a native app can act on.
@@ -51,6 +51,8 @@ pub enum MobileError {
     SignInRefused { reason: SignInRefusal },
     #[error("the app is locked by the managing organisation")]
     ManagedLock,
+    #[error("the managed configuration cannot be applied")]
+    ManagedConfigurationInvalid { fault: ManagedConfigFault },
     #[error("the sealed credential opens only after the user proves presence")]
     UserPresenceRequired,
     #[error("the sealed credential is gone or no longer opens")]

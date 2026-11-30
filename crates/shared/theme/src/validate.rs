@@ -17,7 +17,7 @@
 
 use std::fmt;
 
-use crate::color::{AA_LARGE, AA_TEXT, contrast_ratio};
+use crate::color::{AA_LARGE, AA_TEXT, Rgba, contrast_ratio};
 use crate::error::SchemeName;
 use crate::names::TokenName;
 use crate::pairs::contrast_pairs;
@@ -83,8 +83,9 @@ pub struct Waived {
 ///
 /// A shortfall with no waiver; a stale waiver, whose
 /// pair now passes; a broken waiver, whose pair measures below its floor; a
-/// waiver naming a pair the table does not have; a repeated waiver; and an
-/// easing that overshoots without declaring bounce.
+/// waiver naming a pair the table does not have; a repeated waiver; an
+/// easing that overshoots without declaring bounce; and a declared danger
+/// fill that white text does not reach 4.5:1 on.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Violation {
     Shortfall(Shortfall),
@@ -105,6 +106,10 @@ pub enum Violation {
     UndeclaredBounce {
         easing: TokenName,
     },
+    DangerFill {
+        scheme: SchemeName,
+        ratio: f64,
+    },
 }
 
 impl fmt::Display for Violation {
@@ -124,6 +129,10 @@ impl fmt::Display for Violation {
             Self::UndeclaredBounce { easing } => {
                 write!(f, "easing {easing} overshoots without declaring bounce")
             },
+            Self::DangerFill { scheme, ratio } => write!(
+                f,
+                "{scheme}: white on the danger fill is {ratio:.2}:1, needs {AA_TEXT}"
+            ),
         }
     }
 }
@@ -154,8 +163,39 @@ pub fn measure(scheme: &Scheme<ResolvedColor>, pair: ContrastPair) -> f64 {
     contrast_ratio(scheme.get(pair.fg).srgb, ground)
 }
 
+// Why: the danger fill's pair is fixed: white text, the colour a
+// destructive button's label is drawn in on every brand.
+pub const DANGER_FILL_TEXT: Rgba = Rgba::opaque([255, 255, 255]);
+
+#[must_use]
+pub fn danger_fill_ratio(theme: &ResolvedTheme, scheme: SchemeName) -> Option<f64> {
+    let fill = theme.danger_fill.as_ref()?.get(scheme).srgb;
+    let base = theme
+        .scheme(scheme)
+        .get(Role::Surface(SurfaceRole::App))
+        .srgb;
+    let ground = if fill.is_opaque() {
+        fill
+    } else {
+        fill.over(base)
+    };
+    Some(contrast_ratio(DANGER_FILL_TEXT, ground))
+}
+
 fn names(waiver: &Waiver, scheme: SchemeName, pair: &ContrastPair) -> bool {
     waiver.scheme == scheme && waiver.fg == pair.fg && waiver.bg == pair.bg
+}
+
+fn danger_fill_violations(theme: &ResolvedTheme, report: &mut Report) {
+    for scheme in [SchemeName::Light, SchemeName::Dark] {
+        if let Some(ratio) = danger_fill_ratio(theme, scheme)
+            && ratio < AA_TEXT
+        {
+            report
+                .violations
+                .push(Violation::DangerFill { scheme, ratio });
+        }
+    }
 }
 
 #[must_use]
@@ -208,6 +248,7 @@ pub fn validate(theme: &ResolvedTheme) -> Report {
             }
         }
     }
+    danger_fill_violations(theme, &mut report);
     for waiver in waivers {
         let rows: Vec<_> = pairs
             .iter()

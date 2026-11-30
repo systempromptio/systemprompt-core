@@ -68,6 +68,8 @@ pub enum LoginFailure {
     Incompatible,
     Insecure,
     Failed,
+    HarnessHostWithheld,
+    HarnessNotEnabledForUser,
     KeyMismatch,
     KeyChanged,
     Storage,
@@ -82,6 +84,8 @@ impl LoginFailure {
             SignInFailure::Incompatible => Self::Incompatible,
             SignInFailure::Insecure => Self::Insecure,
             SignInFailure::Failed => Self::Failed,
+            SignInFailure::HarnessHostWithheld => Self::HarnessHostWithheld,
+            SignInFailure::HarnessNotEnabledForUser => Self::HarnessNotEnabledForUser,
         }
     }
 
@@ -93,6 +97,10 @@ impl LoginFailure {
             Self::Incompatible => "the address is not a supported instance",
             Self::Insecure => "no secure storage is available to keep the token",
             Self::Failed => "the sign-in failed",
+            Self::HarnessHostWithheld => "the instance serves no harness",
+            Self::HarnessNotEnabledForUser => {
+                "the harness is not enabled for this account; ask an administrator"
+            },
             Self::KeyMismatch => "the instance does not serve the manifest key that was named",
             Self::KeyChanged => {
                 "the instance serves another manifest key than the pinned one; name it with \
@@ -105,7 +113,11 @@ impl LoginFailure {
     const fn status(self) -> ExitStatus {
         match self {
             Self::Unreachable | Self::RateLimited => ExitStatus::Unavailable,
-            Self::Refused | Self::KeyMismatch | Self::KeyChanged => ExitStatus::Refused,
+            Self::Refused
+            | Self::HarnessHostWithheld
+            | Self::HarnessNotEnabledForUser
+            | Self::KeyMismatch
+            | Self::KeyChanged => ExitStatus::Refused,
             Self::Incompatible | Self::Insecure | Self::Failed => ExitStatus::Failed,
             Self::Storage => ExitStatus::Internal,
         }

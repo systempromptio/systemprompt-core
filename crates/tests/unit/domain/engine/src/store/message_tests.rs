@@ -53,6 +53,7 @@ fn messages_round_trip_with_usage_and_errors() -> TestResult {
         reasoning: 3,
         cache_read: 4,
         cache_write: 5,
+        cost_microdollars: None,
     };
     message.finish = Some(FinishReason::ToolCalls);
     message.error = Some(MessageError {

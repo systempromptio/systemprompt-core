@@ -26,6 +26,7 @@ struct Request {
 pub(crate) struct FakeInstance {
     pub(crate) url: String,
     pub(crate) refuse_pat: Arc<AtomicBool>,
+    pub(crate) manifest_refusal: Arc<Mutex<Option<&'static str>>>,
     task: JoinHandle<()>,
 }
 
@@ -40,22 +41,30 @@ impl FakeInstance {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
         let refuse_pat = Arc::new(AtomicBool::new(false));
+        let manifest_refusal = Arc::new(Mutex::new(None));
         let refusing = Arc::clone(&refuse_pat);
+        let withholding = Arc::clone(&manifest_refusal);
         let task = tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
                 let refusing = Arc::clone(&refusing);
-                tokio::spawn(async move { serve(stream, &refusing).await });
+                let withholding = Arc::clone(&withholding);
+                tokio::spawn(async move { serve(stream, &refusing, &withholding).await });
             }
         });
         Self {
             url,
             refuse_pat,
+            manifest_refusal,
             task,
         }
     }
 }
 
-async fn serve(mut stream: TcpStream, refuse_pat: &AtomicBool) {
+async fn serve(
+    mut stream: TcpStream,
+    refuse_pat: &AtomicBool,
+    manifest_refusal: &Mutex<Option<&'static str>>,
+) {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 4096];
     let head_end = loop {
@@ -98,7 +107,8 @@ async fn serve(mut stream: TcpStream, refuse_pat: &AtomicBool) {
             .map(|(_, value)| value.clone()),
         body: String::from_utf8(body).unwrap(),
     };
-    let (status, json) = answer(&request, refuse_pat.load(Ordering::SeqCst));
+    let refusal = *manifest_refusal.lock().unwrap();
+    let (status, json) = answer(&request, refuse_pat.load(Ordering::SeqCst), refusal);
     let text = json.to_string();
     let response = format!(
         "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
@@ -108,7 +118,11 @@ async fn serve(mut stream: TcpStream, refuse_pat: &AtomicBool) {
     stream.shutdown().await.ok();
 }
 
-fn answer(request: &Request, refuse_pat: bool) -> (u16, serde_json::Value) {
+fn answer(
+    request: &Request,
+    refuse_pat: bool,
+    manifest_refusal: Option<&'static str>,
+) -> (u16, serde_json::Value) {
     let bearer =
         |value: &str| request.authorization.as_deref() == Some(&*format!("Bearer {value}"));
     match (request.method.as_str(), request.path.as_str()) {
@@ -131,6 +145,10 @@ fn answer(request: &Request, refuse_pat: bool) -> (u16, serde_json::Value) {
             serde_json::json!({ "user_id": "user-1", "email": "dev@example.test", "roles": ["user"] }),
         ),
         ("GET", "/v1/bridge/pubkey") => (200, serde_json::json!({ "pubkey": PUBKEY })),
+        ("GET", "/v1/bridge/manifest") if manifest_refusal.is_some() => (
+            403,
+            serde_json::json!({ "code": "403", "message": "refused", "error_key": manifest_refusal }),
+        ),
         ("GET", "/v1/bridge/manifest") => (503, serde_json::json!({ "message": "down" })),
         ("POST", _) => (
             401,

@@ -1,0 +1,76 @@
+{
+  "number": 24,
+  "title": "Managed configuration locks the instance",
+  "slice": "sign_in",
+  "screen": "Sign-in",
+  "steps": [
+    {
+      "do": "open_sign_in",
+      "managed": {
+        "pin_instance_key": true,
+        "other_instances_allowed": false
+      }
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "locked_to_instance"
+        },
+        {
+          "fact": "default_is_instance"
+        }
+      ]
+    },
+    {
+      "do": "enter_address",
+      "address": "http://127.0.0.1:9"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "sign_in_fault",
+          "fault": "locked"
+        }
+      ]
+    },
+    {
+      "do": "enter_address"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "sign_in_step",
+          "step": "options"
+        }
+      ]
+    },
+    {
+      "do": "choose_path",
+      "path": "browser"
+    },
+    {
+      "do": "follow_browser"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "sign_in_step",
+      "step": "signed_in"
+    },
+    {
+      "fact": "key_trust",
+      "trust": "trusted"
+    },
+    {
+      "fact": "sync",
+      "sync": "synced"
+    }
+  ],
+  "unasserted": [
+    "a foreign pinned key never syncs: the runner holds one app per scenario and its pins already hold the instance's own key; a second scenario with a foreign key is the data to add",
+    "a default instance offered without a lock: same reason, it needs its own app"
+  ]
+}

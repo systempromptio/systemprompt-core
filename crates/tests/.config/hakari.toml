@@ -57,6 +57,7 @@ workspace-members = [
     "systemprompt-engine-tests",
     "systemprompt-harness-tests",
     "systemprompt-theme-tests",
+    "systemprompt-screens-tests",
     "systemprompt-migrated-tools-tests",
     "systemprompt-migrated-config-tests",
     "systemprompt-migrated-session-tests",

@@ -1,23 +1,13 @@
 //! The typed session model: what the engine writes and the shell renders.
 //!
+//! The types live in `systemprompt-screens` so a view reads them without
+//! linking the engine; they are re-exported here at their old paths.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-mod message;
-mod part;
-mod session;
-mod todo;
-mod usage;
-
-use serde_json::Value;
-
-pub use message::{
-    AssistantMessage, Message, MessageError, MessageErrorKind, MessagePage, MessageWithParts, Role,
-    UserMessage,
+pub use systemprompt_screens::store::{
+    AssistantMessage, Attachment, DiffSummary, FinishReason, JsonMap, Message, MessageError,
+    MessageErrorKind, MessagePage, MessageWithParts, NewSession, Part, PartBody, Project,
+    RevertMarker, Role, Session, Todo, TodoPriority, TodoStatus, ToolState, Usage, UserMessage,
 };
-pub use part::{Attachment, Part, PartBody, ToolState};
-pub use session::{DiffSummary, NewSession, Project, RevertMarker, Session};
-pub use todo::{Todo, TodoPriority, TodoStatus};
-pub use usage::{FinishReason, Usage};
-
-pub type JsonMap = serde_json::Map<String, Value>;

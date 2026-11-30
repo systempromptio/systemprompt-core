@@ -1,0 +1,68 @@
+{
+  "number": 1,
+  "title": "Discover an instance and sign in with the browser flow",
+  "slice": "sign_in",
+  "screen": "Sign-in",
+  "steps": [
+    {
+      "do": "open_sign_in"
+    },
+    {
+      "do": "enter_address"
+    },
+    {
+      "do": "choose_path",
+      "path": "browser"
+    },
+    {
+      "do": "follow_browser"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "sign_in_step",
+          "step": "signed_in"
+        },
+        {
+          "fact": "browser_opened",
+          "times": 0
+        },
+        {
+          "fact": "key_trust",
+          "trust": "prompt"
+        }
+      ]
+    },
+    {
+      "do": "accept_key"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "key_trust",
+          "trust": "trusted"
+        },
+        {
+          "fact": "sync",
+          "sync": "synced"
+        }
+      ]
+    },
+    {
+      "do": "restore"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "restored"
+    }
+  ],
+  "requests": [
+    {
+      "route": "code_exchange",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "number": 10,
+  "title": "Cancel a run",
+  "slice": "runs",
+  "screen": "Runs",
+  "instance": {
+    "sessions": [
+      {
+        "summary": {
+          "context_id": "5c0e0000-0000-4000-8000-000000000010",
+          "title": "Tidy the docs",
+          "agent": "scripted-agent",
+          "mode": "remote",
+          "provenance": {
+            "kind": "instance"
+          },
+          "state": "running",
+          "pending_approvals": 0,
+          "created_at": "2026-11-28T10:00:00Z",
+          "updated_at": "2026-11-28T10:00:30Z"
+        },
+        "events": [
+          {
+            "turn": 0,
+            "event": {
+              "type": "STEP_STARTED",
+              "timestamp": "2026-11-28T10:00:01Z",
+              "stepName": "plan"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "STEP_FINISHED",
+              "timestamp": "2026-11-28T10:00:02Z",
+              "stepName": "plan"
+            }
+          }
+        ],
+        "hold_open": true
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "open_run",
+      "context_id": "5c0e0000-0000-4000-8000-000000000010"
+    },
+    {
+      "do": "await_run",
+      "stream": "live"
+    },
+    {
+      "do": "cancel_run"
+    },
+    {
+      "do": "refresh_run"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "controls",
+      "commands": [
+        {
+          "kind": "cancel"
+        }
+      ]
+    },
+    {
+      "fact": "run_state",
+      "state": "cancelled"
+    }
+  ]
+}

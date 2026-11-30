@@ -1,7 +1,8 @@
 //! The feature surfaces of `systemprompt-mobile` on the host. Each test
 //! signs a phone in against the in-process scripted instance, hands the
 //! session to an `App`, and drives one slice's exported object through its
-//! actions, its snapshot and its change callback.
+//! actions, its snapshot and its change callback. `scenario` runs the phone
+//! scenario set kept as data under `scenarios/`.
 
 #[cfg(test)]
 mod admission_tests;
@@ -23,3 +24,7 @@ mod preferences_tests;
 mod revocation_tests;
 #[cfg(test)]
 mod runs_tests;
+#[cfg(test)]
+mod scenario;
+#[cfg(test)]
+mod scenario_tests;

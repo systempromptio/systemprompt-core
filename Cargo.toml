@@ -11,6 +11,7 @@ members = [
     "crates/shared/extension",
     "crates/shared/template-provider",
     "crates/shared/theme",
+    "crates/shared/screens",
     # Infrastructure layer
     "crates/infra/database",
     "crates/infra/logging",
@@ -383,6 +384,7 @@ systemprompt-manifest = { path = "crates/shared/manifest", version = "0.87.0" }
 systemprompt-client = { path = "crates/shared/client", version = "0.87.0" }
 systemprompt-template-provider = { path = "crates/shared/template-provider", version = "0.87.0" }
 systemprompt-theme = { path = "crates/shared/theme", version = "0.87.0" }
+systemprompt-screens = { path = "crates/shared/screens", version = "0.87.0" }
 systemprompt-database = { path = "crates/infra/database", version = "0.87.0" }
 systemprompt-logging = { path = "crates/infra/logging", version = "0.87.0" }
 systemprompt-config = { path = "crates/infra/config", version = "0.87.0" }

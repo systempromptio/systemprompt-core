@@ -109,6 +109,8 @@ fn sync_and_sign_in_failures_map_to_statuses() {
         (SyncErrorKind::Invalid, ExitStatus::Refused),
         (SyncErrorKind::Insecure, ExitStatus::NotSignedIn),
         (SyncErrorKind::Service, ExitStatus::Internal),
+        (SyncErrorKind::HarnessHostWithheld, ExitStatus::Refused),
+        (SyncErrorKind::HarnessNotEnabledForUser, ExitStatus::Refused),
     ];
     for (kind, status) in sync {
         assert_eq!(ExitStatus::of_sync(kind), status, "{kind:?}");
@@ -120,6 +122,8 @@ fn sync_and_sign_in_failures_map_to_statuses() {
         (SignInFailure::Incompatible, ExitStatus::Failed),
         (SignInFailure::Insecure, ExitStatus::Failed),
         (SignInFailure::Failed, ExitStatus::Failed),
+        (SignInFailure::HarnessHostWithheld, ExitStatus::Refused),
+        (SignInFailure::HarnessNotEnabledForUser, ExitStatus::Refused),
     ];
     for (failure, status) in sign_in {
         assert_eq!(ExitStatus::of_sign_in(failure), status, "{failure:?}");

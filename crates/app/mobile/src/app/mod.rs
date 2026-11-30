@@ -10,10 +10,12 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod features;
+mod managed;
 mod platform;
 mod signed_in;
 
 pub use features::{Feature, compiled_features};
+pub use managed::{ManagedConfig, ManagedConfigFault};
 
 pub(crate) use signed_in::{SignedIn, SignedInSlot};
 
@@ -24,8 +26,7 @@ use semver::Version;
 use systemprompt_client::StreamPolicy;
 use systemprompt_harness::client::core::{Lifecycle as Presence, Presence as Present, SystemClock};
 use systemprompt_harness::client::sign_in::{
-    self as machine, AppIdentity, CredentialVault, KeyPins, LockedTo, ManagedConfiguration,
-    Unmanaged,
+    self as machine, AppIdentity, CredentialVault, KeyPins,
 };
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
@@ -73,14 +74,14 @@ pub enum VersionCheck {
 /// How this app signs in.
 ///
 /// `redirect` is the address the browser sheet returns to (the app's custom
-/// scheme or verified link); `locked_instance` is the instance a managed
-/// configuration locks the app to, read by the app from its device-management
-/// settings.
+/// scheme or verified link); `managed` is the configuration a
+/// device-management console gives the app, read by the app from the
+/// platform and passed in unchanged, or none when nothing manages it.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SignInOptions {
     pub redirect: String,
     pub device_name: Option<String>,
-    pub locked_instance: Option<String>,
+    pub managed: Option<ManagedConfig>,
 }
 
 /// The phone composition.
@@ -121,26 +122,23 @@ impl App {
         options: SignInOptions,
         browser: Arc<dyn BrowserLauncher>,
     ) -> Result<Arc<SignIn>, MobileError> {
-        if let Some(locked) = &options.locked_instance {
-            self.facts.cleartext.check(locked)?;
-        }
+        let managed = match &options.managed {
+            Some(config) => managed::Managed::check(config, &self.facts.cleartext)?,
+            None => managed::Managed::unmanaged(),
+        };
         let vault = self
             .vault
             .clone()
             .ok_or(MobileError::SecureStorageUnavailable)?;
         let redirect = Url::parse(options.redirect.trim())
             .map_err(|_unreadable| MobileError::InvalidAddress)?;
-        let managed: Arc<dyn ManagedConfiguration> = match options.locked_instance {
-            Some(instance) => Arc::new(LockedTo(instance)),
-            None => Arc::new(Unmanaged),
-        };
+        let pins = managed.pins(Arc::clone(&self.pins))?;
         let branding = Arc::new(Branding::default());
-        let pins = Arc::clone(&self.pins);
         let policy: Arc<Branding> = Arc::clone(&branding);
         let platform = machine::SignInPlatform {
             vault,
             pins,
-            managed,
+            managed: managed.lock(),
             passkeys: None,
             policy,
             clock: Arc::new(SystemClock),
@@ -172,6 +170,7 @@ impl App {
             browser,
             passkey_offered,
             cleartext: self.facts.cleartext.clone(),
+            default_instance: managed.default_instance(),
         }))
     }
 

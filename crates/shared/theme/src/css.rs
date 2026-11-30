@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::css_target::{CssTarget, PaintName};
+use crate::css_target::{CssTarget, PaintName, StaggerPart};
 use crate::css_text as text;
 use crate::error::{Origin, ResolveError, SchemeName};
 use crate::names::{CssVar, TokenName};
@@ -47,6 +47,17 @@ fn find<'a, V>(
         at: Origin::Css(name.clone()),
         kind,
         name: key.clone(),
+    })
+}
+
+fn declared<'a, V>(
+    name: &CssVar,
+    what: &'static str,
+    value: Option<&'a V>,
+) -> Result<&'a V, ResolveError> {
+    value.ok_or_else(|| ResolveError::Undeclared {
+        at: Origin::Css(name.clone()),
+        what,
     })
 }
 
@@ -109,6 +120,24 @@ fn value(
         },
         CssTarget::Spring(spring) => text::ms(f64::from(theme.springs.get(*spring).duration_ms)),
         CssTarget::SpringEasing(spring) => theme.springs.get(*spring).css(),
+        CssTarget::Scene(scene) => text::ms(f64::from(
+            declared(name, "scenes", theme.scenes.as_ref())?
+                .get(*scene)
+                .duration_ms,
+        )),
+        CssTarget::SceneEasing(scene) => declared(name, "scenes", theme.scenes.as_ref())?
+            .get(*scene)
+            .css(),
+        CssTarget::Stagger(part) => {
+            let stagger = declared(name, "stagger", theme.stagger.as_ref())?;
+            text::ms(match part {
+                StaggerPart::Step => stagger.step_ms,
+                StaggerPart::Cap => stagger.cap_ms,
+            })
+        },
+        CssTarget::DangerFill => {
+            text::color(*declared(name, "danger fill", theme.danger_fill.as_ref())?.get(scheme))
+        },
         CssTarget::Loop(name) => text::ms(motion.loops.get(*name).period * 1000.0),
         CssTarget::Duration(key) => text::ms(*find(name, "duration", &motion.durations, key)?),
         CssTarget::Easing(key) => text::easing(*find(name, "easing", &motion.easings, key)?),

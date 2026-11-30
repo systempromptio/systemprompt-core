@@ -10,18 +10,9 @@ use systemprompt_device::view::{
     AccountStatus, AccountView, KeyFingerprint, SyncCounts, SyncStatus,
 };
 
-use super::{InstanceAction, KeyTrust, LastSynced, SyncLine, ago};
+use super::{InstanceAction, InstanceName, KeyTrust, LastSynced, SyncLine, ago, sync_failure};
 
 const FINGERPRINT_HEAD: usize = 16;
-
-/// How an instance is named: its label, or its host when it has none, or
-/// both when another instance has the same label.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum InstanceName {
-    Label(String),
-    Host(String),
-    LabelAndHost { label: String, host: String },
-}
 
 /// One instance's row on the page.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,7 +98,7 @@ fn sync_line(account: &AccountView, signed_in: bool, inputs: Inputs<'_>) -> Sync
             ago: ago(*at, inputs.now),
         },
         SyncStatus::Error { kind, at, .. } => SyncLine::Failed {
-            kind: *kind,
+            kind: sync_failure(*kind),
             ago: ago(*at, inputs.now),
         },
     }

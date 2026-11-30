@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Screens"
+text = "The screen models are the crate `systemprompt-screens` (`crates/shared/screens`), which depends only on `systemprompt-identifiers` and `systemprompt-models`, so the views that read them build for Android and iOS. `systemprompt-harness` builds them from engine and device state behind `client-screens` and re-exports them at `client::screen`."
+
+[[crate]]
+name = "systemprompt-screens"
+section = "Added"
+text = "The crate: `ScreenState` and `ScreenStates`, `SizeClass`, the window restore, frame, session header, sidebar, diff, transcript tool row, brain and governance models. New plain types where an engine or device type stood in a model: `ChangeSummary`, `TodoProgress`, `SyncFailure`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Changed"
+text = "`client::screen` re-exports `systemprompt-screens` at the old paths. The builders that read engine and device types are functions: `session_header::{header_state, run_phase, change_summary}` replace `HeaderState::new` and `RunPhase::from`; `sidebar::sidebar_model` replaces `SidebarModel::new`; `brain::failure_of_client` replaces `BrainFailure::of_client`; `members::brain::availability` replaces `Availability::from`; `governance::sync_failure` maps `SyncErrorKind` to the line's `SyncFailure`; `transcript::todo_progress` maps `TodoStatus` to `TodoProgress`. `client::optimistic` stays in this crate."

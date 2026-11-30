@@ -17,6 +17,7 @@ systemprompt-test-hack = { version = "0.1", path = "../common/hack" }
 chrono = { workspace = true }
 reqwest = { workspace = true }
 semver = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
 systemprompt-client = { workspace = true }
 systemprompt-device = { workspace = true }

@@ -16,6 +16,7 @@ use tokio::sync::watch;
 
 use crate::access::{AppearanceScript, PairingRefusal, RefusedPairingCode};
 use crate::guard;
+use crate::harness::HarnessScript;
 use crate::manifest::ManifestFixture;
 use crate::mobile::MobileStore;
 use crate::model::ModelFixture;
@@ -56,6 +57,7 @@ pub(crate) struct InstanceState {
     pub(crate) mobile: Mutex<MobileStore>,
     pub(crate) mode_policy: InstanceModePolicy,
     pub(crate) clients: DiscoveryClients,
+    pub(crate) harness: HarnessScript,
     pub(crate) android_package: Option<AndroidPackage>,
     pub(crate) open_streams: AtomicUsize,
     pub(crate) refusing: AtomicBool,

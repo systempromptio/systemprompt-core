@@ -26,6 +26,7 @@ mod decl_motion;
 mod decl_scale;
 mod digest;
 mod error;
+mod metrics;
 mod names;
 mod paint;
 mod pairs;
@@ -39,7 +40,7 @@ mod waiver;
 
 pub use color::{AA_LARGE, AA_TEXT, Oklch, Rgba, contrast_ratio};
 pub use css::{CssRow, css_table};
-pub use css_target::{ChannelForm, ChannelTarget, CssTarget, PaintName, RampTarget};
+pub use css_target::{ChannelForm, ChannelTarget, CssTarget, PaintName, RampTarget, StaggerPart};
 pub use decl::{
     ColorKeyword, ColorValue, ExtraRef, Literal, Mix, PerScheme, Ramp, RampRef, RampStep, RoleRef,
     Schemes, THEME_SCHEMA_VERSION, ThemeDecl,
@@ -69,6 +70,7 @@ pub use roles::{
 };
 pub use spring::{SpringEasing, SpringError, spring_css_linear};
 pub use validate::{
-    ContrastPair, PairKind, Report, Shortfall, Violation, Waived, measure, validate,
+    ContrastPair, DANGER_FILL_TEXT, PairKind, Report, Shortfall, Violation, Waived,
+    danger_fill_ratio, measure, validate,
 };
 pub use waiver::Waiver;

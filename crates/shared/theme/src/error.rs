@@ -41,6 +41,8 @@ pub enum Origin {
     Spring(SpringName),
     Scene(SceneName),
     Stagger,
+    DangerFill(SchemeName),
+    Metric(&'static str),
     Shape(ShapeName),
     Extra(SchemeName, TokenName),
     Gradient(SchemeName, TokenName),
@@ -58,6 +60,8 @@ impl fmt::Display for Origin {
             Self::Spring(name) => write!(f, "motion spring {name}"),
             Self::Scene(name) => write!(f, "motion scene {name}"),
             Self::Stagger => f.write_str("motion stagger"),
+            Self::DangerFill(scheme) => write!(f, "{scheme} danger fill"),
+            Self::Metric(name) => write!(f, "metrics {name}"),
             Self::Shape(name) => write!(f, "shape {name}"),
             Self::Extra(scheme, name) => write!(f, "{scheme} extra {name}"),
             Self::Gradient(scheme, name) => write!(f, "{scheme} gradient {name}"),
@@ -134,6 +138,8 @@ pub enum ResolveError {
         #[source]
         source: crate::spring::SpringError,
     },
+    #[error("{at}: the theme declares no {what}")]
+    Undeclared { at: Origin, what: &'static str },
     #[error("{at}: {field:?} {value} is out of range")]
     OutOfRange {
         at: Origin,

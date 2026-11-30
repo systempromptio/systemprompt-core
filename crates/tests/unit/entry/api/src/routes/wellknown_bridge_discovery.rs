@@ -4,7 +4,8 @@
 //! that configures itself is never listed, declared or not: the bridge is the
 //! document's only reader and manages no such host. The `clients` section
 //! lists the phone apps the instance declares and is absent when it declares
-//! none.
+//! none. The `harness` section is always present and says whether the
+//! instance serves the harness host and which of its extensions it admits.
 
 use systemprompt_api::routes::wellknown::bridge::discovery_document;
 use systemprompt_identifiers::ExternalAgentId;
@@ -180,8 +181,11 @@ fn the_document_never_lists_a_host_that_configures_itself() {
         bridge_configured(),
         "a bridge of any version parses the document of an instance that enables harness"
     );
-    let wire = serde_json::to_string(&document).expect("serialise");
-    assert!(!wire.contains("harness"), "{wire}");
+    let wire = serde_json::to_value(&document).expect("serialise");
+    assert!(
+        !wire["enabled_hosts"].to_string().contains("harness"),
+        "{wire}"
+    );
 }
 
 #[test]
@@ -225,6 +229,7 @@ fn the_document_wire_shape_has_no_trust_material() {
             "contract",
             "device_link_path",
             "enabled_hosts",
+            "harness",
             "identity_path"
         ]
     );

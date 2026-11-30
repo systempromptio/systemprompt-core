@@ -32,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::store::{JsonMap, MessageId, NewSession, PartBody, Session, SessionId, StoreError};
-use serde::{Deserialize, Serialize};
+pub use systemprompt_screens::run::{AttachmentInput, CommandInfo, Delivery};
 
 pub(crate) use runs::{Admit, Runs};
 
@@ -40,26 +40,6 @@ use crate::run::error::EngineError;
 use crate::run::governor::SessionEvent;
 use crate::run::inner::{Inner, project_name};
 use crate::run::start::record as start_record;
-
-/// How a prompt sent during a run reaches the model: `Steer` delivers it at the
-/// next step boundary of the running turn, `Queue` as a new turn once the run
-/// is idle.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Delivery {
-    #[default]
-    Steer,
-    Queue,
-}
-
-/// A file to send with a prompt: a path (relative to the prompt's directory) or
-/// a base64 data URL.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AttachmentInput {
-    Path(PathBuf),
-    DataUrl { url: String, name: Option<String> },
-}
 
 /// A user prompt. Agent and model fall back to the session's, then the
 /// configuration's, then the first model on offer.
@@ -104,14 +84,6 @@ pub enum CommandOutcome {
     Prompted(Admitted),
     Compacting,
     Reverted(Box<Session>),
-}
-
-/// A slash command the shell can offer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CommandInfo {
-    pub name: String,
-    pub description: Option<String>,
-    pub builtin: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]

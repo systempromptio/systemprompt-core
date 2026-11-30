@@ -32,5 +32,5 @@ pub(super) fn writable_by_user(path: &Path) -> bool {
 
 #[cfg(not(unix))]
 pub(super) fn writable_by_user(path: &Path) -> bool {
-    std::fs::metadata(path).is_none_or(|meta| !meta.permissions().readonly())
+    !std::fs::metadata(path).is_ok_and(|meta| meta.permissions().readonly())
 }

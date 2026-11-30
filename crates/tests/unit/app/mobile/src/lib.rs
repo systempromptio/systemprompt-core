@@ -7,6 +7,7 @@
 //! - `App`: the version check, the lifecycle and the admitted features
 //! - `SignIn` and `Session` against the scripted instance
 //! - the APNs device token text and the pairing-scan reading
+//! - the managed configuration: default instance, lock and pinned key
 
 #[cfg(test)]
 mod address;
@@ -16,6 +17,8 @@ mod app;
 mod discovery;
 #[cfg(test)]
 mod error;
+#[cfg(test)]
+mod managed;
 #[cfg(test)]
 mod platform;
 #[cfg(test)]

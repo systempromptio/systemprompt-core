@@ -72,6 +72,7 @@ pub(crate) fn model(protocol: Protocol) -> ModelSpec {
         context_window: 100_000,
         max_output: 1_000,
         supports: Supports::default(),
+        cost: None,
     }
 }
 

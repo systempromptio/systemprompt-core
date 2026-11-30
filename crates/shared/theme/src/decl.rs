@@ -10,8 +10,10 @@
 //! Beside the roles a scheme may carry extra colours: an open map of named
 //! values for page, chart and brand colours no role stands for. An extra may
 //! refer to roles, ramps and other extras; a role may not refer to an extra,
-//! so the role set a toolkit reads stays closed. Every group added after the
-//! first schema is optional and omitted from the canonical form when empty,
+//! so the role set a toolkit reads stays closed. An optional `danger_fill`
+//! per scheme is the fill a destructive action paints under white text; it
+//! is measured against white at 4.5:1 in both schemes. Every group added after
+//! the first schema is optional and omitted from the canonical form when empty,
 //! so older files keep their digest.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -78,6 +80,8 @@ pub struct ThemeDecl {
     pub motion: MotionDecl,
     pub glyphs: GlyphsDecl,
     pub metrics: MetricsDecl,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub danger_fill: Option<PerScheme<ColorValue>>,
     pub css: BTreeMap<CssVar, CssTarget>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waivers: Vec<Waiver>,

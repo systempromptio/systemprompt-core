@@ -26,6 +26,7 @@ Decided: eight new crates. Core's five layers hold, with device crates as peers 
 |---|---|---|
 | shared | existing `models::bridge`, `identifiers`, `wire`, `client`, `traits` | Wire types, host identity, extension-host descriptors, typed ids (the engine's, where a name is already taken, in an `identifiers::engine` submodule), typed instance calls, owned tasks (with the additions the lifted callers need) |
 | shared | existing `provider-contracts` | The composition machinery shared with the server: slots, standing, typed state, admission |
+| shared | `systemprompt-screens` (added 2026-11-30, D55, provisional) | The screen models the views read, and `ScreenStates`; plain data over `identifiers` and `models`, so one set of views builds for the desktop and the phone. `systemprompt-harness` builds them from engine and device state behind `client-screens` and re-exports them at `client::screen` |
 | infra | `systemprompt-device` | Sign-in, keyrings, config and policy stores, manifest fetch, verification, acceptance, apply, ledgers, platform modules |
 | infra | `systemprompt-machine` | Install, device-management snippets, policy writer, elevation, scheduler, ACLs; `lockdown` as a feature |
 | domain | `systemprompt-engine` | Agent loop, tools, MCP, LSP, workspace, store, configuration, prompts, model transport |

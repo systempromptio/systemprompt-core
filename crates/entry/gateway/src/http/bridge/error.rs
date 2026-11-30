@@ -19,6 +19,7 @@ use systemprompt_extension::bridge_catalog::BridgeCatalogError;
 use systemprompt_identifiers::{JwtToken, ManagedResourceId, UserId};
 use systemprompt_models::api::ApiError;
 use systemprompt_models::bridge::host::HostKind;
+use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
 use systemprompt_models::execution::ContextExtractionError;
 use systemprompt_oauth::OauthError;
 use systemprompt_traits::{AuthUser, BoxedSource};
@@ -45,6 +46,12 @@ pub enum BridgeError {
     UnknownSurface(String),
     #[error("host '{0}' is disabled on this installation")]
     HostDisabled(HostKind),
+    #[error("this instance has no harness host; its operator enables the `harness` external agent")]
+    HarnessHostWithheld,
+    #[error(
+        "the harness is not enabled for this account; an administrator runs `systemprompt admin bridge enable-harness`"
+    )]
+    HarnessNotEnabledForUser,
     #[error("host '{0}' is the last enabled host; at least one must stay enabled")]
     LastHostDisabled(HostKind),
     #[error("Gateway not enabled")]
@@ -140,6 +147,12 @@ impl From<BridgeError> for ApiHttpError {
             },
             BridgeError::HostDisabled(_) => {
                 ApiError::validation_error(message, Vec::new()).with_error_key("host_disabled")
+            },
+            BridgeError::HarnessHostWithheld => {
+                ApiError::forbidden(message).with_error_key(HARNESS_HOST_WITHHELD)
+            },
+            BridgeError::HarnessNotEnabledForUser => {
+                ApiError::forbidden(message).with_error_key(HARNESS_NOT_ENABLED_FOR_USER)
             },
             BridgeError::LastHostDisabled(_) => {
                 ApiError::conflict(message).with_error_key("last_host_disabled")

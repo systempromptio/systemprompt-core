@@ -2,8 +2,8 @@ use serde_json::{Value, json};
 use systemprompt_engine::run::denied;
 use systemprompt_engine::store::{TodoStatus, ToolState};
 use systemprompt_harness::client::screen::transcript::{
-    Outcome, Phase, TodoLine, ToolKind, child_session, exit_code, output, summarize, todos,
-    truncate,
+    Outcome, Phase, TodoLine, TodoProgress, ToolKind, child_session, exit_code, output, summarize,
+    todo_progress, todos, truncate,
 };
 
 use super::support::{TestResult, id};
@@ -160,7 +160,7 @@ fn todos_are_read_from_metadata() -> TestResult {
         lines[1],
         TodoLine {
             content: "ship".to_owned(),
-            status: TodoStatus::InProgress
+            status: TodoProgress::InProgress
         }
     );
     Ok(())
@@ -194,4 +194,21 @@ fn a_running_call_shows_its_streamed_output_and_child_session() -> TestResult {
     assert!(ToolKind::of("edit").writes_files());
     assert!(!ToolKind::Shell.writes_files());
     Ok(())
+}
+
+#[test]
+fn every_stored_todo_status_has_its_progress() {
+    assert_eq!(todo_progress(TodoStatus::Pending), TodoProgress::Pending);
+    assert_eq!(
+        todo_progress(TodoStatus::InProgress),
+        TodoProgress::InProgress
+    );
+    assert_eq!(
+        todo_progress(TodoStatus::Completed),
+        TodoProgress::Completed
+    );
+    assert_eq!(
+        todo_progress(TodoStatus::Cancelled),
+        TodoProgress::Cancelled
+    );
 }
