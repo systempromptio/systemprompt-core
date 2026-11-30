@@ -25,6 +25,6 @@ pub use detail::FactDetail;
 pub use failure::BrainFailure;
 pub use filter::{FactFilter, FilterError, PAGE_SIZE};
 pub use listing::FactListing;
-pub use load::Load;
+pub use load::{Contents, Load};
 pub use proposals::ProposalInbox;
 pub use replies::LatestReplies;

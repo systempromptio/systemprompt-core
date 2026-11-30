@@ -1,6 +1,6 @@
-use systemprompt_harness::client::screen::brain::{BrainFailure, FactFilter, FactListing, Load};
 use systemprompt_identifiers::BrainFactId;
 use systemprompt_models::brain::FactStatus;
+use systemprompt_screens::brain::{BrainFailure, FactFilter, FactListing, Load};
 
 use super::brain_support::{FACT_A, FACT_B, FACT_C, page};
 use super::support::TestResult;

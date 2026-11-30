@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use systemprompt_engine::store::SessionId;
+use systemprompt_identifiers::engine::SessionId;
 
 /// Where the main area is. `K` is the surface's key for an extension screen.
 #[derive(Debug, Clone, PartialEq, Eq)]

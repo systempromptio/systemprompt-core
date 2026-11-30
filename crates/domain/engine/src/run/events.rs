@@ -77,6 +77,10 @@ pub struct Question {
     pub options: Vec<QuestionOption>,
     #[serde(default)]
     pub multiple: bool,
+    // Why: a question written before the flag existed offers only its options,
+    // and an unset flag is left out so the headless event lines are unchanged.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub free_text: bool,
 }
 
 /// Questions waiting for the user's answers.

@@ -1,0 +1,156 @@
+//! The Governance page's models: an instance's name and sync line, the
+//! actions its row offers and the fix for a failed sync.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use chrono::{DateTime, Utc};
+
+use crate::states::{ScreenState, ScreenStates};
+
+/// How long ago something happened, to the unit the page shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ago {
+    JustNow,
+    Minutes(u32),
+    Hours(u32),
+    Days(u32),
+}
+
+#[must_use]
+pub fn ago(at: DateTime<Utc>, now: DateTime<Utc>) -> Ago {
+    let seconds = (now - at).num_seconds().max(0);
+    let whole = |value: i64| u32::try_from(value).unwrap_or(u32::MAX);
+    match seconds {
+        0..60 => Ago::JustNow,
+        60..3_600 => Ago::Minutes(whole(seconds / 60)),
+        3_600..86_400 => Ago::Hours(whole(seconds / 3_600)),
+        _ => Ago::Days(whole(seconds / 86_400)),
+    }
+}
+
+/// An instance's sync as its row shows it.
+///
+/// As a screen state, `Waiting` and `Syncing` load; a signed-out instance or
+/// a refused sign-in is denied; an unreachable instance is offline; an
+/// instance with no sync, or whose answer was stale, shows stale holdings;
+/// an inactive instance is drawn as it is, ready.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncLine {
+    SignedOut,
+    Inactive,
+    NoSync,
+    Waiting,
+    Syncing,
+    Synced { ago: Ago },
+    Failed { kind: SyncFailure, ago: Ago },
+}
+
+impl SyncLine {
+    #[must_use]
+    pub const fn live(&self) -> bool {
+        matches!(self, Self::Syncing)
+    }
+
+    #[must_use]
+    pub const fn failure(&self) -> Option<SyncFailure> {
+        match self {
+            Self::Failed { kind, .. } => Some(*kind),
+            _ => None,
+        }
+    }
+}
+
+/// Why a sync failed, reduced to what the page tells the person.
+///
+/// The instance unreachable or rate limiting, the sign-in refused, the signing
+/// key changed, a bad signature, a stale or invalid answer, the secure store
+/// shut or the apply step failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SyncFailure {
+    Unreachable,
+    RateLimited,
+    Refused,
+    KeyChanged,
+    BadSignature,
+    Stale,
+    Invalid,
+    Insecure,
+    Service,
+}
+
+/// How an instance is named: its label, or its host when it has none, or
+/// both when another instance has the same label.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InstanceName {
+    Label(String),
+    Host(String),
+    LabelAndHost { label: String, host: String },
+}
+
+/// An action an instance's row offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstanceAction {
+    Trust,
+    SyncNow,
+    MakeActive,
+    SignIn,
+    SignOut,
+    Remove,
+}
+
+/// What the person can do about a failed sync.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fix {
+    SyncNow,
+    SignIn,
+    ReviewKey,
+    Wait,
+    AskAdministrator,
+}
+
+#[must_use]
+pub const fn fix(kind: SyncFailure) -> Fix {
+    match kind {
+        SyncFailure::Unreachable | SyncFailure::RateLimited => Fix::Wait,
+        SyncFailure::Refused => Fix::SignIn,
+        SyncFailure::KeyChanged => Fix::ReviewKey,
+        SyncFailure::BadSignature | SyncFailure::Stale | SyncFailure::Invalid => {
+            Fix::AskAdministrator
+        },
+        SyncFailure::Insecure | SyncFailure::Service => Fix::SyncNow,
+    }
+}
+
+impl ScreenStates for SyncLine {
+    const STATES: &'static [ScreenState] = &[
+        ScreenState::Loading,
+        ScreenState::Offline,
+        ScreenState::Stale,
+        ScreenState::Error,
+        ScreenState::Denied,
+        ScreenState::Ready,
+    ];
+
+    fn screen_state(&self) -> ScreenState {
+        match self {
+            Self::Waiting | Self::Syncing => ScreenState::Loading,
+            Self::SignedOut
+            | Self::Failed {
+                kind: SyncFailure::Refused,
+                ..
+            } => ScreenState::Denied,
+            Self::Failed {
+                kind: SyncFailure::Unreachable,
+                ..
+            } => ScreenState::Offline,
+            Self::NoSync
+            | Self::Failed {
+                kind: SyncFailure::Stale,
+                ..
+            } => ScreenState::Stale,
+            Self::Failed { .. } => ScreenState::Error,
+            Self::Inactive | Self::Synced { .. } => ScreenState::Ready,
+        }
+    }
+}

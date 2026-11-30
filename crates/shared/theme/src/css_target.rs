@@ -6,7 +6,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::decl_motion::{LoopName, SpringName};
+use crate::decl_motion::{LoopName, SceneName, SpringName};
 use crate::decl_scale::{
     ControlSize, ElevationLevel, FontRole, GlyphStep, LeadingStep, RadiusStep, SpaceStep, TypeStep,
     WeightStep,
@@ -14,8 +14,13 @@ use crate::decl_scale::{
 use crate::names::{RampName, TokenName};
 use crate::roles::Role;
 
-/// What a `--sp-*` custom property stands for. `spring` is a spring's settle
-/// duration and `spring_easing` its `linear()` easing.
+/// What a `--sp-*` custom property stands for.
+///
+/// `spring` is a spring's settle
+/// duration and `spring_easing` its `linear()` easing; `scene` and
+/// `scene_easing` the same for a scene spring; `stagger` a list stagger's
+/// step or cap in ms; `danger_fill` the declared danger fill. A theme that
+/// declares no scenes, stagger or danger fill refuses an alias to one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum CssTarget {
@@ -33,6 +38,10 @@ pub enum CssTarget {
     NamedShadow(TokenName),
     Spring(SpringName),
     SpringEasing(SpringName),
+    Scene(SceneName),
+    SceneEasing(SceneName),
+    Stagger(StaggerPart),
+    DangerFill,
     Loop(LoopName),
     Duration(TokenName),
     Easing(TokenName),
@@ -45,6 +54,14 @@ pub enum CssTarget {
     Tracking(TokenName),
     Glyph(GlyphStep),
     Control(ControlSize),
+}
+
+/// Which number of a list stagger an alias names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StaggerPart {
+    Step,
+    Cap,
 }
 
 /// A ramp step named by a CSS alias.

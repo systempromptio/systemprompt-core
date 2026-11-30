@@ -27,4 +27,6 @@ mod style_tests;
 #[cfg(test)]
 mod validate_tests;
 #[cfg(test)]
+mod view_tokens_tests;
+#[cfg(test)]
 mod waiver_tests;

@@ -1,6 +1,11 @@
-//! The sidebar: the open project's sessions, roots newest first with each
-//! parent's subagent children under it, grouped by day and filtered by a
-//! search, and what to show when no row is listed.
+//! The sidebar's session list over the engine store's sessions.
+//!
+//! The sidebar model is built from it; the model itself is
+//! `systemprompt_screens::sidebar`. A root is listed when it or a child
+//! matches the search, a hit on a child opens its parent, and
+//! `SessionList::upsert` removes an archived session. `sidebar_model`'s
+//! `day_of` turns an update time into the surface's local day, so grouping
+//! follows the user's time zone.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,60 +15,10 @@ use std::collections::{HashMap, HashSet};
 use chrono::NaiveDate;
 use systemprompt_engine::run::RunStatus;
 use systemprompt_engine::store::{Session, SessionId};
-
-/// The day group a session falls in, by its last update.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum DayBucket {
-    Today,
-    Yesterday,
-    PreviousWeek,
-    PreviousMonth,
-    Older,
-}
-
-#[must_use]
-pub fn bucket(today: NaiveDate, day: NaiveDate) -> DayBucket {
-    match (today - day).num_days() {
-        i64::MIN..=0 => DayBucket::Today,
-        1 => DayBucket::Yesterday,
-        2..=7 => DayBucket::PreviousWeek,
-        8..=30 => DayBucket::PreviousMonth,
-        _ => DayBucket::Older,
-    }
-}
-
-/// What the sidebar shows when it lists no session row: `Loading` while the
-/// project's sessions are still being read, then `NoSessions`, or
-/// `NoMatches` when a search hides them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EmptyList {
-    Loading,
-    NoSessions,
-    NoMatches,
-}
-
-#[must_use]
-pub fn empty_list(loading: bool, query: &str) -> EmptyList {
-    if loading {
-        EmptyList::Loading
-    } else if query.trim().is_empty() {
-        EmptyList::NoSessions
-    } else {
-        EmptyList::NoMatches
-    }
-}
-
-/// The shape of the list: a day header or a session at a depth.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SessionRow {
-    Header(DayBucket),
-    Session {
-        id: SessionId,
-        depth: u8,
-        has_children: bool,
-        expanded: bool,
-    },
-}
+pub use systemprompt_screens::sidebar::{
+    DayBucket, EmptyList, RowNotice, SessionEntry, SessionRow, SidebarModel, SidebarRow, bucket,
+    empty_list,
+};
 
 /// The open project's sessions.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -204,30 +159,6 @@ impl SessionList {
     }
 }
 
-/// One session row with what the sidebar draws on it.
-///
-/// `title` is `None` when
-/// empty (the surface names it untitled); `busy` while a run is in flight.
-/// The list is built by `SessionList::rows`: a root is listed when it or a
-/// child matches the search, and a hit on a child opens its parent;
-/// `SessionList::upsert` removes an archived session.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SessionEntry {
-    pub id: SessionId,
-    pub title: Option<String>,
-    pub depth: u8,
-    pub has_children: bool,
-    pub expanded: bool,
-    pub selected: bool,
-    pub busy: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SidebarRow {
-    Header(DayBucket),
-    Session(SessionEntry),
-}
-
 /// What the sidebar reads, from the list and the state around it.
 #[derive(Debug, Clone, Copy)]
 pub struct SidebarInput<'a> {
@@ -240,54 +171,44 @@ pub struct SidebarInput<'a> {
     pub statuses: &'a HashMap<SessionId, RunStatus>,
 }
 
-/// The sidebar's list: its rows, or why it has none.
-///
-/// `day_of` in `new` turns
-/// an update time into the surface's local day, so grouping follows the
-/// user's time zone.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SidebarModel {
-    Rows(Vec<SidebarRow>),
-    Empty(EmptyList),
-}
-
-impl SidebarModel {
-    #[must_use]
-    pub fn new(input: SidebarInput<'_>, day_of: impl Fn(i64) -> NaiveDate) -> Self {
-        let rows = input
-            .list
-            .rows(input.query, input.today, input.expanded, day_of);
-        if rows.is_empty() {
-            return Self::Empty(empty_list(input.loading, input.query));
-        }
-        Self::Rows(
-            rows.into_iter()
-                .map(|row| match row {
-                    SessionRow::Header(day) => SidebarRow::Header(day),
-                    SessionRow::Session {
-                        id,
-                        depth,
-                        has_children,
-                        expanded,
-                    } => SidebarRow::Session(SessionEntry {
-                        title: input
-                            .list
-                            .get(&id)
-                            .map(|session| session.title.trim())
-                            .filter(|title| !title.is_empty())
-                            .map(str::to_owned),
-                        selected: input.current == Some(&id),
-                        busy: input
-                            .statuses
-                            .get(&id)
-                            .is_some_and(|status| !matches!(status, RunStatus::Idle)),
-                        id,
-                        depth,
-                        has_children,
-                        expanded,
-                    }),
-                })
-                .collect(),
-        )
+#[must_use]
+pub fn sidebar_model(input: SidebarInput<'_>, day_of: impl Fn(i64) -> NaiveDate) -> SidebarModel {
+    let rows = input
+        .list
+        .rows(input.query, input.today, input.expanded, day_of);
+    if rows.is_empty() {
+        return SidebarModel::Empty(empty_list(input.loading, input.query));
     }
+    SidebarModel::Rows(
+        rows.into_iter()
+            .map(|row| match row {
+                SessionRow::Header(day) => SidebarRow::Header(day),
+                SessionRow::Session {
+                    id,
+                    depth,
+                    has_children,
+                    expanded,
+                } => SidebarRow::Session(SessionEntry {
+                    title: input
+                        .list
+                        .get(&id)
+                        .map(|session| session.title.trim())
+                        .filter(|title| !title.is_empty())
+                        .map(str::to_owned),
+                    last_activity: input.list.get(&id).map(|session| session.updated_at),
+                    notice: None,
+                    mode: None,
+                    selected: input.current == Some(&id),
+                    busy: input
+                        .statuses
+                        .get(&id)
+                        .is_some_and(|status| !matches!(status, RunStatus::Idle)),
+                    id,
+                    depth,
+                    has_children,
+                    expanded,
+                }),
+            })
+            .collect(),
+    )
 }

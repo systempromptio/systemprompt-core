@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use systemprompt_harness::client::screen::frame::{FrameModel, MainArea, Route, TitleBarModel};
+use systemprompt_screens::frame::{FrameModel, MainArea, Route, TitleBarModel};
 
 use super::support::id;
 

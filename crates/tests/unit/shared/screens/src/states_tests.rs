@@ -1,7 +1,7 @@
 //! `ScreenStates` on a fixture model: the states it declares, the one it is
 //! in, and the cells a tour is missing.
 
-use systemprompt_harness::client::screen::states::{ScreenState, ScreenStates};
+use systemprompt_screens::states::{ScreenState, ScreenStates};
 
 enum Fixture {
     Loading,

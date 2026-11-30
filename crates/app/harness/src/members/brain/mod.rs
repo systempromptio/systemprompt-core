@@ -44,5 +44,7 @@ pub use client::{BrainClient, FactQuery};
 pub use engine::BrainEngine;
 pub use error::BrainError;
 pub use extension::{BRAIN_EXTENSION, BrainExtension};
+#[cfg(feature = "client-screens")]
+pub use screen::availability;
 pub use service::{BrainFeed, BrainProbe, BrainService, BrainStatus};
 pub use settings::BrainSettings;

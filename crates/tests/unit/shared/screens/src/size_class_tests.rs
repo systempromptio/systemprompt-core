@@ -1,4 +1,4 @@
-use systemprompt_harness::client::screen::size_class::{COMPACT_BELOW, SizeClass, WIDE_FROM};
+use systemprompt_screens::size_class::{COMPACT_BELOW, SizeClass, WIDE_FROM};
 
 #[test]
 fn widths_under_six_hundred_are_compact() {

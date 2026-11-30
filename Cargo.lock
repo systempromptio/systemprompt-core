@@ -7963,6 +7963,7 @@ dependencies = [
  "systemprompt-engine",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-screens",
  "systemprompt-traits",
  "thiserror 2.0.21",
  "tokio",
@@ -8573,6 +8574,17 @@ dependencies = [
  "tracing",
  "url",
  "wiremock",
+]
+
+[[package]]
+name = "systemprompt-screens"
+version = "0.87.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "systemprompt-identifiers",
+ "systemprompt-models",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

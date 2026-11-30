@@ -151,8 +151,13 @@ closed_set!(ControlScale, ControlSize { sm => Sm, md => Md, lg => Lg });
 
 /// Control heights by size, row heights and the minimum hit target, in px.
 ///
-/// Layout constants (z-index, widths, density, header height) are not theme
-/// data: they do not vary by brand or scheme and stay in hand-written CSS.
+/// The optional rest is what a toolkit and the web both read: the scale a
+/// held press shrinks to, the scale and travel (px) an overlay enters from,
+/// the backdrop blur and hairline width (px), a toast's time on screen (ms),
+/// the sidebar's open width and the reading column's width (px), and the
+/// size-class breakpoints: compact below `compact_below`, wide from
+/// `wide_from` (px). Layout constants that never vary by brand (z-index,
+/// density, header height) stay in hand-written CSS.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MetricsDecl {
@@ -160,4 +165,24 @@ pub struct MetricsDecl {
     pub row: f64,
     pub row_tall: f64,
     pub min_hit_target: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub press_scale: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlay_scale: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlay_travel: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backdrop_blur: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hairline: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toast_timeout_ms: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sidebar_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reading_width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compact_below: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wide_from: Option<f64>,
 }

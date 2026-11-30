@@ -5,8 +5,8 @@ use systemprompt_device::view::{
     AccountStatus, AccountView, KeyFingerprint, KeyOffer, SyncCounts, SyncErrorKind, SyncStatus,
 };
 use systemprompt_harness::client::screen::governance::{
-    Ago, Fix, Inputs, InstanceAction, InstanceName, LastSynced, SyncLine, ago, display_name, fix,
-    host, instances, remember_synced, short_fingerprint,
+    Ago, Fix, Inputs, InstanceAction, InstanceName, LastSynced, SyncFailure, SyncLine, ago,
+    display_name, fix, host, instances, remember_synced, short_fingerprint, sync_failure,
 };
 
 fn at(seconds: i64) -> DateTime<Utc> {
@@ -136,10 +136,10 @@ fn errors_carry_their_kind_and_a_fix() {
         at: at(10_000),
     };
     let rows = instances(inputs(&accounts, Some(&status), None));
-    assert_eq!(rows[0].sync.failure(), Some(SyncErrorKind::Refused));
-    assert_eq!(fix(SyncErrorKind::Refused), Fix::SignIn);
-    assert_eq!(fix(SyncErrorKind::KeyChanged), Fix::ReviewKey);
-    assert_eq!(fix(SyncErrorKind::Unreachable), Fix::Wait);
+    assert_eq!(rows[0].sync.failure(), Some(SyncFailure::Refused));
+    assert_eq!(fix(sync_failure(SyncErrorKind::Refused)), Fix::SignIn);
+    assert_eq!(fix(sync_failure(SyncErrorKind::KeyChanged)), Fix::ReviewKey);
+    assert_eq!(fix(sync_failure(SyncErrorKind::Unreachable)), Fix::Wait);
 }
 
 #[test]

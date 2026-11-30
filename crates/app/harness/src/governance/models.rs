@@ -37,6 +37,7 @@ pub(crate) fn spec(model: &GatewayModel) -> ModelSpec {
         context_window,
         max_output,
         supports: supports(&model.id, protocol, &model.families),
+        cost: None,
     }
 }
 

@@ -5,7 +5,9 @@ use systemprompt_harness::client::screen::brain::{
     Availability, BrainFailure, FactFilter, PAGE_SIZE,
 };
 use systemprompt_harness::extension::{EnabledExtensions, ExtensionId};
-use systemprompt_harness::members::brain::{BRAIN_EXTENSION, BrainError, BrainStatus, FactQuery};
+use systemprompt_harness::members::brain::{
+    BRAIN_EXTENSION, BrainError, BrainStatus, FactQuery, availability,
+};
 use systemprompt_models::brain::FactStatus;
 
 fn enabled(ids: &[ExtensionId]) -> EnabledExtensions {
@@ -21,11 +23,8 @@ fn the_brain_is_withheld_until_the_instance_enables_it() {
         BrainStatus::Enabled,
         BrainStatus::Disabled,
     ] {
-        assert_eq!(Availability::from((None, status)), Availability::Withheld);
-        assert_eq!(
-            Availability::from((Some(&others), status)),
-            Availability::Withheld
-        );
+        assert_eq!(availability(None, status), Availability::Withheld);
+        assert_eq!(availability(Some(&others), status), Availability::Withheld);
     }
 }
 
@@ -38,8 +37,8 @@ fn an_enabled_brain_follows_the_service_status() {
         (BrainStatus::Disabled, Availability::Disabled),
         (BrainStatus::Enabled, Availability::Ready),
     ];
-    for (status, availability) in cases {
-        assert_eq!(Availability::from((Some(&brain), status)), availability);
+    for (status, expected) in cases {
+        assert_eq!(availability(Some(&brain), status), expected);
     }
 }
 

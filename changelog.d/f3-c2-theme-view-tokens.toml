@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-theme"
+section = "Added"
+text = "`CssTarget` names `scene`, `scene_easing`, `stagger` (`StaggerPart` `step` or `cap`) and `danger_fill`; an alias to a group the theme does not declare is `ResolveError::Undeclared`. `MetricsDecl` gains optional `press_scale`, `overlay_scale`, `overlay_travel`, `backdrop_blur`, `hairline`, `toast_timeout_ms`, `sidebar_width`, `reading_width`, `compact_below` and `wide_from`, range checked when set. An optional `danger_fill` per scheme resolves to `ResolvedTheme::danger_fill`; `validate` reports `Violation::DangerFill` when white (`DANGER_FILL_TEXT`) falls under 4.5:1 on it, measured by `danger_fill_ratio`. Every addition is optional, so existing theme files read and keep their digest."

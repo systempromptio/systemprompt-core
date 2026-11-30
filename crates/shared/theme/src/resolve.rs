@@ -74,7 +74,8 @@ pub struct ResolvedType {
 /// A theme with every reference followed and every colour in sRGB.
 ///
 /// `elevation` is the light scheme's, and the one a toolkit without schemes
-/// reads; `elevation_dark` is the dark scheme's.
+/// reads; `elevation_dark` is the dark scheme's. `danger_fill` is set when
+/// the declaration names one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedTheme {
     pub id: ThemeId,
@@ -101,6 +102,7 @@ pub struct ResolvedTheme {
     pub stagger: Option<Stagger>,
     pub glyphs: GlyphsDecl,
     pub metrics: MetricsDecl,
+    pub danger_fill: Option<PerScheme<ResolvedColor>>,
     pub css: BTreeMap<CssVar, CssTarget>,
     pub waivers: Vec<Waiver>,
 }
@@ -184,6 +186,10 @@ pub fn resolve(decl: &ThemeDecl) -> Result<ResolvedTheme, ResolveError> {
         stagger: stagger(decl.motion.stagger)?,
         glyphs: decl.glyphs.clone(),
         metrics: decl.metrics.clone(),
+        danger_fill: light
+            .danger_fill
+            .zip(dark.danger_fill)
+            .map(|(light, dark)| PerScheme { light, dark }),
         css: decl.css.clone(),
         waivers: decl.waivers.clone(),
     };

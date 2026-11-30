@@ -26,6 +26,7 @@ const SETTLE: Duration = Duration::from_secs(30);
 
 pub(crate) fn model() -> ModelSpec {
     ModelSpec {
+        cost: None,
         id: "test-model".to_owned(),
         name: "Test model".to_owned(),
         protocol: Protocol::ChatCompletions,
