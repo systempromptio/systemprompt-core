@@ -65,3 +65,17 @@ Behavioural proof is M5's; this gate proves the apps build, are structured as sp
 ## Decisions reserved to people
 
 - The reference app's icon and name, and which features the reference composition includes.
+
+## Android on Rune: lane states, 2026-11-30 10:40 UTC
+
+The waves above describe the Compose and SwiftUI plan. On Android the stage is carried by the lanes of the template's `mobile.md`; none has been compiled, by design, until its milestone.
+
+| Lane | State | Where |
+|---|---|---|
+| M-1 Phone shell and host | written in four passes, not compiled | template `d4b977b4`, `f35471a8`, `7ff9b006`, `0ddf3c99` |
+| M-2 Distribution | written in three passes, not compiled | template `51253182`, `958a2bb5`, `8aef1182` |
+| M-3 Proof | written, not run | core `634fdf3d28`, `4e93908798`; template `0aeae8b6` |
+| M-4 Emulator and client | emulator proven live twice; Rust not compiled | template `e3185eda`; core `139fefcc0d` |
+| M-5 to M-8 The port | mapped; inbox binding being written first | Order set by what the shared views can draw: inbox, approvals, sign-in, preferences, then chat and runs together after the transcript fold, documents, home. Requests in the master plan, section 11 |
+
+Milestone 1 (first compile, the empty shell on the emulator) waits on the core pin moving to `4e93908798` or later and on blocker B1.
