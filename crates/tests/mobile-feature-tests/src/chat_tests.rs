@@ -1,8 +1,9 @@
 //! Chat: the agent directory, a conversation that streams its reply
 //! assembled into one message, attachments uploaded and sent, stopping a
-//! conversation, the history and a refused open carrying its fault.
+//! conversation, the history and its chat filter, and a refused open
+//! carrying its fault.
 
-use systemprompt_identifiers::{ContextId, MessageId, TaskId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId, TaskId};
 use systemprompt_mobile::{
     AttachmentProgress, ConversationStatus, FeatureFault, FeaturePhase, MobileError, StreamPhase,
     TranscriptItem,
@@ -192,4 +193,30 @@ async fn the_history_lists_past_conversations_and_a_refused_open_names_its_fault
         ),
         "{refused:?}"
     );
+}
+
+#[tokio::test]
+async fn the_history_is_filtered_by_chat() {
+    let mine = summary(SessionState::Completed, 1);
+    let mut theirs = summary(SessionState::Completed, 2);
+    let other = AgentName::try_new("other-agent").unwrap();
+    theirs.agent = other.clone();
+    let instance = ScriptedInstance::builder()
+        .session(SessionScript::new(mine.clone()))
+        .session(SessionScript::new(theirs.clone()))
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    let history = phone.app.chat().unwrap().history().unwrap();
+
+    history.filter_by_agent(Some(other.clone())).await.unwrap();
+    let filtered = history.state();
+    history.filter_by_agent(None).await.unwrap();
+
+    assert_eq!(filtered.agent, Some(other));
+    assert_eq!(filtered.conversations.len(), 1);
+    assert_eq!(filtered.conversations[0].context_id, theirs.context_id);
+    assert_eq!(history.state().agent, None);
+    assert_eq!(history.state().conversations.len(), 2);
 }

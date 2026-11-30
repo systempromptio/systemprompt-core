@@ -1,5 +1,7 @@
 //! [`ChatHistory`]: the caller's past conversations, newest first, page by
-//! page; each reopens with `Chat::open` on its `context_id`.
+//! page, of every chat or of one ([`ChatHistory::filter_by_agent`]); each
+//! reopens with `Chat::open` on its `context_id`. A filtered page can hold
+//! fewer conversations than a page, or none while `has_more` is set.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -43,6 +45,7 @@ pub struct PastConversation {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ChatHistorySnapshot {
     pub phase: FeaturePhase,
+    pub agent: Option<AgentName>,
     pub conversations: Vec<PastConversation>,
     pub has_more: bool,
     pub refreshed_at: Option<DateTime<Utc>>,
@@ -95,11 +98,16 @@ impl ChatHistory {
     pub async fn next_page(&self) -> Result<(), MobileError> {
         self.act(HistoryAction::NextPage).await
     }
+
+    pub async fn filter_by_agent(&self, agent: Option<AgentName>) -> Result<(), MobileError> {
+        self.act(HistoryAction::FilterByAgent(agent)).await
+    }
 }
 
 fn snapshot(state: &HistoryState) -> ChatHistorySnapshot {
     ChatHistorySnapshot {
         phase: features::phase(&state.phase),
+        agent: state.agent.clone(),
         conversations: state.conversations.iter().map(past).collect(),
         has_more: state.next_cursor.is_some(),
         refreshed_at: state.refreshed_at,
