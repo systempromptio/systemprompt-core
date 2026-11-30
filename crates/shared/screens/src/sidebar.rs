@@ -7,6 +7,7 @@
 
 use chrono::NaiveDate;
 use systemprompt_identifiers::engine::SessionId;
+use systemprompt_models::sessions::ExecutionMode;
 
 use crate::states::{ScreenState, ScreenStates};
 
@@ -67,7 +68,11 @@ pub enum SessionRow {
 /// One session row with what the sidebar draws on it.
 ///
 /// `title` is `None` when
-/// empty (the surface names it untitled); `busy` while a run is in flight.
+/// empty (the surface names it untitled); `busy` while a run is in flight;
+/// `last_activity` is the last update in milliseconds since the epoch, when
+/// known; `unread` while the session holds a reply the person has not opened;
+/// `failed` when its last run ended in a failure; `mode` is the execution
+/// mode it runs in, when the list knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionEntry {
     pub id: SessionId,
@@ -77,6 +82,10 @@ pub struct SessionEntry {
     pub expanded: bool,
     pub selected: bool,
     pub busy: bool,
+    pub last_activity: Option<i64>,
+    pub unread: bool,
+    pub failed: bool,
+    pub mode: Option<ExecutionMode>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

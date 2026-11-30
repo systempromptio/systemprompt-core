@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-screens"
+section = "Added"
+text = "Models the views need beside the session: `SessionEntry` gains `last_activity`, `unread`, `failed` and `mode`; `modes::ModePicker` and `ModeChoice` over the instance's `ModeOffer`s, with each unavailable mode's `ModeUnavailable`; `suggestions::Suggestions` for the empty session; `file_search::FileSearch` with `FileMatch` ranges and a cut flag; `transcript::HistoryWindow`, the count of earlier messages that makes the transcript partial; `pickers::PickerList` and `PickerEntry`. Each implements `ScreenStates`."

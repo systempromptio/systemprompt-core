@@ -26,6 +26,10 @@ fn the_sidebar_loads_empties_and_lists() {
         expanded: false,
         selected: false,
         busy: false,
+        last_activity: None,
+        unread: false,
+        failed: false,
+        mode: None,
     });
     assert_eq!(
         declared(&SidebarModel::Empty(EmptyList::Loading)),

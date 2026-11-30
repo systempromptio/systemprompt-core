@@ -194,6 +194,10 @@ pub fn sidebar_model(input: SidebarInput<'_>, day_of: impl Fn(i64) -> NaiveDate)
                         .map(|session| session.title.trim())
                         .filter(|title| !title.is_empty())
                         .map(str::to_owned),
+                    last_activity: input.list.get(&id).map(|session| session.updated_at),
+                    unread: false,
+                    failed: false,
+                    mode: None,
                     selected: input.current == Some(&id),
                     busy: input
                         .statuses

@@ -21,4 +21,6 @@ mod states_tests;
 #[cfg(test)]
 mod support;
 #[cfg(test)]
+mod view_model_tests;
+#[cfg(test)]
 mod window_restore_tests;

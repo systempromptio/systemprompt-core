@@ -13,11 +13,15 @@
 
 pub mod brain;
 pub mod diff;
+pub mod file_search;
 pub mod frame;
 pub mod governance;
+pub mod modes;
+pub mod pickers;
 pub mod session_header;
 pub mod sidebar;
 pub mod size_class;
 pub mod states;
+pub mod suggestions;
 pub mod transcript;
 pub mod window_restore;

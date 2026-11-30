@@ -192,6 +192,10 @@ fn rows_carry_title_selection_and_busy() {
             expanded: false,
             selected: true,
             busy: false,
+            last_activity: Some(NOW),
+            unread: false,
+            failed: false,
+            mode: None,
         })
     );
     let SidebarRow::Session(untitled) = &rows[2] else {

@@ -26,4 +26,6 @@ pub mod settings;
 pub mod sidebar;
 pub mod transcript;
 
-pub use systemprompt_screens::{diff, frame, size_class, states, window_restore};
+pub use systemprompt_screens::{
+    diff, file_search, frame, modes, pickers, size_class, states, suggestions, window_restore,
+};
