@@ -143,6 +143,26 @@ fn errors_carry_their_kind_and_a_fix() {
 }
 
 #[test]
+fn harness_refusals_reach_the_page_and_ask_an_administrator() {
+    assert_eq!(
+        sync_failure(SyncErrorKind::HarnessHostWithheld),
+        SyncFailure::HarnessHostWithheld
+    );
+    assert_eq!(
+        sync_failure(SyncErrorKind::HarnessNotEnabledForUser),
+        SyncFailure::HarnessNotEnabledForUser
+    );
+    assert_eq!(
+        fix(sync_failure(SyncErrorKind::HarnessHostWithheld)),
+        Fix::AskAdministrator
+    );
+    assert_eq!(
+        fix(sync_failure(SyncErrorKind::HarnessNotEnabledForUser)),
+        Fix::AskAdministrator
+    );
+}
+
+#[test]
 fn signed_out_and_inactive_instances_offer_their_own_actions() {
     let accounts = snapshot(vec![
         account("a1", "Alpha", true, AccountStatus::SignedIn),

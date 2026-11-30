@@ -74,14 +74,14 @@ Found on 2026-11-30 on a Windows 11 machine running the Linux debug builds throu
 
 | # | Defect | Where | Rule | Kind |
 |---|---|---|---|---|
-| NF-01 | Model picker rows overlap: the name of one row is drawn over the model id of the row above | GPUI shell, composer model picker | N8 | Layout bug |
-| NF-02 | The model picker opens over the greeting, is not anchored to its button and is cut off at the bottom of the window | GPUI shell | N8 | Layout bug |
+| NF-01 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** Model picker rows overlap: the name of one row is drawn over the model id of the row above | GPUI shell, composer model picker | N8 | Layout bug |
+| NF-02 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** The model picker opens over the greeting, is not anchored to its button and is cut off at the bottom of the window | GPUI shell | N8 | Layout bug |
 | NF-03 | The taskbar shows a generic icon (a penguin under WSL), not the app's | Host, Linux | N7 | Host |
 | NF-04 | No tray or menu-bar item on any system (harness O11 for macOS; never specified for Windows and Linux) | Host | N7 | Missing |
 | NF-05 | The pointer never changes shape; the log repeats "Unable to fallback on default cursor icon" | Host, Linux | N7, N10 | Host |
 | NF-06 | Text falls back to whatever the system has ("Ubuntu", "DejaVu Sans"): the shell asks for Segoe UI and embeds no font | GPUI shell | N6, N10 | Host |
-| NF-07 | Stock blue fills and square controls: the brand theme is not applied to the shipped shell | GPUI shell | N5 | Theme |
-| NF-08 | Hover gives no or abrupt feedback on rows, toolbar buttons and the composer controls | GPUI shell | N2 | Interaction |
+| NF-07 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** Stock blue fills and square controls: the brand theme is not applied to the shipped shell | GPUI shell | N5 | Theme |
+| NF-08 | **Closed 2026-11-30: the shell is deleted (template `798bec04`).** Hover gives no or abrupt feedback on rows, toolbar buttons and the composer controls | GPUI shell | N2 | Interaction |
 | NF-09 | Empty states are a centred icon, a heading and a sentence floating in the sidebar and the main area | Both | N4 | Design |
 | NF-10 | Drive, Brain and Governance are missing with no explanation when the instance admits no extension (the local `full` flavour reports `enabled=0` and has no bridge discovery) | GPUI shell; instance config | N11 | Product |
 | NF-11 | First launch points at `https://systemprompt.io`, which has no harness host, and sign-in fails without saying why | Brand default, sign-in | N11 | Product |

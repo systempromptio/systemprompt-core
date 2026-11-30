@@ -11,6 +11,8 @@
 
 use std::time::Duration;
 
+use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
+
 use crate::protocol::OriginError;
 use crate::view::{KeyFingerprint, SignInFailure, SyncErrorKind};
 
@@ -118,6 +120,14 @@ impl ClientError {
     #[must_use]
     pub fn sign_in_failure(&self) -> SignInFailure {
         match self {
+            Self::Forbidden {
+                error_key: Some(key),
+                ..
+            } if key == HARNESS_HOST_WITHHELD => SignInFailure::HarnessHostWithheld,
+            Self::Forbidden {
+                error_key: Some(key),
+                ..
+            } if key == HARNESS_NOT_ENABLED_FOR_USER => SignInFailure::HarnessNotEnabledForUser,
             Self::Unauthorized { .. }
             | Self::SessionMismatch { .. }
             | Self::Forbidden { .. } => SignInFailure::Refused,
@@ -140,6 +150,14 @@ impl ClientError {
     #[must_use]
     pub fn sync_error_kind(&self) -> SyncErrorKind {
         match self {
+            Self::Forbidden {
+                error_key: Some(key),
+                ..
+            } if key == HARNESS_HOST_WITHHELD => SyncErrorKind::HarnessHostWithheld,
+            Self::Forbidden {
+                error_key: Some(key),
+                ..
+            } if key == HARNESS_NOT_ENABLED_FOR_USER => SyncErrorKind::HarnessNotEnabledForUser,
             Self::Unauthorized { .. } | Self::SessionMismatch { .. } => SyncErrorKind::Refused,
             Self::RateLimited { .. } => SyncErrorKind::RateLimited,
             Self::Unreachable { .. } => SyncErrorKind::Unreachable,
