@@ -7,8 +7,12 @@
 //! writer in another process holds (a sandboxed run's launcher above all,
 //! which the store cannot see) sends a session in a repository to its own
 //! working copy, and refuses one elsewhere with
-//! [`IsolationRefused::HeldElsewhere`]. A slot held by this process is left
-//! to the store's second-writer rule, which knows those writers by session.
+//! [`IsolationRefused::HeldElsewhere`]. Only when the lock that blocks is the
+//! exact slot (same device and inode) this process already keeps for that
+//! same root is the decision left to the store's second-writer rule, which
+//! knows those writers by session; a slot of this process that merely
+//! overlaps the blocking root counts as held elsewhere, since the store rule
+//! sees only exact roots.
 //! Confined sessions take no slot here: their launcher holds it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -65,12 +69,15 @@ pub(super) fn take(
             });
             Ok(Scope::Free(Some(ticket)))
         },
-        Err(RegistryError::Held { root }) => {
-            let here = KEPT.lock().iter().any(|kept| kept.slot.overlaps(&root));
+        Err(RegistryError::Held { root: blocking }) => {
+            let here = KEPT
+                .lock()
+                .iter()
+                .any(|kept| kept.slot.is(&blocking) && kept.slot.is(root));
             Ok(if here {
                 Scope::Free(None)
             } else {
-                Scope::HeldElsewhere(root)
+                Scope::HeldElsewhere(blocking)
             })
         },
         Err(error) => Err(refused(error)),

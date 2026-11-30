@@ -12,6 +12,7 @@ mod launcher_writers;
 mod modes;
 mod placement;
 mod registry;
+mod registry_overlap;
 mod writers;
 
 use std::ffi::OsString;
