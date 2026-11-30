@@ -22,6 +22,7 @@ use crate::policies::PolicyUnavailable;
 use crate::pricing::MissingPricing;
 use crate::protocol::inbound::error_type_for_status;
 use crate::protocol::outbound::{OutboundError, UpstreamError};
+use crate::service::upstream_refusal::UpstreamCredentialRefused;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DispatchError {
@@ -65,6 +66,8 @@ pub enum GatewayError {
     ImageFetch(#[from] ImageFetchFailed),
     #[error(transparent)]
     Upstream(#[from] UpstreamError),
+    #[error(transparent)]
+    UpstreamCredentialRefused(#[from] UpstreamCredentialRefused),
     #[error(transparent)]
     MissingPricing(#[from] MissingPricing),
     #[error(transparent)]
@@ -135,6 +138,7 @@ impl GatewayError {
             },
             Self::UpstreamTarget(target) if is_unservable_target(target) => StatusCode::NOT_FOUND,
             Self::ImageFetch(_)
+            | Self::UpstreamCredentialRefused(_)
             | Self::UpstreamTarget(_)
             | Self::MissingSession
             | Self::Internal { .. } => StatusCode::BAD_GATEWAY,
@@ -150,6 +154,7 @@ impl GatewayError {
     pub const fn upstream(&self) -> Option<&UpstreamError> {
         match self {
             Self::Upstream(upstream) => Some(upstream),
+            Self::UpstreamCredentialRefused(refused) => Some(&*refused.source),
             _ => None,
         }
     }
@@ -175,8 +180,9 @@ pub fn upstream_status(error: &UpstreamError) -> StatusCode {
             408 | 504 => StatusCode::GATEWAY_TIMEOUT,
             _ => StatusCode::BAD_GATEWAY,
         },
-        UpstreamError::Relayed { status, .. } => {
-            StatusCode::from_u16(*status).unwrap_or(StatusCode::BAD_GATEWAY)
+        UpstreamError::Relayed { status, .. } => match *status {
+            401 | 403 => StatusCode::BAD_GATEWAY,
+            _ => StatusCode::from_u16(*status).unwrap_or(StatusCode::BAD_GATEWAY),
         },
         UpstreamError::Transport { .. } | UpstreamError::UnreadableBody { .. } => {
             StatusCode::BAD_GATEWAY

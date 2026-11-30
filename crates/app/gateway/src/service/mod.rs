@@ -25,6 +25,7 @@ pub mod resolve;
 pub mod route_match;
 pub mod stages;
 mod traced;
+pub mod upstream_refusal;
 
 pub use self::error::{
     ContextWindowExceeded, DispatchError, GatewayError, GovernanceDenied, GuardForbidden,

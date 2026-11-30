@@ -16,12 +16,15 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 
 use systemprompt_gateway::protocol::outbound::UpstreamError;
+use systemprompt_gateway::service::upstream_refusal::credential_refusal_status;
 use systemprompt_gateway::service::{
     ContextWindowExceeded, DispatchError, GatewayError, upstream_status,
 };
 
 use super::RejectionError;
-use super::envelopes::{build_prompt_repair, build_quota_exceeded};
+use super::envelopes::{
+    build_credential_refused, build_prompt_repair, build_quota_exceeded, upstream_provider,
+};
 
 const ERROR_TYPE_PERMISSION: &str = "permission_error";
 const ERROR_TYPE_AUTHENTICATION: &str = "authentication_error";
@@ -107,7 +110,21 @@ fn render_error(error: &GatewayError) -> Option<Response<Body>> {
         },
         // Why: Claude Code matches provider error wording to retry without
         // rejected capabilities.
-        GatewayError::Upstream(upstream) => build_upstream_passthrough(upstream),
+        GatewayError::Upstream(upstream) => credential_refusal_status(upstream).map_or_else(
+            || build_upstream_passthrough(upstream),
+            |status| {
+                Some(build_credential_refused(
+                    upstream_provider(upstream),
+                    None,
+                    status,
+                ))
+            },
+        ),
+        GatewayError::UpstreamCredentialRefused(refused) => Some(build_credential_refused(
+            &refused.provider,
+            Some(&refused.model),
+            refused.upstream_status,
+        )),
         GatewayError::PolicyDenied(_)
         | GatewayError::PolicyUnavailable(_)
         | GatewayError::Safety(_)
@@ -163,6 +180,10 @@ fn classify_dispatch_error_ref(error: &GatewayError) -> RejectionError {
         },
         GatewayError::ImageFetch(_) => RejectionError::server(status, IMAGE_FETCH_FAILED_MESSAGE),
         GatewayError::Upstream(upstream) => map_upstream_error(upstream),
+        GatewayError::UpstreamCredentialRefused(_) => RejectionError::server(
+            status,
+            "upstream provider refused the instance's credential",
+        ),
         GatewayError::MissingPricing(_)
         | GatewayError::NoRoute { .. }
         | GatewayError::NoAdapter { .. } => {

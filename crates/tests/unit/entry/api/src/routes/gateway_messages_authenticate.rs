@@ -10,6 +10,7 @@
 
 use axum::http::StatusCode;
 use systemprompt_gateway_entry::http::messages::auth::{AuthInputs, authenticate};
+use systemprompt_gateway_entry::http::messages::error::AUTHENTICATION_REFUSED_KEY;
 use systemprompt_governance::authz::SubjectProviderSet;
 use systemprompt_identifiers::SessionId;
 use systemprompt_runtime::AppContext;
@@ -76,6 +77,16 @@ async fn harness() -> Harness {
 }
 
 async fn reject(credential: &str) -> (StatusCode, String) {
+    let (status, message, key) = reject_keyed(credential).await;
+    assert_eq!(
+        key,
+        Some(AUTHENTICATION_REFUSED_KEY),
+        "the gateway's own refusal is keyed so a client signs out only on it"
+    );
+    (status, message)
+}
+
+async fn reject_keyed(credential: &str) -> (StatusCode, String, Option<&'static str>) {
     let harness = harness().await;
     let session = SessionId::generate();
     let providers = SubjectProviderSet::default();
@@ -90,7 +101,7 @@ async fn reject(credential: &str) -> (StatusCode, String) {
     )
     .await
     .expect_err("an unissued credential must never authenticate");
-    (rejection.status, rejection.message)
+    (rejection.status, rejection.message, rejection.error_key)
 }
 
 #[tokio::test]

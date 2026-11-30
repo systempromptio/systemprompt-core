@@ -146,8 +146,7 @@ pub(super) fn classify_client_headers(headers: &HeaderMap) -> ClientHeaders {
 
 pub(super) fn require_credential(headers: &HeaderMap) -> Result<String, RejectionError> {
     extract_credential(headers).ok_or_else(|| {
-        RejectionError::client(
-            StatusCode::UNAUTHORIZED,
+        RejectionError::unauthenticated(
             "Missing Authorization, x-api-key or x-systemprompt-authorization credential",
         )
     })

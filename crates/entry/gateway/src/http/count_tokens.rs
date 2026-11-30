@@ -68,10 +68,7 @@ async fn count(state: &GatewayHttpState, request: Request<Body>) -> Result<usize
         ));
     }
     let credential = extract_credential(request.headers()).ok_or_else(|| {
-        RejectionError::client(
-            StatusCode::UNAUTHORIZED,
-            "Missing Authorization or x-api-key credential",
-        )
+        RejectionError::unauthenticated("Missing Authorization or x-api-key credential")
     })?;
     authenticate(
         &credential,

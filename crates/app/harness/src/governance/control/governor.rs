@@ -1,6 +1,7 @@
 //! The engine's [`Governor`] contract over the applied instance: gateway-pinned
-//! model calls, token renewal on refusal, usage counting, tool verdicts and the
-//! instance's extension enablement.
+//! model calls, token renewal when the instance itself refuses the session
+//! token (never when its model provider refuses the instance's own credential),
+//! usage counting, tool verdicts and the instance's extension enablement.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,8 +12,8 @@ use systemprompt_device::client::Freshness;
 use systemprompt_device::protocol::names::session_uuid;
 use systemprompt_engine::run::extension::EnabledExtensions;
 use systemprompt_engine::run::{
-    Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec, Purpose, ResponseAction,
-    ToolCall, Usage, Verdict,
+    Answer, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec, Purpose,
+    ResponseAction, ToolCall, Usage, Verdict,
 };
 use systemprompt_identifiers::headers;
 use systemprompt_models::bridge::hook_events::session_metadata_user_id;
@@ -104,13 +105,13 @@ impl Governor for Governance {
         Ok(signed_endpoint(&instance, call, jwt.expose()))
     }
 
-    async fn response(&self, call: &ModelCall, status: u16, attempt: u32) -> ResponseAction {
+    async fn response(&self, call: &ModelCall, answer: Answer, attempt: u32) -> ResponseAction {
         let Some(instance) = self.current() else {
             return ResponseAction::Continue;
         };
-        self.shared.usage.answered(status, Utc::now());
+        self.shared.usage.answered(answer.status(), Utc::now());
         let key = (call.session_id.as_str().to_owned(), call.purpose);
-        if status != 401 {
+        if answer != Answer::SessionRefused {
             instance.forget_refusal(&key);
             return ResponseAction::Continue;
         }

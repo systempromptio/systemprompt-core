@@ -10,7 +10,7 @@ The crate is annotated for UniFFI. A crate in the extension links it, adds the f
 
 ## Start-up order
 
-1. On Android, the application class calls the JNI initialiser first (`android_initialiser!`).
+1. On Android, the application class calls the JNI initialiser first (`android_initialiser!`). iOS has no start-up call: the core keeps the credential and this install's id in the app's Keychain (items readable after the first unlock, on this device only) and its files in the container's `Library/Application Support`.
 2. The app constructs one `App` with its `AppFacts`. `Instances` has no constructor of its own: discovery obeys the cleartext policy the app states in `AppFacts`, so the instances are reached through `App::instances()`.
 3. `App` starts in the background. No stream connects until the app calls `App::foreground()`; a run or conversation opened before that reports `StreamPhase::Paused` (waiting for the foreground) rather than looking stalled. The app calls `background()` and `foreground()` from its lifecycle callbacks after that.
 4. `App::sign_in` gives out the sign-in; once it completes, `App::session()` gives out the session, and the feature constructors on `App` give out each admitted feature.
@@ -35,7 +35,7 @@ Every failure is one `MobileError` (the spec's convention); each method's possib
 
 Each object reports its machine's state as a snapshot record read with `state()`, and a change callback registered with `watch(listener)`, which returns the `FeatureWatch` that keeps it registered. The first callback carries the current state; every callback arrives on a runtime worker thread, in order. Phases and faults share one vocabulary (`FeaturePhase`, `FeatureFault`); sign-in keeps its own (`SignInPhase`, `SignInFault`). Every exported `async fn` runs on the crate's one runtime. Signing out, or a credential the instance refuses, revokes the session: every object built from it ends its streams, refuses its actions with a `CredentialRefused` phase, and its constructors answer `NotSignedIn`.
 
-The app implements `BrowserLauncher` to present the browser sheet and hands back only the redirect address. There is no passkey parameter: the sign-in machine offers the passkey path only with an instance-side passkey ceremony, which no instance serves yet, so `SignInSnapshot.passkey_offered` is false and the app shows no passkey button. No token, credential or key crosses the boundary: the credential is sealed on the device (Android Keystore; iOS has no vault yet and refuses sign-in), and pinned manifest keys are kept as owner-only files in the app container.
+The app implements `BrowserLauncher` to present the browser sheet and hands back only the redirect address. There is no passkey parameter: the sign-in machine offers the passkey path only with an instance-side passkey ceremony, which no instance serves yet, so `SignInSnapshot.passkey_offered` is false and the app shows no passkey button. No token, credential or key crosses the boundary: the credential is sealed on the device (the Android Keystore; on iOS an item of the app's Keychain that no backup carries), and pinned manifest keys are kept as owner-only files in the app container.
 
 The exported signatures, as the Rust declares them (the generated Kotlin and Swift follow them; `tests/unit/app/mobile` checks every line against the source):
 
@@ -130,9 +130,12 @@ pub async fn clear_resolution(&self, notification: NotificationId) -> Result<(),
 // FeatureWatch
 pub fn cancel(&self)
 
-// Free functions
+// Free functions (secure_storage_check exists on iOS alone)
 pub fn diagnostics() -> Diagnostics
 pub fn compiled_features() -> Vec<Feature>
+pub fn apns_device_token(token: Vec<u8>) -> String
+pub fn read_pairing_scan(scanned: &str) -> Option<PairingScan>
+pub fn secure_storage_check(app_id: &str) -> Result<(), MobileError>
 ```
 
 ## Feature flags

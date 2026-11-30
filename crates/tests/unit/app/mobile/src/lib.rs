@@ -6,6 +6,7 @@
 //! - `Instances::discover` against a stub instance
 //! - `App`: the version check, the lifecycle and the admitted features
 //! - `SignIn` and `Session` against the scripted instance
+//! - the APNs device token text and the pairing-scan reading
 //! - the managed configuration: default instance, lock and pinned key
 
 #[cfg(test)]
@@ -18,6 +19,8 @@ mod discovery;
 mod error;
 #[cfg(test)]
 mod managed;
+#[cfg(test)]
+mod platform;
 #[cfg(test)]
 mod readme;
 #[cfg(test)]

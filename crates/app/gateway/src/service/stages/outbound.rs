@@ -76,12 +76,12 @@ pub(super) fn strip_caller_identity(request: &mut CanonicalRequest) {
     }
 }
 
-pub(in crate::service) async fn audit_upstream_failure(
+pub(in crate::service) async fn record_upstream_failure(
     audit: &GatewayAudit,
     provider: &str,
     model: &str,
-    error: &GatewayError,
-) {
+    error: GatewayError,
+) -> DispatchError {
     tracing::warn!(
         provider = %provider,
         model = %model,
@@ -91,6 +91,7 @@ pub(in crate::service) async fn audit_upstream_failure(
     if let Err(audit_err) = audit.fail(&error.to_string()).await {
         tracing::warn!(error = %audit_err, "upstream audit fail failed");
     }
+    DispatchError::Recorded(error.at_provider(provider, model))
 }
 
 pub(super) async fn resolve_url_images(
@@ -157,8 +158,10 @@ pub(super) async fn send_bracketed(
         Ok(outcome) => Ok(outcome),
         Err(e) => {
             audit.mark_upstream_end();
-            audit_upstream_failure(audit, upstream.hop.provider.as_str(), request_model, &e).await;
-            Err(DispatchError::Recorded(e))
+            Err(
+                record_upstream_failure(audit, upstream.hop.provider.as_str(), request_model, e)
+                    .await,
+            )
         },
     }
 }

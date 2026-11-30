@@ -45,6 +45,7 @@ mod gateway_otel_convert;
 mod gateway_otel_ingest;
 mod gateway_otel_json;
 mod gateway_scope_header_only;
+mod gateway_upstream_credential_refusal;
 mod gateway_upstream_status_mapping;
 mod proxy_mcp_metadata;
 mod role_table;

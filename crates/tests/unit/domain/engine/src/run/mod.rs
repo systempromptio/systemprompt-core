@@ -2,6 +2,7 @@
 
 mod attachment_tests;
 mod compaction_tests;
+mod credential_refusal_tests;
 mod delivery_tests;
 mod denial_tests;
 mod error_tests;

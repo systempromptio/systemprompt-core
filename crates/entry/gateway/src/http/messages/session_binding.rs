@@ -47,9 +47,7 @@ pub async fn bind_api_key_session(
         .bind_for_api_key(request.presented, request.header_session, &analytics)
         .await
         .map_err(|e| binding_error("api-key session bind failed").with_cause(e))?
-        .ok_or_else(|| {
-            RejectionError::client(StatusCode::UNAUTHORIZED, "Invalid or revoked API key")
-        })?;
+        .ok_or_else(|| RejectionError::unauthenticated("Invalid or revoked API key"))?;
     if bound.user_id.as_str() != request.user_id.as_str() {
         return Err(binding_error("api-key session bound to another user"));
     }

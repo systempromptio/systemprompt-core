@@ -26,7 +26,10 @@ pub enum TransportError {
 /// Why a model call failed.
 ///
 /// A non-2xx answer is `Status`; its `body_excerpt` is a bounded excerpt of the
-/// response body and response headers are never kept.
+/// response body and response headers are never kept. The instance refusing the
+/// session token itself is `SessionRefused`; its model provider refusing the
+/// instance's own credential is `ProviderCredentialRefused`, which no new
+/// session token can fix.
 #[derive(Debug, thiserror::Error)]
 pub enum LlmError {
     #[error("the model gateway answered HTTP {status}: {body_excerpt}")]
@@ -34,6 +37,17 @@ pub enum LlmError {
         status: u16,
         retry_after: Option<Duration>,
         body_excerpt: String,
+    },
+    #[error("the instance refused the session token")]
+    SessionRefused,
+    #[error(
+        "the instance's model provider refused its credential{}",
+        provider_suffix(.provider.as_deref(), .model.as_deref())
+    )]
+    ProviderCredentialRefused {
+        status: u16,
+        provider: Option<String>,
+        model: Option<String>,
     },
     #[error("the conversation does not fit the model's context window: {message}")]
     ContextOverflow {
@@ -57,6 +71,15 @@ pub enum LlmError {
     InvalidEndpoint,
     #[error("the model stream ended before it finished")]
     Truncated,
+}
+
+fn provider_suffix(provider: Option<&str>, model: Option<&str>) -> String {
+    match (provider, model) {
+        (Some(provider), Some(model)) => format!(" ({provider}, model {model})"),
+        (Some(provider), None) => format!(" ({provider})"),
+        (None, Some(model)) => format!(" (model {model})"),
+        (None, None) => String::new(),
+    }
 }
 
 pub(crate) fn excerpt(text: &str) -> String {

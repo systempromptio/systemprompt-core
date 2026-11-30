@@ -89,6 +89,10 @@ impl GatewayClientError {
                 status: upstream_status(upstream),
                 body: upstream.to_string(),
             },
+            GatewayError::UpstreamCredentialRefused(refused) => Self::Upstream {
+                status: gateway.status(),
+                body: refused.to_string(),
+            },
             other => match deny_reason(other) {
                 Some(reason) => Self::Denied {
                     reason,

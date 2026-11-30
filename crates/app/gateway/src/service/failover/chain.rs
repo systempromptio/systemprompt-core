@@ -19,7 +19,7 @@ use crate::protocol::outbound::OutboundOutcome;
 use crate::protocol::outbound::retry::{current_policy, with_policy};
 use crate::service::pricing::dispatch_pricing;
 use crate::service::resolve::{DeploymentHop, ResolvedUpstream, resolve_deployment_upstream};
-use crate::service::stages::{ScannedDispatch, audit_upstream_failure};
+use crate::service::stages::{ScannedDispatch, record_upstream_failure};
 use crate::service::{DispatchError, GatewayError};
 
 const FAILOVERS_TOTAL: &str = "gateway_upstream_failovers_total";
@@ -196,8 +196,7 @@ impl<'r> Chain<'_, 'r> {
 
     async fn failed(&self, provider: &str, error: GatewayError) -> DispatchError {
         self.send.audit.mark_upstream_end();
-        audit_upstream_failure(self.send.audit, provider, &self.request_model, &error).await;
-        DispatchError::Recorded(error)
+        record_upstream_failure(self.send.audit, provider, &self.request_model, error).await
     }
 
     async fn bind(
