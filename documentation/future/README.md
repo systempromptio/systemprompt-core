@@ -104,7 +104,7 @@ M3 on Android is carried by front end F5 and runs as phases:
 |---|---|---|
 | F0, F1a, F1b Pin, theme source, `ui-theme` | done | Scene and stagger CSS variables once the template pins the core head |
 | F2 Components and gallery | done | `Banner` and `Badge` can now be deleted (lane V1 landed) |
-| **F3-N Native feel** | **not started, first** | Opened 2026-11-30. Lanes N-A to N-E and the side-by-side gate; everything below waits on it |
+| **F3-N Native feel** | **in progress, first** | Opened 2026-11-30. Theming session: T1 (kit motion) is on `future` at template `50dd2c64`; T2 (chrome, surfaces, theme tokens), T3 and T4 (views) and T5 (proof) are being written; nothing is compiled until T1 to T4 are all in (milestone 1), so the UI workspace does not build between them. Lanes N-A, N-C, N-E and the side-by-side gate are the harness session's |
 | F3 Desktop screens | in part, paused | Proof is red: 233 dated known failures, all ten motion-audit flows fail, tour expectations not re-recorded; 25 of 58 old tour rows ported; the review's gaps (governance line in the header, a real inspector, streaming design, Wide layout, large text); a second review; the owner's sign-off per wave (U12); then wave 12 deletes the GPUI shell |
 | Web console | done | Six layout waivers on pages with no seed data |
 | F5 Android on Rune | blocked | Blocker B1; then waves 13 to 15 (the mobile phases P2 to P5) |

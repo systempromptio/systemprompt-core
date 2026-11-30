@@ -22,6 +22,8 @@ Programme waves 7 to 12. At most four lanes open and two compiling, `CARGO_BUILD
 
 The GPUI shell gets no work and is deleted inside this stage, as soon as the Rune window covers sign-in, sessions, send, stream, approve and the picker (N13, F-D24; was wave 12). That closes NF-01, NF-02, NF-07 and NF-08. There is one `harness` binary and one installer.
 
+State, 2026-11-30: N-B is split into the theming session's lanes T1 to T4. T1 (kit motion: overlays fade only, one panel curve, hover and press in one frame) landed at template `50dd2c64`; T2 to T4 and N-D (T5) are in progress and uncompiled until milestone 1.
+
 The three sessions executing this stage and their path ownership are in the template checkout: `harness.md` (N-A, N-C, N-E, the deletion, core lane F3-C3), `theming.md` (N-B, N-D), `mobile.md` (the phone on the same kit).
 
 **Gate.** Section 6 of the specification: the side-by-side script on native Windows and macOS builds, the machine checks green, every NF row closed or assigned to the deletion, and the owner's dated line below.
