@@ -227,6 +227,9 @@ async fn ask(invocation: &Invocation<'_>, request: &WidenPolicyRequest) -> bool 
         patterns: vec![title.clone()],
         always: Vec::new(),
         title,
+        // Why: what the engine applies if this is allowed is the widening
+        // request itself, so the ask carries it as its input too.
+        input: metadata.clone(),
         metadata,
     };
     let reply = ctx
