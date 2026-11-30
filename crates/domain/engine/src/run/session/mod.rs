@@ -31,7 +31,7 @@ mod user_content;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::store::{MessageId, NewSession, PartBody, Session, SessionId, StoreError};
+use crate::store::{JsonMap, MessageId, NewSession, PartBody, Session, SessionId, StoreError};
 use serde::{Deserialize, Serialize};
 
 pub(crate) use runs::{Admit, Runs};
@@ -39,6 +39,7 @@ pub(crate) use runs::{Admit, Runs};
 use crate::run::error::EngineError;
 use crate::run::governor::SessionEvent;
 use crate::run::inner::{Inner, project_name};
+use crate::run::start::record as start_record;
 
 /// How a prompt sent during a run reaches the model: `Steer` delivers it at the
 /// next step boundary of the running turn, `Queue` as a new turn once the run
@@ -131,6 +132,50 @@ pub(crate) async fn create(
     title: Option<String>,
     agent: Option<String>,
 ) -> Result<Session, EngineError> {
+    insert(inner, directory, parent, (title, agent), JsonMap::new()).await
+}
+
+// Why: Creates a root session whose start record `decide` chooses from every
+// live root session, in the store write transaction that creates it.
+pub(crate) async fn create_placed<T>(
+    inner: &Inner,
+    directory: &Path,
+    decide: impl FnOnce(&[Session]) -> Result<(JsonMap, T), EngineError> + Send + 'static,
+) -> Result<(Session, T), EngineError>
+where
+    T: Send + 'static,
+{
+    let config = inner.config(directory).await?;
+    let root = config.worktree.root.clone();
+    let name = project_name(&root);
+    let project = inner
+        .db
+        .run(move |store| store.ensure_project(&root, &name))
+        .await?;
+    let new = NewSession::new(project.id, directory);
+    let created = inner
+        .db
+        .run(move |store| store.create_root_session_with(new, decide))
+        .await?;
+    let (session, decided) = created?;
+    inner.governed.session_event(&SessionEvent::Created {
+        session_id: session.id.clone(),
+        parent_id: None,
+        directory: session.directory.clone(),
+    });
+    tracing::debug!(session = %session.id, directory = %session.directory.display(), "session started");
+    Ok((session, decided))
+}
+
+// Why: a child copies its parent's mode, sandbox record and isolation in the
+// operation that creates it, so it is confined exactly as its parent.
+async fn insert(
+    inner: &Inner,
+    directory: &Path,
+    parent: Option<SessionId>,
+    (title, agent): (Option<String>, Option<String>),
+    mut metadata: JsonMap,
+) -> Result<Session, EngineError> {
     let config = inner.config(directory).await?;
     let root = config.worktree.root.clone();
     let name = project_name(&root);
@@ -140,6 +185,9 @@ pub(crate) async fn create(
         .await?;
     let mut new = NewSession::new(project.id, directory);
     if let Some(parent) = &parent {
+        let record = inner.session(parent).await?;
+        let inherited = start_record::inherited(&record)?;
+        metadata.extend(inherited);
         let rules = inner.session_rules(parent).await?;
         if !rules.is_empty() {
             new.permission = Some(serde_json::to_value(&rules).map_err(StoreError::from)?);
@@ -148,6 +196,7 @@ pub(crate) async fn create(
     new.parent_id = parent;
     new.title = title.unwrap_or_default();
     new.agent = agent;
+    new.metadata = metadata;
     let session = inner.db.run(move |store| store.create_session(new)).await?;
     inner.governed.session_event(&SessionEvent::Created {
         session_id: session.id.clone(),

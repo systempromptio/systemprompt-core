@@ -1,7 +1,10 @@
 //! The sandbox backend for the system being built. Linux has one (Landlock
 //! for files, user, network and mount namespaces for everything else); every
 //! other system refuses with `NoSandboxBackend`, so a missing backend is a
-//! refusal at run time and never an unconfined start. Conditions on the
+//! refusal at run time and never an unconfined start. A host-side tool
+//! confined to its own programs (`launch_tool`) has the same rule: where
+//! `tool_available` is false it is refused, never run unconfined in its
+//! place. Conditions on the
 //! target system appear in this module and nowhere else in the sandbox.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -21,12 +24,16 @@ mod unsupported;
 #[cfg(target_os = "linux")]
 pub use linux::CgroupLeaf;
 #[cfg(target_os = "linux")]
-pub(super) use linux::{cgroup_leaf, guarantees, is_confined, launch, probe, remove_cgroup_leaf};
+pub(super) use linux::{
+    cgroup_leaf, forbid_inspection, guarantees, is_confined, launch, launch_tool, probe,
+    remove_cgroup_leaf, tool_available, verify,
+};
 #[cfg(not(target_os = "linux"))]
 pub use unsupported::CgroupLeaf;
 #[cfg(not(target_os = "linux"))]
 pub(super) use unsupported::{
-    cgroup_leaf, guarantees, is_confined, launch, probe, remove_cgroup_leaf,
+    cgroup_leaf, forbid_inspection, guarantees, is_confined, launch, launch_tool, probe,
+    remove_cgroup_leaf, tool_available, verify,
 };
 
 /// A process started inside the sandbox, with the relays that carry its

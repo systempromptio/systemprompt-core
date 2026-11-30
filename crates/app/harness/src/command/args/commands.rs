@@ -8,17 +8,89 @@ use std::path::{Path, PathBuf};
 
 use systemprompt_device::view::KeyFingerprint;
 
+use systemprompt_engine::environment::SandboxPreset;
+
 use super::{
-    AGENT, ANSWERS, CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, FINGERPRINT, Given, INSTANCE,
-    LOGIN, LoginArgs, MODEL, PERMISSION_MODE, PROMPT, PROMPT_FILE, PromptSource, REMOTE, RUN,
-    RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, ServeArgs, TIMEOUT, WORKSPACE, has, required,
-    seconds, single,
+    AGENT, ANSWERS, CEILING_WRITE, CONTROL, CONTROL_EXCLUDES, Command, DATA_ROOT, FINGERPRINT,
+    Given, INSTANCE, LOGIN, LoginArgs, MODE, MODEL, PERMISSION_MODE, PRESET, PROMPT, PROMPT_FILE,
+    PromptSource, REMOTE, RUN, RemoteArgs, RunArgs, STDIN, SYNC_TIMEOUT, SandboxedArgs, ServeArgs,
+    TIMEOUT, WORKSPACE, has, required, seconds, single,
 };
 use crate::command::permission::{Answers, PermissionMode};
 use crate::command::run::{DEFAULT_SYNC_TIMEOUT, RunRequest};
 use crate::command::usage::UsageError;
 
+const SANDBOXED_ONLY: [&str; 3] = [INSTANCE, PRESET, CEILING_WRITE];
+const MODES: &str =
+    "unrestricted or sandboxed (a remote session runs only in the instance's remote role)";
+
+// Why: `--mode sandboxed` makes the run a launcher, which leaves every
+// permission request to the control stream; the flags only it takes are
+// unknown to any other run.
 pub(super) fn parse_run(given: Vec<Given>) -> Result<Command, UsageError> {
+    let sandboxed = match single(&given, MODE)?.as_deref() {
+        None | Some("unrestricted") => false,
+        Some("sandboxed") => true,
+        Some(other) => {
+            return Err(UsageError::Invalid {
+                flag: MODE,
+                value: other.to_owned(),
+                expected: MODES,
+            });
+        },
+    };
+    if !sandboxed {
+        if let Some(flag) = SANDBOXED_ONLY.into_iter().find(|flag| has(&given, flag)) {
+            return Err(UsageError::UnknownArgument {
+                command: RUN,
+                argument: flag.to_owned(),
+            });
+        }
+        return parse_plain(given);
+    }
+    if let Some(other) = CONTROL_EXCLUDES
+        .into_iter()
+        .find(|other| has(&given, other))
+    {
+        return Err(UsageError::Conflict { flag: MODE, other });
+    }
+    let instance = required(&given, RUN, INSTANCE)?;
+    let preset = match single(&given, PRESET)?.as_deref() {
+        None | Some("workspace") => SandboxPreset::Workspace,
+        Some("workspace_with_registries") => SandboxPreset::WorkspaceWithRegistries,
+        Some(other) => {
+            return Err(UsageError::Invalid {
+                flag: PRESET,
+                value: other.to_owned(),
+                expected: "workspace or workspace_with_registries",
+            });
+        },
+    };
+    let ceiling_write = given
+        .iter()
+        .filter(|entry| entry.flag == CEILING_WRITE)
+        .filter_map(|entry| entry.value.clone())
+        .map(PathBuf::from)
+        .collect();
+    let plain = given
+        .into_iter()
+        .filter(|entry| !SANDBOXED_ONLY.contains(&entry.flag) && entry.flag != MODE)
+        .collect();
+    match parse_plain(plain)? {
+        Command::Run(mut run) => {
+            run.control = true;
+            Ok(Command::Sandboxed(Box::new(SandboxedArgs {
+                run: *run,
+                instance,
+                preset,
+                ceiling_write,
+            })))
+        },
+        other => Ok(other),
+    }
+}
+
+fn parse_plain(given: Vec<Given>) -> Result<Command, UsageError> {
     let control = has(&given, CONTROL);
     if let Some(other) = CONTROL_EXCLUDES
         .into_iter()

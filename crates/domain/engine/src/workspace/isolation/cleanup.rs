@@ -8,6 +8,7 @@ use std::fmt;
 use super::copy::IsolatedCopy;
 use super::error::IsolationError;
 use super::git;
+use super::reach::Reach;
 use crate::environment::ExecutionEnvironment;
 
 /// How a removal is asked for.
@@ -17,9 +18,11 @@ pub enum Cleanup {
     Confirmed,
 }
 
-/// Work a copy holds that exists nowhere else: commits on its branch that
-/// neither its base nor any remote-tracking branch contains, and paths with
-/// changes not committed.
+/// Work a copy holds that exists nowhere else.
+///
+/// Commits on its branch that neither its base nor any remote-tracking
+/// branch contains, and paths with changes not committed, ignored files
+/// included, since a removal deletes them.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HeldWork {
     pub unpushed_commits: Vec<String>,
@@ -49,14 +52,16 @@ impl IsolatedCopy {
         &self,
         environment: &dyn ExecutionEnvironment,
     ) -> Result<HeldWork, IsolationError> {
+        let reach = Reach::writing(&self.repository, &self.path)?;
         let not_elsewhere = git::run(
             environment,
             &self.repository,
+            &reach,
             &git::args(&[
                 "rev-list",
                 self.branch.as_str(),
                 "--not",
-                &self.base.name,
+                git::plain_ref(&self.base.name)?,
                 "--remotes",
             ]),
         )
@@ -64,7 +69,13 @@ impl IsolatedCopy {
         let status = git::run(
             environment,
             &self.path,
-            &git::args(&["status", "--porcelain", "--untracked-files=all"]),
+            &reach,
+            &git::args(&[
+                "status",
+                "--porcelain",
+                "--untracked-files=all",
+                "--ignored",
+            ]),
         )
         .await?;
         Ok(HeldWork {
@@ -91,12 +102,14 @@ impl IsolatedCopy {
                 });
             }
         }
+        let reach = Reach::writing(&self.repository, &self.path)?;
         let mut args = git::args(&["worktree", "remove", "--force"]);
         args.push(self.path.clone().into_os_string());
-        git::run(environment, &self.repository, &args).await?;
+        git::run(environment, &self.repository, &reach, &args).await?;
         git::run(
             environment,
             &self.repository,
+            &reach,
             &git::args(&["branch", "-D", self.branch.as_str()]),
         )
         .await?;

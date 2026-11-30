@@ -13,8 +13,13 @@
 //! by the [`PermissionMode`] and the scripted [`Answers`]; nothing waits for a
 //! person. With `--control` the run is steered from its standard input, one
 //! [`ControlCommand`] per line, and every permission request waits for its
-//! `reply`. [`login`] signs in with a personal access token read from standard
-//! input and pins the manifest key the instance serves.
+//! `reply`. With `--mode sandboxed` the run is a launcher ([`run_sandboxed`]):
+//! it keeps the session's authoritative record outside the sandbox, starts
+//! the same program's `runtime` command confined ([`run_runtime`]), relays
+//! between the two, records every widening the person approves, and
+//! relaunches the runtime with it. [`login`] signs in with a personal access
+//! token read from standard input and pins the manifest key the instance
+//! serves.
 //!
 //! [`parse`] turns an argument list into a [`Command`], and [`execute`] is
 //! the whole dispatch a binary calls: it returns the [`ExitStatus`] the
@@ -33,10 +38,13 @@ mod event;
 mod exit;
 mod host;
 mod login;
+mod opening;
 mod permission;
 mod pump;
 mod remote;
 mod run;
+mod runtime;
+mod sandboxed;
 mod serve;
 mod session;
 mod settings;
@@ -44,7 +52,9 @@ mod slot;
 mod stop;
 mod usage;
 
-pub use args::{Command, LoginArgs, PromptSource, RemoteArgs, RunArgs, ServeArgs, parse};
+pub use args::{
+    Command, LoginArgs, PromptSource, RemoteArgs, RunArgs, SandboxedArgs, ServeArgs, parse,
+};
 pub use compose::{Composition, StartupError};
 pub use control::{ControlCommand, ControlError, ControlFeed, read_controls};
 pub use dispatch::{Streams, execute};
@@ -57,6 +67,8 @@ pub use permission::{
 };
 pub use remote::{confinement, refuse, run_remote};
 pub use run::{DEFAULT_SYNC_TIMEOUT, RunReport, RunRequest, run, run_controlled, run_replied};
+pub use runtime::{RuntimeLaunch, run_runtime};
+pub use sandboxed::{RuntimeProgram, SandboxedRequest, bind_widening, ceiling, run_sandboxed};
 pub use serve::{ServeEvent, serve};
 pub use session::SessionProjection;
 pub use settings::MemorySettings;

@@ -1,3 +1,5 @@
 src/tools/shell/platform/linux.rs  # platform constraint: LC_ALL, LC_CTYPE and LANG name the locale charset that shell output is decoded with
 src/environment/sandbox/mod.rs  # policy pass-through: the variables an EnvironmentPolicy names are copied from this process into the child after env_clear()
 src/environment/sandbox/platform/linux/mod.rs  # policy pass-through into the confined child after env_clear(), and the sandbox MARKER a confined process probes to know it runs inside the backend
+src/environment/sandbox/platform/linux/kernel.rs  # the sandbox PROBE variable: the directory a launcher made for a confined process to verify its own confinement against the kernel
+src/workspace/isolation/registry/platform.rs  # platform probe: on Windows the per-user data root of the writer registry is LOCALAPPDATA, which the user record does not carry

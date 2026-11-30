@@ -1,5 +1,8 @@
 //! The Linux backend. Files: Landlock, built from the policy's roots and
-//! enforced from just before the program runs. Network: a namespace of the
+//! enforced from just before the program runs; each root is opened without
+//! following a symlink anywhere on its path, so a root must be named as it
+//! resolves and one swapped for a symlink after it was checked fails the
+//! launch. Network: a namespace of the
 //! process's own, whose only interface is loopback; each allowlisted
 //! destination is a listening socket on loopback that the child creates
 //! inside its namespace and hands to the launcher, which accepts on it and
@@ -18,11 +21,13 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod cgroup;
+mod kernel;
 mod landlock;
 mod relay;
 mod routes;
 mod seccomp;
 mod setup;
+mod tool;
 
 use std::io;
 use std::net::SocketAddrV4;
@@ -31,9 +36,13 @@ use std::path::{Path, PathBuf};
 use systemprompt_models::sessions::{AbsolutePath, ModeUnavailable, PathAccess, PolicyWidening};
 
 pub use self::cgroup::CgroupLeaf;
+pub(in crate::environment::sandbox) use self::kernel::verify;
 use self::landlock::Ruleset;
 use self::routes::plan_routes;
 use self::setup::{Confinement, Setup};
+pub(in crate::environment::sandbox) use self::tool::{
+    available as tool_available, forbid_inspection, launch as launch_tool,
+};
 use super::ConfinedProcess;
 use crate::environment::contract::ProcessSpec;
 use crate::environment::error::{EnvironmentError, SandboxDenial};
@@ -143,7 +152,7 @@ fn ruleset(policy: &SandboxPolicy, spec: &ProcessSpec) -> io::Result<Ruleset> {
                 rules.allow(Path::new(system), landlock::READ)?;
             }
             for root in roots {
-                rules.allow(root.as_path(), landlock::READ)?;
+                rules.allow_exact(root.as_path(), landlock::READ)?;
             }
             let program = Path::new(&spec.program);
             if program.is_absolute() {
@@ -152,7 +161,7 @@ fn ruleset(policy: &SandboxPolicy, spec: &ProcessSpec) -> io::Result<Ruleset> {
         },
     }
     for root in &policy.writable_roots {
-        rules.allow(root.as_path(), rules.all())?;
+        rules.allow_exact(root.as_path(), rules.all())?;
     }
     for device in DEVICES {
         let rights =

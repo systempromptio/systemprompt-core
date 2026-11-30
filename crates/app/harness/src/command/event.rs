@@ -4,7 +4,9 @@
 //! closes it with the exit status; between them are the store's committed
 //! writes (`session`, `message`, `part`, `todos` and the two removals), the
 //! engine's run status, every permission request and question with the answer
-//! the run gave, session errors, and `lagged` when a feed dropped events.
+//! the run gave, session errors, `lagged` when a feed dropped events, and
+//! `relaunched` when a sandboxed run's launcher started its runtime again
+//! with a wider policy.
 //! Streaming text deltas are not written: a `part` line carries the part as
 //! committed.
 //!
@@ -99,6 +101,10 @@ pub enum RunEvent {
     Lagged {
         feed: Feed,
         missed: u64,
+    },
+    Relaunched {
+        session_id: Option<SessionId>,
+        granted: usize,
     },
     Finished {
         session_id: Option<SessionId>,
@@ -206,6 +212,12 @@ impl<W: Write> EventWriter<W> {
             self.emit_line(&line)?;
         }
         Ok(())
+    }
+
+    // JSON: a line a confined runtime wrote, relayed by its launcher as it was.
+    pub fn emit_relayed(&mut self, line: &serde_json::Value) -> io::Result<()> {
+        let line = serde_json::to_vec(line).map_err(io::Error::other)?;
+        self.write_line(line)
     }
 
     pub fn emit_line(&mut self, line: &RemoteRoleLine) -> io::Result<()> {

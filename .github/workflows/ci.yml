@@ -475,9 +475,20 @@ jobs:
       - name: Reserve the bridge proxy candidate ports
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=48217-48226
 
+      # Why: Ubuntu's AppArmor refuses unprivileged user namespaces, which the
+      # sandbox backend needs. The shard sets SYSTEMPROMPT_SANDBOX_REQUIRED=1
+      # (and scripts/test-shard.sh does whenever CI is set), so the confined
+      # and golden sandboxed tests fail rather than skip when it is missing.
+      - name: Allow the sandbox backend's user namespaces
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
       - name: Run shard
         timeout-minutes: 25
         env:
+          SYSTEMPROMPT_SANDBOX_REQUIRED: "1"
           DATABASE_URL: postgres://test:test@localhost:5432/test
           NEXTEST_PROFILE: ci
           NEXTEST_ARCHIVE_FILE: ${{ github.workspace }}/test-tools/tests.tar.zst

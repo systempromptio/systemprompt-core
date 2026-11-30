@@ -319,6 +319,10 @@ jobs:
           psql "$DATABASE_URL" -c 'ALTER DATABASE cov_shard SET synchronous_commit = off;'
           # Why: see ci.yml — keep port-0 binds out of the bridge proxy candidates.
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=48217-48226
+          # Why: see ci.yml — the sandbox backend needs unprivileged user namespaces.
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
 
           FALLBACK_PROFILE_ARCHIVE=$(mktemp -d /mnt/tmp/preexisting-fallback.XXXXXX)
           bash scripts/quarantine-fallback-profraw.sh \

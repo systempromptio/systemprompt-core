@@ -2,6 +2,11 @@
 //!
 //! `run`, `remote`, `serve` and `login` each take named arguments only, as
 //! `--name value` or `--name=value`; `--control` and `--stdin` are switches.
+//! `run --mode sandboxed` is the launcher of a confined run: it takes
+//! `--instance`, the preset and the ceiling's writable roots, is always
+//! controlled, and reads the instance token as the first line of standard
+//! input, as `remote` does. `runtime` is that launcher's confined runtime
+//! and is started by it, never by a person.
 //! `remote` takes `run`'s arguments but the permission ones, and is always
 //! controlled. `--control` leaves every permission request to the control
 //! stream, so it is refused beside `--permission-mode` and `--answers`.
@@ -15,6 +20,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use systemprompt_device::view::KeyFingerprint;
+use systemprompt_engine::environment::SandboxPreset;
 
 use crate::command::permission::PermissionMode;
 use crate::command::usage::UsageError;
@@ -26,6 +32,10 @@ const RUN: &str = "run";
 const REMOTE: &str = "remote";
 const SERVE: &str = "serve";
 const LOGIN: &str = "login";
+const RUNTIME: &str = "runtime";
+const MODE: &str = "--mode";
+const PRESET: &str = "--preset";
+const CEILING_WRITE: &str = "--ceiling-write";
 const PROMPT: &str = "--prompt";
 const PROMPT_FILE: &str = "--prompt-file";
 const WORKSPACE: &str = "--workspace";
@@ -41,7 +51,11 @@ const STDIN: &str = "--stdin";
 const INSTANCE: &str = "--instance";
 const FINGERPRINT: &str = "--fingerprint";
 
-const RUN_VALUED: [&str; 10] = [
+const RUN_VALUED: [&str; 14] = [
+    MODE,
+    INSTANCE,
+    PRESET,
+    CEILING_WRITE,
     PROMPT,
     PROMPT_FILE,
     WORKSPACE,
@@ -116,10 +130,23 @@ pub struct ServeArgs {
     pub sync_timeout: Duration,
 }
 
+/// The arguments of `run --mode sandboxed`: a controlled `run`, the instance
+/// its runtime signs in to, the preset its policy starts from, and the roots
+/// a widening may write under.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SandboxedArgs {
+    pub run: RunArgs,
+    pub instance: String,
+    pub preset: SandboxPreset,
+    pub ceiling_write: Vec<PathBuf>,
+}
+
 /// One headless command with its arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Run(Box<RunArgs>),
+    Sandboxed(Box<SandboxedArgs>),
+    Runtime,
     Remote(Box<RemoteArgs>),
     Serve(ServeArgs),
     Login(LoginArgs),
@@ -141,6 +168,7 @@ where
         Some(REMOTE) => parse_remote(collect(REMOTE, args, &REMOTE_VALUED, &[])?),
         Some(SERVE) => parse_serve(&collect(SERVE, args, &SERVE_VALUED, &[])?),
         Some(LOGIN) => parse_login(&collect(LOGIN, args, &LOGIN_VALUED, &LOGIN_SWITCHES)?),
+        Some(RUNTIME) => collect(RUNTIME, args, &[], &[]).map(|_none| Command::Runtime),
         Some(name) => Err(UsageError::UnknownCommand {
             name: name.to_owned(),
         }),

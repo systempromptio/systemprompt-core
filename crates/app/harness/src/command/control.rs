@@ -18,7 +18,7 @@
 
 use std::io::{self, BufRead, Write};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use systemprompt_engine::run::{Delivery, Engine, PromptInput, Reply, RunStatus};
 use systemprompt_engine::store::{Message, MessageId, MessageWithParts, SessionId};
 use systemprompt_identifiers::engine::PermissionId;
@@ -44,7 +44,7 @@ pub type ControlFeed = mpsc::UnboundedReceiver<Result<ControlCommand, ControlErr
 /// message and everything after it are removed. `reply` carries the engine's
 /// own reply (`{"type":"once"}`, `{"type":"always"}`,
 /// `{"type":"reject","feedback":"..."}`).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ControlCommand {
     Prompt { text: String },

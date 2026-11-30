@@ -11,7 +11,10 @@ use crate::llm::LlmError;
 use crate::store::{MessageId, SessionId, StoreError};
 use serde::{Deserialize, Serialize};
 
+use crate::environment::{ExecutionMode, ModeUnavailable};
 use crate::run::governor::GovernError;
+use crate::run::start::{ConfinementRefused, RecordError};
+use crate::workspace::isolation::{IsolationError, IsolationRefused};
 
 /// What class of problem an [`EngineError`] is.
 ///
@@ -96,6 +99,26 @@ pub enum EngineError {
     NoRuntime(#[source] tokio::runtime::TryCurrentError),
     #[error("the engine has shut down")]
     ShutDown,
+    #[error("the {mode} mode cannot start here: {reason:?}")]
+    ModeUnavailable {
+        mode: ExecutionMode,
+        reason: ModeUnavailable,
+    },
+    #[error("the {mode} mode needs the instance's sandbox settings")]
+    NoSandboxSettings { mode: ExecutionMode },
+    #[error(transparent)]
+    IsolationRefused(#[from] IsolationRefused),
+    #[error("the session's working copy failed")]
+    Isolation(#[from] IsolationError),
+    #[error("the session's record cannot be read: {0}")]
+    UnreadableRecord(#[from] RecordError),
+    #[error("the {mode} mode cannot run in this process: {reason}")]
+    Unconfined {
+        mode: ExecutionMode,
+        reason: ConfinementRefused,
+    },
+    #[error("{} is not this session's own working copy", .path.display())]
+    UnexpectedWorkingCopy { path: PathBuf },
 }
 
 impl EngineError {
@@ -109,18 +132,26 @@ impl EngineError {
             | Self::NothingToRevert
             | Self::EmptyPrompt
             | Self::Attachment { .. }
-            | Self::InvalidDataUrl => ErrorKind::InvalidInput,
+            | Self::InvalidDataUrl
+            | Self::NoSandboxSettings { .. } => ErrorKind::InvalidInput,
             Self::SessionNotFound { .. } | Self::MessageNotFound { .. } => ErrorKind::NotFound,
             Self::Busy { .. } => ErrorKind::Busy,
             Self::Store(error) => store_kind(error),
             Self::Config { .. } => ErrorKind::Config,
-            Self::Snapshot(_) => ErrorKind::Workspace,
-            Self::Mcp(_) => ErrorKind::Unavailable,
+            Self::Snapshot(_)
+            | Self::IsolationRefused(_)
+            | Self::Isolation(_)
+            | Self::UnexpectedWorkingCopy { .. } => ErrorKind::Workspace,
+            Self::Mcp(_) | Self::ModeUnavailable { .. } | Self::Unconfined { .. } => {
+                ErrorKind::Unavailable
+            },
             Self::Governance(error) => governance_kind(error),
             Self::Refused { .. } => ErrorKind::Governance,
             Self::Model(error) => model_kind(error),
             Self::Aborted => ErrorKind::Aborted,
-            Self::Task(_) | Self::NoRuntime(_) | Self::ShutDown => ErrorKind::Internal,
+            Self::Task(_) | Self::NoRuntime(_) | Self::ShutDown | Self::UnreadableRecord(_) => {
+                ErrorKind::Internal
+            },
         }
     }
 

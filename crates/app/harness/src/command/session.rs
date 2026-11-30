@@ -113,7 +113,8 @@ impl SessionProjection {
             | RunEvent::PermissionReplied { .. }
             | RunEvent::QuestionAsked { .. }
             | RunEvent::QuestionAnswered { .. }
-            | RunEvent::Lagged { .. } => Vec::new(),
+            | RunEvent::Lagged { .. }
+            | RunEvent::Relaunched { .. } => Vec::new(),
         }
     }
 

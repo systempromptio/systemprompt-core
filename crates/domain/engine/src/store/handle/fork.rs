@@ -1,7 +1,14 @@
 //! Forking: a new root session holding copies of a session's settled history
 //! before a cut, with fresh ids in the same order. A reply that is still
 //! running is left behind, and message ids named in the session's metadata
-//! are renamed to their copies.
+//! are renamed to their copies. The caller decides, in the same write
+//! transaction and against every live root session, what of the source's
+//! metadata the fork keeps and where it is placed.
+//!
+//! The same decision against live root sessions, in one write transaction,
+//! is offered for creating a root session and for editing one, so a rule
+//! over several sessions (the second-writer rule) cannot race another
+//! process sharing the store.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,9 +24,9 @@ use crate::store::handle::Store;
 use crate::store::id::{
     IdClock, MessageId, PartId, SessionId, column, now_ms, optional_param, param,
 };
-use crate::store::model::{DiffSummary, Message, Session};
+use crate::store::model::{DiffSummary, JsonMap, Message, NewSession, Session};
 use crate::store::rows::{
-    insert_session, load_session, query_messages, update_session_row, write_message,
+    insert_session, load_session, query_messages, query_sessions, update_session_row, write_message,
 };
 
 const PART_COPIES: &str = "SELECT ordinal, kind, payload, created_at, updated_at FROM part \
@@ -37,13 +44,32 @@ struct PartCopy {
     updated_at: i64,
 }
 
+const LIVE_ROOTS: &str = "WHERE parent_id IS NULL AND archived_at IS NULL ORDER BY created_at, id";
+
+type Decided<T, E> = std::result::Result<T, E>;
+
 impl Store {
     pub fn fork_session(&self, id: &SessionId, before: Option<&MessageId>) -> Result<Session> {
+        let forked =
+            self.fork_session_with(id, before, |_, _| Ok::<(), std::convert::Infallible>(()))?;
+        match forked {
+            Ok((fork, ())) => Ok(fork),
+            Err(never) => match never {},
+        }
+    }
+
+    pub fn fork_session_with<T, E>(
+        &self,
+        id: &SessionId,
+        before: Option<&MessageId>,
+        decide: impl FnOnce(&mut Session, &[Session]) -> Decided<T, E>,
+    ) -> Result<Decided<(Session, T), E>> {
         self.write(|transaction, changes| {
             let source = load_session(transaction, id)?.ok_or_else(|| not_found("session", id))?;
             if let Some(cut) = before {
                 ensure_in_session(transaction, cut, id)?;
             }
+            let live = query_sessions(transaction, LIVE_ROOTS, params![])?;
             let now = now_ms();
             let mut fork = Session {
                 id: SessionId::mint(self.ids()),
@@ -55,6 +81,10 @@ impl Store {
                 archived_at: None,
                 ..source
             };
+            let decided = match decide(&mut fork, &live) {
+                Ok(decided) => decided,
+                Err(refused) => return Ok(Err(refused)),
+            };
             insert_session(transaction, &fork)?;
             let renamed = copy_messages(transaction, self.ids(), id, before, &fork.id)?;
             let copied = renamed.len();
@@ -65,7 +95,67 @@ impl Store {
             Self::touch_project(transaction, &fork.project_id, now)?;
             tracing::debug!(source = %id, fork = %fork.id, messages = copied, "session forked");
             changes.push(Change::SessionCreated(Box::new(fork.clone())));
-            Ok(fork)
+            Ok(Ok((fork, decided)))
+        })
+    }
+
+    pub fn create_root_session_with<T, E>(
+        &self,
+        new: NewSession,
+        decide: impl FnOnce(&[Session]) -> Decided<(JsonMap, T), E>,
+    ) -> Result<Decided<(Session, T), E>> {
+        self.write(|transaction, changes| {
+            let live = query_sessions(transaction, LIVE_ROOTS, params![])?;
+            let (metadata, decided) = match decide(&live) {
+                Ok(decided) => decided,
+                Err(refused) => return Ok(Err(refused)),
+            };
+            let now = now_ms();
+            let session = Session {
+                id: SessionId::mint(self.ids()),
+                project_id: new.project_id,
+                parent_id: None,
+                directory: new.directory,
+                title: new.title,
+                agent: new.agent,
+                model: new.model,
+                permission: new.permission,
+                revert: None,
+                summary: DiffSummary::default(),
+                metadata,
+                created_at: now,
+                updated_at: now,
+                archived_at: None,
+            };
+            insert_session(transaction, &session)?;
+            Self::touch_project(transaction, &session.project_id, now)?;
+            changes.push(Change::SessionCreated(Box::new(session.clone())));
+            Ok(Ok((session, decided)))
+        })
+    }
+
+    pub fn update_session_with<E>(
+        &self,
+        id: &SessionId,
+        decide: impl FnOnce(&mut Session, &[Session]) -> Decided<bool, E>,
+    ) -> Result<Decided<Session, E>> {
+        self.write(|transaction, changes| {
+            let current = load_session(transaction, id)?.ok_or_else(|| not_found("session", id))?;
+            let live = query_sessions(transaction, LIVE_ROOTS, params![])?;
+            let mut next = current.clone();
+            match decide(&mut next, &live) {
+                Err(refused) => return Ok(Err(refused)),
+                Ok(false) => return Ok(Ok(current)),
+                Ok(true) => {},
+            }
+            next.id = current.id;
+            next.project_id = current.project_id;
+            next.parent_id = current.parent_id;
+            next.created_at = current.created_at;
+            next.updated_at = now_ms();
+            update_session_row(transaction, &next)?;
+            changes.push(Change::SessionUpdated(Box::new(next.clone())));
+            Ok(Ok(next))
         })
     }
 }

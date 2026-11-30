@@ -13,6 +13,11 @@ usage:
       [--permission-mode ask|allow|deny] [--answers <path>] [--control]
       [--model <id>] [--agent <name>] [--data-root <dir>]
       [--sync-timeout <seconds>] [--timeout <seconds>]
+  run --mode sandboxed --instance <url> --workspace <dir>
+      (--prompt <text> | --prompt-file <path>)...
+      [--preset workspace|workspace_with_registries] [--ceiling-write <dir>]...
+      [--model <id>] [--agent <name>] [--data-root <dir>]
+      [--sync-timeout <seconds>] [--timeout <seconds>]
   remote --workspace <dir> (--prompt <text> | --prompt-file <path>)...
       [--model <id>] [--agent <name>] [--data-root <dir>]
       [--sync-timeout <seconds>] [--timeout <seconds>]

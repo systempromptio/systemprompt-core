@@ -10,8 +10,9 @@ use std::sync::Arc;
 
 use crate::environment::SharedEnvironment;
 use crate::prompt::{notices, tool_names};
+use crate::run::tools::widen::Confinement;
 use crate::store::{JsonMap, MessageId, ToolState, now_ms};
-use crate::tools::{PermissionGate, PermissionRequest, ToolContext};
+use crate::tools::{PermissionGate, PermissionRequest, ToolContext, ToolError};
 use futures_util::future::join_all;
 use serde_json::Value;
 use systemprompt_traits::CancellationToken;
@@ -131,11 +132,35 @@ impl Invocation<'_> {
         {
             return outcome::failure(self, &gate, &governed, input, error).await;
         }
-        let tool_ctx = self.tool_context(Arc::clone(&gate), cancel, progress);
+        let confinement = match Confinement::of(&self.ctx.inner, &self.ctx.session).await {
+            Ok(confinement) => confinement,
+            Err(reason) => {
+                let error = format!("the session's confinement does not hold here: {reason}");
+                return Finished::failed(input, error, self.started);
+            },
+        };
+        let tool_ctx = self.tool_context(
+            Arc::clone(&gate),
+            cancel,
+            progress,
+            confinement.environment(),
+        );
         match tool.run(input.clone(), &tool_ctx).await {
             Ok(output) => outcome::completed(self, &gate, &governed, input, output).await,
-            Err(error) => outcome::failure(self, &gate, &governed, input, error).await,
+            Err(error) => {
+                let pending = confinement.widen(self, &error).await;
+                let error = pending.map_or(error, |pending| ToolError::failed(pending.to_string()));
+                outcome::failure(self, &gate, &governed, input, error).await
+            },
         }
+    }
+
+    pub(super) const fn call_id(&self) -> &systemprompt_identifiers::engine::CallId {
+        &self.call.id
+    }
+
+    pub(super) const fn tool_name(&self) -> &str {
+        self.call.name.as_str()
     }
 
     // JSON: the validated tool input, carried to the Governor as the model wrote
@@ -174,6 +199,7 @@ impl Invocation<'_> {
         gate: Arc<Gate>,
         cancel: CancellationToken,
         progress: Arc<PartProgress>,
+        environment: SharedEnvironment,
     ) -> ToolContext {
         let ctx = self.ctx;
         let worktree = ctx.config.worktree.root.clone();
@@ -194,7 +220,7 @@ impl Invocation<'_> {
             gate,
             observer: Some(Arc::new(observer)),
             progress: Some(progress),
-            environment: SharedEnvironment::default(),
+            environment,
             files: ctx.inner.files.clone(),
         }
     }

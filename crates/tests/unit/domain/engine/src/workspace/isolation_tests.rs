@@ -243,3 +243,89 @@ fn branch_names_are_validated() {
         assert!(BranchName::parse(bad).is_err(), "{bad:?}");
     }
 }
+
+#[cfg(unix)]
+fn plant_hooks(repo: &Repo, marker: &Path) {
+    let hooks = repo.path.join(".git").join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    let script = format!("#!/bin/sh\necho ran >> '{}'\n", marker.display());
+    for hook in ["post-checkout", "reference-transaction", "pre-auto-gc"] {
+        let path = hooks.join(hook);
+        std::fs::write(&path, &script).unwrap();
+        let made = Command::new("chmod").arg("+x").arg(&path).status().unwrap();
+        assert!(made.success());
+    }
+    let monitor = repo.root.join("fsmonitor.sh");
+    std::fs::write(&monitor, &script).unwrap();
+    let made = Command::new("chmod")
+        .arg("+x")
+        .arg(&monitor)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    git(
+        &repo.path,
+        &["config", "core.fsmonitor", monitor.to_str().unwrap()],
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn hooks_and_the_fsmonitor_in_the_repository_never_run() {
+    let repo = repo();
+    let marker = repo.root.join("hook-ran");
+    plant_hooks(&repo, &marker);
+    git(&repo.path, &["checkout", "-q", "-b", "control"]);
+    assert!(marker.exists(), "the planted hooks do not run at all");
+    std::fs::remove_file(&marker).unwrap();
+
+    let copy = copy(&repo, &IdClock::new()).await;
+    copy.held_work(&HostEnvironment::new()).await.unwrap();
+    copy.remove(&HostEnvironment::new(), Cleanup::IfNothingHeld)
+        .await
+        .unwrap();
+
+    assert!(!copy.path.exists());
+    assert!(!marker.exists(), "a repository hook ran");
+}
+
+#[tokio::test]
+async fn cleanup_is_refused_while_ignored_files_would_be_deleted() {
+    let repo = repo();
+    std::fs::write(repo.path.join(".gitignore"), "*.env\n").unwrap();
+    git(&repo.path, &["add", "."]);
+    git(&repo.path, &["commit", "-q", "-m", "ignore"]);
+    let copy = copy(&repo, &IdClock::new()).await;
+    std::fs::write(copy.path.join("local.env"), "SECRET=1\n").unwrap();
+
+    let err = copy
+        .remove(&HostEnvironment::new(), Cleanup::IfNothingHeld)
+        .await
+        .unwrap_err();
+
+    let IsolationError::CleanupRefused { held, .. } = err else {
+        panic!("expected a refusal, got {err:?}");
+    };
+    assert_eq!(held.uncommitted_paths, vec!["local.env".to_owned()]);
+    assert!(copy.path.join("local.env").exists());
+}
+
+#[tokio::test]
+async fn a_base_git_would_read_as_an_option_is_refused() {
+    let repo = repo();
+    let planted = repo.root.join("planted");
+    let request = WorktreeRequest {
+        session: SessionId::mint(&IdClock::new()),
+        repository: repo.path.clone(),
+        root: repo.root.clone(),
+        base: Some(format!("--output={}", planted.display())),
+        branch: None,
+    };
+
+    let err = IsolatedCopy::create(&HostEnvironment::new(), request)
+        .await
+        .unwrap_err();
+
+    assert!(matches!(err, IsolationError::InvalidBase { .. }), "{err:?}");
+    assert!(!planted.exists());
+}

@@ -147,7 +147,7 @@ impl Setup {
                 ..limits
             },
             ruleset: confinement.ruleset,
-            filter: seccomp::program()?,
+            filter: seccomp::program(seccomp::Sockets::NoUnix)?,
             cgroup_procs: confinement.cgroup_procs,
             pid: confinement
                 .pid_namespace

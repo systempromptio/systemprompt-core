@@ -10,20 +10,22 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use crate::config::{AgentDef, Command, Skill};
+use crate::environment::ExecutionMode;
 use crate::llm::ModelSpec;
 use crate::mcp::StatusMap;
 use crate::store::{MessageId, MessagePage, MessageWithParts, Session, SessionId, Store};
 use crate::workspace::FileDiff;
+use crate::workspace::isolation::Cleanup;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast;
 
 use crate::run::error::EngineError;
 use crate::run::events::{EngineEvent, PermissionAsk, QuestionAsk, Reply, RunStatus};
-use crate::run::governor::SessionEvent;
 use crate::run::inner::{Inner, project_name};
 use crate::run::options::EngineOptions;
 use crate::run::session::{self, Admitted, CommandInfo, CommandInput, CommandOutcome, PromptInput};
+use crate::run::start::{self, ProcessConfinement, SessionStart};
 
 const GENERATION_POLL: Duration = Duration::from_secs(2);
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
@@ -65,6 +67,44 @@ impl Engine {
 
     pub async fn create(&self, directory: &Path) -> Result<Session, EngineError> {
         session::create(&self.inner, directory, None, None, None).await
+    }
+
+    pub async fn start(&self, request: SessionStart<'_>) -> Result<Session, EngineError> {
+        start::start(&self.inner, request).await
+    }
+
+    // Why: States the confinement the launcher started this process in. Refused
+    // unless the kernel confirms the process is confined by that policy.
+    pub fn confine(&self, confinement: ProcessConfinement) -> Result<(), EngineError> {
+        self.inner
+            .confined
+            .declare(confinement)
+            .map_err(|reason| EngineError::Unconfined {
+                mode: ExecutionMode::Sandboxed,
+                reason,
+            })
+    }
+
+    // Why: Continues a confined session in a relaunched runtime, its record
+    // rewritten from the launcher's statement. What policy a relaunch gets is
+    // the launcher's decision from its own store, never this engine's.
+    pub async fn resume(&self, session: &SessionId) -> Result<Session, EngineError> {
+        start::resume(&self.inner, session).await
+    }
+
+    // Why: Gives up a session's writer slot when it ends, so another session
+    // may write in its checkout; the session takes it again at its next
+    // prompt if no other writer holds it then.
+    pub async fn release_writer(&self, session: &SessionId) -> Result<(), EngineError> {
+        start::release_writer(&self.inner, session).await
+    }
+
+    pub async fn remove_working_copy(
+        &self,
+        session: &SessionId,
+        cleanup: Cleanup,
+    ) -> Result<bool, EngineError> {
+        start::remove_working_copy(&self.inner, session, cleanup).await
     }
 
     pub async fn list(&self, directory: &Path) -> Result<Vec<Session>, EngineError> {
@@ -131,19 +171,7 @@ impl Engine {
         session: &SessionId,
         before: Option<&MessageId>,
     ) -> Result<Session, EngineError> {
-        let id = session.clone();
-        let cut = before.cloned();
-        let forked = self
-            .inner
-            .db
-            .run(move |store| store.fork_session(&id, cut.as_ref()))
-            .await?;
-        self.inner.governed.session_event(&SessionEvent::Created {
-            session_id: forked.id.clone(),
-            parent_id: None,
-            directory: forked.directory.clone(),
-        });
-        Ok(forked)
+        start::fork(&self.inner, session, before).await
     }
 
     pub async fn delete(&self, session: &SessionId) -> Result<bool, EngineError> {
