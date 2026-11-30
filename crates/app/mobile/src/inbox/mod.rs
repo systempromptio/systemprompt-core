@@ -5,7 +5,9 @@
 //! The app obtains the push token from the operating system and hands it
 //! over with [`Inbox::register_push_token`]; a device holds one live token
 //! and registering again replaces it. The token is sent to the instance and
-//! never handed back.
+//! never handed back; one the contract refuses is reported as
+//! [`PushState::Refused`] and never sent. A mark in flight is listed in
+//! `marking`, and a failed one is `action_fault`, both naming the ids.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,17 +19,27 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use semver::Version;
 use systemprompt_harness::client::inbox::{
-    Inbox as Machine, InboxAction, InboxState, PushRegistration, Resolution,
+    Destination, Inbox as Machine, InboxAction, InboxState, MarkFault as MachineMarkFault, Marking,
+    PushRegistration, PushTokenOffer, Resolution as MachineResolution, ResolveOutcome,
 };
 use systemprompt_identifiers::NotificationId;
 use systemprompt_models::devices::{AppIdentifier, DeviceClientInfo, DevicePlatform};
 use systemprompt_models::notifications::{
-    Notification, PushProvider, PushToken, PushTokenRegistration, RegisterPushTokenRequest,
+    Notification, PushProvider, PushTokenError, PushTokenRegistration,
 };
 
 use crate::app::{App, AppFacts, Feature, MobilePlatform};
 use crate::error::MobileError;
 use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
+use crate::runtime;
+
+/// Why the contract refused a push token before it was sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum PushTokenRefusal {
+    Empty,
+    TooLong { len: u64, max: u64 },
+    InvalidCharacter,
+}
 
 /// Where this device's push token stands.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
@@ -35,8 +47,30 @@ pub enum PushState {
     Unregistered,
     Registering,
     Registered { registration: PushTokenRegistration },
+    Refused { refusal: PushTokenRefusal },
     Revoked,
     Failed { fault: FeatureFault },
+}
+
+/// What resolving a notification came to.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum ResolutionOutcome {
+    Leads { destination: Destination },
+    Failed { fault: FeatureFault },
+}
+
+/// A notification resolved, and what it came to.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Resolution {
+    pub notification: NotificationId,
+    pub outcome: ResolutionOutcome,
+}
+
+/// The last mark that failed, naming its action and ids, and why.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct MarkFault {
+    pub marking: Marking,
+    pub fault: FeatureFault,
 }
 
 /// The inbox's state. `has_next_page` says whether [`Inbox::next_page`]
@@ -50,7 +84,8 @@ pub struct InboxSnapshot {
     pub has_next_page: bool,
     pub push: PushState,
     pub resolved: Option<Resolution>,
-    pub action_fault: Option<FeatureFault>,
+    pub marking: Vec<Marking>,
+    pub action_fault: Option<MarkFault>,
     pub refreshed_at: Option<DateTime<Utc>>,
 }
 
@@ -121,8 +156,13 @@ impl Inbox {
         self.act(InboxAction::MarkSeen(ids)).await
     }
 
-    pub async fn resolve(&self, notification: NotificationId) -> Result<(), MobileError> {
-        self.act(InboxAction::Resolve(notification)).await
+    pub async fn resolve(&self, notification: NotificationId) -> Result<Resolution, MobileError> {
+        let machine = self.machine.clone();
+        runtime::run(async move { Ok(resolution(&machine.resolve(notification).await)) }).await
+    }
+
+    pub async fn clear_resolution(&self, notification: NotificationId) -> Result<(), MobileError> {
+        self.act(InboxAction::ClearResolution(notification)).await
     }
 
     pub async fn register_push_token(
@@ -130,8 +170,7 @@ impl Inbox {
         provider: PushProvider,
         token: String,
     ) -> Result<(), MobileError> {
-        let token = PushToken::try_new(token).map_err(|_refused| MobileError::InvalidPushToken)?;
-        self.act(InboxAction::RegisterPushToken(RegisterPushTokenRequest {
+        self.act(InboxAction::RegisterPushToken(PushTokenOffer {
             provider,
             token,
             client: self.client.clone(),
@@ -171,13 +210,49 @@ fn snapshot(state: &InboxState) -> InboxSnapshot {
             PushRegistration::Registered(registration) => PushState::Registered {
                 registration: registration.clone(),
             },
+            PushRegistration::Refused(refused) => PushState::Refused {
+                refusal: refusal(*refused),
+            },
             PushRegistration::Revoked => PushState::Revoked,
             PushRegistration::Failed(fault) => PushState::Failed {
                 fault: features::fault(fault),
             },
         },
-        resolved: state.resolved.clone(),
-        action_fault: state.action_fault.as_ref().map(features::fault),
+        resolved: state.resolved.as_ref().map(resolution),
+        marking: state.marking.clone(),
+        action_fault: state.action_fault.as_ref().map(mark_fault),
         refreshed_at: state.refreshed_at,
+    }
+}
+
+fn resolution(resolved: &MachineResolution) -> Resolution {
+    Resolution {
+        notification: resolved.notification.clone(),
+        outcome: match &resolved.outcome {
+            ResolveOutcome::Leads(destination) => ResolutionOutcome::Leads {
+                destination: destination.clone(),
+            },
+            ResolveOutcome::Failed(fault) => ResolutionOutcome::Failed {
+                fault: features::fault(fault),
+            },
+        },
+    }
+}
+
+fn mark_fault(failed: &MachineMarkFault) -> MarkFault {
+    MarkFault {
+        marking: failed.marking.clone(),
+        fault: features::fault(&failed.fault),
+    }
+}
+
+fn refusal(refused: PushTokenError) -> PushTokenRefusal {
+    match refused {
+        PushTokenError::Empty => PushTokenRefusal::Empty,
+        PushTokenError::TooLong { len, max } => PushTokenRefusal::TooLong {
+            len: u64::try_from(len).unwrap_or(u64::MAX),
+            max: u64::try_from(max).unwrap_or(u64::MAX),
+        },
+        PushTokenError::InvalidCharacter => PushTokenRefusal::InvalidCharacter,
     }
 }

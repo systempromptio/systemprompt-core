@@ -61,8 +61,6 @@ pub enum MobileError {
     PlatformNotInitialised,
     #[error("this feature is not admitted in this build or by this instance")]
     FeatureNotAdmitted { feature: Feature },
-    #[error("the push token is not one the instance accepts")]
-    InvalidPushToken,
     #[error("the instance refused the call")]
     Faulted { fault: FeatureFault },
     #[error("internal error {correlation_id}")]
