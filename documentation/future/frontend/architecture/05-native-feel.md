@@ -33,7 +33,7 @@ The independent review of 2026-11-30 judged the screens against that bar and aga
 
 ## 3. The native bar
 
-N1 to N12 come first: a screen that fails one is not looked at against U1 to U12.
+N1 to N13 come first: a screen that fails one is not looked at against U1 to U12.
 
 | # | Rule | Pass condition |
 |---|---|---|
@@ -48,6 +48,7 @@ N1 to N12 come first: a screen that fails one is not looked at against U1 to U12
 | N9 | **Density of a tool** | Compact rows (28 to 32 pt on a desktop), tight consistent spacing, no oversized headings inside the app |
 | N10 | **Degrades gracefully** | On a machine without a GPU, a cursor theme or the expected fonts, the app still looks right: software rendering, bundled fonts, a default pointer. It is run on such a machine before every sign-off |
 | N11 | **Honest first run** | A first launch can sign in. The default instance works or the first screen says exactly what to enter; an instance without a feature says so in place rather than hiding the destination |
+| N13 | **One app, nothing interim** | Nothing has been released, so there is one desktop harness and one mobile app, both drawn by Rune. No second build is kept beside it, the old shell and the Compose app get no fixes, and no placeholder asset, stub screen or half-wired destination is committed as a step on the way: an unfinished destination is absent |
 | N12 | **Judged side by side** | A surface is signed only after the owner has used it beside the reference app on the same machine, as a native build of that system (section 6) |
 
 Rules that stay from the UX bar unchanged: U2 where motion exists, U4 instant response, U5 designed states, U6 keyboard reach (bindings exist; they are shown in tooltips, menus and the palette), U7, U9, U10, U11.
@@ -106,8 +107,8 @@ Stage **F3-N** in `../stages/f3-desktop-screens.md`. Nothing else in the front-e
 2. **Native builds.** That window is built and installed as a Windows build on the owner's Windows machine and as a macOS build on a Mac. WSL is used only for N10.
 3. **The side-by-side script.** With the reference app open beside it, the owner does the same twelve things in each: launch from the taskbar; resize from 800 to 1600 wide; hover every toolbar and sidebar control; open and close the sidebar; start a session; type and send; watch a reply stream; open the model picker and choose; approve a tool call; open details; switch light and dark; quit and relaunch.
 4. **The checks a machine can make.** A tree rule per N1 (no matched ids, no stagger, no roll in any state), N3 (no keycap inside a control, no path in the header), N8 (no overlapping row boxes; every popup inside the window and anchored), N6 (the drawn font family is the embedded one). The motion audit is rewritten to fail on any motion outside section 4.
-5. **Sign-off.** A dated line by the owner in the stage file: each of N1 to N12 pass or fail. Every NF row is closed, or is the GPUI shell's alone and goes with its deletion.
+5. **Sign-off.** A dated line by the owner in the stage file: each of N1 to N12 pass or fail. Every NF row is closed. The GPUI shell is deleted before the gate, not after (N13, F-D24), which closes the rows that are its alone.
 
 ## 7. The phone
 
-The same rules, with the platform's own conventions in place of the desktop's: the system's navigation motion and back gesture and nothing custom over them (N1); Material's touch feedback (N2); icons in the top bar and labelled destinations only in the one navigation surface (N3); the system font scale honoured (N6); the launcher icon, the status and navigation bars, the keyboard and the share and picker sheets are the system's (N7). The Compose baseline already behaves this way and is the phone's reference for feel: a Rune phone screen that feels less native than the Compose screen it replaces does not replace it. Phone porting (F5 waves 14 and 15, mobile phases P3 to P5) opens only after the desktop gate in section 6 is signed, so the phone inherits a kit that already passes.
+The same rules, with the platform's own conventions in place of the desktop's: the system's navigation motion and back gesture and nothing custom over them (N1); Material's touch feedback (N2); icons in the top bar and labelled destinations only in the one navigation surface (N3); the system font scale honoured (N6); the launcher icon, the status and navigation bars, the keyboard and the share and picker sheets are the system's (N7). The phone is ported in parallel with the desktop work, on the same kit and views, and the Compose app gets no work: each Compose module is deleted in the commit its Rune replacement lands (N13). The phone has its own side-by-side sign-off, against a native Android app of the owner's choice on a real phone.

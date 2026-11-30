@@ -20,7 +20,9 @@ Programme waves 7 to 12. At most four lanes open and two compiling, `CARGO_BUILD
 | **N-D Proof rewritten** | template | Tree rules for N1, N3, N6, N8; the motion audit fails on motion outside the allowed table; tour expectations re-recorded once N-B lands; the 233 known failures re-triaged against the new bar. Closes NF-22 |
 | **N-E First run** | template, core | The default instance and the sign-in gate (NF-11); an instance that admits no extension says so in place (NF-10); the local flavours enable bridge discovery |
 
-The GPUI shell gets no work: NF-01, NF-02, NF-07 and NF-08 are closed by its deletion, which moves up to directly after this gate (was wave 12).
+The GPUI shell gets no work and is deleted inside this stage, as soon as the Rune window covers sign-in, sessions, send, stream, approve and the picker (N13, F-D24; was wave 12). That closes NF-01, NF-02, NF-07 and NF-08. There is one `harness` binary and one installer.
+
+The three sessions executing this stage and their path ownership are in the template checkout: `harness.md` (N-A, N-C, N-E, the deletion, core lane F3-C3), `theming.md` (N-B, N-D), `mobile.md` (the phone on the same kit).
 
 **Gate.** Section 6 of the specification: the side-by-side script on native Windows and macOS builds, the machine checks green, every NF row closed or assigned to the deletion, and the owner's dated line below.
 

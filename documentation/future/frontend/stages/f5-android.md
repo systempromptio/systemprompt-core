@@ -8,7 +8,7 @@
 
 Programme waves 13 to 15, run with the mobile session. F5-A0 comes first.
 
-**Order changed 2026-11-30 (F-D23).** No phone screen is ported until the desktop native-feel gate (F3-N) is signed. The phone is held to the same rules, section 7 of [`../architecture/05-native-feel.md`](../architecture/05-native-feel.md): a Rune screen that feels less native than the Compose screen it replaces does not replace it. The matched return flight, haptic flourishes and custom page motion named in waves 14 and 15 below are withdrawn in favour of the system's own navigation motion.
+**Order changed 2026-11-30 (F-D23).** The phone is ported now, in parallel with the desktop stage F3-N, on the same kit and views, and is held to section 7 of [`../architecture/05-native-feel.md`](../architecture/05-native-feel.md). There is one mobile app (N13): Compose gets no work and each module is deleted in the commit its Rune replacement lands. The matched return flight, haptic flourishes and custom page motion named in waves 14 and 15 below are withdrawn in favour of the system's own navigation motion.
 
 ## Spike verdict
 
