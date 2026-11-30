@@ -19,7 +19,7 @@ This crate provides file storage, metadata management, and content-file linking 
 
 ```toml
 [dependencies]
-systemprompt-files = "0.87"
+systemprompt-files = "0.88"
 ```
 
 Configured via `files.yaml`:

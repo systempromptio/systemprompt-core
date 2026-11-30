@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Breaking
+
+- `McpAccessOutcome` gains `Subscribed`, `ToolsetHostError` gains `DuplicateEvent` and `HeaderAnnotatedEvent`, and `McpDomainError` gains `EventTooLarge`. Migrate an exhaustive `match` by adding the arms.
+- `ToolsetAuthz` gains `liveness`. Migrate a struct literal by adding the field (`AccountLiveness` in `systemprompt-runtime` is the implementation).
+
+### Added
+
+- MCP Events (SEP-3415) on the toolset host: `McpToolset::event_types`, `validate_subscription` and `accepts`; `events/list` and push delivery over `events/stream` with cursors, replay and `truncated`; `McpEventPublisher` with a keyed, at most 64 KiB event; `McpEventRepository`; `McpEventHub` and `McpEventsConfig`.
+- An event stream closes at the expiry of the credential that opened it and at its maximum lifetime. The caller is attested when the stream opens and on every heartbeat; an inactive account or a revoked session is refused at open and terminated on the heartbeat.
+- A service account's streams are counted against `max_streams_per_service_account`, judged from the account's kind.
+- `mcp_session_cleanup` prunes published events after `event_retention_hours` (24).
+
 ## [0.87.0] - 2026-11-24
 
 ### Breaking

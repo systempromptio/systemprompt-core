@@ -2,7 +2,7 @@
 
 Upstream API, protocol, and runtime versions supported by each systemprompt.io release.
 
-## Current — 0.87.x
+## Current — 0.88.x
 
 ### AI Provider APIs
 
@@ -43,7 +43,7 @@ code changes.
 
 | Protocol | Tracked revision | Notes |
 |----------|------------------|-------|
-| MCP (Model Context Protocol) | `2026-07-28` | Negotiated explicitly, not via `ProtocolVersion::LATEST`. Older revisions down to `2025-06-18` negotiate down. Streamable-HTTP and stdio transports; signed manifest allowlist for server identity. Carried by `rmcp` 3.9.0, whose `ProtocolVersion::LATEST` now equals the served revision. The server fills missing cache hints for `2026-07-28` peers |
+| MCP (Model Context Protocol) | `2026-07-28` | Negotiated explicitly, not via `ProtocolVersion::LATEST`. Older revisions down to `2025-06-18` negotiate down. Streamable-HTTP and stdio transports; signed manifest allowlist for server identity. Carried by `rmcp` 3.9.0, whose `ProtocolVersion::LATEST` now equals the served revision. The server fills missing cache hints for `2026-07-28` peers. A hosted toolset server serves the `io.modelcontextprotocol/events` extension (SEP-3415): `events/list` and push delivery over `events/stream`; poll and webhook delivery are not served |
 | A2A (Agent-to-Agent) | 1.0.1 | JSON-RPC binding. Every JSON-RPC request to an agent endpoint must carry `A2A-Version: 1.0` (header, or `?A2A-Version=1.0`); absent or unsupported is `-32009 VersionNotSupportedError` (HTTP 400). Agent-card GETs are unversioned. `A2A_PROTOCOL_VERSION` is `1.0` |
 | OAuth 2.x / OIDC | PKCE S256 (RFC 7636); OIDC 1.0 Core | PKCE mandatory for the authorisation code flow; `plain` is rejected. Discovery + standard claims. RFC 7009 revocation, RFC 9728 protected-resource metadata |
 | Prometheus exposition | 0.0.4 text format | via `/metrics` on the configured metrics listener |
@@ -64,7 +64,7 @@ identifier, not a release number.
 | Axum | 0.8 |
 | SQLx | 0.9 (postgres, compile-time macros, rustls) |
 | rmcp | 3.9.0 (exact pin) |
-| jsonwebtoken | 10 (`rust_crypto` backend) |
+| jsonwebtoken | 12 (`rust_crypto` backend) |
 | reqwest | 0.13 (rustls, platform certificate verifier, `ring` crypto provider) |
 | webauthn-rs | 0.6 |
 
@@ -87,8 +87,9 @@ rather than as pre-built binaries. Other targets are buildable from source.
 
 | systemprompt version | Status |
 |----------------------|--------|
-| 0.87.x | Current supported line. |
-| 0.86.x | Prior line; Critical and High fixes only. | <!-- version-ok: historical support line -->
+| 0.88.x | Current supported line. |
+| 0.87.x | Prior line; Critical and High fixes only. | <!-- version-ok: historical support line -->
+| 0.86.x | No longer supported. | <!-- version-ok: historical support line -->
 | 0.85.x | No longer supported. | <!-- version-ok: historical support line -->
 | 0.84.x | No longer supported. | <!-- version-ok: historical support line -->
 | 0.83.x | No longer supported. | <!-- version-ok: historical support line -->
@@ -120,3 +121,4 @@ Per-release detail is in `CHANGELOG.md`.
 | 2026-10-12 | 0.66.0: A2A 0.3.0 → 1.0.1 (JSON-RPC binding, mandatory `A2A-Version` header), rmcp 3.1.3 → 3.5.1 (served MCP revision unchanged at `2026-07-28`), reqwest 0.12 → 0.13. | <!-- version-ok: revision log -->
 | 2026-11-09 | 0.80.0: rmcp 3.5.1 → 3.9.0 (served MCP revision unchanged at `2026-07-28`). | <!-- version-ok: revision log -->
 | 2026-11-12 | 0.81.0: webauthn-rs 0.5 → 0.6. | <!-- version-ok: revision log -->
+| 2026-11-30 | 0.88.0: jsonwebtoken 11 → 12; the MCP row names the events extension hosted toolsets serve. | <!-- version-ok: revision log -->

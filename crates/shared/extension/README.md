@@ -37,7 +37,7 @@ An extension declares its schemas, API routes, scheduled jobs, providers, seeds,
 
 ```toml
 [dependencies]
-systemprompt-extension = "0.87"
+systemprompt-extension = "0.88"
 ```
 
 ```rust

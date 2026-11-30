@@ -5,7 +5,7 @@ Disable defaults with `default-features = false` when selecting an independent f
 
 ```toml
 [dependencies]
-systemprompt = { version = "0.87", features = ["api"] }
+systemprompt = { version = "0.88", features = ["api"] }
 ```
 
 ## Feature matrix

@@ -25,7 +25,7 @@ This crate handles all content-related functionality:
 
 ```toml
 [dependencies]
-systemprompt-content = "0.87"
+systemprompt-content = "0.88"
 ```
 
 ```rust
