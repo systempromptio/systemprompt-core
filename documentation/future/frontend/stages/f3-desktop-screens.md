@@ -52,10 +52,10 @@ The walk (harness milestone 2: the host launched against `just start`). One row 
 | # | Step | In the window (a person) | By machine (`just harness-e2e`, headless) | Date |
 |---|---|---|---|---|
 | 1 | Sign in | **pass on Windows 11** (the owner, 12:57, browser passkey on `localhost`, template `45d0eb22`) | blocked | 2026-11-30 |
-| 2 | New session | not run | blocked | 2026-11-30 |
-| 3 | Send | not run | blocked | 2026-11-30 |
-| 4 | Stream | not run | blocked | 2026-11-30 |
-| 5 | Approve (allow and deny) | not run | blocked | 2026-11-30 |
+| 2 | New session | pass (the owner, 13:08) | blocked | 2026-11-30 |
+| 3 | Send | pass (the owner, 13:08; the gateway logged the request, `claude-haiku-4-5`) | blocked | 2026-11-30 |
+| 4 | Stream | **fail as experienced**: the model stream opened and completed in the log, but the owner saw no reply appear and nothing move while it ran (NF-24 to NF-26) | blocked | 2026-11-30 |
+| 5 | Approve (allow and deny) | not reached | blocked | 2026-11-30 |
 | 6 | Model picker | not run; the list was empty until template `02b2f9ab` (14 models listed in the log at 13:05, not yet opened by a person) | not covered by the run | 2026-11-30 |
 | 7 | Quit | not run | not covered by the run | 2026-11-30 |
 | 8 | Relaunch restores the session | not run | not covered by the run | 2026-11-30 |
@@ -65,6 +65,8 @@ First launch on Windows 11 by the owner, 2026-11-30 12:07 (the Dev installer, te
 Same day, later launches (the owner on Windows, the session reading the logs): (5) the Dev default `http://127.0.0.1:8080` cannot finish sign-in, because the browser half is a passkey and WebAuthn refuses an IP address; the default is `http://localhost:8080` since template `c4438f2b`. (6) On two launches the window stopped acting after a press (a probe answered in 0.12 s and nothing followed; a typed address never left the window); it did not recur on later builds and is **unexplained**; `HARNESS_LOG=debug` and a line per effect and event are in to catch it (template `cb88cd48`, `45d0eb22`). (7) Signed in but no models: the live app built its sync with no manifest applier, so governance never took the instance and the engine had no models, no MCP server and no authorisation; fixed in template `02b2f9ab` (log: `instance applied to governance models=14 mcp=1`). (8) The owner's judgement of the signed-in window: blocky, the sidebar foot shows a dot with no words, and "still a long way from native look and feel". (9) The installer's progress bar sits at 1%: one solid-compressed file gives it nothing to count.
 
 Before the walk: launch, pass on WSL (the window opened and stayed up for 25 s, nothing pressed; this host has no input tool). The Windows window has not been opened: the Dev installer is at `C:\Users\ejb50\harness-evidence\template\dist\sp-harness-dev-0.70.0-windows-x64-setup.exe` for the owner.
+
+**The owner's verdict on the live window, 2026-11-30 13:10: not acceptable.** Seventeen defects are registered as NF-23 to NF-39 in `../architecture/05-native-feel.md` section 5.1, each with its cause, fix and owner, and the seven rows theming had marked closed are reopened. The stage does not move to its gate until every one is closed under section 6, item 6 of that file (a capture of the real Windows window, read by a person).
 
 Owed by the Rune host: what the old shell did that the one app does not do yet. None of it is kept alive anywhere else.
 
