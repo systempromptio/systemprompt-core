@@ -11,7 +11,7 @@
 use std::time::SystemTime;
 
 use systemprompt_harness::client::core::{ObservedEvent, StreamEnd, StreamPhase as Followed};
-use systemprompt_models::agui::AgUiEventType;
+use systemprompt_models::agui::{AgUiEvent, AgUiEventType};
 
 use crate::features::state::{FeatureFault, fault};
 
@@ -62,6 +62,16 @@ pub struct SessionEvent {
     pub kind: AgUiEventType,
     pub at: SystemTime,
     pub body: String,
+}
+
+impl SessionEvent {
+    /// The served event read back into its AG-UI shape, so a host folds a
+    /// session's events without parsing the body itself; `None` for a body
+    /// this build cannot read.
+    #[must_use]
+    pub fn agui(&self) -> Option<AgUiEvent> {
+        serde_json::from_str(&self.body).ok()
+    }
 }
 
 pub(crate) fn stream_phase(followed: &Followed) -> StreamPhase {

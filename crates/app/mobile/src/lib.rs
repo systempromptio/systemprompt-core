@@ -123,11 +123,35 @@ pub use sign_in::{
     SignInFault, SignInListener, SignInPath, SignInPhase, SignInSnapshot, SignInStep,
     SignOutReason, UpdateOffer, VaultFailure, VersionFloors,
 };
+// Why: the phone shell names the records it draws a conversation, a run and
+// a schedule from, matches their states and modes, and builds the requests
+// it starts a run or a schedule with.
+#[cfg(feature = "chat")]
+pub use systemprompt_harness::client::chat::{
+    AttachmentSpec, ChatMessage, HeldCall, SentMessage, ToolActivity,
+};
 #[cfg(feature = "inbox")]
 pub use systemprompt_harness::client::inbox::Destination;
+#[cfg(feature = "runs")]
+pub use systemprompt_harness::client::runs::RunFilter;
 #[cfg(feature = "inbox")]
 pub use systemprompt_identifiers::NotificationId;
+#[cfg(feature = "runs")]
+pub use systemprompt_identifiers::ScheduledJobId;
+#[cfg(any(feature = "chat", feature = "runs"))]
+pub use systemprompt_identifiers::{AgentName, ContextId};
+#[cfg(any(feature = "chat", feature = "runs"))]
+pub use systemprompt_models::agui::{
+    AgUiEvent, AgUiEventType, CustomPayload, MessageRole, ToolCallResultPayload,
+};
 #[cfg(feature = "inbox")]
 pub use systemprompt_models::notifications::PushProvider;
+#[cfg(feature = "runs")]
+pub use systemprompt_models::sessions::{
+    CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
+    RepositoryCheckout, ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary,
+    SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
+    WorkspaceSource,
+};
 
 uniffi::setup_scaffolding!();
