@@ -101,6 +101,7 @@ Everything where bugs and security issues live; nothing that decides how a scree
 | Typed calls and streams | `systemprompt-client` | same crate | same crate |
 | Client state machines per feature (stream reduction and resume, the approval queue, notification routing) | the `client` feature slices | same code, through the bindings | same code, through the bindings |
 | What a screen shows (grouping, formatting, field choice) | its own | its own | its own |
+| Screen models the Rune views read, added 2026-11-30 (D55, provisional) | `systemprompt-screens`, built by `systemprompt-harness` `client-screens` | `systemprompt-screens` | `systemprompt-screens` |
 | Brand and theme | one declaration | same declaration | same declaration |
 | Instance control over features | member policy | same | same |
 | Scenarios and the scripted instance | one suite | same suite | same suite |

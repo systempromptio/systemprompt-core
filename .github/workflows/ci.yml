@@ -216,8 +216,8 @@ jobs:
             echo "::error::a document engine is linked without the collab-loro feature"; exit 1
           fi
 
-  # The crates a phone links (the binding crate and the shared crates under
-  # it) are checked for the three Android targets here and the three iOS
+  # The crates a phone links (the binding crate, the screen models the views
+  # read and the shared crates under them) are checked for the three Android targets here and the three iOS
   # targets below; nothing else in the workspace compiles for a phone.
   phone-android:
     name: Phone targets (Android)
@@ -235,7 +235,7 @@ jobs:
       - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
         with:
           tool: cargo-ndk@4.1.2
-      - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 check -p systemprompt-mobile -p systemprompt-client -p systemprompt-models -p systemprompt-identifiers -p systemprompt-wire -p systemprompt-provider-contracts -p systemprompt-traits --locked
+      - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 check -p systemprompt-mobile -p systemprompt-screens -p systemprompt-client -p systemprompt-models -p systemprompt-identifiers -p systemprompt-wire -p systemprompt-provider-contracts -p systemprompt-traits --locked
       # Why: code under cfg(target_os = "android") is linted only when built for Android.
       - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -P 26 -t arm64-v8a -t armeabi-v7a clippy -p systemprompt-mobile --all-features --locked -- -D warnings
 
@@ -254,7 +254,7 @@ jobs:
       - uses: ./.github/actions/sccache
       - run: |
           for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
-            cargo check --target "$target" -p systemprompt-mobile -p systemprompt-client -p systemprompt-models -p systemprompt-identifiers -p systemprompt-wire -p systemprompt-provider-contracts -p systemprompt-traits --locked
+            cargo check --target "$target" -p systemprompt-mobile -p systemprompt-screens -p systemprompt-client -p systemprompt-models -p systemprompt-identifiers -p systemprompt-wire -p systemprompt-provider-contracts -p systemprompt-traits --locked
           done
 
   # Every supported composition (scripts/build-compositions.txt) is built

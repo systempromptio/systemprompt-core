@@ -38,7 +38,9 @@
 #      (services manifest and profile), so the bridge, which links only
 #      `systemprompt-models`, never pulls the codecs or the manifest in.
 #      `systemprompt-theme` depends on no workspace crate, so a theme
-#      generator links it alone.
+#      generator links it alone. `systemprompt-screens` depends only on
+#      `systemprompt-identifiers` and `systemprompt-models`, so the screen
+#      models build for a phone without the engine or the client.
 #   6. The device crates sit at their layers. DEVICE_LAYERS below places each
 #      of them at `infra`, `domain` or `app`, and one found anywhere
 #      else fails. Rules 1 to 3 judge them like every other crate, so the
@@ -179,7 +181,11 @@ for name in sorted(local):
         elif dep == "tokio" and ({"net", "full"} & set(d["features"])):
             capability.append(f"  {name} -> tokio[net]: shared crates open no sockets (inherited from the workspace tokio features)")
 
-SHARED_ONLY = {"systemprompt-wire": {"systemprompt-identifiers"}, "systemprompt-theme": set()}
+SHARED_ONLY = {
+    "systemprompt-wire": {"systemprompt-identifiers"},
+    "systemprompt-theme": set(),
+    "systemprompt-screens": {"systemprompt-identifiers", "systemprompt-models"},
+}
 SHARED_NEVER = {"systemprompt-models": {"systemprompt-wire", "systemprompt-manifest"}}
 for name, allowed in SHARED_ONLY.items():
     for dep in sorted(deps.get(name, set()) - allowed):
