@@ -12329,6 +12329,7 @@ dependencies = [
  "jni 0.22.4",
  "paranoid-android",
  "rustls",
+ "security-framework",
  "semver",
  "serde_json",
  "systemprompt-client",

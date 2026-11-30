@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "The iOS app can sign in: the phone binding keeps the credential and the install id in the app's Keychain (readable after the first unlock, on this device only, never carried by a backup) and the pinned manifest keys in the container, and a reinstall starts clean. Two Swift- and Kotlin-callable readers join the surface: the APNs device token as the instance's push routes take it, and the pairing code a camera scan holds."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "An iOS platform module (`platform::ios`): the device slice is the app's Keychain, this install's id and the container directory, so `App::sign_in` on iOS returns a sign-in instead of `SecureStorageUnavailable`, the device fingerprint is the install id and key pins are files. New exports: `apns_device_token(Vec<u8>) -> String`, `read_pairing_scan(&str) -> Option<PairingScan>` and, on iOS only, `secure_storage_check(&str)`."

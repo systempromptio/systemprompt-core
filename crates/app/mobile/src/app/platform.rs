@@ -3,21 +3,20 @@
 //! in, and the device fingerprint the instance records.
 //!
 //! A pinned key is public: it is kept as a plain owner-only file in the app
-//! container, one per instance, not in the keystore. On iOS the pins stay in
-//! memory until the platform module owns a container directory. A host build
-//! keeps its pins and a stable install id (its device fingerprint) in the
-//! per-user data directory, or in the directory the caller names.
+//! container, one per instance, not in the keystore. A host build keeps its
+//! pins and a stable install id (its device fingerprint) in the per-user data
+//! directory, or in the directory the caller names.
 //!
 //! On Android the credential is sealed under the Keystore key and kept as an
-//! owner-only file in the container's no-backup directory. iOS has no device
-//! platform module yet, so it has no vault and sign-in there is
-//! `MobileError::SecureStorageUnavailable`. A host build (tests, a developer
-//! run) keeps the credential sealed in this process's memory only.
+//! owner-only file in the container's no-backup directory. On iOS it is an
+//! item of the app's Keychain kept on this device only, and the install id
+//! the device fingerprint is made from is another (`platform::ios`). A host
+//! build (tests, a developer run) keeps the credential sealed in this
+//! process's memory only.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-#[cfg(not(target_os = "ios"))]
 mod pins {
     use std::path::{Path, PathBuf};
 
@@ -139,7 +138,7 @@ mod android {
 
     #[expect(
         clippy::unnecessary_wraps,
-        reason = "the signature is the platform contract; iOS has no vault"
+        reason = "the signature is the platform contract; a build without a vault returns none"
     )]
     pub(crate) fn credential_vault(device: &DeviceSlice) -> Option<Arc<dyn CredentialVault>> {
         Some(Arc::new(FileVault {
@@ -169,29 +168,36 @@ mod ios {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
-    use systemprompt_harness::client::sign_in::{CredentialVault, KeyPins, MemoryPins};
+    use systemprompt_harness::client::sign_in::{CredentialVault, KeyPins};
 
+    use super::pins::FilePins;
     use crate::platform::DeviceSlice;
 
-    pub(crate) fn key_pins(_device: &DeviceSlice, _data: Option<&Path>) -> Arc<dyn KeyPins> {
-        Arc::new(MemoryPins::default())
+    const PINS: &str = "key-pins";
+
+    pub(crate) fn key_pins(device: &DeviceSlice, data: Option<&Path>) -> Arc<dyn KeyPins> {
+        let base = data.unwrap_or_else(|| device.data());
+        Arc::new(FilePins::new(base.join(PINS)))
     }
 
     pub(crate) const fn data_dir(_app_id: &str) -> Option<PathBuf> {
         None
     }
 
-    pub(crate) const fn credential_vault(
-        _device: &DeviceSlice,
-    ) -> Option<Arc<dyn CredentialVault>> {
-        None
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "the signature is the platform contract; a build without a vault returns none"
+    )]
+    pub(crate) fn credential_vault(device: &DeviceSlice) -> Option<Arc<dyn CredentialVault>> {
+        Some(Arc::new(device.credential_vault()))
     }
 
-    pub(crate) const fn device_fingerprint(
-        _device: &DeviceSlice,
-        _data: Option<&Path>,
-    ) -> Option<String> {
-        None
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "the signature is the platform contract; a host build without a data directory records none"
+    )]
+    pub(crate) fn device_fingerprint(device: &DeviceSlice, _data: Option<&Path>) -> Option<String> {
+        Some(device.install_id().as_str().to_owned())
     }
 }
 
@@ -252,7 +258,7 @@ mod host {
 
     #[expect(
         clippy::unnecessary_wraps,
-        reason = "the signature is the platform contract; iOS has no vault"
+        reason = "the signature is the platform contract; a build without a vault returns none"
     )]
     pub(crate) fn credential_vault(_device: &DeviceSlice) -> Option<Arc<dyn CredentialVault>> {
         Some(Arc::new(SealedVault::new(

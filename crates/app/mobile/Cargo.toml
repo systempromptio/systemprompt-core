@@ -34,6 +34,9 @@ systemprompt-harness = { workspace = true, features = ["client"] }
 systemprompt-models = { workspace = true }
 systemprompt-device = { workspace = true }
 
+[target.'cfg(target_os = "ios")'.dependencies]
+security-framework = { workspace = true }
+
 [target.'cfg(target_os = "android")'.dependencies]
 jni = { workspace = true }
 paranoid-android = { workspace = true }

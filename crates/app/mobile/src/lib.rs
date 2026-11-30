@@ -20,7 +20,11 @@
 //!
 //! On Android the binding library defines its JNI start-up entry with
 //! `android_initialiser!`, which exists only on Android targets (see
-//! `platform::android`).
+//! `platform::android`). iOS needs no start-up call: the device slice is the
+//! app's Keychain and container (see `platform::ios`), and
+//! `secure_storage_check`, exported on iOS alone, proves the Keychain keeps
+//! and returns an item. [`apns_device_token`] and [`read_pairing_scan`] read
+//! the two inputs the operating system hands the app.
 //!
 //! # Feature flags
 //!
@@ -88,6 +92,9 @@ pub use inbox::{
 };
 pub use instances::{AppRelease, InstanceDiscovery, Instances};
 pub use lifecycle::{AppState, Lifecycle};
+#[cfg(target_os = "ios")]
+pub use platform::secure_storage_check;
+pub use platform::{PairingScan, apns_device_token, read_pairing_scan};
 #[cfg(feature = "preferences")]
 pub use preferences::{
     Preferences, PreferencesListener, PreferencesSnapshot, SettingsStore, SettingsStoreError,

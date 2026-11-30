@@ -103,7 +103,6 @@ pub(crate) fn phase(phase: &Phase) -> FeaturePhase {
     }
 }
 
-
 pub(crate) const fn status_of(failure: &ProtocolFailure) -> Option<u16> {
     match failure {
         ProtocolFailure::UnexpectedStatus(refusal) => Some(refusal.status),
