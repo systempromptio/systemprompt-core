@@ -74,15 +74,18 @@ pub use chat::{
 pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]
 pub use documents::{
-    DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener, DocumentSnapshot,
-    DocumentView, Documents,
+    CommentSettleFault, DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener,
+    DocumentSnapshot, DocumentView, Documents,
 };
 pub use error::{Limit, MobileError, SignInRefusal};
 pub use features::{FeatureAdmission, FeatureFault, FeaturePhase, FeatureWatch};
 #[cfg(any(feature = "chat", feature = "runs"))]
 pub use features::{SessionEvent, StreamPhase};
 #[cfg(feature = "inbox")]
-pub use inbox::{Inbox, InboxListener, InboxSnapshot, PushState};
+pub use inbox::{
+    Inbox, InboxListener, InboxSnapshot, MarkFault, PushState, PushTokenRefusal, Resolution,
+    ResolutionOutcome,
+};
 pub use instances::{AppRelease, InstanceDiscovery, Instances};
 pub use lifecycle::{AppState, Lifecycle};
 #[cfg(feature = "preferences")]

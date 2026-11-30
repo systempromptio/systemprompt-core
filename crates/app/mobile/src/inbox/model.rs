@@ -6,7 +6,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_harness::client::inbox::{Destination, Resolution};
+use systemprompt_harness::client::inbox::{Destination, MarkAction, Marking};
 use systemprompt_identifiers::{
     AgentName, CallId, ContextId, DeviceId, DocumentCommentId, DocumentId, NotificationId,
     NotificationRuleId, NotificationStreamId, UserId,
@@ -105,8 +105,15 @@ pub enum Destination {
     Unknown,
 }
 
+#[uniffi::remote(Enum)]
+pub enum MarkAction {
+    Read,
+    AllRead,
+    Seen,
+}
+
 #[uniffi::remote(Record)]
-pub struct Resolution {
-    pub notification: NotificationId,
-    pub destination: Destination,
+pub struct Marking {
+    pub action: MarkAction,
+    pub ids: Vec<NotificationId>,
 }

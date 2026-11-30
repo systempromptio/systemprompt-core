@@ -27,6 +27,8 @@ mod mobile_faults_tests;
 #[cfg(test)]
 mod mobile_fixture;
 #[cfg(test)]
+mod mobile_gaps_tests;
+#[cfg(test)]
 mod mobile_notify_tests;
 #[cfg(test)]
 mod mobile_tests;

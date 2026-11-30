@@ -78,7 +78,7 @@ async fn an_opened_call_decided_elsewhere_survives_a_refresh_until_closed() {
     approvals.open(view.call_id.clone()).await.unwrap();
     approvals.refresh().await.unwrap();
     let kept = approvals.state();
-    approvals.close().await.unwrap();
+    approvals.release_opened().await.unwrap();
     approvals.refresh().await.unwrap();
 
     assert_eq!(kept.opened, Some(view.call_id.clone()));

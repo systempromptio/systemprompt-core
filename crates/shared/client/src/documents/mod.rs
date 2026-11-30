@@ -1,5 +1,8 @@
-//! Documents: the listing, one document, its comments, and an attachment
-//! upload: opening it, sending its parts and completing it into a blob.
+//! Documents: the listing (by name, inside a folder, page by page), one
+//! document, its body as the node outline, its comments, the people the Drive
+//! names, resolving or reopening a comment (answered as the instance
+//! recorded it), and an attachment upload: opening it, sending its parts and
+//! completing it into a blob.
 //!
 //! A part (numbered from 1) is exactly the bytes `DriveUpload::part_range`
 //! names, and sending one again replaces it. Completion is refused while a
@@ -15,27 +18,92 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use reqwest::Method;
-use systemprompt_identifiers::{DocumentId, DocumentUploadId};
+use systemprompt_identifiers::{
+    DocumentCommentId, DocumentFolderId, DocumentId, DocumentUploadId, UserId,
+};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::clients::AttachmentLimits;
 use systemprompt_models::documents::client::{
-    CommentRequest, DriveBlob, DriveComment, DriveComments, DriveDetail, DriveListing, DriveUpload,
-    DriveUploadPart, OpenUploadRequest,
+    CommentRequest, DriveBlob, DriveComment, DriveComments, DriveDetail, DriveListing,
+    DriveOutline, DrivePeople, DriveUpload, DriveUploadPart, OpenUploadRequest,
 };
 
 use crate::phone::{LimitRefusal, PhoneClient, PhoneError, PhoneResult};
 
 const DOCUMENT_ID: &str = "document_id";
 const QUERY: &str = "query";
+const FOLDER: &str = "folder";
+const CURSOR: &str = "cursor";
+const VIEW: &str = "view";
+const OUTLINE: &str = "outline";
+const IDS: &str = "ids";
+const COMMENT_ID: &str = "comment_id";
+const LIMIT: &str = "limit";
 const UPLOAD_ID: &str = "upload_id";
 const PART: &str = "part";
 
+/// Which page of which listing [`PhoneClient::list_documents`] reads.
+///
+/// The documents matching `query` inside `folder` (the top level when
+/// absent), from `cursor` (a listing's `next_cursor`) or from the first
+/// page, at most `limit` of them (the instance's page when absent).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DocumentListing<'a> {
+    pub query: Option<&'a str>,
+    pub folder: Option<&'a DocumentFolderId>,
+    pub cursor: Option<&'a str>,
+    pub limit: Option<u32>,
+}
+
 impl PhoneClient {
-    pub async fn list_documents(&self, query: Option<&str>) -> PhoneResult<DriveListing> {
+    pub async fn list_documents(&self, listing: &DocumentListing<'_>) -> PhoneResult<DriveListing> {
         let url = self.url(ApiPaths::DOCUMENTS, &[])?;
-        let pairs: Vec<(&str, &str)> = query.map(|text| (QUERY, text)).into_iter().collect();
+        let limit = listing.limit.map(|limit| limit.to_string());
+        let pairs: Vec<(&str, &str)> = [
+            listing.query.map(|text| (QUERY, text)),
+            listing.folder.map(|folder| (FOLDER, folder.as_str())),
+            listing.cursor.map(|cursor| (CURSOR, cursor)),
+            limit.as_deref().map(|limit| (LIMIT, limit)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         self.call(self.request(Method::GET, url).query(&pairs))
             .await
+    }
+
+    pub async fn settle_document_comment(
+        &self,
+        id: &DocumentId,
+        comment: &DocumentCommentId,
+        reopen: bool,
+    ) -> PhoneResult<DriveComment> {
+        let route = if reopen {
+            ApiPaths::DOCUMENT_COMMENT_REOPEN_ROUTE
+        } else {
+            ApiPaths::DOCUMENT_COMMENT_RESOLVE_ROUTE
+        };
+        let url = self.url(
+            route,
+            &[(DOCUMENT_ID, id.as_str()), (COMMENT_ID, comment.as_str())],
+        )?;
+        self.call(self.request(Method::POST, url)).await
+    }
+
+    pub async fn read_document_outline(&self, id: &DocumentId) -> PhoneResult<DriveOutline> {
+        let url = self.url(ApiPaths::DOCUMENT_READ_ROUTE, &[(DOCUMENT_ID, id.as_str())])?;
+        self.call(self.request(Method::GET, url).query(&[(VIEW, OUTLINE)]))
+            .await
+    }
+
+    pub async fn document_people(&self, ids: &[UserId]) -> PhoneResult<DrivePeople> {
+        let url = self.url(ApiPaths::DOCUMENT_PEOPLE, &[])?;
+        let named = ids.iter().map(UserId::as_str).collect::<Vec<_>>().join(",");
+        self.call(
+            self.request(Method::GET, url)
+                .query(&[(IDS, named.as_str())]),
+        )
+        .await
     }
 
     pub async fn read_document(&self, id: &DocumentId) -> PhoneResult<DriveDetail> {

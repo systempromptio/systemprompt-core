@@ -58,7 +58,17 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
             post(consumer::session_binding),
         )
         .route(ApiPaths::DOCUMENTS, get(drive::documents))
+        .route(ApiPaths::DOCUMENT_PEOPLE, get(documents::people))
         .route(ApiPaths::DOCUMENT_ROUTE, get(documents::read))
+        .route(ApiPaths::DOCUMENT_READ_ROUTE, get(documents::outline))
+        .route(
+            ApiPaths::DOCUMENT_COMMENT_RESOLVE_ROUTE,
+            post(documents::resolve),
+        )
+        .route(
+            ApiPaths::DOCUMENT_COMMENT_REOPEN_ROUTE,
+            post(documents::reopen),
+        )
         .route(
             ApiPaths::DOCUMENT_COMMENTS_ROUTE,
             get(documents::comments).post(documents::comment),

@@ -5,7 +5,7 @@
 //! A decision is sent once; a call decided on another client shows that
 //! client's recorded outcome. [`Approvals::tick`] reports pending calls
 //! whose expiry has passed as timed out. A call opened by id stays shown
-//! across refreshes until [`Approvals::close`], another open, or its
+//! across refreshes until [`Approvals::release_opened`], another open, or its
 //! decision; `decided` is newest first.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -98,8 +98,8 @@ impl Approvals {
         self.act(ApprovalsAction::Open(call_id)).await
     }
 
-    pub async fn close(&self) -> Result<(), MobileError> {
-        self.act(ApprovalsAction::Close).await
+    pub async fn release_opened(&self) -> Result<(), MobileError> {
+        self.act(ApprovalsAction::ReleaseOpened).await
     }
 
     pub async fn decide(

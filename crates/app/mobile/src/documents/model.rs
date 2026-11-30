@@ -4,12 +4,13 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_harness::client::documents::{BodyNode, CommentChange, DocumentBody};
 use systemprompt_identifiers::{
     DocumentCommentId, DocumentFolderId, DocumentId, DocumentRevisionId, UserId,
 };
 use systemprompt_models::documents::client::{
     CommentRequest, DriveAnchor, DriveComment, DriveDetail, DriveDocument, DriveFolder,
-    DriveRevision, MentionOption,
+    DrivePerson, DriveRevision, MentionOption,
 };
 use systemprompt_models::notifications::Attention;
 
@@ -77,6 +78,33 @@ pub struct DriveComment {
     pub created_at: String,
     pub resolved_at: Option<String>,
     pub resolved_by: Option<String>,
+}
+
+#[uniffi::remote(Record)]
+pub struct DrivePerson {
+    pub user_id: UserId,
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub access: Option<String>,
+}
+
+#[uniffi::remote(Record)]
+pub struct CommentChange {
+    pub comment_id: DocumentCommentId,
+    pub reopen: bool,
+}
+
+#[uniffi::remote(Record)]
+pub struct BodyNode {
+    pub node: String,
+    pub text: String,
+}
+
+#[uniffi::remote(Record)]
+pub struct DocumentBody {
+    pub revision_id: DocumentRevisionId,
+    pub format: String,
+    pub nodes: Vec<BodyNode>,
 }
 
 #[uniffi::remote(Record)]

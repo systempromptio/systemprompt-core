@@ -43,7 +43,7 @@ async fn an_opened_call_the_list_does_not_hold_survives_a_refresh() {
         .await;
     approvals.act(ApprovalsAction::Refresh).await;
     let answered = approvals.state();
-    approvals.act(ApprovalsAction::Close).await;
+    approvals.act(ApprovalsAction::ReleaseOpened).await;
     approvals.act(ApprovalsAction::Refresh).await;
 
     assert_eq!(refreshed.opened, Some(opened.call_id.clone()));

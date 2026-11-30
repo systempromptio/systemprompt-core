@@ -121,9 +121,13 @@ and inbox and follows them. `HomeAction::Refresh`.
 Screen `chat.agents.list`.
 
 `History::new(&context)`: the caller's past conversations from the session
-list, newest first: `phase`, `conversations: Vec<SessionSummary>`,
-`next_cursor`, `refreshed_at`; actions `Refresh`, `NextPage` (nothing
-without a `next_cursor`). Each reopens with `Conversation::open` on its
+list, newest first: `phase`, `agent: Option<AgentName>` (the chat filter),
+`conversations: Vec<SessionSummary>`, `next_cursor`, `refreshed_at`; actions
+`Refresh`, `NextPage` (nothing without a `next_cursor`), `FilterByAgent(agent)`
+(`None` lists every chat; reloads from the first page). The instance's session
+list takes no agent filter, so the machine keeps the matching sessions of each
+page it reads: a filtered page can be shorter than the page size, or empty
+with `next_cursor` still set. Each reopens with `Conversation::open` on its
 `context_id`.
 
 `Conversation::start(&context, agent)` (nothing sent yet, phase `Empty`) or
@@ -185,7 +189,7 @@ is a create), `last_change: Option<Saved(id) | Fired { schedule, run } | Refused
 | Field | Type | Meaning |
 |---|---|---|
 | `phase` | `Phase` | `Waiting` while a decision is in flight |
-| `pending` | `Vec<ApprovalView>` | in the instance's order; an opened call the list no longer holds stays, last, until closed |
+| `pending` | `Vec<ApprovalView>` | in the instance's order; an opened call the list no longer holds stays, last, until released |
 | `decided` | `Vec<DecidedApproval { call_id, view, recording, outcome, decided_by, decided_at }>`, newest `decided_at` first | `Recording`: `Recorded` (this device), `DecidedElsewhere` (the recorded outcome of the client that decided first), `Expired` (decided after expiry), `TimedOut` (expired while pending) |
 | `deciding` | `Vec<CallId>` | decisions in flight |
 | `opened` | `Option<CallId>` | the call opened by id; kept across refreshes and read again by id when the list no longer holds it |
@@ -193,7 +197,7 @@ is a create), `last_change: Option<Saved(id) | Fired { schedule, run } | Refused
 | `refresh_fault` | `Option<Fault>` | the last refresh's fault, cleared by one that succeeds; `phase` is `Stale { since, fault }` over shown data until then, whatever other action runs |
 | `refreshed_at` | `Option<DateTime<Utc>>` | |
 
-Actions `Refresh`, `Open(call_id)` (from a notification; replaces the opened call), `Close` (forgets it), `Decide { call_id, decision }`
+Actions `Refresh`, `Open(call_id)` (from a notification; replaces the opened call), `ReleaseOpened` (forgets it), `Decide { call_id, decision }`
 (sent once per call), `Tick` (reports expired pending calls). Screens
 `approvals.request.pending`, `approvals.request.decided_elsewhere`
 (`DecidedElsewhere`), `approvals.request.timed_out` (`TimedOut` or `Expired`),
@@ -203,21 +207,37 @@ Actions `Refresh`, `Open(call_id)` (from a notification; replaces the opened cal
 
 `phase`, `notifications` (newest first), `unread`, `unread_capped`, `next_cursor`,
 `push: PushRegistration` (`Unregistered`, `Registering`, `Registered(PushTokenRegistration)`,
-`Revoked`, `Failed(fault)`), `resolved: Option<Resolution { notification, destination }>`
-(`Destination`: `Run(ContextId)`, `Approval(CallId)`, `Document(DocumentId)`, `Feed`,
-`Unknown`), `action_fault`, `refreshed_at`. Actions `Refresh`, `NextPage`,
-`MarkRead(ids)`, `MarkAllRead`, `MarkSeen(ids)`, `Resolve(id)`,
-`RegisterPushToken(request)` (registering again replaces the device's one
-live token), `RevokePushToken`. Screen `inbox.feed.list`.
+`Refused(PushTokenError)` (the contract refused the token; nothing was sent), `Revoked`,
+`Failed(fault)`), `resolved: Option<Resolution { notification, outcome }>` (`ResolveOutcome`:
+`Leads(Destination)` or `Failed(fault)` when the feed read it needed failed; `Destination`:
+`Run(ContextId)`, `Approval(CallId)`, `Document(DocumentId)`, `Feed`, `Unknown`),
+`marking: Vec<Marking { action, ids }>` (marks in flight; `MarkAction`: `Read`, `AllRead`,
+which names the unread notifications held when sent, `Seen`), `action_fault:
+Option<MarkFault { marking, fault }>` (the last mark that failed, cleared by one that
+succeeds), `refreshed_at`. Actions `Refresh`, `NextPage`, `MarkRead(ids)`,
+`MarkAllRead`, `MarkSeen(ids)`, `Resolve(id)` (`Inbox::resolve` answers the
+`Resolution` too), `ClearResolution(id)` (forgets the resolution when it is that
+notification's), `RegisterPushToken(PushTokenOffer { provider, token, client })`
+(registering again replaces the device's one live token), `RevokePushToken`. Screen `inbox.feed.list`.
 
 ## Documents (`documents`, feature `client-documents`)
 
-`DocumentList`: `phase`, `query`, `folders`, `documents`, `next_cursor`, `refreshed_at`;
-actions `Refresh`, `Search(query)`. Screen `documents.list.list`.
+`DocumentList`: `phase`, `query`, `folder: Option<DocumentFolderId>` (the folder open;
+`None` is the top level), `folders`, `documents`, `next_cursor`, `people: Vec<DrivePerson>`
+(the owners named by the listing, as the instance's people lookup names them),
+`people_fault`, `refreshed_at`; actions `Refresh`, `Search(query)`,
+`OpenFolder(folder)` (lists inside it from the first page), `NextPage` (appends
+the page after `next_cursor`; nothing without one). Screen `documents.list.list`.
 
 `Document::new(&context, id)`: `phase`, `id`, `detail: Option<DriveDetail>`,
-`comments` (the thread; a reply names its parent), `commenting`, `comment_fault`,
-`refreshed_at`; actions `Refresh`, `Comment(CommentRequest)` (sent once while one
+`body: Option<DocumentBody { revision_id, format, nodes: Vec<BodyNode { node, text }> }>`
+(the head revision's outline, one node per block; a comment anchors on `node`),
+`comments` (the thread; a reply names its parent), `people` (owner, head author
+and comment authors with their names), `people_fault`, `commenting`, `comment_fault`,
+`settling: Vec<CommentChange { comment_id, reopen }>` (resolves and reopens in flight),
+`settle_fault: Option<CommentChangeFault { change, fault }>`, `refreshed_at`; actions
+`Resolve(comment_id)`, `Reopen(comment_id)` (once per comment while in flight; the
+answer replaces the comment), `Refresh`, `Comment(CommentRequest)` (sent once while one
 is in flight). Screen `documents.document.with_comments`.
 
 ## Preferences (`preferences::Preferences`, feature `client-preferences`)

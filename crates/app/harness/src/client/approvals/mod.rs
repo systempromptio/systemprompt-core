@@ -10,7 +10,7 @@
 //! reported as timed out on the next [`ApprovalsAction::Tick`].
 //!
 //! A call opened by id (from a notification) stays shown across refreshes
-//! until it is closed, another is opened or it is decided: a refresh whose
+//! until it is released, another is opened or it is decided: a refresh whose
 //! list no longer holds it reads it again by id, so it is shown pending,
 //! timed out once its expiry passes, or with the recorded outcome once
 //! decided here; a call the instance no longer has is reported as that
@@ -67,7 +67,7 @@ pub struct ApprovalsState {
 pub enum ApprovalsAction {
     Refresh,
     Open(CallId),
-    Close,
+    ReleaseOpened,
     Decide {
         call_id: CallId,
         decision: ApprovalDecision,
@@ -119,7 +119,7 @@ impl Approvals {
         match action {
             ApprovalsAction::Refresh => self.refresh().await,
             ApprovalsAction::Open(call_id) => self.open(call_id).await,
-            ApprovalsAction::Close => self.cell.update(|state| state.opened = None),
+            ApprovalsAction::ReleaseOpened => self.cell.update(|state| state.opened = None),
             ApprovalsAction::Decide { call_id, decision } => self.decide(call_id, decision).await,
             ApprovalsAction::Tick => self.tick(),
         }

@@ -18,6 +18,8 @@ mod documents_tests;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
+mod history_tests;
+#[cfg(test)]
 mod home_tests;
 #[cfg(test)]
 mod inbox_tests;

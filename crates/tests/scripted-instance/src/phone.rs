@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
+use systemprompt_models::documents::client::{DriveFolder, DrivePerson};
 use systemprompt_models::notifications::Notification;
 use systemprompt_models::sessions::{InstanceModePolicy, ScheduleSummary};
 
@@ -45,6 +46,14 @@ pub struct PhoneScript {
     pub notifications: Vec<Notification>,
     #[serde(default)]
     pub documents: Vec<DocumentScript>,
+    #[serde(default)]
+    pub document_folders: Vec<DriveFolder>,
+    #[serde(default)]
+    pub people: Vec<DrivePerson>,
+    #[serde(default)]
+    pub refuse_mark_read: bool,
+    #[serde(default)]
+    pub refuse_push_registration: bool,
     #[serde(default)]
     pub pairing_codes: Vec<String>,
     #[serde(default)]
