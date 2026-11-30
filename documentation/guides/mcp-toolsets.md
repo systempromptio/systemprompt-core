@@ -232,7 +232,7 @@ The `mcp_events:` profile block bounds every stream:
 | `heartbeat_secs` | 30 | The interval granted when the subscriber suggests none, and the ceiling for one it suggests. Held between 5 and 60. |
 | `max_stream_lifetime_secs` | 3600 | The host closes the stream with its result after this long. The subscriber reconnects from its cursor with a current credential. |
 | `max_streams_per_user` | 32 | Open streams one person may hold on one server. |
-| `max_streams_per_service_account` | 256 | Open streams one service account may hold on one server. A service account holds one stream for each automation it owns, so it is counted against this cap and not the person's. |
+| `max_streams_per_service_account` | 256 | Open streams one service account may hold on one server. A service account holds one stream for each automation it owns, so it is counted against this cap and not the person's. The host reads the account's kind when it attests the caller, so a service account is counted as one whatever roles its credential carries; a credential carrying only service scopes is counted the same way. |
 
 The API proxy forwards `Mcp-Method` and `Mcp-Name` to the server and applies no timeout to an open stream. It authenticates a request when it starts and tells the server when the presented credential expires. The server closes the stream with its result at that moment or at the maximum lifetime, whichever comes first, so a stream never outlives the credential that opened it.
 

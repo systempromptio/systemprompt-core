@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use systemprompt_identifiers::{SessionId, UserId};
-use systemprompt_traits::{BoxedSource, CallerLiveness};
+use systemprompt_traits::{BoxedSource, CallerLiveness, LiveCaller};
 use systemprompt_users::{SessionRepository, UserRepository};
 
 #[derive(Debug, Clone)]
@@ -29,16 +29,22 @@ impl AccountLiveness {
 
 #[async_trait]
 impl CallerLiveness for AccountLiveness {
-    async fn is_live(&self, user: &UserId, session: &SessionId) -> Result<bool, BoxedSource> {
+    async fn attest(
+        &self,
+        user: &UserId,
+        session: &SessionId,
+    ) -> Result<Option<LiveCaller>, BoxedSource> {
         let Some(account) = self.users.find_by_id(user).await? else {
-            return Ok(false);
+            return Ok(None);
         };
         if !account.is_active() {
-            return Ok(false);
+            return Ok(None);
         }
         let Some(active) = self.sessions.find_active_by_id(session).await? else {
-            return Ok(false);
+            return Ok(None);
         };
-        Ok(active.user_id.as_ref() == Some(user))
+        Ok((active.user_id.as_ref() == Some(user)).then(|| LiveCaller {
+            service_account: account.is_service_account(),
+        }))
     }
 }

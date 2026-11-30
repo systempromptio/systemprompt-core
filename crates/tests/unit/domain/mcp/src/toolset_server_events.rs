@@ -23,7 +23,9 @@ use systemprompt_models::mcp::{
     ToolsetEventType,
 };
 use systemprompt_test_fixtures::{FIXTURE_EXTERNAL_URL, mint_bridge_jwt, mint_mcp_hop_identity};
-use systemprompt_traits::{BackgroundTasks, BoxedSource, CallerLiveness, DynCallerLiveness};
+use systemprompt_traits::{
+    BackgroundTasks, BoxedSource, CallerLiveness, DynCallerLiveness, LiveCaller,
+};
 
 use crate::toolset_server_gate::{connect, connect_with};
 use crate::toolset_server_live::{SERVER, admin_caller, allow, caller_as, parts, user_caller};
@@ -101,8 +103,30 @@ struct Switch(Arc<AtomicBool>);
 
 #[async_trait]
 impl CallerLiveness for Switch {
-    async fn is_live(&self, _user: &UserId, _session: &SessionId) -> Result<bool, BoxedSource> {
-        Ok(self.0.load(Ordering::SeqCst))
+    async fn attest(
+        &self,
+        _user: &UserId,
+        _session: &SessionId,
+    ) -> Result<Option<LiveCaller>, BoxedSource> {
+        Ok(self.0.load(Ordering::SeqCst).then_some(LiveCaller {
+            service_account: false,
+        }))
+    }
+}
+
+#[derive(Debug)]
+struct ServiceAccount;
+
+#[async_trait]
+impl CallerLiveness for ServiceAccount {
+    async fn attest(
+        &self,
+        _user: &UserId,
+        _session: &SessionId,
+    ) -> Result<Option<LiveCaller>, BoxedSource> {
+        Ok(Some(LiveCaller {
+            service_account: true,
+        }))
     }
 }
 
@@ -536,6 +560,25 @@ async fn a_service_account_is_counted_against_its_own_cap() {
         .send_request(stream())
         .await
         .expect("a service account opens a stream");
+}
+
+#[tokio::test]
+async fn a_service_account_holding_the_user_role_is_counted_against_its_own_cap() {
+    let fx = hosted_with(
+        Some(McpEventsConfig {
+            heartbeat: Duration::from_millis(100),
+            max_stream_lifetime: Duration::from_millis(300),
+            max_streams_per_user: 0,
+            max_streams_per_service_account: 1,
+        }),
+        Some(Arc::new(ServiceAccount)),
+    )
+    .await;
+    let account = connect(&fx.server, hop_caller(UserType::User, None)).await;
+    account
+        .send_request(request("events/stream", json!({ "name": fx.open_event })))
+        .await
+        .expect("an account attested as a service account opens a stream");
 }
 
 #[tokio::test]

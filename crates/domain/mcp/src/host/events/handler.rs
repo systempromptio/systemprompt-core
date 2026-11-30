@@ -14,7 +14,7 @@ use systemprompt_identifiers::headers;
 use systemprompt_models::RequestContext as SysRequestContext;
 use systemprompt_models::auth::UserType;
 use systemprompt_models::mcp::{EventSubscription, ResolvedAccess, ToolsetEventType};
-use systemprompt_traits::BoxedSource;
+use systemprompt_traits::{BoxedSource, LiveCaller};
 
 use super::super::recorder::McpAccessOutcome;
 use super::super::server::ToolsetServer;
@@ -83,7 +83,7 @@ impl ToolsetServer {
             .await;
             return Err(wire::forbidden(&params.name));
         }
-        self.attest_open(&params.name, &context).await?;
+        let caller = self.attest_open(&params.name, &context).await?;
         let Some(hub) = self.events.as_deref() else {
             return Err(wire::push_unsupported());
         };
@@ -96,7 +96,8 @@ impl ToolsetServer {
             .user
             .as_ref()
             .map_or(ANONYMOUS_HOLDER, |user| user.id.as_str());
-        let service_account = matches!(context.user_type(), UserType::Service);
+        let service_account =
+            caller.service_account || matches!(context.user_type(), UserType::Service);
         let slot = hub
             .acquire(holder, service_account)
             .map_err(wire::subscriptions_exhausted)?;
@@ -114,10 +115,14 @@ impl ToolsetServer {
         Ok(closed)
     }
 
-    async fn attest_open(&self, event: &str, context: &SysRequestContext) -> Result<(), McpError> {
-        match self.caller_live(context).await {
-            Ok(true) => Ok(()),
-            Ok(false) => {
+    async fn attest_open(
+        &self,
+        event: &str,
+        context: &SysRequestContext,
+    ) -> Result<LiveCaller, McpError> {
+        match self.attest_caller(context).await {
+            Ok(Some(caller)) => Ok(caller),
+            Ok(None) => {
                 tracing::warn!(server = %self.inner.server_id, event = %event, "event stream refused: credential no longer valid");
                 self.record(
                     event,
@@ -139,18 +144,27 @@ impl ToolsetServer {
         }
     }
 
-    pub(super) async fn caller_live(
+    async fn attest_caller(
         &self,
         context: &SysRequestContext,
-    ) -> Result<bool, BoxedSource> {
+    ) -> Result<Option<LiveCaller>, BoxedSource> {
         let Some(user) = context.user.as_ref() else {
-            return Ok(true);
+            return Ok(Some(LiveCaller {
+                service_account: false,
+            }));
         };
         self.inner
             .authz
             .liveness
-            .is_live(&user.id, context.session_id())
+            .attest(&user.id, context.session_id())
             .await
+    }
+
+    pub(super) async fn caller_live(
+        &self,
+        context: &SysRequestContext,
+    ) -> Result<bool, BoxedSource> {
+        Ok(self.attest_caller(context).await?.is_some())
     }
 
     pub(super) async fn event_permitted(

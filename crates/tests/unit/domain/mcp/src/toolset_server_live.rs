@@ -20,7 +20,7 @@ use systemprompt_mcp::{ArtifactIngest, McpToolExecutor, McpToolset, ToolsetCall}
 use systemprompt_models::auth::{AuthenticatedUser, Permission};
 use systemprompt_models::authz::RuleType;
 use systemprompt_test_fixtures::{FIXTURE_EXTERNAL_URL, mint_bridge_jwt, mint_mcp_hop};
-use systemprompt_traits::{BoxedSource, CallerLiveness};
+use systemprompt_traits::{BoxedSource, CallerLiveness, LiveCaller};
 
 use crate::harness::bootstrap_with_services;
 
@@ -160,8 +160,14 @@ struct AlwaysLive;
 
 #[async_trait]
 impl CallerLiveness for AlwaysLive {
-    async fn is_live(&self, _user: &UserId, _session: &SessionId) -> Result<bool, BoxedSource> {
-        Ok(true)
+    async fn attest(
+        &self,
+        _user: &UserId,
+        _session: &SessionId,
+    ) -> Result<Option<LiveCaller>, BoxedSource> {
+        Ok(Some(LiveCaller {
+            service_account: false,
+        }))
     }
 }
 
