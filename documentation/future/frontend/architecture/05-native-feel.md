@@ -143,3 +143,20 @@ Stage **F3-N** in `../stages/f3-desktop-screens.md`. Nothing else in the front-e
 ## 7. The phone
 
 The same rules, with the platform's own conventions in place of the desktop's: the system's navigation motion and back gesture and nothing custom over them (N1); Material's touch feedback (N2); icons in the top bar and labelled destinations only in the one navigation surface (N3); the system font scale honoured (N6); the launcher icon, the status and navigation bars, the keyboard and the share and picker sheets are the system's (N7). The phone is ported in parallel with the desktop work, on the same kit and views, and the Compose app gets no work: each Compose module is deleted in the commit its Rune replacement lands (N13). The phone has its own side-by-side sign-off, against a native Android app of the owner's choice on a real phone.
+
+### 7.1 Phone motion profile
+
+The phone's row of section 4, made exact. Rich within the bar: the finger drives every movement, nothing overshoots, and there is no shared-element flight, no stagger and no scale (no recede scale under the drawer, no press scale). Feedback is a tone change. Each value is a `Motion` field in `ui-theme` (`fixed.rs`, native only; the theme's springs stay the web console's) and reaches a view only through `ui-components::motion`.
+
+| Token | Value | Where it is used |
+|---|---|---|
+| `nav` | spring, 0.35 s, no bounce | A pushed page at Compact slides in from the trailing edge over the page it covers and out again on pop (`motion::push`, `motion::nav`); the edge back drag moves it with the finger |
+| `drawer` | spring, 0.28 s, no bounce | The drawer's edge and the page under it (`motion::drawer`), settling after a toggle or a release |
+| `sheet` | spring, 0.40 s, no bounce | A bottom sheet's travel (`motion::sheet`) |
+| `keyboard` | 0.25 s, overridden by the host | A docked bottom (composer, sign-in actions) follows the keyboard on the duration and curve the host reports (`PhoneState::set_keyboard_motion`, `view::keyboard_lift`) |
+| `release_lookahead` | 0.15 s | A released drag settles where it would be this long after at the finger's velocity, read from its last two clocked samples (`motion::Flick`); past halfway completes |
+| `drift` | 0.3 of the travel | The covered page drifts toward the leading side under a push, and toward the trailing side under the drawer (`motion::drift_offset`) |
+| `dim_falloff` | 1.3 | The scrim over a covered page has opacity `scrim.a * progress^1.3` (`motion::dim`, `motion::dim_level`), drawn with the brand's `phone-scrim` |
+
+Hover and press stay instant: a row, chip or button takes the press tone within one frame. Under reduced motion every row above lands at once. At Regular a pushed page sits beside its list and does not slide.
+
