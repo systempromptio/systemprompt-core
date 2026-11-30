@@ -62,26 +62,45 @@ fn canonical(path: &Path) -> Result<PathBuf, GitUnsettled> {
 
 async fn settle() -> Result<GitBinaries, GitUnsettled> {
     let found = which::which("git").map_err(GitUnsettled::NotFound)?;
-    let git = canonical(&found)?;
+    settle_at(&found).await
+}
+
+// Why: Settles the git at `found`. It is refused when this user could change
+// it before it is ever run, `git --exec-path` included.
+async fn settle_at(found: &Path) -> Result<GitBinaries, GitUnsettled> {
+    let git = canonical(found)?;
+    unchangeable(&git)?;
     let exec_path = canonical(&git::exec_path(&git).await?)?;
     let interpreter = interpreter(&git)?
         .map(|named| canonical(&named))
         .transpose()?;
-    let settled = GitBinaries {
+    unchangeable(&exec_path)?;
+    if let Some(interpreter) = &interpreter {
+        unchangeable(interpreter)?;
+    }
+    Ok(GitBinaries {
         git,
         exec_path,
         interpreter,
-    };
-    for program in settled.executable() {
-        for path in std::iter::once(program.as_path()).chain(program.parent()) {
-            if platform::writable_by_user(path) {
-                return Err(GitUnsettled::Writable {
-                    path: path.to_path_buf(),
-                });
-            }
+    })
+}
+
+// Why: Settles the git at `found` as the first host-side call would, for the
+// test crate; whether it is trusted, nothing more.
+#[doc(hidden)]
+pub async fn settling_git_at(found: &Path) -> Result<(), GitUnsettled> {
+    settle_at(found).await.map(drop)
+}
+
+fn unchangeable(program: &Path) -> Result<(), GitUnsettled> {
+    for path in std::iter::once(program).chain(program.parent()) {
+        if platform::writable_by_user(path) {
+            return Err(GitUnsettled::Writable {
+                path: path.to_path_buf(),
+            });
         }
     }
-    Ok(settled)
+    Ok(())
 }
 
 // Why: The program interpreter a 64-bit little-endian ELF executable names in

@@ -31,11 +31,13 @@ mod reach;
 mod registry;
 mod required;
 
+#[doc(hidden)]
+pub use binaries::settling_git_at;
 pub use branch::BranchName;
 pub use cleanup::{Cleanup, HeldWork};
 pub use copy::{BaseRef, IsolatedCopy, WorktreeRequest, common_dir};
 pub use error::{GitUnsettled, IsolationError, IsolationRefused, NotARepository};
 #[doc(hidden)]
-pub use git::without_the_configuration_check;
+pub use git::{without_the_configuration_check, written_by_a_confined_session};
 pub use registry::{RegistryError, RegistrySlot, WriterRegistry};
 pub use required::{WorkspaceIsolation, required_isolation};

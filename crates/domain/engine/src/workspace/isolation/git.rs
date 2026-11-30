@@ -180,7 +180,7 @@ async fn on_the_host(mut spec: ProcessSpec, reach: &Reach) -> Result<Child, Isol
     if !sandbox::tool_confinement_available() {
         let marked = WriterRegistry::user().map_or_else(
             |_unreadable| Some(reach.repository.clone()),
-            |registry| registry.marked(&reach.repository),
+            |registry| marked_by(&registry, reach),
         );
         if let Some(root) = marked {
             return Err(IsolationError::Unconfinable {
@@ -205,6 +205,26 @@ async fn on_the_host(mut spec: ProcessSpec, reach: &Reach) -> Result<Child, Isol
     }
     let confinement = reach.confinement(binaries.executable());
     Ok(sandbox::launch_tool(&confinement, &spec)?)
+}
+
+// Why: The marked root a call within `reach` would touch: its working tree's
+// or its common git directory's, which may lie inside a marked root even when
+// the working tree does not.
+fn marked_by(registry: &WriterRegistry, reach: &Reach) -> Option<PathBuf> {
+    registry
+        .marked(&reach.repository)
+        .or_else(|| reach.common().and_then(|common| registry.marked(common)))
+}
+
+// Why: Whether host-side git reading `dir` would touch a root a confined
+// session has written, as the check where git cannot be confined decides it,
+// for the test crate.
+#[doc(hidden)]
+pub fn written_by_a_confined_session(
+    registry: &WriterRegistry,
+    dir: &Path,
+) -> Result<Option<PathBuf>, IsolationError> {
+    Ok(marked_by(registry, &Reach::reading(dir)?))
 }
 
 // Why: Where the settled git executable keeps its helpers. Run from the

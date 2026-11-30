@@ -12,6 +12,11 @@
 //! a gitdir file or `commondir` planted in a working tree never chooses which
 //! directory host-side git may write.
 //!
+//! A call that reads may read what a gitdir file names only when that is
+//! such a recorded working copy, or a git directory inside the `.git` of a
+//! repository holding this one (a submodule's); a gitdir file naming anything
+//! else is refused, so it never makes another of the user's paths readable.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -59,6 +64,20 @@ impl Reach {
             Some(dot.join(CONFIG))
         } else {
             let named = linked(&dot);
+            let inside = |git: &PathBuf| {
+                top.ancestors().any(|above| {
+                    let holder = above.join(DOT_GIT);
+                    holder.symlink_metadata().is_ok_and(|meta| meta.is_dir())
+                        && git.starts_with(&holder)
+                })
+            };
+            if recorded_common(top).is_none() && !named.iter().all(inside) {
+                return Err(IsolationError::Unconfinable {
+                    path: top.to_path_buf(),
+                    reason: "its gitdir file names a git directory that is neither a working copy \
+                             its repository records nor inside a repository holding it",
+                });
+            }
             let config = named.last().map(|git| git.join(CONFIG));
             readable.extend(named);
             config
@@ -104,6 +123,12 @@ impl Reach {
             writable: vec![git, copy],
             removable,
         })
+    }
+
+    // Why: The common git directory whose configuration git reads, which for a
+    // linked working copy lies outside its working tree.
+    pub(super) fn common(&self) -> Option<&Path> {
+        self.config.as_deref().and_then(Path::parent)
     }
 
     pub(super) fn confinement(&self, executable: Vec<PathBuf>) -> ToolConfinement {
