@@ -68,6 +68,7 @@ composition = [
 # signed-in session and home. Each feature slice adds its own machine.
 client = [
     "dep:systemprompt-client",
+    "dep:systemprompt-screens",
     "dep:base64",
     "dep:futures",
     "dep:semver",
@@ -82,8 +83,9 @@ client-preferences = ["client"]
 # The desktop screen models (`src/client/screen`): the plain models of
 # `systemprompt-screens`, built here from the engine store's state. Not in
 # `client-all`: a phone does not link the engine; it links
-# `systemprompt-screens` itself.
-client-screens = ["client", "dep:systemprompt-engine", "dep:systemprompt-screens"]
+# `systemprompt-screens` itself; `client` links it already, since the
+# client machines re-export its plain types.
+client-screens = ["client", "dep:systemprompt-engine"]
 client-all = [
     "client-chat",
     "client-runs",

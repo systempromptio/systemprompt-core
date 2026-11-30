@@ -38,6 +38,7 @@ sha2.workspace = true
 similar.workspace = true
 systemprompt-identifiers.workspace = true
 systemprompt-models.workspace = true
+systemprompt-screens.workspace = true
 systemprompt-traits.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "process"] }

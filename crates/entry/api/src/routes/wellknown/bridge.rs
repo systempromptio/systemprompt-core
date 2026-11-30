@@ -7,7 +7,9 @@
 //! material and is built from configuration alone. The bridge manages no host
 //! that configures itself, so `enabled_hosts` lists the
 //! [`ConfigOwner::Bridge`] hosts only: a bridge of any version parses the
-//! document whatever the instance enables.
+//! document whatever the instance enables. The harness configures itself, so
+//! it learns whether it is served, and which extensions are admitted for it,
+//! from the separate `harness` section an older bridge never reads.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,8 +21,10 @@ use axum::{Json, Router};
 use systemprompt_loader::ServicesState;
 use systemprompt_manifest::services::ServicesConfig;
 use systemprompt_models::api::ApiError;
-use systemprompt_models::bridge::host::ConfigOwner;
-use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
+use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
+use systemprompt_models::bridge::instance::{
+    BridgeDiscovery, DISCOVERY_CONTRACT, HarnessOffer,
+};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_runtime::AppContext;
 
@@ -63,5 +67,19 @@ pub fn discovery_document(services: &ServicesConfig) -> Option<BridgeDiscovery> 
             .filter(|host| host.config_owner() == ConfigOwner::Bridge)
             .collect(),
         clients: instance.clients.to_clients(),
+        harness: Some(harness_offer(services)),
     })
+}
+
+#[must_use]
+pub fn harness_offer(services: &ServicesConfig) -> HarnessOffer {
+    if !services.instance_enabled_hosts().contains(&HostKind::Harness) {
+        return HarnessOffer::Withheld;
+    }
+    HarnessOffer::Served {
+        admitted_extensions: services
+            .instance_host_extensions()
+            .remove(&HostKind::Harness)
+            .unwrap_or_default(),
+    }
 }

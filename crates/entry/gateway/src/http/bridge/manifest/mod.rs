@@ -49,10 +49,12 @@ pub async fn manifest(
     let started = Instant::now();
     let schema = shape::requested_schema(&headers);
     let (claims, _user) = authenticate_bridge(&state.authenticator, &headers).await?;
+    let caller = hosts::calling_host(&headers);
     let stamp = build_version()?;
 
     let services = state.host.services.view().config();
     let desktop_policy = desktop_policy(&services);
+    let instance_hosts = services.instance_hosts();
     let (branding, bridge_versions) = instance_presentation(&services);
 
     let (entries, bridge_policy) = assemble_candidate(
@@ -69,7 +71,8 @@ pub async fn manifest(
         revocations,
         enabled_hosts,
         host_model_protocols,
-    } = load_per_user_context(&state, &claims.user_id, services.instance_hosts()).await?;
+    } = load_per_user_context(&state, &claims.user_id, instance_hosts.clone()).await?;
+    hosts::require_served(caller, &instance_hosts, &enabled_hosts)?;
     let host_extensions = hosts::host_extensions_for(&services, &enabled_hosts);
     let min_bridge_version = manifest_min_bridge_version(
         &entries.marketplaces,

@@ -30,6 +30,7 @@ mod pkce;
 pub mod platform;
 
 mod state;
+mod view;
 use std::sync::Arc;
 
 use systemprompt_device::client::SpClient;
@@ -54,6 +55,10 @@ pub use state::{
     AppIdentity, InstanceFacts, SignInAction, SignInFault, SignInPath, SignInPlatform,
     SignInSettings, SignInState, SignInStep, UpdateOffer,
 };
+pub use systemprompt_screens::sign_in::{
+    InstanceLabel, SignInFaultKind, SignInStepKind, SignInView,
+};
+pub use view::{fault_kind, step_kind};
 
 
 struct Flow {
