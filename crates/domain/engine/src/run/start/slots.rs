@@ -15,6 +15,12 @@
 //! sees only exact roots.
 //! Confined sessions take no slot here: their launcher holds it.
 //!
+//! The invariant: a session is recorded as writer of a root only while it
+//! holds that root's slot (here, or in its launcher when confined). Start
+//! takes the slot before the record is written; every later change of a
+//! session's root (a prompt in another directory) goes through [`follow`],
+//! which takes the new root's slot before the old one is released.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -116,10 +122,51 @@ pub(super) fn settle(ticket: Option<u64>, session: Option<&SessionId>) {
     }
 }
 
-pub(super) fn holds(session: &SessionId) -> bool {
+// Why: How a started writing session may write `root`: `Held` when it is
+// confined (its launcher holds the slot) or keeps the exact slot already,
+// `Taken` when the slot was taken under the ticket, `Others` when another
+// session of this process keeps it, so the store's second-writer rule must
+// find that writer or the claim is refused.
+#[derive(Debug)]
+pub(super) enum Follow {
+    Held,
+    Taken(u64),
+    Others,
+}
+
+// Why: The one gate every change of a started session's root goes through,
+// so a session is recorded as writer of a root only while it holds that
+// root's slot: the slot it keeps is used when it is `root`'s, otherwise the
+// slot of `root` is taken first and a root held elsewhere refuses.
+pub(super) fn follow(
+    mode: ExecutionMode,
+    session: &SessionId,
+    root: &Path,
+) -> Result<Follow, IsolationRefused> {
+    if mode != ExecutionMode::Unrestricted || keeps(session, root) {
+        return Ok(Follow::Held);
+    }
+    match take(mode, true, root)? {
+        Scope::Free(Some(ticket)) => Ok(Follow::Taken(ticket)),
+        Scope::Free(None) => Ok(Follow::Others),
+        Scope::HeldElsewhere(root) => Err(IsolationRefused::HeldElsewhere { root }),
+    }
+}
+
+// Why: Gives a moved session the slot of its new root, and only then
+// releases every other slot it kept.
+pub(super) fn moved(ticket: u64, session: &SessionId) {
+    let mut kept = KEPT.lock();
+    for entry in kept.iter_mut().filter(|entry| entry.ticket == ticket) {
+        entry.session = Some(session.clone());
+    }
+    kept.retain(|entry| entry.ticket == ticket || entry.session.as_ref() != Some(session));
+}
+
+fn keeps(session: &SessionId, root: &Path) -> bool {
     KEPT.lock()
         .iter()
-        .any(|entry| entry.session.as_ref() == Some(session))
+        .any(|entry| entry.session.as_ref() == Some(session) && entry.slot.is(root))
 }
 
 pub(super) fn release(session: &SessionId) {

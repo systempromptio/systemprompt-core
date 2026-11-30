@@ -12,6 +12,7 @@ mod launcher_writers;
 mod modes;
 mod placement;
 mod registry;
+mod registry_move;
 mod registry_overlap;
 mod writers;
 

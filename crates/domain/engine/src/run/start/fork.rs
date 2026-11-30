@@ -4,8 +4,10 @@
 //! A fork keeps its source's mode, so a fork of a confined session is
 //! confined, but nothing of where its source runs: it gets a new sandbox
 //! context with no grants (a widening approved for one session never applies
-//! to another), no writer slot, and is placed by the second-writer rule over
-//! the repository its source opened. A fork of a session in its own working
+//! to another), none of its source's writer slot, and is placed as a start
+//! is: it takes the registry slot of the repository its source opened first,
+//! then the second-writer rule decides, so a fork recorded as a writer holds
+//! that root's slot. A fork of a session in its own working
 //! copy starts from that repository, not inside the source's copy; when it
 //! needs a copy of its own, an unconfined fork gets one and a confined fork
 //! is refused, as a confined start is. The placement is decided and the fork
@@ -24,7 +26,7 @@ use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::SessionIsolation;
 
 use super::record::{self, HOLDER, ISOLATION, SANDBOX, WRITER};
-use super::{ConfinementRefused, isolate, own_copy_for, persist};
+use super::{ConfinementRefused, isolate, own_copy_for, persist, slots};
 use crate::run::error::EngineError;
 use crate::run::inner::Inner;
 
@@ -54,11 +56,14 @@ pub(crate) async fn fork(
         SessionIsolation::None | SessionIsolation::Pending => source.directory.clone(),
     };
     let config = inner.config(&directory).await?;
+    let is_repository = config.worktree.git_dir.is_some();
+    let (requested, ticket) =
+        slots::placed((mode, writes, is_repository), &config.worktree.root, None)?;
     let placement = persist::Placement {
         mode,
-        requested: None,
+        requested,
         writes,
-        is_repository: config.worktree.git_dir.is_some(),
+        is_repository,
         repository: isolate::repository(&config).await,
     };
     let holder = inner.holder_token();
@@ -84,9 +89,10 @@ pub(crate) async fn fork(
                 Ok::<bool, EngineError>(own_copy)
             })
         })
-        .await?;
+        .await
+        .and_then(|forked| forked);
     drop(starting);
-    let (created, own_copy) = forked?;
+    let (created, own_copy) = settled(forked, ticket)?;
     inner.governed.session_event(&SessionEvent::Created {
         session_id: created.id.clone(),
         parent_id: None,
@@ -96,6 +102,17 @@ pub(crate) async fn fork(
         return Ok(created);
     }
     own_copy_for(inner, &created, &directory, None).await
+}
+
+// Why: Gives the fork the registry slot taken for it when it became the
+// writer, and releases the slot otherwise.
+fn settled(
+    forked: Result<(Session, bool), EngineError>,
+    ticket: Option<u64>,
+) -> Result<(Session, bool), EngineError> {
+    let placed = forked.inspect_err(|_| slots::settle(ticket, None))?;
+    slots::settle(ticket, (!placed.1).then_some(&placed.0.id));
+    Ok(placed)
 }
 
 // Why: What a fork must not carry from its source: the writer slot and its

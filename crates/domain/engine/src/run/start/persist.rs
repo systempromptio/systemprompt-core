@@ -196,16 +196,13 @@ pub(crate) async fn claim(
     }
     let config = inner.config(directory).await?;
     let is_repository = config.worktree.git_dir.is_some();
-    let ticket = if slots::holds(&session.id) {
-        None
-    } else {
-        match slots::take(record::mode(session)?, true, &config.worktree.root)? {
-            slots::Scope::Free(ticket) => ticket,
-            slots::Scope::HeldElsewhere(root) => {
-                return Err(IsolationRefused::HeldElsewhere { root }.into());
-            },
-        }
+    let root = config.worktree.root.clone();
+    let follow = slots::follow(record::mode(session)?, &session.id, &root)?;
+    let ticket = match follow {
+        slots::Follow::Taken(ticket) => Some(ticket),
+        slots::Follow::Held | slots::Follow::Others => None,
     };
+    let unheld = matches!(follow, slots::Follow::Others);
     let repository = isolate::repository(&config).await;
     let slot = serde_json::to_value(&repository).map_err(StoreError::from)?;
     let token = inner.holder_token();
@@ -221,6 +218,9 @@ pub(crate) async fn claim(
                     } else {
                         IsolationRefused::SecondWriterOutsideRepository { active }
                     });
+                }
+                if unheld {
+                    return Err(IsolationRefused::HeldElsewhere { root });
                 }
                 let moved = record::writer(me).as_deref() != Some(repository.as_path());
                 let rehold = record::holder(me) != token.as_deref();
@@ -247,6 +247,8 @@ pub(crate) async fn claim(
             return Err(error);
         },
     }
-    slots::settle(ticket, Some(&session.id));
+    if let Some(ticket) = ticket {
+        slots::moved(ticket, &session.id);
+    }
     Ok(())
 }
