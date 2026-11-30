@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use systemprompt_engine::run::{
-    EnabledExtensions, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec,
+    Answer, EnabledExtensions, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec,
     ResponseAction, ToolCall, Usage, Verdict,
 };
 
@@ -24,7 +24,7 @@ impl Governor for NullGovernor {
         Err(GovernError::NotSignedIn)
     }
 
-    async fn response(&self, _call: &ModelCall, _status: u16, _attempt: u32) -> ResponseAction {
+    async fn response(&self, _call: &ModelCall, _answer: Answer, _attempt: u32) -> ResponseAction {
         ResponseAction::Continue
     }
 

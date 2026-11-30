@@ -168,8 +168,7 @@ async fn authenticate_api_key(
         .with_cause(e)
     })?;
     let Some(rec) = record else {
-        return Err(RejectionError::client(
-            StatusCode::UNAUTHORIZED,
+        return Err(RejectionError::unauthenticated(
             "Invalid or revoked API key",
         ));
     };
@@ -270,6 +269,6 @@ fn rejection_for_token(error: ContextExtractionError) -> RejectionError {
             "gateway credential lookup failed",
         )
         .with_cause(error),
-        other => RejectionError::invalid(StatusCode::UNAUTHORIZED, other),
+        other => RejectionError::unauthenticated_by(other),
     }
 }

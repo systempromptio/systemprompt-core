@@ -13,9 +13,9 @@ use systemprompt_engine::config::{Layout, Paths};
 use systemprompt_engine::llm::{HttpTransport, Supports};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{
-    Delivery, EnabledExtensions, Endpoint, Engine, EngineOptions, ExtensionSet, GovernError,
-    Governor, McpSpec, ModelCall, ModelSpec, PromptInput, Protocol, Purpose, ResponseAction,
-    ToolCall, Usage, Verdict,
+    Answer, Delivery, EnabledExtensions, Endpoint, Engine, EngineOptions, ExtensionSet,
+    GovernError, Governor, McpSpec, ModelCall, ModelSpec, PromptInput, Protocol, Purpose,
+    ResponseAction, ToolCall, Usage, Verdict,
 };
 use systemprompt_engine::store::{MessageWithParts, SessionId, Store};
 use systemprompt_scripted_instance::{
@@ -83,7 +83,7 @@ impl Governor for RigGovernor {
         Ok(endpoint)
     }
 
-    async fn response(&self, _call: &ModelCall, _status: u16, _attempt: u32) -> ResponseAction {
+    async fn response(&self, _call: &ModelCall, _answer: Answer, _attempt: u32) -> ResponseAction {
         ResponseAction::Continue
     }
 

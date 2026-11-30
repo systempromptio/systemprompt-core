@@ -1,4 +1,4 @@
-use systemprompt_engine::run::{Governor, Protocol, Purpose, ResponseAction, Usage};
+use systemprompt_engine::run::{Answer, Governor, Protocol, Purpose, ResponseAction, Usage};
 use systemprompt_harness::governance::UsageTotals;
 
 use crate::governance::support::{call, rig};
@@ -11,11 +11,11 @@ async fn usage_counts_answers_and_step_tokens_only() {
     let rig = rig(true, 3_600);
     let step = call("claude-sonnet-5-5");
     assert_eq!(
-        rig.governance.response(&step, 200, 1).await,
+        rig.governance.response(&step, Answer::Status(200), 1).await,
         ResponseAction::Continue
     );
     assert_eq!(
-        rig.governance.response(&step, 500, 1).await,
+        rig.governance.response(&step, Answer::Status(500), 1).await,
         ResponseAction::Continue
     );
     let usage = Usage {
@@ -50,7 +50,7 @@ async fn usage_counts_answers_and_step_tokens_only() {
         Vec::<systemprompt_engine::run::ModelSpec>::new()
     );
     assert_eq!(
-        rig.governance.response(&step, 200, 1).await,
+        rig.governance.response(&step, Answer::Status(200), 1).await,
         ResponseAction::Continue
     );
     assert_eq!(rig.governance.usage().forwarded_total, 0);

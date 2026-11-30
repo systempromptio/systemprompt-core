@@ -52,6 +52,8 @@ pub fn classify(error: &LlmError) -> Retry {
         },
         LlmError::Provider { kind, message } => provider(kind.as_deref(), message),
         LlmError::Transport(TransportError::Client(_))
+        | LlmError::SessionRefused
+        | LlmError::ProviderCredentialRefused { .. }
         | LlmError::ContextOverflow { .. }
         | LlmError::Aborted
         | LlmError::Decode(_)

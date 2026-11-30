@@ -20,7 +20,7 @@ use systemprompt_wire::ModelLimits;
 pub(in crate::service) use self::governance::record_quota_warning;
 use self::governance::{PromptEvaluation, evaluate_prompt, record_governance_decision};
 pub use self::outbound::as_sent_body;
-pub(in crate::service) use self::outbound::audit_upstream_failure;
+pub(in crate::service) use self::outbound::record_upstream_failure;
 use self::outbound::{
     CtxParts, automatic_prompt_caching, outbound_ctx, passthrough_body, prepared_body,
     resolve_url_images, send_bracketed, strip_caller_identity,

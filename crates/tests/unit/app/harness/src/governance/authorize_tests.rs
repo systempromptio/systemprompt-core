@@ -7,7 +7,9 @@ use serde_json::json;
 use systemprompt_device::client::Freshness;
 use systemprompt_device::protocol::names::session_uuid_string;
 use systemprompt_engine::run::extension::GovernorObserver;
-use systemprompt_engine::run::{GovernError, Governor, ResponseAction, SessionEvent, Verdict};
+use systemprompt_engine::run::{
+    Answer, GovernError, Governor, ResponseAction, SessionEvent, Verdict,
+};
 use systemprompt_harness::governance::Governance;
 use systemprompt_identifiers::engine::SessionId;
 use systemprompt_traits::CancellationToken;
@@ -112,13 +114,17 @@ async fn a_refusal_retries_once_and_a_second_is_reported() {
     let rig = rig(true, 3_600);
     let call = call("claude-sonnet-5-5");
     assert_eq!(
-        rig.governance.response(&call, 401, 1).await,
+        rig.governance
+            .response(&call, Answer::SessionRefused, 1)
+            .await,
         ResponseAction::Retry
     );
     assert_eq!(rig.credentials.last(), Some(Freshness::Fresh));
     assert_eq!(rig.credentials.rejected.load(Ordering::SeqCst), 0);
     assert!(matches!(
-        rig.governance.response(&call, 401, 2).await,
+        rig.governance
+            .response(&call, Answer::SessionRefused, 2)
+            .await,
         ResponseAction::Fail(_)
     ));
     assert_eq!(rig.credentials.rejected.load(Ordering::SeqCst), 1);
@@ -130,15 +136,60 @@ async fn a_refusal_retries_once_and_a_second_is_reported() {
         Some(Freshness::ValidFor(Duration::from_secs(60)))
     );
     assert_eq!(
-        rig.governance.response(&call, 401, 1).await,
+        rig.governance
+            .response(&call, Answer::SessionRefused, 1)
+            .await,
         ResponseAction::Retry
     );
     assert_eq!(
-        rig.governance.response(&call, 200, 2).await,
+        rig.governance.response(&call, Answer::Status(200), 2).await,
         ResponseAction::Continue
     );
     assert_eq!(
-        rig.governance.response(&call, 401, 3).await,
+        rig.governance
+            .response(&call, Answer::SessionRefused, 3)
+            .await,
         ResponseAction::Retry
     );
+}
+
+#[tokio::test]
+async fn a_provider_credential_refusal_never_mints_a_token_or_signs_out() {
+    let rig = rig(true, 3_600);
+    let call = call("claude-sonnet-5-5");
+    rig.governance.authorize(&call).await.unwrap();
+    let before = rig.credentials.last();
+    let answers = [
+        Answer::Status(502),
+        Answer::Status(401),
+        Answer::Status(502),
+    ];
+    for (attempt, answer) in (1..).zip(answers) {
+        assert_eq!(
+            rig.governance.response(&call, answer, attempt).await,
+            ResponseAction::Continue,
+            "{answer:?}"
+        );
+    }
+    assert_eq!(
+        rig.credentials.last(),
+        before,
+        "no fresh token was asked for"
+    );
+    assert_eq!(rig.credentials.rejected.load(Ordering::SeqCst), 0);
+    assert!(rig.governance.applied().is_some(), "still signed in");
+    assert_eq!(
+        rig.governance
+            .response(&call, Answer::SessionRefused, 4)
+            .await,
+        ResponseAction::Retry,
+        "the instance's own refusal still renews once"
+    );
+    assert!(matches!(
+        rig.governance
+            .response(&call, Answer::SessionRefused, 5)
+            .await,
+        ResponseAction::Fail(_)
+    ));
+    assert_eq!(rig.credentials.rejected.load(Ordering::SeqCst), 1);
 }

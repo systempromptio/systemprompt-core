@@ -27,7 +27,7 @@ use crate::run::extension::{
     Contributed, EnabledExtensions, ExtensionSet, PromptContext, PromptSection, Review, add_headers,
 };
 use crate::run::governor::{
-    GovernError, Governor, ModelCall, ResponseAction, SessionEvent, ToolCall, ToolOutcome,
+    Answer, GovernError, Governor, ModelCall, ResponseAction, SessionEvent, ToolCall, ToolOutcome,
     UserPrompt, Verdict,
 };
 
@@ -127,10 +127,10 @@ impl Governed {
     pub(crate) async fn response(
         &self,
         call: &ModelCall,
-        status: u16,
+        answer: Answer,
         attempt: u32,
     ) -> ResponseAction {
-        self.governor.response(call, status, attempt).await
+        self.governor.response(call, answer, attempt).await
     }
 
     pub(crate) async fn response_head(&self, call: &ModelCall, head: &ResponseHead) {

@@ -1,9 +1,10 @@
 //! Sending a call and resolving its response head.
 //!
 //! [`stream`] resolves at the response head: a non-2xx answer becomes
-//! `LlmError::Status` or `LlmError::ContextOverflow`; otherwise it hands back
-//! the head and a stream that yields events until `Finish`, an error, or
-//! cancellation, which yields `LlmError::Aborted` once.
+//! `LlmError::Status`, `LlmError::ContextOverflow`, or one of the instance's
+//! typed refusals (`SessionRefused`, `ProviderCredentialRefused`); otherwise
+//! it hands back the head and a stream that yields events until `Finish`, an
+//! error, or cancellation, which yields `LlmError::Aborted` once.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,6 +22,7 @@ use crate::llm::event::Event;
 use crate::llm::model::Request;
 use crate::llm::overflow::is_context_overflow;
 use crate::llm::prepare::prepare;
+use crate::llm::refusal::{self, Refusal};
 use crate::llm::response::{ModelResponse, ResponseHead};
 use crate::llm::transport::{ByteStream, HttpResponse, Transport};
 use crate::llm::{driver, retry};
@@ -78,6 +80,26 @@ async fn status_error(response: HttpResponse, cancel: &CancellationToken) -> Llm
         },
     };
     let text = String::from_utf8_lossy(&bytes);
+    match refusal::classify(status, &text) {
+        Some(Refusal::Session) => {
+            tracing::warn!(status, "the instance refused the session token");
+            return LlmError::SessionRefused;
+        },
+        Some(Refusal::ProviderCredential { provider, model }) => {
+            tracing::warn!(
+                status,
+                provider = provider.as_deref().unwrap_or_default(),
+                model = model.as_deref().unwrap_or_default(),
+                "the instance's model provider refused its credential"
+            );
+            return LlmError::ProviderCredentialRefused {
+                status,
+                provider,
+                model,
+            };
+        },
+        None => {},
+    }
     let message = error_message(&text);
     if is_context_overflow(Some(status), &text) {
         tracing::info!(status, "model request exceeds the context window");

@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use serde_json::json;
-use systemprompt_engine::run::{Admitted, Delivery, ErrorKind};
+use systemprompt_engine::run::{Admitted, Answer, Delivery, ErrorKind};
 use systemprompt_engine::store::{
     AssistantMessage, CallId, FinishReason, JsonMap, MessageError, MessageErrorKind, Part,
     PartBody, ToolState, UserMessage, now_ms,
@@ -116,11 +116,14 @@ async fn a_tool_turn_runs_the_tool_and_sends_its_result_back() {
 #[tokio::test]
 async fn an_unauthorised_response_is_retried_once_after_the_governor_asks() {
     let governor = Arc::new(TestGovernor {
-        retry_status: Some(401),
+        retry_on: Some(Answer::SessionRefused),
         ..TestGovernor::default()
     });
     let transport = Arc::new(Scripted::with(vec![
-        (401, r#"{"error": {"message": "token expired"}}"#.to_owned()),
+        (
+            401,
+            r#"{"type": "error", "error": {"type": "authentication_error", "error_key": "gateway_authentication_refused", "message": "token expired"}}"#.to_owned(),
+        ),
         (200, text_reply("After the refresh")),
     ]));
     let harness = harness(
@@ -146,7 +149,10 @@ async fn an_unauthorised_response_is_retried_once_after_the_governor_asks() {
             .is_some_and(|assistant| assistant.error.is_none())
     );
     assert_eq!(governor.authorized.load(Ordering::SeqCst), 2);
-    assert_eq!(*governor.responses.lock(), vec![(401, 1), (200, 2)]);
+    assert_eq!(
+        *governor.responses.lock(),
+        vec![(Answer::SessionRefused, 1), (Answer::Status(200), 2)]
+    );
     assert_eq!(transport.requests().len(), 2);
     harness.engine.shutdown().await;
 }

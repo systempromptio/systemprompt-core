@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use futures_util::StreamExt;
+use systemprompt_engine::llm::retry::{Retry, classify};
 use systemprompt_engine::llm::{Event, FinishReason, LlmError, Protocol, Request, Usage, stream};
 use tokio_util::sync::CancellationToken;
 
@@ -132,4 +133,86 @@ async fn an_opened_response_hands_back_its_head() {
     let shown = format!("{:?}", response.head);
     assert!(shown.contains("X-Memory-Ids"), "{shown}");
     assert!(!shown.contains("fact-1"), "{shown}");
+}
+
+#[tokio::test]
+async fn the_gateways_own_auth_refusal_is_a_session_refusal() {
+    let transport = Canned::new(
+        401,
+        &[
+            r#"{"type":"error","error":{"type":"authentication_error","error_key":"gateway_authentication_refused","message":"Invalid or revoked API key"}}"#,
+        ],
+    );
+    let Err(error) = open(&transport, Protocol::Messages).await else {
+        panic!("a refused call must not open a stream");
+    };
+    assert!(matches!(error, LlmError::SessionRefused), "{error:?}");
+    assert_eq!(classify(&error), Retry::No);
+}
+
+#[tokio::test]
+async fn a_typed_provider_credential_refusal_names_provider_and_model() {
+    let transport = Canned::new(
+        502,
+        &[
+            r#"{"type":"error","error":{"type":"upstream_credential_refused","error_key":"upstream_credential_refused","message":"refused","provider":"anthropic","model":"claude-x","upstream_status":401}}"#,
+        ],
+    );
+    let Err(error) = open(&transport, Protocol::Messages).await else {
+        panic!("a refused call must not open a stream");
+    };
+    let LlmError::ProviderCredentialRefused {
+        status,
+        ref provider,
+        ref model,
+    } = error
+    else {
+        panic!("expected a provider credential refusal, got {error:?}");
+    };
+    assert_eq!(status, 502);
+    assert_eq!(provider.as_deref(), Some("anthropic"));
+    assert_eq!(model.as_deref(), Some("claude-x"));
+    assert_eq!(classify(&error), Retry::No);
+    assert_eq!(
+        error.to_string(),
+        "the instance's model provider refused its credential (anthropic, model claude-x)"
+    );
+}
+
+#[tokio::test]
+async fn a_401_without_the_gateways_key_is_a_provider_credential_refusal() {
+    let transport = Canned::new(
+        401,
+        &[
+            r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#,
+        ],
+    );
+    let Err(error) = open(&transport, Protocol::Messages).await else {
+        panic!("a refused call must not open a stream");
+    };
+    assert!(
+        matches!(
+            error,
+            LlmError::ProviderCredentialRefused {
+                status: 401,
+                provider: None,
+                model: None
+            }
+        ),
+        "{error:?}"
+    );
+    assert_eq!(classify(&error), Retry::No);
+}
+
+#[tokio::test]
+async fn a_plain_502_stays_a_retryable_status() {
+    let transport = Canned::new(502, &[r#"{"error":{"message":"bad gateway"}}"#]);
+    let Err(error) = open(&transport, Protocol::Messages).await else {
+        panic!("a refused call must not open a stream");
+    };
+    assert!(
+        matches!(error, LlmError::Status { status: 502, .. }),
+        "{error:?}"
+    );
+    assert_eq!(classify(&error), Retry::Backoff);
 }

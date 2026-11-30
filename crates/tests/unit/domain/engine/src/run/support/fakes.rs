@@ -7,8 +7,8 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use systemprompt_engine::llm::{HttpRequest, HttpResponse, Transport, TransportError};
 use systemprompt_engine::run::{
-    EnabledExtensions, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec, Purpose,
-    ResponseAction, ToolCall, Usage, Verdict,
+    Answer, EnabledExtensions, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec,
+    Purpose, ResponseAction, ToolCall, Usage, Verdict,
 };
 use tokio::sync::Notify;
 use url::Url;
@@ -18,10 +18,10 @@ use super::model;
 #[derive(Default)]
 pub(crate) struct TestGovernor {
     pub(crate) deny: Option<String>,
-    pub(crate) retry_status: Option<u16>,
+    pub(crate) retry_on: Option<Answer>,
     pub(crate) refuse: Option<Purpose>,
     pub(crate) authorized: AtomicU32,
-    pub(crate) responses: Mutex<Vec<(u16, u32)>>,
+    pub(crate) responses: Mutex<Vec<(Answer, u32)>>,
     pub(crate) tool_calls: Mutex<Vec<ToolCall>>,
     pub(crate) enabled: Option<EnabledExtensions>,
     pub(crate) endpoint_headers: Vec<(String, String)>,
@@ -49,9 +49,9 @@ impl Governor for TestGovernor {
         Ok(endpoint)
     }
 
-    async fn response(&self, _call: &ModelCall, status: u16, attempt: u32) -> ResponseAction {
-        self.responses.lock().push((status, attempt));
-        if self.retry_status == Some(status) {
+    async fn response(&self, _call: &ModelCall, answer: Answer, attempt: u32) -> ResponseAction {
+        self.responses.lock().push((answer, attempt));
+        if self.retry_on == Some(answer) {
             ResponseAction::Retry
         } else {
             ResponseAction::Continue

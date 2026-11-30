@@ -18,7 +18,7 @@ use parking_lot::RwLock;
 use systemprompt_engine::llm::{Endpoint, ModelSpec, Usage};
 use systemprompt_engine::run::extension::EnabledExtensions;
 use systemprompt_engine::run::{
-    GovernError, Governor, McpSpec, ModelCall, ResponseAction, ToolCall, Verdict,
+    Answer, GovernError, Governor, McpSpec, ModelCall, ResponseAction, ToolCall, Verdict,
 };
 
 const EPOCH_SHIFT: u32 = 48;
@@ -40,7 +40,7 @@ impl Governor for SignedOut {
         Err(GovernError::NotSignedIn)
     }
 
-    async fn response(&self, _call: &ModelCall, _status: u16, _attempt: u32) -> ResponseAction {
+    async fn response(&self, _call: &ModelCall, _answer: Answer, _attempt: u32) -> ResponseAction {
         ResponseAction::Continue
     }
 
@@ -110,9 +110,9 @@ impl Governor for GovernorSlot {
         governor.authorize(call).await
     }
 
-    async fn response(&self, call: &ModelCall, status: u16, attempt: u32) -> ResponseAction {
+    async fn response(&self, call: &ModelCall, answer: Answer, attempt: u32) -> ResponseAction {
         let governor = self.current();
-        governor.response(call, status, attempt).await
+        governor.response(call, answer, attempt).await
     }
 
     async fn step_finished(&self, call: &ModelCall, usage: &Usage) {

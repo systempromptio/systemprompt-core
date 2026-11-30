@@ -11,9 +11,9 @@ use systemprompt_engine::config::{Layout, Paths};
 use systemprompt_engine::llm::{HttpTransport, Supports};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{
-    AttachmentInput, Delivery, EnabledExtensions, Endpoint, Engine, EngineOptions, ExtensionSet,
-    GovernError, Governor, McpSpec, ModelCall, ModelSpec, PromptInput, Protocol, ResponseAction,
-    ToolCall, Usage, Verdict,
+    Answer, AttachmentInput, Delivery, EnabledExtensions, Endpoint, Engine, EngineOptions,
+    ExtensionSet, GovernError, Governor, McpSpec, ModelCall, ModelSpec, PromptInput, Protocol,
+    ResponseAction, ToolCall, Usage, Verdict,
 };
 use systemprompt_engine::store::{SessionId, Store};
 use systemprompt_scripted_instance::{
@@ -57,7 +57,7 @@ impl Governor for VisionGovernor {
         Ok(endpoint)
     }
 
-    async fn response(&self, _call: &ModelCall, _status: u16, _attempt: u32) -> ResponseAction {
+    async fn response(&self, _call: &ModelCall, _answer: Answer, _attempt: u32) -> ResponseAction {
         ResponseAction::Continue
     }
 

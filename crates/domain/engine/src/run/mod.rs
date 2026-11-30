@@ -59,8 +59,8 @@ pub use extension::{
     ExtensionTool, GovernorObserver, ResolveError, ResponseHead, Review, ToolReviewer,
 };
 pub use governor::{
-    GovernError, Governor, McpSpec, ModelCall, Purpose, ResponseAction, SessionEvent, ToolCall,
-    ToolOutcome, UserPrompt, Verdict,
+    Answer, GovernError, Governor, McpSpec, ModelCall, Purpose, ResponseAction, SessionEvent,
+    ToolCall, ToolOutcome, UserPrompt, Verdict,
 };
 pub use options::EngineOptions;
 pub use session::{

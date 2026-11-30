@@ -28,7 +28,9 @@ use crate::run::extension::EnabledExtensions;
 /// The model list is empty while no instance is applied, and a managed MCP
 /// server replaces the user's server of the same name. An authorisation error
 /// fails the step before anything is sent; after the response head,
-/// `ResponseAction::Retry` authorises and resends the step once. The
+/// `ResponseAction::Retry` authorises and resends the step once; the
+/// [`Answer`] tells the instance refusing the session token apart from every
+/// other status, so only that refusal is worth a new token. The
 /// Governor gives its verdict on a tool after the permission rules allowed it
 /// and before it runs; a denial's reason goes back to the model, and no
 /// extension can turn it into an allow. `extensions` is the applied
@@ -44,7 +46,7 @@ pub trait Governor: Send + Sync {
     fn models(&self) -> Vec<ModelSpec>;
     fn mcp_servers(&self) -> Vec<McpSpec>;
     async fn authorize(&self, call: &ModelCall) -> Result<Endpoint, GovernError>;
-    async fn response(&self, call: &ModelCall, status: u16, attempt: u32) -> ResponseAction;
+    async fn response(&self, call: &ModelCall, answer: Answer, attempt: u32) -> ResponseAction;
     async fn step_finished(&self, call: &ModelCall, usage: &Usage);
     async fn tool_before(&self, call: &ToolCall) -> Verdict;
     fn extensions(&self) -> Option<EnabledExtensions>;
@@ -88,6 +90,24 @@ pub struct ModelCall {
     pub model_id: ModelId,
     pub purpose: Purpose,
     pub directory: PathBuf,
+}
+
+/// How the instance answered a model call: its own refusal of the session
+/// token, or any other HTTP status, a provider's refusal of the instance's
+/// credential included.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    Status(u16),
+    SessionRefused,
+}
+
+impl Answer {
+    pub const fn status(self) -> u16 {
+        match self {
+            Self::Status(status) => status,
+            Self::SessionRefused => 401,
+        }
+    }
 }
 
 /// What to do after the response head of a model call.

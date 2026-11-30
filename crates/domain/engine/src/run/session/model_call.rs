@@ -13,7 +13,7 @@ use systemprompt_traits::CancellationToken;
 
 use crate::run::error::EngineError;
 use crate::run::events::RunStatus;
-use crate::run::governor::{ModelCall, Purpose, ResponseAction};
+use crate::run::governor::{Answer, ModelCall, Purpose, ResponseAction};
 use crate::run::inner::Inner;
 
 pub(crate) const MAX_ATTEMPTS: u32 = 6;
@@ -42,8 +42,9 @@ pub(crate) async fn open(
         };
         let transport = inner.transport.as_ref();
         let opened = crate::llm::stream(transport, &endpoint, request, cancel.clone()).await;
-        if let Some(status) = head_status(&opened) {
-            match inner.governed.response(call, status, attempts.count).await {
+        if let Some(answer) = answer(&opened) {
+            let status = answer.status();
+            match inner.governed.response(call, answer, attempts.count).await {
                 ResponseAction::Retry if !attempts.governor_retry => {
                     attempts.governor_retry = true;
                     tracing::info!(
@@ -76,16 +77,18 @@ pub(crate) async fn open(
     }
 }
 
-const fn head_status(opened: &Result<ModelResponse, LlmError>) -> Option<u16> {
+const fn answer(opened: &Result<ModelResponse, LlmError>) -> Option<Answer> {
     match opened {
-        Ok(response) => Some(response.head.status),
+        Ok(response) => Some(Answer::Status(response.head.status)),
+        Err(LlmError::SessionRefused) => Some(Answer::SessionRefused),
         Err(
             LlmError::Status { status, .. }
+            | LlmError::ProviderCredentialRefused { status, .. }
             | LlmError::ContextOverflow {
                 status: Some(status),
                 ..
             },
-        ) => Some(*status),
+        ) => Some(Answer::Status(*status)),
         Err(_) => None,
     }
 }

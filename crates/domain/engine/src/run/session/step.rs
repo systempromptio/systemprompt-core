@@ -199,10 +199,17 @@ async fn fail(inner: &Inner, message: &mut AssistantMessage, error: &EngineError
 
 pub(crate) fn message_error(error: &EngineError) -> MessageError {
     let status = match error {
-        EngineError::Model(LlmError::Status { status, .. }) => Some(*status),
+        EngineError::Model(
+            LlmError::Status { status, .. } | LlmError::ProviderCredentialRefused { status, .. },
+        ) => Some(*status),
+        EngineError::Model(LlmError::SessionRefused) => Some(401),
         EngineError::Model(LlmError::ContextOverflow { status, .. }) => *status,
         _ => None,
     };
+    let provider_refused = matches!(
+        error,
+        EngineError::Model(LlmError::ProviderCredentialRefused { .. })
+    );
     let kind = match error.kind() {
         ErrorKind::Aborted => MessageErrorKind::Aborted,
         ErrorKind::NotSignedIn | ErrorKind::ModelNotOffered | ErrorKind::Governance => {
@@ -210,7 +217,7 @@ pub(crate) fn message_error(error: &EngineError) -> MessageError {
         },
         ErrorKind::ContextOverflow => MessageErrorKind::ContextOverflow,
         ErrorKind::Model | ErrorKind::Unavailable => match status {
-            Some(401 | 403) => MessageErrorKind::Auth,
+            Some(401 | 403) if !provider_refused => MessageErrorKind::Auth,
             _ => MessageErrorKind::Api,
         },
         _ => MessageErrorKind::Unknown,
