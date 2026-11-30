@@ -222,6 +222,5 @@ Left in place on 2026-11-30 because they carry unmerged or uncommitted work that
 ## 10. Review pages
 
 - Master plan as a review page, with captures of the builds: https://claude.ai/artifact/SdLZW7KWSvo6ibusN8zZmC
-- Harness and Mobile Status, as of the stop: https://claude.ai/artifact/U4PbCY5BM98azuZGc4X9Hm
-- Android App Review, as of the stop: https://claude.ai/artifact/Mjn7nV1R8RcHzPcPzc8Rtw
-- Harness Screenshot Review (S2 evidence): https://claude.ai/artifact/RZ5Cf2Xn6fV5EbK2NtRgZk
+
+The earlier status and review pages are superseded by this one and are being removed by the owner; links to them elsewhere in these sets may no longer open.
