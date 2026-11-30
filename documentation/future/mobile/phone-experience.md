@@ -27,7 +27,7 @@ not restate it.
 | Part | Design | Rune capability | Rule |
 |---|---|---|---|
 | Navigation | **No bottom bar (owner ruling F-D18, 2026-11-29 22:35).** Desktop and phone share one layout: a session sidebar, a conversation-first main column, a composer docked at the bottom. On the phone the sidebar is an off-canvas drawer of about 85 percent of the width, the only navigation surface: New session, search, sessions grouped by day, and at its foot Approvals or Inbox with a rolling unread count, Drive, Brain, Settings and the account line with the live sync state. It opens from the toggle or a finger-tracked drag from the left edge; a scrim fades in with progress and the page beneath shifts and dims; release retargets with the finger's velocity; Back or a tap on the scrim closes it; focus is trapped while open and returns to the toggle. Choosing a session closes the drawer while the row's title flies to the header | The kit's `Drawer` driven by one spring value (front-end lane UX-K2), `on_edge_drag`, `.matched` | E2 to E5, E7, E8 |
-| Back | On a pushed page (a request, a document, the inspector) a drag from the edge scrubs the return flight: the page shrinks back into what it came from under the finger; release past the threshold completes with the finger's velocity, release before it springs back. The system back key plays the same flight. At the root the same left-edge drag opens the drawer instead, so one gesture always means "toward where I came from" | `on_edge_drag`, `VelocityTracker`, `Spring` retarget, `.matched` | E3, E4, E5 |
+| Back | **As built at the Rune pin (proven by lane F5-A0, 2026-11-30):** on a pushed page (a request, a document, the inspector) a drag from the edge moves the page under the finger; a release past the distance threshold, or a fling, closes it and the page's matched element flies home to the row it came from; a shorter release settles back with no jump. The system back key plays the same flight. At the root the same left-edge drag opens the drawer, so one gesture always means "toward where I came from". **Not possible at the pin, requested upstream:** scrubbing the matched flight itself from the drag, giving the release the finger's measured velocity, and the system's predictive back preview (the host receives only "back happened") | `on_edge_drag`, the kit's `Drawer` offset spring, `.matched` on release | E3, E5; E4 in part |
 | Insets | Content draws under the status bar and gesture area and pads from the safe area; the composer is a floating notched surface that rides the on-screen keyboard with the `reflow` spring so the focused field and the primary action are never covered | `safe_area`, `keyboard_inset`, `.animate_layout` | X18 |
 | Connection strip | One strip under the title for every screen: Reconnecting, Offline with the count of queued actions, Stale with when and why. It opens and closes by disclosure and is a live region. Offline is a state with a visible queue, not an error | The `Offline` component (front-end X-E), `live_region`, the `disclosure` spring | E1, E8 |
 | Counts | The unread and waiting counts at the drawer's foot roll to their new value and are announced once; the toggle carries a dot when the drawer is closed and something waits | `announce`, the `control` spring | E8 |
@@ -151,7 +151,8 @@ row is marked passed without it.
 
 What counts as past the state of the art, each claimed only with its number
 (experience standard section 6): (a) a shared-element morph that survives an
-interruption mid-flight, on the back drag; (b) live continuation of a session on
+interruption mid-flight (by tap or key; a finger-scrubbed flight is not possible
+at the Rune pin and is not claimed); (b) live continuation of a session on
 the phone mid-stream; (c) a governed action whose rule, scope and cost are
 visible before the commit, honest about being in flight; (d) a 10,000-row
 streaming transcript at the display rate (an emulator figure here); (e) a
@@ -178,15 +179,18 @@ from P3 on, at the owner's look at a review batch.
 | P6 Distribution (M4) | Signing from an untracked throwaway keystore; a release build job as a dry run; the update prompt from the instance's minimum version; the managed configuration schema | | The release APK installed on a wiped emulator from the instance's download address, then signed in |
 | P7 Proof (M5) | The 28 scenarios as data through `systemprompt-mobile` with no unscripted request; one device suite per feature; the 23-state tour including the second brand; the evidence runbook; the final review page with every state, both schemes, both brands, the flows as strips, the score and both commit ids | | Section 5 green or reported as an emulator figure; the owner's sign-off |
 
-Risks carried: the predictive back preview is not confirmed at the Rune pin. An
-edge drag that scrubs a matched return flight and retargets on release is not
-proven there either: `on_edge_drag` exists and springs retarget with velocity,
-but nobody has driven a matched flight's progress from a drag. P1 tries it on the
-emulator. The fallback, if it cannot be done at the pin: the edge drag translates
-the detail page on the `overlay` token under the finger and the matched flight
-plays on release; the two-layer warm shadow has no
-Compose form and is drawn only by Rune; every performance figure is an
-emulator's.
+Limits found at the Rune pin (lane F5-A0, with file and line in the template's
+`docs/ui/android-spike.md`): a drag cannot drive a matched flight's progress and a
+release cannot carry the finger's velocity; predictive back progress does not
+reach Rust; Rune does not read the reduced-motion setting on Android (the host
+applies it); GLES cannot be used because Rune asks for compute limits. Each is a
+request to upstream Rune, and section 2 is written to what the pin can do.
+Risks carried: the on-screen keyboard has not been seen in a capture over the
+Rune surface (the owner's condition (b), open); a matched transition was seen
+stalled until the next input on the emulator (cause not yet known); the shared
+views do not build for Android until the screen models move to a crate without
+the engine (front-end lane F3-C2); the two-layer warm shadow is drawn only by
+Rune; every performance figure is an emulator's.
 
 ## 7. State on 2026-11-29 22:00
 
