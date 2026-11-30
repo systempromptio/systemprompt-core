@@ -41,7 +41,7 @@ use systemprompt_manifest::services::root::ActiveServicesRoot;
 use systemprompt_manifest::{Config, Profile};
 use systemprompt_marketplace::managed::PublicationPolicy;
 use systemprompt_mcp::ArtifactIngest;
-use systemprompt_mcp::repository::McpSessionRepository;
+use systemprompt_mcp::repository::{McpEventRepository, McpSessionRepository};
 #[cfg(feature = "notifications")]
 use systemprompt_notifications::service::NotificationsService;
 use systemprompt_security::keys::VerificationKeyring;
@@ -71,6 +71,7 @@ pub struct HostContext {
     artifact_ingest: Arc<ArtifactIngest>,
     tool_call_intents: DynToolCallIntentClaims,
     mcp_sessions: Arc<McpSessionRepository>,
+    mcp_events: McpEventRepository,
     user_repository: Arc<UserRepository>,
     documents: Arc<DocumentsRuntime>,
     #[cfg(feature = "notifications")]
@@ -176,6 +177,11 @@ impl HostContext {
     #[must_use]
     pub const fn mcp_session_repository(&self) -> &Arc<McpSessionRepository> {
         &self.mcp_sessions
+    }
+
+    #[must_use]
+    pub const fn mcp_event_repository(&self) -> &McpEventRepository {
+        &self.mcp_events
     }
 
     #[must_use]

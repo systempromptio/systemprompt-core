@@ -171,8 +171,17 @@ pub fn mint_mcp_hop(
         purpose: None,
         interaction: None,
         mcp_session: mcp_session.map(str::to_owned),
+        credential_exp: None,
     };
+    mint_mcp_hop_identity(server, &identity, issuer)
+}
+
+pub fn mint_mcp_hop_identity(
+    server: &systemprompt_identifiers::McpServerId,
+    identity: &systemprompt_models::auth::McpHopIdentity,
+    issuer: &str,
+) -> String {
     test_token_authority(issuer)
-        .mint_mcp_hop(server, &identity)
+        .mint_mcp_hop(server, identity)
         .expect("mint mcp hop token")
 }

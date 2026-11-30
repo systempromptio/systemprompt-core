@@ -16,6 +16,7 @@ arrayvec = { version = "0.7" }
 axum = { version = "0.8", features = ["multipart"] }
 base64 = { version = "0.22" }
 bitflags = { version = "2", default-features = false, features = ["std"] }
+block-buffer = { version = "0.12", default-features = false, features = ["zeroize"] }
 bstr = { version = "1" }
 bytemuck = { version = "1", default-features = false, features = ["derive", "min_const_generics", "must_cast"] }
 byteorder = { version = "1" }
@@ -30,11 +31,12 @@ crypto-common-c65f7effa3be6d31 = { package = "crypto-common", version = "0.1", d
 ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
 curve25519-dalek = { version = "5", default-features = false, features = ["digest", "precomputed-tables", "zeroize"] }
 der = { version = "0.8", default-features = false, features = ["derive", "flagset", "oid", "pem", "std"] }
-digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["mac", "oid", "std"] }
-digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid"] }
-ed25519 = { version = "3", default-features = false, features = ["pkcs8"] }
+digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["oid", "std"] }
+digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
+ecdsa = { version = "0.17", features = ["algorithm", "getrandom", "pem", "std"] }
 ed25519-dalek = { version = "3", features = ["pkcs8"] }
 either = { version = "1", features = ["serde", "use_std"] }
+elliptic-curve = { version = "0.14", features = ["ecdh", "getrandom", "pem", "std"] }
 flate2 = { version = "1", features = ["zlib-rs"] }
 form_urlencoded = { version = "1" }
 futures-channel = { version = "0.3", features = ["sink"] }
@@ -42,14 +44,13 @@ futures-executor = { version = "0.3" }
 futures-io = { version = "0.3" }
 futures-sink = { version = "0.3" }
 futures-util = { version = "0.3", features = ["channel", "io", "sink"] }
-generic-array = { version = "0.14", default-features = false, features = ["more_lengths", "zeroize"] }
 getrandom-468e82937335b1c9 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 getrandom-6f8ce4dd05d13bba = { package = "getrandom", version = "0.2", default-features = false, features = ["std"] }
 hashbrown = { version = "0.17" }
+hmac = { version = "0.13", default-features = false, features = ["zeroize"] }
 hybrid-array = { version = "0.4", default-features = false, features = ["alloc", "serde", "subtle", "zeroize"] }
 hyper = { version = "1", features = ["full"] }
 hyper-util = { version = "0.1", features = ["server-auto", "service", "tokio"] }
-idna = { version = "1" }
 indexmap = { version = "2", features = ["serde"] }
 inout = { version = "0.2", default-features = false, features = ["block-padding"] }
 lazy_static = { version = "1", default-features = false, features = ["spin_no_std"] }
@@ -65,17 +66,19 @@ num-integer = { version = "0.1", default-features = false, features = ["i128", "
 num-iter = { version = "0.1", default-features = false, features = ["i128", "std"] }
 num-traits = { version = "0.2", features = ["i128", "libm"] }
 once_cell = { version = "1" }
+p256 = { version = "0.14", features = ["ecdh"] }
 percent-encoding = { version = "2" }
 pkcs8 = { version = "0.11", default-features = false, features = ["encryption", "pem", "std"] }
+ppv-lite86 = { version = "0.2", default-features = false, features = ["simd", "std"] }
 prost = { version = "0.13", features = ["prost-derive"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9", default-features = false, features = ["small_rng", "thread_rng"] }
 rand-93f6ce9d446188ac = { package = "rand", version = "0.10" }
 rand-c38e5c1d305a1b54 = { package = "rand", version = "0.8" }
+rand_chacha = { version = "0.3", default-features = false, features = ["std"] }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
 reqwest = { version = "0.13", default-features = false, features = ["form", "json", "multipart", "query", "rustls", "rustls-no-provider", "stream"] }
 rmcp = { version = "3", features = ["client", "elicitation", "request-state", "transport-streamable-http-client", "transport-streamable-http-server"] }
-rsa = { version = "0.9", features = ["sha2"] }
 rust_decimal = { version = "1", features = ["maths"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 semver = { version = "1", features = ["serde"] }
@@ -83,7 +86,7 @@ serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order", "raw_value"] }
 sha2-93f6ce9d446188ac = { package = "sha2", version = "0.10", features = ["oid"] }
-sha2-a6292c17cd707f01 = { package = "sha2", version = "0.11" }
+sha2-a6292c17cd707f01 = { package = "sha2", version = "0.11", features = ["zeroize"] }
 signature = { version = "3", default-features = false, features = ["alloc", "digest", "rand_core"] }
 simd-adler32 = { version = "0.3" }
 slab = { version = "0.4" }
@@ -129,6 +132,7 @@ arrayvec = { version = "0.7" }
 axum = { version = "0.8", features = ["multipart"] }
 base64 = { version = "0.22" }
 bitflags = { version = "2", default-features = false, features = ["std"] }
+block-buffer = { version = "0.12", default-features = false, features = ["zeroize"] }
 byteorder = { version = "1" }
 chacha20 = { version = "0.10", default-features = false, features = ["rng", "xchacha"] }
 chrono = { version = "0.4", features = ["serde"] }
@@ -138,8 +142,8 @@ crossbeam-utils = { version = "0.8" }
 crypto-common-6f8ce4dd05d13bba = { package = "crypto-common", version = "0.2", default-features = false, features = ["getrandom"] }
 crypto-common-c65f7effa3be6d31 = { package = "crypto-common", version = "0.1", default-features = false, features = ["std"] }
 ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
-digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["mac", "oid", "std"] }
-digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid"] }
+digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["oid", "std"] }
+digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
 displaydoc = { version = "0.2" }
 either = { version = "1", features = ["serde", "use_std"] }
 form_urlencoded = { version = "1" }
@@ -148,13 +152,12 @@ futures-executor = { version = "0.3" }
 futures-io = { version = "0.3" }
 futures-sink = { version = "0.3" }
 futures-util = { version = "0.3", features = ["channel", "io", "sink"] }
-generic-array = { version = "0.14", default-features = false, features = ["more_lengths", "zeroize"] }
 getrandom-6f8ce4dd05d13bba = { package = "getrandom", version = "0.2", default-features = false, features = ["std"] }
 hashbrown = { version = "0.17" }
+hmac = { version = "0.13", default-features = false, features = ["zeroize"] }
 hybrid-array = { version = "0.4", default-features = false, features = ["alloc", "serde", "subtle", "zeroize"] }
 hyper = { version = "1", features = ["full"] }
 hyper-util = { version = "0.1", features = ["server-auto", "service", "tokio"] }
-idna = { version = "1" }
 indexmap = { version = "2", features = ["serde"] }
 inout = { version = "0.2", default-features = false, features = ["block-padding"] }
 lazy_static = { version = "1", default-features = false, features = ["spin_no_std"] }
@@ -178,7 +181,7 @@ serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order", "raw_value"] }
 sha2-93f6ce9d446188ac = { package = "sha2", version = "0.10", features = ["oid"] }
-sha2-a6292c17cd707f01 = { package = "sha2", version = "0.11" }
+sha2-a6292c17cd707f01 = { package = "sha2", version = "0.11", features = ["zeroize"] }
 slab = { version = "0.4" }
 smallvec = { version = "1", default-features = false, features = ["const_new", "serde"] }
 spin = { version = "0.9", default-features = false, features = ["once", "spin_mutex"] }
@@ -212,8 +215,8 @@ xxhash-rust = { version = "0.8", default-features = false, features = ["xxh32", 
 zeroize = { version = "1", features = ["derive", "serde"] }
 
 [target.x86_64-unknown-linux-gnu.dependencies]
+digest-93f6ce9d446188ac = { package = "digest", version = "0.10", default-features = false, features = ["mac"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
-hmac = { version = "0.12", default-features = false, features = ["reset"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["aws-lc-rs", "http1", "tls12"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "client-proxy"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "xdp"] }
@@ -231,6 +234,8 @@ zvariant = { version = "5", features = ["enumflags2", "url"] }
 
 [target.x86_64-unknown-linux-gnu.build-dependencies]
 cc = { version = "1", default-features = false, features = ["parallel"] }
+digest-93f6ce9d446188ac = { package = "digest", version = "0.10", default-features = false, features = ["mac"] }
+getrandom-468e82937335b1c9 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "client-proxy"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "xdp"] }

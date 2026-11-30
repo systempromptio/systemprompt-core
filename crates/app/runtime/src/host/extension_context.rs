@@ -94,7 +94,8 @@ impl ExtensionContext for HostContext {
             .with(Arc::clone(&self.database))
             .with(Arc::clone(&self.app_paths))
             .with(Arc::clone(&self.files_config))
-            .with(Arc::new(self.profile().notifications));
+            .with(Arc::new(self.profile().notifications))
+            .with(self.mcp_events.clone());
         if self.files_config.documents_config().is_enabled() {
             dependencies.insert(Arc::clone(self.documents.service()));
         }

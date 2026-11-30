@@ -184,7 +184,12 @@ fn decode_rejects_non_rs256_token() {
     };
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("kid1".to_owned());
-    let token = encode(&header, &claims, &EncodingKey::from_secret(secret)).unwrap();
+    let token = encode(
+        &header,
+        &claims,
+        &EncodingKey::from_secret(secret).expect("hmac key"),
+    )
+    .unwrap();
 
     let err = decode_rs256_claims(
         test_signing_keys().keyring(),

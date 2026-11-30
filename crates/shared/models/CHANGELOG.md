@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Breaking
+
+- `McpHopIdentity` gains `credential_exp`. Migrate a struct literal by adding `credential_exp: None`; a hop token without the claim decodes it as `None`.
+
+### Added
+
+- `mcp::events`: `ToolsetEventType`, `ToolsetEvent`, `EventSubscription` and `EventAudience`.
+
 ## [0.87.0] - 2026-11-24
 
 ### Added

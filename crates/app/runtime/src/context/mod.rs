@@ -30,7 +30,7 @@ use systemprompt_manifest::services::SystemAdmin;
 use systemprompt_marketplace::inventory::PublishGuard;
 use systemprompt_marketplace::managed::ManagedRepository;
 use systemprompt_marketplace::{MarketplaceCache, MarketplaceFilter};
-use systemprompt_mcp::repository::McpSessionRepository;
+use systemprompt_mcp::repository::{McpEventRepository, McpSessionRepository};
 use systemprompt_mcp::services::registry::RegistryService;
 use systemprompt_models::{ContentConfigRaw, ContentRouting, RouteClassifier};
 use systemprompt_oauth::repository::OAuthRepositories;
@@ -71,6 +71,7 @@ pub struct DataPlane {
     pub analytics_repositories: Arc<AnalyticsRepositories>,
     pub file_repository: Arc<FileRepository>,
     pub mcp_session_repository: Arc<McpSessionRepository>,
+    pub mcp_event_repository: McpEventRepository,
     pub managed_repository: Arc<ManagedRepository>,
 }
 
@@ -232,7 +233,6 @@ impl AppContext {
             self.data.a2a_repositories.contexts.clone(),
         ))
     }
-
 
     pub fn app_paths(&self) -> &AppPaths {
         &self.cfg.app_paths

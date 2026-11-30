@@ -29,6 +29,7 @@ fn make_profile() -> Profile {
         config_planes: Default::default(),
         licence: Default::default(),
         notifications: Default::default(),
+        mcp_events: Default::default(),
         brain: Default::default(),
         name: "test".to_string(),
         display_name: "Test".to_string(),

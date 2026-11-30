@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Breaking
+
+- `Profile` gains `mcp_events`. Migrate a struct literal with `McpEventsProfile::default()`. A profile file needs no change.
+
+### Added
+
+- `McpEventsProfile` (`heartbeat_secs`, `max_stream_lifetime_secs`, `max_streams_per_user`, `max_streams_per_service_account`), with `MIN_HEARTBEAT_SECS` and `MAX_HEARTBEAT_SECS`.
+
 ## [0.86.0] - 2026-11-23
 
 ### Added

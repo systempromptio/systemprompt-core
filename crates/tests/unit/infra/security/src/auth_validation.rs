@@ -277,7 +277,7 @@ fn hs256_token_is_rejected_as_unsupported_algorithm() {
     let token = encode(
         &header,
         &base_claims(),
-        &EncodingKey::from_secret(b"shared-secret"),
+        &EncodingKey::from_secret(b"shared-secret").expect("hmac key"),
     )
     .expect("encode hs256");
     let headers = bearer_headers(&token);

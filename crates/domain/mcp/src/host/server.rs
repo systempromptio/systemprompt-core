@@ -7,23 +7,31 @@
 //! refuses a tool the caller may not see with a forbidden error and a recorded
 //! denial before the owning toolset runs.
 //!
+//! A server given an event hub ([`ToolsetServer::with_events`]) also declares
+//! the events extension and serves `events/list` and `events/stream` for the
+//! event types its toolsets declare.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, Implementation, ListResourcesResult, ListToolsResult,
-    PaginatedRequestParams, ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse,
-    ServerCapabilities, ServerConfig,
+    CallToolRequestParams, CallToolResponse, CustomRequest, CustomResult, ExtensionCapabilities,
+    Implementation, JsonObject, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
+    ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities,
+    ServerConfig,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use rmcp::{ErrorData as McpError, ServerHandler};
 use systemprompt_governance::authz::{SharedAuthzHook, SubjectProviderSet};
 use systemprompt_identifiers::McpServerId;
 use systemprompt_manifest::services::ServicesView;
+use systemprompt_models::mcp::EVENTS_EXTENSION_ID;
+use systemprompt_traits::DynCallerLiveness;
 
 use super::catalog::{HostedCatalog, ToolsetHostError};
+use super::events::{HostedEvents, McpEventHub};
 use super::recorder::{McpAccessOutcome, SharedMcpAccessRecorder};
 use crate::middleware::hop::VerifiedHop;
 use crate::toolset::{McpToolset, ToolsetCall};
@@ -38,6 +46,7 @@ pub struct ToolsetAuthz {
     pub hook: SharedAuthzHook,
     pub services: ServicesView,
     pub subjects: SubjectProviderSet,
+    pub liveness: DynCallerLiveness,
 }
 
 impl std::fmt::Debug for ToolsetAuthz {
@@ -59,6 +68,7 @@ pub struct ToolsetServerParts {
 #[derive(Debug, Clone)]
 pub struct ToolsetServer {
     pub(super) inner: Arc<Inner>,
+    pub(super) events: Option<Arc<McpEventHub>>,
 }
 
 #[derive(Debug)]
@@ -69,6 +79,7 @@ pub(super) struct Inner {
     pub(super) recorders: Vec<SharedMcpAccessRecorder>,
     pub(super) toolsets: Vec<Box<dyn McpToolset>>,
     pub(super) catalog: HostedCatalog,
+    pub(super) events: HostedEvents,
     pub(super) instructions: String,
     pub(super) title: String,
 }
@@ -83,6 +94,7 @@ impl ToolsetServer {
                 server: parts.server_id.clone(),
             })?;
         let catalog = HostedCatalog::build(&parts.server_id, deployment, &parts.toolsets)?;
+        let events = HostedEvents::build(&parts.server_id, &parts.toolsets)?;
         let instructions = parts
             .toolsets
             .iter()
@@ -102,10 +114,27 @@ impl ToolsetServer {
                 recorders: parts.recorders,
                 toolsets: parts.toolsets,
                 catalog,
+                events,
                 instructions,
                 title,
             }),
+            events: None,
         })
+    }
+
+    #[must_use]
+    pub fn with_events(mut self, hub: McpEventHub) -> Self {
+        self.events = Some(Arc::new(hub));
+        self
+    }
+
+    #[must_use]
+    pub fn declares_events(&self) -> bool {
+        !self.inner.events.is_empty()
+    }
+
+    fn serves_events(&self) -> bool {
+        self.events.is_some() && self.declares_events()
     }
 
     #[must_use]
@@ -125,7 +154,7 @@ impl ToolsetServer {
 
 impl ServerHandler for ToolsetServer {
     fn get_info(&self) -> ServerConfig {
-        let capabilities = if self.serves_resources() {
+        let mut capabilities = if self.serves_resources() {
             ServerCapabilities::builder()
                 .enable_tools()
                 .enable_resources()
@@ -133,6 +162,11 @@ impl ServerHandler for ToolsetServer {
         } else {
             ServerCapabilities::builder().enable_tools().build()
         };
+        if self.serves_events() {
+            let mut extensions = ExtensionCapabilities::new();
+            extensions.insert(EVENTS_EXTENSION_ID.to_owned(), JsonObject::new());
+            capabilities.extensions = Some(extensions);
+        }
         let config = ServerConfig::new(capabilities)
             .with_protocol_version(ProtocolVersion::V_2026_07_28)
             .with_server_info(
@@ -192,6 +226,14 @@ impl ServerHandler for ToolsetServer {
             })
             .await
             .map(Into::into)
+    }
+
+    async fn on_custom_request(
+        &self,
+        request: CustomRequest,
+        ctx: RequestContext<RoleServer>,
+    ) -> Result<CustomResult, McpError> {
+        self.serve_events(request, ctx).await
     }
 
     async fn list_resources(

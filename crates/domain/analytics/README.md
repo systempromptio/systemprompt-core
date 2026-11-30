@@ -24,13 +24,13 @@ This crate provides:
 
 ```toml
 [dependencies]
-systemprompt-analytics = "0.87"
+systemprompt-analytics = "0.88"
 ```
 
 Optional `geolocation` feature enables MaxMind GeoIP enrichment via `maxminddb`:
 
 ```toml
-systemprompt-analytics = { version = "0.87", features = ["geolocation"] }
+systemprompt-analytics = { version = "0.88", features = ["geolocation"] }
 ```
 
 ## Module Layout

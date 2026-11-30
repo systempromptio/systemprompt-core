@@ -109,6 +109,9 @@ impl From<IssuanceError> for OAuthHttpError {
                 Self::unsupported_grant_type(format!("Grant type '{grant_type}' is not supported"))
             },
             IssuanceError::InvalidClient => Self::invalid_client("Client authentication failed"),
+            IssuanceError::UnauthorizedClient { grant_type } => Self::unauthorized_client(format!(
+                "Client is not authorized for grant type '{grant_type}'"
+            )),
             IssuanceError::InvalidGrant { reason } => Self::invalid_grant(reason),
             IssuanceError::RejectedGrant { reason, source } => {
                 internal::rejected(Self::invalid_grant(reason), source)

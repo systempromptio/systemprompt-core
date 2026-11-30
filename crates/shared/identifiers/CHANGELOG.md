@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Added
+
+- `McpEventId` and `McpEventKey`, and `headers::MCP_NAME`.
+
 ## [0.86.0] - 2026-11-23
 
 ### Added

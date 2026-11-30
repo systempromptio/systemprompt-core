@@ -199,7 +199,7 @@ async fn mcp_request_logger(req: Request, next: Next) -> Response {
         .map(String::from);
     let mcp_name = req
         .headers()
-        .get("mcp-name")
+        .get(systemprompt_identifiers::headers::MCP_NAME)
         .and_then(|v| v.to_str().ok())
         .map(String::from);
     let has_auth = req.headers().get("authorization").is_some();

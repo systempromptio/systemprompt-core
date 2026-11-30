@@ -1,6 +1,7 @@
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, ListResourcesResult, ListToolsResult,
-    PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ServerConfig,
+    CallToolRequestParams, CallToolResponse, CustomRequest, CustomResult, ListResourcesResult,
+    ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse,
+    ServerConfig,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, ServiceExt};
@@ -79,12 +80,29 @@ impl ServerHandler for Gate {
         self.inject(&mut context);
         self.server.read_resource(request, context).await
     }
+
+    async fn on_custom_request(
+        &self,
+        request: CustomRequest,
+        mut context: RequestContext<RoleServer>,
+    ) -> Result<CustomResult, McpError> {
+        self.inject(&mut context);
+        self.server.on_custom_request(request, context).await
+    }
 }
 
 pub(crate) async fn connect(
     server: &ToolsetServer,
     headers: Vec<(String, String)>,
 ) -> rmcp::service::RunningService<rmcp::RoleClient, ()> {
+    connect_with(server, headers, ()).await
+}
+
+pub(crate) async fn connect_with<C: rmcp::ClientHandler>(
+    server: &ToolsetServer,
+    headers: Vec<(String, String)>,
+    client: C,
+) -> rmcp::service::RunningService<rmcp::RoleClient, C> {
     let (server_io, client_io) = tokio::io::duplex(16384);
     let gate = Gate {
         server: server.clone(),
@@ -96,5 +114,5 @@ pub(crate) async fn connect(
             let _ = running.waiting().await;
         }
     });
-    ().serve(client_io).await.expect("client handshake")
+    client.serve(client_io).await.expect("client handshake")
 }

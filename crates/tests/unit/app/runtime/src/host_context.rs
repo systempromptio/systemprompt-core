@@ -325,6 +325,7 @@ async fn the_extension_context_the_host_hands_out_verifies_and_never_signs() {
         purpose: None,
         interaction: None,
         mcp_session: None,
+        credential_exp: None,
     };
     let refused = tokens
         .mint_mcp_hop(&server, &identity)

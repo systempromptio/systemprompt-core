@@ -47,7 +47,7 @@ fn hs256_token_yields_alg_mismatch() {
     let token = encode(
         &header,
         &sample_claims(),
-        &EncodingKey::from_secret(b"shared-secret-not-rs256"),
+        &EncodingKey::from_secret(b"shared-secret-not-rs256").expect("hmac key"),
     )
     .expect("encode hs256");
 

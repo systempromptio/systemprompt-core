@@ -9,6 +9,10 @@
 
 crate::define_id!(AiToolCallId, generate, schema);
 crate::define_id!(McpExecutionId, generate, schema);
+crate::define_id!(McpEventId, generate, schema);
+crate::define_id!(McpEventKey, checked, |value| {
+    crate::macros::validate_non_empty("McpEventKey", value)
+});
 crate::define_id!(McpServerId, checked, |value| {
     crate::macros::validate_non_empty("McpServerId", value)
 });

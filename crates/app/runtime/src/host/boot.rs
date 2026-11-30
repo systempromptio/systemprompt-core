@@ -10,7 +10,7 @@ use systemprompt_config::paths::AppPaths;
 use systemprompt_config::{GrantedSecrets, GrantedSecretsError, LoadedProfile};
 use systemprompt_database::MigrationConfig;
 use systemprompt_loader::{ConfigLoader, ServicesSourceBootstrap, ServicesState};
-use systemprompt_mcp::repository::McpSessionRepository;
+use systemprompt_mcp::repository::{McpEventRepository, McpSessionRepository};
 use systemprompt_models::subprocess::VERIFICATION_KEYS_ENV;
 use systemprompt_security::jwt::VerifyingTokenAuthority;
 use systemprompt_security::keys::{TokenVerificationKeys, VerificationKeyring};
@@ -209,6 +209,7 @@ impl HostContext {
                 &database,
             )),
             mcp_sessions: Arc::new(McpSessionRepository::new(&database)),
+            mcp_events: McpEventRepository::new(&database),
             user_repository,
             subject_providers: market.subject_providers,
             profile: Arc::clone(&loaded),

@@ -115,6 +115,8 @@ mod profile_instance_identity;
 #[cfg(test)]
 mod profile_judge;
 #[cfg(test)]
+mod profile_mcp_events;
+#[cfg(test)]
 mod profile_notifications;
 #[cfg(test)]
 mod profile_observability;

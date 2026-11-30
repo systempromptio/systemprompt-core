@@ -76,7 +76,7 @@ src/
 
 ```toml
 [dependencies]
-systemprompt-api = "0.87"
+systemprompt-api = "0.88"
 ```
 
 ```rust

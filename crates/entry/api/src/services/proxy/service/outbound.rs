@@ -16,11 +16,13 @@ use systemprompt_identifiers::headers;
 use systemprompt_models::RequestContext;
 use systemprompt_traits::InjectContextHeaders;
 
-pub const MCP_PASSTHROUGH_HEADERS: [&str; 5] = [
+pub const MCP_PASSTHROUGH_HEADERS: [&str; 7] = [
     "content-type",
     "accept",
     headers::MCP_SESSION_ID,
     headers::MCP_PROTOCOL_VERSION,
+    headers::MCP_METHOD,
+    headers::MCP_NAME,
     "last-event-id",
 ];
 

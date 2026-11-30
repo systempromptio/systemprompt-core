@@ -36,6 +36,7 @@ fn identity() -> McpHopIdentity {
         purpose: None,
         interaction: None,
         mcp_session: Some("mcp-sess-1".to_owned()),
+        credential_exp: None,
     }
 }
 
@@ -177,7 +178,7 @@ fn a_hop_token_with_a_non_rs256_algorithm_is_refused() {
     let token = jsonwebtoken::encode(
         &header,
         &claims,
-        &jsonwebtoken::EncodingKey::from_secret(b"shared"),
+        &jsonwebtoken::EncodingKey::from_secret(b"shared").expect("hmac key"),
     )
     .expect("encode");
     let err = authority()
