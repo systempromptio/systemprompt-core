@@ -23,7 +23,8 @@ logging=009
 marketplace=016
 # notifications 004 moves each row's excerpt text into body before dropping the column.
 notifications=004
-mcp=017
+# mcp 022 keys the events published before the event_key column existed with their event id; a fresh install has no events.
+mcp=022
 oauth=021
 scheduler=003
 users=034
