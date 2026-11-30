@@ -53,12 +53,10 @@ use systemprompt_agent_runs::remote::{
     RoleLaunch, RoleLauncher, RoleLimits, RoleProcess, role_cgroup_leaf,
 };
 
+mod roots;
 mod started;
 use started::{HeadlessGuard, RoleStreams};
 
-const SYSTEM_READ_ROOTS: [&str; 8] = [
-    "/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/dev", "/proc",
-];
 const PASS_THROUGH: [&str; 3] = ["PATH", "LANG", "LC_ALL"];
 const CREDENTIAL_GRACE: Duration = Duration::from_secs(300);
 const PROMPT_FILE: &str = "prompt.txt";
@@ -154,19 +152,7 @@ impl HeadlessRoleLauncher {
     fn policy(&self, launch: &RoleLaunch<'_>) -> Result<SandboxPolicy, RemoteStartError> {
         let data = absolute(launch.data_root)?;
         let workspace = absolute(launch.workspace)?;
-        // Why: the sandbox opens every root without following a symlink, and
-        // on a merged-/usr host `/lib`, `/bin` and `/sbin` are symlinks into
-        // `/usr`; each is named by what it resolves to, once.
-        let mut readable: Vec<AbsolutePath> = Vec::new();
-        for root in SYSTEM_READ_ROOTS {
-            let Ok(settled) = std::fs::canonicalize(root) else {
-                continue;
-            };
-            let settled = absolute(&settled)?;
-            if !readable.contains(&settled) {
-                readable.push(settled);
-            }
-        }
+        let mut readable = roots::system()?;
         readable.push(workspace.clone());
         readable.push(data.clone());
         Ok(SandboxPolicy {

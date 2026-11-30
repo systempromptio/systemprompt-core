@@ -422,11 +422,25 @@ async fn the_programs_own_directory_is_not_readable() {
         cwd: root.path().to_path_buf(),
         env: Vec::new(),
     };
-    let launched = sandbox::launch(&readable_only(root.path()), &spec);
+    // Why: the binary was copied a moment ago; while another test's fork still
+    // holds the copy's write descriptor the kernel answers "text file busy".
+    let mut launched = sandbox::launch(&readable_only(root.path()), &spec);
+    for _ in 0..100 {
+        match &launched {
+            Err(error) if format!("{error:?}").contains("ExecutableFileBusy") => {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                launched = sandbox::launch(&readable_only(root.path()), &spec);
+            },
+            _ => break,
+        }
+    }
     // skip-ok: no sandbox backend on this machine; the launch must then be refused
-    let Ok(mut confined) = launched else {
-        assert!(!sandbox::availability().is_available());
-        return;
+    let mut confined = match launched {
+        Ok(confined) => confined,
+        Err(error) => {
+            assert!(!sandbox::availability().is_available(), "{error:?}");
+            return;
+        },
     };
     let child = confined.child();
     drop(child.stdin.take());
