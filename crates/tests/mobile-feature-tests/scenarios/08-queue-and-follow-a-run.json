@@ -1,0 +1,147 @@
+{
+  "number": 8,
+  "title": "Queue a run and watch it finish",
+  "slice": "runs",
+  "screen": "Runs",
+  "instance": {
+    "sessions": [
+      {
+        "summary": {
+          "context_id": "5c0e0000-0000-4000-8000-000000000008",
+          "title": "Tidy the docs",
+          "agent": "scripted-agent",
+          "mode": "remote",
+          "provenance": {
+            "kind": "instance"
+          },
+          "state": "running",
+          "pending_approvals": 0,
+          "created_at": "2026-11-28T10:00:00Z",
+          "updated_at": "2026-11-28T10:00:30Z"
+        },
+        "events": [
+          {
+            "turn": 0,
+            "event": {
+              "type": "STEP_STARTED",
+              "timestamp": "2026-11-28T10:00:01Z",
+              "stepName": "plan"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "TOOL_CALL_START",
+              "timestamp": "2026-11-28T10:00:02Z",
+              "toolCallId": "call-8",
+              "toolCallName": "edit"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "TOOL_CALL_END",
+              "timestamp": "2026-11-28T10:00:03Z",
+              "toolCallId": "call-8"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "TOOL_CALL_RESULT",
+              "timestamp": "2026-11-28T10:00:04Z",
+              "messageId": "result-8",
+              "toolCallId": "call-8",
+              "content": "edited README.md",
+              "role": "tool"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "TEXT_MESSAGE_START",
+              "timestamp": "2026-11-28T10:00:05Z",
+              "messageId": "done-8",
+              "role": "assistant"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "TEXT_MESSAGE_CONTENT",
+              "timestamp": "2026-11-28T10:00:06Z",
+              "messageId": "done-8",
+              "delta": "Done"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "TEXT_MESSAGE_END",
+              "timestamp": "2026-11-28T10:00:07Z",
+              "messageId": "done-8"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "RUN_FINISHED",
+              "timestamp": "2026-11-28T10:00:08Z",
+              "threadId": "5c0e0000-0000-4000-8000-000000000008",
+              "runId": "5b2e8c1d-3f4a-4b6c-9d7e-8f9a0b1c2d08"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "start_run",
+      "twice": true,
+      "request": {
+        "agent": "scripted-agent",
+        "prompt": "Tidy the docs",
+        "workspace": {
+          "kind": "none"
+        }
+      }
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "run_started"
+        }
+      ]
+    },
+    {
+      "do": "open_run",
+      "context_id": "5c0e0000-0000-4000-8000-000000000008"
+    },
+    {
+      "do": "await_run",
+      "stream": "finished"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "run_followed",
+      "events": 8,
+      "outputs": 1
+    }
+  ],
+  "requests": [
+    {
+      "route": "sessions",
+      "method": "POST",
+      "count": 1
+    }
+  ],
+  "unasserted": [
+    "the queued run and the followed run are two sessions: the scripted instance serves no event log for a session it started, so the run that is followed is a scripted one"
+  ]
+}

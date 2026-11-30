@@ -1,0 +1,59 @@
+{
+  "number": 4,
+  "title": "First manifest: key trust prompt, accept",
+  "slice": "sign_in",
+  "screen": "Sign-in",
+  "steps": [
+    {
+      "do": "open_sign_in"
+    },
+    {
+      "do": "enter_address"
+    },
+    {
+      "do": "choose_path",
+      "path": "browser"
+    },
+    {
+      "do": "follow_browser"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "key_trust",
+          "trust": "prompt"
+        },
+        {
+          "fact": "sync",
+          "sync": "awaiting_key_trust"
+        }
+      ]
+    },
+    {
+      "do": "accept_key"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "key_trust",
+      "trust": "trusted"
+    },
+    {
+      "fact": "sync",
+      "sync": "synced"
+    },
+    {
+      "fact": "admission",
+      "admitted": [
+        "chat",
+        "runs",
+        "approvals",
+        "inbox",
+        "documents",
+        "preferences"
+      ],
+      "disabled": []
+    }
+  ]
+}

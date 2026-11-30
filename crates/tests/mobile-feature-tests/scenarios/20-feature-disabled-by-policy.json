@@ -1,0 +1,48 @@
+{
+  "number": 20,
+  "title": "Instance disables a feature through member policy",
+  "slice": "documents",
+  "screen": "Home",
+  "instance": {
+    "member_policy": {
+      "features": {
+        "documents": "disabled"
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "refresh_home"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "admission",
+      "admitted": [
+        "chat",
+        "runs",
+        "approvals",
+        "inbox",
+        "preferences"
+      ],
+      "disabled": [
+        "documents"
+      ]
+    },
+    {
+      "fact": "not_admitted",
+      "features": [
+        "documents"
+      ]
+    },
+    {
+      "fact": "home_disabled",
+      "features": [
+        "documents"
+      ]
+    }
+  ]
+}

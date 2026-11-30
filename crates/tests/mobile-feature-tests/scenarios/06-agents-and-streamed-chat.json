@@ -1,0 +1,134 @@
+{
+  "number": 6,
+  "title": "List agents and open a chat; streamed reply",
+  "slice": "chat",
+  "screen": "Home, Chat",
+  "instance": {
+    "agents": [
+      {
+        "name": "scripted-agent",
+        "description": "Tidies documentation and opens pull requests",
+        "supportedInterfaces": [
+          {
+            "url": "http://127.0.0.1/agent",
+            "protocolBinding": "JSONRPC",
+            "protocolVersion": "1.0.0"
+          }
+        ],
+        "version": "1.0.0",
+        "capabilities": {
+          "streaming": true
+        },
+        "defaultInputModes": [
+          "text/plain"
+        ],
+        "defaultOutputModes": [
+          "text/plain"
+        ]
+      }
+    ],
+    "sessions": [
+      {
+        "summary": {
+          "context_id": "5c0e0000-0000-4000-8000-000000000006",
+          "title": "Tidy the docs",
+          "agent": "scripted-agent",
+          "mode": "remote",
+          "provenance": {
+            "kind": "instance"
+          },
+          "state": "running",
+          "pending_approvals": 0,
+          "created_at": "2026-11-28T10:00:00Z",
+          "updated_at": "2026-11-28T10:00:30Z"
+        },
+        "events": [
+          {
+            "turn": 0,
+            "event": {
+              "type": "TEXT_MESSAGE_START",
+              "timestamp": "2026-11-28T10:00:01Z",
+              "messageId": "reply-6",
+              "role": "assistant"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "TEXT_MESSAGE_CONTENT",
+              "timestamp": "2026-11-28T10:00:02Z",
+              "messageId": "reply-6",
+              "delta": "Tidying "
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "TEXT_MESSAGE_CONTENT",
+              "timestamp": "2026-11-28T10:00:03Z",
+              "messageId": "reply-6",
+              "delta": "the docs"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "TEXT_MESSAGE_END",
+              "timestamp": "2026-11-28T10:00:04Z",
+              "messageId": "reply-6"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "RUN_FINISHED",
+              "timestamp": "2026-11-28T10:00:05Z",
+              "threadId": "5c0e0000-0000-4000-8000-000000000006",
+              "runId": "5b2e8c1d-3f4a-4b6c-9d7e-8f9a0b1c2d06"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "refresh_agents"
+    },
+    {
+      "do": "open_conversation",
+      "context_id": "5c0e0000-0000-4000-8000-000000000006"
+    },
+    {
+      "do": "await_conversation",
+      "stream": "finished"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "agents",
+      "names": [
+        "scripted-agent"
+      ]
+    },
+    {
+      "fact": "messages",
+      "texts": [
+        "Tidying the docs"
+      ]
+    },
+    {
+      "fact": "conversation_events",
+      "count": 5
+    }
+  ],
+  "requests": [
+    {
+      "route": "agents",
+      "count": 1
+    }
+  ]
+}

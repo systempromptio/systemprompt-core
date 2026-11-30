@@ -41,3 +41,8 @@ The integrator pushes and reads the hosted runs. Failures are grouped: a core de
 
 - Having the Mac online and linked for the evidence run.
 - Providing the two real phones for the manual walk.
+
+## Amended 2026-11-30 (mobile session, lane M-3)
+
+- Lane M5-A1 landed as data and a runner in the existing crate `crates/tests/mobile-feature-tests`, not a new area.
+- Lane M5-A3 no longer names `android/app/src/androidTest/**`: the Compose suites went with the Compose shell. The device half is template `scripts/mobile/tour/**`; the behaviour half is the scenario set.

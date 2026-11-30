@@ -1,0 +1,93 @@
+{
+  "number": 19,
+  "title": "Read a document with comments",
+  "slice": "documents",
+  "screen": "Documents",
+  "instance": {
+    "documents": [
+      {
+        "detail": {
+          "document": {
+            "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e19",
+            "name": "Release plan",
+            "format": "markdown",
+            "mime_type": "text/markdown",
+            "head_revision_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c19",
+            "owner_user_id": "scripted-user",
+            "created_at": "2026-11-28T09:00:00Z",
+            "updated_at": "2026-11-28T09:30:00Z",
+            "size_bytes": 2048
+          },
+          "head": {
+            "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c19",
+            "document_id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e19",
+            "content_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "author_user_id": "scripted-user",
+            "actor_kind": "user",
+            "origin_kind": "edit",
+            "message": "Add the rollout steps",
+            "created_at": "2026-11-28T09:30:00Z"
+          },
+          "my_access": "owner",
+          "folder_path": "/Plans"
+        },
+        "comments": [
+          {
+            "id": "6e5d4c3b-2a19-4f8e-9d7c-6b5a4f3e2d19",
+            "anchor": {
+              "node": "p1",
+              "find": "first step"
+            },
+            "author_user_id": "scripted-user",
+            "body": "Is this the first step, or does the freeze come before it?",
+            "created_at": "2026-11-28T09:40:00Z"
+          },
+          {
+            "id": "7f6e5d4c-3b2a-4190-8e7d-6c5b4a3f2e19",
+            "author_user_id": "reviewer",
+            "body": "The freeze comes first. I moved it up.",
+            "parent_id": "6e5d4c3b-2a19-4f8e-9d7c-6b5a4f3e2d19",
+            "created_at": "2026-11-28T09:52:00Z",
+            "resolved_at": "2026-11-28T10:01:00Z",
+            "resolved_by": "scripted-user"
+          }
+        ],
+        "outline": {
+          "revision_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c19",
+          "format": "markdown",
+          "lines": [
+            "h1:0a1b|Release plan",
+            "p1:2c3d|The freeze comes first, then the first step."
+          ]
+        }
+      }
+    ],
+    "people": [
+      {
+        "user_id": "scripted-user",
+        "name": "Sam Rivera"
+      },
+      {
+        "user_id": "reviewer",
+        "name": "Ada Okafor"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "open_document",
+      "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e19"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "document",
+      "name": "Release plan",
+      "comments": 2,
+      "body_nodes": 2
+    }
+  ]
+}

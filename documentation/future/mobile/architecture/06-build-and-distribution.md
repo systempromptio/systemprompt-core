@@ -110,3 +110,7 @@ Both platforms let device management hand configuration to an app. The apps read
 3. Install lanes: bump the pin; build the server image, the desktop artefacts and the phone apps in one release; publish the APK to the instance's download source and the iOS build to its channels.
 
 The apps report the core version they were built from. A phone app on an older core minor than its instance keeps working within the instance's version window.
+
+## Amended 2026-11-30: Android after the Rune host
+
+The Android half of the build graph above is superseded. One `cargo ndk` step builds the host crate (`extensions/ui/hosts/android`, linking the binding crate `extensions/mobile/core` as a library) into `libsystemprompt_ui_android.so` per ABI, generates the UniFFI Kotlin from that library and copies Rune's Kotlin at the pinned revision; the `:bindings` Gradle module packages the three and `:app` depends on it. There is no separate shared library, no AAR and no per-build feature subset: the host links all six slices, and a fork that wants fewer changes the binding crate's features in the host manifest.

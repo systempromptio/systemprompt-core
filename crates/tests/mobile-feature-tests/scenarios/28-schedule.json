@@ -1,0 +1,58 @@
+{
+  "number": 28,
+  "title": "Create, pause and run a schedule",
+  "slice": "runs",
+  "screen": "Runs",
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "create_schedule",
+      "request": {
+        "name": "Nightly triage",
+        "agent": "scripted-agent",
+        "prompt": "Triage the inbox",
+        "workspace": {
+          "kind": "none"
+        },
+        "cadence": {
+          "cron": "0 2 * * *"
+        }
+      }
+    },
+    {
+      "do": "pause_schedule"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "schedule",
+          "paused": true
+        }
+      ]
+    },
+    {
+      "do": "resume_schedule"
+    },
+    {
+      "do": "run_schedule_now"
+    },
+    {
+      "do": "refresh_runs"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "schedule",
+      "paused": false
+    },
+    {
+      "fact": "schedule_fired"
+    }
+  ],
+  "unasserted": [
+    "a schedule firing on its cadence: the scripted instance has no clock that fires a cron, so the run is fired with run now"
+  ]
+}

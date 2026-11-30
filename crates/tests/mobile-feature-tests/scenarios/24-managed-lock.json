@@ -1,0 +1,34 @@
+{
+  "number": 24,
+  "title": "Managed configuration locks the instance",
+  "slice": "sign_in",
+  "screen": "Sign-in",
+  "steps": [
+    {
+      "do": "open_sign_in",
+      "locked": true
+    },
+    {
+      "do": "enter_address",
+      "address": "http://127.0.0.1:9"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "sign_in_fault",
+          "fault": "locked"
+        }
+      ]
+    },
+    {
+      "do": "enter_address"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "sign_in_step",
+      "step": "options"
+    }
+  ]
+}

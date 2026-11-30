@@ -1,0 +1,76 @@
+{
+  "number": 11,
+  "title": "Approval requested, allowed",
+  "slice": "approvals",
+  "screen": "Approvals",
+  "instance": {
+    "approvals": [
+      {
+        "state": "pending",
+        "view": {
+          "call_id": "call-allow-11",
+          "context_id": "5c0e0000-0000-4000-8000-000000000011",
+          "agent": "scripted-agent",
+          "mode": "remote",
+          "provenance": {
+            "kind": "instance"
+          },
+          "tool": "edit",
+          "summary": "Edit README.md",
+          "requested_at": "2026-11-28T10:00:02Z",
+          "expires_at": "2099-01-01T00:00:00Z"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "refresh_approvals"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "pending",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "do": "decide",
+      "call_id": "call-allow-11",
+      "decision": {
+        "kind": "allow"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "fact": "pending",
+      "count": 0
+    },
+    {
+      "fact": "decided",
+      "call_id": "call-allow-11",
+      "recording": "recorded",
+      "outcome": {
+        "kind": "allowed"
+      }
+    },
+    {
+      "fact": "instance_decisions",
+      "call_id": "call-allow-11",
+      "decisions": [
+        {
+          "kind": "allow"
+        }
+      ]
+    }
+  ],
+  "unasserted": [
+    "the run continues: the scripted instance holds no run behind the held call"
+  ]
+}

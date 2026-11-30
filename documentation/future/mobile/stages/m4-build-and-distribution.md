@@ -40,3 +40,9 @@
 - Every signing identity and secret.
 - Submitting a build for review; offering the custom app to an organisation.
 - Any release.
+
+## Amended 2026-11-30 (mobile session, lane M-2)
+
+- The Android app is the Rune host in `extensions/mobile/android/app`, with one native library built from `extensions/ui/hosts/android`. Lane M4-A1's `packaging/mobile/android/**` does not exist: signing input is the four `MOBILE_ANDROID_*` variables or the untracked `extensions/mobile/android/keystore.properties`.
+- Lane M4-A3: the schema declares three values. Core enforced only the locked instance when the schema was written; the typed managed configuration that enforces all three is the mobile session's lane M-4.
+- Stage gate, first line: a release build allows no cleartext, so installing from the scripted instance on an emulator needs a trusted TLS front; `scripts/mobile/release-install.sh` sets one up with a throwaway authority.

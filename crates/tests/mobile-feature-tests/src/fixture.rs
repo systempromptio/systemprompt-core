@@ -19,8 +19,25 @@ use systemprompt_scripted_instance::ScriptedInstance;
 pub(crate) const AGENT: &str = "scripted-agent";
 const REDIRECT: &str = "http://127.0.0.1:47123/callback";
 
+/// The browser sheet: every address it was opened with.
 #[derive(Debug, Default)]
-struct Sheet(Mutex<Vec<String>>);
+pub(crate) struct Sheet(Mutex<Vec<String>>);
+
+impl Sheet {
+    pub(crate) fn new() -> Arc<Self> {
+        Arc::new(Self::default())
+    }
+
+    /// The last address the sheet was opened with, taken off it.
+    pub(crate) fn take_last(&self) -> Option<String> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).pop()
+    }
+
+    /// How many addresses the sheet holds that no one has taken.
+    pub(crate) fn opened(&self) -> usize {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).len()
+    }
+}
 
 impl BrowserLauncher for Sheet {
     fn open(&self, url: String) {
@@ -40,6 +57,12 @@ pub(crate) struct Phone {
 }
 
 pub(crate) fn app() -> Arc<App> {
+    app_with("1.0.0").unwrap()
+}
+
+/// The composition at `version`, with the host's in-memory credential vault
+/// (the platform contract's host keystore) and a data directory of its own.
+pub(crate) fn app_with(version: &str) -> Result<Arc<App>, systemprompt_mobile::MobileError> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let data = std::env::temp_dir().join(format!(
         "systemprompt-mobile-feature-tests-{}-{}",
@@ -49,7 +72,7 @@ pub(crate) fn app() -> Arc<App> {
     App::with_data_dir(
         AppFacts {
             app_id: "io.systemprompt.mobile".to_owned(),
-            app_version: "1.0.0".to_owned(),
+            app_version: version.to_owned(),
             platform: MobilePlatform::Android,
             os_version: "15".to_owned(),
             cleartext: systemprompt_mobile::CleartextPolicy {
@@ -58,7 +81,6 @@ pub(crate) fn app() -> Arc<App> {
         },
         &data,
     )
-    .unwrap()
 }
 
 pub(crate) async fn signed_in(instance: &ScriptedInstance) -> Phone {
