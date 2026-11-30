@@ -37,11 +37,11 @@ N1 to N13 come first: a screen that fails one is not looked at against U1 to U12
 
 | # | Rule | Pass condition |
 |---|---|---|
-| N1 | **Still by default** | State changes are instant unless listed in section 4. No shared-element flight, no stagger, no rolling figure, no page slide, no scale on press, nothing that overshoots |
+| N1 | **Still by default** | State changes are instant unless listed in section 4. No shared-element flight, no stagger, no rolling figure, no page slide, no scale on press, nothing that overshoots. An ambient wash may move on the signed-out splash and the empty session page; nothing else (amended 2026-11-30 by the owner, after the side-by-side with OpenCode) |
 | N2 | **Quiet feedback** | Hover is a background or text colour change within one frame, with no movement and no shadow. Press is a darker tone. Focus is one ring |
 | N3 | **Chrome recedes** | One toolbar row. Toolbar and sidebar-foot actions are icons with a tooltip that carries the name and the shortcut; a text label only where an icon alone would be ambiguous (a primary action, a destination list). No key hints drawn inside controls. No absolute paths, ids or raw counts in chrome |
-| N4 | **Content first** | The conversation owns the window. Nothing decorates an empty area: an empty list is one muted line, not a centred icon with a heading |
-| N5 | **One quiet surface language** | One neutral ground, one raised surface, hairline dividers, one small radius. The accent appears on the one primary action and on focus. The notched corner is the brand mark's and at most one hero surface's (amends F-D10; owner to confirm) |
+| N4 | **Content first** | The conversation owns the window. On Regular and Wide, navigation is tabs across the top (Home, one tab per open session), not a sidebar; the phone keeps its drawer (amended 2026-11-30). Nothing decorates an empty area: an empty list is one muted line, not a centred icon with a heading |
+| N5 | **One quiet surface language** | One neutral ground, one raised surface, hairline dividers, one small radius. The tab strip, the modal model picker and the permission widget are overlays and may use glass (a backdrop blur over a translucent fill) (amended 2026-11-30). The accent appears on the one primary action and on focus. The notched corner is the brand mark's and at most one hero surface's (amends F-D10; owner to confirm) |
 | N6 | **Type renders properly** | The brand fonts are embedded and are what draws, on every system, with the platform's text rendering. A fallback to an arbitrary system font is a defect. Body 13 to 14 pt on a desktop |
 | N7 | **Belongs to its platform** | Native window controls and title-bar behaviour per system; the app's own icon in the taskbar, dock, switcher and tray; the pointer changes shape over text, links, buttons and splitters; native menus and context menus where the system has them; system dark, accent-contrast, reduced-motion and text-scale settings followed |
 | N8 | **Popups behave** | A menu, picker or tooltip is anchored to what opened it, stays inside the window, never covers its own opener's context, sizes to its content, and dismisses on outside click and Escape. Rows in a list never overlap, at any font |
@@ -64,6 +64,7 @@ Everything not in this table is instant.
 | Disclosure (a tool row, a folder) | Height change | 120 ms, no bounce |
 | Streaming text | Appended as it arrives, the view pinned to the bottom | No per-token animation |
 | A running indicator | One small spinner or a slow pulse | One at a time per view |
+| Ambient wash (signed-out splash, empty session page only) | Two slow radial gradients drifting behind the page | One looping element keyed `ambient-wash`; stops when a run starts; still under reduced motion; dropped to a still wash if it costs more than a few percent of a core on the CPU renderer |
 | Phone: a pushed page, a sheet, the drawer | The platform's own navigation motion, driven by the finger | The system's durations; nothing custom on top |
 
 The kit's motion tokens are exactly these: `overlay_in` (0.10 s), `overlay_out` (0.08 s), `panel` (0.15 s), `disclosure` and `reflow` (0.12 s), with hover and press instant. `scenes` and `stagger` are gone from `theme.json`. A `morph` spring is still declared there because the web console's slower duration alias reads it; no native view reads it.
