@@ -1,7 +1,5 @@
-use systemprompt_harness::client::screen::brain::{
-    BrainFailure, Decision, DecisionOutcome, Load, ProposalInbox,
-};
 use systemprompt_identifiers::BrainProposalId;
+use systemprompt_screens::brain::{BrainFailure, Decision, DecisionOutcome, Load, ProposalInbox};
 
 use super::brain_support::{PROPOSAL_DONE, PROPOSAL_OPEN, proposal};
 use super::support::TestResult;

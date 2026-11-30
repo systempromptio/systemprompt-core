@@ -1,19 +1,10 @@
-//! The Governance page: each signed-in instance's sync line, the key it
-//! offers, what it holds and the actions it offers, derived from the accounts
-//! snapshot, the sync status and the clock.
+//! The Governance page's models: an instance's name and sync line, the
+//! actions its row offers and the fix for a failed sync.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-mod instance;
-
 use chrono::{DateTime, Utc};
-use systemprompt_device::protocol::ids::AccountId;
-use systemprompt_device::view::{KeyFingerprint, SyncCounts, SyncErrorKind, SyncStatus};
-
-pub use instance::{
-    Inputs, InstanceModel, InstanceName, display_name, host, instances, short_fingerprint,
-};
 
 /// How long ago something happened, to the unit the page shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,7 +36,7 @@ pub enum SyncLine {
     Waiting,
     Syncing,
     Synced { ago: Ago },
-    Failed { kind: SyncErrorKind, ago: Ago },
+    Failed { kind: SyncFailure, ago: Ago },
 }
 
 impl SyncLine {
@@ -55,7 +46,7 @@ impl SyncLine {
     }
 
     #[must_use]
-    pub const fn failure(&self) -> Option<SyncErrorKind> {
+    pub const fn failure(&self) -> Option<SyncFailure> {
         match self {
             Self::Failed { kind, .. } => Some(*kind),
             _ => None,
@@ -63,11 +54,30 @@ impl SyncLine {
     }
 }
 
-/// A signing key the instance offers, beside the one pinned, if any.
+/// Why a sync failed, reduced to what the page tells the person: the
+/// instance unreachable or rate limiting, the sign-in refused, the signing key
+/// changed, a bad signature, a stale or invalid answer, the secure store shut
+/// or the apply step failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SyncFailure {
+    Unreachable,
+    RateLimited,
+    Refused,
+    KeyChanged,
+    BadSignature,
+    Stale,
+    Invalid,
+    Insecure,
+    Service,
+}
+
+/// How an instance is named: its label, or its host when it has none, or
+/// both when another instance has the same label.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KeyTrust {
-    pub offered: KeyFingerprint,
-    pub pinned: Option<KeyFingerprint>,
+pub enum InstanceName {
+    Label(String),
+    Host(String),
+    LabelAndHost { label: String, host: String },
 }
 
 /// An action an instance's row offers.
@@ -92,39 +102,14 @@ pub enum Fix {
 }
 
 #[must_use]
-pub const fn fix(kind: SyncErrorKind) -> Fix {
+pub const fn fix(kind: SyncFailure) -> Fix {
     match kind {
-        SyncErrorKind::Unreachable | SyncErrorKind::RateLimited => Fix::Wait,
-        SyncErrorKind::Refused => Fix::SignIn,
-        SyncErrorKind::KeyChanged => Fix::ReviewKey,
-        SyncErrorKind::BadSignature | SyncErrorKind::Stale | SyncErrorKind::Invalid => {
+        SyncFailure::Unreachable | SyncFailure::RateLimited => Fix::Wait,
+        SyncFailure::Refused => Fix::SignIn,
+        SyncFailure::KeyChanged => Fix::ReviewKey,
+        SyncFailure::BadSignature | SyncFailure::Stale | SyncFailure::Invalid => {
             Fix::AskAdministrator
         },
-        SyncErrorKind::Insecure | SyncErrorKind::Service => Fix::SyncNow,
-    }
-}
-
-/// The last completed sync, kept so an instance's holdings survive a later
-/// attempt.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LastSynced {
-    pub account: AccountId,
-    pub at: DateTime<Utc>,
-    pub counts: SyncCounts,
-}
-
-#[must_use]
-pub fn remember_synced(previous: Option<LastSynced>, status: &SyncStatus) -> Option<LastSynced> {
-    match status {
-        SyncStatus::Synced {
-            account,
-            at,
-            counts,
-        } => Some(LastSynced {
-            account: account.clone(),
-            at: *at,
-            counts: counts.clone(),
-        }),
-        _ => previous,
+        SyncFailure::Insecure | SyncFailure::Service => Fix::SyncNow,
     }
 }

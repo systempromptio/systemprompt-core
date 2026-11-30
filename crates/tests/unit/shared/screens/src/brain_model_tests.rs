@@ -1,10 +1,9 @@
-use systemprompt_device::client::{ClientError, CredentialError};
-use systemprompt_harness::client::screen::brain::{
-    ActionOutcome, Availability, BrainFailure, FactAction, FactDetail, LatestReplies, Load,
-};
 use systemprompt_identifiers::BrainFactId;
 use systemprompt_identifiers::engine::{MessageId, SessionId};
 use systemprompt_models::brain::FactStatus;
+use systemprompt_screens::brain::{
+    ActionOutcome, Availability, BrainFailure, FactAction, FactDetail, LatestReplies, Load,
+};
 
 use super::brain_support::{FACT_A, fact};
 use super::support::TestResult;
@@ -107,11 +106,7 @@ fn only_a_ready_brain_is_usable() {
 }
 
 #[test]
-fn client_errors_reduce_to_what_the_person_can_act_on() {
-    assert_eq!(
-        BrainFailure::of_client(&ClientError::Credential(CredentialError::SignedOut)),
-        BrainFailure::SignedOut
-    );
+fn only_some_failures_are_worth_a_retry() {
     assert!(BrainFailure::Unreachable.is_retryable());
     assert!(BrainFailure::Unconfirmed.is_retryable());
     assert!(!BrainFailure::Forbidden.is_retryable());
@@ -130,7 +125,6 @@ fn only_a_sessions_latest_reply_is_adorned() {
     assert!(latest.observe(&session, &newer));
     assert!(latest.observe(&other, &older));
 }
-
 
 #[test]
 fn a_settled_read_is_ready_or_failed() {

@@ -33,6 +33,7 @@ systemprompt-drive = { workspace = true, optional = true }
 systemprompt-engine = { workspace = true, optional = true }
 systemprompt-identifiers.workspace = true
 systemprompt-models.workspace = true
+systemprompt-screens = { workspace = true, optional = true }
 systemprompt-traits.workspace = true
 systemprompt-client = { workspace = true, optional = true }
 base64 = { workspace = true, optional = true }
@@ -78,10 +79,11 @@ client-approvals = ["client"]
 client-inbox = ["client"]
 client-documents = ["client"]
 client-preferences = ["client"]
-# The desktop screen models (`src/client/screen`): plain structs a desktop
-# view reads, built from the engine store's state. Not in `client-all`: a
-# phone does not link the engine.
-client-screens = ["client", "dep:systemprompt-engine"]
+# The desktop screen models (`src/client/screen`): the plain models of
+# `systemprompt-screens`, built here from the engine store's state. Not in
+# `client-all`: a phone does not link the engine; it links
+# `systemprompt-screens` itself.
+client-screens = ["client", "dep:systemprompt-engine", "dep:systemprompt-screens"]
 client-all = [
     "client-chat",
     "client-runs",

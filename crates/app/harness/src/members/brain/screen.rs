@@ -6,23 +6,24 @@
 
 use systemprompt_engine::run::extension::EnabledExtensions;
 
-use crate::client::screen::brain::{Availability, BrainFailure, FactFilter, PAGE_SIZE};
+use crate::client::screen::brain::{
+    Availability, BrainFailure, FactFilter, PAGE_SIZE, failure_of_client,
+};
 use crate::members::brain::client::FactQuery;
 use crate::members::brain::error::BrainError;
 use crate::members::brain::extension::BRAIN_EXTENSION;
 use crate::members::brain::service::BrainStatus;
 
-impl From<(Option<&EnabledExtensions>, BrainStatus)> for Availability {
-    fn from((enabled, status): (Option<&EnabledExtensions>, BrainStatus)) -> Self {
-        if !enabled.is_some_and(|enabled| enabled.contains(&BRAIN_EXTENSION)) {
-            return Self::Withheld;
-        }
-        match status {
-            BrainStatus::Detached => Self::Detached,
-            BrainStatus::Checking => Self::Checking,
-            BrainStatus::Disabled => Self::Disabled,
-            BrainStatus::Enabled => Self::Ready,
-        }
+#[must_use]
+pub fn availability(enabled: Option<&EnabledExtensions>, status: BrainStatus) -> Availability {
+    if !enabled.is_some_and(|enabled| enabled.contains(&BRAIN_EXTENSION)) {
+        return Availability::Withheld;
+    }
+    match status {
+        BrainStatus::Detached => Availability::Detached,
+        BrainStatus::Checking => Availability::Checking,
+        BrainStatus::Disabled => Availability::Disabled,
+        BrainStatus::Enabled => Availability::Ready,
     }
 }
 
@@ -37,7 +38,7 @@ impl From<&BrainError> for BrainFailure {
             BrainError::Tombstoned { .. } => Self::Tombstoned,
             BrainError::Conflict { .. } => Self::Conflict,
             BrainError::Invalid { .. } | BrainError::InvalidInput { .. } => Self::Invalid,
-            BrainError::Client(error) => Self::of_client(error),
+            BrainError::Client(error) => failure_of_client(error),
         }
     }
 }

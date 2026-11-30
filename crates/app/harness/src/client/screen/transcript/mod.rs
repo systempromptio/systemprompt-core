@@ -12,7 +12,9 @@ pub use edit::{
     ModelEffect, append_delta, message_mut, remove_by, remove_message, remove_part, upsert_message,
     upsert_part,
 };
+pub use systemprompt_screens::transcript::{
+    Outcome, Phase, TodoLine, TodoProgress, ToolKind, ToolSummary, truncate,
+};
 pub use tool::{
-    Outcome, Phase, TodoLine, ToolKind, ToolSummary, child_session, exit_code, metadata,
-    metadata_text, output, summarize, todos, truncate,
+    child_session, exit_code, metadata, metadata_text, output, summarize, todo_progress, todos,
 };

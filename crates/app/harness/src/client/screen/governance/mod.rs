@@ -1,0 +1,65 @@
+//! The Governance page: each signed-in instance's sync line, the key it
+//! offers, what it holds and the actions it offers, derived from the accounts
+//! snapshot, the sync status and the clock. The plain models are
+//! `systemprompt_screens::governance`.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+mod instance;
+
+use chrono::{DateTime, Utc};
+use systemprompt_device::protocol::ids::AccountId;
+use systemprompt_device::view::{KeyFingerprint, SyncCounts, SyncErrorKind, SyncStatus};
+pub use systemprompt_screens::governance::{
+    Ago, Fix, InstanceAction, InstanceName, SyncFailure, SyncLine, ago, fix,
+};
+
+pub use instance::{Inputs, InstanceModel, display_name, host, instances, short_fingerprint};
+
+/// A signing key the instance offers, beside the one pinned, if any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyTrust {
+    pub offered: KeyFingerprint,
+    pub pinned: Option<KeyFingerprint>,
+}
+
+#[must_use]
+pub const fn sync_failure(kind: SyncErrorKind) -> SyncFailure {
+    match kind {
+        SyncErrorKind::Unreachable => SyncFailure::Unreachable,
+        SyncErrorKind::RateLimited => SyncFailure::RateLimited,
+        SyncErrorKind::Refused => SyncFailure::Refused,
+        SyncErrorKind::KeyChanged => SyncFailure::KeyChanged,
+        SyncErrorKind::BadSignature => SyncFailure::BadSignature,
+        SyncErrorKind::Stale => SyncFailure::Stale,
+        SyncErrorKind::Invalid => SyncFailure::Invalid,
+        SyncErrorKind::Insecure => SyncFailure::Insecure,
+        SyncErrorKind::Service => SyncFailure::Service,
+    }
+}
+
+/// The last completed sync, kept so an instance's holdings survive a later
+/// attempt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastSynced {
+    pub account: AccountId,
+    pub at: DateTime<Utc>,
+    pub counts: SyncCounts,
+}
+
+#[must_use]
+pub fn remember_synced(previous: Option<LastSynced>, status: &SyncStatus) -> Option<LastSynced> {
+    match status {
+        SyncStatus::Synced {
+            account,
+            at,
+            counts,
+        } => Some(LastSynced {
+            account: account.clone(),
+            at: *at,
+            counts: counts.clone(),
+        }),
+        _ => previous,
+    }
+}

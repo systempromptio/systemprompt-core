@@ -1,13 +1,15 @@
 use systemprompt_engine::run::RunStatus;
 use systemprompt_engine::store::{DiffSummary, MessageId, RevertMarker};
-use systemprompt_harness::client::screen::session_header::{HeaderState, RunPhase};
+use systemprompt_harness::client::screen::session_header::{
+    ChangeSummary, HeaderState, RunPhase, change_summary, header_state,
+};
 
 use super::support::{child, session};
 
 #[test]
 fn an_unread_session_is_loading() {
     assert_eq!(
-        HeaderState::new(false, None, &RunStatus::Idle, false),
+        header_state(false, None, &RunStatus::Idle, false),
         HeaderState::Loading
     );
 }
@@ -15,7 +17,7 @@ fn an_unread_session_is_loading() {
 #[test]
 fn a_read_but_absent_session_is_missing() {
     assert_eq!(
-        HeaderState::new(true, None, &RunStatus::Idle, false),
+        header_state(true, None, &RunStatus::Idle, false),
         HeaderState::Missing
     );
 }
@@ -28,13 +30,21 @@ fn a_session_reports_its_title_run_and_changes() {
         deletions: 2,
         files: 1,
     };
-    let HeaderState::Ready(header) = HeaderState::new(true, Some(&source), &RunStatus::Busy, false)
+    let HeaderState::Ready(header) = header_state(true, Some(&source), &RunStatus::Busy, false)
     else {
         panic!("expected a header");
     };
     assert_eq!(header.title.as_deref(), Some("Fix the build"));
     assert_eq!(header.run, RunPhase::Busy);
-    assert_eq!(header.changes.additions, 4);
+    assert_eq!(
+        header.changes,
+        ChangeSummary {
+            additions: 4,
+            deletions: 2,
+            files: 1
+        }
+    );
+    assert_eq!(change_summary(source.summary), header.changes);
     assert!(!header.reverted);
     assert!(!header.child);
     assert!(!header.failed);
@@ -43,7 +53,7 @@ fn a_session_reports_its_title_run_and_changes() {
 #[test]
 fn a_blank_title_is_none_and_a_seeded_session_shows_before_load() {
     let source = session(1, "   ", 5);
-    let HeaderState::Ready(header) = HeaderState::new(false, Some(&source), &RunStatus::Idle, true)
+    let HeaderState::Ready(header) = header_state(false, Some(&source), &RunStatus::Idle, true)
     else {
         panic!("expected a header");
     };
@@ -65,7 +75,7 @@ fn retry_reverts_and_children_are_reported() {
         message: "overloaded".to_owned(),
         next_ms: 1500,
     };
-    let HeaderState::Ready(header) = HeaderState::new(true, Some(&source), &status, false) else {
+    let HeaderState::Ready(header) = header_state(true, Some(&source), &status, false) else {
         panic!("expected a header");
     };
     assert_eq!(
