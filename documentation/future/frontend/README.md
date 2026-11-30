@@ -64,21 +64,24 @@ Detail, alternatives and the open decisions are in [`risks-and-decisions.md`](ri
 
 ## Status
 
-Stock take as of 2026-11-29 20:00 UTC.
+Exact state at the owner's stop, 2026-11-30 08:10 UTC. Nothing below is shipped.
 
-| | State |
-|---|---|
-| Core `future` | `1f915d56e8` pushed: `accent.fill` role, all screen models in `client::screen` (frame, sidebar, header, diff, transcript, composer, governance, brain, drive, settings; 405 harness tests), front-end plan set as of 16:20. CI and Quality green; Supply Chain red on the advisory only |
-| Template `future` | `bbcf4859` pushed, hosted run in progress. Previous head `d9b2eb0f`: Mobile (Android and iOS), UI, Harness, Flavours green; Gates green on Static, Lint, Test, E2E (211 of 211) and red only on the advisory |
-| F0, F1a, F1b | In and proven hosted. Accent split by use (F-D12) on web, desktop kit and phone; admin console follows the system dark setting (F-D13) |
-| F2 | Closed locally, hosted proof running: 24 components, 124 stories, tree tour over 496 cells, primary button fixed on the accent fill, ten gallery findings fixed or pinned to exact upstream lines, GPUI shell reads every screen model from core (501 tests) |
-| F3 | Opened, then paused before any edit: lanes F3-A1 (frame views), F3-A2 (state tour machinery), F1a-B6 (Compose type, shape, neutrals). Each holds a written plan; worktrees `lanes/tmpl-f3-a1`, `tmpl-f3-a2`, `tmpl-f1a-b6` at `bbcf4859` |
-| F5 | **GO** (owner, 2026-11-29 20:00). Spike PASS on the emulator with three caveats, which must close in lane F5-A0 before any screen is ported or F5 stops and Compose stays ([`stages/f5-android.md`](stages/f5-android.md)) |
-| F6, F8 | Not started. F7 (iOS) gated: no text input or VoiceOver bridge at the pin |
-| Web console | Tokens, contrast and density checks solid on 13 of about 78 templates. No command palette, skeleton defined but never shown, no optimistic updates, no view transitions, dark mode and widths under 1024 untested |
-| Disk | 154 G free. Local server stopped (the harness session needed port 5010) |
+**Heads.** Template `future`: `e6f7b74f`. Core `future`: `e6f8b2f83b`, with lane F3-C2 (`f8d356acbe`) handed to the harness integrator and not yet pushed. UI workspace pin: core `cb166998bf`. Root, tests, mobile and `bridge/CORE_REF`: `ddb65cb0bf`. Desktop shell: `e6f8b2f83b`.
 
-Open items carried in: advisory waiver (decided, not applied); two Android waivers for the brand mark (the mobile session is filling it with the fill step); console keeps a fixed type scale, a deliberate parity exception the owner may reverse; three `From` impls owed in core `members::brain`; core has no window-restore or size-class model; G9 cannot see font binaries; the shell is pinned apart from `CORE_REF` until the mobile session pushes the five-workspace re-pin.
+| Stage | State | What is on `future` | What is not |
+|---|---|---|---|
+| F0, F1a, F1b | In, proven hosted | Rune pin and headless image; one theme file per brand generating web CSS, Android and iOS resources (colour, type, fonts, shape, spacing, neutrals); accent split by use (F-D12); theme valid against core `cb166998bf` with scenes, stagger, shapes and declared bounce | Scene and stagger CSS variables (core targets exist only in F3-C2) |
+| F2 Components | In | The kit with motion, notched surface, drawer, command palette, toasts, skeletons, split pane; one grammar: type roles, chip, three notices, spinner, focus ring, keycaps, the real brand mark | `Banner` and `Badge` still exist because lane V1's views (not landed) remove their last users; focus ring stories for three components only; the caret overlaps placeholders (Rune, `runtime/selection/caret.rs:274`) |
+| F3 Desktop screens | First pass built, **below the bar** | Views for all five groups in `ui-views` (frame, transcript and composer, docks and pickers, sign-in, settings, governance, notifications, Drive, Brain) building and testing as one crate; lanes V2, V3, V4 of the design-unification round merged (docks and pickers on one approval card and bottom sheets; sign-in with a fixed surface; settings as one column; governance as a live line and a detail; one error grammar; Drive and Brain on chips) | Lane V1 (frame and conversation onto the kit grammar, focus returning to the composer) is on `lane/v1` `d441f815`, **not merged**: it conflicts with V2 in `ui-views/src/look.rs` and `frame/window.rs` is 311 lines against the 300 limit. Not started: the governance line mounted in the header, a real inspector (it is placeholder copy), one-row Compact header, the streaming design, message actions, the Wide layout, large-text rendering. The old GPUI shell is untouched and still the shipped desktop app |
+| F3 proof | Machinery in, results red | State tour: 65 states, 1,560 cells, about one minute. Motion audit tool with ten frame and conversation flows. Gates U-intent, U-strings, budgets, ledger | `tour/KNOWN.tsv` lists **233 dated known failures**. **All ten motion-audit flows fail** U1 or U2 and none has been fixed. Tour expectations were **not re-recorded** after V2 to V4 merged, so the hosted UI workflow is expected red on `e6f7b74f` until `tour.sh --states-update` is run and read. Old tour rows ported: 25 of 58. Budgets are provisional, never frozen from a hosted release run |
+| Review | Done once | Independent review, 2026-11-30: no group reaches 8 of 10 on every rubric line; most lines 5 to 7. Verdict: "a competent, state-complete functional prototype. Not elite." Two phone reviews by the mobile session; second review items R3 to R5 and n1 to n5 open | No owner sign-off (U12) on any wave. No second independent review |
+| Web console | In, green | Route manifest over 63 pages walked for shell, focus, density at four widths, layout shift and axe in light and dark; command palette, shortcut sheet, view transitions, optimistic actions with undo; layout waivers 76 to 6 (six detail pages with no seed data); web unit tests 903; browser suite 308 passed locally twice | Container queries were tried and removed (layout shift under load); six waivers; analysis-report seed needs an AI job |
+| F5 Android | Gated on the owner | Android host from lane F5-A0: accessibility tree at launch, composer lifted over the keyboard, debug build, reduced motion followed. Owner conditions (a) and (c) closed | Condition (b), the keyboard's pixels over the Rune surface, cannot be captured on this emulator: owner to accept the layout proof or wait for a device. `ui-views` does not build for Android until it depends only on `systemprompt-screens` (F3-C2, then F3-C3). No screen is ported; the Compose app is the shipped phone app |
+| F6, F7, F8, wave 12 | Not started | | Runtime themes, iOS (gated), close-out, deletion of the GPUI shell |
+
+**Hosted, last complete runs.** On `f1f18084`: Mobile green; Gates green except Lint, which failed on a race in `check-intent-coverage.sh` (fixed in `0f0f9bb5`); Harness red on the shell's theme build (fixed by the shell pin in `d8b634fe`). Runs on `e6f7b74f` were in progress when this was written; expect UI red for the reason above.
+
+**Core lanes.** F3-C0 on `future`. F3-C2 (screens crate, screen states, additive fields, theme targets) with the integrator. F3-C3 (plain engine types moved down so the views need no engine; permission request rule, grant, agent, expiry) not opened.
 
 ## Waves
 
@@ -100,14 +103,21 @@ Every screen is held to the UX bar U1 to U12 ([`architecture/04-ux-bar.md`](arch
 
 Update these tables in the commit that closes a stage.
 
-## Waits on a person (2026-11-29)
+## Waits on a person (2026-11-30)
 
-- Owner sign-off per wave (U12).
-- Screen-reader and input-method passes on real Windows, macOS, Linux and an Android device.
-- Pixel tolerance for G7 (F-O3). Proposal: exact match inside the pinned image.
-- The timing of the GPUI deletion (F3-Z).
-- Console type scale: fixed, or fluid with a new density bar.
-- List timestamps. Proposal: relative in lists, absolute in detail.
-- The font licence texts, confirmed.
-- The iOS build of the generated colours, on a Mac.
-- Docker volumes to reclaim.
+- Owner: accept F5 condition (b) on the layout proof, or wait for a phone.
+- Owner: confirm provisional decision D55 (the dependency-light `systemprompt-screens` crate).
+- Owner: a run is shown as a session with a mode chip, with Schedules as a sidebar destination (taken by the two sessions, reversible).
+- Owner: sign-off per wave (U12); none given.
+- Owner: console type scale, pixel tolerance, list timestamps, timing of the GPUI deletion (unchanged from 2026-11-29).
+- A person: screen-reader and input-method passes on real machines and a phone; font licence texts; the iOS build on a Mac.
+- Upstream (Rune at the pin): no finger velocity on release, no drag-driven shared-element flight, no predictive back, a reversed flight keeps its outbound velocity (`runtime/motion/flights.rs:387`), a flight scales its children (`flights.rs:408`), the caret is drawn over a placeholder.
+
+## What to do next, in order
+
+1. Run `tour.sh --states-update` on `e6f7b74f`, read the diff, delete the `KNOWN.tsv` rows that now hold, push; confirm all five workflows.
+2. Land lane V1: resolve `look.rs`, split `frame/window.rs`, re-run the crate.
+3. The measured debt: the ten motion-audit flows, then the remaining known failures.
+4. The review's headline gaps: governance line in the header, a real inspector, streaming design, Wide layout, large text.
+5. F3-C3 in core, then `ui-views` onto `systemprompt-screens` only, then the Android host back onto `ui-views`.
+6. A second independent review; only then an owner sign-off request.
