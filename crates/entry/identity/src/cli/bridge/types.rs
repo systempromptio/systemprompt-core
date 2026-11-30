@@ -26,6 +26,14 @@ pub(super) struct ExchangeCodeIssuedOutput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub(super) struct HarnessHostOutput {
+    pub user_id: UserId,
+    pub host: String,
+    pub enabled: bool,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub(super) struct SigningKeyRotatedOutput {
     pub pubkey_b64: String,
     pub message: String,
