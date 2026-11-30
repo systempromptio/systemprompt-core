@@ -36,6 +36,13 @@
 //! root no longer has the identity its mark names, so the mark is dropped),
 //! and that is accepted.
 //!
+//! The launcher and the engine must come from one build: the key format is
+//! part of the build, and two builds that format keys differently disagree on
+//! every lock. A mark written in an older key format reads as stale and is
+//! removed by the next [`marked`] call, as is any mark whose key changed
+//! (a device renumbered across a reboot, say); that matters only where host
+//! git cannot be confined.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 

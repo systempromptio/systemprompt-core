@@ -12,6 +12,8 @@
 //! a gitdir file or `commondir` planted in a working tree never chooses which
 //! directory host-side git may write.
 //!
+//! A `.git` that is a symlink is refused for reading as for writing.
+//!
 //! A call that reads may read what a gitdir file names only when that is
 //! such a recorded working copy, or a git directory inside the `.git` of a
 //! repository holding this one (a submodule's); a gitdir file naming anything
@@ -59,6 +61,15 @@ impl Reach {
             }));
         };
         let dot = top.join(DOT_GIT);
+        if dot
+            .symlink_metadata()
+            .is_ok_and(|meta| meta.file_type().is_symlink())
+        {
+            return Err(IsolationError::Unconfinable {
+                path: top.to_path_buf(),
+                reason: "its .git is a symlink, so the git directory git would read cannot be named",
+            });
+        }
         let mut readable = vec![top.to_path_buf()];
         let config = if dot.symlink_metadata().is_ok_and(|meta| meta.is_dir()) {
             Some(dot.join(CONFIG))

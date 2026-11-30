@@ -3,7 +3,8 @@
 //! working copy outside a marked root whose common `.git` is inside it is
 //! marked. And a gitdir file naming a directory that is neither a recorded
 //! working copy nor inside a repository holding it is refused, so it never
-//! makes another of the user's paths readable.
+//! makes another of the user's paths readable, nor is a `.git` that is a
+//! symlink.
 
 use std::path::Path;
 use std::process::Command;
@@ -81,6 +82,27 @@ fn a_gitdir_file_naming_an_unrelated_directory_is_refused() {
     std::fs::create_dir(&secret).unwrap();
     std::fs::create_dir(&tree).unwrap();
     std::fs::write(tree.join(".git"), format!("gitdir: {}\n", secret.display())).unwrap();
+
+    let read = written_by_a_confined_session(&registry, &tree);
+
+    assert!(
+        matches!(&read, Err(IsolationError::Unconfinable { path, .. }) if *path == tree),
+        "{read:?}"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn a_symlinked_git_directory_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let registry = WriterRegistry::at(&base.join("registry")).unwrap();
+    let real = base.join("real");
+    std::fs::create_dir(&real).unwrap();
+    git(&real, &["init", "-q"]);
+    let tree = base.join("tree");
+    std::fs::create_dir(&tree).unwrap();
+    std::os::unix::fs::symlink(real.join(".git"), tree.join(".git")).unwrap();
 
     let read = written_by_a_confined_session(&registry, &tree);
 
