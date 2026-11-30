@@ -18,6 +18,7 @@
 
 ### Changed
 
+- **Dependencies (security):** `jsonwebtoken` 12 and `curve25519-dalek` 5.1 (RUSTSEC-2026-0620). `curve25519-dalek` 4, `ed25519-dalek` 2 and `crypto-bigint` 0.5 leave every lockfile, so the RUSTSEC-2026-0387 ignore is removed.
 - **Dependencies:** `validator` is no longer a dependency, and `tabled` and `tracing-subscriber` are built without the default features nothing used (`tracing-subscriber`'s `ansi`, `tabled`'s `macros` and `assert`). Nine crates leave the build. `cargo deny` refuses `validator` in any workspace.
 
 ### Fixed
