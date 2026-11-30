@@ -211,7 +211,7 @@ async fn first_contact(client: &SpClient, pat: &Pat) -> Result<FirstContact, Sig
         },
     };
     let summary = match &key {
-        Some(key) => first_summary(client, &session, key).await,
+        Some(key) => first_summary(client, &session, key).await?,
         None => None,
     };
     Ok(FirstContact {
@@ -226,13 +226,19 @@ async fn first_summary(
     client: &SpClient,
     session: &JwtSession,
     key: &ManifestKey,
-) -> Option<InstanceSummary> {
+) -> Result<Option<InstanceSummary>, SignInFailure> {
     match client.manifest(&session.jwt, key, None, true).await {
-        Ok(ManifestFetch::Fetched { manifest, .. }) => Some(summarize(&manifest)),
-        Ok(ManifestFetch::NotModified) => None,
-        Err(error) => {
-            tracing::info!(error = %error, "the first manifest was not summarised");
-            None
+        Ok(ManifestFetch::Fetched { manifest, .. }) => Ok(Some(summarize(&manifest))),
+        Ok(ManifestFetch::NotModified) => Ok(None),
+        Err(error) => match error.sign_in_failure() {
+            // Why: a manifest refused for the harness means this account can
+            // never sync here, so the sign-in names that instead of succeeding.
+            refusal @ (SignInFailure::HarnessHostWithheld
+            | SignInFailure::HarnessNotEnabledForUser) => Err(refusal),
+            _ => {
+                tracing::info!(error = %error, "the first manifest was not summarised");
+                Ok(None)
+            },
         },
     }
 }

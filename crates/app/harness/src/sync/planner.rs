@@ -131,7 +131,9 @@ impl Planner {
                     | SyncErrorKind::BadSignature
                     | SyncErrorKind::Stale
                     | SyncErrorKind::Invalid
-                    | SyncErrorKind::Insecure => interval,
+                    | SyncErrorKind::Insecure
+                    | SyncErrorKind::HarnessHostWithheld
+                    | SyncErrorKind::HarnessNotEnabledForUser => interval,
                 })
             },
         }

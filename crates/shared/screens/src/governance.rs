@@ -65,7 +65,8 @@ impl SyncLine {
 ///
 /// The instance unreachable or rate limiting, the sign-in refused, the signing
 /// key changed, a bad signature, a stale or invalid answer, the secure store
-/// shut or the apply step failed.
+/// shut, the apply step failed, the instance serving no harness host, or
+/// serving one this account is not enabled for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SyncFailure {
     Unreachable,
@@ -77,6 +78,8 @@ pub enum SyncFailure {
     Invalid,
     Insecure,
     Service,
+    HarnessHostWithheld,
+    HarnessNotEnabledForUser,
 }
 
 /// How an instance is named: its label, or its host when it has none, or
@@ -115,9 +118,11 @@ pub const fn fix(kind: SyncFailure) -> Fix {
         SyncFailure::Unreachable | SyncFailure::RateLimited => Fix::Wait,
         SyncFailure::Refused => Fix::SignIn,
         SyncFailure::KeyChanged => Fix::ReviewKey,
-        SyncFailure::BadSignature | SyncFailure::Stale | SyncFailure::Invalid => {
-            Fix::AskAdministrator
-        },
+        SyncFailure::BadSignature
+        | SyncFailure::Stale
+        | SyncFailure::Invalid
+        | SyncFailure::HarnessHostWithheld
+        | SyncFailure::HarnessNotEnabledForUser => Fix::AskAdministrator,
         SyncFailure::Insecure | SyncFailure::Service => Fix::SyncNow,
     }
 }
@@ -137,7 +142,7 @@ impl ScreenStates for SyncLine {
             Self::Waiting | Self::Syncing => ScreenState::Loading,
             Self::SignedOut
             | Self::Failed {
-                kind: SyncFailure::Refused,
+                kind: SyncFailure::Refused | SyncFailure::HarnessNotEnabledForUser,
                 ..
             } => ScreenState::Denied,
             Self::Failed {

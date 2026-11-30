@@ -87,7 +87,9 @@ pub struct SyncCounts {
 /// trusted key), `stale` (a manifest older than the one last applied),
 /// `invalid` (any other manifest or answer that does not decode, belong to the
 /// user or fit the protocol), `insecure` (the OS secure store does not
-/// open the PAT right now) and `service` (the harness's own apply step failed).
+/// open the PAT right now), `service` (the harness's own apply step failed),
+/// `harness-host-withheld` (the instance serves no harness host at all) and
+/// `harness-not-enabled-for-user` (it serves one, but not to this account).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SyncErrorKind {
@@ -100,6 +102,8 @@ pub enum SyncErrorKind {
     Invalid,
     Insecure,
     Service,
+    HarnessHostWithheld,
+    HarnessNotEnabledForUser,
 }
 
 /// The live sync of the active instance.
@@ -139,8 +143,10 @@ impl SyncStatus {
 ///
 /// `unreachable` (no answer),
 /// `refused` (the token or code was rejected), `rate-limited`, `incompatible`
-/// (not a supported instance), `insecure` (no OS secure storage) and `failed`
-/// (anything else).
+/// (not a supported instance), `insecure` (no OS secure storage),
+/// `harness-host-withheld` (the instance serves no harness host),
+/// `harness-not-enabled-for-user` (it serves one, but not to this account) and
+/// `failed` (anything else).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SignInFailure {
@@ -150,6 +156,8 @@ pub enum SignInFailure {
     Incompatible,
     Insecure,
     Failed,
+    HarnessHostWithheld,
+    HarnessNotEnabledForUser,
 }
 
 /// How a sign-in ended. `denied` is the user pressing Deny on the instance's

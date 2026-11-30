@@ -40,10 +40,27 @@ async fn a_refused_manifest_keeps_its_error_key() {
         };
         assert_eq!(error_key.as_deref(), Some(key));
         assert_eq!(error.status(), Some(403));
-        assert_eq!(error.sign_in_failure(), SignInFailure::Refused);
-        assert_eq!(error.sync_error_kind(), SyncErrorKind::Invalid);
         assert!(!error.refuses_token(), "a forbidden manifest is not a dead credential");
     }
+}
+
+#[tokio::test]
+async fn a_harness_refusal_names_itself_at_sign_in_and_sync() {
+    let withheld = refused_with(HARNESS_HOST_WITHHELD).await;
+    assert_eq!(withheld.sign_in_failure(), SignInFailure::HarnessHostWithheld);
+    assert_eq!(withheld.sync_error_kind(), SyncErrorKind::HarnessHostWithheld);
+    let not_enabled = refused_with(HARNESS_NOT_ENABLED_FOR_USER).await;
+    assert_eq!(
+        not_enabled.sign_in_failure(),
+        SignInFailure::HarnessNotEnabledForUser
+    );
+    assert_eq!(
+        not_enabled.sync_error_kind(),
+        SyncErrorKind::HarnessNotEnabledForUser
+    );
+    let other = refused_with("policy_denied").await;
+    assert_eq!(other.sign_in_failure(), SignInFailure::Refused);
+    assert_eq!(other.sync_error_kind(), SyncErrorKind::Invalid);
 }
 
 #[tokio::test]

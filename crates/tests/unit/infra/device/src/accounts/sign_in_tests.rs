@@ -4,6 +4,7 @@ use systemprompt_device::accounts::{AccountsError, ProbeResult};
 use systemprompt_device::client::{Freshness, ManifestKey};
 use systemprompt_device::secure::MemorySealer;
 use systemprompt_device::view::{AccountStatus, SignInFailure, SignInOutcome};
+use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
 use tokio::net::TcpListener;
 
 use crate::accounts::support::{
@@ -231,4 +232,27 @@ async fn probing_tells_instances_from_other_addresses() {
         accounts.probe(&format!("http://127.0.0.1:{port}")).await,
         ProbeResult::Unreachable
     );
+}
+
+#[tokio::test]
+async fn a_manifest_refused_for_the_harness_fails_the_sign_in_by_name() {
+    for (key, failure) in [
+        (HARNESS_HOST_WITHHELD, SignInFailure::HarnessHostWithheld),
+        (HARNESS_NOT_ENABLED_FOR_USER, SignInFailure::HarnessNotEnabledForUser),
+    ] {
+        let instance = FakeInstance::start().await;
+        *instance.manifest_refusal.lock().unwrap() = Some(key);
+        let dir = tempfile::tempdir().unwrap();
+        let accounts = open_plain(&store_path(&dir));
+        assert_eq!(
+            accounts
+                .sign_in_pat(&instance.url, PAT.to_owned(), true)
+                .await,
+            SignInOutcome::Failed(failure)
+        );
+        assert_eq!(
+            accounts.list(),
+            Vec::<systemprompt_device::view::AccountView>::new()
+        );
+    }
 }
