@@ -124,7 +124,9 @@ impl Drive {
         }
         let streams = self.instance.unconsumed_streams();
         if !streams.is_empty() {
-            return Err(format!("scripted streams never served to the end: {streams:?}"));
+            return Err(format!(
+                "scripted streams never served to the end: {streams:?}"
+            ));
         }
         match self.instance.unconsumed_turns() {
             0 => Ok(()),

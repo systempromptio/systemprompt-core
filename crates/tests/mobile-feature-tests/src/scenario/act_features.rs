@@ -68,7 +68,10 @@ impl Drive {
             },
             Step::OpenRun { context_id } => {
                 let runs = self.app.runs().map_err(|e| failed(&e))?;
-                let run = runs.open(context_id.clone()).await.map_err(|e| failed(&e))?;
+                let run = runs
+                    .open(context_id.clone())
+                    .await
+                    .map_err(|e| failed(&e))?;
                 self.run = Some(run);
                 Ok(())
             },
@@ -91,7 +94,10 @@ impl Drive {
             },
             Step::OpenConversation { context_id } => {
                 let chat = self.app.chat().map_err(|e| failed(&e))?;
-                let opened = chat.open(context_id.clone()).await.map_err(|e| failed(&e))?;
+                let opened = chat
+                    .open(context_id.clone())
+                    .await
+                    .map_err(|e| failed(&e))?;
                 self.conversation = Some(opened);
                 Ok(())
             },
@@ -102,11 +108,7 @@ impl Drive {
             },
             Step::AwaitConversation { stream } => {
                 let conversation = self.conversation()?;
-                Self::settle(
-                    || conversation.state(),
-                    |state| stream.holds(&state.stream),
-                )
-                .await?;
+                Self::settle(|| conversation.state(), |state| stream.holds(&state.stream)).await?;
                 Ok(())
             },
             Step::Attach { name, mime, size } => {

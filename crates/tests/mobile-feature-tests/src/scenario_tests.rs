@@ -14,14 +14,19 @@ async fn every_scenario_passes_or_names_what_it_lacks() {
     let mut report = Vec::new();
     let mut failures = Vec::new();
     for (name, scenario) in &scenarios {
-        let line = format!("{name} (#{} {}, {})", scenario.number, scenario.title, scenario.screen);
+        let line = format!(
+            "{name} (#{} {}, {})",
+            scenario.number, scenario.title, scenario.screen
+        );
         match run(scenario).await {
             Verdict::Passed => report.push(format!("passed        {line}")),
             Verdict::NotRunnable { missing } => {
                 report.push(format!("not runnable  {line}: missing {missing}"));
             },
             Verdict::NotComposed { feature } => {
-                report.push(format!("not composed  {line}: {feature:?} is not in this build"));
+                report.push(format!(
+                    "not composed  {line}: {feature:?} is not in this build"
+                ));
             },
             Verdict::Failed { reason } => failures.push(format!("{line}: {reason}")),
         }
@@ -29,7 +34,11 @@ async fn every_scenario_passes_or_names_what_it_lacks() {
             report.push(format!("not asserted  {name}: {clause}"));
         }
     }
-    eprintln!("mobile scenarios ({}):\n{}", dir().display(), report.join("\n"));
+    eprintln!(
+        "mobile scenarios ({}):\n{}",
+        dir().display(),
+        report.join("\n")
+    );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -62,9 +71,15 @@ fn the_set_holds_each_numbered_scenario_once_and_the_composition_scenario() {
 fn a_scenario_that_cannot_run_names_the_surface_and_fakes_no_steps() {
     for (name, scenario) in load_all().unwrap() {
         if let Some(missing) = &scenario.missing {
-            assert!(!missing.trim().is_empty(), "{name} names no missing surface");
+            assert!(
+                !missing.trim().is_empty(),
+                "{name} names no missing surface"
+            );
             assert!(scenario.steps.is_empty(), "{name} cannot run but has steps");
-            assert!(!scenario.expect.is_empty(), "{name} states no expected fact");
+            assert!(
+                !scenario.expect.is_empty(),
+                "{name} states no expected fact"
+            );
         } else {
             assert!(!scenario.steps.is_empty(), "{name} takes no step");
             assert!(!scenario.expect.is_empty(), "{name} checks no fact");

@@ -79,7 +79,10 @@ impl StepWord {
         matches!(
             (self, step),
             (Self::EnterAddress, SignInStep::EnterAddress)
-                | (Self::BelowMinimumVersion, SignInStep::BelowMinimumVersion { .. })
+                | (
+                    Self::BelowMinimumVersion,
+                    SignInStep::BelowMinimumVersion { .. }
+                )
                 | (Self::Options, SignInStep::Options { .. })
                 | (Self::Pairing, SignInStep::Pairing)
                 | (Self::SignedIn, SignInStep::SignedIn)

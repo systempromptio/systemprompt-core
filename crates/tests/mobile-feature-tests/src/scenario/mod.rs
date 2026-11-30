@@ -121,8 +121,7 @@ pub(crate) fn load_all() -> Result<Vec<(String, Scenario)>, String> {
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let text =
-                std::fs::read_to_string(&path).map_err(|e| format!("{name}: {e}"))?;
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("{name}: {e}"))?;
             let scenario: Scenario =
                 serde_json::from_str(&text).map_err(|e| format!("{name}: {e}"))?;
             Ok((name, scenario))

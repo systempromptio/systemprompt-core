@@ -5,8 +5,7 @@ use serde::Deserialize;
 use systemprompt_identifiers::{AgentName, CallId, ContextId, DocumentId, NotificationId};
 use systemprompt_models::notifications::{Notification, PushCategory, PushProvider};
 use systemprompt_models::sessions::{
-    ApprovalDecision, CreateScheduleRequest, ExecutionMode, SessionState,
-    StartRemoteSessionRequest,
+    ApprovalDecision, CreateScheduleRequest, ExecutionMode, SessionState, StartRemoteSessionRequest,
 };
 
 use super::facts::Fact;

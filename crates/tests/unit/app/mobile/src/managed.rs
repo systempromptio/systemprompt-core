@@ -117,7 +117,10 @@ async fn signed_in(app: &App, sign_in: &SignIn, browser: &Opened, address: &str)
         .to_str()
         .expect("a location")
         .to_owned();
-    sign_in.browser_redirect(redirect).await.expect("redirected");
+    sign_in
+        .browser_redirect(redirect)
+        .await
+        .expect("redirected");
     assert!(app.session().is_ok(), "signed in");
 }
 

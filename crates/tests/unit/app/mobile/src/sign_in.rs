@@ -7,11 +7,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use systemprompt_mobile::{
-    App, AppFacts, AppearanceSource, BrowserLauncher, KeyTrust, MobileError, MobilePlatform,
-    ManagedConfig, Session, SessionListener, SessionSnapshot, SignIn, SignInFault, SignInListener,
-    SignInOptions,
-    SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason, SyncFault, SyncState,
-    SyncStop,
+    App, AppFacts, AppearanceSource, BrowserLauncher, KeyTrust, ManagedConfig, MobileError,
+    MobilePlatform, Session, SessionListener, SessionSnapshot, SignIn, SignInFault, SignInListener,
+    SignInOptions, SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason, SyncFault,
+    SyncState, SyncStop,
 };
 use systemprompt_models::bridge::clients::{AndroidClient, DiscoveryClients};
 use systemprompt_models::devices::AppIdentifier;

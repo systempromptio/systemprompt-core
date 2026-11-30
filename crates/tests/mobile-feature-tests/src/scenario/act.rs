@@ -162,7 +162,12 @@ impl Drive {
             .headers()
             .get("location")
             .and_then(|value| value.to_str().ok())
-            .ok_or_else(|| format!("the sign-in page answered {} with no redirect", response.status()))?
+            .ok_or_else(|| {
+                format!(
+                    "the sign-in page answered {} with no redirect",
+                    response.status()
+                )
+            })?
             .to_owned();
         self.sign_in()?
             .browser_redirect(redirect)

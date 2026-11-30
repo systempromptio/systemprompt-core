@@ -25,7 +25,9 @@ use std::sync::Arc;
 use semver::Version;
 use systemprompt_client::StreamPolicy;
 use systemprompt_harness::client::core::{Lifecycle as Presence, Presence as Present, SystemClock};
-use systemprompt_harness::client::sign_in::{self as machine, AppIdentity, CredentialVault, KeyPins};
+use systemprompt_harness::client::sign_in::{
+    self as machine, AppIdentity, CredentialVault, KeyPins,
+};
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 

@@ -20,49 +20,128 @@ use super::words::{
 #[derive(Debug, Deserialize)]
 #[serde(tag = "fact", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Fact {
-    SignInStep { step: StepWord },
-    SignInFault { fault: SignInFaultWord },
+    SignInStep {
+        step: StepWord,
+    },
+    SignInFault {
+        fault: SignInFaultWord,
+    },
     /// The restoring sign-in reached `SignedIn` from the sealed credential.
     Restored,
-    BrowserOpened { times: usize },
+    BrowserOpened {
+        times: usize,
+    },
     /// The sign-in is locked to the scripted instance, named as sign-in keys
     /// it (no trailing slash).
     LockedToInstance,
     /// The scripted instance is offered as the default instance.
     DefaultIsInstance,
-    PasskeyOffered { offered: bool },
-    KeyTrust { trust: TrustWord },
-    Sync { sync: SyncWord },
-    SignedOut { reason: SignOutWord, credential_removed: bool, push_token_revoked: bool },
+    PasskeyOffered {
+        offered: bool,
+    },
+    KeyTrust {
+        trust: TrustWord,
+    },
+    Sync {
+        sync: SyncWord,
+    },
+    SignedOut {
+        reason: SignOutWord,
+        credential_removed: bool,
+        push_token_revoked: bool,
+    },
     NoSession,
-    Admission { admitted: Vec<FeatureWord>, disabled: Vec<FeatureWord> },
-    NotAdmitted { features: Vec<FeatureWord> },
-    HomeDisabled { features: Vec<FeatureWord> },
-    Pending { count: usize },
-    Decided { call_id: CallId, recording: RecordingWord, outcome: ApprovalOutcome },
-    InstanceDecisions { call_id: CallId, decisions: Vec<ApprovalDecision> },
+    Admission {
+        admitted: Vec<FeatureWord>,
+        disabled: Vec<FeatureWord>,
+    },
+    NotAdmitted {
+        features: Vec<FeatureWord>,
+    },
+    HomeDisabled {
+        features: Vec<FeatureWord>,
+    },
+    Pending {
+        count: usize,
+    },
+    Decided {
+        call_id: CallId,
+        recording: RecordingWord,
+        outcome: ApprovalOutcome,
+    },
+    InstanceDecisions {
+        call_id: CallId,
+        decisions: Vec<ApprovalDecision>,
+    },
     RunStarted,
-    RunsListed { context_ids: Vec<ContextId> },
-    RunFollowed { events: usize, outputs: usize },
-    RunState { state: SessionState },
-    Controls { commands: Vec<ClientControl> },
-    Schedule { paused: bool },
+    RunsListed {
+        context_ids: Vec<ContextId>,
+    },
+    RunFollowed {
+        events: usize,
+        outputs: usize,
+    },
+    RunState {
+        state: SessionState,
+    },
+    Controls {
+        commands: Vec<ClientControl>,
+    },
+    Schedule {
+        paused: bool,
+    },
     ScheduleFired,
-    Agents { names: Vec<String> },
-    Messages { texts: Vec<String> },
-    ConversationEvents { count: usize },
-    Composer { text: String, dictated: bool, attachments: usize },
-    Attachments { progress: Vec<ProgressWord> },
-    Sent { texts: Vec<String>, attachments: Vec<usize> },
-    SendFault { fault: Option<SendFaultWord> },
-    Uploads { count: usize },
-    Pushes { count: usize },
-    LastPush { category: PushCategory, collapse_key: String },
-    LivePushTokens { count: usize },
+    Agents {
+        names: Vec<String>,
+    },
+    Messages {
+        texts: Vec<String>,
+    },
+    ConversationEvents {
+        count: usize,
+    },
+    Composer {
+        text: String,
+        dictated: bool,
+        attachments: usize,
+    },
+    Attachments {
+        progress: Vec<ProgressWord>,
+    },
+    Sent {
+        texts: Vec<String>,
+        attachments: Vec<usize>,
+    },
+    SendFault {
+        fault: Option<SendFaultWord>,
+    },
+    Uploads {
+        count: usize,
+    },
+    Pushes {
+        count: usize,
+    },
+    LastPush {
+        category: PushCategory,
+        collapse_key: String,
+    },
+    LivePushTokens {
+        count: usize,
+    },
     PushRegistered,
-    Inbox { notifications: usize, unread: i64 },
-    Resolved { notification: NotificationId, destination: DestinationWord },
-    Document { name: String, comments: usize, body_nodes: usize },
+    Inbox {
+        notifications: usize,
+        unread: i64,
+    },
+    Resolved {
+        notification: NotificationId,
+        destination: DestinationWord,
+    },
+    Document {
+        name: String,
+        comments: usize,
+        body_nodes: usize,
+    },
 }
 
 pub(super) fn same<T: PartialEq + std::fmt::Debug>(got: &T, want: &T) -> Result<(), String> {
@@ -88,7 +167,9 @@ impl Drive {
         match fact {
             Fact::SignInStep { step } => {
                 let state = self.sign_in()?.state();
-                holds(step.holds(&state.step), || format!("the sign-in is at {:?}", state))
+                holds(step.holds(&state.step), || {
+                    format!("the sign-in is at {:?}", state)
+                })
             },
             Fact::SignInFault { fault } => {
                 let phase = self.sign_in()?.state().phase;
@@ -96,28 +177,57 @@ impl Drive {
                 holds(held, || format!("the sign-in phase is {phase:?}"))
             },
             Fact::Restored => {
-                let restored = self.restored.as_ref().ok_or("nothing was restored")?.state();
-                holds(StepWord::SignedIn.holds(&restored.step), || format!("{restored:?}"))
+                let restored = self
+                    .restored
+                    .as_ref()
+                    .ok_or("nothing was restored")?
+                    .state();
+                holds(StepWord::SignedIn.holds(&restored.step), || {
+                    format!("{restored:?}")
+                })
             },
-            Fact::LockedToInstance => same(&self.sign_in()?.state().locked_instance, &Some(self.instance_key())),
-            Fact::DefaultIsInstance => same(&self.sign_in()?.state().default_instance, &Some(self.instance_key())),
+            Fact::LockedToInstance => same(
+                &self.sign_in()?.state().locked_instance,
+                &Some(self.instance_key()),
+            ),
+            Fact::DefaultIsInstance => same(
+                &self.sign_in()?.state().default_instance,
+                &Some(self.instance_key()),
+            ),
             Fact::BrowserOpened { times } => same(&self.sheet.opened(), times),
-            Fact::PasskeyOffered { offered } => same(&self.sign_in()?.state().passkey_offered, offered),
+            Fact::PasskeyOffered { offered } => {
+                same(&self.sign_in()?.state().passkey_offered, offered)
+            },
             Fact::KeyTrust { trust } => {
                 let state = self.held()?.state();
-                holds(trust.holds(&state.trust), || format!("the key trust is {:?}", state.trust))
+                holds(trust.holds(&state.trust), || {
+                    format!("the key trust is {:?}", state.trust)
+                })
             },
             Fact::Sync { sync } => {
                 let state = self.held()?.state();
-                holds(sync.holds(&state.sync), || format!("the sync is {:?}", state.sync))
+                holds(sync.holds(&state.sync), || {
+                    format!("the sync is {:?}", state.sync)
+                })
             },
-            Fact::SignedOut { reason, credential_removed, push_token_revoked } => {
-                let ended = self.held()?.state().signed_out.ok_or("the session has not ended")?;
+            Fact::SignedOut {
+                reason,
+                credential_removed,
+                push_token_revoked,
+            } => {
+                let ended = self
+                    .held()?
+                    .state()
+                    .signed_out
+                    .ok_or("the session has not ended")?;
                 same(&ended.reason, &reason.reason())?;
                 same(&ended.credential_removed, credential_removed)?;
                 same(&ended.push_token_revoked, push_token_revoked)
             },
-            Fact::NoSession => same(&self.app.session().map(|_| ()), &Err(MobileError::NotSignedIn)),
+            Fact::NoSession => same(
+                &self.app.session().map(|_| ()),
+                &Err(MobileError::NotSignedIn),
+            ),
             Fact::Admission { admitted, disabled } => {
                 let admission = self.app.feature_admission().map_err(|e| format!("{e:?}"))?;
                 same(&features_of(&admission.admitted), &features(admitted))?;
@@ -125,7 +235,10 @@ impl Drive {
             },
             Fact::NotAdmitted { features } => features.iter().try_for_each(|word| {
                 let feature = word.feature();
-                same(&self.construct(*word), &Err(MobileError::FeatureNotAdmitted { feature }))
+                same(
+                    &self.construct(*word),
+                    &Err(MobileError::FeatureNotAdmitted { feature }),
+                )
             }),
             Fact::HomeDisabled { features: words } => {
                 let home = self.home.as_ref().ok_or("home was never opened")?.state();
