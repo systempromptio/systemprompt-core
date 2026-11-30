@@ -3,12 +3,14 @@
 
 use std::sync::Arc;
 
-use systemprompt_mobile::{BrowserLauncher, SignIn, SignInOptions};
+use systemprompt_mobile::{BrowserLauncher, ManagedConfig, SignIn, SignInOptions};
+use systemprompt_models::ApiPaths;
+use systemprompt_models::bridge::session::PubkeyResponse;
 use systemprompt_models::notifications::CollapseKey;
 
 use super::drive::{Drive, failed};
 use super::step::Step;
-use super::words::PathWord;
+use super::words::{ManagedWord, PathWord};
 
 const REDIRECT: &str = "http://127.0.0.1:47123/callback";
 
@@ -16,8 +18,12 @@ impl Drive {
     pub(super) async fn step(&mut self, step: &Step) -> Result<(), String> {
         match step {
             Step::SignedIn => self.signed_in().await,
-            Step::OpenSignIn { locked } => {
-                self.sign_in = Some(self.open_sign_in(*locked)?);
+            Step::OpenSignIn { managed } => {
+                let managed = match managed {
+                    Some(word) => Some(self.managed(*word).await?),
+                    None => None,
+                };
+                self.sign_in = Some(self.open_sign_in(managed)?);
                 Ok(())
             },
             Step::EnterAddress { address } => {
@@ -37,7 +43,7 @@ impl Drive {
                 .await
                 .map_err(|e| failed(&e)),
             Step::Restore => {
-                let restored = self.open_sign_in(false)?;
+                let restored = self.open_sign_in(None)?;
                 restored
                     .restore(self.instance.base_url().to_owned())
                     .await
@@ -86,7 +92,7 @@ impl Drive {
     }
 
     async fn signed_in(&mut self) -> Result<(), String> {
-        self.sign_in = Some(self.open_sign_in(false)?);
+        self.sign_in = Some(self.open_sign_in(None)?);
         let address = self.instance.base_url().to_owned();
         self.sign_in()?
             .enter_address(address)
@@ -100,11 +106,33 @@ impl Drive {
         Ok(())
     }
 
-    fn open_sign_in(&self, locked: bool) -> Result<Arc<SignIn>, String> {
+    // Why: the key a console pins is the instance's own, read from the
+    // route that serves it, as an administrator would copy it.
+    async fn managed(&self, word: ManagedWord) -> Result<ManagedConfig, String> {
+        let pinned_manifest_key = if word.pin_instance_key {
+            let url = format!("{}{}", self.instance.base_url(), ApiPaths::BRIDGE_PUBKEY);
+            let key: PubkeyResponse = reqwest::get(&url)
+                .await
+                .map_err(|e| e.to_string())?
+                .json()
+                .await
+                .map_err(|e| e.to_string())?;
+            Some(key.pubkey)
+        } else {
+            None
+        };
+        Ok(ManagedConfig {
+            default_instance: Some(self.instance.base_url().to_owned()),
+            pinned_manifest_key,
+            other_instances_allowed: word.other_instances_allowed,
+        })
+    }
+
+    fn open_sign_in(&self, managed: Option<ManagedConfig>) -> Result<Arc<SignIn>, String> {
         let options = SignInOptions {
             redirect: REDIRECT.to_owned(),
             device_name: Some("phone-1".to_owned()),
-            locked_instance: locked.then(|| self.instance.base_url().to_owned()),
+            managed,
         };
         let browser: Arc<dyn BrowserLauncher> = Arc::clone(&self.sheet) as _;
         self.app.sign_in(options, browser).map_err(|e| failed(&e))

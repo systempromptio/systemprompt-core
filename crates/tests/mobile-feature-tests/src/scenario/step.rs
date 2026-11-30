@@ -10,7 +10,7 @@ use systemprompt_models::sessions::{
 };
 
 use super::facts::Fact;
-use super::words::{PathWord, StreamWord};
+use super::words::{ManagedWord, PathWord, StreamWord};
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
@@ -18,9 +18,10 @@ pub(crate) enum Step {
     /// The browser flow to the end, the first key trusted, the app in the
     /// foreground: what every scenario after sign-in starts from.
     SignedIn,
+    /// A sign-in under the managed configuration, when one is named.
     OpenSignIn {
         #[serde(default)]
-        locked: bool,
+        managed: Option<ManagedWord>,
     },
     /// The instance's own address unless `address` names another.
     EnterAddress {

@@ -35,6 +35,17 @@ impl FeatureWord {
     }
 }
 
+/// A managed configuration: the scripted instance as the default instance,
+/// its own manifest key pinned when `pin_instance_key`, and whether other
+/// instances are allowed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ManagedWord {
+    #[serde(default)]
+    pub(crate) pin_instance_key: bool,
+    pub(crate) other_instances_allowed: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum PathWord {

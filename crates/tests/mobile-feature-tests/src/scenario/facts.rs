@@ -25,6 +25,11 @@ pub(crate) enum Fact {
     /// The restoring sign-in reached `SignedIn` from the sealed credential.
     Restored,
     BrowserOpened { times: usize },
+    /// The sign-in is locked to the scripted instance, named as sign-in keys
+    /// it (no trailing slash).
+    LockedToInstance,
+    /// The scripted instance is offered as the default instance.
+    DefaultIsInstance,
     PasskeyOffered { offered: bool },
     KeyTrust { trust: TrustWord },
     Sync { sync: SyncWord },
@@ -94,6 +99,8 @@ impl Drive {
                 let restored = self.restored.as_ref().ok_or("nothing was restored")?.state();
                 holds(StepWord::SignedIn.holds(&restored.step), || format!("{restored:?}"))
             },
+            Fact::LockedToInstance => same(&self.sign_in()?.state().locked_instance, &Some(self.instance_key())),
+            Fact::DefaultIsInstance => same(&self.sign_in()?.state().default_instance, &Some(self.instance_key())),
             Fact::BrowserOpened { times } => same(&self.sheet.opened(), times),
             Fact::PasskeyOffered { offered } => same(&self.sign_in()?.state().passkey_offered, offered),
             Fact::KeyTrust { trust } => {
@@ -135,6 +142,10 @@ impl Drive {
             Some(session) => Ok(std::sync::Arc::clone(session)),
             None => self.app.session().map_err(|e| format!("{e:?}")),
         }
+    }
+
+    fn instance_key(&self) -> String {
+        self.instance.base_url().trim_end_matches('/').to_owned()
     }
 
     fn construct(&self, word: FeatureWord) -> Result<(), MobileError> {
