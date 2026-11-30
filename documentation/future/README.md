@@ -1,0 +1,227 @@
+# The future programme: master plan
+
+> **Not current functionality.** Everything under `documentation/future/` is work on the `future` branches of core and the template. Nothing here is shipped.
+
+This page is the single entry for the three programmes on `future`: **harness** (the desktop agent and the retirement of the bridge), **mobile** (phone apps from the same extension) and **front end** (one theme source and one way of writing screens, called theming below). It says where each stands, what blocks it, what the owner must decide and what happens next. Detail lives in the three sets it links to; when this page and a stage file disagree, fix this page.
+
+State as of 2026-11-30 09:00 UTC. Update this page in the commit that closes a stage or changes a blocker.
+
+## 1. Where the code is
+
+| | Core | Template |
+|---|---|---|
+| Branch | `future` | `future` |
+| Head | `(this commit; parent `b0ab6ebbb3`)` | `6e9c8e6a` |
+| Work on any other branch | none | none |
+| Core pin | n/a | root, tests, mobile, shell and `bridge/CORE_REF`: `e6f8b2f83b`. UI workspace: `cb166998bf` |
+
+Every lane branch and lane worktree of the three programmes was merged and removed on 2026-11-30. Work starts from `future` and lands on `future`. The template does not yet pin the core head: the screens crate (core lane F3-C2) is on core `future` but no template workspace builds against it (step 2 of section 6).
+
+Local checkouts: core `/var/www/html/core-future`, template `/var/www/html/template-future`. Evidence: `/var/www/html/lanes/evidence-{h,m,f}`. Lane briefs and reviews: `/var/www/html/lanes/tools`.
+
+## 2. The three programmes at a glance
+
+| Programme | Stages | Current stage | One-line state |
+|---|---|---|---|
+| Harness | S0 to S9 | **S3 and S4**, in part | The harness repository is lifted into core and the template and proven at parity (S0 to S2). Sandboxed mode works on Linux; Remote exists and is off by default. Composition, the bridge split, packaging and handover (S5 to S9) are not started |
+| Mobile | M0 to M5 | **M3**, Android | The Compose Android app is complete as a baseline: all seven features, gated on the emulator. It is to be replaced by screens drawn by Rune (front end F5); none is ported. iOS has never run (needs a Mac). Distribution and proof (M4, M5) not started |
+| Theming | F0 to F8 | **F3**, desktop screens | The theme source, the kit and the web console are in. Every desktop screen has a first Rune version that is **below the bar** (independent review: 5 to 7 of 10, bar is 8). The shipped desktop app is still the old GPUI shell |
+
+How they depend on each other:
+
+```
+Harness  S0 ─ S1 ─ S2 ─ S3 ─ S4 ─ S5 ─ S6 ─ S8        S7 beside S3..S6, S9 after S5
+                        │    │    │
+                        │    │    └─ S5 manifest sync, S5-C2b ─► F6 runtime themes
+                        │    └─ S4-C2 second-client scenario ─► phone chat (P4)
+                        └─ execution modes ─► the phone is a Remote-only client
+Theming  F0 ─ F1 ─ F2 ─ F3 ─ F8
+                    └─ F5 Android on Rune ─ F6          F7 iOS is gated
+Mobile   M0 ─ M1 ─ M2 ─ M3 (= F5 on Android, phases P0 to P5) ─ M4 (P6) ─ M5 (P7)
+```
+
+## 3. Stage boards
+
+State words: **done**, **in part**, **blocked**, **not started**. "Waits on a person" means the machine work is finished.
+
+### Harness ([set](harness/README.md), [stages](harness/stages/overview.md))
+
+| Stage | State | What is left |
+|---|---|---|
+| S0 Foundations | done | Merging host `harness` to `next` is the owner's decision |
+| S1 Lift | done | Archive the harness repository; hand the second brand to its install (owner) |
+| S2 Parity and proof | done, waits on a person | A macOS evidence run; a person looking at the captures |
+| **S3 Execution environment and sandbox** | **in part** | macOS backend (waits on O18); the shell's mode selector (five items owed first); conformance on both backends; scenarios in both local modes; the review; 51 ledger rows |
+| **S4 Remote and the session record** | **in part** | Local publish and control (S4-B3); clients on the stream (S4-C1); Remote scenarios (S4-C2); schedules (S4-C3); memory (S4-C4); two reviews; nine items owed before Remote may be on by default; 110 ledger rows |
+| S5 Device composition | not started | Needs S4. S5-C2a (theme data) already landed through the front end |
+| S6 Bridge split | not started | Needs S5 |
+| S7 Platforms, packaging, signing | in part | Wave A in; wave B in for Linux and macOS (no menu-bar item, O11); wave C needs S6 |
+| S8 Fleet handover | not started | Needs S6, S7 |
+| S9 Server half and orchestration | not started | Needs S5 |
+
+### Mobile ([set](mobile/README.md), [phone plan](mobile/phone-experience.md))
+
+| Stage | State | What is left |
+|---|---|---|
+| M0 Foundations | done for Android | iOS binding (XCFramework, Swift package) needs a Mac |
+| M1 Core server | done, behind the Remote switch | Six medium review findings, owned by harness S4 |
+| M2 Shared core | done for Android | iOS platform module has only compiled against a stub |
+| **M3 Native apps** | **in part** | See the phases below |
+| M4 Build and distribution | not started | Phase P6 |
+| M5 Parity and proof | not started | Phase P7 |
+
+M3 on Android is carried by front end F5 and runs as phases:
+
+| Phase | State | Note |
+|---|---|---|
+| P0 Compose baseline | done | Seven features on `future`, now at core `e6f8b2f83b` |
+| P1 Spike conditions | done | (a) and (c) closed by evidence; (b) closed by the owner on 2026-11-30: the layout proof is accepted, a real-phone check stays an F5 exit criterion |
+| **P2 Phone shell** | **blocked** | The shared views do not build for Android (blocker B1) |
+| P3 Approvals and runs | not started | |
+| P4 Chat, sign-in, home | not started | Needs harness S4-C2 |
+| P5 Inbox, documents, preferences; Compose removed | not started | Live re-theme needs F6 |
+| P6 Distribution (M4) | not started | |
+| P7 Proof (M5) | not started | |
+
+### Theming ([set](frontend/README.md), [stages](frontend/stages/overview.md))
+
+| Stage | State | What is left |
+|---|---|---|
+| F0, F1a, F1b Pin, theme source, `ui-theme` | done | Scene and stagger CSS variables once the template pins the core head |
+| F2 Components and gallery | done | `Banner` and `Badge` can now be deleted (lane V1 landed) |
+| **F3 Desktop screens** | **in part, below the bar** | Proof is red: 233 dated known failures, all ten motion-audit flows fail, tour expectations not re-recorded; 25 of 58 old tour rows ported; the review's gaps (governance line in the header, a real inspector, streaming design, Wide layout, large text); a second review; the owner's sign-off per wave (U12); then wave 12 deletes the GPUI shell |
+| Web console | done | Six layout waivers on pages with no seed data |
+| F5 Android on Rune | blocked | Blocker B1; then waves 13 to 15 (the mobile phases P2 to P5) |
+| F6 Runtime themes and forks | not started | Needs F5 wave A and harness S5 |
+| F7 iOS | gated | No text input or VoiceOver bridge at the Rune pin |
+| F8 Close | not started | Needs F3, F5, F6 |
+
+## 4. Blockers
+
+| # | Blocker | Blocks | Unblocked by |
+|---|---|---|---|
+| B1 | `ui-views` depends on the engine, so it does not build for Android | P2 to P5, all of F5 | Core lane F3-C3 (plain engine types moved down), then `ui-views` onto `systemprompt-screens` only, then the template pins the core head |
+| B2 | The unified template head is not green | Trust in every later gate | Section 5 lists each red check; step 1 of section 6 |
+| B3 | Desktop screens are below the bar and unsigned | F3 close, GPUI deletion, F8 | The measured debt, a second review, then U12 |
+| B4 | Remote is off by default with nine items owed | Any phone session against a real instance; S4 close | Harness S4 follow-up lanes |
+| B5 | No Mac in the loop | iOS at all (M0 to M3 iOS halves, F7), macOS evidence (S2), macOS sandbox (S3) | A person with a Mac, or a hosted macOS evidence run |
+| B6 | No real phone | F5 exit (TalkBack, keyboard), push delivery, every performance figure | A person with an Android device |
+| B7 | Rune limits at the pin: no finger velocity on release, no drag-driven flight, no predictive back, no menu-bar item | Parts of the phone gesture design; O11 | Upstream requests, or a pin bump (`just ui-rune-bump`) |
+
+## 5. Validation of the unified heads
+
+One local pass on template `6e9c8e6a`, 2026-11-30. A red row is a next step, not a reason the work is off `future`.
+
+| Check | Result | Note |
+|---|---|---|
+| `just preflight-static` | green | All 50 source gates. First run failed on one file over the 300-line ceiling (`frame/window.rs`, from lane V1); split in `6e9c8e6a` |
+| `just mobile-android-check` | green | Parity gate, lint, ktlint, detekt, JVM tests. The failure that parked the re-pin was two over-long lines and three ktlint layout findings; fixed |
+| `just ui-check` | green | UI workspace type-checks with no warnings |
+| `just harness-check` | green | The GPUI shell and its tests type-check |
+| `just build` | green | Root workspace at core `e6f8b2f83b` |
+| `just ui-tour --check` on the host | not run | The gallery binary does not link on this WSL host (no `libxkbcommon`); the tour runs in the pinned image (`just ui-tour-container`) |
+| Desktop state sheet in the pinned image | rendered | 126 captures. This is a render, not the gate: `tour.sh --states-check` was not run and is expected red until the expectations are re-recorded |
+| Tests (`harness-test`, `ui-test`, `mobile-android-test`, root tests) | not run | Type-checks and static gates only in this pass |
+| Android emulator | not started | adb never attached to the emulator container; phone captures are from the 07:20 tour on the commit before the re-pin |
+
+Hosted runs: template `20057c28` (the merge, before the fixes): Mobile failed (the ktlint findings above) and Harness failed; Gates, UI and Flavours were superseded. Runs on `6e9c8e6a` were queued when this was written. Core `b0ab6ebbb3`: Quality and Supply Chain failed (Supply Chain is the known advisory, decision 5; Quality unread); CI queued. Reading these is step 1.
+
+## 6. Next steps, in order
+
+1. **Make `future` green.** Re-record the desktop state tour (`bash scripts/ui/tour.sh --states-update`), read the diff, delete the `KNOWN.tsv` rows that now hold; fix whatever section 5 shows red; read the five template workflows and the four core workflows on the heads above.
+2. **One core pin.** Move every template workspace to the core head with `just core-pin` and `scripts/core-pin.sh --ui`, so the UI workspace sees the screens crate.
+3. **Unblock the phone (B1).** Core lane F3-C3; `ui-views` onto `systemprompt-screens` only; the Android host back onto `ui-views`; then open P2.
+4. **Desktop to the bar (B3).** The ten motion-audit flows; the known failures; the review's five headline gaps; a second independent review; then ask for U12.
+5. **Harness S4, then S3.** The nine items before Remote is on; S4-B3 and S4-C1 to C4; the S3 conformance and scenario lanes; the macOS backend once O18 is confirmed.
+6. **Phone port, P3 to P5**, each closing with the Compose module deleted.
+7. **Harness S5, S6**, with F6 beside S5 and S7 wave C after S6.
+8. **Close-out:** F3 wave 12 (GPUI deletion), F8, M4 and M5 (P6, P7), S8, S9.
+
+Steps 3, 4 and 5 are independent of each other and can run as three lanes at once. Step 6 needs 3. Step 7 needs 5.
+
+## 7. Decisions waiting on the owner
+
+| # | Decision | Proposal on file | Blocks |
+|---|---|---|---|
+| 1 | Confirm D55, the dependency-light `systemprompt-screens` crate | Yes (taken provisionally) | Step 3 |
+| 2 | A run is shown as a session with a mode chip; Schedules is a sidebar destination | Yes (taken by two sessions, reversible) | Phone and desktop navigation |
+| 3 | O18: the macOS sandbox backend | Seatbelt with a filtering proxy | S3 macOS |
+| 4 | O12: must Remote require process isolation | Yes | S4 default |
+| 5 | O16 / F-D16: RUSTSEC-2026-0620 in curve25519-dalek 4.1.3 | Dated waiver | Supply Chain green |
+| 6 | F-O6: when the GPUI shell is deleted | After F3 is signed | Wave 12 |
+| 7 | U12: sign-off per desktop wave (7 to 11) | None given yet; do not ask before step 4 | F3 close |
+| 8 | F-O3 pixel tolerance; F-O7 list timestamps; F-D17 console type scale | Exact match in the pinned image; relative in lists; fixed scale | F3 gates |
+| 9 | O19: who signs the experience standard's X13, on what hardware | A named reviewer with a 120 Hz display, a Mac, Windows and an Android phone | Calling any surface finished |
+| 10 | Mobile O3, O4: the app's name, icon, developer accounts and signing secrets | From the owner | P6 |
+| 11 | Mobile O9, O11, O12: push suppression by any live stream; the provisional Remote limits; passkey sign-in | Keep; placeholders; build server side if wanted | M1 follow-ups |
+| 12 | Host `harness` to core `next`; archive the harness repository; O8 tolerant manifest reading | Owner's acts | S0, S1 fully closed |
+| 13 | O11: a macOS menu-bar status item | Drop it or bump the pin | S7 close |
+
+Decided on 2026-11-30: F5 condition (b), the keyboard, is closed on the layout proof.
+
+## 8. Running the builds and testing by hand
+
+All commands run from the template checkout on `future`. Builds go through the justfile; one at a time.
+
+### The desktop on Rune (the new screens)
+
+```bash
+just ui-check                 # type-check the UI workspace (first run builds Rune)
+just ui-gallery               # every kit component in a window; --brand graphite for the second brand
+cd extensions/ui && cargo run --locked -p systemprompt-ui-views --example frame   # a window with fixture data
+# other examples: conversation docks pickers signin settings governance notifications drive brain
+just ui-snap-container bash scripts/ui/tour.sh --states-sheet   # every state, light and dark, as PNGs under extensions/ui/target/tour/states/sheet/
+just ui-snap --scene <name> --theme dark --size 1280x800 --settle --snap out.png   # headless capture
+just ui-tour-container        # the gallery's tree gate, in the pinned image
+just ui-snap-container bash scripts/ui/tour.sh --states-check   # the desktop state tour
+```
+
+What to try: resize across the Compact, Regular and Wide size classes; collapse the sidebar and watch the reading column re-centre; open the details panel at each size; drive everything from the keyboard (Mod+K palette, Escape closes the top layer, focus returns to the composer); switch the system to dark and to reduced motion; run the same with `--brand graphite`. These are fixtures: no instance and no model is called. On this WSL host a windowed binary needs `libxkbcommon` to link (`sudo apt install libxkbcommon-dev`); the container commands need nothing.
+
+### The desktop that ships today (the GPUI shell)
+
+```bash
+just harness-check
+just harness-test
+just harness-build-release    # extensions/harness/target/release/harness
+just harness-e2e              # headless harness against a real template server, scripted model, no spend
+```
+
+Run `extensions/harness/target/release/harness` for the window. Sign in against a local template server (`just start`) or the scripted instance. What to try: first run to first answer; approve, deny and retry a tool call; go offline and back; Governance, Drive, Brain and Settings.
+
+### Android (the Compose baseline)
+
+```bash
+just mobile-toolchain                 # pins and what this machine has
+just mobile-android-emulator          # headless 1080 by 2400 emulator (on this WSL host: /var/www/html/lanes/tools/emu.sh start)
+just mobile-scripted-instance         # core's scripted instance; the emulator reaches it at http://10.0.2.2:8765
+just mobile-android-install           # build the debug APK, install, launch
+just mobile-android-test              # instrumented suites
+just mobile-android-check             # parity gate, lint, ktlint, detekt, JVM tests
+just mobile-android-screenshots out/  # the tour, light and dark
+```
+
+To see the screen of the headless emulator: `~/Android/Sdk/platform-tools/adb exec-out screencap -p > shot.png`, or `scrcpy`. What to try: enter the instance address `http://10.0.2.2:8765`, sign in by pairing code (the codes are in `extensions/mobile/shared/phone-script.json`; restart the scripted instance to renew them), accept the key, then walk approvals (approve and deny), runs, chat, inbox, documents and preferences in light and dark. To sideload on a real phone, install `extensions/mobile/android/app/build/outputs/apk/debug/*.apk` and point it at an instance the phone can reach over HTTPS.
+
+Rune on the phone is not runnable as an app yet (blocker B1); its compact rendering is seen through the desktop examples at a phone size.
+
+## 9. Parked, outside these programmes
+
+Left in place on 2026-11-30 because they carry unmerged or uncommitted work that belongs to other workstreams. Each needs the owner's word.
+
+| Where | State |
+|---|---|
+| Template branch `s8-port`, worktree `/var/www/html/s8-template` | 37 commits not on `next`; 4 uncommitted manifest and lockfile edits |
+| Template branch `future-k-pilot` (no worktree) | 3 commits not on `next` or `future` |
+| Template worktree `/var/www/html/systemprompt-template-cfgclean` (detached `61d361f5`) | 1 commit not on `next`: services keys core no longer reads |
+| Template worktree `/var/www/html/template-port` (detached at `next`) | 329 uncommitted changes |
+| Template main checkout, `next` | 1 uncommitted edit to `Cargo.toml` (an `include` list for the root package) |
+| Core worktree `.claude/worktrees/bridge-cse_01AKRfgjefioV5S7cF9P2qKx` | Locked by its session; clean and on `next` |
+| Template remote branch `salesforce` | 223 commits, August; not touched |
+
+## 10. Review pages
+
+- Master plan (this page as a review page, with captures): link added in the commit after publishing.
+- Harness and Mobile Status, as of the stop: https://claude.ai/artifact/U4PbCY5BM98azuZGc4X9Hm
+- Android App Review, as of the stop: https://claude.ai/artifact/Mjn7nV1R8RcHzPcPzc8Rtw
+- Harness Screenshot Review (S2 evidence): https://claude.ai/artifact/RZ5Cf2Xn6fV5EbK2NtRgZk

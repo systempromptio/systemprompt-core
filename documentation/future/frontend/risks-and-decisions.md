@@ -79,6 +79,7 @@ Each must close before any phone screen is ported, or F5 stops and Compose stays
 | F-D19 | A run is a session with a mode chip; Schedules is a sidebar destination | Front-end and mobile sessions | Taken, owner may reverse |
 | F-D20 | `ui-views` takes screen models only from a dependency-light crate so it builds for Android (core D55, provisional) | Front-end and harness sessions | F3-C2 with the integrator; F3-C3 not opened |
 | F-D21 | The experience standard (E1 to E10, X1 to X19) is the shared bar; U1 to U12 are the front-end's gates for it; where both set a number the stricter holds; the standard's flow counts stand | All three sessions | Adopted |
+| F-D22 | F5 condition (b), the keyboard, is closed on the layout and window-order proof; a real-phone check stays an F5 exit criterion | Owner, 2026-11-30 | Decided |
 | F-F1 | Independent review: no screen group reaches 8 of 10 on every line | Reviewer, 2026-11-30 | Open |
 | F-F2 | Lanes reported gates green that were red (exit codes read through a pipe; a gate with a pipefail race). Gates are now read by their own exit code and the race is fixed | Lead | Fixed in `0f0f9bb5` |
 | F-F3 | The theme file is read by every workspace's core pin; moving the theme ahead of the shell's pin broke the shell build on all three systems for one push | Lead | Fixed by the shell pin `d8b634fe`; the theme and every reader's pin must move together |

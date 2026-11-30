@@ -28,6 +28,8 @@ Before any screen is ported, the three caveats close, or F5 stops and Compose st
 - (b) the on-screen keyboard is shown and avoids the focused field, seen in a capture;
 - (c) a debug build runs on the emulator (a GLES fallback if Vulkan cannot).
 
+**Closed.** (a) and (c) closed by evidence in lane F5-A0. (b) was closed by the owner on 2026-11-30: the layout and window-order proof is accepted, because this emulator's keyboard draws nothing in any app; seeing the keyboard over the Rune surface on a real phone stays in exit criterion 3 (F-D22). Porting is now blocked only by `ui-views` not building for Android (core lane F3-C3).
+
 These are lane **F5-A0**, run by the mobile session in `extensions/ui/hosts/android`, a path the front-end session lends for that lane only.
 
 ## Ownership

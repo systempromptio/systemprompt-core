@@ -61,6 +61,8 @@ Further decisions and their alternatives are in [`risks-and-decisions.md`](risks
 
 ## Status
 
+State after the integration of 2026-11-30 09:00 UTC is on the [master plan](../README.md). No lane is open and no work is off `future`.
+
 | Stage | State |
 |---|---|
 | M0 Foundations | Done except the iOS binding (XCFramework and Swift package), which needs a Mac: the `systemprompt-mobile` crate, the phone closure gate, phone-target CI jobs and the first UniFFI surface are on `future` |

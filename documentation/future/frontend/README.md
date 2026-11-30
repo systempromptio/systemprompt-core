@@ -66,7 +66,9 @@ Detail, alternatives and the open decisions are in [`risks-and-decisions.md`](ri
 
 Exact state at the owner's stop, 2026-11-30 08:10 UTC. Nothing below is shipped.
 
-**Heads.** Template `future`: `e6f7b74f`. Core `future`: `e6f8b2f83b`, with lane F3-C2 (`f8d356acbe`) handed to the harness integrator and not yet pushed. UI workspace pin: core `cb166998bf`. Root, tests, mobile and `bridge/CORE_REF`: `ddb65cb0bf`. Desktop shell: `e6f8b2f83b`.
+**After the stop (integration, 2026-11-30 09:00 UTC).** Template `future` is `6e9c8e6a`: lane V1 is merged (the `look.rs` conflict resolved by dropping the unused `key_hints`, `frame/window.rs` split into `frame/reading.rs`), the root, tests and mobile workspaces pin core `e6f8b2f83b`, and `preflight-static`, `ui-check`, `harness-check`, `mobile-android-check` and the root build pass locally. Core `future` carries F3-C2. F5 condition (b) is closed by the owner (F-D22). The table below is the state at the stop; the [master plan](../README.md) is current.
+
+**Heads at the stop.** Template `future`: `e6f7b74f`. Core `future`: `e6f8b2f83b`, with lane F3-C2 (`f8d356acbe`) handed to the harness integrator and not yet pushed. UI workspace pin: core `cb166998bf`. Root, tests, mobile and `bridge/CORE_REF`: `ddb65cb0bf`. Desktop shell: `e6f8b2f83b`.
 
 | Stage | State | What is on `future` | What is not |
 |---|---|---|---|
@@ -105,7 +107,7 @@ Update these tables in the commit that closes a stage.
 
 ## Waits on a person (2026-11-30)
 
-- Owner: accept F5 condition (b) on the layout proof, or wait for a phone.
+- Decided 2026-11-30: F5 condition (b) is accepted on the layout proof (F-D22); a real-phone check stays an F5 exit criterion.
 - Owner: confirm provisional decision D55 (the dependency-light `systemprompt-screens` crate).
 - Owner: a run is shown as a session with a mode chip, with Schedules as a sidebar destination (taken by the two sessions, reversible).
 - Owner: sign-off per wave (U12); none given.
@@ -115,8 +117,8 @@ Update these tables in the commit that closes a stage.
 
 ## What to do next, in order
 
-1. Run `tour.sh --states-update` on `e6f7b74f`, read the diff, delete the `KNOWN.tsv` rows that now hold, push; confirm all five workflows.
-2. Land lane V1: resolve `look.rs`, split `frame/window.rs`, re-run the crate.
+1. Run `tour.sh --states-update` on template `future`, read the diff, delete the `KNOWN.tsv` rows that now hold, push; confirm all five workflows.
+2. Done on 2026-11-30 (`6e9c8e6a`): lane V1 landed. Remaining from it: delete `Banner` and `Badge`, and run the crate's tests.
 3. The measured debt: the ten motion-audit flows, then the remaining known failures.
 4. The review's headline gaps: governance line in the header, a real inspector, streaming design, Wide layout, large text.
 5. F3-C3 in core, then `ui-views` onto `systemprompt-screens` only, then the Android host back onto `ui-views`.
