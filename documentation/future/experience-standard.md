@@ -158,11 +158,11 @@ Score on 2026-11-29, every surface:
 | X6 | Not measured. The reduced-motion flag is not wired into the tour |
 | X7 | In part. The contrast gate passes with 18 waivers; axe passes on the admin pages; no live-region check |
 | X8 | Not measured. No size-class cells |
-| X10 | Not measured. The screen models exist (front-end F2-A4, F2-A5); the optimistic state machines do not |
+| X10 | Begun. The optimistic action machines and the offline queue are in core's client (`client/optimistic`, 17 tests: every action kind for its instant effect, confirmation and rollback; approve, deny and widen never shown resolved before confirmation; the queue drains in order). No screen uses them yet |
 | X11 | Not measured. The scenario is planned in S4-C2 |
 | X12 | Not measured. The counts are fixed in section 5 as of this file |
 | X13 | Not signed. No reviewer or hardware is named yet |
-| X14 | Not run for any screen group |
+| X14 | One independent design review run by the front-end programme (2026-11-30) scored the desktop screen groups 5 to 7 of 10; none has passed |
 | X15 to X19 | Not measured. On the Compose baseline the phone holds only what exists (the owner ruled no further Compose polish), so E2 to E5, E7, E9 and E10 score as failing there until the Rune port |
 
 ## 9. The measuring machinery, and who builds it
