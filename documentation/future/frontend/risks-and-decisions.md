@@ -16,7 +16,7 @@
 | Android has no Gradle package, minimum SDK or Keystore support upstream | We own the Gradle host. The F5 entry spike decides; Compose is removed feature by feature, never all at once |
 | Input methods and screen readers | F0 spikes; a signed checklist per operating system in every wave |
 | Headless output varies by driver | Pinned container, embedded fonts only, `--settle`; tree assertions are the gate |
-| iOS never meets its gate | The scaffold keeps generated colours; the product ships without iOS |
+| iOS never meets its gate | *Retired 2026-11-30:* the gate is met on the simulator (template `docs/ui/ios-spike.md`, PASS) and the iOS app is the Rune phone (`0a5c04a8`). What remains is a real-iPhone VoiceOver and keyboard pass |
 | A young toolkit maintained by another vendor | MIT licence; the pinned commit is always buildable from our lockfile |
 
 ## 3. Decisions taken, 2026-11-29
@@ -27,7 +27,7 @@
 | F-D2 | Theme source is OKLCH JSON per brand, resolved and validated in core | Rune's hex theme files as the source; a palette generated from web CSS |
 | F-D3 | Web console and public-site CSS tokens are generated; a hand edit fails G2 | Retiring CSS tokens with the web tree |
 | F-D4 | Android screens are drawn by Rune; Kotlin is a thin host | Keeping Compose screens |
-| F-D5 | iOS is a gated stage (F7): opens when Rune at our pin has an iOS host with text input and VoiceOver | SwiftUI screens meanwhile |
+| F-D5 | iOS is a gated stage (F7): opens when Rune at our pin has an iOS host with text input and VoiceOver. **Gate met on the simulator, 2026-11-30**, with text input and VoiceOver bridged in our host rather than upstream; the SwiftUI screens are deleted | SwiftUI screens meanwhile |
 | F-D6 | The preview pane opens in the system browser; no embedded web view | The platform's web view in the shell |
 | F-D7 | Pixel references advisory until F0 measures variance; the element tree is the hard gate | A pixel gate from the start |
 | F-D8 | The accent is the site's orange: light `oklch(0.67 0.18 50)`, dark `oklch(0.72 0.17 52)`, meta colour `#f79938`. The source transcribed is the site's own tokens (`storage/files/css/core/tokens-primitives.css`, `--sp-primitive-orange-*`, and `tokens.css`, `--sp-color-primary`). Decided by the owner, 2026-11-29 (was F-O1) | The desktop shell's red `oklch(0.535 0.200 29)` (`#B1221A`), which is now drift and is replaced in F1b |
@@ -84,6 +84,7 @@ Each must close before any phone screen is ported, or F5 stops and Compose stays
 | F-D24 | One app, nothing interim (N13). The GPUI shell is deleted inside stage F3-N as soon as the Rune window covers the core flow, and the Compose app is deleted module by module as the Rune phone screens land; neither gets a fix, and no second build, placeholder asset or half-wired destination is committed | Owner, 2026-11-30 (closes F-O6) | Decided |
 | F-D25 | The notched corner is the brand mark's and at most one hero surface's, not every card and dialog (amends F-D10; withdraws the review's change 4) | Proposed 2026-11-30 | Owner to confirm |
 | F-D26 | The phone's motion profile: finger-driven push, drawer and sheet with a progress-dimmed scrim and velocity release, keyboard-synced docks; no scale, no flights (`architecture/05-native-feel.md` section 7.1). Filed as F-D26 because F-D24 was already taken | Owner, 2026-11-30 | Decided |
+| F-D27 | One phone shell: `crates/ui-phone`. Since template `5fb6cb5d`..`0a5c04a8` the iOS app draws `ui-phone` on live `systemprompt-mobile` state, while Android draws `ui-views/src/phone` through hand-written feeds (`hosts/android/src/*_feed.rs`) and links `systemprompt-mobile-app`. Android moves onto `ui-phone`; Schedules is ported into it; scan, dictation, push token and notification routes move behind one host bridge trait both hosts implement; `ui-views/src/phone` and the feeds are then deleted (N13) | Owner, 2026-11-30 21:40 UTC | Decided; lane to open |
 | F-F1 | Independent review: no screen group reaches 8 of 10 on every line | Reviewer, 2026-11-30 | Open |
 | F-F2 | Lanes reported gates green that were red (exit codes read through a pipe; a gate with a pipefail race). Gates are now read by their own exit code and the race is fixed | Lead | Fixed in `0f0f9bb5` |
 | F-F3 | The theme file is read by every workspace's core pin; moving the theme ahead of the shell's pin broke the shell build on all three systems for one push | Lead | Fixed by the shell pin `d8b634fe`; the theme and every reader's pin must move together |

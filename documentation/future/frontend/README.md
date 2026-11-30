@@ -8,8 +8,8 @@
 This directory is the specification and the staged sequence for moving the
 `future` branches off three UI codebases (the GPUI desktop shell, Jetpack
 Compose and SwiftUI) onto Rune, a pinned window toolkit that draws the same
-Rust view functions on Linux, Windows, macOS and Android, with iOS behind a
-gate. One theme declaration feeds every surface, including the web console
+Rust view functions on Linux, Windows, macOS, Android and iOS (the iOS gate was met on the simulator on
+2026-11-30). One theme declaration feeds every surface, including the web console
 and public-site CSS, which become generated files.
 
 It follows the conventions of the harness set ([`../harness/`](../harness/README.md)):
@@ -55,7 +55,7 @@ Gates G1 to G10 and U1 to U11 are in [`testing/01-gates.md`](testing/01-gates.md
 | F-D2 | The theme source is OKLCH JSON, one file per brand, resolved by pure functions in core |
 | F-D3 | Web console and public-site CSS tokens are generated from the same source; a hand edit fails a gate |
 | F-D4 | Android screens are drawn by Rune; Kotlin is a thin host (reverses mobile M2 for Android) |
-| F-D5 | iOS is a gated stage; until the gate opens iOS has no theme of its own, only generated colours |
+| F-D5 | iOS is a gated stage; until the gate opens iOS has no theme of its own, only generated colours. **Gate met on the simulator on 2026-11-30**: the iOS app is the Rune phone (`crates/ui-phone`) with the `phone-*` colour roles |
 | F-D6 | The preview pane has no embedded web view; it opens in the system browser (amends harness D40) |
 | F-D7 | Pixel references are advisory until F0 measures headless variance; the element tree is the hard gate |
 | F-D12 | The accent is split by use: brand orange decorates; fills under white text use orange 700; accent-coloured text uses orange 800 light, 300 dark. Admin, desktop and phone; the public marketing pages keep the site's values (closes F-O5) |
@@ -84,7 +84,8 @@ Exact state at the owner's stop, 2026-11-30 08:10 UTC. Nothing below is shipped.
 | Review | Done once | Independent review, 2026-11-30: no group reaches 8 of 10 on every rubric line; most lines 5 to 7. Verdict: "a competent, state-complete functional prototype. Not elite." Two phone reviews by the mobile session; second review items R3 to R5 and n1 to n5 open | No owner sign-off (U12) on any wave. No second independent review |
 | Web console | In, green | Route manifest over 63 pages walked for shell, focus, density at four widths, layout shift and axe in light and dark; command palette, shortcut sheet, view transitions, optimistic actions with undo; layout waivers 76 to 6 (six detail pages with no seed data); web unit tests 903; browser suite 308 passed locally twice | Container queries were tried and removed (layout shift under load); six waivers; analysis-report seed needs an AI job |
 | F5 Android | Gated on the owner | Android host from lane F5-A0: accessibility tree at launch, composer lifted over the keyboard, debug build, reduced motion followed. Owner conditions (a) and (c) closed | Condition (b), the keyboard's pixels over the Rune surface, cannot be captured on this emulator: owner to accept the layout proof or wait for a device. `ui-views` does not build for Android until it depends only on `systemprompt-screens` (F3-C2, then F3-C3). No screen is ported; the Compose app is the shipped phone app |
-| F6, F7, F8, wave 12 | Not started | | Runtime themes, iOS (gated), close-out, deletion of the GPUI shell |
+| F7 iOS | In part, on the simulator | Template `e79f479a`, `0a5c04a8`, `344afa6f`: F7-A1 spike PASS; F7-A2 host `extensions/ui/hosts/ios` drawing `crates/ui-phone` live in a UIKit shell | The L2 stage gate; Schedules, push, scan, dictation; a signed real-iPhone VoiceOver and keyboard pass; F-D27, one phone shell for both platforms |
+| F6, F8, wave 12 | Not started | | Runtime themes, close-out, deletion of the GPUI shell |
 
 **Hosted, last complete runs.** On `f1f18084`: Mobile green; Gates green except Lint, which failed on a race in `check-intent-coverage.sh` (fixed in `0f0f9bb5`); Harness red on the shell's theme build (fixed by the shell pin in `d8b634fe`). Runs on `e6f7b74f` were in progress when this was written; expect UI red for the reason above.
 
@@ -117,7 +118,7 @@ Update these tables in the commit that closes a stage.
 - Owner: a run is shown as a session with a mode chip, with Schedules as a sidebar destination (taken by the two sessions, reversible).
 - Owner: sign-off per wave (U12); none given.
 - Owner: console type scale, pixel tolerance, list timestamps, timing of the GPUI deletion (unchanged from 2026-11-29).
-- A person: screen-reader and input-method passes on real machines and a phone; font licence texts; the iOS build on a Mac.
+- A person: screen-reader and input-method passes on real machines and a phone; font licence texts; a real iPhone for the iOS exit (the simulator build runs on the Mac since 2026-11-30).
 - Upstream (Rune at the pin): no finger velocity on release, no drag-driven shared-element flight, no predictive back, a reversed flight keeps its outbound velocity (`runtime/motion/flights.rs:387`), a flight scales its children (`flights.rs:408`), the caret is drawn over a placeholder.
 
 ## What to do next, in order

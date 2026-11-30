@@ -4,7 +4,7 @@
 
 This page is the single entry for the three programmes on `future`: **harness** (the desktop agent and the retirement of the bridge), **mobile** (phone apps from the same extension) and **front end** (one theme source and one way of writing screens, called theming below). It says where each stands, what blocks it, what the owner must decide and what happens next. Detail lives in the three sets it links to; when this page and a stage file disagree, fix this page.
 
-State as of 2026-11-30 10:30 UTC; the harness session's rows as of 2026-11-30 10:55 UTC (its milestone 1 done, milestone 2 in part). Update this page in the commit that closes a stage or changes a blocker.
+State as of 2026-11-30 10:30 UTC, with the iOS and macOS rows of 21:45 UTC (template `0a5c04a8`); the harness session's rows as of 2026-11-30 10:55 UTC (its milestone 1 done, milestone 2 in part). Update this page in the commit that closes a stage or changes a blocker.
 
 ## 0. First priority: the desktop must feel native
 
@@ -13,7 +13,7 @@ On 2026-11-30 the owner ran the harness beside a native reference app (OpenCode'
 - **The build that works is the old one.** The `harness` binary is the GPUI shell lifted from the harness repository: stock blue, a system fallback font, overlapping picker rows, a generic taskbar icon, a pointer that never changes. It is the only build wired to an instance.
 - **The build that was designed is not wired, and was designed to the wrong bar.** The Rune screens run on fixtures only, and the UX bar asked them to animate every state change with flights, staggers and rolling figures, to box key hints inside controls and to decorate every surface.
 
-The same two builds explain why "one harness has Drive and Governance and the other does not": the GPUI shell shows those destinations only when the instance admits the extensions (the local `full` flavour admits none, so they are hidden without a word), while the Rune example draws them from fixture data.
+The same two builds explain why "one harness has Drive and Governance and the other does not": the GPUI shell shows those destinations only when the instance admits the extensions (the local `full` flavour admits none, so they are hidden without a word), while the Rune example draws them from fixture data. *(Superseded, 2026-11-30 evening: N-E made the local flavours admit drive, brain and governance. The Rune desktop host still hides them because its live window wires none of them (`hosts/desktop/src/live/destinations.rs`), not because of the flavour.)*
 
 **Decision F-D23: native feel comes first, for desktop and phone.** The standard is [`frontend/architecture/05-native-feel.md`](frontend/architecture/05-native-feel.md): twelve rules (N1 to N12), the only motion allowed, 22 registered defects, and a side-by-side validation on native Windows and macOS builds signed by the owner. Stage **F3-N** ([`frontend/stages/f3-desktop-screens.md`](frontend/stages/f3-desktop-screens.md)) runs before the remaining desktop waves.
 
@@ -41,7 +41,7 @@ Local checkouts: core `/var/www/html/core-future`, template `/var/www/html/templ
 | Programme | Stages | Current stage | One-line state |
 |---|---|---|---|
 | Harness | S0 to S9 | **S3 and S4**, in part | The harness repository is lifted into core and the template and proven at parity (S0 to S2). Sandboxed mode works on Linux; Remote exists and is off by default. Composition, the bridge split, packaging and handover (S5 to S9) are not started |
-| Mobile | M0 to M5 | **M3**, Android | As of 2026-11-30 12:50 UTC the one Android app is drawn by Rune and runs on the emulator: sign-in, home, approvals, inbox, chat, runs and schedules are ported and their Compose modules deleted. Documents and preferences are not started. Type-checks and installs only: no test, lint or scenario run yet. iOS has never run (needs a Mac). Distribution and proof (M4, M5) are written and not run |
+| Mobile | M0 to M5 | **M3**, Android | As of 2026-11-30 12:50 UTC the one Android app is drawn by Rune and runs on the emulator: sign-in, home, approvals, inbox, chat, runs and schedules are ported and their Compose modules deleted. Documents and preferences are not started. Type-checks and installs only: no test, lint or scenario run yet. **iOS, since 2026-11-30 21:10 UTC (template `0a5c04a8`): the Rune phone runs on the simulator.** `extensions/mobile/ios` is a UIKit shell over the `systemprompt-ui-ios` host drawing `crates/ui-phone` on live `systemprompt-mobile` state: sign-in (pairing and key trust), home, chat, approvals, runs, inbox, documents and preferences. Schedules, push, camera scan and dictation are missing on iOS, and no real iPhone has run it. The two phones draw different shells (decision F-D27, section 3). Distribution and proof (M4, M5) are written and not run |
 | Theming | F0 to F8 | **F3-N**, native feel | The theme source, the kit and the web console are in. Lanes T1 to T7 of F3-N (the quiet kit, the views, the proof, the views off the engine, the specification) are on `future` at template `a909b3a7` and compile with both hosts; `ui-test` is 576 pass, 0 fail, and the state sheet under the new bar is rendered and read (six frame defects in a fix round). The desktop screens are unsigned until the side-by-side gate |
 
 How they depend on each other:
@@ -53,7 +53,7 @@ Harness  S0 ─ S1 ─ S2 ─ S3 ─ S4 ─ S5 ─ S6 ─ S8        S7 beside S3
                         │    └─ S4-C2 second-client scenario ─► phone chat (P4)
                         └─ execution modes ─► the phone is a Remote-only client
 Theming  F0 ─ F1 ─ F2 ─ F3 ─ F8
-                    └─ F5 Android on Rune ─ F6          F7 iOS is gated
+                    └─ F5 Android on Rune ─ F6          F7 iOS: gate met on the simulator
 Mobile   M0 ─ M1 ─ M2 ─ M3 (= F5 on Android, phases P0 to P5) ─ M4 (P6) ─ M5 (P7)
 ```
 
@@ -80,12 +80,14 @@ State words: **done**, **in part**, **blocked**, **not started**. "Waits on a pe
 
 | Stage | State | What is left |
 |---|---|---|
-| M0 Foundations | done for Android | iOS binding (XCFramework, Swift package) needs a Mac |
+| M0 Foundations | done | iOS binding done (template `e79f479a`, then `0a5c04a8`): the Swift is generated from the host's own static library, so there is no XCFramework |
 | M1 Core server | done, behind the Remote switch | Six medium review findings, owned by harness S4 |
-| M2 Shared core | done for Android | iOS platform module has only compiled against a stub |
+| M2 Shared core | done | The iOS platform module runs on the simulator: Keychain, discovery and pairing restore pass in `BindingSmokeTests` |
 | **M3 Native apps** | **in part** | See the phases below |
 | M4 Build and distribution | written, not run | Phase P6; first run at mobile milestone 3 |
 | M5 Parity and proof | written, not run | Phase P7; the chat and runs tour parts still describe the Compose screens |
+
+M3 on iOS, since 2026-11-30 21:10 UTC (template `5fb6cb5d`..`0a5c04a8`, `344afa6f`): the app in `extensions/mobile/ios` is the Rune phone. A UIKit shell mounts the `systemprompt-ui-ios` host, which draws `crates/ui-phone` on live `systemprompt-mobile` state. Live: sign-in (address, pairing code, key trust), home, the drawer, chat (start, send, stop, retry), approvals (allow, deny, for the session), runs (cancel, steer), inbox, documents and preferences. Open: a Schedules route; camera scan, dictation and the push token (`hosts/ios/src/phone.rs`, empty hooks); browser sign-in uses `UIApplication.open` rather than `ASWebAuthenticationSession` and is untested; the iOS CI job builds and lints but does not test. Run on 2026-11-30 21:49 UTC: unit 13 of 13 pass; UI 1 of 3, the two phone tests failing because the app restores a saved session and opens on home rather than sign-in (a test-isolation fault, `mobile/phone-experience.md` section 8); `mobile-ios-check` clean. F-D27: Android moves onto `ui-phone`.
 
 M3 on Android is carried by front end F5 and runs as phases:
 
@@ -111,7 +113,7 @@ M3 on Android is carried by front end F5 and runs as phases:
 | Web console | done | Six layout waivers on pages with no seed data |
 | F5 Android on Rune | in progress | B1 is closed (mobile, template `1d56eaac`). Seven of nine phone areas are on Rune (mobile phases P2 to P5); documents and preferences are left |
 | F6 Runtime themes and forks | not started | Needs F5 wave A and harness S5 |
-| F7 iOS | gated | No text input or VoiceOver bridge at the Rune pin |
+| F7 iOS | in part | Gate met on the simulator without forking Rune (template `docs/ui/ios-spike.md`, verdict PASS): text input with marked text, the accessibility tree and the keyboard are bridged in `hosts/ios`. The app is the Rune phone (`0a5c04a8`). Open: the L2 stage gate, a signed VoiceOver and keyboard pass on a real iPhone, push, scan, dictation and Schedules |
 | F8 Close | not started | Needs F3, F5, F6 |
 
 ## 4. Blockers
@@ -123,7 +125,7 @@ M3 on Android is carried by front end F5 and runs as phases:
 | B2 | The unified template head is not green | Trust in every later gate | Section 5 lists each red check; step 1 of section 6 |
 | B3 | Desktop screens are below the bar and unsigned | F3 close, GPUI deletion, F8 | The measured debt, a second review, then U12 |
 | B4 | Remote is off by default with nine items owed | Any phone session against a real instance; S4 close | Harness S4 follow-up lanes |
-| B5 | No Mac in the loop | iOS at all (M0 to M3 iOS halves, F7), macOS evidence (S2), macOS sandbox (S3) | A person with a Mac, or a hosted macOS evidence run |
+| B5 | A Mac is in the loop for the simulator only (since 2026-11-30, an x86_64 Mac with Xcode 26.3) | A real iPhone (device VoiceOver, APNs delivery, F7 exit), the macOS side-by-side sign-off (F3-N), the macOS sandbox (S3, O18) | A person with an iPhone and a signing identity; the owner on the Mac for the side-by-side script |
 | B6 | No real phone | F5 exit (TalkBack, keyboard), push delivery, every performance figure | A person with an Android device |
 | B8 | The shared views lacked states and whole views the phone contract needs (mobile's screen mapping, section 11) | P3 to P5 | **Mostly closed by mobile on 2026-11-30** (the owner ruled mobile writes them): load states, the fold, the approvals list, sign-in stages, schedules, outputs and the start sheet are in. Left: the document comments view, host-chosen settings sections, and what the server does not send (the holding rule, the decider's name) |
 | B7 | Rune limits at the pin: no finger velocity on release, no drag-driven flight, no predictive back. (A menu-bar item is not one of them: read in source on 2026-11-30, Rune at `7b4354bb` has a status item on macOS, a StatusNotifierItem on Linux and `Shell_NotifyIcon` on Windows, and the host uses it; unproven until the first run) | Parts of the phone gesture design; O11 | Upstream requests, or a pin bump (`just ui-rune-bump`) |
@@ -162,6 +164,8 @@ Hosted runs: template `20057c28` (the merge, before the fixes): Mobile failed (t
 5. **Desktop to the bar (B3), re-read against the native bar.** The ten motion-audit flows; the known failures; the review's five headline gaps; a second independent review; then ask for U12.
 6. **Harness S4, then S3.** The nine items before Remote is on; S4-B3 and S4-C1 to C4; the S3 conformance and scenario lanes; the macOS backend once O18 is confirmed.
 7. **Phone port, P3 to P5**, to the native bar's section 7, each closing with the Compose module deleted. State 2026-11-30 12:50: seven areas ported and on the emulator. Next, in order: the defects seen on the phone (inbox stuck on loading rows, long time spans, eight filter chips in the drawer, home's composer centred, the dead model chip, unlabelled foot destinations); then documents and preferences; then milestone 2 proper (`just mobile-android-check`, the scenario run, the tour files for chat and runs).
+7a. **iOS and one phone shell (F-D27).** Port Schedules into `crates/ui-phone`; a host bridge trait for scan, dictation, push token and notification routes, implemented by `hosts/ios` (AVFoundation, `SFSpeechRecognizer`, APNs registration, `ASWebAuthenticationSession` for browser sign-in) and by `hosts/android`; Android onto `ui-phone`, then `ui-views/src/phone` and the feeds deleted; one XCUITest per destination against the scripted instance; the `mobile.yml` iOS job runs the tests. Then a real iPhone for the F7 exit.
+7b. **The macOS desktop to full function.** Wire the destinations the live window still lacks, in order Settings, notifications (inbox), Drive, Governance, runs and schedules, Brain, on the same client surfaces the phone already calls; then the macOS application menu and keymap, pointer shapes, deep links, window restore, and the side-by-side script on the Mac (decision 0c).
 8. **Harness S5, S6**, with F6 beside S5 and S7 wave C after S6.
 9. **Close-out:** F3 wave 12 (GPUI deletion), F8, M4 and M5 (P6, P7), S8, S9.
 
@@ -237,7 +241,26 @@ just mobile-android-screenshots out/  # the tour, light and dark
 
 To see the screen of the headless emulator: `~/Android/Sdk/platform-tools/adb exec-out screencap -p > shot.png`, or `scrcpy`. What to try: enter the instance address `http://10.0.2.2:8765`, sign in by pairing code (the codes are in `extensions/mobile/shared/phone-script.json`; restart the scripted instance to renew them), accept the key, then walk approvals (approve and deny), runs, chat, inbox, documents and preferences in light and dark. To sideload on a real phone, install `extensions/mobile/android/app/build/outputs/apk/debug/*.apk` and point it at an instance the phone can reach over HTTPS.
 
-Rune on the phone is not runnable as an app yet (blocker B1); its compact rendering is seen through the desktop examples at a phone size.
+### iOS (the Rune phone, simulator)
+
+macOS only. On an Intel Mac the default target `x86_64-apple-ios` is right; on Apple silicon set `IOS_SIM_TARGETS=aarch64-apple-ios-sim`. Xcode 26.3 needs the iOS 26.x simulator platform (`xcodebuild -downloadPlatform iOS`).
+
+```bash
+export CARGO_PROFILE_DEV_DEBUG=line-tables-only   # a full-debug simulator library is close to 1 GB
+just mobile-ios-tools                              # pinned SwiftLint, once
+MOBILE_INSTANCE_ORIGIN=http://127.0.0.1:8765 just mobile-scripted-instance   # without the variable it names itself 10.0.2.2, which only an Android emulator reaches
+just mobile-ios-run                                # build, install, launch on the iPhone 17 Pro sim; log and ios/build/run.png
+SP_INSTANCE=http://127.0.0.1:8765 SP_PAIRING=PAIR-SHELL-02 TEST_RUNNER_SP_CHAT=1 just mobile-ios-test   # unit + UI tests; restarts the scripted instance itself
+just mobile-ios-check                              # SwiftLint and swift-format, strict
+# headless pictures of every phone screen, both schemes:
+cd extensions/ui && PHONE_PICTURES=/tmp/phone cargo test --locked -p systemprompt-ui-phone --test phone pictures -- --ignored
+```
+
+What to try: enter `http://127.0.0.1:8765`, Continue, "Use a pairing code" (`PAIR-SHELL-01` to `16` in `extensions/mobile/shared/phone-script.json`; each redeems once, `PAIR-SEAL` belongs to the unit tests), Trust; then home, the drawer, chat, approvals, runs, inbox, documents and preferences, in light and dark (`xcrun simctl ui booted appearance dark`). Plain http is accepted only on loopback, so a real local instance is `http://localhost:8080`. `-spike` opens the gate spike's view.
+
+### The desktop on macOS
+
+Bundle a Dev build with `bash packaging/harness/macos/bundle.sh --channel dev` (`dist/systemprompt Harness Dev.app`, ad-hoc signed, opens on `http://localhost:8080`; type `localhost`, since WebAuthn refuses an IP address). Start the instance with `just setup full` and `FLAVOUR=full just start`, then `systemprompt admin bridge enable-harness --user-id <you>`. Live on macOS today: sign-in, sessions, send and stream, approvals and questions, the model picker and the folder dialog. Settings is listed disabled; Drive, Brain, Governance, notifications, runs and schedules are not in the live window (`hosts/desktop/src/live/destinations.rs`) and are seen only as fixtures with `harness --list` and `harness --state <id>`. `just harness-evidence` needs Screen Recording for the terminal.
 
 ## 9. Parked, outside these programmes
 

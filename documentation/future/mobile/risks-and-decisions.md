@@ -2,9 +2,9 @@
 
 ## 1. What was verified, and what was not
 
-The core side of M0, M1 and M2 has been built and its tests run. The Android app has run on an emulator against the scripted instance (sign-in and home; approvals and runs in progress), and the template has booted a real instance on this core. No app has run on a real phone, and nothing has run on iOS. State as of 2026-11-29; the Status table in `README.md` carries the detail.
+The core side of M0, M1 and M2 has been built and its tests run. The Android app has run on an emulator against the scripted instance (sign-in and home; approvals and runs in progress), and the template has booted a real instance on this core. No app has run on a real phone. Since 2026-11-30 the iOS Rune phone runs on the simulator (template `0a5c04a8`). State as of 2026-11-29; the Status table in `README.md` carries the detail.
 
-**Confirmed by building, 2026-11-27:** UniFFI 0.33 proc-macro mode compiles the first surface (an object with an async method, records, one error enum) for the three Android targets with cargo-ndk. The iOS targets and async listener callbacks are still unproven.
+**Confirmed by building, 2026-11-27:** UniFFI 0.33 proc-macro mode compiles the first surface (an object with an async method, records, one error enum) for the three Android targets with cargo-ndk. The iOS targets and async listener callbacks were proven on the iOS simulator on 2026-11-30 (template `e79f479a`, `0a5c04a8`; `BindingSmokeTests`).
 
 **Read in core** (`future` at `2b7e8dd3d`): everything in `architecture/01-current-state.md`.
 
@@ -56,7 +56,7 @@ M0-A1 closes the unconfirmed and assumed items.
 | # | Decision | Alternative declined |
 |---|---|---|
 | M1 | A phone uses the `Remote` execution mode only: sessions it starts run in the instance's sandbox. It sees, steers and approves sessions in every mode, because the instance records them all | Running the runtime on a phone |
-| M2 | A shared Rust core with SwiftUI and Jetpack Compose. **Reversed for Android on 2026-11-29:** Android screens are drawn by Rune from the shared `ui-views` crate, Kotlin is a thin host; iOS is gated (front-end F-D4, F-D5, [`../frontend/risks-and-decisions.md`](../frontend/risks-and-decisions.md)) | One cross-platform UI codebase; a Rust-only UI on an early phone port of the desktop toolkit |
+| M2 | A shared Rust core with SwiftUI and Jetpack Compose. **Reversed for Android on 2026-11-29:** Android screens are drawn by Rune from the shared `ui-views` crate, Kotlin is a thin host; iOS is gated (front-end F-D4, F-D5, [`../frontend/risks-and-decisions.md`](../frontend/risks-and-decisions.md)). **iOS reversed on 2026-11-30:** Rune draws iOS too; one phone shell, `crates/ui-phone` (F-D27) | One cross-platform UI codebase; a Rust-only UI on an early phone port of the desktop toolkit |
 | M3 | iOS through custom apps and the beta channel; Android as a self-hosted APK | Enterprise in-house per install; a web app on iOS; supporting every route |
 | M4 | Each instance sends its own push | A relay operated centrally; no push |
 | M5 | One new core crate, `systemprompt-mobile`, annotating the shared surface; everything else extends existing crates | Annotating existing crates directly, which would make them depend on the binding generator |
