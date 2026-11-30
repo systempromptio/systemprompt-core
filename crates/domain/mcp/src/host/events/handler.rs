@@ -83,6 +83,7 @@ impl ToolsetServer {
             .await;
             return Err(wire::forbidden(&params.name));
         }
+        self.attest_open(&params.name, &context).await?;
         let Some(hub) = self.events.as_deref() else {
             return Err(wire::push_unsupported());
         };
@@ -111,6 +112,31 @@ impl ToolsetServer {
         let closed = stream.run(&ctx).await;
         drop(slot);
         Ok(closed)
+    }
+
+    async fn attest_open(&self, event: &str, context: &SysRequestContext) -> Result<(), McpError> {
+        match self.caller_live(context).await {
+            Ok(true) => Ok(()),
+            Ok(false) => {
+                tracing::warn!(server = %self.inner.server_id, event = %event, "event stream refused: credential no longer valid");
+                self.record(
+                    event,
+                    Some(context),
+                    McpAccessOutcome::Forbidden {
+                        reason: "credential no longer valid",
+                    },
+                )
+                .await;
+                Err(wire::credential_invalid())
+            },
+            Err(error) => {
+                tracing::warn!(server = %self.inner.server_id, event = %event, error = %error, "event stream refused: the caller could not be attested");
+                Err(McpError::internal_error(
+                    "the caller could not be attested",
+                    None,
+                ))
+            },
+        }
     }
 
     pub(super) async fn caller_live(

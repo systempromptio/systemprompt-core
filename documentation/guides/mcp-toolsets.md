@@ -215,7 +215,7 @@ An event type is granted to the callers its toolset's `access` admits, falling b
 
 Access is judged when the stream opens and again on every heartbeat, against the services configuration and group membership current then. A caller who loses access receives `notifications/events/terminated` with `Forbidden`.
 
-The same heartbeat re-attests the caller: the account must still be active and the session its credential belongs to must not have been revoked. A caller who fails receives `notifications/events/terminated` with `Forbidden` and the reason `Credential no longer valid`. When the attestation cannot be read, the stream closes with its result and the subscriber reconnects.
+The caller is attested when the stream opens, before a slot is taken: an inactive account or a revoked session is refused with `Forbidden` (`-32024`) and the reason `Credential no longer valid`, even while the API edge still holds the credential as valid. The heartbeat re-attests the caller: the account must still be active and the session its credential belongs to must not have been revoked. A caller who fails receives `notifications/events/terminated` with `Forbidden` and the reason `Credential no longer valid`. When the attestation cannot be read, the stream closes with its result and the subscriber reconnects.
 
 ### Cursors and replay
 

@@ -539,6 +539,24 @@ async fn a_service_account_is_counted_against_its_own_cap() {
 }
 
 #[tokio::test]
+async fn a_caller_who_is_not_live_opens_no_stream() {
+    let fx = hosted_with(
+        Some(limits(4)),
+        Some(Arc::new(Switch(Arc::new(AtomicBool::new(false))))),
+    )
+    .await;
+    let collector = Collector::default();
+    let client = connect_with(&fx.server, user_caller(), collector.clone()).await;
+    let refused = client
+        .send_request(request("events/stream", json!({ "name": fx.open_event })))
+        .await
+        .expect_err("a caller who is not live is refused");
+
+    assert_eq!(code(refused), -32024);
+    assert!(collector.of("notifications/events/active").is_empty());
+}
+
+#[tokio::test]
 async fn a_caller_who_is_no_longer_live_is_terminated_on_the_heartbeat() {
     let live = Arc::new(AtomicBool::new(true));
     let fx = hosted_with(

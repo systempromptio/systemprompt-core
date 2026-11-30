@@ -176,6 +176,14 @@ pub(super) fn forbidden(name: &str) -> McpError {
     )
 }
 
+pub(super) fn credential_invalid() -> McpError {
+    McpError::new(
+        FORBIDDEN,
+        "Forbidden: credential no longer valid",
+        Some(json!({ "reason": "Credential no longer valid" })),
+    )
+}
+
 pub(super) fn push_unsupported() -> McpError {
     McpError::new(
         UNSUPPORTED,
