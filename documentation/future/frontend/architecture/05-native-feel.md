@@ -1,6 +1,6 @@
 # 05. Native feel
 
-Status: specification, binding from 2026-11-30. Set by the owner after using the desktop harness beside a reference desktop agent app (OpenCode's desktop app, native on Windows) on that day. Where this file and `03-motion.md`, `04-ux-bar.md` or the experience standard disagree, this file holds until those are rewritten to match (decision F-D23).
+Status: specification, binding from 2026-11-30. Set by the owner after using the desktop harness beside a reference desktop agent app (OpenCode's desktop app, native on Windows) on that day. `03-motion.md`, `04-ux-bar.md` and the experience standard state the same rules; where one of them disagrees with this file, this file holds (decision F-D23).
 
 It applies to every surface that draws a screen: the desktop harness and the phone. The web console is not in its scope.
 
@@ -66,7 +66,7 @@ Everything not in this table is instant.
 | A running indicator | One small spinner or a slow pulse | One at a time per view |
 | Phone: a pushed page, a sheet, the drawer | The platform's own navigation motion, driven by the finger | The system's durations; nothing custom on top |
 
-The tokens `morph`, the `scenes` and `stagger` in `theme.json` are not used by any view until this table is changed. `reflow` is used for disclosure only.
+The kit's motion tokens are exactly these: `overlay_in` (0.10 s), `overlay_out` (0.08 s), `panel` (0.15 s), `disclosure` and `reflow` (0.12 s), with hover and press instant. `scenes` and `stagger` are gone from `theme.json`. A `morph` spring is still declared there because the web console's slower duration alias reads it; no native view reads it.
 
 ## 5. Defect register
 

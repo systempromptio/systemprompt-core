@@ -18,6 +18,8 @@ use super::platform::{
 };
 use crate::client::core::{Clock, Lifecycle, Phase};
 use crate::client::session::SignOutReason;
+pub use systemprompt_screens::sign_in::{SignInPath, UpdateOffer};
+
 /// The app as the instance's version floor judges it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppIdentity {
@@ -56,22 +58,6 @@ pub struct InstanceFacts {
     pub sign_in_hint: Option<String>,
     pub attachments: Option<AttachmentLimits>,
     pub floors: ClientVersionFloors,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum SignInPath {
-    Browser,
-    Passkey,
-    PairingCode,
-}
-
-/// Where a newer app is offered: the app id and the URL it is fetched from
-/// (the instance's own download route on Android, the publisher's link on
-/// iOS).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UpdateOffer {
-    pub app_id: String,
-    pub location: String,
 }
 
 /// The step the sign-in is at.

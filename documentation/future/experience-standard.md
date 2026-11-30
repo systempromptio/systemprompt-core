@@ -30,22 +30,21 @@ are in the text, and the front end's own gates U1 to U12 enforce it
 | Web admin | 12 pages | Server-rendered HTML, generated CSS tokens | The same |
 | Public site | The published pages | Prerendered HTML | The same |
 
-Rune at the pin (`7b4354bb`) already has springs, choreography and stagger, a
-shared-element `matched` transition, layout animation, drag and fling with
+Rune at the pin (`7b4354bb`) already has springs, layout animation, drag and fling with
 velocity, virtualised rows, haptics, live regions, an accessibility tree on four
-platforms, a performance crate, and headless snapshot, trace and video. On
-2026-11-29 only the toast and the switch use motion. Nothing uses `matched`,
-layout animation, stagger, gestures, virtual rows, haptics or the performance
-crate. There is no offline component, no size-class code, no reduced-motion run
-and no frame budget. That is the distance this standard closes.
+platforms, a performance crate, and headless snapshot, trace and video. The
+interface uses only the quiet subset the native bar allows
+(`frontend/architecture/05-native-feel.md` section 4). On 2026-11-29 there is
+no offline component, no size-class code, no reduced-motion run and no frame
+budget. That is the distance this standard closes.
 
 ## 2. What the product has that makes more possible
 
 Three properties, each of which the interface must make felt.
 
-1. **One native renderer on every device, no web view.** A spring carries its
-   velocity through an interruption, so nothing snaps or restarts. A session row
-   grows into its transcript as one continuous object. A 10,000-row transcript
+1. **One native renderer on every device, no web view.** The few transitions there are
+   carry their velocity through an interruption, so nothing snaps or restarts,
+   and everything else holds still. A 10,000-row transcript
    scrolls at the display's rate.
 2. **The instance is the record of every session.** A session started on the
    desktop continues on the phone mid-stream with no reload. An approval
@@ -61,8 +60,8 @@ These are the definition of done for a screen.
 | # | Rule | Rune capability it uses |
 |---|---|---|
 | E1 | Every state is designed: loading (a skeleton shaped like the content), empty (with the next action), partial, error (cause and retry), offline (queued work visible), streaming, denied (the rule named), stale | `Skeleton`, `EmptyState`, banners; new `Offline` and `Denied` components |
-| E2 | No state change without motion, and no motion without meaning: enter, exit, reorder and resize are animated from tokens; nothing teleports | `.transition_motion`, `.animate_layout`, `exiting`, `Stagger`, `Choreography` |
-| E3 | Continuity across navigation: the thing pressed becomes the thing shown | `.matched` with the `morph` spring |
+| E2 | Still by default: a state change is instant unless it is an overlay fade, a panel width, a disclosure height, streamed text or a running indicator, each on its token; nothing flies, staggers, rolls or overshoots | `.transition_motion`, `.animate_layout`, `exiting` |
+| E3 | Continuity by stable layout: a thing stays where it was, a selected row keeps its place, a popup is anchored to its opener | Layout tokens, anchored popups |
 | E4 | Every animation is interruptible and retargets with its velocity; none blocks input | `Spring`, `RetargetAudit`, `VelocityTracker` |
 | E5 | Direct manipulation where a hand expects it: drag to reorder and resize, swipe to act on phones, fling with decay and snap | `on_drag`, `fling`, `Decay`, `snap`, the kit's `reorder` and `split` |
 | E6 | Optimistic by default: the interface answers within one frame and reconciles with the server, rolling back visibly on a refusal. A decision the server can refuse and that has no undo (approve, deny) answers in one frame as in flight and is drawn resolved only on confirmation; a refusal returns it to pending with the reason. Nothing optimistic is shown that the server can refuse without an undo path | Client state machines in `systemprompt-harness` `client::screen` |
@@ -81,7 +80,7 @@ Each is a gate with a number. All are automated except X13 and X14. X15 to X19 w
 | X2 | Frame time | p95 at or under the display interval (8.3 ms at 120 Hz, 16.6 ms at 60 Hz) and no frame over two intervals on the scripted flows, on the reference machines | `rune-perf` and `--trace` in a hosted job, and the evidence run on real hardware |
 | X3 | Input to first visual response | At or under 50 ms p95 for press, type and drag start; under 100 ms to a streamed token appearing | `--script` with `MotionTrace` timestamps |
 | X4 | Motion audit | No untokened duration or easing; no retarget discontinuity; every spring settles in under 500 ms; no overshoot unless the token declares bounce | `check-motion-tokens.sh` (exists) and `RetargetAudit` in the tour (front-end F3-Z1, to build) |
-| X5 | Continuity | Every list-to-detail move and every overlay uses a matched or tokened transition; no hard cut on the scripted flows | A frame difference over `--frames`: no pair of frames differs by more than a threshold outside a declared transition |
+| X5 | Continuity | No motion outside the allowed table; no row moves between a state and its successor except where a panel or disclosure opened | A frame difference over `--frames`: no pair of frames differs by more than a threshold outside a declared transition |
 | X6 | Reduced-motion matrix | Every tour cell renders with reduced motion and passes the same tree | The tour run with `set_system_reduced_motion` (the flag needs wiring, front-end F3-Z2) |
 | X7 | Accessibility | Contrast 4.5 and 3.0 with **no waiver** (18 today, stale); 100% of actions reachable by Tab in the recorded order; every streaming and approval region is a live region; on the web, axe AA with no serious finding | Core `validate`, the tour's Tab stops and axe (all exist); the waivers removed |
 | X8 | Adaptive | Every screen has compact, regular and wide cells; no horizontal scroll; no truncated primary action | Tour cells per size class |
@@ -127,7 +126,7 @@ the status page makes, each with its measured number.
 
 | # | Claim | Criteria |
 |---|---|---|
-| a | A shared-element morph that survives an interruption in mid-flight | X4, X5 |
+| a | A transcript that streams with the view pinned and never jumps, interrupted and resumed mid-reply | X4, X5 |
 | b | Live continuation of a session on a second device, mid-stream | X11 |
 | c | A governed action whose rule, scope and cost are visible before the user commits, with an optimistic effect and a visible rollback | X10 |
 | d | 120 Hz held on a 10,000-row streaming transcript | X2, X9 |

@@ -8,9 +8,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use systemprompt_identifiers::engine::{MessageId, PartId, ProjectId, SessionId};
 
-use crate::store::id::{MessageId, PartId, ProjectId, SessionId};
-use crate::store::model::JsonMap;
+use crate::store::JsonMap;
 
 /// A worktree the user works in; sessions belong to one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

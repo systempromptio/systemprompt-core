@@ -20,6 +20,6 @@ trait Platform {
     fn fold(chars: impl Iterator<Item = char>) -> Vec<char>;
 }
 
-pub(super) fn fold(chars: impl Iterator<Item = char>) -> Vec<char> {
+pub(crate) fn fold(chars: impl Iterator<Item = char>) -> Vec<char> {
     Host::fold(chars)
 }

@@ -7,50 +7,15 @@
 use std::fmt;
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
 use parking_lot::{Mutex, ReentrantMutex};
 use tokio::sync::watch;
 
 use crate::client::core::fault::Fault;
 
-/// The domain phase of a machine or of one of its parts.
-///
-/// `Content` and `Stale` both mean the state holds data; `Stale` says the
-/// data is known to be old: since when it was last current, and the fault
-/// the last refresh failed with, so a screen can tell an unreachable
-/// instance from a failing one. `Waiting` means an action the user took is in
-/// flight.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Phase<E = Fault> {
-    Loading,
-    Empty,
-    Content,
-    Stale { since: DateTime<Utc>, fault: E },
-    Waiting,
-    Error(E),
-}
-
-impl<E> Phase<E> {
-    #[must_use]
-    pub const fn loaded(has_content: bool) -> Self {
-        if has_content {
-            Self::Content
-        } else {
-            Self::Empty
-        }
-    }
-
-    #[must_use]
-    pub const fn failed(error: E, last_current: Option<DateTime<Utc>>) -> Self {
-        match last_current {
-            Some(since) => Self::Stale {
-                since,
-                fault: error,
-            },
-            None => Self::Error(error),
-        }
-    }
-}
+/// The domain phase of a machine or of one of its parts: the plain
+/// `systemprompt_screens::phase::Phase`, whose fault is a [`Fault`] unless a
+/// machine names its own.
+pub type Phase<E = Fault> = systemprompt_screens::phase::Phase<E>;
 
 /// A machine's state, readable at any time, watched for changes, and
 /// reported to change callbacks. A change that leaves the state equal is
