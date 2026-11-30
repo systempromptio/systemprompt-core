@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-screens"
+section = "Added"
+text = "`ScreenStates` on `SidebarModel` (loading, empty, ready), `HeaderState` (loading, empty, streaming, ready), the brain's `Load<T>` over the new `Contents` trait (loading, empty, error, offline for an unreachable instance, denied for a forbidden call, ready), `ToolSummary` (streaming, denied for a policy, rule or person refusal, error, ready) and `SyncLine` (loading, offline, stale, error, denied, ready)."

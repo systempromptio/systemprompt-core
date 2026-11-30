@@ -4,6 +4,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use crate::states::{ScreenState, ScreenStates};
+
 /// The run as the header shows it; `Retry` waits `next_ms` for the next
 /// attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,4 +45,24 @@ pub struct ChangeSummary {
     pub additions: u64,
     pub deletions: u64,
     pub files: u64,
+}
+
+impl ScreenStates for HeaderState {
+    const STATES: &'static [ScreenState] = &[
+        ScreenState::Loading,
+        ScreenState::Empty,
+        ScreenState::Streaming,
+        ScreenState::Ready,
+    ];
+
+    fn screen_state(&self) -> ScreenState {
+        match self {
+            Self::Loading => ScreenState::Loading,
+            Self::Missing => ScreenState::Empty,
+            Self::Ready(header) => match header.run {
+                RunPhase::Idle => ScreenState::Ready,
+                RunPhase::Busy | RunPhase::Retry { .. } => ScreenState::Streaming,
+            },
+        }
+    }
 }

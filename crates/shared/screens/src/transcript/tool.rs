@@ -4,6 +4,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use crate::states::{ScreenState, ScreenStates};
+
 /// The tool a call names; any name core does not ship is `External`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolKind {
@@ -104,4 +106,24 @@ pub fn truncate(text: &str, limit: usize) -> String {
     let mut cut: String = text.chars().take(limit).collect();
     cut.push('…');
     cut
+}
+
+impl ScreenStates for ToolSummary {
+    const STATES: &'static [ScreenState] = &[
+        ScreenState::Streaming,
+        ScreenState::Denied,
+        ScreenState::Error,
+        ScreenState::Ready,
+    ];
+
+    fn screen_state(&self) -> ScreenState {
+        match &self.phase {
+            Phase::Pending | Phase::Running => ScreenState::Streaming,
+            Phase::Done => ScreenState::Ready,
+            Phase::Failed(
+                Outcome::PolicyDenied(_) | Outcome::RuleDenied(_) | Outcome::Rejected(_),
+            ) => ScreenState::Denied,
+            Phase::Failed(Outcome::Aborted | Outcome::Error(_)) => ScreenState::Error,
+        }
+    }
 }

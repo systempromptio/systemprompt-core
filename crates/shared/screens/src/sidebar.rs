@@ -8,6 +8,8 @@
 use chrono::NaiveDate;
 use systemprompt_identifiers::engine::SessionId;
 
+use crate::states::{ScreenState, ScreenStates};
+
 /// The day group a session falls in, by its last update.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DayBucket {
@@ -88,4 +90,17 @@ pub enum SidebarRow {
 pub enum SidebarModel {
     Rows(Vec<SidebarRow>),
     Empty(EmptyList),
+}
+
+impl ScreenStates for SidebarModel {
+    const STATES: &'static [ScreenState] =
+        &[ScreenState::Loading, ScreenState::Empty, ScreenState::Ready];
+
+    fn screen_state(&self) -> ScreenState {
+        match self {
+            Self::Empty(EmptyList::Loading) => ScreenState::Loading,
+            Self::Empty(EmptyList::NoSessions | EmptyList::NoMatches) => ScreenState::Empty,
+            Self::Rows(_) => ScreenState::Ready,
+        }
+    }
 }

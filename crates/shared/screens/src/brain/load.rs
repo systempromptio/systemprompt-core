@@ -3,7 +3,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_models::brain::BrainFact;
+use systemprompt_models::brain::client::FactWhy;
+
 use super::failure::BrainFailure;
+use crate::states::{ScreenState, ScreenStates};
 
 /// The state of one read.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -42,6 +46,52 @@ impl<T> Load<T> {
         match self {
             Self::Failed(failure) => Some(*failure),
             _ => None,
+        }
+    }
+}
+
+/// Whether an answered read holds nothing to show, so a view draws its empty
+/// state: a list with no item. A single record is never empty.
+pub trait Contents {
+    fn is_empty(&self) -> bool;
+}
+
+impl<T> Contents for Vec<T> {
+    fn is_empty(&self) -> bool {
+        Vec::is_empty(self)
+    }
+}
+
+impl Contents for BrainFact {
+    fn is_empty(&self) -> bool {
+        false
+    }
+}
+
+impl Contents for FactWhy {
+    fn is_empty(&self) -> bool {
+        false
+    }
+}
+
+impl<T: Contents> ScreenStates for Load<T> {
+    const STATES: &'static [ScreenState] = &[
+        ScreenState::Loading,
+        ScreenState::Empty,
+        ScreenState::Error,
+        ScreenState::Offline,
+        ScreenState::Denied,
+        ScreenState::Ready,
+    ];
+
+    fn screen_state(&self) -> ScreenState {
+        match self {
+            Self::Idle | Self::Loading => ScreenState::Loading,
+            Self::Ready(value) if value.is_empty() => ScreenState::Empty,
+            Self::Ready(_) => ScreenState::Ready,
+            Self::Failed(BrainFailure::Forbidden) => ScreenState::Denied,
+            Self::Failed(BrainFailure::Unreachable) => ScreenState::Offline,
+            Self::Failed(_) => ScreenState::Error,
         }
     }
 }

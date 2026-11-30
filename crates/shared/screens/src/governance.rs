@@ -6,6 +6,8 @@
 
 use chrono::{DateTime, Utc};
 
+use crate::states::{ScreenState, ScreenStates};
+
 /// How long ago something happened, to the unit the page shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ago {
@@ -28,6 +30,11 @@ pub fn ago(at: DateTime<Utc>, now: DateTime<Utc>) -> Ago {
 }
 
 /// An instance's sync as its row shows it.
+///
+/// As a screen state, `Waiting` and `Syncing` load; a signed-out instance or
+/// a refused sign-in is denied; an unreachable instance is offline; an
+/// instance with no sync, or whose answer was stale, shows stale holdings;
+/// an inactive instance is drawn as it is, ready.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncLine {
     SignedOut,
@@ -111,5 +118,38 @@ pub const fn fix(kind: SyncFailure) -> Fix {
             Fix::AskAdministrator
         },
         SyncFailure::Insecure | SyncFailure::Service => Fix::SyncNow,
+    }
+}
+
+impl ScreenStates for SyncLine {
+    const STATES: &'static [ScreenState] = &[
+        ScreenState::Loading,
+        ScreenState::Offline,
+        ScreenState::Stale,
+        ScreenState::Error,
+        ScreenState::Denied,
+        ScreenState::Ready,
+    ];
+
+    fn screen_state(&self) -> ScreenState {
+        match self {
+            Self::Waiting | Self::Syncing => ScreenState::Loading,
+            Self::SignedOut
+            | Self::Failed {
+                kind: SyncFailure::Refused,
+                ..
+            } => ScreenState::Denied,
+            Self::Failed {
+                kind: SyncFailure::Unreachable,
+                ..
+            } => ScreenState::Offline,
+            Self::NoSync
+            | Self::Failed {
+                kind: SyncFailure::Stale,
+                ..
+            } => ScreenState::Stale,
+            Self::Failed { .. } => ScreenState::Error,
+            Self::Inactive | Self::Synced { .. } => ScreenState::Ready,
+        }
     }
 }
