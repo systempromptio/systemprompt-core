@@ -18,6 +18,7 @@ fn spec() -> ModelSpec {
             caching: false,
         },
         cost: None,
+        provider: None,
     }
 }
 

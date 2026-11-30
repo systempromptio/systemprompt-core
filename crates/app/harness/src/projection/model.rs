@@ -10,6 +10,7 @@ use std::fmt;
 use serde_json::{Map, Value};
 use systemprompt_device::protocol::ids::InstanceKey;
 use systemprompt_device::view::SyncCounts;
+use systemprompt_engine::llm::ModelProvider;
 use systemprompt_identifiers::{McpServerId, PluginId, SkillId};
 use systemprompt_models::bridge::ids::ToolPolicy;
 use systemprompt_models::bridge::manifest::{ManagedPublicationRef, ThemeMode};
@@ -88,7 +89,8 @@ impl Protocol {
 }
 
 /// One model the gateway serves to this host. `families` are the client
-/// families its provider is served to.
+/// families its provider is served to; `provider` is that provider, unknown
+/// when no provider of the profile lists the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GatewayModel {
     pub id: String,
@@ -97,6 +99,7 @@ pub struct GatewayModel {
     pub context: Option<u64>,
     pub output: Option<u64>,
     pub families: Vec<String>,
+    pub provider: Option<ModelProvider>,
 }
 
 /// The model list of the instance's gateway.

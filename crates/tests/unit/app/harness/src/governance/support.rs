@@ -38,6 +38,7 @@ fn gateway() -> Gateway {
                 context: Some(1_000_000),
                 output: Some(128_000),
                 families: vec!["claude".to_owned()],
+                provider: None,
             },
             GatewayModel {
                 id: "gpt-x".to_owned(),
@@ -46,6 +47,7 @@ fn gateway() -> Gateway {
                 context: None,
                 output: None,
                 families: vec!["openai".to_owned()],
+                provider: None,
             },
         ],
         default_model: None,

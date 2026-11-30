@@ -119,6 +119,36 @@ fn claude_models_are_listed_on_messages_when_the_host_admits_claude() {
 }
 
 #[test]
+fn each_model_names_the_provider_that_serves_it() {
+    let profile = profile(json!({
+        "models": ["claude-opus-5-5", "orphan-model"],
+        "providers": [
+            { "name": "anthropic", "credential": "anthropic", "clients": ["claude"], "configured": true,
+              "display_name": "Anthropic", "models": ["claude-opus-5-5"] }
+        ]
+    }));
+    let (gateway, _) = gateway(json!({}), &profile, None, "https://sp.example.com/");
+    let providers: Vec<(&str, Option<&str>, Option<&str>)> = gateway
+        .models
+        .iter()
+        .map(|m| {
+            (
+                m.id.as_str(),
+                m.provider.as_ref().map(|p| p.id.as_str()),
+                m.provider.as_ref().and_then(|p| p.name.as_deref()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        providers,
+        [
+            ("claude-opus-5-5", Some("anthropic"), Some("Anthropic")),
+            ("orphan-model", None, None),
+        ]
+    );
+}
+
+#[test]
 fn without_an_entry_the_host_lists_both_families() {
     assert_eq!(DEFAULT_MODEL_FAMILIES, ["claude", "openai"]);
     let profile = alpha_profile();

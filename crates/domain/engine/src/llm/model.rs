@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-pub use systemprompt_screens::run::{ModelCost, ModelSpec, Protocol, Supports};
+pub use systemprompt_screens::run::{ModelCost, ModelProvider, ModelSpec, Protocol, Supports};
 
 /// A named reasoning level, for models that take an effort rather than a token
 /// budget.

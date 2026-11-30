@@ -38,6 +38,7 @@ pub(crate) fn spec(model: &GatewayModel) -> ModelSpec {
         max_output,
         supports: supports(&model.id, protocol, &model.families),
         cost: None,
+        provider: model.provider.clone(),
     }
 }
 
