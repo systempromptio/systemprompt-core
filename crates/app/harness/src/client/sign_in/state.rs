@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use systemprompt_client::StreamPolicy;
 use systemprompt_models::bridge::clients::{AttachmentLimits, ClientVersionFloors};
+use systemprompt_models::bridge::instance::HarnessOffer;
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 
@@ -58,6 +59,7 @@ pub struct InstanceFacts {
     pub sign_in_hint: Option<String>,
     pub attachments: Option<AttachmentLimits>,
     pub floors: ClientVersionFloors,
+    pub harness: Option<HarnessOffer>,
 }
 
 /// The step the sign-in is at.
@@ -106,6 +108,8 @@ pub enum SignInFault {
     Vault(VaultError),
     NothingKept,
     Certificate(systemprompt_client::CertificateRefusal),
+    HarnessHostWithheld,
+    HarnessNotEnabledForUser,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

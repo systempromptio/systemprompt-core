@@ -17,6 +17,7 @@
 
 pub mod brain;
 pub mod composer;
+pub mod destinations;
 #[cfg(feature = "composition")]
 pub mod drive;
 pub mod governance;

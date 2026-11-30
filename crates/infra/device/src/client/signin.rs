@@ -20,7 +20,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use reqwest::header::CONTENT_TYPE;
 use systemprompt_identifiers::{SessionId, headers};
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
+use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, HarnessOffer};
 use systemprompt_models::bridge::session::{Capabilities, Health, SessionPatRequest};
 use url::Url;
 
@@ -44,6 +44,9 @@ pub struct InstanceDiscovery {
     pub display_name: Option<String>,
     pub sign_in_hint: Option<String>,
     pub enabled_hosts: Vec<String>,
+    /// Whether the instance serves the harness host, as discovery states it;
+    /// `None` from an instance older than the statement or with no document.
+    pub harness: Option<HarnessOffer>,
 }
 
 impl InstanceDiscovery {
@@ -249,6 +252,7 @@ impl SpClient {
                 .into_iter()
                 .map(|host| host.as_str().to_owned())
                 .collect(),
+            harness: document.harness,
         })
     }
 
@@ -259,6 +263,7 @@ impl SpClient {
             display_name: None,
             sign_in_hint: None,
             enabled_hosts: Vec::new(),
+            harness: None,
         })
     }
 }

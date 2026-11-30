@@ -4,6 +4,7 @@ mod client_tests;
 mod consumer_tests;
 mod credentials_tests;
 mod error_tests;
+mod harness_tests;
 mod hooks_tests;
 mod loopback_tests;
 mod manifest_tests;
