@@ -182,13 +182,11 @@ Steps 1 to 4 and 7 are what the three sessions execute now. Step 7 needs 4. Step
 | 10 | Mobile O3, O4: the app's name, icon, developer accounts and signing secrets | From the owner | P6 |
 | 11 | Mobile O9, O11, O12: push suppression by any live stream; the provisional Remote limits; passkey sign-in | Keep; placeholders; build server side if wanted | M1 follow-ups |
 | 12 | Host `harness` to core `next`; archive the harness repository; O8 tolerant manifest reading | Owner's acts | S0, S1 fully closed |
-| 14 | The first manifest signing key the active account offers is trusted on first use by the live window (a changed key is never trusted and shows as a sync failure). The old shell asked on a key-trust screen; no Rune view for it exists yet | Keep trust on first use until theming draws the key-trust step, then ask. Since template `37e07663` the live window passes `key_review: false`, so no Review key control is drawn and a changed key shows as the failed sync line only. Still the owner's to decide | The F3-N gate (sign-in) |
-| 15 | A bundled pointer theme for systems with none (NF-05). No licensed cursor art is in the repository; today the host falls back to X11's built-in cursors and logs the fix | Ship Adwaita's cursors (CC BY-SA 3.0 / LGPL 3) under `hosts/desktop/assets`, or accept the X11 fallback. The WSL smoke of 2026-11-30 moved no pointer, so the fallback is still unseen. Still the owner's to decide | NF-05 fully closed |
 | 16 | Phone home: `screens.yaml` `shell.home.populated` describes a dashboard (agents, active runs, a pending approval); `phone-experience.md` 3.4 says home is the empty conversation with no dashboard of cards | The empty conversation with suggestions, counts in the drawer; amend `screens.yaml` | Binding home (P4) |
 | 17 | Phone preferences: is "devices" a section? No phone snapshot carries devices | Leave it out; amend the overview title in `screens.yaml` | Binding preferences (P5) |
 | 13 | O11: a macOS menu-bar status item | Neither is needed: Rune at the pin has one and lane H3 uses it (show, new session, quit). Confirm once the macOS build has run | S7 close |
 
-Decided on 2026-11-30: F5 condition (b), the keyboard, is closed on the layout proof.
+Decided on 2026-11-30: F5 condition (b), the keyboard, is closed on the layout proof. Decision 14: the live window trusts the first manifest signing key an account offers on first use, until theming draws a key-trust step; a changed key is never trusted and shows as a failed sync. Decision 15: no pointer theme is bundled; on a Linux system with none the host keeps the X11 fallback, and NF-05 closes on that. The Windows version block names the company, "systemprompt", as the copyright holder.
 
 ## 8. Running the builds and testing by hand
 
