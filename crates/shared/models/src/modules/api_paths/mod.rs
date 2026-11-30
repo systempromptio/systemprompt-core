@@ -3,7 +3,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-
 mod builders;
 
 #[derive(Debug, Clone, Copy)]
@@ -142,6 +141,12 @@ impl ApiPaths {
     pub const DOCUMENTS: &'static str = "/api/v1/documents";
     pub const DOCUMENT_ROUTE: &'static str = "/api/v1/documents/{document_id}";
     pub const DOCUMENT_COMMENTS_ROUTE: &'static str = "/api/v1/documents/{document_id}/comments";
+    pub const DOCUMENT_COMMENT_RESOLVE_ROUTE: &'static str =
+        "/api/v1/documents/{document_id}/comments/{comment_id}/resolve";
+    pub const DOCUMENT_COMMENT_REOPEN_ROUTE: &'static str =
+        "/api/v1/documents/{document_id}/comments/{comment_id}/reopen";
+    pub const DOCUMENT_READ_ROUTE: &'static str = "/api/v1/documents/{document_id}/read";
+    pub const DOCUMENT_PEOPLE: &'static str = "/api/v1/documents/people";
     pub const DOCUMENT_FOLDERS: &'static str = "/api/v1/document-folders";
     pub const UPLOADS: &'static str = "/api/v1/uploads";
     pub const UPLOAD_PART_ROUTE: &'static str = "/api/v1/uploads/{upload_id}/parts/{part}";

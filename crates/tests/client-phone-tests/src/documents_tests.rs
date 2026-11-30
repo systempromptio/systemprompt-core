@@ -2,9 +2,12 @@
 //! attachment the limits refuse makes no request at all; one they admit is
 //! sent part by part and completed into its blob.
 
-use systemprompt_client::{LimitRefusal, PhoneError, ProtocolFailure};
+use systemprompt_client::{DocumentListing, LimitRefusal, PhoneError, ProtocolFailure};
+use systemprompt_identifiers::{DocumentFolderId, DocumentRevisionId};
 use systemprompt_models::bridge::clients::AttachmentLimits;
-use systemprompt_models::documents::client::{CommentRequest, OpenUploadRequest};
+use systemprompt_models::documents::client::{
+    CommentRequest, DriveFolder, DriveOutline, DrivePerson, OpenUploadRequest,
+};
 use systemprompt_models::documents::content_hash;
 use systemprompt_scripted_instance::{DocumentScript, Route, ScriptedInstance, TestUser};
 
@@ -38,9 +41,24 @@ async fn documents_are_listed_read_and_commented_on() {
         .unwrap();
     let (client, _token) = sign_in(&instance).await;
 
-    let listing = client.list_documents(None).await.unwrap();
-    let matched = client.list_documents(Some("PLAN")).await.unwrap();
-    let unmatched = client.list_documents(Some("budget")).await.unwrap();
+    let listing = client
+        .list_documents(&DocumentListing::default())
+        .await
+        .unwrap();
+    let matched = client
+        .list_documents(&DocumentListing {
+            query: Some("PLAN"),
+            ..DocumentListing::default()
+        })
+        .await
+        .unwrap();
+    let unmatched = client
+        .list_documents(&DocumentListing {
+            query: Some("budget"),
+            ..DocumentListing::default()
+        })
+        .await
+        .unwrap();
     let read = client.read_document(&id).await.unwrap();
     let before = client.list_document_comments(&id).await.unwrap();
     let added = client
@@ -69,9 +87,10 @@ async fn documents_are_listed_read_and_commented_on() {
         .unwrap();
     let after = client.list_document_comments(&id).await.unwrap();
 
-    assert_eq!(listing.documents.len(), 1);
+    assert_eq!(listing.documents.len(), 2);
     assert_eq!(listing.documents[0].name, "plan.md");
-    assert_eq!(matched.documents.len(), 1);
+    assert_eq!(listing.documents[1], detail.document);
+    assert_eq!(matched.documents.len(), 2);
     assert!(unmatched.documents.is_empty());
     assert_eq!(read, detail);
     assert!(before.comments.is_empty());
@@ -187,4 +206,83 @@ async fn an_opened_upload_is_sent_part_by_part_and_completed() {
     assert_eq!(blob.blob_ref, content_hash(&bytes).as_str());
     assert_eq!(instance.uploads()[0].status, "completed");
     assert_eq!(requests_on(&instance, Route::Upload).len(), 4);
+}
+
+#[tokio::test]
+async fn a_listing_opens_a_folder_pages_and_names_its_people_and_a_body_is_read() {
+    let owner = TestUser::default().user_id;
+    let folder_id = DocumentFolderId::generate();
+    let mut inside = document(&owner);
+    inside.document.folder_id = Some(folder_id.clone());
+    let revision = DocumentRevisionId::generate();
+    let instance = ScriptedInstance::builder()
+        .phone_document(DocumentScript::new(document(&owner)))
+        .phone_document(DocumentScript::new(document(&owner)))
+        .phone_document(DocumentScript::new(inside.clone()).outline(DriveOutline {
+            revision_id: revision.clone(),
+            format: "markdown".to_owned(),
+            lines: vec!["n1:0a1b2c3d| # Plan".to_owned()],
+        }))
+        .document_folder(DriveFolder {
+            id: folder_id.clone(),
+            parent_id: None,
+            name: "Plans".to_owned(),
+            owner_user_id: owner.clone(),
+            agent_edit_policy: None,
+            created_at: "2026-11-30T00:00:00Z".to_owned(),
+            updated_at: "2026-11-30T00:00:00Z".to_owned(),
+        })
+        .person(DrivePerson {
+            user_id: owner.clone(),
+            name: Some("Scripted User".to_owned()),
+            email: None,
+            access: None,
+        })
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+
+    let first = client
+        .list_documents(&DocumentListing {
+            limit: Some(1),
+            ..DocumentListing::default()
+        })
+        .await
+        .unwrap();
+    let second = client
+        .list_documents(&DocumentListing {
+            cursor: first.next_cursor.as_deref(),
+            limit: Some(1),
+            ..DocumentListing::default()
+        })
+        .await
+        .unwrap();
+    let opened = client
+        .list_documents(&DocumentListing {
+            folder: Some(&folder_id),
+            ..DocumentListing::default()
+        })
+        .await
+        .unwrap();
+    let outline = client
+        .read_document_outline(&inside.document.id)
+        .await
+        .unwrap();
+    let people = client
+        .document_people(std::slice::from_ref(&owner))
+        .await
+        .unwrap();
+
+    assert_eq!(first.folders.len(), 1);
+    assert_eq!(first.documents.len(), 1);
+    assert_eq!(first.next_cursor.as_deref(), Some("1"));
+    assert!(second.folders.is_empty());
+    assert_eq!(second.documents.len(), 1);
+    assert_eq!(second.next_cursor, None);
+    assert_eq!(opened.documents, vec![inside.document]);
+    assert_eq!(outline.revision_id, revision);
+    assert_eq!(outline.nodes().next().map(|node| node.text), Some("# Plan"));
+    assert_eq!(people.people.len(), 1);
+    assert_eq!(people.people[0].name.as_deref(), Some("Scripted User"));
 }

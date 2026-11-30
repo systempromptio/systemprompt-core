@@ -1,7 +1,8 @@
-//! The documents slice: the caller's documents and folders, matched by name
-//! ([`DocumentList`]), and one document with its comment thread
-//! ([`DocumentView`]). A comment is sent once while one is in flight; a
-//! reply names its parent.
+//! The documents slice: the caller's documents and folders, matched by name,
+//! inside a folder and page by page ([`DocumentList`]), and one document with
+//! its body and comment thread ([`DocumentView`]). A comment is sent once
+//! while one is in flight; a reply names its parent. Both snapshots carry
+//! `people`, the owners and authors they show as the instance names them.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,12 +14,12 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_harness::client::documents::{
-    Document, DocumentAction, DocumentList as ListMachine, DocumentListAction, DocumentListState,
-    DocumentState,
+    CommentChange, CommentChangeFault, Document, DocumentAction, DocumentBody,
+    DocumentList as ListMachine, DocumentListAction, DocumentListState, DocumentState,
 };
-use systemprompt_identifiers::DocumentId;
+use systemprompt_identifiers::{DocumentCommentId, DocumentFolderId, DocumentId};
 use systemprompt_models::documents::client::{
-    CommentRequest, DriveComment, DriveDetail, DriveDocument, DriveFolder,
+    CommentRequest, DriveComment, DriveDetail, DriveDocument, DriveFolder, DrivePerson,
 };
 
 use crate::app::{App, Feature};
@@ -30,9 +31,12 @@ use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
 pub struct DocumentListSnapshot {
     pub phase: FeaturePhase,
     pub query: Option<String>,
+    pub folder: Option<DocumentFolderId>,
     pub folders: Vec<DriveFolder>,
     pub documents: Vec<DriveDocument>,
     pub has_next_page: bool,
+    pub people: Vec<DrivePerson>,
+    pub people_fault: Option<FeatureFault>,
     pub refreshed_at: Option<DateTime<Utc>>,
 }
 
@@ -42,10 +46,23 @@ pub struct DocumentSnapshot {
     pub phase: FeaturePhase,
     pub id: DocumentId,
     pub detail: Option<DriveDetail>,
+    pub body: Option<DocumentBody>,
+    pub body_fault: Option<FeatureFault>,
     pub comments: Vec<DriveComment>,
+    pub people: Vec<DrivePerson>,
+    pub people_fault: Option<FeatureFault>,
     pub commenting: bool,
     pub comment_fault: Option<FeatureFault>,
+    pub settling: Vec<CommentChange>,
+    pub settle_fault: Option<CommentSettleFault>,
     pub refreshed_at: Option<DateTime<Utc>>,
+}
+
+/// The last resolve or reopen that failed, naming the comment, and why.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CommentSettleFault {
+    pub change: CommentChange,
+    pub fault: FeatureFault,
 }
 
 /// Told every state the document list reports, on a runtime worker thread.
@@ -131,6 +148,14 @@ impl DocumentList {
     pub async fn search(&self, query: Option<String>) -> Result<(), MobileError> {
         self.act(DocumentListAction::Search(query)).await
     }
+
+    pub async fn open_folder(&self, folder: Option<DocumentFolderId>) -> Result<(), MobileError> {
+        self.act(DocumentListAction::OpenFolder(folder)).await
+    }
+
+    pub async fn next_page(&self) -> Result<(), MobileError> {
+        self.act(DocumentListAction::NextPage).await
+    }
 }
 
 impl DocumentView {
@@ -167,15 +192,26 @@ impl DocumentView {
     pub async fn comment(&self, request: CommentRequest) -> Result<(), MobileError> {
         self.act(DocumentAction::Comment(request)).await
     }
+
+    pub async fn resolve_comment(&self, comment: DocumentCommentId) -> Result<(), MobileError> {
+        self.act(DocumentAction::Resolve(comment)).await
+    }
+
+    pub async fn reopen_comment(&self, comment: DocumentCommentId) -> Result<(), MobileError> {
+        self.act(DocumentAction::Reopen(comment)).await
+    }
 }
 
 fn list_snapshot(state: &DocumentListState) -> DocumentListSnapshot {
     DocumentListSnapshot {
         phase: features::phase(&state.phase),
         query: state.query.clone(),
+        folder: state.folder.clone(),
         folders: state.folders.clone(),
         documents: state.documents.clone(),
         has_next_page: state.next_cursor.is_some(),
+        people: state.people.clone(),
+        people_fault: state.people_fault.as_ref().map(features::fault),
         refreshed_at: state.refreshed_at,
     }
 }
@@ -185,9 +221,22 @@ fn document_snapshot(state: &DocumentState) -> DocumentSnapshot {
         phase: features::phase(&state.phase),
         id: state.id.clone(),
         detail: state.detail.clone(),
+        body: state.body.clone(),
+        body_fault: state.body_fault.as_ref().map(features::fault),
         comments: state.comments.clone(),
+        people: state.people.clone(),
+        people_fault: state.people_fault.as_ref().map(features::fault),
         commenting: state.commenting,
         comment_fault: state.comment_fault.as_ref().map(features::fault),
+        settling: state.settling.clone(),
+        settle_fault: state.settle_fault.as_ref().map(settle_fault),
         refreshed_at: state.refreshed_at,
+    }
+}
+
+fn settle_fault(failed: &CommentChangeFault) -> CommentSettleFault {
+    CommentSettleFault {
+        change: failed.change.clone(),
+        fault: features::fault(&failed.fault),
     }
 }
