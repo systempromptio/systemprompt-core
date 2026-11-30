@@ -108,6 +108,7 @@ pub(crate) fn valid_profile() -> Profile {
         licence: Default::default(),
         notifications: Default::default(),
         brain: Default::default(),
+        remote: Default::default(),
         name: "p".to_string(),
         display_name: "Profile P".to_string(),
         target: ProfileType::Local,

@@ -62,6 +62,7 @@ impl LocalProfileBuilder {
             licence: systemprompt_manifest::profile::LicenceConfig::default(),
             notifications: systemprompt_manifest::profile::NotificationsProfile::default(),
             brain: systemprompt_manifest::profile::BrainProfile::default(),
+            remote: systemprompt_manifest::profile::RemoteProfile::default(),
             name: self.name,
             display_name,
             target: ProfileType::Local,
@@ -69,14 +70,7 @@ impl LocalProfileBuilder {
                 name: "systemprompt.io".to_owned(),
                 github_link: None,
             },
-            database: ProfileDatabaseConfig {
-                db_type: consts::DEFAULT_DB_TYPE.to_owned(),
-                external_db_access: false,
-                migrate_on_boot: true,
-                connection_budget: None,
-                schema_install_roles: None,
-                pool: None,
-            },
+            database: local_database_config(),
             security: security_config(Vec::new(), true),
             server: local_server_config(local_url),
             paths: PathsConfig {
@@ -125,6 +119,17 @@ impl LocalProfileBuilder {
         };
         profile.derive_fields()?;
         Ok(profile)
+    }
+}
+
+fn local_database_config() -> ProfileDatabaseConfig {
+    ProfileDatabaseConfig {
+        db_type: consts::DEFAULT_DB_TYPE.to_owned(),
+        external_db_access: false,
+        migrate_on_boot: true,
+        connection_budget: None,
+        schema_install_roles: None,
+        pool: None,
     }
 }
 

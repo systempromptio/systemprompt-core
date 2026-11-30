@@ -54,6 +54,7 @@ systemprompt-notifications-entry = { workspace = true, features = ["http"] }
 systemprompt-analytics-entry = { workspace = true, features = ["http"] }
 systemprompt-agent-runs = { workspace = true }
 systemprompt-agent-runs-entry = { workspace = true, features = ["http"] }
+systemprompt-engine = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["json"] }
 

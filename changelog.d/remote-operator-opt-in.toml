@@ -1,0 +1,19 @@
+[root]
+section = "Added"
+area = "Remote sessions"
+text = "an operator can switch the `Remote` execution mode on with the profile's new `remote:` block (`enabled`, default `false`; `cgroup_parent`, the delegated cgroup v2 directory). Absent, `Remote` stays off. While it is on the server logs a start-up warning naming what the security review still owes; switched on with no `cgroup_parent`, every `Remote` start is refused `IsolationUnavailable`. No other `Remote` default or limit changes."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Added"
+text = "`Profile.remote` (`RemoteProfile { enabled, cgroup_parent }`, `#[serde(default)]`). Code that builds a `Profile` literal must name the field (`RemoteProfile::default()` keeps `Remote` off)."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`RemoteRuntimeConfig::with_operator` applies the profile's `remote:` block over the provisional config, and `OWED_BEFORE_DEFAULT` lists the items owed before `Remote` may be on by default; the member reads the block from the kernel state."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Added"
+text = "The kernel state carries the profile's `remote:` block (`Arc<RemoteProfile>`)."

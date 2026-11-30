@@ -8,6 +8,9 @@
 //! runtime ([`RemoteRunHandler`], with [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
 //! [`DynRoleLauncher`]; a node provided none refuses `Remote` starts.
+//! The `Remote` switch and the delegated cgroup parent are the profile's
+//! `remote:` block ([`RemoteProfile`]); a start-up warning names what the
+//! security review still owes whenever it is on.
 //!
 //! It is the crate's composition root: it provides the
 //! [`AgentRunRepository`], the [`DynAgentRunLauncher`] over it and the
@@ -32,6 +35,7 @@ use systemprompt_extension::prelude::*;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
 use systemprompt_governance::policy::{ApprovalRepository, GovernanceEngine};
 use systemprompt_manifest::Config;
+use systemprompt_manifest::profile::RemoteProfile;
 use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{ConfigWatch, DynAgentRunLauncher, RunnerService};
@@ -42,7 +46,8 @@ use crate::approvals::{
 };
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
-    DynRoleLauncher, RemoteRunHandler, RemoteRunParts, RemoteRuntimeConfig, RemoteSessions,
+    DynRoleLauncher, OWED_BEFORE_DEFAULT, RemoteRunHandler, RemoteRunParts, RemoteRuntimeConfig,
+    RemoteSessions,
 };
 use crate::repository::AgentRunRepository;
 use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
@@ -200,7 +205,13 @@ fn remote(c: &mut Contributions<'_>) {
     c.provide(
         |r: &Resolved<'_>| -> Result<RemoteRuntimeConfig, ProvideError> {
             let paths = r.get::<Arc<AppPaths>>()?;
-            Ok(RemoteRuntimeConfig::provisional(paths.storage().data()))
+            let config = RemoteRuntimeConfig::provisional(paths.storage().data());
+            let config = match r.optional::<Arc<RemoteProfile>>() {
+                Some(operator) => config.with_operator(&operator),
+                None => config,
+            };
+            warn_when_enabled(&config);
+            Ok(config)
         },
     )
     .provide(|r: &Resolved<'_>| -> Result<RemoteSessions, ProvideError> {
@@ -215,8 +226,28 @@ fn remote(c: &mut Contributions<'_>) {
     );
 }
 
+fn warn_when_enabled(config: &RemoteRuntimeConfig) {
+    if !config.enabled {
+        return;
+    }
+    tracing::warn!(
+        cgroup_parent = ?config.cgroup_parent,
+        owed = ?OWED_BEFORE_DEFAULT,
+        "Remote is switched on by the profile before its security review is closed"
+    );
+    if config.cgroup_parent.is_none() {
+        tracing::warn!(
+            "Remote is switched on with no remote.cgroup_parent: every Remote start is refused"
+        );
+    }
+}
+
+// Why: core runs each phase's provide fns in member order, and the launcher's
+// member (the facade's remote runtime) comes after this one because it reads
+// this member's session service; read in the early phase, the launcher is
+// always absent and every node reports Remote unavailable.
 fn remote_handler(c: &mut Contributions<'_>) {
-    c.provide(
+    c.provide_after_governance(
         |r: &Resolved<'_>| -> Result<RemoteRunHandler, ProvideError> {
             let db = r.get::<DbPool>()?;
             Ok(RemoteRunHandler::new(RemoteRunParts {

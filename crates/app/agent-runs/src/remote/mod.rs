@@ -45,7 +45,7 @@ mod sweep;
 mod workspace;
 
 pub use availability::mode_report;
-pub use config::{CheckoutLimits, RemoteRuntimeConfig, RoleLimits};
+pub use config::{CheckoutLimits, OWED_BEFORE_DEFAULT, RemoteRuntimeConfig, RoleLimits};
 pub use error::{RemoteRunError, RemoteStartError, RoleNotRevoked};
 pub use handler::{RemoteRunHandler, RemoteRunParts};
 pub use launcher::{DynRoleLauncher, RoleEnd, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};

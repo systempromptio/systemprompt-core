@@ -39,6 +39,7 @@ pub mod overlay;
 mod paths;
 pub mod placeholders;
 mod rate_limits;
+mod remote;
 mod retention;
 mod runtime;
 mod secrets;
@@ -94,6 +95,7 @@ pub use rate_limits::{
     default_gateway, default_mcp, default_mcp_registry, default_memory_capacity,
     default_oauth_auth, default_oauth_public, default_stream, default_tasks,
 };
+pub use remote::RemoteProfile;
 pub use retention::RetentionConfig;
 pub use runtime::{Environment, LogLevel, OutputFormat, RuntimeConfig};
 pub use secrets::{SecretsConfig, SecretsSource, SecretsValidationMode};
@@ -212,6 +214,9 @@ pub struct Profile {
 
     #[serde(default)]
     pub brain: BrainProfile,
+
+    #[serde(default)]
+    pub remote: RemoteProfile,
 }
 
 impl Profile {

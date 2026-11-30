@@ -9168,6 +9168,7 @@ dependencies = [
  "systemprompt-content-entry",
  "systemprompt-database",
  "systemprompt-documents",
+ "systemprompt-engine",
  "systemprompt-events",
  "systemprompt-extension",
  "systemprompt-files",

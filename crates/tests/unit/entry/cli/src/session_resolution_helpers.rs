@@ -30,6 +30,7 @@ fn make_profile() -> Profile {
         licence: Default::default(),
         notifications: Default::default(),
         brain: Default::default(),
+        remote: Default::default(),
         name: "test".to_string(),
         display_name: "Test".to_string(),
         target: ProfileType::Local,

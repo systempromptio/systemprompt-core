@@ -79,6 +79,7 @@ fn make_profile(name: &str) -> Profile {
         licence: Default::default(),
         notifications: Default::default(),
         brain: Default::default(),
+        remote: Default::default(),
         name: name.to_string(),
         display_name: format!("Test {name}"),
         target: ProfileType::Local,

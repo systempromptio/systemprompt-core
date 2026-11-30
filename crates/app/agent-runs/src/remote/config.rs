@@ -22,6 +22,11 @@
 //! this server; each role's process tree gets a leaf of its own under it. A
 //! node with none cannot bound a role's tree, so it cannot start `Remote`.
 //!
+//! The operator sets both in the profile's `remote:` block
+//! ([`RemoteProfile`]), applied by [`RemoteRuntimeConfig::with_operator`];
+//! no other value moves with it. [`OWED_BEFORE_DEFAULT`] names what the
+//! security review still owes, logged whenever an operator switches it on.
+//!
 //! [`ModeUnavailable::NotEnabledOnThisInstance`]: systemprompt_models::sessions::ModeUnavailable::NotEnabledOnThisInstance
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -31,6 +36,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use systemprompt_identifiers::ContextId;
+use systemprompt_manifest::profile::RemoteProfile;
 use systemprompt_models::sessions::{InstanceModePolicy, RemoteIsolation};
 
 const REMOTE_SESSIONS_DIR: &str = "remote-sessions";
@@ -43,6 +49,20 @@ const PROVISIONAL_MEMORY_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const PROVISIONAL_CHECKOUT_TIMEOUT: Duration = Duration::from_mins(5);
 const PROVISIONAL_CHECKOUT_BYTES: u64 = 1024 * 1024 * 1024;
 const PROVISIONAL_WRITTEN_BYTES: u64 = 1024 * 1024 * 1024;
+
+pub const OWED_BEFORE_DEFAULT: [&str; 11] = [
+    "model calls are made by the role with a narrow token, not in the server's process",
+    "no real Remote session has yet run on a node with a delegated cgroup",
+    "the written-bytes bound is polled, not a quota on the session root (misses inode exhaustion and bursts between polls)",
+    "the per-user cap is checked after the checkout, while a node slot is held",
+    "a role can read /api/v1/health/detail",
+    "a finished session's workspace stays on disk",
+    "the setsid test has not run on a delegated cgroup",
+    "an allow is not bound to a hash of its input",
+    "the role's root is not minimal (/proc/self/mountinfo shows the node)",
+    "an allow-for-session on the widening tool auto-allows later widenings",
+    "a storage path with a symlinked component refuses every Remote start",
+];
 
 /// Bounds on the processes of one session's role, passed to the sandbox the
 /// launcher starts it in.
@@ -110,6 +130,13 @@ impl RemoteRuntimeConfig {
             written_bytes: PROVISIONAL_WRITTEN_BYTES,
             sessions_root: data_root.join(REMOTE_SESSIONS_DIR),
         }
+    }
+
+    #[must_use]
+    pub fn with_operator(mut self, operator: &RemoteProfile) -> Self {
+        self.enabled = operator.enabled;
+        self.cgroup_parent.clone_from(&operator.cgroup_parent);
+        self
     }
 
     #[must_use]

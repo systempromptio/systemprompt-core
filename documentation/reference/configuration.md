@@ -32,6 +32,7 @@ The top-level `Profile` struct and every nested config struct in this document c
 | `governance` | object | no | absent | Authorization hook. See [`governance`](#governance). |
 | `observability` | object | no | `{ otlp: null }` | Where this instance exports its own telemetry. See [`observability`](#observability). |
 | `retention` | object | no | all-defaults | Retention windows the `database_cleanup` job enforces. See [`retention`](#retention). |
+| `remote` | object | no | `{ enabled: false }` | The operator switch for the `Remote` execution mode. See [`remote`](#remote). |
 
 `target` accepts the lowercase values `local` and `cloud` (`profile/mod.rs:91`).
 
@@ -592,6 +593,23 @@ observability:
       Authorization: "Bearer ${OTLP_TOKEN}"
     signals: [traces, logs]
     batch_seconds: 30
+```
+
+## `remote`
+
+`crates/shared/manifest/src/profile/remote.rs`. The operator's switch for the `Remote` execution mode, which runs a session's headless role on this server in the Linux sandbox. `Remote` has not completed its security review and is off unless this block switches it on; every other `Remote` value (isolation level, per-user and per-node caps, wall clock, process, checkout and write bounds) is the provisional one and does not move with it. While it is on, the server logs a warning at start-up naming the items owed before `Remote` may be on by default.
+
+| Key | Type | Required | Default | Meaning |
+|-----|------|----------|---------|---------|
+| `enabled` | bool | no | `false` | Offer `Remote` and accept `Remote` starts. Off, the mode report gives `Remote` as unavailable with `NotEnabledOnThisInstance`. |
+| `cgroup_parent` | path | no | absent | The cgroup v2 directory delegated to this server; each role's process tree runs in a leaf of its own under it. With none, `Remote` is reported unavailable and every start is refused `IsolationUnavailable`. |
+
+`Remote` is offered only on a Linux node whose kernel provides every guarantee a role needs: Landlock (ABI 6 for signal scoping), seccomp, user and network namespaces, and the delegated cgroup above. A node that lacks one reports `Remote` unavailable and logs which guarantees are missing; it is never started weaker.
+
+```yaml
+remote:
+  enabled: true
+  cgroup_parent: /sys/fs/cgroup/systemprompt
 ```
 
 ## `${VAR}` interpolation
