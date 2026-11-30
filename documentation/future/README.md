@@ -125,7 +125,7 @@ M3 on Android is carried by front end F5 and runs as phases:
 | B4 | Remote is off by default with nine items owed | Any phone session against a real instance; S4 close | Harness S4 follow-up lanes |
 | B5 | No Mac in the loop | iOS at all (M0 to M3 iOS halves, F7), macOS evidence (S2), macOS sandbox (S3) | A person with a Mac, or a hosted macOS evidence run |
 | B6 | No real phone | F5 exit (TalkBack, keyboard), push delivery, every performance figure | A person with an Android device |
-| **Mostly closed by mobile on 2026-11-30** (the owner ruled mobile writes them): load states, the fold, the approvals list, sign-in stages, schedules, outputs and the start sheet are in. Left: the document comments view, host-chosen settings sections, and what the server does not send (the holding rule, the decider's name) |
+| B8 | The shared views lacked states and whole views the phone contract needs (mobile's screen mapping, section 11) | P3 to P5 | **Mostly closed by mobile on 2026-11-30** (the owner ruled mobile writes them): load states, the fold, the approvals list, sign-in stages, schedules, outputs and the start sheet are in. Left: the document comments view, host-chosen settings sections, and what the server does not send (the holding rule, the decider's name) |
 | B7 | Rune limits at the pin: no finger velocity on release, no drag-driven flight, no predictive back. (A menu-bar item is not one of them: read in source on 2026-11-30, Rune at `7b4354bb` has a status item on macOS, a StatusNotifierItem on Linux and `Shell_NotifyIcon` on Windows, and the host uses it; unproven until the first run) | Parts of the phone gesture design; O11 | Upstream requests, or a pin bump (`just ui-rune-bump`) |
 
 ## 5. Validation of the unified heads
