@@ -1,0 +1,17 @@
+{
+  "number": 2,
+  "title": "Sign in with a passkey",
+  "slice": "sign_in",
+  "screen": "Sign-in",
+  "missing": "a passkey ceremony: the scripted instance serves no WebAuthn ceremony or association document, and App::sign_in hands the sign-in machine no passkey platform (passkeys: None), so SignInPath::Passkey is never offered",
+  "expect": [
+    {
+      "fact": "passkey_offered",
+      "offered": true
+    },
+    {
+      "fact": "sign_in_step",
+      "step": "signed_in"
+    }
+  ]
+}

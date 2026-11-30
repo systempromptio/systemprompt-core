@@ -1,0 +1,63 @@
+{
+  "number": 3,
+  "title": "Pair by code",
+  "slice": "sign_in",
+  "screen": "Sign-in",
+  "instance": {
+    "pairing_codes": [
+      "PAIR-0003"
+    ]
+  },
+  "steps": [
+    {
+      "do": "open_sign_in"
+    },
+    {
+      "do": "enter_address"
+    },
+    {
+      "do": "choose_path",
+      "path": "pairing_code"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "sign_in_step",
+          "step": "pairing"
+        }
+      ]
+    },
+    {
+      "do": "pairing_code",
+      "code": "PAIR-0003"
+    },
+    {
+      "do": "accept_key"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "sign_in_step",
+      "step": "signed_in"
+    },
+    {
+      "fact": "browser_opened",
+      "times": 0
+    },
+    {
+      "fact": "key_trust",
+      "trust": "trusted"
+    },
+    {
+      "fact": "sync",
+      "sync": "synced"
+    }
+  ],
+  "requests": [
+    {
+      "route": "code_exchange",
+      "count": 1
+    }
+  ]
+}

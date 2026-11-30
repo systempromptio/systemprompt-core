@@ -1,0 +1,84 @@
+{
+  "number": 25,
+  "title": "Attach a photo and a file to a message",
+  "slice": "chat",
+  "screen": "Chat",
+  "instance": {
+    "clients": {
+      "android": {
+        "app_id": "io.systemprompt.mobile",
+        "min_version": "0.1.0",
+        "download_path": "/v1/bridge/download/android"
+      },
+      "attachments": {
+        "max_bytes": 1048576,
+        "allowed_types": [
+          "image/*",
+          "application/pdf"
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "start_conversation",
+      "agent": "scripted-agent"
+    },
+    {
+      "do": "attach",
+      "name": "photo.jpg",
+      "mime": "image/jpeg",
+      "size": 2048
+    },
+    {
+      "do": "attach",
+      "name": "notes.pdf",
+      "mime": "application/pdf",
+      "size": 4096
+    },
+    {
+      "do": "edit",
+      "text": "What is in these?"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "attachments",
+          "progress": [
+            "uploaded",
+            "uploaded"
+          ]
+        }
+      ]
+    },
+    {
+      "do": "send"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "send_fault",
+      "fault": null
+    },
+    {
+      "fact": "sent",
+      "texts": [
+        "What is in these?"
+      ],
+      "attachments": [
+        2
+      ]
+    },
+    {
+      "fact": "uploads",
+      "count": 2
+    }
+  ],
+  "unasserted": [
+    "placed in the workspace when the session has one: a phone conversation starts with no workspace, and no snapshot reports where an upload was placed"
+  ]
+}

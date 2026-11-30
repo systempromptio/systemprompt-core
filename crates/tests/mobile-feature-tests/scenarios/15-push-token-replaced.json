@@ -1,0 +1,36 @@
+{
+  "number": 15,
+  "title": "Register a push token; token changes",
+  "slice": "inbox",
+  "screen": "Preferences",
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "register_push",
+      "provider": "fcm",
+      "token": "token-a"
+    },
+    {
+      "do": "register_push",
+      "provider": "fcm",
+      "token": "token-b"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "push_registered"
+    },
+    {
+      "fact": "live_push_tokens",
+      "count": 1
+    }
+  ],
+  "requests": [
+    {
+      "route": "push_token",
+      "count": 2
+    }
+  ]
+}

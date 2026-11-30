@@ -1,0 +1,174 @@
+{
+  "number": 18,
+  "title": "Open from a notification id",
+  "slice": "inbox",
+  "screen": "Navigation",
+  "instance": {
+    "notifications": [
+      {
+        "id": "1e0c7a52-0000-4a00-8000-000000000081",
+        "recipient": "scripted-user",
+        "kind": "approval.requested",
+        "stream": null,
+        "actor": "scripted-user",
+        "actor_is_agent": true,
+        "via_agent": "scripted-agent",
+        "subjects": [
+          {
+            "kind": "approval",
+            "id": "call-18"
+          }
+        ],
+        "attention": "human",
+        "attention_reason": "default",
+        "action": {
+          "prompt": "Review the call",
+          "open_url": null,
+          "document_id": null,
+          "comment_id": null,
+          "kind": "approval.requested",
+          "actor": "scripted-user"
+        },
+        "title": "An approval is waiting",
+        "body": "",
+        "coalesce_count": 1,
+        "first_event_at": "2026-11-28T10:01:00Z",
+        "last_event_at": "2026-11-28T10:01:00Z",
+        "created_at": "2026-11-28T10:01:00Z",
+        "read_at": null,
+        "escalated_from": null,
+        "escalation_note": null,
+        "held_until": null,
+        "delivery_state": "delivered"
+      },
+      {
+        "id": "1e0c7a52-0000-4a00-8000-000000000082",
+        "recipient": "scripted-user",
+        "kind": "run.completed",
+        "stream": null,
+        "actor": "scripted-user",
+        "actor_is_agent": true,
+        "via_agent": "scripted-agent",
+        "subjects": [
+          {
+            "kind": "session",
+            "id": "5c0e0000-0000-4000-8000-000000000018"
+          }
+        ],
+        "attention": "human",
+        "attention_reason": "default",
+        "action": {
+          "prompt": "Review the call",
+          "open_url": null,
+          "document_id": null,
+          "comment_id": null,
+          "kind": "run.completed",
+          "actor": "scripted-user"
+        },
+        "title": "Tidy the docs finished",
+        "body": "",
+        "coalesce_count": 1,
+        "first_event_at": "2026-11-28T10:01:00Z",
+        "last_event_at": "2026-11-28T10:01:00Z",
+        "created_at": "2026-11-28T10:01:00Z",
+        "read_at": null,
+        "escalated_from": null,
+        "escalation_note": null,
+        "held_until": null,
+        "delivery_state": "delivered"
+      },
+      {
+        "id": "1e0c7a52-0000-4a00-8000-000000000083",
+        "recipient": "scripted-user",
+        "kind": "document.commented",
+        "stream": null,
+        "actor": "scripted-user",
+        "actor_is_agent": true,
+        "via_agent": "scripted-agent",
+        "subjects": [
+          {
+            "kind": "document",
+            "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e18"
+          }
+        ],
+        "attention": "human",
+        "attention_reason": "default",
+        "action": {
+          "prompt": "Read the comment",
+          "open_url": null,
+          "document_id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e18",
+          "comment_id": null,
+          "kind": "document.commented",
+          "actor": "scripted-user"
+        },
+        "title": "A comment on Release plan",
+        "body": "",
+        "coalesce_count": 1,
+        "first_event_at": "2026-11-28T10:01:00Z",
+        "last_event_at": "2026-11-28T10:01:00Z",
+        "created_at": "2026-11-28T10:01:00Z",
+        "read_at": null,
+        "escalated_from": null,
+        "escalation_note": null,
+        "held_until": null,
+        "delivery_state": "delivered"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "refresh_inbox"
+    },
+    {
+      "do": "resolve",
+      "notification": "1e0c7a52-0000-4a00-8000-000000000081"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "resolved",
+          "notification": "1e0c7a52-0000-4a00-8000-000000000081",
+          "destination": {
+            "to": "approval",
+            "id": "call-18"
+          }
+        }
+      ]
+    },
+    {
+      "do": "resolve",
+      "notification": "1e0c7a52-0000-4a00-8000-000000000082"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "resolved",
+          "notification": "1e0c7a52-0000-4a00-8000-000000000082",
+          "destination": {
+            "to": "run",
+            "id": "5c0e0000-0000-4000-8000-000000000018"
+          }
+        }
+      ]
+    },
+    {
+      "do": "resolve",
+      "notification": "1e0c7a52-0000-4a00-8000-000000000083"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "resolved",
+      "notification": "1e0c7a52-0000-4a00-8000-000000000083",
+      "destination": {
+        "to": "document",
+        "id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e18"
+      }
+    }
+  ]
+}

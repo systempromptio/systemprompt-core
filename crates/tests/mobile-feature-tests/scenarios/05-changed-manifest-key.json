@@ -1,0 +1,63 @@
+{
+  "number": 5,
+  "title": "Manifest signed by a changed key",
+  "slice": "sign_in",
+  "screen": "Preferences",
+  "instance": {
+    "member_policy": {
+      "features": {
+        "documents": "disabled"
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "rotate_key"
+    },
+    {
+      "do": "sync"
+    },
+    {
+      "do": "check",
+      "facts": [
+        {
+          "fact": "key_trust",
+          "trust": "changed"
+        },
+        {
+          "fact": "sync",
+          "sync": "key_changed"
+        },
+        {
+          "fact": "admission",
+          "admitted": [
+            "chat",
+            "runs",
+            "approvals",
+            "inbox",
+            "preferences"
+          ],
+          "disabled": [
+            "documents"
+          ]
+        }
+      ]
+    },
+    {
+      "do": "accept_changed_key"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "key_trust",
+      "trust": "trusted"
+    },
+    {
+      "fact": "sync",
+      "sync": "synced"
+    }
+  ]
+}

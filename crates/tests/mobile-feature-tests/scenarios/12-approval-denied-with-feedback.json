@@ -1,0 +1,63 @@
+{
+  "number": 12,
+  "title": "Approval denied with feedback",
+  "slice": "approvals",
+  "screen": "Approvals",
+  "instance": {
+    "approvals": [
+      {
+        "state": "pending",
+        "view": {
+          "call_id": "call-deny-12",
+          "context_id": "5c0e0000-0000-4000-8000-000000000012",
+          "agent": "scripted-agent",
+          "mode": "remote",
+          "provenance": {
+            "kind": "instance"
+          },
+          "tool": "edit",
+          "summary": "Edit README.md",
+          "requested_at": "2026-11-28T10:00:02Z",
+          "expires_at": "2099-01-01T00:00:00Z"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "refresh_approvals"
+    },
+    {
+      "do": "decide",
+      "call_id": "call-deny-12",
+      "decision": {
+        "kind": "deny",
+        "feedback": "Not that file"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "fact": "decided",
+      "call_id": "call-deny-12",
+      "recording": "recorded",
+      "outcome": {
+        "kind": "denied",
+        "feedback": "Not that file"
+      }
+    },
+    {
+      "fact": "instance_decisions",
+      "call_id": "call-deny-12",
+      "decisions": [
+        {
+          "kind": "deny",
+          "feedback": "Not that file"
+        }
+      ]
+    }
+  ]
+}

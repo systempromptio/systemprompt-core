@@ -1,0 +1,115 @@
+{
+  "number": 16,
+  "title": "A notification while in the foreground",
+  "slice": "inbox",
+  "screen": "Home",
+  "instance": {
+    "sessions": [
+      {
+        "summary": {
+          "context_id": "5c0e0000-0000-4000-8000-000000000016",
+          "title": "Tidy the docs",
+          "agent": "scripted-agent",
+          "mode": "remote",
+          "provenance": {
+            "kind": "instance"
+          },
+          "state": "running",
+          "pending_approvals": 0,
+          "created_at": "2026-11-28T10:00:00Z",
+          "updated_at": "2026-11-28T10:00:30Z"
+        },
+        "events": [
+          {
+            "turn": 0,
+            "event": {
+              "type": "STEP_STARTED",
+              "timestamp": "2026-11-28T10:00:01Z",
+              "stepName": "plan"
+            }
+          },
+          {
+            "turn": 0,
+            "event": {
+              "type": "STEP_FINISHED",
+              "timestamp": "2026-11-28T10:00:02Z",
+              "stepName": "plan"
+            }
+          }
+        ],
+        "hold_open": true
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "open_run",
+      "context_id": "5c0e0000-0000-4000-8000-000000000016"
+    },
+    {
+      "do": "await_run",
+      "stream": "live"
+    },
+    {
+      "do": "raise",
+      "notification": {
+        "id": "1e0c7a52-0000-4a00-8000-000000000016",
+        "recipient": "scripted-user",
+        "kind": "run.completed",
+        "stream": null,
+        "actor": "scripted-user",
+        "actor_is_agent": true,
+        "via_agent": "scripted-agent",
+        "subjects": [
+          {
+            "kind": "session",
+            "id": "5c0e0000-0000-4000-8000-000000000016"
+          }
+        ],
+        "attention": "human",
+        "attention_reason": "default",
+        "action": {
+          "prompt": "Review the call",
+          "open_url": null,
+          "document_id": null,
+          "comment_id": null,
+          "kind": "run.completed",
+          "actor": "scripted-user"
+        },
+        "title": "Tidy the docs finished",
+        "body": "",
+        "coalesce_count": 1,
+        "first_event_at": "2026-11-28T10:01:00Z",
+        "last_event_at": "2026-11-28T10:01:00Z",
+        "created_at": "2026-11-28T10:01:00Z",
+        "read_at": null,
+        "escalated_from": null,
+        "escalation_note": null,
+        "held_until": null,
+        "delivery_state": "delivered"
+      },
+      "category": "notification",
+      "collapse_key": "run-16"
+    },
+    {
+      "do": "refresh_inbox"
+    },
+    {
+      "do": "refresh_home"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "pushes",
+      "count": 0
+    },
+    {
+      "fact": "inbox",
+      "notifications": 1,
+      "unread": 1
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "number": 9,
+  "title": "List runs with a filter",
+  "slice": "runs",
+  "screen": "Runs",
+  "instance": {
+    "sessions": [
+      {
+        "summary": {
+          "context_id": "5c0e0000-0000-4000-8000-000000000091",
+          "title": "Tidy the docs",
+          "agent": "scripted-agent",
+          "mode": "remote",
+          "provenance": {
+            "kind": "instance"
+          },
+          "state": "running",
+          "pending_approvals": 0,
+          "created_at": "2026-11-28T10:01:00Z",
+          "updated_at": "2026-11-28T10:01:30Z"
+        }
+      },
+      {
+        "summary": {
+          "context_id": "5c0e0000-0000-4000-8000-000000000092",
+          "title": "Fix the links",
+          "agent": "scripted-agent",
+          "mode": "remote",
+          "provenance": {
+            "kind": "instance"
+          },
+          "state": "completed",
+          "pending_approvals": 0,
+          "created_at": "2026-11-28T10:02:00Z",
+          "updated_at": "2026-11-28T10:02:30Z"
+        }
+      },
+      {
+        "summary": {
+          "context_id": "5c0e0000-0000-4000-8000-000000000093",
+          "title": "Local edit",
+          "agent": "scripted-agent",
+          "mode": "sandboxed",
+          "provenance": {
+            "kind": "instance"
+          },
+          "state": "running",
+          "pending_approvals": 0,
+          "created_at": "2026-11-28T10:03:00Z",
+          "updated_at": "2026-11-28T10:03:30Z"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "filter_runs",
+      "states": [
+        "running"
+      ],
+      "modes": [
+        "remote"
+      ]
+    },
+    {
+      "do": "refresh_runs"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "runs_listed",
+      "context_ids": [
+        "5c0e0000-0000-4000-8000-000000000091"
+      ]
+    }
+  ],
+  "unasserted": [
+    "only the caller's runs: the scripted instance holds one user, so another user's run cannot be scripted",
+    "a second page: the list reads 25 runs a page and the scenario holds three"
+  ]
+}

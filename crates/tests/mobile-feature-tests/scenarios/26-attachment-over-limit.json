@@ -1,0 +1,70 @@
+{
+  "number": 26,
+  "title": "Attachment over the instance's limit",
+  "slice": "chat",
+  "screen": "Chat",
+  "instance": {
+    "clients": {
+      "android": {
+        "app_id": "io.systemprompt.mobile",
+        "min_version": "0.1.0",
+        "download_path": "/v1/bridge/download/android"
+      },
+      "attachments": {
+        "max_bytes": 1024,
+        "allowed_types": [
+          "image/*"
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "start_conversation",
+      "agent": "scripted-agent"
+    },
+    {
+      "do": "attach",
+      "name": "photo.jpg",
+      "mime": "image/jpeg",
+      "size": 4096
+    },
+    {
+      "do": "edit",
+      "text": "What is this?"
+    },
+    {
+      "do": "send"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "attachments",
+      "progress": [
+        "refused_by_size"
+      ]
+    },
+    {
+      "fact": "send_fault",
+      "fault": "attachments_refused"
+    },
+    {
+      "fact": "sent",
+      "texts": [],
+      "attachments": []
+    },
+    {
+      "fact": "uploads",
+      "count": 0
+    }
+  ],
+  "requests": [
+    {
+      "route": "upload",
+      "count": 0
+    }
+  ]
+}

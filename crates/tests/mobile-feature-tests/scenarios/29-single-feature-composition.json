@@ -1,0 +1,57 @@
+{
+  "number": 29,
+  "title": "A composition with one feature: the others are absent",
+  "slice": "composition",
+  "screen": "Home",
+  "instance": {
+    "member_policy": {
+      "features": {
+        "chat": "disabled",
+        "approvals": "disabled",
+        "inbox": "disabled",
+        "documents": "disabled",
+        "preferences": "disabled"
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "refresh_runs"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "admission",
+      "admitted": [
+        "runs"
+      ],
+      "disabled": [
+        "chat",
+        "approvals",
+        "inbox",
+        "documents",
+        "preferences"
+      ]
+    },
+    {
+      "fact": "not_admitted",
+      "features": [
+        "chat",
+        "approvals",
+        "inbox",
+        "documents",
+        "preferences"
+      ]
+    },
+    {
+      "fact": "runs_listed",
+      "context_ids": []
+    }
+  ],
+  "unasserted": [
+    "a build compiled with one Cargo feature: this test crate enables every slice, and Cargo unifies features across the test workspace, so the single-feature composition here is the instance's policy over a full build"
+  ]
+}

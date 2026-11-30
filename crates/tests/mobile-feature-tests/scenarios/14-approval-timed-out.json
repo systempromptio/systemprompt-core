@@ -1,0 +1,58 @@
+{
+  "number": 14,
+  "title": "Approval times out",
+  "slice": "approvals",
+  "screen": "Approvals",
+  "instance": {
+    "approvals": [
+      {
+        "state": "pending",
+        "view": {
+          "call_id": "call-expired-14",
+          "context_id": "5c0e0000-0000-4000-8000-000000000014",
+          "agent": "scripted-agent",
+          "mode": "remote",
+          "provenance": {
+            "kind": "instance"
+          },
+          "tool": "edit",
+          "summary": "Edit README.md",
+          "requested_at": "2026-11-28T10:00:02Z",
+          "expires_at": "2026-11-27T08:15:00Z"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "refresh_approvals"
+    },
+    {
+      "do": "tick_approvals"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "pending",
+      "count": 0
+    },
+    {
+      "fact": "decided",
+      "call_id": "call-expired-14",
+      "recording": "timed_out",
+      "outcome": {
+        "kind": "timed_out"
+      }
+    }
+  ],
+  "requests": [
+    {
+      "route": "approvals",
+      "method": "POST",
+      "count": 0
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "number": 17,
+  "title": "A notification while in the background",
+  "slice": "inbox",
+  "screen": "none",
+  "steps": [
+    {
+      "do": "signed_in"
+    },
+    {
+      "do": "background"
+    },
+    {
+      "do": "raise",
+      "notification": {
+        "id": "1e0c7a52-0000-4a00-8000-000000000017",
+        "recipient": "scripted-user",
+        "kind": "approval.requested",
+        "stream": null,
+        "actor": "scripted-user",
+        "actor_is_agent": true,
+        "via_agent": "scripted-agent",
+        "subjects": [
+          {
+            "kind": "approval",
+            "id": "call-17"
+          }
+        ],
+        "attention": "human",
+        "attention_reason": "default",
+        "action": {
+          "prompt": "Review the call",
+          "open_url": null,
+          "document_id": null,
+          "comment_id": null,
+          "kind": "approval.requested",
+          "actor": "scripted-user"
+        },
+        "title": "An approval is waiting",
+        "body": "",
+        "coalesce_count": 1,
+        "first_event_at": "2026-11-28T10:01:00Z",
+        "last_event_at": "2026-11-28T10:01:00Z",
+        "created_at": "2026-11-28T10:01:00Z",
+        "read_at": null,
+        "escalated_from": null,
+        "escalation_note": null,
+        "held_until": null,
+        "delivery_state": "delivered"
+      },
+      "category": "approval",
+      "collapse_key": "approval-call-17"
+    }
+  ],
+  "expect": [
+    {
+      "fact": "pushes",
+      "count": 1
+    },
+    {
+      "fact": "last_push",
+      "category": "approval",
+      "collapse_key": "approval-call-17"
+    }
+  ]
+}
