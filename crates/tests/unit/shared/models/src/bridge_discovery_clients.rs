@@ -22,6 +22,7 @@ fn discovery(clients: DiscoveryClients) -> BridgeDiscovery {
         branding: InstanceBranding::default(),
         enabled_hosts: vec![HostKind::ClaudeCode],
         clients,
+        harness: None,
     }
 }
 

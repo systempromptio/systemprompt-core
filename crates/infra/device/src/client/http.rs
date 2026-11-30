@@ -145,6 +145,10 @@ pub(crate) fn failure(endpoint: &'static str, answer: &Answer) -> ClientError {
             endpoint,
             error_key: rejection.error_key,
         },
+        403 => ClientError::Forbidden {
+            endpoint,
+            error_key: rejection.error_key,
+        },
         429 => ClientError::RateLimited {
             endpoint,
             retry_after: retry_after(&answer.headers, Utc::now()),

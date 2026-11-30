@@ -2,3 +2,4 @@
 
 mod optimistic;
 mod screen;
+mod sign_in_tests;

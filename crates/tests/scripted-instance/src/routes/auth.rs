@@ -56,6 +56,7 @@ pub(crate) async fn discovery(State(state): State<Arc<InstanceState>>) -> Json<B
         branding,
         enabled_hosts: vec![HostKind::Harness],
         clients: state.clients.clone(),
+        harness: Some(state.harness.offer()),
     })
 }
 

@@ -60,6 +60,10 @@ pub enum SignInFaultKind {
     Vault,
     NothingKept,
     Certificate,
+    /// The instance serves no harness host: no account on it can sign one in.
+    HarnessHostWithheld,
+    /// The instance serves the harness host, but not for this account.
+    HarnessNotEnabledForUser,
 }
 
 /// The instance discovery found: its address and the name it gives itself.

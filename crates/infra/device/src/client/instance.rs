@@ -21,6 +21,7 @@ use crate::client::http::HttpClient;
 #[derive(Debug, Clone)]
 pub struct SpClient {
     inner: Arc<Inner>,
+    client_kind: Option<HostKind>,
 }
 
 #[derive(Debug)]
@@ -48,7 +49,17 @@ impl SpClient {
                 origin_url,
                 http,
             }),
+            client_kind: Some(HostKind::Harness),
         })
+    }
+
+    /// The same instance, with requests that name no host. A phone signs in
+    /// through the harness client but is not a harness, and the manifest
+    /// route refuses a harness the instance does not serve.
+    #[must_use]
+    pub fn without_host_claim(mut self) -> Self {
+        self.client_kind = None;
+        self
     }
 
     #[must_use]
@@ -75,27 +86,23 @@ impl SpClient {
     }
 
     pub(crate) fn get(&self, url: Url) -> RequestBuilder {
-        decorate(self.inner.http.reqwest().get(url))
+        self.claim(self.inner.http.reqwest().get(url).header(ACCEPT, "application/json"))
     }
 
     pub(crate) fn post(&self, url: Url) -> RequestBuilder {
-        decorate(self.inner.http.reqwest().post(url))
+        self.claim(self.inner.http.reqwest().post(url).header(ACCEPT, "application/json"))
     }
 
     pub(crate) fn get_bytes(&self, url: Url) -> RequestBuilder {
-        self.inner
-            .http
-            .reqwest()
-            .get(url)
-            .header(ACCEPT, "*/*")
-            .header(headers::CLIENT_KIND, HostKind::Harness.as_str())
+        self.claim(self.inner.http.reqwest().get(url).header(ACCEPT, "*/*"))
     }
-}
 
-fn decorate(request: RequestBuilder) -> RequestBuilder {
-    request
-        .header(ACCEPT, "application/json")
-        .header(headers::CLIENT_KIND, HostKind::Harness.as_str())
+    fn claim(&self, request: RequestBuilder) -> RequestBuilder {
+        match self.client_kind {
+            Some(host) => request.header(headers::CLIENT_KIND, host.as_str()),
+            None => request,
+        }
+    }
 }
 
 pub(crate) fn push_segments<'a>(

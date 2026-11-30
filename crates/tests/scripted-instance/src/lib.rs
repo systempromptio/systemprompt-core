@@ -29,6 +29,7 @@ mod error;
 mod event;
 mod file;
 mod guard;
+mod harness;
 mod instance;
 mod manifest;
 mod mobile;
@@ -48,6 +49,7 @@ mod verdict;
 pub use access::{AppearanceScript, PairingRefusal, RefusedPairingCode};
 pub use error::ScriptedInstanceError;
 pub use event::Event;
+pub use harness::HarnessScript;
 pub use instance::{ScriptedInstance, ScriptedInstanceBuilder};
 pub use manifest::{ManifestFault, ManifestFixture};
 pub use mobile::{

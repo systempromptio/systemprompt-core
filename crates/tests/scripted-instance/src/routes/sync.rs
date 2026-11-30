@@ -83,6 +83,9 @@ pub(crate) async fn manifest(
     if let Err(refused) = session(&state, &headers) {
         return refused;
     }
+    if let Some(refused) = state.harness.refusal(&headers) {
+        return refused;
+    }
     if let Some(delay) = state.manifest_delay {
         tokio::time::sleep(delay).await;
     }

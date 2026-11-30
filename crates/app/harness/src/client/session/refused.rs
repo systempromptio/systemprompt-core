@@ -1,0 +1,44 @@
+//! A manifest the instance refuses to a harness by name: the session ends and
+//! the sign-in names why, so the person reads "this instance serves no
+//! harness" or "your account is not enabled for the harness" instead of an
+//! empty app.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use super::Session;
+use super::state::{SignOutReason, SignedOut, SyncState, SyncStop};
+use crate::client::core::Phase;
+use crate::client::sign_in::{SignInFault, SignInStep};
+
+impl Session {
+    pub(super) fn harness_refused(&self, fault: SignInFault) {
+        if self.state().signed_out.is_some() {
+            return;
+        }
+        let parts = &self.inner.parts;
+        // Why: the kept credential reaches nothing this app can use; keeping
+        // it would restore into the same refusal on every launch.
+        let credential_removed = parts.platform.vault.forget(&parts.facts.address).is_ok();
+        let ended = self.inner.context.lock().take();
+        if let Some(context) = ended {
+            context.revoke();
+        }
+        drop(self.inner.watcher.lock().take());
+        self.inner.cell.update(|state| {
+            state.phase = Phase::Content;
+            state.sync = SyncState::Stopped(SyncStop::SignedOut);
+            state.signed_out = Some(SignedOut {
+                reason: SignOutReason::CredentialRefused,
+                credential_removed,
+                push_token_revoked: false,
+            });
+        });
+        let paths = parts.paths.clone();
+        parts.sign_in.update(|state| {
+            state.step = SignInStep::Options { paths };
+            state.phase = Phase::Error(fault);
+            state.signed_out = Some(SignOutReason::CredentialRefused);
+        });
+    }
+}
