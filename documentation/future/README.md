@@ -133,7 +133,7 @@ One local pass on template `6e9c8e6a`, 2026-11-30. A red row is a next step, not
 |---|---|---|
 | `just preflight-static` | green | All 50 source gates. First run failed on one file over the 300-line ceiling (`frame/window.rs`, from lane V1); split in `6e9c8e6a` |
 | `just mobile-android-check` | green | Parity gate, lint, ktlint, detekt, JVM tests. The failure that parked the re-pin was two over-long lines and three ktlint layout findings; fixed |
-| `just ui-check` | green | UI workspace type-checks with no warnings |
+| `just ui-check` | red, 2026-11-30 10:04, template `c9da8dc6` (theming milestone 1, first command) | The kit, the theme and the tour crates type-check after lanes T1 to T5. Red: 7 errors in `ui-views` and 1 in the gallery, all from types that moved at the core pin (`SyncFailure`, `TodoProgress`) or the one-line empty state, being fixed with lane T6; 10 errors in `hosts/android`, which names crates its manifest did not yet have (mobile and harness). `ui-test` and the state sheet follow once this is green |
 | `just harness-check` | green | The GPUI shell and its tests type-check |
 | `just build` | green | Root workspace at core `e6f8b2f83b` |
 | `just ui-tour --check` on the host | not run | The gallery binary does not link on this WSL host (no `libxkbcommon`); the tour runs in the pinned image (`just ui-tour-container`) |
