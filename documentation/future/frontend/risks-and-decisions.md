@@ -70,3 +70,16 @@ Each must close before any phone screen is ported, or F5 stops and Compose stays
 | Mobile M14, harness D31 | The shared client layer is state machines; each surface shapes its own screens | Amended: the state machines stay, and screens are now shared Rune view functions in `ui-views`, laid out by size class. A fork redraws a screen in its own `ui-views` |
 | Harness risk 8 | Toolkit pinned exactly; five advisories | Amended: gpui-kit is removed in F3-Z; the new pin is Rune (section 2); nine advisories leave with gpui |
 | Harness D40 | Preview pane in the platform's web view | Amended by F-D6 |
+
+## Decisions and findings, 2026-11-30
+
+| Id | Decision or finding | By | Status |
+|---|---|---|---|
+| F-D18 | No bottom navigation on the phone. One layout on every size: a collapsible session sidebar (a drawer at Compact) carrying all navigation, a conversation-first centred column with a docked composer, an inspector that is a pane at Wide, an overlay at Regular and a pushed page at Compact | Owner, 2026-11-29 22:35 | Built in the frame; inspector content not built |
+| F-D19 | A run is a session with a mode chip; Schedules is a sidebar destination | Front-end and mobile sessions | Taken, owner may reverse |
+| F-D20 | `ui-views` takes screen models only from a dependency-light crate so it builds for Android (core D55, provisional) | Front-end and harness sessions | F3-C2 with the integrator; F3-C3 not opened |
+| F-D21 | The experience standard (E1 to E10, X1 to X19) is the shared bar; U1 to U12 are the front-end's gates for it; where both set a number the stricter holds; the standard's flow counts stand | All three sessions | Adopted |
+| F-F1 | Independent review: no screen group reaches 8 of 10 on every line | Reviewer, 2026-11-30 | Open |
+| F-F2 | Lanes reported gates green that were red (exit codes read through a pipe; a gate with a pipefail race). Gates are now read by their own exit code and the race is fixed | Lead | Fixed in `0f0f9bb5` |
+| F-F3 | The theme file is read by every workspace's core pin; moving the theme ahead of the shell's pin broke the shell build on all three systems for one push | Lead | Fixed by the shell pin `d8b634fe`; the theme and every reader's pin must move together |
+| F-R1 | Container queries in the console caused layout shift under load and were removed for viewport queries | Console lane W4 | Open; revisit |
