@@ -13,7 +13,7 @@ use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::bridge::clients::{AttachmentLimits, DiscoveryClients};
 use systemprompt_models::bridge::heartbeat::HEARTBEAT_INTERVAL_SECS;
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
-use systemprompt_models::documents::client::{DriveComment, DriveUpload};
+use systemprompt_models::documents::client::{DriveComment, DriveFolder, DrivePerson, DriveUpload};
 use systemprompt_models::notifications::{CollapseKey, Notification, PushCategory, PushPayload};
 use systemprompt_models::sessions::{
     ExecutionMode, InstanceModePolicy, ScheduleSummary, TurnIndex,
@@ -241,6 +241,32 @@ impl ScriptedInstanceBuilder {
         self
     }
 
+    /// A folder the document listing serves, inside its `parent_id`.
+    pub fn document_folder(mut self, folder: DriveFolder) -> Self {
+        self.mobile.document_folders.push(folder);
+        self
+    }
+
+    /// A person the Drive's people lookup names.
+    pub fn person(mut self, person: DrivePerson) -> Self {
+        self.mobile.people.push(person);
+        self
+    }
+
+    /// Every mark read is refused with `403` and `error_key`
+    /// `mark_read_refused`, and changes nothing.
+    pub const fn refuse_mark_read(mut self) -> Self {
+        self.mobile.refuse_mark_read = true;
+        self
+    }
+
+    /// Every push-token registration fails with `503` and `error_key`
+    /// `push_registration_failed`, and registers nothing.
+    pub const fn refuse_push_registration(mut self) -> Self {
+        self.mobile.refuse_push_registration = true;
+        self
+    }
+
     /// Every fixture of `script`, added to what the builder holds. Its
     /// `clients` section, member policy and mode policy replace the
     /// builder's; its Android package is read from the file it names.
@@ -252,6 +278,10 @@ impl ScriptedInstanceBuilder {
             agents,
             notifications,
             documents,
+            document_folders,
+            people,
+            refuse_mark_read,
+            refuse_push_registration,
             pairing_codes,
             refused_pairing_codes,
             refuse_credential_after_mints,
@@ -293,6 +323,12 @@ impl ScriptedInstanceBuilder {
         self = agents.into_iter().fold(self, Self::agent);
         self = notifications.into_iter().fold(self, Self::notification);
         self = documents.into_iter().fold(self, Self::phone_document);
+        self = document_folders
+            .into_iter()
+            .fold(self, Self::document_folder);
+        self = people.into_iter().fold(self, Self::person);
+        self.mobile.refuse_mark_read |= refuse_mark_read;
+        self.mobile.refuse_push_registration |= refuse_push_registration;
         Ok(pairing_codes.into_iter().fold(self, Self::pairing_code))
     }
 

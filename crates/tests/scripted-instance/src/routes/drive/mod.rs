@@ -28,7 +28,7 @@ use systemprompt_models::documents::{
     DriveTrashResponse, content_hash,
 };
 
-pub(crate) use self::listing::{documents, folders};
+pub(crate) use self::listing::{documents, folders, listed};
 pub(crate) use self::store::DriveStore;
 use super::{bearer, refuse, refuse_as, unauthorized};
 use crate::state::{InstanceState, lock};

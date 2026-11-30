@@ -56,6 +56,13 @@ impl DriveStore {
         revision_id
     }
 
+    pub(crate) fn entry(&self, id: &str) -> Option<DriveEntry> {
+        self.documents
+            .values()
+            .find(|entry| entry.document_id.as_str() == id)
+            .cloned()
+    }
+
     pub(super) fn cursor(&self) -> String {
         self.changes.len().to_string()
     }

@@ -18,7 +18,9 @@ use systemprompt_identifiers::{
 };
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::agui::AgUiEvent;
-use systemprompt_models::documents::client::{DriveComment, DriveDetail, DriveUpload};
+use systemprompt_models::documents::client::{
+    DriveComment, DriveDetail, DriveFolder, DriveOutline, DrivePerson, DriveUpload,
+};
 use systemprompt_models::notifications::{Notification, PushPayload, PushProvider, PushToken};
 use systemprompt_models::sessions::{
     ApprovalDecision, ApprovalOutcome, ApprovalView, ClientControl, ScheduleSummary, SessionCursor,
@@ -162,13 +164,17 @@ impl ApprovalScript {
 }
 
 /// A document the instance holds for the document routes: what a read of
-/// it answers, and the comments already on it.
+/// it answers, the comments already on it, and the outline its body read
+/// answers. The listing lists it under the same id, in the folder its
+/// detail names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DocumentScript {
     pub detail: DriveDetail,
     #[serde(default)]
     pub comments: Vec<DriveComment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<DriveOutline>,
 }
 
 impl DocumentScript {
@@ -176,11 +182,17 @@ impl DocumentScript {
         Self {
             detail,
             comments: Vec::new(),
+            outline: None,
         }
     }
 
     pub fn comment(mut self, comment: DriveComment) -> Self {
         self.comments.push(comment);
+        self
+    }
+
+    pub fn outline(mut self, outline: DriveOutline) -> Self {
+        self.outline = Some(outline);
         self
     }
 }
@@ -224,6 +236,10 @@ pub(crate) struct MobileStore {
     pub(crate) controls: Vec<RecordedControl>,
     pub(crate) schedules: BTreeMap<ScheduledJobId, ScheduleSummary>,
     pub(crate) documents: BTreeMap<String, DocumentScript>,
+    pub(crate) document_folders: Vec<DriveFolder>,
+    pub(crate) people: Vec<DrivePerson>,
+    pub(crate) refuse_mark_read: bool,
+    pub(crate) refuse_push_registration: bool,
     pub(crate) notifications: Vec<Notification>,
     pub(crate) seen: Vec<NotificationId>,
     pub(crate) push_tokens: BTreeMap<String, LivePushToken>,

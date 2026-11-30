@@ -2,10 +2,15 @@
 //! `/api/v1/document-folders`, read from the same in-memory store the sync
 //! feed serves.
 //!
-//! A session token is required. Every held document is listed at the root,
-//! matched by name when the listing carries a `query`; the store has no
-//! folders, so the folder listing is empty. Answering at all is what tells the
-//! app the instance has a Drive.
+//! A session token is required. Every document of the sync store is listed at
+//! the top level; every document a phone script holds is listed under its own
+//! id, in the folder its detail names, so a listed document is the one its
+//! read answers. The scripted folders are listed inside their parent. A
+//! `folder` lists inside that folder, a `query` matches by name, and the
+//! documents are paged as the session list is: at most `limit` (50 by
+//! default), the cursor being the offset of the next page; folders come with
+//! the first page. The folder listing route is empty. Answering at all is what
+//! tells the app the instance has a Drive.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -14,16 +19,21 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Query, State};
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::SecondsFormat;
+use systemprompt_identifiers::DocumentFolderId;
 use systemprompt_models::documents::DriveEntry;
-use systemprompt_models::documents::client::{DriveDocument, DriveListing};
+use systemprompt_models::documents::client::{DriveDocument, DriveFolder, DriveListing};
 
-use crate::routes::session;
+use crate::routes::{refuse, session};
 use crate::state::{InstanceState, lock};
 
 const QUERY: &str = "query";
+const FOLDER: &str = "folder";
+const CURSOR: &str = "cursor";
+const LIMIT: &str = "limit";
+const DEFAULT_PAGE: usize = 50;
 
 pub(crate) async fn documents(
     State(state): State<Arc<InstanceState>>,
@@ -34,20 +44,63 @@ pub(crate) async fn documents(
         return refused;
     }
     let wanted = query.get(QUERY).map(|text| text.trim().to_lowercase());
-    let documents = lock(&state.drive)
+    let named = |name: &str| {
+        wanted
+            .as_deref()
+            .is_none_or(|text| name.to_lowercase().contains(text))
+    };
+    let folder = match query.get(FOLDER).map(DocumentFolderId::try_new).transpose() {
+        Ok(folder) => folder,
+        Err(_bad) => return refuse(StatusCode::BAD_REQUEST, "the folder is not a folder id"),
+    };
+    let offset = match query.get(CURSOR).map(|cursor| cursor.parse::<usize>()) {
+        None => 0,
+        Some(Ok(offset)) => offset,
+        Some(Err(_bad)) => return refuse(StatusCode::BAD_REQUEST, "the cursor is not this list's"),
+    };
+    let limit = match query.get(LIMIT).map(|limit| limit.parse::<usize>()) {
+        None => DEFAULT_PAGE,
+        Some(Ok(limit)) => limit.max(1),
+        Some(Err(_bad)) => return refuse(StatusCode::BAD_REQUEST, "the limit is not a number"),
+    };
+    let synced: Vec<DriveDocument> = if folder.is_none() {
+        lock(&state.drive)
+            .documents
+            .values()
+            .map(|entry| listed(&state, entry))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mobile = lock(&state.mobile);
+    let scripted = mobile
         .documents
         .values()
-        .map(|entry| listed(&state, entry))
-        .filter(|document| {
-            wanted
-                .as_deref()
-                .is_none_or(|text| document.name.to_lowercase().contains(text))
-        })
+        .map(|document| document.detail.document.clone())
+        .filter(|document| document.folder_id == folder);
+    let matching: Vec<DriveDocument> = synced
+        .into_iter()
+        .chain(scripted)
+        .filter(|document| named(&document.name))
         .collect();
+    let folders: Vec<DriveFolder> = if offset == 0 {
+        mobile
+            .document_folders
+            .iter()
+            .filter(|held| held.parent_id == folder && named(&held.name))
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    };
+    drop(mobile);
+    let total = matching.len();
+    let documents: Vec<DriveDocument> = matching.into_iter().skip(offset).take(limit).collect();
+    let next = offset.saturating_add(documents.len());
     Json(DriveListing {
-        folders: Vec::new(),
+        folders,
         documents,
-        next_cursor: None,
+        next_cursor: (next < total).then(|| next.to_string()),
     })
     .into_response()
 }
@@ -62,7 +115,7 @@ pub(crate) async fn folders(
     Json(DriveListing::default()).into_response()
 }
 
-fn listed(state: &InstanceState, entry: &DriveEntry) -> DriveDocument {
+pub(crate) fn listed(state: &InstanceState, entry: &DriveEntry) -> DriveDocument {
     let name = FilePath::new(&entry.path)
         .file_name()
         .and_then(OsStr::to_str)
