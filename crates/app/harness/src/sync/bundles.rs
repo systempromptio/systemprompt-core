@@ -87,7 +87,11 @@ async fn download<I: Instance>(
     .await;
     match fetched {
         Ok(bytes) => Ok(Some(bytes)),
-        Err(error @ (ClientError::Protocol { .. } | ClientError::InvalidInput { .. })) => {
+        Err(
+            error @ (ClientError::Protocol { .. }
+            | ClientError::Forbidden { .. }
+            | ClientError::InvalidInput { .. }),
+        ) => {
             tracing::warn!(plugin = %plugin.as_str(), file = %path, error = %error, "the instance does not serve a bundle file");
             Ok(None)
         },

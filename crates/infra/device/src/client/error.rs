@@ -30,6 +30,13 @@ pub enum ClientError {
         endpoint: &'static str,
         error_key: Option<String>,
     },
+    /// A `403` with the instance's `error_key`, kept typed so a caller
+    /// names the refusal from the key, never from words.
+    #[error("{endpoint}: the instance forbids this request")]
+    Forbidden {
+        endpoint: &'static str,
+        error_key: Option<String>,
+    },
     #[error("{endpoint}: the instance refused the session this token names")]
     SessionMismatch { endpoint: &'static str },
     #[error("{endpoint}: the instance is rate limiting this client")]
@@ -111,7 +118,9 @@ impl ClientError {
     #[must_use]
     pub fn sign_in_failure(&self) -> SignInFailure {
         match self {
-            Self::Unauthorized { .. } | Self::SessionMismatch { .. } => SignInFailure::Refused,
+            Self::Unauthorized { .. }
+            | Self::SessionMismatch { .. }
+            | Self::Forbidden { .. } => SignInFailure::Refused,
             Self::RateLimited { .. } => SignInFailure::RateLimited,
             Self::Unreachable { .. } => SignInFailure::Unreachable,
             Self::Incompatible { .. } => SignInFailure::Incompatible,
@@ -137,6 +146,7 @@ impl ClientError {
             Self::KeyChanged { .. } => SyncErrorKind::KeyChanged,
             Self::SignatureInvalid { .. } => SyncErrorKind::BadSignature,
             Self::Incompatible { .. }
+            | Self::Forbidden { .. }
             | Self::Protocol { .. }
             | Self::InvalidInput { .. }
             | Self::Origin(_) => SyncErrorKind::Invalid,
@@ -160,6 +170,7 @@ impl ClientError {
     pub const fn status(&self) -> Option<u16> {
         match self {
             Self::Unauthorized { .. } | Self::SessionMismatch { .. } => Some(401),
+            Self::Forbidden { .. } => Some(403),
             Self::RateLimited { .. } => Some(429),
             Self::Unreachable {
                 cause: TransportFailure::Status { status },

@@ -28,6 +28,7 @@ pub use state::{
     Features, KeyTrust, SessionAction, SessionState, SessionUser, SignOutReason, SignedOut,
     SyncFault, SyncState, SyncStop,
 };
+mod refused;
 mod sync;
 
 pub(crate) struct SessionParts {

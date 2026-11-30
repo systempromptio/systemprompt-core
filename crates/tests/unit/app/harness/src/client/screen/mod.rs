@@ -4,6 +4,7 @@
 
 mod brain_failure_tests;
 mod composer_tests;
+mod destinations_tests;
 mod drive_browse_tests;
 mod drive_items_tests;
 mod drive_links_tests;

@@ -16,7 +16,7 @@ use systemprompt_traits::OwnedTask;
 use super::state::{Features, KeyTrust, SignOutReason, SignedOut, SyncFault, SyncState, SyncStop};
 use super::{Inner, Session};
 use crate::client::core::{ClientContext, Fault, Phase, admit, compiled_features};
-use crate::client::sign_in::{PinError, SignInStep};
+use crate::client::sign_in::{PinError, SignInStep, harness_refusal};
 
 impl Session {
     pub(super) async fn sync(&self) {
@@ -85,7 +85,10 @@ impl Session {
             Err(error) if error.is_unauthorized() => {
                 self.sign_out(SignOutReason::CredentialRefused).await;
             },
-            Err(error) => self.sync_failed(&error),
+            Err(error) => match harness_refusal(&error) {
+                Some(fault) => self.harness_refused(fault),
+                None => self.sync_failed(&error),
+            },
         }
     }
 

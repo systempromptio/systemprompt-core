@@ -17,6 +17,7 @@
 pub mod brain;
 pub mod composer;
 pub mod config;
+pub mod destinations;
 pub mod diff;
 pub mod file_search;
 pub mod frame;
