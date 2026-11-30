@@ -64,7 +64,7 @@ fn a_cut_file_search_is_partial() {
     let found = FileMatch {
         path: "src/lib.rs".to_owned(),
         directory: false,
-        matched: vec![4..7],
+        matched: vec![0..1, 4..7],
     };
     let results = |truncated| FileResults {
         query: "lib".to_owned(),

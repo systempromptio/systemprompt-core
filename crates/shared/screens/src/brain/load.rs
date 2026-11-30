@@ -58,7 +58,7 @@ pub trait Contents {
 
 impl<T> Contents for Vec<T> {
     fn is_empty(&self) -> bool {
-        Vec::is_empty(self)
+        self.as_slice().is_empty()
     }
 }
 

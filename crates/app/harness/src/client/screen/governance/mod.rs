@@ -1,6 +1,8 @@
-//! The Governance page: each signed-in instance's sync line, the key it
-//! offers, what it holds and the actions it offers, derived from the accounts
-//! snapshot, the sync status and the clock. The plain models are
+//! The Governance page built from the accounts snapshot, the sync status and
+//! the clock.
+//!
+//! Each signed-in instance's sync line, the key it offers, what it holds and
+//! the actions it offers. The plain models are
 //! `systemprompt_screens::governance`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

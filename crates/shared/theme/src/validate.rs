@@ -186,6 +186,18 @@ fn names(waiver: &Waiver, scheme: SchemeName, pair: &ContrastPair) -> bool {
     waiver.scheme == scheme && waiver.fg == pair.fg && waiver.bg == pair.bg
 }
 
+fn danger_fill_violations(theme: &ResolvedTheme, report: &mut Report) {
+    for scheme in [SchemeName::Light, SchemeName::Dark] {
+        if let Some(ratio) = danger_fill_ratio(theme, scheme)
+            && ratio < AA_TEXT
+        {
+            report
+                .violations
+                .push(Violation::DangerFill { scheme, ratio });
+        }
+    }
+}
+
 #[must_use]
 pub fn validate(theme: &ResolvedTheme) -> Report {
     let pairs = contrast_pairs();
@@ -236,15 +248,7 @@ pub fn validate(theme: &ResolvedTheme) -> Report {
             }
         }
     }
-    for scheme in [SchemeName::Light, SchemeName::Dark] {
-        if let Some(ratio) = danger_fill_ratio(theme, scheme)
-            && ratio < AA_TEXT
-        {
-            report
-                .violations
-                .push(Violation::DangerFill { scheme, ratio });
-        }
-    }
+    danger_fill_violations(theme, &mut report);
     for waiver in waivers {
         let rows: Vec<_> = pairs
             .iter()

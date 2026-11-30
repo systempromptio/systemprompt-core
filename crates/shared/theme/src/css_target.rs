@@ -14,7 +14,9 @@ use crate::decl_scale::{
 use crate::names::{RampName, TokenName};
 use crate::roles::Role;
 
-/// What a `--sp-*` custom property stands for. `spring` is a spring's settle
+/// What a `--sp-*` custom property stands for.
+///
+/// `spring` is a spring's settle
 /// duration and `spring_easing` its `linear()` easing; `scene` and
 /// `scene_easing` the same for a scene spring; `stagger` a list stagger's
 /// step or cap in ms; `danger_fill` the declared danger fill. A theme that

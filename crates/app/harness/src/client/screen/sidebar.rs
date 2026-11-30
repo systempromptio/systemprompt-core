@@ -1,5 +1,6 @@
-//! The sidebar's session list over the engine store's sessions, and the
-//! sidebar model built from it; the model itself is
+//! The sidebar's session list over the engine store's sessions.
+//!
+//! The sidebar model is built from it; the model itself is
 //! `systemprompt_screens::sidebar`. A root is listed when it or a child
 //! matches the search, a hit on a child opens its parent, and
 //! `SessionList::upsert` removes an archived session.
@@ -13,7 +14,8 @@ use chrono::NaiveDate;
 use systemprompt_engine::run::RunStatus;
 use systemprompt_engine::store::{Session, SessionId};
 pub use systemprompt_screens::sidebar::{
-    DayBucket, EmptyList, SessionEntry, SessionRow, SidebarModel, SidebarRow, bucket, empty_list,
+    DayBucket, EmptyList, RowNotice, SessionEntry, SessionRow, SidebarModel, SidebarRow, bucket,
+    empty_list,
 };
 
 /// The open project's sessions.
@@ -195,8 +197,7 @@ pub fn sidebar_model(input: SidebarInput<'_>, day_of: impl Fn(i64) -> NaiveDate)
                         .filter(|title| !title.is_empty())
                         .map(str::to_owned),
                     last_activity: input.list.get(&id).map(|session| session.updated_at),
-                    unread: false,
-                    failed: false,
+                    notice: None,
                     mode: None,
                     selected: input.current == Some(&id),
                     busy: input

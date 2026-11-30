@@ -70,9 +70,9 @@ pub enum SessionRow {
 /// `title` is `None` when
 /// empty (the surface names it untitled); `busy` while a run is in flight;
 /// `last_activity` is the last update in milliseconds since the epoch, when
-/// known; `unread` while the session holds a reply the person has not opened;
-/// `failed` when its last run ended in a failure; `mode` is the execution
-/// mode it runs in, when the list knows it.
+/// known; `notice` marks a session whose last run failed or that holds a
+/// reply the person has not opened (a failure is shown over unread); `mode`
+/// is the execution mode it runs in, when the list knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionEntry {
     pub id: SessionId,
@@ -83,9 +83,15 @@ pub struct SessionEntry {
     pub selected: bool,
     pub busy: bool,
     pub last_activity: Option<i64>,
-    pub unread: bool,
-    pub failed: bool,
+    pub notice: Option<RowNotice>,
     pub mode: Option<ExecutionMode>,
+}
+
+/// What a session row calls attention to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RowNotice {
+    Unread,
+    Failed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -11,7 +11,7 @@ pub use systemprompt_screens::session_header::{
 };
 
 #[must_use]
-pub fn run_phase(status: &RunStatus) -> RunPhase {
+pub const fn run_phase(status: &RunStatus) -> RunPhase {
     match status {
         RunStatus::Idle => RunPhase::Idle,
         RunStatus::Busy => RunPhase::Busy,

@@ -27,8 +27,7 @@ fn the_sidebar_loads_empties_and_lists() {
         selected: false,
         busy: false,
         last_activity: None,
-        unread: false,
-        failed: false,
+        notice: None,
         mode: None,
     });
     assert_eq!(

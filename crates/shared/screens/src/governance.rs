@@ -61,10 +61,11 @@ impl SyncLine {
     }
 }
 
-/// Why a sync failed, reduced to what the page tells the person: the
-/// instance unreachable or rate limiting, the sign-in refused, the signing key
-/// changed, a bad signature, a stale or invalid answer, the secure store shut
-/// or the apply step failed.
+/// Why a sync failed, reduced to what the page tells the person.
+///
+/// The instance unreachable or rate limiting, the sign-in refused, the signing
+/// key changed, a bad signature, a stale or invalid answer, the secure store
+/// shut or the apply step failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SyncFailure {
     Unreachable,

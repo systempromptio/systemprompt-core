@@ -20,7 +20,9 @@ pub struct PickerEntry<K> {
     pub enabled: bool,
 }
 
-/// The list: `Loading` while read, `NoMatches` when a search hides every
+/// The list a picker draws.
+///
+/// `Loading` while read, `NoMatches` when a search hides every
 /// entry, otherwise the entries in the order to draw them. `filtered` keeps
 /// the entries whose label holds the query in any case, recent first and
 /// the rest in their order.
