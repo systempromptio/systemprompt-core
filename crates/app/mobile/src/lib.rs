@@ -58,7 +58,8 @@ mod sign_in;
 
 pub use address::{CleartextPolicy, InstanceAddress};
 pub use app::{
-    App, AppFacts, Feature, MobilePlatform, SignInOptions, VersionCheck, compiled_features,
+    App, AppFacts, Feature, ManagedConfig, ManagedConfigFault, MobilePlatform, SignInOptions,
+    VersionCheck, compiled_features,
 };
 pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
 #[cfg(feature = "approvals")]

@@ -156,6 +156,8 @@ pub struct InstanceFacts {
 /// The sign-in machine's state.
 ///
 /// `locked_instance` is the address a managed configuration locks the app to;
+/// `default_instance` the address it starts the app at, for the address step
+/// to offer (the same address when the app is locked);
 /// `passkey_offered` is false when the instance offers no passkey ceremony, so
 /// the app shows no passkey button.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -164,6 +166,7 @@ pub struct SignInSnapshot {
     pub step: SignInStep,
     pub phase: SignInPhase,
     pub locked_instance: Option<String>,
+    pub default_instance: Option<String>,
     pub instance: Option<InstanceFacts>,
     pub signed_out: Option<SignOutReason>,
 }
@@ -176,12 +179,17 @@ pub trait SignInListener: Send + Sync {
 }
 
 impl SignInSnapshot {
-    pub(crate) fn of(state: machine::SignInState, passkey_offered: bool) -> Self {
+    pub(crate) fn of(
+        state: machine::SignInState,
+        passkey_offered: bool,
+        default_instance: Option<String>,
+    ) -> Self {
         Self {
             passkey_offered,
             step: SignInStep::from(state.step),
             phase: SignInPhase::from(state.phase),
             locked_instance: state.locked_instance,
+            default_instance,
             instance: state.instance.as_ref().map(InstanceFacts::from),
             signed_out: state.signed_out.map(SignOutReason::from),
         }

@@ -19,6 +19,14 @@ The crate is annotated for UniFFI. A crate in the extension links it, adds the f
 
 `AppFacts.cleartext` (`CleartextPolicy { allowed_hosts }`) is the only decision on plain HTTP: Android's network security configuration does not reach the library's own sockets. A release build passes an empty policy, and every `http://` address is refused with `MobileError::CleartextRefused` before any connection, at discovery, at sign-in and for a managed lock. A debug build lists the development hosts (`10.0.2.2`, `localhost`). A client whose instance is HTTPS never follows a redirect to HTTP.
 
+## Managed configuration
+
+A device-management console configures the app through the platform (Android's application restrictions). The app reads the three values and passes them in unchanged as `SignInOptions.managed` (`ManagedConfig`); the core enforces them, and `App::sign_in` refuses a configuration it cannot apply with `ManagedConfigurationInvalid { fault }` before any connection:
+
+- `default_instance`: the address the sign-in starts at, reported as `SignInSnapshot.default_instance` for the address step to offer. It obeys the cleartext policy.
+- `other_instances_allowed`: when false, the app is locked to `default_instance` (`SignInSnapshot.locked_instance`), and any other address is `SignInFault::Locked`. False with no default instance is `LockWithoutInstance`.
+- `pinned_manifest_key`: the default instance's manifest signing key in standard base64. It is written to the key pins before discovery, so the instance is trusted without the key-trust prompt, and no other key is ever pinned for it: a manifest signed by another key does not sync, and accepting a changed key fails as `SyncFault::PinUnwritable`. A key with no default instance is `KeyWithoutInstance`; one that is not 32 bytes of base64 is `UnreadableKey`.
+
 ## Errors
 
 Every failure is one `MobileError` (the spec's convention); each method's possible variants are documented on its type. `Instances::discover` fails with exactly one of `InvalidAddress`, `CleartextRefused`, `Network`, `CertificateRefused`, `NotFound`, `Refused`, `VersionTooOld` or `Internal`. `SignIn::enter_address` and `restore` fail only with `CleartextRefused` or `Internal`, and report everything else in the sign-in state. A refused pairing or browser code is `SignInFault::CodeExpired`, `CodeRejected` or `RateLimited { retry_after_secs }`, and the sign-in returns to the step the person acts from (`Pairing`, or `Options`) with the fault in its phase. `SessionSnapshot.features` is the `FeatureAdmission` the applied manifest admits (`None` before the first), the value `feature_admission()` returns, so one session listener can drive navigation. `Chat::open` on a session the instance refuses to read fails with `Faulted { fault }`, the typed `FeatureFault` (with the instance's `error_key`). A certificate the platform verifier refuses is `CertificateRefused { refusal: Untrusted | HostnameMismatch | Expired | Other }` (`SignInFault::CertificateRefused` during sign-in), never `Network`; no certificate content is kept.
@@ -101,6 +109,23 @@ pub async fn retry(&self) -> Result<(), MobileError>
 // ChatHistory
 pub async fn refresh(&self) -> Result<(), MobileError>
 pub async fn next_page(&self) -> Result<(), MobileError>
+pub async fn filter_by_agent(&self, agent: Option<AgentName>) -> Result<(), MobileError>
+
+// DocumentList: matched by name, inside a folder, page by page
+pub async fn search(&self, query: Option<String>) -> Result<(), MobileError>
+pub async fn open_folder(&self, folder: Option<DocumentFolderId>) -> Result<(), MobileError>
+
+// DocumentView: the body is DocumentSnapshot.body; a resolve or reopen in flight is in settling
+pub async fn comment(&self, request: CommentRequest) -> Result<(), MobileError>
+pub async fn resolve_comment(&self, comment: DocumentCommentId) -> Result<(), MobileError>
+pub async fn reopen_comment(&self, comment: DocumentCommentId) -> Result<(), MobileError>
+
+// Inbox: a mark in flight is listed in InboxSnapshot.marking
+pub async fn mark_read(&self, ids: Vec<NotificationId>) -> Result<(), MobileError>
+pub async fn mark_all_read(&self) -> Result<(), MobileError>
+pub async fn mark_seen(&self, ids: Vec<NotificationId>) -> Result<(), MobileError>
+pub async fn resolve(&self, notification: NotificationId) -> Result<Resolution, MobileError>
+pub async fn clear_resolution(&self, notification: NotificationId) -> Result<(), MobileError>
 
 // FeatureWatch
 pub fn cancel(&self)

@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use systemprompt_mobile::{
     App, AppFacts, AppearanceSource, BrowserLauncher, KeyTrust, MobileError, MobilePlatform,
-    Session, SessionListener, SessionSnapshot, SignIn, SignInFault, SignInListener, SignInOptions,
+    ManagedConfig, Session, SessionListener, SessionSnapshot, SignIn, SignInFault, SignInListener,
+    SignInOptions,
     SignInPath, SignInPhase, SignInSnapshot, SignInStep, SignOutReason, SyncFault, SyncState,
     SyncStop,
 };
@@ -109,7 +110,11 @@ fn options(locked_instance: Option<String>) -> SignInOptions {
     SignInOptions {
         redirect: REDIRECT.to_owned(),
         device_name: Some("phone-1".to_owned()),
-        locked_instance,
+        managed: locked_instance.map(|instance| ManagedConfig {
+            default_instance: Some(instance),
+            pinned_manifest_key: None,
+            other_instances_allowed: false,
+        }),
     }
 }
 
@@ -486,15 +491,14 @@ async fn a_managed_lock_refuses_another_instance() {
         .expect("entered");
     let refused = sign_in.state();
 
-    assert_eq!(
-        refused.locked_instance.as_deref(),
-        Some(instance.base_url())
-    );
+    let locked = instance.base_url().trim_end_matches('/');
+    assert_eq!(refused.locked_instance.as_deref(), Some(locked));
+    assert_eq!(refused.default_instance.as_deref(), Some(locked));
     assert_eq!(
         refused.phase,
         SignInPhase::Error {
             fault: SignInFault::Locked {
-                instance: instance.base_url().to_owned()
+                instance: locked.to_owned()
             }
         }
     );

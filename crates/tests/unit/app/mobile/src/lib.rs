@@ -6,6 +6,7 @@
 //! - `Instances::discover` against a stub instance
 //! - `App`: the version check, the lifecycle and the admitted features
 //! - `SignIn` and `Session` against the scripted instance
+//! - the managed configuration: default instance, lock and pinned key
 
 #[cfg(test)]
 mod address;
@@ -15,6 +16,8 @@ mod app;
 mod discovery;
 #[cfg(test)]
 mod error;
+#[cfg(test)]
+mod managed;
 #[cfg(test)]
 mod readme;
 #[cfg(test)]

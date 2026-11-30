@@ -50,6 +50,7 @@ pub struct SignIn {
     browser: Arc<dyn BrowserLauncher>,
     passkey_offered: bool,
     cleartext: CleartextPolicy,
+    default_instance: Option<String>,
 }
 
 impl fmt::Debug for SignIn {
@@ -65,6 +66,7 @@ pub(crate) struct SignInParts {
     pub(crate) browser: Arc<dyn BrowserLauncher>,
     pub(crate) passkey_offered: bool,
     pub(crate) cleartext: CleartextPolicy,
+    pub(crate) default_instance: Option<String>,
 }
 
 impl SignIn {
@@ -74,6 +76,7 @@ impl SignIn {
             browser: parts.browser,
             passkey_offered: parts.passkey_offered,
             cleartext: parts.cleartext,
+            default_instance: parts.default_instance,
         })
     }
 
@@ -104,7 +107,11 @@ impl SignIn {
 impl SignIn {
     #[must_use]
     pub fn state(&self) -> SignInSnapshot {
-        SignInSnapshot::of(self.machine.state(), self.passkey_offered)
+        SignInSnapshot::of(
+            self.machine.state(),
+            self.passkey_offered,
+            self.default_instance.clone(),
+        )
     }
 
     pub async fn watch(
@@ -112,9 +119,12 @@ impl SignIn {
         listener: Arc<dyn SignInListener>,
     ) -> Result<Arc<FeatureWatch>, MobileError> {
         let passkey_offered = self.passkey_offered;
+        let default_instance = self.default_instance.clone();
         features::watch(
             self.machine.cell().clone(),
-            move |state| SignInSnapshot::of(state.clone(), passkey_offered),
+            move |state| {
+                SignInSnapshot::of(state.clone(), passkey_offered, default_instance.clone())
+            },
             move |state| listener.changed(state),
         )
         .await
