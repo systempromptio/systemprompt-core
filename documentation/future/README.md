@@ -4,7 +4,7 @@
 
 This page is the single entry for the three programmes on `future`: **harness** (the desktop agent and the retirement of the bridge), **mobile** (phone apps from the same extension) and **front end** (one theme source and one way of writing screens, called theming below). It says where each stands, what blocks it, what the owner must decide and what happens next. Detail lives in the three sets it links to; when this page and a stage file disagree, fix this page.
 
-State as of 2026-11-30 10:30 UTC. Update this page in the commit that closes a stage or changes a blocker.
+State as of 2026-11-30 10:30 UTC; the harness session's rows as of its milestone 1, 2026-11-30 10:10 UTC. Update this page in the commit that closes a stage or changes a blocker.
 
 ## 0. First priority: the desktop must feel native
 
@@ -26,11 +26,11 @@ The same two builds explain why "one harness has Drive and Governance and the ot
 | | Core | Template |
 |---|---|---|
 | Branch | `future` | `future` |
-| Head | the commit that carries this page (parent `b0ab6ebbb3`) | `6e9c8e6a` |
+| Head | the commit that carries this page | the three sessions push through the day; the harness session's rows below were written at `f9aeb4b9` |
 | Work on any other branch | none | none |
-| Core pin | n/a | root, tests, mobile, shell and `bridge/CORE_REF`: `e6f8b2f83b`. UI workspace: `cb166998bf` |
+| Core pin | n/a | every workspace (root, tests, mobile, UI) and `bridge/CORE_REF`: `2769c63d00`, since template `b3529a40` (2026-11-30). `scripts/core-pin.sh --check-one` holds. The shell group is gone with the shell |
 
-Every lane branch and lane worktree of the three programmes was merged and removed on 2026-11-30. Work starts from `future` and lands on `future`. The template does not yet pin the core head: the screens crate (core lane F3-C2) is on core `future` but no template workspace builds against it (step 2 of section 6).
+Every lane branch and lane worktree of the three programmes was merged and removed on 2026-11-30. Work starts from `future` and lands on `future`. The template pins one core rev everywhere, so the UI workspace builds against the screens crate. The GPUI shell is deleted (template `798bec04`): `extensions/harness` holds the brand crate alone, and the one desktop app is the Rune host, `extensions/ui/hosts/desktop`, binary `harness`.
 
 Local checkouts: core `/var/www/html/core-future`, template `/var/www/html/template-future`. Evidence: `/var/www/html/lanes/evidence-{h,m,f}`. Lane briefs and reviews: `/var/www/html/lanes/tools`.
 
@@ -117,13 +117,13 @@ M3 on Android is carried by front end F5 and runs as phases:
 | # | Blocker | Blocks | Unblocked by |
 |---|---|---|---|
 | B0 | **The desktop does not feel native, and no build is both real and good** (22 defects, `frontend/architecture/05-native-feel.md` section 5) | Every front-end and phone stage; any demo | Stage F3-N: one real Rune window, the quiet kit, the native host, the proof rewritten, a working first run; then the owner's side-by-side sign-off |
-| B1 | `ui-views` depends on the engine, so it does not build for Android | P2 to P5, all of F5 | Core lane F3-C3 (plain engine types moved down), then `ui-views` onto `systemprompt-screens` only, then the template pins the core head |
+| B1 | `ui-views` depends on the engine, so it does not build for Android | P2 to P5, all of F5 | **Core half done and pinned**: lane F3-C3 is on core `future` (`82addc82c9`, table in `harness/f3-c3-moved-paths.md`), it compiles in the root build, and the template pins it (`b3529a40`). Left: `ui-views` onto `systemprompt-screens` only (theming lane T6), then the three old dependency lines leave its manifest |
 | B2 | The unified template head is not green | Trust in every later gate | Section 5 lists each red check; step 1 of section 6 |
 | B3 | Desktop screens are below the bar and unsigned | F3 close, GPUI deletion, F8 | The measured debt, a second review, then U12 |
 | B4 | Remote is off by default with nine items owed | Any phone session against a real instance; S4 close | Harness S4 follow-up lanes |
 | B5 | No Mac in the loop | iOS at all (M0 to M3 iOS halves, F7), macOS evidence (S2), macOS sandbox (S3) | A person with a Mac, or a hosted macOS evidence run |
 | B6 | No real phone | F5 exit (TalkBack, keyboard), push delivery, every performance figure | A person with an Android device |
-| B7 | Rune limits at the pin: no finger velocity on release, no drag-driven flight, no predictive back, no menu-bar item | Parts of the phone gesture design; O11 | Upstream requests, or a pin bump (`just ui-rune-bump`) |
+| B7 | Rune limits at the pin: no finger velocity on release, no drag-driven flight, no predictive back. (A menu-bar item is not one of them: read in source on 2026-11-30, Rune at `7b4354bb` has a status item on macOS, a StatusNotifierItem on Linux and `Shell_NotifyIcon` on Windows, and the host uses it; unproven until the first run) | Parts of the phone gesture design; O11 | Upstream requests, or a pin bump (`just ui-rune-bump`) |
 
 ## 5. Validation of the unified heads
 
@@ -134,8 +134,8 @@ One local pass on template `6e9c8e6a`, 2026-11-30. A red row is a next step, not
 | `just preflight-static` | green | All 50 source gates. First run failed on one file over the 300-line ceiling (`frame/window.rs`, from lane V1); split in `6e9c8e6a` |
 | `just mobile-android-check` | green | Parity gate, lint, ktlint, detekt, JVM tests. The failure that parked the re-pin was two over-long lines and three ktlint layout findings; fixed |
 | `just ui-check` | red, 2026-11-30 10:04, template `c9da8dc6` (theming milestone 1, first command) | The kit, the theme and the tour crates type-check after lanes T1 to T5. Red: 7 errors in `ui-views` and 1 in the gallery, all from types that moved at the core pin (`SyncFailure`, `TodoProgress`) or the one-line empty state, being fixed with lane T6; 10 errors in `hosts/android`, which names crates its manifest did not yet have (mobile and harness). `ui-test` and the state sheet follow once this is green |
-| `just harness-check` | green | The GPUI shell and its tests type-check |
-| `just build` | green | Root workspace at core `e6f8b2f83b` |
+| `just harness-check` | green, 2026-11-30 10:08, template `f9aeb4b9` (harness milestone 1) | The brand crate and its tests; the shell is deleted |
+| `just build` | green, 2026-11-30 10:08, template `b3529a40` plus the lanes pushed during the run (harness milestone 1) | Root workspace at core `2769c63d00`, 12 minutes: core lanes F3-C3 and H4 (discovery, the manifest refusal, `admin bridge enable-harness`) compile on the server side. The desktop host (`hosts/desktop`: live app, native host, headless mode, about 5,000 new lines) has **never been compiled**: `just ui-check` stops in the view crates before it (row above) |
 | `just ui-tour --check` on the host | not run | The gallery binary does not link on this WSL host (no `libxkbcommon`); the tour runs in the pinned image (`just ui-tour-container`) |
 | Desktop state sheet in the pinned image | rendered | 126 captures. This is a render, not the gate: `tour.sh --states-check` was not run and is expected red until the expectations are re-recorded |
 | Tests (`harness-test`, `ui-test`, `mobile-android-test`, root tests) | not run | Type-checks and static gates only in this pass |
@@ -168,14 +168,16 @@ Steps 1 to 4 and 7 are what the three sessions execute now. Step 7 needs 4. Step
 | 3 | O18: the macOS sandbox backend | Seatbelt with a filtering proxy | S3 macOS |
 | 4 | O12: must Remote require process isolation | Yes | S4 default |
 | 5 | O16 / F-D16: RUSTSEC-2026-0620 in curve25519-dalek 4.1.3 | Dated waiver | Supply Chain green |
-| 6 | F-O6: when the GPUI shell is deleted | After F3 is signed | Wave 12 |
+| 6 | F-O6: when the GPUI shell is deleted | Decided by F-D24 and done on 2026-11-30 (template `798bec04`) | Nothing |
 | 7 | U12: sign-off per desktop wave (7 to 11) | None given yet; do not ask before step 4 | F3 close |
 | 8 | F-O3 pixel tolerance; F-O7 list timestamps; F-D17 console type scale | Exact match in the pinned image; relative in lists; fixed scale | F3 gates |
 | 9 | O19: who signs the experience standard's X13, on what hardware | A named reviewer with a 120 Hz display, a Mac, Windows and an Android phone | Calling any surface finished |
 | 10 | Mobile O3, O4: the app's name, icon, developer accounts and signing secrets | From the owner | P6 |
 | 11 | Mobile O9, O11, O12: push suppression by any live stream; the provisional Remote limits; passkey sign-in | Keep; placeholders; build server side if wanted | M1 follow-ups |
 | 12 | Host `harness` to core `next`; archive the harness repository; O8 tolerant manifest reading | Owner's acts | S0, S1 fully closed |
-| 13 | O11: a macOS menu-bar status item | Drop it or bump the pin | S7 close |
+| 14 | The first manifest signing key the active account offers is trusted on first use by the live window (a changed key is never trusted and shows as a sync failure). The old shell asked on a key-trust screen; no Rune view for it exists yet | Keep trust on first use until theming draws the key-trust step, then ask | The F3-N gate (sign-in) |
+| 15 | A bundled pointer theme for systems with none (NF-05). No licensed cursor art is in the repository; today the host falls back to X11's built-in cursors and logs the fix | Ship Adwaita's cursors (CC BY-SA 3.0 / LGPL 3) under `hosts/desktop/assets`, or accept the X11 fallback | NF-05 fully closed |
+| 13 | O11: a macOS menu-bar status item | Neither is needed: Rune at the pin has one and lane H3 uses it (show, new session, quit). Confirm once the macOS build has run | S7 close |
 
 Decided on 2026-11-30: F5 condition (b), the keyboard, is closed on the layout proof.
 
