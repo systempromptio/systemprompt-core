@@ -9,6 +9,7 @@
 - **Breaking:** **MCP:** `ToolsetAuthz` gains `liveness`; migrate a struct literal by adding the field (`AccountLiveness` is the runtime's implementation). `McpDomainError` gains `EventTooLarge`; migrate an exhaustive `match` by adding the arm.
 - **Breaking:** **Models:** `McpHopIdentity` gains `credential_exp`, and the runtime's `DataPlane` gains `mcp_event_repository`. Migrate a struct literal by adding the field.
 - **Breaking:** **Manifest:** `Profile` gains `mcp_events`. Migrate a struct literal with `McpEventsProfile::default()`. A profile file needs no change.
+- **Breaking:** **CLI:** `IssueArgs` gains `purpose`. Migrate a struct literal by adding `purpose: None`.
 - **Breaking:** **Cloud:** `CloudCredentials`, `StoredTenant` and `TenantStore` no longer implement `validator::Validate`. Each has an inherent `validate()` returning `CloudStoreValidationError`, with the same rules: the API URL parses, and a tenant name is not empty. Migrate a caller that imported the trait by dropping the import, and one that matched `validator::ValidationErrors` by matching the new enum.
 
 ### Added
@@ -23,6 +24,7 @@
 - **Runtime:** `HostContext::mcp_event_repository()`.
 - **Users:** `ApiKeyService::authorize_issued_purpose` checks the caller purpose an administrator binds to an issued key: only `farm:<id>` and `workflow:<id>:write`, at most 256 bytes and without control characters, and only on a service account's key. A person's key is refused, and an unknown user is reported as not found.
 - **API:** `POST /api/v1/admin/api-keys` accepts `purpose` (`farm:<id>` or `workflow:<id>:write`) on a service account's key, so the key's bridge exchange yields a JWT with that `purpose`. `ApiKeyView` and the issue response carry it. A person's key or any other value answers `400`, an unknown user `404`.
+- **CLI:** `admin users api-key issue --purpose` binds a caller purpose to a service account's key under the same rule; `api-key list` and the issue output show it. With `--if-absent` a live key of the same name with another purpose is not reused.
 
 ### Changed
 

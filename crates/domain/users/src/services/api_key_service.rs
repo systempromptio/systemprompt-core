@@ -136,10 +136,12 @@ impl ApiKeyService {
         let now = Utc::now();
         let renew_at = now + renew_before;
         let lifetime = self.lifetime;
+        let purpose = params.purpose;
         let outcome = self
             .repository
             .ensure_api_key(prepared.create_params(&params), |key| {
                 key.is_active(now)
+                    && key.purpose.as_deref() == purpose
                     && lifetime.admits(key.created_at, renew_at)
                     && key.expires_at.is_none_or(|at| at > renew_at)
             })

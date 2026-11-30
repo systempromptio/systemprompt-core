@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Breaking
+
+- `IssueArgs` gains `purpose: Option<String>`. Migrate a struct literal by adding `purpose: None`.
+
+### Added
+
+- `admin users api-key issue --purpose <farm:<id>|workflow:<id>:write>` binds a caller purpose to a service account's key, under the same rule as `POST /admin/api-keys`. The issue and list output show it. With `--if-absent`, a live key of the same name with another purpose is not reported as existing.
+
 ## [0.88.0] - 2026-11-30
 
 ### Changed

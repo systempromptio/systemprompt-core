@@ -438,3 +438,173 @@ async fn limits_given_on_the_command_line_are_persisted() {
     assert_eq!(max_requests, Some(10));
     assert_eq!(window, Some(60));
 }
+
+async fn service_account(pool: &DbPool) -> String {
+    let admin = seeded_user(pool).await;
+    systemprompt_users::UserRepository::new(pool)
+        .ensure_service_account(systemprompt_users::NewServiceAccount {
+            name: "purpose-bot".to_owned(),
+            email: format!("svc-{}@svc.invalid", Uuid::new_v4().simple()),
+            created_by: UserId::new(&admin),
+        })
+        .await
+        .expect("service account")
+        .user
+        .id
+        .as_str()
+        .to_owned()
+}
+
+async fn stored_purposes(pool: &DbPool, user: &str) -> Vec<Option<String>> {
+    sqlx::query_scalar("SELECT purpose FROM user_api_keys WHERE user_id = $1 ORDER BY created_at")
+        .bind(user)
+        .fetch_all(&*pool.pool())
+        .await
+        .expect("read purposes")
+}
+
+#[test]
+fn apikey_purpose_flag_lands_on_the_issue_args() {
+    assert_eq!(
+        issue_args(&["--purpose", "farm:t1"]).purpose.as_deref(),
+        Some("farm:t1")
+    );
+    assert_eq!(issue_args(&[]).purpose, None);
+}
+
+#[tokio::test]
+async fn apikey_purpose_is_stored_on_a_service_account_key() {
+    let pool = test_db_pool().await;
+    let account = service_account(&pool).await;
+
+    run(
+        &pool,
+        &[
+            "api-key",
+            "issue",
+            "--user",
+            &account,
+            "--name",
+            "farm",
+            "--purpose",
+            "farm:t1",
+        ],
+    )
+    .await
+    .expect("issue with a purpose");
+
+    assert_eq!(
+        stored_purposes(&pool, &account).await,
+        vec![Some("farm:t1".to_owned())]
+    );
+}
+
+#[tokio::test]
+async fn apikey_purpose_on_a_person_is_refused_and_leaves_no_key() {
+    let pool = test_db_pool().await;
+    let person = seeded_user(&pool).await;
+
+    let error = run(
+        &pool,
+        &[
+            "api-key",
+            "issue",
+            "--user",
+            &person,
+            "--name",
+            "farm",
+            "--purpose",
+            "farm:t1",
+        ],
+    )
+    .await
+    .expect_err("a person's key cannot carry a purpose");
+
+    assert!(error.to_string().contains("service account"), "{error}");
+    assert!(stored_keys(&pool, &person).await.is_empty());
+}
+
+#[tokio::test]
+async fn apikey_purpose_outside_the_families_is_refused_and_leaves_no_key() {
+    let pool = test_db_pool().await;
+    let account = service_account(&pool).await;
+
+    for purpose in ["document:upload", "farm:", "workflow:w1:read"] {
+        run(
+            &pool,
+            &[
+                "api-key",
+                "issue",
+                "--user",
+                &account,
+                "--name",
+                "farm",
+                "--purpose",
+                purpose,
+            ],
+        )
+        .await
+        .expect_err(purpose);
+    }
+
+    assert!(stored_keys(&pool, &account).await.is_empty());
+}
+
+#[tokio::test]
+async fn apikey_purpose_if_absent_does_not_reuse_a_key_of_another_purpose() {
+    let pool = test_db_pool().await;
+    let account = service_account(&pool).await;
+    let issue = |purpose: &'static str| {
+        let account = account.clone();
+        let pool = pool.clone();
+        async move {
+            run(
+                &pool,
+                &[
+                    "api-key",
+                    "issue",
+                    "--user",
+                    &account,
+                    "--name",
+                    "farm",
+                    "--purpose",
+                    purpose,
+                    "--if-absent",
+                ],
+            )
+            .await
+            .expect("issue --if-absent")
+        }
+    };
+
+    issue("farm:a").await;
+    issue("farm:a").await;
+    assert_eq!(
+        stored_purposes(&pool, &account).await.len(),
+        1,
+        "same purpose is reused"
+    );
+
+    issue("farm:b").await;
+    assert_eq!(
+        stored_purposes(&pool, &account).await,
+        vec![Some("farm:a".to_owned()), Some("farm:b".to_owned())]
+    );
+}
+
+#[tokio::test]
+async fn apikey_purpose_absent_keeps_issuing_a_key_without_one() {
+    let pool = test_db_pool().await;
+    let person = seeded_user(&pool).await;
+    let account = service_account(&pool).await;
+
+    for user in [&person, &account] {
+        run(
+            &pool,
+            &["api-key", "issue", "--user", user, "--name", "plain"],
+        )
+        .await
+        .expect("issue without a purpose");
+        assert_eq!(stored_purposes(&pool, user).await, vec![None]);
+    }
+}

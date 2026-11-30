@@ -96,6 +96,8 @@ struct KeyRow {
     #[serde(flatten)]
     limits: ApiKeyLimits,
     scopes: Vec<ScopeBinding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    purpose: Option<String>,
 }
 
 pub(super) async fn execute(cmd: ApiKeyCommands, ctx: &CommandContext) -> Result<CommandOutput> {
@@ -134,6 +136,7 @@ async fn list(service: &ApiKeyService, args: &ListArgs) -> Result<CommandOutput>
             revoked_at: k.revoked_at,
             limits: k.limits,
             scopes: k.scopes,
+            purpose: k.purpose,
         })
         .collect();
     Ok(CommandOutput::card_value("API Keys", &rows))

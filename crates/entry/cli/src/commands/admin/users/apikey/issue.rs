@@ -5,7 +5,10 @@
 //! reported (`issued: false`) instead of minting another. `--secret-file`
 //! writes the secret to a `0600` file so it never reaches stdout; a key whose
 //! secret file cannot be written is revoked, so a rerun with `--if-absent`
-//! issues a fresh one instead of reporting a key nobody holds.
+//! issues a fresh one instead of reporting a key nobody holds. `--purpose`
+//! binds a caller purpose to a service account's key under the same rule as
+//! `POST /admin/api-keys`; `--if-absent` only reuses a key bound to that same
+//! purpose.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -52,6 +55,14 @@ pub struct IssueArgs {
     #[arg(long = "scope", value_name = "DIMENSION=VALUE", value_parser = parse_scope_binding)]
     pub scopes: Vec<ScopeBinding>,
 
+    #[arg(
+        long,
+        value_name = "PURPOSE",
+        help = "Caller purpose bound to the key (`farm:<id>` or `workflow:<id>:write`); service \
+                accounts only."
+    )]
+    pub purpose: Option<String>,
+
     #[arg(long)]
     pub if_absent: bool,
 
@@ -84,6 +95,8 @@ struct IssuedKeyOutput {
     #[serde(flatten)]
     limits: ApiKeyLimits,
     scopes: Vec<ScopeBinding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    purpose: Option<String>,
     issued: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     secret: Option<String>,
@@ -96,6 +109,9 @@ pub(super) async fn execute(service: &ApiKeyService, args: IssueArgs) -> Result<
     if args.name.trim().is_empty() {
         return Err(anyhow!("Key name cannot be empty"));
     }
+    service
+        .authorize_issued_purpose(&args.user, args.purpose.as_deref())
+        .await?;
     let limits = args.limits();
     let params = IssueApiKeyParams {
         user_id: &args.user,
@@ -103,7 +119,7 @@ pub(super) async fn execute(service: &ApiKeyService, args: IssueArgs) -> Result<
         expires_at: args.expires,
         limits: &limits,
         scopes: &args.scopes,
-        purpose: None,
+        purpose: args.purpose.as_deref(),
         kind: systemprompt_users::ApiKeyKind::User,
     };
     let ensured = if args.if_absent {
@@ -129,6 +145,7 @@ fn existing_output(record: UserApiKey) -> CommandOutput {
         expires_at: record.expires_at,
         limits: record.limits,
         scopes: record.scopes,
+        purpose: record.purpose,
         issued: false,
         secret: None,
         secret_file: None,
@@ -172,6 +189,7 @@ async fn issued_output(
         expires_at: record.expires_at,
         limits: record.limits,
         scopes: record.scopes,
+        purpose: record.purpose,
         issued: true,
         secret,
         secret_file,
