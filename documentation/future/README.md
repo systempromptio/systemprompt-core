@@ -95,8 +95,8 @@ M3 on Android is carried by front end F5 and runs as phases:
 | P3 Approvals and runs | not started | |
 | P4 Chat, sign-in, home | not started | Needs harness S4-C2 |
 | P5 Inbox, documents, preferences; Compose removed | not started | Live re-theme needs F6 |
-| P6 Distribution (M4) | not started | |
-| P7 Proof (M5) | not started | |
+| P6 Distribution (M4) | in part, not compiled | Lane M-2 on template `future` (`958a2bb5`): signed release build from an untracked keystore, a dry-run release job, the managed-configuration schema, a script that installs the release APK from the instance on a wiped emulator. First run at mobile milestone 3; names, icon and signing accounts are decision 10 |
+| P7 Proof (M5) | in part, not run | Lane M-3: the 28 scenarios as data with one runner (core `634fdf3d28`); the parity gate and the device tour hold the Rune app (template `0aeae8b6`). First run at mobile milestone 2. Scenario 2 (passkey) cannot run: the instance has no ceremony |
 
 ### Theming ([set](frontend/README.md), [stages](frontend/stages/overview.md))
 
