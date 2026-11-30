@@ -32,6 +32,7 @@ struct VisionGovernor {
 impl Governor for VisionGovernor {
     fn models(&self) -> Vec<ModelSpec> {
         vec![ModelSpec {
+            cost: None,
             id: MODEL.to_owned(),
             name: "Scripted vision model".to_owned(),
             protocol: Protocol::Messages,
