@@ -76,6 +76,6 @@ The waves above describe the Compose and SwiftUI plan. On Android the stage is c
 | M-2 Distribution | written in three passes, not compiled | template `51253182`, `958a2bb5`, `8aef1182` |
 | M-3 Proof | written, not run | core `634fdf3d28`, `4e93908798`; template `0aeae8b6` |
 | M-4 Emulator and client | emulator proven live twice; Rust not compiled | template `e3185eda`; core `139fefcc0d` |
-| M-5 to M-8 The port | mapped; inbox binding being written first | Order set by what the shared views can draw: inbox, approvals, sign-in, preferences, then chat and runs together after the transcript fold, documents, home. Requests in the master plan, section 11 |
+| M-5 to M-8 The port | seven of nine areas on Rune, compiled, installed and walked on the emulator (2026-11-30 12:50) | Sign-in gate, home, approvals, inbox, chat, runs, schedules: template `67fb1da5`, `10deb65b`; pin at core `cfa9e9e69e`. Compose modules deleted for each. Left: documents, preferences, the defects in the master plan's step 7, and every test, lint and scenario run |
 
-Milestone 1 (first compile, the empty shell on the emulator) waits on the core pin moving to `4e93908798` or later and on blocker B1.
+Milestone 1 (first compile, the empty shell on the emulator) passed on 2026-11-30 11:26 UTC. Milestone 2 as the brief defines it has not been run: the areas were type-checked and installed as they landed, with `just ui-check` green over the workspace.

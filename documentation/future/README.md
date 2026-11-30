@@ -41,7 +41,7 @@ Local checkouts: core `/var/www/html/core-future`, template `/var/www/html/templ
 | Programme | Stages | Current stage | One-line state |
 |---|---|---|---|
 | Harness | S0 to S9 | **S3 and S4**, in part | The harness repository is lifted into core and the template and proven at parity (S0 to S2). Sandboxed mode works on Linux; Remote exists and is off by default. Composition, the bridge split, packaging and handover (S5 to S9) are not started |
-| Mobile | M0 to M5 | **M3**, Android | The Compose Android app is complete as a baseline: all seven features, gated on the emulator. It is to be replaced by screens drawn by Rune (front end F5); none is ported. iOS has never run (needs a Mac). Distribution and proof (M4, M5) not started |
+| Mobile | M0 to M5 | **M3**, Android | As of 2026-11-30 12:50 UTC the one Android app is drawn by Rune and runs on the emulator: sign-in, home, approvals, inbox, chat, runs and schedules are ported and their Compose modules deleted. Documents and preferences are not started. Type-checks and installs only: no test, lint or scenario run yet. iOS has never run (needs a Mac). Distribution and proof (M4, M5) are written and not run |
 | Theming | F0 to F8 | **F3-N**, native feel | The theme source, the kit and the web console are in. Lanes T1 to T7 of F3-N (the quiet kit, the views, the proof, the views off the engine, the specification) are on `future` at template `a909b3a7` and compile with both hosts; `ui-test` is 576 pass, 0 fail, and the state sheet under the new bar is rendered and read (six frame defects in a fix round). The desktop screens are unsigned until the side-by-side gate |
 
 How they depend on each other:
@@ -84,8 +84,8 @@ State words: **done**, **in part**, **blocked**, **not started**. "Waits on a pe
 | M1 Core server | done, behind the Remote switch | Six medium review findings, owned by harness S4 |
 | M2 Shared core | done for Android | iOS platform module has only compiled against a stub |
 | **M3 Native apps** | **in part** | See the phases below |
-| M4 Build and distribution | not started | Phase P6 |
-| M5 Parity and proof | not started | Phase P7 |
+| M4 Build and distribution | written, not run | Phase P6; first run at mobile milestone 3 |
+| M5 Parity and proof | written, not run | Phase P7; the chat and runs tour parts still describe the Compose screens |
 
 M3 on Android is carried by front end F5 and runs as phases:
 
@@ -109,7 +109,7 @@ M3 on Android is carried by front end F5 and runs as phases:
 | **F3-N Native feel** | **in progress, first** | Opened 2026-11-30. Theming session: T1 kit motion (`50dd2c64`, `d7ebd1a0`), T2 chrome, surfaces and theme (`abe746aa`, `c871056d`; the web console's tokens are byte-identical; F-D25 is the one constant `NOTCHED_SURFACES` in `ui-theme/src/fixed.rs`), T3 frame, conversation, composer, pickers and docks (`6940b97d`, `66f83bb3`, `2fa8c551`, `954d857e`), T4 sign-in, settings, governance, notifications, Drive and Brain (`0289d584`, `3562f41c`, `2e21ea46`), T5 proof (`b0e8d98c`, `3fbba54d`: tree rules N1, N3, N6, N8; the audit fails on motion outside section 4; `KNOWN.tsv` 233 to 187), T6 views off the engine (`7addfc33`, `f1a4a122`) and T7 specification (core `2e17b5c27f`) are all on `future`; still by default is structural (`44b18cb4`). Milestone 1 ran on 2026-11-30: `ui-check` green with no warning, `ui-test` 576 pass and 0 fail, the state sheet rendered and read; the sheet's six frame defects are fixed (`63e5e67f`). Milestone 2 ran in part: expectations re-recorded and the tour check taken from 1006 failed assertions to 5 over 1512 cells, the ledger from 187 to 98 (template `62f9e81a`); `--states-check` and `preflight-static` are held, because the owner's review of the installed Windows build (NF-23 to NF-39, `05-native-feel.md` section 5.1) comes first and changes what the tour records. On `future` at template `5859e2b2`, compiled and tested, none closed: NF-23, NF-24, NF-25, NF-27 (foot), NF-28 to NF-34 and the NF-39 checks. Next: the host wiring in section 11, a Windows capture from the harness session per row, then milestone 2 again (the tour's expectations are stale after this round) and milestone 3 (B1). Lanes N-A, N-C, N-E and the side-by-side gate are the harness session's |
 | F3 Desktop screens | in part, paused | Proof is red: 233 dated known failures, all ten motion-audit flows fail, tour expectations not re-recorded; 25 of 58 old tour rows ported; the review's gaps (governance line in the header, a real inspector, streaming design, Wide layout, large text); a second review; the owner's sign-off per wave (U12); then wave 12 deletes the GPUI shell |
 | Web console | done | Six layout waivers on pages with no seed data |
-| F5 Android on Rune | blocked | Blocker B1; then waves 13 to 15 (the mobile phases P2 to P5) |
+| F5 Android on Rune | in progress | B1 is closed (mobile, template `1d56eaac`). Seven of nine phone areas are on Rune (mobile phases P2 to P5); documents and preferences are left |
 | F6 Runtime themes and forks | not started | Needs F5 wave A and harness S5 |
 | F7 iOS | gated | No text input or VoiceOver bridge at the Rune pin |
 | F8 Close | not started | Needs F3, F5, F6 |
@@ -125,7 +125,7 @@ M3 on Android is carried by front end F5 and runs as phases:
 | B4 | Remote is off by default with nine items owed | Any phone session against a real instance; S4 close | Harness S4 follow-up lanes |
 | B5 | No Mac in the loop | iOS at all (M0 to M3 iOS halves, F7), macOS evidence (S2), macOS sandbox (S3) | A person with a Mac, or a hosted macOS evidence run |
 | B6 | No real phone | F5 exit (TalkBack, keyboard), push delivery, every performance figure | A person with an Android device |
-| B8 | The shared views lack states and whole views the phone contract needs (mobile's screen mapping, section 11): no Stale or Empty load state, no fold from session events to the transcript, no approvals list, schedules, outputs or comments view, a sign-in view with three of its stages | P3 to P5: no phone destination can draw every state in `screens.yaml` today | The theming and harness requests in section 11, in the order given; decisions 2, 16 and 17 |
+| **Mostly closed by mobile on 2026-11-30** (the owner ruled mobile writes them): load states, the fold, the approvals list, sign-in stages, schedules, outputs and the start sheet are in. Left: the document comments view, host-chosen settings sections, and what the server does not send (the holding rule, the decider's name) |
 | B7 | Rune limits at the pin: no finger velocity on release, no drag-driven flight, no predictive back. (A menu-bar item is not one of them: read in source on 2026-11-30, Rune at `7b4354bb` has a status item on macOS, a StatusNotifierItem on Linux and `Shell_NotifyIcon` on Windows, and the host uses it; unproven until the first run) | Parts of the phone gesture design; O11 | Upstream requests, or a pin bump (`just ui-rune-bump`) |
 
 ## 5. Validation of the unified heads
@@ -161,7 +161,7 @@ Hosted runs: template `20057c28` (the merge, before the fixes): Mobile failed (t
 4. **Unblock the phone (B1).** Core lane F3-C3; `ui-views` onto `systemprompt-screens` only; the Android host back onto `ui-views`; then open P2.
 5. **Desktop to the bar (B3), re-read against the native bar.** The ten motion-audit flows; the known failures; the review's five headline gaps; a second independent review; then ask for U12.
 6. **Harness S4, then S3.** The nine items before Remote is on; S4-B3 and S4-C1 to C4; the S3 conformance and scenario lanes; the macOS backend once O18 is confirmed.
-7. **Phone port, P3 to P5**, to the native bar's section 7, each closing with the Compose module deleted.
+7. **Phone port, P3 to P5**, to the native bar's section 7, each closing with the Compose module deleted. State 2026-11-30 12:50: seven areas ported and on the emulator. Next, in order: the defects seen on the phone (inbox stuck on loading rows, long time spans, eight filter chips in the drawer, home's composer centred, the dead model chip, unlabelled foot destinations); then documents and preferences; then milestone 2 proper (`just mobile-android-check`, the scenario run, the tour files for chat and runs).
 8. **Harness S5, S6**, with F6 beside S5 and S7 wave C after S6.
 9. **Close-out:** F3 wave 12 (GPUI deletion), F8, M4 and M5 (P6, P7), S8, S9.
 
