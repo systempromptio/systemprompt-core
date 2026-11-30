@@ -108,7 +108,9 @@ async fn a_child_of_a_child_cannot_see_outside_processes() {
 #[tokio::test]
 async fn the_programs_own_children_and_self_are_visible() {
     let root = tempfile::tempdir().unwrap();
-    let script = "bash -c 'sleep 5; true' own-child-argument & child=$!; \
+    // Why: the child's command line is its own only once it has replaced the
+    // forked shell's, so the script waits a moment before it reads it.
+    let script = "bash -c 'sleep 5; true' own-child-argument & child=$!; sleep 0.3; \
                   tr '\\0' ' ' < /proc/$child/cmdline; echo; \
                   kill -TERM $child && echo signalled-own; \
                   grep -q '^NoNewPrivs:' /proc/self/status && echo self-status; \
