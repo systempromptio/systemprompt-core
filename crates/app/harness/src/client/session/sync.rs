@@ -76,10 +76,15 @@ impl Session {
                 });
             },
             Err(ClientError::KeyChanged { pinned, offered }) => {
+                let stop = if parts.platform.pins.is_managed(&parts.facts.address) {
+                    SyncStop::ManagedKeyMismatch
+                } else {
+                    SyncStop::KeyChanged
+                };
                 self.inner.cell.update(|state| {
                     state.phase = Phase::Content;
                     state.trust = KeyTrust::Changed { pinned, offered };
-                    state.sync = SyncState::Stopped(SyncStop::KeyChanged);
+                    state.sync = SyncState::Stopped(stop);
                 });
             },
             Err(error) if error.is_unauthorized() => {

@@ -30,7 +30,8 @@ pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
 /// decider sees whether the call would run on a machine and whether the
 /// instance witnessed the session or a device reported it. The instance's own
 /// verdict ran before a person was asked, so what is offered here is only
-/// what policy left to a person.
+/// what policy left to a person. `rule` names the governance rule that held
+/// the call, when the instance recorded one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalView {
     pub call_id: CallId,
@@ -44,6 +45,8 @@ pub struct ApprovalView {
     pub input_hash: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widening: Option<PolicyWidening>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
     pub requested_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
 }
@@ -163,7 +166,8 @@ pub enum DecisionRecording {
 
 /// The answer to a decision: always the outcome the instance holds, which is
 /// the caller's own only when `recording` is `Recorded`. The first decision
-/// wins and a later one cannot overturn it.
+/// wins and a later one cannot overturn it. `decided_by_name` is the
+/// decider's user name as the instance recorded it beside `decided_by`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalDecisionResponse {
     pub call_id: CallId,
@@ -171,6 +175,8 @@ pub struct ApprovalDecisionResponse {
     pub outcome: ApprovalOutcome,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_by: Option<UserId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_by_name: Option<String>,
     pub decided_at: DateTime<Utc>,
 }
 
@@ -188,5 +194,7 @@ pub struct ApprovalDecidedPayload {
     pub outcome: ApprovalOutcome,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_by: Option<UserId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_by_name: Option<String>,
     pub decided_at: DateTime<Utc>,
 }

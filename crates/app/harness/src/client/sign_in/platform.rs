@@ -144,6 +144,10 @@ pub enum PinError {
 pub trait KeyPins: Send + Sync + fmt::Debug {
     fn pinned(&self, instance: &str) -> Result<Option<ManifestKey>, PinError>;
     fn pin(&self, instance: &str, key: &ManifestKey) -> Result<(), PinError>;
+
+    fn is_managed(&self, _instance: &str) -> bool {
+        false
+    }
 }
 
 /// [`KeyPins`] in this process's memory.

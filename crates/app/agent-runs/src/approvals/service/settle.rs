@@ -50,6 +50,7 @@ impl ApprovalService {
             call_id: response.call_id.clone(),
             outcome: response.outcome.clone(),
             decided_by: response.decided_by.clone(),
+            decided_by_name: response.decided_by_name.clone(),
             decided_at: response.decided_at,
         });
         let routed = self
@@ -72,6 +73,7 @@ impl ApprovalService {
             call_id: call_id.clone(),
             outcome: ApprovalOutcome::TimedOut,
             decided_by: None,
+            decided_by_name: None,
             decided_at,
         });
         let routed = self

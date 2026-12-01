@@ -181,6 +181,9 @@ impl Session {
 
     async fn accept(&self, changed: bool) {
         let parts = &self.inner.parts;
+        if changed && parts.platform.pins.is_managed(&parts.facts.address) {
+            return;
+        }
         let ((false, KeyTrust::Prompt { offered }) | (true, KeyTrust::Changed { offered, .. })) =
             (changed, self.state().trust)
         else {

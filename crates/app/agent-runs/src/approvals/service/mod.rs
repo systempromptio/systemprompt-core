@@ -69,6 +69,7 @@ fn expired_response(call_id: &CallId, decided_at: DateTime<Utc>) -> ApprovalDeci
         recording: DecisionRecording::Expired,
         outcome: ApprovalOutcome::TimedOut,
         decided_by: None,
+        decided_by_name: None,
         decided_at,
     }
 }
@@ -90,6 +91,7 @@ fn recorded_response(
         recording,
         outcome,
         decided_by: request.approver_id.clone(),
+        decided_by_name: request.approver_username.clone(),
         decided_at: request.decided_at.unwrap_or_else(Utc::now),
     })
 }
@@ -182,6 +184,7 @@ impl ApprovalService {
             summary: self.sessions.redaction().summary(&request.arguments),
             input_hash: request.args_digest.clone(),
             widening,
+            rule: Some(request.rule.clone()).filter(|rule| !rule.is_empty()),
             requested_at: request.created_at,
             expires_at: request.expires_at,
         })

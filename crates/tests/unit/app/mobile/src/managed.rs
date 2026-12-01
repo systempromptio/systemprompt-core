@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use systemprompt_mobile::{
     App, AppFacts, BrowserLauncher, CleartextPolicy, KeyTrust, ManagedConfig, ManagedConfigFault,
-    MobileError, MobilePlatform, SignIn, SignInOptions, SignInPath, SyncState,
+    MobileError, MobilePlatform, SignIn, SignInOptions, SignInPath, SyncState, SyncStop,
 };
 use systemprompt_models::ApiPaths;
 use systemprompt_scripted_instance::ScriptedInstance;
@@ -242,15 +242,25 @@ async fn a_served_key_that_is_not_the_managed_one_is_never_trusted() {
 
     signed_in(&app, &sign_in, &browser, instance.base_url()).await;
     let session = app.session().expect("signed in");
+    let held = session.state();
     // Why: discard-ok: accepting the served key is the step a managed key
     // must refuse; the assertion below reads the outcome from the state.
     let _accepted = session.accept_changed_key().await;
     let state = session.state();
 
-    assert!(
-        !matches!(state.sync, SyncState::Synced { .. }),
-        "a manifest signed by another key is applied: {:?}",
-        state.sync
+    assert_eq!(
+        held.sync,
+        SyncState::Stopped {
+            stop: SyncStop::ManagedKeyMismatch
+        }
+    );
+    assert!(matches!(held.trust, KeyTrust::Changed { .. }), "{:?}", held.trust);
+    assert_eq!(
+        state.sync,
+        SyncState::Stopped {
+            stop: SyncStop::ManagedKeyMismatch
+        },
+        "a manifest signed by another key is applied"
     );
     assert!(
         !matches!(state.trust, KeyTrust::Prompt { .. }),

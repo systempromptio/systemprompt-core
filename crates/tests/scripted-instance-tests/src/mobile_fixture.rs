@@ -109,6 +109,7 @@ pub(crate) fn approval(expires_in_minutes: i64) -> ApprovalView {
         summary: "Edit src/lib.rs".to_owned(),
         input_hash: String::new(),
         widening: None,
+        rule: None,
         requested_at: now,
         expires_at: now + TimeDelta::minutes(expires_in_minutes),
     }

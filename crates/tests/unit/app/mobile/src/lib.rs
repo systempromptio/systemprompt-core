@@ -8,6 +8,7 @@
 //! - `SignIn` and `Session` against the scripted instance
 //! - the APNs device token text and the pairing-scan reading
 //! - the managed configuration: default instance, lock and pinned key
+//! - the sign-in snapshot folded to the shared sign-in view
 
 #[cfg(test)]
 mod address;
@@ -25,3 +26,5 @@ mod platform;
 mod readme;
 #[cfg(test)]
 mod sign_in;
+#[cfg(test)]
+mod sign_in_view;

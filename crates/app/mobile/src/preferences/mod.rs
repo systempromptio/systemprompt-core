@@ -55,9 +55,13 @@ pub trait SettingsStore: Send + Sync {
 }
 
 /// What a support request carries: versions, the instance and the admitted
-/// features, no secret.
+/// features, no secret. `build` is the app's own version as it gave it in
+/// [`crate::AppFacts`]; `core_version` the systemprompt-core release this
+/// library was built from.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct SupportFacts {
+    pub build: String,
+    pub core_version: String,
     pub harness_version: String,
     pub instance: String,
     pub admitted: Vec<Feature>,
@@ -83,6 +87,7 @@ pub trait PreferencesListener: Send + Sync {
 #[derive(Debug, uniffi::Object)]
 pub struct Preferences {
     machine: Machine,
+    build: String,
 }
 
 struct AppStore(Arc<dyn SettingsStore>);
@@ -118,7 +123,10 @@ impl App {
             Arc::new(AppStore(store)),
         )
         .map_err(features::not_admitted)?;
-        Ok(Arc::new(Preferences { machine }))
+        Ok(Arc::new(Preferences {
+            machine,
+            build: self.facts().app_version.clone(),
+        }))
     }
 }
 
@@ -132,16 +140,19 @@ impl Preferences {
 #[uniffi::export]
 impl Preferences {
     pub fn state(&self) -> PreferencesSnapshot {
-        snapshot(&self.machine.state())
+        snapshot(&self.machine.state(), &self.build)
     }
 
     pub async fn watch(
         &self,
         listener: Arc<dyn PreferencesListener>,
     ) -> Result<Arc<FeatureWatch>, MobileError> {
-        features::watch(self.machine.cell().clone(), snapshot, move |state| {
-            listener.changed(state);
-        })
+        let build = self.build.clone();
+        features::watch(
+            self.machine.cell().clone(),
+            move |state| snapshot(state, &build),
+            move |state| listener.changed(state),
+        )
         .await
     }
 
@@ -158,12 +169,14 @@ impl Preferences {
     }
 }
 
-fn snapshot(state: &PreferencesState) -> PreferencesSnapshot {
+fn snapshot(state: &PreferencesState, build: &str) -> PreferencesSnapshot {
     let diagnostics = &state.diagnostics;
     PreferencesSnapshot {
         phase: features::phase(&state.phase),
         settings: state.settings,
         support: SupportFacts {
+            build: build.to_owned(),
+            core_version: env!("CARGO_PKG_VERSION").to_owned(),
             harness_version: diagnostics.harness_version.clone(),
             instance: diagnostics.instance.clone(),
             admitted: diagnostics

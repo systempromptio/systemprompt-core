@@ -11,6 +11,7 @@ use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ScheduleSummary, StartRemoteSessionResponse,
 };
+use systemprompt_screens::schedules::{ScheduleNote, SchedulesView};
 
 use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
 
@@ -36,6 +37,32 @@ pub struct SchedulesState {
     pub changing: Vec<Option<ScheduledJobId>>,
     pub last_change: Option<ScheduleChange>,
     pub refreshed_at: Option<DateTime<Utc>>,
+}
+
+impl SchedulesState {
+    #[must_use]
+    pub fn view(&self) -> SchedulesView<Fault> {
+        let note = self.last_change.as_ref().map(|change| match change {
+            ScheduleChange::Saved(schedule) => ScheduleNote::Saved {
+                schedule: schedule.clone(),
+            },
+            ScheduleChange::Fired { schedule, run } => ScheduleNote::Fired {
+                schedule: schedule.clone(),
+                run: run.context_id.clone(),
+            },
+            ScheduleChange::Refused { schedule, fault } => ScheduleNote::Refused {
+                schedule: schedule.clone(),
+                fault: fault.clone(),
+            },
+        });
+        SchedulesView::of(
+            self.phase.clone(),
+            &self.schedules,
+            &self.changing,
+            note,
+            self.refreshed_at,
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

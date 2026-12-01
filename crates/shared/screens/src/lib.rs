@@ -27,6 +27,7 @@ pub mod optimistic;
 pub mod phase;
 pub mod pickers;
 pub mod run;
+pub mod schedules;
 pub mod session_header;
 pub mod sidebar;
 pub mod sign_in;

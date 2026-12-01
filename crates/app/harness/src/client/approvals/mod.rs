@@ -48,6 +48,7 @@ pub struct DecidedApproval {
     pub recording: Recording,
     pub outcome: ApprovalOutcome,
     pub decided_by: Option<UserId>,
+    pub decided_by_name: Option<String>,
     pub decided_at: DateTime<Utc>,
 }
 
@@ -211,6 +212,7 @@ impl Approvals {
                         },
                         outcome: response.outcome,
                         decided_by: response.decided_by,
+                        decided_by_name: response.decided_by_name,
                         decided_at: response.decided_at,
                     },
                 );

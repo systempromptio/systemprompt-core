@@ -10,6 +10,7 @@ use systemprompt_client::CertificateRefusal;
 use systemprompt_harness::client::sign_in as machine;
 
 mod convert;
+mod view;
 
 /// One of the three ways to sign in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
