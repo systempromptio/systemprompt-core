@@ -47,6 +47,7 @@ mod tls;
 pub use client::SystempromptClient;
 pub use documents::{DocumentListing, admit as admit_attachment};
 pub use error::{ClientError, ClientResult};
+pub use documents::DocumentLiveStream;
 pub use guarded::{
     DEFAULT_MAX_REDIRECTS, GuardedClient, GuardedClientConfig, GuardedConnectError,
     GuardedResolver, UntrustedClientConfig, guarded_client, guarded_client_builder,
@@ -56,5 +57,4 @@ pub use phone::{
 };
 pub use remote_cli::{OutputSink, RemoteCliExecutor, RemoteCliRequest};
 pub use streams::{SessionStream, StreamPolicy};
-pub use documents::DocumentLiveStream;
 pub use tls::{CertificateRefusal, certificate_refusal};
