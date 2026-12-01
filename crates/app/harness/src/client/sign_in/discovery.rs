@@ -1,16 +1,18 @@
 //! Discovering an instance from its address, the update it offers a build
 //! below its floor, and the fault a refused exchange reads as.
 //!
+//! `harness_refusal` reads the sign-in fault a manifest refusal names from
+//! its `error_key`, and `None` for any other refusal.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
-
 
 use systemprompt_client::SystempromptClient;
 use systemprompt_device::client::{ClientError, HttpClient, Incompatibility, SpClient};
 use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::gateway::EXCHANGE_CODE_EXPIRED;
-use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
+use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 
@@ -109,8 +111,6 @@ pub(super) fn exchange_fault(error: &ClientError) -> SignInFault {
     }
 }
 
-/// The sign-in fault a manifest refusal names, read from its `error_key`:
-/// `None` for any other refusal.
 #[must_use]
 pub fn harness_refusal(error: &ClientError) -> Option<SignInFault> {
     let ClientError::Forbidden {

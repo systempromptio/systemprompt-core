@@ -12,6 +12,8 @@
 //! section says whether the instance serves the harness host and which of its
 //! extensions it admits, so a harness can name a refused sign-in and show a
 //! destination the instance does not admit as disabled rather than hide it.
+//! A document without a `harness` section (an instance older than the
+//! section) says nothing about any extension: `ExtensionAdmission::Unstated`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -41,14 +43,13 @@ pub struct BridgeDiscovery {
 }
 
 impl BridgeDiscovery {
-    /// What this document says about one harness extension. A document
-    /// without a `harness` section (an instance older than the section)
-    /// says nothing, which is [`ExtensionAdmission::Unstated`].
     #[must_use]
     pub fn harness_extension(&self, extension: &str) -> ExtensionAdmission {
         self.harness
             .as_ref()
-            .map_or(ExtensionAdmission::Unstated, |offer| offer.admission(extension))
+            .map_or(ExtensionAdmission::Unstated, |offer| {
+                offer.admission(extension)
+            })
     }
 }
 
@@ -74,7 +75,10 @@ impl HarnessOffer {
         match self {
             Self::Served {
                 admitted_extensions,
-            } if admitted_extensions.iter().any(|id| id.as_str() == extension) => {
+            } if admitted_extensions
+                .iter()
+                .any(|id| id.as_str() == extension) =>
+            {
                 ExtensionAdmission::Admitted
             },
             Self::Served { .. } | Self::Withheld => ExtensionAdmission::NotAdmitted,

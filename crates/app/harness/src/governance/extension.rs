@@ -35,7 +35,6 @@ const fn metadata() -> ExtensionMetadata {
     ExtensionMetadata::new(GovernanceExtension::ID, "Governance").mark_required()
 }
 
-
 impl SpExtension for GovernanceExtension {
     fn metadata(&self) -> ExtensionMetadata {
         metadata()

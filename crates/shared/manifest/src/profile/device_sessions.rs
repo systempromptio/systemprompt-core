@@ -12,7 +12,9 @@
 use serde::{Deserialize, Serialize};
 
 /// The `device_sessions:` profile block; absent means publishing is off.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(deny_unknown_fields)]
 pub struct DeviceSessionsProfile {
     #[serde(default)]

@@ -25,6 +25,9 @@ const TOKEN_RUN_MIN: usize = 24;
 const ERROR_KEY_MAX: usize = 64;
 
 /// Every way a call to an instance can fail.
+///
+/// A `Forbidden` keeps the instance's `error_key` typed, so a caller names
+/// the refusal from the key, never from words.
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
     #[error("{endpoint}: the instance refused the credential")]
@@ -32,8 +35,6 @@ pub enum ClientError {
         endpoint: &'static str,
         error_key: Option<String>,
     },
-    /// A `403` with the instance's `error_key`, kept typed so a caller
-    /// names the refusal from the key, never from words.
     #[error("{endpoint}: the instance forbids this request")]
     Forbidden {
         endpoint: &'static str,
@@ -128,9 +129,9 @@ impl ClientError {
                 error_key: Some(key),
                 ..
             } if key == HARNESS_NOT_ENABLED_FOR_USER => SignInFailure::HarnessNotEnabledForUser,
-            Self::Unauthorized { .. }
-            | Self::SessionMismatch { .. }
-            | Self::Forbidden { .. } => SignInFailure::Refused,
+            Self::Unauthorized { .. } | Self::SessionMismatch { .. } | Self::Forbidden { .. } => {
+                SignInFailure::Refused
+            },
             Self::RateLimited { .. } => SignInFailure::RateLimited,
             Self::Unreachable { .. } => SignInFailure::Unreachable,
             Self::Incompatible { .. } => SignInFailure::Incompatible,

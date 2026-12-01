@@ -12,6 +12,9 @@ use chrono::{DateTime, Utc};
 /// the last refresh failed with, so a screen can tell an unreachable
 /// instance from a failing one. `Waiting` means an action the user took is in
 /// flight.
+///
+/// `map_fault` gives the same phase with its fault turned into another type,
+/// so a surface can read a machine's phase through a plain fault of its own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Phase<E> {
     Loading,
@@ -43,8 +46,6 @@ impl<E> Phase<E> {
         }
     }
 
-    /// The same phase with its fault turned into another type, so a surface
-    /// can read a machine's phase through a plain fault of its own.
     #[must_use]
     pub fn map_fault<F>(self, into: impl FnOnce(E) -> F) -> Phase<F> {
         match self {

@@ -1,5 +1,9 @@
 //! [`SpClient`]: one instance's base URL and the shared HTTP client.
 //!
+//! `without_host_claim` gives the same instance with requests that name no
+//! host. A phone signs in through the harness client but is not a harness,
+//! and the manifest route refuses a harness the instance does not serve.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -53,9 +57,6 @@ impl SpClient {
         })
     }
 
-    /// The same instance, with requests that name no host. A phone signs in
-    /// through the harness client but is not a harness, and the manifest
-    /// route refuses a harness the instance does not serve.
     #[must_use]
     pub fn without_host_claim(mut self) -> Self {
         self.client_kind = None;
@@ -86,11 +87,23 @@ impl SpClient {
     }
 
     pub(crate) fn get(&self, url: Url) -> RequestBuilder {
-        self.claim(self.inner.http.reqwest().get(url).header(ACCEPT, "application/json"))
+        self.claim(
+            self.inner
+                .http
+                .reqwest()
+                .get(url)
+                .header(ACCEPT, "application/json"),
+        )
     }
 
     pub(crate) fn post(&self, url: Url) -> RequestBuilder {
-        self.claim(self.inner.http.reqwest().post(url).header(ACCEPT, "application/json"))
+        self.claim(
+            self.inner
+                .http
+                .reqwest()
+                .post(url)
+                .header(ACCEPT, "application/json"),
+        )
     }
 
     pub(crate) fn get_bytes(&self, url: Url) -> RequestBuilder {

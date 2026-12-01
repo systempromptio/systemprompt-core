@@ -50,9 +50,7 @@ impl IntoApiError for SessionsHttpError {
             Self::Sessions(error) => sessions_error(error),
             Self::Remote(error) => remote_error(error),
             Self::AgentCredential(_) => ApiError::forbidden(self.to_string()),
-            Self::NoDevice => {
-                ApiError::forbidden(self.to_string()).with_error_key(DEVICE_REQUIRED)
-            },
+            Self::NoDevice => ApiError::forbidden(self.to_string()).with_error_key(DEVICE_REQUIRED),
             Self::Http(error) => error.into_api_error(),
         }
     }

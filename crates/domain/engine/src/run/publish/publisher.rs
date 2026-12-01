@@ -69,7 +69,12 @@ impl Publisher {
     pub async fn flush(&self) -> Result<PublishState, PublishError> {
         loop {
             let journal = self.journal.lock().await;
-            let events: Vec<_> = journal.pending().iter().take(PUBLISH_BATCH).cloned().collect();
+            let events: Vec<_> = journal
+                .pending()
+                .iter()
+                .take(PUBLISH_BATCH)
+                .cloned()
+                .collect();
             let context_id = journal.context_id().clone();
             drop(journal);
             if events.is_empty() {
@@ -141,7 +146,7 @@ impl Publisher {
     }
 
     fn settle(&self, state: PublishState) -> PublishState {
-        self.state.send_replace(state.clone());
+        self.state.send_replace(state);
         state
     }
 }

@@ -32,7 +32,7 @@ pub trait Ingest: Send + Sync {
 pub type DynIngest = Arc<dyn Ingest>;
 
 /// Why the instance would not take an upload.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 #[serde(tag = "reason", rename_all = "snake_case")]
 pub enum PublishRefusal {
     #[error("the instance does not admit sessions published by a device")]
@@ -40,9 +40,7 @@ pub enum PublishRefusal {
     #[error("the session is not this device's to publish")]
     NotOwner,
     #[error("the upload would leave a gap after the instance's cursor {acknowledged:?}")]
-    Gap {
-        acknowledged: Option<SessionCursor>,
-    },
+    Gap { acknowledged: Option<SessionCursor> },
     #[error("the instance has no record of the session and the upload does not open one")]
     Unopened,
     #[error("the instance holds a different event at {seq:?}")]

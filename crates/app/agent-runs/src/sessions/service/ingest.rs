@@ -20,8 +20,8 @@ use sqlx::PgConnection;
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::agui::{AgUiEvent, CustomPayload};
 use systemprompt_models::sessions::{
-    PublishAck, PublishBatch, SessionCursor, SessionCustomEvent, SessionEvent, SessionOpenedPayload,
-    SessionProvenance, SessionState, WorkspaceSource,
+    PublishAck, PublishBatch, SessionCursor, SessionCustomEvent, SessionEvent,
+    SessionOpenedPayload, SessionProvenance, SessionState, WorkspaceSource,
 };
 
 use super::super::error::{SessionsError, SessionsResult};

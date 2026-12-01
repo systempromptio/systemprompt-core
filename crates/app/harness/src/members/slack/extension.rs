@@ -84,7 +84,6 @@ impl SpExtension for SlackExtension {
     }
 }
 
-
 struct Admission {
     shared: Arc<Shared>,
 }

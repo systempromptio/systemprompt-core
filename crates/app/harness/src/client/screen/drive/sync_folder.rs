@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 
 use systemprompt_drive::default_drive_root;
 
-
 /// The base folder of the local sync.
 ///
 /// `Unknown` is no choice and no Documents directory to put the default in;

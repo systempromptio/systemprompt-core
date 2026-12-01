@@ -41,7 +41,11 @@ fn step_view(step: &SignInStep) -> SignInStepKind {
             }),
         },
         SignInStep::Options { paths } => SignInStepKind::Options {
-            paths: paths.iter().copied().map(machine::SignInPath::from).collect(),
+            paths: paths
+                .iter()
+                .copied()
+                .map(machine::SignInPath::from)
+                .collect(),
         },
         SignInStep::Browser { .. } => SignInStepKind::Browser,
         SignInStep::Passkey { .. } => SignInStepKind::Passkey,

@@ -14,7 +14,6 @@ pub(super) struct HereDocument {
     pub(super) expands: bool,
 }
 
-
 impl Lexer {
     pub(super) fn here_bodies(&mut self) {
         for document in std::mem::take(&mut self.here_documents) {

@@ -62,7 +62,6 @@ pub use systemprompt_screens::sign_in::{
 };
 pub use view::{fault_kind, step_kind};
 
-
 struct Flow {
     discovered: Option<Discovered>,
     pkce: Option<Pkce>,
@@ -223,8 +222,8 @@ impl SignIn {
         Ok(None)
     }
 
-    /// A phone signs in through the same machine; only a desktop app is a
-    /// harness, so only it reads the instance's harness offer.
+    // Why: a phone signs in through the same machine; only a desktop app is
+    // a harness, so only it reads the instance's harness offer.
     const fn signs_in_a_harness(&self) -> bool {
         !matches!(
             self.settings.app.platform,

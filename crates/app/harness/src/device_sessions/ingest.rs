@@ -67,7 +67,9 @@ impl Ingest for InstanceIngest {
         let client = &self.client;
         let device = &self.device;
         let answer = with_jwt(&*self.credentials, move |jwt| async move {
-            client.publish_session(&jwt, device, context_id, batch).await
+            client
+                .publish_session(&jwt, device, context_id, batch)
+                .await
         })
         .await;
         ingest_error(answer)

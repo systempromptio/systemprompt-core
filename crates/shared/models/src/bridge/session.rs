@@ -4,6 +4,13 @@
 //! key, the per-user hook OAuth client and its `client_credentials` hook token
 //! (PROTOCOL sections 6, 7 and 9).
 //!
+//! Two `error_key`s name a manifest refusal a harness reads.
+//! `HARNESS_HOST_WITHHELD`: the instance serves no harness host, so sign-in
+//! reached it but no account on it can use a harness until its operator
+//! enables the `harness` external agent. `HARNESS_NOT_ENABLED_FOR_USER`: the
+//! instance serves the harness host but this account has not been enabled
+//! for it.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -82,12 +89,7 @@ pub struct PubkeyResponse {
     pub pubkey: String,
 }
 
-/// The `error_key` of the manifest refusal a harness reads when the instance
-/// serves no harness host: sign-in reached the instance, but no account on it
-/// can use a harness until its operator enables the `harness` external agent.
 pub const HARNESS_HOST_WITHHELD: &str = "harness_host_withheld";
-/// The `error_key` of the manifest refusal a harness reads when the instance
-/// serves the harness host but this account has not been enabled for it.
 pub const HARNESS_NOT_ENABLED_FOR_USER: &str = "harness_not_enabled_for_user";
 
 pub const HOOK_TOKEN_SCOPE: &str = "hook:govern hook:track";

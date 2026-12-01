@@ -32,7 +32,11 @@ impl DeviceCredentials for ConsumerDeviceCredentials {
         &self,
         credential: &str,
     ) -> Result<Option<AuthenticatedConsumerDevice>, RepositoryError> {
-        match self.repository.authenticate_consumer_device(credential).await {
+        match self
+            .repository
+            .authenticate_consumer_device(credential)
+            .await
+        {
             Ok(device) => Ok(Some(device)),
             Err(ManagedError::Unavailable) => Ok(None),
             Err(ManagedError::Repository(error)) => Err(error),

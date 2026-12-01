@@ -3,6 +3,11 @@
 //! manifest carries one, else the discovery document's `harness` offer. The
 //! model itself is `systemprompt_screens::destinations`.
 //!
+//! `destinations_model` takes the manifest's extension list for the harness
+//! (`None` when no manifest is synced or it has no entry for the harness) and
+//! the discovery document's `harness` section. The manifest is newer and per
+//! account, so it wins when it states anything.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -13,12 +18,6 @@ pub use systemprompt_screens::destinations::{
     NotAdmittedReason,
 };
 
-/// The destinations' admission.
-///
-/// `manifest` is the manifest's extension list for the harness (`None`
-/// when no manifest is synced or it has no entry for the harness); `offer`
-/// is the discovery document's `harness` section. The manifest is newer
-/// and per account, so it wins when it states anything.
 #[must_use]
 pub fn destinations_model(
     offer: Option<&HarnessOffer>,

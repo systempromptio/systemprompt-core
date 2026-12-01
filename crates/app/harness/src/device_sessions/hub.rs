@@ -46,6 +46,14 @@ pub struct DeviceSessionsParts {
     pub cancel: CancellationToken,
 }
 
+impl std::fmt::Debug for DeviceSessionsParts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeviceSessionsParts")
+            .field("dir", &self.dir)
+            .finish_non_exhaustive()
+    }
+}
+
 /// One engine session the host publishes, in a local mode, with the agent
 /// it runs.
 #[derive(Debug, Clone)]
@@ -74,9 +82,11 @@ impl std::fmt::Debug for DeviceSessions {
     }
 }
 
-/// The publishing of one session while it is held: its record id on the
-/// instance and where its upload stands. Dropping it stops the publishing;
-/// what is journaled is sent when the session is attached again.
+/// The publishing of one session while it is held.
+///
+/// It holds the session's record id on the instance and where its upload
+/// stands. Dropping it stops the publishing; what is journaled is sent when
+/// the session is attached again.
 pub struct SessionPublishing {
     context_id: ContextId,
     state: watch::Receiver<PublishState>,
@@ -126,16 +136,29 @@ impl DeviceSessions {
         let credentials = accounts.credentials(&account);
         let profile = {
             let client = &client;
-            with_jwt(&*credentials, move |jwt| async move { client.profile(&jwt).await }).await?
+            with_jwt(&*credentials, move |jwt| async move {
+                client.profile(&jwt).await
+            })
+            .await?
         };
         let ingest: DynIngest = Arc::new(InstanceIngest::new(
             client.clone(),
             Arc::clone(&credentials),
             device.credential.clone(),
         ));
-        let controls: Arc<dyn ControlSource> =
-            Arc::new(InstanceControls::new(client, credentials, device.credential));
-        Self::over(parts, profile.device_sessions, ingest, controls, device.device_id).await
+        let controls: Arc<dyn ControlSource> = Arc::new(InstanceControls::new(
+            client,
+            credentials,
+            device.credential,
+        ));
+        Self::over(
+            parts,
+            profile.device_sessions,
+            ingest,
+            controls,
+            device.device_id,
+        )
+        .await
     }
 
     pub async fn over(
@@ -169,7 +192,10 @@ impl DeviceSessions {
         }))
     }
 
-    pub async fn attach(&self, session: LocalSession) -> Result<SessionPublishing, DeviceSessionError> {
+    pub async fn attach(
+        &self,
+        session: LocalSession,
+    ) -> Result<SessionPublishing, DeviceSessionError> {
         let context_id = record_id(&self.dir.join(RECORDS_DIR), &session.session_id).await?;
         let journal = Journal::open(&self.dir.join(JOURNAL_DIR), context_id.clone()).await?;
         let fresh = journal.next_cursor() == SessionCursor(0);
@@ -211,7 +237,10 @@ impl DeviceSessions {
                 OwnedTask::spawn("device session upload", async move {
                     upload.run(upload_cancel).await;
                 }),
-                OwnedTask::spawn("device session record", forward.run(self.cancel.child_token())),
+                OwnedTask::spawn(
+                    "device session record",
+                    forward.run(self.cancel.child_token()),
+                ),
             ],
         })
     }
@@ -268,6 +297,8 @@ async fn record_id(dir: &Path, session: &SessionId) -> Result<ContextId, DeviceS
     }
     let context_id = ContextId::generate();
     tokio::fs::create_dir_all(dir).await.map_err(io)?;
-    tokio::fs::write(&path, context_id.as_str()).await.map_err(io)?;
+    tokio::fs::write(&path, context_id.as_str())
+        .await
+        .map_err(io)?;
     Ok(context_id)
 }

@@ -19,7 +19,7 @@
 //! processes, so where no pid namespace can be had the launch is refused.
 //!
 //! The staging directory the tmpfs is mounted on is made empty in the
-//! launcher and held by a [`Staging`] guard, which removes it once the child
+//! launcher and held by a `Staging` guard, which removes it once the child
 //! is started or on any early return; the mounts exist only in the child's
 //! namespace.
 //!
@@ -45,7 +45,6 @@ const STAGING_PREFIX: &str = "systemprompt-sandbox-root-";
 const OLD_ROOT: &str = ".old-root";
 const ROOT_OPTIONS: &[u8] = b"mode=0755,size=1m,nr_inodes=4096";
 
-/// The staging directory, removed when this is dropped unless it was kept.
 pub(in super::super) struct Staging(Option<PathBuf>);
 
 impl Staging {
@@ -108,10 +107,8 @@ impl Root {
         sources.sort();
         sources.dedup();
         sources.sort_by_key(|source| source.components().count());
-        let staging = std::env::temp_dir().join(format!(
-            "{STAGING_PREFIX}{}",
-            uuid::Uuid::new_v4().simple()
-        ));
+        let staging =
+            std::env::temp_dir().join(format!("{STAGING_PREFIX}{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir(&staging)?;
         let guard = Staging::new(staging.clone());
         let mut planner = Planner::new(staging);
@@ -144,7 +141,13 @@ impl Root {
     }
 
     pub(super) fn enter(&self) -> io::Result<()> {
-        mount(None, &self.slash, None, libc::MS_REC | libc::MS_PRIVATE, None)?;
+        mount(
+            None,
+            &self.slash,
+            None,
+            libc::MS_REC | libc::MS_PRIVATE,
+            None,
+        )?;
         mount(
             Some(&self.tmpfs),
             &self.staging_c,
@@ -187,11 +190,7 @@ impl Root {
             None,
             &self.slash,
             None,
-            libc::MS_REMOUNT
-                | libc::MS_BIND
-                | libc::MS_RDONLY
-                | libc::MS_NOSUID
-                | libc::MS_NODEV,
+            libc::MS_REMOUNT | libc::MS_BIND | libc::MS_RDONLY | libc::MS_NOSUID | libc::MS_NODEV,
             None,
         )?;
         // SAFETY: as above.

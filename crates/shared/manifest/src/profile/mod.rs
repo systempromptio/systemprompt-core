@@ -17,8 +17,8 @@ mod cloud;
 mod config_planes;
 mod database;
 mod deploy;
-mod device_sessions;
 pub mod derived;
+mod device_sessions;
 mod error;
 mod extensions;
 mod external_secrets;
@@ -68,6 +68,7 @@ pub use deploy::{
     DEFAULT_GITOPS_COMMIT_MESSAGE, DeployConfig, GitOpsConfig, OperatorAuthConfig,
     default_operator_scopes,
 };
+pub use device_sessions::DeviceSessionsProfile;
 pub use error::{ProfileError, ProfileResult};
 pub use extensions::{DisabledExtension, ExtensionsConfig, ProfileSecretReferences};
 pub use external_secrets::{ExternalSecretsConfig, MIN_EXTERNAL_REFRESH_SECS};
@@ -96,7 +97,6 @@ pub use rate_limits::{
     default_gateway, default_mcp, default_mcp_registry, default_memory_capacity,
     default_oauth_auth, default_oauth_public, default_stream, default_tasks,
 };
-pub use device_sessions::DeviceSessionsProfile;
 pub use remote::RemoteProfile;
 pub use retention::RetentionConfig;
 pub use runtime::{Environment, LogLevel, OutputFormat, RuntimeConfig};

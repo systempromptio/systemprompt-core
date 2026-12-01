@@ -57,9 +57,9 @@ pub enum SessionsError {
         acknowledged: Option<u64>,
     },
 
-    /// Also the answer for a record another device or user holds, so an
-    /// upload cannot tell another user's session from an absent one.
-    #[error("a device session's first event must be its session_opened event naming that device, a local mode and an agent: {0}")]
+    #[error(
+        "a device session's first event must be its session_opened event naming that device, a local mode and an agent: {0}"
+    )]
     PublishUnopened(ContextId),
 
     #[error("session {context_id} already holds a different event at seq {seq}")]

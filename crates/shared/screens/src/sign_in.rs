@@ -43,6 +43,10 @@ pub enum SignInStepKind {
 }
 
 /// Why the last sign-in action failed, as a view can state it.
+///
+/// `HarnessHostWithheld`: the instance serves no harness host, so no account
+/// on it can sign one in. `HarnessNotEnabledForUser`: it serves the harness
+/// host, but not for this account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignInFaultKind {
     UnusableAddress,
@@ -60,13 +64,13 @@ pub enum SignInFaultKind {
     Vault,
     NothingKept,
     Certificate,
-    /// The instance serves no harness host: no account on it can sign one in.
     HarnessHostWithheld,
-    /// The instance serves the harness host, but not for this account.
     HarnessNotEnabledForUser,
 }
 
 /// The instance discovery found: its address and the name it gives itself.
+///
+/// `name` is the name to show: the instance's own, else its address.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstanceLabel {
     pub address: String,
@@ -74,7 +78,6 @@ pub struct InstanceLabel {
 }
 
 impl InstanceLabel {
-    /// The name to show: the instance's own, else its address.
     #[must_use]
     pub fn name(&self) -> &str {
         self.display_name.as_deref().unwrap_or(&self.address)

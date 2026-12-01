@@ -5,7 +5,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-
 use super::super::overlap::{reserved_below, reserved_holding};
 use crate::contribute::ContributionError;
 

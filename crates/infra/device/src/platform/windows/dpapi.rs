@@ -90,7 +90,6 @@ pub(crate) fn dpapi_protect(plaintext: &[u8], entropy: &[u8]) -> io::Result<Vec<
     }
 }
 
-
 pub(crate) fn dpapi_unprotect(ciphertext: &[u8], entropy: &[u8]) -> io::Result<Zeroizing<Vec<u8>>> {
     let input = blob(ciphertext)?;
     let entropy_blob = blob(entropy)?;

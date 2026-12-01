@@ -41,11 +41,7 @@ const EVENT_NAME: &str = "session_event";
 const PRESENCE_NAME: &str = "presence";
 
 const fn presence(offline: bool) -> &'static str {
-    if offline {
-        "offline"
-    } else {
-        "online"
-    }
+    if offline { "offline" } else { "online" }
 }
 
 #[derive(Debug, Deserialize)]

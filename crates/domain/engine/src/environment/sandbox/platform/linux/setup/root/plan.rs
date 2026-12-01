@@ -71,8 +71,7 @@ impl Planner {
     }
 
     pub(super) fn inside(&self, path: &Path) -> PathBuf {
-        self.staging
-            .join(path.strip_prefix("/").unwrap_or(path))
+        self.staging.join(path.strip_prefix("/").unwrap_or(path))
     }
 
     fn dir(&mut self, path: &Path) -> io::Result<()> {

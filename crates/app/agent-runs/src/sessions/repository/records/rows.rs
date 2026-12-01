@@ -7,7 +7,6 @@
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
 
-
 /// A session record to create.
 #[derive(Debug, Clone, Copy)]
 pub struct NewSessionRecord<'a> {

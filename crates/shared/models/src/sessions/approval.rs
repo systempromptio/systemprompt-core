@@ -56,10 +56,12 @@ pub struct ApprovalView {
 // input hashes alike however it was serialised; equal to governance's
 // `args_digest` of the same value.
 pub fn input_hash(input: &Value) -> String {
-    Sha256::digest(canonical_input(input).as_bytes())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    let digest = Sha256::digest(canonical_input(input).as_bytes());
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest.iter() {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    hex
 }
 
 // JSON: the same tool input as `input_hash`, walked to its key-sorted form.
@@ -165,9 +167,10 @@ pub enum DecisionRecording {
     Expired,
 }
 
-/// The answer to a decision: always the outcome the instance holds, which is
-/// the caller's own only when `recording` is `Recorded`. The first decision
-/// wins and a later one cannot overturn it. `decided_by_name` is the
+/// The answer to a decision: always the outcome the instance holds.
+///
+/// It is the caller's own only when `recording` is `Recorded`. The first
+/// decision wins and a later one cannot overturn it. `decided_by_name` is the
 /// decider's user name as the instance recorded it beside `decided_by`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalDecisionResponse {

@@ -37,6 +37,10 @@ const PAT_ENDPOINT: &str = "POST /v1/auth/bridge/pat";
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Where an instance's device-link page is and how it presents itself.
+///
+/// `harness` is whether the instance serves the harness host, as discovery
+/// states it; `None` from an instance older than the statement or with no
+/// document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstanceDiscovery {
     pub discovered: bool,
@@ -44,8 +48,6 @@ pub struct InstanceDiscovery {
     pub display_name: Option<String>,
     pub sign_in_hint: Option<String>,
     pub enabled_hosts: Vec<String>,
-    /// Whether the instance serves the harness host, as discovery states it;
-    /// `None` from an instance older than the statement or with no document.
     pub harness: Option<HarnessOffer>,
 }
 

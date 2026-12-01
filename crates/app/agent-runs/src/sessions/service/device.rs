@@ -2,8 +2,9 @@
 //! for it after a cursor, its acknowledgement, and its presence.
 //!
 //! Both are refused, as an upload is, unless the instance admits device
-//! sessions. Every read and acknowledgement names the device and the user it belongs
-//! to, and reaches only commands of that user's records for that device. Each
+//! sessions. Every read and acknowledgement names the device and the user it
+//! belongs to, and reaches only commands of that user's records for that
+//! device. Each
 //! read records the device as heard from, so a device that polls its queue is
 //! shown online even while it publishes nothing.
 //!
@@ -69,11 +70,10 @@ impl SessionService {
     ) -> SessionsResult<u64> {
         self.admitted()?;
         self.device_heard(device).await?;
-        let through = i64::try_from(ack.through).map_err(|_overflow| {
-            SessionsError::CursorOutOfRange {
+        let through =
+            i64::try_from(ack.through).map_err(|_overflow| SessionsError::CursorOutOfRange {
                 position: ack.through,
-            }
-        })?;
+            })?;
         self.repo
             .update_controls_acknowledged(device.device_id, device.owner, through)
             .await

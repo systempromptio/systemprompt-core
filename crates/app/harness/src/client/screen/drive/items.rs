@@ -12,7 +12,6 @@ use systemprompt_models::documents::client::{DriveComment, DriveFolder};
 
 use systemprompt_drive::error::{DriveError, NeededCapability};
 
-
 /// A folder with the folders under it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FolderNode {

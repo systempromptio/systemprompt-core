@@ -4,8 +4,9 @@
 //! behind it, in the session's directory with its agent; an abort stops the
 //! run; a reply answers the held permission bound to its input hash, and an
 //! allow that names none is dropped, as the Remote role's bound control
-//! reader drops it (a reject needs no hash). `revert` and `end` belong to a headless run's own control
-//! stream and are never built from a device control, so they are refused.
+//! reader drops it (a reject needs no hash). `revert` and `end` belong to a
+//! headless run's own control stream and are never built from a device
+//! control, so they are refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

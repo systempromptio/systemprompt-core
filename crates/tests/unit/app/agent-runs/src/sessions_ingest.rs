@@ -44,7 +44,7 @@ async fn device(admit: bool) -> Device {
         service: SessionService::new(SessionRepository::new(&pool), None)
             .admitting_device_sessions(admit),
         owner: UserId::new(format!("ingest-test-{tag}")),
-        device_id: DeviceId::new(format!("device-{tag}")),
+        device_id: DeviceId::try_new(format!("device-{tag}")).expect("device id"),
         context_id: ContextId::generate(),
     }
 }
@@ -177,7 +177,7 @@ async fn ingest_refuses_a_gap_after_the_cursor() {
 async fn ingest_refuses_another_device() {
     let d = device(true).await;
     published(&d).await;
-    let other = DeviceId::new(format!("{}-other", d.device_id.as_str()));
+    let other = DeviceId::try_new(format!("{}-other", d.device_id.as_str())).expect("device id");
     let refused = d
         .service
         .ingest(
@@ -340,7 +340,7 @@ async fn another_device_reads_none_of_the_queue() {
         .send_control(&d.owner, &d.context_id, ClientControl::Cancel)
         .await
         .expect("queued");
-    let other = DeviceId::new(format!("{}-other", d.device_id.as_str()));
+    let other = DeviceId::try_new(format!("{}-other", d.device_id.as_str())).expect("device id");
     let batch = d
         .service
         .device_controls(

@@ -10,8 +10,8 @@ use std::hash::Hash;
 use crate::config::{Action, Rule, Ruleset};
 use crate::store::SessionId;
 use parking_lot::Mutex;
-use systemprompt_models::sessions::input_hash;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_models::sessions::input_hash;
 use systemprompt_traits::CancellationToken;
 use tokio::sync::oneshot;
 
@@ -231,8 +231,7 @@ impl Asks {
 }
 
 fn bound_to_input(reply: &Reply, bound: Option<&str>, ask: &PermissionAsk) -> bool {
-    matches!(reply, Reply::Reject { .. })
-        || bound.is_none_or(|hash| hash == input_hash(&ask.input))
+    matches!(reply, Reply::Reject { .. }) || bound.is_none_or(|hash| hash == input_hash(&ask.input))
 }
 
 fn covered(state: &mut State, granting: &PermissionAsk) -> Vec<PendingPermission> {

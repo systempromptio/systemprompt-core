@@ -121,7 +121,7 @@ async fn nothing_is_published_when_the_instance_does_not_admit_device_sessions()
         false,
         published,
         Arc::new(EmptyQueue),
-        DeviceId::new("device-1"),
+        DeviceId::try_new("device-1").expect("device id"),
     )
     .await
     .unwrap();
@@ -145,7 +145,7 @@ async fn an_admitted_session_opens_its_record_first() {
         true,
         published,
         Arc::new(EmptyQueue),
-        DeviceId::new("device-1"),
+        DeviceId::try_new("device-1").expect("device id"),
     )
     .await
     .unwrap()

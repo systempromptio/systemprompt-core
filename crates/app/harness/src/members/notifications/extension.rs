@@ -60,7 +60,6 @@ impl SpExtension for NotificationsExtension {
     }
 }
 
-
 struct FollowInstance {
     handle: NotificationsHandle,
     http: HttpClient,

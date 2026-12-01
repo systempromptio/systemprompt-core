@@ -227,7 +227,9 @@ impl Engine {
     }
 
     pub fn reply_permission(&self, id: &PermissionId, reply: Reply) -> bool {
-        self.inner.asks.reply_permission(&self.inner, id, reply, None)
+        self.inner
+            .asks
+            .reply_permission(&self.inner, id, reply, None)
     }
 
     pub fn reply_bound_permission(

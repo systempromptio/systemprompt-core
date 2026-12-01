@@ -5,7 +5,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-
 use chrono::{DateTime, Utc};
 use systemprompt_device::view::KeyFingerprint;
 use systemprompt_identifiers::UserId;
@@ -13,7 +12,6 @@ use systemprompt_models::bridge::manifest::PhoneFeature;
 
 use crate::client::core::{Fault, Phase};
 use crate::client::sign_in::InstanceFacts;
-
 
 /// Why a session ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

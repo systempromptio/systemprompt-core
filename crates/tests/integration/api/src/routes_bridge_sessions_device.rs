@@ -86,7 +86,7 @@ async fn enrol(app: &Router, jwt: &str, label: &str) -> Result<Enrolled> {
     .await?;
     assert_eq!(status, StatusCode::OK, "enrolment: {enrolled}");
     Ok(Enrolled {
-        device_id: DeviceId::new(enrolled["device_id"].as_str().expect("device id")),
+        device_id: DeviceId::try_new(enrolled["device_id"].as_str().expect("device id")).expect("device id"),
         credential: enrolled["credential"].as_str().expect("credential").to_owned(),
     })
 }

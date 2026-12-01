@@ -100,7 +100,6 @@ impl SpExtension for DriveExtension {
     }
 }
 
-
 struct FollowInstance {
     handle: DriveHandle,
     http: HttpClient,

@@ -22,9 +22,7 @@ use systemprompt_loader::ServicesState;
 use systemprompt_manifest::services::ServicesConfig;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
-use systemprompt_models::bridge::instance::{
-    BridgeDiscovery, DISCOVERY_CONTRACT, HarnessOffer,
-};
+use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, HarnessOffer};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_runtime::AppContext;
 
@@ -73,7 +71,10 @@ pub fn discovery_document(services: &ServicesConfig) -> Option<BridgeDiscovery> 
 
 #[must_use]
 pub fn harness_offer(services: &ServicesConfig) -> HarnessOffer {
-    if !services.instance_enabled_hosts().contains(&HostKind::Harness) {
+    if !services
+        .instance_enabled_hosts()
+        .contains(&HostKind::Harness)
+    {
         return HarnessOffer::Withheld;
     }
     HarnessOffer::Served {

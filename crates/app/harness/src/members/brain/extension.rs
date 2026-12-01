@@ -33,7 +33,6 @@ pub(crate) const fn metadata() -> ExtensionMetadata {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BrainExtension;
 
-
 impl SpExtension for BrainExtension {
     fn metadata(&self) -> ExtensionMetadata {
         metadata()

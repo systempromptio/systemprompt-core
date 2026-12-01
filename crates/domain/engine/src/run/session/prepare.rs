@@ -29,7 +29,6 @@ pub(super) struct Prepared {
     pub(super) used: u64,
 }
 
-
 pub(super) async fn prepare(
     inner: &Arc<Inner>,
     session_id: &SessionId,

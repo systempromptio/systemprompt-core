@@ -51,10 +51,16 @@ pub type ControlFeed = mpsc::UnboundedReceiver<Result<ControlCommand, ControlErr
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ControlCommand {
-    Prompt { text: String },
-    Steer { text: String },
+    Prompt {
+        text: String,
+    },
+    Steer {
+        text: String,
+    },
     Abort {},
-    Revert { prompt: usize },
+    Revert {
+        prompt: usize,
+    },
     Reply {
         id: PermissionId,
         reply: Reply,
@@ -273,7 +279,10 @@ impl<W: Write + Send> Pump<'_, W> {
         };
         if !replied {
             let held = input_hash.is_some()
-                && self.waiting.as_mut().is_some_and(|waiting| waiting.hold(id, &session_id));
+                && self
+                    .waiting
+                    .as_mut()
+                    .is_some_and(|waiting| waiting.hold(id, &session_id));
             tracing::warn!(permission = %id, held, "the reply was not applied");
             return Ok(());
         }

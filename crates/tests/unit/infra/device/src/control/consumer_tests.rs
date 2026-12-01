@@ -55,7 +55,7 @@ fn envelope(seq: u64) -> ControlEnvelope {
     ControlEnvelope {
         seq,
         context_id: ContextId::generate(),
-        device_id: DeviceId::new("device-1"),
+        device_id: DeviceId::try_new("device-1").expect("device id"),
         command: DeviceControl::Cancel,
         sent_by: None,
         created_at: Utc::now(),

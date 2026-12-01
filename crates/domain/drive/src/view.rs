@@ -33,7 +33,6 @@ impl From<&DriveDocument> for DocumentItem {
     }
 }
 
-
 #[must_use]
 pub fn document_items(documents: &[DriveDocument]) -> Vec<DocumentItem> {
     documents.iter().map(DocumentItem::from).collect()

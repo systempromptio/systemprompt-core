@@ -15,7 +15,7 @@ use super::ingest::PublishRefusal;
 /// upload; it is retried on the publisher's slowest interval, since only a
 /// change on the instance clears it. `unacknowledged` counts the events the
 /// journal still holds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum PublishState {
     Synced,
@@ -54,7 +54,7 @@ impl PublishState {
             },
             Self::Refused { reason, .. } => Self::Refused {
                 unacknowledged: count,
-                reason: reason.clone(),
+                reason: *reason,
             },
             Self::Synced | Self::Pending { .. } if count == 0 => Self::Synced,
             Self::Synced | Self::Pending { .. } => Self::Pending {

@@ -149,9 +149,9 @@ impl Journal {
 async fn read_ack(path: &Path) -> Result<PublishAck, PublishError> {
     match fs::read(path).await {
         Ok(raw) => Ok(serde_json::from_slice(&raw)?),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(PublishAck {
-            acknowledged: None,
-        }),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Ok(PublishAck { acknowledged: None })
+        },
         Err(error) => Err(error.into()),
     }
 }

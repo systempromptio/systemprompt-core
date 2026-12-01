@@ -6,6 +6,13 @@
 //! the [`NotAdmittedReason`]. One it says nothing about (an instance older
 //! than the statement) is drawn as it always was.
 //!
+//! `ExtensionDestination::ALL` lists every destination in the order the
+//! surface lists them, and `extension_id` is the id the instance names each
+//! by. `DestinationAdmission::opens` says whether the surface lets the
+//! person open a destination: an unstated one opens as it did before the
+//! instance could say. `DestinationsModel::unstated` is every destination
+//! unstated, what a surface shows before any instance has said anything.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -18,10 +25,8 @@ pub enum ExtensionDestination {
 }
 
 impl ExtensionDestination {
-    /// Every destination, in the order the surface lists them.
     pub const ALL: [Self; 3] = [Self::Drive, Self::Brain, Self::Governance];
 
-    /// The extension id the instance names this destination by.
     #[must_use]
     pub const fn extension_id(self) -> &'static str {
         match self {
@@ -33,11 +38,13 @@ impl ExtensionDestination {
 }
 
 /// Why the instance does not admit a destination.
+///
+/// `HarnessWithheld`: the instance serves no harness host at all.
+/// `ExtensionNotAdmitted`: it serves the harness but does not admit this
+/// extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NotAdmittedReason {
-    /// The instance serves no harness host at all.
     HarnessWithheld,
-    /// The instance serves the harness but does not admit this extension.
     ExtensionNotAdmitted,
 }
 
@@ -50,8 +57,6 @@ pub enum DestinationAdmission {
 }
 
 impl DestinationAdmission {
-    /// Whether the surface lets the person open the destination: an
-    /// unstated one opens as it did before the instance could say.
     #[must_use]
     pub const fn opens(self) -> bool {
         !matches!(self, Self::NotAdmitted(_))
@@ -71,8 +76,6 @@ pub struct DestinationsModel {
 }
 
 impl DestinationsModel {
-    /// Every destination unstated: what a surface shows before any instance
-    /// has said anything.
     #[must_use]
     pub fn unstated() -> Self {
         Self::from_fn(|_| DestinationAdmission::Unstated)
