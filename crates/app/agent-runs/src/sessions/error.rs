@@ -34,6 +34,9 @@ pub enum SessionsError {
         refusal: PolicyRefusal,
     },
 
+    #[error("an allow of the held call {0} names other input than the call holds")]
+    ApprovalInputChanged(CallId),
+
     #[error(
         "a device may not publish the reserved event {name:?} for a call its session does not hold"
     )]

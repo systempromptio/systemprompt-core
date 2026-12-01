@@ -41,6 +41,7 @@ impl ApprovalService {
         let Some(decision) = RecordedDecision::from_recorded(response) else {
             return Ok(None);
         };
+        let decision = decision.bound_to(request.args_digest.clone());
         if response.outcome == ApprovalOutcome::AllowedForSession {
             SessionRepository::insert_grant(conn, context_id, request.tool_name.as_str(), decider)
                 .await?;

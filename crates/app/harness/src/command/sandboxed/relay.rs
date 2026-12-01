@@ -237,9 +237,17 @@ impl<'a> Relay<'a> {
         stdin: &mut ChildStdin,
     ) {
         let next = match received {
-            Some(Ok(ControlCommand::Reply { id, reply })) => {
+            Some(Ok(ControlCommand::Reply {
+                id,
+                reply,
+                input_hash,
+            })) => {
                 let reply = self.approve(&id, reply, state);
-                ControlCommand::Reply { id, reply }
+                ControlCommand::Reply {
+                    id,
+                    reply,
+                    input_hash,
+                }
             },
             Some(Ok(other)) => other,
             Some(Err(error)) => {

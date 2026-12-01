@@ -11,6 +11,8 @@ use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::sessions::APPROVAL_POLICY_DENIED;
 
+const APPROVAL_INPUT_CHANGED: &str = "approval_input_changed";
+
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SessionsHttpError {
     #[error(transparent)]
@@ -76,6 +78,9 @@ fn sessions_error(error: SessionsError) -> ApiError {
         },
         SessionsError::ApprovalPolicyDenied { .. } => {
             ApiError::forbidden(error.to_string()).with_error_key(APPROVAL_POLICY_DENIED)
+        },
+        SessionsError::ApprovalInputChanged(_) => {
+            ApiError::forbidden(error.to_string()).with_error_key(APPROVAL_INPUT_CHANGED)
         },
         SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),
         SessionsError::ReservedEvent { .. }

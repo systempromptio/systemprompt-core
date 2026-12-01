@@ -37,6 +37,7 @@ fn every_instance_command_reads_as_the_control_stream_command_of_the_same_name()
         let line = serde_json::to_string(&RemoteRoleControl::Reply {
             id: id.clone(),
             reply,
+            input_hash: Some("a".repeat(64)),
         })
         .unwrap();
         assert!(

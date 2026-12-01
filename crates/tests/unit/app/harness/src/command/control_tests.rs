@@ -1,7 +1,9 @@
 use std::io::Cursor;
 
 use systemprompt_engine::run::Reply;
-use systemprompt_harness::command::{ControlCommand, ControlError, ExitStatus, read_controls};
+use systemprompt_harness::command::{
+    ControlCommand, ControlError, ExitStatus, read_bound_controls, read_controls,
+};
 use systemprompt_identifiers::engine::PermissionId;
 
 const PERMISSION: &str = "per_00000000000010000000000003";
@@ -58,10 +60,88 @@ fn a_reply_carries_the_request_id_and_the_engine_reply() {
             ControlCommand::Reply {
                 id: id.clone(),
                 reply: expected,
+                input_hash: None,
             },
             "{line}"
         );
     }
+}
+
+#[test]
+fn a_reply_may_name_the_hash_of_the_input_it_was_given_for() {
+    let id = PermissionId::parse(PERMISSION).unwrap();
+    let hash = "a".repeat(64);
+    let line = format!(
+        r#"{{"do":"reply","id":"{PERMISSION}","reply":{{"type":"once"}},"input_hash":"{hash}"}}"#
+    );
+    let read = ControlCommand::parse(&line).unwrap();
+    assert_eq!(
+        read,
+        ControlCommand::Reply {
+            id,
+            reply: Reply::Once,
+            input_hash: Some(hash),
+        }
+    );
+    assert!(!read.is_unbound_allow());
+    assert_eq!(ControlCommand::parse(&serde_json::to_string(&read).unwrap()).unwrap(), read);
+}
+
+#[test]
+fn only_an_allow_without_a_hash_is_unbound() {
+    let id = PermissionId::parse(PERMISSION).unwrap();
+    let reply = |reply, input_hash| ControlCommand::Reply {
+        id: id.clone(),
+        reply,
+        input_hash,
+    };
+    assert!(reply(Reply::Once, None).is_unbound_allow());
+    assert!(reply(Reply::Always, None).is_unbound_allow());
+    assert!(!reply(Reply::Reject { feedback: None }, None).is_unbound_allow());
+    assert!(!reply(Reply::Always, Some("b".repeat(64))).is_unbound_allow());
+    assert!(!ControlCommand::Abort {}.is_unbound_allow());
+}
+
+#[tokio::test]
+async fn a_bound_reader_refuses_an_allow_without_a_hash_and_keeps_the_rest() {
+    let id = PermissionId::parse(PERMISSION).unwrap();
+    let hash = "c".repeat(64);
+    let input = Cursor::new(format!(
+        "{{\"do\":\"reply\",\"id\":\"{PERMISSION}\",\"reply\":{{\"type\":\"always\"}}}}\n\
+         {{\"do\":\"reply\",\"id\":\"{PERMISSION}\",\"reply\":{{\"type\":\"reject\"}}}}\n\
+         {{\"do\":\"reply\",\"id\":\"{PERMISSION}\",\"reply\":{{\"type\":\"once\"}},\"input_hash\":\"{hash}\"}}\n"
+    ));
+
+    let (mut feed, _reader) = read_bound_controls(input);
+
+    assert_eq!(
+        feed.recv().await.unwrap().unwrap(),
+        ControlCommand::Reply {
+            id: id.clone(),
+            reply: Reply::Reject { feedback: None },
+            input_hash: None,
+        }
+    );
+    assert_eq!(
+        feed.recv().await.unwrap().unwrap(),
+        ControlCommand::Reply {
+            id,
+            reply: Reply::Once,
+            input_hash: Some(hash),
+        }
+    );
+    assert!(feed.recv().await.is_none());
+}
+
+#[tokio::test]
+async fn an_unbound_reader_passes_an_allow_without_a_hash() {
+    let input = Cursor::new(format!(
+        "{{\"do\":\"reply\",\"id\":\"{PERMISSION}\",\"reply\":{{\"type\":\"once\"}}}}\n"
+    ));
+
+    let (mut feed, _reader) = read_controls(input);
+
+    assert!(feed.recv().await.unwrap().unwrap().is_unbound_allow());
 }
 
 #[test]

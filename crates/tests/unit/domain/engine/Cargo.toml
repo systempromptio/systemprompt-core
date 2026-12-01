@@ -15,6 +15,7 @@ systemprompt-engine = { workspace = true }
 
 [dev-dependencies]
 systemprompt-identifiers = { workspace = true }
+systemprompt-models = { workspace = true }
 systemprompt-traits = { workspace = true }
 async-trait = { workspace = true }
 bytes = { workspace = true }

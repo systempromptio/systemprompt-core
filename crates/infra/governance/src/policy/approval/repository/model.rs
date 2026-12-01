@@ -4,7 +4,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use sha2::{Digest, Sha256};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
 
 /// A held call a timeout sweep marked `expired`, and when.
@@ -116,49 +115,5 @@ pub struct ApprovalVerdict<'a> {
 #[must_use]
 // JSON: MCP tool-call arguments, canonicalised and hashed to bind an approval.
 pub fn args_digest(arguments: &serde_json::Value) -> String {
-    let canonical = canonicalize(arguments);
-    let mut hasher = Sha256::new();
-    hasher.update(canonical.as_bytes());
-    hex(&hasher.finalize())
-}
-
-fn hex(bytes: &[u8]) -> String {
-    const DIGITS: [char; 16] = [
-        '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
-    ];
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        out.push(DIGITS[usize::from(byte >> 4)]);
-        out.push(DIGITS[usize::from(byte & 0x0f)]);
-    }
-    out
-}
-
-// JSON: MCP tool-call arguments, recursively key-ordered for the digest.
-fn canonicalize(value: &serde_json::Value) -> String {
-    match value {
-        serde_json::Value::Object(map) => {
-            // Why: serde_json object iteration uses insertion order with `preserve_order`,
-            // so canonical digests cannot rely on its default sorted order.
-            let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort();
-            let inner = keys
-                .into_iter()
-                .map(|k| {
-                    format!(
-                        "{}:{}",
-                        serde_json::to_string(k).unwrap_or_default(),
-                        canonicalize(&map[k])
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join(",");
-            format!("{{{inner}}}")
-        },
-        serde_json::Value::Array(items) => {
-            let inner = items.iter().map(canonicalize).collect::<Vec<_>>().join(",");
-            format!("[{inner}]")
-        },
-        other => other.to_string(),
-    }
+    systemprompt_models::sessions::input_hash(arguments)
 }

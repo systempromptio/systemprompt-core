@@ -45,7 +45,12 @@ pub(super) async fn decide(
     let call_id = CallId::new(call_id);
     let response = state
         .approvals
-        .decide(req_ctx.user_id(), &call_id, &body.decision)
+        .decide(
+            req_ctx.user_id(),
+            &call_id,
+            &body.decision,
+            body.input_hash.as_deref(),
+        )
         .await?;
     Ok(Json(response))
 }

@@ -198,6 +198,7 @@ impl Pump {
                 RemoteRoleControl::Reply {
                     id,
                     reply: reply_of(decision.outcome()),
+                    input_hash: decision.input_hash().map(str::to_owned),
                 }
             },
         };
@@ -286,7 +287,12 @@ impl Pump {
             .await?
         {
             self.approvals
-                .decide(&self.owner, call_id, &ApprovalDecision::AllowForSession)
+                .decide(
+                    &self.owner,
+                    call_id,
+                    &ApprovalDecision::AllowForSession,
+                    Some(&opened.args_digest),
+                )
                 .await?;
         }
         Ok(())

@@ -29,10 +29,16 @@ pub enum ClientControl {
 /// Built only from an [`ApprovalDecisionResponse`] whose
 /// `recording` is `Recorded`, or from a timeout the instance recorded, so a
 /// device never receives a decision the approval store does not hold.
+///
+/// `input_hash` is the hash of the input the held call was allowed with,
+/// so the engine that runs it refuses the allow for any other input. A
+/// record written before the field existed reads with none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordedDecision {
     call_id: CallId,
     outcome: ApprovalOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    input_hash: Option<String>,
 }
 
 impl RecordedDecision {
@@ -41,7 +47,14 @@ impl RecordedDecision {
         (response.recording == DecisionRecording::Recorded).then(|| Self {
             call_id: response.call_id.clone(),
             outcome: response.outcome.clone(),
+            input_hash: None,
         })
+    }
+
+    #[must_use]
+    pub fn bound_to(mut self, input_hash: String) -> Self {
+        self.input_hash = Some(input_hash);
+        self
     }
 
     #[must_use]
@@ -49,6 +62,7 @@ impl RecordedDecision {
         Self {
             call_id,
             outcome: ApprovalOutcome::TimedOut,
+            input_hash: None,
         }
     }
 
@@ -60,6 +74,11 @@ impl RecordedDecision {
     #[must_use]
     pub const fn outcome(&self) -> &ApprovalOutcome {
         &self.outcome
+    }
+
+    #[must_use]
+    pub fn input_hash(&self) -> Option<&str> {
+        self.input_hash.as_deref()
     }
 }
 

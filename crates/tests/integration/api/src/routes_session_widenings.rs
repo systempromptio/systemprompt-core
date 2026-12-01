@@ -129,7 +129,12 @@ async fn allow_for_session(
 ) -> Result<ApprovalOutcome> {
     Ok(state
         .approvals
-        .decide(owner, &held.call_id, &ApprovalDecision::AllowForSession)
+        .decide(
+            owner,
+            &held.call_id,
+            &ApprovalDecision::AllowForSession,
+            Some(&held.args_digest),
+        )
         .await?
         .outcome)
 }
@@ -200,5 +205,40 @@ async fn a_local_widening_allowed_for_the_session_keeps_its_grant() -> Result<()
         ApprovalOutcome::AllowedForSession
     );
     assert!(state.sessions.tool_granted(&context_id, TOOL).await?);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_allow_naming_other_input_is_refused_and_one_naming_its_input_is_recorded()
+-> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "allow-input-bound")
+        .await?
+        .user_id;
+    let state = mount(&pool)?;
+    let context_id = session(&state, &owner, ExecutionMode::Remote).await?;
+    let call = hold(&state, &owner, &context_id, false).await?;
+    let other = systemprompt_models::sessions::input_hash(&json!({ "command": "rm -rf /" }));
+    let refused = state
+        .approvals
+        .decide(&owner, &call.call_id, &ApprovalDecision::Allow, Some(&other))
+        .await;
+    assert!(
+        matches!(
+            refused,
+            Err(systemprompt_agent_runs::sessions::SessionsError::ApprovalInputChanged(_))
+        ),
+        "an allow of other input is refused: {refused:?}"
+    );
+    let recorded = state
+        .approvals
+        .decide(
+            &owner,
+            &call.call_id,
+            &ApprovalDecision::Allow,
+            Some(&call.args_digest),
+        )
+        .await?;
+    assert_eq!(recorded.outcome, ApprovalOutcome::Allowed);
     Ok(())
 }

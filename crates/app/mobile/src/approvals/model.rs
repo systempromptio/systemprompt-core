@@ -51,6 +51,7 @@ pub struct ApprovalView {
     pub provenance: SessionProvenance,
     pub tool: String,
     pub summary: String,
+    pub input_hash: String,
     pub widening: Option<PolicyWidening>,
     pub requested_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,

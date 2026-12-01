@@ -19,7 +19,7 @@ use std::io::{BufRead, Write};
 use systemprompt_traits::CancellationToken;
 
 use crate::command::args::{Command, LoginArgs, RemoteArgs, SandboxedArgs, parse};
-use crate::command::control::read_controls;
+use crate::command::control::{read_bound_controls, read_controls};
 use crate::command::event::EventWriter;
 use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
@@ -80,7 +80,7 @@ where
                 fingerprint: None,
                 data_root,
             };
-            let (controls, _reader) = read_controls(input);
+            let (controls, _reader) = read_bound_controls(input);
             Box::pin(run_remote(
                 host,
                 (login.request(token), request),

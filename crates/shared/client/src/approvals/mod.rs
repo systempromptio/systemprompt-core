@@ -4,7 +4,9 @@
 //! A decision is idempotent on the instance: the first one is recorded, a
 //! later one (or one on a call another client decided first) receives the
 //! recorded outcome, and one after the call's expiry receives a timeout. The
-//! caller reads which from [`ApprovalDecisionResponse::recording`].
+//! caller reads which from [`ApprovalDecisionResponse::recording`]. An allow
+//! names the input hash of the view it was given on, so the instance refuses
+//! it when the held call's input is not the one shown.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -34,16 +36,21 @@ impl PhoneClient {
 
     pub async fn decide_approval(
         &self,
-        call_id: &CallId,
+        shown: &ApprovalView,
         decision: ApprovalDecision,
     ) -> PhoneResult<ApprovalDecisionResponse> {
         let url = self.url(
             ApiPaths::APPROVAL_DECISION_ROUTE,
-            &[(CALL_ID, call_id.as_str())],
+            &[(CALL_ID, shown.call_id.as_str())],
         )?;
+        let allows = !matches!(decision, ApprovalDecision::Deny { .. });
+        let input_hash = (allows && !shown.input_hash.is_empty()).then(|| shown.input_hash.clone());
         self.call(
             self.request(Method::POST, url)
-                .json(&ApprovalDecisionRequest { decision }),
+                .json(&ApprovalDecisionRequest {
+                    decision,
+                    input_hash,
+                }),
         )
         .await
     }

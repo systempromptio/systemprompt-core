@@ -180,24 +180,21 @@ impl Approvals {
     }
 
     async fn decide(&self, call_id: CallId, decision: ApprovalDecision) {
-        let mut send = false;
+        let mut shown = None;
         self.cell.update(|state| {
             let decided = state.decided.iter().any(|done| done.call_id == call_id);
-            if !decided && !state.deciding.contains(&call_id) {
+            let held = state.pending.iter().find(|view| view.call_id == call_id);
+            if let Some(view) = held.filter(|_| !decided && !state.deciding.contains(&call_id)) {
+                shown = Some(view.clone());
                 state.deciding.push(call_id.clone());
                 state.decision_fault = None;
                 state.phase = Phase::Waiting;
-                send = true;
             }
         });
-        if !send {
+        let Some(shown) = shown else {
             return;
-        }
-        let answer = self
-            .context
-            .phone()
-            .decide_approval(&call_id, decision)
-            .await;
+        };
+        let answer = self.context.phone().decide_approval(&shown, decision).await;
         match answer {
             Ok(response) => self.cell.update(|state| {
                 state.deciding.retain(|held| *held != call_id);

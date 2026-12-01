@@ -28,7 +28,7 @@ use crate::sessions::{
 mod granted;
 mod settle;
 
-use granted::allowed_once_only;
+use granted::{allowed_once_only, unseen_input};
 
 pub const APPROVAL_REQUESTED_KIND: &str = "session.approval_requested";
 
@@ -180,6 +180,7 @@ impl ApprovalService {
             provenance: summary.provenance,
             tool: request.tool_name.as_str().to_owned(),
             summary: self.sessions.redaction().summary(&request.arguments),
+            input_hash: request.args_digest.clone(),
             widening,
             requested_at: request.created_at,
             expires_at: request.expires_at,
@@ -210,6 +211,7 @@ impl ApprovalService {
         owner: &UserId,
         call_id: &CallId,
         decision: &ApprovalDecision,
+        seen: Option<&str>,
     ) -> SessionsResult<ApprovalDecisionResponse> {
         let (request, session) = self.owned(owner, call_id).await?;
         let decider = self
@@ -221,6 +223,7 @@ impl ApprovalService {
             let roles = decider
                 .as_ref()
                 .map_or(&[][..], |user| user.roles.as_slice());
+            unseen_input(&request, seen)?;
             if let Some(refusal) = self.refusal(&request, owner, roles) {
                 return Err(SessionsError::ApprovalPolicyDenied {
                     call_id: call_id.clone(),

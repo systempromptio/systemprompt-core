@@ -55,7 +55,6 @@ pub const OWED_BEFORE_DEFAULT: &[&str] = &[
     "no real Remote session has yet run on a node with a delegated cgroup",
     "the written-bytes bound is polled, not a quota on the session root (misses inode exhaustion and bursts between polls)",
     "the setsid test has not run on a delegated cgroup",
-    "an allow is not bound to a hash of its input",
 ];
 
 /// Bounds on the processes of one session's role, passed to the sandbox the

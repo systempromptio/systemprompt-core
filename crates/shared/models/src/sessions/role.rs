@@ -72,6 +72,10 @@ pub enum RemoteReply {
 /// One command the instance writes to the role's standard input. The shape
 /// is the headless control stream's own (`do` names the command), so the
 /// role reads it with the parser every controlled run uses.
+///
+/// A `Reply` carries the hash of the input the owner allowed, taken from the
+/// held approval; the role's engine refuses an allow whose hash is not its
+/// held call's input's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case")]
 pub enum RemoteRoleControl {
@@ -82,6 +86,8 @@ pub enum RemoteRoleControl {
     Reply {
         id: PermissionId,
         reply: RemoteReply,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        input_hash: Option<String>,
     },
     End {},
 }

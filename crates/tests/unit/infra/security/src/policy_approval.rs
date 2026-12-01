@@ -247,6 +247,22 @@ async fn the_argument_digest_ignores_key_order_but_not_values() {
     );
 }
 
+// Why: the engine that runs a held call checks an allow against
+// `input_hash` of its input, and the store binds it with `args_digest`; if
+// the two drifted, every allow would be refused.
+#[tokio::test]
+async fn the_engine_input_hash_is_the_stored_argument_digest() {
+    let nested = serde_json::json!({ "b": [1, { "z": null, "a": "x" }], "a": true, "n": 1.5 });
+    assert_eq!(
+        systemprompt_models::sessions::input_hash(&nested),
+        args_digest(&nested)
+    );
+    assert_eq!(
+        systemprompt_models::sessions::input_hash(&arguments()),
+        args_digest(&arguments())
+    );
+}
+
 #[tokio::test]
 async fn coverage_recent_decisions_preserve_audit_fields_and_exclude_pending_calls() {
     let repo = repo().await;
