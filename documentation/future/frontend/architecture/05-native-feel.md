@@ -63,7 +63,8 @@ Everything not in these tables is instant. Durations are the Fluent set and the 
 |---|---|---|
 | Hover and press | Colour change | `fast`; press a deeper tone; no scale, no shadow |
 | Flyout, menu, tooltip, popover | 8 pt rise plus fade | `normal` in (decelerate), `fast` out (accelerate); no overshoot |
-| Dialog (the model picker, the permission request) | Fade plus scale from 0.98 | `slow` in, `fast` out |
+| Dialog (the model picker) | Fade plus scale from 0.98 | `slow` in, `fast` out |
+| A request that blocks the conversation (the permission request, a question, a notice; F-D29, 2026-12-01) | Not a dialog: it takes the composer's place, a cross-fade in place on `fast` and the height change on `normal` | No scale, no scrim; nothing moves under reduced motion |
 | Tab open and close | Width on the `layout` spring; the tabs after a closed one slide in | Critically damped, no bounce |
 | Connected animation | A session's title flies from its Home row (or New session's first message) into its tab and the session header (`El::matched`, keyed by session id) | One flight per navigation; `slow` |
 | List entrance (Home lists) | Stagger | First show only, at most 8 items, 20 ms apart, `normal` each |
@@ -81,7 +82,7 @@ Each is off under reduced motion, reduced transparency, the CPU renderer and bat
 |---|---|---|---|
 | S1 | **Thinking shimmer** | A shimmer across the "Thinking" line and the running tool row's label while a run waits | Replaces the pulse; the one running indicator of the view |
 | S2 | **Aurora wash** | A slow aurora in brand hues over the material on the empty session page and the signed-out splash, keyed `ambient-wash` | Stops when a run starts; still when off |
-| S3 | **Arrival glow** | A permission request glows its edge once with the accent; a native toast when the window is unfocused, and a click on it focuses that session | `emphasis`, once |
+| S3 | **Arrival glow** | A permission request, held in the composer's place (F-D29), glows its edge once with the accent; a native toast when the window is unfocused, and a click on it focuses that session | `emphasis`, once |
 | S4 | **Drop target** | Files dragged over the window light the composer's edge; a drop attaches them | Steady while the drag is over the window |
 
 Not admitted: light rigs and decorative fills (liquid metal, fire, sparkle). They are showpieces and read as non-native.
@@ -169,7 +170,7 @@ Harness's rows, written 2026-11-30 after the register (template `21fd5bc3`, on `
   - NF-31 search with its icon, a compact New session row, one selection style, titles from the engine ("TCP congestion control explanation"): `05-replied`. **New, found by the walk:** the day label's fill stands about 6 px past the sidebar's trailing edge over the hairline (`sidebar/section.rs`, the sticky header), visible beside "Today" in `05-replied`.
   - NF-32 the face is Segoe UI Variable (the host's first-frame check logs it) at tool density: every frame.
   - NF-34 the sign-in card from a fresh data root: `30-signin.fresh/01-signin.png`, narrow in `02-signin-narrow.png`.
-  - Approvals: the card, Approve and Deny, and the denied row: `20-approvals/02-approval.png` to `05-denied.png`.
+  - Approvals: the card, Approve and Deny, and the denied row: `20-approvals/02-approval.png` to `05-denied.png`. *Note, 2026-12-01: F-D29 supersedes the card's placement; the request takes the composer's place and the transcript keeps a waiting marker and the record. The walk above is kept as the record.*
   - Width 800 and 1600: `10-home/08-narrow.png`, `09-wide.png`.
 - **NF-36, from the walk.** Every pointer press is compared with the frame before it; a press that changes nothing within a second is recorded. Over four full walks, every press on a control changed the window within 100 ms. Two no-effect presses were seen early and traced to the rig (its own pointer move landed between a press's down and up); none since that was fixed. Each press that reaches the host is now logged by its kind (`live/intents.rs`). Not reproduced; the row stays open.
 - **Found and fixed by the walk:** the model a person chose was dropped at every launch, because the empty model list that arrives before the first sync was read as "no longer offered" (`live/reduce.rs`, template `3fb44ae1`); `20-approvals/01-restored.png` shows the chip on the model chosen in the segment before.
@@ -216,7 +217,7 @@ Theming read the frames of the scripted walk at template `8f9aae69` in light and
 | NF-43 | The session header is a pale strip with a second running dot; three dot languages in one window | `04-reply-10.png` | The title on the ground with a hairline, the shimmer as the one indicator | theming | N3, N5 | Written at `11ddb887`; the strip itself is the host's (request 1); waits on a capture |
 | NF-44 | The user's message has almost no fill in light and a heavy bubble in dark | `05-replied.png` in both schemes | One fill role, the same step in both schemes | theming | N5 | Written at `11ddb887`, waits on a capture |
 | NF-45 | The picker groups by protocol, the page reads through its Acrylic, the list is cut with no sign that it scrolls, and the close control is a white square | `02-picker.png` | Groups by provider, a denser tint, an edge fade, the quiet icon button | theming | N5, N8 | Written at `d1366be8` and `1a9f4433`, waits on a capture |
-| NF-46 | The arrival glow is a wide halo still standing after the request arrived | `20-approvals\02-approval.png`, `04-second-approval.png` | A tight accent edge, once, gone after `emphasis` | theming, harness for the compositor | section 4.2 | Written at `ce6fffe2`; the glow's core is the compositor's (request 3); waits on a capture |
+| NF-46 | The arrival glow is a wide halo still standing after the request arrived | `20-approvals\02-approval.png`, `04-second-approval.png` | A tight accent edge, once, gone after `emphasis` | theming, harness for the compositor | section 4.2 | Written at `ce6fffe2`; the glow's core is the compositor's (request 3); waits on a capture. 2026-12-01: F-D29 moves the request into the composer's place; the glow is read there once recaptured |
 | NF-47 | Home: New session is bare text at the far edge, Notifications reads as disabled, the selected row is brown | `10-home\06-home-page.png` | A real button; one selection tone | harness (it holds `home/**` in run 3), theming for the tone | N3, N5 | Harness's; no theming commit yet for the tone |
 | NF-48 | The composer's 2 px edge and the square bordered Send read heavy | `01-home.png` | A hairline edge; the kit's icon button | theming | N5 | Written at `11ddb887`, waits on a capture |
 

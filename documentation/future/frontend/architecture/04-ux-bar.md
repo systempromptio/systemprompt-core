@@ -99,7 +99,7 @@ Recorded for the owner, not resolved here.
 |---|---|---|
 | Frame budget | View commit p95 under 4 ms (m), never over 8 ms (m) | Frame p95 at or under the display interval (8.3 ms at 120 Hz, 16.6 ms at 60 Hz), no frame over two intervals (X2) |
 | Cold start | 400 ms desktop (m), 800 ms phone | 800 ms on the reference machine for every surface (X19) |
-| Flow counts | New session 1 key; switch model 3; approve 1 | Start a session 2 actions; switch mode 3; approve 1, 2 when it widens a policy (section 5) |
+| Flow counts | New session 1 key; switch model 3; approve 1 | Start a session 2 actions; switch mode 3; approve 1, 2 when it widens a policy, 2 to deny with a reason, answered where the composer was (section 5, F-D29) |
 | Web accessibility | axe fails on moderate findings | axe AA with no serious finding (X7, section 7) |
 | Touch targets | 44 pt touch size classes, 48 dp phone | 44 (E8) |
 | Settling | Not set; thresholds from the audit | Every spring settles in under 500 ms (X4) |

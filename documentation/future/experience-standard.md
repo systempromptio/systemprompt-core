@@ -112,7 +112,7 @@ not counted. Each flow is also completed by keyboard alone in the same count.
 | Flow | From | To | Actions at most |
 |---|---|---|---|
 | Start a session | The app focused, any screen | The first token streaming in the new session | 2 (open the composer, submit) |
-| Approve | An approval pending, any screen, either device | The tool call running and the approval shown resolved | 1; 2 for an approval that widens a policy, which has a confirm step |
+| Approve | An approval pending, any screen, either device | The tool call running and the approval shown resolved | 1; 2 for an approval that widens a policy, which has a confirm step; 2 to deny with a reason. The answer is given where the composer was (F-D29) |
 | Widen a sandbox | A denial inside a `Sandboxed` session | The session relaunched with the wider policy and the denied call retried | 2 (open the ask, which names the root, then grant) |
 | Switch mode | A session open | The session running in the chosen mode, with the mode shown | 3 (open the mode badge, choose, confirm the relaunch) |
 | Review a diff | A session that changed files | The first changed hunk focused; each hunk kept or reverted | 2 to reach it, then 1 for each hunk |
