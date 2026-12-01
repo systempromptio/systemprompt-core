@@ -9,6 +9,7 @@
 use std::path::Path;
 
 use systemprompt_engine::environment::sandbox::{self, Guarantee};
+use systemprompt_engine::environment::{EnvironmentError, ModeAvailability, ModeUnavailable};
 
 use super::process_isolation::isolated;
 use super::{evidence, policy, readable_only, run, shell};
@@ -146,6 +147,26 @@ async fn a_process_that_reads_named_roots_sees_only_its_own_mounts() {
         })
         .collect();
     assert!(foreign.is_empty(), "mounts of the node are listed: {foreign:?}");
+}
+
+#[tokio::test]
+async fn named_roots_without_a_pid_namespace_are_refused_not_given_the_nodes_proc() {
+    let root = tempfile::tempdir().unwrap();
+    if !matches!(sandbox::availability(), ModeAvailability::Available) || isolated() {
+        // skip-ok: the refusal applies only where the backend runs and no pid
+        // namespace can be had; elsewhere the mount test above covers the root
+        return;
+    }
+    let launched = sandbox::launch(
+        &readable_only(root.path()),
+        &shell(root.path(), "cat /proc/self/mountinfo"),
+    );
+    assert!(matches!(
+        launched,
+        Err(EnvironmentError::Unavailable(
+            ModeUnavailable::NoSandboxBackend
+        ))
+    ));
 }
 
 #[tokio::test]

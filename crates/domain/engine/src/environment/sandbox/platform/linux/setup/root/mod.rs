@@ -14,9 +14,14 @@
 //! on the node's own filesystem. A policy that reads everything keeps the
 //! node's root, since every path is then meant to be visible.
 //!
+//! A root of its own needs a pid namespace that mounts a fresh `/proc` in it:
+//! binding the node's `/proc` would show the node's mounts and its other
+//! processes, so where no pid namespace can be had the launch is refused.
+//!
 //! The staging directory the tmpfs is mounted on is made empty in the
-//! launcher, which removes it once the child is started; the mounts exist only
-//! in the child's namespace.
+//! launcher and held by a [`Staging`] guard, which removes it once the child
+//! is started or on any early return; the mounts exist only in the child's
+//! namespace.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -25,9 +30,12 @@ use std::ffi::CString;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use systemprompt_models::sessions::ModeUnavailable;
+
 use super::super::SYSTEM_READ;
 use super::{check, cstring};
 use crate::environment::contract::ProcessSpec;
+use crate::environment::error::EnvironmentError;
 use crate::environment::policy::{ReadScope, SandboxPolicy};
 
 mod plan;
@@ -36,6 +44,27 @@ use plan::{Planner, Step, path_c};
 const STAGING_PREFIX: &str = "systemprompt-sandbox-root-";
 const OLD_ROOT: &str = ".old-root";
 const ROOT_OPTIONS: &[u8] = b"mode=0755,size=1m,nr_inodes=4096";
+
+/// The staging directory, removed when this is dropped unless it was kept.
+pub(in super::super) struct Staging(Option<PathBuf>);
+
+impl Staging {
+    pub(in super::super) const fn new(path: PathBuf) -> Self {
+        Self(Some(path))
+    }
+
+    fn keep(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        if let Some(staging) = self.0.take() {
+            Root::remove_staging(&staging);
+        }
+    }
+}
 
 pub(in super::super) struct Root {
     staging: PathBuf,
@@ -50,13 +79,14 @@ pub(in super::super) struct Root {
 }
 
 impl Root {
-    // Why: `None` when the policy reads everything, which keeps the node's root.
+    // Why: `None` when the policy reads everything, which keeps the node's
+    // root; refused when a root of its own would need the node's `/proc`.
     pub(in super::super) fn plan(
         policy: &SandboxPolicy,
         spec: &ProcessSpec,
         hosts: Option<&Path>,
         own_proc: bool,
-    ) -> io::Result<Option<Self>> {
+    ) -> Result<Option<Self>, EnvironmentError> {
         let ReadScope::Roots(readable) = &policy.readable_roots else {
             return Ok(None);
         };
@@ -70,6 +100,11 @@ impl Root {
         if sources.iter().any(|source| source.parent().is_none()) {
             return Ok(None);
         }
+        if !own_proc {
+            return Err(EnvironmentError::Unavailable(
+                ModeUnavailable::NoSandboxBackend,
+            ));
+        }
         sources.sort();
         sources.dedup();
         sources.sort_by_key(|source| source.components().count());
@@ -78,14 +113,11 @@ impl Root {
             uuid::Uuid::new_v4().simple()
         ));
         std::fs::create_dir(&staging)?;
+        let guard = Staging::new(staging.clone());
         let mut planner = Planner::new(staging);
-        let planned = planner.lay_out(&sources, hosts, own_proc);
+        planner.lay_out(&sources, hosts)?;
         let staging = planner.staging;
-        if let Err(error) = planned {
-            Self::remove_staging(&staging);
-            return Err(error);
-        }
-        Ok(Some(Self {
+        let root = Self {
             staging_c: path_c(&staging)?,
             old: path_c(&staging.join(OLD_ROOT))?,
             staging,
@@ -95,14 +127,17 @@ impl Root {
             old_inside: path_c(&Path::new("/").join(OLD_ROOT))?,
             slash: cstring(b"/")?,
             cwd: path_c(&spec.cwd)?,
-        }))
+        };
+        // Why: from here the launcher's own guard owns the removal.
+        guard.keep();
+        Ok(Some(root))
     }
 
     pub(in super::super) fn staging(&self) -> &Path {
         &self.staging
     }
 
-    pub(in super::super) fn remove_staging(staging: &Path) {
+    fn remove_staging(staging: &Path) {
         if let Err(error) = std::fs::remove_dir(staging) {
             tracing::debug!(error = %error, "the sandbox root's staging directory was not removed");
         }

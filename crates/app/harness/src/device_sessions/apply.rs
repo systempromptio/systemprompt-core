@@ -2,8 +2,9 @@
 //!
 //! A steer reaches the running turn at its next step and a prompt queues
 //! behind it, in the session's directory with its agent; an abort stops the
-//! run; a reply answers the held permission, bound to its input hash when it
-//! names one. `revert` and `end` belong to a headless run's own control
+//! run; a reply answers the held permission bound to its input hash, and an
+//! allow that names none is dropped, as the Remote role's bound control
+//! reader drops it (a reject needs no hash). `revert` and `end` belong to a headless run's own control
 //! stream and are never built from a device control, so they are refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -24,6 +25,10 @@ pub(super) struct Target {
 }
 
 pub(super) async fn apply(engine: &Engine, target: &Target, command: ControlCommand) -> bool {
+    if command.is_unbound_allow() {
+        tracing::warn!(session = %target.session, "an allow names no input hash; refused");
+        return false;
+    }
     match command {
         ControlCommand::Prompt { text } => prompt(engine, target, text, Delivery::Queue).await,
         ControlCommand::Steer { text } => prompt(engine, target, text, Delivery::Steer).await,

@@ -409,6 +409,19 @@ async fn pending_call(remote: &Remote, owner: &UserId, log: &mut Transcript) -> 
     anyhow::bail!("no approval was held")
 }
 
+/// An allow of `kind` naming the hash the held call's view shows, as a
+/// client that was shown the call sends it.
+async fn bound(remote: &Remote, owner: &UserId, call: &str, kind: &str) -> Result<Value> {
+    let (status, view) = send(
+        remote.approvals_as(owner),
+        empty_get(&format!("/{call}")),
+        &mut Transcript(Vec::new()),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    Ok(json!({ "decision": { "kind": kind }, "input_hash": view["input_hash"] }))
+}
+
 fn start_body() -> Value {
     json!({ "agent": "developer_agent", "prompt": "List the workspace", "workspace": { "kind": "none" } })
 }
@@ -468,7 +481,7 @@ async fn a_phone_starts_a_remote_session_follows_it_and_decides_its_approval() -
     let decide = format!("/{call_id}/decision");
     let (status, decided) = send(
         remote.approvals_as(&owner),
-        json_post(&decide, json!({ "decision": { "kind": "allow" } })),
+        json_post(&decide, bound(&remote, &owner, &call_id, "allow").await?),
         &mut log,
     )
     .await?;
@@ -899,7 +912,7 @@ async fn a_person_cannot_allow_a_call_governance_denies() -> Result<()> {
         remote.approvals_as(&owner),
         json_post(
             &format!("/{call}/decision"),
-            json!({ "decision": { "kind": "allow" } }),
+            bound(&remote, &owner, &call, "allow").await?,
         ),
         &mut log,
     )
@@ -913,7 +926,7 @@ async fn a_person_cannot_allow_a_call_governance_denies() -> Result<()> {
         remote.approvals_as(&owner),
         json_post(
             &format!("/{call}/decision"),
-            json!({ "decision": { "kind": "allow_for_session" } }),
+            bound(&remote, &owner, &call, "allow_for_session").await?,
         ),
         &mut log,
     )
@@ -982,7 +995,7 @@ async fn a_role_whose_revocation_fails_is_left_for_the_sweep_which_keeps_its_out
         remote.approvals_as(&owner),
         json_post(
             &format!("/{call_id}/decision"),
-            json!({ "decision": { "kind": "allow" } }),
+            bound(&remote, &owner, &call_id, "allow").await?,
         ),
         &mut log,
     )

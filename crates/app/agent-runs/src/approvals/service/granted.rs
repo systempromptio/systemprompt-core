@@ -10,7 +10,9 @@
 //! session given to one is recorded as a single allow.
 //!
 //! An allow that names the hash of the input its decider saw is refused when
-//! that hash is not the held call's: the decider allowed other input.
+//! that hash is not the held call's: the decider allowed other input. An
+//! allow that names no hash is refused the same way whenever the held call
+//! carries one, so a client cannot skip the check; a deny needs none.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -30,6 +32,9 @@ pub(super) fn is_widening(request: &ApprovalRequest) -> bool {
 pub(super) fn unseen_input(request: &ApprovalRequest, seen: Option<&str>) -> SessionsResult<()> {
     match seen {
         Some(hash) if hash != request.args_digest => {
+            Err(SessionsError::ApprovalInputChanged(request.call_id.clone()))
+        },
+        None if !request.args_digest.is_empty() => {
             Err(SessionsError::ApprovalInputChanged(request.call_id.clone()))
         },
         Some(_) | None => Ok(()),

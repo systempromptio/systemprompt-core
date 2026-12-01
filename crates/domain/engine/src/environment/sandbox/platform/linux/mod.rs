@@ -42,7 +42,7 @@ pub use self::cgroup::CgroupLeaf;
 pub(in crate::environment::sandbox) use self::kernel::verify;
 use self::landlock::Ruleset;
 use self::routes::plan_routes;
-use self::setup::{Confinement, Root, Setup};
+use self::setup::{Confinement, Root, Setup, Staging};
 pub(in crate::environment::sandbox) use self::tool::{
     available as tool_available, forbid_inspection, launch as launch_tool,
 };
@@ -220,7 +220,9 @@ pub(in crate::environment::sandbox) fn launch(
         hosts.as_deref(),
         setup::pid_namespace_available(),
     )?;
-    let staging = own_root.as_ref().map(|root| root.staging().to_path_buf());
+    let staging = own_root
+        .as_ref()
+        .map(|root| Staging::new(root.staging().to_path_buf()));
     let mut prepared = Setup::new(
         hosts.as_deref(),
         &inside,
@@ -255,9 +257,7 @@ pub(in crate::environment::sandbox) fn launch(
     {
         tracing::debug!(error = %error, "the sandbox name file was not removed");
     }
-    if let Some(staging) = &staging {
-        Root::remove_staging(staging);
-    }
+    drop(staging);
     drop(theirs);
     drop(rules);
     let child = spawned.map_err(|error| spawn_error(error, spec))?;

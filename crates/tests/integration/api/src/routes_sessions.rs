@@ -262,6 +262,17 @@ fn decision(body: Value) -> Value {
     json!({ "decision": body })
 }
 
+/// An allow of `kind` naming the hash of the input the held call holds, as a
+/// client that was shown the call sends it.
+async fn bound(state: &Sessions, call_id: &CallId, kind: &str) -> Result<Value> {
+    let held = state
+        .store
+        .find(call_id)
+        .await?
+        .expect("the held call is recorded");
+    Ok(json!({ "decision": { "kind": kind }, "input_hash": held.args_digest }))
+}
+
 #[tokio::test]
 async fn the_list_shows_only_the_callers_sessions() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
@@ -476,7 +487,7 @@ async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
         state.approvals_as(&owner),
         json_post(
             &format!("/{call_id}/decision"),
-            decision(json!({ "kind": "allow" })),
+            bound(&state, &call_id, "allow").await?,
         ),
     )
     .await?;
@@ -523,12 +534,46 @@ async fn an_allow_with_no_governance_engine_is_refused() -> Result<()> {
             state.approvals_as(&owner),
             json_post(
                 &format!("/{call_id}/decision"),
-                decision(json!({ "kind": kind })),
+                bound(&state, &call_id, kind).await?,
             ),
         )
         .await?;
         assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
         assert_eq!(refused["error_key"], json!("approval_policy_denied"));
+    }
+    let (status, denied) = send(
+        state.approvals_as(&owner),
+        json_post(
+            &format!("/{call_id}/decision"),
+            decision(json!({ "kind": "deny" })),
+        ),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{denied}");
+    assert_eq!(denied["outcome"]["kind"], "denied");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_allow_that_names_no_input_hash_is_refused_and_a_deny_needs_none() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "approvals-unbound")
+        .await?
+        .user_id;
+    let state = mount(&pool)?;
+    let context_id = remote_session(&state, &owner).await?;
+    let call_id = hold_call(&state, &owner, &context_id, 900).await?;
+    for kind in ["allow", "allow_for_session"] {
+        let (status, refused) = send(
+            state.approvals_as(&owner),
+            json_post(
+                &format!("/{call_id}/decision"),
+                decision(json!({ "kind": kind })),
+            ),
+        )
+        .await?;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
+        assert_eq!(refused["error_key"], json!("approval_input_changed"));
     }
     let (status, denied) = send(
         state.approvals_as(&owner),
@@ -583,7 +628,7 @@ async fn an_unanswered_approval_times_out_and_denies() -> Result<()> {
         state.approvals_as(&owner),
         json_post(
             &format!("/{decided_late}/decision"),
-            decision(json!({ "kind": "allow" })),
+            bound(&state, &decided_late, "allow").await?,
         ),
     )
     .await?;
@@ -596,7 +641,7 @@ async fn an_unanswered_approval_times_out_and_denies() -> Result<()> {
         state.approvals_as(&owner),
         json_post(
             &format!("/{swept}/decision"),
-            decision(json!({ "kind": "allow" })),
+            bound(&state, &swept, "allow").await?,
         ),
     )
     .await?;
@@ -630,7 +675,7 @@ async fn allow_for_session_grants_the_tool_in_that_session_only() -> Result<()> 
         state.approvals_as(&owner),
         json_post(
             &format!("/{call_id}/decision"),
-            decision(json!({ "kind": "allow_for_session" })),
+            bound(&state, &call_id, "allow_for_session").await?,
         ),
     )
     .await?;

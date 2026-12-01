@@ -1,7 +1,8 @@
 //! A device's side of its local sessions on the instance: the control queued
 //! for it after a cursor, its acknowledgement, and its presence.
 //!
-//! Every read and acknowledgement names the device and the user it belongs
+//! Both are refused, as an upload is, unless the instance admits device
+//! sessions. Every read and acknowledgement names the device and the user it belongs
 //! to, and reaches only commands of that user's records for that device. Each
 //! read records the device as heard from, so a device that polls its queue is
 //! shown online even while it publishes nothing.
@@ -33,6 +34,7 @@ impl SessionService {
         device: PublishingDevice<'_>,
         after: Option<u64>,
     ) -> SessionsResult<ControlBatch> {
+        self.admitted()?;
         self.device_heard(device).await?;
         let after = match after {
             Some(seq) => i64::try_from(seq)
@@ -65,6 +67,7 @@ impl SessionService {
         device: PublishingDevice<'_>,
         ack: ControlAck,
     ) -> SessionsResult<u64> {
+        self.admitted()?;
         self.device_heard(device).await?;
         let through = i64::try_from(ack.through).map_err(|_overflow| {
             SessionsError::CursorOutOfRange {
@@ -74,6 +77,14 @@ impl SessionService {
         self.repo
             .update_controls_acknowledged(device.device_id, device.owner, through)
             .await
+    }
+
+    const fn admitted(&self) -> SessionsResult<()> {
+        if self.admits_device_sessions {
+            Ok(())
+        } else {
+            Err(SessionsError::PublishNotAdmitted)
+        }
     }
 
     async fn device_heard(&self, device: PublishingDevice<'_>) -> SessionsResult<()> {

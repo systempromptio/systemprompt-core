@@ -3,8 +3,12 @@
 //! Publishing is off unless the instance admits it. The first upload of a
 //! session creates its device-reported record from the `session_opened`
 //! event at position 0, which must name the calling device, a local mode and
-//! the agent. After that only the record's own device and owner may publish.
-//! Under the record's row lock the upload is cut at the instance's cursor:
+//! the agent. After that only the record's own device and owner may publish,
+//! and only while the record has not ended. A record another device or user
+//! holds is answered exactly as an absent one whose upload does not open it
+//! (`PublishUnopened`), so its existence is not disclosed; the server log
+//! keeps the distinction. Under the record's row lock the upload is cut at
+//! the instance's cursor:
 //! events at or below it are skipped (and must equal what is held), the rest
 //! must continue the log with no gap. What remains is recorded through the
 //! same path every append takes, and the answer is the highest cursor held.
@@ -17,14 +21,20 @@ use systemprompt_identifiers::ContextId;
 use systemprompt_models::agui::{AgUiEvent, CustomPayload};
 use systemprompt_models::sessions::{
     PublishAck, PublishBatch, SessionCursor, SessionCustomEvent, SessionEvent, SessionOpenedPayload,
-    SessionProvenance, WorkspaceSource,
+    SessionProvenance, SessionState, WorkspaceSource,
 };
 
 use super::super::error::{SessionsError, SessionsResult};
 use super::super::repository::SessionRepository;
 use super::super::repository::records::LockedRecord;
-use super::convert::{cursor_of, pending_event, position};
+use super::convert::{cursor_of, pending_event, position, state_str};
 use super::{NewSession, PublishingDevice, SessionService};
+
+const ENDED: [SessionState; 3] = [
+    SessionState::Completed,
+    SessionState::Cancelled,
+    SessionState::Failed,
+];
 
 impl SessionService {
     pub async fn ingest(
@@ -50,7 +60,18 @@ impl SessionService {
             || locked.user_id != *device.owner
             || locked.device_id.as_ref() != Some(device.device_id)
         {
-            return Err(SessionsError::PublishNotOwner(context_id.clone()));
+            tracing::warn!(
+                %context_id,
+                device_id = %device.device_id,
+                "a device published to a session record it does not hold"
+            );
+            return Err(SessionsError::PublishUnopened(context_id.clone()));
+        }
+        if ENDED
+            .iter()
+            .any(|state| state_str(*state) == locked.state.as_str())
+        {
+            return Err(SessionsError::PublishEnded(context_id.clone()));
         }
         let (next, _) = SessionRepository::find_next_position(&mut tx, context_id).await?;
         let held = (next > 0).then(|| cursor_of(next - 1)).transpose()?;
@@ -98,10 +119,7 @@ impl SessionService {
             return Err(SessionsError::PublishUnopened(context_id.clone()));
         };
         if first.seq != SessionCursor(0) {
-            return Err(SessionsError::PublishGap {
-                context_id: context_id.clone(),
-                acknowledged: None,
-            });
+            return Err(SessionsError::PublishUnopened(context_id.clone()));
         }
         let opened = opening_of(&first.event)
             .filter(|opened| {

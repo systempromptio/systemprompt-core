@@ -1,8 +1,10 @@
 //! DB-backed tests for a device's side of its local sessions on the
 //! instance: the ingest of a published log (ordered, duplicates skipped, gaps,
 //! other devices and an instance that does not admit device sessions
+//! refused, another user's session answered as an absent one, an ended one
 //! refused), the control queued for the device (listed after a cursor,
-//! acknowledged once, listed again after a reconnect) and presence (a quiet
+//! acknowledged once, listed again after a reconnect, refused unless
+//! admitted) and presence (a quiet
 //! device's live session reads as offline). Each test uses its own user,
 //! device and context. Tests fail when `DATABASE_URL` is unset.
 
@@ -190,7 +192,72 @@ async fn ingest_refuses_another_device() {
         )
         .await
         .expect_err("not owner");
-    assert!(matches!(refused, SessionsError::PublishNotOwner(_)));
+    assert!(matches!(refused, SessionsError::PublishUnopened(_)));
+}
+
+#[tokio::test]
+async fn another_users_session_is_refused_as_an_absent_one_is() {
+    let d = device(true).await;
+    published(&d).await;
+    let stranger = device(true).await;
+    let held = d
+        .service
+        .ingest(
+            stranger.caller(),
+            &d.context_id,
+            &PublishBatch {
+                events: vec![step(3)],
+            },
+        )
+        .await
+        .expect_err("held by another user");
+    let absent = stranger
+        .service
+        .ingest(
+            stranger.caller(),
+            &stranger.context_id,
+            &PublishBatch {
+                events: vec![step(3)],
+            },
+        )
+        .await
+        .expect_err("absent");
+    assert!(matches!(held, SessionsError::PublishUnopened(_)));
+    assert!(matches!(absent, SessionsError::PublishUnopened(_)));
+}
+
+#[tokio::test]
+async fn ingest_into_an_ended_session_is_refused() {
+    let d = device(true).await;
+    published(&d).await;
+    d.service
+        .update_state(&d.context_id, SessionState::Completed)
+        .await
+        .expect("ended");
+    let refused = d
+        .service
+        .ingest(
+            d.caller(),
+            &d.context_id,
+            &PublishBatch {
+                events: vec![step(3)],
+            },
+        )
+        .await
+        .expect_err("ended");
+    assert!(matches!(refused, SessionsError::PublishEnded(_)));
+}
+
+#[tokio::test]
+async fn control_is_refused_unless_admitted() {
+    let d = device(false).await;
+    let listed = d.service.device_controls(d.caller(), None).await;
+    assert!(matches!(listed, Err(SessionsError::PublishNotAdmitted)));
+    let acked = d
+        .service
+        .acknowledge_controls(d.caller(), ControlAck { through: 0 })
+        .await;
+    assert!(matches!(acked, Err(SessionsError::PublishNotAdmitted)));
 }
 
 #[tokio::test]

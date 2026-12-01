@@ -2,7 +2,8 @@
 //! mount over a profile that admits device sessions: the device the bridge
 //! credential and the enrolled device credential name together publishes its
 //! own session and reads its control queue. Another device of the same user
-//! is refused the session (403 `publish_not_owner`), a user who presents no
+//! is refused the session as if it were absent (400 `publish_unopened`), a
+//! user who presents no
 //! device credential is refused every route (403 `device_required`), a
 //! device credential of another user is refused as a bad credential (401),
 //! and a Remote role's credential is refused by the role gate (403).
@@ -213,8 +214,8 @@ async fn another_device_of_the_same_user_is_refused_the_session() -> Result<()> 
         opening(&first.device_id),
     )
     .await?;
-    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-    assert!(body.to_string().contains("publish_not_owner"), "{body}");
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.to_string().contains("publish_unopened"), "{body}");
     Ok(())
 }
 

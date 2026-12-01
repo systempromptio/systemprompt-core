@@ -41,7 +41,7 @@ pub(super) use fds::receive_fds;
 use fds::send_fds;
 use pidns::{PidNamespace, SUPERVISORS};
 pub(super) use probe::available as pid_namespace_available;
-pub(super) use root::Root;
+pub(super) use root::{Root, Staging};
 use write::{write_fd, write_file};
 
 pub(super) const MAX_ROUTES: usize = 64;

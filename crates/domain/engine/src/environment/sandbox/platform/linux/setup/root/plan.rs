@@ -54,24 +54,15 @@ impl Planner {
         }
     }
 
-    // Why: every source in order of depth, then the devices, `/proc` (bound
-    // from the node only when the process has no pid namespace mounting its
-    // own) and the name file over `/etc/hosts`.
-    pub(super) fn lay_out(
-        &mut self,
-        sources: &[&Path],
-        hosts: Option<&Path>,
-        own_proc: bool,
-    ) -> io::Result<()> {
+    // Why: every source in order of depth, then the devices, the empty
+    // `/proc` the pid namespace mounts its own over (the node's is never
+    // bound) and the name file over `/etc/hosts`.
+    pub(super) fn lay_out(&mut self, sources: &[&Path], hosts: Option<&Path>) -> io::Result<()> {
         for source in sources {
             self.source(source)?;
         }
         self.devices()?;
         self.dir(Path::new(PROC))?;
-        if !own_proc {
-            let at = self.inside(Path::new(PROC));
-            self.bind(Path::new(PROC), &at, libc::MS_BIND | libc::MS_REC)?;
-        }
         if let Some(hosts) = hosts {
             let at = self.inside(Path::new(HOSTS));
             self.bind(hosts, &at, libc::MS_BIND)?;

@@ -53,7 +53,8 @@ fn shell(root: &Path, script: &str) -> ProcessSpec {
 }
 
 /// Run `script` confined by `policy`, or `None` when this machine has no
-/// backend, after checking the launch was refused with that reason.
+/// backend (or no pid namespace for a policy that names what it reads),
+/// after checking the launch was refused with that reason.
 async fn run(policy: &SandboxPolicy, root: &Path, script: &str) -> Option<Ran> {
     let launched = sandbox::launch(policy, &shell(root, script));
     if let ModeAvailability::Unavailable { reason } = sandbox::availability() {
@@ -68,6 +69,17 @@ async fn run(policy: &SandboxPolicy, root: &Path, script: &str) -> Option<Ran> {
                 ModeUnavailable::NoSandboxBackend
             ))
         ));
+        return None;
+    }
+    if matches!(policy.readable_roots, ReadScope::Roots(_)) && !process_isolation::isolated() {
+        assert!(matches!(
+            launched,
+            Err(EnvironmentError::Unavailable(
+                ModeUnavailable::NoSandboxBackend
+            ))
+        ));
+        // Why: a root of its own is refused without a pid namespace, since it
+        // would otherwise bind the node's `/proc`.
         return None;
     }
     let mut confined = launched.unwrap();

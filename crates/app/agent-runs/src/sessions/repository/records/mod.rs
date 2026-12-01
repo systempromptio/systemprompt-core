@@ -177,7 +177,7 @@ impl SessionRepository {
         let row = sqlx::query!(
             r#"
             SELECT user_id AS "user_id: UserId", provenance,
-                   device_id AS "device_id: DeviceId"
+                   device_id AS "device_id: DeviceId", state
             FROM session_records WHERE context_id = $1
             FOR UPDATE
             "#,
@@ -189,6 +189,7 @@ impl SessionRepository {
             user_id: r.user_id,
             provenance: r.provenance,
             device_id: r.device_id,
+            state: r.state,
         }))
     }
 

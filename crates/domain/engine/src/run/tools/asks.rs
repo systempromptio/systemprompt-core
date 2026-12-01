@@ -92,6 +92,9 @@ impl Asks {
             let Some(pending) = state.permissions.remove(id) else {
                 return false;
             };
+            // Why: the hash binds the call that was shown; an allow for the
+            // session is by tool, so it releases same-session siblings its
+            // `always` rules cover, whose input nobody hashed.
             let siblings = if reply == Reply::Always {
                 covered(&mut state, &pending.ask)
             } else {
