@@ -9,7 +9,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use systemprompt_models::devices::DevicePlatform;
 
@@ -36,7 +36,7 @@ impl Installer for NsisInstaller {
                 platform: staged.platform,
             });
         }
-        Command::new("powershell")
+        crate::platform::windowless_command("powershell")
             .args([
                 "-NoProfile",
                 "-NonInteractive",

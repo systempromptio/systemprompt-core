@@ -12,7 +12,6 @@ use systemprompt_models::bridge::gateway::ReleaseManifest;
 
 use super::error::ReleaseError;
 
-/// The installer file of one platform and the bytes it holds.
 #[derive(Debug)]
 pub(super) struct LocalArtifact {
     pub(super) name: String,
