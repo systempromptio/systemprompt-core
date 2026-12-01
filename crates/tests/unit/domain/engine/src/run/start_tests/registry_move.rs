@@ -23,6 +23,7 @@ fn input(session: &SessionId, directory: &Path) -> PromptInput {
         agent: None,
         model: None,
         delivery: Delivery::Steer,
+        form: None,
     }
 }
 

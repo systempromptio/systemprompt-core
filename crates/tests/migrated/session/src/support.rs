@@ -238,6 +238,7 @@ impl Scripted {
             agent: None,
             model: None,
             delivery,
+            form: None,
         }
     }
 

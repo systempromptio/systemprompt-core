@@ -14,7 +14,7 @@ use crate::store::error::{Result, StoreError};
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const BUSY_RETRY: Duration = Duration::from_millis(10);
 
-const MIGRATIONS: &[&str] = &[V1_INITIAL];
+const MIGRATIONS: &[&str] = &[V1_INITIAL, V2_ARTIFACTS];
 
 const V1_INITIAL: &str = "
 CREATE TABLE project (
@@ -87,6 +87,21 @@ CREATE TABLE todo (
     priority TEXT NOT NULL,
     PRIMARY KEY (session_id, ordinal)
 ) WITHOUT ROWID;
+";
+
+const V2_ARTIFACTS: &str = "
+CREATE TABLE artifact (
+    id TEXT PRIMARY KEY NOT NULL,
+    session_id TEXT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+    message_id TEXT REFERENCES message(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX artifact_session_idx ON artifact (session_id, created_at, id);
 ";
 
 pub(crate) fn supported_version() -> i64 {

@@ -16,6 +16,7 @@ mod engine;
 mod follow;
 mod handle;
 mod kind;
+mod ops;
 mod settings;
 mod tools;
 
@@ -26,12 +27,14 @@ use crate::extension::{
     AppliedInstance, ApplyError, BackgroundService, EngineExtension, ExtensionId,
     ExtensionMetadata, ManifestApplier, SpContext, SpExtension, extension_id,
 };
+use crate::members::work::WorkBindings;
 use systemprompt_device::client::HttpClient;
 
 pub use engine::DriveEngine;
 pub use follow::DriveFollower;
 pub use handle::{DriveHandle, DriveWithheld};
 pub use kind::DocumentKind;
+pub use ops::ProposeOp;
 pub use settings::DriveSettings;
 pub use tools::{PERMISSION, TOOL_NAMES};
 
@@ -42,7 +45,8 @@ use systemprompt_drive::sync::default_drive_root;
 ///
 /// `provide` inserts its [`DriveHandle`] into `ctx.handles`; its applier
 /// follows the applied instance while that instance enables `drive` and
-/// withholds the handle otherwise; its engine half offers the Drive tools; its
+/// withholds the handle otherwise; its engine half offers the Drive tools,
+/// completed from the [`WorkBindings`] the work extension provides; its
 /// [`DriveFollower`] service keeps the local folder sync on the applied
 /// account, in the folder named by [`DriveSettings`].
 #[derive(Debug, Default)]
@@ -78,8 +82,13 @@ impl SpExtension for DriveExtension {
         ctx.handles.insert(Arc::new(self.handle.clone()));
     }
 
-    fn engine(&self, _ctx: &SpContext) -> Option<Arc<dyn EngineExtension>> {
-        Some(Arc::new(DriveEngine::new(self.handle.clone())))
+    fn engine(&self, ctx: &SpContext) -> Option<Arc<dyn EngineExtension>> {
+        let work = ctx
+            .handles
+            .get::<WorkBindings>()
+            .map(|work| WorkBindings::clone(&work))
+            .unwrap_or_default();
+        Some(Arc::new(DriveEngine::new(self.handle.clone(), work)))
     }
 
     fn appliers(&self, ctx: &SpContext) -> Vec<Arc<dyn ManifestApplier>> {

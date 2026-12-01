@@ -1,14 +1,15 @@
-//! The ordered pieces a message is made of: text, reasoning, files, tool calls
-//! and step marks.
+//! The ordered pieces a message is made of: text, reasoning, files, tool calls,
+//! step marks, references to artifacts and the values of a submitted form.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use systemprompt_identifiers::ArtifactId;
 use systemprompt_identifiers::engine::{CallId, IdClock, MessageId, PartId, SessionId, now_ms};
 
-use crate::store::{FinishReason, JsonMap, Usage};
+use crate::store::{ArtifactKind, FinishReason, FormValue, JsonMap, Usage};
 
 /// A file a tool produced alongside its output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,11 +128,24 @@ pub enum PartBody {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         child_session: Option<SessionId>,
     },
+    Artifact {
+        artifact_id: ArtifactId,
+        kind: ArtifactKind,
+        title: String,
+        version: u32,
+    },
+    FormSubmission {
+        artifact_id: ArtifactId,
+        version: u32,
+        values: Vec<FormValue>,
+    },
 }
 
 impl PartBody {
     pub const TEXT: &'static str = "text";
     pub const REASONING: &'static str = "reasoning";
+    pub const ARTIFACT: &'static str = "artifact";
+    pub const FORM_SUBMISSION: &'static str = "form_submission";
 
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -144,6 +158,8 @@ impl PartBody {
             Self::Patch { .. } => "patch",
             Self::Compaction { .. } => "compaction",
             Self::Subtask { .. } => "subtask",
+            Self::Artifact { .. } => Self::ARTIFACT,
+            Self::FormSubmission { .. } => Self::FORM_SUBMISSION,
         }
     }
 

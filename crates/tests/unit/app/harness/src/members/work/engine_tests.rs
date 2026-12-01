@@ -1,0 +1,102 @@
+//! The work extension binds a session to the subject in the working pane and
+//! tells the agent about it in one "Working on" section.
+
+use std::path::Path;
+
+use serde_json::json;
+use systemprompt_engine::run::extension::PromptContext;
+use systemprompt_harness::extension::{ExtensionId, SpExtension};
+use systemprompt_harness::members::work::{HEADING, WorkBindings, WorkExtension, work_text};
+use systemprompt_identifiers::engine::{IdClock, SessionId};
+use systemprompt_identifiers::{ArtifactId, DocumentId, DocumentRevisionId, ModelId};
+use systemprompt_models::work::WorkContext;
+
+use crate::members::drive::support::{DOC, REV, context};
+
+fn document(revision: Option<&str>) -> WorkContext {
+    WorkContext::Document {
+        id: serde_json::from_value::<DocumentId>(json!(DOC)).unwrap(),
+        title: "Q3 plan".to_owned(),
+        revision: revision.map(|raw| serde_json::from_value::<DocumentRevisionId>(json!(raw)).unwrap()),
+    }
+}
+
+fn step<'a>(session: &'a SessionId, model: &'a ModelId) -> PromptContext<'a> {
+    PromptContext {
+        session_id: session,
+        agent: "build",
+        model_id: model,
+        directory: Path::new("."),
+        subagent: false,
+    }
+}
+
+#[test]
+fn a_document_names_itself_its_revision_and_the_review_in_the_pane() {
+    let text = work_text(&document(Some(REV)));
+    assert!(text.contains("\"Q3 plan\""));
+    assert!(text.contains(DOC));
+    assert!(text.contains(&format!("revision {REV}")));
+    assert!(text.contains("drive_propose_edit"));
+    assert!(text.contains("working pane"));
+    assert!(text.contains("accepts or rejects"));
+    let unrevised = work_text(&document(None));
+    assert!(!unrevised.contains("revision 1"));
+}
+
+#[test]
+fn an_artifact_changes_through_artifact_update_with_its_version() {
+    let text = work_text(&WorkContext::Artifact {
+        id: ArtifactId::new("art-1"),
+        title: "Revenue chart".to_owned(),
+    });
+    assert!(text.contains("art-1"));
+    assert!(text.contains("\"Revenue chart\""));
+    assert!(text.contains("artifact_update"));
+    assert!(text.contains("current version"));
+}
+
+#[test]
+fn facts_decisions_and_notices_name_themselves() {
+    let fact = work_text(&WorkContext::Fact {
+        id: "fact-1".to_owned(),
+        title: "Owner of billing".to_owned(),
+    });
+    assert!(fact.contains("fact-1") && fact.contains("brain_lookup"));
+    let decision = work_text(&WorkContext::Decision {
+        id: "dec-1".to_owned(),
+        title: "Ship on Friday".to_owned(),
+    });
+    assert!(decision.contains("dec-1") && decision.contains("decision"));
+    let notice = work_text(&WorkContext::Notice {
+        id: "note-1".to_owned(),
+        title: "Outage".to_owned(),
+    });
+    assert!(notice.contains("note-1") && notice.contains("notice"));
+}
+
+#[test]
+fn the_section_follows_the_session_binding() {
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = context(dir.path(), None);
+    let extension = WorkExtension::default();
+    assert_eq!(extension.metadata().id, ExtensionId::parse("work").unwrap());
+    assert!(extension.metadata().required);
+    extension.provide(&ctx);
+    let shared = ctx.handles.get::<WorkBindings>().unwrap();
+    let engine = extension.engine(&ctx).unwrap();
+    assert!(engine.tools().is_empty());
+    let session = SessionId::mint(&IdClock::new());
+    let other = SessionId::mint(&IdClock::new());
+    let model = ModelId::new("model");
+    assert!(engine.prompt_sections(&step(&session, &model)).is_empty());
+    systemprompt_harness::client::session::bind_work(&shared, &session, Some(document(Some(REV))));
+    let sections = engine.prompt_sections(&step(&session, &model));
+    assert_eq!(sections.len(), 1);
+    assert_eq!(sections[0].heading, HEADING);
+    assert_eq!(HEADING, "Working on");
+    assert!(sections[0].text.contains(DOC));
+    assert!(engine.prompt_sections(&step(&other, &model)).is_empty());
+    extension.bindings().bind(&session, None);
+    assert!(engine.prompt_sections(&step(&session, &model)).is_empty());
+}

@@ -147,7 +147,9 @@ impl RunEvent {
             Change::ProjectUpdated(_)
             | Change::ProjectDeleted { .. }
             | Change::SessionDeleted { .. }
-            | Change::PartDelta { .. } => None,
+            | Change::PartDelta { .. }
+            | Change::ArtifactUpdated(_)
+            | Change::ArtifactRemoved { .. } => None,
         }
     }
 

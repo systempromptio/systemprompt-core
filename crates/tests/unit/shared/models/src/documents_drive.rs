@@ -109,6 +109,26 @@ fn the_drive_changed_hint_names_nothing_but_its_version() {
 fn api_paths_documents() {
     assert_eq!(ApiPaths::DOCUMENTS, "/api/v1/documents");
     assert_eq!(ApiPaths::DOCUMENT_FOLDERS, "/api/v1/document-folders");
+    assert_eq!(
+        ApiPaths::DOCUMENT_LIVE_ROUTE,
+        "/api/v1/documents/{document_id}/live"
+    );
+    assert_eq!(
+        ApiPaths::DOCUMENT_PROPOSALS_ROUTE,
+        "/api/v1/documents/{document_id}/proposals"
+    );
+    assert_eq!(
+        ApiPaths::DOCUMENT_PROPOSAL_ROUTE,
+        "/api/v1/documents/{document_id}/proposals/{proposal_id}"
+    );
+    assert_eq!(
+        ApiPaths::DOCUMENT_PROPOSAL_ACCEPT_ROUTE,
+        "/api/v1/documents/{document_id}/proposals/{proposal_id}/accept"
+    );
+    assert_eq!(
+        ApiPaths::DOCUMENT_PROPOSAL_REJECT_ROUTE,
+        "/api/v1/documents/{document_id}/proposals/{proposal_id}/reject"
+    );
     assert_eq!(ApiPaths::BRIDGE_DRIVE_MANIFEST, "/v1/bridge/drive/manifest");
     assert_eq!(ApiPaths::BRIDGE_DRIVE_CHANGES, "/v1/bridge/drive/changes");
     assert_eq!(ApiPaths::BRIDGE_DRIVE_COMMIT, "/v1/bridge/drive/commit");

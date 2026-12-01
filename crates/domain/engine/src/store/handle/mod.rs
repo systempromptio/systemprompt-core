@@ -5,11 +5,14 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod artifacts;
 mod fork;
 mod messages;
 mod parts;
 mod projects;
 mod sessions;
+
+pub use artifacts::ArtifactEdit;
 
 use std::fmt;
 use std::path::Path;

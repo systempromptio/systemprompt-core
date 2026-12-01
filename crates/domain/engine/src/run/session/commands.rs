@@ -84,6 +84,7 @@ async fn template(
         agent: input.agent.or_else(|| command.agent.clone()),
         model: input.model.or_else(|| command.model.clone()),
         delivery: input.delivery,
+        form: None,
     };
     Ok(CommandOutcome::Prompted(
         admit::prompt(inner, prompt).await?,

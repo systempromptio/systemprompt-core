@@ -16,7 +16,7 @@ pub struct CommandCall {
 }
 
 /// What a submission to an open session is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Intent {
     Prompt(Submission),
     Command(CommandCall),
@@ -25,7 +25,9 @@ pub enum Intent {
 #[must_use]
 pub fn classify(submission: Submission, commands: &[CommandInfo]) -> Intent {
     match slash_command(&submission.text, commands) {
-        Some((name, arguments)) if submission.attachments.is_empty() => {
+        Some((name, arguments))
+            if submission.attachments.is_empty() && submission.form.is_none() =>
+        {
             Intent::Command(CommandCall {
                 name,
                 arguments,
@@ -50,7 +52,7 @@ pub fn slash_command(text: &str, commands: &[CommandInfo]) -> Option<(String, St
 }
 
 /// Where the composer's submission goes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SubmitRoute {
     Nothing,
     Session(Intent),

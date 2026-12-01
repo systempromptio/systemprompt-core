@@ -1,6 +1,8 @@
 //! Unit tests for the systemprompt-screens crate, through its public API.
 
 #[cfg(test)]
+mod artifact_tests;
+#[cfg(test)]
 mod brain_listing_tests;
 #[cfg(test)]
 mod brain_model_tests;

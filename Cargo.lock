@@ -7953,6 +7953,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "rand 0.10.3",
  "reqwest",
+ "schemars 1.2.3",
  "semver",
  "serde",
  "serde_json",
@@ -8583,6 +8584,7 @@ name = "systemprompt-screens"
 version = "0.87.0"
 dependencies = [
  "chrono",
+ "schemars 1.2.3",
  "serde",
  "serde_json",
  "systemprompt-identifiers",

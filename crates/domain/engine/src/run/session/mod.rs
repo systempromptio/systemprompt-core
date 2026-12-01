@@ -31,7 +31,9 @@ mod user_content;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::store::{JsonMap, MessageId, NewSession, PartBody, Session, SessionId, StoreError};
+use crate::store::{
+    FormSubmission, JsonMap, MessageId, NewSession, PartBody, Session, SessionId, StoreError,
+};
 pub use systemprompt_screens::run::{AttachmentInput, CommandInfo, Delivery};
 
 pub(crate) use runs::{Admit, Runs};
@@ -42,8 +44,9 @@ use crate::run::inner::{Inner, project_name};
 use crate::run::start::record as start_record;
 
 /// A user prompt. Agent and model fall back to the session's, then the
-/// configuration's, then the first model on offer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// configuration's, then the first model on offer. `form` is a submitted form
+/// artifact's values, stored on the user message as their own part.
+#[derive(Debug, Clone, PartialEq)]
 pub struct PromptInput {
     pub session_id: SessionId,
     pub directory: PathBuf,
@@ -52,6 +55,7 @@ pub struct PromptInput {
     pub agent: Option<String>,
     pub model: Option<String>,
     pub delivery: Delivery,
+    pub form: Option<FormSubmission>,
 }
 
 /// What became of a prompt.

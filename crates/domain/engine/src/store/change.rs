@@ -4,14 +4,14 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::store::id::{MessageId, PartId, ProjectId, SessionId};
-use crate::store::model::{Message, Part, Project, Session, Todo};
+use crate::store::model::{Artifact, ArtifactId, Message, Part, Project, Session, Todo};
 
 /// A committed write, published on [`crate::store::Store::subscribe`] after its
 /// transaction commits.
 ///
 /// Sessions are boxed to keep the enum small. Deleting a session removes its
-/// messages, parts and todos with it; only one `SessionDeleted` per session is
-/// sent for that.
+/// messages, parts, todos and artifacts with it; only one `SessionDeleted` per
+/// session is sent for that.
 #[derive(Debug, Clone)]
 pub enum Change {
     ProjectUpdated(Project),
@@ -46,6 +46,11 @@ pub enum Change {
         session_id: SessionId,
         todos: Vec<Todo>,
     },
+    ArtifactUpdated(Artifact),
+    ArtifactRemoved {
+        session_id: SessionId,
+        artifact_id: ArtifactId,
+    },
 }
 
 impl Change {
@@ -56,10 +61,12 @@ impl Change {
             Self::SessionDeleted { id, .. } => Some(id),
             Self::MessageUpdated(message) => Some(message.session_id()),
             Self::PartUpdated(part) => Some(&part.session_id),
+            Self::ArtifactUpdated(artifact) => Some(&artifact.session_id),
             Self::MessageRemoved { session_id, .. }
             | Self::PartRemoved { session_id, .. }
             | Self::PartDelta { session_id, .. }
-            | Self::TodosUpdated { session_id, .. } => Some(session_id),
+            | Self::TodosUpdated { session_id, .. }
+            | Self::ArtifactRemoved { session_id, .. } => Some(session_id),
         }
     }
 }

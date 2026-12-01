@@ -131,6 +131,7 @@ pub(crate) fn prompt(
         agent: None,
         model: None,
         delivery,
+        form: None,
     }
 }
 

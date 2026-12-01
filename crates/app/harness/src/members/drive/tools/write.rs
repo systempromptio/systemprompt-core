@@ -1,26 +1,41 @@
 //! The Drive tools that write: propose an edit, create a document and
 //! comment.
 //!
+//! A proposed edit's `document_id` and `base_revision` default to the
+//! document the session is bound to in the working pane, and its answer
+//! carries a [`DocumentEditReceipt`] as metadata.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use systemprompt_drive::client::{DriveClient, EditOutcome};
+use systemprompt_drive::error::DriveError;
 use systemprompt_identifiers::{DocumentFolderId, DocumentId, DocumentRevisionId};
 use systemprompt_models::documents::client::DriveAnchor;
+use systemprompt_models::work::{DocumentEditReceipt, WorkContext};
 
-use super::DriveOperation;
+use super::{Answer, DriveOperation, derived_schema};
 use crate::members::drive::agent;
 use crate::members::drive::kind::DocumentKind;
-use systemprompt_drive::client::DriveClient;
-use systemprompt_drive::error::DriveError;
+use crate::members::drive::ops::ProposeOp;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 pub(super) struct ProposeInput {
-    document_id: DocumentId,
-    // JSON: edit operations are the document store's own vocabulary, passed through unchanged.
-    ops: Vec<Value>,
+    #[schemars(description = "The document's id; defaults to the document open in the working pane.")]
+    #[serde(default)]
+    document_id: Option<DocumentId>,
+    #[schemars(description = "The edit operations, in order.")]
+    ops: Vec<ProposeOp>,
+    #[schemars(
+        description = "The revision the ops were written against; defaults to the revision open in the working pane."
+    )]
+    #[serde(default)]
     base_revision: Option<DocumentRevisionId>,
+    #[schemars(description = "One line saying what the change is for.")]
+    #[serde(default)]
     message: Option<String>,
 }
 
@@ -32,37 +47,76 @@ impl DriveOperation for Propose {
     const TITLE: &'static str = "Propose an edit to a Drive document";
     const DESCRIPTION: &'static str = "Propose changes to a Drive document; a person reviews them before they land. Read it first and \
         pass its revision as `base_revision`. Each op is an object named by `op`: replace_text {node, expected_hash, text}, \
-        insert_after {node, text}, delete {node}, append_markdown {markdown} or str_replace {old_str, new_str}.";
+        insert_after {node, text}, delete {node}, append_markdown {markdown} or str_replace {old_str, new_str}. While a \
+        document is open in the working pane, `document_id` and `base_revision` default to it.";
 
-    // JSON: the input schema, as JSON Schema.
+    // JSON: the input schema, derived from the input type.
     fn schema() -> Value {
-        json!({ "type": "object", "required": ["document_id", "ops"], "properties": {
-            "document_id": { "type": "string", "description": "The document's id." },
-            "ops": { "type": "array", "items": { "type": "object" }, "description": "The edit operations, in order." },
-            "base_revision": { "type": "string", "description": "The revision the ops were written against." },
-            "message": { "type": "string", "description": "One line saying what the change is for." }
-        }})
+        derived_schema::<ProposeInput>()
     }
 
     fn target(input: &ProposeInput) -> String {
-        input.document_id.to_string()
+        input
+            .document_id
+            .as_ref()
+            .map_or_else(|| "*".to_owned(), ToString::to_string)
     }
 
-    async fn call(client: DriveClient, input: ProposeInput) -> Result<String, DriveError> {
+    fn bind(mut input: ProposeInput, work: Option<&WorkContext>) -> ProposeInput {
+        let Some((bound, revision)) = work.and_then(WorkContext::document) else {
+            return input;
+        };
+        match &input.document_id {
+            None => {
+                input.document_id = Some(bound.clone());
+                if input.base_revision.is_none() {
+                    input.base_revision = revision.cloned();
+                }
+            },
+            Some(named) if named == bound && input.base_revision.is_none() => {
+                input.base_revision = revision.cloned();
+            },
+            Some(_) => {},
+        }
+        input
+    }
+
+    async fn call(client: DriveClient, input: ProposeInput) -> Result<Answer, DriveError> {
         let ProposeInput {
             document_id,
             ops,
             base_revision,
             message,
         } = input;
+        let Some(document_id) = document_id else {
+            return Err(DriveError::InvalidInput {
+                what: "no document is open in the working pane; name document_id",
+            });
+        };
         let edit = agent::ProposeEdit {
-            id: document_id,
-            ops,
+            id: document_id.clone(),
+            ops: ops.into_iter().map(Into::into).collect(),
             base_revision,
             message,
             context_id: None,
         };
-        Ok(agent::propose_edit(&client, edit).await?.text)
+        let output = agent::propose_edit(&client, edit).await?;
+        let receipt = edit_receipt(document_id, &output.data);
+        Ok(Answer::with_metadata(output.text, &receipt))
+    }
+}
+
+fn edit_receipt(document_id: DocumentId, outcome: &EditOutcome) -> DocumentEditReceipt {
+    match outcome {
+        EditOutcome::Proposed(proposed) => DocumentEditReceipt::Proposed {
+            document_id,
+            proposal_id: proposed.proposal.id.clone(),
+            revision_id: proposed.revision.id.clone(),
+        },
+        EditOutcome::Landed(landed) => DocumentEditReceipt::Landed {
+            document_id,
+            revision_id: landed.revision.id.clone(),
+        },
     }
 }
 
@@ -92,12 +146,13 @@ impl DriveOperation for Create {
         }})
     }
 
-    async fn call(client: DriveClient, input: CreateInput) -> Result<String, DriveError> {
+    async fn call(client: DriveClient, input: CreateInput) -> Result<Answer, DriveError> {
         let template = input.kind.template_id();
         Ok(
             agent::create_document(&client, template, &input.name, input.folder_id, None)
                 .await?
-                .text,
+                .text
+                .into(),
         )
     }
 }
@@ -133,7 +188,7 @@ impl DriveOperation for Comment {
         input.document_id.to_string()
     }
 
-    async fn call(client: DriveClient, input: CommentInput) -> Result<String, DriveError> {
+    async fn call(client: DriveClient, input: CommentInput) -> Result<Answer, DriveError> {
         let anchor = DriveAnchor {
             node: input.node,
             find: input.quote,
@@ -141,7 +196,8 @@ impl DriveOperation for Comment {
         Ok(
             agent::add_comment(&client, &input.document_id, &input.body, anchor, None)
                 .await?
-                .text,
+                .text
+                .into(),
         )
     }
 }

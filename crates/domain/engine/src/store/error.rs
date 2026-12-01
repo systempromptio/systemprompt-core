@@ -46,6 +46,12 @@ pub enum StoreError {
     NotFound { kind: &'static str, id: String },
     #[error("part {id} does not hold text")]
     NotText { id: String },
+    #[error("artifact {id} is at version {current_version}, not {base_version}")]
+    StaleArtifact {
+        id: String,
+        base_version: u32,
+        current_version: u32,
+    },
     #[error("column {column} holds an unknown value {value:?}")]
     Corrupt { column: &'static str, value: String },
 }

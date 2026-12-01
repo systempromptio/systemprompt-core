@@ -7,8 +7,8 @@
 //! for live output. The engine implements those traits.
 //!
 //! [`builtin`] builds the standard set: `shell`, `read`, `write`, `edit`,
-//! `patch`, `glob`, `grep`, `fetch` and, when a [`TodoSink`] is configured,
-//! `todo`. It detects the shell once, so the set is built at startup and
+//! `patch`, `glob`, `grep`, `fetch`, `todo` when a [`TodoSink`] is configured,
+//! and `artifact_create` with `artifact_update` when an [`ArtifactSink`] is. It detects the shell once, so the set is built at startup and
 //! reused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -31,7 +31,8 @@ mod truncate;
 use std::sync::Arc;
 
 pub use builtin::{
-    EditTool, FetchTool, FileLocks, GlobTool, GrepTool, PatchTool, ReadTool, TodoItem,
+    ArtifactCreateTool, ArtifactRevision, ArtifactSink, ArtifactUpdateTool, EditTool, FetchTool,
+    FileLocks, GlobTool, GrepTool, NewArtifact, PatchTool, ReadTool, RevisionOutcome, TodoItem,
     TodoPriority, TodoSink, TodoStatus, TodoTool, WriteTool,
 };
 pub use config::{FetchConfig, ReadLimits, SearchLimits, ShellConfig, ToolsConfig};
@@ -59,6 +60,8 @@ pub mod names {
     pub const GREP: &str = "grep";
     pub const FETCH: &str = "fetch";
     pub const TODO: &str = "todo";
+    pub const ARTIFACT_CREATE: &str = "artifact_create";
+    pub const ARTIFACT_UPDATE: &str = "artifact_update";
 }
 
 pub fn builtin(config: &ToolsConfig) -> Vec<Arc<dyn Tool>> {
@@ -78,6 +81,10 @@ pub fn builtin(config: &ToolsConfig) -> Vec<Arc<dyn Tool>> {
     ];
     if let Some(sink) = &config.todos {
         tools.push(Arc::new(TodoTool::new(Arc::clone(sink))));
+    }
+    if let Some(sink) = &config.artifacts {
+        tools.push(Arc::new(ArtifactCreateTool::new(Arc::clone(sink))));
+        tools.push(Arc::new(ArtifactUpdateTool::new(Arc::clone(sink))));
     }
     tools
 }

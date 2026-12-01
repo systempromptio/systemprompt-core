@@ -1,4 +1,5 @@
 use systemprompt_engine::run::{AttachmentInput, CommandInfo, Delivery};
+use systemprompt_engine::store::{ArtifactId, FormSubmission};
 use systemprompt_harness::client::screen::composer::{
     Intent, Submission, SubmitRoute, classify, slash_command, submit_route,
 };
@@ -50,9 +51,28 @@ fn a_command_with_attachments_is_sent_as_a_prompt() {
 }
 
 #[test]
+fn a_command_with_a_form_is_sent_as_a_prompt() {
+    let mut submission = Submission::text("/review", Delivery::Steer);
+    submission.form = Some(form());
+    assert!(matches!(
+        classify(submission, &commands()),
+        Intent::Prompt(_)
+    ));
+}
+
+fn form() -> FormSubmission {
+    FormSubmission {
+        artifact_id: ArtifactId::new("art-1"),
+        version: 1,
+        values: Vec::new(),
+    }
+}
+
+#[test]
 fn blank_submissions_are_empty() {
     assert!(Submission::text("  \n", Delivery::Queue).is_empty());
     assert!(!Submission::text("hi", Delivery::Queue).is_empty());
+    assert!(!Submission::form(form(), Delivery::Queue).is_empty());
 }
 
 #[test]

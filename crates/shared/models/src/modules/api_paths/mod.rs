@@ -149,6 +149,14 @@ impl ApiPaths {
     pub const DOCUMENT_COMMENT_REOPEN_ROUTE: &'static str =
         "/api/v1/documents/{document_id}/comments/{comment_id}/reopen";
     pub const DOCUMENT_READ_ROUTE: &'static str = "/api/v1/documents/{document_id}/read";
+    pub const DOCUMENT_LIVE_ROUTE: &'static str = "/api/v1/documents/{document_id}/live";
+    pub const DOCUMENT_PROPOSALS_ROUTE: &'static str = "/api/v1/documents/{document_id}/proposals";
+    pub const DOCUMENT_PROPOSAL_ROUTE: &'static str =
+        "/api/v1/documents/{document_id}/proposals/{proposal_id}";
+    pub const DOCUMENT_PROPOSAL_ACCEPT_ROUTE: &'static str =
+        "/api/v1/documents/{document_id}/proposals/{proposal_id}/accept";
+    pub const DOCUMENT_PROPOSAL_REJECT_ROUTE: &'static str =
+        "/api/v1/documents/{document_id}/proposals/{proposal_id}/reject";
     pub const DOCUMENT_PEOPLE: &'static str = "/api/v1/documents/people";
     pub const DOCUMENT_FOLDERS: &'static str = "/api/v1/document-folders";
     pub const UPLOADS: &'static str = "/api/v1/uploads";

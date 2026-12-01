@@ -30,6 +30,11 @@ use systemprompt_models::documents::client::{
 
 use crate::phone::{LimitRefusal, PhoneClient, PhoneError, PhoneResult};
 
+mod live;
+mod proposals;
+
+pub use live::DocumentLiveStream;
+
 const DOCUMENT_ID: &str = "document_id";
 const QUERY: &str = "query";
 const FOLDER: &str = "folder";

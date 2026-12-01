@@ -58,7 +58,7 @@ impl DirState {
         let mcp = McpManager::new(ManagerConfig::new(inner.client_info.clone()))?;
         mcp.reconcile(mcp_servers(&loaded, &contributions.mcp_servers));
         let shell = ShellSpec::detect(loaded.settings.shell.as_deref().map(Path::new));
-        let builtin = builtin_tools(&shell, &inner.jobs, &inner.todos);
+        let builtin = builtin_tools(&shell, &inner.jobs, &inner.todos, &inner.artifacts);
         let feed = mcp.subscribe();
         let events = inner.events.clone();
         let watched = directory.to_path_buf();

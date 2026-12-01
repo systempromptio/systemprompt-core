@@ -204,6 +204,7 @@ async fn converse<W: Write + Send>(
             agent: request.agent.clone(),
             model: request.model.clone(),
             delivery: Delivery::Queue,
+            form: None,
         },
         failure: None,
         interrupted: None,
