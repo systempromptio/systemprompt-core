@@ -203,13 +203,18 @@ impl UiSessionDiscovery {
 /// With `max_lifetime_days` set, every issuance path bounds the key: an
 /// omitted expiry becomes the maximum and a longer one is refused. Unset
 /// leaves keys without a lifetime ceiling.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
-)]
+///
+/// `issuable_purposes` lists the caller purposes an administrator may bind
+/// to a service account's key, as patterns (`farm:*`, `workflow:*:write`).
+/// Empty, the default, lets an administrator bind none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ApiKeyPolicyConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_lifetime_days: Option<u32>,
+
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub issuable_purposes: Vec<String>,
 }
 
 impl ApiKeyPolicyConfig {

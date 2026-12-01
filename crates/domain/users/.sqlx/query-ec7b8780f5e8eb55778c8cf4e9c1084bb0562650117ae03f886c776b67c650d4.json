@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        INSERT INTO user_api_keys\n            (id, user_id, name, key_prefix, key_hash, expires_at,\n             model_allowlist, budget_microdollars, max_requests, request_window_seconds,\n             purpose, kind)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)\n        RETURNING id, user_id as \"user_id: UserId\", name, key_prefix, key_hash,\n                  created_at, last_used_at, expires_at, revoked_at,\n                  model_allowlist, budget_microdollars, max_requests, request_window_seconds,\n                  purpose, kind AS \"kind: crate::models::ApiKeyKind\",\n                  ARRAY[]::TEXT[] AS \"scope_dimensions!\", ARRAY[]::TEXT[] AS \"scope_values!\"\n        ",
+  "query": "\n        INSERT INTO user_api_keys\n            (id, user_id, name, key_prefix, key_hash, expires_at,\n             model_allowlist, budget_microdollars, max_requests, request_window_seconds,\n             purpose, kind, issued_by)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)\n        RETURNING id, user_id as \"user_id: UserId\", name, key_prefix, key_hash,\n                  created_at, last_used_at, expires_at, revoked_at,\n                  model_allowlist, budget_microdollars, max_requests, request_window_seconds,\n                  purpose, kind AS \"kind: crate::models::ApiKeyKind\", issued_by as \"issued_by: UserId\",\n                  ARRAY[]::TEXT[] AS \"scope_dimensions!\", ARRAY[]::TEXT[] AS \"scope_values!\"\n        ",
   "describe": {
     "columns": [
       {
@@ -170,12 +170,23 @@
       },
       {
         "ordinal": 15,
+        "name": "issued_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_api_keys",
+            "name": "issued_by"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
         "name": "scope_dimensions!",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "scope_values!",
         "type_info": "TextArray",
         "origin": "Expression"
@@ -193,6 +204,7 @@
         "Int8",
         "Int4",
         "Int4",
+        "Text",
         "Text",
         "Text"
       ]
@@ -213,9 +225,10 @@
       true,
       true,
       false,
+      true,
       null,
       null
     ]
   },
-  "hash": "511478bbdc183758ef1844e28c60933b02384ea94a80da8aed6089befb505501"
+  "hash": "ec7b8780f5e8eb55778c8cf4e9c1084bb0562650117ae03f886c776b67c650d4"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT k.id, k.user_id as \"user_id: UserId\", k.name, k.key_prefix, k.key_hash,\n                   k.created_at, k.last_used_at, k.expires_at, k.revoked_at,\n                   k.model_allowlist, k.budget_microdollars, k.max_requests,\n                   k.request_window_seconds, k.purpose, k.kind AS \"kind: crate::models::ApiKeyKind\",\n                   ARRAY(SELECT s.dimension FROM user_api_key_scopes s\n                         WHERE s.key_id = k.id ORDER BY s.dimension) AS \"scope_dimensions!\",\n                   ARRAY(SELECT s.value FROM user_api_key_scopes s\n                         WHERE s.key_id = k.id ORDER BY s.dimension) AS \"scope_values!\"\n            FROM user_api_keys k\n            WHERE k.user_id = $1\n            ORDER BY k.created_at DESC\n            ",
+  "query": "\n            SELECT k.id, k.user_id as \"user_id: UserId\", k.name, k.key_prefix, k.key_hash,\n                   k.created_at, k.last_used_at, k.expires_at, k.revoked_at,\n                   k.model_allowlist, k.budget_microdollars, k.max_requests,\n                   k.request_window_seconds, k.purpose, k.kind AS \"kind: crate::models::ApiKeyKind\",\n                   k.issued_by as \"issued_by: UserId\",\n                   ARRAY(SELECT s.dimension FROM user_api_key_scopes s\n                         WHERE s.key_id = k.id ORDER BY s.dimension) AS \"scope_dimensions!\",\n                   ARRAY(SELECT s.value FROM user_api_key_scopes s\n                         WHERE s.key_id = k.id ORDER BY s.dimension) AS \"scope_values!\"\n            FROM user_api_keys k\n            WHERE k.user_id = $1 AND k.name = $2\n            ORDER BY k.created_at DESC\n            ",
   "describe": {
     "columns": [
       {
@@ -170,12 +170,23 @@
       },
       {
         "ordinal": 15,
+        "name": "issued_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "user_api_keys",
+            "name": "issued_by"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
         "name": "scope_dimensions!",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "scope_values!",
         "type_info": "TextArray",
         "origin": "Expression"
@@ -183,6 +194,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
@@ -202,9 +214,10 @@
       true,
       true,
       false,
+      true,
       null,
       null
     ]
   },
-  "hash": "369276c527151936f22b899a04b2c4d9d06654e0b79e8824996c1b91c214efde"
+  "hash": "ee28747e9fc721551af50ead07b2ea562e4310cd826d338541f84f673bc21b98"
 }

@@ -18,7 +18,7 @@ use crate::profile::{
     AuthorizeConfig, ContentNegotiationConfig, SecurityHeadersConfig, TrustedIssuer,
     UiSessionConfig,
 };
-use systemprompt_models::auth::JwtAudience;
+use systemprompt_models::auth::{IssuablePurposes, JwtAudience};
 
 /// The non-secret runtime configuration an install member may read.
 #[derive(Debug, Clone)]
@@ -67,6 +67,7 @@ pub struct ConfigView {
     pub allow_registration: bool,
     pub allow_dynamic_client_registration: bool,
     pub api_key_max_lifetime_days: Option<u32>,
+    pub api_key_issuable_purposes: IssuablePurposes,
     pub login_page_url: Option<String>,
     pub ui_session: UiSessionConfig,
     pub authorize: AuthorizeConfig,
@@ -122,6 +123,7 @@ impl ConfigView {
             allow_registration: config.allow_registration,
             allow_dynamic_client_registration: config.allow_dynamic_client_registration,
             api_key_max_lifetime_days: config.api_key_max_lifetime_days,
+            api_key_issuable_purposes: config.api_key_issuable_purposes.clone(),
             login_page_url: config.login_page_url.clone(),
             ui_session: config.ui_session,
             authorize: config.authorize,

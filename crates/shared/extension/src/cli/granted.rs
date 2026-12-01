@@ -19,7 +19,7 @@ use systemprompt_identifiers::{
     Actor, AgentName, ContextId, JwtToken, SessionId, SessionToken, TraceId, UserId,
 };
 use systemprompt_manifest::profile::TrustedIssuer;
-use systemprompt_models::auth::UserType;
+use systemprompt_models::auth::{IssuablePurposes, UserType};
 use systemprompt_models::bridge::instance::BridgeVersionWindow;
 use systemprompt_models::execution::context::RequestContext;
 
@@ -209,6 +209,8 @@ pub struct RetiredTokenKey {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IdentityCliSettings {
     pub api_key_max_lifetime_days: Option<u32>,
+    pub api_key_issuable_purposes: IssuablePurposes,
+    pub system_admin_username: String,
     pub archived_users_days: u32,
     pub api_external_url: String,
     pub bridge_release_window: BridgeVersionWindow,

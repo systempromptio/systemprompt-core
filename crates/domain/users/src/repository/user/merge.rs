@@ -70,6 +70,14 @@ impl UserRepository {
         .await?
         .rows_affected();
 
+        sqlx::query!(
+            "UPDATE user_api_keys SET issued_by = $1 WHERE issued_by = $2",
+            target_id.as_str(),
+            source_id.as_str()
+        )
+        .execute(&mut *tx)
+        .await?;
+
         record_merge_attribution(&mut tx, source_id, target_id).await?;
 
         sqlx::query!("DELETE FROM users WHERE id = $1", source_id as _)

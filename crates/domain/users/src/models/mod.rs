@@ -9,7 +9,8 @@
 //!
 //! An API key's `purpose` is the caller purpose bound by the key's issuer and
 //! forwarded to the credential broker as `x-systemprompt-caller`; the bearer
-//! cannot set it.
+//! cannot set it. Its `issued_by` is the administrator who issued it, absent
+//! for a key its own user or an in-process issuer created.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -196,6 +197,8 @@ pub struct UserApiKey {
     pub purpose: Option<String>,
     #[serde(default)]
     pub kind: ApiKeyKind,
+    #[serde(default)]
+    pub issued_by: Option<UserId>,
 }
 
 impl UserApiKey {

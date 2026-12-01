@@ -14,7 +14,7 @@ use crate::profile::{
     AuthorizeConfig, ContentNegotiationConfig, SecurityHeadersConfig, TrustedIssuer,
     UiSessionConfig,
 };
-use systemprompt_models::auth::JwtAudience;
+use systemprompt_models::auth::{IssuablePurposes, JwtAudience};
 
 mod machine;
 mod paths;
@@ -108,6 +108,7 @@ pub struct Config {
     pub allow_registration: bool,
     pub allow_dynamic_client_registration: bool,
     pub api_key_max_lifetime_days: Option<u32>,
+    pub api_key_issuable_purposes: IssuablePurposes,
     pub login_page_url: Option<String>,
     pub ui_session: UiSessionConfig,
     pub authorize: AuthorizeConfig,
@@ -184,6 +185,7 @@ impl std::fmt::Debug for Config {
                 &self.allow_dynamic_client_registration,
             )
             .field("api_key_max_lifetime_days", &self.api_key_max_lifetime_days)
+            .field("api_key_issuable_purposes", &self.api_key_issuable_purposes)
             .field("login_page_url", &self.login_page_url)
             .field("ui_session", &self.ui_session)
             .field("authorize", &self.authorize)

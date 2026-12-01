@@ -61,11 +61,11 @@ pub use repository::{
     UserRepository, UsersRoleDirectory, UsersRoleSubjectProvider,
 };
 pub use services::{
-    ADMIN_DEVICE_LIST_LIMIT, ApiKeyLifetime, ApiKeyService, DEVICE_FINGERPRINT_FOREIGN_USER,
-    DemoteResult, DeviceCertService, DevicePushError, DevicePushService,
-    EnrollDeviceCertServiceParams, EnsuredApiKey, IssueApiKeyParams, MAX_OS_VERSION_LEN,
-    OUTCOME_REFUSED, OUTCOME_SUCCESS, PostgresAuthEventSink, PromoteResult, PurgedArchive,
-    UpdateUserParams, UserAdminService, UserRoleAudienceResolver, UserService,
+    ADMIN_DEVICE_LIST_LIMIT, AdminIssuance, ApiKeyLifetime, ApiKeyService,
+    DEVICE_FINGERPRINT_FOREIGN_USER, DemoteResult, DeviceCertService, DevicePushError,
+    DevicePushService, EnrollDeviceCertServiceParams, EnsuredApiKey, IssueApiKeyParams,
+    MAX_OS_VERSION_LEN, OUTCOME_REFUSED, OUTCOME_SUCCESS, PostgresAuthEventSink, PromoteResult,
+    PurgedArchive, UpdateUserParams, UserAdminService, UserRoleAudienceResolver, UserService,
     UsersPushTokenDirectory, UsersServiceAccounts,
 };
 

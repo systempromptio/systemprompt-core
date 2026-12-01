@@ -149,6 +149,7 @@ pub(crate) struct UserApiKeyRow {
     pub request_window_seconds: Option<i32>,
     pub purpose: Option<String>,
     pub kind: ApiKeyKind,
+    pub issued_by: Option<UserId>,
     pub scope_dimensions: Vec<String>,
     pub scope_values: Vec<String>,
 }
@@ -173,6 +174,7 @@ impl From<UserApiKeyRow> for UserApiKey {
             },
             purpose: row.purpose,
             kind: row.kind,
+            issued_by: row.issued_by,
             scopes: row
                 .scope_dimensions
                 .into_iter()

@@ -87,13 +87,13 @@ mod routes_agent_tasks;
 mod routes_sessions;
 
 #[cfg(test)]
+mod routes_bridge_sessions_device;
+#[cfg(test)]
 mod routes_remote_opt_in;
 #[cfg(test)]
 mod routes_remote_sessions;
 #[cfg(test)]
 mod routes_session_widenings;
-#[cfg(test)]
-mod routes_bridge_sessions_device;
 
 #[cfg(test)]
 mod routes_admin_keys;
@@ -608,3 +608,6 @@ mod ownership_sweep;
 
 #[cfg(test)]
 mod content_link_analytics_admin;
+
+#[cfg(test)]
+mod routes_admin_keys_purpose;
