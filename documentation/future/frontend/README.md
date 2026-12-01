@@ -6,8 +6,8 @@
 > [`documentation/`](../../README.md).
 
 This directory is the specification and the staged sequence for moving the
-`future` branches off three UI codebases (the GPUI desktop shell, Jetpack
-Compose and SwiftUI) onto Rune, a pinned window toolkit that draws the same
+`future` branches off three UI codebases (the GPUI desktop shell, deleted on
+2026-11-30 at template `798bec04`, Jetpack Compose and SwiftUI) onto Rune, a pinned window toolkit that draws the same
 Rust view functions on Linux, Windows, macOS, Android and iOS (the iOS gate was met on the simulator on
 2026-11-30). One theme declaration feeds every surface, including the web console
 and public-site CSS, which become generated files.
@@ -40,7 +40,8 @@ Gates G1 to G10 and U1 to U11 are in [`testing/01-gates.md`](testing/01-gates.md
 | [`architecture/01-theme-source.md`](architecture/01-theme-source.md) | The theme declaration, its resolution in core, the generated outputs, what it replaces |
 | [`architecture/02-rune-integration.md`](architecture/02-rune-integration.md) | The `extensions/ui` workspace, the pin, how a resolved theme becomes Rune's `Theme` and `Kit`, the hosts |
 | [`architecture/03-motion.md`](architecture/03-motion.md) | Every transition in the product, named once with its token; interruption; reduced motion |
-| [`architecture/05-native-feel.md`](architecture/05-native-feel.md) | **Read first.** The native bar N1 to N12, the only motion allowed, the defect register, how it is validated |
+| [`architecture/05-native-feel.md`](architecture/05-native-feel.md) | **Read first.** The native bar N1 to N13, the only motion allowed, the defect register, how it is validated |
+| [`architecture/06-layout-and-appearance.md`](architecture/06-layout-and-appearance.md) | Layout and appearance options: the Settings choices for layout, colour theme, type, motion and notifications, how they are built, what is left out |
 | [`architecture/04-ux-bar.md`](architecture/04-ux-bar.md) | The UX bar U1 to U12, the owner rubric, the budgets file |
 | [`testing/01-gates.md`](testing/01-gates.md) | G1 to G10 and U1 to U11: what runs, when it fails, the stage that introduces it, exemptions, what needs a person |
 | [`testing/02-headless.md`](testing/02-headless.md) | The headless contract, the tree assertions, the matrix, and the development flow |
@@ -65,7 +66,9 @@ Detail, alternatives and the open decisions are in [`risks-and-decisions.md`](ri
 
 ## Status
 
-Exact state at the owner's stop, 2026-11-30 08:10 UTC. Nothing below is shipped.
+**State on 2026-12-01 07:30 UTC.** Nothing is shipped. Template `future` is at `dcf77fbb` and later; every workspace pins core `649e3c1a34` since template `2a039e59`. Stage F3-N runs first. The GPUI shell was deleted on 2026-11-30 (template `798bec04`); the one desktop app is the Rune host. Decision F-D26 (the owner, 2026-11-30) made the native bar Fluent and replaced "still by default": Regular and Wide navigate by tabs across the top and a Home page, Compact keeps the drawer, and the model picker is a centred modal dialog. The scripted Windows walk (`scripts/harness/walk`) passed sign in, new session, send, stream, approve and deny, the picker and restore at template `5740346b` and at `8f9aae69` in light and dark; theming's read of the Fluent frames is register rows NF-40 to NF-48 (`architecture/05-native-feel.md` section 5.3). The tour's expectations were last recorded at template `cd047ebc`, before the Fluent commits, and `tools/motion-audit` still encodes the pre-Fluent table: both are theming lane T5, open. The live window has Settings, Notifications and Brain; Governance, Drive, the palette, a details panel, an account menu and toasts are written and not yet compiled. Layout and appearance options are specified in `architecture/06-layout-and-appearance.md`, and F6a (built-in colour themes switched at runtime) is open now. The paragraphs and tables below are the record of 2026-11-30 and are not rewritten.
+
+The tables below record the state at the owner's stop, 2026-11-30 08:10 UTC.
 
 **Priority changed, 2026-11-30 10:30 UTC (F-D23).** The owner used the desktop harness beside a native reference app and found it "a toy": stock look and layout bugs in the shipped GPUI shell, and Rune screens that are over-animated and over-labelled because the UX bar asked for it. **Stage F3-N, native feel, now runs first** and everything else in this set is paused behind its gate: the standard is [`architecture/05-native-feel.md`](architecture/05-native-feel.md) (N1 to N12, the allowed motion, 22 registered defects, the side-by-side validation), the lanes are at the top of [`stages/f3-desktop-screens.md`](stages/f3-desktop-screens.md). The wave table below resumes after that gate, with its flights, rolls and slides withdrawn.
 
@@ -85,7 +88,7 @@ Exact state at the owner's stop, 2026-11-30 08:10 UTC. Nothing below is shipped.
 | Web console | In, green | Route manifest over 63 pages walked for shell, focus, density at four widths, layout shift and axe in light and dark; command palette, shortcut sheet, view transitions, optimistic actions with undo; layout waivers 76 to 6 (six detail pages with no seed data); web unit tests 903; browser suite 308 passed locally twice | Container queries were tried and removed (layout shift under load); six waivers; analysis-report seed needs an AI job |
 | F5 Android | Gated on the owner | Android host from lane F5-A0: accessibility tree at launch, composer lifted over the keyboard, debug build, reduced motion followed. Owner conditions (a) and (c) closed | Condition (b), the keyboard's pixels over the Rune surface, cannot be captured on this emulator: owner to accept the layout proof or wait for a device. `ui-views` does not build for Android until it depends only on `systemprompt-screens` (F3-C2, then F3-C3). No screen is ported; the Compose app is the shipped phone app |
 | F7 iOS | In part, on the simulator | Template `e79f479a`, `0a5c04a8`, `344afa6f`: F7-A1 spike PASS; F7-A2 host `extensions/ui/hosts/ios` drawing `crates/ui-phone` live in a UIKit shell | The L2 stage gate; Schedules, push, scan, dictation; a signed real-iPhone VoiceOver and keyboard pass; F-D27, one phone shell for both platforms |
-| F6, F8, wave 12 | Not started | | Runtime themes, close-out, deletion of the GPUI shell |
+| F6, F8, wave 12 | Not started (the GPUI shell was deleted early, inside F3-N, on 2026-11-30 at template `798bec04`) | | Runtime themes, close-out |
 
 **Hosted, last complete runs.** On `f1f18084`: Mobile green; Gates green except Lint, which failed on a race in `check-intent-coverage.sh` (fixed in `0f0f9bb5`); Harness red on the shell's theme build (fixed by the shell pin in `d8b634fe`). Runs on `e6f7b74f` were in progress when this was written; expect UI red for the reason above.
 
@@ -102,11 +105,11 @@ Every screen is held to the UX bar U1 to U12 ([`architecture/04-ux-bar.md`](arch
 | 9 | F3 | Docks and pickers; web console W2 | As wave 8 |
 | 10 | F3 | Settings, sign-in, governance, notifications; web console W3 | As wave 8 |
 | 11 | F3 | Drive and Brain; web console W4 | As wave 8 |
-| 12 | F3 | F3-Z, serial: whole-app motion audit, reduced-motion matrix, cross-group flows, GPUI deletion | `grep -r gpui` empty; `cargo deny` without the nine advisories |
+| 12 | F3 | F3-Z, serial: whole-app motion audit, reduced-motion matrix, cross-group flows (the GPUI deletion was done inside F3-N on 2026-11-30) | `grep -r gpui` empty; `cargo deny` without the nine advisories |
 | 13 | F5 | Android host in the real app, after F5-A0 closes the three caveats | Release native code on the emulator; size and cold-start budgets recorded |
 | 14 | F5 | Approvals and runs on Rune | Compact column green headless |
 | 15 | F5 | Chat, sign-in and home, then inbox, documents, preferences; Compose removed | Instrumented suite on the emulator; TalkBack pass by a person |
-| 16 | F6 | Runtime themes, fork fixture, fork guide (parallel with F5) | Fork fixture passes G1 to G10 and U1 to U11 with only `themes/` changed |
+| 16 | F6 | F6a built-in colour themes switched at runtime (open now); F6b instance-delivered themes, fork fixture, fork guide (parallel with F5) | Fork fixture passes G1 to G10 and U1 to U11 with only `themes/` changed |
 | 17 | F8 | Gates permanent, runbook, exemptions empty or dated | `just lint-gates` lists G1 to G10 and U1 to U11 |
 
 Update these tables in the commit that closes a stage.
@@ -115,9 +118,9 @@ Update these tables in the commit that closes a stage.
 
 - Decided 2026-11-30: F5 condition (b) is accepted on the layout proof (F-D22); a real-phone check stays an F5 exit criterion.
 - Owner: confirm provisional decision D55 (the dependency-light `systemprompt-screens` crate).
-- Owner: a run is shown as a session with a mode chip, with Schedules as a sidebar destination (taken by the two sessions, reversible).
+- Owner: a run is shown as a session with a mode chip, with Schedules as a sidebar destination (taken by the two sessions, reversible; the sidebar half is superseded on Regular and Wide by F-D26).
 - Owner: sign-off per wave (U12); none given.
-- Owner: console type scale, pixel tolerance, list timestamps, timing of the GPUI deletion (unchanged from 2026-11-29).
+- Owner: console type scale, pixel tolerance, list timestamps (unchanged from 2026-11-29). The timing of the GPUI deletion was settled by F-D24; the shell was deleted on 2026-11-30.
 - A person: screen-reader and input-method passes on real machines and a phone; font licence texts; a real iPhone for the iOS exit (the simulator build runs on the Mac since 2026-11-30).
 - Upstream (Rune at the pin): no finger velocity on release, no drag-driven shared-element flight, no predictive back, a reversed flight keeps its outbound velocity (`runtime/motion/flights.rs:387`), a flight scales its children (`flights.rs:408`), the caret is drawn over a placeholder.
 

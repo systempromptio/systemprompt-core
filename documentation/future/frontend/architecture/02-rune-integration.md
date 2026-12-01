@@ -51,7 +51,7 @@ Read at the pin:
 
 Runtime theme files (a user's, an instance-pinned one) load through the same path, so they need no rebuild (F6).
 
-During the port, `extensions/harness/theme/src/toolkit_colors.rs` reads `ResolvedTheme` too (F1b), so the GPUI shell and the Rune app share one source until F3-Z deletes the former.
+During the port, `extensions/harness/theme/src/toolkit_colors.rs` reads `ResolvedTheme` too (F1b), so the GPUI shell and the Rune app shared one source until the shell was deleted on 2026-11-30 (template `798bec04`).
 
 ## 4. Components and views
 
