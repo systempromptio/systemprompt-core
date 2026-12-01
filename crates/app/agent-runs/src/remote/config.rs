@@ -54,12 +54,8 @@ pub const OWED_BEFORE_DEFAULT: &[&str] = &[
     "model calls are made by the role with a narrow token, not in the server's process",
     "no real Remote session has yet run on a node with a delegated cgroup",
     "the written-bytes bound is polled, not a quota on the session root (misses inode exhaustion and bursts between polls)",
-    "the per-user cap is checked after the checkout, while a node slot is held",
-    "a finished session's workspace stays on disk",
     "the setsid test has not run on a delegated cgroup",
     "an allow is not bound to a hash of its input",
-    "the role's root is not minimal (/proc/self/mountinfo shows the node)",
-    "a storage path with a symlinked component refuses every Remote start",
 ];
 
 /// Bounds on the processes of one session's role, passed to the sandbox the

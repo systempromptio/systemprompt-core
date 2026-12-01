@@ -9,7 +9,18 @@
 //! and waited for before it fails. A checkout helper that leaves its process
 //! group with `setsid` dies with the checkout's cgroup leaf; that case needs a
 //! delegated cgroup v2 parent (`SYSTEMPROMPT_TEST_CGROUP_PARENT`) and is
-//! skipped without one.
+//! skipped without one. To run it, start the tests in a scope systemd delegates
+//! to the user and name that scope's own directory:
+//!
+//! ```text
+//! systemd-run --user --scope -p Delegate=yes -- sh -c \
+//!   'SYSTEMPROMPT_TEST_CGROUP_PARENT=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup) \
+//!    cargo test -p systemprompt-agent-runs-tests remote_checkout'
+//! ```
+//!
+//! The parent must be a cgroup v2 directory this user may create leaves in and
+//! move processes into; the leaf needs no controller, only `cgroup.procs`
+//! and `cgroup.kill` (or the per-process kill on a kernel before 5.14).
 
 use std::path::Path;
 use std::time::Duration;
@@ -198,9 +209,7 @@ async fn a_patch_step_that_ends_returns_its_output_and_status() {
 }
 
 const ESCAPING_HELPER: &str = r#"
-setsid sh -c 'while :; do echo written >> "$0/grandchild.out"; sleep 0.05; done' "$1" &
-sleep 0.2
-pgrep -n -f "grandchild.out" > "$1/grandchild.pid"
+setsid sh -c 'echo $$ > "$0/grandchild.pid"; while :; do echo written >> "$0/grandchild.out"; sleep 0.05; done' "$1" &
 sleep 30
 "#;
 

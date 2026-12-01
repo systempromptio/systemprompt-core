@@ -63,6 +63,8 @@ mod remote_checkout;
 #[cfg(test)]
 mod remote_sweep;
 #[cfg(test)]
+mod remote_workspace;
+#[cfg(test)]
 mod repository;
 #[cfg(test)]
 mod retention;

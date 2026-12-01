@@ -8,8 +8,10 @@
 //! refuses, with a typed [`RemoteStartError`], a mode the instance does not
 //! allow, an isolation level this node cannot start (never substituting a
 //! weaker one), an owner already at the per-user cap and a node at its
-//! per-node cap. It then provisions the workspace (none, or a repository
-//! checkout), records the session and the prompt, starts the role through
+//! per-node cap. It then records the session, which takes its place under the
+//! per-user cap before anything is fetched, provisions the workspace (none,
+//! or a repository checkout; a failed checkout records the session `Failed`,
+//! which gives the place back), records the prompt, starts the role through
 //! the [`RoleLauncher`] and hands the role's output to one pump task owned by
 //! the instance's [`BackgroundTasks`](systemprompt_traits::BackgroundTasks).
 //!
@@ -53,6 +55,6 @@ pub use owner::{SessionLiveness, SessionOwner};
 pub use runtime::RemoteSessions;
 pub use sweep::{checkout_cgroup_leaf, role_cgroup_leaf, sweep_abandoned};
 pub use workspace::{
-    CheckoutLeaf, SessionDirs, VettedRepository, resolve_pin_supported, run_bounded, run_captured,
-    seal_base, vet_repository, write_patch,
+    CheckoutLeaf, SessionDirs, VettedRepository, leave_changes, resolve_pin_supported, run_bounded,
+    run_captured, seal_base, vet_repository, write_patch,
 };

@@ -1,12 +1,34 @@
 //! What `/proc` shows a confined process. With a pid namespace it lists only
 //! the namespace's own processes, its pid 1 is the sandbox's own, and none of
 //! the kernel's files are there; without one the node reports the guarantee
-//! missing and the host's `/proc` is what the process sees.
+//! missing and the host's `/proc` is what the process sees. A process whose
+//! policy names what it reads has a root of its own: its mount table lists
+//! that root, the system directories, its own roots, its devices and `/proc`,
+//! and none of the node's other mounts.
+
+use std::path::Path;
 
 use systemprompt_engine::environment::sandbox::{self, Guarantee};
 
 use super::process_isolation::isolated;
-use super::{evidence, policy, run, shell};
+use super::{evidence, policy, readable_only, run, shell};
+
+const OWN_MOUNTS: [&str; 9] = [
+    "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/proc", "/dev",
+];
+
+fn mount_points(mountinfo: &str) -> Vec<(String, String)> {
+    mountinfo
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            let point = fields.get(4)?;
+            let separator = fields.iter().position(|field| *field == "-")?;
+            let kind = fields.get(separator + 1)?;
+            Some(((*point).to_owned(), (*kind).to_owned()))
+        })
+        .collect()
+}
 
 fn reported_missing() -> bool {
     sandbox::enforcement(None)
@@ -86,6 +108,44 @@ async fn the_kernels_own_proc_files_are_not_readable() {
     }
     assert!(!seen.contains("read:/proc/"), "{seen}");
     assert!(seen.contains("read:mountinfo"), "{seen}");
+}
+
+#[tokio::test]
+async fn a_process_that_reads_named_roots_sees_only_its_own_mounts() {
+    let root = tempfile::tempdir().unwrap();
+    // skip-ok: no sandbox backend on this machine; run() has asserted the launch
+    // was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
+    let Some(ran) = run(
+        &readable_only(root.path()),
+        root.path(),
+        "cat /proc/self/mountinfo",
+    )
+    .await
+    else {
+        return;
+    };
+    evidence(
+        "mountinfo.txt",
+        &format!("$ cat /proc/self/mountinfo  (confined)\n{}\n", ran.stdout),
+    );
+    let points = mount_points(&ran.stdout);
+    assert!(!points.is_empty(), "{}{}", ran.stdout, ran.stderr);
+    assert!(
+        points.iter().any(|(point, kind)| point == "/" && kind == "tmpfs"),
+        "the root is the sandbox's own: {}",
+        ran.stdout
+    );
+    let own_root = std::fs::canonicalize(root.path()).unwrap();
+    let foreign: Vec<&(String, String)> = points
+        .iter()
+        .filter(|(point, _)| {
+            let point = Path::new(point);
+            point != Path::new("/")
+                && !point.starts_with(&own_root)
+                && !OWN_MOUNTS.iter().any(|own| point.starts_with(own))
+        })
+        .collect();
+    assert!(foreign.is_empty(), "mounts of the node are listed: {foreign:?}");
 }
 
 #[tokio::test]

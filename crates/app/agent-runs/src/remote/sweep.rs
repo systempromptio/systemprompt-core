@@ -21,6 +21,12 @@
 //! sessions root is the node's own, so the sweep never touches a session
 //! another node is running.
 //!
+//! Every session directory no live process holds, abandoned or finished, then
+//! has its workspace and `base` removed (`clear_leftovers`): a checkout
+//! whose changes were never left gets one more attempt at its patch first.
+//! Only the lock and the patch stay. The count returned is the abandoned
+//! roles withdrawn.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -29,7 +35,7 @@ use systemprompt_models::sessions::{SessionState, role_purpose};
 
 use super::config::RemoteRuntimeConfig;
 use super::owner::{SessionLiveness, SessionOwner};
-use super::workspace::SessionDirs;
+use super::workspace::{SessionDirs, clear_leftovers};
 use crate::credentials::RunCredentialService;
 use crate::sessions::SessionService;
 
@@ -63,9 +69,14 @@ where
     }
 }
 
-async fn abandoned(
-    config: &RemoteRuntimeConfig,
-) -> std::io::Result<Vec<(ContextId, SessionDirs, SessionOwner)>> {
+struct Unheld {
+    context_id: ContextId,
+    dirs: SessionDirs,
+    abandoned: bool,
+    _owner: SessionOwner,
+}
+
+async fn unheld(config: &RemoteRuntimeConfig) -> std::io::Result<Vec<Unheld>> {
     let mut entries = match tokio::fs::read_dir(&config.sessions_root).await {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -79,12 +90,18 @@ async fn abandoned(
         let Ok(context_id) = ContextId::try_new(name) else {
             continue;
         };
-        let dirs = SessionDirs::under(entry.path());
-        if !tokio::fs::try_exists(&dirs.data).await? {
+        if !entry.file_type().await?.is_dir() {
             continue;
         }
+        let dirs = SessionDirs::under(entry.path());
         if let SessionLiveness::Free(owner) = SessionOwner::probe(&dirs)? {
-            found.push((context_id, dirs, owner));
+            let abandoned = tokio::fs::try_exists(&dirs.data).await?;
+            found.push(Unheld {
+                context_id,
+                dirs,
+                abandoned,
+                _owner: owner,
+            });
         }
     }
     Ok(found)
@@ -99,33 +116,70 @@ pub async fn sweep_abandoned<F>(
 where
     F: Fn(&str) -> std::io::Result<bool>,
 {
-    let found = abandoned(config).await?;
-    for (context_id, dirs, _owner) in &found {
-        remove_leaves(context_id, &leftover);
-        match credentials.revoke_purpose(&role_purpose(context_id)).await {
-            Ok(revoked) => {
-                tracing::info!(%context_id, revoked, "an abandoned remote role's credentials were revoked");
-            },
-            Err(error) => {
-                tracing::warn!(%context_id, %error, "an abandoned remote role's credentials were not revoked");
+    let found = unheld(config).await?;
+    let mut withdrawn = 0;
+    for session in &found {
+        if session.abandoned {
+            withdrawn += 1;
+            if !withdraw_role(
+                &session.context_id,
+                &session.dirs,
+                sessions,
+                credentials,
+                &leftover,
+            )
+            .await?
+            {
                 continue;
+            }
+        }
+        match clear_leftovers(&session.dirs).await {
+            Ok(true) => {
+                tracing::info!(context_id = %session.context_id, "a finished remote session's workspace was removed");
             },
-        }
-        let ended = tokio::fs::try_exists(dirs.ended_marker()).await?;
-        if !ended
-            && let Err(error) = sessions
-                .update_state(context_id, SessionState::Failed)
-                .await
-        {
-            tracing::warn!(%context_id, %error, "an abandoned remote session was not marked failed");
-        }
-        if let Err(error) = tokio::fs::remove_dir_all(&dirs.data).await {
-            tracing::warn!(%context_id, %error, "an abandoned remote role's data root was not removed");
-            continue;
-        }
-        if ended && let Err(error) = tokio::fs::remove_file(dirs.ended_marker()).await {
-            tracing::debug!(%context_id, %error, "a swept session's end marker was not removed");
+            Ok(false) => {},
+            Err(error) => {
+                tracing::warn!(context_id = %session.context_id, %error, "a finished remote session's workspace was not removed");
+            },
         }
     }
-    Ok(found.len())
+    Ok(withdrawn)
+}
+
+async fn withdraw_role<F>(
+    context_id: &ContextId,
+    dirs: &SessionDirs,
+    sessions: &SessionService,
+    credentials: &RunCredentialService,
+    leftover: &F,
+) -> std::io::Result<bool>
+where
+    F: Fn(&str) -> std::io::Result<bool>,
+{
+    remove_leaves(context_id, leftover);
+    match credentials.revoke_purpose(&role_purpose(context_id)).await {
+        Ok(revoked) => {
+            tracing::info!(%context_id, revoked, "an abandoned remote role's credentials were revoked");
+        },
+        Err(error) => {
+            tracing::warn!(%context_id, %error, "an abandoned remote role's credentials were not revoked");
+            return Ok(false);
+        },
+    }
+    let ended = tokio::fs::try_exists(dirs.ended_marker()).await?;
+    if !ended
+        && let Err(error) = sessions
+            .update_state(context_id, SessionState::Failed)
+            .await
+    {
+        tracing::warn!(%context_id, %error, "an abandoned remote session was not marked failed");
+    }
+    if let Err(error) = tokio::fs::remove_dir_all(&dirs.data).await {
+        tracing::warn!(%context_id, %error, "an abandoned remote role's data root was not removed");
+        return Ok(false);
+    }
+    if ended && let Err(error) = tokio::fs::remove_file(dirs.ended_marker()).await {
+        tracing::debug!(%context_id, %error, "a swept session's end marker was not removed");
+    }
+    Ok(true)
 }

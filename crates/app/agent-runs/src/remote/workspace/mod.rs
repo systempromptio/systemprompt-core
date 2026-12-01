@@ -29,35 +29,42 @@
 //! patch is created anew, never through a link, and is left only when it is
 //! at most `MAX_PATCH_BYTES`. Each git step of the patch leads a process group
 //! of its own and has `PATCH_STEP_TIMEOUT`; past either bound the group is
-//! killed and waited for before the step fails ([`run_captured`]). The data
-//! root is removed once the role's
+//! killed and waited for before the step fails ([`run_captured`]). Once the
+//! changes are left the workspace and `base` are removed (`ending`). The
+//! data root is removed once the role's
 //! credentials are revoked; when they are not, it is kept so the start-up
 //! sweep finds the session and revokes them, beside an `ended` marker when
 //! the session's outcome was already recorded, which the sweep keeps.
+//!
+//! Every path of a session is settled before the role starts
+//! ([`SessionDirs::settled`]): the sandbox opens each root without following
+//! a symlink, so a sessions root reached through a symlinked storage path is
+//! named by its real path instead of refusing the launch.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::Duration;
 
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::{ModeUnavailable, WorkspaceSource};
-use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 use super::config::RemoteRuntimeConfig;
-use super::error::{RemoteStartError, RoleNotRevoked};
+use super::error::RemoteStartError;
 use super::sweep::checkout_cgroup_leaf;
 
 mod captured;
 mod checkout;
+mod ending;
 mod leaf;
 mod vet;
 pub use captured::run_captured;
 pub(crate) use captured::written_bytes;
 use checkout::clone;
+pub(crate) use ending::{clear_leftovers, discard, retain_for_sweep};
+pub use ending::{leave_changes, write_patch};
 pub use checkout::{resolve_pin_supported, run_bounded, seal_base};
 pub use leaf::CheckoutLeaf;
 pub use vet::{VettedRepository, vet_repository};
@@ -73,8 +80,6 @@ pub(super) const GIT_DIR: &str = ".git";
 const GIT: &str = "git";
 const HTTPS: &str = "https";
 const NO_CONFIG: &str = "/dev/null";
-const MAX_PATCH_BYTES: u64 = 64 * 1024 * 1024;
-const PATCH_STEP_TIMEOUT: Duration = Duration::from_mins(5);
 
 const HARDENED: [&str; 14] = [
     "-c",
@@ -113,6 +118,10 @@ impl SessionDirs {
         }
     }
 
+    pub fn settled(&self) -> std::io::Result<Self> {
+        Ok(Self::under(std::fs::canonicalize(&self.root)?))
+    }
+
     #[must_use]
     pub fn patch(&self) -> PathBuf {
         self.root.join(PATCH_FILE)
@@ -148,14 +157,6 @@ fn hardened(mut command: Command, dir: &Path) -> Command {
     if let Some(path) = std::env::var_os("PATH") {
         command.env("PATH", path);
     }
-    command
-}
-
-fn against_base(dirs: &SessionDirs) -> Command {
-    let mut command = git(&dirs.workspace);
-    command
-        .env("GIT_DIR", &dirs.base)
-        .env("GIT_WORK_TREE", &dirs.workspace);
     command
 }
 
@@ -204,96 +205,4 @@ pub(crate) async fn provision(
     drop(leaf);
     seal_base(dirs, &config.checkout).await?;
     Ok(())
-}
-
-pub(crate) async fn leave_changes(dirs: &SessionDirs, source: &WorkspaceSource, revoked: bool) {
-    if let WorkspaceSource::RepositoryCheckout(_) = source {
-        match write_patch(dirs).await {
-            Ok(bytes) => {
-                tracing::info!(root = %dirs.root.display(), bytes, "remote checkout changes left as a patch");
-            },
-            Err(error) => {
-                tracing::warn!(root = %dirs.root.display(), %error, "remote checkout changes not left");
-            },
-        }
-    }
-    if !revoked {
-        return;
-    }
-    if let Err(error) = tokio::fs::remove_dir_all(&dirs.data).await {
-        tracing::warn!(root = %dirs.root.display(), %error, "remote role data root not removed");
-    }
-}
-
-pub(crate) async fn retain_for_sweep(
-    dirs: &SessionDirs,
-    revoked: Result<(), RoleNotRevoked>,
-    recorded: bool,
-) {
-    let Err(error) = revoked else {
-        return;
-    };
-    tracing::warn!(root = %dirs.root.display(), %error, "remote role credentials not revoked; the data root is kept for the start-up sweep");
-    if !recorded {
-        return;
-    }
-    if let Err(error) = tokio::fs::write(dirs.ended_marker(), b"").await {
-        tracing::warn!(root = %dirs.root.display(), %error, "the recorded end of a remote session was not marked");
-    }
-}
-
-#[cfg(unix)]
-fn no_follow(options: &mut tokio::fs::OpenOptions) {
-    options.custom_flags(nix::libc::O_NOFOLLOW);
-}
-
-#[cfg(not(unix))]
-const fn no_follow(_options: &mut tokio::fs::OpenOptions) {}
-
-async fn checked(command: Command, step: &str) -> std::io::Result<Vec<u8>> {
-    let (stdout, status) = run_captured(command, MAX_PATCH_BYTES, PATCH_STEP_TIMEOUT).await?;
-    if status.success() {
-        Ok(stdout)
-    } else {
-        Err(std::io::Error::other(format!(
-            "git {step} failed with {status}"
-        )))
-    }
-}
-
-fn step(dirs: &SessionDirs, args: &[&str]) -> Command {
-    let mut command = against_base(dirs);
-    command.args(args);
-    command
-}
-
-pub async fn write_patch(dirs: &SessionDirs) -> std::io::Result<usize> {
-    checked(step(dirs, &["add", "-A", "--", "."]), "add").await?;
-    let diff = checked(
-        step(
-            dirs,
-            &[
-                "diff",
-                "--cached",
-                "--binary",
-                "--no-ext-diff",
-                "--no-textconv",
-            ],
-        ),
-        "diff",
-    )
-    .await?;
-    let mut options = tokio::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    no_follow(&mut options);
-    let mut patch = options.open(dirs.patch()).await?;
-    patch.write_all(&diff).await?;
-    patch.flush().await?;
-    Ok(diff.len())
-}
-
-pub(crate) async fn discard(dirs: &SessionDirs) {
-    if let Err(error) = tokio::fs::remove_dir_all(&dirs.root).await {
-        tracing::debug!(root = %dirs.root.display(), %error, "refused remote session directory not removed");
-    }
 }
