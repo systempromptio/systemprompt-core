@@ -4,7 +4,7 @@ Status: specification, 2026-12-01. The owner asked on 2026-12-01 for the referen
 
 ## 1. The options
 
-State as of 2026-12-01 07:40 UTC. "Written" means the view and the kit code is on `future` and has not been compiled; "host owed" means the desktop host does not yet hold, persist or pass the value (master plan section 11, theming to harness 5 to 7), so a person cannot reach it in the window yet.
+State as of 2026-12-01 08:30 UTC, template `1a9f4433`. "Written" means the view and the kit code is on `future` and type-checks (milestone 1) and has not been seen in a window; "host owed" means the desktop host does not yet hold, persist or pass the value (master plan section 11, theming to harness 5 to 7), so a person cannot reach it in the window yet.
 
 | Option | Values | Default | Applies to | State |
 |---|---|---|---|---|
@@ -12,12 +12,12 @@ State as of 2026-12-01 07:40 UTC. "Written" means the view and the kit code is o
 | Theme | systemprompt, Graphite, and a built-in set of colour themes by family: Catppuccin (Frappé, Macchiato, Mocha), Dracula, Nord, Tokyo Night, Gruvbox, Solarized, One Dark, GitHub, Rosé Pine, Everforest, Kanagawa, Monokai, Ayu, Night Owl, Material, Vesper, AMOLED, Flexoki, Cobalt 2, Synthwave 84, Palenight, Zenburn, and the rest of the reference's list as each passes the contrast rule | systemprompt | Desktop, phone | Written: 31 colour themes pass the contrast table and are embedded (`ui-theme/src/colour.rs`, `themes/colour/`): AMOLED, Aura, Ayu, Carbonfox, Catppuccin with Frappé and Macchiato, Cobalt 2, Dracula, Everforest, Flexoki, GitHub, Gruvbox, Kanagawa, Material, Matrix, Mercury, Monokai, Night Owl, Nord, One Dark, One Dark Pro, Osaka Jade, Palenight, Rosé Pine, Shades of Purple, Solarized, Synthwave 84, Tokyo Night, Vesper, Zenburn. Left out: the reference's own identity themes (oc-2, orng, lucent-orng) and two that are other products' (cursor, vercel). Host owed |
 | Interface layout | Top tabs, Side tabs; Compact always uses the drawer | Top tabs | Desktop (Regular and Wide); the phone keeps the drawer | Written: the type, the side strip (`frame/side_tabs.rs`) and the Settings control; host owed |
 | Timeline width | Focused 680 pt, Comfortable 800 pt, Wide 1040 pt; the conversation's centred column at Regular and Wide | Comfortable | Desktop; at Compact the column is the whole width | Written: the column (`frame/reading.rs`) and the Settings control; Comfortable applies with no host change; choosing is host owed |
-| UI font, code font | A family name; falls back to the theme's family | The theme's | Desktop, phone | Written in Settings (`Pref::UiFont`, `Pref::CodeFont`); applying a family to the tokens is not written; host owed |
-| Font size and zoom | Steps of the type scale; window zoom | 100% | Desktop; the phone follows the system text scale | Written in Settings (`Pref::FontSize`, `Pref::Zoom`); applying them is not written; host owed |
+| UI font, code font | A family name; falls back to the theme's family | The theme's | Desktop, phone | Written in Settings (`Pref::UiFont`, `Pref::CodeFont`); the families are applied to the tokens by `set_text` (template `07422048`); host owed |
+| Font size and zoom | Steps of the type scale; window zoom | 100% | Desktop; the phone follows the system text scale | Written in Settings (`Pref::FontSize`, `Pref::Zoom`); the size step is applied to the tokens by `set_text`; window zoom is the host's; host owed |
 | Reduce motion | System, On, Off | System | Desktop, phone | Written in Settings (`MotionPref`); the system setting is followed until the host passes the choice |
-| Collapse long messages | On, Off | On | Desktop, phone | Written in Settings and `LayoutPrefs`; the transcript does not read it yet |
-| Wrap code blocks | On, Off | On | Desktop, phone | Written in Settings and `LayoutPrefs`; the code block does not read it yet |
-| Show agent | On, Off: the agent's name on each reply | On | Desktop, phone | Written in Settings and `LayoutPrefs`; the transcript does not read it yet |
+| Collapse long messages | On, Off | On | Desktop, phone | Written: the transcript reads it and a long message folds under Show more, opening in place (template `07422048`); host owed |
+| Wrap code blocks | On, Off | On | Desktop, phone | Written: tool code blocks wrap or scroll. Prose code blocks do not follow it (section 5); host owed |
+| Show agent | On, Off: the agent's name on each reply | On | Desktop, phone | Written: the transcript reads it and a reply names its agent; host owed |
 | Follow-up behaviour | Queue (sent after the run ends), Steer (sent into the running turn) | Queue | Desktop, phone | Written in Settings (`Pref::FollowUp`); host owed (it decides what a message sent during a run does) |
 | Notifications per kind | Reply finished, permission request, question, error: each on or off | All on | Desktop, phone | Specified, not built |
 
@@ -46,3 +46,10 @@ Not stubbed (N13): each is absent until it can be built.
 - A tour state per layout (top tabs, side tabs, each timeline width) and per theme, in light and dark.
 - The contrast rule over every theme in both schemes; a theme that fails is not shipped.
 - Walk segments on the Windows window for side tabs and for two colour themes (harness).
+
+## 5. Known gaps (2026-12-01 08:30)
+
+- **Wrap code blocks reaches tool blocks only.** rune-kit's Markdown has no wrap option, so a code block in a reply's prose scrolls whatever the preference says.
+- **The picker's detail card follows the keyboard row, not hover.** Moving the pointer over a row does not move the card.
+- **Nothing here is reachable in the window yet.** The host holds, persists and passes none of it until requests 5 to 7 are wired (master plan section 11).
+- **No tour state and no capture.** The proof in section 4 is not recorded: the fixture tour has no state for side tabs, the timeline widths or a theme (request 8).

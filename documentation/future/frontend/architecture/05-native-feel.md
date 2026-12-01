@@ -194,19 +194,19 @@ A throwaway host flag (`HARNESS_MATERIAL`, template `f7d2a515`) drew the Windows
 
 ### 5.3 Read of the Fluent walk (theming, 2026-12-01)
 
-Theming read the frames of the scripted walk at template `8f9aae69` in light and dark (`C:\Users\ejb50\harness-evidence\captures\8f9aae69-fluent\`, `8f9aae69-fluent-dark\`). The walk passed; these are defects a person sees in its frames. None is fixed yet.
+Theming read the frames of the scripted walk at template `8f9aae69` in light and dark (`C:\Users\ejb50\harness-evidence\captures\8f9aae69-fluent\`, `8f9aae69-fluent-dark\`). The walk passed; these are defects a person sees in its frames. State, 2026-12-01 08:30: the fixes are written and type-check on `future` (template `1a9f4433`); none has been seen in a window, so none is closed.
 
-| # | Defect | Frame | Fix | Owner | Rule |
-|---|---|---|---|---|---|
-| NF-40 | No reading column: transcript lines and the composer run the window's width, about 200 characters a line | `8f9aae69-fluent\10-home\04-reply-10.png`, `05-replied.png` | One centred column from a timeline width (focused, comfortable, wide; `06-layout-and-appearance.md`) | theming | N4, N9 |
-| NF-41 | The aurora reads as vertical curtains, as fire in dark, salmon under the picker's scrim, and its rectangle shows at 1600 wide | `01-home.png` in both schemes, `02-picker.png`, `09-wide.png` | A low unstructured wash, a strength per scheme, feathered edges, absent under a scrim | theming | N1, section 4.2 |
-| NF-42 | In dark the shimmer is a solid pale block over the session title | `8f9aae69-fluent-dark\10-home\04-reply-03.png` | A highlight over the glyphs only | theming | N1 |
-| NF-43 | The session header is a pale strip with a second running dot; three dot languages in one window | `04-reply-10.png` | The title on the ground with a hairline, the shimmer as the one indicator | theming | N3, N5 |
-| NF-44 | The user's message has almost no fill in light and a heavy bubble in dark | `05-replied.png` in both schemes | One fill role, the same step in both schemes | theming | N5 |
-| NF-45 | The picker groups by protocol, the page reads through its Acrylic, the list is cut with no sign that it scrolls, and the close control is a white square | `02-picker.png` | Groups by provider, a denser tint, an edge fade, the quiet icon button | theming | N5, N8 |
-| NF-46 | The arrival glow is a wide halo still standing after the request arrived | `20-approvals\02-approval.png`, `04-second-approval.png` | A tight accent edge, once, gone after `emphasis` | theming, harness for the compositor | section 4.2 |
-| NF-47 | Home: New session is bare text at the far edge, Notifications reads as disabled, the selected row is brown | `10-home\06-home-page.png` | A real button; one selection tone | harness (it holds `home/**` in run 3), theming for the tone | N3, N5 |
-| NF-48 | The composer's 2 px edge and the square bordered Send read heavy | `01-home.png` | A hairline edge; the kit's icon button | theming | N5 |
+| # | Defect | Frame | Fix | Owner | Rule | State |
+|---|---|---|---|---|---|---|
+| NF-40 | No reading column: transcript lines and the composer run the window's width, about 200 characters a line | `8f9aae69-fluent\10-home\04-reply-10.png`, `05-replied.png` | One centred column from a timeline width (focused, comfortable, wide; `06-layout-and-appearance.md`) | theming | N4, N9 | Written at `11ddb887`, waits on a capture |
+| NF-41 | The aurora reads as vertical curtains, as fire in dark, salmon under the picker's scrim, and its rectangle shows at 1600 wide | `01-home.png` in both schemes, `02-picker.png`, `09-wide.png` | A low unstructured wash, a strength per scheme, feathered edges, absent under a scrim | theming | N1, section 4.2 | Written at `ce6fffe2`, waits on a capture |
+| NF-42 | In dark the shimmer is a solid pale block over the session title | `8f9aae69-fluent-dark\10-home\04-reply-03.png` | A highlight over the glyphs only | theming | N1 | Written at `ce6fffe2`; the glyph mask is the compositor's (request 3); waits on a capture |
+| NF-43 | The session header is a pale strip with a second running dot; three dot languages in one window | `04-reply-10.png` | The title on the ground with a hairline, the shimmer as the one indicator | theming | N3, N5 | Written at `11ddb887`; the strip itself is the host's (request 1); waits on a capture |
+| NF-44 | The user's message has almost no fill in light and a heavy bubble in dark | `05-replied.png` in both schemes | One fill role, the same step in both schemes | theming | N5 | Written at `11ddb887`, waits on a capture |
+| NF-45 | The picker groups by protocol, the page reads through its Acrylic, the list is cut with no sign that it scrolls, and the close control is a white square | `02-picker.png` | Groups by provider, a denser tint, an edge fade, the quiet icon button | theming | N5, N8 | Written at `d1366be8` and `1a9f4433`, waits on a capture |
+| NF-46 | The arrival glow is a wide halo still standing after the request arrived | `20-approvals\02-approval.png`, `04-second-approval.png` | A tight accent edge, once, gone after `emphasis` | theming, harness for the compositor | section 4.2 | Written at `ce6fffe2`; the glow's core is the compositor's (request 3); waits on a capture |
+| NF-47 | Home: New session is bare text at the far edge, Notifications reads as disabled, the selected row is brown | `10-home\06-home-page.png` | A real button; one selection tone | harness (it holds `home/**` in run 3), theming for the tone | N3, N5 | Harness's; no theming commit yet for the tone |
+| NF-48 | The composer's 2 px edge and the square bordered Send read heavy | `01-home.png` | A hairline edge; the kit's icon button | theming | N5 | Written at `11ddb887`, waits on a capture |
 
 ## 6. How it is validated, first
 
