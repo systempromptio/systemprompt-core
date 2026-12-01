@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM document_uploads\n                              WHERE owner_user_id = $1 AND blob_sha256 = $2\n                                AND status = 'completed' AND uploaded_by_agent)\n                      AS \"uploaded!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "uploaded!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fa9594ab37c12f2c622ce5d73aea47e6d1982a0f1e983c7a2aed9d38974cb980"
+}

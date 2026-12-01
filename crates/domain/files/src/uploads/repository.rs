@@ -166,9 +166,10 @@ impl DocumentUploadRepository {
             SessionRow,
             r#"INSERT INTO document_uploads
                    (owner_user_id, file_name, declared_mime, declared_size, declared_sha256,
-                    part_size, trace_id, expires_at, one_shot, quota_exempt, quota_user_id)
+                    part_size, trace_id, expires_at, one_shot, quota_exempt, quota_user_id,
+                    uploaded_by_agent)
                VALUES ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(hours => $8::int), $9,
-                       $10, $11)
+                       $10, $11, $12)
                RETURNING id::text AS "id!: DocumentUploadId",
                          owner_user_id AS "owner_user_id: UserId", file_name, declared_mime,
                          declared_size, declared_sha256 AS "declared_sha256: ContentHash",
@@ -186,6 +187,7 @@ impl DocumentUploadRepository {
             terms.one_shot,
             quota_exempt,
             terms.quota_user as _,
+            request.uploaded_by.is_agent(),
         )
         .fetch_one(&mut *tx)
         .await?

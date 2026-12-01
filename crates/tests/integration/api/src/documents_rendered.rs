@@ -1,7 +1,8 @@
 //! `GET /api/v1/documents/{id}/rendered`: an HTML document's stored bytes
 //! served inline under a sandbox policy that never grants the app's origin,
 //! with scripts and listed remote origins admitted only by `renderedHtml`,
-//! and a document with agent content served under its `agentAuthored` tier.
+//! and a document with agent content served under its `agentAuthored` tier,
+//! a page an agent uploaded and a person imported included.
 
 use std::sync::Arc;
 use systemprompt_test_fixtures::AppContextSeeds as _;
@@ -9,16 +10,19 @@ use systemprompt_test_fixtures::AppContextSeeds as _;
 use anyhow::Result;
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
+use axum::{Extension, Router};
 use serde_json::json;
 use systemprompt_database::DbPool;
 use systemprompt_files::{DocumentsConfig, RemoteOrigin, RenderedHtmlConfig, RenderedHtmlTier};
 use systemprompt_files_entry::http::documents::DocumentsState;
+use systemprompt_models::documents::content_hash;
 use systemprompt_test_fixtures::{
     AuthedFixture, ensure_test_bootstrap, fixture_admitted, fixture_app_context_on_bootstrap,
     fixture_config, init_documents_bootstrap, seed_bridge_credential, test_db_pool,
 };
 use uuid::Uuid;
 
+use super::common::request_context;
 use super::documents::{
     Reply, app, create_markdown, head_of, id_of, json_request, put_content, request, send,
 };
@@ -204,6 +208,94 @@ async fn a_document_with_agent_content_is_served_under_the_agent_tier() -> Resul
         agent.contains(&format!("style-src 'unsafe-inline' {FONTS};")),
         "{agent}"
     );
+    assert_never_widened(&agent);
+    Ok(())
+}
+
+fn uploads(state: &DocumentsState, user: &AuthedFixture, person: bool) -> Router {
+    let ctx = request_context(user.user_id.as_str());
+    let ctx = if person {
+        ctx.with_browser_session()
+    } else {
+        ctx
+    };
+    systemprompt_api::routes::uploads::router(state.clone()).layer(Extension(ctx))
+}
+
+/// Uploads `page` through the upload routes, as the person or as their
+/// agent, and imports it as the person.
+async fn imported_page(
+    state: &DocumentsState,
+    owner: &AuthedFixture,
+    uploaded_by_person: bool,
+    page: &str,
+) -> Result<String> {
+    let opened = send(
+        uploads(state, owner, uploaded_by_person),
+        json_request(
+            Method::POST,
+            "/",
+            &json!({
+                "name": "page.html",
+                "mime": "text/html",
+                "size": page.len(),
+                "sha256": content_hash(page.as_bytes()).as_str(),
+            }),
+        ),
+    )
+    .await?;
+    assert_eq!(opened.status, StatusCode::CREATED, "{}", opened.json());
+    let upload = opened.json()["upload_id"]
+        .as_str()
+        .expect("upload id")
+        .to_owned();
+    let part = request(Method::PUT, &format!("/{upload}/parts/1"))
+        .body(Body::from(page.to_owned()))
+        .expect("request");
+    let put = send(uploads(state, owner, uploaded_by_person), part).await?;
+    assert_eq!(put.status, StatusCode::OK);
+    let complete = request(Method::POST, &format!("/{upload}/complete"))
+        .body(Body::empty())
+        .expect("request");
+    let done = send(uploads(state, owner, uploaded_by_person), complete).await?;
+    assert_eq!(done.status, StatusCode::OK, "{}", done.json());
+    let blob = done.json()["blob_ref"]
+        .as_str()
+        .expect("blob ref")
+        .to_owned();
+    let name = format!("page-{}.html", Uuid::new_v4().simple());
+    let created = send(
+        app(state, owner),
+        json_request(
+            Method::POST,
+            "/import",
+            &json!({ "blob_ref": blob, "name": name }),
+        ),
+    )
+    .await?;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json());
+    Ok(id_of(&created.json()))
+}
+
+#[tokio::test]
+async fn a_page_an_agent_uploaded_keeps_the_agent_tier_when_a_person_imports_it() -> Result<()> {
+    const CDN: &str = "https://cdn.example.com";
+    let (pool, state) = configured(tiers((true, &[CDN]), (false, &[]))?).await?;
+    let owner = seed_bridge_credential(&pool, "docs-rendered-upload").await?;
+    let tag = Uuid::new_v4().simple();
+
+    let own = format!("{DESIGNED}<!-- person {tag} -->");
+    let own = imported_page(&state, &owner, true, &own).await?;
+    let person = csp(&rendered(&state, &owner, &own).await?);
+    assert!(person.starts_with("sandbox allow-scripts;"), "{person}");
+    assert!(person.contains(CDN), "{person}");
+
+    let agents = format!("{DESIGNED}<!-- agent {tag} -->");
+    let agents = imported_page(&state, &owner, false, &agents).await?;
+    let agent = csp(&rendered(&state, &owner, &agents).await?);
+    assert!(agent.starts_with("sandbox;"), "{agent}");
+    assert!(!agent.contains("script-src"), "{agent}");
+    assert!(!agent.contains(CDN), "{agent}");
     assert_never_widened(&agent);
     Ok(())
 }

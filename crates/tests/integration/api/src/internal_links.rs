@@ -105,6 +105,7 @@ async fn upload(ctx: &AppContext, owner: &UserId) -> Result<LinkTarget> {
                 mime: "application/octet-stream".to_owned(),
                 size: 32,
                 sha256: content_hash(&bytes),
+                uploaded_by: systemprompt_files::uploads::UploadedBy::Person,
             },
             &TraceId::generate(),
         )

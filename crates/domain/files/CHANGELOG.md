@@ -22,6 +22,7 @@
 - `DocumentComment` gains `reopened_at` and `reopened_by`. Migrate a struct literal by setting both to `None`.
 - `CommentAnchor` gains `cells: Option<CellRange>`. Migrate a struct literal by setting `cells: None`. Migration `045_document_comment_cells` adds `document_comments.anchor_cells` with a `CHECK` that it is never set beside `anchor_find` (DDL only, validated in the same file).
 - `files.documents.renderedHtml.remoteAssets` is replaced by `remoteOrigins` (a list of `RemoteOrigin`, each exactly an `https` origin) and `agentAuthored` (`RenderedHtmlTier`); `RenderedHtmlConfig` is built with `RenderedHtmlConfig::new(top, agent_authored)`, which refuses an `agentAuthored` tier wider than the top level (`RenderedHtmlError`) and builds each tier's `Content-Security-Policy` once (`RenderedHtmlConfig::csp(agent_content)`, always with `base-uri 'none'`), and is no longer `Copy`. `remoteAssets: true` has no equivalent: migrate by listing the origins.
+- `NewUpload` gains `uploaded_by` (`UploadedBy`, exported from `uploads`), and `UploadService::ingest` takes it as its last argument. Migrate by passing `UploadedBy::of(&actor)` for the request's `DocumentActor`. Migration `047_upload_agent_provenance` adds `document_uploads.uploaded_by_agent BOOLEAN NOT NULL DEFAULT true` (DDL only); every insert states the value, and an upload from before the column reads as an agent's.
 
 ### Added
 
@@ -39,6 +40,7 @@
 - The HTML codec's `str_replace` and `set_html` refuse (`CodecError::Refused`) a resulting body its sanitiser would alter instead of stripping scripts, styles, classes and pending blocks from the whole body; one codec-wide sanitiser keeps `class`, `data-pending` and link `rel` and still drops `id`, inline `style`, `<style>`, scripts and event handlers. Previews keep ammonia's defaults.
 - An agent's `str_replace` covering more than half the head's bytes in a document of three or more nodes needs `broad_rewrite`.
 - Creating, renaming or moving a folder onto a sibling's name is `FolderNameTaken`, not a repository error.
+- `documents.agent_content` follows uploaded bytes: a revision whose content is a blob an agent uploaded for the same user (`UploadService::agent_uploaded`, `DocumentUploadRepository::agent_uploaded`) marks its document, whoever stores it. Before, only the storing actor counted, so a person importing a blob their agent uploaded made an unflagged document that `/rendered` served under the wider tier. A person's later upload of the same bytes does not clear it, and another user's uploads never count.
 
 ## [0.82.0] - 2026-11-16
 

@@ -19,7 +19,7 @@ use base64::Engine;
 use rmcp::ErrorData as McpError;
 use systemprompt_extension::mcp::McpToolHandler;
 use systemprompt_files::uploads::{
-    NewUpload, RefusalReason, UploadError, UploadService, UploadSession, UploadStatus,
+    NewUpload, RefusalReason, UploadError, UploadService, UploadSession, UploadStatus, UploadedBy,
 };
 use systemprompt_identifiers::{ContentHash, DocumentUploadId, JwtToken, McpExecutionId};
 use systemprompt_models::documents::content_hash;
@@ -28,6 +28,7 @@ use systemprompt_models::execution::context::RequestContext;
 use super::DocumentsMcpTools;
 use super::refusal::refusal;
 use super::support::caller;
+use crate::actor::request_actor;
 use crate::links::issue_upload_links;
 use crate::refusal::RefusalCode;
 use crate::upload_links::UPLOAD_TOKEN_HEADER;
@@ -105,6 +106,7 @@ impl UploadHandler<'_> {
             mime: input.mime,
             size: bytes.len() as u64,
             sha256: content_hash(&bytes),
+            uploaded_by: UploadedBy::of(&request_actor(ctx)),
         };
         let done = service
             .put_inline(ctx.user_id(), request, bytes, ctx.trace_id())
@@ -143,6 +145,7 @@ impl UploadHandler<'_> {
             mime: input.mime,
             size,
             sha256,
+            uploaded_by: UploadedBy::of(&request_actor(ctx)),
         };
         let session = uploads(self.tools)?
             .create(ctx.user_id(), request, ctx.trace_id())

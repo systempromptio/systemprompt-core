@@ -91,6 +91,7 @@
 - A REST comment written with an agent's bearer token records the agent.
 - `GET /api/v1/documents/people?query=` and user search in `GET /api/v1/documents/subjects` match several words in any order, ignoring accents.
 - The documents, folders and uploads routes admit a person's UI session (`JwtContextExtractor::admitting_ui_sessions`), refuse it as the session cookie, and gate sharing, transfer, delete and agent-cap writes behind RFC 9470 step-up (`401` `insufficient_user_authentication`, `max_age=600`).
+- `POST /api/v1/uploads` and the issue attachment route record who opened the upload from the request's signed actor (a browser or UI session is a person; any other credential, or none on the request, is an agent), so a document a person imports from a blob their agent uploaded is served under `renderedHtml.agentAuthored`.
 
 ## [0.82.0] - 2026-11-16
 

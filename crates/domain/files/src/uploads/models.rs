@@ -9,6 +9,8 @@ use systemprompt_identifiers::{ContentHash, DocumentUploadId, TraceId, UserId};
 use systemprompt_models::documents::DocumentFormat;
 use systemprompt_traits::StoredFileId;
 
+use crate::documents::agents::DocumentActor;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum UploadStatus {
@@ -147,12 +149,38 @@ impl Allowance {
     }
 }
 
+/// Who opened an upload session, read from the request's signed credential.
+///
+/// A revision whose content is a blob an agent uploaded marks its document
+/// as agent content, whoever lands it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UploadedBy {
+    Person,
+    Agent,
+}
+
+impl UploadedBy {
+    #[must_use]
+    pub const fn of(actor: &DocumentActor) -> Self {
+        match actor {
+            DocumentActor::Agent(_) => Self::Agent,
+            DocumentActor::Human | DocumentActor::System { .. } => Self::Person,
+        }
+    }
+
+    #[must_use]
+    pub const fn is_agent(self) -> bool {
+        matches!(self, Self::Agent)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewUpload {
     pub name: String,
     pub mime: String,
     pub size: u64,
     pub sha256: ContentHash,
+    pub uploaded_by: UploadedBy,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

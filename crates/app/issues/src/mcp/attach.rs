@@ -14,7 +14,7 @@ use rmcp::ErrorData as McpError;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use systemprompt_extension::mcp::{McpOutputSchema, McpToolHandler};
-use systemprompt_files::uploads::models::NewUpload;
+use systemprompt_files::uploads::models::{NewUpload, UploadedBy};
 use systemprompt_files::uploads::{UploadError, UploadService};
 use systemprompt_identifiers::{
     ContentHash, DocumentUploadId, IssueReportId, JwtToken, McpExecutionId,
@@ -138,6 +138,7 @@ impl AttachmentHandler<'_> {
                     "sha256 must be 64 lowercase hex characters",
                 )
             })?,
+            uploaded_by: UploadedBy::of(&systemprompt_documents::actor::request_actor(ctx)),
         };
         let session = self
             .uploads()?

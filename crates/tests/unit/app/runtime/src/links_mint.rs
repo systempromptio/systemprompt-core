@@ -47,6 +47,7 @@ async fn open_upload(r: &Rig, owner: &UserId) -> LinkTarget {
                 mime: "application/octet-stream".to_owned(),
                 size: 64,
                 sha256: content_hash(&bytes),
+                uploaded_by: systemprompt_files::uploads::UploadedBy::Person,
             },
             &TraceId::generate(),
         )
@@ -288,6 +289,7 @@ async fn an_issues_server_is_refused_links_to_an_upload_already_completed() {
                 mime: "application/octet-stream".to_owned(),
                 size: 48,
                 sha256: content_hash(&bytes),
+                uploaded_by: systemprompt_files::uploads::UploadedBy::Person,
             },
             bytes,
             &TraceId::generate(),

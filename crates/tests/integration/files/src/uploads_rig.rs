@@ -67,6 +67,7 @@ pub(crate) fn request(name: &str, mime: &str, bytes: &[u8]) -> NewUpload {
         mime: mime.to_owned(),
         size: bytes.len() as u64,
         sha256: hash_of(bytes),
+        uploaded_by: systemprompt_files::uploads::UploadedBy::Person,
     }
 }
 

@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS document_uploads (
     received_bytes BIGINT NOT NULL DEFAULT 0,
     one_shot BOOLEAN NOT NULL DEFAULT false,
     quota_exempt BOOLEAN NOT NULL DEFAULT false,
-    quota_user_id VARCHAR(255) NOT NULL
+    quota_user_id VARCHAR(255) NOT NULL,
+    uploaded_by_agent BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE INDEX IF NOT EXISTS idx_document_uploads_owner_created

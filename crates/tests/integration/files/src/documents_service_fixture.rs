@@ -266,6 +266,7 @@ pub(crate) struct Harness {
     pub(crate) access_entities: Arc<AccessControlRepository>,
     pub(crate) storage: Arc<TempDir>,
     pub(crate) broadcasters: Arc<EventBroadcasters>,
+    pub(crate) uploads: Arc<UploadService>,
 }
 
 pub(crate) fn allow() -> SharedAuthzHook {
@@ -415,6 +416,7 @@ pub(crate) fn harness_wired(
         access_entities,
         storage,
         broadcasters,
+        uploads,
     }
 }
 

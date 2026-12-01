@@ -4,7 +4,8 @@
 //! `landing_ids`) and check which comment anchors the commit detaches. Inside
 //! it: reserve the created nodes' ids and renumber them, insert the revision
 //! and its ids, set the document's sticky agent-content flag when an agent
-//! wrote it, it settles an agent's proposal or it copies a flagged document,
+//! wrote it or uploaded its bytes (see `provenance`), it settles an agent's
+//! proposal or it copies a flagged document,
 //! admit the images it may serve (see `media_admission`), claim
 //! the op id's acknowledgement, move the head by compare-and-swap (which also
 //! refuses a foreign lock), mark the revision landed, settle the proposal being
@@ -196,6 +197,7 @@ impl DocumentService {
     ) -> Result<LandResult, DocumentsError> {
         let carried = attempt.carried;
         let revision = attempt.revision;
+        let authored = attempt.agent_content || self.agent_authored_new(revision).await?;
         let mut tx = self.repos.documents.begin().await?;
         let writer = writer_tag(revision.author_user_id.as_str());
         let entries = reserve(
@@ -211,7 +213,6 @@ impl DocumentService {
         let parent = revision.parent_revision_id.clone();
         let mut revision =
             DocumentRevisionRepository::insert_in(&mut tx, attempt.revision.clone()).await?;
-        let authored = attempt.agent_content || self.agent_wrote(revision.actor_kind);
         mark_agent_content(&mut tx, &document.id, authored, placement.settles).await?;
         DocumentNodeIdRepository::insert(&mut tx, &document.id, &revision.id, &entries).await?;
         admit_media_in(

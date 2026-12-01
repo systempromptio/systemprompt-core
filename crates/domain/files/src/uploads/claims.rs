@@ -164,4 +164,17 @@ impl DocumentUploadRepository {
         .fetch_optional(&*self.write)
         .await?)
     }
+
+    pub async fn agent_uploaded(&self, owner: &UserId, blob: &ContentHash) -> RepoResult<bool> {
+        Ok(sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM document_uploads
+                              WHERE owner_user_id = $1 AND blob_sha256 = $2
+                                AND status = 'completed' AND uploaded_by_agent)
+                      AS "uploaded!""#,
+            owner.as_str(),
+            blob.as_str(),
+        )
+        .fetch_one(&*self.write)
+        .await?)
+    }
 }

@@ -11,10 +11,11 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
+use systemprompt_documents::actor::request_actor;
 use systemprompt_documents::upload_links::{
     UPLOAD_TOKEN_HEADER, UploadGrant, UploadLinkTarget, signed_upload_links,
 };
-use systemprompt_files::uploads::NewUpload;
+use systemprompt_files::uploads::{NewUpload, UploadedBy};
 use systemprompt_identifiers::{DocumentUploadId, IssueReportId};
 use systemprompt_models::RequestContext;
 
@@ -36,6 +37,7 @@ pub(super) async fn declare(
         mime: body.mime,
         size: body.size,
         sha256: body.sha256,
+        uploaded_by: UploadedBy::of(&request_actor(&req_ctx)),
     };
     let session = state
         .uploads

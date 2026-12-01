@@ -58,6 +58,7 @@ impl DocumentService {
             mime,
             size: bytes.len() as u64,
             sha256: content_hash(&bytes),
+            uploaded_by: self.uploader(),
         };
         let done = uploads
             .put_whole(&who.id, upload, bytes, trace, Allowance::OneShot)

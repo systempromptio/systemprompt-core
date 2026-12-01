@@ -42,7 +42,7 @@ pub use jobs::DocumentUploadExpiryJob;
 pub use lifecycle::{Discarded, ExpiryOutcome, ObjectRemoval, SweepOutcome};
 pub use models::{
     Allowance, BlobOrigin, CompletedUpload, NewUpload, UploadPart, UploadProgress, UploadSession,
-    UploadStatus,
+    UploadStatus, UploadedBy,
 };
 pub use repository::{DocumentUploadRepository, UPLOAD_ACCOUNT_LOCK_CLASS};
 pub use service::{UploadService, UploadServiceParts};

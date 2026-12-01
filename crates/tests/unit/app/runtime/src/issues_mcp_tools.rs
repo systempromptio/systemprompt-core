@@ -219,6 +219,7 @@ async fn an_attachment_is_declared_then_attached_once_uploaded() {
                 mime: "application/zip".to_owned(),
                 size: bytes.len() as u64,
                 sha256: content_hash(&bytes),
+                uploaded_by: systemprompt_files::uploads::UploadedBy::Person,
             },
             bytes.clone(),
             ctx.trace_id(),

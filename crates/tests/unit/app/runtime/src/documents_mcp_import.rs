@@ -47,6 +47,7 @@ async fn uploaded(
                 mime: mime.to_owned(),
                 size: bytes.len() as u64,
                 sha256: content_hash(bytes),
+                uploaded_by: systemprompt_files::uploads::UploadedBy::Person,
             },
             bytes.to_vec(),
             &TraceId::generate(),
