@@ -32,6 +32,47 @@ use crate::repository::UserRepository;
 
 type Tx<'a> = sqlx::Transaction<'a, sqlx::Postgres>;
 
+/// One external identity linked to an account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkedFederatedIdentity {
+    pub issuer: String,
+    pub external_sub: String,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub last_seen_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl UserRepository {
+    pub async fn list_federated_for_user(
+        &self,
+        user_id: &UserId,
+    ) -> Result<Vec<LinkedFederatedIdentity>> {
+        let rows = sqlx::query_as!(
+            LinkedFederatedIdentity,
+            r#"
+            SELECT issuer, external_sub, created_at, last_seen_at
+            FROM federated_identities
+            WHERE user_id = $1
+            ORDER BY last_seen_at DESC NULLS LAST, issuer
+            "#,
+            user_id as _,
+        )
+        .fetch_all(&*self.pool)
+        .await?;
+        Ok(rows)
+    }
+
+    pub async fn unlink_federated(&self, user_id: &UserId, issuer: &str) -> Result<u64> {
+        let result = sqlx::query!(
+            "DELETE FROM federated_identities WHERE user_id = $1 AND issuer = $2",
+            user_id as _,
+            issuer,
+        )
+        .execute(&*self.write_pool)
+        .await?;
+        Ok(result.rows_affected())
+    }
+}
+
 impl UserRepository {
     pub async fn find_federated(&self, issuer: &str, external_sub: &str) -> Result<Option<UserId>> {
         let row = sqlx::query!(

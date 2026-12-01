@@ -9,6 +9,7 @@ mod artifact;
 mod artifact_finding;
 mod artifact_ingest;
 mod artifact_payload;
+mod execution_analytics;
 mod external_session;
 mod ingest_mark;
 mod proxy_session;
@@ -23,6 +24,10 @@ pub use artifact::{
 pub use artifact_finding::{ArtifactFindingRecord, ArtifactFindingRepository};
 pub use artifact_ingest::ArtifactIngestRepositories;
 pub use artifact_payload::{ArtifactPayloadRecord, ArtifactPayloadRepository};
+pub use execution_analytics::{
+    ToolExecutionAggregate, ToolExecutionAnalyticsRepository, ToolExecutionDimension,
+    ToolExecutionFilter, ToolExecutionRow, ToolExecutionSeriesPoint,
+};
 pub use external_session::ExternalSessionBinding;
 pub use ingest_mark::ToolResultIngestMarkRepository;
 pub use proxy_session::McpProxySessionRepository;

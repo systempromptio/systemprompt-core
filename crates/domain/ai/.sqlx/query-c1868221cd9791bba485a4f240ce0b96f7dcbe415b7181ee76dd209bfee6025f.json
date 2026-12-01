@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT t.kind AS \"kind!\", t.reference AS \"reference!\", t.last_at\n            FROM (\n                SELECT 'request' AS kind, r.id AS reference, r.created_at AS last_at\n                FROM ai_requests r WHERE r.id LIKE $1\n                UNION ALL\n                SELECT 'request', r.request_id, r.created_at\n                FROM ai_requests r WHERE r.request_id LIKE $1\n                UNION ALL\n                SELECT 'trace', r.trace_id, MAX(r.created_at)\n                FROM ai_requests r WHERE r.trace_id LIKE $1 GROUP BY r.trace_id\n                UNION ALL\n                SELECT 'session', r.session_id, MAX(r.created_at)\n                FROM ai_requests r WHERE r.session_id LIKE $1 GROUP BY r.session_id\n                UNION ALL\n                SELECT 'context', r.context_id, MAX(r.created_at)\n                FROM ai_requests r WHERE r.context_id LIKE $1 GROUP BY r.context_id\n            ) t\n            WHERE t.reference IS NOT NULL\n            ORDER BY t.last_at DESC NULLS LAST\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "reference!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c1868221cd9791bba485a4f240ce0b96f7dcbe415b7181ee76dd209bfee6025f"
+}

@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH spine AS (\n                SELECT generate_series(\n                    date_trunc($12::text, $1::timestamptz),\n                    date_trunc($12::text, COALESCE($2::timestamptz, now())),\n                    ('1 ' || $12::text)::interval\n                ) AS bucket_start\n                WHERE $1::timestamptz IS NOT NULL\n            ),\n            agg AS (\n                SELECT\n                    date_trunc($12::text, g.created_at) AS bucket_start,\n                    CASE $13::text WHEN 'policy' THEN g.policy WHEN 'decision' THEN g.decision\n                    WHEN 'tool' THEN g.tool_name WHEN 'user' THEN g.user_id\n                    WHEN 'agent' THEN COALESCE(g.agent_id, '')\n                    WHEN 'agent_scope' THEN COALESCE(g.agent_scope, '')\n                    WHEN 'plugin' THEN COALESCE(g.plugin_id, '') WHEN 'session' THEN g.session_id\n                    WHEN 'trace' THEN COALESCE(g.trace_id, '') WHEN 'context' THEN g.context_id\n                    WHEN 'hour_of_day' THEN EXTRACT(HOUR FROM g.created_at)::int::text ELSE ''\n                END AS key,\n                    COUNT(*) AS total,\n                    COUNT(*) FILTER (WHERE g.decision = 'allow') AS allowed,\n                    COUNT(*) FILTER (WHERE g.decision = 'warn') AS warned,\n                    COUNT(*) FILTER (WHERE g.decision = 'deny') AS denied,\n                    COUNT(DISTINCT g.user_id) AS distinct_users\n                FROM governance_decisions g\n                WHERE ($1::timestamptz IS NULL OR g.created_at >= $1)\n              AND ($2::timestamptz IS NULL OR g.created_at < $2)\n              AND ($3::text[] IS NULL OR g.user_id = ANY($3))\n              AND ($4::text[] IS NULL OR g.session_id = ANY($4))\n              AND ($5::text IS NULL OR g.context_id = $5) AND ($6::text IS NULL OR g.trace_id = $6)\n              AND ($7::text[] IS NULL OR g.decision = ANY($7)) AND ($8::text IS NULL OR g.policy = $8)\n              AND ($9::text IS NULL OR g.tool_name = $9) AND ($10::text IS NULL OR g.agent_id = $10)\n              AND ($11::text IS NULL OR g.tool_name ILIKE '%' || $11 || '%'\n                   OR g.user_id ILIKE '%' || $11 || '%' OR g.reason ILIKE '%' || $11 || '%')\n                GROUP BY 1, 2\n            )\n            SELECT\n                COALESCE(a.bucket_start, s.bucket_start) AS \"bucket_start!\",\n                COALESCE(a.key, '') AS \"key!\",\n                COALESCE(a.total, 0)::bigint AS \"total!\",\n                COALESCE(a.allowed, 0)::bigint AS \"allowed!\",\n                COALESCE(a.warned, 0)::bigint AS \"warned!\",\n                COALESCE(a.denied, 0)::bigint AS \"denied!\",\n                COALESCE(a.distinct_users, 0)::bigint AS \"distinct_users!\"\n            FROM agg a\n            FULL JOIN spine s ON s.bucket_start = a.bucket_start\n            ORDER BY 1, 2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bucket_start!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "allowed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "warned!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "denied!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "distinct_users!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "TextArray",
+        "TextArray",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8d6d3a5aeaaa942366a9c1bf37c91d1c064c0b6e78e6248857cd8ef68fb86c36"
+}

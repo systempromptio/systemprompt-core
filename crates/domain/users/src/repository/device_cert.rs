@@ -77,6 +77,28 @@ impl UserRepository {
         Ok(rows)
     }
 
+    pub async fn revoke_all_device_certs_for_user(&self, user_id: &UserId) -> Result<u64> {
+        let mut tx = self.write_pool.begin().await?;
+        let result = sqlx::query!(
+            r#"
+            UPDATE user_device_certs
+            SET revoked_at = CURRENT_TIMESTAMP
+            WHERE user_id = $1 AND revoked_at IS NULL
+            "#,
+            user_id as _,
+        )
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query!(
+            "DELETE FROM user_device_push_tokens WHERE user_id = $1",
+            user_id as _,
+        )
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(result.rows_affected())
+    }
+
     pub async fn revoke_device_cert(&self, id: &DeviceCertId, user_id: &UserId) -> Result<bool> {
         let mut tx = self.write_pool.begin().await?;
         let result = sqlx::query!(

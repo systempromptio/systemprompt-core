@@ -157,6 +157,20 @@ impl UserRepository {
         Ok(result.rows_affected() > 0)
     }
 
+    pub async fn revoke_all_api_keys_for_user(&self, user_id: &UserId) -> Result<u64> {
+        let result = sqlx::query!(
+            r#"
+            UPDATE user_api_keys
+            SET revoked_at = CURRENT_TIMESTAMP
+            WHERE user_id = $1 AND revoked_at IS NULL
+            "#,
+            user_id as _,
+        )
+        .execute(&*self.write_pool)
+        .await?;
+        Ok(result.rows_affected())
+    }
+
     pub async fn revoke_api_keys_by_purpose(
         &self,
         purpose: &str,

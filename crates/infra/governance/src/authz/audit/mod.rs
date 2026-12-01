@@ -14,6 +14,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod analytics;
 mod db_sink;
 mod repository;
 
@@ -21,6 +22,10 @@ use async_trait::async_trait;
 
 use super::types::{AuthzDecision, AuthzRequest};
 
+pub use analytics::{
+    DecisionAggregate, DecisionAnalyticsRepository, DecisionDimension, DecisionFilter,
+    DecisionReferenceSuggestion, DecisionRow, DecisionSeriesPoint,
+};
 pub use db_sink::DbAuditSink;
 pub use repository::{
     AUDIT_WRITE_FAILED_TOTAL, GovernanceDecisionRecord, GovernanceDecisionRepository,

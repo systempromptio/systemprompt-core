@@ -31,7 +31,7 @@ pub use banned_ip::{
 pub use device_cert::EnrollDeviceCertParams;
 pub use device_push::UpsertDevicePushTokenParams;
 pub(crate) use device_push::device_id_of;
-pub use federated_identity::{IssuerRekeyOutcome, IssuerRekeyPlan};
+pub use federated_identity::{IssuerRekeyOutcome, IssuerRekeyPlan, LinkedFederatedIdentity};
 pub use rate_limit_bucket::UserRateLimitBucketRepository;
 pub use role_directory::{UsersRoleDirectory, UsersRoleSubjectProvider};
 pub use session::SessionRepository;

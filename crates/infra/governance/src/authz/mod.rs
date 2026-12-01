@@ -55,10 +55,11 @@ pub mod traffic;
 pub mod types;
 
 pub use audit::{
-    AUDIT_WRITE_FAILED_TOTAL, AuthzAuditSink, AuthzSource, DbAuditSink, GovernanceDecisionRecord,
-    GovernanceDecisionRepository, GovernanceWarningRow, NullAuditSink, UserGovernanceDecisionRow,
-    insert_governance_decision, list_governance_warnings, list_trace_ids_with_decision,
-    list_user_governance_decisions,
+    AUDIT_WRITE_FAILED_TOTAL, AuthzAuditSink, AuthzSource, DbAuditSink, DecisionAggregate,
+    DecisionAnalyticsRepository, DecisionDimension, DecisionFilter, DecisionReferenceSuggestion,
+    DecisionRow, DecisionSeriesPoint, GovernanceDecisionRecord, GovernanceDecisionRepository,
+    GovernanceWarningRow, NullAuditSink, UserGovernanceDecisionRow, insert_governance_decision,
+    list_governance_warnings, list_trace_ids_with_decision, list_user_governance_decisions,
 };
 pub use composite::CompositeAuthzHook;
 pub use error::{AuthzBootstrapError, AuthzError, AuthzResult};
