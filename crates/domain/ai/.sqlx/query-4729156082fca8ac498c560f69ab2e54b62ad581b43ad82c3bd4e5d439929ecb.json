@@ -1,0 +1,318 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                r.id AS \"id: AiRequestId\",\n                r.request_id,\n                r.user_id AS \"user_id: UserId\",\n                r.session_id AS \"session_id: SessionId\",\n                r.client_session_id AS \"client_session_id: ClientSessionId\",\n                r.context_id AS \"context_id: ContextId\",\n                r.trace_id AS \"trace_id: TraceId\",\n                r.provider,\n                r.model,\n                r.requested_model,\n                r.status AS \"status: RequestStatus\",\n                r.client_kind,\n                r.actor_kind,\n                r.actor_id,\n                r.input_tokens,\n                r.output_tokens,\n                r.cache_read_tokens,\n                r.reasoning_tokens,\n                r.tokens_used,\n                r.cost_microdollars,\n                r.latency_ms,\n                r.error_message,\n                r.created_at,\n                r.completed_at\n            FROM ai_requests r\n            WHERE ($1::timestamptz IS NULL OR r.created_at >= $1)\n              AND ($2::timestamptz IS NULL OR r.created_at < $2)\n              AND ($3::text[] IS NULL OR r.user_id = ANY($3))\n              AND (NOT $4::bool OR r.traffic = 'production')\n              AND ($5::text IS NULL OR r.session_id = $5 OR r.client_session_id = $5)\n              AND ($6::text IS NULL OR r.context_id = $6) AND ($7::text IS NULL OR r.trace_id = $7)\n              AND ($8::text[] IS NULL OR r.status = ANY($8)) AND ($9::text IS NULL OR r.actor_kind = $9)\n              AND ($10::text IS NULL OR r.actor_id = $10) AND ($11::text IS NULL OR r.actor_kind <> $11)\n              AND ($12::text IS NULL OR r.model = $12) AND ($13::text IS NULL OR r.provider = $13)\n            ORDER BY r.created_at DESC, r.id DESC\n            LIMIT $14 OFFSET $15\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: AiRequestId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "request_id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "request_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id: UserId",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "session_id: SessionId",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "client_session_id: ClientSessionId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "client_session_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "context_id: ContextId",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "context_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "trace_id: TraceId",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "trace_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "provider",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "provider"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "model",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "model"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "requested_model",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "requested_model"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "status: RequestStatus",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "client_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "client_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "actor_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "actor_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "actor_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "actor_id"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "input_tokens",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "input_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "output_tokens",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "output_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "cache_read_tokens",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "cache_read_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "reasoning_tokens",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "reasoning_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "tokens_used",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "tokens_used"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "cost_microdollars",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "cost_microdollars"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "latency_ms",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "latency_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "error_message",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "error_message"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 23,
+        "name": "completed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "completed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "TextArray",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "4729156082fca8ac498c560f69ab2e54b62ad581b43ad82c3bd4e5d439929ecb"
+}

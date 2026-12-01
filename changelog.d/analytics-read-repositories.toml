@@ -1,0 +1,29 @@
+[root]
+section = "Added"
+area = "Analytics"
+text = "Composable read repositories over the request, decision and tool-execution ledgers, so an extension answers its dashboards through the owning crate instead of querying core tables: one filter per ledger (window, users, session, context, trace, status and the ledger's own columns), aggregates grouped by up to two dimensions, gap-filled time series, pages of rows and reference lookups."
+
+[[crate]]
+name = "systemprompt-ai"
+section = "Added"
+text = "`AiRequestAnalyticsRepository` with `AiRequestFilter`, `AiRequestDimension`: `totals`, `aggregate`, `series`, `list`, `latency_histogram`, `resolve_reference` and `suggest_references` over `ai_requests`. `AiSafetyFindingRepository` gains `list_filtered`, `summarize` and `list_categories` over a `SafetyFindingFilter`."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Added"
+text = "`DecisionAnalyticsRepository` with `DecisionFilter`, `DecisionDimension`: `totals`, `aggregate`, `series`, `list`, `find` and `suggest_references` over `governance_decisions`."
+
+[[crate]]
+name = "systemprompt-mcp"
+section = "Added"
+text = "`ToolExecutionAnalyticsRepository` with `ToolExecutionFilter`, `ToolExecutionDimension`: `totals`, `aggregate`, `series` and `list` over `mcp_tool_executions`."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`UserRepository` gains `revoke_all_api_keys_for_user`, `revoke_all_device_certs_for_user` (which also drops the user's push tokens), `list_federated_for_user` (`LinkedFederatedIdentity`) and `unlink_federated`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`analytics::TimeBucket`, the width of one report series point (`hour`, `day`, `week`, `month`)."

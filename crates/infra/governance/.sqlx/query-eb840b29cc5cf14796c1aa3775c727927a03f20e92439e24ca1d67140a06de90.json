@@ -1,0 +1,227 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                g.id AS \"id: GovernanceDecisionId\",\n                g.created_at,\n                g.user_id AS \"user_id: UserId\",\n                g.session_id AS \"session_id: SessionId\",\n                g.context_id AS \"context_id: ContextId\",\n                g.trace_id AS \"trace_id: TraceId\",\n                g.tool_name,\n                g.agent_id AS \"agent_id: AgentId\",\n                g.agent_scope,\n                g.plugin_id AS \"plugin_id: PluginId\",\n                g.decision AS \"decision: DecisionTag\",\n                g.policy,\n                g.reason,\n                COALESCE(g.evaluated_rules, '[]'::jsonb) AS \"evaluated_rules!\",\n                g.tool_use_id AS \"tool_use_id: ToolUseId\",\n                g.actor_kind,\n                g.actor_id\n            FROM governance_decisions g\n            WHERE ($1::timestamptz IS NULL OR g.created_at >= $1)\n              AND ($2::timestamptz IS NULL OR g.created_at < $2)\n              AND ($3::text[] IS NULL OR g.user_id = ANY($3))\n              AND ($4::text[] IS NULL OR g.session_id = ANY($4))\n              AND ($5::text IS NULL OR g.context_id = $5) AND ($6::text IS NULL OR g.trace_id = $6)\n              AND ($7::text[] IS NULL OR g.decision = ANY($7)) AND ($8::text IS NULL OR g.policy = $8)\n              AND ($9::text IS NULL OR g.tool_name = $9) AND ($10::text IS NULL OR g.agent_id = $10)\n              AND ($11::text IS NULL OR g.tool_name ILIKE '%' || $11 || '%'\n                   OR g.user_id ILIKE '%' || $11 || '%' OR g.reason ILIKE '%' || $11 || '%')\n            ORDER BY g.created_at DESC, g.id DESC\n            LIMIT $12 OFFSET $13\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: GovernanceDecisionId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "session_id: SessionId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "context_id: ContextId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "context_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "trace_id: TraceId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "trace_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "tool_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "tool_name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "agent_id: AgentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "agent_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "agent_scope",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "agent_scope"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "plugin_id: PluginId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "plugin_id"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "decision: DecisionTag",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "decision"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "policy",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "policy"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "evaluated_rules!",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "tool_use_id: ToolUseId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "tool_use_id"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "actor_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "actor_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "actor_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "governance_decisions",
+            "name": "actor_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "TextArray",
+        "TextArray",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "eb840b29cc5cf14796c1aa3775c727927a03f20e92439e24ca1d67140a06de90"
+}

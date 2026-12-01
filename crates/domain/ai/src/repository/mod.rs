@@ -20,6 +20,7 @@ pub mod ai_requests;
 pub mod ai_safety_findings;
 pub mod ai_usage_anomaly;
 pub mod catalog_migration;
+pub mod request_analytics;
 pub mod thought_signatures;
 pub mod usage_report;
 pub mod user_provider_credentials;
@@ -39,9 +40,17 @@ pub use ai_request_payloads::{
 pub use ai_requests::{
     AdmissionWrite, AiRequestRepository, InsertToolCallParams, PreparedDigest, RequestMessageRow,
 };
-pub use ai_safety_findings::{AiSafetyFindingRepository, InsertSafetyFinding};
+pub use ai_safety_findings::{
+    AiSafetyFindingRepository, InsertSafetyFinding, SafetyFindingFilter, SafetyFindingRow,
+    SafetyFindingSummary,
+};
 pub use ai_usage_anomaly::{AiUsageAnomalyRepository, HourlyUsageProfile};
 pub use catalog_migration::CatalogMigrationRepository;
+pub use request_analytics::{
+    AiRequestAggregate, AiRequestAnalyticsRepository, AiRequestDimension, AiRequestFilter,
+    AiRequestReference, AiRequestReferenceKind, AiRequestRow, AiRequestSeriesPoint, LatencyBucket,
+    ReferenceSuggestion,
+};
 pub use thought_signatures::AiThoughtSignatureRepository;
 pub use usage_report::AiUsageReportRepository;
 pub use user_provider_credentials::{

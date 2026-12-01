@@ -1,0 +1,132 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                CASE $10::text WHEN 'server' THEN e.server_name WHEN 'tool' THEN e.tool_name\n                    WHEN 'user' THEN e.user_id WHEN 'status' THEN e.status\n                    WHEN 'session' THEN COALESCE(e.session_id, '')\n                    WHEN 'context' THEN COALESCE(e.context_id, '') WHEN 'source' THEN e.source\n                    WHEN 'hour_of_day' THEN EXTRACT(HOUR FROM e.started_at)::int::text ELSE ''\n                END AS \"key!\",\n                CASE $11::text WHEN 'server' THEN e.server_name WHEN 'tool' THEN e.tool_name\n                    WHEN 'user' THEN e.user_id WHEN 'status' THEN e.status\n                    WHEN 'session' THEN COALESCE(e.session_id, '')\n                    WHEN 'context' THEN COALESCE(e.context_id, '') WHEN 'source' THEN e.source\n                    WHEN 'hour_of_day' THEN EXTRACT(HOUR FROM e.started_at)::int::text ELSE ''\n                END AS \"sub_key!\",\n                COUNT(*)::bigint AS \"executions!\",\n                COUNT(*) FILTER (WHERE e.status = 'success')::bigint AS \"succeeded!\",\n                COUNT(*) FILTER (WHERE e.status IN ('failed', 'timeout'))::bigint AS \"failed!\",\n                COUNT(*) FILTER (WHERE e.status = 'pending')::bigint AS \"pending!\",\n                COUNT(DISTINCT e.user_id)::bigint AS \"distinct_users!\",\n                COUNT(DISTINCT e.tool_name)::bigint AS \"distinct_tools!\",\n                COUNT(DISTINCT e.server_name)::bigint AS \"distinct_servers!\",\n                AVG(e.execution_time_ms)::float8 AS avg_ms,\n                (percentile_cont(0.5) WITHIN GROUP (ORDER BY e.execution_time_ms))::float8 AS p50_ms,\n                (percentile_cont(0.95) WITHIN GROUP (ORDER BY e.execution_time_ms))::float8 AS p95_ms,\n                MAX(e.execution_time_ms) AS max_ms,\n                MIN(e.started_at) AS first_at,\n                MAX(e.started_at) AS last_at\n            FROM mcp_tool_executions e\n            WHERE ($1::timestamptz IS NULL OR e.started_at >= $1)\n              AND ($2::timestamptz IS NULL OR e.started_at < $2)\n              AND ($3::text[] IS NULL OR e.user_id = ANY($3))\n              AND ($4::text IS NULL OR e.server_name = $4) AND ($5::text IS NULL OR e.tool_name = $5)\n              AND ($6::text[] IS NULL OR e.status = ANY($6)) AND ($7::text IS NULL OR e.session_id = $7)\n              AND ($8::text IS NULL OR e.context_id = $8) AND ($9::text IS NULL OR e.trace_id = $9)\n            GROUP BY 1, 2\n            ORDER BY COUNT(*) DESC, 1, 2\n            LIMIT $12\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Varchar",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "sub_key!",
+        "type_info": "Varchar",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "executions!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "succeeded!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "failed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "pending!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "distinct_users!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "distinct_tools!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "distinct_servers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "avg_ms",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "p50_ms",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "p95_ms",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "max_ms",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "first_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "last_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "TextArray",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ec0a1cd57c3acb11a3417c42d25b2b12d12a38db86158962cd29e63c3a8e6010"
+}

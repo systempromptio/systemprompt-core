@@ -1,0 +1,127 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                CASE $12::text WHEN 'policy' THEN g.policy WHEN 'decision' THEN g.decision\n                    WHEN 'tool' THEN g.tool_name WHEN 'user' THEN g.user_id\n                    WHEN 'agent' THEN COALESCE(g.agent_id, '')\n                    WHEN 'agent_scope' THEN COALESCE(g.agent_scope, '')\n                    WHEN 'plugin' THEN COALESCE(g.plugin_id, '') WHEN 'session' THEN g.session_id\n                    WHEN 'trace' THEN COALESCE(g.trace_id, '') WHEN 'context' THEN g.context_id\n                    WHEN 'hour_of_day' THEN EXTRACT(HOUR FROM g.created_at)::int::text ELSE ''\n                END AS \"key!\",\n                CASE $13::text WHEN 'policy' THEN g.policy WHEN 'decision' THEN g.decision\n                    WHEN 'tool' THEN g.tool_name WHEN 'user' THEN g.user_id\n                    WHEN 'agent' THEN COALESCE(g.agent_id, '')\n                    WHEN 'agent_scope' THEN COALESCE(g.agent_scope, '')\n                    WHEN 'plugin' THEN COALESCE(g.plugin_id, '') WHEN 'session' THEN g.session_id\n                    WHEN 'trace' THEN COALESCE(g.trace_id, '') WHEN 'context' THEN g.context_id\n                    WHEN 'hour_of_day' THEN EXTRACT(HOUR FROM g.created_at)::int::text ELSE ''\n                END AS \"sub_key!\",\n                COUNT(*)::bigint AS \"total!\",\n                COUNT(*) FILTER (WHERE g.decision = 'allow')::bigint AS \"allowed!\",\n                COUNT(*) FILTER (WHERE g.decision = 'warn')::bigint AS \"warned!\",\n                COUNT(*) FILTER (WHERE g.decision = 'deny')::bigint AS \"denied!\",\n                COUNT(*) FILTER (WHERE g.decision = 'pending')::bigint AS \"pending!\",\n                COUNT(*) FILTER (WHERE g.decision = 'deny' AND g.policy = 'secret_scan')::bigint AS \"secret_denied!\",\n                COUNT(*) FILTER (WHERE g.decision = 'deny' AND g.policy = 'agent_scope')::bigint AS \"scope_denied!\",\n                COUNT(DISTINCT g.user_id)::bigint AS \"distinct_users!\",\n                COUNT(DISTINCT g.tool_name)::bigint AS \"distinct_tools!\",\n                COUNT(DISTINCT g.session_id)::bigint AS \"distinct_sessions!\",\n                MIN(g.created_at) AS first_at,\n                MAX(g.created_at) AS last_at\n            FROM governance_decisions g\n            WHERE ($1::timestamptz IS NULL OR g.created_at >= $1)\n              AND ($2::timestamptz IS NULL OR g.created_at < $2)\n              AND ($3::text[] IS NULL OR g.user_id = ANY($3))\n              AND ($4::text[] IS NULL OR g.session_id = ANY($4))\n              AND ($5::text IS NULL OR g.context_id = $5) AND ($6::text IS NULL OR g.trace_id = $6)\n              AND ($7::text[] IS NULL OR g.decision = ANY($7)) AND ($8::text IS NULL OR g.policy = $8)\n              AND ($9::text IS NULL OR g.tool_name = $9) AND ($10::text IS NULL OR g.agent_id = $10)\n              AND ($11::text IS NULL OR g.tool_name ILIKE '%' || $11 || '%'\n                   OR g.user_id ILIKE '%' || $11 || '%' OR g.reason ILIKE '%' || $11 || '%')\n            GROUP BY 1, 2\n            ORDER BY COUNT(*) DESC, 1, 2\n            LIMIT $14\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "sub_key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "allowed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "warned!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "denied!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "pending!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "secret_denied!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "scope_denied!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "distinct_users!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "distinct_tools!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "distinct_sessions!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "first_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "last_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "TextArray",
+        "TextArray",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "9b2aede283980bdc57b838849ec97dc6d2fe802b3659d2b942de66b74493d2f8"
+}
