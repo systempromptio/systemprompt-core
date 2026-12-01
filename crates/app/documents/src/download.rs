@@ -29,7 +29,9 @@ use systemprompt_files::documents::agents::UNNAMED_AGENT;
 use systemprompt_identifiers::{
     AccessTokenId, AgentName, DocumentId, DocumentRevisionId, SessionId,
 };
-use systemprompt_models::auth::{AuthenticatedUser, JwtAudience, TokenError, UserJwtRequest};
+use systemprompt_models::auth::{
+    AuthenticatedUser, DOCUMENT_DOWNLOAD_PURPOSE, JwtAudience, TokenError, UserJwtRequest,
+};
 
 use crate::tokens::DocumentLinkTokens;
 use systemprompt_models::modules::ApiPaths;
@@ -42,7 +44,7 @@ pub const DOWNLOAD_TTL: Duration = Duration::minutes(10);
 
 #[must_use]
 pub fn download_purpose(document: &DocumentId, revision: &DocumentRevisionId) -> String {
-    format!("document_download:{document}@{revision}")
+    format!("{DOCUMENT_DOWNLOAD_PURPOSE}:{document}@{revision}")
 }
 
 const AGENT_SUFFIX: &str = ";agent=";

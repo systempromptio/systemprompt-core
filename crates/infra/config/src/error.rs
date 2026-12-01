@@ -129,6 +129,9 @@ pub enum ConfigError {
     #[error("Refresh token expiry must be positive")]
     NonPositiveRefreshTokenExpiry,
 
+    #[error("security.api_keys.issuable_purposes holds an invalid purpose pattern: {0}")]
+    IssuablePurposes(#[source] systemprompt_models::auth::PurposePatternError),
+
     #[error("No trusted issuer found with issuer {issuer}")]
     TrustedIssuerNotFound { issuer: String },
 

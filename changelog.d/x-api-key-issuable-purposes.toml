@@ -1,0 +1,39 @@
+[root]
+section = "Added"
+area = "Users"
+text = "An administrator can bind a caller purpose to a service account's API key, so an unattended process outside core's own runs presents a purpose to the credential broker. `POST /api/v1/admin/api-keys` takes an optional `purpose`, and `admin users api-key issue` takes `--purpose`. The purpose is admitted only when `security.api_keys.issuable_purposes` lists it (patterns such as `farm:*` and `workflow:*:write`; empty by default, which admits none) and the target is a service account; a refusal creates no key. A key records who issued it in `user_api_keys.issued_by` (migration `036`)."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Breaking"
+text = "`UserApiKey` and `CreateApiKeyParams` gain `issued_by`; migrate a struct literal by adding `issued_by: None`. `ApiKeyService::ensure` reuses a live key only when its purpose equals the requested one."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`ApiKeyService::issue_for_admin` and `ensure_for_admin` take an `AdminIssuance`, record the issuer on the key and admit a purpose only when the allowlist lists it, the target is a service account and the issuer is known. Merging an account moves the keys it issued to the surviving account."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`ApiKeyPolicyConfig` gains `issuable_purposes` and is no longer `Copy`; `Config` and `ConfigView` gain `api_key_issuable_purposes`. Migrate a struct literal by adding the field. A profile file needs no change."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`auth::PurposePattern` and `auth::IssuablePurposes`, and the purpose families core issues itself (`CORE_PURPOSE_FAMILIES`), which a pattern may not name."
+
+[[crate]]
+name = "systemprompt-config"
+section = "Breaking"
+text = "`ConfigError` gains `IssuablePurposes`; migrate an exhaustive `match` by adding the arm."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`IdentityCliSettings` gains `api_key_issuable_purposes` and `system_admin_username`; migrate a struct literal by adding the fields."
+
+[[crate]]
+name = "systemprompt-oauth-issuance"
+section = "Breaking"
+text = "`IdentityConfigView` gains `api_key_issuable_purposes`; migrate a struct literal by adding the field."

@@ -25,7 +25,7 @@ use ipnet::IpNet;
 use systemprompt_extension::prelude::{MissingDependency, Resolved};
 use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::{AuthorizeConfig, TrustedIssuer, UiSessionConfig};
-use systemprompt_models::auth::JwtAudience;
+use systemprompt_models::auth::{IssuablePurposes, JwtAudience};
 use systemprompt_traits::{AnalyticsProvider, UserProvider};
 
 use crate::contract::SsoProviders;
@@ -72,6 +72,7 @@ pub struct IdentityConfigView {
     pub authorize: AuthorizeConfig,
     pub ui_session: UiSessionConfig,
     pub api_key_max_lifetime_days: Option<u32>,
+    pub api_key_issuable_purposes: IssuablePurposes,
 }
 
 impl IdentityConfigView {
@@ -95,6 +96,7 @@ impl IdentityConfigView {
             authorize: config.authorize,
             ui_session: config.ui_session,
             api_key_max_lifetime_days: config.api_key_max_lifetime_days,
+            api_key_issuable_purposes: config.api_key_issuable_purposes.clone(),
         }
     }
 }

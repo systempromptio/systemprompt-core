@@ -11,6 +11,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod admin_service;
+mod api_key_admin;
+mod api_key_lifetime;
 mod api_key_service;
 mod api_key_validation;
 mod device_cert_service;
@@ -23,7 +25,9 @@ mod user_retention;
 
 pub use crate::repository::UpdateUserParams;
 pub use admin_service::{DemoteResult, PromoteResult, UserAdminService};
-pub use api_key_service::{ApiKeyLifetime, ApiKeyService, EnsuredApiKey, IssueApiKeyParams};
+pub use api_key_admin::AdminIssuance;
+pub use api_key_lifetime::ApiKeyLifetime;
+pub use api_key_service::{ApiKeyService, EnsuredApiKey, IssueApiKeyParams};
 pub use device_cert_service::{
     DEVICE_FINGERPRINT_FOREIGN_USER, DeviceCertService,
     EnrollParams as EnrollDeviceCertServiceParams,

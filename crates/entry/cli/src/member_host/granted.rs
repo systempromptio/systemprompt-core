@@ -30,6 +30,8 @@ pub(super) fn identity_settings(ctx: &CommandContext) -> Result<IdentityCliSetti
         .unwrap_or_default();
     Ok(IdentityCliSettings {
         api_key_max_lifetime_days: config.api_key_max_lifetime_days,
+        api_key_issuable_purposes: config.api_key_issuable_purposes.clone(),
+        system_admin_username: config.system_admin_username.clone(),
         archived_users_days: config.retention.archived_users_days,
         api_external_url: config.api_external_url.clone(),
         bridge_release_window,

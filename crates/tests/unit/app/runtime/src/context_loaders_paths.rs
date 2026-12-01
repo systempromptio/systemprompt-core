@@ -64,6 +64,7 @@ fn fixture_config(geoip: Option<String>) -> Config {
         allow_registration: false,
         allow_dynamic_client_registration: true,
         api_key_max_lifetime_days: None,
+        api_key_issuable_purposes: Default::default(),
         login_page_url: None,
         ui_session: Default::default(),
         authorize: Default::default(),

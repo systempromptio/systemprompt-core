@@ -249,6 +249,9 @@ mod services_plugin_dependencies;
 mod auth_enums;
 
 #[cfg(test)]
+mod auth_purpose;
+
+#[cfg(test)]
 mod ai_content_part;
 
 #[cfg(test)]

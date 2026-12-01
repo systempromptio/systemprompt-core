@@ -9449,6 +9449,7 @@ dependencies = [
  "sha2 0.11.1",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-update",
  "tar",
  "tauri-winrt-notification",
  "tempfile",
@@ -13114,6 +13115,7 @@ dependencies = [
  "systemprompt-models",
  "systemprompt-scripted-instance",
  "systemprompt-traits",
+ "systemprompt-update",
  "tempfile",
  "tokio",
 ]
@@ -13819,6 +13821,36 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "systemprompt-update"
+version = "0.87.0"
+dependencies = [
+ "futures-util",
+ "reqwest",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "systemprompt-models",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "systemprompt-update-tests"
+version = "0.0.11"
+dependencies = [
+ "reqwest",
+ "serde_json",
+ "sha2 0.11.1",
+ "systemprompt-update",
+ "tempfile",
+ "tokio",
+ "wiremock",
 ]
 
 [[package]]

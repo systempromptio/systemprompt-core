@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS user_api_keys (
     request_window_seconds INTEGER,
     purpose TEXT,
     kind TEXT NOT NULL DEFAULT 'user' CHECK (kind IN ('user', 'device')),
+    issued_by TEXT REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT user_api_keys_window_required CHECK (
         (budget_microdollars IS NULL AND max_requests IS NULL)
         OR COALESCE(request_window_seconds, 0) > 0

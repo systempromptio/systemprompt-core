@@ -24,6 +24,7 @@ pub struct CreateApiKeyParams<'a> {
     pub scopes: &'a [ScopeBinding],
     pub purpose: Option<&'a str>,
     pub kind: ApiKeyKind,
+    pub issued_by: Option<&'a UserId>,
 }
 
 #[derive(Debug)]
@@ -63,6 +64,7 @@ impl UserRepository {
                    k.created_at, k.last_used_at, k.expires_at, k.revoked_at,
                    k.model_allowlist, k.budget_microdollars, k.max_requests,
                    k.request_window_seconds, k.purpose, k.kind AS "kind: crate::models::ApiKeyKind",
+                   k.issued_by as "issued_by: UserId",
                    ARRAY(SELECT s.dimension FROM user_api_key_scopes s
                          WHERE s.key_id = k.id ORDER BY s.dimension) AS "scope_dimensions!",
                    ARRAY(SELECT s.value FROM user_api_key_scopes s
@@ -98,6 +100,7 @@ impl UserRepository {
                    k.created_at, k.last_used_at, k.expires_at, k.revoked_at,
                    k.model_allowlist, k.budget_microdollars, k.max_requests,
                    k.request_window_seconds, k.purpose, k.kind AS "kind: crate::models::ApiKeyKind",
+                   k.issued_by as "issued_by: UserId",
                    ARRAY(SELECT s.dimension FROM user_api_key_scopes s
                          WHERE s.key_id = k.id ORDER BY s.dimension) AS "scope_dimensions!",
                    ARRAY(SELECT s.value FROM user_api_key_scopes s
@@ -122,6 +125,7 @@ impl UserRepository {
                    k.created_at, k.last_used_at, k.expires_at, k.revoked_at,
                    k.model_allowlist, k.budget_microdollars, k.max_requests,
                    k.request_window_seconds, k.purpose, k.kind AS "kind: crate::models::ApiKeyKind",
+                   k.issued_by as "issued_by: UserId",
                    ARRAY(SELECT s.dimension FROM user_api_key_scopes s
                          WHERE s.key_id = k.id ORDER BY s.dimension) AS "scope_dimensions!",
                    ARRAY(SELECT s.value FROM user_api_key_scopes s
@@ -232,12 +236,12 @@ async fn insert_api_key(
         INSERT INTO user_api_keys
             (id, user_id, name, key_prefix, key_hash, expires_at,
              model_allowlist, budget_microdollars, max_requests, request_window_seconds,
-             purpose, kind)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+             purpose, kind, issued_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         RETURNING id, user_id as "user_id: UserId", name, key_prefix, key_hash,
                   created_at, last_used_at, expires_at, revoked_at,
                   model_allowlist, budget_microdollars, max_requests, request_window_seconds,
-                  purpose, kind AS "kind: crate::models::ApiKeyKind",
+                  purpose, kind AS "kind: crate::models::ApiKeyKind", issued_by as "issued_by: UserId",
                   ARRAY[]::TEXT[] AS "scope_dimensions!", ARRAY[]::TEXT[] AS "scope_values!"
         "#,
         params.id as _,
@@ -252,6 +256,7 @@ async fn insert_api_key(
         params.limits.request_window_seconds,
         params.purpose,
         params.kind.as_str(),
+        params.issued_by as _,
     )
     .fetch_one(&mut *conn)
     .await?;

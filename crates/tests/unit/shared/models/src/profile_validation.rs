@@ -293,12 +293,33 @@ mod security_settings {
     }
 
     #[test]
+    fn issuable_purpose_patterns_accepted() {
+        let mut p = valid_profile();
+        p.security.api_keys.issuable_purposes =
+            vec!["farm:*".to_owned(), "workflow:*:write".to_owned()];
+        assert!(!errors_of(&p).contains("issuable_purposes"));
+    }
+
+    #[test]
+    fn malformed_or_core_issuable_purpose_rejected() {
+        for pattern in ["*", "farm:", "document_upload:*", "document_download:*"] {
+            let mut p = valid_profile();
+            p.security.api_keys.issuable_purposes = vec![pattern.to_owned()];
+            assert!(
+                errors_of(&p).contains("security.api_keys.issuable_purposes"),
+                "{pattern:?} must be rejected"
+            );
+        }
+    }
+
+    #[test]
     fn registration_flags_default_closed() {
         let yaml = "jwt_access_token_expiration: 3600\njwt_refresh_token_expiration: 86400\njwt_audiences: [api]\n";
         let security: SecurityConfig = serde_yaml::from_str(yaml).unwrap();
         assert!(!security.allow_registration);
         assert!(!security.allow_dynamic_client_registration);
         assert_eq!(security.api_keys.max_lifetime_days, None);
+        assert!(security.api_keys.issuable_purposes.is_empty());
     }
 
     #[test]

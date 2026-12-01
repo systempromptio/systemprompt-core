@@ -23,6 +23,7 @@ fn keys_app(ctx: &systemprompt_runtime::AppContext) -> Router {
             .find::<std::sync::Arc<systemprompt_governance::authz::SubjectProviderSet>>()
             .cloned()
             .expect("subject providers"),
+        issuable: ctx.config().api_key_issuable_purposes.clone(),
     };
     Router::new()
         .nest("/api-keys", admin_keys::router(state))
