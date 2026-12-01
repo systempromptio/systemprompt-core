@@ -23,6 +23,18 @@ pub struct QueuedControl {
     pub created_at: DateTime<Utc>,
 }
 
+/// A queued command as the device reads it.
+#[derive(Debug, Clone)]
+pub struct StoredControl {
+    pub seq: i64,
+    pub context_id: ContextId,
+    // JSON: the `DeviceControl` as queued.
+    pub command: serde_json::Value,
+    pub sent_by: Option<UserId>,
+    pub created_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+}
+
 /// One command to queue for a device.
 #[derive(Debug, Clone, Copy)]
 pub struct NewControl<'a> {
@@ -67,5 +79,65 @@ impl SessionRepository {
             seq: row.seq,
             created_at: row.created_at,
         })
+    }
+
+    pub async fn list_controls_after(
+        &self,
+        device_id: &DeviceId,
+        user_id: &UserId,
+        after_seq: i64,
+        limit: i64,
+    ) -> SessionsResult<Vec<StoredControl>> {
+        let rows = sqlx::query!(
+            r#"
+            SELECT q.seq, q.context_id AS "context_id: ContextId", q.command,
+                   q.sent_by AS "sent_by: UserId", q.created_at, q.expires_at
+            FROM session_control_queue q
+            JOIN session_records r ON r.context_id = q.context_id AND r.device_id = q.device_id
+            WHERE q.device_id = $1 AND r.user_id = $2 AND q.seq > $3 AND q.expires_at > NOW()
+            ORDER BY q.seq
+            LIMIT $4
+            "#,
+            device_id as _,
+            user_id as _,
+            after_seq,
+            limit,
+        )
+        .fetch_all(self.pool())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|r| StoredControl {
+                seq: r.seq,
+                context_id: r.context_id,
+                command: r.command,
+                sent_by: r.sent_by,
+                created_at: r.created_at,
+                expires_at: r.expires_at,
+            })
+            .collect())
+    }
+
+    pub async fn update_controls_acknowledged(
+        &self,
+        device_id: &DeviceId,
+        user_id: &UserId,
+        through_seq: i64,
+    ) -> SessionsResult<u64> {
+        let done = sqlx::query!(
+            r#"
+            UPDATE session_control_queue q SET acknowledged_at = NOW()
+            FROM session_records r
+            WHERE r.context_id = q.context_id AND r.device_id = q.device_id
+              AND q.device_id = $1 AND r.user_id = $2 AND q.seq <= $3
+              AND q.acknowledged_at IS NULL
+            "#,
+            device_id as _,
+            user_id as _,
+            through_seq,
+        )
+        .execute(self.pool())
+        .await?;
+        Ok(done.rows_affected())
     }
 }

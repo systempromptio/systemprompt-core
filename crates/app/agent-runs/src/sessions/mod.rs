@@ -16,6 +16,13 @@
 //! whose foreign key names that session's own device; a session the instance
 //! runs is handed to the [`SessionRuntime`] the runtime member provides.
 //!
+//! A device publishes a local session's log itself
+//! ([`SessionService::ingest`]), only when the instance admits device
+//! sessions, and reads and acknowledges the control queued for it
+//! ([`SessionService::device_controls`]). Both record the device as heard
+//! from; a live device-reported session whose device has gone quiet is read
+//! as `Offline`.
+//!
 //! [`SessionDetail`]: systemprompt_models::sessions::SessionDetail
 //! [`ClientSessionEvent`]: systemprompt_models::sessions::ClientSessionEvent
 //! [`ClientSessionEvent::project`]: systemprompt_models::sessions::ClientSessionEvent::project
@@ -37,7 +44,7 @@ pub use redaction::AuditRedaction;
 pub use repository::{NewSessionRecord, SessionRepository, SessionRow};
 pub use runtime::{DynSessionRuntime, SessionRuntime, SessionRuntimeError};
 pub use service::{
-    CONTROL_TTL, CappedStart, ControlDelivery, NewSession, SESSION_EVENT_PAGE, SessionOwner,
-    SessionService, instance_only,
+    CONTROL_TTL, CappedStart, ControlDelivery, NewSession, PublishingDevice, SESSION_EVENT_PAGE,
+    SessionOwner, SessionService, instance_only,
 };
 pub use transcript::{PartKind, TranscriptMessage, TranscriptPart};

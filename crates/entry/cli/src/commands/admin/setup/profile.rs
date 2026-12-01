@@ -68,6 +68,7 @@ pub(super) fn build(params: &ProfileBuildParams<'_>) -> Result<Profile> {
         notifications: systemprompt_manifest::profile::NotificationsProfile::default(),
         brain: systemprompt_manifest::profile::BrainProfile::default(),
         remote: systemprompt_manifest::profile::RemoteProfile::default(),
+        device_sessions: systemprompt_manifest::profile::DeviceSessionsProfile::default(),
         name: env_name.to_owned(),
         display_name: generate_display_name(env_name),
         target: ProfileType::Local,

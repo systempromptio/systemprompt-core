@@ -9,6 +9,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub(crate) mod control;
+mod device;
 pub(crate) mod events;
 mod grants;
 pub(crate) mod records;
@@ -19,7 +20,7 @@ use std::sync::Arc;
 use sqlx::PgPool;
 use systemprompt_database::DbPool;
 
-pub use control::QueuedControl;
+pub use control::{QueuedControl, StoredControl};
 pub use events::{SnapshotBounds, StoredEvent};
 pub use records::rows::{NewSessionRecord, SessionRow};
 

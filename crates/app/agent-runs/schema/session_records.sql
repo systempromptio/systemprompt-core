@@ -4,7 +4,9 @@
 -- in which case `device_id` names the one device that may publish to it and
 -- receive its control. The mode never changes inside a session. The pair
 -- (context_id, device_id) is unique so the control queue can name the
--- session's own device by foreign key and no other.
+-- session's own device by foreign key and no other. `device_seen_at` is when
+-- the device was last heard from (an upload or a control read), so a live
+-- session whose device has gone quiet is shown offline.
 CREATE TABLE IF NOT EXISTS session_records (
     context_id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -20,6 +22,7 @@ CREATE TABLE IF NOT EXISTS session_records (
     state TEXT NOT NULL DEFAULT 'idle'
         CHECK (state IN ('running', 'awaiting_approval', 'idle', 'offline', 'completed', 'failed', 'cancelled')),
     acknowledged_seq BIGINT,
+    device_seen_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK ((provenance = 'device') = (device_id IS NOT NULL)),

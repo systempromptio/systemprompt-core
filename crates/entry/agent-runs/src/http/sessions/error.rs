@@ -12,6 +12,10 @@ use systemprompt_models::api::ApiError;
 use systemprompt_models::sessions::APPROVAL_POLICY_DENIED;
 
 const APPROVAL_INPUT_CHANGED: &str = "approval_input_changed";
+const PUBLISH_NOT_ADMITTED: &str = "publish_not_admitted";
+const PUBLISH_NOT_OWNER: &str = "publish_not_owner";
+const PUBLISH_GAP: &str = "publish_gap";
+const PUBLISH_UNOPENED: &str = "publish_unopened";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SessionsHttpError {
@@ -83,6 +87,18 @@ fn sessions_error(error: SessionsError) -> ApiError {
             ApiError::forbidden(error.to_string()).with_error_key(APPROVAL_INPUT_CHANGED)
         },
         SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),
+        SessionsError::PublishNotAdmitted => {
+            ApiError::forbidden(error.to_string()).with_error_key(PUBLISH_NOT_ADMITTED)
+        },
+        SessionsError::PublishNotOwner(_) => {
+            ApiError::forbidden(error.to_string()).with_error_key(PUBLISH_NOT_OWNER)
+        },
+        SessionsError::PublishGap { .. } => {
+            ApiError::conflict(error.to_string()).with_error_key(PUBLISH_GAP)
+        },
+        SessionsError::PublishUnopened(_) => {
+            ApiError::bad_request(error.to_string()).with_error_key(PUBLISH_UNOPENED)
+        },
         SessionsError::ReservedEvent { .. }
         | SessionsError::CursorOutOfRange { .. }
         | SessionsError::MalformedCursor(_)

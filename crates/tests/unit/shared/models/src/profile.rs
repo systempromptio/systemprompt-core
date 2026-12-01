@@ -80,6 +80,7 @@ fn make_profile(name: &str) -> Profile {
         notifications: Default::default(),
         brain: Default::default(),
         remote: Default::default(),
+        device_sessions: Default::default(),
         name: name.to_string(),
         display_name: format!("Test {name}"),
         target: ProfileType::Local,

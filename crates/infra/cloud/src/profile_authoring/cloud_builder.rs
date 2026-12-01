@@ -108,6 +108,7 @@ impl CloudProfileBuilder {
             notifications: systemprompt_manifest::profile::NotificationsProfile::default(),
             brain: systemprompt_manifest::profile::BrainProfile::default(),
             remote: systemprompt_manifest::profile::RemoteProfile::default(),
+            device_sessions: systemprompt_manifest::profile::DeviceSessionsProfile::default(),
             name: self.name,
             display_name,
             target: ProfileType::Cloud,

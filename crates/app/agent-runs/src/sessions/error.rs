@@ -45,6 +45,21 @@ pub enum SessionsError {
     #[error("session {0} is reported by a device; the instance does not write its log")]
     DeviceReported(ContextId),
 
+    #[error("this instance does not admit sessions published by a device")]
+    PublishNotAdmitted,
+
+    #[error("session {0} is not the calling device's to publish")]
+    PublishNotOwner(ContextId),
+
+    #[error("an upload to session {context_id} would leave a gap after cursor {acknowledged:?}")]
+    PublishGap {
+        context_id: ContextId,
+        acknowledged: Option<u64>,
+    },
+
+    #[error("a device session's first event must be its session_opened event naming that device, a local mode and an agent: {0}")]
+    PublishUnopened(ContextId),
+
     #[error("session {context_id} already holds a different event at seq {seq}")]
     SeqConflict { context_id: ContextId, seq: u64 },
 

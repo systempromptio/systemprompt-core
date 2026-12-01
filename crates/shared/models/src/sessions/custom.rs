@@ -6,7 +6,7 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{CallId, DeviceId};
+use systemprompt_identifiers::{AgentName, CallId, DeviceId};
 
 use super::approval::{ApprovalDecidedPayload, ApprovalRequestedPayload};
 use super::control::DeviceControl;
@@ -60,11 +60,18 @@ impl SessionEventName {
 
 /// The first event of every session: its mode and who keeps its record. A
 /// client shows both on the session, always.
+///
+/// `agent` names the agent the session runs. A device publishes this event
+/// at position 0 of a local session, and the instance creates the
+/// device-reported record from it; a record written before the field existed
+/// reads with none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionOpenedPayload {
     pub mode: ExecutionMode,
     pub provenance: SessionProvenance,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<AgentName>,
 }
 
 /// A control command the running session took effect on, recorded so every

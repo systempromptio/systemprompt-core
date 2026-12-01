@@ -77,6 +77,8 @@ mod runner_claim;
 #[cfg(test)]
 mod runner_handler;
 #[cfg(test)]
+mod sessions_ingest;
+#[cfg(test)]
 mod task_link;
 #[cfg(test)]
 mod text_enums;

@@ -45,6 +45,11 @@ mod events;
 
 mod control;
 
+mod device;
+pub use device::PublishingDevice;
+
+mod ingest;
+
 pub const SESSION_EVENT_PAGE: i64 = 500;
 const DEFAULT_LIST_LIMIT: u32 = 50;
 const MAX_LIST_LIMIT: u32 = 200;
@@ -97,12 +102,14 @@ pub struct SessionService {
     repo: SessionRepository,
     runtime: Option<DynSessionRuntime>,
     redaction: AuditRedaction,
+    admits_device_sessions: bool,
 }
 
 impl std::fmt::Debug for SessionService {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SessionService")
             .field("runtime", &self.runtime.is_some())
+            .field("admits_device_sessions", &self.admits_device_sessions)
             .finish_non_exhaustive()
     }
 }
@@ -114,7 +121,14 @@ impl SessionService {
             repo,
             runtime,
             redaction: AuditRedaction,
+            admits_device_sessions: false,
         }
+    }
+
+    #[must_use]
+    pub const fn admitting_device_sessions(mut self, admit: bool) -> Self {
+        self.admits_device_sessions = admit;
+        self
     }
 
     #[must_use]
@@ -182,6 +196,7 @@ impl SessionService {
             let opened = custom_event(&SessionCustomEvent::SessionOpened(SessionOpenedPayload {
                 mode: session.mode,
                 provenance: session.provenance.clone(),
+                agent: Some(session.agent.clone()),
             }))?;
             let event = SessionEvent {
                 seq: SessionCursor(0),

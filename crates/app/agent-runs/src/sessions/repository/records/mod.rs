@@ -52,6 +52,8 @@ impl SessionRepository {
                    (SELECT COUNT(*) FROM approval_requests a
                     WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
+                   (r.provenance = 'device' AND (r.device_seen_at IS NULL
+                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS "device_offline!",
                    r.created_at, r.updated_at
             FROM session_records r
             LEFT JOIN user_contexts c ON c.context_id = r.context_id
@@ -72,6 +74,7 @@ impl SessionRepository {
             state: r.state,
             title: r.title,
             pending_approvals: r.pending_approvals,
+            device_offline: r.device_offline,
             created_at: r.created_at,
             updated_at: r.updated_at,
         }))
@@ -86,6 +89,8 @@ impl SessionRepository {
                    (SELECT COUNT(*) FROM approval_requests a
                     WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
+                   (r.provenance = 'device' AND (r.device_seen_at IS NULL
+                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS "device_offline!",
                    r.created_at, r.updated_at
             FROM session_records r
             LEFT JOIN user_contexts c ON c.context_id = r.context_id
@@ -105,6 +110,7 @@ impl SessionRepository {
             state: r.state,
             title: r.title,
             pending_approvals: r.pending_approvals,
+            device_offline: r.device_offline,
             created_at: r.created_at,
             updated_at: r.updated_at,
         }))
@@ -124,6 +130,8 @@ impl SessionRepository {
                    (SELECT COUNT(*) FROM approval_requests a
                     WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
+                   (r.provenance = 'device' AND (r.device_seen_at IS NULL
+                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS "device_offline!",
                    r.created_at, r.updated_at
             FROM session_records r
             LEFT JOIN user_contexts c ON c.context_id = r.context_id
@@ -155,6 +163,7 @@ impl SessionRepository {
                 state: r.state,
                 title: r.title,
                 pending_approvals: r.pending_approvals,
+                device_offline: r.device_offline,
                 created_at: r.created_at,
                 updated_at: r.updated_at,
             })

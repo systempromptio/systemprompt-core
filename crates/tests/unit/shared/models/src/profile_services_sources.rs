@@ -27,6 +27,7 @@ pub(crate) fn local_profile() -> Profile {
         notifications: Default::default(),
         brain: Default::default(),
         remote: Default::default(),
+        device_sessions: Default::default(),
         name: "p".to_owned(),
         display_name: "Profile P".to_owned(),
         target: ProfileType::Local,
