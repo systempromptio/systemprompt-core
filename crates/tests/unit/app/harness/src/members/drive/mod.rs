@@ -4,4 +4,5 @@ mod agent_tests;
 mod extension_tests;
 mod follow_tests;
 mod propose_tests;
+mod receipt_tests;
 pub(crate) mod support;

@@ -1,4 +1,5 @@
-//! The Drive tools that read: search, list and read a document.
+//! The Drive tools that read: search, list and read a document. A read
+//! names the document it opened with a [`DocumentEditReceipt`] as metadata.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,6 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use systemprompt_identifiers::{DocumentFolderId, DocumentId};
 use systemprompt_models::documents::client::DriveScope;
+use systemprompt_models::work::DocumentEditReceipt;
 
 use super::{Answer, DriveOperation, SCOPES};
 use crate::members::drive::agent;
@@ -113,11 +115,11 @@ impl DriveOperation for Read {
     }
 
     async fn call(client: DriveClient, input: ReadInput) -> Result<Answer, DriveError> {
-        Ok(
-            agent::read_document(&client, &input.document_id, input.full_text)
-                .await?
-                .text
-                .into(),
-        )
+        let output = agent::read_document(&client, &input.document_id, input.full_text).await?;
+        let receipt = DocumentEditReceipt::Read {
+            document_id: output.data.id,
+            revision_id: output.data.outline.revision_id,
+        };
+        Ok(Answer::with_metadata(output.text, &receipt))
     }
 }

@@ -2,8 +2,9 @@
 //! comment.
 //!
 //! A proposed edit's `document_id` and `base_revision` default to the
-//! document the session is bound to in the working pane, and its answer
-//! carries a [`DocumentEditReceipt`] as metadata.
+//! document the session is bound to in the working pane. Every answer here
+//! carries a [`DocumentEditReceipt`] as metadata naming the document it
+//! changed, so the shell can open it and read the Drive again.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -148,12 +149,13 @@ impl DriveOperation for Create {
 
     async fn call(client: DriveClient, input: CreateInput) -> Result<Answer, DriveError> {
         let template = input.kind.template_id();
-        Ok(
-            agent::create_document(&client, template, &input.name, input.folder_id, None)
-                .await?
-                .text
-                .into(),
-        )
+        let output =
+            agent::create_document(&client, template, &input.name, input.folder_id, None).await?;
+        let receipt = DocumentEditReceipt::Created {
+            document_id: output.data.document.id,
+            revision_id: output.data.revision.id,
+        };
+        Ok(Answer::with_metadata(output.text, &receipt))
     }
 }
 
@@ -193,11 +195,12 @@ impl DriveOperation for Comment {
             node: input.node,
             find: input.quote,
         };
-        Ok(
-            agent::add_comment(&client, &input.document_id, &input.body, anchor, None)
-                .await?
-                .text
-                .into(),
-        )
+        let output =
+            agent::add_comment(&client, &input.document_id, &input.body, anchor, None).await?;
+        let receipt = DocumentEditReceipt::Commented {
+            document_id: input.document_id,
+            comment_id: output.data.id,
+        };
+        Ok(Answer::with_metadata(output.text, &receipt))
     }
 }
