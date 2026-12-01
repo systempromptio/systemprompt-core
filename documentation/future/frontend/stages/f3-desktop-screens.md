@@ -114,11 +114,12 @@ The walk at template `02c8c346`, 2026-12-01 08:33 (light, CPU renderer, 57 frame
 | `90-chrome` | **fail**, step 11 | The palette opens by chord and closes on Escape; then "no part `open-palette` is drawn" |
 | `95-account.own` | pass | Sign out from the palette, back to the gate |
 
-So six of the ten segments prove nothing about their page. The cause (the steps look for parts the driver does not report on a session page, or the flavour lists none) is lane W1's, edit only; the walk is run again at the validation pass.
+So six of the ten segments prove nothing about their page. The cause, found by reading: at Regular width a session page draws only the tab strip, the destination rows are on the Home page, and the palette, switcher and details controls exist only in the Compact title bar. The steps were fixed in template `36543c33` (Home first; a destination neither drawn nor refused fails; the palette where the strip has no control) and the full flavour now admits device sessions. Unproven until the walk runs again at the validation pass.
 
 Owed by the Rune host, as of 2026-12-01 08:35: what is truly left. Everything else on the earlier list is written and compiles (lane table above); none of it is kept alive anywhere else.
 
-- **Runs and schedules** as a destination, on `SchedulesView` and the client's run surfaces (the next lane).
+- **Runs and schedules** as a destination. Read on 2026-12-01 08:50 and not built: the host has no `ClientContext` (it needs the `client-runs` feature, `systemprompt-client`, a token that follows the device account, a desktop `ClientSurface`) and `ui-views/src/runs` has no run list page. What is needed is in the master plan section 11; it follows the validation pass.
+- **Keyboard reach** for `TranscriptIntent::CopyMessage` and `RevertTo` (the intent-coverage gate names them).
 - **MCP servers**: reconnect and sign-in from the Settings pane; both need core.
 - **Composer**: image previews in the attachment chips; attachments kept across a relaunch.
 - **Window**: position is not restored (Rune reports size, scale and maximised only). **R9 for Rune:** `WindowGeometry` (`window/geometry.rs`) gains `outer_position: Option<(i32, i32)>` in physical desktop pixels (`None` on Wayland), sent with `on_window_geometry` on move, and `App::position((i32, i32))` for the first placement.
