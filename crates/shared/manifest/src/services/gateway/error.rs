@@ -87,9 +87,12 @@ pub enum GatewayProfileError {
     BridgePinnedVersionOutsideWindow { pinned: semver::Version },
 
     #[error(
-        "gateway `bridge_instance.clients.android` is declared but `bridge_releases.assets` has no `android` asset, so the download the discovery document names does not exist"
+        "gateway `bridge_instance.clients.{platform}` is declared but `bridge_releases.assets` has no `{asset}` asset, so the download the discovery document names does not exist"
     )]
-    AndroidClientNotPublished,
+    AppClientNotPublished {
+        platform: systemprompt_models::devices::DevicePlatform,
+        asset: &'static str,
+    },
 
     #[error(transparent)]
     BuiltInSecretRef(#[from] ServicesValidationError),

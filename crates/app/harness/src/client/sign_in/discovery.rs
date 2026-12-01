@@ -91,10 +91,13 @@ pub(super) fn update_offer(
             app_id: client.app_id.as_str().to_owned(),
             location: client.link.clone(),
         }),
-        DevicePlatform::Macos
-        | DevicePlatform::Windows
-        | DevicePlatform::Linux
-        | DevicePlatform::Unknown => None,
+        DevicePlatform::Macos | DevicePlatform::Windows | DevicePlatform::Linux => document_clients
+            .desktop(platform)
+            .map(|client| UpdateOffer {
+                app_id: client.app_id.as_str().to_owned(),
+                location: format!("{address}{}", client.download_path),
+            }),
+        DevicePlatform::Unknown => None,
     }
 }
 
@@ -143,6 +146,10 @@ pub(super) fn fault_of(error: &ClientError) -> SignInFault {
             what: Incompatibility::NotAnInstance,
             ..
         } => SignInFault::NotAnInstance,
+        ClientError::Incompatible {
+            what: Incompatibility::NoBridgeDiscovery,
+            ..
+        } => SignInFault::HarnessHostWithheld,
         ClientError::Incompatible { .. } => SignInFault::Incompatible,
         ClientError::Origin(_) | ClientError::InvalidInput { .. } => SignInFault::UnusableAddress,
         ClientError::SignatureInvalid { .. }

@@ -15,9 +15,9 @@ use systemprompt_harness::client::sign_in::{
     SignInAction, SignInFault, SignInPath, SignInState, SignInStep, Unmanaged,
 };
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::clients::{AndroidClient, DiscoveryClients};
+use systemprompt_models::bridge::clients::{AndroidClient, DesktopClient, DiscoveryClients};
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
-use systemprompt_models::devices::AppIdentifier;
+use systemprompt_models::devices::{AppIdentifier, DevicePlatform};
 use systemprompt_scripted_instance::{PairingRefusal, Route, ScriptedInstance};
 use url::Url;
 
@@ -319,6 +319,40 @@ async fn scenario_21_an_app_below_the_minimum_version_is_blocked_and_offered_an_
         "no sign-in path opens"
     );
     assert!(requests_on(&instance, Route::CodeExchange).is_empty());
+}
+
+#[tokio::test]
+async fn a_desktop_app_below_its_floor_is_offered_the_instance_download() {
+    let instance = ScriptedInstance::builder()
+        .clients(DiscoveryClients {
+            windows: DesktopClient::served_by_instance(
+                DevicePlatform::Windows,
+                AppIdentifier::try_new("io.example.desktop").unwrap(),
+                Some(version(2)),
+            ),
+            ..DiscoveryClients::default()
+        })
+        .start()
+        .await
+        .unwrap();
+    let fakes = fakes(Arc::new(Unmanaged), None, PhoneMemberPolicy::default());
+    let mut desktop = settings(version(1));
+    desktop.app.platform = DevicePlatform::Windows;
+    let sign_in = SignIn::new(fakes.platform.clone(), desktop);
+
+    sign_in
+        .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
+        .await;
+    let state = sign_in.state();
+    let SignInStep::BelowMinimumVersion { update, .. } = state.step else {
+        panic!("expected the version block: {state:?}");
+    };
+    let update = update.expect("an update is offered");
+    assert_eq!(update.app_id, "io.example.desktop");
+    assert_eq!(
+        update.location,
+        format!("{}/v1/bridge/download/app-windows", instance.base_url())
+    );
 }
 
 #[tokio::test]

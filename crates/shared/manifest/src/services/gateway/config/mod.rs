@@ -25,7 +25,9 @@ use systemprompt_models::bridge::instance::{BridgeVersionWindow, InstanceBrandin
 use crate::services::gateway::override_rule::SystemPromptRule;
 use crate::services::gateway::route::GatewayRoute;
 
-pub use clients::{AndroidClientSpec, BridgeClientsError, BridgeClientsSpec, IosClientSpec};
+pub use clients::{
+    AndroidClientSpec, BridgeClientsError, BridgeClientsSpec, DesktopClientSpec, IosClientSpec,
+};
 pub use runtime::GatewayConfig;
 
 /// What the gateway does when it cannot evaluate a quota or policy.

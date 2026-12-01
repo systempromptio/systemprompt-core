@@ -3,8 +3,12 @@
 //!
 //! An instance without a discovery document (`404`, older than 0.76) is reached
 //! through the fallback device-link path. A probe additionally tells a
-//! systemprompt instance from any other address: without a discovery document
-//! the sign-in capabilities route must answer. Paths the discovery document
+//! systemprompt instance from any other address, and one that serves the
+//! desktop app from one that does not: without a discovery document an
+//! instance whose sign-in capabilities route answers is
+//! [`Incompatibility::NoBridgeDiscovery`] (too old, or no
+//! `gateway.bridge_instance`), and one where neither answers is not an
+//! instance at all. Paths the discovery document
 //! names are resolved on the instance's origin and refused when they would
 //! leave it.
 //!
@@ -117,7 +121,12 @@ impl SpClient {
         };
         let discovery = match document {
             Some(document) => self.discovered(document)?,
-            None if capabilities.is_some() => self.fallback_discovery()?,
+            None if capabilities.is_some() => {
+                return Err(ClientError::Incompatible {
+                    endpoint: DISCOVERY_ENDPOINT,
+                    what: Incompatibility::NoBridgeDiscovery,
+                });
+            },
             None => {
                 return Err(ClientError::Incompatible {
                     endpoint: DISCOVERY_ENDPOINT,

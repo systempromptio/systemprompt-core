@@ -381,7 +381,7 @@ async fn pairing_floors_key_change_and_credential_refusal_are_switchable() {
             AppIdentifier::try_new("io.example.app").unwrap(),
             Some(semver::Version::new(2, 0, 0)),
         )),
-        attachments: None,
+        ..DiscoveryClients::default()
     };
     let instance = ScriptedInstance::builder()
         .pairing_code("PAIR-1234")

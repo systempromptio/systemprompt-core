@@ -2,7 +2,7 @@ use semver::Version;
 use serde_json::json;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::clients::{
-    AndroidClient, ClientVersionFloors, DiscoveryClients, IosClient,
+    AndroidClient, ClientVersionFloors, DesktopClient, DiscoveryClients, IosClient,
 };
 use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::instance::{
@@ -37,7 +37,7 @@ fn both() -> DiscoveryClients {
             app_id(),
             Some(Version::new(1, 3, 0)),
         )),
-        attachments: None,
+        ..DiscoveryClients::default()
     }
 }
 
@@ -129,6 +129,7 @@ fn a_floor_is_a_property_of_each_phone_platform() {
         ClientVersionFloors {
             ios: Some(Version::new(1, 2, 0)),
             android: Some(Version::new(1, 3, 0)),
+            ..ClientVersionFloors::default()
         }
     );
     assert_eq!(
@@ -212,4 +213,62 @@ fn a_phone_member_policy_hides_disabled_features() {
         ])
         .is_err()
     );
+}
+
+#[test]
+fn a_desktop_client_round_trips_and_downloads_from_its_app_asset() {
+    let windows = DesktopClient::served_by_instance(
+        DevicePlatform::Windows,
+        app_id(),
+        Some(Version::new(0, 87, 0)),
+    )
+    .unwrap();
+    assert_eq!(
+        windows.download_path,
+        ApiPaths::bridge_download("app-windows")
+    );
+    let clients = DiscoveryClients {
+        windows: Some(windows.clone()),
+        ..DiscoveryClients::default()
+    };
+    let value = serde_json::to_value(discovery(clients.clone())).unwrap();
+    assert_eq!(
+        value["clients"]["windows"]["download_path"],
+        "/v1/bridge/download/app-windows"
+    );
+    let back: BridgeDiscovery = serde_json::from_value(value).unwrap();
+    assert_eq!(back.clients, clients);
+    assert_eq!(
+        back.clients.desktop(DevicePlatform::Windows),
+        Some(&windows)
+    );
+    assert_eq!(back.clients.desktop(DevicePlatform::Linux), None);
+    assert!(!clients.is_empty());
+}
+
+#[test]
+fn a_desktop_floor_is_a_property_of_its_platform() {
+    let clients = DiscoveryClients {
+        linux: DesktopClient::served_by_instance(
+            DevicePlatform::Linux,
+            app_id(),
+            Some(Version::new(0, 90, 0)),
+        ),
+        ..DiscoveryClients::default()
+    };
+    let floors = clients.version_floors();
+    assert_eq!(
+        floors.floor(DevicePlatform::Linux),
+        Some(&Version::new(0, 90, 0))
+    );
+    assert_eq!(floors.floor(DevicePlatform::Windows), None);
+    assert_eq!(
+        floors.status(DevicePlatform::Linux, "0.87.0"),
+        WindowStatus::Below
+    );
+    assert_eq!(
+        floors.status(DevicePlatform::Linux, "0.90.0"),
+        WindowStatus::Within
+    );
+    assert!(DesktopClient::served_by_instance(DevicePlatform::Ios, app_id(), None).is_none());
 }

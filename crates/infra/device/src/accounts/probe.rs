@@ -5,6 +5,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::client::SpClient;
+use crate::view::SignInFailure;
 
 use crate::accounts::handle::Accounts;
 
@@ -14,6 +15,7 @@ pub enum ProbeResult {
     Malformed,
     Unreachable,
     Unsupported,
+    HarnessHostWithheld,
     Instance(ProbedInstance),
 }
 
@@ -25,7 +27,6 @@ pub struct ProbedInstance {
     pub label: String,
     pub version: Option<String>,
     pub modes: Vec<String>,
-    pub browser: bool,
     pub sign_in_hint: Option<String>,
 }
 
@@ -41,12 +42,15 @@ impl Accounts {
                 label: label_for(found.discovery.display_name.as_deref(), &client),
                 version: found.version,
                 modes: found.capabilities.modes,
-                browser: found.discovery.discovered,
                 sign_in_hint: found.discovery.sign_in_hint,
             }),
             Err(error) if error.is_transient() => {
                 tracing::debug!(error = %error, "probe: no answer");
                 ProbeResult::Unreachable
+            },
+            Err(error) if error.sign_in_failure() == SignInFailure::HarnessHostWithheld => {
+                tracing::debug!(error = %error, "probe: the instance does not serve the desktop app");
+                ProbeResult::HarnessHostWithheld
             },
             Err(error) => {
                 tracing::debug!(error = %error, "probe: not a supported instance");

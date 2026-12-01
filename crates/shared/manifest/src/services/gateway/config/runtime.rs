@@ -76,6 +76,16 @@ impl GatewayConfig {
     }
 
     #[must_use]
+    pub fn local_app_artifact(&self, asset: &str) -> Option<(String, semver::Version)> {
+        self.bridge_instance.as_ref().and_then(|instance| {
+            instance
+                .clients
+                .local_artifact(asset)
+                .map(|(dir, version)| (dir.to_owned(), version.clone()))
+        })
+    }
+
+    #[must_use]
     pub fn serves_app_download(&self, platform: &str) -> bool {
         self.bridge_instance
             .as_ref()

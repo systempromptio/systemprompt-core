@@ -1,11 +1,13 @@
-//! The phone apps an instance declares: the `clients` section of its
-//! discovery document and the apps its domain vouches for.
+//! The apps an instance declares: the `clients` section of its discovery
+//! document and the apps its domain vouches for.
 //!
 //! [`BridgeClientsSpec`] is the on-disk form of
-//! [`DiscoveryClients`]: per phone platform, the app's identifier and the
+//! [`DiscoveryClients`]: per app platform, the app's identifier and the
 //! oldest version the instance still supports. An iOS app also names the
-//! `https` link its publisher distributes it under; an Android app is
-//! downloaded from the instance's own release proxy, so it names no location.
+//! `https` link its publisher distributes it under; an Android or desktop
+//! app is downloaded from the instance's own release proxy (the
+//! `bridge_releases.assets` key [`app_asset`] names), so it names no
+//! location.
 //! Both this section and the [`VouchedApps`] declaration are checked as they
 //! are parsed, so a [`BridgeInstanceSpec`](super::BridgeInstanceSpec) read
 //! from a services tree never holds a refused value.
@@ -19,6 +21,11 @@
 //!   android:
 //!     app_id: io.example.app
 //!     min_version: 1.3.0
+//!   windows:
+//!     app_id: io.example.desktop
+//!     min_version: 0.87.0
+//!     artifact_dir: storage/clients/desktop/windows
+//!     version: 0.87.0
 //! ```
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -27,7 +34,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use systemprompt_models::association::VouchedApps;
 use systemprompt_models::bridge::clients::{
-    AndroidClient, ClientVersionFloors, DiscoveryClients, IosClient,
+    AndroidClient, ClientVersionFloors, DesktopClient, DiscoveryClients, IosClient, app_asset,
 };
 use systemprompt_models::devices::{AppIdentifier, DevicePlatform};
 
@@ -42,6 +49,12 @@ pub struct BridgeClientsSpec {
     pub ios: Option<IosClientSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub android: Option<AndroidClientSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub windows: Option<DesktopClientSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub macos: Option<DesktopClientSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linux: Option<DesktopClientSpec>,
 }
 
 /// The iOS app of an instance and the link it is distributed under.
@@ -66,6 +79,26 @@ pub struct AndroidClientSpec {
     pub min_version: Option<semver::Version>,
 }
 
+/// A desktop app of an instance, downloaded under the platform's
+/// [`app_asset`] key.
+///
+/// It is served from `artifact_dir` on the instance's own disk when it
+/// is set (the one installer file in it, offered as `version`), else from
+/// the release proxy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DesktopClientSpec {
+    pub app_id: AppIdentifier,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<String>")]
+    pub min_version: Option<semver::Version>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artifact_dir: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<String>")]
+    pub version: Option<semver::Version>,
+}
+
 /// Why a [`BridgeClientsSpec`] is refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BridgeClientsError {
@@ -85,17 +118,61 @@ pub enum BridgeClientsError {
         platform: DevicePlatform,
         version: semver::Version,
     },
+    #[error(
+        "`clients.{platform}.artifact_dir` is set without `version`: the instance cannot name \
+         the build it serves"
+    )]
+    ArtifactVersionMissing { platform: DevicePlatform },
 }
 
 impl BridgeClientsSpec {
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.ios.is_none() && self.android.is_none()
+        self.ios.is_none()
+            && self.android.is_none()
+            && self.windows.is_none()
+            && self.macos.is_none()
+            && self.linux.is_none()
+    }
+
+    #[must_use]
+    pub const fn desktop(&self, platform: DevicePlatform) -> Option<&DesktopClientSpec> {
+        match platform {
+            DevicePlatform::Windows => self.windows.as_ref(),
+            DevicePlatform::Macos => self.macos.as_ref(),
+            DevicePlatform::Linux => self.linux.as_ref(),
+            DevicePlatform::Ios | DevicePlatform::Android | DevicePlatform::Unknown => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn declares(&self, platform: DevicePlatform) -> bool {
+        match platform {
+            DevicePlatform::Ios => self.ios.is_some(),
+            DevicePlatform::Android => self.android.is_some(),
+            DevicePlatform::Windows | DevicePlatform::Macos | DevicePlatform::Linux => {
+                self.desktop(platform).is_some()
+            },
+            DevicePlatform::Unknown => false,
+        }
+    }
+
+    pub fn served_assets(&self) -> impl Iterator<Item = (DevicePlatform, &'static str)> + '_ {
+        DevicePlatform::ALL
+            .into_iter()
+            .filter(|platform| self.declares(*platform))
+            .filter_map(|platform| app_asset(platform).map(|asset| (platform, asset)))
     }
 
     pub fn validate(&self) -> Result<(), BridgeClientsError> {
         if let Some(ios) = self.ios.as_ref() {
             validate_ios_link(&ios.link)?;
+        }
+        if let Some(platform) = DevicePlatform::ALL.into_iter().find(|platform| {
+            self.desktop(*platform)
+                .is_some_and(|spec| spec.artifact_dir.is_some() && spec.version.is_none())
+        }) {
+            return Err(BridgeClientsError::ArtifactVersionMissing { platform });
         }
         let floors = self.version_floors();
         DevicePlatform::ALL
@@ -126,8 +203,21 @@ impl BridgeClientsSpec {
                     android.min_version.clone(),
                 )
             }),
+            windows: self.desktop_client(DevicePlatform::Windows),
+            macos: self.desktop_client(DevicePlatform::Macos),
+            linux: self.desktop_client(DevicePlatform::Linux),
             attachments: None,
         }
+    }
+
+    fn desktop_client(&self, platform: DevicePlatform) -> Option<DesktopClient> {
+        self.desktop(platform).and_then(|spec| {
+            DesktopClient::served_by_instance(
+                platform,
+                spec.app_id.clone(),
+                spec.min_version.clone(),
+            )
+        })
     }
 
     #[must_use]
@@ -138,12 +228,23 @@ impl BridgeClientsSpec {
                 .android
                 .as_ref()
                 .and_then(|android| android.min_version.clone()),
+            windows: self.windows.as_ref().and_then(|c| c.min_version.clone()),
+            macos: self.macos.as_ref().and_then(|c| c.min_version.clone()),
+            linux: self.linux.as_ref().and_then(|c| c.min_version.clone()),
         }
     }
 
     #[must_use]
-    pub fn serves_download(&self, platform: &str) -> bool {
-        self.android.is_some() && platform == DevicePlatform::Android.as_str()
+    pub fn local_artifact(&self, asset: &str) -> Option<(&str, &semver::Version)> {
+        self.served_assets()
+            .find(|(_, served)| *served == asset)
+            .and_then(|(platform, _)| self.desktop(platform))
+            .and_then(|spec| spec.artifact_dir.as_deref().zip(spec.version.as_ref()))
+    }
+
+    #[must_use]
+    pub fn serves_download(&self, asset: &str) -> bool {
+        self.served_assets().any(|(_, served)| served == asset)
     }
 }
 

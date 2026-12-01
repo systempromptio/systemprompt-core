@@ -16,8 +16,6 @@ use crate::services::gateway::config::{BridgeInstanceSpec, BridgeReleasesSpec, G
 use crate::services::gateway::error::{GatewayProfileError, GatewayResult};
 use crate::services::gateway::route::GatewayRoute;
 
-const ANDROID_ASSET: &str = "android";
-
 impl GatewayConfig {
     #[must_use]
     pub fn unresolved_secret_refs(&self, has_secret: impl Fn(&str) -> bool) -> Vec<String> {
@@ -65,13 +63,16 @@ impl GatewayConfig {
         if let Some(instance) = self.bridge_instance.as_ref() {
             validate_bridge_instance(instance)?;
         }
-        if self.serves_app_download(ANDROID_ASSET)
-            && !self
-                .bridge_releases
-                .as_ref()
-                .is_some_and(|releases| releases.assets.contains_key(ANDROID_ASSET))
-        {
-            return Err(GatewayProfileError::AndroidClientNotPublished);
+        if let Some((platform, asset)) = self.bridge_instance.as_ref().and_then(|instance| {
+            instance.clients.served_assets().find(|(_, asset)| {
+                instance.clients.local_artifact(asset).is_none()
+                    && !self
+                        .bridge_releases
+                        .as_ref()
+                        .is_some_and(|releases| releases.assets.contains_key(*asset))
+            })
+        }) {
+            return Err(GatewayProfileError::AppClientNotPublished { platform, asset });
         }
         Ok(())
     }

@@ -23,6 +23,7 @@ chrono = { workspace = true }
 ed25519-dalek = { workspace = true }
 reqwest = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true }
 url = { workspace = true }

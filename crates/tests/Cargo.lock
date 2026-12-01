@@ -10731,6 +10731,7 @@ dependencies = [
  "reqwest",
  "security-framework",
  "serde_json",
+ "sha2 0.11.1",
  "systemprompt-device",
  "systemprompt-identifiers",
  "systemprompt-models",

@@ -13,4 +13,5 @@ pub mod control;
 pub mod platform;
 pub mod protocol;
 pub mod secure;
+pub mod updater;
 pub mod view;

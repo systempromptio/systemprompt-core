@@ -181,7 +181,7 @@ pub(crate) fn protocol(endpoint: &'static str, status: Option<u16>, what: &str) 
     }
 }
 
-fn transport(endpoint: &'static str, error: reqwest::Error) -> ClientError {
+pub(crate) fn transport(endpoint: &'static str, error: reqwest::Error) -> ClientError {
     let error = error.without_url();
     tracing::debug!(
         endpoint,

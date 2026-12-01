@@ -218,13 +218,11 @@ async fn probing_tells_instances_from_other_addresses() {
         accounts.probe("http://remote.example.com").await,
         ProbeResult::Malformed
     );
-    let ProbeResult::Instance(found) = accounts.probe(&format!("{}/", instance.url)).await else {
-        panic!("the fake instance is an instance");
-    };
-    assert_eq!(found.url, instance.url);
-    assert_eq!(found.modes, ["pat", "session"]);
-    assert_eq!(found.version.as_deref(), Some("0.90.0"));
-    assert!(!found.browser);
+    assert_eq!(
+        accounts.probe(&format!("{}/", instance.url)).await,
+        ProbeResult::HarnessHostWithheld,
+        "an instance that answers sign-in without a discovery document does not serve the desktop app"
+    );
     let closed = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = closed.local_addr().unwrap().port();
     drop(closed);
@@ -238,7 +236,10 @@ async fn probing_tells_instances_from_other_addresses() {
 async fn a_manifest_refused_for_the_harness_fails_the_sign_in_by_name() {
     for (key, failure) in [
         (HARNESS_HOST_WITHHELD, SignInFailure::HarnessHostWithheld),
-        (HARNESS_NOT_ENABLED_FOR_USER, SignInFailure::HarnessNotEnabledForUser),
+        (
+            HARNESS_NOT_ENABLED_FOR_USER,
+            SignInFailure::HarnessNotEnabledForUser,
+        ),
     ] {
         let instance = FakeInstance::start().await;
         *instance.manifest_refusal.lock().unwrap() = Some(key);

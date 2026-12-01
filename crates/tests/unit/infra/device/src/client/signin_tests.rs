@@ -43,7 +43,7 @@ async fn discovery_falls_back_when_the_document_is_absent() {
 }
 
 #[tokio::test]
-async fn a_probe_accepts_an_instance_whose_sign_in_routes_answer() {
+async fn a_probe_of_an_instance_without_a_discovery_document_names_the_withheld_harness() {
     let fake = FakeInstance::start(|request| match request.path() {
         ApiPaths::BRIDGE_AUTH_CAPABILITIES => {
             FakeResponse::json(200, &json!({ "modes": ["pat", "session"] }))
@@ -54,10 +54,18 @@ async fn a_probe_accepts_an_instance_whose_sign_in_routes_answer() {
         _ => FakeResponse::status(404),
     })
     .await;
-    let probe = fake.client().probe().await.unwrap();
-    assert!(!probe.discovery.discovered);
-    assert!(probe.capabilities.offers("pat"));
-    assert_eq!(probe.version.as_deref(), Some("0.75.2"));
+    let refused = fake.client().probe().await.unwrap_err();
+    assert!(matches!(
+        refused,
+        ClientError::Incompatible {
+            what: Incompatibility::NoBridgeDiscovery,
+            ..
+        }
+    ));
+    assert_eq!(
+        refused.sign_in_failure(),
+        SignInFailure::HarnessHostWithheld
+    );
 }
 
 #[tokio::test]

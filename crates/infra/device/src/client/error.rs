@@ -91,6 +91,11 @@ pub enum Incompatibility {
     DiscoveryContract { found: String },
     #[error("the manifest needs schema {found}, newer than this client supports")]
     ManifestSchema { found: u32 },
+    #[error(
+        "the instance answers sign-in but publishes no bridge discovery document, so it does not \
+         serve the desktop app"
+    )]
+    NoBridgeDiscovery,
 }
 
 /// What kept a request from getting an answer: the transport, a timeout (a
@@ -134,6 +139,10 @@ impl ClientError {
             },
             Self::RateLimited { .. } => SignInFailure::RateLimited,
             Self::Unreachable { .. } => SignInFailure::Unreachable,
+            Self::Incompatible {
+                what: Incompatibility::NoBridgeDiscovery,
+                ..
+            } => SignInFailure::HarnessHostWithheld,
             Self::Incompatible { .. } => SignInFailure::Incompatible,
             Self::SignatureInvalid { .. }
             | Self::KeyChanged { .. }

@@ -45,6 +45,7 @@ mod cache;
 mod error;
 mod feed;
 mod github;
+mod local;
 mod upstream;
 
 pub use self::error::ReleaseError;
@@ -72,6 +73,9 @@ pub async fn latest(
     headers: HeaderMap,
     Query(query): Query<LatestQuery>,
 ) -> Result<Json<ReleaseManifest>, ReleaseError> {
+    if let Some((dir, version)) = local_artifact(&state, &query.platform) {
+        return Ok(Json(local::read(&dir, &version).await?.manifest));
+    }
     let Admitted { spec, caller } = admit(&state, &headers, &query.platform).await?;
     let secrets = &*state.releases;
     let resolved = if query.refresh && caller == Caller::Bridge {
@@ -88,6 +92,14 @@ pub async fn download(
     headers: HeaderMap,
     Path(platform): Path<String>,
 ) -> Result<Response, ReleaseError> {
+    if let Some((dir, version)) = local_artifact(&state, &platform) {
+        let artifact = local::read(&dir, &version).await?;
+        return Ok(attachment(
+            &platform,
+            &artifact.name,
+            Body::from(artifact.bytes),
+        ));
+    }
     let Admitted { spec, caller } = admit(&state, &headers, &platform).await?;
     let secrets = &*state.releases;
     let asset = feed
@@ -115,21 +127,35 @@ pub async fn download(
     }
 
     let body = Body::from_stream(upstream.bytes_stream());
-    Ok((
+    Ok(attachment(&platform, &asset.name, body))
+}
+
+fn attachment(platform: &str, name: &str, body: Body) -> Response {
+    (
         StatusCode::OK,
         [
             (
                 header::CONTENT_TYPE,
-                asset_content_type(&platform).to_owned(),
+                asset_content_type(platform).to_owned(),
             ),
             (
                 header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{}\"", asset.name),
+                format!("attachment; filename=\"{name}\""),
             ),
         ],
         body,
     )
-        .into_response())
+        .into_response()
+}
+
+fn local_artifact(state: &BridgeRouteState, platform: &str) -> Option<(String, semver::Version)> {
+    state
+        .host
+        .services
+        .view()
+        .config()
+        .gateway_config()
+        .and_then(|gateway| gateway.local_app_artifact(platform))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
