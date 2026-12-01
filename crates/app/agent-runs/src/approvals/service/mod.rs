@@ -28,6 +28,8 @@ use crate::sessions::{
 mod granted;
 mod settle;
 
+use granted::allowed_once_only;
+
 pub const APPROVAL_REQUESTED_KIND: &str = "session.approval_requested";
 
 #[derive(Clone)]
@@ -229,6 +231,9 @@ impl ApprovalService {
         let username = decider.map_or_else(|| owner.as_str().to_owned(), |user| user.name);
         let (status, note) = match decision {
             ApprovalDecision::Allow => (ApprovalStatus::Approved, None),
+            ApprovalDecision::AllowForSession if allowed_once_only(&session, &request)? => {
+                (ApprovalStatus::Approved, None)
+            },
             ApprovalDecision::AllowForSession => (ApprovalStatus::AllowedForSession, None),
             ApprovalDecision::Deny { feedback } => (ApprovalStatus::Denied, feedback.as_deref()),
         };

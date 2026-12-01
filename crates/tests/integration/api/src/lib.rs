@@ -90,6 +90,8 @@ mod routes_sessions;
 mod routes_remote_opt_in;
 #[cfg(test)]
 mod routes_remote_sessions;
+#[cfg(test)]
+mod routes_session_widenings;
 
 #[cfg(test)]
 mod routes_admin_keys;

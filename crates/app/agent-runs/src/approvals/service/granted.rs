@@ -2,14 +2,34 @@
 //! allow, and whether a session grant for the tool still stands. With no
 //! governance engine every allow is refused, since none can be checked.
 //!
+//! A request to widen the sandbox policy (its input is a
+//! [`WidenPolicyRequest`]) is never answered from a session grant: a grant
+//! names a tool, and the tool a widening names is the one the sandbox denied,
+//! so a grant would allow every later widening that tool raises. In a
+//! `Remote` session a widening is asked every time, and an allow for the
+//! session given to one is recorded as a single allow.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_governance::policy::ApprovalRequest;
 use systemprompt_identifiers::{ContextId, UserId};
+use systemprompt_models::sessions::{ExecutionMode, WidenPolicyRequest};
 
 use super::ApprovalService;
-use crate::sessions::{PolicyRefusal, SessionsError, SessionsResult};
+use crate::sessions::service::summary_of;
+use crate::sessions::{PolicyRefusal, SessionRow, SessionsError, SessionsResult};
+
+pub(super) fn is_widening(request: &ApprovalRequest) -> bool {
+    serde_json::from_value::<WidenPolicyRequest>(request.arguments.clone()).is_ok()
+}
+
+pub(super) fn allowed_once_only(
+    session: &SessionRow,
+    request: &ApprovalRequest,
+) -> SessionsResult<bool> {
+    Ok(summary_of(session)?.mode == ExecutionMode::Remote && is_widening(request))
+}
 
 impl ApprovalService {
     pub(super) fn refusal(
@@ -37,6 +57,9 @@ impl ApprovalService {
         owner: &UserId,
         request: &ApprovalRequest,
     ) -> SessionsResult<bool> {
+        if is_widening(request) {
+            return Ok(false);
+        }
         if !self
             .sessions
             .tool_granted(context_id, request.tool_name.as_str())

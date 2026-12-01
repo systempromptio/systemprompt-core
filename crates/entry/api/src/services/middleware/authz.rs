@@ -12,7 +12,7 @@
 //!
 //! A caller holding a remote role's purpose-bound credential is refused here
 //! on every route outside [`role_reach::ROLE_ROUTES`](super::role_reach),
-//! before its caller type is considered.
+//! matched by method and route template, before its caller type is considered.
 //!
 //! One route group authenticates by bespoke means and deliberately does not
 //! use `with_auth`: the AI gateway (`/v1/messages`, its own credential
@@ -43,7 +43,7 @@ pub async fn authz_gate(policy: AuthzPolicy, request: Request, next: Next) -> Re
             .extensions()
             .get::<OriginalUri>()
             .map_or_else(|| request.uri().path(), |original| original.path());
-        if !role_may_reach(path) {
+        if !role_may_reach(request.method(), path) {
             tracing::warn!(
                 path,
                 "a remote role's credential was refused outside its routes"

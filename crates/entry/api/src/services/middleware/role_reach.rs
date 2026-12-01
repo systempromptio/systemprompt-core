@@ -7,9 +7,11 @@
 //! API key or a device credential, change its owner's profile or provider
 //! keys, read another session or decide a held call.
 //!
-//! On the routes behind the authorization gate the role reaches
-//! [`ROLE_ROUTES`]: the bridge discovery document, the governance hooks that
-//! check its own tool calls, and health. The gateway surface (`/v1` and the
+//! On the routes behind the authorization gate the role reaches exactly
+//! [`ROLE_ROUTES`], each by method and route template: the bridge discovery
+//! document, the two governance hooks that check and record its own tool
+//! calls, and the plain health probe (never the health detail, which reports
+//! the node). The gateway surface (`/v1` and the
 //! public gateway base) authenticates inside its handlers, outside that gate,
 //! so the mount places [`role_gateway_gate`] over all of it: the role reaches
 //! exactly [`ROLE_GATEWAY_ROUTES`], each by method and route template: its
@@ -44,15 +46,7 @@ use systemprompt_models::modules::ApiPaths;
 use systemprompt_models::sessions::is_role_purpose;
 use systemprompt_security::extraction::presented_credentials;
 
-use super::path_under;
 use crate::error::ApiHttpError;
-
-pub const ROLE_ROUTES: [&str; 4] = [
-    ApiPaths::WELLKNOWN_BRIDGE,
-    ApiPaths::PUBLIC_HOOKS,
-    ApiPaths::HEALTH,
-    ApiPaths::HEALTH_ROOT,
-];
 
 pub const GATEWAY_COUNT_TOKENS: &str = "/v1/messages/count_tokens";
 
@@ -77,6 +71,14 @@ const fn post(path: &'static str) -> RoleGatewayRoute {
     }
 }
 
+pub const ROLE_ROUTES: [RoleGatewayRoute; 5] = [
+    get(ApiPaths::WELLKNOWN_BRIDGE),
+    post(ApiPaths::PUBLIC_HOOKS_GOVERN),
+    post(ApiPaths::PUBLIC_HOOKS_TRACK),
+    get(ApiPaths::HEALTH),
+    get(ApiPaths::HEALTH_ROOT),
+];
+
 pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 11] = [
     post(ApiPaths::BRIDGE_AUTH_PAT),
     get(ApiPaths::BRIDGE_AUTH_CAPABILITIES),
@@ -92,8 +94,10 @@ pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 11] = [
 ];
 
 #[must_use]
-pub fn role_may_reach(path: &str) -> bool {
-    ROLE_ROUTES.iter().any(|route| path_under(path, route))
+pub fn role_may_reach(method: &Method, path: &str) -> bool {
+    ROLE_ROUTES
+        .iter()
+        .any(|route| route.method == *method && matches_template(route.path, path))
 }
 
 #[must_use]
