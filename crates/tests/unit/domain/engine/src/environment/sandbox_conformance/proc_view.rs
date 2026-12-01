@@ -113,8 +113,6 @@ async fn the_kernels_own_proc_files_are_not_readable() {
 #[tokio::test]
 async fn a_process_that_reads_named_roots_sees_only_its_own_mounts() {
     let root = tempfile::tempdir().unwrap();
-    // skip-ok: no sandbox backend on this machine; run() has asserted the launch
-    // was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
     let Some(ran) = run(
         &readable_only(root.path()),
         root.path(),
@@ -122,6 +120,8 @@ async fn a_process_that_reads_named_roots_sees_only_its_own_mounts() {
     )
     .await
     else {
+        // skip-ok: no sandbox backend on this machine; run() has asserted the launch
+        // was refused, and SYSTEMPROMPT_SANDBOX_REQUIRED=1 turns this into a failure
         return;
     };
     evidence(

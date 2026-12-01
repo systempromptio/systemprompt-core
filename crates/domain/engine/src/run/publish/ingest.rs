@@ -17,6 +17,9 @@ use systemprompt_models::sessions::{PublishAck, PublishBatch, SessionCursor};
 /// returns the instance's [`PublishAck`]. A transport failure, or an answer
 /// that never arrives, is [`IngestError::Unreachable`]: the batch may or may
 /// not have been recorded, and sending it again records nothing twice.
+///
+/// The publisher holds it as `dyn Ingest` ([`DynIngest`]) so the device and
+/// the tests each supply their own transport.
 #[async_trait::async_trait]
 pub trait Ingest: Send + Sync {
     async fn publish(

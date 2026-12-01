@@ -62,6 +62,7 @@ pub fn input_hash(input: &Value) -> String {
         .collect()
 }
 
+// JSON: the same tool input as `input_hash`, walked to its key-sorted form.
 fn canonical_input(value: &Value) -> String {
     match value {
         Value::Object(map) => {

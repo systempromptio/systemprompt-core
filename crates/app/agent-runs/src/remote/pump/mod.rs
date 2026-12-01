@@ -1,31 +1,29 @@
 //! The pump of one running `Remote` session: the role's lines into the
 //! session record, and the session's control into the role.
 //!
-//! Every AG-UI event the role writes is appended after the last recorded
-//! one, except an event only the instance writes (a reserved custom name or
-//! a snapshot), which is dropped. A role line is at most `MAX_LINE` bytes
-//! and its whole output at most `MAX_OUTPUT`; past either the session
-//! fails. A held call becomes a pending governance approval for the
-//! session's owner, opened under an id no other call holds (a call id
-//! already in the store is refused, never taken over), linked to this
-//! session and announced by an `approval_requested` event with the owner's
-//! notification, all in one transaction. A tool the
-//! owner allowed for the session is answered from the live grant, re-checked
-//! against governance, as the owner's own decision. The decision the
-//! approval store records comes back as `Decided` and is answered to the
-//! role's engine. Steering
-//! and cancel pass straight through. The role's `finished` line, the end of
-//! its output, the wall clock and shutdown each end the pump; a role whose
-//! credentials were not revoked keeps its data root for the start-up sweep.
-//! A role that failed, refused its sandbox or ran out of time leaves a
-//! `RUN_ERROR` naming how, so the session's log says why it stopped.
+//! Every AG-UI event the role writes is appended after the last recorded one,
+//! except an event only the instance writes (a reserved custom name or a
+//! snapshot), which is dropped. A role line is at most `MAX_LINE` bytes and its
+//! whole output at most `MAX_OUTPUT`; past either the session fails. A held
+//! call becomes a pending governance approval for the session's owner, opened
+//! under an id no other call holds (a call id already in the store is refused,
+//! never taken over), linked to this session and announced by an
+//! `approval_requested` event with the owner's notification, all in one
+//! transaction. A tool the owner allowed for the session is answered from the
+//! live grant, re-checked against governance, as the owner's own decision. The
+//! decision the approval store records comes back as `Decided` and is answered
+//! to the role's engine. Steering and cancel pass straight through. The role's
+//! `finished` line, the end of its output, the wall clock and shutdown each end
+//! the pump; a role whose credentials were not revoked keeps its data root for
+//! the start-up sweep. A role that failed, refused its sandbox or ran out of
+//! time leaves a `RUN_ERROR` naming how, so the session's log says why it
+//! stopped.
 //!
-//! What the role writes is bounded: every `WRITTEN_POLL` the pump measures
-//! the workspace and the data root together, and past the session's
-//! `written_bytes` (or when they cannot be measured) it ends the session
-//! itself: the role's process tree is killed at once (`RoleEnd::Kill`), a
-//! `RUN_ERROR` event naming the bound is appended, and the session is
-//! recorded `Failed`.
+//! What the role writes is bounded: every `WRITTEN_POLL` the pump measures the
+//! workspace and the data root together, and past the session's `written_bytes`
+//! (or when they cannot be measured) it ends the session itself: the role's
+//! process tree is killed at once (`RoleEnd::Kill`), a `RUN_ERROR` event naming
+//! the bound is appended, and the session is recorded `Failed`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

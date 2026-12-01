@@ -44,7 +44,8 @@ pub enum KeyTrust {
 
 /// Why the manifest sync stopped. `ManagedKeyMismatch` is a manifest signed
 /// by a key other than the one the managed configuration pins: nothing on
-/// the device can trust it, so the app shows the review and not a sync.
+/// the device can trust it, so the app shows a sync that failed with this
+/// cause and never the trust step.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum SyncStop {
     AwaitingKeyTrust,
