@@ -77,11 +77,12 @@ Harness session, 2026-12-01 07:00, run 3 (template `2a039e59`: every workspace p
 
 | Lane | Work | State |
 |---|---|---|
-| D1 Destinations | Governance, runs with Schedules, Drive | being written |
-| D2 Chrome and account | Palette, details panel, toasts, sign-out, switch instance, project switcher, `RemoveRule`, tray status, macOS menu and keymap, failed-start window, first-sync line | being written |
-| D3 Views harness lacks (the owner's ruling, master plan section 11) | Session menu, message actions, composer offers, key-trust stage, settings sections and panes, changes panel, header todos, tab context menu | after D1 and D2 |
-| D4 Wiring of D3 | Composer attachments, `@` and `/`, key trust, session menu, copy and revert, Settings panes, changes panel | after D3 |
-| P1 Proof | Walk segments for Settings, Notifications, Brain, Governance, runs, Drive and the chrome; the three accessibility walks | after D1 and D2 |
+| D1 Destinations | Governance, runs with Schedules, Drive | **written, on `future`** (template `cbe116e5`, `060fbdfe`), not compiled. Governance: the open session's rules in force and the governor's decisions, each rule opening Settings, Permissions. Drive: tree, breadcrumbs, search, sort, previews with revisions and comment threads (reply and resolve), the sync started only in a folder the person chooses. Both follow the instance's admissions and have `--tour live` scenes. Runs and Schedules are not wired: the client's run surfaces need a client context this host does not build, so they come with S4-C1 |
+| D2 Chrome and account | Palette, details panel, toasts, sign-out, switch instance, project switcher, `RemoveRule`, tray status, macOS menu and keymap, failed-start window, first-sync line | **written, on `future`** (template `caa5e7c5`, `0b65aea2`, `b8b2242f`, `d05ce755`), not compiled. All eleven items. Known gaps: the account menu shows at Compact only until Home's account row takes it (lane D6); rules in the project's files are listed and cannot be removed (core writes the user's file only); three files are over the 300-line ceiling (lane D6 splits them) |
+| D5 Composer (views and host) | Attachments by dialog, paste and drop, `/` commands, `@` mentions, recall of the last message | being written |
+| D6 Sessions and transcript (views and host) | Session menu with delete confirmation, message copy and revert, todo progress in the header, the changes panel, a tab context menu | being written |
+| D7 Sign-in and Settings (views and host) | A desktop key-trust step, host-chosen settings sections, MCP servers and Agents and skills panes | next |
+| P1 Proof | Walk segments for Settings, Notifications, Brain, Governance, Drive, the chrome and sign-out; the three accessibility walks | being written |
 
 Owed by the Rune host: what the old shell did that the one app does not do yet. None of it is kept alive anywhere else.
 
