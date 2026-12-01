@@ -10,7 +10,7 @@ The experience standard ([`../../experience-standard.md`](../../experience-stand
 
 | U | Enforces rules | Enforces criteria |
 |---|---|---|
-| U1 Still by default | E2 | X4, X5 |
+| U1 Fluent motion | E2 | X4, X5 |
 | U2 Interruptible | E4 | X4 |
 | U3 Stable layout | E3 | X5 |
 | U4 Instant response | E6 (first-frame answer), E5 (virtual rows) | X2, X3, X9, X19 |
@@ -29,9 +29,9 @@ Where a U number and an X number differ, both are listed in section 6 and the ow
 
 | # | Criterion | What the user feels | Rune capability used | Pass condition | Checked by |
 |---|---|---|---|---|---|
-| U1 | **Still by default** | The interface changes when you act, and nothing moves for its own sake | `transition_motion` on the tokens of `03-motion.md` section 6, presence (exits stay mounted) | State changes are instant except the motion in `03-motion.md` section 6 (N1); overlays fade out to completion; nothing animates on the first frame; no flight, stagger, rolling figure, page slide, scale on press or overshoot | `rune::motion_gate` in `cargo test` per component; the motion audit fails on any motion outside the table |
+| U1 | **Fluent motion** | The interface moves the way Windows does, and only there | `05-native-feel.md` section 4 on the WinUI tokens of `03-motion.md` | Only the motion of section 4.1 and the signature moments of 4.2; WinUI durations, decelerate in; no overshoot, no scale on press; under reduced motion everything lands at once (F-D26) | `rune::motion_gate` per component; the tour's N1 rule (flights only as connected animations, staggers within bounds, entrances within the tokens) |
 | U2 | **Interruptible** | Change your mind mid-animation and the UI follows your hand | Velocity-preserving retargeting in the animation store, revivable exits | Reverse every transition at 25, 50 and 75 percent: position continuous within 1 pt between frames, velocity continuous, settles | Scripted reversal traces in the motion audit |
-| U3 | **Stable layout** | You always know where a thing is, because it stays there | Stable layout, `panel` and `disclosure` tokens, anchored popups | No spatial flights; continuity is carried by stable positions and the allowed motion: a row keeps its place when selected, a panel opens beside the content rather than over it, a popup is anchored to its opener; counters change in place with tabular figures | Tree rules: no matched id, no stagger, no roll in any state; row boxes do not move between a state and its successor except where a panel or disclosure opened |
+| U3 | **Stable layout, connected motion** | You always know where a thing is and where it came from | Stable layout, the `layout` spring, `El::matched` | A row keeps its place when selected; a popup is anchored to its opener; the one shared-element flight is a session's title from its Home row to its header; first-show staggers of at most 8 rows 20 ms apart; counters change in place with tabular figures | Tree rules: matched flights only onto `session:` keys, staggers within bounds, none under reduced motion |
 | U4 | **Instant response** | The UI answers within a frame | Instant hover and press colour, `Tx::input_time`, `on_frame_presented`, `RUNE_COMMIT_BUDGET_MS`, `PaintKeep`, virtual rows | Hover and press feedback show on the frame after input; view commit p95 under 4 ms (m) and never over 8 ms (m) on the hosted Linux runner for every scripted flow; a 10,000-row transcript and a 5,000-row sidebar scroll with exact anchoring and bounded mounts; cold start to first content under 400 ms desktop (m), 800 ms phone (measured 575 to 789) | Frame statistics captured per flow by the audit tool; budgets in a tracked file that only tightens |
 | U5 | **Every state designed** | No blank screens, no spinners where a shape is known, no dead ends | Skeleton component, presence crossfade, `dissolve` | Every screen has loading (skeleton with the final layout: zero layout shift on reveal), empty (with its primary action), error (cause and a retry), offline, and where they apply streaming, partial and refused-by-policy | State-completeness ledger gate: a screen without the required rows fails; reveal trace shows no layout delta |
 | U6 | **Keyboard first** | Everything is reachable without a pointer, fast | `Chord` and `Keybind`, `focus_group` roving, `modal_trap`, `Combobox` and `PopupList` (fuzzy ranking, virtual rows) | A command palette lists every intent; every intent has a binding or a palette entry; each core flow completes by keyboard alone within a step budget (approve a tool: 1 key; new session: 1; switch model: 3; find a session: palette plus typing); focus is always visible, trapped in modals, restored to the opener on close; focus order is visual order; bindings are shown in tooltips, menus and the palette, never drawn inside a control (N3) | Intent-coverage gate over the intent enums; scripted keyboard-only flows; focus assertions in the tour |
@@ -54,7 +54,7 @@ Per wave the owner scores every screen on ten lines, each 0 to 10, from the cont
 |---|---|---|
 | 1 | Hierarchy | Is the one thing that matters on this screen the first thing seen? |
 | 2 | Density | Is a lot visible without anything shouting? |
-| 3 | Motion | Is it still unless the allowed motion applies, and is that motion quiet? |
+| 3 | Motion | Does it move only as Fluent does (section 4), and are the signature moments off where they must be? |
 | 4 | States | Do loading, empty, error, offline and the rest look designed, not missing? |
 | 5 | Words | Does every title, label and message say what happened and what to do? |
 | 6 | Craft | Are alignment, spacing, shape and type exact to the tokens? |
