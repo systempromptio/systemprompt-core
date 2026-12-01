@@ -6,12 +6,15 @@
 //! running turn at its next step; `abort` stops the run; `revert` takes the
 //! session back to one of its own prompts and is honoured only while the
 //! session is idle; `reply` answers the permission request with that id, and
-//! every request waits for one; `end` says nothing more is coming. A run
+//! every request waits for one, and an allow that names the hash of the input
+//! it was given for is refused when the held call's input hashes otherwise;
+//! `end` says nothing more is coming. A run
 //! given a control feed stays open after its prompts until the feed ends, and
 //! then finishes once the session is idle. Requests still waiting when the
 //! feed ends, and those raised afterwards, are answered as in a run without
 //! one. A line that does not decode ends the run as a usage error. The caller
-//! decides when to send each command from the event stream it reads.
+//! decides when to send each command from the event stream it reads. A
+//! Remote role reads with [`read_bound_controls`], which drops an unbound allow.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -43,7 +46,8 @@ pub type ControlFeed = mpsc::UnboundedReceiver<Result<ControlCommand, ControlErr
 /// session's own user messages, steering included, counted from 1: that
 /// message and everything after it are removed. `reply` carries the engine's
 /// own reply (`{"type":"once"}`, `{"type":"always"}`,
-/// `{"type":"reject","feedback":"..."}`).
+/// `{"type":"reject","feedback":"..."}`) and, optionally, the `input_hash`
+/// of the input the reply was given for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ControlCommand {
@@ -51,7 +55,12 @@ pub enum ControlCommand {
     Steer { text: String },
     Abort {},
     Revert { prompt: usize },
-    Reply { id: PermissionId, reply: Reply },
+    Reply {
+        id: PermissionId,
+        reply: Reply,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        input_hash: Option<String>,
+    },
     End {},
 }
 
@@ -80,6 +89,17 @@ impl ControlCommand {
     pub fn parse(line: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(line)
     }
+
+    pub const fn is_unbound_allow(&self) -> bool {
+        matches!(
+            self,
+            Self::Reply {
+                reply: Reply::Once | Reply::Always,
+                input_hash: None,
+                ..
+            }
+        )
+    }
 }
 
 impl ControlError {
@@ -96,13 +116,23 @@ where
     R: BufRead + Send + 'static,
 {
     let (sender, feed) = mpsc::unbounded_channel();
-    let reader = OwnedTask::spawn_blocking(READER, move || forward(input, &sender));
+    let reader = OwnedTask::spawn_blocking(READER, move || forward(input, &sender, false));
+    (feed, reader)
+}
+
+pub fn read_bound_controls<R>(input: R) -> (ControlFeed, OwnedTask<()>)
+where
+    R: BufRead + Send + 'static,
+{
+    let (sender, feed) = mpsc::unbounded_channel();
+    let reader = OwnedTask::spawn_blocking(READER, move || forward(input, &sender, true));
     (feed, reader)
 }
 
 fn forward(
     input: impl BufRead,
     sender: &mpsc::UnboundedSender<Result<ControlCommand, ControlError>>,
+    bound: bool,
 ) {
     for (index, line) in input.lines().enumerate() {
         let command = match line {
@@ -113,6 +143,10 @@ fn forward(
             }),
             Err(source) => Err(ControlError::Unreadable(source)),
         };
+        if bound && command.as_ref().is_ok_and(ControlCommand::is_unbound_allow) {
+            tracing::warn!(line = index + 1, "an allow names no input hash; refused");
+            continue;
+        }
         let last = matches!(command, Err(_) | Ok(ControlCommand::End {}));
         if sender.send(command).is_err() || last {
             return;
@@ -180,7 +214,11 @@ impl<W: Write + Send> Pump<'_, W> {
                 Ok(())
             },
             ControlCommand::Revert { prompt } => revert(self.engine, &self.root, prompt).await,
-            ControlCommand::Reply { id, reply } => self.reply(&id, reply),
+            ControlCommand::Reply {
+                id,
+                reply,
+                input_hash,
+            } => self.reply(&id, reply, input_hash.as_deref()),
             ControlCommand::End {} => self.close(),
         }
     }
@@ -215,7 +253,12 @@ impl<W: Write + Send> Pump<'_, W> {
         }
     }
 
-    fn reply(&mut self, id: &PermissionId, reply: Reply) -> Result<(), PumpError> {
+    fn reply(
+        &mut self,
+        id: &PermissionId,
+        reply: Reply,
+        input_hash: Option<&str>,
+    ) -> Result<(), PumpError> {
         let held = self
             .waiting
             .as_mut()
@@ -224,7 +267,14 @@ impl<W: Write + Send> Pump<'_, W> {
             tracing::warn!(permission = %id, "no permission request waits under that id");
             return Ok(());
         };
-        if !self.engine.reply_permission(id, reply.clone()) {
+        let replied = match input_hash {
+            Some(hash) => self.engine.reply_bound_permission(id, reply.clone(), hash),
+            None => self.engine.reply_permission(id, reply.clone()),
+        };
+        if !replied {
+            let held = input_hash.is_some()
+                && self.waiting.as_mut().is_some_and(|waiting| waiting.hold(id, &session_id));
+            tracing::warn!(permission = %id, held, "the reply was not applied");
             return Ok(());
         }
         self.emit(&RunEvent::PermissionReplied {

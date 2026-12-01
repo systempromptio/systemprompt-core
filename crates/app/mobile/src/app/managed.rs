@@ -171,4 +171,8 @@ impl KeyPins for ManagedPins {
         }
         self.store.pin(instance, key)
     }
+
+    fn is_managed(&self, instance: &str) -> bool {
+        instance == self.instance
+    }
 }

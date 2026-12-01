@@ -10,6 +10,8 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
 use systemprompt_identifiers::{AgentName, CallId, ContextId, UserId};
 
 use super::mode::ExecutionMode;
@@ -28,7 +30,8 @@ pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
 /// decider sees whether the call would run on a machine and whether the
 /// instance witnessed the session or a device reported it. The instance's own
 /// verdict ran before a person was asked, so what is offered here is only
-/// what policy left to a person.
+/// what policy left to a person. `rule` names the governance rule that held
+/// the call, when the instance recorded one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalView {
     pub call_id: CallId,
@@ -38,10 +41,55 @@ pub struct ApprovalView {
     pub provenance: SessionProvenance,
     pub tool: String,
     pub summary: String,
+    #[serde(default)]
+    pub input_hash: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widening: Option<PolicyWidening>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
     pub requested_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
+}
+
+#[must_use]
+// JSON: a tool call's input, hashed with its object keys sorted so the same
+// input hashes alike however it was serialised; equal to governance's
+// `args_digest` of the same value.
+pub fn input_hash(input: &Value) -> String {
+    Sha256::digest(canonical_input(input).as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn canonical_input(value: &Value) -> String {
+    match value {
+        Value::Object(map) => {
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            let inner = keys
+                .into_iter()
+                .map(|key| {
+                    format!(
+                        "{}:{}",
+                        serde_json::to_string(key).unwrap_or_default(),
+                        canonical_input(&map[key])
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("{{{inner}}}")
+        },
+        Value::Array(items) => {
+            let inner = items
+                .iter()
+                .map(canonical_input)
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("[{inner}]")
+        },
+        other => other.to_string(),
+    }
 }
 
 /// The caller's pending approvals, oldest first.
@@ -65,10 +113,18 @@ pub enum ApprovalDecision {
 /// `POST` [`crate::ApiPaths::APPROVAL_DECISION_ROUTE`]. One idempotent call:
 /// a client that lost its connection resends it and reads the recorded
 /// outcome.
+///
+/// `input_hash` is the [`ApprovalView::input_hash`] the decider was shown.
+/// When it is sent, an allow is refused unless it names the held call's
+/// input; a client that sends none is bound to the held input all the same,
+/// since the recorded decision carries that input's hash to the engine that
+/// runs the call.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ApprovalDecisionRequest {
     pub decision: ApprovalDecision,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_hash: Option<String>,
 }
 
 /// What became of a held call. A request no one answered in time is
@@ -110,7 +166,8 @@ pub enum DecisionRecording {
 
 /// The answer to a decision: always the outcome the instance holds, which is
 /// the caller's own only when `recording` is `Recorded`. The first decision
-/// wins and a later one cannot overturn it.
+/// wins and a later one cannot overturn it. `decided_by_name` is the
+/// decider's user name as the instance recorded it beside `decided_by`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalDecisionResponse {
     pub call_id: CallId,
@@ -118,6 +175,8 @@ pub struct ApprovalDecisionResponse {
     pub outcome: ApprovalOutcome,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_by: Option<UserId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_by_name: Option<String>,
     pub decided_at: DateTime<Utc>,
 }
 
@@ -135,5 +194,7 @@ pub struct ApprovalDecidedPayload {
     pub outcome: ApprovalOutcome,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_by: Option<UserId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_by_name: Option<String>,
     pub decided_at: DateTime<Utc>,
 }

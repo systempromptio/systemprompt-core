@@ -10,6 +10,7 @@ use std::hash::Hash;
 use crate::config::{Action, Rule, Ruleset};
 use crate::store::SessionId;
 use parking_lot::Mutex;
+use systemprompt_models::sessions::input_hash;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::oneshot;
@@ -69,9 +70,25 @@ impl Asks {
         }
     }
 
-    pub(crate) fn reply_permission(&self, inner: &Inner, id: &PermissionId, reply: Reply) -> bool {
+    pub(crate) fn reply_permission(
+        &self,
+        inner: &Inner,
+        id: &PermissionId,
+        reply: Reply,
+        bound: Option<&str>,
+    ) -> bool {
         let (pending, siblings) = {
             let mut state = self.state.lock();
+            let Some(held) = state.permissions.get(id) else {
+                return false;
+            };
+            if !bound_to_input(&reply, bound, &held.ask) {
+                tracing::warn!(
+                    permission = %id,
+                    "an allow for other input than the held call's is refused"
+                );
+                return false;
+            }
             let Some(pending) = state.permissions.remove(id) else {
                 return false;
             };
@@ -208,6 +225,11 @@ impl Asks {
         state.permissions.clear();
         state.questions.clear();
     }
+}
+
+fn bound_to_input(reply: &Reply, bound: Option<&str>, ask: &PermissionAsk) -> bool {
+    matches!(reply, Reply::Reject { .. })
+        || bound.is_none_or(|hash| hash == input_hash(&ask.input))
 }
 
 fn covered(state: &mut State, granting: &PermissionAsk) -> Vec<PendingPermission> {

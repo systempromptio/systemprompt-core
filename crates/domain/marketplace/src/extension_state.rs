@@ -3,8 +3,9 @@
 //! the same repository as the shared `DynRevisionBundleSource` the agent-run
 //! harness installs from, and the shared `DynBridgeCatalogSource` the bridge
 //! routes resolve a user's catalogue through), the catalogue cache,
-//! the publish guard, the sealed inventory refreshers and the owner-bound
-//! skill views. What each value is for, and why the refreshers and the
+//! the publish guard, the sealed inventory refreshers, the sealed check of
+//! an enrolled device's credential the gateway verifier reads, and the
+//! owner-bound skill views. What each value is for, and why the refreshers and the
 //! organization skill resolver are sealed, is the extension module's head.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -16,6 +17,7 @@ use systemprompt_database::DbPool;
 use systemprompt_extension::bridge_catalog::DynBridgeCatalogSource;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
+use systemprompt_extension::router::DynDeviceCredentials;
 use systemprompt_governance::authz::SubjectProviderSet;
 use systemprompt_manifest::services::{InstallServicesView, ServicesView, SystemAdmin};
 use systemprompt_traits::{DynInventoryPublisher, DynManagedSkillResolver};
@@ -24,6 +26,7 @@ use tokio::sync::Mutex;
 use crate::catalog::{MarketplaceBridgeCatalog, MarketplaceCache};
 use crate::contract::MarketplaceSeams;
 use crate::inventory::{InventoryRefresher, InventoryRefresherParts, PublishGuard};
+use crate::managed::consumer::ConsumerDeviceCredentials;
 use crate::managed::{
     GitSourceDirectory, GitSourceSyncs, ManagedRepository, OrganizationSkillResolver,
     OwnerSkillView, PublicationPolicy,
@@ -80,6 +83,14 @@ pub(crate) fn provide_state(c: &mut Contributions<'_>) {
             ));
             Ok(catalog)
         })
+        .provide_sealed_after_governance(
+            |r: &Resolved<'_>| -> Result<DynDeviceCredentials, ProvideError> {
+                let repository = r.get::<Arc<ManagedRepository>>()?;
+                Ok(Arc::new(ConsumerDeviceCredentials::new(
+                    repository.as_ref().clone(),
+                )))
+            },
+        )
         .provide_after_governance(GitSourceDirectory::provide)
         .provide_sealed_after_governance(GitSourceSyncs::provide)
         .provide_after_governance(|r: &Resolved<'_>| {

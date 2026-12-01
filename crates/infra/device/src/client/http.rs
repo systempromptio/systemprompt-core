@@ -212,6 +212,10 @@ pub(crate) fn retry_after(headers: &HeaderMap, now: DateTime<Utc>) -> Option<Dur
     Some((at - now).to_std().unwrap_or(Duration::ZERO))
 }
 
+pub(crate) fn rejection_key(body: &[u8]) -> Option<String> {
+    Rejection::read(body).error_key
+}
+
 struct Rejection {
     error_key: Option<String>,
     detail: Option<String>,

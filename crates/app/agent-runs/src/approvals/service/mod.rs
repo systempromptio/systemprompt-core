@@ -28,6 +28,8 @@ use crate::sessions::{
 mod granted;
 mod settle;
 
+use granted::{allowed_once_only, unseen_input};
+
 pub const APPROVAL_REQUESTED_KIND: &str = "session.approval_requested";
 
 #[derive(Clone)]
@@ -67,6 +69,7 @@ fn expired_response(call_id: &CallId, decided_at: DateTime<Utc>) -> ApprovalDeci
         recording: DecisionRecording::Expired,
         outcome: ApprovalOutcome::TimedOut,
         decided_by: None,
+        decided_by_name: None,
         decided_at,
     }
 }
@@ -88,6 +91,7 @@ fn recorded_response(
         recording,
         outcome,
         decided_by: request.approver_id.clone(),
+        decided_by_name: request.approver_username.clone(),
         decided_at: request.decided_at.unwrap_or_else(Utc::now),
     })
 }
@@ -178,7 +182,9 @@ impl ApprovalService {
             provenance: summary.provenance,
             tool: request.tool_name.as_str().to_owned(),
             summary: self.sessions.redaction().summary(&request.arguments),
+            input_hash: request.args_digest.clone(),
             widening,
+            rule: Some(request.rule.clone()).filter(|rule| !rule.is_empty()),
             requested_at: request.created_at,
             expires_at: request.expires_at,
         })
@@ -208,6 +214,7 @@ impl ApprovalService {
         owner: &UserId,
         call_id: &CallId,
         decision: &ApprovalDecision,
+        seen: Option<&str>,
     ) -> SessionsResult<ApprovalDecisionResponse> {
         let (request, session) = self.owned(owner, call_id).await?;
         let decider = self
@@ -219,6 +226,7 @@ impl ApprovalService {
             let roles = decider
                 .as_ref()
                 .map_or(&[][..], |user| user.roles.as_slice());
+            unseen_input(&request, seen)?;
             if let Some(refusal) = self.refusal(&request, owner, roles) {
                 return Err(SessionsError::ApprovalPolicyDenied {
                     call_id: call_id.clone(),
@@ -229,6 +237,9 @@ impl ApprovalService {
         let username = decider.map_or_else(|| owner.as_str().to_owned(), |user| user.name);
         let (status, note) = match decision {
             ApprovalDecision::Allow => (ApprovalStatus::Approved, None),
+            ApprovalDecision::AllowForSession if allowed_once_only(&session, &request)? => {
+                (ApprovalStatus::Approved, None)
+            },
             ApprovalDecision::AllowForSession => (ApprovalStatus::AllowedForSession, None),
             ApprovalDecision::Deny { feedback } => (ApprovalStatus::Denied, feedback.as_deref()),
         };

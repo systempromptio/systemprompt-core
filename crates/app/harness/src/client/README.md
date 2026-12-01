@@ -78,7 +78,7 @@ binding implements: `CredentialVault` (`SealedVault` over the device
 | `instance` | `InstanceFacts` | as discovered |
 | `user` | `Option<SessionUser { user_id, display_name, email }>` | who is signed in |
 | `trust` | `KeyTrust` | `Checking`, `Prompt { offered }`, `Trusted { pinned }`, `Changed { pinned, offered }` (fingerprints) |
-| `sync` | `SyncState` | `NotStarted`, `Syncing`, `Synced { at, etag }`, `Stopped(AwaitingKeyTrust \| KeyChanged \| SignedOut \| BuildRefused { missing })`, `Failed { fault: SyncFault, last_synced }` |
+| `sync` | `SyncState` | `NotStarted`, `Syncing`, `Synced { at, etag }`, `Stopped(AwaitingKeyTrust \| KeyChanged \| ManagedKeyMismatch \| SignedOut \| BuildRefused { missing })`, `Failed { fault: SyncFault, last_synced }` |
 | `features` | `Option<Features { admitted, disabled }>` | what the applied policy admits; `None` before the first applied manifest; the same admission the `ClientContext` holds |
 | `signed_out` | `Option<SignedOut { reason, credential_removed, push_token_revoked }>` | set once the session ended |
 
@@ -93,8 +93,7 @@ binding implements: `CredentialVault` (`SealedVault` over the device
 | Screen state | Session state |
 |---|---|
 | `sign_in.key_trust.prompt` | `trust == Prompt` |
-| `sign_in.key_trust.changed_key` | `trust == Changed`, `sync == Stopped(KeyChanged)`; nothing new is applied |
-| `sign_in.sync.syncing` | `sync == Syncing` |
+| `sign_in.key_trust.changed_key` | `trust == Changed`, `sync == Stopped(KeyChanged)`; nothing new is applied || `sign_in.sync.syncing` | `sync == Syncing` |
 | `sign_in.sync.error` | `sync == Failed { .. }` or `Stopped(BuildRefused { .. })` |
 
 ## Home (`home::Home`)
@@ -190,7 +189,7 @@ is a create), `last_change: Option<Saved(id) | Fired { schedule, run } | Refused
 |---|---|---|
 | `phase` | `Phase` | `Waiting` while a decision is in flight |
 | `pending` | `Vec<ApprovalView>` | in the instance's order; an opened call the list no longer holds stays, last, until released |
-| `decided` | `Vec<DecidedApproval { call_id, view, recording, outcome, decided_by, decided_at }>`, newest `decided_at` first | `Recording`: `Recorded` (this device), `DecidedElsewhere` (the recorded outcome of the client that decided first), `Expired` (decided after expiry), `TimedOut` (expired while pending) |
+| `decided` | `Vec<DecidedApproval { call_id, view, recording, outcome, decided_by, decided_by_name, decided_at }>`, newest `decided_at` first | `Recording`: `Recorded` (this device), `DecidedElsewhere` (the recorded outcome of the client that decided first), `Expired` (decided after expiry), `TimedOut` (expired while pending) |
 | `deciding` | `Vec<CallId>` | decisions in flight |
 | `opened` | `Option<CallId>` | the call opened by id; kept across refreshes and read again by id when the list no longer holds it |
 | `decision_fault` | `Option<(CallId, Fault)>` | the last decision or read by id that failed (`PolicyDenied` when policy refused an allow) |

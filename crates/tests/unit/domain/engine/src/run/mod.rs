@@ -1,6 +1,7 @@
 //! Tests for `systemprompt_engine::run`, through its public API.
 
 mod attachment_tests;
+mod bound_reply_tests;
 mod compaction_tests;
 mod credential_refusal_tests;
 mod delivery_tests;
@@ -10,6 +11,7 @@ mod extension_tests;
 mod governed_tests;
 mod output_limit_tests;
 mod permission_ask_tests;
+mod publish_tests;
 mod registry_tests;
 mod start_tests;
 mod support;

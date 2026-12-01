@@ -259,10 +259,47 @@ fn an_approval_view_names_the_mode_and_provenance() {
         "provenance": {"kind": "device", "device_id": "dev-1"},
         "tool": "bash",
         "summary": "rm -rf build",
+        "input_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         "widening": {"kind": "path", "path": "/srv/cache", "access": "write"},
         "requested_at": "2026-11-28T10:00:00Z",
         "expires_at": "2026-11-28T10:15:00Z"
     }));
+}
+
+#[test]
+fn an_approval_names_its_rule_and_a_decision_its_decider() {
+    let held = json!({
+        "call_id": "call-1",
+        "context_id": CONTEXT,
+        "agent": "developer_agent",
+        "mode": "remote",
+        "provenance": {"kind": "instance"},
+        "tool": "bash",
+        "summary": "deploy",
+        "input_hash": "",
+        "rule": "production deploys need a person",
+        "requested_at": "2026-11-28T10:00:00Z",
+        "expires_at": "2026-11-28T10:15:00Z"
+    });
+    assert_round_trip::<ApprovalView>(held.clone());
+    let view: ApprovalView = serde_json::from_value(held).expect("decodes");
+    assert_eq!(view.rule.as_deref(), Some("production deploys need a person"));
+    let decided = json!({
+        "call_id": "call-1",
+        "recording": "recorded",
+        "outcome": {"kind": "allowed"},
+        "decided_by": "user-1",
+        "decided_by_name": "ada",
+        "decided_at": "2026-11-28T10:01:00Z"
+    });
+    assert_round_trip::<ApprovalDecisionResponse>(decided.clone());
+    let response: ApprovalDecisionResponse = serde_json::from_value(decided).expect("decodes");
+    assert_eq!(response.decided_by_name.as_deref(), Some("ada"));
+    assert_round_trip::<SessionCustomEvent>(json!({
+        "name": "approval_decided",
+        "value": {"call_id": "call-1", "outcome": {"kind": "allowed"}, "decided_by": "user-1", "decided_by_name": "ada", "decided_at": "2026-11-28T10:01:00Z"}
+    }));
+    assert!(decision("recorded").decided_by_name.is_none());
 }
 
 #[test]

@@ -41,6 +41,7 @@ impl ApprovalService {
         let Some(decision) = RecordedDecision::from_recorded(response) else {
             return Ok(None);
         };
+        let decision = decision.bound_to(request.args_digest.clone());
         if response.outcome == ApprovalOutcome::AllowedForSession {
             SessionRepository::insert_grant(conn, context_id, request.tool_name.as_str(), decider)
                 .await?;
@@ -49,6 +50,7 @@ impl ApprovalService {
             call_id: response.call_id.clone(),
             outcome: response.outcome.clone(),
             decided_by: response.decided_by.clone(),
+            decided_by_name: response.decided_by_name.clone(),
             decided_at: response.decided_at,
         });
         let routed = self
@@ -71,6 +73,7 @@ impl ApprovalService {
             call_id: call_id.clone(),
             outcome: ApprovalOutcome::TimedOut,
             decided_by: None,
+            decided_by_name: None,
             decided_at,
         });
         let routed = self

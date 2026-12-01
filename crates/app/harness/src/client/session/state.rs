@@ -49,6 +49,7 @@ pub enum KeyTrust {
 pub enum SyncStop {
     AwaitingKeyTrust,
     KeyChanged,
+    ManagedKeyMismatch,
     SignedOut,
     BuildRefused { missing: Vec<PhoneFeature> },
 }

@@ -51,7 +51,9 @@ pub struct ApprovalView {
     pub provenance: SessionProvenance,
     pub tool: String,
     pub summary: String,
+    pub input_hash: String,
     pub widening: Option<PolicyWidening>,
+    pub rule: Option<String>,
     pub requested_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
 }
@@ -86,5 +88,6 @@ pub struct DecidedApproval {
     pub recording: Recording,
     pub outcome: ApprovalOutcome,
     pub decided_by: Option<UserId>,
+    pub decided_by_name: Option<String>,
     pub decided_at: DateTime<Utc>,
 }

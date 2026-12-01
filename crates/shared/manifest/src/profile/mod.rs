@@ -17,6 +17,7 @@ mod cloud;
 mod config_planes;
 mod database;
 mod deploy;
+mod device_sessions;
 pub mod derived;
 mod error;
 mod extensions;
@@ -95,6 +96,7 @@ pub use rate_limits::{
     default_gateway, default_mcp, default_mcp_registry, default_memory_capacity,
     default_oauth_auth, default_oauth_public, default_stream, default_tasks,
 };
+pub use device_sessions::DeviceSessionsProfile;
 pub use remote::RemoteProfile;
 pub use retention::RetentionConfig;
 pub use runtime::{Environment, LogLevel, OutputFormat, RuntimeConfig};
@@ -217,6 +219,9 @@ pub struct Profile {
 
     #[serde(default)]
     pub remote: RemoteProfile,
+
+    #[serde(default)]
+    pub device_sessions: DeviceSessionsProfile,
 }
 
 impl Profile {

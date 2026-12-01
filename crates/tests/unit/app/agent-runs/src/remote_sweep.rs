@@ -1,7 +1,8 @@
 //! The start-up sweep withdraws a `Remote` session exactly when no live
 //! process holds its directory: a session whose lock is held is left alone,
 //! one whose lock was released has its cgroup leaf killed, its keys revoked
-//! and its data root removed, and no file time decides either.
+//! and its data root removed, and no file time decides either. Every unheld
+//! session, finished or abandoned, has its workspace removed.
 
 use std::time::{Duration, SystemTime};
 
@@ -184,6 +185,28 @@ async fn a_stepped_clock_changes_nothing_the_sweep_decides() {
         !node.verifies(&abandoned_pat).await,
         "an unheld session stamped in the future is swept"
     );
+    node.close().await;
+}
+
+#[tokio::test]
+async fn the_sweep_removes_what_finished_and_abandoned_sessions_left_on_disk() {
+    let node = Node::new("remote_sweep_leftovers").await;
+    let finished = SessionDirs::under(node.config.session_root(&ContextId::generate()));
+    std::fs::create_dir_all(finished.workspace.join("src")).unwrap();
+    std::fs::write(finished.patch(), "kept").unwrap();
+    let (_abandoned, abandoned_dirs, _pat) = node.running_role().await;
+    std::fs::create_dir_all(&abandoned_dirs.workspace).unwrap();
+    let (_live, live_dirs, _live_pat) = node.running_role().await;
+    std::fs::create_dir_all(&live_dirs.workspace).unwrap();
+    let _live_owner = SessionOwner::hold(&live_dirs).expect("hold the live session");
+
+    let (swept, _killed) = node.sweep().await;
+
+    assert_eq!(swept, 1, "only the abandoned role is withdrawn");
+    assert!(!finished.workspace.exists(), "a finished workspace is removed");
+    assert_eq!(std::fs::read_to_string(finished.patch()).unwrap(), "kept");
+    assert!(!abandoned_dirs.workspace.exists());
+    assert!(live_dirs.workspace.exists(), "a held session keeps its workspace");
     node.close().await;
 }
 

@@ -10,7 +10,9 @@
 //! [`DynRoleLauncher`]; a node provided none refuses `Remote` starts.
 //! The `Remote` switch and the delegated cgroup parent are the profile's
 //! `remote:` block ([`RemoteProfile`]); a start-up warning names what the
-//! security review still owes whenever it is on.
+//! security review still owes whenever `Remote` is on. Whether the session
+//! record takes a device's published local sessions is the profile's
+//! `device_sessions:` block ([`DeviceSessionsProfile`]).
 //!
 //! It is the crate's composition root: it provides the
 //! [`AgentRunRepository`], the [`DynAgentRunLauncher`] over it and the
@@ -35,7 +37,7 @@ use systemprompt_extension::prelude::*;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
 use systemprompt_governance::policy::{ApprovalRepository, GovernanceEngine};
 use systemprompt_manifest::Config;
-use systemprompt_manifest::profile::RemoteProfile;
+use systemprompt_manifest::profile::{DeviceSessionsProfile, RemoteProfile};
 use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{ConfigWatch, DynAgentRunLauncher, RunnerService};
@@ -76,10 +78,14 @@ impl Extension for AgentRunsExtension {
                 },
             )
             .provide(|r: &Resolved<'_>| -> Result<SessionService, ProvideError> {
+                let admit = r
+                    .optional::<Arc<DeviceSessionsProfile>>()
+                    .is_some_and(|operator| operator.admit);
                 Ok(SessionService::new(
                     SessionRepository::new(&r.get::<DbPool>()?),
                     r.optional::<DynSessionRuntime>(),
-                ))
+                )
+                .admitting_device_sessions(admit))
             })
             .provide(
                 |r: &Resolved<'_>| -> Result<ApprovalService, ProvideError> {

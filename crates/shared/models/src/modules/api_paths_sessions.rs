@@ -26,6 +26,7 @@ impl ApiPaths {
     pub const APPROVAL_ROUTE: &'static str = "/api/v1/approvals/{call_id}";
     pub const APPROVAL_DECISION_ROUTE: &'static str = "/api/v1/approvals/{call_id}/decision";
 
+    pub const BRIDGE_SESSIONS: &'static str = "/v1/bridge/sessions";
     pub const BRIDGE_SESSION_EVENTS_ROUTE: &'static str = "/v1/bridge/sessions/{context_id}/events";
     pub const BRIDGE_SESSION_CONTROL: &'static str = "/v1/bridge/sessions/control";
     pub const BRIDGE_SESSION_CONTROL_ACK: &'static str = "/v1/bridge/sessions/control/ack";

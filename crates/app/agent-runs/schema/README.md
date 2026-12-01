@@ -14,6 +14,8 @@ PostgreSQL schema for the `systemprompt-agent-runs` crate. Each table lives in i
 | `session_control_queue.sql` | `session_control_queue` | Control commands addressed to the one device of a local session. |
 | `session_tool_grants.sql` | `session_tool_grants` | "Allow for this session" grants, one per (session, tool). |
 
+`session_records.device_seen_at` (migration 011) records when a device-reported session's device was last heard from.
+
 Each session table's file is its final state; migrations 005 to 009 created the same tables on databases installed before the files existed, so a fresh install and an upgraded one end identical.
 
 The claim index `(status, not_before, created_at)` serves `FOR UPDATE SKIP LOCKED`; the partial lease index serves stale-run reclaim. `updated_at` is maintained by `update_timestamp_trigger()` from the database extension.

@@ -12,7 +12,10 @@
 //! a system-call filter, since Landlock does not mediate `connect` on a
 //! pathname socket. Signals and abstract sockets: scoped to the Landlock
 //! domain from ABI 6. Processes: a pid namespace with its own `/proc`
-//! where the kernel allows one (see `setup::pidns`). Limits: resource limits,
+//! where the kernel allows one (see `setup::pidns`). Mounts: where the policy
+//! names what may be read, a root of the process's own that holds only that
+//! (see `setup::root`), so the node's mount table is not visible. Limits:
+//! resource limits,
 //! and a delegated cgroup leaf when one is given. Only the program file itself
 //! is readable, never the directory it sits in. Nothing here needs a privilege
 //! or a helper program.
@@ -39,7 +42,7 @@ pub use self::cgroup::CgroupLeaf;
 pub(in crate::environment::sandbox) use self::kernel::verify;
 use self::landlock::Ruleset;
 use self::routes::plan_routes;
-use self::setup::{Confinement, Setup};
+use self::setup::{Confinement, Root, Setup};
 pub(in crate::environment::sandbox) use self::tool::{
     available as tool_available, forbid_inspection, launch as launch_tool,
 };
@@ -211,6 +214,13 @@ pub(in crate::environment::sandbox) fn launch(
     let hosts = hosts.as_deref().map(hosts_file).transpose()?;
     let (ours, theirs) = setup::socket_pair()?;
     let inside: Vec<SocketAddrV4> = routes.iter().map(|route| route.inside).collect();
+    let own_root = Root::plan(
+        policy,
+        spec,
+        hosts.as_deref(),
+        setup::pid_namespace_available(),
+    )?;
+    let staging = own_root.as_ref().map(|root| root.staging().to_path_buf());
     let mut prepared = Setup::new(
         hosts.as_deref(),
         &inside,
@@ -222,6 +232,7 @@ pub(in crate::environment::sandbox) fn launch(
             pid_namespace: setup::pid_namespace_available(),
             handled: rules.all(),
         },
+        own_root,
     )?;
 
     let mut command = host::command(spec);
@@ -243,6 +254,9 @@ pub(in crate::environment::sandbox) fn launch(
         && let Err(error) = std::fs::remove_file(file)
     {
         tracing::debug!(error = %error, "the sandbox name file was not removed");
+    }
+    if let Some(staging) = &staging {
+        Root::remove_staging(staging);
     }
     drop(theirs);
     drop(rules);

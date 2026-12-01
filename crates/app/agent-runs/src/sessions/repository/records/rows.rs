@@ -34,6 +34,7 @@ pub struct SessionRow {
     pub state: String,
     pub title: String,
     pub pending_approvals: i64,
+    pub device_offline: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

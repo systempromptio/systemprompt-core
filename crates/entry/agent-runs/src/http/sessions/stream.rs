@@ -9,6 +9,10 @@
 //! id it saw sees no gap and no duplicate. Between reads it waits for this
 //! session's commit notification, with [`BACKSTOP`] as the re-read bound,
 //! and it ends once the session is finished and every event has been sent.
+//! Each time the log is drained it sends a `presence` event (`offline` or
+//! `online`) when the session's presence differs from the last one sent, so
+//! a client follows a device-reported session's device going quiet and
+//! coming back without reading the session again.
 //!
 //! [`SessionDetail`]: systemprompt_models::sessions::SessionDetail
 //!
@@ -34,6 +38,15 @@ use super::SessionsState;
 use super::error::SessionsHttpError;
 
 const EVENT_NAME: &str = "session_event";
+const PRESENCE_NAME: &str = "presence";
+
+const fn presence(offline: bool) -> &'static str {
+    if offline {
+        "offline"
+    } else {
+        "online"
+    }
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -116,6 +129,7 @@ pub(super) async fn session_stream(
             yield Ok(event);
         }
         let mut after = start;
+        let mut offline = None;
         loop {
             let page = match state
                 .sessions
@@ -138,7 +152,16 @@ pub(super) async fn session_stream(
             }
             if drained {
                 let done = match state.sessions.owned(&owner, &context_id).await {
-                    Ok(session) => finished(session.summary.state),
+                    Ok(session) => {
+                        let now_offline = session.summary.state == SessionState::Offline;
+                        if offline != Some(now_offline) {
+                            offline = Some(now_offline);
+                            yield Ok(Event::default()
+                                .event(PRESENCE_NAME)
+                                .data(presence(now_offline)));
+                        }
+                        finished(session.summary.state)
+                    },
                     Err(error) => {
                         tracing::error!(context_id = %context_id, %error, "session state read failed");
                         true

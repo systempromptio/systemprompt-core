@@ -34,8 +34,8 @@ async fn the_view_never_reads_or_removes_another_users_credential() {
     .expect("stored");
 
     let view = PersonalProviderCredentials::new(repo.clone(), Arc::new(TokenCache::default()));
-    let as_owner = GatewayPrincipal::__from_kernel(owner.clone());
-    let as_other = GatewayPrincipal::__from_kernel(other.clone());
+    let as_owner = GatewayPrincipal::__from_kernel(owner.clone(), None);
+    let as_other = GatewayPrincipal::__from_kernel(other.clone(), None);
 
     assert!(view.list(&as_other).await.expect("list").is_empty());
     assert!(!view.remove(&as_other, &credential).await.expect("remove"));

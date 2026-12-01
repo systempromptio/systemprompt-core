@@ -223,7 +223,7 @@ async fn a_pending_approval_is_listed_read_and_denied_with_feedback() {
     let one = client.read_approval(&view.call_id).await.unwrap();
     let decided = client
         .decide_approval(
-            &view.call_id,
+            &view,
             ApprovalDecision::Deny {
                 feedback: Some("Not that file".to_owned()),
             },
@@ -231,7 +231,7 @@ async fn a_pending_approval_is_listed_read_and_denied_with_feedback() {
         .await
         .unwrap();
     let again = client
-        .decide_approval(&view.call_id, ApprovalDecision::Allow)
+        .decide_approval(&view, ApprovalDecision::Allow)
         .await
         .unwrap();
 
@@ -272,7 +272,7 @@ async fn a_decision_made_elsewhere_first_returns_already_decided() {
     let (client, _token) = sign_in(&instance).await;
 
     let response = client
-        .decide_approval(&view.call_id, ApprovalDecision::Deny { feedback: None })
+        .decide_approval(&view, ApprovalDecision::Deny { feedback: None })
         .await
         .unwrap();
 
@@ -300,7 +300,7 @@ async fn a_decision_after_expiry_returns_expired_and_a_timeout() {
     let (client, _token) = sign_in(&instance).await;
 
     let response = client
-        .decide_approval(&view.call_id, ApprovalDecision::Allow)
+        .decide_approval(&view, ApprovalDecision::Allow)
         .await
         .unwrap();
 

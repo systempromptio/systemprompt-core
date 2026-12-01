@@ -89,7 +89,10 @@ pub use overlap::{
     RouteOverlap, first_overlap, full_path, path_covers, refused_reservation, reserved_answering,
     reserved_below, shadows_reserved_literal,
 };
-pub use principal::{DynPersonalCredentialNames, GatewayPrincipal, PersonalCredentialNames};
+pub use principal::{
+    DeviceCredentials, DynDeviceCredentials, DynPersonalCredentialNames, GatewayPrincipal,
+    PersonalCredentialNames,
+};
 #[cfg(feature = "router")]
 pub use proxy_backend::{
     CallAudit, DynProxyBackendResolver, ExternalUpstream, GovernedToolCall, ProxiedCallGovernor,

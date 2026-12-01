@@ -160,6 +160,7 @@ async fn the_held_calls_of_the_session_are_named_until_decided() {
                     call_id: decided.call_id.clone(),
                     outcome: ApprovalOutcome::Allowed,
                     decided_by: None,
+                    decided_by_name: None,
                     decided_at: Utc::now(),
                 }),
             ),

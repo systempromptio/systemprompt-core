@@ -13,6 +13,8 @@ mod diff_tests;
 #[cfg(test)]
 mod frame_tests;
 #[cfg(test)]
+mod schedules_tests;
+#[cfg(test)]
 mod screen_state_tests;
 #[cfg(test)]
 mod session_governance_tests;

@@ -42,11 +42,14 @@ pub enum KeyTrust {
     Changed { pinned: String, offered: String },
 }
 
-/// Why the manifest sync stopped.
+/// Why the manifest sync stopped. `ManagedKeyMismatch` is a manifest signed
+/// by a key other than the one the managed configuration pins: nothing on
+/// the device can trust it, so the app shows the review and not a sync.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum SyncStop {
     AwaitingKeyTrust,
     KeyChanged,
+    ManagedKeyMismatch,
     SignedOut,
     BuildRefused { missing: Vec<PhoneFeature> },
 }
@@ -132,6 +135,7 @@ impl From<&machine::SyncStop> for SyncStop {
         match stop {
             machine::SyncStop::AwaitingKeyTrust => Self::AwaitingKeyTrust,
             machine::SyncStop::KeyChanged => Self::KeyChanged,
+            machine::SyncStop::ManagedKeyMismatch => Self::ManagedKeyMismatch,
             machine::SyncStop::SignedOut => Self::SignedOut,
             machine::SyncStop::BuildRefused { missing } => Self::BuildRefused {
                 missing: missing.clone(),

@@ -73,7 +73,7 @@ impl SessionService {
         recorded.into_iter().map(cursor_of).collect()
     }
 
-    async fn admit_device_event(
+    pub(super) async fn admit_device_event(
         &self,
         context_id: &ContextId,
         event: &AgUiEvent,

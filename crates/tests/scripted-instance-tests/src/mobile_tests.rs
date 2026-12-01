@@ -272,7 +272,10 @@ async fn decide(
             Method::POST,
             &route(ApiPaths::APPROVAL_DECISION_ROUTE, "call_id", call_id),
         )
-        .json(&ApprovalDecisionRequest { decision })
+        .json(&ApprovalDecisionRequest {
+            decision,
+            input_hash: None,
+        })
         .send()
         .await
         .unwrap()

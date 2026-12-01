@@ -194,6 +194,7 @@ pub async fn profile(
     response
         .model_limits
         .retain(|model, _| response.models.contains(model));
+    response.device_sessions = state.device_sessions;
 
     Ok(Json(response))
 }

@@ -36,6 +36,11 @@ pub struct BridgeProfileResponse {
     pub model_limits: BTreeMap<ModelId, AdvertisedLimits>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub model_names: BTreeMap<ModelId, String>,
+    // Why: whether the instance takes the log of a local session published
+    // by the device that runs it (the profile's `device_sessions.admit`);
+    // absent from an older server, so a device publishes nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub device_sessions: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -137,7 +137,11 @@ pub(crate) fn gateway_mount_parts(
             router: gated(group.router),
         })
         .collect();
-    let principal_bound = registered::verified(routes.principal_bound, &authenticator);
+    let principal_bound = registered::verified(
+        routes.principal_bound,
+        &authenticator,
+        registered::devices(kernel),
+    );
     let drive = drive_routes(admitted, kernel)?;
     let traffic = routes.traffic.merge(principal_bound).merge(drive);
     Ok(GatewayMountParts {

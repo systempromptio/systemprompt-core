@@ -1,6 +1,7 @@
 //! What the forked child does before it runs its program: a user, network
-//! and mount namespace of its own, loopback up, the name file that points
-//! allowlisted hosts at loopback, one listening socket per destination handed
+//! and mount namespace of its own, loopback up, a root of its own holding only
+//! what the policy reads where it names that (`root`), the name file that
+//! points allowlisted hosts at loopback, one listening socket per destination handed
 //! back to the launcher, a pid namespace with its own `/proc` where the
 //! kernel allows one (`pidns`), the process limits, the system-call filter, and
 //! last the Landlock restriction, after which none of this can be changed
@@ -34,11 +35,13 @@ mod fds;
 mod limits;
 mod pidns;
 mod probe;
+mod root;
 mod write;
 pub(super) use fds::receive_fds;
 use fds::send_fds;
 use pidns::{PidNamespace, SUPERVISORS};
 pub(super) use probe::available as pid_namespace_available;
+pub(super) use root::Root;
 use write::{write_fd, write_file};
 
 pub(super) const MAX_ROUTES: usize = 64;
@@ -88,6 +91,7 @@ pub(super) struct Setup {
     filter: Option<Vec<libc::sock_filter>>,
     cgroup_procs: Option<RawFd>,
     pid: Option<PidNamespace>,
+    own_root: Option<Root>,
 }
 
 pub(super) struct Confinement {
@@ -104,6 +108,7 @@ impl Setup {
         handback: RawFd,
         limits: ProcessLimits,
         confinement: &Confinement,
+        own_root: Option<Root>,
     ) -> io::Result<Self> {
         // SAFETY: getuid and getgid cannot fail and touch no memory.
         let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
@@ -158,6 +163,7 @@ impl Setup {
                     )))
                 })
                 .transpose()?,
+            own_root,
         })
     }
 
@@ -175,8 +181,10 @@ impl Setup {
         write_file(&self.uid_map, &self.uid_line)?;
         write_file(&self.gid_map, &self.gid_line)?;
         Self::loopback_up()?;
-        if let Some((source, target)) = &self.hosts {
-            self.bind_hosts(source, target)?;
+        if let Some(own_root) = &self.own_root {
+            own_root.enter()?;
+        } else if let Some((source, target)) = &self.hosts {
+            root::bind_hosts(&self.root, source, target)?;
         }
         self.listen()?;
         if let Some(pid) = &self.pid {
@@ -237,30 +245,6 @@ impl Setup {
         // SAFETY: closing the socket opened above.
         unsafe { libc::close(sock) };
         if result < 0 { Err(error) } else { Ok(()) }
-    }
-
-    fn bind_hosts(&self, source: &CString, target: &CString) -> io::Result<()> {
-        // SAFETY: NUL-terminated strings that live for the call; null type and
-        // data are allowed for a propagation change and a bind.
-        check(unsafe {
-            libc::mount(
-                std::ptr::null(),
-                self.root.as_ptr(),
-                std::ptr::null(),
-                libc::MS_REC | libc::MS_PRIVATE,
-                std::ptr::null(),
-            )
-        })?;
-        // SAFETY: as above.
-        check(unsafe {
-            libc::mount(
-                source.as_ptr(),
-                target.as_ptr(),
-                std::ptr::null(),
-                libc::MS_BIND,
-                std::ptr::null(),
-            )
-        })
     }
 
     fn listen(&mut self) -> io::Result<()> {

@@ -209,7 +209,9 @@ pub(crate) fn approval(expires_in_minutes: i64) -> ApprovalView {
         provenance: SessionProvenance::Instance,
         tool: "edit".to_owned(),
         summary: "Edit src/lib.rs".to_owned(),
+        input_hash: String::new(),
         widening: None,
+        rule: None,
         requested_at: now - TimeDelta::minutes(5),
         expires_at: now + TimeDelta::minutes(expires_in_minutes),
     }

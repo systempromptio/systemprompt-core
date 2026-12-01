@@ -72,6 +72,7 @@ pub(super) fn expire(state: &mut ApprovalsState, now: DateTime<Utc>) {
                 recording: Recording::TimedOut,
                 outcome: ApprovalOutcome::TimedOut,
                 decided_by: None,
+                decided_by_name: None,
             },
         );
     }

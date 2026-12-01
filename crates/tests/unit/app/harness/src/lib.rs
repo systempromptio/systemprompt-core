@@ -9,6 +9,8 @@ mod client;
 #[cfg(test)]
 mod command;
 #[cfg(test)]
+mod device_sessions;
+#[cfg(test)]
 mod extension;
 #[cfg(test)]
 mod governance;

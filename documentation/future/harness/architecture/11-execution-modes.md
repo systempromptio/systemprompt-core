@@ -174,8 +174,8 @@ Read on core `future`.
 | The event vocabulary | **Present**; snapshot and delta are defined and never emitted |
 | A durable wait for a person | **Present**: the governance approval table |
 | A per-user list of conversations | **Present**: contexts. Message parts lack first-class tool call, tool result and reasoning parts |
-| Ingest of a session log published by a device | **Absent** |
-| A control downlink to one device | **Absent**: the device stream fans out to all of a user's connections and has no replay |
+| Ingest of a session log published by a device | **Present, off by default**: `POST /v1/bridge/sessions/{context_id}/events` takes a device's log in order (the first upload opens a device-reported record from `session_opened`; duplicates skipped; a gap, another device or another user refused) only for a request whose bridge credential and enrolled device credential name the same user, and only when the profile's `device_sessions.admit` is true. The engine's journal and publisher (`run/publish`) send it; the harness attaches them when the instance admits device sessions |
+| A control downlink to one device | **Present**: `GET /v1/bridge/sessions/control?after=` lists only the calling device's queued commands after its cursor, so a reconnect replays what was not acknowledged; `POST /v1/bridge/sessions/control/ack` acknowledges through a cursor |
 | A sandbox | **Absent** in core. The bridge has none |
 | Per-user limits on concurrent remote sessions | **Absent** |
 

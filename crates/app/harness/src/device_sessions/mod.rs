@@ -1,0 +1,32 @@
+//! A local session's record on the instance, for a host that runs its own
+//! engine.
+//!
+//! In the two local modes the instance is the record of a session and the
+//! device publishes it. [`DeviceSessions::start`] reads, for the active
+//! account, whether the instance admits a device's sessions (the bridge
+//! profile's `device_sessions`, set from the instance profile's
+//! `device_sessions.admit`) and which device this install enrolled; when it
+//! admits none, or no device is enrolled yet, it answers `None` and nothing is
+//! published. Otherwise it starts the device's control consumer, and
+//! [`DeviceSessions::attach`] publishes one engine session: its
+//! `session_opened` event first (this device, the local mode, the agent),
+//! then what the session projection makes of the engine's changes, through
+//! the engine's journal and publisher ([`InstanceIngest`]). A control the
+//! owner sent the session becomes a [`ControlCommand`] applied to the
+//! engine; an allow keeps the input hash it was recorded for, and one with
+//! none is refused.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+mod apply;
+mod command;
+mod error;
+mod hub;
+mod ingest;
+mod record;
+
+pub use command::control_command;
+pub use error::DeviceSessionError;
+pub use hub::{DeviceSessions, DeviceSessionsParts, LocalSession, SessionPublishing};
+pub use ingest::{InstanceIngest, ingest_error, refusal_of};

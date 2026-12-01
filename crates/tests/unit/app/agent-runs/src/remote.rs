@@ -145,7 +145,7 @@ fn git(dir: &Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
-async fn checked_out() -> (tempfile::TempDir, SessionDirs) {
+pub(crate) async fn checked_out() -> (tempfile::TempDir, SessionDirs) {
     let dir = tempfile::tempdir().unwrap();
     let dirs = SessionDirs::under(dir.path().join("session"));
     std::fs::create_dir_all(&dirs.workspace).unwrap();

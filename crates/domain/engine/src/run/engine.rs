@@ -227,7 +227,18 @@ impl Engine {
     }
 
     pub fn reply_permission(&self, id: &PermissionId, reply: Reply) -> bool {
-        self.inner.asks.reply_permission(&self.inner, id, reply)
+        self.inner.asks.reply_permission(&self.inner, id, reply, None)
+    }
+
+    pub fn reply_bound_permission(
+        &self,
+        id: &PermissionId,
+        reply: Reply,
+        input_hash: &str,
+    ) -> bool {
+        self.inner
+            .asks
+            .reply_permission(&self.inner, id, reply, Some(input_hash))
     }
 
     pub fn answer_question(&self, id: &QuestionId, answers: Option<Vec<Vec<String>>>) -> bool {

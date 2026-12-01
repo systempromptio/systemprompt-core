@@ -81,10 +81,23 @@ pub(crate) fn summary_of(row: &SessionRow) -> SessionsResult<SessionSummary> {
         agent: row.agent_name.clone(),
         mode: parse_text("session_records.mode", &row.mode)?,
         provenance: provenance_of(&row.context_id, &row.provenance, row.device_id.as_ref())?,
-        state: parse_text("session_records.state", &row.state)?,
+        state: presented_state(row)?,
         pending_approvals: u32::try_from(row.pending_approvals).unwrap_or(u32::MAX),
         created_at: row.created_at,
         updated_at: row.updated_at,
+    })
+}
+
+fn presented_state(row: &SessionRow) -> SessionsResult<SessionState> {
+    let stored: SessionState = parse_text("session_records.state", &row.state)?;
+    let live = matches!(
+        stored,
+        SessionState::Running | SessionState::AwaitingApproval | SessionState::Idle
+    );
+    Ok(if row.device_offline && live {
+        SessionState::Offline
+    } else {
+        stored
     })
 }
 

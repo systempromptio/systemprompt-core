@@ -160,12 +160,15 @@ impl RemoteRunHandler {
     ) -> Result<(ContextId, SessionDirs, SessionOwner), RemoteStartError> {
         let parts = &self.parts;
         let context_id = ContextId::generate();
-        let dirs = SessionDirs::under(parts.config.session_root(&context_id));
-        let held = SessionOwner::hold(&dirs)?;
-        if let Err(error) = provision(&dirs, &request.workspace, &parts.config, &context_id).await {
-            discard(&dirs).await;
-            return Err(error);
-        }
+        let named = SessionDirs::under(parts.config.session_root(&context_id));
+        let held = SessionOwner::hold(&named)?;
+        let dirs = match named.settled() {
+            Ok(dirs) => dirs,
+            Err(error) => {
+                discard(&named).await;
+                return Err(error.into());
+            },
+        };
         let started = parts
             .sessions
             .create_capped(
@@ -187,6 +190,11 @@ impl RemoteRunHandler {
                 limit: parts.config.per_user_sessions,
             });
         }
+        if let Err(error) = provision(&dirs, &request.workspace, &parts.config, &context_id).await {
+            self.release_place(&context_id).await;
+            discard(&dirs).await;
+            return Err(error);
+        }
         parts
             .sessions
             .append_next(
@@ -200,6 +208,17 @@ impl RemoteRunHandler {
             .update_state(&context_id, SessionState::Running)
             .await?;
         Ok((context_id, dirs, held))
+    }
+
+    async fn release_place(&self, context_id: &ContextId) {
+        if let Err(error) = self
+            .parts
+            .sessions
+            .update_state(context_id, SessionState::Failed)
+            .await
+        {
+            tracing::warn!(%context_id, %error, "a remote session whose workspace was not provisioned still holds its place under the per-user cap");
+        }
     }
 
     async fn launch(

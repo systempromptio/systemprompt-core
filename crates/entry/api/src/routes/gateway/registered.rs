@@ -16,6 +16,14 @@
 //! gateway credential, its own rate-limit scope and budget with the bearer
 //! window) and merges it inside the gateway access log.
 //!
+//! A request that also presents an `sp_device_` credential in
+//! `x-systemprompt-device-credential` has it checked by the sealed
+//! [`DynDeviceCredentials`] view: the principal names the device only when
+//! the credential belongs to an active device of the same user the bearer
+//! names, and a credential that does not is refused as the bearer would be.
+//! Without that header, or on an instance that composes no device check, the
+//! principal names no device and every device-scoped route refuses it.
+//!
 //! Only routes admitted here, and the gateway surface's principal-bound
 //! routes the gateway mount places behind `verified`, carry a
 //! [`GatewayPrincipal`],
@@ -32,9 +40,10 @@ use axum::extract::Request;
 use axum::http::HeaderMap;
 use axum::middleware::Next;
 use axum::response::IntoResponse;
-use systemprompt_extension::router::GatewayPrincipal;
+use systemprompt_extension::router::{DynDeviceCredentials, GatewayPrincipal};
 use systemprompt_extension::{Admitted, RouteProtection};
 use systemprompt_identifiers::JwtToken;
+use systemprompt_identifiers::headers::DEVICE_CREDENTIAL;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_runtime::Kernel;
@@ -58,19 +67,28 @@ pub(crate) fn admitted_gateway_routes(
         .into_iter()
         .map(|mounted| RegisteredGatewayRoutes {
             protection: mounted.protection,
-            router: verified(mounted.router, authenticator),
+            router: verified(mounted.router, authenticator, devices(kernel)),
         })
         .collect())
 }
 
-pub(super) fn verified(router: Router, authenticator: &DynRequestAuthenticator) -> Router {
+pub(super) fn devices(kernel: &Kernel) -> Option<DynDeviceCredentials> {
+    kernel.state().find::<DynDeviceCredentials>().cloned()
+}
+
+pub(super) fn verified(
+    router: Router,
+    authenticator: &DynRequestAuthenticator,
+    devices: Option<DynDeviceCredentials>,
+) -> Router {
     let authenticator = Arc::clone(authenticator);
     router.layer(axum::middleware::from_fn(
         move |mut request: Request, next: Next| {
             let authenticator = Arc::clone(&authenticator);
+            let devices = devices.clone();
             async move {
                 let headers = request.headers().clone();
-                match principal(&authenticator, &headers).await {
+                match principal(&authenticator, devices.as_ref(), &headers).await {
                     Ok(principal) => {
                         request.extensions_mut().insert(principal);
                         next.run(request).await
@@ -84,6 +102,7 @@ pub(super) fn verified(router: Router, authenticator: &DynRequestAuthenticator) 
 
 async fn principal(
     authenticator: &DynRequestAuthenticator,
+    devices: Option<&DynDeviceCredentials>,
     headers: &HeaderMap,
 ) -> Result<GatewayPrincipal, ApiHttpError> {
     let credential = extract_credential(headers).ok_or_else(|| {
@@ -102,5 +121,29 @@ async fn principal(
                     .with_source(source),
             )
         })?;
-    Ok(GatewayPrincipal::__from_kernel(user.id))
+    let device_id = match (devices, headers.get(DEVICE_CREDENTIAL)) {
+        (Some(devices), Some(presented)) => {
+            let device = devices
+                .verify_device(presented.to_str().unwrap_or_default())
+                .await
+                .map_err(|source| {
+                    ApiHttpError::from(
+                        ApiError::service_unavailable("Device credential check failed")
+                            .with_source(source),
+                    )
+                })?
+                .filter(|device| device.consumer_id == user.id)
+                .ok_or_else(device_rejected)?;
+            Some(device.device_id)
+        },
+        _ => None,
+    };
+    Ok(GatewayPrincipal::__from_kernel(user.id, device_id))
+}
+
+fn device_rejected() -> ApiHttpError {
+    ApiHttpError::from(
+        ApiError::unauthorized("Device credential rejected")
+            .with_error_key("invalid_device_credential"),
+    )
 }

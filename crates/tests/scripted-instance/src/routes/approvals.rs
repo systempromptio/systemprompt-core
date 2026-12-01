@@ -124,6 +124,7 @@ pub(crate) async fn decide(
             recording: DecisionRecording::AlreadyDecided,
             outcome,
             decided_by,
+            decided_by_name: None,
             decided_at,
         },
         ApprovalScript::Pending { .. }
@@ -136,6 +137,7 @@ pub(crate) async fn decide(
                 recording: DecisionRecording::Expired,
                 outcome: ApprovalOutcome::TimedOut,
                 decided_by: None,
+                decided_by_name: None,
                 decided_at: view.expires_at,
             }
         },
@@ -163,6 +165,7 @@ pub(crate) async fn decide(
                 recording: DecisionRecording::Recorded,
                 outcome,
                 decided_by,
+                decided_by_name: None,
                 decided_at: now,
             }
         },

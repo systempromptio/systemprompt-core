@@ -29,6 +29,9 @@ mod enforcement_mode;
 mod sessions_contract;
 
 #[cfg(test)]
+mod sessions_input_hash;
+
+#[cfg(test)]
 mod subject_source_handle;
 
 #[cfg(test)]

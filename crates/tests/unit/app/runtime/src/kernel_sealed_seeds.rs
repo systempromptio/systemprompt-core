@@ -460,6 +460,10 @@ async fn no_open_value_carries_a_member_sealed_capability() {
             >(),
         ),
         (
+            type_name::<systemprompt_extension::router::DynDeviceCredentials>(),
+            carrier::<systemprompt_marketplace::managed::consumer::ConsumerDeviceCredentials>(),
+        ),
+        (
             type_name::<systemprompt_models::auth::DynTokenRevocations>(),
             carrier::<systemprompt_oauth::repository::JtiRevocationChecker>(),
         ),

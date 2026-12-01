@@ -61,6 +61,7 @@ pub use agent::{
 pub use app_context::{
     bound_notification_hub, default_governance_engine, default_governance_watch, files_config,
     fixture_admitted, fixture_admitted_of, fixture_admitted_without,
+    fixture_app_context_admitting_device_sessions,
     fixture_analytics_repositories, fixture_app_context_on_bootstrap,
     fixture_app_context_reloaded_on, fixture_app_context_reloaded_with,
     fixture_app_context_scheduling_admitted, fixture_app_context_with_build,

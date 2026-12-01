@@ -9,8 +9,9 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use systemprompt_harness::client::core::ClientContext;
+use systemprompt_harness::client::core::Phase;
 use systemprompt_harness::client::runs::{
-    ScheduleChange, Schedules, SchedulesAction, SchedulesState,
+    ScheduleChange, ScheduleNote, Schedules, SchedulesAction, SchedulesState, SchedulesView,
 };
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::sessions::{
@@ -107,6 +108,45 @@ impl RunSchedules {
 
     pub async fn run_now(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
         self.act(SchedulesAction::RunNow(schedule)).await
+    }
+}
+
+impl From<&RunSchedulesSnapshot> for SchedulesView<FeatureFault> {
+    fn from(snapshot: &RunSchedulesSnapshot) -> Self {
+        let note = snapshot.last_change.as_ref().map(|change| match change {
+            ScheduleOutcome::Saved { schedule } => ScheduleNote::Saved {
+                schedule: schedule.clone(),
+            },
+            ScheduleOutcome::Fired { schedule, run } => ScheduleNote::Fired {
+                schedule: schedule.clone(),
+                run: run.context_id.clone(),
+            },
+            ScheduleOutcome::Refused { schedule, fault } => ScheduleNote::Refused {
+                schedule: schedule.clone(),
+                fault: fault.clone(),
+            },
+        });
+        Self::of(
+            page_phase(&snapshot.phase),
+            &snapshot.schedules,
+            &snapshot.changing,
+            note,
+            snapshot.refreshed_at,
+        )
+    }
+}
+
+fn page_phase(phase: &FeaturePhase) -> Phase<FeatureFault> {
+    match phase {
+        FeaturePhase::Loading => Phase::Loading,
+        FeaturePhase::Empty => Phase::Empty,
+        FeaturePhase::Content => Phase::Content,
+        FeaturePhase::Stale { since, fault } => Phase::Stale {
+            since: DateTime::<Utc>::from(*since),
+            fault: fault.clone(),
+        },
+        FeaturePhase::Waiting => Phase::Waiting,
+        FeaturePhase::Error { fault } => Phase::Error(fault.clone()),
     }
 }
 
