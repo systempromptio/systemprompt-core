@@ -78,6 +78,8 @@ fn a_role_route_is_matched_by_method_and_template() {
     assert!(!role_may_reach(&Method::POST, ApiPaths::HEALTH));
     assert!(role_may_reach(&Method::POST, ApiPaths::PUBLIC_HOOKS_GOVERN));
     assert!(!role_may_reach(&Method::GET, ApiPaths::PUBLIC_HOOKS_GOVERN));
+    assert!(role_may_reach(&Method::GET, ApiPaths::PUBLIC_HOOKS_DECISIONS));
+    assert!(!role_may_reach(&Method::POST, ApiPaths::PUBLIC_HOOKS_DECISIONS));
     assert!(!role_may_reach(&Method::GET, "/api/v1/health/"));
     assert!(!role_may_reach(&Method::GET, "/.well-known/systemprompt-bridge/x"));
 }

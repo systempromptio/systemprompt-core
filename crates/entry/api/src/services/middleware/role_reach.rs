@@ -10,7 +10,7 @@
 //! On the routes behind the authorization gate the role reaches exactly
 //! [`ROLE_ROUTES`], each by method and route template: the bridge discovery
 //! document, the two governance hooks that check and record its own tool
-//! calls, and the plain health probe (never the health detail, which reports
+//! calls, the read of its own recorded decisions, and the plain health probe (never the health detail, which reports
 //! the node). The gateway surface (`/v1` and the
 //! public gateway base) authenticates inside its handlers, outside that gate,
 //! so the mount places [`role_gateway_gate`] over all of it: the role reaches
@@ -71,9 +71,10 @@ const fn post(path: &'static str) -> RoleGatewayRoute {
     }
 }
 
-pub const ROLE_ROUTES: [RoleGatewayRoute; 5] = [
+pub const ROLE_ROUTES: [RoleGatewayRoute; 6] = [
     get(ApiPaths::WELLKNOWN_BRIDGE),
     post(ApiPaths::PUBLIC_HOOKS_GOVERN),
+    get(ApiPaths::PUBLIC_HOOKS_DECISIONS),
     post(ApiPaths::PUBLIC_HOOKS_TRACK),
     get(ApiPaths::HEALTH),
     get(ApiPaths::HEALTH_ROOT),
