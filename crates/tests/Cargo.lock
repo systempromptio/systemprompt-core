@@ -10883,6 +10883,7 @@ dependencies = [
  "serde_json",
  "systemprompt-engine",
  "systemprompt-identifiers",
+ "systemprompt-models",
  "systemprompt-traits",
  "tempfile",
  "tokio",
@@ -12381,6 +12382,7 @@ dependencies = [
  "systemprompt-device",
  "systemprompt-mobile",
  "systemprompt-models",
+ "systemprompt-screens",
  "systemprompt-scripted-instance",
  "systemprompt-test-hack",
  "tokio",
@@ -13062,6 +13064,7 @@ dependencies = [
 name = "systemprompt-screens-tests"
 version = "0.0.11"
 dependencies = [
+ "chrono",
  "serde_json",
  "systemprompt-identifiers",
  "systemprompt-models",
