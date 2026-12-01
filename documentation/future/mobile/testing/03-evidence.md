@@ -48,6 +48,8 @@ Simulators and emulators can be driven and captured directly, so the tour needs 
 
 Amended 2026-11-29: from front-end F5 the Android states are rendered headlessly on every push ([`../../frontend/testing/02-headless.md`](../../frontend/testing/02-headless.md)); the evidence run's Android tour drops to the states that need the real device: install, the system sign-in sheet, a real notification, the camera. iOS keeps the list until front-end F7.
 
+Amended 2026-12-01: Android has no Compose suite. Its evidence is the shell's headless pictures (`PHONE_PICTURES=<dir> cargo test -p systemprompt-ui-phone --test phone pictures -- --ignored`, every screen in light and dark), the device tour (`just mobile-android-screenshots`, which writes a `manifest.json` that `scripts/mobile/parity.py manifest` checks against `screens.yaml`), and the three device proofs (Keystore sealer, TLS policy, a paired phone following a run). Row 5 of the table is the empty conversation (decision 16) and row 14 has no devices (decision 17). Held on 2026-12-01: 30 headless pictures; no tour run yet.
+
 Captures are checked automatically only for being non-blank and the expected size. They are evidence for a person, laid out side by side by platform, not a pixel gate.
 
 ## 3. The evidence command and folder
