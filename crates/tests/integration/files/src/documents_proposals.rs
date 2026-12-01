@@ -117,6 +117,18 @@ pub(crate) async fn propose(
     document: &DocumentId,
     ops: Vec<EditOp>,
 ) -> Result<Proposed, DocumentsError> {
+    propose_as(h, who, document, ops, agent()).await
+}
+
+// Why: who wrote a proposal decides whether its proposer may accept it: a
+// person's own agent's edit is theirs to accept, their own words are not.
+pub(crate) async fn propose_as(
+    h: &Harness,
+    who: &AuthenticatedUser,
+    document: &DocumentId,
+    ops: Vec<EditOp>,
+    author: Author,
+) -> Result<Proposed, DocumentsError> {
     h.service
         .propose(
             who,
@@ -124,7 +136,7 @@ pub(crate) async fn propose(
                 document_id: document.clone(),
                 base_revision: None,
                 ops,
-                author: agent(),
+                author,
                 message: Some("tighten wording".to_owned()),
             },
             &trace(),

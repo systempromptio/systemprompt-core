@@ -18,7 +18,9 @@ use systemprompt_models::documents::{
 };
 use systemprompt_test_fixtures::test_db_pool;
 
-use crate::documents_proposals::{folder, grant, memo, outline, propose, rewrite, texts};
+use crate::documents_proposals::{
+    folder, grant, memo, outline, propose, propose_as, rewrite, texts,
+};
 use crate::documents_service_fixture::{
     GroupSource, Harness, allow, api_author, create, harness, person, trace,
 };
@@ -100,6 +102,31 @@ async fn an_agent_land_under_a_propose_folder_is_refused() {
 }
 
 #[tokio::test]
+async fn a_person_can_accept_an_edit_their_own_agent_proposed() {
+    let h = harness(allow(), GroupSource::new(&[])).await;
+    let owner = person("agent-owner");
+    let (document, _) = memo(&h, &owner, None).await;
+    let head = outline(&h, &owner, &document, None).await;
+    let proposed = propose(&h, &owner, &document, vec![rewrite(&head, "beta", "BETA")])
+        .await
+        .expect("propose");
+    let accepted = h
+        .service
+        .accept_proposal(
+            &owner,
+            ReviewRequest {
+                proposal_id: proposed.proposal.id.clone(),
+                note: None,
+                reviewer: api_author(),
+            },
+            &trace(),
+        )
+        .await
+        .expect("the agent's edit is the person's to accept");
+    assert!(accepted.revision.landed_at.is_some());
+}
+
+#[tokio::test]
 async fn a_proposer_cannot_accept_their_own_proposal() {
     let h = harness(allow(), GroupSource::new(&[])).await;
     let owner = person("self-owner");
@@ -107,9 +134,15 @@ async fn a_proposer_cannot_accept_their_own_proposal() {
     let (document, _) = memo(&h, &owner, None).await;
     grant(&h, &owner, &document, &editor, AccessLevel::Edit).await;
     let head = outline(&h, &owner, &document, None).await;
-    let proposed = propose(&h, &editor, &document, vec![rewrite(&head, "beta", "BETA")])
-        .await
-        .expect("propose");
+    let proposed = propose_as(
+        &h,
+        &editor,
+        &document,
+        vec![rewrite(&head, "beta", "BETA")],
+        api_author(),
+    )
+    .await
+    .expect("propose");
     let review = || ReviewRequest {
         proposal_id: proposed.proposal.id.clone(),
         note: None,

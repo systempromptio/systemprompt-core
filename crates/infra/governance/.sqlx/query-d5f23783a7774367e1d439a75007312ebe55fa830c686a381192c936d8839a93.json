@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT id, session_id, tool_name, decision, policy, reason, trace_id, created_at\n        FROM governance_decisions\n        WHERE user_id = $1\n          AND ($2::text IS NULL OR session_id = $2)\n          AND ($3::timestamptz IS NULL OR created_at < $3)\n        ORDER BY created_at DESC, id DESC\n        LIMIT $4\n        ",
+  "query": "\n        SELECT id, session_id, tool_name, decision, policy, reason, trace_id, created_at\n        FROM governance_decisions\n        WHERE user_id = $1\n          AND ($2::text IS NULL OR session_id = $2)\n          AND ($3::timestamptz IS NULL OR created_at < $3)\n          AND evaluated_rules ? 'call_id'\n          AND tool_name <> $5\n        ORDER BY created_at DESC, id DESC\n        LIMIT $4\n        ",
   "describe": {
     "columns": [
       {
@@ -97,7 +97,8 @@
         "Text",
         "Text",
         "Timestamptz",
-        "Int8"
+        "Int8",
+        "Text"
       ]
     },
     "nullable": [
@@ -111,5 +112,5 @@
       false
     ]
   },
-  "hash": "22c9c8a5a75b5411ffb1821dccf5a3de3da9f2e81999e2ca8789941d000af695"
+  "hash": "d5f23783a7774367e1d439a75007312ebe55fa830c686a381192c936d8839a93"
 }
