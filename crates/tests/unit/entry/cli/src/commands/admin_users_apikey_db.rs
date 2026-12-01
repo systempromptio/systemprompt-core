@@ -421,10 +421,7 @@ async fn limits_given_on_the_command_line_are_persisted() {
 }
 
 async fn system_admin(pool: &DbPool) {
-    sqlx::query("INSERT INTO users (id, name, email) VALUES ($1, 'admin', $2) ON CONFLICT DO NOTHING")
-        .bind(Uuid::new_v4().to_string())
-        .bind("admin@apikey.invalid")
-        .execute(&*pool.pool())
+    systemprompt_test_fixtures::seed_fixture_system_admin(pool)
         .await
         .expect("seed system admin");
 }
@@ -502,7 +499,9 @@ async fn apikey_purpose_and_the_system_admin_are_stored_on_a_service_account_key
     assert_eq!(purposes, vec![Some("farm:t1".to_owned())]);
     assert_eq!(
         issuer_names(&pool, &account).await,
-        vec![Some("admin".to_owned())],
+        vec![Some(
+            systemprompt_test_fixtures::FIXTURE_SYSTEM_ADMIN_USERNAME.to_owned()
+        )],
         "the system admin is recorded as the issuer"
     );
 }
@@ -561,7 +560,6 @@ async fn apikey_purpose_if_absent_does_not_reuse_a_key_of_another_purpose() {
     let account = service_account(&pool).await;
     let issue = |purpose: &'static str| {
         let account = account.clone();
-        let pool = pool.clone();
         async move {
             run(&[
                 "api-key",
