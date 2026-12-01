@@ -8,6 +8,7 @@
 
 use reqwest::Method;
 use systemprompt_identifiers::{DocumentId, DocumentProposalId};
+use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::client::{
     DriveProposalDetail, DriveProposals, DriveReviewed, ReviewNote,
 };
@@ -16,16 +17,10 @@ use crate::phone::{PhoneClient, PhoneResult};
 
 const DOCUMENT_ID: &str = "document_id";
 const PROPOSAL_ID: &str = "proposal_id";
-const DOCUMENT_PROPOSALS_ROUTE: &str = "/api/v1/documents/{document_id}/proposals";
-const DOCUMENT_PROPOSAL_ROUTE: &str = "/api/v1/documents/{document_id}/proposals/{proposal_id}";
-const DOCUMENT_PROPOSAL_ACCEPT_ROUTE: &str =
-    "/api/v1/documents/{document_id}/proposals/{proposal_id}/accept";
-const DOCUMENT_PROPOSAL_REJECT_ROUTE: &str =
-    "/api/v1/documents/{document_id}/proposals/{proposal_id}/reject";
 
 impl PhoneClient {
     pub async fn list_document_proposals(&self, id: &DocumentId) -> PhoneResult<DriveProposals> {
-        let url = self.url(DOCUMENT_PROPOSALS_ROUTE, &[(DOCUMENT_ID, id.as_str())])?;
+        let url = self.url(ApiPaths::DOCUMENT_PROPOSALS_ROUTE, &[(DOCUMENT_ID, id.as_str())])?;
         self.call(self.request(Method::GET, url)).await
     }
 
@@ -35,7 +30,7 @@ impl PhoneClient {
         proposal: &DocumentProposalId,
     ) -> PhoneResult<DriveProposalDetail> {
         let url = self.url(
-            DOCUMENT_PROPOSAL_ROUTE,
+            ApiPaths::DOCUMENT_PROPOSAL_ROUTE,
             &[(DOCUMENT_ID, id.as_str()), (PROPOSAL_ID, proposal.as_str())],
         )?;
         self.call(self.request(Method::GET, url)).await
@@ -49,10 +44,10 @@ impl PhoneClient {
         note: Option<&str>,
     ) -> PhoneResult<DriveReviewed> {
         let (route, note) = if accept {
-            (DOCUMENT_PROPOSAL_ACCEPT_ROUTE, ReviewNote::default())
+            (ApiPaths::DOCUMENT_PROPOSAL_ACCEPT_ROUTE, ReviewNote::default())
         } else {
             (
-                DOCUMENT_PROPOSAL_REJECT_ROUTE,
+                ApiPaths::DOCUMENT_PROPOSAL_REJECT_ROUTE,
                 ReviewNote {
                     note: note.map(str::to_owned),
                 },

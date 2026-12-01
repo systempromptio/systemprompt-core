@@ -21,6 +21,7 @@ use reqwest::Method;
 use reqwest::header::ACCEPT;
 use sse_stream::{Sse, SseStream};
 use systemprompt_identifiers::DocumentId;
+use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::DocumentLiveClosedEvent;
 use systemprompt_models::documents::client::DocumentLiveEvent;
 use url::Url;
@@ -28,7 +29,6 @@ use url::Url;
 use crate::phone::{PhoneClient, PhoneResult, send};
 
 const DOCUMENT_ID: &str = "document_id";
-const DOCUMENT_LIVE_ROUTE: &str = "/api/v1/documents/{document_id}/live";
 const EVENT_STREAM: &str = "text/event-stream";
 const LAST_EVENT_ID: &str = "last-event-id";
 const FIRST_BACKOFF: Duration = Duration::from_secs(1);
@@ -58,7 +58,7 @@ impl std::fmt::Debug for DocumentLiveStream {
 
 impl PhoneClient {
     pub async fn follow_document(&self, id: &DocumentId) -> PhoneResult<DocumentLiveStream> {
-        let url = self.url(DOCUMENT_LIVE_ROUTE, &[(DOCUMENT_ID, id.as_str())])?;
+        let url = self.url(ApiPaths::DOCUMENT_LIVE_ROUTE, &[(DOCUMENT_ID, id.as_str())])?;
         let events = match connect(self, &url, None).await {
             Ok(events) => Some(events),
             Err(error) if error.is_transient() => {

@@ -41,6 +41,13 @@ pub(crate) async fn prompt(
             synthetic: false,
         });
     }
+    if let Some(form) = &input.form {
+        parts.push(PartBody::FormSubmission {
+            artifact_id: form.artifact_id.clone(),
+            version: form.version,
+            values: form.values.clone(),
+        });
+    }
     parts.extend(attachments::parts(&input.attachments, &input.directory).await?);
     if parts.is_empty() {
         return Err(EngineError::EmptyPrompt);

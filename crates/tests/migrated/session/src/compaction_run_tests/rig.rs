@@ -201,6 +201,7 @@ impl Rig {
             agent: None,
             model: None,
             delivery: Delivery::Steer,
+            form: None,
         }
     }
 

@@ -23,6 +23,7 @@ fn input(session: &systemprompt_engine::store::SessionId, directory: &Path) -> P
         agent: None,
         model: None,
         delivery: Delivery::Steer,
+        form: None,
     }
 }
 

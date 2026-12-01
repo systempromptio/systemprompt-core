@@ -28,7 +28,8 @@ pub use handle::{ArtifactEdit, Store};
 pub use id::{CallId, IdClock, IdError, MessageId, PartId, ProjectId, SessionId, now_ms};
 pub use model::{
     Artifact, ArtifactBody, ArtifactId, ArtifactKind, AssistantMessage, Attachment, Cell, ChartKind,
-    FieldKind, FormField, FormSubmission, FormValue, ListItem, Point, Series, TableColumn, DiffSummary, FinishReason, JsonMap, Message, MessageError,
-    MessageErrorKind, MessagePage, MessageWithParts, NewSession, Part, PartBody, Project,
-    RevertMarker, Role, Session, Todo, TodoPriority, TodoStatus, ToolState, Usage, UserMessage,
+    DiffSummary, FieldKind, FinishReason, FormField, FormSubmission, FormValue, JsonMap, ListItem,
+    Message, MessageError, MessageErrorKind, MessagePage, MessageWithParts, NewSession, Part,
+    PartBody, Point, Project, RevertMarker, Role, Series, Session, TableColumn, Todo, TodoPriority,
+    TodoStatus, ToolState, Usage, UserMessage,
 };

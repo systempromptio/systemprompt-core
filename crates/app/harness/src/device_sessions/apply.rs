@@ -58,6 +58,7 @@ async fn prompt(engine: &Engine, target: &Target, text: String, delivery: Delive
         agent: Some(target.agent.clone()),
         model: None,
         delivery,
+        form: None,
     };
     match engine.prompt(input).await {
         Ok(_admitted) => true,

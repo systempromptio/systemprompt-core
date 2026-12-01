@@ -1,13 +1,13 @@
 //! Mapping a stored user message to the model's content blocks: text, marked
-//! as a steer when it arrived mid-run, and attached files as images, inline
-//! text or documents.
+//! as a steer when it arrived mid-run, a submitted form as one line per value,
+//! and attached files as images, inline text or documents.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::llm::Content;
 use crate::prompt::notices;
-use crate::store::{MessageWithParts, PartBody};
+use crate::store::{ArtifactId, Cell, FormValue, MessageWithParts, PartBody};
 
 use super::attachments::{decode, parse_data_url};
 
@@ -23,6 +23,13 @@ pub(super) fn user_content(message: &MessageWithParts, steered: bool) -> Vec<Con
                 };
                 content.push(Content::Text { text });
             },
+            PartBody::FormSubmission {
+                artifact_id,
+                version,
+                values,
+            } => content.push(Content::Text {
+                text: form_text(artifact_id, *version, values),
+            }),
             PartBody::File { mime, name, url } => {
                 if let Some(block) = file_content(mime, name.as_deref(), url) {
                     content.push(block);
@@ -32,6 +39,27 @@ pub(super) fn user_content(message: &MessageWithParts, steered: bool) -> Vec<Con
         }
     }
     content
+}
+
+fn form_text(artifact_id: &ArtifactId, version: u32, values: &[FormValue]) -> String {
+    let id = artifact_id.as_str();
+    let mut text = format!("Form {id} (version {version}) submitted:");
+    for value in values {
+        text.push('\n');
+        text.push_str(&value.key);
+        text.push_str(": ");
+        text.push_str(&cell_text(&value.value));
+    }
+    text
+}
+
+fn cell_text(cell: &Cell) -> String {
+    match cell {
+        Cell::Text(text) => text.clone(),
+        Cell::Number(number) => number.to_string(),
+        Cell::Bool(flag) => flag.to_string(),
+        Cell::Empty => String::new(),
+    }
 }
 
 fn file_content(mime: &str, name: Option<&str>, url: &str) -> Option<Content> {

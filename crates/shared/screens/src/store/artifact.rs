@@ -3,7 +3,8 @@
 //! An artifact is a text, table, list, chart or form the model creates and
 //! revises through its tools. Each write bumps `version`, so an update that
 //! started from an older version is refused instead of losing someone's edit.
-//! A message points at an artifact with a `PartBody::Artifact` part.
+//! A message points at an artifact with a `PartBody::Artifact` part, and a
+//! submitted form reaches the agent as a `PartBody::FormSubmission` part.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
