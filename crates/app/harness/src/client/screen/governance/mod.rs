@@ -2,7 +2,8 @@
 //! the clock.
 //!
 //! Each signed-in instance's sync line, the key it offers, what it holds and
-//! the actions it offers. The plain models are
+//! the actions it offers, and a session's rules in force with the governor's
+//! recent decisions (`session_governance`). The plain models are
 //! `systemprompt_screens::governance`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -14,7 +15,9 @@ use chrono::{DateTime, Utc};
 use systemprompt_device::protocol::ids::AccountId;
 use systemprompt_device::view::{KeyFingerprint, SyncCounts, SyncErrorKind, SyncStatus};
 pub use systemprompt_screens::governance::{
-    Ago, Fix, InstanceAction, InstanceName, SyncFailure, SyncLine, ago, fix,
+    Ago, AppliedRule, DecisionRecord, Fix, GovernorDecision, InstanceAction, InstanceName,
+    LastDecision, PolicySource, RuleLayer, Ruling, SessionGovernance, SyncFailure, SyncLine, ago,
+    fix, session_governance,
 };
 
 pub use instance::{Inputs, InstanceModel, display_name, host, instances, short_fingerprint};

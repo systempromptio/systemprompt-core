@@ -62,6 +62,7 @@ composition = [
     "dep:serde_yaml",
     "dep:systemprompt-drive",
     "dep:systemprompt-engine",
+    "dep:systemprompt-screens",
     "dep:tokio-util",
 ]
 # The client state machines (`src/client`): the shared core, sign-in, the

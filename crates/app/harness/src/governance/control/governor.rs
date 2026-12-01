@@ -19,7 +19,7 @@ use systemprompt_identifiers::headers;
 use systemprompt_models::bridge::hook_events::session_metadata_user_id;
 use systemprompt_models::bridge::host::HostKind;
 
-use super::Governance;
+use super::{Governance, decisions};
 use crate::governance::error::GovernanceError;
 use crate::governance::instance::{Instance, JWT_MIN_VALIDITY};
 use crate::governance::{hooks, telemetry};
@@ -161,7 +161,11 @@ impl Governor for Governance {
         let Some(plugin) = instance.governance_plugin().cloned() else {
             return Verdict::Allow;
         };
-        telemetry::verdict(&instance, &plugin, &hooks::pre_tool(call)).await
+        let verdict = telemetry::verdict(&instance, &plugin, &hooks::pre_tool(call)).await;
+        self.shared
+            .decisions
+            .push(decisions::record(call, &verdict, Utc::now()));
+        verdict
     }
 
     fn extensions(&self) -> Option<EnabledExtensions> {

@@ -4,6 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod decisions;
 mod governor;
 mod observer;
 mod sessions;
@@ -35,6 +36,8 @@ use crate::governance::hooks::HookApi;
 use crate::governance::instance::Instance;
 use crate::governance::telemetry::EventQueue;
 use crate::governance::usage::{Counters, UsageTotals};
+use decisions::DecisionLog;
+use systemprompt_screens::governance::DecisionRecord;
 
 const BINDINGS_CAPACITY: usize = 64;
 
@@ -83,6 +86,7 @@ pub(crate) struct Shared {
     instance: ArcSwapOption<Instance>,
     generation: AtomicU64,
     usage: Counters,
+    decisions: DecisionLog,
     device: Mutex<Option<DeviceCredential>>,
     verdicts: AtomicBool,
     sessions: Mutex<IndexMap<String, PathBuf>>,
@@ -129,6 +133,7 @@ impl Governance {
             instance: ArcSwapOption::empty(),
             generation: AtomicU64::new(0),
             usage: Counters::default(),
+            decisions: DecisionLog::default(),
             device: Mutex::new(None),
             verdicts: AtomicBool::new(true),
             sessions: Mutex::new(IndexMap::new()),
@@ -178,6 +183,7 @@ impl Governance {
             .fetch_add(1, Ordering::SeqCst)
             .wrapping_add(1);
         self.shared.usage.reset();
+        self.shared.decisions.reset();
         match Instance::new(epoch, parts) {
             Ok(instance) => {
                 tracing::info!(
@@ -210,6 +216,7 @@ impl Governance {
             .wrapping_add(1);
         let previous = self.shared.instance.swap(None);
         self.shared.usage.reset();
+        self.shared.decisions.reset();
         if previous.is_some() {
             tracing::info!(generation, "governance cleared");
         }
@@ -225,6 +232,10 @@ impl Governance {
 
     pub fn usage(&self) -> UsageTotals {
         self.shared.usage.snapshot()
+    }
+
+    pub fn decisions(&self, session: &SessionId) -> Vec<DecisionRecord> {
+        self.shared.decisions.for_session(session)
     }
 
     pub fn set_verdicts_enabled(&self, enabled: bool) {

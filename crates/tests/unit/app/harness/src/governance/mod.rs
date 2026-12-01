@@ -1,6 +1,7 @@
 //! Tests for `systemprompt_harness::governance`, through its public API.
 
 mod authorize_tests;
+mod decision_log_tests;
 mod events_tests;
 mod extension_tests;
 mod fake_api;

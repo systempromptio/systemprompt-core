@@ -1,12 +1,20 @@
 //! The Governance page's models: an instance's name and sync line, the
-//! actions its row offers and the fix for a failed sync.
+//! actions its row offers, the fix for a failed sync, and a session's rules
+//! in force with the governor's recent decisions.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod session;
+
 use chrono::{DateTime, Utc};
 
 use crate::states::{ScreenState, ScreenStates};
+
+pub use session::{
+    AppliedRule, DecisionRecord, GovernorDecision, LastDecision, PolicySource, RuleLayer, Ruling,
+    SessionGovernance, session_governance,
+};
 
 /// How long ago something happened, to the unit the page shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -69,7 +69,7 @@ impl Default for FetchConfig {
             default_timeout: Duration::from_secs(30),
             max_timeout: Duration::from_secs(120),
             max_bytes: 5 * 1024 * 1024,
-            user_agent: concat!("harness/", env!("CARGO_PKG_VERSION")).to_owned(),
+            user_agent: format!("harness/{}", crate::VERSION),
         }
     }
 }

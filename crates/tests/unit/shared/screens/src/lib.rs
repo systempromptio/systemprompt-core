@@ -15,6 +15,8 @@ mod frame_tests;
 #[cfg(test)]
 mod screen_state_tests;
 #[cfg(test)]
+mod session_governance_tests;
+#[cfg(test)]
 mod size_class_tests;
 #[cfg(test)]
 mod states_tests;
