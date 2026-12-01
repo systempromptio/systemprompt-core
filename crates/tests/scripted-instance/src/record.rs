@@ -113,8 +113,9 @@ impl Route {
             _ if under(path, ApiPaths::CONSUMER_RESOURCES) => Self::Plan,
             ApiPaths::DOCUMENTS | ApiPaths::DOCUMENT_FOLDERS => Self::Drive,
             _ if under(path, ApiPaths::DOCUMENTS) => Self::Documents,
-            ApiPaths::BRIDGE_LATEST => Self::Release,
+            ApiPaths::BRIDGE_LATEST | ApiPaths::HARNESS_LATEST => Self::Release,
             _ if under(path, ApiPaths::BRIDGE_DOWNLOAD) => Self::Release,
+            _ if under(path, ApiPaths::HARNESS_DOWNLOAD) => Self::Release,
             ApiPaths::NOTIFICATIONS
             | ApiPaths::NOTIFICATIONS_SEEN
             | ApiPaths::BRIDGE_NOTIFICATIONS

@@ -79,6 +79,7 @@ mock-inference                     tooling
 # phone and never into an instance (scripts/lint-device-closure.py).
 systemprompt-device                capability:device
 systemprompt-machine               capability:device
+systemprompt-update                capability:device
 systemprompt-engine                capability:device
 systemprompt-proxy                 capability:device
 systemprompt-hosts                 capability:device

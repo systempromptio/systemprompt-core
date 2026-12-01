@@ -26,7 +26,7 @@ mod state;
 pub use config::{
     AndroidClientSpec, BridgeBrandingSpec, BridgeClientsError, BridgeClientsSpec,
     BridgeInstanceSpec, BridgeReleasesSpec, DesktopClientSpec, GatewayConfig, GatewayConfigSpec,
-    IosClientSpec, QuotaFaultMode,
+    HarnessReleasesSpec, IosClientSpec, QuotaFaultMode, ReleaseChannelSpec,
 };
 pub use error::{GatewayProfileError, GatewayResult};
 pub use override_rule::{OverrideRuleAction, SystemPromptRule};

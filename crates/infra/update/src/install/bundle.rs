@@ -1,4 +1,4 @@
-//! macOS install swap.
+//! Replacing a macOS app bundle.
 //!
 //! The artifact is a zipped `.app`, not the `.dmg` humans download: mounting a
 //! disk image from a background process is slow and needs cleanup, whereas the
@@ -7,11 +7,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use crate::update::error::UpdateError;
-use crate::update::install::{probe_writable, running_exe};
+use super::{probe_writable, running_exe};
+use crate::error::UpdateError;
 
 pub(super) fn preflight() -> Result<PathBuf, UpdateError> {
     let bundle = running_bundle()?;
@@ -24,7 +24,7 @@ pub(super) fn preflight() -> Result<PathBuf, UpdateError> {
 // installed is not writable by a standard user; the writability probe fails on
 // all three, and the fix is the same.
 const READ_ONLY_HINT: &str = "quit the app, drag it into /Applications (enter an administrator \
-     password if asked) and open it from there — it cannot update itself where it is";
+     password if asked) and open it from there; it cannot update itself where it is";
 
 pub(super) fn apply(staged: &Path, bundle: PathBuf) -> Result<PathBuf, UpdateError> {
     let workdir = staged.with_extension("unpack");
@@ -63,7 +63,7 @@ fn running_bundle() -> Result<PathBuf, UpdateError> {
 // Why: ditto preserves bundle symlinks and extended attributes needed for macOS
 // signature validation.
 fn unpack(archive: &Path, into: &Path) -> Result<PathBuf, UpdateError> {
-    let out = Command::new("/usr/bin/ditto")
+    let out = crate::platform::command(OsStr::new("/usr/bin/ditto"))
         .arg("-x")
         .arg("-k")
         .arg(archive)
@@ -89,7 +89,7 @@ fn unpack(archive: &Path, into: &Path) -> Result<PathBuf, UpdateError> {
 }
 
 fn verify_signature(bundle: &Path) -> Result<(), UpdateError> {
-    let codesign = Command::new("/usr/bin/codesign")
+    let codesign = crate::platform::command(OsStr::new("/usr/bin/codesign"))
         .arg("--verify")
         .arg("--deep")
         .arg("--strict")
@@ -107,7 +107,7 @@ fn verify_signature(bundle: &Path) -> Result<(), UpdateError> {
         )));
     }
 
-    let spctl = Command::new("/usr/sbin/spctl")
+    let spctl = crate::platform::command(OsStr::new("/usr/sbin/spctl"))
         .arg("--assess")
         .arg("--type")
         .arg("execute")
@@ -133,7 +133,7 @@ fn swap(new_bundle: &Path, target: &Path) -> Result<(), UpdateError> {
     let backup = crate::fsutil::temp_path_for(target);
     std::fs::rename(target, &backup).map_err(|e| UpdateError::io(target, e))?;
 
-    let out = Command::new("/usr/bin/ditto")
+    let out = crate::platform::command(OsStr::new("/usr/bin/ditto"))
         .arg(new_bundle)
         .arg(target)
         .output();

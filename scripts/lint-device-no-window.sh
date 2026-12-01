@@ -27,6 +27,7 @@ cd "$GATE_ROOT"
 device=(
     crates/infra/device/src
     crates/infra/machine/src
+    crates/infra/update/src
     crates/domain/engine/src
     crates/domain/proxy/src
     crates/domain/hosts/src

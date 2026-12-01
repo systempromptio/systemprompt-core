@@ -8,7 +8,7 @@
 
 Windows and macOS already build, test and (on Windows) package from S1. This stage replaces stubs with real implementations and adds what a release needs.
 
-**Catalogue rows deferred to this stage.** 15 rows of the reference-test catalogue wait here (`../testing/04-test-migration.md` section 1.1): the update flow, including replacing a running binary and release notes after an upgrade; installers and install-method handling for macOS and Linux; shell selection and environment on macOS and Linux; child-process-tree kill on real platform modules. The lane that delivers the feature ports its rows: S7-A2 the shell and process-tree rows, S7-C1 the installer rows, S7-C3 the update rows.
+**Catalogue rows deferred to this stage.** 15 rows of the reference-test catalogue wait here (`../testing/04-test-migration.md` section 1.1): the update flow, including replacing a running binary and release notes after an upgrade; installers and install-method handling for macOS and Linux; shell selection and environment on macOS and Linux; child-process-tree kill on real platform modules. The lane that delivers the feature ports its rows: S7-A2 the shell and process-tree rows, S7-C1 the installer rows, S7-C3 the update rows. For the update rows the instance side now exists in source (the harness feed with release notes, and a scripted instance that serves a harness release for a check, download and verify); the rows stay open until the harness drives that flow and its tests pass on each system.
 
 ## Status (2026-11-29)
 
@@ -18,7 +18,8 @@ Windows and macOS already build, test and (on Windows) package from S1. This sta
 | S7-B1 Linux headless | In (core `5acf03bb3a`): `serve` keeps the headless composition and its live sync running with no window; the golden scenarios run in the device-native job on Linux. The loopback proxy is not in `serve`: `systemprompt-proxy` declares no items until S6 |
 | S7-B2 macOS shell | In (template `dd5c8bb9`, `a2387580`): application menu, stays open without a window, reopen, bundle plist rendered by the binary, hardened-runtime signing in the hosted job. **No menu-bar status item**: the pinned toolkit has no API for one (open decision O11 in `../risks-and-decisions.md`). Run on hosted runners only |
 | S7-B3 Linux shell | In (template `1dee1fe6`): desktop entry and link-scheme registration that trusts only its own image and leaves other handlers and system entries alone; reviewed, findings fixed (`9ea7b386`) |
-| Wave C | Not started (after S6) |
+| Wave C | Not started (after S6), except S7-C3 below |
+| S7-C3 Update slice | Written on core `s/chrome`, **not yet compiled or tested**: the `systemprompt-update` slice, the bridge moved onto it, and the gateway's harness feed (`gateway.harness_releases`, `GET /v1/harness/latest` and `/v1/harness/download/{platform}` with optional `channel`, release notes in the manifest) served by the bridge feed's code, plus the scripted instance's harness release for client tests. The harness's own use of the slice is the template's half |
 | Stage gate | Not met |
 
 Also in since wave A: a start the single instance refuses prints why, logs it and exits 1 (template `4e65e115`); the brand version is the shell workspace version, and the Windows installer script and the workflow read it from the manifest (template `a2387580`, `d10483bc`, `706d67f3`).
@@ -53,8 +54,8 @@ After S6, the bridge's implementations are the base for A1 and A3; before S6, A1
 | Lane | Repository | Owned paths | Work |
 |---|---|---|---|
 | **S7-C1 Packaging** | template | `packaging/harness/{macos,linux}/**` | Disk image and installer package for macOS; static headless binary, portable image and distribution packages for Linux; all reading `package --describe` |
-| **S7-C2 Release workflow** | template | The release workflow | Moved from core: bills of materials, provenance attestation, keyless signing, release publication, generated manifests for the package channels |
-| **S7-C3 Update slice** | core, then template | `update` | The bridge's updater as a slice with its fail-closed policy; feed and identity from the brand declaration |
+| **S7-C2 Release workflow** | template | The release workflow | Moved from core: bills of materials, provenance attestation, keyless signing, release publication, generated manifests for the package channels. The harness feed reads what this publishes: a GitHub release tagged `harness-vX.Y.Z` (or a channel's own prefix), one asset per platform named as `gateway.harness_releases.assets` names it, a `SHA256SUMS` asset covering them, and the release body, which the feed serves as the notes |
+| **S7-C3 Update slice** | core, then template | `crates/infra/update` (`systemprompt-update`), `bin/bridge/src/update` | The bridge's updater as a slice: an `UpdateTarget` names the product (bridge or harness), version, platform, feed (`/v1/{bridge,harness}/latest` and `/download/{platform}`, optional channel) and staging directory; the caller supplies the client and a `FeedAuth`. Verified streaming download (size and SHA-256, cancel flag, progress callback), the staged record, and install strategies: swap the binary, replace the macOS bundle, unpack the Linux tarball, or run the Windows NSIS setup with `/S /UPDATE=1 /RELAUNCH=1` and quit. `UpdatePhase` carries every phase a UI shows; `ReleaseManifest.notes` feeds a What's New view. The fail-closed staging policy stays with each product, since its input (the bridge's last-sync sentinel) is product state. Feed and identity from the brand declaration. The gateway serves the harness feed from `gateway.harness_releases` (the bridge section's shape, `harness-v` tags, optional named channels), with the same credential as the manifest; see `../architecture/10-release-and-fleet-handover.md` section 1.5 |
 
 ## Stage gate (L2)
 

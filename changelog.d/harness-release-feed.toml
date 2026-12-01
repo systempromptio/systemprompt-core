@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Gateway"
+text = "The gateway serves the desktop harness's release feed beside the bridge's: `GET /v1/harness/latest?platform=..&channel=..&refresh=..` and `GET /v1/harness/download/{platform}?channel=..`, configured by `gateway.harness_releases` (the shape of `bridge_releases`, tag prefix `harness-v` by default, plus optional named `channels` that each set their own `tag_prefix` or `pinned_version`) and requiring the same gateway credential as the manifest. Every release manifest now carries `notes`, the release's Markdown body cut to 16 KiB. The new device crate `systemprompt-update` holds the self-update slice the bridge and the harness share."
+
+[[crate]]
+name = "systemprompt-update"
+section = "Added"
+text = "The self-update slice for desktop products: `UpdateTarget` (product, version, platform, feed, optional channel), the feed check, the verified streaming download, the staged record and the install strategies, used by the bridge and the harness."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Added"
+text = "`GatewayConfigSpec::harness_releases` (`HarnessReleasesSpec`, `ReleaseChannelSpec`), validated like `bridge_releases` with `GatewayProfileError::{HarnessVersionBuildMetadata, HarnessVersionWindowInverted, HarnessPinnedVersionInvalid, HarnessPinnedVersionOutsideWindow, HarnessChannelNameInvalid, HarnessChannelEmpty}`; `unresolved_secret_refs` reports its `token_secret`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ReleaseManifest::notes`, `ApiPaths::{HARNESS_LATEST, HARNESS_DOWNLOAD, HARNESS_DOWNLOAD_ROUTE}` and `ApiPaths::harness_download`."
+
+[[crate]]
+name = "systemprompt-gateway-entry"
+section = "Added"
+text = "The harness release routes, served by the bridge feed's implementation over `ReleaseProduct`; `ReleaseFeed::{resolve_channel, resolve_channel_asset}`, `release_notes` and `NOTES_LIMIT`, and `ReleaseError::{HarnessNotConfigured, UnknownChannel}`. A bridge feed request naming a `channel` answers 404."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Changed"
+text = "`BUILTIN_GATEWAY_PREFIXES` reserves `/harness/latest` and `/harness/download`."
+
+[[crate]]
+name = "systemprompt-gateway"
+section = "Changed"
+text = "A successful `/v1/harness/latest` poll is not persisted to the access log, as `/v1/bridge/latest` is not."

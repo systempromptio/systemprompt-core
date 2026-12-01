@@ -192,6 +192,7 @@ pub fn spec(
             .unwrap_or(defaults_spec.inference_path_prefix),
         system_prompt_overrides: overrides,
         bridge_releases: legacy.bridge_releases.clone(),
+        harness_releases: None,
         bridge_instance: None,
     }))
 }

@@ -100,6 +100,8 @@ pub enum UpdateError {
     InstallTaskEnded,
     #[error("the staged-update record at {} did not read back as written", path.display())]
     StagedRecordUnverified { path: PathBuf },
+    #[error(transparent)]
+    Slice(Box<systemprompt_update::UpdateError>),
     #[error("{version} is installed at {} but could not be recorded: {source}", installed.display())]
     InstalledUnrecorded {
         version: String,
@@ -151,6 +153,7 @@ impl UpdateError {
                 "The update stopped before it finished. Try again from the {app} tray or account \
                  menu."
             ),
+            Self::Slice(e) => e.user_message(app),
             Self::Relaunch(_) => format!(
                 "The update is installed but {app} could not start it. Quit {app} and open it \
                  again."
@@ -175,6 +178,62 @@ impl UpdateError {
         Self::Io {
             path: path.into(),
             source,
+        }
+    }
+}
+
+impl From<systemprompt_update::UpdateError> for UpdateError {
+    fn from(e: systemprompt_update::UpdateError) -> Self {
+        use systemprompt_update::UpdateError as Slice;
+        match e {
+            Slice::UnsupportedPlatform => Self::UnsupportedPlatform,
+            Slice::BadRemoteVersion { version, source } => {
+                Self::BadRemoteVersion { version, source }
+            },
+            Slice::BadLocalVersion { version, source } => Self::BadLocalVersion { version, source },
+            Slice::Download(e) => Self::Download(e),
+            Slice::ChecksumMismatch { expected, actual } => {
+                Self::ChecksumMismatch { expected, actual }
+            },
+            Slice::NoUpdateDir => Self::NoUpdateDir,
+            Slice::NotWritable { path, hint } => Self::NotWritable { path, hint },
+            Slice::LocateInstall { what, detail } => Self::LocateInstall { what, detail },
+            Slice::LocateExe(e) => Self::LocateExe(e),
+            Slice::Tool {
+                stage,
+                tool,
+                source,
+            } => Self::Tool {
+                stage,
+                tool,
+                source,
+            },
+            Slice::RollbackRemove {
+                failure,
+                target,
+                backup,
+                source,
+            } => Self::RollbackRemove {
+                failure: Box::new(Self::from(*failure)),
+                target,
+                backup,
+                source,
+            },
+            Slice::RollbackRestore {
+                failure,
+                backup,
+                source,
+            } => Self::RollbackRestore {
+                failure: Box::new(Self::from(*failure)),
+                backup,
+                source,
+            },
+            Slice::Signature(detail) => Self::Signature(detail),
+            Slice::Unpack(detail) => Self::Unpack(detail),
+            Slice::Io { path, source } => Self::Io { path, source },
+            Slice::Relaunch(e) => Self::Relaunch(e),
+            Slice::ReplaceBlocked { dir, source } => Self::ReplaceBlocked { dir, source },
+            other => Self::Slice(Box::new(other)),
         }
     }
 }

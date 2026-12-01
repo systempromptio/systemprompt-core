@@ -11,7 +11,8 @@
 //!
 //! Timer-driven bridge routes are the exception. A bridge polls `profile`,
 //! `profile/usage` and `heartbeat` on a fixed interval and checks `latest` and
-//! `manifest` on its own schedule, so a successful hit on one of those is
+//! `manifest` on its own schedule, and a harness checks its own `latest` the
+//! same way, so a successful hit on one of those is
 //! evidence of nothing: persisting every one of them made those five routes
 //! nine of every ten rows in a production `logs` table (392k of 439k in three
 //! weeks) while the ten thousand inference calls the table exists to record sat
@@ -40,12 +41,13 @@ pub const PHASE_HEADERS: &str = "headers";
 pub const PHASE_TERMINAL: &str = "terminal";
 pub const LOG_TARGET: &str = "systemprompt_api::gateway";
 
-const POLLING_ROUTES: [&str; 5] = [
+const POLLING_ROUTES: [&str; 6] = [
     "/v1/bridge/profile",
     "/v1/bridge/profile/usage",
     "/v1/bridge/heartbeat",
     "/v1/bridge/latest",
     "/v1/bridge/manifest",
+    "/v1/harness/latest",
 ];
 
 pub fn persists_access_record(path: &str, status: u16) -> bool {

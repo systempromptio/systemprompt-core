@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEVICE = (
     "systemprompt-device",
     "systemprompt-machine",
+    "systemprompt-update",
     "systemprompt-engine",
     "systemprompt-proxy",
     "systemprompt-hosts",

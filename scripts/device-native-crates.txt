@@ -1,5 +1,5 @@
 # Test crates of the lifted device crates (systemprompt-engine, -device,
-# -harness, -drive, the device wire bodies of systemprompt-models, and
+# -harness, -drive, -update, the device wire bodies of systemprompt-models, and
 # systemprompt-theme and systemprompt-screens, which the device user
 # interface reads) that run
 # natively on Windows and macOS in quality.yml's `device-native` job. That job
@@ -13,6 +13,7 @@
 # scripts/lint-native-test-deps.sh. One package name per line; `#` comments.
 systemprompt-device-tests
 systemprompt-machine-tests
+systemprompt-update-tests
 systemprompt-drive-tests
 systemprompt-engine-tests
 systemprompt-harness-tests

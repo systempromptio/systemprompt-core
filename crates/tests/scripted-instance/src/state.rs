@@ -12,6 +12,7 @@ use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::sessions::InstanceModePolicy;
 
 use crate::mobile::AndroidPackage;
+use crate::routes::release::HarnessRelease;
 use tokio::sync::watch;
 
 use crate::access::{AppearanceScript, PairingRefusal, RefusedPairingCode};
@@ -59,6 +60,7 @@ pub(crate) struct InstanceState {
     pub(crate) clients: DiscoveryClients,
     pub(crate) harness: HarnessScript,
     pub(crate) android_package: Option<AndroidPackage>,
+    pub(crate) harness_release: Option<HarnessRelease>,
     pub(crate) open_streams: AtomicUsize,
     pub(crate) refusing: AtomicBool,
     pub(crate) key_rotated: AtomicBool,

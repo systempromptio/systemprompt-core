@@ -36,7 +36,8 @@
 #      `systemprompt-identifiers`; `systemprompt-models` (runtime models)
 #      depends on neither `systemprompt-wire` nor `systemprompt-manifest`
 #      (services manifest and profile), so the bridge, which links only
-#      `systemprompt-models`, never pulls the codecs or the manifest in.
+#      `systemprompt-models` and `systemprompt-update` (itself on
+#      `systemprompt-models` alone), never pulls the codecs or the manifest in.
 #      `systemprompt-theme` depends on no workspace crate, so a theme
 #      generator links it alone. `systemprompt-screens` depends only on
 #      `systemprompt-identifiers` and `systemprompt-models`, so the screen
@@ -111,6 +112,7 @@ LEGACY_DOMAIN_EDGES = set()
 DEVICE_LAYERS = {
     "systemprompt-device": "infra",
     "systemprompt-machine": "infra",
+    "systemprompt-update": "infra",
     "systemprompt-engine": "domain",
     "systemprompt-proxy": "domain",
     "systemprompt-hosts": "domain",

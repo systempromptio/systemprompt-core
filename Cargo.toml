@@ -24,6 +24,7 @@ members = [
     "crates/infra/loader",
     "crates/infra/device",
     "crates/infra/machine",
+    "crates/infra/update",
     # Domain layer
     "crates/domain/users",
     "crates/domain/oauth",
@@ -396,6 +397,7 @@ systemprompt-cloud = { path = "crates/infra/cloud", version = "0.87.0" }
 systemprompt-loader = { path = "crates/infra/loader", version = "0.87.0" }
 systemprompt-device = { path = "crates/infra/device", version = "0.87.0" }
 systemprompt-machine = { path = "crates/infra/machine", version = "0.87.0" }
+systemprompt-update = { path = "crates/infra/update", version = "0.87.0" }
 systemprompt-users = { path = "crates/domain/users", version = "0.87.0" }
 systemprompt-oauth = { path = "crates/domain/oauth", version = "0.87.0" }
 systemprompt-files = { path = "crates/domain/files", version = "0.87.0" }

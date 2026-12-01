@@ -14,6 +14,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod clients;
+mod harness;
 mod runtime;
 mod validate;
 
@@ -28,6 +29,7 @@ use crate::services::gateway::route::GatewayRoute;
 pub use clients::{
     AndroidClientSpec, BridgeClientsError, BridgeClientsSpec, DesktopClientSpec, IosClientSpec,
 };
+pub use harness::{HarnessReleasesSpec, ReleaseChannelSpec};
 pub use runtime::GatewayConfig;
 
 /// What the gateway does when it cannot evaluate a quota or policy.
@@ -82,6 +84,8 @@ pub struct GatewayConfigSpec {
     pub system_prompt_overrides: Vec<SystemPromptRule>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bridge_releases: Option<BridgeReleasesSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness_releases: Option<HarnessReleasesSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bridge_instance: Option<BridgeInstanceSpec>,
 }
@@ -211,6 +215,7 @@ impl Default for GatewayConfigSpec {
             inference_path_prefix: default_inference_path_prefix(),
             system_prompt_overrides: Vec::new(),
             bridge_releases: None,
+            harness_releases: None,
             bridge_instance: None,
         }
     }
@@ -238,6 +243,7 @@ impl GatewayConfigSpec {
             inference_path_prefix,
             system_prompt_overrides,
             bridge_releases,
+            harness_releases,
             bridge_instance,
         } = self;
 
@@ -252,6 +258,7 @@ impl GatewayConfigSpec {
             inference_path_prefix,
             system_prompt_overrides,
             bridge_releases,
+            harness_releases,
             bridge_instance,
         }
     }

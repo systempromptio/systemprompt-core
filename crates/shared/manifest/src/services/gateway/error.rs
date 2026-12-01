@@ -87,6 +87,50 @@ pub enum GatewayProfileError {
     BridgePinnedVersionOutsideWindow { pinned: semver::Version },
 
     #[error(
+        "gateway `harness_releases.{field}` is '{version}': build metadata ('+...') is ignored \
+         by semver precedence, so a window bound must not carry it"
+    )]
+    HarnessVersionBuildMetadata {
+        field: &'static str,
+        version: semver::Version,
+    },
+
+    #[error("gateway `harness_releases.min_version` {min} is above `max_version` {max}")]
+    HarnessVersionWindowInverted {
+        min: semver::Version,
+        max: semver::Version,
+    },
+
+    #[error("gateway `harness_releases.{field}` '{value}' is not a semver version")]
+    HarnessPinnedVersionInvalid {
+        field: String,
+        value: String,
+        #[source]
+        source: semver::Error,
+    },
+
+    #[error(
+        "gateway `harness_releases.{field}` {pinned} lies outside the window \
+         [`min_version`, `max_version`]"
+    )]
+    HarnessPinnedVersionOutsideWindow {
+        field: String,
+        pinned: semver::Version,
+    },
+
+    #[error(
+        "gateway `harness_releases.channels` names '{channel}': a channel name is 1 to 32 \
+         lowercase ASCII letters, digits, '-' or '_'"
+    )]
+    HarnessChannelNameInvalid { channel: String },
+
+    #[error(
+        "gateway `harness_releases.channels.{channel}` sets neither `tag_prefix` nor \
+         `pinned_version`, so it would only rename the default feed"
+    )]
+    HarnessChannelEmpty { channel: String },
+
+    #[error(
         "gateway `bridge_instance.clients.{platform}` is declared but `bridge_releases.assets` has no `{asset}` asset, so the download the discovery document names does not exist"
     )]
     AppClientNotPublished {

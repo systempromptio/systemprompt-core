@@ -1,6 +1,6 @@
 //! The bridge routes `gateway-http` serves: profile, manifest, plugin files,
 //! device enrolment, host preferences, usage, heartbeat, the live event
-//! stream and the release feed.
+//! stream and the bridge and harness release feeds.
 //!
 //! [`BridgeRouteState`] is built once per mount from the `gateway-http` route
 //! state. It holds the request authenticator (every handler verifies the
@@ -58,7 +58,7 @@ use systemprompt_traits::BoxedSource;
 use systemprompt_users::UserRepository;
 
 use self::plugin_archive::ArchiveMemo;
-use self::release::{ReleaseError, ReleaseFeed};
+use self::release::{ReleaseError, ReleaseFeed, ReleaseProduct};
 
 /// The repositories the bridge routes read that `gateway-http` builds in its
 /// own provide.
@@ -165,28 +165,29 @@ pub fn routes(state: &BridgeRouteState) -> Router {
         )
 }
 
-// Why: built apart from `routes` because the mount charges the release feed
-// and download to their own rate scope: one platform is served to a caller
+// Why: built apart from `routes` because the mount charges the release feeds
+// and downloads to their own rate scope: one platform is served to a caller
 // with no credential, and each uncached call is an upstream fetch on the
 // operator's token.
 pub fn release_routes(state: &BridgeRouteState) -> Result<Router, ReleaseError> {
-    let feed = Arc::new(ReleaseFeed::new()?);
-    let latest_state = (state.clone(), Arc::clone(&feed));
-    let download_state = (state.clone(), feed);
+    let bridge = Arc::new(ReleaseFeed::new()?);
+    let harness = Arc::new(ReleaseFeed::new()?);
     Ok(Router::new()
         .route(
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_LATEST),
-            get(move |headers, query| {
-                let (state, feed) = latest_state.clone();
-                async move { release::latest(state, feed, headers, query).await }
-            }),
+            get(release::latest_handler(state, ReleaseProduct::Bridge, &bridge)),
         )
         .route(
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DOWNLOAD_ROUTE),
-            get(move |headers, path| {
-                let (state, feed) = download_state.clone();
-                async move { release::download(state, feed, headers, path).await }
-            }),
+            get(release::download_handler(state, ReleaseProduct::Bridge, &bridge)),
+        )
+        .route(
+            ApiPaths::gateway_relative(ApiPaths::HARNESS_LATEST),
+            get(release::latest_handler(state, ReleaseProduct::Harness, &harness)),
+        )
+        .route(
+            ApiPaths::gateway_relative(ApiPaths::HARNESS_DOWNLOAD_ROUTE),
+            get(release::download_handler(state, ReleaseProduct::Harness, &harness)),
         ))
 }
 

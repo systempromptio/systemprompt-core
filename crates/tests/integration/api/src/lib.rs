@@ -520,6 +520,9 @@ mod routes_stream_delivery;
 mod gateway_bridge_release_routes;
 
 #[cfg(test)]
+mod gateway_harness_release_routes;
+
+#[cfg(test)]
 mod gateway_enabled_routes;
 
 #[cfg(test)]

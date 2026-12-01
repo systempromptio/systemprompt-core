@@ -124,3 +124,20 @@ fn url_builders_compose_from_the_constants() {
     assert_eq!(ApiPaths::mcp_server_slug("/mcp//x"), None);
     assert_eq!(ApiPaths::mcp_server_slug("/mcpx/primary"), None);
 }
+
+#[test]
+fn harness_release_paths_sit_beside_the_bridge_feed() {
+    assert_eq!(ApiPaths::HARNESS_LATEST, "/v1/harness/latest");
+    assert_eq!(
+        ApiPaths::HARNESS_DOWNLOAD_ROUTE,
+        format!("{}/{{platform}}", ApiPaths::HARNESS_DOWNLOAD)
+    );
+    assert_eq!(
+        ApiPaths::harness_download("linux-x86_64"),
+        "/v1/harness/download/linux-x86_64"
+    );
+    assert_eq!(
+        ApiPaths::gateway_relative(ApiPaths::HARNESS_LATEST),
+        "/harness/latest"
+    );
+}

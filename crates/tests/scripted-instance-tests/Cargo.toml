@@ -22,6 +22,7 @@ systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true }
 systemprompt-scripted-instance = { path = "../scripted-instance" }
 systemprompt-traits = { workspace = true }
+systemprompt-update = { workspace = true }
 reqwest = { workspace = true }
 semver = { workspace = true }
 tempfile = { workspace = true }

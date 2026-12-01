@@ -76,6 +76,10 @@ impl ApiPaths {
         format!("{}/{platform}", Self::BRIDGE_DOWNLOAD)
     }
 
+    pub fn harness_download(platform: &str) -> String {
+        format!("{}/{platform}", Self::HARNESS_DOWNLOAD)
+    }
+
     pub fn otel_under(base_url: &str) -> String {
         format!("{}{}", base_url.trim_end_matches('/'), Self::OTEL)
     }

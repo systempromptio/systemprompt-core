@@ -162,7 +162,7 @@ pub const RESERVED_PATHS: &[ReservedPath] = &[
     subtree(CoreId::BrainHttp, ApiPaths::ADMIN_BRAIN),
 ];
 
-pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 31] = &[
+pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 33] = &[
     "/",
     "/models",
     "/messages",
@@ -185,6 +185,8 @@ pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 31] = &[
     "/bridge/stream",
     "/bridge/latest",
     "/bridge/download",
+    "/harness/latest",
+    "/harness/download",
     "/bridge/drive/manifest",
     "/bridge/drive/changes",
     "/bridge/drive/blob",

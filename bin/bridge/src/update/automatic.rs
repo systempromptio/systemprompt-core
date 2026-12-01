@@ -34,7 +34,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::policy::{AutoUpdateDecision, auto_update_policy};
-use super::{DownloadProgress, UpdateError, UpdateStatus, apply, check, install};
+use super::{DownloadProgress, UpdateError, UpdateStatus, apply, check, preflight};
 use crate::gateway::GatewayClient;
 use crate::gateway::types::ReleaseManifest;
 use crate::ids::BearerToken;
@@ -173,7 +173,7 @@ impl Permit {
         client: &GatewayClient,
         bearer: &BearerToken,
     ) -> Result<Checked, UpdateError> {
-        install::preflight()?;
+        preflight()?;
         let (status, manifest) = check(client, bearer).await?;
         match status {
             UpdateStatus::Staged { version } => Ok(Checked::AlreadyStaged { version }),

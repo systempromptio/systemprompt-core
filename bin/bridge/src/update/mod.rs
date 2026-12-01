@@ -16,17 +16,19 @@ pub mod automatic;
 pub mod completion;
 mod download;
 mod error;
-mod install;
 mod policy;
 pub mod staged;
-pub mod swap;
 mod ui_state;
 
-pub use download::{DownloadProgress, download_verified};
+pub use download::download_verified;
 pub use error::UpdateError;
 pub use policy::{AutoUpdateDecision, auto_update_policy, automatic_enabled};
 pub use staged::StagedUpdate;
+pub use systemprompt_update::{DownloadProgress, UpdateStatus, platform_slug, swap};
 pub use ui_state::UpdateUiState;
+
+use systemprompt_update::UpdateTarget;
+use systemprompt_update::install::{self, InstallStrategy};
 
 use crate::release_version::is_newer;
 
@@ -34,38 +36,16 @@ use crate::gateway::GatewayClient;
 use crate::gateway::types::ReleaseManifest;
 use crate::ids::BearerToken;
 
-#[must_use]
-pub fn platform_slug() -> Option<&'static str> {
-    match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("macos", _) => Some("macos"),
-        ("windows", _) => Some("windows"),
-        ("linux", "x86_64") => Some("linux-x86_64"),
-        ("linux", "aarch64") => Some("linux-aarch64"),
-        _ => None,
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(tag = "state", rename_all = "snake_case")]
-pub enum UpdateStatus {
-    Current {
-        version: String,
-    },
-    Available {
-        version: String,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        notes_url: Option<String>,
-    },
-    Staged {
-        version: String,
-    },
-}
-
-impl UpdateStatus {
-    #[must_use]
-    pub const fn is_available(&self) -> bool {
-        matches!(*self, Self::Available { .. })
-    }
+pub fn target(client: &GatewayClient) -> Result<UpdateTarget, UpdateError> {
+    let updates = crate::config::paths::bridge_update_dir().ok_or(UpdateError::NoUpdateDir)?;
+    let brand = crate::brand::brand();
+    UpdateTarget::bridge(
+        brand.version,
+        client.base_url_str(),
+        updates,
+        brand.binary_name,
+    )
+    .map_err(UpdateError::from)
 }
 
 pub async fn check(
@@ -165,7 +145,7 @@ pub async fn apply(
     manifest: &ReleaseManifest,
     on_progress: &(dyn Fn(DownloadProgress) + Send + Sync),
 ) -> Result<std::path::PathBuf, UpdateError> {
-    let platform = platform_slug().ok_or(UpdateError::UnsupportedPlatform)?;
+    let target = target(client)?;
     let marker = staged::marker_path().ok_or(UpdateError::NoUpdateDir)?;
     if staged::pending(&marker, crate::brand::brand().version)
         .is_some_and(|staged| staged.version == manifest.version)
@@ -176,13 +156,15 @@ pub async fn apply(
         );
         return installed_path();
     }
-    let target = install::preflight()?;
-    let artifact = download_verified(client, bearer, platform, manifest, on_progress).await?;
-    let installed = install::apply(&artifact, target)?;
+    let dest = install::preflight(&target.install)?;
+    let artifact =
+        download_verified(client, bearer, &target.platform, manifest, on_progress).await?;
+    let installed = install::replace(&target, &artifact, dest)?;
     if let Err(e) = std::fs::remove_file(&artifact) {
         tracing::debug!(error = %e, path = %artifact.display(), "update: staging cleanup failed");
     }
     install::program_file(&installed)
+        .map_err(UpdateError::from)
         .and_then(|program| staged::record_installed(&marker, &manifest.version, &program))
         .map_err(|source| UpdateError::InstalledUnrecorded {
             version: manifest.version.clone(),
@@ -192,12 +174,16 @@ pub async fn apply(
     Ok(installed)
 }
 
+pub fn preflight() -> Result<std::path::PathBuf, UpdateError> {
+    install::preflight(&InstallStrategy::native()).map_err(UpdateError::from)
+}
+
 pub fn sweep_leftovers() {
-    install::sweep_leftovers();
+    install::sweep_leftovers(&InstallStrategy::native());
 }
 
 pub fn installed_path() -> Result<std::path::PathBuf, UpdateError> {
-    install::installed_path()
+    install::installed_path().map_err(UpdateError::from)
 }
 
 // Why: the successor holds off acquiring the single-instance lock and binding
@@ -206,27 +192,7 @@ pub fn installed_path() -> Result<std::path::PathBuf, UpdateError> {
 // fallback port that every host profile written for the default rejects.
 pub fn spawn_successor(installed: &std::path::Path) -> Result<(), UpdateError> {
     record_handoff();
-    let mut command =
-        if cfg!(target_os = "macos") && installed.extension().is_some_and(|e| e == "app") {
-            let mut c = std::process::Command::new("/usr/bin/open");
-            c.arg("-n").arg(installed);
-            c
-        } else {
-            #[cfg_attr(
-                not(target_os = "windows"),
-                expect(unused_mut, reason = "`no_window` borrows mutably only on Windows")
-            )]
-            let mut c = std::process::Command::new(installed);
-            #[cfg(target_os = "windows")]
-            crate::winproc::no_window(&mut c);
-            c
-        };
-    command
-        .spawn()
-        .map(|child| {
-            tracing::info!(pid = child.id(), path = %installed.display(), "update: relaunched");
-        })
-        .map_err(UpdateError::Relaunch)
+    systemprompt_update::relaunch(installed).map_err(UpdateError::from)
 }
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]

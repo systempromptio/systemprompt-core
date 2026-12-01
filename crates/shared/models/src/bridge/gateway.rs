@@ -86,8 +86,10 @@ pub struct DevicePatResponse {
 }
 
 /// One platform's newest published build, as advertised by
-/// `GET /v1/bridge/latest`. `sha256` is the digest the updater must reproduce
-/// over the downloaded bytes before it will install them.
+/// `GET /v1/bridge/latest` and `GET /v1/harness/latest`. `sha256` and `size`
+/// are what the updater must reproduce over the downloaded bytes before it
+/// will install them; `notes` is the release's Markdown notes, when the feed
+/// carries them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReleaseManifest {
     pub version: String,
@@ -95,4 +97,6 @@ pub struct ReleaseManifest {
     pub size: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
 }

@@ -14,43 +14,19 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
-use sha2::{Digest as _, Sha256};
+pub use systemprompt_update::staged::{StagedUpdate, hash_program};
+use systemprompt_update::staged::on_disk;
 
 use super::error::UpdateError;
 use crate::release_version::is_newer;
 
 const MARKER_FILE: &str = "staged-update.json";
 
-const HASH_CHUNK: usize = 64 * 1024;
-
-/// A release installed on disk that the running process has not started yet.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct StagedUpdate {
-    pub version: String,
-    pub program: PathBuf,
-    pub sha256: String,
-}
-
 #[must_use]
 pub fn marker_path() -> Option<PathBuf> {
     crate::config::paths::bridge_metadata_dir().map(|dir| dir.join(MARKER_FILE))
-}
-
-pub fn hash_program(program: &Path) -> std::io::Result<String> {
-    let mut file = std::fs::File::open(program)?;
-    let mut hasher = Sha256::new();
-    let mut buffer = vec![0u8; HASH_CHUNK];
-    loop {
-        let read = file.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(buffer.get(..read).unwrap_or_default());
-    }
-    Ok(crate::hash::hex_encode(&hasher.finalize()))
 }
 
 #[must_use]
@@ -101,29 +77,6 @@ pub fn record_installed(
 #[must_use]
 pub fn pending(path: &Path, running: &str) -> Option<StagedUpdate> {
     read(path).filter(|staged| is_newer(&staged.version, running) && on_disk(staged))
-}
-
-fn on_disk(staged: &StagedUpdate) -> bool {
-    match hash_program(&staged.program) {
-        Ok(actual) if actual == staged.sha256 => true,
-        Ok(_) => {
-            tracing::info!(
-                staged = %staged.version,
-                program = %staged.program.display(),
-                "update: the installed program no longer matches the staged release; ignoring the record"
-            );
-            false
-        },
-        Err(e) => {
-            tracing::info!(
-                error = %e,
-                staged = %staged.version,
-                program = %staged.program.display(),
-                "update: the staged program file cannot be read; ignoring the record"
-            );
-            false
-        },
-    }
 }
 
 pub fn reconcile(path: &Path, running: &str) -> Result<Option<StagedUpdate>, UpdateError> {
