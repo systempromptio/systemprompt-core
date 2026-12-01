@@ -5,7 +5,7 @@ use super::table::Family::{
 };
 use super::table::Payload::{Built, Empty, Json, Multipart, Raw};
 use super::table::Shape::{CallerScoped, Create, Forbidden, Listing, NotFound};
-use super::table::{Row, owned, owned_at};
+use super::table::{Row, free, owned, owned_at};
 
 const DOC: &str = "files/http/documents/mod.rs::router";
 const COLLAB: &str = "files/http/documents/mod.rs::with_collab";
@@ -29,6 +29,8 @@ const CLIENTS: &str = "identity/http/oauth/clients.rs::router";
 const SESSION: &str = "agent-runs/http/sessions/mod.rs::record_routes";
 const REMOTE: &str = "agent-runs/http/sessions/mod.rs::remote_routes";
 const APPROVAL: &str = "agent-runs/http/sessions/mod.rs::approval_routes";
+const DEVICE_SESSION: &str = "agent-runs/http/sessions/mod.rs::bridge_session_routes";
+const DEVICE_SCOPED: &str = "owned by the verified device the bridge credential names, not by the caller alone; another device of the same user, a caller with no device and another user's device are each refused in bridge_sessions_device";
 
 const SHARE: &str = r#"{"subject_kind":"user","subject_value":"sweep-nobody","level":"view"}"#;
 const COMMIT: &str = r#"{"document_id":"$ID","path":"sweep-probe.md","content_sha256":"25be323556dad377abb57fe7ec8c4b99a6527f488dda28d0c9b686528659c909","size_bytes":6,"device_id":"sweep"}"#;
@@ -214,4 +216,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(APPROVAL, "GET", r#""/""#, Approvals, Listing, Empty),
     owned(APPROVAL, "GET", r#""/{call_id}""#, Approvals, NotFound, Empty),
     owned(APPROVAL, "POST", r#""/{call_id}/decision""#, Approvals, NotFound, Json(DECISION)),
+    free(DEVICE_SESSION, "POST", "at(ApiPaths::BRIDGE_SESSION_EVENTS_ROUTE)", DEVICE_SCOPED),
+    free(DEVICE_SESSION, "GET", "at(ApiPaths::BRIDGE_SESSION_CONTROL)", DEVICE_SCOPED),
+    free(DEVICE_SESSION, "POST", "at(ApiPaths::BRIDGE_SESSION_CONTROL_ACK)", DEVICE_SCOPED),
 ];

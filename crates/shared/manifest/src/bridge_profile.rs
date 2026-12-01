@@ -217,5 +217,6 @@ pub fn build(
         model_limits,
         model_names,
         providers: provider_health(catalog, facts),
+        device_sessions: false,
     }
 }

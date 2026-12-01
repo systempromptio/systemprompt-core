@@ -291,6 +291,42 @@ fn extension_mode_profile(bootstrap: &TestBootstrap) -> Result<Arc<LoadedProfile
     Ok(LoadedProfile::from_path(&path)?)
 }
 
+fn device_sessions_profile(bootstrap: &TestBootstrap) -> Result<Arc<LoadedProfile>> {
+    let source = std::fs::read_to_string(&bootstrap.profile_path)?;
+    let mut doc: serde_yaml::Value = serde_yaml::from_str(&source)?;
+    let root = doc
+        .as_mapping_mut()
+        .ok_or_else(|| anyhow::anyhow!("the fixture profile is a mapping"))?;
+    let mut block = serde_yaml::Mapping::new();
+    block.insert("admit".into(), true.into());
+    root.insert("device_sessions".into(), serde_yaml::Value::Mapping(block));
+    let dir = bootstrap
+        .profile_path
+        .parent()
+        .ok_or_else(|| anyhow::anyhow!("the fixture profile has a parent directory"))?;
+    let path = dir.join(format!("profile-device-sessions-{}.yaml", uuid::Uuid::new_v4()));
+    std::fs::write(&path, serde_yaml::to_string(&doc)?)?;
+    Ok(LoadedProfile::from_path(&path)?)
+}
+
+// The fixture context over a profile whose `device_sessions:` block admits
+// a device's published local sessions.
+pub async fn fixture_app_context_admitting_device_sessions(
+    database_url: &str,
+) -> Result<Arc<AppContext>> {
+    let bootstrap = ensure_test_bootstrap();
+    build(
+        context_builder_on_profile(
+            bootstrap,
+            device_sessions_profile(bootstrap)?,
+            fixture_config(database_url),
+            fixture_admitted(),
+        )?,
+        database_url,
+    )
+    .await
+}
+
 pub async fn seed_fixture_system_admin_at(database_url: &str) -> Result<()> {
     let pool = crate::db::connect(database_url).await?;
     crate::credential::seed_fixture_system_admin(&pool).await

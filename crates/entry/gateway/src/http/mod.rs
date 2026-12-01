@@ -184,6 +184,9 @@ fn bridge_state(
         events,
         subjects: resolved.get()?,
         personal_credentials,
+        device_sessions: resolved
+            .optional::<Arc<systemprompt_manifest::profile::DeviceSessionsProfile>>()
+            .is_some_and(|operator| operator.admit),
         host: host.clone(),
     }))
 }

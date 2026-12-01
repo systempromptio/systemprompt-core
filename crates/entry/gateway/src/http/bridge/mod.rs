@@ -88,6 +88,7 @@ pub struct BridgeRouteState {
     pub events: Arc<BridgeEventStream>,
     pub subjects: Arc<SubjectProviderSet>,
     pub personal_credentials: Option<DynPersonalCredentialNames>,
+    pub device_sessions: bool,
     pub host: GatewayHostHandles,
 }
 

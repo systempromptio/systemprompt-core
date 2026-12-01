@@ -174,6 +174,7 @@ pub(crate) async fn profile(
             .iter()
             .filter_map(|model| Some((model.id.clone(), model.display_name.clone()?)))
             .collect(),
+        device_sessions: false,
     })
     .into_response()
 }

@@ -267,6 +267,42 @@ fn an_approval_view_names_the_mode_and_provenance() {
 }
 
 #[test]
+fn an_approval_names_its_rule_and_a_decision_its_decider() {
+    let held = json!({
+        "call_id": "call-1",
+        "context_id": CONTEXT,
+        "agent": "developer_agent",
+        "mode": "remote",
+        "provenance": {"kind": "instance"},
+        "tool": "bash",
+        "summary": "deploy",
+        "input_hash": "",
+        "rule": "production deploys need a person",
+        "requested_at": "2026-11-28T10:00:00Z",
+        "expires_at": "2026-11-28T10:15:00Z"
+    });
+    assert_round_trip::<ApprovalView>(held.clone());
+    let view: ApprovalView = serde_json::from_value(held).expect("decodes");
+    assert_eq!(view.rule.as_deref(), Some("production deploys need a person"));
+    let decided = json!({
+        "call_id": "call-1",
+        "recording": "recorded",
+        "outcome": {"kind": "allowed"},
+        "decided_by": "user-1",
+        "decided_by_name": "ada",
+        "decided_at": "2026-11-28T10:01:00Z"
+    });
+    assert_round_trip::<ApprovalDecisionResponse>(decided.clone());
+    let response: ApprovalDecisionResponse = serde_json::from_value(decided).expect("decodes");
+    assert_eq!(response.decided_by_name.as_deref(), Some("ada"));
+    assert_round_trip::<SessionCustomEvent>(json!({
+        "name": "approval_decided",
+        "value": {"call_id": "call-1", "outcome": {"kind": "allowed"}, "decided_by": "user-1", "decided_by_name": "ada", "decided_at": "2026-11-28T10:01:00Z"}
+    }));
+    assert!(decision("recorded").decided_by_name.is_none());
+}
+
+#[test]
 fn a_path_widening_names_an_absolute_path() {
     let widening: PolicyWidening =
         serde_json::from_value(json!({"kind": "path", "path": "/srv/cache", "access": "read"}))

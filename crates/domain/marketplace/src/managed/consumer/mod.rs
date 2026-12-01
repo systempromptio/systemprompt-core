@@ -4,11 +4,13 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod device_credentials;
 mod plan;
 mod receipts;
 mod repository;
 mod sessions;
 
+pub use device_credentials::ConsumerDeviceCredentials;
 pub use receipts::verify_readback;
 pub use sessions::ConsumerSessionBinding;
 

@@ -40,6 +40,8 @@ pub enum PublishRefusal {
     Gap {
         acknowledged: Option<SessionCursor>,
     },
+    #[error("the instance has no record of the session and the upload does not open one")]
+    Unopened,
     #[error("the instance holds a different event at {seq:?}")]
     Conflict { seq: SessionCursor },
     #[error("the instance acknowledged nothing of the upload")]

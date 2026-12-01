@@ -288,6 +288,9 @@ POST	/v1/bridge/profile/enabled_hosts	handler_verified(GatewayCredential)	Handle
 POST	/v1/bridge/profile/host-model-filter	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	kernel	-
 GET	/v1/bridge/profile/usage	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	kernel	-
 GET	/v1/bridge/pubkey	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	kernel	-
+GET	/v1/bridge/sessions/control	handler_verified(GatewayCredential)	HandlerResolved	bridge_sessions/Tasks+bearer	Default	Gateway	agent_runs_api	-
+POST	/v1/bridge/sessions/control/ack	handler_verified(GatewayCredential)	HandlerResolved	bridge_sessions/Tasks+bearer	Default	Gateway	agent_runs_api	-
+POST	/v1/bridge/sessions/{context_id}/events	handler_verified(GatewayCredential)	HandlerResolved	bridge_sessions/Tasks+bearer	Default	Gateway	agent_runs_api	-
 GET	/v1/bridge/stream	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	kernel	-
 GET	/v1/bridge/whoami	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	kernel	-
 POST	/v1/chat/completions	handler_verified(GatewayCredential)	HandlerResolved	gateway/Gateway+bearer	Default	Gateway	kernel	-

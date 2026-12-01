@@ -1,0 +1,59 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "A device publishes the log of a local session it runs to the instance, and reads the control queued for it, on three gateway routes: `POST /v1/bridge/sessions/{context_id}/events`, `GET /v1/bridge/sessions/control?after=` and `POST /v1/bridge/sessions/control/ack`. Each answers only a request whose bridge credential and `x-systemprompt-device-credential` name the same user's enrolled device (403 `device_required` without one, 401 `invalid_device_credential` for another user's). The first upload opens a device-reported record from its `session_opened` event; a duplicate is skipped, a gap is refused 409 `publish_gap`, another device 403 `publish_not_owner`, an unopened log 400 `publish_unopened`. Publishing is off unless the profile's new `device_sessions:` block sets `admit: true` (403 `publish_not_admitted`)."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`GatewayPrincipal` carries the device its verified credential names (`device_id()`); the hidden kernel constructor takes it. New sealed `DeviceCredentials` trait and `DynDeviceCredentials`, read by the gateway verifier. `GatewayPath::BridgeSessions` is reserved to `agent_runs_api`."
+
+[[crate]]
+name = "systemprompt-marketplace"
+section = "Added"
+text = "`managed::consumer::ConsumerDeviceCredentials`, provided sealed as `DynDeviceCredentials` over `ManagedRepository::authenticate_consumer_device`: a credential no active device holds is `Ok(None)`."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Added"
+text = "`Profile.device_sessions` (`DeviceSessionsProfile { admit }`, `#[serde(default)]`). Code that builds a `Profile` literal must name the field (`DeviceSessionsProfile::default()` keeps publishing off)."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`SessionService::ingest`, `device_controls` and `acknowledge_controls` for a `PublishingDevice`; `admitting_device_sessions` sets what the profile admits. A quiet device's live session reads as offline."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`run::publish`: a local session's events go to a `Journal` and a `Publisher` uploads them in order through an `Ingest`, resuming with no gap or duplicate, trimming what is acknowledged and reporting `PublishState` (offline, refused)."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "An allow is bound to the input it was given for: the approval view carries `input_hash`, a decision may name it and the server refuses an allow for other input (403 `approval_input_changed`); the recorded decision and the Remote role's reply carry it. `SessionOpenedPayload` gains `agent`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Fixed"
+text = "Remote: the per-user cap is taken before the checkout and a failed checkout releases it; a role reaches its routes by method and template, so `/api/v1/health/detail` is closed to it; a finished session's workspace is removed and the start-up sweep clears leftovers; a process confined to named roots gets its own minimal root, so `mountinfo` shows nothing of the node; the session root is settled to its real path before launch; a widening in a Remote session is asked every time, and an allow for the session given to one is recorded as a single allow; a Remote role drops an allow without an input hash."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`BridgeProfileResponse.device_sessions` (`#[serde(default)]`, omitted when false): whether the instance admits a device's published sessions, set from the profile's `device_sessions.admit`. Code that builds the struct literally must name the field."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`PublishRefusal::Unopened`: the instance has no record of the session and the upload does not open one."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Added"
+text = "`SpClient::publish_session`, `session_controls` and `acknowledge_session_controls` send the JWT and the enrolled device credential and answer a deliberate refusal as `SessionRefusal { status, error_key }`. New `control` module: `ControlConsumer` reads the device's queued controls after a cursor kept in a file (`ControlCursor`), hands each over once across reconnects and restarts, acknowledges it after the caller reports it applied, and backs off while offline (`ControlLink`); `InstanceControls` is its source over HTTP."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`device_sessions`: `DeviceSessions::start` (when the active account's instance admits device sessions and a device is enrolled) and `attach` publish a host's own engine session, opening its record with `session_opened` and uploading the session projection through `InstanceIngest`; a control the owner sends becomes a `ControlCommand` applied to the engine, an allow bound to its input hash."

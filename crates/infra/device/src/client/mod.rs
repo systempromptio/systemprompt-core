@@ -4,7 +4,8 @@
 //! probe, the device-link sign-in and its code exchange, PAT to JWT sessions,
 //! the signed manifest, profile, model catalog, identity and plugin bundle
 //! files, the governance hooks (hook client, hook token, track, govern), the
-//! device-authenticated consumer API and the heartbeat. It is stateless about
+//! device-authenticated consumer API, the heartbeat, and a device's side of
+//! the local sessions it publishes. It is stateless about
 //! credentials: every call takes the credential it needs, and nothing here
 //! stores, caches or logs one.
 //!
@@ -25,6 +26,7 @@ mod instance;
 pub mod loopback;
 pub mod manifest;
 mod reads;
+pub mod sessions;
 pub mod signin;
 
 pub use consumer::ConsumerOutcome;
@@ -34,5 +36,6 @@ pub use hooks::{HookClient, HookGrant};
 pub use http::{HttpClient, HttpClientError};
 pub use instance::SpClient;
 pub use loopback::{CallbackOutcome, LoopbackCallback, LoopbackError};
+pub use sessions::{SessionAnswer, SessionRefusal};
 pub use manifest::{ManifestFetch, ManifestKey, open_manifest, verify};
 pub use signin::{InstanceDiscovery, InstanceProbe, JwtSession};
