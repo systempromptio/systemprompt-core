@@ -43,6 +43,9 @@ mod governor;
 mod inner;
 pub mod launcher;
 mod options;
+/// Publishing a local session's log to the instance: the journal that buffers
+/// it and the uploader that drains it.
+pub mod publish;
 mod session;
 mod start;
 mod tools;
