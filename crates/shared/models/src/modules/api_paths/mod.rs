@@ -109,6 +109,9 @@ impl ApiPaths {
     pub const BRIDGE_LATEST: &'static str = "/v1/bridge/latest";
     pub const BRIDGE_DOWNLOAD: &'static str = "/v1/bridge/download";
     pub const BRIDGE_DOWNLOAD_ROUTE: &'static str = "/v1/bridge/download/{platform}";
+    pub const HARNESS_LATEST: &'static str = "/v1/harness/latest";
+    pub const HARNESS_DOWNLOAD: &'static str = "/v1/harness/download";
+    pub const HARNESS_DOWNLOAD_ROUTE: &'static str = "/v1/harness/download/{platform}";
     pub const BRIDGE_WHOAMI: &'static str = "/v1/bridge/whoami";
     pub const BRIDGE_PROFILE: &'static str = "/v1/bridge/profile";
     pub const BRIDGE_PROFILE_ENABLED_HOSTS: &'static str = "/v1/bridge/profile/enabled_hosts";

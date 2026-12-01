@@ -36,6 +36,7 @@ use crate::phone::PhoneScript;
 use crate::record::RequestRecord;
 use crate::router;
 use crate::routes::drive::DriveStore;
+use crate::routes::release::HarnessRelease;
 use crate::script::ModelScript;
 use crate::state::{InstanceState, lock};
 use crate::token::Keys;
@@ -67,6 +68,7 @@ pub struct ScriptedInstanceBuilder {
     harness: HarnessScript,
     mode_policy: Option<InstanceModePolicy>,
     android_package: Option<AndroidPackage>,
+    harness_release: Option<HarnessRelease>,
     mobile: MobileStore,
 }
 
@@ -245,6 +247,14 @@ impl ScriptedInstanceBuilder {
         self
     }
 
+    /// The harness release the harness feed and its download route serve,
+    /// for every platform and channel, to a caller holding a credential the
+    /// instance issued.
+    pub fn harness_release(mut self, release: HarnessRelease) -> Self {
+        self.harness_release = Some(release);
+        self
+    }
+
     /// A document the document routes serve, with its comments.
     pub fn phone_document(mut self, document: DocumentScript) -> Self {
         self.mobile.hold_document(document);
@@ -420,6 +430,7 @@ impl ScriptedInstanceBuilder {
             clients: self.clients,
             harness: self.harness,
             android_package: self.android_package,
+            harness_release: self.harness_release,
             open_streams: AtomicUsize::new(0),
             refusing: AtomicBool::new(false),
             key_rotated: AtomicBool::new(false),

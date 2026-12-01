@@ -8,8 +8,8 @@ use systemprompt_models::association::VouchedApps;
 use systemprompt_models::bridge::clients::ClientVersionFloors;
 
 use crate::services::gateway::config::{
-    BridgeInstanceSpec, BridgeReleasesSpec, GatewayConfigSpec, QuotaFaultMode, default_auth_scheme,
-    default_inference_path_prefix,
+    BridgeInstanceSpec, BridgeReleasesSpec, GatewayConfigSpec, HarnessReleasesSpec, QuotaFaultMode,
+    default_auth_scheme, default_inference_path_prefix,
 };
 use crate::services::gateway::override_rule::SystemPromptRule;
 use crate::services::gateway::route::GatewayRoute;
@@ -32,6 +32,7 @@ pub struct GatewayConfig {
     pub inference_path_prefix: String,
     pub system_prompt_overrides: Vec<SystemPromptRule>,
     pub bridge_releases: Option<BridgeReleasesSpec>,
+    pub harness_releases: Option<HarnessReleasesSpec>,
     pub bridge_instance: Option<BridgeInstanceSpec>,
 }
 
@@ -48,6 +49,7 @@ impl Default for GatewayConfig {
             inference_path_prefix: default_inference_path_prefix(),
             system_prompt_overrides: Vec::new(),
             bridge_releases: None,
+            harness_releases: None,
             bridge_instance: None,
         }
     }
@@ -95,6 +97,7 @@ impl GatewayConfig {
             inference_path_prefix: self.inference_path_prefix.clone(),
             system_prompt_overrides: self.system_prompt_overrides.clone(),
             bridge_releases: self.bridge_releases.clone(),
+            harness_releases: self.harness_releases.clone(),
             bridge_instance: self.bridge_instance.clone(),
         }
     }

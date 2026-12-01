@@ -1,6 +1,7 @@
 //! Construction helpers the release feed shares: the timed HTTP client, the
-//! server's own version ceiling, the configured-platform check and the media
-//! type a platform's asset is served under.
+//! server's own version ceiling, the configured-platform check, the media
+//! type a platform's asset is served under and the release notes a manifest
+//! carries, cut to [`NOTES_LIMIT`] bytes.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,6 +16,8 @@ use systemprompt_models::bridge::gateway::ReleaseManifest;
 use super::error::ReleaseError;
 
 const BINARY_CONTENT_TYPE: &str = "application/octet-stream";
+
+pub const NOTES_LIMIT: usize = 16 * 1024;
 
 #[must_use]
 pub fn asset_content_type(platform: &str) -> &'static str {
@@ -43,9 +46,30 @@ pub struct ResolvedAsset {
     pub version: String,
     pub size: u64,
     pub notes_url: Option<String>,
+    pub notes: Option<String>,
     pub name: String,
     pub url: String,
     pub(super) sums_url: Option<String>,
+}
+
+#[must_use]
+pub fn release_notes(body: Option<&str>) -> Option<String> {
+    let body = body?.trim();
+    if body.is_empty() {
+        return None;
+    }
+    if body.len() <= NOTES_LIMIT {
+        return Some(body.to_owned());
+    }
+    let mut end = NOTES_LIMIT;
+    while !body.is_char_boundary(end) {
+        end -= 1;
+    }
+    Some(body[..end].trim_end().to_owned())
+}
+
+pub(super) fn cache_key(platform: &str, channel: Option<&str>) -> String {
+    channel.map_or_else(|| platform.to_owned(), |name| format!("{platform}@{name}"))
 }
 
 fn pkg_component(digits: &str) -> u64 {

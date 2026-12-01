@@ -14,7 +14,9 @@
 //! feed. For a phone it serves sessions (their redacted client stream and
 //! detail), approvals, schedules, documents with their folders, bodies, people
 //! and comments, the notifications feed with read and seen, push tokens,
-//! agents, opening an attachment upload, and the Android package. Every request
+//! agents, opening an attachment upload, and the Android package. For a
+//! desktop harness it serves a scripted release on the harness feed and its
+//! download route. Every request
 //! is recorded, the ones no route answers included, and a request naming a
 //! session, approval, document or schedule no fixture holds is flagged
 //! unscripted.
@@ -61,6 +63,7 @@ pub use phone::{AndroidPackageFile, PhoneScript};
 pub use plugin::PluginFixture;
 pub use record::{RecordedBody, RequestRecord, Route};
 pub use redact::ScriptedRedaction;
+pub use routes::release::HarnessRelease;
 pub use script::{
     Aside, Expect, ModelScript, Respond, StopReason, ToolCall, Turn, TurnFault, Usage,
 };

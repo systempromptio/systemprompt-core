@@ -1,6 +1,7 @@
-//! GitHub release resolution for the bridge feed: picking the newest matching
-//! `bridge-v*` release this server supports and reading its signed SHA256SUMS
-//! entry.
+//! GitHub release resolution for the release feeds: picking the newest
+//! release under the feed's tag prefix (`bridge-v*`, `harness-v*` or a
+//! channel's own) that this server supports, the platform's asset and notes
+//! in it, and reading its signed SHA256SUMS entry.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -12,6 +13,7 @@ use systemprompt_manifest::services::BridgeReleasesSpec;
 use systemprompt_models::bridge::instance::BridgeVersionWindow;
 
 use super::error::ReleaseError;
+use super::upstream::{ResolvedAsset, known_platform, release_notes};
 
 const RELEASE_PAGE_SIZE: u8 = 30;
 
@@ -20,6 +22,8 @@ pub(super) struct GhRelease {
     pub(super) tag_name: String,
     #[serde(default)]
     pub(super) html_url: Option<String>,
+    #[serde(default)]
+    body: Option<String>,
     #[serde(default)]
     draft: bool,
     #[serde(default)]
@@ -36,7 +40,40 @@ pub(super) struct GhAsset {
     pub(super) size: u64,
 }
 
-pub(super) async fn resolve_release(
+pub(super) async fn resolve_asset(
+    http: &reqwest::Client,
+    spec: &BridgeReleasesSpec,
+    secrets: &BridgeReleaseSource,
+    ceiling: &semver::Version,
+    platform: &str,
+) -> Result<ResolvedAsset, ReleaseError> {
+    let asset_name = known_platform(spec, platform)?;
+    let release = resolve_release(http, spec, secrets, ceiling).await?;
+    let asset = release
+        .assets
+        .iter()
+        .find(|a| a.name == *asset_name)
+        .ok_or_else(|| ReleaseError::MissingAsset {
+            tag: release.tag_name.clone(),
+            asset: asset_name.clone(),
+        })?;
+
+    Ok(ResolvedAsset {
+        version: release
+            .tag_name
+            .strip_prefix(&spec.tag_prefix)
+            .unwrap_or(&release.tag_name)
+            .to_owned(),
+        size: asset.size,
+        notes_url: release.html_url.clone(),
+        notes: release_notes(release.body.as_deref()),
+        name: asset.name.clone(),
+        url: asset.url.clone(),
+        sums_url: sums_url(&release).map(str::to_owned),
+    })
+}
+
+async fn resolve_release(
     http: &reqwest::Client,
     spec: &BridgeReleasesSpec,
     secrets: &BridgeReleaseSource,
@@ -104,7 +141,7 @@ fn describe_window(window: &BridgeVersionWindow) -> String {
     )
 }
 
-pub(super) fn sums_url(release: &GhRelease) -> Option<&str> {
+fn sums_url(release: &GhRelease) -> Option<&str> {
     release
         .assets
         .iter()

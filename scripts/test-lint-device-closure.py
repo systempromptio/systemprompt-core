@@ -20,6 +20,7 @@ LAYERS = ROOT / "scripts" / "lint-layers.sh"
 DEVICE_LAYERS = {
     "systemprompt-device": "infra",
     "systemprompt-machine": "infra",
+    "systemprompt-update": "infra",
     "systemprompt-engine": "domain",
     "systemprompt-proxy": "domain",
     "systemprompt-hosts": "domain",

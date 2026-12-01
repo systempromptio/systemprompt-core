@@ -1,8 +1,8 @@
 use std::cell::Cell;
 use std::path::Path;
 
-use systemprompt_bridge::update::UpdateError;
-use systemprompt_bridge::update::swap::{
+use systemprompt_update::UpdateError;
+use systemprompt_update::swap::{
     SwapNonce, displaced_path, incoming_path, leftovers, swap, swap_with, sweep,
 };
 use tempfile::TempDir;
@@ -104,9 +104,9 @@ fn a_blocked_first_rename_leaves_the_install_untouched() {
     let err = swap_with(&i.staged, &i.target, &nonce('1'), &rename).expect_err("blocked");
     assert!(matches!(err, UpdateError::ReplaceBlocked { .. }), "{err:?}");
     assert!(
-        err.user_message().contains("run the installer again"),
+        err.user_message("Bridge").contains("run the installer again"),
         "{}",
-        err.user_message()
+        err.user_message("Bridge")
     );
     assert_eq!(contents(&i.target), b"old");
     assert!(!incoming_path(&i.target, &nonce('1')).exists());

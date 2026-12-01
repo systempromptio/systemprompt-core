@@ -1,4 +1,5 @@
-//! Typed failures of the bridge release feed and their HTTP answer.
+//! Typed failures of the bridge and harness release feeds and their HTTP
+//! answer.
 //!
 //! Every bridge in the fleet reads this feed on a timer, so a resolution that
 //! keeps failing is a fleet-wide update outage: an upstream failure answers
@@ -26,6 +27,10 @@ pub enum ReleaseError {
     Auth(Box<BridgeError>),
     #[error("bridge releases are not configured on this gateway")]
     NotConfigured,
+    #[error("harness releases are not configured on this gateway")]
+    HarnessNotConfigured,
+    #[error("no release channel {channel} is published")]
+    UnknownChannel { channel: String },
     #[error("no published build for platform {platform}")]
     UnknownPlatform { platform: String },
     #[error("no {prefix}* release found in {repo}")]
@@ -124,6 +129,8 @@ impl ReleaseError {
         match self {
             Self::Auth(_) => StatusCode::UNAUTHORIZED,
             Self::NotConfigured
+            | Self::HarnessNotConfigured
+            | Self::UnknownChannel { .. }
             | Self::UnknownPlatform { .. }
             | Self::NoRelease { .. }
             | Self::NoCompatibleRelease { .. }
@@ -166,6 +173,8 @@ impl ReleaseError {
         match self {
             Self::Auth(_) => "invalid_credential",
             Self::NotConfigured => "bridge_releases_not_configured",
+            Self::HarnessNotConfigured => "harness_releases_not_configured",
+            Self::UnknownChannel { .. } => "release_channel_not_published",
             Self::UnknownPlatform { .. } => "platform_not_published",
             Self::NoRelease { .. } => "release_not_found",
             Self::NoCompatibleRelease { .. } => "compatible_release_not_found",
@@ -204,7 +213,7 @@ impl IntoResponse for ReleaseError {
                     stage = err.stage().unwrap_or("-"),
                     upstream_status = err.upstream_status().map(|s| s.as_u16()),
                     error = %err,
-                    "bridge release feed failed"
+                    "release feed failed"
                 );
                 ApiError::service_unavailable("Bridge release feed unavailable")
                     .with_error_key(key)

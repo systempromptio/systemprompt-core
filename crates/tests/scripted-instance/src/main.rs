@@ -5,7 +5,8 @@
 //! address it listens on and the personal access token, then serves until
 //! interrupted. `--phone-script` loads every phone fixture from one file
 //! (the crate README documents it); `--public-origin` names the origin a
-//! client outside the host reaches it by.
+//! client outside the host reaches it by; `--harness-release` serves a file
+//! as the release on the harness feed.
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
@@ -15,8 +16,8 @@ use clap::Parser;
 use serde::Serialize;
 use systemprompt_models::bridge::manifest::HostExtensionId;
 use systemprompt_scripted_instance::{
-    ManifestFault, ManifestFixture, ModelFixture, ModelScript, PhoneScript, PluginFixture,
-    ScriptedInstance, TestPat, VerdictScript,
+    HarnessRelease, ManifestFault, ManifestFixture, ModelFixture, ModelScript, PhoneScript,
+    PluginFixture, ScriptedInstance, TestPat, VerdictScript,
 };
 
 /// The line printed once the instance serves.
@@ -40,6 +41,22 @@ fn seeded_document(value: &str) -> Result<SeededDocument, String> {
             file: PathBuf::from(file),
         }),
         _ => Err("expected <PATH>=<FILE>: the Drive path, then the local file".to_owned()),
+    }
+}
+
+#[derive(Debug, Clone)]
+struct SeededRelease {
+    version: String,
+    file: PathBuf,
+}
+
+fn seeded_release(value: &str) -> Result<SeededRelease, String> {
+    match value.split_once('=') {
+        Some((version, file)) if !version.is_empty() && !file.is_empty() => Ok(SeededRelease {
+            version: version.to_owned(),
+            file: PathBuf::from(file),
+        }),
+        _ => Err("expected <VERSION>=<FILE>: the release version, then the artifact".to_owned()),
     }
 }
 
@@ -148,6 +165,22 @@ struct Cli {
         help = "Enable the host extension ID for the harness host in the manifest"
     )]
     extensions: Vec<HostExtensionId>,
+
+    #[arg(
+        long = "harness-release",
+        value_name = "VERSION=FILE",
+        value_parser = seeded_release,
+        help = "Serve the bytes of FILE as harness release VERSION on the harness feed"
+    )]
+    harness_release: Option<SeededRelease>,
+
+    #[arg(
+        long = "harness-release-notes",
+        value_name = "FILE",
+        requires = "harness_release",
+        help = "The Markdown notes the harness feed serves with the release"
+    )]
+    harness_release_notes: Option<PathBuf>,
 }
 
 #[tokio::main]
@@ -219,6 +252,22 @@ async fn main() -> anyhow::Result<()> {
         let bytes = std::fs::read(&document.file)
             .with_context(|| format!("failed to read {}", document.file.display()))?;
         builder = builder.document(document.path, bytes);
+    }
+    if let Some(release) = cli.harness_release {
+        let bytes = std::fs::read(&release.file)
+            .with_context(|| format!("failed to read {}", release.file.display()))?;
+        let notes = match &cli.harness_release_notes {
+            Some(path) => Some(
+                std::fs::read_to_string(path)
+                    .with_context(|| format!("failed to read {}", path.display()))?,
+            ),
+            None => None,
+        };
+        builder = builder.harness_release(HarnessRelease {
+            version: release.version,
+            bytes,
+            notes,
+        });
     }
     let instance = builder
         .start()

@@ -1,31 +1,25 @@
-//! Linux install swap.
+//! Unpacking a Linux tarball over the running binary.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use crate::update::error::UpdateError;
-use crate::update::install::{probe_writable, running_exe};
+use crate::error::UpdateError;
 
-pub(super) fn preflight() -> Result<PathBuf, UpdateError> {
-    let target = running_exe()?;
-    probe_writable(
-        &target,
-        "re-run with sudo, or install to a directory you own such as ~/.local/bin",
-    )?;
-    Ok(target)
-}
-
-pub(super) fn apply(staged: &Path, target: PathBuf) -> Result<PathBuf, UpdateError> {
+pub(super) fn apply(
+    staged: &Path,
+    target: PathBuf,
+    binary_name: &str,
+) -> Result<PathBuf, UpdateError> {
     let workdir = staged.with_extension("unpack");
     if workdir.exists() {
         crate::fsutil::remove_leftover_dir(&workdir);
     }
     std::fs::create_dir_all(&workdir).map_err(|e| UpdateError::io(&workdir, e))?;
 
-    let extracted = unpack(staged, &workdir)?;
+    let extracted = unpack(staged, &workdir, binary_name)?;
     let result = swap(&extracted, &target);
     if let Err(e) = std::fs::remove_dir_all(&workdir) {
         tracing::debug!(error = %e, path = %workdir.display(), "update: unpack cleanup failed");
@@ -33,8 +27,8 @@ pub(super) fn apply(staged: &Path, target: PathBuf) -> Result<PathBuf, UpdateErr
     result.map(|()| target)
 }
 
-fn unpack(archive: &Path, into: &Path) -> Result<PathBuf, UpdateError> {
-    let out = Command::new("/usr/bin/tar")
+fn unpack(archive: &Path, into: &Path, binary_name: &str) -> Result<PathBuf, UpdateError> {
+    let out = crate::platform::command(OsStr::new("/usr/bin/tar"))
         .arg("-xzf")
         .arg(archive)
         .arg("-C")
@@ -51,11 +45,8 @@ fn unpack(archive: &Path, into: &Path) -> Result<PathBuf, UpdateError> {
             String::from_utf8_lossy(&out.stderr).trim()
         )));
     }
-    find_binary(into, crate::brand::brand().binary_name).ok_or_else(|| {
-        UpdateError::Unpack(format!(
-            "the archive contains no {} executable",
-            crate::brand::brand().binary_name
-        ))
+    find_binary(into, binary_name).ok_or_else(|| {
+        UpdateError::Unpack(format!("the archive contains no {binary_name} executable"))
     })
 }
 
@@ -79,12 +70,10 @@ fn swap(new_binary: &Path, target: &Path) -> Result<(), UpdateError> {
     let staged_next = crate::fsutil::temp_path_for(target);
     std::fs::copy(new_binary, &staged_next).map_err(|e| UpdateError::io(&staged_next, e))?;
 
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(&staged_next, std::fs::Permissions::from_mode(0o755))
-            .map_err(|e| UpdateError::io(&staged_next, e))?;
-    }
+    crate::platform::make_executable(&staged_next).map_err(|e| {
+        crate::fsutil::remove_leftover_file(&staged_next);
+        UpdateError::io(&staged_next, e)
+    })?;
 
     std::fs::rename(&staged_next, target).map_err(|e| {
         crate::fsutil::remove_leftover_file(&staged_next);

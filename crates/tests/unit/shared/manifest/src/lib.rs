@@ -26,6 +26,8 @@ mod disabled_provenance;
 #[cfg(test)]
 mod gateway_state;
 #[cfg(test)]
+mod harness_gateway_config;
+#[cfg(test)]
 mod legacy_refusal;
 #[cfg(test)]
 mod marketplace_rings;

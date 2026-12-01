@@ -6,7 +6,8 @@
 //! the same harness and device code the live tests did: discovery and the PAT
 //! exchange, the heartbeat, the signed manifest and its application, the model
 //! list, the hook routes, the Brain probe, the notifications feed, and one
-//! governed step through the headless `run`.
+//! governed step through the headless `run`. The harness release feed is
+//! driven by the update slice the harness links: check, download, verify.
 
 #[cfg(test)]
 mod engine_tests;
@@ -34,6 +35,8 @@ mod mobile_notify_tests;
 mod mobile_tests;
 #[cfg(test)]
 mod phone_access_tests;
+#[cfg(test)]
+mod release_tests;
 #[cfg(test)]
 mod serve_tests;
 #[cfg(test)]

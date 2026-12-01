@@ -84,10 +84,11 @@ pub use frontmatter::{Frontmatter, split_frontmatter, strip_frontmatter};
 pub use gateway::{
     AndroidClientSpec, BridgeBrandingSpec, BridgeClientsError, BridgeClientsSpec,
     BridgeInstanceSpec, BridgeReleasesSpec, GatewayConfig, GatewayConfigSpec, GatewayProfileError,
-    GatewayResult, GatewayRoute, GatewayState, IosClientSpec, ModelGlobs, OverrideRuleAction,
-    QuotaFaultMode, ResponseFormatKind, RouteAlias, RouteDeployment, RouteMatch, RouteRequirements,
-    SelectionStrategy, SystemPromptRule, WeightedDeployment, estimate_input_tokens,
-    estimate_text_tokens, slugify_pattern, synthesize_route_id,
+    GatewayResult, GatewayRoute, GatewayState, HarnessReleasesSpec, IosClientSpec, ModelGlobs,
+    OverrideRuleAction, QuotaFaultMode, ReleaseChannelSpec, ResponseFormatKind, RouteAlias,
+    RouteDeployment, RouteMatch, RouteRequirements, SelectionStrategy, SystemPromptRule,
+    WeightedDeployment, estimate_input_tokens, estimate_text_tokens, slugify_pattern,
+    synthesize_route_id,
 };
 pub use hooks::{
     DiskHookConfig, HOOK_CONFIG_FILENAME, HookAction, HookEventsConfig, HookMatcher, HookType,

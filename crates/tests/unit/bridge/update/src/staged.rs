@@ -14,6 +14,7 @@ fn manifest(version: &str) -> ReleaseManifest {
         sha256: "0".repeat(64),
         size: 1,
         notes_url: None,
+        notes: None,
     }
 }
 

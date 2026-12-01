@@ -78,6 +78,8 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("files/http/documents/mod.rs::router", "GET", r#""/subjects""#, CATALOG),
     free("gateway/http/bridge/mod.rs::release_routes", "GET", "ApiPaths::gateway_relative(ApiPaths::BRIDGE_DOWNLOAD_ROUTE)", PUBLIC),
     free("gateway/http/bridge/mod.rs::release_routes", "GET", "ApiPaths::gateway_relative(ApiPaths::BRIDGE_LATEST)", PUBLIC),
+    free("gateway/http/bridge/mod.rs::release_routes", "GET", "ApiPaths::gateway_relative(ApiPaths::HARNESS_DOWNLOAD_ROUTE)", CATALOG),
+    free("gateway/http/bridge/mod.rs::release_routes", "GET", "ApiPaths::gateway_relative(ApiPaths::HARNESS_LATEST)", CATALOG),
     free("gateway/http/mod.rs::build", "GET", r#""/""#, CATALOG),
     free("gateway/http/mod.rs::build", "GET", r#""/models""#, CATALOG),
     free("identity/http/bridge/mod.rs::router", "GET", "ApiPaths::gateway_relative(ApiPaths::BRIDGE_AUTH_CAPABILITIES)", OAUTH),

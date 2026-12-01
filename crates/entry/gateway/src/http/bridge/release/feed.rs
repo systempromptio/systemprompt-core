@@ -1,4 +1,6 @@
-//! The per-platform release cache the feed's two endpoints share.
+//! The per-platform release cache the feed's two endpoints share. Each
+//! product's routes hold their own feed, and a release channel is cached
+//! apart from the default feed of the same platform.
 //!
 //! Every bridge in the fleet reads the feed on a timer, so resolution is
 //! cached against a shared HTTP client with connect and read timeouts. A miss
@@ -21,9 +23,9 @@ use systemprompt_models::bridge::gateway::ReleaseManifest;
 use super::CACHE_TTL;
 use super::cache::{Cache, RefreshThrottle};
 use super::error::ReleaseError;
-use super::github::{asset_digest, resolve_release, sums_url};
+use super::github::{asset_digest, resolve_asset};
 pub use super::upstream::{ResolvedAsset, ResolvedRelease};
-use super::upstream::{http_client, known_platform, server_version};
+use super::upstream::{cache_key, http_client, known_platform, server_version};
 
 pub const REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 
@@ -31,6 +33,12 @@ pub const REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 struct Upstream<'a> {
     spec: &'a BridgeReleasesSpec,
     secrets: &'a BridgeReleaseSource,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Slot<'a> {
+    platform: &'a str,
+    key: &'a str,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -45,11 +53,11 @@ impl Lookup {
     }
 }
 
-/// Router-scoped state for the release feed: one HTTP client and the
-/// per-platform resolution caches both endpoints read.
+/// Router-scoped state for one product's release feed: one HTTP client and
+/// the per-platform resolution caches both endpoints read.
 ///
 /// The feed only offers releases this server supports: the newest release
-/// whose major.minor is no higher than the server's own version, so a bridge
+/// whose major.minor is no higher than the server's own version, so a build
 /// published ahead of a deployment is not handed to its clients.
 #[derive(Debug)]
 pub struct ReleaseFeed {
@@ -95,7 +103,7 @@ impl ReleaseFeed {
         secrets: &BridgeReleaseSource,
         platform: &str,
     ) -> Result<ResolvedRelease, ReleaseError> {
-        self.resolve_with(spec, secrets, platform, false).await
+        self.resolve_channel(spec, secrets, platform, None, false).await
     }
 
     pub async fn resolve_fresh(
@@ -104,33 +112,37 @@ impl ReleaseFeed {
         secrets: &BridgeReleaseSource,
         platform: &str,
     ) -> Result<ResolvedRelease, ReleaseError> {
-        self.resolve_with(spec, secrets, platform, true).await
+        self.resolve_channel(spec, secrets, platform, None, true).await
     }
 
-    async fn resolve_with(
+    pub async fn resolve_channel(
         &self,
         spec: &BridgeReleasesSpec,
         secrets: &BridgeReleaseSource,
         platform: &str,
+        channel: Option<&str>,
         refresh_requested: bool,
     ) -> Result<ResolvedRelease, ReleaseError> {
         known_platform(spec, platform)?;
+        let key = cache_key(platform, channel);
+        let slot = Slot {
+            platform,
+            key: &key,
+        };
         let lookup = Lookup {
             started: Instant::now(),
-            bypass_cache: refresh_requested && self.refresh.admit(platform).await,
+            bypass_cache: refresh_requested && self.refresh.admit(&key).await,
         };
-        let asset = self
-            .resolve_asset_with(Upstream { spec, secrets }, platform, lookup)
-            .await?;
-        let sha256 = self
-            .resolve_digest(Upstream { spec, secrets }, platform, &asset, lookup)
-            .await?;
+        let upstream = Upstream { spec, secrets };
+        let asset = self.resolve_asset_with(upstream, slot, lookup).await?;
+        let sha256 = self.resolve_digest(upstream, slot, &asset, lookup).await?;
         Ok(ResolvedRelease {
             manifest: ReleaseManifest {
                 version: asset.version.clone(),
                 sha256,
                 size: asset.size,
                 notes_url: asset.notes_url.clone(),
+                notes: asset.notes.clone(),
             },
             asset,
         })
@@ -142,47 +154,67 @@ impl ReleaseFeed {
         secrets: &BridgeReleaseSource,
         platform: &str,
     ) -> Result<ResolvedAsset, ReleaseError> {
+        self.resolve_channel_asset(spec, secrets, platform, None).await
+    }
+
+    pub async fn resolve_channel_asset(
+        &self,
+        spec: &BridgeReleasesSpec,
+        secrets: &BridgeReleaseSource,
+        platform: &str,
+        channel: Option<&str>,
+    ) -> Result<ResolvedAsset, ReleaseError> {
         known_platform(spec, platform)?;
+        let key = cache_key(platform, channel);
         let lookup = Lookup {
             started: Instant::now(),
             bypass_cache: false,
         };
-        self.resolve_asset_with(Upstream { spec, secrets }, platform, lookup)
-            .await
+        self.resolve_asset_with(
+            Upstream { spec, secrets },
+            Slot {
+                platform,
+                key: &key,
+            },
+            lookup,
+        )
+        .await
     }
 
     async fn resolve_asset_with(
         &self,
         upstream: Upstream<'_>,
-        platform: &str,
+        slot: Slot<'_>,
         lookup: Lookup,
     ) -> Result<ResolvedAsset, ReleaseError> {
         let Upstream { spec, secrets } = upstream;
+        let Slot { platform, key } = slot;
         if !lookup.bypass_cache
-            && let Some(fresh) = self.assets.fresh(platform, self.ttl()).await
+            && let Some(fresh) = self.assets.fresh(key, self.ttl()).await
         {
             return Ok(fresh);
         }
-        let _flight = self.assets.flight(platform).await;
+        let _flight = self.assets.flight(key).await;
         if let Some(fresh) = self
             .assets
-            .fresh_since(platform, self.ttl(), lookup.since())
+            .fresh_since(key, self.ttl(), lookup.since())
             .await
         {
             return Ok(fresh);
         }
-        match self.resolve_asset_upstream(spec, secrets, platform).await {
+        match resolve_asset(&self.http, spec, secrets, &self.ceiling, platform).await {
             Ok(asset) => {
-                self.assets.store(platform, asset.clone()).await;
+                self.assets.store(key, asset.clone()).await;
                 Ok(asset)
             },
-            Err(err) => match self.assets.stale(platform).await {
+            Err(err) => match self.assets.stale(key).await {
                 Some(stale) => {
                     tracing::warn!(
                         platform,
+                        feed = key,
                         error = %err,
                         version = %stale.version,
-                        "bridge release resolution failed; serving the last known release"
+                        "release resolution failed; serving the last known release"
                     );
                     Ok(stale)
                 },
@@ -194,20 +226,21 @@ impl ReleaseFeed {
     async fn resolve_digest(
         &self,
         upstream: Upstream<'_>,
-        platform: &str,
+        slot: Slot<'_>,
         asset: &ResolvedAsset,
         lookup: Lookup,
     ) -> Result<String, ReleaseError> {
         let Upstream { spec, secrets } = upstream;
+        let Slot { platform, key } = slot;
         if !lookup.bypass_cache
-            && let Some(fresh) = self.digests.fresh(platform, self.ttl()).await
+            && let Some(fresh) = self.digests.fresh(key, self.ttl()).await
         {
             return Ok(fresh);
         }
-        let _flight = self.digests.flight(platform).await;
+        let _flight = self.digests.flight(key).await;
         if let Some(fresh) = self
             .digests
-            .fresh_since(platform, self.ttl(), lookup.since())
+            .fresh_since(key, self.ttl(), lookup.since())
             .await
         {
             return Ok(fresh);
@@ -224,13 +257,14 @@ impl ReleaseFeed {
         };
         match fetched {
             Ok(digest) => {
-                self.digests.store(platform, digest.clone()).await;
+                self.digests.store(key, digest.clone()).await;
                 Ok(digest)
             },
-            Err(err) => match self.digests.stale(platform).await {
+            Err(err) => match self.digests.stale(key).await {
                 Some(stale) => {
                     tracing::warn!(
                         platform,
+                        feed = key,
                         error = %err,
                         "SHA256SUMS fetch failed; serving the last known digest"
                     );
@@ -239,38 +273,6 @@ impl ReleaseFeed {
                 None => Err(err),
             },
         }
-    }
-
-    async fn resolve_asset_upstream(
-        &self,
-        spec: &BridgeReleasesSpec,
-        secrets: &BridgeReleaseSource,
-        platform: &str,
-    ) -> Result<ResolvedAsset, ReleaseError> {
-        let asset_name = known_platform(spec, platform)?;
-
-        let release = resolve_release(&self.http, spec, secrets, &self.ceiling).await?;
-        let asset = release
-            .assets
-            .iter()
-            .find(|a| a.name == *asset_name)
-            .ok_or_else(|| ReleaseError::MissingAsset {
-                tag: release.tag_name.clone(),
-                asset: asset_name.clone(),
-            })?;
-
-        Ok(ResolvedAsset {
-            version: release
-                .tag_name
-                .strip_prefix(&spec.tag_prefix)
-                .unwrap_or(&release.tag_name)
-                .to_owned(),
-            size: asset.size,
-            notes_url: release.html_url.clone(),
-            name: asset.name.clone(),
-            url: asset.url.clone(),
-            sums_url: sums_url(&release).map(str::to_owned),
-        })
     }
 
     pub(super) const fn http(&self) -> &reqwest::Client {

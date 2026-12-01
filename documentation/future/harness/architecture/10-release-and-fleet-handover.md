@@ -31,6 +31,42 @@ What disappears: the bridge workspace and lockfile, the lint mirror, the native 
 
 An install's release produces a server image and up to three desktop artefacts. The instance advertises its own download and expected publisher in the well-known bridge document, so a user of that instance gets the right branded build pointed at the right default instance.
 
+The update feed itself is not advertised there, for the bridge or the harness: a client builds the feed paths from `ApiPaths` and the instance URL it already signed in to, so discovery has nothing to add. Advertising a first-install download and publisher for the desktop harness needs a field in the discovery document's `harness` section (`HarnessOffer` in `systemprompt-models`), which does not exist yet.
+
+### 1.5 The harness release feed
+
+Written in core, not yet compiled or tested. The gateway serves the harness's update feed beside the bridge's, from the same code: the bridge's release handlers and cache take a product (`ReleaseProduct::Bridge` or `Harness`), and each product's routes hold their own cache.
+
+- **Routes.** `GET /v1/harness/latest?platform=<slug>[&channel=<name>][&refresh=true]` answers a `ReleaseManifest` (`version`, `sha256`, `size`, `notes_url`, `notes`); `GET /v1/harness/download/{platform}[?channel=<name>]` streams the asset. Both are mounted with the bridge feed, inside its rate scope and access log, and `/harness/latest` and `/harness/download` are reserved gateway prefixes. A successful `latest` poll is not persisted to the access log, as the bridge's is not.
+- **Platforms.** The keys of `harness_releases.assets`, matching the slugs `systemprompt-update` sends: `windows`, `macos`, `linux-x86_64`, `linux-aarch64`.
+- **Authentication.** The same gateway credential the manifest route takes (`authenticate_bridge`, a first-party session JWT): the harness sends its instance session token as a bearer, which is the token it already presents to `/v1/bridge/manifest`. No harness platform is served anonymously; only the bridge's Android app is.
+- **Configuration.**
+
+  ```yaml
+  gateway:
+    harness_releases:
+      repo: example-org/harness-releases
+      token_secret: harness_release_token
+      tag_prefix: harness-v            # the default
+      min_version: 0.88.0
+      assets:
+        windows: systemprompt-harness-windows-x64-setup.exe
+        macos: systemprompt-harness-macos.tar.gz
+        linux-x86_64: systemprompt-harness-linux-x86_64.tar.gz
+      channels:
+        canary:
+          tag_prefix: harness-canary-v
+        hold:
+          pinned_version: 0.88.2
+  ```
+
+  Every field but `channels` has the meaning it has under `bridge_releases`. A channel replaces the tag prefix, the pinned version or both; it shares the repository, token, assets and version window, and does not inherit the default feed's pin. A request without `channel` reads the default feed; a channel the section does not declare answers 404 `release_channel_not_published`. Channel names are 1 to 32 lowercase letters, digits, `-` or `_`, the alphabet the client accepts.
+- **Resolution.** As for the bridge: the newest non-draft, non-prerelease release under the prefix whose major.minor is no higher than the server's and inside the window, or the pinned tag; the digest from the release's `SHA256SUMS`; cached per platform and channel, single-flight, a forced refresh at most every 30 seconds, the last good answer served through an upstream failure.
+- **Notes.** `notes` is the GitHub release body, trimmed and cut to 16 KiB on a character boundary; `notes_url` is the release page.
+- **Install on Windows.** The harness does not rename itself aside as the bridge does. The verified artifact is its per-user NSIS installer, re-run silently (`/S /UPDATE=1 /RELAUNCH=1`); the harness quits, and the installer waits for it to exit, replaces the files and starts the new build.
+- **Trust.** Until signing identities are provided, an update is trusted because it came from the instance the user signed in to, over its authenticated feed, and its bytes match the size and SHA-256 that feed advertised. Which identities sign the harness, and whether the client checks a signature before installing, is an owner decision that has not been made.
+- **Tests.** The scripted instance serves one configurable harness release (`--harness-release VERSION=FILE`, `--harness-release-notes FILE`, or `ScriptedInstanceBuilder::harness_release`) to a caller holding a credential it issued, so a client test can run check, download and verify against it.
+
 ## 2. Handing over the installed bridge fleet
 
 The one step users see. Installed fleets exist, some of more than a hundred devices. Managed fleets pin trust through MDM.

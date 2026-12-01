@@ -109,6 +109,11 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
         .route(ApiPaths::BRIDGE_NOTIFICATIONS_SEEN, post(notify::mark_seen))
         .route(ApiPaths::BRIDGE_LATEST, get(release::latest))
         .route(ApiPaths::BRIDGE_DOWNLOAD_ROUTE, get(release::download))
+        .route(ApiPaths::HARNESS_LATEST, get(release::harness_latest))
+        .route(
+            ApiPaths::HARNESS_DOWNLOAD_ROUTE,
+            get(release::harness_download),
+        )
         .route(
             ApiPaths::NOTIFICATIONS_PUSH_TOKEN,
             put(notify::register).delete(notify::revoke),

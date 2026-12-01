@@ -18,7 +18,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::error::UpdateError;
+use crate::error::UpdateError;
+use crate::fsutil::remove_leftover_file;
 
 const OLD_SUFFIX: &str = ".old";
 const NEW_SUFFIX: &str = ".new";
@@ -82,15 +83,15 @@ pub fn swap_with(
     let displaced = displaced_path(target, nonce);
     let incoming = incoming_path(target, nonce);
     if let Err(e) = std::fs::copy(staged, &incoming) {
-        crate::fsutil::remove_leftover_file(&incoming);
+        remove_leftover_file(&incoming);
         return Err(UpdateError::io(&incoming, e));
     }
     if let Err(source) = rename(target, &displaced) {
-        crate::fsutil::remove_leftover_file(&incoming);
+        remove_leftover_file(&incoming);
         return Err(replace_blocked(target, source));
     }
     if let Err(source) = rename(&incoming, target) {
-        crate::fsutil::remove_leftover_file(&incoming);
+        remove_leftover_file(&incoming);
         if let Err(restore) = rename(&displaced, target) {
             return Err(UpdateError::RollbackRestore {
                 failure: Box::new(replace_blocked(target, source)),

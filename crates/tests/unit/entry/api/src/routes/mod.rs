@@ -29,6 +29,8 @@ mod gateway_bridge_release_flight;
 mod gateway_bridge_release_sums;
 mod gateway_builtin_confinement;
 mod gateway_extract_credential;
+mod gateway_harness_release_feed;
+mod gateway_harness_release_product;
 mod gateway_manifest_conditional;
 mod gateway_manifest_fresh_reuse;
 mod gateway_manifest_freshness;

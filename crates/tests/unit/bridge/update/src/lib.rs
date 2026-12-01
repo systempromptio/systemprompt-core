@@ -27,8 +27,6 @@ mod staged;
 #[cfg(test)]
 mod status;
 #[cfg(test)]
-mod swap;
-#[cfg(test)]
 mod takeover;
 #[cfg(test)]
 mod ui_state;

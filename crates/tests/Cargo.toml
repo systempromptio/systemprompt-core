@@ -61,6 +61,7 @@ members = [
     "unit/infra/security/authz",
     "unit/infra/device",
     "unit/infra/machine",
+    "unit/infra/update",
     # Unit tests - domain layer
     "unit/domain/agent",
     "unit/domain/ai",
@@ -353,6 +354,7 @@ systemprompt-engine = { path = "../domain/engine" }
 systemprompt-drive = { path = "../domain/drive" }
 systemprompt-device = { path = "../infra/device" }
 systemprompt-machine = { path = "../infra/machine" }
+systemprompt-update = { path = "../infra/update" }
 systemprompt-runtime = { path = "../app/runtime" }
 systemprompt-mcp-host = { path = "../app/mcp-host" }
 systemprompt-scheduler = { path = "../app/scheduler" }

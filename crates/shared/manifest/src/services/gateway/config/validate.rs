@@ -1,5 +1,6 @@
 //! Checks of the gateway section on its own: declared route ids, route shape,
-//! request predicates, weights, the `[1m]` refusal and override rules.
+//! request predicates, weights, the `[1m]` refusal, override rules and the
+//! bridge and harness release feeds.
 //! References into the catalog are checked by
 //! [`ResolvedCatalog::build`](crate::services::catalog::ResolvedCatalog::build).
 //!
@@ -9,10 +10,14 @@
 use std::collections::HashSet;
 
 use systemprompt_identifiers::SecretName;
+use systemprompt_models::bridge::instance::BridgeVersionWindow;
 use systemprompt_models::providers::has_context_variant;
 
 use crate::secrets::Secrets;
-use crate::services::gateway::config::{BridgeInstanceSpec, BridgeReleasesSpec, GatewayConfig};
+use crate::services::gateway::config::harness::is_channel_name;
+use crate::services::gateway::config::{
+    BridgeInstanceSpec, BridgeReleasesSpec, GatewayConfig, HarnessReleasesSpec,
+};
 use crate::services::gateway::error::{GatewayProfileError, GatewayResult};
 use crate::services::gateway::route::GatewayRoute;
 
@@ -29,6 +34,14 @@ impl GatewayConfig {
             && !has_secret(name)
         {
             unresolved.push(format!("bridge_releases.token_secret={name}"));
+        }
+        if let Some(name) = self
+            .harness_releases
+            .as_ref()
+            .and_then(|spec| spec.token_secret.as_deref())
+            && !has_secret(name)
+        {
+            unresolved.push(format!("harness_releases.token_secret={name}"));
         }
         unresolved
     }
@@ -60,7 +73,10 @@ impl GatewayConfig {
             rule.validate()?;
         }
         if let Some(releases) = self.bridge_releases.as_ref() {
-            validate_bridge_releases(releases)?;
+            validate_releases(ReleaseSection::Bridge, releases)?;
+        }
+        if let Some(releases) = self.harness_releases.as_ref() {
+            validate_harness_releases(releases)?;
         }
         if let Some(instance) = self.bridge_instance.as_ref() {
             validate_bridge_instance(instance)?;
@@ -92,44 +108,127 @@ fn validate_bridge_instance(instance: &BridgeInstanceSpec) -> GatewayResult<()> 
     Ok(())
 }
 
-fn validate_bridge_releases(releases: &BridgeReleasesSpec) -> GatewayResult<()> {
+#[derive(Debug, Clone, Copy)]
+enum ReleaseSection {
+    Bridge,
+    Harness,
+}
+
+impl ReleaseSection {
+    const fn owner(self) -> &'static str {
+        match self {
+            Self::Bridge => "gateway.bridge_releases",
+            Self::Harness => "gateway.harness_releases",
+        }
+    }
+
+    const fn build_metadata(
+        self,
+        field: &'static str,
+        version: semver::Version,
+    ) -> GatewayProfileError {
+        match self {
+            Self::Bridge => GatewayProfileError::BridgeVersionBuildMetadata { field, version },
+            Self::Harness => GatewayProfileError::HarnessVersionBuildMetadata { field, version },
+        }
+    }
+
+    const fn inverted(self, min: semver::Version, max: semver::Version) -> GatewayProfileError {
+        match self {
+            Self::Bridge => GatewayProfileError::BridgeVersionWindowInverted { min, max },
+            Self::Harness => GatewayProfileError::HarnessVersionWindowInverted { min, max },
+        }
+    }
+
+    fn pin_invalid(self, field: &str, value: &str, source: semver::Error) -> GatewayProfileError {
+        match self {
+            Self::Bridge => GatewayProfileError::BridgePinnedVersionInvalid {
+                value: value.to_owned(),
+                source,
+            },
+            Self::Harness => GatewayProfileError::HarnessPinnedVersionInvalid {
+                field: field.to_owned(),
+                value: value.to_owned(),
+                source,
+            },
+        }
+    }
+
+    fn pin_outside(self, field: &str, pinned: semver::Version) -> GatewayProfileError {
+        match self {
+            Self::Bridge => GatewayProfileError::BridgePinnedVersionOutsideWindow { pinned },
+            Self::Harness => GatewayProfileError::HarnessPinnedVersionOutsideWindow {
+                field: field.to_owned(),
+                pinned,
+            },
+        }
+    }
+}
+
+fn validate_releases(section: ReleaseSection, releases: &BridgeReleasesSpec) -> GatewayResult<()> {
     if let Some(name) = releases.token_secret.as_deref() {
-        Secrets::require_custom_ref(
-            "gateway.bridge_releases",
-            "token_secret",
-            &SecretName::new(name),
-        )?;
+        Secrets::require_custom_ref(section.owner(), "token_secret", &SecretName::new(name))?;
     }
     for (field, bound) in [
         ("min_version", releases.min_version.as_ref()),
         ("max_version", releases.max_version.as_ref()),
     ] {
         if let Some(version) = bound.filter(|v| !v.build.is_empty()) {
-            return Err(GatewayProfileError::BridgeVersionBuildMetadata {
-                field,
-                version: version.clone(),
-            });
+            return Err(section.build_metadata(field, version.clone()));
         }
     }
     let window = releases.version_window();
     if let (Some(min), Some(max)) = (&window.min, &window.max)
         && window.is_empty()
     {
-        return Err(GatewayProfileError::BridgeVersionWindowInverted {
-            min: min.clone(),
-            max: max.clone(),
-        });
+        return Err(section.inverted(min.clone(), max.clone()));
     }
-    if let Some(value) = releases.pinned_version.as_deref() {
-        let pinned = semver::Version::parse(value).map_err(|source| {
-            GatewayProfileError::BridgePinnedVersionInvalid {
-                value: value.to_owned(),
-                source,
-            }
-        })?;
-        if !window.admits(&pinned) {
-            return Err(GatewayProfileError::BridgePinnedVersionOutsideWindow { pinned });
+    validate_pin(
+        section,
+        "pinned_version",
+        releases.pinned_version.as_deref(),
+        &window,
+    )
+}
+
+fn validate_pin(
+    section: ReleaseSection,
+    field: &str,
+    value: Option<&str>,
+    window: &BridgeVersionWindow,
+) -> GatewayResult<()> {
+    let Some(value) = value else {
+        return Ok(());
+    };
+    let pinned = semver::Version::parse(value)
+        .map_err(|source| section.pin_invalid(field, value, source))?;
+    if !window.admits(&pinned) {
+        return Err(section.pin_outside(field, pinned));
+    }
+    Ok(())
+}
+
+fn validate_harness_releases(releases: &HarnessReleasesSpec) -> GatewayResult<()> {
+    let base = releases.base_feed();
+    validate_releases(ReleaseSection::Harness, &base)?;
+    let window = base.version_window();
+    for (name, channel) in &releases.channels {
+        if !is_channel_name(name) {
+            return Err(GatewayProfileError::HarnessChannelNameInvalid {
+                channel: name.clone(),
+            });
         }
+        if channel.is_empty() {
+            return Err(GatewayProfileError::HarnessChannelEmpty {
+                channel: name.clone(),
+            });
+        }
+        validate_pin(
+            ReleaseSection::Harness,
+            &format!("channels.{name}.pinned_version"),
+            channel.pinned_version.as_deref(),
+            &window,
+        )?;
     }
     Ok(())
 }
