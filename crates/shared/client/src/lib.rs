@@ -56,4 +56,5 @@ pub use phone::{
 };
 pub use remote_cli::{OutputSink, RemoteCliExecutor, RemoteCliRequest};
 pub use streams::{SessionStream, StreamPolicy};
+pub use documents::DocumentLiveStream;
 pub use tls::{CertificateRefusal, certificate_refusal};

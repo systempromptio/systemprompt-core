@@ -10,6 +10,8 @@
 #[cfg(test)]
 mod client;
 #[cfg(test)]
+mod documents_proposals;
+#[cfg(test)]
 mod error;
 #[cfg(test)]
 mod guarded;

@@ -25,6 +25,7 @@ jsonc-parser = { workspace = true, optional = true }
 parking_lot.workspace = true
 rand = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml = { workspace = true, optional = true }
@@ -59,6 +60,7 @@ composition = [
     "dep:jsonc-parser",
     "dep:rand",
     "dep:reqwest",
+    "dep:schemars",
     "dep:serde_yaml",
     "dep:systemprompt-drive",
     "dep:systemprompt-engine",
