@@ -73,6 +73,7 @@ pub struct DriveComment {
     pub id: DocumentCommentId,
     pub anchor: Option<DriveAnchor>,
     pub author_user_id: UserId,
+    pub author_name: Option<String>,
     pub body: String,
     pub parent_id: Option<DocumentCommentId>,
     pub created_at: String,
