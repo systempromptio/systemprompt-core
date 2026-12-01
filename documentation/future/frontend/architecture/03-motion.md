@@ -37,7 +37,7 @@ A headless run sets reduced motion through the runtime's `set_system_reduced_mot
 
 ## 5. Motion audit
 
-The audit runs each transition headlessly with `--frames`/`--trace` and fails on any motion outside section 6, on overshoot, and on a duration over its token. Feel is a person's: the owner's side-by-side sign-off in the stage file.
+The audit runs each transition headlessly with `--frames`/`--trace` and fails on any motion outside section 2, on overshoot, and on a duration over its token. Feel is a person's: the owner's side-by-side sign-off in the stage file.
 
 ## 6. Transition table
 

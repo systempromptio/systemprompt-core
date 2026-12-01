@@ -24,7 +24,7 @@ are in the text, and the front end's own gates U1 to U12 enforce it
 
 | Surface | Screens | Toolkit today | Toolkit intended |
 |---|---|---|---|
-| Desktop shell | 14 screen groups | GPUI | Rune (front-end F3, waves 7 to 12) |
+| Desktop shell | 14 screen groups | Rune (the GPUI shell was deleted on 2026-11-30, template `798bec04`) | Rune (front-end F3-N and F3) |
 | Android | 16 screens | Compose | Rune (front-end F5) |
 | iOS | 1 screen | SwiftUI | Gated (front-end F7) |
 | Web admin | 12 pages | Server-rendered HTML, generated CSS tokens | The same |
@@ -60,7 +60,7 @@ These are the definition of done for a screen.
 | # | Rule | Rune capability it uses |
 |---|---|---|
 | E1 | Every state is designed: loading (a skeleton shaped like the content), empty (with the next action), partial, error (cause and retry), offline (queued work visible), streaming, denied (the rule named), stale | `Skeleton`, `EmptyState`, banners; new `Offline` and `Denied` components |
-| E2 | Still by default: a state change is instant unless it is an overlay fade, a panel width, a disclosure height, streamed text or a running indicator, each on its token; nothing flies, staggers, rolls or overshoots | `.transition_motion`, `.animate_layout`, `exiting` |
+| E2 | Fluent motion (F-D26, which replaced "still by default" on 2026-11-30): a state change is instant unless `frontend/architecture/05-native-feel.md` section 4 lists it, on the WinUI tokens (83, 167, 250, 333 ms; decelerate in, accelerate out); one connected flight (a session's title from its Home row to its tab and header); one stagger (Home's lists on first show, 20 ms apart, at most 8 rows); the four signature moments; counters change in place; nothing overshoots | `.transition_motion`, `.animate_layout`, `exiting` |
 | E3 | Continuity by stable layout: a thing stays where it was, a selected row keeps its place, a popup is anchored to its opener | Layout tokens, anchored popups |
 | E4 | Every animation is interruptible and retargets with its velocity; none blocks input | `Spring`, `RetargetAudit`, `VelocityTracker` |
 | E5 | Direct manipulation where a hand expects it: drag to reorder and resize, swipe to act on phones, fling with decay and snap | `on_drag`, `fling`, `Decay`, `snap`, the kit's `reorder` and `split` |

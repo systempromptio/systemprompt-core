@@ -4,7 +4,7 @@
 
 **Entry.** F2 closed (locally on 2026-11-29; hosted proof running).
 
-**Specification.** `../architecture/02-rune-integration.md`; `../architecture/03-motion.md` section 6; `../testing/02-headless.md`; the tour list `extensions/harness/tests/tour/states.txt` (58 rows, 30 manual today).
+**Specification.** `../architecture/02-rune-integration.md`; `../architecture/03-motion.md` section 2; `../testing/02-headless.md`; the tour list `extensions/harness/tests/tour/states.txt` (58 rows, 30 manual today).
 
 Programme waves 7 to 12. At most four lanes open and two compiling, `CARGO_BUILD_JOBS=3`, one target directory per lane deleted at hand-off; the wave gate runs on the merged tree before the push. The terminal and preview (rows 23, 24) and parallel sessions (22) land with harness S5 wave D, on these components.
 
@@ -15,12 +15,12 @@ Programme waves 7 to 12. At most four lanes open and two compiling, `CARGO_BUILD
 | Lane | Repo | Work |
 |---|---|---|
 | **N-A One real window** | template, core | The Rune desktop host runs frame, conversation, composer and model picker against a live instance (sign-in, sessions, send, stream, approve). Needs core lane F3-C3 only where the views still import the engine. Closes NF-20 |
-| **N-B Quiet kit** | template | `ui-components` and `ui-views`: remove flights, staggers, rolls, press scale and page slides (N1); hover and press as colour only (N2); icon buttons with tooltips carrying name and shortcut, key hints out of controls (N3); one surface language and radius, notch on the brand mark only (N5); muted one-line empty states (N4); popups anchored and contained (N8); compact rows (N9). Closes NF-09, NF-12 to NF-15, NF-17, NF-21 |
+| **N-B Quiet kit** | template | `ui-components` and `ui-views`: Fluent motion only where `../architecture/05-native-feel.md` section 4 lists it (F-D26: the one connected flight of a session's title from its Home row to its tab and header, Home's first-show stagger of at most 8 rows 20 ms apart, the four signature moments; no rolls, no press scale, no page slides) (N1); hover and press as colour only (N2); icon buttons with tooltips carrying name and shortcut, key hints out of controls (N3); one surface language and radius, notch on the brand mark only (N5); muted one-line empty states (N4); popups anchored and contained (N8); compact rows (N9). Closes NF-09, NF-12 to NF-15, NF-17, NF-21 |
 | **N-C Native host** | template | App icon on the window, taskbar and tray on Windows, macOS and Linux; a tray or menu-bar item; pointer shapes with a bundled fallback; embedded fonts verified as the drawn family; Wayland and software-rendering paths; native window controls; Windows and macOS installers of the Rune host. Closes NF-03 to NF-06, NF-18, NF-19 |
 | **N-D Proof rewritten** | template | Tree rules for N1, N3, N6, N8; the motion audit fails on motion outside the allowed table; tour expectations re-recorded once N-B lands; the 233 known failures re-triaged against the new bar. Closes NF-22 |
 | **N-E First run** | template, core | The default instance and the sign-in gate (NF-11); an instance that admits no extension says so in place (NF-10); the local flavours enable bridge discovery |
 
-The GPUI shell gets no work and is deleted inside this stage, as soon as the Rune window covers sign-in, sessions, send, stream, approve and the picker (N13, F-D24; was wave 12). That closes NF-01, NF-02, NF-07 and NF-08. There is one `harness` binary and one installer.
+The GPUI shell got no work and was deleted inside this stage on 2026-11-30 (template `798bec04`; N13, F-D24; was wave 12), once the Rune window covered sign-in, sessions, send, stream, approve and the picker. That closed NF-01, NF-02, NF-07 and NF-08. There is one `harness` binary, the Rune host, and one installer.
 
 State, 2026-11-30: N-B is split into the theming session's lanes T1 to T4. T1 (kit motion: overlays fade only, one panel curve, hover and press in one frame) landed at template `50dd2c64`.
 
@@ -35,7 +35,7 @@ Theming session, 2026-11-30 14:30 (lanes N-B and N-D). All on `future` at templa
 | T5 proof (N-D) | template `b0e8d98c`, `3fbba54d` | Tree rules N1, N3, N6, N8; the motion audit fails on motion outside section 4; `KNOWN.tsv` 233 to 187; stale gate exemptions cleared. Expectations are re-recorded at milestone 2 |
 | T6 views off the engine | template `7addfc33`, `f1a4a122` | Nothing in `ui-views` outside `src/phone` names the engine, the harness or the device (blocker B1, template half) |
 | T7 specification | core `2e17b5c27f` | `03-motion.md`, `04-ux-bar.md`, the experience standard and the waves table follow the native bar |
-| Still by default | template `44b18cb4` | `motion::still_root` at the frame root: Rune's 0.3 s fade on late mounts is off unless the kit's overlay, panel or disclosure helpers opt back in |
+| Still by default (superseded on 2026-11-30 by the F-D26 row below) | template `44b18cb4` | `motion::still_root` at the frame root: Rune's 0.3 s fade on late mounts is off unless the kit's overlay, panel or disclosure helpers opt back in |
 | Fluent motion and materials (F-D26) | template `8f9aae69` | `motion::{flyout, dialog, entrance, staggered, connected}` on the WinUI tokens; `surface::material` (Mica Alt ground, Acrylic transient surfaces) gated by `environment`; signature moments in `effects` painted by the host's rune-fx compositor (`platform/fx.rs`). Supersedes still by default |
 
 Harness session, 2026-11-30 10:55 (lanes N-A, N-C, N-E, the deletion, core F3-C3). All written and on `future` at core `a04a9c9ae3`, template `759ef4c4`. The host compiles clean on Linux and for Windows (library, binary, tests, no warning) and the window has opened once on WSL; **no step of the walk has been done by a person or a machine**, so no NF row of the host is closed.
@@ -50,16 +50,18 @@ Harness session, 2026-11-30 10:55 (lanes N-A, N-C, N-E, the deletion, core F3-C3
 
 The walk (harness milestone 2: the host launched against `just start`). One row per step, updated the day a result exists. "Blocked" is the e2e run of 2026-11-30, which never started the harness: its server could not take MCP port 5010, held by another session's server. The run now stages its own MCP ports (`scripts/harness/e2e/run.sh --mcp-port`, default 15010).
 
-| # | Step | In the window (a person) | By machine (`just harness-e2e`, headless) | Date |
-|---|---|---|---|---|
-| 1 | Sign in | **pass on Windows 11** (the owner, 12:57, browser passkey on `localhost`, template `45d0eb22`) | blocked | 2026-11-30 |
-| 2 | New session | pass (the owner, 13:08) | blocked | 2026-11-30 |
-| 3 | Send | pass (the owner, 13:08; the gateway logged the request, `claude-haiku-4-5`) | blocked | 2026-11-30 |
-| 4 | Stream | **fail as experienced**: the model stream opened and completed in the log, but the owner saw no reply appear and nothing move while it ran (NF-24 to NF-26) | blocked | 2026-11-30 |
-| 5 | Approve (allow and deny) | not reached | blocked | 2026-11-30 |
-| 6 | Model picker | not run; the list was empty until template `02b2f9ab` (14 models listed in the log at 13:05, not yet opened by a person) | not covered by the run | 2026-11-30 |
-| 7 | Quit | not run | not covered by the run | 2026-11-30 |
-| 8 | Relaunch restores the session | not run | not covered by the run | 2026-11-30 |
+| # | Step | In the window (a person) | By machine (`just harness-e2e`, headless) | Scripted walk on the Windows window (`scripts/harness/walk`) | Date |
+|---|---|---|---|---|---|
+| 1 | Sign in | **pass on Windows 11** (the owner, 12:57, browser passkey on `localhost`, template `45d0eb22`) | blocked | scripted walk, pass at template `5740346b` and `8f9aae69` (light and dark) | 2026-11-30, 2026-12-01 |
+| 2 | New session | pass (the owner, 13:08) | blocked | scripted walk, pass at template `5740346b` and `8f9aae69` (light and dark) | 2026-11-30, 2026-12-01 |
+| 3 | Send | pass (the owner, 13:08; the gateway logged the request, `claude-haiku-4-5`) | blocked | scripted walk, pass at template `5740346b` and `8f9aae69` (light and dark) | 2026-11-30, 2026-12-01 |
+| 4 | Stream | **fail as experienced**: the model stream opened and completed in the log, but the owner saw no reply appear and nothing move while it ran (NF-24 to NF-26) | blocked | scripted walk, pass at template `5740346b` and `8f9aae69` (light and dark) | 2026-11-30, 2026-12-01 |
+| 5 | Approve (allow and deny) | not reached | blocked | scripted walk, pass at template `5740346b` and `8f9aae69` (light and dark) | 2026-11-30, 2026-12-01 |
+| 6 | Model picker | not run; the list was empty until template `02b2f9ab` (14 models listed in the log at 13:05, not yet opened by a person) | not covered by the run | scripted walk, pass at template `5740346b` and `8f9aae69` (light and dark) | 2026-11-30, 2026-12-01 |
+| 7 | Quit | not run | not covered by the run | not a separate frame; the walk quits the window inside step 8 | 2026-11-30 |
+| 8 | Relaunch restores the session | not run | not covered by the run | scripted walk, pass at template `5740346b` and `8f9aae69` (light and dark) | 2026-11-30, 2026-12-01 |
+
+The scripted walk column is the harness walk on the real Windows window (no person in it): frames in `C:\Users\ejb50\harness-evidence\captures\<commit>`. It shows each step drew; the owner's 2026-11-30 results in the person column stand until he walks the window again.
 
 First launch on Windows 11 by the owner, 2026-11-30 12:07 (the Dev installer, template `759ef4c4`): the window opens. Four findings. (1) A console window opened beside it: the binary was a console program; fixed in template `405dfedb`. (2) With Rune's default renderer mode (CPU first, GPU when a device is found) letters and whole icons were missing ("Sea ch", "Ask f r a change, a r view", no Retry, no Send, no wordmark); with `HARNESS_RENDERER=cpu` everything drew. Windows now stays on the CPU renderer (template `39d61a74`) and the fault is owed upstream. (3) The installer showed the classic NSIS page and started nothing; it is now one modern progress page that opens the app (template `d7096f1e`). (4) No sign-in gate and no models: the data root held an account from the evidence run of 2026-11-28 against a scripted instance that is gone, and no instance was listening on 8080. The owner also judged the Retry and Send buttons blocky beside the rounded fields (request to theming, master plan section 11). No step of the walk was reached on that launch.
 
@@ -102,7 +104,7 @@ The three sessions executing this stage and their path ownership are in the temp
 
 **Gate.** Section 6 of the specification: the side-by-side script on native Windows and macOS builds, the machine checks green, every NF row closed or assigned to the deletion, and the owner's dated line below.
 
-| Date | N1 to N12 | Signed |
+| Date | N1 to N13 | Signed |
 |---|---|---|
 | | | |
 
@@ -114,7 +116,7 @@ The three sessions executing this stage and their path ownership are in the temp
 | F3-A2 State tour (resumed) | template | `crates/ui-tour` shared by gallery and host; desktop state registry, runner, `tour.sh --states-*`, `PORTED.tsv` ledger gate, reduced-motion and compact columns |
 | UX-K Kit motion and missing parts | template | `ui-components`: flyouts (menu, popover, tooltip, select, palette, toast) rise 8 pt and fade on `normal` in and `fast` out, dialogs fade in from 0.98 on `slow` (F-D26, superseding the 100/80 ms fade); `disclosure` for diff fold, code wrap, list rows; `panel` for the sidebar and details panel; instant hover and press colour on pressables; one quiet `Surface` on the theme's `corners.surface`; toast queue with timeout and undo; command palette on `Combobox`; skeleton shapes per row kind; split pane wrapper; size-class helper. Each with stories and `motion_gate` tests |
 | UX-G Gates and audit tool | template | `extensions/ui/tools/motion-audit`: runs scripted flows, records `MotionTrace` and frame statistics, scores U1, U2, U4; `budgets.json` that only tightens; new rule kinds for U7 and U9 in `ui-tour`; intent-coverage and state-completeness gates with self-tests; all wired into `gates=(` and `ui.yml`. Measures the (m) numbers on the hosted runner and freezes them |
-| F3-C0 Core models | core | size class, window restore, the three `From` impls in `members::brain`; theme: the motion tokens of `../architecture/03-motion.md` section 6 for the web as well, with no overshoot; the surface and radius tokens the kit needs |
+| F3-C0 Core models | core | size class, window restore, the three `From` impls in `members::brain`; theme: the motion tokens of `../architecture/03-motion.md` section 2 for the web as well, with no overshoot; the surface and radius tokens the kit needs |
 | F1a-B6 Compose tokens (resumed) | template | as planned |
 
 F3-A1 also takes a `compact` flag from a size-class value. F3-A2 builds `crates/ui-tour` with the reduced-motion column (the runtime has `set_system_reduced_motion`) and the state-completeness ledger. Owned paths: F3-A1 `extensions/ui/crates/ui-views/src/frame/**`; F3-A2 `extensions/ui/crates/ui-tour/**` and `extensions/ui/hosts/desktop/tour/frame/**`; UX-K `extensions/ui/crates/ui-components/**`; UX-G `extensions/ui/tools/motion-audit/**` and the new `scripts/check-*.sh`.
@@ -140,15 +142,15 @@ Tour rows per group: transcript and composer 5 to 7, 11, 17, 30, 33, 36, 41 to 4
 
 ## Wave 12: F3-Z, serial
 
-The deletion lane's timing is agreed with the harness session before the wave opens (F-O6).
+The deletion lane was done early, inside F3-N: the GPUI shell was deleted on 2026-11-30 (template `798bec04`, `1e4b19a5`; F-D24, F-O6). F3-Z1 and F3-Z2 remain.
 
 | Lane | Owned paths | Work |
 |---|---|---|
 | **F3-Z1 Motion audit** | `extensions/ui/tools/motion-audit/**` | Whole-app audit over every transition in `../architecture/03-motion.md` |
 | **F3-Z2 Reduced-motion matrix and cross-group flows** | `extensions/ui/hosts/desktop/tour/reduced/**`, `tour/flows/**` | Every state under reduced motion; first run to first answer; approve, deny, retry; offline and back |
-| **F3-Z3 Deletion** | `extensions/harness/{views,shell,shared,theme}/**`; `deny.toml`; `extensions/harness/Cargo.toml` | Delete the GPUI crates and every gpui dependency; drop the nine toolkit advisories; G6 hard for gpui; installer and Harness workflow build the Rune host |
+| **F3-Z3 Deletion** (done 2026-11-30, template `798bec04`) | `extensions/harness/{views,shell,shared,theme}/**`; `deny.toml`; `extensions/harness/Cargo.toml` | Deleted the GPUI crates and every gpui dependency; drop the nine toolkit advisories; G6 hard for gpui; installer and Harness workflow build the Rune host |
 
-**Gate.** `grep -r gpui` finds nothing outside history; `cargo deny` passes without the nine advisories; the installer starts the Rune host on Windows (harness session's evidence run).
+**Gate.** For F3-Z3, met on 2026-11-30 by the harness session's deletion and evidence: `grep -r gpui` finds nothing outside history; `cargo deny` passes without the nine advisories; the installer starts the Rune host on Windows (harness session's evidence run).
 
 ## Stage gate (L2)
 
@@ -178,4 +180,4 @@ The deletion lane's timing is agreed with the harness session before the wave op
 
 ## Decisions reserved to people
 
-- U12 per wave; GPUI deletion timing (F-O6).
+- U12 per wave. The GPUI deletion timing (F-O6) was settled by F-D24; the shell was deleted on 2026-11-30.

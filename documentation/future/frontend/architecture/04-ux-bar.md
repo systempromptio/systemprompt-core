@@ -72,7 +72,7 @@ Per wave the owner scores every screen on ten lines, each 0 to 10, from the cont
   "schema": 1,
   "runner": "hosted-linux",
   "flows": {
-    "frame.sidebar_to_header": {
+    "frame.home_row_to_tab_and_header": {
       "commit_p95_ms": 4.0,
       "commit_max_ms": 8.0,
       "cold_start_ms": 400,
