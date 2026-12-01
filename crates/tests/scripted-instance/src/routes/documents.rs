@@ -147,6 +147,7 @@ pub(crate) async fn comment(
         id: DocumentCommentId::generate(),
         anchor: request.anchor,
         author_user_id: state.user.user_id.clone(),
+        author_name: None,
         body: request.body,
         parent_id: request.parent_id,
         created_at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),

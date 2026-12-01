@@ -7,7 +7,9 @@ use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 use systemprompt_files::documents::models::{CellRange, DocumentComment};
-use systemprompt_files::documents::{DocumentService, DocumentsError};
+use systemprompt_files::documents::{
+    DocumentService, DocumentsError, MAX_SUBJECT_SEARCH, SubjectMatch,
+};
 use systemprompt_identifiers::{
     AgentName, ClientId, ContextId, DocumentCommentId, DocumentId, DocumentNodeId,
     DocumentRevisionId, TraceId, UserId,
@@ -41,6 +43,8 @@ pub struct CommentItem {
     pub id: DocumentCommentId,
     pub anchor: CommentAnchorItem,
     pub author_user_id: UserId,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author_name: Option<String>,
     pub body: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mentions: Vec<UserId>,
@@ -84,6 +88,7 @@ impl From<DocumentComment> for CommentItem {
                 }),
             },
             author_user_id: comment.author_user_id,
+            author_name: None,
             body: comment.body,
             mentions: comment.mentions,
             parent_id: comment.parent_id,
@@ -123,6 +128,16 @@ pub async fn comments_view(
             .filter_map(|comment| comment.context_id.as_ref()),
     )
     .await?;
+    let mut authors: Vec<UserId> = Vec::new();
+    for comment in &comments {
+        if !authors.contains(&comment.author_user_id) {
+            authors.push(comment.author_user_id.clone());
+        }
+    }
+    let mut people: Vec<SubjectMatch> = Vec::with_capacity(authors.len());
+    for batch in authors.chunks(MAX_SUBJECT_SEARCH) {
+        people.extend(service.access().find_people(batch).await?);
+    }
     let comments = comments
         .into_iter()
         .map(|comment| {
@@ -130,8 +145,13 @@ pub async fn comments_view(
                 .context_id
                 .as_ref()
                 .and_then(|id| names.get(id).cloned());
+            let author_name = people
+                .iter()
+                .find(|person| person.value == comment.author_user_id.as_str())
+                .map(|person| person.display.clone());
             CommentItem {
                 context_name,
+                author_name,
                 ..CommentItem::from(comment)
             }
         })

@@ -170,6 +170,7 @@ async fn a_comment_is_resolved_and_reopened_and_an_unknown_one_is_a_settle_fault
         id: DocumentCommentId::generate(),
         anchor: None,
         author_user_id: owner,
+        author_name: None,
         body: "Check this".to_owned(),
         parent_id: None,
         created_at: "2026-11-30T00:00:00Z".to_owned(),
