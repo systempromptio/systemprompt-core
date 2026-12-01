@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::documents::DriveRevision;
+use crate::documents::EditOp;
 use crate::documents::access::EditMode;
 use systemprompt_identifiers::{DocumentId, DocumentProposalId, DocumentRevisionId};
 
@@ -58,11 +59,11 @@ pub struct DriveProposed {
     pub superseded: Vec<String>,
 }
 
-/// Body of `POST /api/v1/documents/{id}/edits`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// Body of `POST /api/v1/documents/{id}/edits`; the ops are the document
+/// store's own [`EditOp`] vocabulary.
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct EditRequest {
-    // JSON: structured edit ops are the document store's own vocabulary, passed through.
-    pub ops: Vec<serde_json::Value>,
+    pub ops: Vec<EditOp>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base_revision: Option<DocumentRevisionId>,
     #[serde(skip_serializing_if = "Option::is_none")]

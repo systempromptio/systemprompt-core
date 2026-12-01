@@ -1,7 +1,10 @@
 //! The Drive as agent tools (search, list, read, propose an edit, create,
 //! comment): each asks the gate under `drive` and answers
-//! `crate::members::drive::agent`'s text. `Tool` is the engine's `dyn`
-//! contract, hence `#[async_trait]` on its impl.
+//! `crate::members::drive::agent`'s text. A tool's input is first completed
+//! from the subject the session is bound to in the working pane
+//! ([`WorkBindings`]); a tool may also answer typed metadata for the shell.
+//! `Tool` is the engine's `dyn` contract, hence `#[async_trait]` on its
+//! impl.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,14 +17,18 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use schemars::JsonSchema;
+use schemars::generate::SchemaSettings;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use systemprompt_engine::tools::{PermissionRequest, Tool, ToolContext, ToolError, ToolOutput};
+use systemprompt_models::work::WorkContext;
 
 use self::read::{List, Read, Search};
 use self::write::{Comment, Create, Propose};
 use super::handle::DriveHandle;
 use crate::members::drive::agent;
+use crate::members::work::WorkBindings;
 use systemprompt_drive::client::DriveClient;
 use systemprompt_drive::error::DriveError;
 
@@ -39,15 +46,55 @@ const INPUT_REFUSED: &str =
 const UNAVAILABLE: &str = "No instance is signed in, so the Drive cannot be reached.";
 const SCOPES: [&str; 3] = ["mine", "shared", "recent"];
 
-pub(crate) fn drive_tools(handle: &DriveHandle) -> Vec<Arc<dyn Tool>> {
+pub(crate) fn drive_tools(handle: &DriveHandle, work: &WorkBindings) -> Vec<Arc<dyn Tool>> {
     vec![
-        DriveTool::<Search>::shared(handle),
-        DriveTool::<List>::shared(handle),
-        DriveTool::<Read>::shared(handle),
-        DriveTool::<Propose>::shared(handle),
-        DriveTool::<Create>::shared(handle),
-        DriveTool::<Comment>::shared(handle),
+        DriveTool::<Search>::shared(handle, work),
+        DriveTool::<List>::shared(handle, work),
+        DriveTool::<Read>::shared(handle, work),
+        DriveTool::<Propose>::shared(handle, work),
+        DriveTool::<Create>::shared(handle, work),
+        DriveTool::<Comment>::shared(handle, work),
     ]
+}
+
+pub(super) struct Answer {
+    text: String,
+    // JSON: per-tool metadata the engine stores with the call, from a typed struct.
+    metadata: Option<Value>,
+}
+
+impl Answer {
+    fn with_metadata<T: serde::Serialize>(text: String, metadata: &T) -> Self {
+        Self {
+            text,
+            // Why: discard-ok: metadata of ids and tags always encodes; without it the shell reads the text.
+            metadata: serde_json::to_value(metadata).ok(),
+        }
+    }
+}
+
+impl From<String> for Answer {
+    fn from(text: String) -> Self {
+        Self {
+            text,
+            metadata: None,
+        }
+    }
+}
+
+// JSON: a tool's input schema, derived from its input type with every
+// subschema inlined.
+fn derived_schema<T: JsonSchema>() -> Value {
+    let mut schema = SchemaSettings::draft2020_12()
+        .with(|settings| settings.inline_subschemas = true)
+        .into_generator()
+        .into_root_schema_for::<T>()
+        .to_value();
+    if let Value::Object(map) = &mut schema {
+        map.remove("$schema");
+        map.remove("title");
+    }
+    schema
 }
 
 trait DriveOperation: Send + Sync + 'static {
@@ -63,21 +110,27 @@ trait DriveOperation: Send + Sync + 'static {
         "*".to_owned()
     }
 
+    fn bind(input: Self::Input, _work: Option<&WorkContext>) -> Self::Input {
+        input
+    }
+
     fn call(
         client: DriveClient,
         input: Self::Input,
-    ) -> impl Future<Output = Result<String, DriveError>> + Send;
+    ) -> impl Future<Output = Result<Answer, DriveError>> + Send;
 }
 
 struct DriveTool<O> {
     handle: DriveHandle,
+    work: WorkBindings,
     operation: PhantomData<fn() -> O>,
 }
 
 impl<O: DriveOperation> DriveTool<O> {
-    fn shared(handle: &DriveHandle) -> Arc<dyn Tool> {
+    fn shared(handle: &DriveHandle, work: &WorkBindings) -> Arc<dyn Tool> {
         Arc::new(Self {
             handle: handle.clone(),
+            work: work.clone(),
             operation: PhantomData,
         })
     }
@@ -104,6 +157,7 @@ impl<O: DriveOperation> Tool for DriveTool<O> {
         systemprompt_engine::tools::validate(&O::schema(), &mut input)?;
         let input: O::Input = serde_json::from_value(input)
             .map_err(|error| ToolError::caused(INPUT_REFUSED, error))?;
+        let input = O::bind(input, self.work.get(&ctx.session_id).as_ref());
         let target = O::target(&input);
         ctx.ask(PermissionRequest {
             permission: PERMISSION.to_owned(),
@@ -121,8 +175,12 @@ impl<O: DriveOperation> Tool for DriveTool<O> {
             () = ctx.cancel.cancelled() => return Err(ToolError::Aborted),
             answer = O::call(client, input) => answer,
         };
-        let output =
+        let answer =
             answer.map_err(|error| ToolError::caused(agent::failure_text(&error), error))?;
-        Ok(ToolOutput::new(O::TITLE, output))
+        let output = ToolOutput::new(O::TITLE, answer.text);
+        Ok(match answer.metadata {
+            Some(metadata) => output.with_metadata(metadata),
+            None => output,
+        })
     }
 }

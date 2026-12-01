@@ -10,9 +10,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use serde_json::Value;
 use systemprompt_identifiers::{ContextId, DocumentFolderId, DocumentId, DocumentRevisionId};
-use systemprompt_models::documents::EditMode;
+use systemprompt_models::documents::{EditMode, EditOp};
 use systemprompt_models::documents::client::{
     CommentRequest, CreateDocumentRequest, DriveAnchor, DriveComment, DriveCreated, DriveOutline,
     DriveScope, EditRequest,
@@ -35,11 +34,10 @@ pub struct AgentOutput<T> {
 /// An edit the model sends as a proposal: the document, its operations, the
 /// revision they were written against, a line saying what the change is for,
 /// and the conversation the write belongs to.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ProposeEdit {
     pub id: DocumentId,
-    // JSON: structured edit ops are the document store's own vocabulary, passed through unchanged.
-    pub ops: Vec<Value>,
+    pub ops: Vec<EditOp>,
     pub base_revision: Option<DocumentRevisionId>,
     pub message: Option<String>,
     pub context_id: Option<ContextId>,

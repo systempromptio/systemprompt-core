@@ -18,6 +18,8 @@ mod documents;
 mod edits;
 mod errors;
 mod feed;
+mod live;
+mod proposals;
 mod uploads;
 
 pub use access::{
@@ -38,6 +40,10 @@ pub use errors::{DriveConflictDetail, DriveErrorBody};
 pub use feed::{
     ChangeKind, CommitMeta, CommitOutcome, FeedChange, FeedChanges, FeedEntry, FeedManifest,
     MoveRequest, TrashOutcome, TrashRequest,
+};
+pub use live::DocumentLiveEvent;
+pub use proposals::{
+    DriveProposalChange, DriveProposalDetail, DriveReviewed, ProposalChangeKind, ReviewNote,
 };
 pub use uploads::{
     DriveBlob, DriveUpload, DriveUploadPart, INLINE_UPLOAD_LIMIT, ImportBlobRequest,

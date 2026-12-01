@@ -1,6 +1,8 @@
 //! Documents: the caller's documents, matched by name, inside a folder and
-//! page by page ([`DocumentList`]), and one document with its body and its
-//! comment thread ([`Document`]).
+//! page by page ([`DocumentList`]), one document with its body and its
+//! comment thread ([`Document`]), and one document's proposals with one opened
+//! as tracked changes, accepted or rejected and kept current from the
+//! document's live channel ([`DocumentProposals`]).
 //!
 //! A comment is resolved or reopened once while its change is in flight
 //! (`settling`); the instance's answer replaces it in the thread, and a
@@ -16,6 +18,9 @@
 
 mod document;
 mod list;
+mod live;
+mod proposals;
+mod review;
 
 use systemprompt_identifiers::UserId;
 use systemprompt_models::documents::client::DrivePerson;
@@ -27,6 +32,10 @@ pub use document::{
     DocumentState,
 };
 pub use list::{DocumentList, DocumentListAction, DocumentListState};
+pub use proposals::{
+    DocumentProposals, DocumentProposalsAction, DocumentProposalsState, ProposalDecision,
+};
+pub use review::{ProposalReview, ReviewChange};
 
 pub(super) async fn name<'a>(
     context: &ClientContext,

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use systemprompt_identifiers::{DocumentFolderId, DocumentId};
 use systemprompt_models::documents::client::DriveScope;
 
-use super::{DriveOperation, SCOPES};
+use super::{Answer, DriveOperation, SCOPES};
 use crate::members::drive::agent;
 use systemprompt_drive::client::DriveClient;
 use systemprompt_drive::error::DriveError;
@@ -36,14 +36,15 @@ impl DriveOperation for Search {
         }})
     }
 
-    async fn call(client: DriveClient, input: SearchInput) -> Result<String, DriveError> {
+    async fn call(client: DriveClient, input: SearchInput) -> Result<Answer, DriveError> {
         Ok(agent::search_documents(
             &client,
             &input.query,
             input.scope.unwrap_or(DriveScope::Mine),
         )
         .await?
-        .text)
+        .text
+        .into())
     }
 }
 
@@ -70,7 +71,7 @@ impl DriveOperation for List {
         }})
     }
 
-    async fn call(client: DriveClient, input: ListInput) -> Result<String, DriveError> {
+    async fn call(client: DriveClient, input: ListInput) -> Result<Answer, DriveError> {
         let scope = if input.folder_id.is_some() {
             DriveScope::Folder
         } else {
@@ -78,7 +79,8 @@ impl DriveOperation for List {
         };
         Ok(agent::list_documents(&client, scope, input.folder_id)
             .await?
-            .text)
+            .text
+        .into())
     }
 }
 
@@ -110,11 +112,12 @@ impl DriveOperation for Read {
         input.document_id.to_string()
     }
 
-    async fn call(client: DriveClient, input: ReadInput) -> Result<String, DriveError> {
+    async fn call(client: DriveClient, input: ReadInput) -> Result<Answer, DriveError> {
         Ok(
             agent::read_document(&client, &input.document_id, input.full_text)
                 .await?
-                .text,
+                .text
+                .into(),
         )
     }
 }

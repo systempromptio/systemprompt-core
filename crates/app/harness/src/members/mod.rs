@@ -1,7 +1,8 @@
 //! The members of the device composition that ship with it.
 //!
 //! Drive, Brain, notifications and Slack are each the instance-side half of
-//! one extension. [`REGISTERED`] names them and the governance extension, and
+//! one extension; work binds each chat session to the subject open in the
+//! working pane. [`REGISTERED`] names them and the governance extension, and
 //! [`SpExtensions::registered`] builds the composition from that list.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -11,6 +12,7 @@ pub mod brain;
 pub mod drive;
 pub mod notifications;
 pub mod slack;
+pub mod work;
 
 use crate::extension::{ExtensionError, SpExtensionRegistration, SpExtensions};
 use crate::governance::GovernanceExtension;
@@ -18,13 +20,15 @@ use crate::members::brain::{BRAIN_EXTENSION, BrainExtension};
 use crate::members::drive::DriveExtension;
 use crate::members::notifications::NotificationsExtension;
 use crate::members::slack::SlackExtension;
+use crate::members::work::WorkExtension;
 
-pub const REGISTERED: [SpExtensionRegistration; 5] = [
+pub const REGISTERED: [SpExtensionRegistration; 6] = [
     SpExtensionRegistration::of::<GovernanceExtension>(GovernanceExtension::ID),
     SpExtensionRegistration::of::<DriveExtension>(DriveExtension::ID),
     SpExtensionRegistration::of::<BrainExtension>(BRAIN_EXTENSION),
     SpExtensionRegistration::of::<NotificationsExtension>(NotificationsExtension::ID),
     SpExtensionRegistration::of::<SlackExtension>(SlackExtension::ID),
+    SpExtensionRegistration::of::<WorkExtension>(WorkExtension::ID),
 ];
 
 impl SpExtensions {

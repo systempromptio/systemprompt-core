@@ -1,4 +1,5 @@
-use systemprompt_models::documents::EditMode;
+use systemprompt_identifiers::DocumentNodeId;
+use systemprompt_models::documents::{ContentAs, EditMode, EditOp, NodeKind, NodeTarget};
 use systemprompt_models::documents::client::{
     CommentRequest, DriveAgentCap, DriveComment, DriveContext, DriveDetail, DriveDocument,
     DriveErrorBody, DriveLanded, DriveListing, DriveScope, DriveUpload, EditRequest, OutlineLine,
@@ -80,7 +81,12 @@ fn edits_land_or_propose() {
             .unwrap();
     assert!(landed.merged_from.is_none());
     let request = EditRequest {
-        ops: vec![serde_json::json!({ "op": "insert_after", "node": "n1", "text": "x" })],
+        ops: vec![EditOp::InsertAfter {
+            node: NodeTarget::Id(DocumentNodeId::new("n1")),
+            kind: NodeKind::Paragraph,
+            text: "x".to_owned(),
+            content_as: ContentAs::Text,
+        }],
         base_revision: None,
         mode: Some(EditMode::Propose),
         op_id: Some("op-1".to_owned()),
@@ -88,6 +94,10 @@ fn edits_land_or_propose() {
     };
     let json = serde_json::to_value(&request).unwrap();
     assert_eq!(json["mode"], "propose");
+    assert_eq!(json["ops"][0]["op"], "insert_after");
+    assert_eq!(json["ops"][0]["node"], "n1");
+    assert_eq!(json["ops"][0]["text"], "x");
+    assert!(json["ops"][0].get("as").is_none());
     assert!(json.get("base_revision").is_none());
 }
 

@@ -14,6 +14,9 @@
 
 mod collaboration;
 mod documents;
+mod frames;
+mod live;
+mod review;
 mod types;
 mod uploads;
 
@@ -27,6 +30,7 @@ use systemprompt_identifiers::DocumentId;
 use systemprompt_models::ApiPaths;
 use url::Url;
 
+pub use live::DocumentLive;
 pub use types::{
     ContentFormat, DocumentBytes, EditOutcome, ImportFile, ListQuery, ReadView, RenderedPage,
 };

@@ -21,4 +21,6 @@ mod documents_client;
 #[cfg(test)]
 mod documents_client_feed;
 #[cfg(test)]
+mod documents_client_live;
+#[cfg(test)]
 mod notifications_feed;
