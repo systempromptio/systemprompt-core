@@ -91,26 +91,41 @@ Harness session, 2026-12-01 07:00, run 3 (template `2a039e59`: every workspace p
 
 | Lane | Work | State |
 |---|---|---|
-| D1 Destinations | Governance, runs with Schedules, Drive | **written, on `future`** (template `cbe116e5`, `060fbdfe`), not compiled. Governance: the open session's rules in force and the governor's decisions, each rule opening Settings, Permissions. Drive: tree, breadcrumbs, search, sort, previews with revisions and comment threads (reply and resolve), the sync started only in a folder the person chooses. Both follow the instance's admissions and have `--tour live` scenes. Runs and Schedules are not wired: the client's run surfaces need a client context this host does not build, so they come with S4-C1 |
-| D2 Chrome and account | Palette, details panel, toasts, sign-out, switch instance, project switcher, `RemoveRule`, tray status, macOS menu and keymap, failed-start window, first-sync line | **written, on `future`** (template `caa5e7c5`, `0b65aea2`, `b8b2242f`, `d05ce755`), not compiled. All eleven items. Known gaps: the account menu shows at Compact only until Home's account row takes it (lane D6); rules in the project's files are listed and cannot be removed (core writes the user's file only); three files are over the 300-line ceiling (lane D6 splits them) |
-| D5 Composer (views and host) | Attachments by dialog, paste and drop, `/` commands, `@` mentions, recall of the last message | being written |
-| D6 Sessions and transcript (views and host) | Session menu with delete confirmation, message copy and revert, todo progress in the header, the changes panel, a tab context menu | being written |
-| D7 Sign-in and Settings (views and host) | A desktop key-trust step, host-chosen settings sections, MCP servers and Agents and skills panes | next |
-| P1 Proof | Walk segments for Settings, Notifications, Brain, Governance, Drive, the chrome and sign-out; the three accessibility walks | being written |
+| D1 Destinations | Governance, Drive | **written, compiled** (template `cbe116e5`, `060fbdfe`; `ui-check` green at `852f0bc1`). Governance: the open session's rules in force and the governor's decisions, each rule opening Settings, Permissions. Drive: tree, breadcrumbs, search, sort, previews with revisions and comment threads (reply and resolve), the sync started only in a folder the person chooses. Both follow the instance's admissions and have `--tour live` scenes. Not seen in the window: the walk at `02c8c346` took its "not listed" branch for both. Runs and Schedules are not wired (owed list) |
+| D2 Chrome and account | Palette, details panel, toasts, sign-out, switch instance, project switcher, `RemoveRule`, tray status, macOS menu and keymap, failed-start window, first-sync line | **written, compiled** (template `caa5e7c5`, `0b65aea2`, `b8b2242f`, `d05ce755`). Seen in the walk at `02c8c346`: the palette by chord (`90-chrome/02-palette-chord.png`) and Sign out from the palette back to the gate (`95-account.own`). Rules in the project's files are listed and cannot be removed (core writes the user's file only) |
+| D5 Composer (views and host) | Attachments by dialog, paste and drop, `/` commands, `@` mentions, recall of the last message | **written, compiled** (template `3115ca8f`). No walk segment |
+| D6 Sessions and transcript (views and host) | Session menu (rename, compact, delete with confirmation, close others), message copy and revert with restore, todo progress in the header, the changes list and diff page, a tab menu | **written, compiled** (template `c015831e`, `427dbec4`; two real defects fixed in `307e1ce6`). Four view tests were red in theming's `ui-test` at `849639e7` (`frame_edits` 2, `transcript_intents` 2; causes in the master plan section 11) and six host tests; not re-run. No walk segment |
+| D7 Sign-in and Settings (views and host) | A desktop key-trust step (nothing trusted on first use), host-chosen settings sections, MCP servers and Agents and skills panes | **written, compiled** (template `d8bd6831`, `57fae7ca`, `5ddaae07`). The walk's Settings segment fails before it reaches a pane |
+| S4-C1, device half | Local sessions published to an instance that admits them, controls taken, the record's state as one fact in the details panel | **written, compiled** (template `4f820d7c`, on core `e1f6bb82f0`). Its tests have not run; never exercised (the local profile does not admit device sessions) |
+| P1 Proof | Walk segments for Settings, Notifications, Brain, Governance, Drive, the chrome and sign-out; the three accessibility walks | **written** (template `dcf77fbb`: ten segments, chord and conditional steps, `.own` data roots, `--reduce-motion`, `--reduce-transparency`). Run once in light at `02c8c346`: table below. The accessibility and dark walks have not run |
 
-Owed by the Rune host: what the old shell did that the one app does not do yet. None of it is kept alive anywhere else.
+The walk at template `02c8c346`, 2026-12-01 08:33 (light, CPU renderer, 57 frames, `C:\Users\ejb50\harness-evidence\captures\02c8c346\sheet.png`):
 
-- **Destinations**: Settings and Notifications are wired (above). Brain waits on two host dependencies (`systemprompt-models`, `systemprompt-identifiers` in `hosts/desktop/Cargo.toml`), then registration in `live/services.rs`. Drive needs its whole reduction (tree, previews, revisions, sync, conflicts) and a decision on starting the file sync. Governance waits on a core screen model of a session's applied rules and the governor's decisions, which harness owes in `client::screen::governance`. Settings still lacks MCP servers, Agents and skills, Permissions (refused with a cause), extension panes and the brand choice (fixed per process). Notification toasts and the Slack pane are not drawn.
-- **Sign-in**: the key-trust step (the host trusts the first key on first use and passes `key_review: false`, so no Review key control is drawn; master plan decision 14), paste-code and token sign-in, choosing among several instances.
-- **Projects**: the switcher and the folder dialog; the project is the saved one or the home directory.
-- **Deep links**: parsed and tested, not acted on: the live app takes no link yet and the scheme is not claimed through Rune.
-- **Composer**: `@` file mentions, `/` commands (both wait on theming: `ComposerOffers` and intents, master plan section 11), attachments (picker, pasted images, drag and drop). Per-session drafts are done.
-- **Transcript**: the changes panel with per-file diffs, todo progress in the header, message actions (copy, revert); the session menu (compact, delete with confirmation).
-- **Chrome**: the command palette, the details panel, the macOS application menu and the keymap, toasts, a window that explains a failed start.
-- **Window**: position is not restored (Rune reports size, scale and maximised only); upstream request R9 below the list. **R9 for Rune:** `WindowGeometry` (`window/geometry.rs`) gains `outer_position: Option<(i32, i32)>` in physical desktop pixels (`None` on Wayland), sent with `on_window_geometry` on move, and `App::position((i32, i32))` for the first placement.
-- **Small defects seen on 2026-11-30**: the Windows version block had no `LegalCopyright` (added, unbuilt).
-- **Tests to rewrite on the Rune host** from the deleted suites: settings store, session list and model, composer, docks, pickers, transcript rows and tool display, governance pill, extension services (the behaviours are listed in the hand-off of template `798bec04`).
-- **Proof**: `just harness-e2e` drives the Rune host's headless mode and has not completed since the deletion (one attempt, blocked on a port; see the walk); the old live screenshot tour is replaced in the evidence run by the fixture state tour.
+| Segment | Result | What the frames show |
+|---|---|---|
+| `10-home` | pass | Home, the picker dialog, a typed message, a reply in 24 frames, the Home page and tab, a new session, narrow and wide |
+| `20-approvals` | pass | The restored session, approve, a second request, deny and the denied row |
+| `30-signin.fresh` | pass | The gate at full and narrow width |
+| `40-settings` | **fail**, step 3 | "no part `destination-settings` is drawn"; one error frame of the session page |
+| `50-notifications` | pass, "not listed" branch | Neither `unavailable-notifications` nor `destination-notifications` is a part, though the driver's state names notifications unavailable; nothing of the page |
+| `60-brain` | pass, "not listed" branch | Nothing of the page |
+| `70-governance` | pass, "not listed" branch | The session only |
+| `80-drive` | pass, "not listed" branch | Nothing of the page |
+| `90-chrome` | **fail**, step 11 | The palette opens by chord and closes on Escape; then "no part `open-palette` is drawn" |
+| `95-account.own` | pass | Sign out from the palette, back to the gate |
+
+So six of the ten segments prove nothing about their page. The cause (the steps look for parts the driver does not report on a session page, or the flavour lists none) is lane W1's, edit only; the walk is run again at the validation pass.
+
+Owed by the Rune host, as of 2026-12-01 08:35: what is truly left. Everything else on the earlier list is written and compiles (lane table above); none of it is kept alive anywhere else.
+
+- **Runs and schedules** as a destination, on `SchedulesView` and the client's run surfaces (the next lane).
+- **MCP servers**: reconnect and sign-in from the Settings pane; both need core.
+- **Composer**: image previews in the attachment chips; attachments kept across a relaunch.
+- **Window**: position is not restored (Rune reports size, scale and maximised only). **R9 for Rune:** `WindowGeometry` (`window/geometry.rs`) gains `outer_position: Option<(i32, i32)>` in physical desktop pixels (`None` on Wayland), sent with `on_window_geometry` on move, and `App::position((i32, i32))` for the first placement.
+- **The system accent** (theming's requests 4 and 9: the Rune fork rev and `install_with`), and theming's other host requests 1 to 8 (master plan section 11).
+- **Drive**: comment authors are shown by id, not by name.
+- **Sign-in**: paste-code and token sign-in, choosing among several instances. **Deep links**: parsed and tested, not acted on.
+- **Proof**: a walk frame of Settings, Notifications, Brain, Governance, Drive and the chrome (table above); segments for the composer, the session menu, the details panel and key trust; `just harness-e2e`, which has not completed since the deletion; the host tests rewritten from the deleted suites that are still missing (behaviours listed in the hand-off of template `798bec04`).
 
 The three sessions executing this stage and their path ownership are in the template checkout: `harness.md` (N-A, N-C, N-E, the deletion, core lane F3-C3), `theming.md` (N-B, N-D), `mobile.md` (the phone on the same kit).
 

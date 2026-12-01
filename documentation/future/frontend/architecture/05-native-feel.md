@@ -179,6 +179,18 @@ Harness's rows, written 2026-11-30 after the register (template `21fd5bc3`, on `
 - **NF-38 not verifiable by the walk:** a silent install draws no page, and pressing through a visible one means input to a window that is not the harness and an install over the owner's. It stays for the owner's eye at the next install.
 - **Latest sheet:** `captures\55b2aed7\sheet.png` (template `55b2aed7`): the same 39 frames, all three segments pass, no press without effect. Theming's three fixes are seen in it: the day label ends at the sidebar's edge (`10-home/05-replied.png`), the picker stands above the composer in whole rows with a fade at its cut edge (`02-picker.png`), the approval card has one label and its three actions on one row with no empty band (`20-approvals/02-approval.png`), and sign-in sits just above the middle (`30-signin.fresh/01-signin.png`). The sidebar's running dot is gone from the finished session in `05-replied.png` in this walk and the one before, about 1.4 s after the run ends; the stale dot theming read in `b83adf48` was not seen again.
 - **Not yet run:** `--tour live`.
+- **The walk at template `02c8c346`, 2026-12-01 08:33** (`captures\02c8c346\`, light, CPU renderer, 57 frames, `sheet.png`; 8 of 10 segments pass, see the F3-N stage file). The frame to read for each row; **none is closed, each waits on the owner's read**:
+  - NF-23, NF-33 (one bar, no card): `10-home/01-home.png`, `06-home-page.png`, `06b-tab.png`.
+  - NF-24, NF-25, NF-26 (something runs, no dead air, the reply streams): `10-home/04-reply-00.png` to `04-reply-23.png`, then `05-replied.png`.
+  - NF-27 (account, instance, Settings reachable): `10-home/06-home-page.png`; the account path in `95-account.own/01-palette-sign-out.png` and `02-gate.png`. Settings itself has no frame: `40-settings` failed at its first press.
+  - NF-28, NF-29 (one radius, no outline, no ring at rest): `10-home/01-home.png`, `03-typed.png`, `20-approvals/02-approval.png`.
+  - NF-30 (the picker as a centred dialog): `10-home/02-picker.png`.
+  - NF-31 (Home's list, one selection style): `10-home/06-home-page.png`, `07-new-session.png`.
+  - NF-32 (density and face): every frame; `08-narrow.png` and `09-wide.png` for the widths.
+  - NF-34 (the gate): `30-signin.fresh/01-signin.png`, `02-signin-narrow.png`, `95-account.own/02-gate.png`.
+  - NF-36: no press without effect was recorded in the eight passing segments. NF-37, NF-38: not in this walk.
+  - The palette (run 3): `90-chrome/02-palette-chord.png`. Approvals: `20-approvals/02-approval.png` to `05-denied.png`.
+  - No frame exists yet for Settings, Notifications, Brain, Governance or Drive, nor for any of NF-40 to NF-48 under theming's fixes of today (this head carries them from `1a9f4433` only after the merge that followed the walk).
 
 Fixed the same day, in the host, and seen fixed by the owner or in the log: a console window beside the app (template `405dfedb`); an installer that started nothing (`d7096f1e`); a default address a passkey cannot use (`c4438f2b`); no models after sign-in, because the sync never applied the instance to governance (`02b2f9ab`).
 
