@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 
 use systemprompt_governance::authz::{
     DecisionTag, GovernanceDecisionRecord, GovernanceDecisionRepository,
-    list_trace_ids_with_decision,
+    list_trace_ids_with_decision, list_user_governance_decisions,
 };
 use systemprompt_identifiers::{Actor, ContextId, SessionId, TraceId, UserId};
 use systemprompt_test_fixtures::{DisposableDb, closed_db_pool, seed_user_row, test_db_pool};
@@ -163,4 +163,50 @@ async fn trace_lookup_is_distinct_and_filters_by_decision_and_time()
     drop(db);
     owned.drop_now().await;
     Ok(())
+}
+
+// A user's decision list holds the govern hook's tool-call rows only: an
+// entity authz check's row (no call in its audit blob) and the gateway's
+// prompt verdict are never listed, across sessions or within one.
+#[tokio::test]
+async fn the_users_decision_list_holds_tool_calls_only() {
+    let pool = test_db_pool().await.write_pool();
+    let repo = GovernanceDecisionRepository::from_pool(pool.clone());
+    let user = UserId::new(format!("audit-list-{}", Uuid::new_v4()));
+    let actor = Actor::user(user.clone());
+    let authz = serde_json::json!({"entity_type": "mcp_server", "entity_id": "drive"});
+    let call = serde_json::json!({"call_id": "call_1", "origin": "governed"});
+    let (authz_id, tool_id, prompt_id) = (
+        Uuid::new_v4().to_string(),
+        Uuid::new_v4().to_string(),
+        Uuid::new_v4().to_string(),
+    );
+    repo.insert(&record(&authz_id, &actor, &authz))
+        .await
+        .expect("authz row");
+    let mut tool = record(&tool_id, &actor, &call);
+    tool.tool_name = "bash";
+    tool.policy = "blocklist";
+    repo.insert(&tool).await.expect("tool row");
+    let mut prompt = record(&prompt_id, &actor, &call);
+    prompt.tool_name = "user_prompt";
+    repo.insert(&prompt).await.expect("prompt row");
+
+    for session in [None, Some(SESSION.as_str())] {
+        let rows = list_user_governance_decisions(&pool, &user, session, None, 50)
+            .await
+            .expect("the list reads");
+        let ids: Vec<&str> = rows.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, [tool_id.as_str()], "session filter {session:?}");
+        assert_eq!(rows[0].tool_name, "bash");
+        assert_eq!(rows[0].policy, "blocklist");
+    }
+
+    for id in [&authz_id, &tool_id, &prompt_id] {
+        sqlx::query("DELETE FROM governance_decisions WHERE id = $1")
+            .bind(id)
+            .execute(&*pool)
+            .await
+            .expect("cleanup");
+    }
 }

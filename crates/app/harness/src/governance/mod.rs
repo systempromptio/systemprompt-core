@@ -45,7 +45,7 @@ mod usage;
 
 pub use control::{
     Governance, GovernanceTelemetry, InstanceParts, SessionBinding, instance_call_id,
-    instance_decisions,
+    instance_decisions, instance_user_decisions,
 };
 pub use error::GovernanceError;
 pub use extension::{GovernanceApplier, GovernanceExtension};

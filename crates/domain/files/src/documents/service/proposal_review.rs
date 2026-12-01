@@ -18,7 +18,7 @@
 
 use systemprompt_identifiers::{DocumentProposalId, TraceId};
 use systemprompt_models::auth::AuthenticatedUser;
-use systemprompt_models::documents::{DocumentAction, ProposalStatus};
+use systemprompt_models::documents::{ActorKind, DocumentAction, ProposalStatus};
 
 use super::{Author, CommentPolicy, CommitOutcome, CommitRequest, DocumentService};
 use crate::documents::agents::AgentCapability;
@@ -54,7 +54,9 @@ impl DocumentService {
         trace: &TraceId,
     ) -> Result<Accepted, DocumentsError> {
         let (document, proposal) = self.reviewable(who, &request.proposal_id, trace).await?;
-        if proposal.proposer_user_id == who.id {
+        // Why: an edit a person's own agent proposed is theirs to accept;
+        // the refusal is for a person approving what they wrote themselves.
+        if proposal.proposer_user_id == who.id && proposal.actor_kind != ActorKind::Agent {
             return Err(DocumentsError::SelfReview {
                 proposal_id: proposal.id,
             });

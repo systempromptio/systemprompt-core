@@ -5,6 +5,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::collections::HashMap;
+
 use systemprompt_device::client::Freshness;
 use systemprompt_device::protocol::Jwt;
 use systemprompt_device::protocol::names::native_session_id;
@@ -38,11 +40,14 @@ fn record(session: &SessionId, view: GovernanceDecisionView) -> Option<DecisionR
             reason: view.reason,
         }
     };
+    // Why: the instance records no subject for a call, so the rule that
+    // decided is named by the policy the audit row holds; an empty subject
+    // drew a rule "matching" nothing.
     Some(DecisionRecord {
         session: session.clone(),
         call,
         tool: view.tool_name,
-        subject: String::new(),
+        subject: view.policy,
         ruling,
         at: view.decided_at,
     })
@@ -72,6 +77,39 @@ pub async fn instance_decisions(
         .collect())
 }
 
+/// The user's decisions the instance recorded across sessions, newest
+/// first, each under the local session it was taken in: `known` names the
+/// sessions this window holds, matched to the instance's ids, and a row
+/// from a session this window does not hold is left out.
+pub async fn instance_user_decisions(
+    api: &dyn HookApi,
+    jwt: &Jwt,
+    known: &[SessionId],
+    limit: u32,
+) -> Result<Vec<DecisionRecord>, GovernanceError> {
+    let by_native: HashMap<String, &SessionId> = known
+        .iter()
+        .map(|local| (native_session_id(local.as_str()).as_str().to_owned(), local))
+        .collect();
+    let query = GovernanceDecisionQuery {
+        session_id: None,
+        limit: Some(limit),
+        before: None,
+    };
+    let list = api
+        .list_decisions(jwt, &query)
+        .await
+        .map_err(GovernanceError::Hook)?;
+    Ok(list
+        .decisions
+        .into_iter()
+        .filter_map(|view| {
+            let local = by_native.get(view.session_id.as_str()).copied()?;
+            record(local, view)
+        })
+        .collect())
+}
+
 impl Governance {
     /// The session's decisions the applied instance recorded, newest first.
     pub async fn instance_decisions(
@@ -86,5 +124,21 @@ impl Governance {
             .await
             .map_err(GovernanceError::Credential)?;
         instance_decisions(instance.api.as_ref(), &jwt, session, limit).await
+    }
+
+    /// The user's decisions the applied instance recorded in the sessions
+    /// `known` names, newest first.
+    pub async fn instance_user_decisions(
+        &self,
+        known: &[SessionId],
+        limit: u32,
+    ) -> Result<Vec<DecisionRecord>, GovernanceError> {
+        let instance = self.current().ok_or(GovernanceError::NoInstance)?;
+        let jwt = instance
+            .credentials
+            .jwt(Freshness::ValidFor(JWT_MIN_VALIDITY))
+            .await
+            .map_err(GovernanceError::Credential)?;
+        instance_user_decisions(instance.api.as_ref(), &jwt, known, limit).await
     }
 }

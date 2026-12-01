@@ -19,6 +19,7 @@ use systemprompt_identifiers::{
 };
 use systemprompt_models::audit_spans::{DynAuditSpanSink, GovernanceSpanRecord};
 use systemprompt_models::errors::RepositoryError;
+use systemprompt_provider_contracts::governance::PROMPT_TARGET_NAME;
 
 use crate::authz::types::DecisionTag;
 use crate::policy::AccessScope;
@@ -234,7 +235,10 @@ pub struct UserGovernanceDecisionRow {
 }
 
 // Why: the user id is the caller's verified identity, never a value from the
-// request, so a user reads only the rows recorded for them.
+// request, so a user reads only the rows recorded for them. Only a governed
+// tool call's row is listed: the govern hook writes the call's audit blob
+// (it carries `call_id`), which an entity or gateway authz check's row never
+// does, and the gateway's own prompt verdict names the prompt, not a tool.
 pub async fn list_user_governance_decisions(
     pool: &PgPool,
     user_id: &UserId,
@@ -250,13 +254,16 @@ pub async fn list_user_governance_decisions(
         WHERE user_id = $1
           AND ($2::text IS NULL OR session_id = $2)
           AND ($3::timestamptz IS NULL OR created_at < $3)
+          AND evaluated_rules ? 'call_id'
+          AND tool_name <> $5
         ORDER BY created_at DESC, id DESC
         LIMIT $4
         "#,
         user_id.as_str(),
         session_id,
         before,
-        limit
+        limit,
+        PROMPT_TARGET_NAME
     )
     .fetch_all(pool)
     .await

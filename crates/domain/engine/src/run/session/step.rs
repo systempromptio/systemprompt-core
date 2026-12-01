@@ -217,7 +217,11 @@ pub(crate) fn message_error(error: &EngineError) -> MessageError {
         },
         ErrorKind::ContextOverflow => MessageErrorKind::ContextOverflow,
         ErrorKind::Model | ErrorKind::Unavailable => match status {
-            Some(401 | 403) if !provider_refused => MessageErrorKind::Auth,
+            Some(401) if !provider_refused => MessageErrorKind::Auth,
+            // Why: the gateway answers a governance refusal, and a
+            // governance hook it could not reach, with 403; the session is
+            // still signed in.
+            Some(403) if !provider_refused => MessageErrorKind::Governance,
             _ => MessageErrorKind::Api,
         },
         _ => MessageErrorKind::Unknown,

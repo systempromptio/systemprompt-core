@@ -11,7 +11,7 @@ mod remote;
 mod sessions;
 
 pub use observer::GovernanceTelemetry;
-pub use remote::{instance_call_id, instance_decisions};
+pub use remote::{instance_call_id, instance_decisions, instance_user_decisions};
 
 use std::fmt;
 use std::path::PathBuf;
