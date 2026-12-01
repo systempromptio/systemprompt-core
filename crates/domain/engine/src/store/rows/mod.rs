@@ -5,11 +5,13 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod artifact;
 mod message;
 mod part;
 mod project;
 mod session;
 
+pub(crate) use artifact::{load_artifact, query_artifacts, write_artifact};
 pub(crate) use message::{load_message, query_messages, write_message};
 pub(crate) use part::{load_part, query_parts, query_todos, write_part};
 pub(crate) use project::{insert_project, load_project, query_projects};

@@ -1,5 +1,6 @@
 //! Tests for `systemprompt_engine::tools`, through its public API.
 
+mod artifact_tests;
 mod edit_tests;
 mod error_tests;
 mod fetch_tests;

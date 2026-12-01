@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::tools::builtin::TodoSink;
+use crate::tools::builtin::{ArtifactSink, TodoSink};
 use crate::tools::shell::BackgroundJobs;
 use crate::tools::truncate::OutputLimits;
 
@@ -98,7 +98,8 @@ impl Default for SearchLimits {
 ///
 /// `output` caps what any tool returns before the rest is spilled to a file;
 /// `jobs` is the registry background shell commands join, one per engine;
-/// without `todos` the todo tool is left out.
+/// without `todos` the todo tool is left out, and without `artifacts` the
+/// artifact tools are.
 #[derive(Clone, Default)]
 pub struct ToolsConfig {
     pub shell: ShellConfig,
@@ -108,6 +109,7 @@ pub struct ToolsConfig {
     pub output: OutputLimits,
     pub jobs: BackgroundJobs,
     pub todos: Option<Arc<dyn TodoSink>>,
+    pub artifacts: Option<Arc<dyn ArtifactSink>>,
 }
 
 impl fmt::Debug for ToolsConfig {
@@ -120,6 +122,7 @@ impl fmt::Debug for ToolsConfig {
             .field("output", &self.output)
             .field("jobs", &self.jobs)
             .field("todos", &self.todos.is_some())
+            .field("artifacts", &self.artifacts.is_some())
             .finish()
     }
 }
