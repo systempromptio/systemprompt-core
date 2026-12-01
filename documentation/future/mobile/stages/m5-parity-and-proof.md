@@ -46,3 +46,4 @@ The integrator pushes and reads the hosted runs. Failures are grouped: a core de
 
 - Lane M5-A1 landed as data and a runner in the existing crate `crates/tests/mobile-feature-tests`, not a new area.
 - Lane M5-A3 no longer names `android/app/src/androidTest/**`: the Compose suites went with the Compose shell. The device half is template `scripts/mobile/tour/**`; the behaviour half is the scenario set.
+- 2026-12-01: parity and the tour read the registry in `ui-phone` (`src/destinations.tsv`); self-test 17 of 17, source mode green. `just mobile-scenarios` exists (R3) and has no result yet: it wants `SQLX_OFFLINE=true`. The scenario run and the device tour run in the one validation pass (master plan section 6, step 7), which runs on the owner's word.
