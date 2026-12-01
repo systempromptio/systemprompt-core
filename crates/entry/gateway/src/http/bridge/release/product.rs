@@ -2,9 +2,10 @@
 //! from: `gateway.bridge_releases` for the bridge, `gateway.harness_releases`
 //! (one of its channels, or its default feed) for the harness.
 //!
-//! Only the bridge serves a platform to an anonymous caller (the Android app
-//! the discovery document offers); every harness platform requires the
-//! caller's credential.
+//! A platform whose app the discovery document offers is served to an
+//! anonymous caller, so an app below its floor can update before it signs in:
+//! the Android app on the bridge feed, a desktop app on the harness feed.
+//! Every other platform requires the caller's credential.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -55,9 +56,9 @@ impl ReleaseProduct {
 
     #[must_use]
     pub fn serves_anonymously(self, services: &ServicesConfig, platform: &str) -> bool {
-        self == Self::Bridge
-            && services
-                .gateway_config()
-                .is_some_and(|gateway| gateway.serves_app_download(platform))
+        services.gateway_config().is_some_and(|gateway| match self {
+            Self::Bridge => gateway.serves_app_download(platform),
+            Self::Harness => gateway.serves_desktop_download(platform),
+        })
     }
 }

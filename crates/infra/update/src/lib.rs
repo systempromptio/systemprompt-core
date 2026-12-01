@@ -27,13 +27,13 @@ mod status;
 pub mod swap;
 mod target;
 
-pub use auth::{BearerAuth, FeedAuth};
+pub use auth::{Anonymous, BearerAuth, FeedAuth};
 pub use download::{download_verified, stream_verified};
 pub use error::UpdateError;
 pub use feed::{check, fetch_manifest};
 pub use install::{AfterInstall, InstallStrategy, relaunch};
 pub use phase::UpdatePhase;
-pub use progress::{Cancel, DownloadProgress};
+pub use progress::{Cancel, DownloadProgress, Watch};
 pub use staged::StagedUpdate;
 pub use status::{UpdateStatus, compare, is_newer};
 pub use systemprompt_models::bridge::gateway::ReleaseManifest;

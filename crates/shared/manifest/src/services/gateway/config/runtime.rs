@@ -78,11 +78,11 @@ impl GatewayConfig {
     }
 
     #[must_use]
-    pub fn local_app_artifact(&self, asset: &str) -> Option<(String, semver::Version)> {
+    pub fn local_app_artifact(&self, feed_platform: &str) -> Option<(String, semver::Version)> {
         self.bridge_instance.as_ref().and_then(|instance| {
             instance
                 .clients
-                .local_artifact(asset)
+                .local_artifact(feed_platform)
                 .map(|(dir, version)| (dir.to_owned(), version.clone()))
         })
     }
@@ -92,6 +92,13 @@ impl GatewayConfig {
         self.bridge_instance
             .as_ref()
             .is_some_and(|instance| instance.clients.serves_download(platform))
+    }
+
+    #[must_use]
+    pub fn serves_desktop_download(&self, feed_platform: &str) -> bool {
+        self.bridge_instance
+            .as_ref()
+            .is_some_and(|instance| instance.clients.serves_desktop_download(feed_platform))
     }
 
     #[must_use]

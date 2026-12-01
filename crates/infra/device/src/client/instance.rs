@@ -58,7 +58,7 @@ impl SpClient {
     }
 
     #[must_use]
-    pub fn without_host_claim(mut self) -> Self {
+    pub const fn without_host_claim(mut self) -> Self {
         self.client_kind = None;
         self
     }

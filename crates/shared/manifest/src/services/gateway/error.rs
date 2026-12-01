@@ -138,6 +138,13 @@ pub enum GatewayProfileError {
         asset: &'static str,
     },
 
+    #[error(
+        "gateway `bridge_instance.clients.{platform}` has no `artifact_dir` and there is no `harness_releases`, so the download the discovery document names does not exist"
+    )]
+    DesktopClientNotPublished {
+        platform: systemprompt_models::devices::DevicePlatform,
+    },
+
     #[error(transparent)]
     BuiltInSecretRef(#[from] ServicesValidationError),
 }

@@ -3,11 +3,13 @@
 //! [`DiscoveryClients`] is the `clients` section of
 //! [`BridgeDiscovery`](crate::bridge::instance::BridgeDiscovery): per phone
 //! platform, the app's identifier, the oldest version the instance still
-//! supports and where to get the app. An Android or desktop (Windows, macOS,
-//! Linux) app is downloaded from the instance itself, through the release
-//! feed asset [`app_asset`] names; an iOS app is reached through a link the
-//! publisher distributes it under. [`ClientVersionFloors`] is the per-platform
-//! minimum on its own, the phone counterpart of
+//! supports and where to get the app. An Android app is downloaded from the
+//! instance itself, through the bridge release feed asset [`app_asset`]
+//! names; a desktop (Windows, macOS, Linux) app through the harness release
+//! feed (`GET /v1/harness/latest` and `/v1/harness/download/{platform}`),
+//! whose platform key [`desktop_feed_platform`] reads; an iOS app is reached
+//! through a link the publisher distributes it under. [`ClientVersionFloors`]
+//! is the per-platform minimum on its own, the phone counterpart of
 //! [`BridgeVersionWindow`](crate::bridge::instance::BridgeVersionWindow): a
 //! floor is a property of each platform, and a platform with none admits
 //! every version.
@@ -35,10 +37,27 @@ pub const ANDROID_PACKAGE_CONTENT_TYPE: &str = "application/vnd.android.package-
 pub const fn app_asset(platform: DevicePlatform) -> Option<&'static str> {
     match platform {
         DevicePlatform::Android => Some("android"),
-        DevicePlatform::Windows => Some("app-windows"),
-        DevicePlatform::Macos => Some("app-macos"),
-        DevicePlatform::Linux => Some("app-linux"),
-        DevicePlatform::Ios | DevicePlatform::Unknown => None,
+        DevicePlatform::Ios
+        | DevicePlatform::Windows
+        | DevicePlatform::Macos
+        | DevicePlatform::Linux
+        | DevicePlatform::Unknown => None,
+    }
+}
+
+// Why: the harness feed keys Linux by architecture (`linux-x86_64`,
+// `linux-aarch64`) while the discovery document names one Linux app, so
+// every Linux key reads as the one desktop platform.
+#[must_use]
+pub fn desktop_feed_platform(feed_platform: &str) -> Option<DevicePlatform> {
+    let os = feed_platform
+        .split_once('-')
+        .map_or(feed_platform, |(os, _arch)| os);
+    match os {
+        "windows" => Some(DevicePlatform::Windows),
+        "macos" => Some(DevicePlatform::Macos),
+        "linux" => Some(DevicePlatform::Linux),
+        _ => None,
     }
 }
 
@@ -116,9 +135,9 @@ impl AndroidClient {
 /// A desktop app of an instance and the path on the instance it downloads
 /// from.
 ///
-/// The version and digest of the build on offer are the release feed's
-/// (`GET /v1/bridge/latest` for the same asset), not the discovery
-/// document's.
+/// The version and digest of the build on offer are the harness release
+/// feed's (`GET /v1/harness/latest` for the same platform), not the
+/// discovery document's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DesktopClient {
     pub app_id: AppIdentifier,
@@ -134,11 +153,14 @@ impl DesktopClient {
         app_id: AppIdentifier,
         min_version: Option<semver::Version>,
     ) -> Option<Self> {
-        app_asset(platform).map(|asset| Self {
-            app_id,
-            min_version,
-            download_path: ApiPaths::bridge_download(asset),
-        })
+        match platform {
+            DevicePlatform::Windows | DevicePlatform::Macos | DevicePlatform::Linux => Some(Self {
+                app_id,
+                min_version,
+                download_path: ApiPaths::harness_download(platform.as_str()),
+            }),
+            DevicePlatform::Ios | DevicePlatform::Android | DevicePlatform::Unknown => None,
+        }
     }
 }
 

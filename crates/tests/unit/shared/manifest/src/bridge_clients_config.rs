@@ -190,7 +190,14 @@ fn a_clients_section_rejects_unknown_keys() {
         )
         .is_err()
     );
-    assert!(parse("  clients:\n    windows:\n      app_id: io.example.app\n").is_err());
+    assert!(parse("  clients:\n    solaris:\n      app_id: io.example.app\n").is_err());
+    assert!(
+        parse(
+            "  clients:\n    windows:\n      app_id: io.example.app\n      artifact_dir: \
+             storage/clients/desktop/windows\n"
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -272,4 +279,53 @@ fn an_instance_with_no_apps_serialises_without_either_section() {
         reparsed.bridge_instance,
         gateway(BOTH_CLIENTS).bridge_instance
     );
+}
+
+const LOCAL_WINDOWS: &str = "  clients:\n    windows:\n      app_id: io.example.desktop\n      \
+                             min_version: 0.87.0\n      artifact_dir: \
+                             storage/clients/desktop/windows\n      version: 0.87.0\n";
+
+#[test]
+fn a_local_desktop_app_is_served_on_the_harness_feed_by_its_platform_key() {
+    let config = gateway(LOCAL_WINDOWS);
+    config.validate().expect("validates");
+    assert!(config.serves_desktop_download("windows"));
+    assert!(!config.serves_desktop_download("macos"));
+    assert!(!config.serves_desktop_download("app-windows"));
+    assert!(!config.serves_app_download("windows"));
+    assert_eq!(
+        config.local_app_artifact("windows"),
+        Some((
+            "storage/clients/desktop/windows".to_owned(),
+            Version::new(0, 87, 0)
+        ))
+    );
+    assert_eq!(config.local_app_artifact("linux-x86_64"), None);
+    let clients = config
+        .bridge_instance
+        .as_ref()
+        .expect("block present")
+        .clients
+        .to_clients();
+    assert_eq!(
+        clients.windows.expect("windows declared").download_path,
+        ApiPaths::harness_download("windows")
+    );
+}
+
+#[test]
+fn a_desktop_app_with_neither_a_local_artifact_nor_harness_releases_is_refused() {
+    let section = "  clients:\n    linux:\n      app_id: io.example.desktop\n";
+    let refused = gateway(section)
+        .validate()
+        .expect_err("refused")
+        .to_string();
+    assert!(refused.contains("clients.linux"), "{refused}");
+    assert!(refused.contains("harness_releases"), "{refused}");
+    gateway(&format!(
+        "{section}harness_releases:\n  repo: systempromptio/harness\n  assets:\n    \
+         linux-x86_64: harness-linux.tar.gz\n"
+    ))
+    .validate()
+    .expect("validates with harness_releases");
 }

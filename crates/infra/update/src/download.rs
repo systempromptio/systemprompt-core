@@ -19,7 +19,7 @@ use systemprompt_models::bridge::gateway::ReleaseManifest;
 use crate::auth::FeedAuth;
 use crate::error::UpdateError;
 use crate::fsutil::{hex_encode, remove_leftover_file, temp_path_for};
-use crate::progress::{Cancel, DownloadProgress};
+use crate::progress::{Cancel, DownloadProgress, Watch};
 use crate::target::UpdateTarget;
 
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_mins(15);
@@ -29,8 +29,7 @@ pub async fn download_verified(
     target: &UpdateTarget,
     auth: &dyn FeedAuth,
     manifest: &ReleaseManifest,
-    cancel: &Cancel,
-    on_progress: &(dyn Fn(DownloadProgress) + Send + Sync),
+    watch: Watch<'_>,
 ) -> Result<PathBuf, UpdateError> {
     let request = http.get(target.download_url()).timeout(DOWNLOAD_TIMEOUT);
     let resp = auth
@@ -46,8 +45,8 @@ pub async fn download_verified(
         resp,
         &target.artifact_path(&manifest.version),
         manifest,
-        cancel,
-        on_progress,
+        watch.cancel,
+        watch.on_progress,
     )
     .await
 }
@@ -143,7 +142,8 @@ async fn stream_to_file(
             });
         }
         hasher.update(&chunk);
-        file.write_all(&chunk).map_err(|e| UpdateError::io(tmp, e))?;
+        file.write_all(&chunk)
+            .map_err(|e| UpdateError::io(tmp, e))?;
         on_progress(DownloadProgress { received, total });
     }
     if cancel.is_cancelled() {

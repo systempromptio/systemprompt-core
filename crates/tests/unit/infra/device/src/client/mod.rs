@@ -11,4 +11,3 @@ mod manifest_tests;
 mod reads_tests;
 mod signin_tests;
 mod support;
-mod updater_tests;

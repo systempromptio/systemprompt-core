@@ -2,7 +2,8 @@ use semver::Version;
 use serde_json::json;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::clients::{
-    AndroidClient, ClientVersionFloors, DesktopClient, DiscoveryClients, IosClient,
+    AndroidClient, ClientVersionFloors, DesktopClient, DiscoveryClients, IosClient, app_asset,
+    desktop_feed_platform,
 };
 use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::instance::{
@@ -216,17 +217,14 @@ fn a_phone_member_policy_hides_disabled_features() {
 }
 
 #[test]
-fn a_desktop_client_round_trips_and_downloads_from_its_app_asset() {
+fn a_desktop_client_round_trips_and_downloads_from_the_harness_feed() {
     let windows = DesktopClient::served_by_instance(
         DevicePlatform::Windows,
         app_id(),
         Some(Version::new(0, 87, 0)),
     )
     .unwrap();
-    assert_eq!(
-        windows.download_path,
-        ApiPaths::bridge_download("app-windows")
-    );
+    assert_eq!(windows.download_path, ApiPaths::harness_download("windows"));
     let clients = DiscoveryClients {
         windows: Some(windows.clone()),
         ..DiscoveryClients::default()
@@ -234,7 +232,7 @@ fn a_desktop_client_round_trips_and_downloads_from_its_app_asset() {
     let value = serde_json::to_value(discovery(clients.clone())).unwrap();
     assert_eq!(
         value["clients"]["windows"]["download_path"],
-        "/v1/bridge/download/app-windows"
+        "/v1/harness/download/windows"
     );
     let back: BridgeDiscovery = serde_json::from_value(value).unwrap();
     assert_eq!(back.clients, clients);
@@ -271,4 +269,38 @@ fn a_desktop_floor_is_a_property_of_its_platform() {
         WindowStatus::Within
     );
     assert!(DesktopClient::served_by_instance(DevicePlatform::Ios, app_id(), None).is_none());
+}
+
+#[test]
+fn every_harness_feed_key_of_a_desktop_reads_as_its_platform() {
+    assert_eq!(
+        desktop_feed_platform("windows"),
+        Some(DevicePlatform::Windows)
+    );
+    assert_eq!(desktop_feed_platform("macos"), Some(DevicePlatform::Macos));
+    assert_eq!(desktop_feed_platform("linux"), Some(DevicePlatform::Linux));
+    assert_eq!(
+        desktop_feed_platform("linux-x86_64"),
+        Some(DevicePlatform::Linux)
+    );
+    assert_eq!(
+        desktop_feed_platform("linux-aarch64"),
+        Some(DevicePlatform::Linux)
+    );
+    assert_eq!(desktop_feed_platform("android"), None);
+    assert_eq!(desktop_feed_platform("app-windows"), None);
+}
+
+#[test]
+fn only_android_has_a_bridge_release_asset() {
+    assert_eq!(app_asset(DevicePlatform::Android), Some("android"));
+    for platform in [
+        DevicePlatform::Windows,
+        DevicePlatform::Macos,
+        DevicePlatform::Linux,
+        DevicePlatform::Ios,
+    ] {
+        assert_eq!(app_asset(platform), None);
+    }
+    assert!(DesktopClient::served_by_instance(DevicePlatform::Android, app_id(), None).is_none());
 }

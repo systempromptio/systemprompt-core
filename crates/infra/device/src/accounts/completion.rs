@@ -230,15 +230,16 @@ async fn first_summary(
     match client.manifest(&session.jwt, key, None, true).await {
         Ok(ManifestFetch::Fetched { manifest, .. }) => Ok(Some(summarize(&manifest))),
         Ok(ManifestFetch::NotModified) => Ok(None),
-        Err(error) => match error.sign_in_failure() {
+        Err(error) => {
             // Why: a manifest refused for the harness means this account can
             // never sync here, so the sign-in names that instead of succeeding.
-            refusal @ (SignInFailure::HarnessHostWithheld
-            | SignInFailure::HarnessNotEnabledForUser) => Err(refusal),
-            _ => {
-                tracing::info!(error = %error, "the first manifest was not summarised");
-                Ok(None)
-            },
+            if let refusal @ (SignInFailure::HarnessHostWithheld
+            | SignInFailure::HarnessNotEnabledForUser) = error.sign_in_failure()
+            {
+                return Err(refusal);
+            }
+            tracing::info!(error = %error, "the first manifest was not summarised");
+            Ok(None)
         },
     }
 }

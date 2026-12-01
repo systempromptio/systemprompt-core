@@ -151,7 +151,7 @@ impl ControlConsumer {
         match self.source.acknowledge(applied).await {
             Ok(()) => self.acknowledged = Some(applied),
             Err(error) => {
-                tracing::debug!(%error, through = applied, "control acknowledgement deferred")
+                tracing::debug!(%error, through = applied, "control acknowledgement deferred");
             },
         }
     }

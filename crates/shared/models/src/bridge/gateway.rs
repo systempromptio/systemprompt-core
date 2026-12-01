@@ -86,7 +86,9 @@ pub struct DevicePatResponse {
 }
 
 /// One platform's newest published build, as advertised by
-/// `GET /v1/bridge/latest` and `GET /v1/harness/latest`. `sha256` and `size`
+/// `GET /v1/bridge/latest` and `GET /v1/harness/latest`.
+///
+/// `sha256` and `size`
 /// are what the updater must reproduce over the downloaded bytes before it
 /// will install them; `notes` is the release's Markdown notes, when the feed
 /// carries them.

@@ -351,7 +351,7 @@ async fn a_desktop_app_below_its_floor_is_offered_the_instance_download() {
     assert_eq!(update.app_id, "io.example.desktop");
     assert_eq!(
         update.location,
-        format!("{}/v1/bridge/download/app-windows", instance.base_url())
+        format!("{}/v1/harness/download/windows", instance.base_url())
     );
 }
 

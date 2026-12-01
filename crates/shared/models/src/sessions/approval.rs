@@ -58,7 +58,7 @@ pub struct ApprovalView {
 pub fn input_hash(input: &Value) -> String {
     let digest = Sha256::digest(canonical_input(input).as_bytes());
     let mut hex = String::with_capacity(digest.len() * 2);
-    for byte in digest.iter() {
+    for byte in &digest {
         hex.push_str(&format!("{byte:02x}"));
     }
     hex

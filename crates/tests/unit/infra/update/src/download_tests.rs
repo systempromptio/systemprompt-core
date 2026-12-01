@@ -5,7 +5,7 @@ use sha2::{Digest as _, Sha256};
 use systemprompt_update::progress::forward_to;
 use systemprompt_update::{
     BearerAuth, Cancel, DownloadProgress, InstallStrategy, Product, ReleaseManifest, UpdateError,
-    UpdateTarget, download_verified,
+    UpdateTarget, Watch, download_verified,
 };
 use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -71,10 +71,12 @@ async fn a_verified_download_is_staged_under_the_target_artifact_path() {
         &target,
         &BearerAuth::new("session-token"),
         &manifest(digest_of(BODY), BODY.len() as u64),
-        &Cancel::new(),
-        &|p: DownloadProgress| {
-            calls.fetch_add(1, Ordering::SeqCst);
-            assert_eq!(p.total, BODY.len() as u64);
+        Watch {
+            cancel: &Cancel::new(),
+            on_progress: &|p: DownloadProgress| {
+                calls.fetch_add(1, Ordering::SeqCst);
+                assert_eq!(p.total, BODY.len() as u64);
+            },
         },
     )
     .await
@@ -103,15 +105,21 @@ async fn a_cancel_during_the_download_leaves_no_file_behind() {
         &target,
         &BearerAuth::new("session-token"),
         &manifest(digest_of(BODY), BODY.len() as u64),
-        &cancel,
-        &on_progress,
+        Watch {
+            cancel: &cancel,
+            on_progress: &on_progress,
+        },
     )
     .await
     .expect_err("a cancelled download is not accepted");
 
     assert!(matches!(err, UpdateError::Cancelled), "{err:?}");
     assert!(cancel.is_cancelled());
-    assert!(files_in(dir.path()).is_empty(), "{:?}", files_in(dir.path()));
+    assert!(
+        files_in(dir.path()).is_empty(),
+        "{:?}",
+        files_in(dir.path())
+    );
 }
 
 #[tokio::test]
@@ -127,8 +135,10 @@ async fn a_cancel_before_the_download_refuses_it() {
         &target(&server, dir.path()),
         &BearerAuth::new("session-token"),
         &manifest(digest_of(BODY), BODY.len() as u64),
-        &cancel,
-        &|_| {},
+        Watch {
+            cancel: &cancel,
+            on_progress: &|_| {},
+        },
     )
     .await
     .expect_err("cancelled");
@@ -148,8 +158,10 @@ async fn a_digest_mismatch_is_refused_and_the_download_removed() {
         &target(&server, dir.path()),
         &BearerAuth::new("session-token"),
         &manifest(expected.clone(), BODY.len() as u64),
-        &Cancel::new(),
-        &|_| {},
+        Watch {
+            cancel: &Cancel::new(),
+            on_progress: &|_| {},
+        },
     )
     .await
     .expect_err("mismatched digest");
@@ -164,7 +176,11 @@ async fn a_digest_mismatch_is_refused_and_the_download_removed() {
         },
         other => panic!("expected a checksum mismatch, got {other:?}"),
     }
-    assert!(files_in(dir.path()).is_empty(), "{:?}", files_in(dir.path()));
+    assert!(
+        files_in(dir.path()).is_empty(),
+        "{:?}",
+        files_in(dir.path())
+    );
 }
 
 #[tokio::test]
@@ -178,12 +194,17 @@ async fn a_body_longer_than_the_manifest_size_is_refused() {
         &target(&server, dir.path()),
         &BearerAuth::new("session-token"),
         &manifest(digest_of(BODY), 4),
-        &Cancel::new(),
-        &|_| {},
+        Watch {
+            cancel: &Cancel::new(),
+            on_progress: &|_| {},
+        },
     )
     .await
     .expect_err("oversized body");
-    assert!(matches!(err, UpdateError::SizeMismatch { expected: 4, .. }), "{err:?}");
+    assert!(
+        matches!(err, UpdateError::SizeMismatch { expected: 4, .. }),
+        "{err:?}"
+    );
     assert!(files_in(dir.path()).is_empty());
 }
 
@@ -197,8 +218,10 @@ async fn a_refused_download_reports_the_status() {
         &target(&server, dir.path()),
         &BearerAuth::new("session-token"),
         &manifest(digest_of(BODY), BODY.len() as u64),
-        &Cancel::new(),
-        &|_| {},
+        Watch {
+            cancel: &Cancel::new(),
+            on_progress: &|_| {},
+        },
     )
     .await
     .expect_err("nothing is mounted");
@@ -220,8 +243,10 @@ async fn progress_forwarded_to_a_channel_ends_at_the_full_body() {
         &target(&server, dir.path()),
         &BearerAuth::new("session-token"),
         &manifest(digest_of(BODY), BODY.len() as u64),
-        &Cancel::new(),
-        &forward_to(tx),
+        Watch {
+            cancel: &Cancel::new(),
+            on_progress: &forward_to(tx),
+        },
     )
     .await
     .expect("download");

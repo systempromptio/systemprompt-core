@@ -4,10 +4,12 @@
 //! [`BridgeClientsSpec`] is the on-disk form of
 //! [`DiscoveryClients`]: per app platform, the app's identifier and the
 //! oldest version the instance still supports. An iOS app also names the
-//! `https` link its publisher distributes it under; an Android or desktop
-//! app is downloaded from the instance's own release proxy (the
-//! `bridge_releases.assets` key [`app_asset`] names), so it names no
-//! location.
+//! `https` link its publisher distributes it under; an Android app is
+//! downloaded from the instance's bridge release proxy (the
+//! `bridge_releases.assets` key [`app_asset`] names) and a desktop app from
+//! the harness release feed, so neither names a location. A desktop app with
+//! `artifact_dir` is served from that directory on the instance's own disk;
+//! one without it from `harness_releases`.
 //! Both this section and the [`VouchedApps`] declaration are checked as they
 //! are parsed, so a [`BridgeInstanceSpec`](super::BridgeInstanceSpec) read
 //! from a services tree never holds a refused value.
@@ -35,6 +37,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use systemprompt_models::association::VouchedApps;
 use systemprompt_models::bridge::clients::{
     AndroidClient, ClientVersionFloors, DesktopClient, DiscoveryClients, IosClient, app_asset,
+    desktop_feed_platform,
 };
 use systemprompt_models::devices::{AppIdentifier, DevicePlatform};
 
@@ -79,12 +82,12 @@ pub struct AndroidClientSpec {
     pub min_version: Option<semver::Version>,
 }
 
-/// A desktop app of an instance, downloaded under the platform's
-/// [`app_asset`] key.
+/// A desktop app of an instance, downloaded through the harness release
+/// feed.
 ///
 /// It is served from `artifact_dir` on the instance's own disk when it
 /// is set (the one installer file in it, offered as `version`), else from
-/// the release proxy.
+/// `harness_releases`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DesktopClientSpec {
@@ -235,11 +238,22 @@ impl BridgeClientsSpec {
     }
 
     #[must_use]
-    pub fn local_artifact(&self, asset: &str) -> Option<(&str, &semver::Version)> {
-        self.served_assets()
-            .find(|(_, served)| *served == asset)
-            .and_then(|(platform, _)| self.desktop(platform))
+    pub fn local_artifact(&self, feed_platform: &str) -> Option<(&str, &semver::Version)> {
+        desktop_feed_platform(feed_platform)
+            .and_then(|platform| self.desktop(platform))
             .and_then(|spec| spec.artifact_dir.as_deref().zip(spec.version.as_ref()))
+    }
+
+    #[must_use]
+    pub fn serves_desktop_download(&self, feed_platform: &str) -> bool {
+        desktop_feed_platform(feed_platform).is_some_and(|platform| self.declares(platform))
+    }
+
+    pub fn released_desktops(&self) -> impl Iterator<Item = DevicePlatform> + '_ {
+        DevicePlatform::ALL.into_iter().filter(|platform| {
+            self.desktop(*platform)
+                .is_some_and(|spec| spec.artifact_dir.is_none())
+        })
     }
 
     #[must_use]

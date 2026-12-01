@@ -67,22 +67,3 @@ pub(crate) use macos::MacOs as Native;
 pub use windows::DpapiSealer;
 #[cfg(windows)]
 pub(crate) use windows::Windows as Native;
-
-// Why: the desktop app is a GUI-subsystem process with no console, so a
-// console child started without CREATE_NO_WINDOW opens a window and takes
-// the foreground.
-#[must_use]
-pub(crate) fn windowless_command(program: &str) -> std::process::Command {
-    #[cfg_attr(
-        not(windows),
-        expect(unused_mut, reason = "only Windows sets creation flags")
-    )]
-    let mut command = std::process::Command::new(program);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    command
-}

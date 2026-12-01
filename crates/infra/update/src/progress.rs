@@ -38,6 +38,22 @@ pub fn forward_to(
     move |progress| sender.send_modify(|slot| *slot = progress)
 }
 
+/// What a caller watches a download through: the flag that stops it and the
+/// callback each received chunk reports to.
+#[derive(Clone, Copy)]
+pub struct Watch<'a> {
+    pub cancel: &'a Cancel,
+    pub on_progress: &'a (dyn Fn(DownloadProgress) + Send + Sync),
+}
+
+impl std::fmt::Debug for Watch<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Watch")
+            .field("cancel", self.cancel)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A shared flag that stops a download at the next chunk. Clones share it.
 #[derive(Debug, Clone, Default)]
 pub struct Cancel(Arc<AtomicBool>);

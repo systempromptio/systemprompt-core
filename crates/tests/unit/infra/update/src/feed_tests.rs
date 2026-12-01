@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use systemprompt_update::{
-    BearerAuth, Channel, InstallStrategy, Product, UpdateError, UpdateStatus, UpdateTarget, check,
+    Anonymous, BearerAuth, Channel, InstallStrategy, Product, UpdateError, UpdateStatus,
+    UpdateTarget, check,
 };
 use wiremock::matchers::{header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -79,5 +80,34 @@ async fn a_feed_that_refuses_reports_its_status() {
     assert!(
         matches!(err, UpdateError::FeedStatus { status } if status == reqwest::StatusCode::UNAUTHORIZED),
         "{err:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_app_below_its_floor_asks_the_feed_with_no_credential() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/harness/latest"))
+        .and(query_param("platform", "macos"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "version": "1.1.0",
+            "sha256": "0".repeat(64),
+            "size": 3,
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let mut desktop = target(&server);
+    desktop.channel = None;
+    let (status, _) = check(&reqwest::Client::new(), &desktop, &Anonymous, None, false)
+        .await
+        .expect("check");
+    assert!(status.is_available());
+    let requests = server.received_requests().await.expect("recorded");
+    assert!(
+        requests
+            .iter()
+            .all(|request| !request.headers.contains_key("authorization"))
     );
 }

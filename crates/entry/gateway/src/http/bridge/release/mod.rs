@@ -24,16 +24,19 @@
 //!
 //! A platform is a key of the product's `assets`. The bridge's Android app
 //! is the `android` key naming the signed APK of the same release; it is
-//! served as an Android package and `/latest` carries its checksum. A phone
-//! that has no app yet holds no credential, so the one platform the discovery
-//! document offers for download (`bridge_instance.clients.android`) is served
-//! on the bridge feed to an anonymous caller; every other platform, every
-//! channel and the whole harness feed require the caller's credential, the
-//! same gateway credential the bridge and the harness present to the
-//! manifest. An anonymous caller cannot force a refresh, and a release that
-//! does not resolve answers it one fixed 404: the detailed text names the
-//! private repository, the tag prefix and the version window, which only an
-//! authenticated caller reads.
+//! served as an Android package and `/latest` carries its checksum. A
+//! desktop app the discovery document declares (`bridge_instance.clients.
+//! windows`, `macos`, `linux`) is the harness feed's platform: with an
+//! `artifact_dir` the one installer in that directory is served from the
+//! instance's own disk, whatever channel is asked, else the harness release.
+//! An app below its floor holds no credential yet, so a platform the
+//! discovery document offers is served to an anonymous caller; every other
+//! platform and every channel require the caller's credential, the same
+//! gateway credential the bridge and the harness present to the manifest. An
+//! anonymous caller cannot force a refresh, and a release that does not resolve
+//! answers it one fixed 404: the detailed text names the private repository,
+//! the tag prefix and the version window, which only an authenticated caller
+//! reads.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -95,11 +98,8 @@ pub fn latest_handler(
     state: &BridgeRouteState,
     product: ReleaseProduct,
     feed: &Arc<ReleaseFeed>,
-) -> impl Fn(HeaderMap, Query<LatestQuery>) -> Reply<Json<ReleaseManifest>>
-+ Clone
-+ Send
-+ Sync
-+ 'static {
+) -> impl Fn(HeaderMap, Query<LatestQuery>) -> Reply<Json<ReleaseManifest>> + Clone + Send + Sync + 'static
+{
     let state = state.clone();
     let feed = Arc::clone(feed);
     move |headers, query| {
@@ -135,7 +135,7 @@ pub async fn latest(
     headers: HeaderMap,
     Query(query): Query<LatestQuery>,
 ) -> Result<Json<ReleaseManifest>, ReleaseError> {
-    if product == ReleaseProduct::Bridge
+    if product == ReleaseProduct::Harness
         && let Some((dir, version)) = local_artifact(&state, &query.platform)
     {
         return Ok(Json(local::read(&dir, &version).await?.manifest));
@@ -159,7 +159,7 @@ pub async fn download(
     Path(platform): Path<String>,
     Query(query): Query<DownloadQuery>,
 ) -> Result<Response, ReleaseError> {
-    if product == ReleaseProduct::Bridge
+    if product == ReleaseProduct::Harness
         && let Some((dir, version)) = local_artifact(&state, &platform)
     {
         let artifact = local::read(&dir, &version).await?;

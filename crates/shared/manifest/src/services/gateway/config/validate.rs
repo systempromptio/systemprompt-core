@@ -81,14 +81,21 @@ impl GatewayConfig {
         }
         if let Some((platform, asset)) = self.bridge_instance.as_ref().and_then(|instance| {
             instance.clients.served_assets().find(|(_, asset)| {
-                instance.clients.local_artifact(asset).is_none()
-                    && !self
-                        .bridge_releases
-                        .as_ref()
-                        .is_some_and(|releases| releases.assets.contains_key(*asset))
+                !self
+                    .bridge_releases
+                    .as_ref()
+                    .is_some_and(|releases| releases.assets.contains_key(*asset))
             })
         }) {
             return Err(GatewayProfileError::AppClientNotPublished { platform, asset });
+        }
+        if self.harness_releases.is_none()
+            && let Some(platform) = self
+                .bridge_instance
+                .as_ref()
+                .and_then(|instance| instance.clients.released_desktops().next())
+        {
+            return Err(GatewayProfileError::DesktopClientNotPublished { platform });
         }
         Ok(())
     }
