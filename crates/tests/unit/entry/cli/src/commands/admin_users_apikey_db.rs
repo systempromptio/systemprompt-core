@@ -439,7 +439,7 @@ async fn limits_given_on_the_command_line_are_persisted() {
     assert_eq!(window, Some(60));
 }
 
-async fn system_admin(pool: &DbPool) -> String {
+async fn system_admin(pool: &DbPool) {
     sqlx::query(
         "INSERT INTO users (id, name, email) VALUES ($1, 'admin', $2) ON CONFLICT DO NOTHING",
     )
@@ -448,14 +448,17 @@ async fn system_admin(pool: &DbPool) -> String {
     .execute(&*pool.pool())
     .await
     .expect("seed system admin");
-    systemprompt_users::UserRepository::new(pool)
-        .find_by_name("admin")
-        .await
-        .expect("find system admin")
-        .expect("system admin exists")
-        .id
-        .as_str()
-        .to_owned()
+}
+
+async fn issuer_names(pool: &DbPool, user: &str) -> Vec<Option<String>> {
+    sqlx::query_scalar(
+        "SELECT u.name FROM user_api_keys k LEFT JOIN users u ON u.id = k.issued_by WHERE \
+         k.user_id = $1 ORDER BY k.created_at",
+    )
+    .bind(user)
+    .fetch_all(&*pool.pool())
+    .await
+    .expect("read issuers")
 }
 
 async fn service_account(pool: &DbPool) -> String {
@@ -496,7 +499,7 @@ fn apikey_purpose_flag_lands_on_the_issue_args() {
 #[tokio::test]
 async fn apikey_purpose_and_the_system_admin_are_stored_on_a_service_account_key() {
     let pool = test_db_pool().await;
-    let admin = system_admin(&pool).await;
+    system_admin(&pool).await;
     let account = service_account(&pool).await;
 
     run(
@@ -515,9 +518,16 @@ async fn apikey_purpose_and_the_system_admin_are_stored_on_a_service_account_key
     .await
     .expect("issue with a purpose");
 
+    let purposes: Vec<_> = stored_purposes(&pool, &account)
+        .await
+        .into_iter()
+        .map(|(purpose, _)| purpose)
+        .collect();
+    assert_eq!(purposes, vec![Some("farm:t1".to_owned())]);
     assert_eq!(
-        stored_purposes(&pool, &account).await,
-        vec![(Some("farm:t1".to_owned()), Some(admin))]
+        issuer_names(&pool, &account).await,
+        vec![Some("admin".to_owned())],
+        "the system admin is recorded as the issuer"
     );
 }
 
