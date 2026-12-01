@@ -19,7 +19,7 @@ State as of 2026-12-01 08:30 UTC, template `1a9f4433`. "Written" means the view 
 | Wrap code blocks | On, Off | On | Desktop, phone | Written: tool code blocks wrap or scroll. Prose code blocks do not follow it (section 5); host owed |
 | Show agent | On, Off: the agent's name on each reply | On | Desktop, phone | Written: the transcript reads it and a reply names its agent; host owed |
 | Follow-up behaviour | Queue (sent after the run ends), Steer (sent into the running turn) | Queue | Desktop, phone | Written in Settings (`Pref::FollowUp`); host owed (it decides what a message sent during a run does) |
-| Notifications per kind | Reply finished, permission request, question, error: each on or off | All on | Desktop, phone | Specified, not built |
+| Notifications per kind | Reply finished, permission request, question, error: each on or off | All on | Desktop, phone | Specified, not built. The kinds that block a conversation take the composer's place (F-D29) |
 
 ## 2. How it is built
 

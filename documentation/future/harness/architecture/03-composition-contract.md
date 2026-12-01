@@ -82,7 +82,7 @@ A member's contributions live in its crate's `src/extension.rs`, as core's membe
 
 The shell-surface *types* that core must name to admit a composition (`BrandDecl`, `ThemeDecl` as data, mount-point ids) are plain data in core's `device` feature; `ThemeDecl` and its pure functions sit in the shared crate `systemprompt-theme` (`systemprompt_theme`), which depends on no other workspace crate (amended 2026-11-29). The toolkit-typed parts (view factories) are defined by the extension's `shell` crate and reach the sink through a slot the shell owns, so core never names a toolkit type.
 
-Mount points (closed list, owned by the shell): sidebar section, titlebar item, composer accessory, dock, settings page, status-bar item, full-window route. The sign-in gate and the governance page are not mount points.
+Mount points (closed list, owned by the shell): sidebar section, titlebar item, composer accessory, dock, settings page, status-bar item, full-window route. The sign-in gate and the governance page are not mount points. The `dock` mount is the composer slot: a mounted dock takes the composer's place while it holds a request, and an extension's dock joins the same queue, ranked after the built-in kinds (F-D29, 2026-12-01).
 
 ## 4. Composition and phases
 

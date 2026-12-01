@@ -47,7 +47,7 @@ accessibility label carries the absolute time in both (X16).
 
 | Moment | Design | Capability |
 |---|---|---|
-| Queue | Reached from the drawer's foot, where its count is always visible, and from a held call inline in any transcript. Rows of held calls, most urgent first; a new approval enters with the `reflow` spring and is announced | `.animate_layout`, `live_region` |
+| Queue | Reached from the drawer's foot, where its count is always visible, and from a held call in any session, where it takes the composer's place (F-D29). Rows of held calls, most urgent first; a new approval enters with the `reflow` spring and is announced | `.animate_layout`, `live_region` |
 | Open | The tapped row becomes the request card: its title, agent and tool travel to their places in the card while the rest fades in beneath | `.matched`, `morph` |
 | Before the decision | The card shows the exact call, its arguments (secrets redacted), the rule that held it, the scope a grant would give and the cost so far. One filled primary (Allow); Deny uses the danger tone | E1 "denied (the rule named)", X7 |
 | Decide | The press answers in one frame with the press spring and a haptic. The button shows in flight and the other action is disabled. The card is drawn resolved only when the server confirms; then it flies back into its row, the row leaves, and the list closes the gap | `press`, `Tx::haptic`, `exiting`, `.animate_layout` |
@@ -67,7 +67,7 @@ is New session with a choice of mode; Schedules is a destination at the drawer's
 foot. The foot is data: one row per admitted destination in a fixed order
 (Approvals, Inbox, Schedules, Drive, Brain, Settings), each with an optional
 rolling count. `approvals.request` is one view in three placements: a pushed page
-on the phone, the inspector at larger sizes, and inline in a transcript. The state
+on the phone, the inspector at larger sizes, and in the composer's place in a session (F-D29, 2026-12-01; pending the mobile session's change). The state
 ids in `shared/screens.yaml` do not change.
 
 | Moment | Design | Capability |
@@ -75,7 +75,7 @@ ids in `shared/screens.yaml` do not change.
 | List | Virtualised rows; filter pills reorder and resize the list by layout animation, never by a reload | `virtual_rows`, `.animate_layout` |
 | Open | The row becomes the run header; the event log grows from under it | `.matched` |
 | Streaming | New events arrive with the `reflow` spring. The log stays pinned only when the person is at the live edge; otherwise a "New below" pill counts what arrived and returns them there | `.animate_layout`, `live_region` |
-| Held | An event that waits for approval shows the approval inline; deciding there follows 3.1 without leaving the run | Shared approvals view |
+| Held | An event that waits for approval takes the steer composer's place; the log shows a quiet waiting marker on the event and then the record; deciding follows 3.1 without leaving the run (F-D29, pending the mobile session's change) | Shared approvals view |
 | Steer and cancel | The steer composer rides the keyboard; cancel asks once in a sheet and shows in flight until the server confirms | `keyboard_inset`, `overlay` |
 | Reconnecting | The connection strip; the log keeps its place and fills the gap in order when the stream returns | Stream state machine |
 | Start | A sheet with the agent, the mode and why Remote is unavailable when it is; the new run's row is the sheet's primary button travelling into the list | `.matched` |
@@ -88,7 +88,7 @@ ids in `shared/screens.yaml` do not change.
 | Transcript | One ordered, virtualised transcript that holds its frame time at 10,000 rows | `virtual_rows`, X9 |
 | Send | The message leaves the composer and lands in the transcript as the same element; a failed send returns it to the composer with the draft intact | `.matched`, E6 |
 | Streaming | Tokens append without moving any row above; pinned at the live edge, "New below" otherwise; Stop replaces Send in place | `.animate_layout`, `control` |
-| Held call | The tool call appears inline as a card with its rule; Allow there resumes the reply (ask, held, approve, resume: one flow, no navigation) | Shared approvals view |
+| Held call | The held call takes the composer's place with its rule; the transcript shows a quiet waiting marker on the tool row and then the record; Allow resumes the reply (ask, held, approve, resume: one flow, no navigation). Decided by F-D29, 2026-12-01; pending the mobile session's change | Shared approvals view |
 | Attachments, dictation | Upload progress on the chip; a refused upload says why; dictated text arrives as composition | IME bridge |
 | History | The sessions in the drawer, grouped by day and searchable, are the history; a row's title flies to the header as the drawer closes | `.matched`, `Drawer` |
 | Handoff | A session streaming on the desktop opens on the phone at its live edge within one second with no gap and no duplicate | X11 |

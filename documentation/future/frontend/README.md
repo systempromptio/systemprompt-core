@@ -61,6 +61,7 @@ Gates G1 to G10 and U1 to U11 are in [`testing/01-gates.md`](testing/01-gates.md
 | F-D7 | Pixel references are advisory until F0 measures headless variance; the element tree is the hard gate |
 | F-D12 | The accent is split by use: brand orange decorates; fills under white text use orange 700; accent-coloured text uses orange 800 light, 300 dark. Admin, desktop and phone; the public marketing pages keep the site's values (closes F-O5) |
 | F-D13 | The admin console follows the system dark setting |
+| F-D29 | Whatever blocks a conversation (an approval, a question, sign-in expired, the revert review, offline, a failed send) takes the composer's place; one union, selector, frame and owner, and Escape never denies (2026-12-01) |
 
 Detail, alternatives and the open decisions are in [`risks-and-decisions.md`](risks-and-decisions.md).
 
