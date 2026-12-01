@@ -1,37 +1,37 @@
 # 03. Motion
 
-Status: specification. Token names and values are fixed in `themes/<brand>/theme.json`; this file names every transition once. The native bar ([`05-native-feel.md`](05-native-feel.md), N1 and section 4) is the rule this file implements: the interface is still by default, and only the motion in section 6 exists.
+Status: specification, rewritten 2026-11-30 around Fluent. Token names and values are fixed in `themes/<brand>/theme.json`; this file names every transition once. The native bar ([`05-native-feel.md`](05-native-feel.md), N1 and section 4) is the rule this file implements: Fluent motion where section 4 lists it, a closed list of signature moments, and nothing else.
 
 ## 1. Rule
 
 Every transition in the product names a motion token. A view never constructs a spring, a duration or a curve; it uses `.motion`, `.transition_motion` or `.animate_layout` with a token from `ui_theme::Motion`. CSS transitions name a `--sp-motion-*` variable. G5 enforces both.
 
-The native token set is: `control`, `hover`, `press`, `overlay`, `overlay_in` (0.10 s), `overlay_out` (0.08 s), `panel` (0.15 s), `disclosure` (0.12 s), `reflow` (0.12 s), `pulse_period` and `toast_timeout`. `control`, `hover` and `press` are instant: the colour changes on the next frame, with no movement, scale or shadow.
-
-The theme JSON also declares a `morph` spring. The web console's slower duration alias reads it; no native view reads it.
+The native token set is the WinUI one: `fast` (83 ms), `normal` (167 ms), `slow` (250 ms), `emphasis` (333 ms); the curves `decelerate` (entering) and `accelerate` (leaving); a critically damped `layout` spring; and `stagger_step` (20 ms, at most 8 items). `hover` and `press` are `fast` colour changes with no movement, scale or shadow.
 
 ## 2. The transitions
 
 | Transition | Token | Notes |
 |---|---|---|
-| Control state change (toggle, checkbox, select open) | `control` | Instant: the control's own part lands on the next frame |
-| Hover | `hover` | Instant colour change |
-| Press | `press` | Instant darker tone |
-| Overlay enter and exit (dialog, menu, picker, popover, tooltip, toast) | `overlay_in`, `overlay_out` | Opacity only; exit plays to completion; tree shows `exiting` |
-| Sidebar and details panel open and close | `panel` | Width change |
-| Disclosure (expand and collapse) | `disclosure` | Height change |
-| Activity pulse (running indicator) | `pulse_period` (loop) | One per view |
-| Toast timeout | `toast_timeout` | Hover or focus pauses it |
+| Hover, press, control state | `fast` | Colour only; press is a deeper tone |
+| Flyout, menu, tooltip, popover enter | `normal`, `decelerate` | 8 pt rise plus fade |
+| Flyout, menu, tooltip, popover exit | `fast`, `accelerate` | Fade; plays to completion; tree shows `exiting` |
+| Dialog (model picker, permission request) | `slow` in, `fast` out | Fade plus scale from 0.98 |
+| Tab open and close | `layout` | Width; following tabs slide in |
+| Connected animation | `slow` | `El::matched` on the session id: Home row or first message to tab and header |
+| Home list entrance | `normal` each, `stagger_step` | First show only, at most 8 |
+| New message | `normal` | 4 pt rise plus fade, once |
+| Disclosure | `layout` | Height |
+| Signature moments | per `05-native-feel.md` 4.2 | Shimmer, aurora, arrival glow (`emphasis`), drop target |
 
-Everything else is instant: list changes, reorders, transcript growth, page changes, counters and the first frame of a screen.
+Everything else is instant: reorders, transcript growth (streaming), counters and the first frame of a screen.
 
 ## 3. Springs on the web
 
 Rune's `rune_motion::Spring::css_linear(self) -> (String, u32)` bakes the unit step response into a CSS `linear(...)` easing and its duration in milliseconds: it samples to a settling threshold of 0.002, at 60 samples a second, between 2 and 240 points, rounded to three decimals. Core's `spring_css_linear(duration, bounce)` reproduces this without a toolkit so `themegen` can write `--sp-motion-<name>-easing` and `--sp-motion-<name>-duration`. A `ui-theme` test compares the two to 1e-3.
 
-## 4. Reduced motion
+## 4. Reduced motion, reduced transparency, CPU renderer
 
-`Cx::system_reduced_motion()` (read at the pin) is the one source. With it set, panel and disclosure changes are instant, overlays appear and leave without a fade or keep a fade of at most 100 ms, and loops stop. CSS wraps motion variables in `prefers-reduced-motion`.
+`Cx::system_reduced_motion()` (read at the pin) is the one source for motion: with it set, every transition lands at once and no loop runs. `Cx::system_reduced_transparency()` and the CPU renderer turn the signature moments and the materials off (an opaque ground instead). CSS wraps motion variables in `prefers-reduced-motion`.
 
 A headless run sets reduced motion through the runtime's `set_system_reduced_motion`, called by the host from its own flag (`../testing/02-headless.md` section 6).
 
@@ -39,19 +39,6 @@ A headless run sets reduced motion through the runtime's `set_system_reduced_mot
 
 The audit runs each transition headlessly with `--frames`/`--trace` and fails on any motion outside section 6, on overshoot, and on a duration over its token. Feel is a person's: the owner's side-by-side sign-off in the stage file.
 
-## 6. Transition table for the UX bar
+## 6. Transition table
 
-The whole of the allowed motion. Anything not in this table is instant.
-
-| Where | Motion | Token | Limit | Reduced motion (U9) |
-|---|---|---|---|---|
-| Menu, popover, picker, tooltip, dialog, toast | Opacity fade in and out | `overlay_in`, `overlay_out` | 100 ms in, 80 ms out; no scale; translate at most 4 pt | Fade only, at most 100 ms, no translate |
-| Sidebar and details panel open and close | Width change | `panel` | 150 ms, no bounce | Instant |
-| Disclosure: a tool row, a folder, a diff fold | Height change | `disclosure` | 120 ms, no bounce | Instant |
-| Streaming text | Appended as it arrives, the view pinned to the bottom | none | No per-token animation | Same |
-| A running indicator | One small spinner or a slow pulse | `pulse_period` | One at a time per view | Static indicator |
-| Phone: a pushed page, a sheet, the drawer | The platform's own navigation motion, driven by the finger | none | The system's durations; nothing custom on top | The system's |
-
-Interruptibility (U2) applies to every row that moves: reversed at 25, 50 and 75 percent, the value stays continuous and settles. An overlay reopened mid-exit fades back in from where it is.
-
-Nothing animates on the first frame of a screen.
+The whole of the allowed motion is `05-native-feel.md` section 4 (4.1 Fluent motion, 4.2 signature moments); section 2 above maps each row to its token. Interruptibility (U2) applies to every row that moves: reversed at 25, 50 and 75 percent, the value stays continuous and settles. An overlay reopened mid-exit returns from where it is.

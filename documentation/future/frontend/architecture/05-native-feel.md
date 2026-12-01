@@ -1,6 +1,6 @@
 # 05. Native feel
 
-Status: specification, binding from 2026-11-30. Set by the owner after using the desktop harness beside a reference desktop agent app (OpenCode's desktop app, native on Windows) on that day. `03-motion.md`, `04-ux-bar.md` and the experience standard state the same rules; where one of them disagrees with this file, this file holds (decision F-D23).
+Status: specification, binding from 2026-11-30; N1, N2, N5 and section 4 rewritten the same evening around Fluent with a closed list of signature moments (the owner's direction after the GPU path landed). Set by the owner after using the desktop harness beside a reference desktop agent app (OpenCode's desktop app, native on Windows) on that day. `03-motion.md`, `04-ux-bar.md` and the experience standard state the same rules; where one of them disagrees with this file, this file holds (decision F-D23).
 
 It applies to every surface that draws a screen: the desktop harness and the phone. The web console is not in its scope.
 
@@ -37,11 +37,11 @@ N1 to N13 come first: a screen that fails one is not looked at against U1 to U12
 
 | # | Rule | Pass condition |
 |---|---|---|
-| N1 | **Still by default** | State changes are instant unless listed in section 4. No shared-element flight, no stagger, no rolling figure, no page slide, no scale on press, nothing that overshoots. An ambient wash may move on the signed-out splash and the empty session page; nothing else (amended 2026-11-30 by the owner, after the side-by-side with OpenCode) |
-| N2 | **Quiet feedback** | Hover is a background or text colour change within one frame, with no movement and no shadow. Press is a darker tone. Focus is one ring |
+| N1 | **Fluent motion, nothing else** | Motion follows the Fluent vocabulary of section 4 and only where section 4 lists it: WinUI durations of 83, 167, 250 and 333 ms, decelerate in and accelerate out, nothing that overshoots and no scale on press. Decorative motion is the closed list of section 4.2 and nothing more. Under reduced motion every transition lands at once (rewritten 2026-11-30 by the owner: Fluent-native with signature moments, replacing "still by default") |
+| N2 | **Quiet feedback** | Hover is a background or text colour change over 83 ms, with no movement and no shadow. Press is a deeper tone, with no scale. Focus is one ring, drawn only after keyboard input |
 | N3 | **Chrome recedes** | One toolbar row. Toolbar and sidebar-foot actions are icons with a tooltip that carries the name and the shortcut; a text label only where an icon alone would be ambiguous (a primary action, a destination list). No key hints drawn inside controls. No absolute paths, ids or raw counts in chrome |
 | N4 | **Content first** | The conversation owns the window. On Regular and Wide, navigation is tabs across the top (Home, one tab per open session), not a sidebar; the phone keeps its drawer (amended 2026-11-30). Nothing decorates an empty area: an empty list is one muted line, not a centred icon with a heading |
-| N5 | **One quiet surface language** | One neutral ground, one raised surface, hairline dividers, one small radius. The tab strip, the modal model picker and the permission widget are overlays and may use glass (a backdrop blur over a translucent fill) (amended 2026-11-30). The accent appears on the one primary action and on focus. The notched corner is the brand mark's and at most one hero surface's (amends F-D10; owner to confirm) |
+| N5 | **Fluent materials** | Mica Alt is the window ground on Windows 11 (22621 and later): chrome (the tab strip, Home's left column) sits directly on it, and the conversation is one layer with a translucent fill the material tints faintly. Every transient surface is Acrylic: flyouts, menus, tooltips, the model picker, the permission request, the palette. Opaque theme ground where the material is unavailable, under reduced transparency, on the CPU renderer and when the window is unfocused. Control radius 4, overlay radius 8, continuous corners; Fluent two-layer shadows on flyouts and dialogs; hairline strokes as the surface edge. The accent appears on the one primary action and on focus, and follows the system accent where the theme allows it. The notched corner is the brand mark's alone (rewritten 2026-11-30) |
 | N6 | **Type renders properly** | The brand fonts are embedded and are what draws, on every system, with the platform's text rendering. A fallback to an arbitrary system font is a defect. Body 13 to 14 pt on a desktop |
 | N7 | **Belongs to its platform** | Native window controls and title-bar behaviour per system; the app's own icon in the taskbar, dock, switcher and tray; the pointer changes shape over text, links, buttons and splitters; native menus and context menus where the system has them; system dark, accent-contrast, reduced-motion and text-scale settings followed |
 | N8 | **Popups behave** | A menu, picker or tooltip is anchored to what opened it, stays inside the window, never covers its own opener's context, sizes to its content, and dismisses on outside click and Escape. Rows in a list never overlap, at any font |
@@ -53,21 +53,42 @@ N1 to N13 come first: a screen that fails one is not looked at against U1 to U12
 
 Rules that stay from the UX bar unchanged: U2 where motion exists, U4 instant response, U5 designed states, U6 keyboard reach (bindings exist; they are shown in tooltips, menus and the palette), U7, U9, U10, U11.
 
-## 4. The only motion allowed
+## 4. Motion and materials
 
-Everything not in this table is instant.
+Everything not in these tables is instant. Durations are the Fluent set and the kit's motion tokens are exactly these: `fast` 83 ms, `normal` 167 ms, `slow` 250 ms, `emphasis` 333 ms, the curves `decelerate` (in) and `accelerate` (out), and a critically damped `layout` spring. Under reduced motion each lands at once; the tour asserts it.
+
+### 4.1 Fluent motion
 
 | Where | Motion | Limit |
 |---|---|---|
-| Menu, popover, picker, tooltip, dialog | Opacity fade in and out | 100 ms in, 80 ms out; no translate over 4 pt, no scale |
-| Sidebar and details panel open and close | Width change | 150 ms, no bounce; instant under reduced motion |
-| Disclosure (a tool row, a folder) | Height change | 120 ms, no bounce |
-| Streaming text | Appended as it arrives, the view pinned to the bottom | No per-token animation |
-| A running indicator | One small spinner or a slow pulse | One at a time per view |
-| Ambient wash (signed-out splash, empty session page only) | Two slow radial gradients drifting behind the page | One looping element keyed `ambient-wash`; stops when a run starts; still under reduced motion; dropped to a still wash if it costs more than a few percent of a core on the CPU renderer |
+| Hover and press | Colour change | `fast`; press a deeper tone; no scale, no shadow |
+| Flyout, menu, tooltip, popover | 8 pt rise plus fade | `normal` in (decelerate), `fast` out (accelerate); no overshoot |
+| Dialog (the model picker, the permission request) | Fade plus scale from 0.98 | `slow` in, `fast` out |
+| Tab open and close | Width on the `layout` spring; the tabs after a closed one slide in | Critically damped, no bounce |
+| Connected animation | A session's title flies from its Home row (or New session's first message) into its tab and the session header (`El::matched`, keyed by session id) | One flight per navigation; `slow` |
+| List entrance (Home lists) | Stagger | First show only, at most 8 items, 20 ms apart, `normal` each |
+| A new message | 4 pt rise plus fade, once, when the user's message or a reply's first token lands | `normal`; streaming text has no per-token motion |
+| Disclosure (a tool row, a folder) | Height on the `layout` spring | No bounce |
+| Scrolling | Edge fade on the transcript and lists, overlay scroll bars, the platform's momentum | Nothing custom |
+| A running indicator | The thinking shimmer (4.2) | One per view |
 | Phone: a pushed page, a sheet, the drawer | The platform's own navigation motion, driven by the finger | The system's durations; nothing custom on top |
 
-The kit's motion tokens are exactly these: `overlay_in` (0.10 s), `overlay_out` (0.08 s), `panel` (0.15 s), `disclosure` and `reflow` (0.12 s), with hover and press instant. `scenes` and `stagger` are gone from `theme.json`. A `morph` spring is still declared there because the web console's slower duration alias reads it; no native view reads it.
+### 4.2 Signature moments (a closed list)
+
+Each is off under reduced motion, reduced transparency, the CPU renderer and battery saver, and the view reads whole without it.
+
+| # | Moment | Where | Limit |
+|---|---|---|---|
+| S1 | **Thinking shimmer** | A shimmer across the "Thinking" line and the running tool row's label while a run waits | Replaces the pulse; the one running indicator of the view |
+| S2 | **Aurora wash** | A slow aurora in brand hues over the material on the empty session page and the signed-out splash, keyed `ambient-wash` | Stops when a run starts; still when off |
+| S3 | **Arrival glow** | A permission request glows its edge once with the accent; a native toast when the window is unfocused, and a click on it focuses that session | `emphasis`, once |
+| S4 | **Drop target** | Files dragged over the window light the composer's edge; a drop attaches them | Steady while the drag is over the window |
+
+Not admitted: light rigs and decorative fills (liquid metal, fire, sparkle). They are showpieces and read as non-native.
+
+### 4.3 Judged side by side
+
+Each surface is judged beside Windows Settings, Windows Terminal, OpenCode and the Claude desktop app, captured at the same size (the walk's reference set, `scripts/harness/walk/reference.ps1`), in light and dark.
 
 ## 5. Defect register
 
@@ -161,6 +182,16 @@ Harness's rows, written 2026-11-30 after the register (template `21fd5bc3`, on `
 
 Fixed the same day, in the host, and seen fixed by the owner or in the log: a console window beside the app (template `405dfedb`); an installer that started nothing (`d7096f1e`); a default address a passkey cannot use (`c4438f2b`); no models after sign-in, because the sync never applied the instance to governance (`02b2f9ab`).
 
+### 5.2 Materials on the live window (spike, 2026-11-30)
+
+A throwaway host flag (`HARNESS_MATERIAL`, template `f7d2a515`) drew the Windows 11 window transparent over each system backdrop and asked for the system's per-element Acrylic (`El::system_material(Popover)`, Rune feature `windows-system-material`) on the picker. Walked with `--on-screen` (the window raised and read from the screen) and once in the background (PrintWindow). Captures in `C:\Users\ejb50\harness-evidence\captures\`: `ede71f9e-spike-micaalt`, `-spike-acrylic`, `-spike-none`, and `f7d2a515-micaalt-bg`.
+
+- **The window material draws.** Mica Alt tints the ground with the wallpaper (`spike-micaalt/01-home.png`); Acrylic blurs the desktop behind the whole window (`spike-acrylic/02-picker.png`). Mica Alt is the ground.
+- **Per-element Acrylic does not draw.** Over Mica Alt and Acrylic the picker shows the page behind it sharp, with no blur (`spike-micaalt/02-picker.png`). Transient surfaces therefore take Rune's in-window `backdrop_blur` over the Mica ground, which frosts properly (`spike-none/02-picker.png`). Filed as R9 in the template's `docs/ui/UPSTREAM-REQUESTS.md`.
+- **No opaque flash from the CPU-first start:** Rune opens a transparent window on the GPU on Windows whatever `CpuFirst` says, so a window with a material never starts on the CPU renderer.
+- **PrintWindow does not see DWM materials:** the background capture shows a flat light grey ground (`f7d2a515-micaalt-bg/10-home/01-home.png`). Frames that judge a material are taken `--on-screen`.
+- **Unfocused:** Windows draws its own flat fallback while the window is not the foreground window; the view follows it with the opaque theme ground (N5).
+
 ## 6. How it is validated, first
 
 Stage **F3-N** in `../stages/f3-desktop-screens.md`. Nothing else in the front-end programme, and no phone screen, proceeds until its gate is signed.
@@ -168,7 +199,7 @@ Stage **F3-N** in `../stages/f3-desktop-screens.md`. Nothing else in the front-e
 1. **One real window.** The Rune desktop host runs the frame, the conversation, the composer and the model picker against a live instance: sign in, list sessions, send, stream, approve a tool call. Other destinations may be absent.
 2. **Native builds.** That window is built and installed as a Windows build on the owner's Windows machine and as a macOS build on a Mac. WSL is used only for N10.
 3. **The side-by-side script.** With the reference app open beside it, the owner does the same twelve things in each: launch from the taskbar; resize from 800 to 1600 wide; hover every toolbar and sidebar control; open and close the sidebar; start a session; type and send; watch a reply stream; open the model picker and choose; approve a tool call; open details; switch light and dark; quit and relaunch.
-4. **The checks a machine can make.** A tree rule per N1 (no matched ids, no stagger, no roll in any state), N3 (no keycap inside a control, no path in the header), N8 (no overlapping row boxes; every popup inside the window and anchored), N6 (the drawn font family is the embedded one). The motion audit is rewritten to fail on any motion outside section 4.
+4. **The checks a machine can make.** A tree rule per N1 (motion only where section 4 lists it: a flight only on the connected animation's session keys, a stagger of at most 8 siblings 20 ms apart, no roll; every duration within the token set; everything lands at once under reduced motion), N3 (no keycap inside a control, no path in the header), N8 (no overlapping row boxes; every popup inside the window and anchored), N6 (the drawn font family is the embedded one). The motion audit fails on any motion outside section 4, and on any signature moment of 4.2 that keeps running under reduced motion, reduced transparency or the CPU renderer.
 5. **Sign-off.** A dated line by the owner in the stage file: each of N1 to N12 pass or fail. Every NF row is closed. The GPUI shell is deleted before the gate, not after (N13, F-D24), which closes the rows that are its alone.
 
 6. **Seen in the real window.** No NF row closes on a tree test, a fixture or a render in the container. A row closes when a capture of the installed Windows build, signed in to an instance, shows it fixed and a person has read the capture. The capture's file name goes in the row.
