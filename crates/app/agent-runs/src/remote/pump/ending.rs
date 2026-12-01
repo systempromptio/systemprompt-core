@@ -1,7 +1,9 @@
 //! How a `Remote` session ended: as its role said, or by the pump because the
 //! role wrote past its bound or what it wrote could not be measured; the
 //! session state each ending records, how the role is finished, and the
-//! `RUN_ERROR` event that names a bound the pump ended it for.
+//! `RUN_ERROR` event that names why a session did not finish: the bound the
+//! pump ended it for, or a role that failed, was refused its sandbox or ran
+//! out of time, so a client following the log can say why it stopped.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,6 +18,9 @@ use super::super::workspace::{SessionDirs, written_bytes};
 
 const WROTE_TOO_MUCH: &str = "written_bytes_exceeded";
 const WRITES_UNMEASURED: &str = "written_bytes_unmeasured";
+const ROLE_FAILED: &str = "role_failed";
+const ROLE_REFUSED: &str = "role_refused";
+const ROLE_TIMED_OUT: &str = "role_timed_out";
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Ending {
@@ -41,7 +46,19 @@ impl Ending {
 
     pub(super) fn record(self, limit_bytes: u64) -> Option<AgUiEvent> {
         let (message, code) = match self {
-            Self::Role(_) => return None,
+            Self::Role(RemoteRoleOutcome::Completed | RemoteRoleOutcome::Aborted) => return None,
+            Self::Role(RemoteRoleOutcome::Failed) => (
+                "the session's role ended before it finished".to_owned(),
+                ROLE_FAILED,
+            ),
+            Self::Role(RemoteRoleOutcome::Refused) => (
+                "the session's role refused to run outside its sandbox".to_owned(),
+                ROLE_REFUSED,
+            ),
+            Self::Role(RemoteRoleOutcome::TimedOut) => (
+                "the session's role did not answer in time".to_owned(),
+                ROLE_TIMED_OUT,
+            ),
             Self::WroteTooMuch => (
                 format!(
                     "the role wrote more than {limit_bytes} bytes into its workspace and data root"

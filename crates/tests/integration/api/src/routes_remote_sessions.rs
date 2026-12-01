@@ -836,6 +836,14 @@ async fn a_colliding_call_id_is_refused_and_its_holder_keeps_it() -> Result<()> 
         until_ended(&colliding, &attacker, &collided_in).await?,
         "failed"
     );
+    let why = sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM session_events WHERE context_id = $1 \
+         AND event_type = 'RUN_ERROR' AND event::text LIKE '%role_failed%'",
+    )
+    .bind(&collided_in)
+    .fetch_one(pool.write_pool().as_ref())
+    .await?;
+    assert_eq!(why, 1, "a failed session records why it stopped");
     let (status, _) = send(
         colliding.approvals_as(&attacker),
         empty_get(&format!("/{call}")),
