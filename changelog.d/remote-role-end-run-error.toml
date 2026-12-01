@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Remote sessions"
+text = "a `Remote` session whose role failed, refused to run outside its sandbox or ran out of time now records a `RUN_ERROR` naming how (`role_failed`, `role_refused`, `role_timed_out`), as a session ended past its written bound already did, so a client following the log can say why the session stopped instead of showing nothing."

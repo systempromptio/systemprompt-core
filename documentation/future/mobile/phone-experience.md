@@ -235,3 +235,26 @@ The iOS app is the Rune phone (template `0a5c04a8`): a UIKit shell mounts `exten
 | Not provable here | A real iPhone, VoiceOver with the screen reader on, APNs delivery, signing and distribution (decision 10) |
 
 Next, in order: fix the test isolation and the five defects above; Schedules into `ui-phone`; the host bridge trait (scan, dictation, push, notification routes) for both hosts; one XCUITest per destination; Android onto `ui-phone` and `ui-views/src/phone` deleted; a real-iPhone pass.
+
+## 9. State on 2026-12-01: Android moves onto the one shell (run 2)
+
+The owner ruled on 2026-12-01 that F-D27 is executed now, that Android is written and validated on the WSL host while iOS is proven in the Mac environment, and that files other sessions own are requested, not edited. The lanes and milestones are in the template's `mobile.md` ("Run 2").
+
+| Item | State |
+|---|---|
+| The shell | `crates/ui-phone` is the mobile session's. Destinations: home, chat with past conversations and an agent filter, approvals, inbox with the push prompt, runs with the start form and one filter, **schedules**, documents with folders, body and comments, preferences. The registry is `ui-phone/src/destinations.tsv`; a test holds it to `route.rs` both ways, and `scripts/mobile/parity.py` and the tour read it |
+| The Android host | `hosts/android` mounts `systemprompt_ui_phone::spec()`. Device services go through the binding crate's `PhoneServices` (scan, dictation, push token and permission, notification settings, opening an address in a Custom Tab); secrets sit in a Keystore-sealed slice of core's platform module; system Back is Escape; the surface size comes from layout; reduce motion comes from the system's animator scale, live. One sign-in machine and one client per process |
+| Compose | Gone: no module, no catalog entry, no import |
+| The old shell | `ui-views/src/phone` is still in the tree and unreferenced by the host; it is deleted with requests R2 and R5 at milestone B |
+| Compiled | Nothing since wave 1 began. Parity's self-test passes 17 of 17 and its source mode reports the app matches `screens.yaml`; the grep gates are clean for mobile's paths. Milestone A (first compile, the scenario run, install, the emulator walk of every destination) waits on R1 |
+| Not drawn, by rule | Dictation (the kit's composer has no microphone control, R6). An unadmitted feature has no page: it is absent from the drawer and a route to it is refused, so `shell.feature_disabled` is out of `screens.yaml` |
+
+**What the Mac environment owes for iOS, in order.** None of it can be proven on WSL.
+
+1. Build `hosts/ios` and the app against the present `ui-phone`: the device trait gained only default-bodied methods (`start_dictation`, `stop_dictation`, `request_push_permission`, `open_notification_settings`), `SignInStage::Trust` became `{ offered, pinned }`, `Update` carries the download address, `Destination::ALL` has six entries and `Screen::Schedules` exists. A host that matches on these needs its arms.
+2. Implement the bridge in `IosDevice`: the pairing scan (AVFoundation) answering `pairing_scanned` or `pairing_refused`; dictation (`SFSpeechRecognizer`) answering `dictation`; APNs registration answering `push_token`, and the notification permission answering `push_permission` (the inbox prompt appears only once a host reports a permission); notification taps through `open_route`; `UIAccessibility.isReduceMotionEnabled` through `set_reduced_motion`.
+3. Browser sign-in through `ASWebAuthenticationSession`, answered by `browser_returned`.
+4. Test isolation: the UI tests start from a cleared Keychain and `device.json`.
+5. One XCUITest per destination, Schedules included, against the scripted instance; the `mobile.yml` iOS job runs the tests.
+6. Confirm on the simulator the defects fixed in the shared shell: session rows show title and agent, Mark all as read is a header action, far dates read as dates. Still open there: no status bar at launch, and the hairline (R8).
+

@@ -17,6 +17,8 @@
 //! and cancel pass straight through. The role's `finished` line, the end of
 //! its output, the wall clock and shutdown each end the pump; a role whose
 //! credentials were not revoked keeps its data root for the start-up sweep.
+//! A role that failed, refused its sandbox or ran out of time leaves a
+//! `RUN_ERROR` naming how, so the session's log says why it stopped.
 //!
 //! What the role writes is bounded: every `WRITTEN_POLL` the pump measures
 //! the workspace and the data root together, and past the session's
