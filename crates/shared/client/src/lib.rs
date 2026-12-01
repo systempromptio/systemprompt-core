@@ -45,9 +45,8 @@ mod streams;
 mod tls;
 
 pub use client::SystempromptClient;
-pub use documents::{DocumentListing, admit as admit_attachment};
+pub use documents::{DocumentListing, DocumentLiveStream, admit as admit_attachment};
 pub use error::{ClientError, ClientResult};
-pub use documents::DocumentLiveStream;
 pub use guarded::{
     DEFAULT_MAX_REDIRECTS, GuardedClient, GuardedClientConfig, GuardedConnectError,
     GuardedResolver, UntrustedClientConfig, guarded_client, guarded_client_builder,
