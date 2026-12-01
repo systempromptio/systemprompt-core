@@ -19,6 +19,7 @@ fn make_api_key(revoked: bool, expires_at: Option<chrono::DateTime<Utc>>) -> Use
         scopes: Vec::new(),
         purpose: None,
         kind: systemprompt_users::ApiKeyKind::User,
+        issued_by: None,
     }
 }
 

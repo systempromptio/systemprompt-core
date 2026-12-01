@@ -739,3 +739,7 @@ mod documents_import_export;
 #[cfg(test)]
 #[path = "ownership_sweep/mod.rs"]
 mod ownership_sweep;
+
+#[cfg(test)]
+#[path = "routes_admin_keys_purpose.rs"]
+mod routes_admin_keys_purpose;

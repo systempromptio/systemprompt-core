@@ -1,5 +1,10 @@
 //! Admin API-key issuance and listing endpoints.
 //!
+//! `POST /` may bind a caller `purpose` to a service account's key when
+//! `security.api_keys.issuable_purposes` lists it. The key records the
+//! administrator who issued it, and issuing a purpose-bound key is logged under
+//! the `api_key_issuance` target without the secret.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -16,7 +21,9 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::attribution::ScopeBinding;
 use systemprompt_runtime::AppContext;
-use systemprompt_users::{ApiKeyLimits, ApiKeyService, IssueApiKeyParams, UserApiKey};
+use systemprompt_users::{
+    AdminIssuance, ApiKeyLimits, ApiKeyService, IssueApiKeyParams, UserApiKey,
+};
 
 use crate::error::ApiHttpError;
 
@@ -37,6 +44,8 @@ pub(super) struct IssueApiKeyRequest {
     pub limits: ApiKeyLimits,
     #[serde(default)]
     pub scopes: Vec<ScopeBinding>,
+    #[serde(default)]
+    pub purpose: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -50,6 +59,8 @@ pub(super) struct IssueApiKeyResponse {
     #[serde(flatten)]
     pub limits: ApiKeyLimits,
     pub scopes: Vec<ScopeBinding>,
+    pub purpose: Option<String>,
+    pub issued_by: Option<UserId>,
 }
 
 #[derive(Debug, Serialize)]
@@ -64,6 +75,8 @@ pub(super) struct ApiKeyView {
     #[serde(flatten)]
     pub limits: ApiKeyLimits,
     pub scopes: Vec<ScopeBinding>,
+    pub purpose: Option<String>,
+    pub issued_by: Option<UserId>,
 }
 
 impl From<UserApiKey> for ApiKeyView {
@@ -78,6 +91,8 @@ impl From<UserApiKey> for ApiKeyView {
             revoked_at: k.revoked_at,
             limits: k.limits,
             scopes: k.scopes,
+            purpose: k.purpose,
+            issued_by: k.issued_by,
         }
     }
 }
@@ -102,16 +117,34 @@ async fn issue_key(
     );
 
     let issued = service
-        .issue(IssueApiKeyParams {
-            user_id: &target_user,
-            name: &body.name,
-            expires_at: body.expires_at,
-            limits: &body.limits,
-            scopes: &body.scopes,
-            purpose: None,
-            kind: systemprompt_users::ApiKeyKind::User,
-        })
+        .issue_for_admin(
+            IssueApiKeyParams {
+                user_id: &target_user,
+                name: &body.name,
+                expires_at: body.expires_at,
+                limits: &body.limits,
+                scopes: &body.scopes,
+                purpose: None,
+                kind: systemprompt_users::ApiKeyKind::User,
+            },
+            AdminIssuance {
+                issued_by: Some(req_ctx.user_id()),
+                purpose: body.purpose.as_deref(),
+                issuable: &ctx.config().api_key_issuable_purposes,
+            },
+        )
         .await?;
+
+    if let Some(purpose) = issued.record.purpose.as_deref() {
+        tracing::info!(
+            target: "api_key_issuance",
+            key_id = %issued.record.id,
+            target_user = %target_user,
+            issued_by = %req_ctx.user_id(),
+            purpose,
+            "api key issued with a caller purpose"
+        );
+    }
 
     Ok((
         StatusCode::CREATED,
@@ -124,6 +157,8 @@ async fn issue_key(
             expires_at: issued.record.expires_at,
             limits: issued.record.limits,
             scopes: issued.record.scopes,
+            purpose: issued.record.purpose,
+            issued_by: issued.record.issued_by,
         }),
     ))
 }

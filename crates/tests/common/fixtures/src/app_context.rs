@@ -126,6 +126,11 @@ pub fn fixture_config(database_url: &str) -> Config {
         allow_registration: false,
         allow_dynamic_client_registration: true,
         api_key_max_lifetime_days: None,
+        api_key_issuable_purposes: systemprompt_models::auth::IssuablePurposes::from_patterns(&[
+            "farm:*",
+            "workflow:*:write",
+        ])
+        .expect("fixture purpose patterns"),
         login_page_url: None,
         ui_session: Default::default(),
         authorize: Default::default(),

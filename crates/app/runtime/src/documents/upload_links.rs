@@ -26,7 +26,10 @@
 use chrono::{DateTime, Duration, Utc};
 use http::Method;
 use systemprompt_identifiers::{AccessTokenId, DocumentUploadId, SessionId};
-use systemprompt_models::auth::{AuthenticatedUser, JwtAudience, TokenAuthority, UserJwtRequest};
+use systemprompt_models::auth::{
+    AuthenticatedUser, DOCUMENT_UPLOAD_DOWNLOAD_PURPOSE, DOCUMENT_UPLOAD_PURPOSE, JwtAudience,
+    TokenAuthority, UserJwtRequest,
+};
 use systemprompt_models::modules::ApiPaths;
 
 use super::download::DownloadLinkError;
@@ -44,8 +47,8 @@ pub enum UploadGrant {
 #[must_use]
 pub fn upload_purpose(grant: UploadGrant, upload: &DocumentUploadId) -> String {
     match grant {
-        UploadGrant::Write => format!("document_upload:{upload}"),
-        UploadGrant::Download => format!("document_upload_download:{upload}"),
+        UploadGrant::Write => format!("{DOCUMENT_UPLOAD_PURPOSE}:{upload}"),
+        UploadGrant::Download => format!("{DOCUMENT_UPLOAD_DOWNLOAD_PURPOSE}:{upload}"),
     }
 }
 
