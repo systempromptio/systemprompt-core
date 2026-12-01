@@ -13,6 +13,7 @@ impl ApiPaths {
     pub const GATEWAY_CHAT_COMPLETIONS: &'static str = "/v1/chat/completions";
 
     pub const PUBLIC_HOOKS_GOVERN: &'static str = "/api/public/hooks/govern";
+    pub const PUBLIC_HOOKS_DECISIONS: &'static str = "/api/public/hooks/decisions";
 
     pub const BRIDGE_DEVICE_LINK_FALLBACK: &'static str = "/bridge-auth/device-link";
 

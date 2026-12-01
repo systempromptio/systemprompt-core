@@ -19,4 +19,6 @@ pub enum GovernanceError {
     ExpiredToken,
     #[error("a governance call to the instance failed")]
     Hook(#[source] ClientError),
+    #[error("no instance is applied")]
+    NoInstance,
 }

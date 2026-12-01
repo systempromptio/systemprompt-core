@@ -50,6 +50,7 @@ pub mod consumer;
 pub mod cowork_artifact;
 pub mod envelope;
 pub mod gateway;
+pub mod governance_decisions;
 pub mod heartbeat;
 pub mod hook_events;
 pub mod host;

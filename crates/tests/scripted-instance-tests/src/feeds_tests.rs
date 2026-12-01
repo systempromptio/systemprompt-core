@@ -40,8 +40,8 @@ async fn the_brain_probe_settles_on_enabled_or_disabled() {
     let status = settled.expect("the brain probe did not settle");
     assert_eq!(
         status,
-        BrainStatus::Disabled,
-        "the scripted instance serves no brain"
+        BrainStatus::Enabled,
+        "the scripted instance serves the brain"
     );
     assert_eq!(service.status(), status);
     signed.accounts.shutdown();

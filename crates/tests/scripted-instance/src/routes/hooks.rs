@@ -11,12 +11,13 @@ use axum::response::{IntoResponse, Response};
 use axum::{Extension, Form, Json};
 use serde_json::{Map, Value, json};
 use systemprompt_models::ApiPaths;
+use systemprompt_models::bridge::governance_decisions::DecisionVerdict;
 use systemprompt_models::bridge::hook_events::{GovernAnswer, HookSpecificOutput};
 use systemprompt_models::bridge::session::{
     CLIENT_CREDENTIALS_GRANT, HOOK_TOKEN_AUDIENCE, HOOK_TOKEN_SCOPE,
 };
 
-use super::{hook, refuse, session};
+use super::{decisions, hook, refuse, session};
 use crate::state::{Admitted, InstanceState};
 use crate::token::{HOOK_USE, TOKEN_TTL_SECS};
 use crate::verdict::Verdict;
@@ -94,9 +95,20 @@ pub(crate) async fn govern(
         .get("tool_name")
         .and_then(Value::as_str)
         .unwrap_or_default();
+    let session_id = admitted
+        .json()
+        .get("session_id")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     match state.verdict.verdict_for(tool) {
-        Verdict::Allow => decision(ALLOW, None),
-        Verdict::Deny { reason } => decision(DENY, Some(reason.clone())),
+        Verdict::Allow => {
+            decisions::record(&state, session_id, tool, DecisionVerdict::Allow, None);
+            decision(ALLOW, None)
+        },
+        Verdict::Deny { reason } => {
+            decisions::record(&state, session_id, tool, DecisionVerdict::Deny, Some(reason.as_str()));
+            decision(DENY, Some(reason.clone()))
+        },
         Verdict::Delay { millis } => {
             tokio::time::sleep(Duration::from_millis(*millis)).await;
             decision(ALLOW, None)

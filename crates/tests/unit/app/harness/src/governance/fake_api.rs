@@ -12,6 +12,9 @@ use systemprompt_device::client::{
 use systemprompt_device::protocol::{ClientSecret, DeviceCredential, HookToken, Jwt};
 use systemprompt_harness::governance::HookApi;
 use systemprompt_identifiers::{ClientId, PluginId};
+use systemprompt_models::bridge::governance_decisions::{
+    GovernanceDecisionList, GovernanceDecisionQuery,
+};
 use systemprompt_models::bridge::hook_events::{GovernAnswer, HookEvent};
 use url::Url;
 
@@ -196,5 +199,14 @@ impl HookApi for FakeApi {
         }
         tokio::time::sleep(Duration::from_secs(30)).await;
         Ok(GovernAnswer::default())
+    }
+
+    async fn list_decisions(
+        &self,
+        jwt: &Jwt,
+        _query: &GovernanceDecisionQuery,
+    ) -> Result<GovernanceDecisionList, ClientError> {
+        assert!(jwt.expose().starts_with(HEADER));
+        Ok(GovernanceDecisionList::default())
     }
 }

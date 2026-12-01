@@ -15,8 +15,8 @@ use systemprompt_models::ApiPaths;
 
 use crate::record::{RecordedBody, Route};
 use crate::routes::{
-    self, approvals, attach, auth, consumer, documents, drive, hooks, model, notify, release,
-    schedules, sessions, sync,
+    self, approvals, attach, auth, brain, consumer, decisions, documents, drive, hooks, model,
+    notify, release, schedules, sessions, sync,
 };
 use crate::state::{Arrival, InstanceState};
 
@@ -44,6 +44,7 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
         .route(ApiPaths::OAUTH_TOKEN, post(hooks::token))
         .route(ApiPaths::PUBLIC_HOOKS_TRACK, post(hooks::track))
         .route(ApiPaths::PUBLIC_HOOKS_GOVERN, post(hooks::govern))
+        .route(ApiPaths::PUBLIC_HOOKS_DECISIONS, get(decisions::list))
         .route(ApiPaths::GATEWAY_MESSAGES, post(model::messages))
         .route(ApiPaths::GATEWAY_CHAT_COMPLETIONS, post(model::chat))
         .route(ApiPaths::BRIDGE_DEVICE, post(consumer::enrol))
@@ -118,6 +119,12 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
             ApiPaths::NOTIFICATIONS_PUSH_TOKEN,
             put(notify::register).delete(notify::revoke),
         )
+        .route(ApiPaths::BRAIN_FACTS, get(brain::facts))
+        .route(
+            ApiPaths::BRAIN_PROPOSALS,
+            get(brain::proposals).post(brain::propose),
+        )
+        .route(brain::PROPOSAL_DECISION_ROUTE, post(brain::decide))
         .route(ApiPaths::AGENTS_REGISTRY, get(attach::agents))
         .route(ApiPaths::UPLOADS, post(attach::open))
         .route(ApiPaths::UPLOAD_PART_ROUTE, put(attach::put_part))

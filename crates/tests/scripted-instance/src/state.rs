@@ -9,6 +9,7 @@ use axum::http::{HeaderMap, Method};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use systemprompt_models::bridge::clients::DiscoveryClients;
+use systemprompt_models::bridge::governance_decisions::GovernanceDecisionView;
 use systemprompt_models::sessions::InstanceModePolicy;
 
 use crate::mobile::AndroidPackage;
@@ -22,6 +23,7 @@ use crate::manifest::ManifestFixture;
 use crate::mobile::MobileStore;
 use crate::model::ModelFixture;
 use crate::record::{RecordedBody, RequestRecord, Route};
+use crate::routes::brain::BrainStore;
 use crate::routes::consumer::ConsumerStore;
 use crate::routes::drive::DriveStore;
 use crate::script::{Aside, ModelScript, Respond, Turn};
@@ -55,6 +57,8 @@ pub(crate) struct InstanceState {
     pub(crate) manifest_dated: Mutex<DateTime<Utc>>,
     pub(crate) consumer: Mutex<ConsumerStore>,
     pub(crate) drive: Mutex<DriveStore>,
+    pub(crate) brain: Mutex<BrainStore>,
+    pub(crate) decisions: Mutex<Vec<GovernanceDecisionView>>,
     pub(crate) mobile: Mutex<MobileStore>,
     pub(crate) mode_policy: InstanceModePolicy,
     pub(crate) clients: DiscoveryClients,

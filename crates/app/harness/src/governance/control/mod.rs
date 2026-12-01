@@ -7,9 +7,11 @@
 mod decisions;
 mod governor;
 mod observer;
+mod remote;
 mod sessions;
 
 pub use observer::GovernanceTelemetry;
+pub use remote::{instance_call_id, instance_decisions};
 
 use std::fmt;
 use std::path::PathBuf;

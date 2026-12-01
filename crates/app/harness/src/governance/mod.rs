@@ -43,7 +43,10 @@ mod models;
 mod telemetry;
 mod usage;
 
-pub use control::{Governance, GovernanceTelemetry, InstanceParts, SessionBinding};
+pub use control::{
+    Governance, GovernanceTelemetry, InstanceParts, SessionBinding, instance_call_id,
+    instance_decisions,
+};
 pub use error::GovernanceError;
 pub use extension::{GovernanceApplier, GovernanceExtension};
 pub use hooks::HookApi;

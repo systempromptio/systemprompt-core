@@ -20,6 +20,9 @@ use chrono::{DateTime, TimeDelta, Utc};
 use reqwest::header::CONTENT_TYPE;
 use systemprompt_identifiers::{ClientId, PluginId, headers};
 use systemprompt_models::ApiPaths;
+use systemprompt_models::bridge::governance_decisions::{
+    GovernanceDecisionList, GovernanceDecisionQuery,
+};
 use systemprompt_models::bridge::hook_events::{
     GovernAnswer, HOOK_TIMEOUT_MS, HOOK_TOKEN_REFRESH_SECS, HookEvent, VERDICT_TIMEOUT_MS,
 };
@@ -36,7 +39,9 @@ const OAUTH_CLIENT_ENDPOINT: &str = "POST /v1/auth/bridge/oauth-client";
 const HOOK_TOKEN_ENDPOINT: &str = "POST {token endpoint}";
 const TRACK_ENDPOINT: &str = "POST /api/public/hooks/track";
 const GOVERN_ENDPOINT: &str = "POST /api/public/hooks/govern";
+const DECISIONS_ENDPOINT: &str = "GET /api/public/hooks/decisions";
 
+const DECISIONS_BODY: usize = 4 * 1024 * 1024;
 const HOOK_TIMEOUT: Duration = Duration::from_millis(HOOK_TIMEOUT_MS);
 const VERDICT_TIMEOUT: Duration = Duration::from_millis(VERDICT_TIMEOUT_MS);
 
@@ -170,6 +175,32 @@ impl SpClient {
             return Err(failure(GOVERN_ENDPOINT, &answer));
         }
         decode(GOVERN_ENDPOINT, &answer)
+    }
+
+    /// The signed-in user's own governance decisions, newest first, read with
+    /// the user's JWT.
+    pub async fn governance_decisions(
+        &self,
+        jwt: &Jwt,
+        query: &GovernanceDecisionQuery,
+    ) -> Result<GovernanceDecisionList, ClientError> {
+        let mut url = self.at(ApiPaths::PUBLIC_HOOKS_DECISIONS)?;
+        {
+            let mut pairs = url.query_pairs_mut();
+            if let Some(session) = &query.session_id {
+                pairs.append_pair("session_id", session);
+            }
+            pairs.append_pair("limit", &query.bounded_limit().to_string());
+            if let Some(before) = query.before {
+                pairs.append_pair("before", &before.to_rfc3339());
+            }
+        }
+        let request = self.get(url).bearer_auth(jwt.expose());
+        let answer = exchange(DECISIONS_ENDPOINT, request, HOOK_TIMEOUT, DECISIONS_BODY).await?;
+        if answer.status.as_u16() != 200 {
+            return Err(failure(DECISIONS_ENDPOINT, &answer));
+        }
+        decode(DECISIONS_ENDPOINT, &answer)
     }
 
     fn hook_url(&self, path: &str, plugin_id: &PluginId) -> Result<Url, ClientError> {

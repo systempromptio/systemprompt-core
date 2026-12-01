@@ -4,7 +4,9 @@
 pub(crate) mod approvals;
 pub(crate) mod attach;
 pub(crate) mod auth;
+pub(crate) mod brain;
 pub(crate) mod consumer;
+pub(crate) mod decisions;
 pub(crate) mod documents;
 pub(crate) mod drive;
 pub(crate) mod hooks;

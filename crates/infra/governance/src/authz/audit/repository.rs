@@ -1,4 +1,5 @@
-//! `governance_decisions` insert primitive and the warn-mode read side.
+//! `governance_decisions` insert primitive, the warn-mode read side and one
+//! user's own decisions.
 //!
 //! Single canonical writer for the table. Both the extension's
 //! `POST /govern/authz` handler (for resolved decisions) and core's
@@ -212,6 +213,50 @@ pub async fn list_trace_ids_with_decision(
         "#,
         decision,
         since
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(RepositoryError::from)
+}
+
+/// One of a user's own decisions, as `list_user_governance_decisions` reads
+/// it: the stored row's flat columns, newest first.
+#[derive(Debug, Clone)]
+pub struct UserGovernanceDecisionRow {
+    pub id: String,
+    pub session_id: String,
+    pub tool_name: String,
+    pub decision: String,
+    pub policy: String,
+    pub reason: String,
+    pub trace_id: Option<String>,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+}
+
+// Why: the user id is the caller's verified identity, never a value from the
+// request, so a user reads only the rows recorded for them.
+pub async fn list_user_governance_decisions(
+    pool: &PgPool,
+    user_id: &UserId,
+    session_id: Option<&str>,
+    before: Option<chrono::DateTime<chrono::Utc>>,
+    limit: i64,
+) -> Result<Vec<UserGovernanceDecisionRow>, RepositoryError> {
+    sqlx::query_as!(
+        UserGovernanceDecisionRow,
+        r#"
+        SELECT id, session_id, tool_name, decision, policy, reason, trace_id, created_at
+        FROM governance_decisions
+        WHERE user_id = $1
+          AND ($2::text IS NULL OR session_id = $2)
+          AND ($3::timestamptz IS NULL OR created_at < $3)
+        ORDER BY created_at DESC, id DESC
+        LIMIT $4
+        "#,
+        user_id.as_str(),
+        session_id,
+        before,
+        limit
     )
     .fetch_all(pool)
     .await

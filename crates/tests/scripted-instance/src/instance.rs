@@ -10,7 +10,9 @@ use chrono::Utc;
 use systemprompt_identifiers::{ContextId, NotificationId};
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::agui::AgUiEvent;
+use systemprompt_models::brain::BrainProposal;
 use systemprompt_models::bridge::clients::{AttachmentLimits, DiscoveryClients};
+use systemprompt_models::bridge::governance_decisions::GovernanceDecisionView;
 use systemprompt_models::bridge::heartbeat::HEARTBEAT_INTERVAL_SECS;
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use systemprompt_models::documents::client::{DriveComment, DriveFolder, DrivePerson, DriveUpload};
@@ -35,6 +37,7 @@ use crate::model::ModelFixture;
 use crate::phone::PhoneScript;
 use crate::record::RequestRecord;
 use crate::router;
+use crate::routes::brain::BrainStore;
 use crate::routes::drive::DriveStore;
 use crate::routes::release::HarnessRelease;
 use crate::script::ModelScript;
@@ -70,9 +73,34 @@ pub struct ScriptedInstanceBuilder {
     android_package: Option<AndroidPackage>,
     harness_release: Option<HarnessRelease>,
     mobile: MobileStore,
+    brain: BrainStore,
+    decisions: Vec<GovernanceDecisionView>,
 }
 
 impl ScriptedInstanceBuilder {
+    /// A governance decision the instance holds from the start, as if its
+    /// govern hook had recorded it before this run.
+    #[must_use]
+    pub fn governance_decision(mut self, decision: GovernanceDecisionView) -> Self {
+        self.decisions.push(decision);
+        self
+    }
+
+    /// The brain off, as a profile that disables it: every brain route
+    /// answers 404 `brain_disabled`.
+    #[must_use]
+    pub fn brain_disabled(mut self) -> Self {
+        self.brain.enabled = false;
+        self
+    }
+
+    /// An open memory proposal of fact changes, pending from the start.
+    #[must_use]
+    pub fn brain_proposal(mut self, summary: impl Into<String>) -> Self {
+        let _pending = self.brain.propose(summary.into(), None);
+        self
+    }
+
     pub fn user(mut self, user: TestUser) -> Self {
         self.user = user;
         self
@@ -425,6 +453,8 @@ impl ScriptedInstanceBuilder {
             consumed_turns: AtomicUsize::new(0),
             consumer: Mutex::default(),
             drive: Mutex::new(DriveStore::holding(self.documents)),
+            brain: Mutex::new(self.brain),
+            decisions: Mutex::new(self.decisions),
             mobile: Mutex::new(self.mobile),
             mode_policy,
             clients: self.clients,
@@ -471,6 +501,21 @@ pub struct ScriptedInstance {
 impl ScriptedInstance {
     pub fn builder() -> ScriptedInstanceBuilder {
         ScriptedInstanceBuilder::default()
+    }
+
+    /// Creates an open memory proposal on a running instance.
+    pub fn propose(&self, summary: impl Into<String>) -> BrainProposal {
+        lock(&self.state.brain).propose(summary.into(), None)
+    }
+
+    /// Every governance decision the instance holds, in the order recorded.
+    pub fn governance_decisions(&self) -> Vec<GovernanceDecisionView> {
+        lock(&self.state.decisions).clone()
+    }
+
+    /// Every proposal the brain holds, decided ones included.
+    pub fn brain_proposals(&self) -> Vec<BrainProposal> {
+        lock(&self.state.brain).proposals.clone()
     }
 
     /// The origin the instance names itself by: the public origin when one

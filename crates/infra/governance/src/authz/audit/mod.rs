@@ -24,8 +24,8 @@ use super::types::{AuthzDecision, AuthzRequest};
 pub use db_sink::DbAuditSink;
 pub use repository::{
     AUDIT_WRITE_FAILED_TOTAL, GovernanceDecisionRecord, GovernanceDecisionRepository,
-    GovernanceWarningRow, insert_governance_decision, list_governance_warnings,
-    list_trace_ids_with_decision,
+    GovernanceWarningRow, UserGovernanceDecisionRow, insert_governance_decision,
+    list_governance_warnings, list_trace_ids_with_decision, list_user_governance_decisions,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

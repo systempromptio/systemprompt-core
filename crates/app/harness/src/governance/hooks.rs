@@ -24,6 +24,9 @@ use systemprompt_device::protocol::{DeviceCredential, HookToken, Jwt};
 use systemprompt_engine::run::{ToolCall, ToolOutcome, UserPrompt};
 use systemprompt_identifiers::engine::SessionId;
 use systemprompt_identifiers::{McpToolName, NativeSessionId, PluginId, SkillId, ToolUseId};
+use systemprompt_models::bridge::governance_decisions::{
+    GovernanceDecisionList, GovernanceDecisionQuery,
+};
 use systemprompt_models::bridge::hook_events::{
     GovernAnswer, HookContext, HookEvent, ToolResponse, skill_ref,
 };
@@ -63,6 +66,12 @@ pub trait HookApi: Send + Sync {
         plugin: &PluginId,
         event: &HookEvent,
     ) -> Result<GovernAnswer, ClientError>;
+
+    async fn list_decisions(
+        &self,
+        jwt: &Jwt,
+        query: &GovernanceDecisionQuery,
+    ) -> Result<GovernanceDecisionList, ClientError>;
 }
 
 #[async_trait::async_trait]
@@ -96,6 +105,14 @@ impl HookApi for SpClient {
         event: &HookEvent,
     ) -> Result<GovernAnswer, ClientError> {
         self.govern(token, plugin, event).await
+    }
+
+    async fn list_decisions(
+        &self,
+        jwt: &Jwt,
+        query: &GovernanceDecisionQuery,
+    ) -> Result<GovernanceDecisionList, ClientError> {
+        self.governance_decisions(jwt, query).await
     }
 }
 
