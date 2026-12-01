@@ -181,6 +181,7 @@ impl EngineError {
 const fn store_kind(error: &StoreError) -> ErrorKind {
     match error {
         StoreError::NotFound { .. } => ErrorKind::NotFound,
+        StoreError::StaleArtifact { .. } => ErrorKind::InvalidInput,
         StoreError::Sqlite(error) => sqlite_kind(error),
         StoreError::Json(_) | StoreError::Id(_) | StoreError::NotText { .. } => ErrorKind::Internal,
         StoreError::CreateDir { .. }

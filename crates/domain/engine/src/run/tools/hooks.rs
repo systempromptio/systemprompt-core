@@ -1,5 +1,6 @@
-//! What tools call back into: the todo store, file write notifications (format,
-//! then diagnostics) and the end of background shell jobs.
+//! What tools call back into: the todo and artifact stores, file write
+//! notifications (format, then diagnostics) and the end of background shell
+//! jobs.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,12 +10,18 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use crate::lsp::{DiagnosticFormat, DiagnosticScope, LspManager, Severity, format_diagnostics};
-use crate::store::{SessionId, Todo, TodoPriority, TodoStatus};
-use crate::tools::{FileObserver, JobListener, JobReport, TodoItem, TodoSink, ToolError};
+use crate::store::{
+    Artifact, ArtifactEdit, SessionId, StoreError, Todo, TodoPriority, TodoStatus,
+};
+use crate::tools::{
+    ArtifactRevision, ArtifactSink, FileObserver, JobListener, JobReport, NewArtifact,
+    RevisionOutcome, TodoItem, TodoSink, ToolError,
+};
 use crate::workspace::Workspace;
 use async_trait::async_trait;
 
 use crate::run::db::Db;
+use crate::run::error::EngineError;
 use crate::run::inner::Inner;
 use crate::run::session::job_notice;
 
@@ -39,6 +46,51 @@ impl TodoSink for StoreTodos {
             .run(move |store| store.replace_todos(&id, &items))
             .await
             .map_err(|error| ToolError::caused("could not save the todo list", error))
+    }
+}
+
+pub(crate) struct StoreArtifacts {
+    db: Db,
+}
+
+impl StoreArtifacts {
+    pub(crate) const fn new(db: Db) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait]
+impl ArtifactSink for StoreArtifacts {
+    async fn create(&self, artifact: NewArtifact) -> Result<Artifact, ToolError> {
+        let NewArtifact {
+            session_id,
+            message_id,
+            title,
+            body,
+        } = artifact;
+        self.db
+            .run(move |store| {
+                store.create_artifact(&session_id, Some(&message_id), &title, body)
+            })
+            .await
+            .map_err(|error| ToolError::caused("could not save the artifact", error))
+    }
+
+    async fn revise(&self, revision: ArtifactRevision) -> Result<RevisionOutcome, ToolError> {
+        let id = revision.artifact_id;
+        let edit = ArtifactEdit {
+            base_version: revision.base_version,
+            title: revision.title,
+            body: revision.body,
+            message_id: Some(revision.message_id),
+        };
+        match self.db.run(move |store| store.update_artifact(&id, edit)).await {
+            Ok(artifact) => Ok(RevisionOutcome::Updated(artifact)),
+            Err(EngineError::Store(StoreError::StaleArtifact {
+                current_version, ..
+            })) => Ok(RevisionOutcome::Stale { current_version }),
+            Err(error) => Err(ToolError::caused("could not update the artifact", error)),
+        }
     }
 }
 

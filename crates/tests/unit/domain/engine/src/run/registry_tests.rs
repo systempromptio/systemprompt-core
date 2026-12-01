@@ -21,6 +21,8 @@ fn tool_names_agree_across_crates() {
     assert_eq!(names::GREP, tool_names::GREP);
     assert_eq!(names::FETCH, tool_names::FETCH);
     assert_eq!(names::TODO, tool_names::TODO);
+    assert_eq!(names::ARTIFACT_CREATE, tool_names::ARTIFACT_CREATE);
+    assert_eq!(names::ARTIFACT_UPDATE, tool_names::ARTIFACT_UPDATE);
     assert_eq!(permission::TASK, tool_names::TASK);
     assert_eq!(permission::SKILL, tool_names::SKILL);
     assert_eq!(permission::QUESTION, tool_names::QUESTION);

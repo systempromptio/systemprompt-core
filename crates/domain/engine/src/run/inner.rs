@@ -16,7 +16,7 @@ use crate::config::{Layout, Loaded, Paths, Ruleset, Settings};
 use crate::llm::{ModelSpec, Transport};
 use crate::mcp::ClientInfo;
 use crate::store::{Session, SessionId, Store, StoreError};
-use crate::tools::{BackgroundJobs, FileLocks, TodoSink};
+use crate::tools::{ArtifactSink, BackgroundJobs, FileLocks, TodoSink};
 use crate::workspace::{PrunePolicy, PruneSchedule, Workspace, WorkspaceOptions};
 use parking_lot::{Mutex, RwLock};
 use systemprompt_traits::{BackgroundTasks, CancellationToken};
@@ -31,7 +31,7 @@ use crate::run::options::EngineOptions;
 use crate::run::session::Runs;
 use crate::run::start::{Confined, Holder};
 use crate::run::tools::asks::Asks;
-use crate::run::tools::hooks::{JobNotices, StoreTodos};
+use crate::run::tools::hooks::{JobNotices, StoreArtifacts, StoreTodos};
 
 const EVENT_CAPACITY: usize = 512;
 const SNAPSHOT_PRUNE_EVERY: Duration = Duration::from_hours(1);
@@ -57,6 +57,7 @@ pub(crate) struct Inner {
     pub(crate) asks: Asks,
     pub(crate) jobs: BackgroundJobs,
     pub(crate) todos: Arc<dyn TodoSink>,
+    pub(crate) artifacts: Arc<dyn ArtifactSink>,
     pub(crate) tasks: BackgroundTasks,
     pub(crate) closing: CancellationToken,
     pub(crate) files: FileLocks,
@@ -76,6 +77,7 @@ impl Inner {
         let (events, _) = broadcast::channel(EVENT_CAPACITY);
         let db = Db::new(options.store.clone());
         let todos: Arc<dyn TodoSink> = Arc::new(StoreTodos::new(db.clone()));
+        let artifacts: Arc<dyn ArtifactSink> = Arc::new(StoreArtifacts::new(db.clone()));
         let tasks = BackgroundTasks::new();
         let governed = Governed::new(options.governor, options.extensions, options.paths.clone());
         let generation = governed.generation();
@@ -97,6 +99,7 @@ impl Inner {
             asks: Asks::default(),
             jobs: BackgroundJobs::with_tasks(tasks.clone()),
             todos,
+            artifacts,
             tasks,
             closing: CancellationToken::new(),
             files: FileLocks::default(),
