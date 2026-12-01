@@ -9,6 +9,11 @@
 //! session service is the only source of what a client is served, and it
 //! serves only the redacted projection of the log.
 //!
+//! [`bridge_session_routes`] is the device's side at `/v1/bridge/sessions`,
+//! a gateway route set behind the bridge credential: the upload of a local
+//! session's log, the control queued for the device, and its acknowledgement
+//! (`device`). Only a principal that names a verified device reaches them.
+//!
 //! Both bases are reserved to this member ([`ApiBase::Sessions`],
 //! [`ApiBase::Approvals`]). `/api/v1/sessions` is one mount:
 //! [`session_routes`] assembles its route set from parts, one function per
@@ -22,6 +27,7 @@
 
 mod approvals;
 mod caller;
+mod device;
 mod error;
 mod handlers;
 mod query;
@@ -32,9 +38,12 @@ use axum::http::Method;
 use systemprompt_agent_runs::sessions::SessionEventNotifier;
 use systemprompt_agent_runs::{ApprovalService, RemoteRunHandler, SessionService};
 use systemprompt_database::DbPool;
-use systemprompt_extension::RouteGroup;
+use systemprompt_extension::{HandlerVerifier, RouteGroup};
 use systemprompt_extension::prelude::*;
-use systemprompt_extension::router::{ApiBase, BasePath, RouteSet, RouteSetBuilder};
+use systemprompt_extension::router::{
+    ApiBase, BasePath, BodyLimit, GatewayPath, RouteLimits, RouteSet, RouteSetBuilder, RouteSpec,
+};
+use systemprompt_models::modules::ApiPaths;
 
 use super::USER;
 
@@ -64,6 +73,16 @@ impl FromState for SessionsState {
         })
     }
 }
+
+pub const BRIDGE_SESSION_LIMITS: RouteLimits = RouteLimits {
+    rate: RateLimit::new("bridge_sessions", RateBudget::Tasks).with_bearer_window(),
+    body: BodyLimit::Default,
+};
+const DEVICE: RouteSpec = RouteSpec::new(
+    AuthzPolicy::handler_verified(HandlerVerifier::GatewayCredential),
+    ContextKind::HandlerResolved,
+    BRIDGE_SESSION_LIMITS,
+);
 
 const SESSIONS_BASE: BasePath = BasePath::Api(ApiBase::Sessions);
 const APPROVALS_BASE: BasePath = BasePath::Api(ApiBase::Approvals);
@@ -96,6 +115,31 @@ fn record_routes(set: SessionsBuilder) -> SessionsBuilder {
             handlers::send_control,
             USER,
         )
+}
+
+#[must_use]
+pub fn bridge_session_routes() -> RouteSet {
+    let at = ApiPaths::gateway_relative;
+    RouteSet::gateway::<SessionsState>(GatewayPath::BridgeSessions, RouteGroup::Gateway)
+        .route(
+            Method::POST,
+            at(ApiPaths::BRIDGE_SESSION_EVENTS_ROUTE),
+            device::ingest,
+            DEVICE,
+        )
+        .route(
+            Method::GET,
+            at(ApiPaths::BRIDGE_SESSION_CONTROL),
+            device::controls,
+            DEVICE,
+        )
+        .route(
+            Method::POST,
+            at(ApiPaths::BRIDGE_SESSION_CONTROL_ACK),
+            device::acknowledge,
+            DEVICE,
+        )
+        .build()
 }
 
 #[must_use]

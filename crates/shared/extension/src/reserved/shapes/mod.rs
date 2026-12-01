@@ -72,7 +72,7 @@ pub const AGENT_REGISTRY_ROUTES: &[(Method, &str)] = &[(Method::GET, "/")];
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
 
-const ALWAYS: [PrivilegedShape; 22] = [
+const ALWAYS: [PrivilegedShape; 23] = [
     PrivilegedShape {
         owner: CoreId::ContentHttp,
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
@@ -197,6 +197,18 @@ const ALWAYS: [PrivilegedShape; 22] = [
             AuthzPolicy::user(),
             ContextKind::User,
             limits(RateLimit::new("agent_runs", RateBudget::Tasks)),
+        ),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::AgentRunsApi,
+        base: BaseRef::Gateway(GatewayPath::BridgeSessions),
+        group: RouteGroup::Gateway,
+        allowance: Allowance::GatewayRoute,
+        shape: shape(
+            AuthzPolicy::handler_verified(HandlerVerifier::GatewayCredential),
+            ContextKind::HandlerResolved,
+            limits(RateLimit::new("bridge_sessions", RateBudget::Tasks).with_bearer_window()),
         ),
         routes: None,
     },

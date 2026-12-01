@@ -33,7 +33,7 @@ use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::router::{
-    ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
+    ApiBase, BasePath, BodyLimit, GatewayRouteDecl, RouteLimits, RouteSet, RouteSpec,
 };
 use systemprompt_extension::{AdmittedRunOrigins, RouteGroup};
 use systemprompt_manifest::Config;
@@ -124,5 +124,9 @@ pub(crate) fn contribute(c: &mut Contributions<'_>) {
         )
         .routes(routes())
         .routes(sessions::session_routes())
-        .routes(sessions::approval_routes());
+        .routes(sessions::approval_routes())
+        .gateway_route(GatewayRouteDecl {
+            limits: sessions::BRIDGE_SESSION_LIMITS,
+            router: sessions::bridge_session_routes(),
+        });
 }

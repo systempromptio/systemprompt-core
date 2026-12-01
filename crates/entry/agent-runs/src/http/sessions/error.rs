@@ -16,6 +16,7 @@ const PUBLISH_NOT_ADMITTED: &str = "publish_not_admitted";
 const PUBLISH_NOT_OWNER: &str = "publish_not_owner";
 const PUBLISH_GAP: &str = "publish_gap";
 const PUBLISH_UNOPENED: &str = "publish_unopened";
+const DEVICE_REQUIRED: &str = "device_required";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SessionsHttpError {
@@ -25,6 +26,8 @@ pub(crate) enum SessionsHttpError {
     Remote(#[from] RemoteStartError),
     #[error("an agent credential may not {0}")]
     AgentCredential(&'static str),
+    #[error("only a verified device may publish a session or read its control")]
+    NoDevice,
     #[error("request refused by the API error model")]
     Http(ApiHttpError),
 }
@@ -47,6 +50,9 @@ impl IntoApiError for SessionsHttpError {
             Self::Sessions(error) => sessions_error(error),
             Self::Remote(error) => remote_error(error),
             Self::AgentCredential(_) => ApiError::forbidden(self.to_string()),
+            Self::NoDevice => {
+                ApiError::forbidden(self.to_string()).with_error_key(DEVICE_REQUIRED)
+            },
             Self::Http(error) => error.into_api_error(),
         }
     }

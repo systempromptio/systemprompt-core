@@ -11,6 +11,7 @@ use super::shape::BasePath;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GatewayPath {
     BridgeNotifications,
+    BridgeSessions,
 }
 
 impl GatewayPath {
@@ -18,6 +19,7 @@ impl GatewayPath {
     pub const fn path(self) -> &'static str {
         match self {
             Self::BridgeNotifications => ApiPaths::BRIDGE_NOTIFICATIONS,
+            Self::BridgeSessions => ApiPaths::BRIDGE_SESSIONS,
         }
     }
 }
