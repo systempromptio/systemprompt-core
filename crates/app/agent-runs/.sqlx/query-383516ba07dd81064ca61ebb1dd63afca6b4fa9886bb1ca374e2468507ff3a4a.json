@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE session_records SET device_seen_at = NOW()\n            WHERE device_id = $1 AND user_id = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "383516ba07dd81064ca61ebb1dd63afca6b4fa9886bb1ca374e2468507ff3a4a"
+}

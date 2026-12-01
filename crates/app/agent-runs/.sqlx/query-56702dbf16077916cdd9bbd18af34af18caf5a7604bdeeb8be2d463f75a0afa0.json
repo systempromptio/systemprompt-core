@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   r.created_at, r.updated_at\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.context_id = $1 AND r.user_id = $2\n            ",
+  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   (r.provenance = 'device' AND (r.device_seen_at IS NULL\n                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS \"device_offline!\",\n                   r.created_at, r.updated_at\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.user_id = $1\n              AND (cardinality($2::text[]) = 0 OR r.state = ANY($2::text[]))\n              AND (cardinality($3::text[]) = 0 OR r.mode = ANY($3::text[]))\n              AND ($4::timestamptz IS NULL OR (r.updated_at, r.context_id) < ($4::timestamptz, $5::text))\n            ORDER BY r.updated_at DESC, r.context_id DESC\n            LIMIT $6\n            ",
   "describe": {
     "columns": [
       {
@@ -94,6 +94,12 @@
       },
       {
         "ordinal": 9,
+        "name": "device_offline!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -104,7 +110,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -118,7 +124,11 @@
     "parameters": {
       "Left": [
         "Text",
-        "Text"
+        "TextArray",
+        "TextArray",
+        "Timestamptz",
+        "Text",
+        "Int8"
       ]
     },
     "nullable": [
@@ -131,9 +141,10 @@
       false,
       null,
       null,
+      null,
       false,
       false
     ]
   },
-  "hash": "306198052d85908ff05523f4756ce9186613be59885a28f366a56bb73eb009e3"
+  "hash": "56702dbf16077916cdd9bbd18af34af18caf5a7604bdeeb8be2d463f75a0afa0"
 }

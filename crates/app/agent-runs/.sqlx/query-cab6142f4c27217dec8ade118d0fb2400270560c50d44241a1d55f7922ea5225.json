@@ -1,0 +1,91 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT q.seq, q.context_id AS \"context_id: ContextId\", q.command,\n                   q.sent_by AS \"sent_by: UserId\", q.created_at, q.expires_at\n            FROM session_control_queue q\n            JOIN session_records r ON r.context_id = q.context_id AND r.device_id = q.device_id\n            WHERE q.device_id = $1 AND r.user_id = $2 AND q.seq > $3 AND q.expires_at > NOW()\n            ORDER BY q.seq\n            LIMIT $4\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "session_control_queue",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "context_id: ContextId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_control_queue",
+            "name": "context_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "command",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "session_control_queue",
+            "name": "command"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sent_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_control_queue",
+            "name": "sent_by"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "session_control_queue",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "session_control_queue",
+            "name": "expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "cab6142f4c27217dec8ade118d0fb2400270560c50d44241a1d55f7922ea5225"
+}
