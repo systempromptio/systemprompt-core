@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, job_name, schedule, enabled, last_run, next_run, last_status, last_error,\n                   last_instance_id, run_count, created_at, updated_at\n            FROM scheduled_jobs\n            WHERE enabled = true\n            ORDER BY job_name\n            ",
+  "query": "\n            SELECT id, job_name, schedule, enabled, last_run, next_run, last_status, last_error,\n                   last_message, last_instance_id, run_count, created_at, updated_at\n            FROM scheduled_jobs\n            WHERE last_run IS NOT NULL\n            ORDER BY last_run DESC\n            LIMIT $1\n            ",
   "describe": {
     "columns": [
       {
@@ -93,6 +93,17 @@
       },
       {
         "ordinal": 8,
+        "name": "last_message",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "scheduled_jobs",
+            "name": "last_message"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "last_instance_id",
         "type_info": "Text",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "run_count",
         "type_info": "Int4",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -137,7 +148,9 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Int8"
+      ]
     },
     "nullable": [
       false,
@@ -149,10 +162,11 @@
       true,
       true,
       true,
+      true,
       false,
       false,
       false
     ]
   },
-  "hash": "19e2ce0ef7a77b3ffb2b028abe9c73e6f4ec3585294883f9896467d7bd04b845"
+  "hash": "5af19f265653c9b9a6e2d918771a3a4fdc764f04fc90355cda20bf0fa80bf045"
 }

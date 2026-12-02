@@ -29,6 +29,7 @@ macro_rules! scheduled_job {
             next_run: row.next_run,
             last_status: row.last_status,
             last_error: row.last_error,
+            last_message: row.last_message,
             last_instance_id: row.last_instance_id.map(InstanceId::new),
             run_count: row.run_count,
             created_at: row.created_at,
@@ -104,7 +105,7 @@ impl JobRepository {
         let row = sqlx::query!(
             r#"
             SELECT id, job_name, schedule, enabled, last_run, next_run, last_status, last_error,
-                   last_instance_id, run_count, created_at, updated_at
+                   last_message, last_instance_id, run_count, created_at, updated_at
             FROM scheduled_jobs
             WHERE job_name = $1
             "#,
@@ -119,7 +120,7 @@ impl JobRepository {
         let rows = sqlx::query!(
             r#"
             SELECT id, job_name, schedule, enabled, last_run, next_run, last_status, last_error,
-                   last_instance_id, run_count, created_at, updated_at
+                   last_message, last_instance_id, run_count, created_at, updated_at
             FROM scheduled_jobs
             ORDER BY job_name
             "#
@@ -133,7 +134,7 @@ impl JobRepository {
         let rows = sqlx::query!(
             r#"
             SELECT id, job_name, schedule, enabled, last_run, next_run, last_status, last_error,
-                   last_instance_id, run_count, created_at, updated_at
+                   last_message, last_instance_id, run_count, created_at, updated_at
             FROM scheduled_jobs
             WHERE enabled = true
             ORDER BY job_name
@@ -191,7 +192,7 @@ impl JobRepository {
         let rows = sqlx::query!(
             r#"
             SELECT id, job_name, schedule, enabled, last_run, next_run, last_status, last_error,
-                   last_instance_id, run_count, created_at, updated_at
+                   last_message, last_instance_id, run_count, created_at, updated_at
             FROM scheduled_jobs
             WHERE last_run IS NOT NULL
             ORDER BY last_run DESC

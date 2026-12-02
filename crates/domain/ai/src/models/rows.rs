@@ -115,6 +115,7 @@ pub(crate) struct AiRequestToolCallRow {
     pub mcp_execution_id: Option<McpExecutionId>,
     pub sequence_number: i32,
     pub ai_tool_call_id: Option<AiToolCallId>,
+    pub tool_result_payload: Option<serde_json::Value>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -129,6 +130,7 @@ impl From<AiRequestToolCallRow> for AiRequestToolCall {
             mcp_execution_id: row.mcp_execution_id,
             sequence_number: row.sequence_number,
             ai_tool_call_id: row.ai_tool_call_id,
+            tool_result_payload: row.tool_result_payload,
             created_at: row.created_at,
             updated_at: row.updated_at,
         }

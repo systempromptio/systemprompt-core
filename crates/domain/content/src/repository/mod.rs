@@ -18,7 +18,9 @@ pub mod link;
 pub mod search;
 
 pub use audience_report::ContentAudienceReportRepository;
-pub use content::ContentRepository;
+pub use content::{
+    ContentPerformance, ContentPerformanceUpdate, ContentRepository, PerformanceWindow,
+};
 pub use content_files::ContentFileRepository;
 pub use link::{LinkAnalyticsRepository, LinkRepository};
 pub use search::SearchRepository;

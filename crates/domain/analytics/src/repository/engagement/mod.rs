@@ -1,11 +1,13 @@
 //! Persistence for page-level engagement telemetry.
 //!
 //! [`EngagementRepository`] records [`EngagementEvent`]s (scroll, click,
-//! focus, and reading-pattern metrics) and reads them back by id or per
-//! user. Writes go to the write pool; reads to the read pool.
+//! focus, and reading-pattern metrics), reads them back by id or per user,
+//! and aggregates page views over a window. Writes go to the write pool; reads to the read pool.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
+
+mod aggregates;
 
 use std::sync::Arc;
 
@@ -15,6 +17,8 @@ use systemprompt_database::DbPool;
 use systemprompt_identifiers::{ContentId, EngagementEventId, SessionId, UserId};
 
 use crate::models::{CreateEngagementEventInput, EngagementEvent};
+
+pub use aggregates::{EngagementFilter, EngagementSeriesPoint, EngagementTotals, PageEngagement};
 
 #[derive(Clone, Debug)]
 pub struct EngagementRepository {

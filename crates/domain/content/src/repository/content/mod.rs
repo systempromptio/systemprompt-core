@@ -8,8 +8,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod mutations;
+mod performance;
 mod queries;
 mod stats;
+
+pub use performance::{ContentPerformance, ContentPerformanceUpdate, PerformanceWindow};
 
 use crate::models::{Content, CreateContentParams, UpdateContentParams};
 use sqlx::PgPool;

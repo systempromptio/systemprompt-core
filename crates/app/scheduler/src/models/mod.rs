@@ -72,6 +72,7 @@ pub struct ScheduledJob {
     pub next_run: Option<DateTime<Utc>>,
     pub last_status: Option<String>,
     pub last_error: Option<String>,
+    pub last_message: Option<String>,
     pub last_instance_id: Option<InstanceId>,
     pub run_count: i32,
     pub created_at: DateTime<Utc>,

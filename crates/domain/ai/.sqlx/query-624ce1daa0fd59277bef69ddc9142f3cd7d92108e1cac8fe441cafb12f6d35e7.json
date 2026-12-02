@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT m.id, m.request_id as \"request_id!: AiRequestId\", m.role as \"role: StoredMessageRole\", m.content, m.sequence_number, m.name, m.tool_call_id as \"tool_call_id: AiToolCallId\", m.created_at, m.updated_at\n            FROM ai_request_messages m\n            JOIN ai_requests r ON r.id = m.request_id\n            WHERE m.request_id = ANY($1)\n            ORDER BY r.created_at ASC, m.request_id, m.sequence_number ASC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_request_messages",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "request_id!: AiRequestId",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_request_messages",
+            "name": "request_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "role: StoredMessageRole",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_request_messages",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "content",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_request_messages",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "sequence_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_request_messages",
+            "name": "sequence_number"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_request_messages",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "tool_call_id: AiToolCallId",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_request_messages",
+            "name": "tool_call_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "ai_request_messages",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "ai_request_messages",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "624ce1daa0fd59277bef69ddc9142f3cd7d92108e1cac8fe441cafb12f6d35e7"
+}

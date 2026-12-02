@@ -54,6 +54,14 @@ pub(crate) struct DurableRow<'a> {
     pub aggregate: Option<&'a OutboxAggregateKey>,
 }
 
+/// The unprocessed rows one consumer (`None`: the relay) has yet to drain.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutboxBacklog {
+    pub consumer: Option<String>,
+    pub pending: i64,
+    pub oldest_at: chrono::DateTime<chrono::Utc>,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct DurableOutboxRepository;
 
@@ -168,6 +176,19 @@ impl DurableOutboxRepository {
         .fetch_optional(pool)
         .await?;
         Ok((pending, oldest))
+    }
+
+    pub(crate) async fn backlog(pool: &PgPool) -> Result<Vec<OutboxBacklog>, sqlx::Error> {
+        sqlx::query_as!(
+            OutboxBacklog,
+            r#"SELECT consumer, COUNT(*)::BIGINT AS "pending!", MIN(created_at) AS "oldest_at!"
+               FROM event_outbox
+               WHERE processed_at IS NULL
+               GROUP BY consumer
+               ORDER BY consumer"#
+        )
+        .fetch_all(pool)
+        .await
     }
 
     pub(crate) async fn mark_processed(

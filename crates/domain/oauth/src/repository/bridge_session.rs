@@ -124,6 +124,28 @@ impl BridgeSessionRepository {
         Ok(rows)
     }
 
+    pub async fn list(&self, user_ids: Option<&[UserId]>) -> OauthResult<Vec<BridgeSessionRow>> {
+        let rows = sqlx::query_as!(
+            BridgeSessionRow,
+            r#"
+            SELECT session_id as "session_id: SessionId",
+                   user_id as "user_id: UserId",
+                   bridge_version, os, hostname,
+                   started_at, last_heartbeat_at, last_activity_at,
+                   forwarded_total, tokens_in_total, tokens_out_total,
+                   release_version, state as "state: BridgeState"
+            FROM bridge_sessions
+            WHERE $1::text[] IS NULL OR user_id = ANY($1)
+            ORDER BY last_heartbeat_at DESC
+            "#,
+            user_ids as _,
+        )
+        .fetch_all(self.write_pool.as_ref())
+        .await?;
+
+        Ok(rows)
+    }
+
     pub async fn list_active_for_user(
         &self,
         user_id: &UserId,

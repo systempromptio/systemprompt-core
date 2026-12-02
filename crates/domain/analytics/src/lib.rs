@@ -40,9 +40,11 @@ pub use models::{
 pub use repository::{
     ABUSE_THRESHOLD_FOR_BAN, AnalyticsEventsRepository, AnalyticsRetention,
     CliSessionAnalyticsRepository, ContentAudienceRepository, ContentViewsEntry, ContentViewsRow,
-    EngagementRepository, FingerprintRepository, HIGH_REQUEST_THRESHOLD, HIGH_VELOCITY_RPM,
-    MAX_SESSIONS_PER_FINGERPRINT, NavigationQuery, OverviewAnalyticsRepository, PageQuery,
-    SUSTAINED_VELOCITY_MINUTES, SessionSignalsRepository, TrafficAnalyticsRepository,
+    EngagementFilter, EngagementRepository, EngagementSeriesPoint, EngagementTotals,
+    FingerprintRepository, HIGH_REQUEST_THRESHOLD, HIGH_VELOCITY_RPM, MAX_SESSIONS_PER_FINGERPRINT,
+    NavigationQuery, OverviewAnalyticsRepository, PageEngagement, PageQuery,
+    SUSTAINED_VELOCITY_MINUTES, SessionCount, SessionDimension, SessionSeriesPoint,
+    SessionSignalsRepository, TrafficAnalyticsRepository,
 };
 pub use services::{
     AnalyticsService, BEHAVIORAL_BOT_THRESHOLD, BehavioralAnalysisInput, BehavioralAnalysisResult,

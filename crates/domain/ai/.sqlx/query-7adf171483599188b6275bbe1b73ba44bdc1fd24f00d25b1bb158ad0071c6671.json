@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, request_id as \"request_id!: AiRequestId\", tool_name, tool_input, mcp_execution_id as \"mcp_execution_id: McpExecutionId\", sequence_number, ai_tool_call_id as \"ai_tool_call_id: AiToolCallId\", created_at, updated_at\n            FROM ai_request_tool_calls\n            WHERE ai_tool_call_id = $1\n            ORDER BY created_at DESC\n            LIMIT 1\n            ",
+  "query": "\n            SELECT id, request_id as \"request_id!: AiRequestId\", tool_name, tool_input, mcp_execution_id as \"mcp_execution_id: McpExecutionId\", sequence_number, ai_tool_call_id as \"ai_tool_call_id: AiToolCallId\", tool_result_payload, created_at, updated_at\n            FROM ai_request_tool_calls\n            WHERE request_id = $1\n            ORDER BY sequence_number ASC\n            ",
   "describe": {
     "columns": [
       {
@@ -82,6 +82,17 @@
       },
       {
         "ordinal": 7,
+        "name": "tool_result_payload",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "ai_request_tool_calls",
+            "name": "tool_result_payload"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -116,9 +127,10 @@
       true,
       false,
       true,
+      true,
       false,
       false
     ]
   },
-  "hash": "e0514dcbe5a16272a1d2b28fd2e1c49c58d3d6f6d1e3b3fc9e205aa63ebb1642"
+  "hash": "7adf171483599188b6275bbe1b73ba44bdc1fd24f00d25b1bb158ad0071c6671"
 }

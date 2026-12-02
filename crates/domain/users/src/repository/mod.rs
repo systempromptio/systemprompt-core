@@ -14,6 +14,7 @@
 mod api_key;
 mod api_key_session;
 mod banned_ip;
+mod credential_inventory;
 mod device_cert;
 mod device_push;
 mod federated_identity;
@@ -28,6 +29,7 @@ pub use api_key::{CreateApiKeyParams, EnsuredApiKeyRecord};
 pub use banned_ip::{
     BanDuration, BanIpParams, BanIpWithMetadataParams, BannedIp, BannedIpRepository,
 };
+pub use credential_inventory::CredentialHolder;
 pub use device_cert::EnrollDeviceCertParams;
 pub use device_push::UpsertDevicePushTokenParams;
 pub(crate) use device_push::device_id_of;
@@ -40,7 +42,7 @@ pub use sso_login_events::{NewSsoLoginEvent, SsoLoginEvent, SsoLoginEventReposit
 pub use user::{
     ArchiveOutcome, ArchiveParams, ArchiveState, DeclaredUserRow, DeclaredUserWrite,
     EnsuredServiceAccount, MergeResult, NewServiceAccount, PurgeCount, PurgeOutcome, SkippedPurge,
-    UpdateUserParams,
+    SessionActivity, UpdateUserParams,
 };
 
 use sqlx::PgPool;

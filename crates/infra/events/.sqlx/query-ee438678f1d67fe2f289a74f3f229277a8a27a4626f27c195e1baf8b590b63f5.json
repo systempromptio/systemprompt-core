@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT consumer, COUNT(*)::BIGINT AS \"pending!\", MIN(created_at) AS \"oldest_at!\"\n               FROM event_outbox\n               WHERE processed_at IS NULL\n               GROUP BY consumer\n               ORDER BY consumer",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "consumer",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_outbox",
+            "name": "consumer"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "pending!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "oldest_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "ee438678f1d67fe2f289a74f3f229277a8a27a4626f27c195e1baf8b590b63f5"
+}

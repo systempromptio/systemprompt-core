@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE user_device_certs\n            SET revoked_at = CURRENT_TIMESTAMP\n            WHERE id = ANY($1) AND revoked_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "acfe07d52004cf8696a32cf0aa4b68181b79aaedadd3a9a487741d23fe21b878"
+}

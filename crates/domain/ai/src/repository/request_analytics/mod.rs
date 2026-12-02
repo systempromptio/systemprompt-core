@@ -13,6 +13,7 @@
 
 mod aggregates;
 mod lookups;
+mod tool_calls;
 
 use std::sync::Arc;
 
@@ -25,6 +26,7 @@ use systemprompt_identifiers::{
 use systemprompt_traits::RequestStatus;
 
 pub use lookups::{AiRequestReference, AiRequestReferenceKind, ReferenceSuggestion};
+pub use tool_calls::ToolCallCount;
 
 #[must_use]
 #[derive(Debug, Clone)]

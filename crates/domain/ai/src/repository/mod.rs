@@ -49,7 +49,7 @@ pub use catalog_migration::CatalogMigrationRepository;
 pub use request_analytics::{
     AiRequestAggregate, AiRequestAnalyticsRepository, AiRequestDimension, AiRequestFilter,
     AiRequestReference, AiRequestReferenceKind, AiRequestRow, AiRequestSeriesPoint, LatencyBucket,
-    ReferenceSuggestion,
+    ReferenceSuggestion, ToolCallCount,
 };
 pub use thought_signatures::AiThoughtSignatureRepository;
 pub use usage_report::AiUsageReportRepository;

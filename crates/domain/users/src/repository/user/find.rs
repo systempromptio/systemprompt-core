@@ -222,6 +222,31 @@ impl UserRepository {
         Ok(row)
     }
 
+    pub async fn find_first_anonymous(&self) -> Result<Option<User>> {
+        let deleted_status = UserStatus::Deleted.as_str();
+        let anonymous_role = UserRole::Anonymous.as_str();
+        let row = sqlx::query_as!(
+            UserRow,
+            r#"
+            SELECT id, name, email, full_name, display_name, status AS "status: crate::models::UserStatus", email_verified,
+                   roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind
+            FROM users
+            WHERE status != $1
+              AND $2 = ANY(roles)
+            ORDER BY created_at ASC
+            LIMIT 1
+            "#,
+            deleted_status,
+            anonymous_role
+        )
+        .fetch_optional(&*self.pool)
+        .await?
+        .map(User::try_from)
+        .transpose()?;
+
+        Ok(row)
+    }
+
     pub async fn find_first_admin(&self) -> Result<Option<User>> {
         let deleted_status = UserStatus::Deleted.as_str();
         let admin_role = UserRole::Admin.as_str();

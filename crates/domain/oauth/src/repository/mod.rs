@@ -23,7 +23,8 @@ pub use client::{
     UpdateClientParams,
 };
 pub use exchange_code::{
-    ConsumedDeviceLink, CreateExchangeCodeParams, DeviceLinkUiGrant, StoredUiGrant,
+    ConsumedDeviceLink, CreateExchangeCodeParams, DeviceLinkUiGrant, PendingExchangeCode,
+    StoredUiGrant,
 };
 pub use oauth::{
     AuthCodeParams, AuthCodeRedemption, AuthCodeValidationResult, CONSENT_TOKEN_TTL_SECS,
