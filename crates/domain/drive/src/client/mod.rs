@@ -19,6 +19,7 @@ mod frames;
 mod lifecycle;
 mod live;
 mod review;
+mod thumbnails;
 mod types;
 mod uploads;
 
@@ -37,6 +38,7 @@ pub use external::{
     PublicLinkRequest,
 };
 pub use live::DocumentLive;
+pub use thumbnails::DriveThumbnail;
 pub use types::{
     ContentFormat, DocumentBytes, EditOutcome, ImportFile, ListQuery, ReadView, RenderedPage,
 };

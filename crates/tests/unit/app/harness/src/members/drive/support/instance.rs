@@ -12,11 +12,24 @@ use super::{StaticJwt, http};
 
 #[derive(Debug, Clone)]
 pub(crate) struct FakeRequest {
+    method: String,
     target: String,
+    headers: Vec<(String, String)>,
     body: Vec<u8>,
 }
 
 impl FakeRequest {
+    pub(crate) fn method(&self) -> &str {
+        &self.method
+    }
+
+    pub(crate) fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.as_str())
+    }
+
     pub(crate) fn path(&self) -> &str {
         self.target
             .split_once('?')
@@ -124,11 +137,17 @@ async fn read_request(stream: &mut TcpStream) -> Option<FakeRequest> {
     };
     let head = String::from_utf8(buffer[..head_end].to_vec()).unwrap();
     let mut lines = head.split("\r\n");
-    let target = lines.next().unwrap().split(' ').nth(1).unwrap().to_owned();
-    let length = lines
+    let mut request_line = lines.next().unwrap().split(' ');
+    let method = request_line.next().unwrap().to_owned();
+    let target = request_line.next().unwrap().to_owned();
+    let headers: Vec<(String, String)> = lines
         .filter_map(|line| line.split_once(':'))
-        .find(|(name, _)| name.trim().eq_ignore_ascii_case("content-length"))
-        .map_or(0, |(_, value)| value.trim().parse::<usize>().unwrap());
+        .map(|(name, value)| (name.trim().to_owned(), value.trim().to_owned()))
+        .collect();
+    let length = headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+        .map_or(0, |(_, value)| value.parse::<usize>().unwrap());
     let mut body = buffer[head_end + 4..].to_vec();
     while body.len() < length {
         let read = stream.read(&mut chunk).await.unwrap();
@@ -137,7 +156,12 @@ async fn read_request(stream: &mut TcpStream) -> Option<FakeRequest> {
         }
         body.extend_from_slice(&chunk[..read]);
     }
-    Some(FakeRequest { target, body })
+    Some(FakeRequest {
+        method,
+        target,
+        headers,
+        body,
+    })
 }
 
 async fn serve(mut stream: TcpStream, handler: Handler, seen: Seen) {

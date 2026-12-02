@@ -14,10 +14,11 @@ use systemprompt_identifiers::{
 use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::AccessLevel;
 use systemprompt_models::documents::client::{
-    CommentRequest, DriveComment, DriveGrant, DriveListing, DrivePeople, DrivePerson,
+    CommentRequest, DriveComment, DriveGrant, DriveListing, DrivePeople, DrivePerson, DriveScope,
 };
 
-use super::{DriveClient, EmptyBody, LIST_BODY, READ_BODY};
+use super::types::ListQuery;
+use super::{DriveClient, EmptyBody, READ_BODY};
 use crate::error::DriveError;
 use crate::http::Call;
 
@@ -30,7 +31,6 @@ const REVOKE_INVITE: &str = "DELETE /api/v1/documents/{id}/invites/{invite}";
 const GRANTS: &str = "GET /api/v1/documents/{id}/grants";
 const PEOPLE: &str = "GET /api/v1/documents/people";
 const REOPEN: &str = "POST /api/v1/documents/{id}/comments/{comment}/reopen";
-const BY_CONTEXT: &str = "GET /api/v1/documents?scope=context";
 
 /// A public link; its token is only in the [`DrivePublicLinkMade`] answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -117,7 +117,11 @@ struct Grants {
 
 impl DriveClient {
     pub async fn public_links(&self, id: &DocumentId) -> Result<Vec<DrivePublicLink>, DriveError> {
-        let call = Call::new(Method::GET, self.document_url(id, &["public-links"])?, LINKS);
+        let call = Call::new(
+            Method::GET,
+            self.document_url(id, &["public-links"])?,
+            LINKS,
+        );
         let answer: Links = self.json(call, &[200]).await?;
         Ok(answer.links)
     }
@@ -206,7 +210,11 @@ impl DriveClient {
         if users.is_empty() {
             return Ok(Vec::new());
         }
-        let ids = users.iter().map(UserId::as_str).collect::<Vec<_>>().join(",");
+        let ids = users
+            .iter()
+            .map(UserId::as_str)
+            .collect::<Vec<_>>()
+            .join(",");
         let mut url = self.url(ApiPaths::DOCUMENTS, &["people"])?;
         {
             let mut pairs = url.query_pairs_mut();
@@ -257,17 +265,11 @@ impl DriveClient {
         context_id: &ContextId,
         cursor: Option<&str>,
     ) -> Result<DriveListing, DriveError> {
-        let mut url = self.url(ApiPaths::DOCUMENTS, &[])?;
-        {
-            let mut pairs = url.query_pairs_mut();
-            pairs.append_pair("scope", "context");
-            pairs.append_pair("context_id", context_id.as_str());
-            if let Some(cursor) = cursor {
-                pairs.append_pair("cursor", cursor);
-            }
-        }
-        let call = Call::new(Method::GET, url, BY_CONTEXT)
-            .limits(crate::http::DEFAULT_TIMEOUT, LIST_BODY);
-        self.json(call, &[200]).await
+        self.list_documents(&ListQuery {
+            scope: DriveScope::Context(context_id.clone()),
+            cursor: cursor.map(str::to_owned),
+            ..ListQuery::default()
+        })
+        .await
     }
 }

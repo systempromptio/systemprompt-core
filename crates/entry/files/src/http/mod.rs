@@ -22,6 +22,7 @@ pub mod documents;
 pub mod drive;
 mod error;
 pub mod issues;
+pub mod live_pages;
 pub mod uploads;
 mod user_content;
 

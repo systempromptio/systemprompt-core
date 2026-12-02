@@ -20,6 +20,7 @@ mod errors;
 mod feed;
 mod live;
 mod proposals;
+mod thumbnails;
 mod uploads;
 
 pub use access::{
@@ -44,6 +45,10 @@ pub use feed::{
 pub use live::DocumentLiveEvent;
 pub use proposals::{
     DriveProposalChange, DriveProposalDetail, DriveReviewed, ProposalChangeKind, ReviewNote,
+};
+pub use thumbnails::{
+    THUMBNAIL_EDGE_HEADER, THUMBNAIL_KIND_HEADER, THUMBNAIL_SIZE_QUERY, ThumbnailDimensions,
+    ThumbnailKind, ThumbnailPlaceholder, ThumbnailSize,
 };
 pub use uploads::{
     DriveBlob, DriveUpload, DriveUploadPart, INLINE_UPLOAD_LIMIT, ImportBlobRequest,

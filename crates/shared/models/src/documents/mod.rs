@@ -21,6 +21,7 @@ pub mod collab_events;
 pub mod comment_events;
 pub mod drive;
 pub mod events;
+pub mod live_pages;
 pub mod sharing_events;
 pub mod uri;
 

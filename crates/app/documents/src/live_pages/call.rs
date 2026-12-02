@@ -1,0 +1,249 @@
+//! One tool call a live page asks for, run as the person viewing it, and the
+//! one-shot approval of a write.
+//!
+//! The caller has already checked the viewer sees the document and read its
+//! manifest. Then: the call's admission ([`super::admit`]), the viewer's
+//! cache for a read, and the server's tool list as the viewer, which says
+//! whether the tool is a read (`readOnlyHint: true`) or a write; a write
+//! runs only on an approval of exactly this call, which the call spends.
+//! Every admitted or refused call writes one audit row holding the outcome
+//! (`ok`, `cached` or the refusal key) and the duration, never the input or
+//! the result. A denial drops the viewer's cached reads from that server, so
+//! revoked access never keeps answering from the cache.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::time::Instant;
+
+use chrono::{DateTime, Duration, Utc};
+// JSON: MCP-protocol boundary, a tool's arguments and result are schema-less.
+use serde_json::{Map, Value};
+use systemprompt_identifiers::{DocumentId, DocumentRevisionId};
+use systemprompt_models::auth::AuthenticatedUser;
+use systemprompt_models::documents::live_pages::{
+    ApprovalGrant, ApproveRequest, CallRequest, Capabilities, Freshness, LivePageCode, cache,
+    input_hash,
+};
+
+use super::{
+    ApprovalKey, CallKey, LivePageRefusal, LivePageStore, LivePageTools, LivePages,
+    ToolCallAudit, admit,
+};
+
+const OK: &str = "ok";
+const CACHED: &str = "cached";
+const APPROVAL_TTL_SECONDS: i64 = 120;
+
+/// Everything one viewer's call on one page runs against.
+#[derive(Clone, Copy)]
+pub struct LivePageCall<'a> {
+    pub live: &'a LivePages,
+    pub store: &'a dyn LivePageStore,
+    pub tools: &'a dyn LivePageTools,
+    pub viewer: &'a AuthenticatedUser,
+    pub document: &'a DocumentId,
+    pub manifest: Option<&'a Capabilities>,
+}
+
+impl std::fmt::Debug for LivePageCall<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LivePageCall")
+            .field("document", self.document)
+            .finish_non_exhaustive()
+    }
+}
+
+// JSON: MCP-protocol boundary, the call's arguments.
+fn arguments(input: Option<&Value>) -> Result<Value, LivePageRefusal> {
+    match input {
+        None | Some(Value::Null) => Ok(Value::Object(Map::new())),
+        Some(input @ Value::Object(_)) => Ok(input.clone()),
+        Some(_) => Err(LivePageRefusal::new(
+            LivePageCode::BadRequest,
+            "`input` is a JSON object",
+        )),
+    }
+}
+
+async fn consents_admit(
+    call: LivePageCall<'_>,
+    server: &systemprompt_identifiers::McpServerId,
+    tool: &systemprompt_identifiers::McpToolName,
+) -> Result<(), LivePageRefusal> {
+    let consents = call
+        .store
+        .list_consents(&call.viewer.id, call.document)
+        .await
+        .map_err(|error| LivePageRefusal::internal(&error))?;
+    admit(call.live, call.manifest, &consents, server, tool)
+}
+
+pub async fn approve(
+    call: LivePageCall<'_>,
+    request: &ApproveRequest,
+    now: DateTime<Utc>,
+) -> Result<ApprovalGrant, LivePageRefusal> {
+    consents_admit(call, &request.server, &request.tool).await?;
+    let input = arguments(request.input.as_ref())?;
+    let id = format!(
+        "{}{}",
+        DocumentRevisionId::generate().as_str().replace('-', ""),
+        DocumentRevisionId::generate().as_str().replace('-', "")
+    );
+    let expires_at = now + Duration::seconds(APPROVAL_TTL_SECONDS);
+    let approval = ApprovalKey {
+        id: id.clone(),
+        call: CallKey {
+            user: call.viewer.id.clone(),
+            document: call.document.clone(),
+            server: request.server.clone(),
+            tool: request.tool.clone(),
+            input_hash: input_hash(&input),
+        },
+    };
+    call.store
+        .insert_approval(&approval, expires_at)
+        .await
+        .map_err(|error| LivePageRefusal::internal(&error))?;
+    Ok(ApprovalGrant {
+        approval: id,
+        expires_at,
+    })
+}
+
+// JSON: MCP-protocol boundary, the tool's result.
+pub async fn run_call(
+    call: LivePageCall<'_>,
+    request: &CallRequest,
+    now: DateTime<Utc>,
+) -> Result<Value, LivePageRefusal> {
+    let started = Instant::now();
+    let answer = run(call, request, now).await;
+    let outcome = match &answer {
+        Ok((_, true)) => CACHED,
+        Ok((result, false)) => result_outcome(result),
+        Err(error) => error.code.as_str(),
+    };
+    let audit = ToolCallAudit {
+        user: call.viewer.id.clone(),
+        document: call.document.clone(),
+        server: request.server.clone(),
+        tool: request.tool.clone(),
+        outcome,
+        duration_ms: i32::try_from(started.elapsed().as_millis()).unwrap_or(i32::MAX),
+    };
+    if let Err(error) = call.store.insert_tool_call(&audit).await {
+        tracing::error!(%error, outcome, "a live-page call ran but its audit row was not written");
+    }
+    answer.map(|(result, _)| result)
+}
+
+// JSON: MCP-protocol boundary, `isError` on the tool's result.
+fn result_outcome(result: &Value) -> &'static str {
+    if result.get("isError").and_then(Value::as_bool) == Some(true) {
+        LivePageCode::ToolError.as_str()
+    } else {
+        OK
+    }
+}
+
+// JSON: MCP-protocol boundary, the result and whether the cache served it.
+async fn run(
+    call: LivePageCall<'_>,
+    request: &CallRequest,
+    now: DateTime<Utc>,
+) -> Result<(Value, bool), LivePageRefusal> {
+    let arguments = arguments(request.input.as_ref())?;
+    consents_admit(call, &request.server, &request.tool).await?;
+    let key = CallKey {
+        user: call.viewer.id.clone(),
+        document: call.document.clone(),
+        server: request.server.clone(),
+        tool: request.tool.clone(),
+        input_hash: input_hash(&arguments),
+    };
+    let freshness = Freshness::of(request.cache.as_ref());
+    if freshness.serve_within_ms > 0
+        && let Some(hit) = call
+            .store
+            .find_cached_call(&key)
+            .await
+            .map_err(|error| LivePageRefusal::internal(&error))?
+            .filter(|hit| freshness.serves(hit.stored_at, now))
+    {
+        return Ok((cache::served(hit.result, hit.stored_at), true));
+    }
+    let ran = in_session(call, request, &key, arguments).await;
+    let (result, read) = match ran {
+        Ok(ran) => ran,
+        Err(error) => {
+            if error.code.is_denial()
+                && let Err(dropped) = call
+                    .store
+                    .delete_cached_calls(&key.user, &key.document, Some(&key.server))
+                    .await
+            {
+                tracing::warn!(error = %dropped, "a denied call's cached results were not dropped");
+            }
+            return Err(error);
+        },
+    };
+    let result = cache::stripped(result);
+    if read
+        && cache::storable(&result)
+        && let Some(expires_at) = freshness.expiry(now)
+        && let Err(error) = call.store.set_cached_call(&key, &result, expires_at).await
+    {
+        tracing::warn!(%error, "a page's read ran but was not cached");
+    }
+    Ok((result, false))
+}
+
+// JSON: MCP-protocol boundary, the call's result.
+async fn in_session(
+    call: LivePageCall<'_>,
+    request: &CallRequest,
+    key: &CallKey,
+    arguments: Value,
+) -> Result<(Value, bool), LivePageRefusal> {
+    let tools = call.tools.list_tools(call.viewer, &request.server).await?;
+    let Some(listed) = tools.iter().find(|tool| tool.name == request.tool) else {
+        return Err(LivePageRefusal::new(
+            LivePageCode::BlockedByPolicy,
+            "the server lists no such tool for this viewer",
+        ));
+    };
+    let read = listed.read_only;
+    if !read {
+        spend_approval(call, request, key).await?;
+    }
+    call.tools
+        .call_tool(call.viewer, &request.server, &request.tool, arguments)
+        .await
+        .map(|result| (result, read))
+}
+
+async fn spend_approval(
+    call: LivePageCall<'_>,
+    request: &CallRequest,
+    key: &CallKey,
+) -> Result<(), LivePageRefusal> {
+    let needed = || {
+        LivePageRefusal::new(
+            LivePageCode::ApprovalRequired,
+            "this tool changes things; the viewer approves each call",
+        )
+    };
+    let id = request.approval.clone().ok_or_else(needed)?;
+    let approval = ApprovalKey {
+        id,
+        call: key.clone(),
+    };
+    let spent = call
+        .store
+        .delete_approval(&approval)
+        .await
+        .map_err(|error| LivePageRefusal::internal(&error))?;
+    if spent { Ok(()) } else { Err(needed()) }
+}

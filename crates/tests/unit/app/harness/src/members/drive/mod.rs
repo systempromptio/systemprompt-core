@@ -2,7 +2,10 @@
 
 mod agent_tests;
 mod extension_tests;
+mod external_tests;
+mod fixtures;
 mod follow_tests;
+mod lifecycle_tests;
 mod propose_tests;
 mod receipt_tests;
 pub(crate) mod support;

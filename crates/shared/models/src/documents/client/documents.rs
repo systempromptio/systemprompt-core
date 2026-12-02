@@ -11,23 +11,33 @@ use systemprompt_identifiers::{
 };
 
 /// Which documents `GET /api/v1/documents` lists.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DriveScope {
     Mine,
     Shared,
     Recent,
     Folder,
+    Context(ContextId),
 }
 
 impl DriveScope {
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Mine => "mine",
             Self::Shared => "shared",
             Self::Recent => "recent",
             Self::Folder => "folder",
+            Self::Context(_) => "context",
+        }
+    }
+
+    #[must_use]
+    pub const fn context_id(&self) -> Option<&ContextId> {
+        match self {
+            Self::Context(id) => Some(id),
+            Self::Mine | Self::Shared | Self::Recent | Self::Folder => None,
         }
     }
 }

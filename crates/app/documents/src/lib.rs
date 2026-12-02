@@ -28,6 +28,8 @@ pub mod http;
 pub mod links;
 /// MCP tool handlers over the document service.
 pub mod mcp;
+/// Live pages: a document's declared capabilities and its tool calls as the viewer.
+pub mod live_pages;
 mod provides;
 /// The refusal vocabulary shared by the MCP tools and the HTTP routes.
 pub mod refusal;
@@ -35,6 +37,8 @@ mod runtime_handles;
 mod subjects;
 /// The narrow token views the member confers.
 pub mod tokens;
+/// Drive thumbnail plans, cache keys and limits.
+pub mod thumbnails;
 mod unavailable_brain_sink;
 mod unavailable_contexts;
 mod unavailable_sink;

@@ -40,6 +40,9 @@ impl DriveClient {
         {
             let mut pairs = url.query_pairs_mut();
             pairs.append_pair("scope", query.scope.as_str());
+            if let Some(context) = query.scope.context_id() {
+                pairs.append_pair("context_id", context.as_str());
+            }
             if let Some(folder) = &query.folder {
                 pairs.append_pair("folder", folder.as_ref());
             }

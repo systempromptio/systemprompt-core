@@ -43,6 +43,7 @@ mod live;
 mod media;
 mod people;
 mod proposals;
+mod thumbnail;
 pub mod public_link;
 mod read;
 mod rendered;
@@ -190,6 +191,10 @@ pub fn router(state: DocumentsState) -> Router {
         )
         .route("/{id}/edits", post(commits::edits))
         .route("/{id}/read", get(read::read))
+        .route(
+            "/{id}/thumbnail",
+            get(thumbnail::thumbnail).head(thumbnail::thumbnail),
+        )
         .route("/{id}/live", get(live::live))
         .route("/{id}/collab/awareness", post(live::awareness))
         .route("/{id}/comments", get(comments::list).post(comments::create))

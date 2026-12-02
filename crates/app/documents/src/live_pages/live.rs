@@ -1,0 +1,139 @@
+//! What a live page may reach on this instance: its servers and the
+//! operator's policy, shared by the broker and by the declaration check.
+//!
+//! A declaration is checked the way a call will be: each server is declared
+//! and enabled here, the policy allows it and each tool, and the server lists
+//! each tool for the person declaring it, so a page never declares a tool its
+//! author cannot see. Each declared server is shown by the policy's
+//! `display_name`, else its connector's, else its id.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::collections::BTreeMap;
+
+use systemprompt_identifiers::{McpServerId, McpToolName};
+use systemprompt_models::auth::AuthenticatedUser;
+use systemprompt_models::documents::live_pages::{
+    Capabilities, LivePageCode, LivePagesPolicy, ServerName,
+};
+
+use super::{LivePageRefusal, LivePageTools, ServerStanding};
+
+/// One MCP server of this instance as a live page sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LivePageServer {
+    pub enabled: bool,
+    pub connector_name: Option<String>,
+}
+
+/// The instance's live-page surface: its policy and its servers.
+#[derive(Debug, Clone, Default)]
+pub struct LivePages {
+    policy: LivePagesPolicy,
+    servers: BTreeMap<McpServerId, LivePageServer>,
+}
+
+impl LivePages {
+    #[must_use]
+    pub fn new(
+        policy: LivePagesPolicy,
+        servers: impl IntoIterator<Item = (McpServerId, LivePageServer)>,
+    ) -> Self {
+        Self {
+            policy,
+            servers: servers.into_iter().collect(),
+        }
+    }
+
+    #[must_use]
+    pub fn standing(&self, server: &McpServerId) -> ServerStanding {
+        match self.servers.get(server) {
+            None => ServerStanding::Unknown,
+            Some(entry) if !entry.enabled => ServerStanding::Off,
+            Some(_) if !self.policy.allows_server(server) => ServerStanding::Closed,
+            Some(_) => ServerStanding::Open,
+        }
+    }
+
+    #[must_use]
+    pub fn allows(&self, server: &McpServerId, tool: &McpToolName) -> bool {
+        self.policy.allows(server, tool)
+    }
+
+    #[must_use]
+    pub fn names(&self, capabilities: Option<&Capabilities>) -> Vec<ServerName> {
+        capabilities
+            .map_or(&[][..], Capabilities::servers)
+            .iter()
+            .map(|declared| {
+                let id = &declared.server;
+                let connector = self
+                    .servers
+                    .get(id)
+                    .and_then(|entry| entry.connector_name.as_deref());
+                let name = self
+                    .policy
+                    .display_name(id)
+                    .or(connector)
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or(id.as_str());
+                ServerName {
+                    id: id.clone(),
+                    name: name.to_owned(),
+                }
+            })
+            .collect()
+    }
+
+    pub async fn check_declaration(
+        &self,
+        capabilities: &Capabilities,
+        author: &AuthenticatedUser,
+        tools: &dyn LivePageTools,
+    ) -> Result<(), LivePageRefusal> {
+        let refuse = |why: String| Err(LivePageRefusal::told(LivePageCode::BadRequest, why));
+        capabilities
+            .check_shape()
+            .map_err(|why| LivePageRefusal::told(LivePageCode::BadRequest, why.to_string()))?;
+        for declared in capabilities.servers() {
+            let server = &declared.server;
+            match self.standing(server) {
+                ServerStanding::Unknown => {
+                    return refuse(format!("this instance has no MCP server `{server}`"));
+                },
+                ServerStanding::Off => {
+                    return refuse(format!("the MCP server `{server}` is switched off"));
+                },
+                ServerStanding::Closed => {
+                    return refuse(format!(
+                        "the live-pages policy does not let a page use `{server}`"
+                    ));
+                },
+                ServerStanding::Open => {},
+            }
+            if let Some(tool) = declared.tools.iter().find(|tool| !self.allows(server, tool)) {
+                return refuse(format!(
+                    "the live-pages policy does not let a page call `{tool}` on `{server}`"
+                ));
+            }
+            let listed = tools.list_tools(author, server).await.map_err(|error| {
+                LivePageRefusal::told(
+                    LivePageCode::ServerUnavailable,
+                    format!(
+                        "`{server}` could not be asked for its tools: {}",
+                        error.code.as_str()
+                    ),
+                )
+            })?;
+            if let Some(tool) = declared
+                .tools
+                .iter()
+                .find(|tool| !listed.iter().any(|listed| &listed.name == *tool))
+            {
+                return refuse(format!("`{server}` lists no tool `{tool}` for you"));
+            }
+        }
+        Ok(())
+    }
+}

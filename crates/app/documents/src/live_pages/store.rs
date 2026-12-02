@@ -1,0 +1,129 @@
+//! Where a live page's state lives: its manifest, its viewers' consents,
+//! one-shot approvals, cached reads and the audit row of every call.
+//!
+//! Core owns no tables for these yet; a host that does binds its own
+//! [`LivePageStore`], and every other host binds
+//! [`super::LivePagesStoreUnavailable`].
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use chrono::{DateTime, Utc};
+// JSON: MCP-protocol boundary, a cached tool result is schema-less.
+use serde_json::Value;
+use systemprompt_identifiers::{DocumentId, McpServerId, McpToolName, UserId};
+use systemprompt_models::documents::live_pages::Capabilities;
+
+/// Why the live-page store could not answer.
+#[derive(Debug, thiserror::Error)]
+pub enum LivePageStoreError {
+    #[error("this host keeps no live-page state")]
+    Unavailable,
+    #[error("the live-page store failed: {0}")]
+    Backend(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
+
+/// A recorded manifest and the contract version it was written against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredManifest {
+    pub capabilities: Capabilities,
+    pub contract_version: String,
+}
+
+/// One viewer's standing decision on one scope of one page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConsentRecord {
+    pub scope: String,
+    pub granted: bool,
+}
+
+/// The identity of one call by one viewer on one page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CallKey {
+    pub user: UserId,
+    pub document: DocumentId,
+    pub server: McpServerId,
+    pub tool: McpToolName,
+    pub input_hash: String,
+}
+
+/// A one-shot approval bound to exactly one call.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApprovalKey {
+    pub id: String,
+    pub call: CallKey,
+}
+
+/// A stored read and when it was stored.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CachedCall {
+    pub result: Value,
+    pub stored_at: DateTime<Utc>,
+}
+
+/// The audit row of one call: its outcome and duration, never its input or result.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolCallAudit {
+    pub user: UserId,
+    pub document: DocumentId,
+    pub server: McpServerId,
+    pub tool: McpToolName,
+    pub outcome: &'static str,
+    pub duration_ms: i32,
+}
+
+/// The storage a live-page broker reads and writes.
+#[async_trait::async_trait]
+pub trait LivePageStore: Send + Sync {
+    async fn find_manifest(
+        &self,
+        document: &DocumentId,
+    ) -> Result<Option<StoredManifest>, LivePageStoreError>;
+
+    async fn list_consents(
+        &self,
+        user: &UserId,
+        document: &DocumentId,
+    ) -> Result<Vec<ConsentRecord>, LivePageStoreError>;
+
+    async fn set_consent(
+        &self,
+        user: &UserId,
+        document: &DocumentId,
+        consent: &ConsentRecord,
+    ) -> Result<(), LivePageStoreError>;
+
+    async fn delete_consent(
+        &self,
+        user: &UserId,
+        document: &DocumentId,
+        scope: &str,
+    ) -> Result<(), LivePageStoreError>;
+
+    async fn insert_approval(
+        &self,
+        approval: &ApprovalKey,
+        expires_at: DateTime<Utc>,
+    ) -> Result<(), LivePageStoreError>;
+
+    async fn delete_approval(&self, approval: &ApprovalKey) -> Result<bool, LivePageStoreError>;
+
+    async fn find_cached_call(&self, key: &CallKey)
+    -> Result<Option<CachedCall>, LivePageStoreError>;
+
+    async fn set_cached_call(
+        &self,
+        key: &CallKey,
+        result: &Value,
+        expires_at: DateTime<Utc>,
+    ) -> Result<(), LivePageStoreError>;
+
+    async fn delete_cached_calls(
+        &self,
+        user: &UserId,
+        document: &DocumentId,
+        server: Option<&McpServerId>,
+    ) -> Result<(), LivePageStoreError>;
+
+    async fn insert_tool_call(&self, audit: &ToolCallAudit) -> Result<(), LivePageStoreError>;
+}

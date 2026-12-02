@@ -11,11 +11,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::{ContextId, DocumentFolderId, DocumentId, DocumentRevisionId};
-use systemprompt_models::documents::{EditMode, EditOp};
 use systemprompt_models::documents::client::{
     CommentRequest, CreateDocumentRequest, DriveAnchor, DriveComment, DriveCreated, DriveOutline,
     DriveScope, EditRequest,
 };
+use systemprompt_models::documents::{EditMode, EditOp};
 
 use systemprompt_drive::client::{DriveClient, EditOutcome, ListQuery, ReadView};
 use systemprompt_drive::error::{DriveError, NeededCapability};
@@ -56,13 +56,10 @@ pub async fn search_documents(
     query: &str,
     scope: DriveScope,
 ) -> Result<AgentOutput<Vec<DocumentItem>>, DriveError> {
+    let place = scope.as_str();
     let listing = client.search_documents(query, scope).await?;
     let items = document_items(&listing.documents);
-    let heading = format!(
-        "{} document(s) matching {query:?} in {}",
-        items.len(),
-        scope.as_str()
-    );
+    let heading = format!("{} document(s) matching {query:?} in {place}", items.len());
     Ok(AgentOutput {
         text: listing_text(&heading, &items),
         data: items,
@@ -74,6 +71,7 @@ pub async fn list_documents(
     scope: DriveScope,
     folder: Option<DocumentFolderId>,
 ) -> Result<AgentOutput<Vec<DocumentItem>>, DriveError> {
+    let place = scope.as_str();
     let listing = client
         .list_documents(&ListQuery {
             scope,
@@ -82,7 +80,7 @@ pub async fn list_documents(
         })
         .await?;
     let items = document_items(&listing.documents);
-    let mut heading = format!("{} document(s) in {}", items.len(), scope.as_str());
+    let mut heading = format!("{} document(s) in {place}", items.len());
     if !listing.folders.is_empty() {
         heading.push_str("; folders: ");
         let names: Vec<String> = listing

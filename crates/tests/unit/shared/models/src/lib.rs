@@ -471,6 +471,9 @@ mod documents_cells;
 mod documents_drive;
 
 #[cfg(test)]
+mod documents_thumbnails;
+
+#[cfg(test)]
 mod builder_edges;
 
 #[cfg(test)]
