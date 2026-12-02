@@ -24,6 +24,9 @@ const MESSAGING_NAMESPACE: uuid::Uuid =
 const SESSION_NAMESPACE: uuid::Uuid =
     uuid::Uuid::from_u128(0x4c1e_8b02_7a63_4d51_9f2c_0e58_a7d4_31bb);
 
+const OWNED_SESSION_NAMESPACE: uuid::Uuid =
+    uuid::Uuid::from_u128(0x7e3a_c519_06d4_4b8f_a2c7_19f5_d0b8_6e42);
+
 const CLI_PROBE_NAMESPACE: uuid::Uuid =
     uuid::Uuid::from_u128(0x2d84_9f60_1c3b_4a72_8e15_b7d0_63f9_a541);
 
@@ -62,12 +65,21 @@ impl ContextId {
         Self(uuid::Uuid::new_v5(&SESSION_NAMESPACE, session_id.as_str().as_bytes()).to_string())
     }
 
-    // Why: same namespace and bytes as `derived_from_session` over the bare
-    // UUID, so a gateway request and the hook events of one Claude Code run
-    // resolve to the same context row.
+    // Why: a session id the client chose is not unique across users, so the
+    // owner is part of the key; two users naming the same session must not
+    // derive one context row that only the first of them can bind.
     #[must_use]
-    pub fn derived_from_client_session(session: &ClientSessionId) -> Self {
-        Self(uuid::Uuid::new_v5(&SESSION_NAMESPACE, session.as_str().as_bytes()).to_string())
+    pub fn derived_from_owned_session(user_id: &UserId, session: &str) -> Self {
+        let owner = uuid::Uuid::new_v5(&OWNED_SESSION_NAMESPACE, user_id.as_str().as_bytes());
+        Self(uuid::Uuid::new_v5(&owner, session.as_bytes()).to_string())
+    }
+
+    // Why: equal to `derived_from_owned_session` over the bare UUID, so a
+    // gateway request and the hook events of one Claude Code run resolve to
+    // the same context row when the hook side derives the same way.
+    #[must_use]
+    pub fn derived_from_client_session(user_id: &UserId, session: &ClientSessionId) -> Self {
+        Self::derived_from_owned_session(user_id, session.as_str())
     }
 
     #[must_use]
