@@ -10,6 +10,8 @@ mod error_tests;
 #[cfg(test)]
 mod index_tests;
 #[cfg(test)]
+mod manage_tests;
+#[cfg(test)]
 mod names_tests;
 #[cfg(test)]
 mod support;

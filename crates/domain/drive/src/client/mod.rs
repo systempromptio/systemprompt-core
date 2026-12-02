@@ -14,7 +14,9 @@
 
 mod collaboration;
 mod documents;
+mod external;
 mod frames;
+mod lifecycle;
 mod live;
 mod review;
 mod types;
@@ -30,6 +32,10 @@ use systemprompt_identifiers::DocumentId;
 use systemprompt_models::ApiPaths;
 use url::Url;
 
+pub use external::{
+    DriveInvite, DriveInviteMade, DrivePublicLink, DrivePublicLinkMade, InviteRequest,
+    PublicLinkRequest,
+};
 pub use live::DocumentLive;
 pub use types::{
     ContentFormat, DocumentBytes, EditOutcome, ImportFile, ListQuery, ReadView, RenderedPage,
