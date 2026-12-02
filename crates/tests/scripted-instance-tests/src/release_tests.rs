@@ -50,7 +50,7 @@ async fn a_harness_checks_downloads_and_verifies_the_scripted_release() {
     assert_eq!(manifest.notes.as_deref(), Some(NOTES));
     assert_eq!(manifest.size, u64::try_from(ARTIFACT.len()).unwrap());
 
-    let artifact = download_verified(&http, &target, &auth, &manifest, &Cancel::new(), &|_| {})
+    let artifact = download_verified(&http, &target, &auth, &manifest, systemprompt_update::Watch { cancel: &Cancel::new(), on_progress: &|_| {} })
         .await
         .unwrap();
     assert_eq!(std::fs::read(&artifact).unwrap(), ARTIFACT);

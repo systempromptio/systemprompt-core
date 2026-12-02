@@ -1,4 +1,5 @@
-//! The signed-in user's own governance decisions as
+//! The signed-in user's own governance decisions.
+//!
 //! `GET /api/public/hooks/decisions` lists them: every tool call the govern
 //! hook decided for that user, newest first, each with its tool, verdict, the
 //! policy and reason that decided it, when, and its trace id.
