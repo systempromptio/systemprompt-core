@@ -15,11 +15,16 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod changes;
 mod entities;
 pub(crate) mod ingestion;
 mod route_ids;
 mod rules;
 
+pub use changes::{
+    EntityChanges, EntityChangesOutcome, EntityRetirement, EntityUpsert, RuleCorrection,
+    RuleUpsert,
+};
 pub use rules::ChainFingerprint;
 
 use std::sync::Arc;

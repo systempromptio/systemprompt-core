@@ -80,7 +80,10 @@ pub use parent_chain::{
 pub use plane::{ACCESS_CONTROL_PLANE, AccessControlPlane, render_current_rules};
 pub use reconcile::{ReconcileReport, reconcile_composed_bundles, reconcile_services_authz};
 pub use registry::AuthzWiring;
-pub use repository::{AccessControlRepository, ChainFingerprint, UpsertRuleParams};
+pub use repository::{
+    AccessControlRepository, ChainFingerprint, EntityChanges, EntityChangesOutcome,
+    EntityRetirement, EntityUpsert, RuleCorrection, RuleUpsert, UpsertRuleParams,
+};
 pub use rule_based::RuleBasedHook;
 pub use runtime::build_authz_hook;
 pub use scope_binding::ScopeBindingError;

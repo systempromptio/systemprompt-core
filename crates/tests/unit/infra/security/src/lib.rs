@@ -13,6 +13,8 @@ mod authz_chain_cache;
 #[cfg(test)]
 mod authz_entity_ref;
 #[cfg(test)]
+mod authz_changes;
+#[cfg(test)]
 mod authz_repository;
 #[cfg(test)]
 mod authz_subject_ref;

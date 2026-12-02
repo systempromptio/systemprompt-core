@@ -1,0 +1,4 @@
+[[crate]]
+name = "systemprompt-governance"
+section = "Added"
+text = "`AccessControlRepository::apply_entity_changes(&EntityChanges) -> AuthzResult<EntityChangesOutcome>` applies a sync's entity upserts, rule upserts, rule corrections, rule deletions (never the `user` band), justification clears and conditional entity retirements in one transaction, returning the id each rule upsert landed on. `AccessControlRepository::delete_entity_if_unruled(kind, entity_id, source) -> AuthzResult<bool>` deletes an entity only when its source matches and no rule names it. New input types `EntityChanges`, `EntityUpsert`, `RuleUpsert`, `RuleCorrection`, `EntityRetirement` are exported from `systemprompt_governance::authz`."
