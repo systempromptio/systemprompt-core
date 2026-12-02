@@ -11793,6 +11793,80 @@ dependencies = [
 ]
 
 [[package]]
+name = "systemprompt-knowledge"
+version = "0.87.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "sqlx",
+ "systemprompt-database",
+ "systemprompt-extension",
+ "systemprompt-identifiers",
+ "systemprompt-models",
+ "systemprompt-provider-contracts",
+ "systemprompt-traits",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "systemprompt-knowledge-entry"
+version = "0.87.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "reqwest",
+ "rmcp",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "systemprompt-extension",
+ "systemprompt-identifiers",
+ "systemprompt-models",
+ "thiserror 2.0.21",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "systemprompt-knowledge-entry-tests"
+version = "0.0.11"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "reqwest",
+ "rustls",
+ "serde_json",
+ "systemprompt-extension",
+ "systemprompt-identifiers",
+ "systemprompt-knowledge-entry",
+ "systemprompt-models",
+ "tokio",
+]
+
+[[package]]
+name = "systemprompt-knowledge-tests"
+version = "0.0.11"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "chrono",
+ "futures",
+ "serde_json",
+ "systemprompt-extension",
+ "systemprompt-identifiers",
+ "systemprompt-knowledge",
+ "systemprompt-traits",
+ "tokio",
+]
+
+[[package]]
 name = "systemprompt-loader"
 version = "0.87.0"
 dependencies = [

@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT document_id AS \"document_id: KnowledgeDocumentId\", lang, title, description, body, front_matter AS \"front_matter: Json<KnowledgeFrontMatter>\", properties AS \"properties: Json<PropertyValues>\", content_hash AS \"content_hash: ContentHash\", revision, updated_by AS \"updated_by: UserId\", created_at, updated_at FROM knowledge_variants WHERE document_id = $1 ORDER BY lang",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "document_id: KnowledgeDocumentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "document_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "lang",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "lang"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "front_matter: Json<KnowledgeFrontMatter>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "front_matter"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "properties: Json<PropertyValues>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "properties"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "content_hash: ContentHash",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "content_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "revision",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "revision"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "updated_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "updated_by"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "fc6611fce9c6f2d45d60dc44baa1e007cef4915d78811203e8d7b9ccfd3b6300"
+}

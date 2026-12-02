@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM knowledge_grants\n              WHERE space_id = $1 AND document_id IS NOT DISTINCT FROM $2\n                AND subject_kind = $3 AND subject_id = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "62228dbb3a27f7fb65997ebb219e4d7bb7ecbec863a07c4a4f854f2bb34a40a1"
+}

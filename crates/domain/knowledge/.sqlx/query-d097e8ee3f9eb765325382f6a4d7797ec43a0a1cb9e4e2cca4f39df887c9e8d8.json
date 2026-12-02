@@ -1,0 +1,126 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE knowledge_spaces SET name = $2, property_schema = $3, updated_at = CURRENT_TIMESTAMP\n                WHERE id = $1\n               RETURNING id AS \"id: KnowledgeSpaceId\", slug, name, default_lang, langs, property_schema AS \"property_schema: Json<PropertySchema>\", created_by AS \"created_by: UserId\", created_at, updated_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KnowledgeSpaceId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "default_lang",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "default_lang"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "langs",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "langs"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "property_schema: Json<PropertySchema>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "property_schema"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "created_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "created_by"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "d097e8ee3f9eb765325382f6a4d7797ec43a0a1cb9e4e2cca4f39df887c9e8d8"
+}

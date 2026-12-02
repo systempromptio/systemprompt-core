@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT space_id AS \"space_id: KnowledgeSpaceId\", document_id AS \"document_id: KnowledgeDocumentId\", subject_kind, subject_id, level\n                 FROM knowledge_grants\n                WHERE space_id = $1 AND document_id IS NOT DISTINCT FROM $2\n                ORDER BY subject_kind, subject_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "space_id: KnowledgeSpaceId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_grants",
+            "name": "space_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "document_id: KnowledgeDocumentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_grants",
+            "name": "document_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "subject_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_grants",
+            "name": "subject_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "subject_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_grants",
+            "name": "subject_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "level",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "knowledge_grants",
+            "name": "level"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "36372f7ddba866e911f0a313052dbd4c36aaa6dc0bdf5c78fdc266ec379043bb"
+}

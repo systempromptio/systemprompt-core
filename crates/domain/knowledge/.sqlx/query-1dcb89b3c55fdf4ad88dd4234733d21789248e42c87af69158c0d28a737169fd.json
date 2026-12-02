@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT MAX(level) AS \"level\"\n                 FROM knowledge_access\n                WHERE document_id = $1\n                  AND ((subject_kind = 'user' AND subject_id = $2)\n                       OR (subject_kind = 'role' AND subject_id = ANY($3::text[]))\n                       OR (subject_kind = 'group' AND subject_id = ANY($4::text[])))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "level",
+        "type_info": "Int2",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1dcb89b3c55fdf4ad88dd4234733d21789248e42c87af69158c0d28a737169fd"
+}

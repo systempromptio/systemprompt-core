@@ -40,6 +40,7 @@ members = [
     "crates/domain/teams",
     "crates/domain/notifications",
     "crates/domain/brain",
+    "crates/domain/knowledge",
     "crates/domain/engine",
     "crates/domain/proxy",
     "crates/domain/hosts",
@@ -73,6 +74,7 @@ members = [
     "crates/entry/mcp",
     "crates/entry/agent",
     "crates/entry/brain",
+    "crates/entry/knowledge",
     "crates/entry/gateway",
     "crates/entry/identity",
     # Main library crate (for crates.io)
@@ -415,6 +417,7 @@ systemprompt-slack = { path = "crates/domain/slack", version = "0.87.0" }
 systemprompt-teams = { path = "crates/domain/teams", version = "0.87.0" }
 systemprompt-notifications = { path = "crates/domain/notifications", version = "0.87.0" }
 systemprompt-brain = { path = "crates/domain/brain", version = "0.87.0" }
+systemprompt-knowledge = { path = "crates/domain/knowledge", version = "0.87.0" }
 systemprompt-engine = { path = "crates/domain/engine", version = "0.87.0" }
 systemprompt-proxy = { path = "crates/domain/proxy", version = "0.87.0" }
 systemprompt-hosts = { path = "crates/domain/hosts", version = "0.87.0" }
@@ -446,6 +449,7 @@ systemprompt-files-entry = { path = "crates/entry/files", version = "0.87.0" }
 systemprompt-mcp-entry = { path = "crates/entry/mcp", version = "0.87.0" }
 systemprompt-agent-entry = { path = "crates/entry/agent", version = "0.87.0" }
 systemprompt-brain-entry = { path = "crates/entry/brain", version = "0.87.0" }
+systemprompt-knowledge-entry = { path = "crates/entry/knowledge", version = "0.87.0" }
 systemprompt-gateway-entry = { path = "crates/entry/gateway", version = "0.87.0" }
 systemprompt-identity-entry = { path = "crates/entry/identity", version = "0.87.0" }
 

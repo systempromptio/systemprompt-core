@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM knowledge_variants WHERE document_id = $1 AND lang = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6147c0952094ed3d973e7e6027b2a0e22b27ee34598f4f885e17a33b652a15aa"
+}

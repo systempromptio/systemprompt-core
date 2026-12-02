@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO knowledge_grants (id, space_id, document_id, subject_kind, subject_id, level, granted_by)\n                 SELECT copied.id, $1::text, $2::text, copied.kind, copied.subject, copied.level, $7::text\n                   FROM UNNEST($3::text[], $4::text[], $5::text[], $6::int2[])\n                        AS copied(id, kind, subject, level)\n                 ON CONFLICT (space_id, document_id, subject_kind, subject_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int2Array",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0996119d8ce76a5bc5176fd9bd7a2e11d46ab714f5e8f34352ba5c2d40d57093"
+}

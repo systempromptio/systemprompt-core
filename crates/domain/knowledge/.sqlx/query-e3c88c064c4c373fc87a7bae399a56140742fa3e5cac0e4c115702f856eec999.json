@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT d.id AS \"id!: KnowledgeDocumentId\"\n                 FROM knowledge_documents d\n                 JOIN knowledge_access x ON x.document_id = d.id\n                WHERE d.space_id = $1 AND d.trashed_at IS NULL\n                  AND ((x.subject_kind = 'user' AND x.subject_id = $2)\n                       OR (x.subject_kind = 'role' AND x.subject_id = ANY($3::text[]))\n                       OR (x.subject_kind = 'group' AND x.subject_id = ANY($4::text[])))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!: KnowledgeDocumentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_documents",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e3c88c064c4c373fc87a7bae399a56140742fa3e5cac0e4c115702f856eec999"
+}

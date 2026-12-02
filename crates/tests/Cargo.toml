@@ -70,6 +70,7 @@ members = [
     "unit/domain/files",
     "unit/domain/notifications",
     "unit/domain/brain",
+    "unit/domain/knowledge",
     "unit/domain/mcp",
     "unit/domain/oauth",
     "unit/domain/users",
@@ -109,6 +110,7 @@ members = [
     "unit/entry/mcp",
     "unit/entry/agent",
     "unit/entry/brain",
+    "unit/entry/knowledge",
     "unit/entry/gateway",
     "unit/entry/identity",
     "unit/entry/api",
@@ -341,6 +343,7 @@ systemprompt-oauth = { path = "../domain/oauth" }
 systemprompt-files = { path = "../domain/files", features = ["office", "collab", "collab-loro"] }
 systemprompt-notifications = { path = "../domain/notifications" }
 systemprompt-brain = { path = "../domain/brain" }
+systemprompt-knowledge = { path = "../domain/knowledge" }
 systemprompt-analytics = { path = "../domain/analytics" }
 maxminddb = "0.32"
 systemprompt-content = { path = "../domain/content" }
@@ -380,6 +383,7 @@ systemprompt-files-entry = { path = "../entry/files" }
 systemprompt-mcp-entry = { path = "../entry/mcp" }
 systemprompt-agent-entry = { path = "../entry/agent" }
 systemprompt-brain-entry = { path = "../entry/brain" }
+systemprompt-knowledge-entry = { path = "../entry/knowledge" }
 systemprompt-gateway-entry = { path = "../entry/gateway" }
 systemprompt-identity-entry = { path = "../entry/identity" }
 systemprompt-notifications-entry = { path = "../entry/notifications" }

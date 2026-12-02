@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id AS \"id: KnowledgeSpaceId\", s.slug, s.name, s.default_lang, s.langs, s.property_schema AS \"property_schema: Json<PropertySchema>\", s.created_by AS \"created_by: UserId\", s.created_at, s.updated_at\n             FROM knowledge_documents d\n             JOIN knowledge_spaces s ON s.id = d.space_id\n            WHERE d.id = $1 AND d.trashed_at IS NULL\n              FOR UPDATE OF d",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KnowledgeSpaceId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "default_lang",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "default_lang"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "langs",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "langs"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "property_schema: Json<PropertySchema>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "property_schema"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "created_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "created_by"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "knowledge_spaces",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "a19112db0c731952322b8c6c130d31321e553ef5d83555ab914c71ebaa8f62df"
+}

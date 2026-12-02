@@ -1,0 +1,76 @@
+[package]
+name = "systemprompt-knowledge-entry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "The knowledge base entry surface of systemprompt.io: the HTTP routes and MCP tools of spaces, documents, variants, search, answers, grants and files, and the typed client the desktop and phone call."
+readme = "README.md"
+include = ["src/**/*", "Cargo.toml", "README.md"]
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+default = []
+backend = [
+    "dep:async-trait",
+    "dep:systemprompt-identifiers",
+    "dep:systemprompt-models",
+    "dep:thiserror",
+]
+http = [
+    "backend",
+    "dep:systemprompt-extension",
+    "systemprompt-extension/router",
+    "dep:axum",
+    "dep:serde",
+    "dep:serde_json",
+]
+mcp = [
+    "backend",
+    "dep:systemprompt-extension",
+    "systemprompt-extension/mcp",
+    "dep:rmcp",
+    "dep:schemars",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:tracing",
+]
+client = [
+    "dep:async-trait",
+    "dep:chrono",
+    "dep:reqwest",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:systemprompt-identifiers",
+    "dep:systemprompt-models",
+    "dep:thiserror",
+    "dep:url",
+]
+
+[dependencies]
+systemprompt-extension = { workspace = true, optional = true }
+systemprompt-identifiers = { workspace = true, optional = true }
+systemprompt-models = { workspace = true, optional = true }
+async-trait = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+rmcp = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
