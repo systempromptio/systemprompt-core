@@ -160,6 +160,9 @@ pub fn take_plan(
                 viewed: false,
                 prompt: None,
                 transcript: None,
+                conversation: None,
+                question: None,
+                failure: None,
             },
         );
         enqueue(

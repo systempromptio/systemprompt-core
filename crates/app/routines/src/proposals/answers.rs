@@ -37,6 +37,10 @@ pub fn changed_text(subject: &str, lines: &[String]) -> String {
     format!("Changed {subject}:\n{}", lines.join("\n"))
 }
 
+pub fn started_text(subject: &str) -> String {
+    format!("Started {subject}. Its run is in Tasks.")
+}
+
 pub fn deleted_text(subject: &str) -> String {
     format!("Deleted {subject}. Its past runs stay in Tasks.")
 }

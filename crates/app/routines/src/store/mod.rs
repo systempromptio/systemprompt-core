@@ -15,6 +15,7 @@ mod governed;
 mod outbox;
 mod records;
 mod remote;
+mod runs;
 mod storage;
 mod sync;
 mod sync_send;
@@ -29,6 +30,10 @@ pub use records::{
     StoredRunOutput, SyncCursor,
 };
 pub use remote::{ChangesPage, ConflictBody, RemoteRow};
+pub use runs::{
+    AGAIN, FOLDER, RESTART, RunEnd, USER, ask_run, begin_run, end_run, run_agent, run_of_session,
+    run_prompt, settle_runs,
+};
 pub use storage::{MemoryStorage, RoutineStorage};
 pub use sync::{SyncDevice, SyncPass};
 pub use sync_send::{PutRoutineBody, PutRunBody, SyncAnswer, SyncRequest, SyncSent};

@@ -39,6 +39,8 @@ mod store_edits;
 #[cfg(test)]
 mod store_file;
 #[cfg(test)]
+mod store_runs;
+#[cfg(test)]
 mod sync;
 #[cfg(test)]
 mod sync_conflict;

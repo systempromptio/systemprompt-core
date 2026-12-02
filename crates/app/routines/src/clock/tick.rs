@@ -9,7 +9,7 @@ use super::{
     retry_plan,
 };
 use crate::RoutinesError;
-use crate::model::{DeviceId, RoutineId, RoutineRunState, RunId};
+use crate::model::{DeviceId, RoutineId, RoutineRunState, RoutineRunTrigger, RunId};
 use crate::store::{NewOp, StoredRoutines, StoredRun, enqueue, take_plan};
 
 /// A run the clock started in the store; the host begins its session now.
@@ -48,7 +48,9 @@ fn start(
     let stored = state
         .routine_mut(routine)
         .ok_or_else(|| RoutinesError::UnknownRoutine(routine.to_string()))?;
-    stored.due = Some(stored.due.map_or(planned.due, |due| due.max(planned.due)));
+    if planned.trigger != RoutineRunTrigger::Manual {
+        stored.due = Some(stored.due.map_or(planned.due, |due| due.max(planned.due)));
+    }
     let title = stored.definition.name.clone();
     let account = stored.account.clone();
     let run = RunId::try_new(format!("occ_{}", uuid::Uuid::new_v4().simple()))?;
@@ -70,6 +72,9 @@ fn start(
             viewed: false,
             prompt: None,
             transcript: None,
+            conversation: None,
+            question: None,
+            failure: None,
         },
     );
     enqueue(
@@ -85,6 +90,21 @@ fn start(
         run,
         planned,
     })
+}
+
+pub fn start_now(
+    state: &mut StoredRoutines,
+    routine: &RoutineId,
+    now: i64,
+) -> Result<DueRun, RoutinesError> {
+    let planned = PlannedRun {
+        due: now,
+        trigger: RoutineRunTrigger::Manual,
+        since: None,
+        attempt: None,
+        event: None,
+    };
+    start(state, routine, planned, now)
 }
 
 pub fn tick(

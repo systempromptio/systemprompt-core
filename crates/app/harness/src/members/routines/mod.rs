@@ -14,6 +14,9 @@ mod clock;
 mod engine;
 mod handle;
 mod plans;
+mod run_engine;
+mod runner;
+mod runs;
 
 use std::sync::Arc;
 
@@ -30,7 +33,13 @@ use crate::extension::{
 pub use clock::RoutinesClock;
 pub use engine::{PERMISSION, RoutinesEngine};
 pub use handle::{RoutinesHandle, RoutinesHandleError, RoutinesTarget};
-pub use plans::{PlanFileError, read_plan_front, write_plan_front};
+pub use plans::{
+    DecisionAnswer, DecisionFile, PlanFileError, answer_decision, read_decisions, read_plan_front,
+    set_phase_status, write_plan_front,
+};
+pub use run_engine::{RunEngine, RunStart, RunStartError};
+pub use runner::{LOCAL_SERVER, RoutinesRunner};
+pub use systemprompt_routines as contract;
 
 /// Scheduled tasks as an instance-side extension.
 #[derive(Debug, Default)]
@@ -73,10 +82,16 @@ impl SpExtension for RoutinesExtension {
     }
 
     fn services(&self, ctx: &SpContext) -> Vec<Arc<dyn BackgroundService>> {
-        vec![Arc::new(RoutinesClock::new(
-            self.handle.clone(),
-            ctx.accounts.clone(),
-        ))]
+        vec![
+            Arc::new(RoutinesClock::new(
+                self.handle.clone(),
+                ctx.accounts.clone(),
+            )),
+            Arc::new(RoutinesRunner::new(
+                self.handle.clone(),
+                ctx.paths.engine.home.clone(),
+            )),
+        ]
     }
 }
 

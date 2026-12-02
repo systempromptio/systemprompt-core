@@ -20,6 +20,8 @@ pub enum RoutinesError {
     Decode(#[from] serde_json::Error),
     #[error("no routine {0} in the store")]
     UnknownRoutine(String),
+    #[error("no run {0} in the store")]
+    UnknownRun(String),
     #[error("the stored routines could not be written: {0}")]
     Io(#[from] std::io::Error),
 }

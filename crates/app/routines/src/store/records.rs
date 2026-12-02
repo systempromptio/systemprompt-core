@@ -10,8 +10,9 @@ use serde::{Deserialize, Serialize};
 
 use super::OutboxOp;
 use crate::model::{
-    DeviceId, Nullable, OpenFields, RoutineDefinition, RoutineId, RoutineRunEvent, RoutineRunState,
-    RoutineRunTrigger, RunId, SyncAccountId,
+    DeviceId, Nullable, OpenFields, RoutineConversation, RoutineDefinition, RoutineFailure,
+    RoutineId, RoutineQuestion, RoutineRunEvent, RoutineRunState, RoutineRunTrigger, RunId,
+    SyncAccountId,
 };
 
 /// The device that runs a routine: its relay peer id and its name.
@@ -138,6 +139,12 @@ pub struct StoredRun {
     pub prompt: Option<RunPrompt>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcript: Option<StoredRunOutput>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversation: Option<RoutineConversation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<RoutineQuestion>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<RoutineFailure>,
 }
 
 /// Where the feed was read up to, and for which account.

@@ -5,7 +5,10 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
+
+use super::run_engine::RunEngine;
 
 use systemprompt_device::protocol::ids::AccountId;
 use systemprompt_routines::RoutinesError;
@@ -38,6 +41,10 @@ pub enum RoutinesHandleError {
     Settings(#[from] SettingsError),
     #[error("a sync request could not be encoded")]
     Encode(#[from] serde_json::Error),
+    #[error("no engine runs this device's routines yet")]
+    NoEngine,
+    #[error("the run has no open question")]
+    NoQuestion,
 }
 
 /// The applied instance's routines clients, for one account.
@@ -64,6 +71,8 @@ struct Shared {
     target: watch::Sender<Option<RoutinesTarget>>,
     changed: watch::Sender<u64>,
     due: broadcast::Sender<DueRun>,
+    engine: watch::Sender<Option<Arc<dyn RunEngine>>>,
+    instance: AtomicU64,
 }
 
 impl Default for RoutinesHandle {
@@ -77,6 +86,8 @@ impl Default for RoutinesHandle {
                 target: watch::channel(None).0,
                 changed: watch::channel(0).0,
                 due: broadcast::channel(DUE).0,
+                engine: watch::channel(None).0,
+                instance: AtomicU64::new(0),
             }),
         }
     }
@@ -109,6 +120,32 @@ impl RoutinesHandle {
 
     pub fn due_runs(&self) -> broadcast::Receiver<DueRun> {
         self.shared.due.subscribe()
+    }
+
+    pub fn attach_engine(&self, engine: Arc<dyn RunEngine>) {
+        self.shared.engine.send_replace(Some(engine));
+    }
+
+    pub(crate) fn engines(&self) -> watch::Receiver<Option<Arc<dyn RunEngine>>> {
+        self.shared.engine.subscribe()
+    }
+
+    pub(crate) fn engine(&self) -> Result<Arc<dyn RunEngine>, RoutinesHandleError> {
+        self.shared
+            .engine
+            .borrow()
+            .clone()
+            .ok_or(RoutinesHandleError::NoEngine)
+    }
+
+    pub(crate) async fn update<T>(
+        &self,
+        change: impl FnOnce(&mut StoredRoutines) -> Result<T, RoutinesError>,
+    ) -> Result<T, RoutinesHandleError> {
+        let mut store = self.shared.store.lock().await;
+        let made = change(&mut store)?;
+        self.save(&store)?;
+        Ok(made)
     }
 
     pub async fn routines(&self) -> StoredRoutines {
@@ -156,9 +193,7 @@ impl RoutinesHandle {
         if !started.is_empty() {
             self.save(&store)?;
             for run in &started {
-                // Why: discard-ok: no host listening means the run waits in the store as
-                // running.
-                let _sent = self.shared.due.send(run.clone());
+                self.announce(run);
             }
         }
         Ok(started)
@@ -183,6 +218,12 @@ impl RoutinesHandle {
         Ok(report)
     }
 
+    pub(crate) fn announce(&self, run: &DueRun) {
+        // Why: discard-ok: no runner listening means the run waits in the store as
+        // running, and the next start settles it.
+        let _sent = self.shared.due.send(run.clone());
+    }
+
     pub(crate) fn attach(&self, storage: FileStorage, settings: ExtensionSettings) {
         // Why: discard-ok: a second attach keeps the first, the files are the same.
         let _settings = self.shared.settings.set(settings);
@@ -200,14 +241,22 @@ impl RoutinesHandle {
         }
     }
 
+    // Why: moves on each time the applied instance changes or goes, so a
+    // client built for the last one is built again.
+    pub fn instance(&self) -> u64 {
+        self.shared.instance.load(Ordering::Acquire)
+    }
+
     pub(crate) fn follow(&self, target: RoutinesTarget) {
         self.shared.target.send_replace(Some(target));
+        self.shared.instance.fetch_add(1, Ordering::AcqRel);
     }
 
     pub(crate) fn withhold(&self) {
         self.shared
             .target
             .send_if_modified(|current| current.take().is_some());
+        self.shared.instance.fetch_add(1, Ordering::AcqRel);
     }
 
     fn sync_account(&self) -> Result<Option<SyncAccountId>, RoutinesHandleError> {

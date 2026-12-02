@@ -20,7 +20,7 @@ pub use next::{finished, floor, next_run, occurrences, oldest};
 pub use once::parse_once;
 pub use plan::{ClockPlan, MissReason, PlanInput, PlanRecord, PlannedRun, RecordState, plan};
 pub use retry::{retry_due, retry_plan};
-pub use tick::{DueRun, tick};
+pub use tick::{DueRun, start_now, tick};
 
 pub const MINUTE: i64 = 60_000;
 pub const HOUR: i64 = 60 * MINUTE;
