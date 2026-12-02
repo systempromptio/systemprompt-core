@@ -101,6 +101,11 @@ pub struct UserSession {
     pub started_at: Option<DateTime<Utc>>,
     pub last_activity_at: Option<DateTime<Utc>>,
     pub ended_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<DateTime<Utc>>,
+    pub revoked_at: Option<DateTime<Utc>>,
+    pub session_source: Option<String>,
+    #[serde(default)]
+    pub request_count: i32,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]

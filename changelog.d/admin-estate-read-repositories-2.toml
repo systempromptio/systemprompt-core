@@ -1,0 +1,29 @@
+[root]
+section = "Added"
+area = "Analytics"
+text = "The last estate-wide reads and writes an admin console needed from core tables: access-control rule records with their provenance and a transactional, source-preserving console replace; the approval queue with lapsed holds read as expired; p99, summed latency and equal-bucket split series over AI requests; per-request child counts, safety findings and tool schemas; the gateway policy console and quota-window carry-over; sign-in session state; contexts by id across owners; and MCP executions by tool-call id."
+
+[[crate]]
+name = "systemprompt-ai"
+section = "Added"
+text = "`AiRequestAnalyticsRepository::split_series` cuts a bounded window into equal buckets. `AiRequestAggregate` carries `p99_latency_ms` and `total_latency_ms`; `AiRequestDimension` gains `RequestKind` and `ClientSession`; `AiRequestRow` carries `cache_creation_tokens`, `max_tokens`, `upstream_latency_ms`, `is_streaming`, `request_kind`, `route_match` and `finish_reason`. `AiRequestRepository::count_children_for_requests` (`RequestChildCounts`), `AiSafetyFindingRepository::list_for_requests`, and `PreparedPayload` carries the offered tools and request-body accounting. `AiGatewayPolicyRepository` gains pool-backed `list_all`, `upsert` and `delete`, and `GatewayPolicyRow` carries `updated_at`. `AiQuotaBucketRepository` gains `purge_stale` and `carry_forward`."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Added"
+text = "`AccessControlRepository::list_rule_records` (`RuleRecord`: the rule with its entity, source and timestamps) and `replace_entity_rules` (`RuleGrant`), which replaces several entities' grants in one transaction and keeps the source and stamp of a grant re-submitted unchanged. `ApprovalRepository::list` (`ApprovalListFilter`) pages the queue with its total, and `stats` (`ApprovalStats`) counts it; a pending hold past its expiry reads as expired in both."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`UserSession` carries `expires_at`, `revoked_at`, `session_source` and `request_count`."
+
+[[crate]]
+name = "systemprompt-agent"
+section = "Added"
+text = "`ContextRepository::list_records` (`ContextRecord`, with the session a context was opened in) reads contexts by id across owners, and `suggest_references` (`ContextReferenceSuggestion`) matches context and session ids by prefix."
+
+[[crate]]
+name = "systemprompt-mcp"
+section = "Added"
+text = "`McpArtifactRepository::find_visible` reads an artifact by id for an optional owner, and `ToolUsageRepository::list_by_ai_call_ids` reads executions by the tool calls that requested them."

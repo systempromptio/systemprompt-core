@@ -96,6 +96,6 @@ pub use subject_directory::{RoleDirectory, SharedRoleDirectory};
 pub use traffic::{TRAFFIC_PRECEDENCE, TrafficProvider};
 pub use types::{
     Access, AccessRule, AuthzContext, AuthzDecision, AuthzRequest, Decision, DecisionTag,
-    DenyReason, EntityKind, EntityRef, EntityRow, MatchedBy, PendingReason, RuleType,
-    RuleTypeError, SubjectRef,
+    DenyReason, EntityKind, EntityRef, EntityRow, MatchedBy, PendingReason, RuleGrant, RuleRecord,
+    RuleType, RuleTypeError, SubjectRef,
 };

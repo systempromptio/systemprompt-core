@@ -85,6 +85,39 @@ pub struct ApprovalRequest {
     pub created_at: DateTime<Utc>,
 }
 
+/// Which held calls a queue read covers. A `pending` row past its
+/// `expires_at` is nobody's to answer any more, so it reads as lapsed here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ApprovalListFilter {
+    #[default]
+    All,
+    Live,
+    Lapsed,
+    Status(ApprovalStatus),
+}
+
+impl ApprovalListFilter {
+    #[must_use]
+    pub const fn as_param(self) -> Option<&'static str> {
+        match self {
+            Self::All => None,
+            Self::Live => Some("pending"),
+            Self::Lapsed => Some("expired"),
+            Self::Status(status) => Some(status.as_str()),
+        }
+    }
+}
+
+/// The queue's counts; a lapsed `pending` row counts as expired.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ApprovalStats {
+    pub pending: i64,
+    pub approved: i64,
+    pub denied: i64,
+    pub expired: i64,
+    pub oldest_pending_at: Option<DateTime<Utc>>,
+}
+
 /// What the enforcement point knows when it parks a call.
 #[derive(Debug, Clone)]
 pub struct NewApprovalRequest<'a> {

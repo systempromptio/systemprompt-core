@@ -45,17 +45,28 @@ pub struct AiRequestPayload {
     pub response_bytes: Option<i32>,
     pub request_body_sha256: Option<String>,
     pub prepared_body_sha256: Option<String>,
-    // JSON: JSONB `prepared_tools` — tool definitions in the upstream provider's wire shape.
+    // JSON: JSONB `prepared_tools` — tool definitions in the upstream
+    // provider's wire shape.
     pub prepared_tools: Option<Value>,
     pub response_body_sha256: Option<String>,
 }
 
-/// What the gateway sent upstream: the digest of the prepared body and the
-/// exact `tools` array it carried, in the provider's own wire shape.
+/// The tool schemas one request carried.
+///
+/// The client's offered `tools` array, the one the gateway sent upstream in
+/// the provider's wire shape, and the request-body accounting that says how
+/// much of the raw body was kept.
 #[derive(Debug, Clone)]
 pub struct PreparedPayload {
+    pub request_body_sha256: Option<String>,
     pub prepared_body_sha256: Option<String>,
-    // JSON: JSONB `prepared_tools` — tool definitions in the upstream provider's wire shape.
+    pub request_bytes: Option<i32>,
+    pub request_truncated: bool,
+    // JSON: JSONB `offered_tools` — tool definitions as the client offered
+    // them.
+    pub offered_tools: Option<Value>,
+    // JSON: JSONB `prepared_tools` — tool definitions in the upstream
+    // provider's wire shape.
     pub prepared_tools: Option<Value>,
 }
 
@@ -93,7 +104,8 @@ impl AiRequestPayloadRepository {
         upsert_request_with(self.write_pool.as_ref(), ai_request_id, params).await
     }
 
-    // JSON: JSONB `offered_tools` — tool definitions as the client offered them.
+    // JSON: JSONB `offered_tools` — tool definitions as the client offered
+    // them.
     pub async fn upsert_offered_tools(
         &self,
         ai_request_id: &AiRequestId,
@@ -102,8 +114,8 @@ impl AiRequestPayloadRepository {
         upsert_offered_tools_with(self.write_pool.as_ref(), ai_request_id, offered_tools).await
     }
 
-    // JSON: JSONB `prepared_tools` — tool definitions in the upstream provider's
-    // wire shape.
+    // JSON: JSONB `prepared_tools` — tool definitions in the upstream
+    // provider's wire shape.
     pub async fn upsert_prepared(
         &self,
         ai_request_id: &AiRequestId,
@@ -120,8 +132,10 @@ impl AiRequestPayloadRepository {
         let row = sqlx::query_as!(
             PreparedPayload,
             r#"
-            SELECT p.prepared_body_sha256, c.tools AS prepared_tools
+            SELECT p.request_body_sha256, p.prepared_body_sha256, p.request_bytes,
+                   p.request_truncated AS "request_truncated!", o.tools AS offered_tools, c.tools AS prepared_tools
             FROM ai_request_payloads p
+            LEFT JOIN ai_tool_catalogs o ON o.sha256 = p.offered_tools_sha256
             LEFT JOIN ai_tool_catalogs c ON c.sha256 = p.prepared_tools_sha256
             WHERE p.ai_request_id = $1
             "#,
@@ -135,7 +149,8 @@ impl AiRequestPayloadRepository {
 
 #[derive(Debug, Clone, Copy)]
 pub struct UpsertPayloadParams<'a> {
-    // JSON: raw provider request/response body JSONB — verbatim upstream wire payload.
+    // JSON: raw provider request/response body JSONB — verbatim upstream wire
+    // payload.
     pub body: Option<&'a Value>,
     pub excerpt: Option<&'a str>,
     pub truncated: bool,

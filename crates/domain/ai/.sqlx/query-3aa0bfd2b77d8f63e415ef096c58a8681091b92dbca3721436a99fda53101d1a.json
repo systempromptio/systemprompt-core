@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id as \"id!: AiGatewayPolicyId\", name, spec, enabled, priority\n            FROM ai_gateway_policies\n            WHERE enabled = TRUE\n            ORDER BY priority ASC, name ASC\n            ",
+  "query": "\n            SELECT id as \"id!: AiGatewayPolicyId\", name, spec, enabled, priority, updated_at\n            FROM ai_gateway_policies\n            ORDER BY name\n            ",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,17 @@
             "name": "priority"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "ai_gateway_policies",
+            "name": "updated_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -67,8 +78,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "075c5f1e5cec5969dc48de2bc95b5bb65d9e912871bd686da0ca14f20314f6dd"
+  "hash": "3aa0bfd2b77d8f63e415ef096c58a8681091b92dbca3721436a99fda53101d1a"
 }

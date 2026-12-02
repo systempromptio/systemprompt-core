@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT session_id as \"session_id: SessionId\", user_id as \"user_id: UserId\", ip_address, user_agent, device_type,\n                   started_at, last_activity_at, ended_at\n            FROM user_sessions\n            WHERE user_id = $1\n            ORDER BY last_activity_at DESC\n            LIMIT $2\n            ",
+  "query": "\n            SELECT session_id as \"session_id: SessionId\", user_id as \"user_id: UserId\", ip_address, user_agent, device_type,\n                   started_at, last_activity_at, ended_at, expires_at, revoked_at, session_source,\n                   request_count\n            FROM user_sessions\n            WHERE user_id = $1\n            ORDER BY last_activity_at DESC\n            ",
   "describe": {
     "columns": [
       {
@@ -90,12 +90,55 @@
             "name": "ended_at"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "user_sessions",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "revoked_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "user_sessions",
+            "name": "revoked_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "session_source",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_sessions",
+            "name": "session_source"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "request_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "user_sessions",
+            "name": "request_count"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Int8"
+        "Text"
       ]
     },
     "nullable": [
@@ -106,8 +149,12 @@
       true,
       false,
       false,
-      true
+      true,
+      true,
+      true,
+      true,
+      false
     ]
   },
-  "hash": "f54161d551a0523765ce07974d0b3926d5973d7baa83dfac37f14eecd9440372"
+  "hash": "d454b365c8755b091c83e7981c5730f5d0aca60a640d8a740020bf379c0073b0"
 }

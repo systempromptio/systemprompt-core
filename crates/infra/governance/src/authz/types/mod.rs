@@ -20,7 +20,7 @@ mod rule;
 mod subject_ref;
 
 pub use request::{AuthzContext, AuthzDecision, AuthzRequest};
-pub use rule::{AccessRule, EntityRow};
+pub use rule::{AccessRule, EntityRow, RuleGrant, RuleRecord};
 pub use subject_ref::SubjectRef;
 pub use systemprompt_provider_contracts::governance::{
     Access, Decision, DecisionTag, DenyReason, EntityKind, EntityRef, MatchedBy, PendingReason,

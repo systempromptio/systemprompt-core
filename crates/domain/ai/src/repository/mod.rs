@@ -38,7 +38,8 @@ pub use ai_request_payloads::{
     AiRequestPayload, AiRequestPayloadRepository, PreparedPayload, UpsertPayloadParams,
 };
 pub use ai_requests::{
-    AdmissionWrite, AiRequestRepository, InsertToolCallParams, PreparedDigest, RequestMessageRow,
+    AdmissionWrite, AiRequestRepository, InsertToolCallParams, PreparedDigest, RequestChildCounts,
+    RequestMessageRow,
 };
 pub use ai_safety_findings::{
     AiSafetyFindingRepository, InsertSafetyFinding, SafetyFindingFilter, SafetyFindingRow,

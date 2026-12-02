@@ -30,7 +30,7 @@ mod settlement_turn;
 mod trace;
 
 pub use admission::{AdmissionWrite, PreparedDigest};
-pub use message_operations::{InsertToolCallParams, RequestMessageRow};
+pub use message_operations::{InsertToolCallParams, RequestChildCounts, RequestMessageRow};
 pub use orphans::{ORPHAN_AGE, ORPHANED_REASON, OrphanedRequest};
 pub use repository::AiRequestRepository;
 pub use settlement_outcome::{

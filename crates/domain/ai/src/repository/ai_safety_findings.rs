@@ -190,6 +190,39 @@ impl AiSafetyFindingRepository {
         .map_err(Into::into)
     }
 
+    pub async fn list_for_requests(
+        &self,
+        request_ids: &[AiRequestId],
+    ) -> Result<Vec<SafetyFindingRow>, RepositoryError> {
+        sqlx::query_as!(
+            SafetyFindingRow,
+            r#"
+            SELECT
+                f.id AS "id: AiSafetyFindingId",
+                f.created_at,
+                f.category,
+                f.scanner,
+                f.severity,
+                f.phase,
+                f.blocked,
+                f.excerpt,
+                f.ai_request_id AS "ai_request_id: AiRequestId",
+                r.user_id AS "user_id?: UserId",
+                r.model AS "model?",
+                r.trace_id AS "trace_id?: TraceId",
+                r.session_id AS "session_id?: SessionId"
+            FROM ai_safety_findings f
+            LEFT JOIN ai_requests r ON r.id = f.ai_request_id
+            WHERE f.ai_request_id = ANY($1)
+            ORDER BY f.created_at, f.id
+            "#,
+            request_ids as _
+        )
+        .fetch_all(self.write_pool.as_ref())
+        .await
+        .map_err(Into::into)
+    }
+
     pub async fn summarize(
         &self,
         filter: &SafetyFindingFilter,

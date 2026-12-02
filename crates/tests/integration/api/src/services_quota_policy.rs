@@ -723,6 +723,7 @@ fn policy_row(name: &str, spec: serde_json::Value) -> systemprompt_ai::GatewayPo
         spec,
         enabled: true,
         priority: 0,
+        updated_at: chrono::Utc::now(),
     }
 }
 

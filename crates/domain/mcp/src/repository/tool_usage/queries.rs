@@ -114,7 +114,8 @@ impl ToolUsageRepository {
         id: &McpExecutionId,
         owner: Option<&UserId>,
     ) -> McpDomainResult<Option<ToolExecution>> {
-        let row = sqlx::query!(
+        let row = sqlx::query_as!(
+            ExecutionRow,
             r#"SELECT
                 mcp_execution_id as "mcp_execution_id!",
                 tool_name as "tool_name!",
@@ -138,31 +139,39 @@ impl ToolUsageRepository {
         )
         .fetch_optional(&*self.pool)
         .await?;
+        Ok(row.map(ExecutionRow::into_execution))
+    }
 
-        Ok(row.map(|r| ToolExecution {
-            mcp_execution_id: McpExecutionId::new(r.mcp_execution_id),
-            tool_name: McpToolName::new(r.tool_name),
-            server_name: McpServerId::new(r.server_name),
-            context_id: r.context_id.and_then(|s| {
-                ContextId::try_new(&s)
-                    .map_err(|e| {
-                        tracing::warn!(error = %e, raw = %s, "Skipping non-UUID context_id from mcp_tool_executions row");
-                        e
-                    })
-                    .ok()
-            }),
-            ai_tool_call_id: r.ai_tool_call_id.map(AiToolCallId::new),
-            user_id: UserId::new(r.user_id),
-            status: r.status,
-            input: r.input,
-            output: r.output,
-            error_message: r.error_message,
-            execution_time_ms: r.execution_time_ms,
-            started_at: r.started_at,
-            completed_at: r.completed_at,
-            source: ExecutionSource::parse(&r.source).unwrap_or(ExecutionSource::InProcess),
-            correlation: Correlation::parse(&r.correlation).unwrap_or(Correlation::Exact),
-        }))
+    pub async fn list_by_ai_call_ids(
+        &self,
+        ai_tool_call_ids: &[AiToolCallId],
+    ) -> McpDomainResult<Vec<ToolExecution>> {
+        let rows = sqlx::query_as!(
+            ExecutionRow,
+            r#"SELECT
+                mcp_execution_id as "mcp_execution_id!",
+                tool_name as "tool_name!",
+                server_name as "server_name!",
+                context_id,
+                ai_tool_call_id,
+                user_id as "user_id!",
+                status as "status!: McpToolExecutionStatus",
+                input as "input!",
+                output,
+                error_message,
+                execution_time_ms,
+                started_at as "started_at!",
+                completed_at,
+                source as "source!",
+                correlation as "correlation!"
+            FROM mcp_tool_executions
+            WHERE ai_tool_call_id = ANY($1)
+            ORDER BY started_at"#,
+            ai_tool_call_ids as _
+        )
+        .fetch_all(&*self.pool)
+        .await?;
+        Ok(rows.into_iter().map(ExecutionRow::into_execution).collect())
     }
 
     pub async fn find_by_ai_call_id(
@@ -210,5 +219,53 @@ impl ToolExecutionLookup for ToolUsageRepository {
             .filter(|id| referenced.contains(id.as_str()))
             .cloned()
             .collect())
+    }
+}
+
+struct ExecutionRow {
+    mcp_execution_id: String,
+    tool_name: String,
+    server_name: String,
+    context_id: Option<String>,
+    ai_tool_call_id: Option<String>,
+    user_id: String,
+    status: McpToolExecutionStatus,
+    input: String,
+    output: Option<String>,
+    error_message: Option<String>,
+    execution_time_ms: Option<i32>,
+    started_at: DateTime<Utc>,
+    completed_at: Option<DateTime<Utc>>,
+    source: String,
+    correlation: String,
+}
+
+impl ExecutionRow {
+    fn into_execution(self) -> ToolExecution {
+        let r = self;
+        ToolExecution {
+            mcp_execution_id: McpExecutionId::new(r.mcp_execution_id),
+            tool_name: McpToolName::new(r.tool_name),
+            server_name: McpServerId::new(r.server_name),
+            context_id: r.context_id.and_then(|s| {
+                ContextId::try_new(&s)
+                    .map_err(|e| {
+                        tracing::warn!(error = %e, raw = %s, "Skipping non-UUID context_id from mcp_tool_executions row");
+                        e
+                    })
+                    .ok()
+            }),
+            ai_tool_call_id: r.ai_tool_call_id.map(AiToolCallId::new),
+            user_id: UserId::new(r.user_id),
+            status: r.status,
+            input: r.input,
+            output: r.output,
+            error_message: r.error_message,
+            execution_time_ms: r.execution_time_ms,
+            started_at: r.started_at,
+            completed_at: r.completed_at,
+            source: ExecutionSource::parse(&r.source).unwrap_or(ExecutionSource::InProcess),
+            correlation: Correlation::parse(&r.correlation).unwrap_or(Correlation::Exact),
+        }
     }
 }

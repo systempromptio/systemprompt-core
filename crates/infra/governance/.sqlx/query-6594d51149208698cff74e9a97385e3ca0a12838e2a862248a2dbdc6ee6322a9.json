@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n                 COUNT(*) FILTER (WHERE status = 'pending' AND expires_at > NOW()) AS \"pending!\",\n                 COUNT(*) FILTER (WHERE status IN ('approved', 'allowed_for_session')) AS \"approved!\",\n                 COUNT(*) FILTER (WHERE status = 'denied') AS \"denied!\",\n                 COUNT(*) FILTER (WHERE status = 'expired'\n                                  OR (status = 'pending' AND expires_at <= NOW())) AS \"expired!\",\n                 MIN(created_at) FILTER (WHERE status = 'pending' AND expires_at > NOW())\n                     AS oldest_pending_at\n               FROM approval_requests",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pending!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "approved!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "denied!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "expired!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "oldest_pending_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6594d51149208698cff74e9a97385e3ca0a12838e2a862248a2dbdc6ee6322a9"
+}

@@ -42,7 +42,8 @@ impl UserRepository {
             UserSession,
             r#"
             SELECT session_id as "session_id: SessionId", user_id as "user_id: UserId", ip_address, user_agent, device_type,
-                   started_at, last_activity_at, ended_at
+                   started_at, last_activity_at, ended_at, expires_at, revoked_at, session_source,
+                   request_count
             FROM user_sessions
             WHERE user_id = $1
             ORDER BY last_activity_at DESC
@@ -60,7 +61,8 @@ impl UserRepository {
             UserSession,
             r#"
             SELECT session_id as "session_id: SessionId", user_id as "user_id: UserId", ip_address, user_agent, device_type,
-                   started_at, last_activity_at, ended_at
+                   started_at, last_activity_at, ended_at, expires_at, revoked_at, session_source,
+                   request_count
             FROM user_sessions
             WHERE user_id = $1 AND ended_at IS NULL
             ORDER BY last_activity_at DESC
@@ -83,7 +85,8 @@ impl UserRepository {
             UserSession,
             r#"
             SELECT session_id as "session_id: SessionId", user_id as "user_id: UserId", ip_address, user_agent, device_type,
-                   started_at, last_activity_at, ended_at
+                   started_at, last_activity_at, ended_at, expires_at, revoked_at, session_source,
+                   request_count
             FROM user_sessions
             WHERE user_id = $1
             ORDER BY last_activity_at DESC

@@ -3,6 +3,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::RuleId;
 
@@ -16,6 +17,27 @@ pub struct AccessRule {
     pub access: Access,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub justification: Option<String>,
+}
+
+/// One `access_control_rules` row with the entity it names and its
+/// provenance: the `source` that last wrote it and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RuleRecord {
+    pub kind: EntityKind,
+    pub entity_id: String,
+    pub rule: AccessRule,
+    pub source: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// One grant a console write sets on an entity.
+#[derive(Debug, Clone)]
+pub struct RuleGrant<'a> {
+    pub rule_type: RuleType,
+    pub rule_value: &'a str,
+    pub access: Access,
+    pub justification: Option<&'a str>,
 }
 
 /// One row from `access_control_entities`.

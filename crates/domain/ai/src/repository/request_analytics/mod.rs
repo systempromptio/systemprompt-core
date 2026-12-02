@@ -73,6 +73,8 @@ pub enum AiRequestDimension {
     Context,
     Trace,
     HourOfDay,
+    RequestKind,
+    ClientSession,
 }
 
 impl AiRequestDimension {
@@ -90,6 +92,8 @@ impl AiRequestDimension {
             Self::Context => "context",
             Self::Trace => "trace",
             Self::HourOfDay => "hour_of_day",
+            Self::RequestKind => "request_kind",
+            Self::ClientSession => "client_session",
         }
     }
 }
@@ -116,13 +120,18 @@ pub struct AiRequestAggregate {
     pub distinct_models: i64,
     pub p50_latency_ms: Option<f64>,
     pub p95_latency_ms: Option<f64>,
+    pub p99_latency_ms: Option<f64>,
+    pub total_latency_ms: i64,
     pub avg_latency_ms: Option<f64>,
     pub first_at: Option<DateTime<Utc>>,
     pub last_at: Option<DateTime<Utc>>,
 }
 
-/// One point of a series; with no dimension `key` is empty, and a bucket in
-/// a bounded window with no requests is present with zero counts.
+/// One point of a series; with no dimension `key` is empty.
+///
+/// A bucket in a bounded window with no requests is present with zero
+/// counts. A split series cuts its window into equal buckets and has no
+/// dimension.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiRequestSeriesPoint {
     pub bucket_start: DateTime<Utc>,
@@ -156,10 +165,17 @@ pub struct AiRequestRow {
     pub input_tokens: Option<i32>,
     pub output_tokens: Option<i32>,
     pub cache_read_tokens: Option<i32>,
+    pub cache_creation_tokens: Option<i32>,
     pub reasoning_tokens: Option<i32>,
     pub tokens_used: Option<i32>,
+    pub max_tokens: Option<i32>,
     pub cost_microdollars: i64,
     pub latency_ms: Option<i32>,
+    pub upstream_latency_ms: Option<i32>,
+    pub is_streaming: bool,
+    pub request_kind: String,
+    pub route_match: Option<String>,
+    pub finish_reason: Option<String>,
     pub error_message: Option<String>,
     pub created_at: DateTime<Utc>,
     pub completed_at: Option<DateTime<Utc>>,

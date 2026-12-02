@@ -16,6 +16,10 @@ fn user_session_creation() {
         started_at: Some(Utc::now()),
         last_activity_at: Some(Utc::now()),
         ended_at: None,
+        expires_at: None,
+        revoked_at: None,
+        session_source: None,
+        request_count: 0,
     };
     session.user_id.expect("expected Some value");
     assert!(session.ended_at.is_none());
@@ -32,6 +36,10 @@ fn user_session_debug() {
         started_at: None,
         last_activity_at: None,
         ended_at: None,
+        expires_at: None,
+        revoked_at: None,
+        session_source: None,
+        request_count: 0,
     };
     assert!(format!("{:?}", session).contains("UserSession"));
 }
@@ -47,6 +55,10 @@ fn user_session_active_when_ended_at_none() {
         started_at: Some(Utc::now()),
         last_activity_at: Some(Utc::now()),
         ended_at: None,
+        expires_at: None,
+        revoked_at: None,
+        session_source: None,
+        request_count: 0,
     };
     assert!(session.ended_at.is_none());
 }
@@ -62,6 +74,10 @@ fn user_session_ended_when_ended_at_set() {
         started_at: Some(Utc::now()),
         last_activity_at: Some(Utc::now()),
         ended_at: Some(Utc::now()),
+        expires_at: None,
+        revoked_at: None,
+        session_source: None,
+        request_count: 0,
     };
     session.ended_at.expect("expected Some value");
 }
@@ -77,6 +93,10 @@ fn user_session_anonymous_when_user_id_none() {
         started_at: Some(Utc::now()),
         last_activity_at: None,
         ended_at: None,
+        expires_at: None,
+        revoked_at: None,
+        session_source: None,
+        request_count: 0,
     };
     assert!(session.user_id.is_none());
 }

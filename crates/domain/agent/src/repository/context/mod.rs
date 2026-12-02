@@ -3,11 +3,13 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod directory;
 pub mod message;
 mod mutations;
 pub mod notifications;
 mod queries;
 
+pub use directory::{ContextRecord, ContextReferenceKind, ContextReferenceSuggestion};
 pub use notifications::ContextNotificationRepository;
 
 use sqlx::PgPool;

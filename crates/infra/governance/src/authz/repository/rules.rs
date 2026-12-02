@@ -10,7 +10,7 @@ use systemprompt_identifiers::RuleId;
 
 use super::{AccessControlRepository, ExportRuleRow, UpsertRuleParams};
 use crate::authz::error::AuthzResult;
-use crate::authz::types::{Access, AccessRule, EntityKind, RuleType};
+use crate::authz::types::{Access, AccessRule, EntityKind, RuleGrant, RuleRecord, RuleType};
 
 /// The committed config version the parent-chain cache revalidates against.
 ///
@@ -48,6 +48,120 @@ impl AccessControlRepository {
         .fetch_all(&*self.pool)
         .await?;
         Ok(rows)
+    }
+
+    pub async fn list_rule_records(
+        &self,
+        kind: Option<EntityKind>,
+        entity_id: Option<&str>,
+    ) -> AuthzResult<Vec<RuleRecord>> {
+        let rows = sqlx::query!(
+            r#"
+            SELECT id, entity_type AS "kind: EntityKind", entity_id, rule_type, rule_value,
+                   access, justification, source, created_at, updated_at
+            FROM access_control_rules
+            WHERE ($1::text IS NULL OR entity_type = $1)
+              AND ($2::text IS NULL OR entity_id = $2)
+            ORDER BY entity_type, entity_id, rule_type, rule_value
+            "#,
+            kind.map(EntityKind::as_str),
+            entity_id,
+        )
+        .fetch_all(&*self.pool)
+        .await?;
+
+        let mut out = Vec::with_capacity(rows.len());
+        for row in rows {
+            out.push(RuleRecord {
+                kind: row.kind,
+                entity_id: row.entity_id,
+                rule: AccessRule {
+                    id: RuleId::new(row.id),
+                    rule_type: RuleType::from(row.rule_type.as_str()),
+                    rule_value: row.rule_value,
+                    access: Access::from_str(&row.access)?,
+                    justification: row.justification,
+                },
+                source: row.source,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+            });
+        }
+        Ok(out)
+    }
+
+    pub async fn replace_entity_rules(
+        &self,
+        entities: &[(EntityKind, String)],
+        grants: &[RuleGrant<'_>],
+        source: &str,
+    ) -> AuthzResult<()> {
+        let rule_types: Vec<String> = grants.iter().map(|g| g.rule_type.to_string()).collect();
+        let rule_values: Vec<String> = grants.iter().map(|g| g.rule_value.to_owned()).collect();
+        let mut tx = self.write_pool.begin().await?;
+        for (kind, entity_id) in entities {
+            sqlx::query!(
+                r#"
+                INSERT INTO access_control_entities (entity_type, entity_id, default_included, source)
+                VALUES ($1, $2, false, $3)
+                ON CONFLICT (entity_type, entity_id) DO NOTHING
+                "#,
+                kind.as_str(),
+                entity_id,
+                source,
+            )
+            .execute(&mut *tx)
+            .await?;
+            for grant in grants {
+                sqlx::query!(
+                    r#"
+                    INSERT INTO access_control_rules
+                        (id, entity_type, entity_id, rule_type, rule_value, access, justification, source)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                    ON CONFLICT (entity_type, entity_id, rule_type, rule_value) DO UPDATE SET
+                        access = EXCLUDED.access,
+                        justification = COALESCE(EXCLUDED.justification, access_control_rules.justification),
+                        source = CASE
+                            WHEN access_control_rules.access = EXCLUDED.access
+                             AND EXCLUDED.justification IS NULL THEN access_control_rules.source
+                            ELSE EXCLUDED.source
+                        END,
+                        updated_at = CASE
+                            WHEN access_control_rules.access = EXCLUDED.access
+                             AND EXCLUDED.justification IS NULL THEN access_control_rules.updated_at
+                            ELSE NOW()
+                        END
+                    "#,
+                    RuleId::generate() as _,
+                    kind.as_str(),
+                    entity_id,
+                    grant.rule_type.to_string(),
+                    grant.rule_value,
+                    grant.access.to_string(),
+                    grant.justification,
+                    source,
+                )
+                .execute(&mut *tx)
+                .await?;
+            }
+            sqlx::query!(
+                r#"
+                DELETE FROM access_control_rules
+                WHERE entity_type = $1 AND entity_id = $2
+                  AND (rule_type, rule_value) NOT IN (
+                      SELECT t, v FROM UNNEST($3::text[], $4::text[]) AS kept(t, v)
+                  )
+                "#,
+                kind.as_str(),
+                entity_id,
+                &rule_types,
+                &rule_values,
+            )
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
     }
 
     pub async fn list_rules_for_entity(

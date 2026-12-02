@@ -26,7 +26,9 @@ pub(crate) mod parts;
 pub mod task;
 pub mod usage_report;
 
-pub use context::ContextRepository;
+pub use context::{
+    ContextRecord, ContextReferenceKind, ContextReferenceSuggestion, ContextRepository,
+};
 pub use empty_contexts::EmptyContextRepository;
 pub use owned::{OwnedArtifact, OwnedContext, OwnedTask, RuntimeTask, TaskHandle};
 pub use systemprompt_traits::RepositoryError;

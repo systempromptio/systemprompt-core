@@ -104,6 +104,56 @@ impl AiQuotaBucketRepository {
         Self { write_pool }
     }
 
+    pub async fn purge_stale(
+        &self,
+        window: QuotaWindowKey<'_>,
+        touched_before: DateTime<Utc>,
+    ) -> Result<u64, RepositoryError> {
+        let result = sqlx::query!(
+            "DELETE FROM ai_quota_buckets
+             WHERE subject_kind = $1 AND window_seconds = $2 AND window_start = $3
+               AND updated_at < $4",
+            window.subject_kind,
+            window.window_seconds,
+            window.window_start,
+            touched_before
+        )
+        .execute(&*self.write_pool)
+        .await?;
+        Ok(result.rows_affected())
+    }
+
+    pub async fn carry_forward(
+        &self,
+        from: QuotaWindowKey<'_>,
+        to: QuotaWindowKey<'_>,
+    ) -> Result<u64, RepositoryError> {
+        let result = sqlx::query!(
+            "INSERT INTO ai_quota_buckets
+                 (id, subject_kind, subject_id, window_seconds, window_start, shard,
+                  requests, input_tokens, output_tokens, cost_microdollars, updated_at)
+             SELECT gen_random_uuid()::text, $4, subject_id, $5, $6, shard,
+                    requests, input_tokens, output_tokens, cost_microdollars, CURRENT_TIMESTAMP
+             FROM ai_quota_buckets
+             WHERE subject_kind = $1 AND window_seconds = $2 AND window_start = $3
+             ON CONFLICT (subject_kind, subject_id, window_seconds, window_start, shard) DO UPDATE
+             SET requests = ai_quota_buckets.requests + EXCLUDED.requests,
+                 input_tokens = ai_quota_buckets.input_tokens + EXCLUDED.input_tokens,
+                 output_tokens = ai_quota_buckets.output_tokens + EXCLUDED.output_tokens,
+                 cost_microdollars = ai_quota_buckets.cost_microdollars + EXCLUDED.cost_microdollars,
+                 updated_at = CURRENT_TIMESTAMP",
+            from.subject_kind,
+            from.window_seconds,
+            from.window_start,
+            to.subject_kind,
+            to.window_seconds,
+            to.window_start
+        )
+        .execute(&*self.write_pool)
+        .await?;
+        Ok(result.rows_affected())
+    }
+
     pub async fn increment(
         &self,
         params: IncrementParams<'_>,

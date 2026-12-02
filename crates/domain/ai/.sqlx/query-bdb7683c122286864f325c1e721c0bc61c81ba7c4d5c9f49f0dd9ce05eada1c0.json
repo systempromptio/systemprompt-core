@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT\n                r.id AS \"id: AiRequestId\",\n                r.request_id,\n                r.user_id AS \"user_id: UserId\",\n                r.session_id AS \"session_id: SessionId\",\n                r.client_session_id AS \"client_session_id: ClientSessionId\",\n                r.context_id AS \"context_id: ContextId\",\n                r.trace_id AS \"trace_id: TraceId\",\n                r.provider,\n                r.model,\n                r.requested_model,\n                r.status AS \"status: RequestStatus\",\n                r.client_kind,\n                r.actor_kind,\n                r.actor_id,\n                r.input_tokens,\n                r.output_tokens,\n                r.cache_read_tokens,\n                r.reasoning_tokens,\n                r.tokens_used,\n                r.cost_microdollars,\n                r.latency_ms,\n                r.error_message,\n                r.created_at,\n                r.completed_at\n            FROM ai_requests r\n            WHERE ($1::timestamptz IS NULL OR r.created_at >= $1)\n              AND ($2::timestamptz IS NULL OR r.created_at < $2)\n              AND ($3::text[] IS NULL OR r.user_id = ANY($3))\n              AND (NOT $4::bool OR r.traffic = 'production')\n              AND ($5::text IS NULL OR r.session_id = $5 OR r.client_session_id = $5)\n              AND ($6::text IS NULL OR r.context_id = $6) AND ($7::text IS NULL OR r.trace_id = $7)\n              AND ($8::text[] IS NULL OR r.status = ANY($8)) AND ($9::text IS NULL OR r.actor_kind = $9)\n              AND ($10::text IS NULL OR r.actor_id = $10) AND ($11::text IS NULL OR r.actor_kind <> $11)\n              AND ($12::text IS NULL OR r.model = $12) AND ($13::text IS NULL OR r.provider = $13)\n            ORDER BY r.created_at DESC, r.id DESC\n            LIMIT $14 OFFSET $15\n            ",
+  "query": "\n            SELECT\n                r.id AS \"id: AiRequestId\",\n                r.request_id,\n                r.user_id AS \"user_id: UserId\",\n                r.session_id AS \"session_id: SessionId\",\n                r.client_session_id AS \"client_session_id: ClientSessionId\",\n                r.context_id AS \"context_id: ContextId\",\n                r.trace_id AS \"trace_id: TraceId\",\n                r.provider,\n                r.model,\n                r.requested_model,\n                r.status AS \"status: RequestStatus\",\n                r.client_kind,\n                r.actor_kind,\n                r.actor_id,\n                r.input_tokens,\n                r.output_tokens,\n                r.cache_read_tokens,\n                r.cache_creation_tokens,\n                r.reasoning_tokens,\n                r.tokens_used,\n                r.max_tokens,\n                r.cost_microdollars,\n                r.latency_ms,\n                r.upstream_latency_ms,\n                r.is_streaming,\n                r.request_kind,\n                r.route_match,\n                r.finish_reason,\n                r.error_message,\n                r.created_at,\n                r.completed_at\n            FROM ai_requests r\n            WHERE ($1::timestamptz IS NULL OR r.created_at >= $1)\n              AND ($2::timestamptz IS NULL OR r.created_at < $2)\n              AND ($3::text[] IS NULL OR r.user_id = ANY($3))\n              AND (NOT $4::bool OR r.traffic = 'production')\n              AND ($5::text IS NULL OR r.session_id = $5 OR r.client_session_id = $5)\n              AND ($6::text IS NULL OR r.context_id = $6) AND ($7::text IS NULL OR r.trace_id = $7)\n              AND ($8::text[] IS NULL OR r.status = ANY($8)) AND ($9::text IS NULL OR r.actor_kind = $9)\n              AND ($10::text IS NULL OR r.actor_id = $10) AND ($11::text IS NULL OR r.actor_kind <> $11)\n              AND ($12::text IS NULL OR r.model = $12) AND ($13::text IS NULL OR r.provider = $13)\n            ORDER BY r.created_at DESC, r.id DESC\n            LIMIT $14 OFFSET $15\n            ",
   "describe": {
     "columns": [
       {
@@ -192,6 +192,17 @@
       },
       {
         "ordinal": 17,
+        "name": "cache_creation_tokens",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "cache_creation_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
         "name": "reasoning_tokens",
         "type_info": "Int4",
         "origin": {
@@ -202,7 +213,7 @@
         }
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "tokens_used",
         "type_info": "Int4",
         "origin": {
@@ -213,7 +224,18 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
+        "name": "max_tokens",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "max_tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
         "name": "cost_microdollars",
         "type_info": "Int8",
         "origin": {
@@ -224,7 +246,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 22,
         "name": "latency_ms",
         "type_info": "Int4",
         "origin": {
@@ -235,7 +257,62 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 23,
+        "name": "upstream_latency_ms",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "upstream_latency_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 24,
+        "name": "is_streaming",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "is_streaming"
+          }
+        }
+      },
+      {
+        "ordinal": 25,
+        "name": "request_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "request_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 26,
+        "name": "route_match",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "route_match"
+          }
+        }
+      },
+      {
+        "ordinal": 27,
+        "name": "finish_reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ai_requests",
+            "name": "finish_reason"
+          }
+        }
+      },
+      {
+        "ordinal": 28,
         "name": "error_message",
         "type_info": "Text",
         "origin": {
@@ -246,7 +323,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 29,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -257,7 +334,7 @@
         }
       },
       {
-        "ordinal": 23,
+        "ordinal": 30,
         "name": "completed_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -307,12 +384,19 @@
       true,
       true,
       true,
+      true,
+      true,
       false,
+      true,
+      true,
+      false,
+      false,
+      true,
       true,
       true,
       false,
       true
     ]
   },
-  "hash": "4729156082fca8ac498c560f69ab2e54b62ad581b43ad82c3bd4e5d439929ecb"
+  "hash": "bdb7683c122286864f325c1e721c0bc61c81ba7c4d5c9f49f0dd9ce05eada1c0"
 }

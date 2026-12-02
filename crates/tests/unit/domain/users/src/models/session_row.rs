@@ -17,6 +17,10 @@ mod session_row_conversion_tests {
             started_at: Some(Utc::now()),
             last_activity_at: Some(Utc::now()),
             ended_at: None,
+            expires_at: None,
+            revoked_at: None,
+            session_source: None,
+            request_count: 0,
         }
     }
 
@@ -47,6 +51,10 @@ mod session_row_conversion_tests {
             started_at: Some(Utc::now()),
             last_activity_at: None,
             ended_at: None,
+            expires_at: None,
+            revoked_at: None,
+            session_source: None,
+            request_count: 0,
         };
         assert!(s.user_id.is_none());
     }
@@ -62,6 +70,10 @@ mod session_row_conversion_tests {
             started_at: Some(Utc::now()),
             last_activity_at: Some(Utc::now()),
             ended_at: Some(Utc::now()),
+            expires_at: None,
+            revoked_at: None,
+            session_source: None,
+            request_count: 0,
         };
         assert!(s.ended_at.is_some());
     }
@@ -96,6 +108,10 @@ mod session_row_conversion_tests {
             started_at: None,
             last_activity_at: None,
             ended_at: None,
+            expires_at: None,
+            revoked_at: None,
+            session_source: None,
+            request_count: 0,
         };
         assert!(s.ip_address.is_none());
         assert!(s.user_agent.is_none());

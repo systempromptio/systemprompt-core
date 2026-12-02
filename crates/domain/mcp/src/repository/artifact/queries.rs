@@ -17,6 +17,14 @@ impl McpArtifactRepository {
         artifact_id: &ArtifactId,
         owner: &UserId,
     ) -> McpDomainResult<Option<McpArtifactRecord>> {
+        self.find_visible(artifact_id, Some(owner)).await
+    }
+
+    pub async fn find_visible(
+        &self,
+        artifact_id: &ArtifactId,
+        owner: Option<&UserId>,
+    ) -> McpDomainResult<Option<McpArtifactRecord>> {
         Ok(sqlx::query_as!(
             McpArtifactRow,
             r#"
@@ -48,7 +56,7 @@ impl McpArtifactRepository {
             FROM mcp_artifacts
             WHERE (expires_at IS NULL OR expires_at > NOW())
               AND artifact_id = $1
-              AND user_id = $2
+              AND ($2::text IS NULL OR user_id = $2)
             "#,
             artifact_id as _,
             owner as _

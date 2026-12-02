@@ -14,6 +14,14 @@ use uuid::Uuid;
 
 use super::repository::AiRequestRepository;
 
+/// How many message and tool-call rows one request stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequestChildCounts {
+    pub request_id: AiRequestId,
+    pub messages: i64,
+    pub tool_calls: i64,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct RequestMessageRow<'a> {
     pub role: &'a str,
@@ -114,6 +122,28 @@ impl AiRequestRepository {
             JOIN ai_requests r ON r.id = m.request_id
             WHERE m.request_id = ANY($1)
             ORDER BY r.created_at ASC, m.request_id, m.sequence_number ASC
+            "#,
+            request_ids as _
+        )
+        .fetch_all(self.pool())
+        .await
+        .map_err(RepositoryError::from)
+    }
+
+    pub async fn count_children_for_requests(
+        &self,
+        request_ids: &[AiRequestId],
+    ) -> Result<Vec<RequestChildCounts>, RepositoryError> {
+        sqlx::query_as!(
+            RequestChildCounts,
+            r#"
+            SELECT r.id AS "request_id!: AiRequestId",
+                   (SELECT COUNT(*) FROM ai_request_messages m WHERE m.request_id = r.id)
+                       AS "messages!",
+                   (SELECT COUNT(*) FROM ai_request_tool_calls t WHERE t.request_id = r.id)
+                       AS "tool_calls!"
+            FROM ai_requests r
+            WHERE r.id = ANY($1)
             "#,
             request_ids as _
         )

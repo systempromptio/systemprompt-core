@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM ai_quota_buckets\n             WHERE subject_kind = $1 AND window_seconds = $2 AND window_start = $3\n               AND updated_at < $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92d30c9a973f36e0a3f3ff7593721ec0dd87f5ed6026495212e5676ebf3f4b23"
+}
