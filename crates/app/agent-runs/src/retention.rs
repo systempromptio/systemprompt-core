@@ -23,7 +23,7 @@ use systemprompt_provider_contracts::{ProviderError, ProviderResult};
 use systemprompt_traits::{Job, JobContext, JobResult};
 
 use crate::repository::AgentRunRepository;
-use crate::runner::A2aRunnerConfig;
+use crate::runner::AgentRunnerConfig;
 
 const BATCH: i64 = 200;
 
@@ -70,7 +70,7 @@ impl Job for AgentRunDirsCleanupJob {
         let paths = Arc::clone(ctx.get::<Arc<AppPaths>>()?);
         let days = ctx.get::<AgentRunRetention>()?.days();
         let cutoff = Utc::now() - chrono::Duration::days(i64::from(days));
-        let runs_root = A2aRunnerConfig::runs_root(paths.storage().data());
+        let runs_root = AgentRunnerConfig::runs_root(paths.storage().data());
         let repo = ctx.get::<AgentRunRepository>()?;
         let expired = repo
             .list_expired_run_dirs(cutoff, BATCH)

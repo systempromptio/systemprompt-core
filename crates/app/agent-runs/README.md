@@ -106,121 +106,73 @@ Stored as `agent_runs.request` (JSONB). The `host` column is taken from `request
 
 ## Consumer sketch
 
-A product owns its own table, queues a `agent_runs` row with its `origin_kind` (`AgentRunRepository::insert_run` or `insert_run_in_tx` with a `NewAgentRun`), and runs a `ClaimLoop` from a `RunnerService`.
+Core executes every run and owns every credential. A product declares its run origin through `RunOriginSlot` and reacts before and after each run through `RunHooks`; it runs no claim loop and never sees a credential. Core's `AgentRunnerService` starts one `ClaimLoop` per declared origin with that origin's `max_concurrent`, and per run it prepares the run directory, calls `before_run`, issues the run's key (named `<credential_name>-<run id>`, purpose `<purpose>:<run id>`, the tag the gateway attributes its spend to), executes the host, revokes the key, finishes the row and calls `after_run` with the finished row.
+
+A blog farm declaring `blog_farm`, cloning a checkout into the run directory before the run and committing and pushing it after:
 
 ```rust
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
-use systemprompt_agent_runs::credentials::{IssueRunCredentials, RunCredentialLimits, RunCredentialService};
-use systemprompt_agent_runs::execute::{ExecuteParams, execute};
-use systemprompt_agent_runs::governance::{HookBases, hooks_file};
-use systemprompt_agent_runs::service::{ClaimLoop, ClaimedRun, DbEventSink, RunHandler, claimer_id};
-use systemprompt_database::DbPool;
-use systemprompt_agent_runs::{AgentRunsResult, AgentRunRepository, RunLayout, RunRequest};
-use systemprompt_provider_contracts::JobContext;
-use systemprompt_traits::RunnerService;
-use tokio_util::sync::CancellationToken;
+use systemprompt_agent_runs::contract::SharedRunHooks;
+use systemprompt_agent_runs::repository::NewAgentRun;
+use systemprompt_agent_runs::{
+    AfterRun, AgentRunRepository, BeforeRun, RunHookError, RunHooks, RunOriginDecl, RunOriginSlot,
+    RunOrigins, RunStatus,
+};
+use systemprompt_extension::prelude::*;
 
-const ORIGIN: &str = "agent_farm_run";
+const ORIGIN: &str = "blog_farm";
 
-struct FarmRunner;
-
-#[async_trait]
-impl RunnerService for FarmRunner {
-    fn name(&self) -> &'static str {
-        "agent-farm-runner"
-    }
-
-    async fn run(&self, ctx: JobContext, shutdown: CancellationToken) {
-        let Ok(db) = ctx.get::<DbPool>().cloned() else { return };
-        let repo = AgentRunRepository::new(&db);
-        let handler = Arc::new(FarmHandler {
-            credentials: RunCredentialService::new(&db, "https://example.invalid"),
-            gateway: "https://example.invalid".to_owned(),
-            hooks: HookBases {
-                govern_url: "https://example.invalid/api/public/hooks/govern".to_owned(),
-                track_url: "https://example.invalid/api/public/hooks/track".to_owned(),
-            },
-        });
-        ClaimLoop::new(repo, ORIGIN, claimer_id("node-1"))
-            .run(shutdown, handler)
-            .await;
-    }
-}
-
-struct FarmHandler {
-    credentials: RunCredentialService,
-    gateway: String,
-    hooks: HookBases,
+struct Farm {
+    git: GitHub,
 }
 
 #[async_trait]
-impl RunHandler for FarmHandler {
-    async fn run(&self, claimed: ClaimedRun) -> AgentRunsResult<()> {
-        let row = &claimed.row;
-        let request: RunRequest = serde_json::from_value(row.request.clone())?;
-        let layout = RunLayout::new(format!("/var/runs/{}", row.id));
-        layout.create().await?;
+impl RunHooks for Farm {
+    async fn before_run(&self, run: &BeforeRun) -> Result<Option<PathBuf>, RunHookError> {
+        let checkout = run.layout.root.join("checkout");
+        self.git.clone_into(&checkout).await.map_err(RunHookError::new)?;
+        Ok(Some(checkout))
+    }
 
-        let credentials = self
-            .credentials
-            .issue(IssueRunCredentials {
-                user_id: row.user_id.clone(),
-                name: format!("farm run {}", row.id),
-                ttl: request.wall_clock * 2,
-                scopes: Vec::new(),
-                plugin_id: request.plugin_id.clone(),
-                limits: RunCredentialLimits {
-                    max_budget_usd: request.max_budget_usd,
-                    max_requests: None,
-                },
-            })
-            .await?;
-
-        let hooks = match (&request.plugin_id, &credentials.hook_token) {
-            (Some(plugin), Some(token)) => {
-                hooks_file(request.host, plugin, token, &self.hooks, &layout).await?
-            },
-            _ => None,
-        };
-
-        let sink = DbEventSink::new(&claimed);
-        let report = execute(ExecuteParams {
-            request: &request,
-            layout: &layout,
-            credentials: &credentials,
-            gateway_base_url: &self.gateway,
-            hooks_file: hooks,
-            seq_after: None,
-            sink: &sink,
-            cancel: claimed.run_token.clone(),
-        })
-        .await;
-        self.credentials.revoke(&credentials).await?;
-        let report = report?;
-
-        let diff = serde_json::to_value(&report.diff)?;
-        claimed
-            .repo
-            .finish(&row.id, &claimed.lease, &report.outcome, Some(&diff))
-            .await?
-            .applied(&row.id)?;
-        // stamp the product's own row (agent_farm_runs) from report.outcome here
+    async fn after_run(&self, run: &AfterRun) -> Result<(), RunHookError> {
+        if run.row.status == RunStatus::Succeeded {
+            self.git.commit_and_push(&run.workspace, run.run_id.as_str()).await.map_err(RunHookError::new)?;
+        }
         Ok(())
     }
 }
-```
 
-The extension returns the service from `Extension::runner_services()`:
+fn contribute(c: &mut Contributions<'_>) {
+    c.slot::<RunOriginSlot>().origin_with_hooks(
+        RunOriginDecl::new(ORIGIN)
+            .max_concurrent(2)
+            .credential_name("blog-farm")
+            .purpose("farm")
+            .hook_timeout(Duration::from_secs(300)),
+        |r: &Resolved<'_>| -> Result<SharedRunHooks, FactoryError> {
+            Ok(Arc::new(Farm { git: GitHub::from_secrets(r)? }))
+        },
+    );
+}
 
-```rust
-fn runner_services(&self) -> Vec<Arc<dyn RunnerService>> {
-    vec![Arc::new(FarmRunner)]
+async fn queue(runs: &AgentRunRepository, origins: &RunOrigins, run: Queue<'_>) -> Result<(), FarmError> {
+    let origin = origins.admit(ORIGIN).ok_or(FarmError::OriginNotAdmitted)?;
+    runs.insert_run(NewAgentRun { id: run.id, origin: &origin, ..run.fields() }).await?;
+    Ok(())
 }
 ```
 
-The snippet abbreviates error conversion. A real handler maps its own errors into `AgentRunsError`, passes `seq_after` from the last persisted event on a resumed attempt, and reads URLs from its config rather than literals.
+The hooks factory is built when the runner service is, scoped to the declaring member, so it may read anything that member's provide fns may (including values provided after governance). A queuing member reads `Arc<RunOrigins>` from the state and passes the `AdmittedOrigin` `RunOrigins::admit` returns; nothing else builds one, so a run under an origin no admitted member declared cannot be queued.
+
+Hook rules:
+
+- `before_run` runs once the run directory exists and before any credential is issued. Returning a path hands the host that workspace; it must resolve strictly under the run directory (`BeforeRun::layout.root`), or the run fails. An error, a panic or exceeding `hook_timeout` finishes the row `failed` / `host_crashed` with no credential issued.
+- `after_run` runs once the row is finished (not for a run released back to `queued` by shutdown) and receives the finished `AgentRunRow`: status, cost, tokens, structured output. Its failure is logged and never changes the row.
+- Neither hook receives the credentials, the runtime configuration, signing keys or the claim's lease; each runs on its own task, so a panic never reaches the claim loop.
 
 ## Origins
 
@@ -231,7 +183,7 @@ Every product owns its own rows and holds a foreign key to `agent_runs.id`. `age
 | `agent_farm_run` | Dynapps agent farm | `agent_farm_runs.agent_run_id` |
 | `workflow_step` | Astound workflows | the workflow step row |
 
-A `ClaimLoop` claims only its own `origin_kind`, so products sharing a database never take each other's runs.
+A `ClaimLoop` claims only its own `origin_kind`, so products sharing a database never take each other's runs. Core starts one per declared origin.
 
 ## Node roles
 
@@ -280,7 +232,8 @@ Every gateway call a host makes carries the run's credentials (`RunCredentials`:
 | `repository` | `AgentRunRepository`, `AgentRunRow`, `NewAgentRun`, `RunStarted`, `Claimed`, `Lease`, `Fenced` |
 | `lease` | `LeaseRenewer`, `LeaseSpec`, `DEFAULT_RENEW_EVERY`, `DEFAULT_LEASE` |
 | `service` | `ClaimLoop`, `RunHandler`, `ClaimedRun`, `DbEventSink`, `claimer_id` |
-| `runner` | `A2aRunnerService` (the extension's runner service, claiming `origin_kind = "a2a"`), `A2aRunHandler`, `A2aRunnerConfig`, `credential_request`, `AGENT_RUN_ORIGIN_KIND` |
+| `contract` | `RunOriginSlot`, `RunOriginDecl`, `RunHooks`, `BeforeRun`, `AfterRun`, `RunHookError`, `RunOrigins`, `AdmittedOrigin`, `OriginRuntime` |
+| `runner` | `AgentRunnerService` (one claim loop per declared origin; `a2a` is declared by `agent_runs` with `a2a_origin()`), `AgentRunHandler`, `AgentRunnerConfig`, `AgentRunnerSources`, `credential_request`, `HookFailure`, `AGENT_RUN_ORIGIN_KIND` |
 | `error` | `AgentRunsError`, `AgentRunsResult` |
 
 ## License

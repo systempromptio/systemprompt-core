@@ -10,15 +10,28 @@ use std::time::Duration;
 use chrono::Utc;
 use systemprompt_agent_runs::repository::{Fenced, Lease, NewAgentRun};
 use systemprompt_agent_runs::{
-    AgentRunRepository, PermissionMode, RunEvent, RunEventPayload, RunRequest,
+    AdmittedOrigin, AgentRunRepository, PermissionMode, RunEvent, RunEventPayload, RunOriginDecl,
+    RunOrigins, RunRequest,
 };
-use systemprompt_identifiers::{AgentRunId, HostSessionId, ToolUseId, UserId};
+use systemprompt_identifiers::{AgentRunId, ExtensionId, HostSessionId, ToolUseId, UserId};
 use systemprompt_test_fixtures::test_db_pool;
 
 pub(crate) struct Fixture {
     pub repo: AgentRunRepository,
     pub origin_kind: String,
+    pub origins: Arc<RunOrigins>,
+    pub origin: AdmittedOrigin,
     pub user_id: UserId,
+}
+
+pub(crate) fn declared(origin_kind: &str) -> Arc<RunOrigins> {
+    Arc::new(
+        RunOrigins::declared(
+            &ExtensionId::new("agent-runs-tests"),
+            [RunOriginDecl::new(origin_kind)],
+        )
+        .expect("one origin declares"),
+    )
 }
 
 pub(crate) async fn fixture() -> Fixture {
@@ -31,9 +44,16 @@ pub(crate) async fn fixture() -> Fixture {
         .execute(repo.write_pool())
         .await
         .expect("insert test user");
+    let origin_kind = format!("test-{tag}");
+    let origins = declared(&origin_kind);
+    let origin = origins
+        .admit(&origin_kind)
+        .expect("the declared origin admits");
     Fixture {
         repo,
-        origin_kind: format!("test-{tag}"),
+        origin_kind,
+        origins,
+        origin,
         user_id,
     }
 }
@@ -71,7 +91,7 @@ pub(crate) async fn queue(f: &Fixture) -> AgentRunId {
     f.repo
         .insert_run(NewAgentRun {
             id: &id,
-            origin_kind: &f.origin_kind,
+            origin: &f.origin,
             origin_id: "origin-1",
             user_id: &f.user_id,
             request: &request(),

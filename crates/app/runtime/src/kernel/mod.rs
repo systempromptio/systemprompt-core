@@ -4,7 +4,7 @@
 //! owner, the kernel handles a conferral can hand a route set, and the
 //! extension state. [`Kernel::resolve`] seeds that state with what the
 //! admitted members declared: their projection drains
-//! ([`AdmittedProjections`]), their agent-run origins ([`AdmittedRunOrigins`])
+//! ([`AdmittedProjections`]),
 //! their owner-stamped purge tables and orphan sweeps in composition order
 //! ([`AdmittedPurge`]) and their jobs, retention work and job-run scopes
 //! ([`AdmittedSchedule`]), and the non-secret views a member's command reads
@@ -77,8 +77,8 @@ use systemprompt_extension::contribute::PendingBind;
 use systemprompt_extension::reserved::ConferralRow;
 use systemprompt_extension::{
     Admitted, AdmittedAssets, AdmittedConfigs, AdmittedMigrations, AdmittedOwnerReassignments,
-    AdmittedProjections, AdmittedPurge, AdmittedRunOrigins, AdmittedSchedule, AudienceResolvers,
-    HandleId, KernelHandle, MemberResolved, MemberScope, ProvidePhase, Resolved, StandingTag,
+    AdmittedProjections, AdmittedPurge, AdmittedSchedule, AudienceResolvers, HandleId,
+    KernelHandle, MemberResolved, MemberScope, ProvidePhase, Resolved, StandingTag,
 };
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::{Conferred, Dependencies};
@@ -139,7 +139,6 @@ impl Kernel {
 
     pub fn resolve(&mut self, admitted: &Admitted) -> Result<(), KernelError> {
         self.state.insert(AdmittedProjections::of(admitted.built()));
-        self.state.insert(AdmittedRunOrigins::of(admitted.built()));
         self.state.insert(AdmittedPurge::of(admitted.built())?);
         self.state
             .insert_sealed(systemprompt_extension::AdmittedReseals::of(

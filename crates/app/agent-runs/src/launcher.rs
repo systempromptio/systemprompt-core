@@ -1,15 +1,18 @@
 //! [`RepositoryRunLauncher`]: the `AgentRunLauncher` an A2A server queues
 //! task-backed runs through.
 //!
-//! `enqueue` decodes the opaque request as a [`RunRequest`] and inserts a
-//! queued run carrying the task and context; the run's claim loop takes it
-//! from there. `cancel` records the request for a running run and cancels a
-//! still-queued one outright, together with its task. `updates_after` maps
-//! the run's events past a `seq` through [`task_events`] for a streaming
+//! `enqueue` decodes the opaque request as a [`RunRequest`], admits its origin
+//! against the declared [`RunOrigins`] (an undeclared origin is refused) and
+//! inserts a queued run carrying the task and context; the run's claim loop
+//! takes it from there. `cancel` records the request for a running run and
+//! cancels a still-queued one outright, together with its task. `updates_after`
+//! maps the run's events past a `seq` through [`task_events`] for a streaming
 //! client, and reports the run finished once it is terminal and drained.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
+
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use systemprompt_identifiers::{AgentRunId, TaskId};
@@ -17,6 +20,8 @@ use systemprompt_models::a2a::TaskState;
 use systemprompt_traits::{AgentRunLaunch, AgentRunLaunchError, AgentRunLauncher, AgentRunUpdates};
 
 use crate::a2a::{TaskUpdate, final_status, task_events};
+use crate::contract::RunOrigins;
+use crate::error::AgentRunsError;
 use crate::repository::{AgentRunRepository, NewAgentRun};
 use crate::request::RunRequest;
 
@@ -30,12 +35,13 @@ fn frame(update: TaskUpdate) -> Result<serde_json::Value, AgentRunLaunchError> {
 #[derive(Debug, Clone)]
 pub struct RepositoryRunLauncher {
     repo: AgentRunRepository,
+    origins: Arc<RunOrigins>,
 }
 
 impl RepositoryRunLauncher {
     #[must_use]
-    pub const fn new(repo: AgentRunRepository) -> Self {
-        Self { repo }
+    pub const fn new(repo: AgentRunRepository, origins: Arc<RunOrigins>) -> Self {
+        Self { repo, origins }
     }
 }
 
@@ -44,11 +50,16 @@ impl AgentRunLauncher for RepositoryRunLauncher {
     async fn enqueue(&self, launch: AgentRunLaunch) -> Result<AgentRunId, AgentRunLaunchError> {
         let request: RunRequest =
             serde_json::from_value(launch.request).map_err(AgentRunLaunchError::InvalidRequest)?;
+        let origin = self.origins.admit(&launch.origin_kind).ok_or_else(|| {
+            AgentRunLaunchError::unavailable(AgentRunsError::UndeclaredOrigin {
+                origin: launch.origin_kind.clone(),
+            })
+        })?;
         let id = AgentRunId::generate();
         self.repo
             .insert_run(NewAgentRun {
                 id: &id,
-                origin_kind: &launch.origin_kind,
+                origin: &origin,
                 origin_id: launch.origin_id.as_str(),
                 user_id: &launch.user_id,
                 request: &request,

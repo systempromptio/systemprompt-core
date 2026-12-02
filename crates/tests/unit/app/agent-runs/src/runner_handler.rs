@@ -4,7 +4,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use systemprompt_agent_runs::credentials::RunCredentialService;
 use systemprompt_agent_runs::repository::{AgentRunRow, NewAgentRun, RunCredentialRepositories};
-use systemprompt_agent_runs::runner::{A2aRunHandler, A2aRunnerConfig};
+use systemprompt_agent_runs::runner::{AgentRunHandler, AgentRunnerConfig};
 use systemprompt_agent_runs::service::{ClaimedRun, RunHandler};
 use systemprompt_agent_runs::{HarnessRef, RunRequest};
 use systemprompt_extension::revision_bundles::{
@@ -42,7 +42,7 @@ impl RevisionBundleSource for Source {
 
 pub(crate) struct Rig {
     pub(crate) f: Fixture,
-    data: tempfile::TempDir,
+    pub(crate) data: tempfile::TempDir,
     pub(crate) workspace: tempfile::TempDir,
 }
 
@@ -54,10 +54,10 @@ pub(crate) async fn rig() -> Rig {
     }
 }
 
-pub(crate) async fn handler(r: &Rig, script: &str, source: Option<Source>) -> A2aRunHandler {
+pub(crate) async fn handler(r: &Rig, script: &str, source: Option<Source>) -> AgentRunHandler {
     let pool = test_db_pool().await;
-    let config = A2aRunnerConfig::new("http://127.0.0.1:9", "https://issuer.test", r.data.path());
-    let handler = A2aRunHandler::new(
+    let config = AgentRunnerConfig::new("http://127.0.0.1:9", "https://issuer.test", r.data.path());
+    let handler = AgentRunHandler::new(
         RunCredentialService::new(
             RunCredentialRepositories::new(
                 &pool,
@@ -89,7 +89,7 @@ pub(crate) async fn claim(r: &Rig, harness: Option<HarnessRef>) -> ClaimedRun {
     r.f.repo
         .insert_run(NewAgentRun {
             id: &id,
-            origin_kind: &r.f.origin_kind,
+            origin: &r.f.origin,
             origin_id: "origin-handler",
             user_id: &r.f.user_id,
             request: &request,

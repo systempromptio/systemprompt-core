@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 use systemprompt_agent_runs::execute::outputs;
 use systemprompt_agent_runs::repository::{AgentRunRow, Enqueued, NewAgentRun};
 use systemprompt_agent_runs::{
-    ErrorClass, McpServerSpec, RunEvent, RunLayout, RunRequest, RunStatus,
+    AdmittedOrigin, ErrorClass, McpServerSpec, RunEvent, RunLayout, RunOrigins, RunRequest,
+    RunStatus,
 };
-use systemprompt_extension::AdmittedRunOrigins;
 use systemprompt_extension::router::ApiHttpError;
 use systemprompt_identifiers::{AgentRunId, HostSessionId, SessionId};
 use systemprompt_models::RequestContext;
@@ -117,25 +117,25 @@ pub(super) async fn owned_run(
         .ok_or_else(|| ApiHttpError::not_found(format!("agent run '{id}' not found")).into())
 }
 
-fn refusal(
+fn admitted(
     body: &mut EnqueueBody,
-    origins: &AdmittedRunOrigins,
+    origins: &RunOrigins,
     layout: &RunLayout,
-) -> Option<String> {
-    if !origins.contains(&body.origin_kind) {
-        return Some(format!(
+) -> Result<AdmittedOrigin, String> {
+    let Some(origin) = origins.admit(&body.origin_kind) else {
+        return Err(format!(
             "origin_kind '{}' is not registered; registered: {:?}",
             body.origin_kind,
             origins.names()
         ));
-    }
+    };
     let key = body.idempotency_key.trim();
     if key.is_empty() || key.len() > 256 {
-        return Some("idempotency_key must be 1-256 characters".to_owned());
+        return Err("idempotency_key must be 1-256 characters".to_owned());
     }
     let request = &mut body.request;
     if !request.add_dirs.is_empty() || !request.plugin_dirs.is_empty() {
-        return Some(
+        return Err(
             "add_dirs and plugin_dirs name server paths and are not accepted over the API"
                 .to_owned(),
         );
@@ -145,12 +145,12 @@ fn refusal(
         .values()
         .any(|spec| matches!(spec, McpServerSpec::Stdio { .. }))
     {
-        return Some(
+        return Err(
             "stdio MCP servers run server commands and are not accepted over the API".to_owned(),
         );
     }
     request.workspace.clone_from(&layout.workspace);
-    None
+    Ok(origin)
 }
 
 pub(super) async fn enqueue(
@@ -159,16 +159,15 @@ pub(super) async fn enqueue(
     Json(mut body): Json<EnqueueBody>,
 ) -> Result<Response, AgentRunsHttpError> {
     let id = AgentRunId::generate();
-    if let Some(reason) = refusal(&mut body, &state.origins, &state.layouts.layout(&id)) {
-        return Err(ApiHttpError::bad_request(reason).into());
-    }
+    let origin = admitted(&mut body, &state.origins, &state.layouts.layout(&id))
+        .map_err(ApiHttpError::bad_request)?;
     let key = body.idempotency_key.trim().to_owned();
     let enqueued = state
         .runs
         .enqueue_idempotent(
             NewAgentRun {
                 id: &id,
-                origin_kind: &body.origin_kind,
+                origin: &origin,
                 origin_id: &key,
                 user_id: req_ctx.user_id(),
                 request: &body.request,

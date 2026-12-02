@@ -38,6 +38,7 @@ pub use idempotent::{Enqueued, request_digest};
 pub use lease::{Claimed, Fenced, Lease, Released};
 pub use rows::AgentRunRow;
 
+use crate::contract::AdmittedOrigin;
 use crate::error::AgentRunsResult;
 use crate::outcome::{RunOutcome, RunStatus};
 use crate::request::RunRequest;
@@ -48,11 +49,13 @@ pub struct AgentRunRepository {
     write_pool: Arc<PgPool>,
 }
 
-/// A run to queue. The `host` column is taken from `request.host`.
+/// A run to queue. The `host` column is taken from `request.host`; the
+/// `origin_kind` column from `origin`, which only `RunOrigins::admit` makes, so
+/// an origin no admitted member declared cannot be queued.
 #[derive(Debug, Clone, Copy)]
 pub struct NewAgentRun<'a> {
     pub id: &'a AgentRunId,
-    pub origin_kind: &'a str,
+    pub origin: &'a AdmittedOrigin,
     pub origin_id: &'a str,
     pub user_id: &'a UserId,
     pub request: &'a RunRequest,
@@ -108,7 +111,7 @@ impl AgentRunRepository {
             VALUES ($1, $2, $3, $4, $5, 'queued', $6, $7, $8, $9, $10)
             "#,
             run.id as _,
-            run.origin_kind,
+            run.origin.as_str(),
             run.origin_id,
             run.user_id as _,
             run.request.host.as_str(),

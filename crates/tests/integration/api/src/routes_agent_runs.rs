@@ -8,10 +8,9 @@ use anyhow::Result;
 use axum::{Extension, Router};
 use http::StatusCode;
 use serde_json::{Value, json};
-use systemprompt_agent_runs::{A2aRunnerConfig, AgentRunRepository};
+use systemprompt_agent_runs::{AgentRunRepository, AgentRunnerConfig, RunOriginDecl, RunOrigins};
 use systemprompt_agent_runs_entry::http::routes;
 use systemprompt_database::DbPool;
-use systemprompt_extension::AdmittedRunOrigins;
 use systemprompt_runtime::{AppContext, Kernel};
 use systemprompt_test_fixtures::{fixture_kernel, seed_admin_credential};
 use systemprompt_traits::Dependencies;
@@ -48,13 +47,16 @@ pub(crate) fn agent_runs(
     let seed = Dependencies::default()
         .with(Arc::clone(pool))
         .with(Arc::clone(ctx.app_paths_arc()))
-        .with(Arc::new(A2aRunnerConfig::new(
+        .with(Arc::new(AgentRunnerConfig::new(
             &ctx.config().api_internal_url,
             &ctx.config().jwt_issuer,
             ctx.app_paths().storage().data(),
         )))
         .with(runs.clone())
-        .with(AdmittedRunOrigins::new(origins.iter().copied()));
+        .with(Arc::new(RunOrigins::declared(
+            &systemprompt_identifiers::ExtensionId::new("agent-runs-api-tests"),
+            origins.iter().copied().map(RunOriginDecl::new),
+        )?));
     let kernel = Arc::new(fixture_kernel(pool, seed));
     let router = routes()
         .materialize(&kernel.resolved())?

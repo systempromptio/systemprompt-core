@@ -50,7 +50,7 @@ impl AgentRunRepository {
             RETURNING id AS "id: AgentRunId"
             "#,
             run.id as _,
-            run.origin_kind,
+            run.origin.as_str(),
             run.origin_id,
             run.user_id as _,
             run.request.host.as_str(),
@@ -73,7 +73,7 @@ impl AgentRunRepository {
             FROM agent_runs
             WHERE origin_kind = $1 AND idempotency_key = $2 AND user_id = $3
             "#,
-            run.origin_kind,
+            run.origin.as_str(),
             idempotency_key,
             run.user_id as _,
         )

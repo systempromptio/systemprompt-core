@@ -73,7 +73,6 @@ pub(crate) fn member_rows(member: &AdmittedMember) -> Vec<SeamRow> {
         counted("user_purges", sink.user_purges().len()),
         counted("orphan_sweeps", sink.orphan_sweeps().len()),
         counted("projections", sink.projections().len()),
-        counted("run_origins", sink.run_origins().len()),
         counted("subject_providers", sink.subject_providers().len()),
         counted("policies", sink.policies().len()),
         counted("gateway_guards", sink.gateway_guards().len()),

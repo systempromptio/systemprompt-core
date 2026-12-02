@@ -13,7 +13,7 @@
 use std::sync::Arc;
 
 use systemprompt_provider_contracts::ConfigPlane;
-use systemprompt_traits::{JobRunScope, RunOrigin, SecretPattern};
+use systemprompt_traits::{JobRunScope, SecretPattern};
 
 use super::config::ConfigDecl;
 use super::entries::{ContributedJob, MemberDependency, ProvideEntry};
@@ -67,7 +67,6 @@ pub struct ContributionSink {
     pub(crate) job_run_scopes: Vec<Arc<dyn JobRunScope>>,
     pub(crate) retention: Vec<RetentionDecl>,
     pub(crate) projections: Vec<ProjectionEntry>,
-    pub(crate) run_origins: Vec<RunOrigin>,
     pub(crate) runner_services: Vec<RunnerServiceFactory>,
     pub(crate) readiness: Vec<ReadinessFactory>,
     pub(crate) diagnostics: Vec<DiagnosticFactory>,
@@ -213,11 +212,6 @@ impl ContributionSink {
     #[must_use]
     pub fn projections(&self) -> &[ProjectionEntry] {
         &self.projections
-    }
-
-    #[must_use]
-    pub fn run_origins(&self) -> &[RunOrigin] {
-        &self.run_origins
     }
 
     #[must_use]

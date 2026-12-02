@@ -99,7 +99,6 @@ impl ContributionSink {
             job_run_scopes: _,
             retention: _,
             projections: _,
-            run_origins: _,
             runner_services,
             readiness,
             diagnostics,

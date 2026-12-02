@@ -1,7 +1,8 @@
 //! `/api/v1/agent-runs`: queue, read, cancel and observe headless runs.
 //!
 //! A caller queues a [`RunRequest`](systemprompt_agent_runs::RunRequest)
-//! under a registered origin with an idempotency key; the origin's claim
+//! under an origin an admitted member declared (`RunOrigins`) with an
+//! idempotency key; the origin's claim
 //! loop executes it. Every route is scoped to the caller: a run another user
 //! queued is 404. The server owns
 //! the run's filesystem: the request's `workspace` is replaced with the run
@@ -28,14 +29,14 @@ use std::sync::Arc;
 
 use axum::http::Method;
 use systemprompt_agent_runs::notify::RunEventNotifier;
-use systemprompt_agent_runs::{A2aRunnerConfig, AgentRunRepository};
+use systemprompt_agent_runs::{AgentRunRepository, AgentRunnerConfig, RunOrigins};
 use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
+use systemprompt_extension::RouteGroup;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::router::{
     ApiBase, BasePath, BodyLimit, GatewayRouteDecl, RouteLimits, RouteSet, RouteSpec,
 };
-use systemprompt_extension::{AdmittedRunOrigins, RouteGroup};
 use systemprompt_manifest::Config;
 
 /// Route-set state, resolved once when the routes are mounted.
@@ -47,8 +48,8 @@ use systemprompt_manifest::Config;
 #[derive(Clone)]
 pub struct AgentRunsState {
     pub(crate) runs: AgentRunRepository,
-    pub(crate) origins: AdmittedRunOrigins,
-    pub(crate) layouts: Arc<A2aRunnerConfig>,
+    pub(crate) origins: Arc<RunOrigins>,
+    pub(crate) layouts: Arc<AgentRunnerConfig>,
     pub(crate) notifier: RunEventNotifier,
 }
 
@@ -73,9 +74,9 @@ impl FromState for AgentRunsState {
         let db = r.get::<DbPool>()?;
         Ok(Self {
             runs: r.get::<AgentRunRepository>()?,
-            origins: r.get::<AdmittedRunOrigins>()?,
+            origins: r.get::<Arc<RunOrigins>>()?,
             notifier: RunEventNotifier::spawn(r.tasks(), db.notifications()),
-            layouts: r.get::<Arc<A2aRunnerConfig>>()?,
+            layouts: r.get::<Arc<AgentRunnerConfig>>()?,
         })
     }
 }
@@ -112,10 +113,10 @@ pub fn routes() -> RouteSet {
 pub(crate) fn contribute(c: &mut Contributions<'_>) {
     c.requires::<AgentRunRepository>()
         .provide(
-            |r: &Resolved<'_>| -> Result<Arc<A2aRunnerConfig>, ProvideError> {
+            |r: &Resolved<'_>| -> Result<Arc<AgentRunnerConfig>, ProvideError> {
                 let config = r.get::<Arc<Config>>()?;
                 let paths = r.get::<Arc<AppPaths>>()?;
-                Ok(Arc::new(A2aRunnerConfig::new(
+                Ok(Arc::new(AgentRunnerConfig::new(
                     &config.api_internal_url,
                     &config.jwt_issuer,
                     paths.storage().data(),

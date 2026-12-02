@@ -6,13 +6,15 @@
 //! contributes refuses the build; a disabled member's contributions are never
 //! built while an enabled twin's are (the negative controls). `agent_runs_api`
 //! holds one route set in the `Agent` group, served on every role that serves
-//! the agent protocol (T1 row), and the admitted run origins are those of the
-//! enabled members.
+//! the agent protocol (T1 row); `agent_runs` opens the run-origin slot with
+//! `a2a`, the admitted run origins are those of the enabled members, and two
+//! members declaring one origin name are refused.
 
 use std::any::TypeId;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use systemprompt::agent_runs::{RunOriginDecl, RunOriginSlot, RunOrigins};
 use systemprompt::reference;
 use systemprompt_extension::artifact_ui::{HostRole, RenderOn};
 use systemprompt_extension::contribute::build_slot;
@@ -20,9 +22,7 @@ use systemprompt_extension::mcp::{
     AccessRecorderSlot, AccessRecorders, McpAccessEvent, McpAccessRecorder, SharedMcpAccessRecorder,
 };
 use systemprompt_extension::router::{ApiBase, BasePath, BaseRef};
-use systemprompt_extension::{
-    Admitted, AdmittedRunOrigins, FactoryError, Resolved, RouteGroup, Slot, SlotError,
-};
+use systemprompt_extension::{Admitted, FactoryError, Resolved, RouteGroup, Slot, SlotError};
 use systemprompt_identifiers::McpServerId;
 use systemprompt_manifest::services::ServicesView;
 use systemprompt_mcp::McpDomainResult;
@@ -37,7 +37,7 @@ use systemprompt_models::A2aArtifact as Artifact;
 use systemprompt_models::artifacts::types::ArtifactType;
 use systemprompt_models::mcp::deployment::Deployment;
 use systemprompt_provider_contracts::Dependencies;
-use systemprompt_traits::{ConfigWatch, RunOrigin};
+use systemprompt_traits::ConfigWatch;
 
 use crate::probe::{Counter, Probe, build, profile};
 
@@ -113,7 +113,7 @@ fn toolset_probe(id: &'static str, toolset: &'static str) -> Probe {
 
 fn origin_probe(id: &'static str, origin: &'static str) -> Probe {
     Probe::new(id, move |c| {
-        c.run_origin(RunOrigin::new(origin));
+        c.slot::<RunOriginSlot>().origin(RunOriginDecl::new(origin));
     })
 }
 
@@ -444,7 +444,57 @@ fn admitted_run_origins_are_those_of_enabled_members() {
         .expect("both probes declare")
         .admit(&profile(&["probe-origin-off"]).extensions)
         .expect("admission succeeds");
-    let origins = AdmittedRunOrigins::of(admitted.built());
+    let origins: Arc<RunOrigins> = built::<RunOriginSlot>(&admitted)
+        .expect("the run-origin slot builds")
+        .expect("agent_runs opens the slot");
     assert!(origins.contains("probe_on"));
+    assert_eq!(
+        origins.owner_of("probe_on").map(|owner| owner.as_str()),
+        Some("probe-origin-on")
+    );
     assert!(!origins.contains("probe_off"));
+    assert!(origins.admit("probe_off").is_none());
+}
+
+#[test]
+fn agent_runs_declares_the_a2a_origin() {
+    let admitted = build(reference()).expect("the reference composition admits");
+    assert_eq!(slot_owners::<RunOriginSlot>(&admitted), ["agent_runs"]);
+    let origins: Arc<RunOrigins> = built::<RunOriginSlot>(&admitted)
+        .expect("the run-origin slot builds")
+        .expect("agent_runs opens the slot");
+    assert_eq!(origins.names(), ["a2a"]);
+    assert_eq!(
+        origins.owner_of("a2a").map(|owner| owner.as_str()),
+        Some("agent_runs")
+    );
+    let a2a = origins.decl("a2a").expect("a2a is declared");
+    assert_eq!(a2a.max_concurrent, 2);
+    assert_eq!(a2a.credential_name, "a2a-run");
+}
+
+#[test]
+fn two_members_declaring_one_origin_are_refused() {
+    let admitted = build(
+        reference()
+            .with(origin_probe("probe-origin-a", "probe_twice"))
+            .with(origin_probe("probe-origin-b", "probe_twice")),
+    )
+    .expect("both probes admit");
+    let error = built::<RunOriginSlot>(&admitted).expect_err("a duplicate origin refuses");
+    assert!(
+        matches!(&error, SlotError::DuplicateId { slot: "agent_run_origins", id } if id == "probe_twice"),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_member_cannot_redeclare_a2a() {
+    let admitted =
+        build(reference().with(origin_probe("probe-origin-a2a", "a2a"))).expect("the probe admits");
+    let error = built::<RunOriginSlot>(&admitted).expect_err("a2a is already declared");
+    assert!(
+        matches!(&error, SlotError::DuplicateId { id, .. } if id == "a2a"),
+        "{error:?}"
+    );
 }

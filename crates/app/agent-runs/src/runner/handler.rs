@@ -1,11 +1,21 @@
-//! [`A2aRunHandler`]: one claimed A2A-origin run from claim to finish.
+//! [`AgentRunHandler`]: one claimed run of one declared origin, from claim to
+//! finish.
 //!
-//! The handler decodes the stored [`RunRequest`], creates the run directory,
-//! issues the run's credentials to the row's user, writes the governance
-//! hooks file when the request names a plugin, executes the host and
-//! finishes the row with its outcome. Credentials are revoked whatever
-//! happens. A failure before the outcome is recorded still finishes the row
-//! (`failed`, `host_crashed`), so no run and no task is left in flight.
+//! Per run, in order: decode the stored [`RunRequest`], prepare the run
+//! directory, call the origin's `before_run` hook, issue the run's
+//! credentials to the row's user (named and purposed by the origin's
+//! declaration), write the governance hooks file when the request names a
+//! plugin, execute the host, revoke the credentials whatever happens, finish
+//! the row with its outcome and, once the row is finished, call the origin's
+//! `after_run` hook with the finished row.
+//!
+//! A `before_run` error, panic or timeout, or a workspace it returns outside
+//! the run directory, finishes the row `failed` / `host_crashed` with no
+//! credential issued. An `after_run` failure is logged and never changes the
+//! row. Neither hook sees the credentials, the runtime configuration, the
+//! signing keys or the lease. A failure before the outcome is recorded still
+//! finishes the row (`failed`, `host_crashed`), so no run and no task is left
+//! in flight.
 //!
 //! Every write carries the claim's lease; once one reports the lease lost
 //! the handler stops and writes nothing more to the run.
@@ -14,8 +24,9 @@
 //! cancels a run only on shutdown or a lost lease, so the handler polls that
 //! column and cancels the run token. A run stopped by shutdown with no
 //! cancel requested is released back to `queued` for the next claimer to
-//! resume instead of finishing as `cancelled`. [`A2aRunHandler::with_host`]
-//! pins the host adapter instead of resolving it from the request.
+//! resume instead of finishing as `cancelled`, and `after_run` is not called
+//! for it. [`AgentRunHandler::with_host`] pins the host adapter instead of
+//! resolving it from the request.
 //!
 //! A request naming a harness loads that revision for the row's user through
 //! the injected `DynRevisionBundleSource`; a missing source or a failed load
@@ -25,13 +36,15 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use systemprompt_traits::OwnedTask;
 
-use super::{A2aRunnerConfig, credential_request};
+use super::{AgentRunnerConfig, a2a_origin, credential_request, hooks};
+use crate::contract::{AfterRun, BeforeRun, OriginRuntime, RunOriginDecl};
 use crate::credentials::{RunCredentialService, RunCredentials};
 use crate::error::{AgentRunsError, AgentRunsResult};
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
@@ -50,31 +63,47 @@ use systemprompt_models::managed::RevisionBundle;
 const CANCEL_POLL: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
-pub struct A2aRunHandler {
-    credentials: RunCredentialService,
-    config: Arc<A2aRunnerConfig>,
+pub struct AgentRunHandler {
+    credentials: Arc<RunCredentialService>,
+    config: Arc<AgentRunnerConfig>,
+    origin: Arc<OriginRuntime>,
     host: Option<Arc<dyn HeadlessHost>>,
     harness: Option<DynRevisionBundleSource>,
 }
 
-impl std::fmt::Debug for A2aRunHandler {
+impl std::fmt::Debug for AgentRunHandler {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("A2aRunHandler")
+        f.debug_struct("AgentRunHandler")
             .field("config", &self.config)
+            .field("origin", &self.origin)
             .field("host_pinned", &self.host.is_some())
             .finish_non_exhaustive()
     }
 }
 
-impl A2aRunHandler {
+impl AgentRunHandler {
+    /// A handler for the `a2a` origin with no hooks; [`Self::for_origin`]
+    /// rebinds it.
     #[must_use]
-    pub fn new(credentials: RunCredentialService, config: A2aRunnerConfig) -> Self {
+    pub fn new(credentials: RunCredentialService, config: AgentRunnerConfig) -> Self {
         Self {
-            credentials,
+            credentials: Arc::new(credentials),
             config: Arc::new(config),
+            origin: Arc::new(OriginRuntime::new(a2a_origin())),
             host: None,
             harness: None,
         }
+    }
+
+    #[must_use]
+    pub fn for_origin(mut self, origin: OriginRuntime) -> Self {
+        self.origin = Arc::new(origin);
+        self
+    }
+
+    #[must_use]
+    pub fn origin(&self) -> &RunOriginDecl {
+        &self.origin.decl
     }
 
     #[must_use]
@@ -103,9 +132,15 @@ impl A2aRunHandler {
             .map_err(HarnessError::Load)
     }
 
-    async fn drive(&self, claimed: &ClaimedRun) -> AgentRunsResult<()> {
+    async fn drive(
+        &self,
+        claimed: &ClaimedRun,
+        layout: &RunLayout,
+        workspace: &mut Option<PathBuf>,
+    ) -> AgentRunsResult<()> {
         let row = &claimed.row;
-        let request: RunRequest = serde_json::from_value(row.request.clone())?;
+        let mut request: RunRequest = serde_json::from_value(row.request.clone())?;
+        *workspace = Some(request.workspace.clone());
         if claimed.repo.find_cancel_requested(&row.id).await? {
             let outcome = unexecuted(
                 RunStatus::Cancelled,
@@ -118,17 +153,48 @@ impl A2aRunHandler {
                 .await?
                 .applied(&row.id);
         }
-        let layout = self.config.layout(&row.id);
         layout.create().await?;
+        if let Some(run_hooks) = &self.origin.hooks {
+            let before = BeforeRun {
+                run_id: row.id.clone(),
+                origin: self.origin.decl.name.clone(),
+                row: row.clone(),
+                request: request.clone(),
+                layout: layout.clone(),
+            };
+            match hooks::before_run(run_hooks, before, self.origin.decl.hook_timeout).await {
+                Ok(Some(path)) => {
+                    request.workspace.clone_from(&path);
+                    *workspace = Some(path);
+                },
+                Ok(None) => {},
+                Err(error) => {
+                    tracing::warn!(run_id = %row.id, origin = %self.origin.decl.name, %error, "agent run refused by its before_run hook");
+                    let outcome = unexecuted(
+                        RunStatus::Failed,
+                        ErrorClass::HostCrashed,
+                        &error.to_string(),
+                    );
+                    return claimed
+                        .repo
+                        .finish(&row.id, &claimed.lease, &outcome, None)
+                        .await?
+                        .applied(&row.id);
+                },
+            }
+        }
         let credentials = self
             .credentials
-            .issue(credential_request(&row.user_id, &row.id, &request))
+            .issue(credential_request(
+                &self.origin.decl,
+                &row.user_id,
+                &row.id,
+                &request,
+            ))
             .await?;
-        let result = self
-            .run_host(claimed, &request, &layout, &credentials)
-            .await;
+        let result = self.run_host(claimed, &request, layout, &credentials).await;
         if let Err(error) = self.credentials.revoke(&credentials).await {
-            tracing::warn!(run_id = %row.id, %error, "A2A run credentials not revoked");
+            tracing::warn!(run_id = %row.id, %error, "agent run credentials not revoked");
         }
         result
     }
@@ -205,6 +271,51 @@ impl A2aRunHandler {
         watcher.abort();
         settle(claimed, &report?).await
     }
+
+    async fn finish_failed(
+        &self,
+        claimed: &ClaimedRun,
+        error: &AgentRunsError,
+    ) -> AgentRunsResult<()> {
+        let id = &claimed.row.id;
+        tracing::error!(run_id = %id, %error, "agent run failed before it finished");
+        let outcome = unexecuted(
+            RunStatus::Failed,
+            ErrorClass::HostCrashed,
+            &error.to_string(),
+        );
+        claimed
+            .repo
+            .finish(id, &claimed.lease, &outcome, None)
+            .await?
+            .applied(id)
+    }
+
+    async fn after(&self, claimed: &ClaimedRun, layout: RunLayout, workspace: Option<PathBuf>) {
+        let Some(run_hooks) = &self.origin.hooks else {
+            return;
+        };
+        let id = &claimed.row.id;
+        let row = match claimed.repo.find_run(id).await {
+            Ok(Some(row)) if row.status.is_terminal() => row,
+            Ok(_) => return,
+            Err(error) => {
+                tracing::warn!(run_id = %id, %error, "after_run skipped: the finished row is unreadable");
+                return;
+            },
+        };
+        let after = AfterRun {
+            run_id: id.clone(),
+            origin: self.origin.decl.name.clone(),
+            row,
+            workspace: workspace.unwrap_or_else(|| layout.workspace.clone()),
+            layout,
+        };
+        if let Err(error) = hooks::after_run(run_hooks, after, self.origin.decl.hook_timeout).await
+        {
+            tracing::warn!(run_id = %id, origin = %self.origin.decl.name, %error, "after_run hook failed; the row is unchanged");
+        }
+    }
 }
 
 async fn settle(claimed: &ClaimedRun, report: &RunReport) -> AgentRunsResult<()> {
@@ -234,25 +345,17 @@ async fn settle(claimed: &ClaimedRun, report: &RunReport) -> AgentRunsResult<()>
 }
 
 #[async_trait]
-impl RunHandler for A2aRunHandler {
+impl RunHandler for AgentRunHandler {
     async fn run(&self, claimed: ClaimedRun) -> AgentRunsResult<()> {
-        let id = &claimed.row.id;
-        let error = match self.drive(&claimed).await {
-            Ok(()) => return Ok(()),
+        let layout = self.config.layout(&claimed.row.id);
+        let mut workspace = None;
+        match self.drive(&claimed, &layout, &mut workspace).await {
+            Ok(()) => {},
             Err(error @ AgentRunsError::LeaseLost { .. }) => return Err(error),
-            Err(error) => error,
-        };
-        tracing::error!(run_id = %id, %error, "A2A run failed before it finished");
-        let outcome = unexecuted(
-            RunStatus::Failed,
-            ErrorClass::HostCrashed,
-            &error.to_string(),
-        );
-        claimed
-            .repo
-            .finish(id, &claimed.lease, &outcome, None)
-            .await?
-            .applied(id)
+            Err(error) => self.finish_failed(&claimed, &error).await?,
+        }
+        self.after(&claimed, layout, workspace).await;
+        Ok(())
     }
 }
 
@@ -289,7 +392,7 @@ fn watch_cancel(claimed: &ClaimedRun) -> OwnedTask<()> {
                     return;
                 },
                 Ok(false) => {},
-                Err(error) => tracing::warn!(run_id = %id, %error, "A2A run cancel poll failed"),
+                Err(error) => tracing::warn!(run_id = %id, %error, "agent run cancel poll failed"),
             }
         }
     })

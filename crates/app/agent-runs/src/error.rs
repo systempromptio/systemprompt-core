@@ -105,6 +105,9 @@ pub enum AgentRunsError {
         source: std::io::Error,
     },
 
+    #[error("run origin '{origin}' is not declared by any admitted member")]
+    UndeclaredOrigin { origin: String },
+
     #[error("agent run {run_id} is no longer held by this claim")]
     LeaseLost {
         run_id: systemprompt_identifiers::AgentRunId,

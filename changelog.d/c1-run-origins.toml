@@ -1,0 +1,34 @@
+[root]
+section = "Breaking"
+area = "Agent runs"
+text = "Core runs every member-declared run origin. A member declares an origin through `systemprompt_agent_runs::RunOriginSlot` (`RunOriginDecl` with name, concurrency, credential name, purpose and hook timeout, optionally with `RunHooks` whose `before_run` may hand the host a workspace under the run directory and whose `after_run` sees the finished row); the agent-runs runner service claims, credentials, executes, revokes and finishes every run, and hooks never see a credential, the configuration, signing keys or the lease. `Contributions::run_origin`, `systemprompt_traits::RunOrigin` and `systemprompt_extension::AdmittedRunOrigins` are removed, and `NewAgentRun::origin_kind` is replaced by `origin: &AdmittedOrigin`. Migrate by replacing `c.run_origin(RunOrigin::new(name))` and the member's own claim loop and credential service with `c.slot::<RunOriginSlot>().origin_with_hooks(RunOriginDecl::new(name), hooks)`, and by queueing with the `AdmittedOrigin` that `Arc<RunOrigins>::admit(name)` returns."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`A2aRunnerService`, `A2aRunHandler`, `A2aRunnerConfig` and `A2aRunnerSources` are `AgentRunnerService` (one claim loop per declared origin, all sharing one `RunCredentialService`; `new` takes the `Vec<OriginRuntime>` that `RunOrigins::runtimes` builds), `AgentRunHandler` (`for_origin`), `AgentRunnerConfig` and `AgentRunnerSources`; `A2A_RUNS_DIR` is `RUNS_DIR`; `credential_request` takes the origin's `RunOriginDecl` first; `NewAgentRun` takes `origin: &AdmittedOrigin` in place of `origin_kind`; `RepositoryRunLauncher::new` takes `Arc<RunOrigins>` and refuses an undeclared origin (`AgentRunsError::UndeclaredOrigin`), and the launcher is provided after governance. Migrate by renaming and admitting the origin through `RunOrigins::admit`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`contract`: `RunOriginSlot`, `RunOriginSlotBuilder::{origin, origin_with_hooks}`, `RunOriginDecl`, `RunHooks` (`before_run`, `after_run`), `BeforeRun`, `AfterRun`, `RunHookError`, `RunOrigins::{declared, contains, names, owner_of, decl, admit, runtimes}`, `AdmittedOrigin`, `OriginRuntime`; `runner::{a2a_origin, A2A_CREDENTIAL_NAME, HookFailure}`. `a2a` is declared through the slot with its `a2a-run` credential name and concurrency 2."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`Contributions::run_origin`, `ContributionSink::run_origins` and `AdmittedRunOrigins` are removed. Migrate by declaring through `systemprompt_agent_runs::RunOriginSlot` and reading `Arc<RunOrigins>`."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Breaking"
+text = "`RunOrigin` is removed. Migrate by declaring a `systemprompt_agent_runs::RunOriginDecl` through `RunOriginSlot`."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Changed"
+text = "The kernel no longer seeds `AdmittedRunOrigins`; the run-origin set is the `RunOriginSlot` build."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Breaking"
+text = "`/api/v1/agent-runs` admits a queued run's origin through `Arc<RunOrigins>` and reads `Arc<AgentRunnerConfig>`; responses are unchanged."

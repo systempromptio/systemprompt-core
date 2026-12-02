@@ -1,5 +1,5 @@
 //! DB-backed: a run queued through `RepositoryRunLauncher::enqueue` is
-//! claimed by a `ClaimLoop` driving `A2aRunHandler` (host pinned to the
+//! claimed by a `ClaimLoop` driving `AgentRunHandler` (host pinned to the
 //! `/bin/sh` fake), executed, finished, and its task completed. The loop
 //! claims the fixture's own origin kind so it never touches other rows.
 //! Fails when `DATABASE_URL` is unset.
@@ -10,7 +10,7 @@ use std::time::Duration;
 use systemprompt_agent_runs::RepositoryRunLauncher;
 use systemprompt_agent_runs::credentials::RunCredentialService;
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
-use systemprompt_agent_runs::runner::{A2aRunHandler, A2aRunnerConfig};
+use systemprompt_agent_runs::runner::{AgentRunHandler, AgentRunnerConfig};
 use systemprompt_agent_runs::service::{ClaimLoop, claimer_id};
 use systemprompt_identifiers::{ContextId, TaskId};
 use systemprompt_test_fixtures::test_db_pool;
@@ -39,7 +39,7 @@ async fn claim_loop_runs_an_enqueued_a2a_run_to_completion() {
         .execute(f.repo.write_pool())
         .await
         .expect("insert task");
-    let run_id = RepositoryRunLauncher::new(f.repo.clone())
+    let run_id = RepositoryRunLauncher::new(f.repo.clone(), std::sync::Arc::clone(&f.origins))
         .enqueue(AgentRunLaunch {
             user_id: f.user_id.clone(),
             task_id: task_id.clone(),
@@ -52,12 +52,12 @@ async fn claim_loop_runs_an_enqueued_a2a_run_to_completion() {
         .expect("enqueue");
 
     let data = std::env::temp_dir().join(format!("a2a-runner-{run_id}"));
-    let config = A2aRunnerConfig::new("http://127.0.0.1:9", "https://issuer.test", &data);
+    let config = AgentRunnerConfig::new("http://127.0.0.1:9", "https://issuer.test", &data);
     let host = ShHost {
         script: "echo done".to_owned(),
         keep: &[],
     };
-    let handler = A2aRunHandler::new(
+    let handler = AgentRunHandler::new(
         RunCredentialService::new(
             RunCredentialRepositories::new(
                 &pool,

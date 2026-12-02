@@ -1,12 +1,12 @@
 //! `systemprompt-agent-runs` — durable, leased, governed coding-agent runs
 //! across hosts.
 //!
-//! A product (an agent farm, a workflow engine) queues a [`RunRequest`] as a
-//! `agent_runs` row. A claim loop running inside an extension's
-//! `RunnerService` claims it, prepares a private [`RunLayout`], issues the
-//! run ephemeral credentials so every gateway call is attributed, spawns the
-//! host named by [`HostKind`] as an owned supervised subprocess and decodes
-//! its event stream into [`RunEvent`]s, ending in a [`RunOutcome`].
+//! A product (an agent farm, a workflow engine) declares a run origin through
+//! [`RunOriginSlot`] and queues a [`RunRequest`] as a `agent_runs` row under
+//! it. Core's runner service claims it, prepares a private [`RunLayout`],
+//! issues the run ephemeral credentials so every gateway call is attributed,
+//! spawns the host named by [`HostKind`] as an owned supervised subprocess and
+//! decodes its event stream into [`RunEvent`]s, ending in a [`RunOutcome`].
 //!
 //! Hosts implement [`HeadlessHost`]; [`host_for`] resolves one, and `OpenCode`
 //! and Hermes resolve to [`Execution::Unsupported`].
@@ -19,6 +19,7 @@ mod macros;
 
 pub mod a2a;
 pub mod approvals;
+pub mod contract;
 pub mod credentials;
 pub mod error;
 pub mod event;
@@ -41,6 +42,10 @@ pub mod sessions;
 
 pub use a2a::{TaskUpdate, task_events};
 pub use approvals::{ApprovalService, ApprovalTimeoutJob};
+pub use contract::{
+    AdmittedOrigin, AfterRun, BeforeRun, OriginRuntime, RunHookError, RunHooks, RunOriginDecl,
+    RunOriginSlot, RunOrigins,
+};
 pub use credentials::{IssueRunCredentials, RunCredentials};
 pub use error::{AgentRunsError, AgentRunsResult};
 pub use event::{HookDecision, RunEvent, RunEventKind, RunEventPayload, RunnerLevel};
@@ -61,7 +66,8 @@ pub use repository::{AgentRunRepository, AgentRunRow};
 pub use request::{HarnessRef, HostKind, McpServerSpec, PermissionMode, RunRequest, TrafficClass};
 pub use retention::AgentRunRetention;
 pub use runner::{
-    A2aRunHandler, A2aRunnerConfig, A2aRunnerService, A2aRunnerSources, AGENT_RUN_ORIGIN_KIND,
+    AGENT_RUN_ORIGIN_KIND, AgentRunHandler, AgentRunnerConfig, AgentRunnerService,
+    AgentRunnerSources,
 };
 pub use sessions::{
     DynSessionRuntime, PolicyRefusal, SessionRuntime, SessionService, SessionsError,

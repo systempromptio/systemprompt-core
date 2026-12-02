@@ -3,7 +3,8 @@
 //! It contributes the `agent_runs`, `agent_run_events` and session tables
 //! (`session_records`, `session_events`, `session_transcript`,
 //! `session_control_queue`, `session_tool_grants`), the run-directory retention
-//! job, the A2A runner service, the session record ([`SessionService`]),
+//! job, the agent runner service, the `a2a` run origin (through
+//! [`RunOriginSlot`], which it opens), the session record ([`SessionService`]),
 //! approvals ([`ApprovalService`]), the approval timeout job and the `Remote`
 //! runtime ([`RemoteRunHandler`], with [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
@@ -20,10 +21,13 @@
 //! sealed runtime `Config`. The `admin
 //! agents run` child host hands that launcher to its A2A server, the agent-runs
 //! routes and the run-directory retention job read the repository, and the one
-//! runner service, [`A2aRunnerService`], claims the runs the A2A server queues.
-//! Its factory reads the sealed runtime `Config` and signing keys from the
-//! full resolver and binds the keys into the run-credential issuer, so the
-//! service's runtime context needs neither.
+//! runner service, [`AgentRunnerService`], runs every admitted member's
+//! declared origin ([`RunOrigins`]), building each origin's hooks scoped to its
+//! owner. The launcher is provided after governance, once the slot is built,
+//! because it admits each queued run's origin. The runner factory reads the
+//! sealed runtime `Config` and signing keys from the full resolver and binds
+//! the keys into the run-credential issuer, so the service's runtime context
+//! needs neither.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -46,6 +50,7 @@ use systemprompt_users::UserRepository;
 use crate::approvals::{
     ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob, DecisionPolicy,
 };
+use crate::contract::{RunOriginSlot, RunOrigins};
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
     DynRoleLauncher, OWED_BEFORE_DEFAULT, RemoteRunHandler, RemoteRunParts, RemoteRuntimeConfig,
@@ -53,7 +58,7 @@ use crate::remote::{
 };
 use crate::repository::AgentRunRepository;
 use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
-use crate::runner::{A2aRunnerService, A2aRunnerSources};
+use crate::runner::{AgentRunnerService, AgentRunnerSources, a2a_origin};
 use crate::sessions::{DynSessionRuntime, SessionRepository, SessionService};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -71,6 +76,7 @@ impl Extension for AgentRunsExtension {
     fn contribute(&self, c: &mut Contributions<'_>) -> Result<(), ContributionError> {
         schemas(c);
         remote(c);
+        c.slot::<RunOriginSlot>().origin(a2a_origin());
         c.migrations(extension_migrations!())
             .provide(
                 |r: &Resolved<'_>| -> Result<AgentRunRepository, ProvideError> {
@@ -109,23 +115,29 @@ impl Extension for AgentRunsExtension {
                     Ok(AgentRunRetention::of(&config))
                 },
             )
-            .provide(
+            .provide_after_governance(
                 |r: &Resolved<'_>| -> Result<DynAgentRunLauncher, ProvideError> {
                     let runs = r.get::<AgentRunRepository>()?;
-                    Ok(Arc::new(RepositoryRunLauncher::new(runs)))
+                    let origins = r.get::<Arc<RunOrigins>>()?;
+                    Ok(Arc::new(RepositoryRunLauncher::new(runs, origins)))
                 },
             )
             .runner_service(
                 |r: &Resolved<'_>| -> Result<Arc<dyn RunnerService>, FactoryError> {
-                    Ok(Arc::new(A2aRunnerService::new(
+                    let origins = r
+                        .get::<Arc<RunOrigins>>()?
+                        .runtimes(r)
+                        .map_err(|error| FactoryError::Failed(Box::new(error)))?;
+                    Ok(Arc::new(AgentRunnerService::new(
                         &r.get::<DbPool>()?,
                         r.get::<Arc<OAuthRepositories>>()?.as_ref(),
                         &r.get::<Arc<Config>>()?,
                         r.get::<Arc<AppPaths>>()?.as_ref(),
-                        A2aRunnerSources {
+                        AgentRunnerSources {
                             signing_keys: r.get::<SigningKeys>()?,
                             harness: r.optional::<DynRevisionBundleSource>(),
                         },
+                        origins,
                     )))
                 },
             )

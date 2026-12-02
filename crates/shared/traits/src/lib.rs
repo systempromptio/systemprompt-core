@@ -115,14 +115,12 @@ pub mod registry;
 pub mod repository;
 pub mod request_analytics;
 pub mod retention_purge;
-pub mod run_origin;
 pub mod runner_service;
 pub mod secret;
 pub mod secret_pattern;
 pub use files_config::FilesConfigView;
 pub mod service_accounts;
 pub use process_liveness::ProcessLiveness;
-pub use run_origin::RunOrigin;
 pub use runner_service::RunnerService;
 pub use secret::{
     AtRestPepper, DeclaredSecrets, ExtensionSecret, PINNED_SECRET_KEYS, ReloadOutcome,

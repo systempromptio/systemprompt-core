@@ -1,4 +1,4 @@
-//! DB-backed, through `ClaimLoop` and `A2aRunHandler` with the `/bin/sh`
+//! DB-backed, through `ClaimLoop` and `AgentRunHandler` with the `/bin/sh`
 //! fake host: a run in flight at shutdown is released to `queued` with its
 //! resume session and finished by the next loop; a cancel request still ends
 //! the run `cancelled`; a handler whose lease was taken stops without
@@ -25,7 +25,7 @@ pub(crate) async fn queue_in(r: &Rig) -> AgentRunId {
     r.f.repo
         .insert_run(NewAgentRun {
             id: &id,
-            origin_kind: &r.f.origin_kind,
+            origin: &r.f.origin,
             origin_id: "origin-interrupt",
             user_id: &r.f.user_id,
             request: &request,

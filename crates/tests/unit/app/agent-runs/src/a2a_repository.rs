@@ -17,7 +17,7 @@ async fn run_keeps_its_task_and_context() {
     f.repo
         .insert_run(NewAgentRun {
             id: &id,
-            origin_kind: &f.origin_kind,
+            origin: &f.origin,
             origin_id: "origin-a2a",
             user_id: &f.user_id,
             request: &request(),

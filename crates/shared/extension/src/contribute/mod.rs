@@ -46,7 +46,7 @@ use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::governance::GovernancePolicy;
 use systemprompt_provider_contracts::{ConfigPlane, Job};
 use systemprompt_traits::authz::SubjectAttributeProvider;
-use systemprompt_traits::{JobRunScope, RunOrigin, RunnerService};
+use systemprompt_traits::{JobRunScope, RunnerService};
 
 pub use audience::{AudienceEntry, AudienceResolvers};
 pub use conferred::{ConferralDeclarations, ConferralError, ConferralsWithheld, MemberConferrals};
@@ -207,11 +207,6 @@ impl<'a> Contributions<'a> {
 
     pub fn projection<J: DrainTarget>(&mut self, d: ProjectionDrain) -> &mut Self {
         self.sink.projections.push(ProjectionEntry::of::<J>(d));
-        self
-    }
-
-    pub fn run_origin(&mut self, o: RunOrigin) -> &mut Self {
-        self.sink.run_origins.push(o);
         self
     }
 

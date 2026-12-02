@@ -45,7 +45,7 @@ pub(crate) async fn queue_for(f: &Fixture, task_id: &TaskId, context_id: &Contex
     f.repo
         .insert_run(NewAgentRun {
             id: &id,
-            origin_kind: &f.origin_kind,
+            origin: &f.origin,
             origin_id: task_id.as_str(),
             user_id: &f.user_id,
             request: &request(),
@@ -146,7 +146,7 @@ async fn finish_on_a_terminal_task_still_records_the_run() {
 async fn launcher_queues_finds_and_cancels_a_task_run() {
     let f = fixture().await;
     let (task_id, context_id) = insert_task(&f).await;
-    let launcher = RepositoryRunLauncher::new(f.repo.clone());
+    let launcher = RepositoryRunLauncher::new(f.repo.clone(), std::sync::Arc::clone(&f.origins));
     let launch = AgentRunLaunch {
         user_id: f.user_id.clone(),
         task_id: task_id.clone(),
