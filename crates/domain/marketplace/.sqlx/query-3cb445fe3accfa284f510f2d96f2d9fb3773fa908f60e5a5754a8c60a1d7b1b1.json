@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT m.resource_key, r.consumer_id AS \"consumer_id!: UserId\", r.host, r.verified_at\n            FROM managed_resources m\n            JOIN managed_installation_receipts r ON r.resource_id = m.id\n            WHERE m.kind = $1 AND m.resource_key = ANY($2)\n              AND r.fully_verified AND r.consumer_id IS NOT NULL\n            ORDER BY m.resource_key, r.verified_at DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "resource_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_resources",
+            "name": "resource_key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "consumer_id!: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_installation_receipts",
+            "name": "consumer_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "host",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_installation_receipts",
+            "name": "host"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "verified_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "managed_installation_receipts",
+            "name": "verified_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "3cb445fe3accfa284f510f2d96f2d9fb3773fa908f60e5a5754a8c60a1d7b1b1"
+}

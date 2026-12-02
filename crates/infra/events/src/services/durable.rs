@@ -25,6 +25,7 @@ use systemprompt_identifiers::{Actor, EventOutboxId, InstanceId, OutboxAggregate
 use systemprompt_models::{A2AEvent, AgUiEvent, AnalyticsEvent, SystemEvent};
 
 pub use super::durable_batch::DeliveryBatch;
+pub use super::repository::durable::OutboxBacklog;
 use super::repository::durable::{
     DurableOutboxRepository, DurableRow, FactRow, ReplayQuery, ReplayRow,
 };
@@ -222,6 +223,10 @@ impl OutboxConsumer {
 
     pub async fn pending(&self, consumer: &str) -> Result<(i64, Option<i64>), sqlx::Error> {
         DurableOutboxRepository::pending(&self.pool, consumer).await
+    }
+
+    pub async fn backlog(&self) -> Result<Vec<OutboxBacklog>, sqlx::Error> {
+        DurableOutboxRepository::backlog(&self.pool).await
     }
 
     pub async fn replay_window(

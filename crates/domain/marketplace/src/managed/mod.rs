@@ -48,8 +48,9 @@ pub use reconciliation::{
     ReconciliationRequest, ReconciliationStatus,
 };
 pub use repository::{
-    GitCredentialSource, ManagedRepository, NewResource, NewRevision, Page, ResourceKind,
-    ResourceSummary, RevisionComparison, RevisionSummary, TextCandidate,
+    GitCredentialSource, ManagedRepository, NewResource, NewRevision, Page, PublicationLifecycle,
+    ResourceCoverage, ResourceKind, ResourceSummary, RevisionComparison, RevisionSummary,
+    TextCandidate, VerifiedInstall,
 };
 pub(crate) use resolver::managed_skill_from_bundle;
 pub use resolver::{

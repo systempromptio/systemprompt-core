@@ -43,6 +43,15 @@ pub struct StoredUiGrant {
     pub authenticated_at: DateTime<Utc>,
 }
 
+/// An exchange code issued and not yet redeemed; it may already be past
+/// `expires_at`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingExchangeCode {
+    pub user_id: UserId,
+    pub created_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsumedDeviceLink {
     pub user_id: UserId,
@@ -167,5 +176,38 @@ impl OAuthRepository {
         .fetch_optional(self.write_pool_ref())
         .await?;
         Ok(row.map(|r| UserId::new(r.user_id)))
+    }
+
+    pub async fn list_pending_exchange_codes(
+        &self,
+        user_ids: Option<&[UserId]>,
+    ) -> Result<Vec<PendingExchangeCode>> {
+        Ok(sqlx::query_as!(
+            PendingExchangeCode,
+            r#"
+            SELECT user_id AS "user_id: UserId", created_at, expires_at
+            FROM bridge_exchange_codes
+            WHERE consumed_at IS NULL
+              AND ($1::text[] IS NULL OR user_id = ANY($1))
+            ORDER BY user_id, created_at DESC, code_hash
+            "#,
+            user_ids as _,
+        )
+        .fetch_all(self.pool_ref())
+        .await?)
+    }
+
+    pub async fn consume_exchange_codes_for_user(&self, user_id: &UserId) -> Result<u64> {
+        let result = sqlx::query!(
+            r#"
+            UPDATE bridge_exchange_codes
+            SET consumed_at = CURRENT_TIMESTAMP
+            WHERE user_id = $1 AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+            "#,
+            user_id as _,
+        )
+        .execute(self.write_pool_ref())
+        .await?;
+        Ok(result.rows_affected())
     }
 }

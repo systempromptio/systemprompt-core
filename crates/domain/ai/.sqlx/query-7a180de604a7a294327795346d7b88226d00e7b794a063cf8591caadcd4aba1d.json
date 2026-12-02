@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            INSERT INTO ai_request_tool_calls (id, request_id, ai_tool_call_id, tool_name, tool_input, sequence_number, args_validity, args_error_path, created_at, updated_at)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)\n            RETURNING id, request_id as \"request_id!: AiRequestId\", tool_name, tool_input, mcp_execution_id as \"mcp_execution_id: McpExecutionId\", sequence_number, ai_tool_call_id as \"ai_tool_call_id: AiToolCallId\", created_at, updated_at\n            ",
+  "query": "\n            SELECT t.id, t.request_id as \"request_id!: AiRequestId\", t.tool_name, t.tool_input, t.mcp_execution_id as \"mcp_execution_id: McpExecutionId\", t.sequence_number, t.ai_tool_call_id as \"ai_tool_call_id: AiToolCallId\", t.tool_result_payload, t.created_at, t.updated_at\n            FROM ai_request_tool_calls t\n            JOIN ai_requests r ON r.id = t.request_id\n            WHERE t.request_id = ANY($1)\n            ORDER BY r.created_at ASC, t.request_id, t.sequence_number ASC\n            ",
   "describe": {
     "columns": [
       {
@@ -82,6 +82,17 @@
       },
       {
         "ordinal": 7,
+        "name": "tool_result_payload",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "ai_request_tool_calls",
+            "name": "tool_result_payload"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -105,14 +116,7 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Varchar",
-        "Varchar",
-        "Varchar",
-        "Text",
-        "Int4",
-        "Text",
-        "Text"
+        "TextArray"
       ]
     },
     "nullable": [
@@ -123,9 +127,10 @@
       true,
       false,
       true,
+      true,
       false,
       false
     ]
   },
-  "hash": "e0ce8c3f4830defd97d728cf1716c965e1f7a1418001c317e638b3418a4f9f01"
+  "hash": "7a180de604a7a294327795346d7b88226d00e7b794a063cf8591caadcd4aba1d"
 }

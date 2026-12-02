@@ -3,14 +3,40 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{SessionId, UserId};
 
 use crate::error::Result;
 use crate::models::UserSession;
 use crate::repository::{MAX_PAGE_SIZE, UserRepository};
 
+/// The latest session activity one user has recorded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionActivity {
+    pub user_id: UserId,
+    pub last_activity_at: DateTime<Utc>,
+}
+
 impl UserRepository {
+    pub async fn list_last_session_activity(
+        &self,
+        user_ids: Option<&[UserId]>,
+    ) -> Result<Vec<SessionActivity>> {
+        Ok(sqlx::query_as!(
+            SessionActivity,
+            r#"
+            SELECT user_id AS "user_id!: UserId", MAX(last_activity_at) AS "last_activity_at!"
+            FROM user_sessions
+            WHERE user_id IS NOT NULL AND last_activity_at IS NOT NULL
+              AND ($1::text[] IS NULL OR user_id = ANY($1))
+            GROUP BY user_id
+            "#,
+            user_ids as _
+        )
+        .fetch_all(&*self.pool)
+        .await?)
+    }
+
     pub async fn list_sessions(&self, user_id: &UserId) -> Result<Vec<UserSession>> {
         let rows = sqlx::query_as!(
             UserSession,

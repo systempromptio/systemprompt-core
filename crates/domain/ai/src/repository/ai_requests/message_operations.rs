@@ -102,6 +102,47 @@ impl AiRequestRepository {
         .map_err(RepositoryError::from)
     }
 
+    pub async fn list_messages_for_requests(
+        &self,
+        request_ids: &[AiRequestId],
+    ) -> Result<Vec<AiRequestMessage>, RepositoryError> {
+        sqlx::query_as!(
+            AiRequestMessage,
+            r#"
+            SELECT m.id, m.request_id as "request_id!: AiRequestId", m.role as "role: StoredMessageRole", m.content, m.sequence_number, m.name, m.tool_call_id as "tool_call_id: AiToolCallId", m.created_at, m.updated_at
+            FROM ai_request_messages m
+            JOIN ai_requests r ON r.id = m.request_id
+            WHERE m.request_id = ANY($1)
+            ORDER BY r.created_at ASC, m.request_id, m.sequence_number ASC
+            "#,
+            request_ids as _
+        )
+        .fetch_all(self.pool())
+        .await
+        .map_err(RepositoryError::from)
+    }
+
+    pub async fn list_tool_calls_for_requests(
+        &self,
+        request_ids: &[AiRequestId],
+    ) -> Result<Vec<AiRequestToolCall>, RepositoryError> {
+        sqlx::query_as!(
+            AiRequestToolCallRow,
+            r#"
+            SELECT t.id, t.request_id as "request_id!: AiRequestId", t.tool_name, t.tool_input, t.mcp_execution_id as "mcp_execution_id: McpExecutionId", t.sequence_number, t.ai_tool_call_id as "ai_tool_call_id: AiToolCallId", t.tool_result_payload, t.created_at, t.updated_at
+            FROM ai_request_tool_calls t
+            JOIN ai_requests r ON r.id = t.request_id
+            WHERE t.request_id = ANY($1)
+            ORDER BY r.created_at ASC, t.request_id, t.sequence_number ASC
+            "#,
+            request_ids as _
+        )
+        .fetch_all(self.pool())
+        .await
+        .map(|rows| rows.into_iter().map(AiRequestToolCall::from).collect())
+        .map_err(RepositoryError::from)
+    }
+
     pub async fn insert_tool_call(
         &self,
         params: InsertToolCallParams<'_>,
@@ -118,7 +159,7 @@ impl AiRequestRepository {
             r#"
             INSERT INTO ai_request_tool_calls (id, request_id, ai_tool_call_id, tool_name, tool_input, sequence_number, args_validity, args_error_path, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            RETURNING id, request_id as "request_id!: AiRequestId", tool_name, tool_input, mcp_execution_id as "mcp_execution_id: McpExecutionId", sequence_number, ai_tool_call_id as "ai_tool_call_id: AiToolCallId", created_at, updated_at
+            RETURNING id, request_id as "request_id!: AiRequestId", tool_name, tool_input, mcp_execution_id as "mcp_execution_id: McpExecutionId", sequence_number, ai_tool_call_id as "ai_tool_call_id: AiToolCallId", tool_result_payload, created_at, updated_at
             "#,
             id,
             params.request_id as _,
@@ -142,7 +183,7 @@ impl AiRequestRepository {
         sqlx::query_as!(
             AiRequestToolCallRow,
             r#"
-            SELECT id, request_id as "request_id!: AiRequestId", tool_name, tool_input, mcp_execution_id as "mcp_execution_id: McpExecutionId", sequence_number, ai_tool_call_id as "ai_tool_call_id: AiToolCallId", created_at, updated_at
+            SELECT id, request_id as "request_id!: AiRequestId", tool_name, tool_input, mcp_execution_id as "mcp_execution_id: McpExecutionId", sequence_number, ai_tool_call_id as "ai_tool_call_id: AiToolCallId", tool_result_payload, created_at, updated_at
             FROM ai_request_tool_calls
             WHERE request_id = $1
             ORDER BY sequence_number ASC
@@ -162,7 +203,7 @@ impl AiRequestRepository {
         sqlx::query_as!(
             AiRequestToolCallRow,
             r#"
-            SELECT id, request_id as "request_id!: AiRequestId", tool_name, tool_input, mcp_execution_id as "mcp_execution_id: McpExecutionId", sequence_number, ai_tool_call_id as "ai_tool_call_id: AiToolCallId", created_at, updated_at
+            SELECT id, request_id as "request_id!: AiRequestId", tool_name, tool_input, mcp_execution_id as "mcp_execution_id: McpExecutionId", sequence_number, ai_tool_call_id as "ai_tool_call_id: AiToolCallId", tool_result_payload, created_at, updated_at
             FROM ai_request_tool_calls
             WHERE ai_tool_call_id = $1
             ORDER BY created_at DESC

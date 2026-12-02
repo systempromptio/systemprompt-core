@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT m.content_id AS \"content_id: ContentId\",\n                   c.title,\n                   (CASE WHEN $1 THEN m.views_last_30_days ELSE m.views_last_7_days END)::bigint\n                       AS \"views!\",\n                   m.trend_direction,\n                   m.avg_time_on_page_seconds\n            FROM content_performance_metrics m\n            JOIN markdown_content c ON c.id = m.content_id\n            WHERE (CASE WHEN $1 THEN m.views_last_30_days ELSE m.views_last_7_days END) > 0\n            ORDER BY 3 DESC, c.title\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "content_id: ContentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_performance_metrics",
+            "name": "content_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "markdown_content",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "views!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "trend_direction",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_performance_metrics",
+            "name": "trend_direction"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "avg_time_on_page_seconds",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "content_performance_metrics",
+            "name": "avg_time_on_page_seconds"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "03238e48a0470c094b4d2618758d6b5fae436255290c294739fd576fd5e31892"
+}

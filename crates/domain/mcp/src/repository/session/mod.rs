@@ -7,7 +7,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod fleet;
 mod store;
+
+pub use fleet::McpServerSessionCounts;
 
 use crate::error::McpDomainResult;
 use chrono::{DateTime, Utc};

@@ -36,3 +36,4 @@ pub use merge::MergeResult;
 pub use operations::UpdateUserParams;
 pub use purge::{PurgeCount, PurgeOutcome, SkippedPurge};
 pub use service_account::{EnsuredServiceAccount, NewServiceAccount};
+pub use session::SessionActivity;

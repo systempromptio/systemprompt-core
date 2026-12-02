@@ -75,8 +75,9 @@ pub use models::{
 };
 
 pub use repository::{
-    ContentAudienceReportRepository, ContentFileRepository, ContentRepositories, ContentRepository,
-    LinkAnalyticsRepository, LinkRepository, SearchRepository,
+    ContentAudienceReportRepository, ContentFileRepository, ContentPerformance,
+    ContentPerformanceUpdate, ContentRepositories, ContentRepository, LinkAnalyticsRepository,
+    LinkRepository, PerformanceWindow, SearchRepository,
 };
 
 pub use services::{

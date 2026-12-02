@@ -20,13 +20,17 @@ mod traffic;
 
 pub use cli_sessions::CliSessionAnalyticsRepository;
 pub use content_audience::{ContentAudienceRepository, ContentViewsEntry, ContentViewsRow};
-pub use engagement::EngagementRepository;
+pub use engagement::{
+    EngagementFilter, EngagementRepository, EngagementSeriesPoint, EngagementTotals, PageEngagement,
+};
 pub use events::AnalyticsEventsRepository;
 pub use fingerprint::{
     ABUSE_THRESHOLD_FOR_BAN, FingerprintRepository, HIGH_REQUEST_THRESHOLD, HIGH_VELOCITY_RPM,
     MAX_SESSIONS_PER_FINGERPRINT, SUSTAINED_VELOCITY_MINUTES,
 };
-pub use overview::OverviewAnalyticsRepository;
+pub use overview::{
+    OverviewAnalyticsRepository, SessionCount, SessionDimension, SessionSeriesPoint,
+};
 pub use retention::AnalyticsRetention;
 pub use session_signals::SessionSignalsRepository;
 pub use traffic::{NavigationQuery, PageQuery, TrafficAnalyticsRepository};

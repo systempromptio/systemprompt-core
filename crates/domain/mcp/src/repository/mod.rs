@@ -14,6 +14,7 @@ mod external_session;
 mod ingest_mark;
 mod proxy_session;
 mod session;
+mod tool_call_ledger;
 mod tool_usage;
 mod usage_report;
 
@@ -31,7 +32,10 @@ pub use execution_analytics::{
 pub use external_session::ExternalSessionBinding;
 pub use ingest_mark::ToolResultIngestMarkRepository;
 pub use proxy_session::McpProxySessionRepository;
-pub use session::{McpSessionRecord, McpSessionRepository, McpSessionStatus};
+pub use session::{
+    McpServerSessionCounts, McpSessionRecord, McpSessionRepository, McpSessionStatus,
+};
+pub use tool_call_ledger::{ToolCallLedgerEntry, ToolCallLedgerRepository};
 pub use tool_usage::{
     ExecutionInsert, IntentStamp, ProximityProbe, ToolCallSubject, ToolUsageRepository,
 };

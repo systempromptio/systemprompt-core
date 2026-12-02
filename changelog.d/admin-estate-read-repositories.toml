@@ -1,0 +1,49 @@
+[root]
+section = "Added"
+area = "Analytics"
+text = "Estate-wide reads an admin console needs so an extension stops querying core tables: credential and bridge inventories across every holder, batch message and tool-call reads by request, windowed traffic and engagement aggregates, content performance, marketplace publication and installation reports, MCP fleet session counts, the event-outbox backlog and scheduled jobs' last message. A caller scoping by its own tables passes the ids it resolved (`user_ids`, request ids, page URLs) and joins the typed rows."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`UserRepository` gains `list_api_key_holders` and `list_device_cert_holders` (`CredentialHolder`), `list_api_keys_for_users`, `list_device_certs_for_users`, `find_device_cert`, `revoke_api_keys` and `revoke_device_certs` (by id, without the owner; certificates also drop their push tokens), `find_first_anonymous` and `list_last_session_activity` (`SessionActivity`)."
+
+[[crate]]
+name = "systemprompt-oauth"
+section = "Added"
+text = "`BridgeSessionRepository::list` over every bridge session, optionally for some users. `OAuthRepository` gains `list_pending_exchange_codes` (`PendingExchangeCode`) and `consume_exchange_codes_for_user`."
+
+[[crate]]
+name = "systemprompt-ai"
+section = "Added"
+text = "`AiRequestRepository::list_messages_for_requests` and `list_tool_calls_for_requests` read many requests in one statement; `AiRequestToolCall` carries `tool_result_payload`. `AiRequestAnalyticsRepository::tool_call_counts` (`ToolCallCount`) counts tool calls per tool over an `AiRequestFilter`."
+
+[[crate]]
+name = "systemprompt-mcp"
+section = "Added"
+text = "`ToolCallLedgerRepository::list_for_intents` (`ToolCallLedgerEntry`) reads the tool-call ledger by intent. `McpSessionRepository` gains `list_server_session_counts` (`McpServerSessionCounts`) and `list_for_server`."
+
+[[crate]]
+name = "systemprompt-analytics"
+section = "Added"
+text = "`EngagementRepository` gains `totals`, `pages` and `series` over an `EngagementFilter`. `OverviewAnalyticsRepository` gains `session_aggregate` and `session_series`, split by an optional `SessionDimension` (source, country, device)."
+
+[[crate]]
+name = "systemprompt-content"
+section = "Added"
+text = "`ContentRepository::upsert_performance` (`ContentPerformanceUpdate`) and `list_top_performance` (`PerformanceWindow`, `ContentPerformance`) over `content_performance_metrics`."
+
+[[crate]]
+name = "systemprompt-marketplace"
+section = "Added"
+text = "`ManagedRepository` gains `list_publication_lifecycle` (`PublicationLifecycle`), `list_installation_coverage` (`ResourceCoverage`) and `list_verified_installs` (`VerifiedInstall`)."
+
+[[crate]]
+name = "systemprompt-scheduler"
+section = "Added"
+text = "`ScheduledJob` carries `last_message`, the message the last successful run left."
+
+[[crate]]
+name = "systemprompt-events"
+section = "Added"
+text = "`OutboxConsumer::backlog` (`OutboxBacklog`): unprocessed rows and the oldest one's age per consumer."

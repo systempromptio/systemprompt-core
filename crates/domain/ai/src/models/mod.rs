@@ -145,6 +145,8 @@ pub struct AiRequestToolCall {
     pub mcp_execution_id: Option<McpExecutionId>,
     pub sequence_number: i32,
     pub ai_tool_call_id: Option<AiToolCallId>,
+    // JSON: the MCP result payload, shaped by each tool's own output schema.
+    pub tool_result_payload: Option<serde_json::Value>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

@@ -8,6 +8,8 @@ pub use candidates::{RevisionComparison, TextCandidate};
 mod listing;
 pub use listing::{Page, ResourceSummary, RevisionSummary};
 mod git_credentials;
+mod reports;
+pub use reports::{PublicationLifecycle, ResourceCoverage, VerifiedInstall};
 mod revisions;
 mod sources;
 pub use systemprompt_traits::GitCredentialSource;

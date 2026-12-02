@@ -1,0 +1,157 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT m.id AS \"resource_id: ManagedResourceId\", m.resource_key,\n                   p.id AS \"publication_id: PublicationId\",\n                   p.review_id AS \"review_id: PublicationReviewId\",\n                   p.generation, p.action,\n                   p.revision_id AS \"revision_id: ResourceRevisionId\",\n                   p.bundle_digest,\n                   r.reviewer_id AS \"reviewer_id: UserId\",\n                   r.limitations,\n                   COALESCE(d.status, CASE WHEN o.delivered_at IS NOT NULL THEN 'distributed'\n                       ELSE 'approved' END) AS \"distribution_status!\",\n                   COUNT(i.id)::bigint AS \"installation_receipts!\",\n                   COALESCE(r.comparison_evidence->>'composed_hash',\n                       r.comparison_evidence->>'bundle_content_hash') AS provenance_hash\n            FROM managed_publications p\n            JOIN managed_resources m ON m.id = p.resource_id\n            JOIN managed_publication_reviews r ON r.id = p.review_id\n            LEFT JOIN managed_distribution_outbox o ON o.publication_id = p.id\n            LEFT JOIN managed_distribution_deliveries d ON d.outbox_id = o.id\n            LEFT JOIN managed_installation_receipts i ON i.publication_id = p.id\n            WHERE p.owner_id = $1\n            GROUP BY m.id, m.resource_key, p.id, p.review_id, p.generation, p.action,\n                     p.revision_id, p.bundle_digest, r.reviewer_id, r.limitations,\n                     r.comparison_evidence, d.status, o.delivered_at\n            ORDER BY m.resource_key ASC, p.generation DESC, p.created_at DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "resource_id: ManagedResourceId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_resources",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "resource_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_resources",
+            "name": "resource_key"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "publication_id: PublicationId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_publications",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "review_id: PublicationReviewId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_publications",
+            "name": "review_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "generation",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "managed_publications",
+            "name": "generation"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "action",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_publications",
+            "name": "action"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "revision_id: ResourceRevisionId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_publications",
+            "name": "revision_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "bundle_digest",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_publications",
+            "name": "bundle_digest"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "reviewer_id: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_publication_reviews",
+            "name": "reviewer_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "limitations",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "managed_publication_reviews",
+            "name": "limitations"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "distribution_status!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "installation_receipts!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "provenance_hash",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "12804a9862d6fcd6bee50941ace635d1686fccc21f1f39b451a504e7ea4dcaae"
+}
