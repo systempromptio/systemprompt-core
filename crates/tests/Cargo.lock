@@ -10781,8 +10781,14 @@ dependencies = [
 name = "systemprompt-documents-tests"
 version = "0.0.11"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "serde_json",
  "systemprompt-documents",
+ "systemprompt-identifiers",
+ "systemprompt-models",
  "systemprompt-test-hack",
+ "tokio",
 ]
 
 [[package]]
@@ -10792,6 +10798,7 @@ dependencies = [
  "bytes",
  "chrono",
  "hostname",
+ "loro",
  "notify-debouncer-mini",
  "parking_lot 0.13.0",
  "reqwest",
@@ -10816,6 +10823,7 @@ version = "0.0.11"
 dependencies = [
  "async-trait",
  "chrono",
+ "loro",
  "reqwest",
  "serde_json",
  "sha2 0.11.1",

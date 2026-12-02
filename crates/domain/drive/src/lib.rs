@@ -24,6 +24,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod client;
+#[cfg(feature = "collab")]
+pub mod collab;
 pub mod error;
 mod hash;
 mod http;

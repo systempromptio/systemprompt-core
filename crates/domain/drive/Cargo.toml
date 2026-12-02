@@ -34,6 +34,10 @@ tokio-util.workspace = true
 tracing.workspace = true
 unicode-normalization.workspace = true
 url.workspace = true
+loro = { workspace = true, optional = true }
+
+[features]
+collab = ["dep:loro"]
 
 [lints]
 workspace = true

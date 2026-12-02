@@ -12,6 +12,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod collab_live;
+mod collab_session;
+pub(crate) mod collab_wire;
 mod collaboration;
 mod documents;
 mod external;
@@ -36,6 +39,11 @@ use url::Url;
 pub use external::{
     DriveInvite, DriveInviteMade, DrivePublicLink, DrivePublicLinkMade, InviteRequest,
     PublicLinkRequest,
+};
+pub use collab_live::{CollabLive, CollabLiveEvent};
+pub use collab_session::{CollabRefusal, RejoinReason};
+pub use collab_wire::{
+    CollabApplied, CollabAwarenessPosted, CollabCheckpoint, CollabJoinMode, CollabJoined, CollabLeft,
 };
 pub use live::DocumentLive;
 pub use thumbnails::DriveThumbnail;

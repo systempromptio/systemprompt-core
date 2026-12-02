@@ -11,7 +11,7 @@ publish = false
 workspace = true
 
 [dependencies]
-systemprompt-drive = { workspace = true }
+systemprompt-drive = { workspace = true, features = ["collab"] }
 
 [dev-dependencies]
 systemprompt-device = { workspace = true }
@@ -26,3 +26,4 @@ sha2 = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true }
 url = { workspace = true }
+loro = { workspace = true }

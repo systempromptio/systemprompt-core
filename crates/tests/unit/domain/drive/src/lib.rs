@@ -6,6 +6,16 @@
 #[cfg(test)]
 mod client_tests;
 #[cfg(test)]
+mod collab_client_tests;
+#[cfg(test)]
+mod collab_deck_tests;
+#[cfg(test)]
+mod collab_rich_tests;
+#[cfg(test)]
+mod collab_sheet_tests;
+#[cfg(test)]
+mod collab_support;
+#[cfg(test)]
 mod error_tests;
 #[cfg(test)]
 mod index_tests;
