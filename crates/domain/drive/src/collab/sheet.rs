@@ -19,6 +19,8 @@ use systemprompt_identifiers::DocumentNodeId;
 use super::access::{child_list, child_map, id_of, map_at, map_of, position, string_of};
 use super::{LiveModelError, LiveReplica};
 
+mod book;
+
 pub(crate) const SHEETS: &str = "sheets";
 
 /// One worksheet as read; a cell is keyed by its zero-based (row, column).
@@ -255,7 +257,7 @@ fn read_sheet(map: &LoroMap) -> Option<LiveSheet> {
                 fmt: string_of(&cell, "fmt"),
                 style: string_of(&cell, "style").filter(|style| !style.is_empty()),
             };
-            if !read.input.is_empty() || read.style.is_some() {
+            if !read.input.is_empty() || read.style.is_some() || read.fmt.is_some() {
                 cells.insert((row, col), read);
             }
         });

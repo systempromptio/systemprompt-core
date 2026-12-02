@@ -12,6 +12,8 @@ mod collab_deck_tests;
 #[cfg(test)]
 mod collab_rich_tests;
 #[cfg(test)]
+mod collab_sheet_book_tests;
+#[cfg(test)]
 mod collab_sheet_tests;
 #[cfg(test)]
 mod collab_support;
