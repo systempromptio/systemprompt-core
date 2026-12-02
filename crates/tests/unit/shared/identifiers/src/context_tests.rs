@@ -75,14 +75,41 @@ fn serde_rejects_malformed_string() {
 }
 
 #[test]
-fn derived_from_client_session_equals_the_hook_pipelines_session_derivation() {
+fn derived_from_client_session_equals_the_hook_pipelines_owned_derivation() {
     let raw = "9d2c4e6f-1a3b-4c5d-8e7f-0a1b2c3d4e5f";
     let client = ClientSessionId::try_new(raw).expect("valid uuid");
+    let owner = systemprompt_identifiers::UserId::new("owner-a");
     assert_eq!(
-        ContextId::derived_from_client_session(&client),
-        ContextId::derived_from_session(&SessionId::new(raw)),
+        ContextId::derived_from_client_session(&owner, &client),
+        ContextId::derived_from_owned_session(&owner, raw),
         "a gateway request and the hook events of one run must share a context"
     );
+}
+
+#[test]
+fn derived_from_client_session_differs_per_user() {
+    let client =
+        ClientSessionId::try_new("9d2c4e6f-1a3b-4c5d-8e7f-0a1b2c3d4e5f").expect("valid uuid");
+    let a = ContextId::derived_from_client_session(
+        &systemprompt_identifiers::UserId::new("owner-a"),
+        &client,
+    );
+    let b = ContextId::derived_from_client_session(
+        &systemprompt_identifiers::UserId::new("owner-b"),
+        &client,
+    );
+    assert_ne!(
+        a, b,
+        "one client session named by two users must not collide"
+    );
+    assert_eq!(
+        a,
+        ContextId::derived_from_client_session(
+            &systemprompt_identifiers::UserId::new("owner-a"),
+            &client
+        )
+    );
+    uuid::Uuid::parse_str(a.as_str()).expect("derivation must yield a parseable UUID");
 }
 
 #[test]

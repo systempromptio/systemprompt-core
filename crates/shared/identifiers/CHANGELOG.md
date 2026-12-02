@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+
+- **Breaking:** `ContextId::derived_from_client_session` takes the owning `UserId` and derives through the new `ContextId::derived_from_owned_session(user_id, session)`. A client chooses its session id, so two users naming the same one derived the same context, and the second user's gateway requests failed with 503 "conversation binding unavailable". Migrate a hook pipeline that joined gateway contexts through `derived_from_session` over the bare session uuid to `derived_from_owned_session(user_id, uuid)`. Contexts already derived are not re-keyed.
+
 ## [0.88.0] - 2026-11-30
 
 ### Added

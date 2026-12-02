@@ -307,7 +307,13 @@ fn a_header_supplied_thread_preserves_the_native_sessions_context() {
 
     assert_eq!(conversation, supplied);
     let session = client_session.expect("the native session must be recorded");
-    assert_eq!(context, ContextId::derived_from_client_session(&session));
+    assert_eq!(
+        context,
+        ContextId::derived_from_client_session(
+            &systemprompt_identifiers::UserId::new("owner-a"),
+            &session
+        )
+    );
     assert_eq!(partial.context_id, Some(context.clone()));
 
     let other_thread = GatewayConversationId::try_new("ctx_00000000feedbeef".to_owned())
