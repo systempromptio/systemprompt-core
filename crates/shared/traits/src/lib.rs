@@ -211,7 +211,7 @@ pub use analytics::{
 pub use auth::{
     AuthProviderError, AuthResult, AuthUser, DynUserProvider, FederatedIdentityClaims,
     FederatedLink, FederatedRefusal, FederatedResolution, LinkPolicy, RoleProvider, SenderIdentity,
-    UserProvider,
+    UserLookup, UserProvider,
 };
 
 pub use storage::{

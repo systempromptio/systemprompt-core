@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "Config apply"
+text = "`admin config apply` applies a brain interest again: the config-plane context carries a read-only `UserLookup` over the sealed user directory, so an interest owner declared as a user id or an email resolves instead of failing with \"provider context has no Arc<dyn UserProvider> dependency\"."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Added"
+text = "`UserLookup`: a read-only handle over `DynUserProvider` (`new`, `find_by_id`, `find_by_email`) for contexts that withhold the sealed user directory."
+
+[[crate]]
+name = "systemprompt-scheduler"
+section = "Fixed"
+text = "`ConfigReconcileService::from_app_context` registers `UserLookup` in the plane dependencies; the sealed `DynUserProvider` stays withheld."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Fixed"
+text = "The brain plane resolves an interest owner through `UserLookup` from the plane context, not the sealed `Arc<dyn UserProvider>`."

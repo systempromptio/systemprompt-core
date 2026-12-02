@@ -11,7 +11,6 @@
 
 use serde::de::DeserializeOwned;
 use sqlx::PgConnection;
-use std::sync::Arc;
 
 use systemprompt_extension::prelude::{
     ChangeSource, ConfigPlaneResult, PlaneContext, ResolvedEntity,
@@ -21,7 +20,7 @@ use systemprompt_models::brain::{
     FiltersDoc, ImportanceConfig, InterestDecl, KindDecl, RetrievalDoc, SynonymsDoc, TopicDecl,
     WorkflowProfileDecl,
 };
-use systemprompt_traits::auth::{AuthResult, UserProvider};
+use systemprompt_traits::auth::{AuthResult, UserLookup};
 
 use super::entities::{
     DOC, FILTERS_DOC, IMPORTANCE_DOC, INTEREST, KIND, RETRIEVAL_DOC, SYNONYMS_DOC, TOPIC, WORKFLOW,
@@ -93,8 +92,8 @@ async fn upsert(
         (INTEREST, _) => {
             let decl: InterestDecl = typed(key, &body)?;
             same_id(key, id, decl.id.as_str())?;
-            let users = ctx.get::<Arc<dyn UserProvider>>().map_err(backend)?;
-            let owner = resolve_owner(users.as_ref(), &decl.owner)
+            let users = ctx.get::<UserLookup>().map_err(backend)?;
+            let owner = resolve_owner(users, &decl.owner)
                 .await
                 .map_err(backend)?
                 .ok_or_else(|| invalid(key, &format!("owner {} is not a user", decl.owner)))?;
@@ -155,7 +154,7 @@ fn same_id(key: &str, id: &str, declared: &str) -> ConfigPlaneResult<()> {
     }
 }
 
-async fn resolve_owner(users: &dyn UserProvider, owner: &UserId) -> AuthResult<Option<UserId>> {
+async fn resolve_owner(users: &UserLookup, owner: &UserId) -> AuthResult<Option<UserId>> {
     if let Some(user) = users.find_by_id(owner).await? {
         return Ok(Some(user.id));
     }

@@ -13022,6 +13022,7 @@ dependencies = [
  "serde_yaml_ng",
  "sqlx",
  "systemprompt-analytics",
+ "systemprompt-brain",
  "systemprompt-config",
  "systemprompt-database",
  "systemprompt-extension",

@@ -13,7 +13,8 @@
 //!
 //! Every plane reads the kernel's runtime state with every sealed seed
 //! withheld ([`ConfigReconcileService::new`] withholds whatever map it is
-//! handed), plus the user provider: no signing key, secret, profile or
+//! handed), plus the read-only `UserLookup` over the sealed user directory
+//! (the directory itself stays withheld): no signing key, secret, profile or
 //! runtime `Config` reaches a plane.
 //!
 //! The pass runs at boot (a plane whose declaration does not load fails the
@@ -76,7 +77,7 @@ impl ConfigReconcileService {
     ) -> SchedulerResult<Self> {
         let mut dependencies = ctx.kernel().runtime_state();
         if let Some(users) = ctx.user_provider() {
-            dependencies.insert(users);
+            dependencies.insert(systemprompt_traits::UserLookup::new(users));
         }
         let config = ctx
             .kernel()

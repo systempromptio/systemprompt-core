@@ -13,7 +13,7 @@ use systemprompt_models::brain::{
     Materiality, RetrievalDoc, TopicDecl, WorkflowProfileDecl,
 };
 use systemprompt_models::notifications::AudienceSubject;
-use systemprompt_traits::Dependencies;
+use systemprompt_traits::{Dependencies, UserLookup};
 use systemprompt_users::{UserProvider, UserRepository, UserService};
 
 use crate::fakes::PARSER;
@@ -141,9 +141,11 @@ pub(crate) async fn apply(pool: &sqlx::PgPool, brain: &DeclaredBrain) {
     try_apply(pool, brain).await.expect("plane write");
 }
 
-fn user_provider(pool: &sqlx::PgPool) -> Arc<dyn UserProvider> {
+fn user_provider(pool: &sqlx::PgPool) -> UserLookup {
     let db: DbPool = Arc::new(Database::from_pools(Arc::new(pool.clone()), None));
-    Arc::new(UserService::new(Arc::new(UserRepository::new(&db))))
+    let users: Arc<dyn UserProvider> =
+        Arc::new(UserService::new(Arc::new(UserRepository::new(&db))));
+    UserLookup::new(users)
 }
 
 pub(crate) async fn try_apply(pool: &sqlx::PgPool, brain: &DeclaredBrain) -> ConfigPlaneResult<()> {
