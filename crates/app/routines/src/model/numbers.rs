@@ -1,8 +1,12 @@
 //! A JSON number that may also be one of JavaScript's non-finite spellings.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 
-/// A number as Effect's schema writes it: finite, or `Infinity`, `-Infinity` or `NaN` as a string.
+/// A number as Effect's schema writes it: finite, or `Infinity`, `-Infinity` or
+/// `NaN` as a string.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum JsNumber {

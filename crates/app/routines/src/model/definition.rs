@@ -1,4 +1,7 @@
 //! What the user edits: a routine's definition and its triggers.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use std::collections::BTreeMap;
 
@@ -118,7 +121,8 @@ pub struct RoutineDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schedule: Option<RoutineSchedule>,
     pub enabled: bool,
-    // Why: backend fields keyed by the backend's own Field.key, declared at runtime by its capabilities.
+    // Why: backend fields keyed by the backend's own Field.key, declared at runtime by its
+    // capabilities.
     pub options: BTreeMap<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<RoutineTemplateRef>,

@@ -11637,6 +11637,7 @@ dependencies = [
  "systemprompt-engine",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-routines",
  "systemprompt-screens",
  "systemprompt-traits",
  "thiserror 2.0.21",
@@ -12913,6 +12914,7 @@ dependencies = [
 name = "systemprompt-routines-tests"
 version = "0.0.11"
 dependencies = [
+ "async-trait",
  "chrono",
  "serde",
  "serde_json",

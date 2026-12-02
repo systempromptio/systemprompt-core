@@ -1,4 +1,7 @@
 //! A routine as a backend reports it, and the failures backends answer with.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use std::collections::BTreeMap;
 
@@ -69,7 +72,8 @@ pub struct Routine {
     pub extra: OpenFields,
 }
 
-/// What a backend reports to `watch`: the routine that changed, and the run when a run did.
+/// What a backend reports to `watch`: the routine that changed, and the run
+/// when a run did.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RoutineChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]

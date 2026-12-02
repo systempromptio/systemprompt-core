@@ -1,4 +1,5 @@
-//! The scheduled-task tools a conversation calls, as engine tools over a [`ProposalDesk`].
+//! The scheduled-task tools a conversation calls, as engine tools over a
+//! [`ProposalDesk`].
 //!
 //! A tool turns the model's input into a [`ChatRequest`] and waits on the
 //! desk: a card the person answers (propose, update, delete, run), or a quick
@@ -144,7 +145,8 @@ impl Tool for RoutineTool {
         schema::schema_of(self.spec.kind)
     }
 
-    // JSON: the model's tool input arrives as JSON and is checked against the schema here.
+    // JSON: the model's tool input arrives as JSON and is checked against the
+    // schema here.
     async fn run(&self, mut input: Value, ctx: &ToolContext) -> Result<ToolOutput, ToolError> {
         systemprompt_engine::tools::validate(&self.schema(), &mut input)?;
         let id = ChatRequestId::try_new(ctx.call_id.as_str())

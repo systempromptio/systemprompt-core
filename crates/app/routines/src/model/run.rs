@@ -1,4 +1,7 @@
 //! A run of a routine and where its conversation is read.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 
@@ -122,7 +125,8 @@ pub struct RoutineUsage {
     pub duration: Option<i64>,
 }
 
-/// A run's read-only conversation, for a run whose conversation is `transcript`.
+/// A run's read-only conversation, for a run whose conversation is
+/// `transcript`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RoutineTranscript {
     #[serde(default, skip_serializing_if = "Option::is_none")]

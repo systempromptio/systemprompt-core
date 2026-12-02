@@ -8012,6 +8012,7 @@ dependencies = [
  "systemprompt-engine",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-routines",
  "systemprompt-screens",
  "systemprompt-traits",
  "thiserror 2.0.21",

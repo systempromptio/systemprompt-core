@@ -13,6 +13,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod client;
+mod credentials;
 mod error;
 mod fake;
 mod fake_runs;
@@ -24,6 +25,7 @@ mod watch;
 mod wire;
 
 pub use client::{FarmClient, TaskListQuery, result_document};
+pub use credentials::{CredentialSave, CredentialSaveError, CredentialTicket, upload_credential};
 pub use error::{FarmError, FarmRefusalKind, UnreachableCause};
 pub use fake::FakeFarm;
 pub use ids::FarmAgentId;

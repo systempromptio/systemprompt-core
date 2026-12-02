@@ -10,7 +10,8 @@ pub struct ChatSseFrame {
     pub data: String,
 }
 
-/// Collects bytes until a blank line ends an event; comments (heartbeats) are skipped.
+/// Collects bytes until a blank line ends an event; comments (heartbeats) are
+/// skipped.
 #[derive(Debug, Default)]
 pub struct ChatSseDecoder {
     pending: Vec<u8>,

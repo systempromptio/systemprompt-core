@@ -1,4 +1,5 @@
-//! Cloud chats over the fake instance, the server-sent events decoder, and how a refusal reads.
+//! Cloud chats over the fake instance, the server-sent events decoder, and how
+//! a refusal reads.
 
 use chrono::{TimeZone, Utc};
 use serde_json::json;

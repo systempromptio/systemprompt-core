@@ -1,11 +1,15 @@
 //! What Governance's routines API answers: rows, feed pages and conflicts.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 
 use super::DeviceOwner;
 use crate::model::{DeviceId, RoutineDefinition, RoutineId};
 
-/// A routine as Governance answers it; a tombstone has `deleted` and no definition.
+/// A routine as Governance answers it; a tombstone has `deleted` and no
+/// definition.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RemoteRow {
     pub id: RoutineId,

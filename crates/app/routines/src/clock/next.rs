@@ -1,4 +1,7 @@
 //! When a routine runs next, and the occurrences it has not taken.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use super::{LIMIT, ZonedCron};
 use crate::model::RoutineDefinition;

@@ -1,4 +1,8 @@
-//! What the local backend keeps: routines with their occurrence keys, runs and the outbox.
+//! What the local backend keeps: routines with their occurrence keys, runs and
+//! the outbox.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use std::collections::BTreeMap;
 

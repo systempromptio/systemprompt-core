@@ -1,4 +1,5 @@
-//! The routines sync between devices through a fake Governance, ported from the desktop app's sync tests.
+//! The routines sync between devices through a fake Governance, ported from the
+//! desktop app's sync tests.
 
 use std::collections::BTreeMap;
 

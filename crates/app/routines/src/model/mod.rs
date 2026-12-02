@@ -4,6 +4,9 @@
 //! `dynwork.routines-chat` schemas of the desktop app. Their objects are open
 //! (`additionalProperties: true`), so the persisted ones keep unknown keys in
 //! `extra` and every value round-trips.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 mod capabilities;
 mod chat;

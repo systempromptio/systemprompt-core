@@ -15,7 +15,8 @@ use crate::model::RunId;
 
 const LOOPBACK: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 
-/// A farm task's state as the farm names it; a state newer than this client is kept as it came.
+/// A farm task's state as the farm names it; a state newer than this client is
+/// kept as it came.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FarmTaskState {

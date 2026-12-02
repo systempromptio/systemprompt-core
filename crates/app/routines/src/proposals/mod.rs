@@ -10,10 +10,14 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod answers;
 mod desk;
 mod diff;
 mod tools;
 
+pub use answers::{
+    SETTINGS_CONFIRMED, cancelled_text, changed_text, created_text, deleted_text, failed_text,
+};
 pub use desk::{DeskEvent, ProposalDesk, ProposalError};
 pub use diff::{FieldChange, ProposalField, apply, compare, diff};
 pub use tools::{

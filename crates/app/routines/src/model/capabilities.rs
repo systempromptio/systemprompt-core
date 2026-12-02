@@ -1,4 +1,7 @@
 //! What a backend can do, from which the routine form is painted.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 
@@ -139,7 +142,8 @@ pub struct RoutineActions {
     pub cancel: bool,
 }
 
-/// Whether `starts`, `ends` and `max` apply, and the shortest interval in minutes.
+/// Whether `starts`, `ends` and `max` apply, and the shortest interval in
+/// minutes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoutineScheduleRules {
     pub window: bool,
@@ -160,7 +164,8 @@ pub struct RoutineQuota {
     pub shared: bool,
 }
 
-/// What a backend can do; the view enables, disables and paints the form from it.
+/// What a backend can do; the view enables, disables and paints the form from
+/// it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RoutineCapabilities {
     pub backend: BackendId,

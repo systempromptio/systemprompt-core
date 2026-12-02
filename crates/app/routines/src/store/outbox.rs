@@ -1,4 +1,8 @@
-//! Changes made here that Governance has not taken yet, in the order they were made.
+//! Changes made here that Governance has not taken yet, in the order they were
+//! made.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 

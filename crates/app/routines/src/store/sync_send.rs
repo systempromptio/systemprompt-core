@@ -1,4 +1,8 @@
-//! Sending the outbox: the request for each operation and how its answer settles.
+//! Sending the outbox: the request for each operation and how its answer
+//! settles.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 
@@ -78,7 +82,8 @@ pub struct SyncAnswer {
     pub body: Vec<u8>,
 }
 
-/// What became of an operation: done, try it again now, or Governance stopped answering.
+/// What became of an operation: done, try it again now, or Governance stopped
+/// answering.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncSent {
     Done,

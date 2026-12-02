@@ -1,4 +1,7 @@
 //! The retry of a failed run, once its time came.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use super::{ClockPlan, MissReason, PlanRecord, PlannedRun, RecordState};
 use crate::model::RoutineRunTrigger;

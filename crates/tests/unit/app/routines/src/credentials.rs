@@ -1,4 +1,5 @@
-//! Credential rules, references, grants and redaction, ported from the desktop app's farm credential tests.
+//! Credential rules, references, grants and redaction, ported from the desktop
+//! app's farm credential tests.
 
 use systemprompt_routines::credentials::{
     CredentialField, CredentialGrant, CredentialName, CredentialProblem, CredentialUse, REDACTED,

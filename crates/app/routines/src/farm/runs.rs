@@ -1,4 +1,5 @@
-//! A farm task as the routine run it is, and its transcript as the run's conversation.
+//! A farm task as the routine run it is, and its transcript as the run's
+//! conversation.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

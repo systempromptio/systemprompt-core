@@ -1,4 +1,7 @@
 //! Changes made on this device, each enqueued for Governance in the same write.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use super::{DeviceOwner, NewOp, StoredRoutine, StoredRoutines, StoredRun, enqueue};
 use crate::RoutinesError;
@@ -28,6 +31,11 @@ pub enum LocalEdit {
     MoveHere {
         id: RoutineId,
         owner: DeviceOwner,
+    },
+    Duplicate {
+        from: RoutineId,
+        id: RoutineId,
+        name: String,
     },
 }
 
@@ -73,6 +81,18 @@ pub fn apply_edit(
         },
         LocalEdit::MoveHere { id, owner } => {
             touch(state, &id, now)?.owner = Some(Some(owner));
+            id
+        },
+        LocalEdit::Duplicate { from, id, name } => {
+            let mut definition = state
+                .routine(&from)
+                .ok_or_else(|| RoutinesError::UnknownRoutine(from.to_string()))?
+                .definition
+                .clone();
+            definition.name = name;
+            let mut stored = StoredRoutine::new(id.clone(), definition, now);
+            stored.account.clone_from(&account);
+            state.routines.push(stored);
             id
         },
         LocalEdit::Remove { id } => {

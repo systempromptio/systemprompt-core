@@ -1,4 +1,7 @@
 //! The credentials a routine's definition names, read from its backend options.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use std::collections::BTreeMap;
 
@@ -7,7 +10,8 @@ use serde::{Deserialize, Serialize};
 use super::CredentialName;
 use crate::model::{RoutineCredentialKind, RoutineDefinition};
 
-/// One MCP server of the `servers` option: with an `url` the credential is a token, without one an address.
+/// One MCP server of the `servers` option: with an `url` the credential is a
+/// token, without one an address.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServerOption {
     pub name: String,

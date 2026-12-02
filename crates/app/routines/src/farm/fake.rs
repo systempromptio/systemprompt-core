@@ -19,7 +19,8 @@ use super::wire::{
 };
 use crate::model::RunId;
 
-/// An in-memory farm: launched tasks, their transcripts, and refusals set by a test.
+/// An in-memory farm: launched tasks, their transcripts, and refusals set by a
+/// test.
 #[derive(Debug)]
 pub struct FakeFarm {
     state: Mutex<FakeFarmState>,

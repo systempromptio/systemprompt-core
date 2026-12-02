@@ -1,4 +1,7 @@
 //! A credential Cloud keeps for the user, by name, never its value.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 
@@ -29,7 +32,8 @@ impl RoutineCredentialKind {
     }
 }
 
-/// A credential listed by name and type; `cloud` marks the one Cloud manages itself.
+/// A credential listed by name and type; `cloud` marks the one Cloud manages
+/// itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoutineCredential {
     pub name: String,

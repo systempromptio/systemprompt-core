@@ -1,4 +1,7 @@
 //! A routine a chat proposes or changes, as the routines chat tools send it.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use std::collections::BTreeMap;
 

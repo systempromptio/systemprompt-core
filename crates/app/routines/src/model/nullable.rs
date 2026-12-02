@@ -1,4 +1,8 @@
-//! Reading a field that may be absent, null or a value, keeping all three apart.
+//! Reading a field that may be absent, null or a value, keeping all three
+//! apart.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Deserializer};
 

@@ -1,4 +1,7 @@
 //! Whether a credential a routine names is there for it to use.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use super::{CredentialRef, MANAGED_TYPE};
 use crate::model::{RoutineCredential, RoutineCredentialKind};

@@ -1,8 +1,12 @@
-//! The credentials a routine may name: typed references, grant states and redaction.
+//! The credentials a routine may name: typed references, grant states and
+//! redaction.
 //!
 //! A routine names a credential, never holds it. A secret value lives only in
 //! [`SecretValue`], which has no `Serialize`, so it cannot reach a routine,
 //! a run or a log; text that may echo one goes through [`redact_text`].
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 mod grant;
 mod refs;

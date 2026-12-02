@@ -1,4 +1,5 @@
-//! Daylight-saving gaps and overlaps, and one-time routines, ported from the desktop app's clock tests.
+//! Daylight-saving gaps and overlaps, and one-time routines, ported from the
+//! desktop app's clock tests.
 
 use systemprompt_routines::clock::{PlanInput, finished, next_run, occurrences, plan};
 use systemprompt_routines::model::{RoutineId, RoutineOnce, RoutineRunTrigger};

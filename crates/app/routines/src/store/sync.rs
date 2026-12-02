@@ -1,4 +1,7 @@
 //! One sync pass over the local store: read the feed, upload, claim.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use super::{
     ChangesPage, DeviceOwner, NewOp, RemoteRow, StoredRoutine, StoredRoutines, SyncCursor, enqueue,

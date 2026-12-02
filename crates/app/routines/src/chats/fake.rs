@@ -18,7 +18,8 @@ use super::wire::{
     ChatThread, ThreadPatch,
 };
 
-/// In-memory cloud chats for one person: threads, messages and each reply's events.
+/// In-memory cloud chats for one person: threads, messages and each reply's
+/// events.
 #[derive(Debug)]
 pub struct FakeChats {
     state: Mutex<FakeChatsState>,

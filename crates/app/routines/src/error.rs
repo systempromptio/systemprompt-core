@@ -1,4 +1,7 @@
 //! The errors of the routines crate.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use thiserror::Error;
 
@@ -17,4 +20,6 @@ pub enum RoutinesError {
     Decode(#[from] serde_json::Error),
     #[error("no routine {0} in the store")]
     UnknownRoutine(String),
+    #[error("the stored routines could not be written: {0}")]
+    Io(#[from] std::io::Error),
 }

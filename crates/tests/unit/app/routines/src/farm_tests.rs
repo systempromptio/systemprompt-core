@@ -1,4 +1,6 @@
-//! The farm client over the fake farm: launching, reading, answering and cancelling runs, the run events a watch reports, and how each farm error reads.
+//! The farm client over the fake farm: launching, reading, answering and
+//! cancelling runs, the run events a watch reports, and how each farm error
+//! reads.
 
 use std::sync::Arc;
 

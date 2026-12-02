@@ -1,4 +1,7 @@
 //! The time a one-time routine runs at, read from the words a chat passes.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use std::str::FromStr;
 

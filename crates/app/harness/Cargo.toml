@@ -34,6 +34,7 @@ systemprompt-drive = { workspace = true, optional = true }
 systemprompt-engine = { workspace = true, optional = true }
 systemprompt-identifiers.workspace = true
 systemprompt-models.workspace = true
+systemprompt-routines = { workspace = true, optional = true }
 systemprompt-screens = { workspace = true, optional = true }
 systemprompt-traits.workspace = true
 systemprompt-client = { workspace = true, optional = true }
@@ -64,6 +65,7 @@ composition = [
     "dep:serde_yaml",
     "dep:systemprompt-drive",
     "dep:systemprompt-engine",
+    "dep:systemprompt-routines",
     "dep:systemprompt-screens",
     "dep:tokio-util",
 ]

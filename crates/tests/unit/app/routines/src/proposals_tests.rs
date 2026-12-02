@@ -1,4 +1,5 @@
-//! Proposals from a conversation: a change applied and shown field by field, the desk a request waits on, and the tools that build the requests.
+//! Proposals from a conversation: a change applied and shown field by field,
+//! the desk a request waits on, and the tools that build the requests.
 
 use std::collections::HashSet;
 use std::time::Duration;

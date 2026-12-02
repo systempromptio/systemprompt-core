@@ -1,4 +1,5 @@
-//! JSON fixtures of the routines contract, as the desktop app's backends write them.
+//! JSON fixtures of the routines contract, as the desktop app's backends write
+//! them.
 
 use chrono::{TimeZone, Utc};
 use systemprompt_routines::model::RoutineDefinition;

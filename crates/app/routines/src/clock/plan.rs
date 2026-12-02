@@ -1,4 +1,7 @@
 //! What the clock does with the occurrences of a routine that came due.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use super::{GRACE, HOUR, HOURS, SOON};
 use crate::model::{RoutineDefinition, RoutineRunEvent, RoutineRunState, RoutineRunTrigger};

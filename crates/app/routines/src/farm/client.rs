@@ -19,7 +19,8 @@ use crate::model::RunId;
 
 const TRANSCRIPT_PAGE: u32 = 200;
 
-/// Which tasks a listing asks for: the caller's own, changed since a moment, one page.
+/// Which tasks a listing asks for: the caller's own, changed since a moment,
+/// one page.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TaskListQuery {
     pub updated_since: Option<DateTime<Utc>>,
@@ -168,7 +169,7 @@ impl FarmClient {
             .await
     }
 
-    async fn call<A: Serialize + Sync, T: DeserializeOwned>(
+    pub(super) async fn call<A: Serialize + Sync, T: DeserializeOwned>(
         &self,
         tool: &'static str,
         args: &A,
@@ -181,7 +182,7 @@ impl FarmClient {
         })
     }
 
-    async fn call_unit<A: Serialize + Sync>(
+    pub(super) async fn call_unit<A: Serialize + Sync>(
         &self,
         tool: &'static str,
         args: &A,

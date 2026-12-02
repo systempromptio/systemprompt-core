@@ -30,7 +30,8 @@ pub enum ProposalError {
     Duplicate,
 }
 
-/// The requests waiting for an answer, shared by the chat tools and the window. Cheap to clone.
+/// The requests waiting for an answer, shared by the chat tools and the window.
+/// Cheap to clone.
 #[derive(Debug, Clone)]
 pub struct ProposalDesk {
     waiting: Arc<Mutex<HashMap<ChatRequestId, DeskWaiting>>>,
@@ -98,7 +99,8 @@ impl ProposalDesk {
             );
         }
         let _guard = Withdraw { desk: self, id };
-        // Why: discard-ok: a window that connects later reads the request from `pending`.
+        // Why: discard-ok: a window that connects later reads the request from
+        // `pending`.
         let _sent = self.events.send(DeskEvent::Request(Box::new(request)));
         answered.await.map_err(|_dropped| ProposalError::Withdrawn)
     }

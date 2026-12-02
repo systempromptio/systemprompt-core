@@ -1,4 +1,7 @@
 //! What a credential must be before Cloud is asked to keep it.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -112,7 +115,8 @@ pub fn credential_problems(
     found
 }
 
-/// A credential's name: a letter or digit, then up to 62 letters, digits, dots, dashes or underscores.
+/// A credential's name: a letter or digit, then up to 62 letters, digits, dots,
+/// dashes or underscores.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct CredentialName(String);

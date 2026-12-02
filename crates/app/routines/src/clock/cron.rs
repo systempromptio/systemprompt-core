@@ -1,4 +1,7 @@
 //! The one reading of a routine's five-field cron, in its time zone.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 use std::fmt;
 use std::str::FromStr;
@@ -142,7 +145,8 @@ impl ZonedCron {
         Self::new(&schedule.cron, &schedule.timezone)
     }
 
-    // Why: the cron matches wall times, mapped to instants by the desktop app's DST rule.
+    // Why: the cron matches wall times, mapped to instants by the desktop app's DST
+    // rule.
     fn wall(&self, ms: i64) -> Option<DateTime<Utc>> {
         let local = self.zone.timestamp_millis_opt(ms).single()?.naive_local();
         Some(local.and_utc())

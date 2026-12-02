@@ -6,7 +6,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 // JSON: a message is an OpenCode document the instance stores and serves
-// without interpreting it; this client reads its id and role and keeps the rest.
+// without interpreting it; this client reads its id and role and keeps the
+// rest.
 use serde_json::{Map, Value};
 
 use super::ids::{ChatMessageId, ChatProviderId, ChatThreadId};
@@ -59,7 +60,8 @@ pub enum ChatRole {
     Assistant,
 }
 
-/// One stored message: its id and role, and the rest of its document as it came.
+/// One stored message: its id and role, and the rest of its document as it
+/// came.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CloudChatMessage {
     pub id: ChatMessageId,
@@ -70,7 +72,8 @@ pub struct CloudChatMessage {
     pub document: Map<String, Value>,
 }
 
-/// One page of history, newest first; `before` is the id to ask with for older ones.
+/// One page of history, newest first; `before` is the id to ask with for older
+/// ones.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChatMessagesPage {
     pub messages: Vec<CloudChatMessage>,
@@ -104,7 +107,8 @@ pub enum ChatPromptPartKind {
     Text,
 }
 
-/// A message the person sends; the client mints its id, so a retry is idempotent.
+/// A message the person sends; the client mints its id, so a retry is
+/// idempotent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatPromptRequest {
     #[serde(rename = "messageID")]
@@ -164,7 +168,8 @@ pub struct ChatModelInfo {
     pub limit: Option<ChatModelLimit>,
 }
 
-/// The models a chat can use, in the order they are shown, with the instance's suggestion.
+/// The models a chat can use, in the order they are shown, with the instance's
+/// suggestion.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatModels {
     pub models: Vec<ChatModelInfo>,

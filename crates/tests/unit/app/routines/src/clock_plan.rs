@@ -1,4 +1,5 @@
-//! The clock's plan, missed-run policy, pause and retry, ported from the desktop app's clock tests.
+//! The clock's plan, missed-run policy, pause and retry, ported from the
+//! desktop app's clock tests.
 
 use systemprompt_routines::clock::{
     ClockPlan, HOUR, MissReason, PlanInput, PlanRecord, PlannedRun, RecordState, next_run,

@@ -1,4 +1,5 @@
-//! The scheduled-task tools: their names, what the agent reads about each, and the kind of request each makes.
+//! The scheduled-task tools: their names, what the agent reads about each, and
+//! the kind of request each makes.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

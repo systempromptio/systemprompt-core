@@ -1,4 +1,5 @@
-//! A change applied to a proposal, and the field-by-field difference a card shows.
+//! A change applied to a proposal, and the field-by-field difference a card
+//! shows.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

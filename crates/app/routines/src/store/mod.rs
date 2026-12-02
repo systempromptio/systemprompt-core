@@ -4,8 +4,14 @@
 //! operations in the same write, a sync pass applies a remote page, sends the
 //! outbox in order with `If-Match` revisions and settles each answer. The
 //! caller does the HTTP and persists through a [`RoutineStorage`].
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
 
 mod edits;
+mod exchange;
+mod file;
+mod governed;
 mod outbox;
 mod records;
 mod remote;
@@ -14,6 +20,9 @@ mod sync;
 mod sync_send;
 
 pub use edits::{LocalEdit, apply_edit, take_plan};
+pub use exchange::{SyncCall, SyncExchange, SyncReport, pull, push, sync_pass};
+pub use file::{FileStorage, STORE_FILE};
+pub use governed::GovernedSync;
 pub use outbox::{NewOp, OutboxOp, enqueue};
 pub use records::{
     DeviceOwner, EventCursor, RetryPending, RunPrompt, StoredRoutine, StoredRoutines, StoredRun,
