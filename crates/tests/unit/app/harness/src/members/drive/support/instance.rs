@@ -13,6 +13,7 @@ use super::{StaticJwt, http};
 #[derive(Debug, Clone)]
 pub(crate) struct FakeRequest {
     target: String,
+    body: Vec<u8>,
 }
 
 impl FakeRequest {
@@ -24,6 +25,10 @@ impl FakeRequest {
 
     pub(crate) fn query(&self) -> &str {
         self.target.split_once('?').map_or("", |(_, query)| query)
+    }
+
+    pub(crate) fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).unwrap()
     }
 }
 
@@ -124,15 +129,15 @@ async fn read_request(stream: &mut TcpStream) -> Option<FakeRequest> {
         .filter_map(|line| line.split_once(':'))
         .find(|(name, _)| name.trim().eq_ignore_ascii_case("content-length"))
         .map_or(0, |(_, value)| value.trim().parse::<usize>().unwrap());
-    let mut received = buffer.len() - (head_end + 4);
-    while received < length {
+    let mut body = buffer[head_end + 4..].to_vec();
+    while body.len() < length {
         let read = stream.read(&mut chunk).await.unwrap();
         if read == 0 {
             break;
         }
-        received += read;
+        body.extend_from_slice(&chunk[..read]);
     }
-    Some(FakeRequest { target })
+    Some(FakeRequest { target, body })
 }
 
 async fn serve(mut stream: TcpStream, handler: Handler, seen: Seen) {

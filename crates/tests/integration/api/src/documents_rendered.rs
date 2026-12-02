@@ -219,7 +219,7 @@ fn uploads(state: &DocumentsState, user: &AuthedFixture, person: bool) -> Router
     } else {
         ctx
     };
-    systemprompt_api::routes::uploads::router(state.clone()).layer(Extension(ctx))
+    systemprompt_files_entry::http::uploads::router(state.clone()).layer(Extension(ctx))
 }
 
 /// Uploads `page` through the upload routes, as the person or as their
