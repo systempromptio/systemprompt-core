@@ -54,6 +54,7 @@ members = [
     "crates/app/oauth-issuance",
     "crates/app/gateway",
     "crates/app/documents",
+    "crates/app/routines",
     "crates/app/issues",
     "crates/app/harness",
     "crates/app/mobile",
@@ -280,6 +281,8 @@ png = "0.18"
 tar = "0.4"
 tokio-cron-scheduler = "0.15"
 croner = "3.0"
+croner5 = { package = "croner", version = "5" }
+chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
 maxminddb = "0.32"
 
 # Additional utilities
@@ -425,6 +428,7 @@ systemprompt-generator = { path = "crates/app/generator", version = "0.87.0" }
 systemprompt-oauth-issuance = { path = "crates/app/oauth-issuance", version = "0.87.0" }
 systemprompt-gateway = { path = "crates/app/gateway", version = "0.87.0" }
 systemprompt-documents = { path = "crates/app/documents", version = "0.87.0" }
+systemprompt-routines = { path = "crates/app/routines", version = "0.87.0" }
 systemprompt-issues = { path = "crates/app/issues", version = "0.87.0" }
 systemprompt-harness = { path = "crates/app/harness", version = "0.87.0" }
 systemprompt-mobile = { path = "crates/app/mobile", version = "0.87.0" }

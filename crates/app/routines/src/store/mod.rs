@@ -1,0 +1,31 @@
+//! The local store of routines and runs, and its sync with Governance.
+//!
+//! A pure state machine over [`StoredRoutines`]: local edits enqueue outbox
+//! operations in the same write, a sync pass applies a remote page, sends the
+//! outbox in order with `If-Match` revisions and settles each answer. The
+//! caller does the HTTP and persists through a [`RoutineStorage`].
+
+mod edits;
+mod outbox;
+mod records;
+mod remote;
+mod storage;
+mod sync;
+mod sync_send;
+
+pub use edits::{LocalEdit, apply_edit, take_plan};
+pub use outbox::{NewOp, OutboxOp, enqueue};
+pub use records::{
+    DeviceOwner, EventCursor, RetryPending, RunPrompt, StoredRoutine, StoredRoutines, StoredRun,
+    StoredRunOutput, SyncCursor,
+};
+pub use remote::{ChangesPage, ConflictBody, RemoteRow};
+pub use storage::{MemoryStorage, RoutineStorage};
+pub use sync::{SyncDevice, SyncPass};
+pub use sync_send::{PutRoutineBody, PutRunBody, SyncAnswer, SyncRequest, SyncSent};
+
+pub const ROUTINES_PATH: &str = "/api/dynwork/routines/v1";
+pub const POLL_MS: i64 = 5 * 60_000;
+pub const RETRY_MS: i64 = 30_000;
+pub const PAGE: u32 = 200;
+pub const LOGS: usize = 10;

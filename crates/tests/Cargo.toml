@@ -96,6 +96,7 @@ members = [
     "unit/app/agent-runs",
     "unit/app/scheduler",
     "unit/app/documents",
+    "unit/app/routines",
     "unit/app/issues",
     "unit/app/harness",
     # Unit tests - entry layer
@@ -363,6 +364,7 @@ systemprompt-generator = { path = "../app/generator" }
 systemprompt-oauth-issuance = { path = "../app/oauth-issuance" }
 systemprompt-gateway = { path = "../app/gateway" }
 systemprompt-documents = { path = "../app/documents", features = ["engine-loro"] }
+systemprompt-routines = { path = "../app/routines" }
 systemprompt-harness = { path = "../app/harness" }
 systemprompt-issues = { path = "../app/issues", features = ["cli"] }
 systemprompt-api = { path = "../entry/api" }
