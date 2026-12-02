@@ -53,6 +53,13 @@ fn every_kind_is_tagged_by_kind() {
             },
             json!({ "kind": "notice", "id": "note-1", "title": "Outage" }),
         ),
+        (
+            WorkContext::Section {
+                key: "drive".into(),
+                title: "Drive".into(),
+            },
+            json!({ "kind": "section", "key": "drive", "title": "Drive" }),
+        ),
     ];
     for (work, wire) in cases {
         assert_eq!(serde_json::to_value(&work).unwrap(), wire);
@@ -76,6 +83,12 @@ fn a_document_without_a_revision_omits_it() {
         title: "Owner".into(),
     };
     assert!(fact.document().is_none());
+    let section = WorkContext::Section {
+        key: "brain".into(),
+        title: "Brain".into(),
+    };
+    assert_eq!(section.title(), "Brain");
+    assert!(section.document().is_none());
 }
 
 #[test]

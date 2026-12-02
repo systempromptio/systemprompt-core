@@ -10,7 +10,9 @@ use systemprompt_identifiers::{ArtifactId, DocumentId, DocumentRevisionId};
 /// The subject open in the working pane beside a chat session.
 ///
 /// A `Document` names the revision the person is looking at when it is
-/// known; an edit proposed in the session is written against it.
+/// known; an edit proposed in the session is written against it. A
+/// `Section` is a whole destination (the Drive, the Brain, Governance, the
+/// Inbox) rather than one thing in it; `key` is the destination's stable id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WorkContext {
@@ -36,6 +38,10 @@ pub enum WorkContext {
         id: String,
         title: String,
     },
+    Section {
+        key: String,
+        title: String,
+    },
 }
 
 impl WorkContext {
@@ -46,7 +52,8 @@ impl WorkContext {
             | Self::Artifact { title, .. }
             | Self::Fact { title, .. }
             | Self::Decision { title, .. }
-            | Self::Notice { title, .. } => title,
+            | Self::Notice { title, .. }
+            | Self::Section { title, .. } => title,
         }
     }
 
@@ -57,7 +64,8 @@ impl WorkContext {
             Self::Artifact { .. }
             | Self::Fact { .. }
             | Self::Decision { .. }
-            | Self::Notice { .. } => None,
+            | Self::Notice { .. }
+            | Self::Section { .. } => None,
         }
     }
 }

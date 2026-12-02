@@ -76,6 +76,26 @@ fn facts_decisions_and_notices_name_themselves() {
 }
 
 #[test]
+fn a_section_names_itself_and_the_tools_that_read_it() {
+    let drive = work_text(&WorkContext::Section {
+        key: "drive".to_owned(),
+        title: "Drive".to_owned(),
+    });
+    assert!(drive.contains("\"Drive\" section") && drive.contains("drive_search"));
+    assert!(drive.contains("as a whole"));
+    let brain = work_text(&WorkContext::Section {
+        key: "brain".to_owned(),
+        title: "Brain".to_owned(),
+    });
+    assert!(brain.contains("brain_lookup"));
+    let other = work_text(&WorkContext::Section {
+        key: "crm".to_owned(),
+        title: "CRM".to_owned(),
+    });
+    assert!(other.contains("key crm") && other.ends_with("this section."));
+}
+
+#[test]
 fn the_section_follows_the_session_binding() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
