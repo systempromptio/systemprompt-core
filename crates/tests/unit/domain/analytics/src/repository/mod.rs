@@ -3,6 +3,7 @@
 mod types;
 
 mod bot_totals_rollup_db;
+mod daily_traffic_db;
 mod engagement_events;
 mod events;
 mod fingerprint_reputation;

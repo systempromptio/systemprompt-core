@@ -53,12 +53,13 @@ pub use models::{
 };
 pub use repository::{
     ArchiveOutcome, ArchiveParams, ArchiveState, BanDuration, BanIpParams, BanIpWithMetadataParams,
-    BannedIp, BannedIpRepository, CreateApiKeyParams, CredentialHolder, DeclaredUserRow, DeclaredUserWrite,
-    EnrollDeviceCertParams, EnsuredApiKeyRecord, EnsuredServiceAccount, IssuerRekeyOutcome,
-    IssuerRekeyPlan, LinkedFederatedIdentity, MergeResult, NewServiceAccount, NewSsoLoginEvent,
-    PurgeCount, PurgeOutcome, SessionActivity, SessionRepository, SessionTrafficRollupRepository, SkippedPurge,
-    SsoLoginEvent, SsoLoginEventRepository, UpsertDevicePushTokenParams,
-    UserRateLimitBucketRepository, UserRepository, UsersRoleDirectory, UsersRoleSubjectProvider,
+    BannedIp, BannedIpRepository, CreateApiKeyParams, CredentialHolder, DailyLogins, DailySignups,
+    DeclaredUserRow, DeclaredUserWrite, EnrollDeviceCertParams, EnsuredApiKeyRecord,
+    EnsuredServiceAccount, IssuerRekeyOutcome, IssuerRekeyPlan, LinkedFederatedIdentity,
+    MergeResult, NewServiceAccount, NewSsoLoginEvent, PurgeCount, PurgeOutcome, SessionActivity,
+    SessionRepository, SessionTrafficRollupRepository, SkippedPurge, SsoLoginEvent,
+    SsoLoginEventRepository, UpsertDevicePushTokenParams, UserRateLimitBucketRepository,
+    UserRepository, UsersRoleDirectory, UsersRoleSubjectProvider,
 };
 pub use services::{
     ADMIN_DEVICE_LIST_LIMIT, AdminIssuance, ApiKeyLifetime, ApiKeyService,

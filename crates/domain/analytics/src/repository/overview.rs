@@ -3,7 +3,9 @@
 //! [`OverviewAnalyticsRepository`] reads the overview's session figures from
 //! the analytics-owned traffic views; the aggregate and series count human
 //! sessions that made at least one request, optionally split by a
-//! [`SessionDimension`]. The conversation, agent, request, tool
+//! [`SessionDimension`]; [`DailyTraffic`] adds distinct visitors (by
+//! fingerprint, else session), bounced sessions (at most one engagement
+//! event) and engagement page views per UTC day. The conversation, agent, request, tool
 //! and cost figures belong to the members that own those views and are read
 //! through their report ports (`systemprompt_traits::usage_reports`).
 //!
@@ -11,7 +13,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::Result;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::PgPool;
 use std::sync::Arc;
 use systemprompt_database::DbPool;
@@ -49,6 +51,15 @@ pub struct SessionSeriesPoint {
     pub bucket_start: DateTime<Utc>,
     pub key: String,
     pub sessions: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DailyTraffic {
+    pub day: NaiveDate,
+    pub sessions: i64,
+    pub unique_visitors: i64,
+    pub bounced_sessions: i64,
+    pub page_views: i64,
 }
 
 #[derive(Debug)]
@@ -146,6 +157,37 @@ impl OverviewAnalyticsRepository {
             until,
             bucket.as_str(),
             by.map(SessionDimension::as_str)
+        )
+        .fetch_all(&*self.pool)
+        .await?)
+    }
+
+    pub async fn list_daily_traffic(
+        &self,
+        since: DateTime<Utc>,
+        until: DateTime<Utc>,
+    ) -> Result<Vec<DailyTraffic>> {
+        Ok(sqlx::query_as!(
+            DailyTraffic,
+            r#"
+            SELECT (t.started_at AT TIME ZONE 'UTC')::date AS "day!",
+                   COUNT(*)::bigint AS "sessions!",
+                   COUNT(DISTINCT COALESCE(t.fingerprint_hash, t.session_id))::bigint
+                       AS "unique_visitors!",
+                   COUNT(*) FILTER (WHERE e.page_views <= 1)::bigint AS "bounced_sessions!",
+                   COALESCE(SUM(e.page_views), 0)::bigint AS "page_views!"
+            FROM report_clean_traffic t
+            CROSS JOIN LATERAL (
+                SELECT COUNT(*)::bigint AS page_views
+                FROM engagement_events ee
+                WHERE ee.session_id = t.session_id
+            ) e
+            WHERE t.started_at >= $1 AND t.started_at < $2 AND t.request_count > 0
+            GROUP BY 1
+            ORDER BY 1
+            "#,
+            since,
+            until
         )
         .fetch_all(&*self.pool)
         .await?)

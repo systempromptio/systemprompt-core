@@ -29,7 +29,7 @@ pub use fingerprint::{
     MAX_SESSIONS_PER_FINGERPRINT, SUSTAINED_VELOCITY_MINUTES,
 };
 pub use overview::{
-    OverviewAnalyticsRepository, SessionCount, SessionDimension, SessionSeriesPoint,
+    DailyTraffic, OverviewAnalyticsRepository, SessionCount, SessionDimension, SessionSeriesPoint,
 };
 pub use retention::AnalyticsRetention;
 pub use session_signals::SessionSignalsRepository;

@@ -4,7 +4,7 @@
 //! lookups (`find`), pagination and search (`list`), mutations
 //! (`operations`), bulk mutations over an id set (`bulk`), session tracking
 //! (`session`), sharing subject lookups (`directory`), aggregate counts
-//! (`stats`), account consolidation
+//! (`stats`), signups and logins per day (`activity`), account consolidation
 //! (`merge`), archive and restore (`archive`), and the per-table purge a
 //! deletion runs (`purge`, planned in `purge_plan`), service-account rows
 //! (`service_account`), and the rows the identity config plane manages
@@ -14,6 +14,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod activity;
 mod archive;
 mod bulk;
 mod declared;
@@ -30,6 +31,7 @@ mod session;
 mod stats;
 mod updates;
 
+pub use activity::{DailyLogins, DailySignups};
 pub use archive::{ArchiveOutcome, ArchiveParams, ArchiveState};
 pub use declared::{DeclaredUserRow, DeclaredUserWrite};
 pub use merge::MergeResult;

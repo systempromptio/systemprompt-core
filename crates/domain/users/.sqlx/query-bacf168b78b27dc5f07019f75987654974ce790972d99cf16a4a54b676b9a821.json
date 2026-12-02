@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT (created_at AT TIME ZONE 'UTC')::date AS \"day!\",\n                   COUNT(*)::bigint AS \"signups!\"\n            FROM users\n            WHERE created_at >= $1 AND created_at < $2\n              AND account_kind = $3\n              AND status NOT IN ($4, $5)\n              AND NOT is_bot AND NOT is_scanner\n            GROUP BY 1\n            ORDER BY 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "signups!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "bacf168b78b27dc5f07019f75987654974ce790972d99cf16a4a54b676b9a821"
+}

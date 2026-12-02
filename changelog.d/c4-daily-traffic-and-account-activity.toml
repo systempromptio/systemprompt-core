@@ -1,0 +1,9 @@
+[[crate]]
+name = "systemprompt-analytics"
+section = "Added"
+text = "`OverviewAnalyticsRepository::list_daily_traffic(since, until)` returns one `DailyTraffic { day, sessions, unique_visitors, bounced_sessions, page_views }` per UTC day over human sessions with a request: distinct visitors by fingerprint (else session), sessions with at most one engagement event, and engagement page views."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`UserRepository::list_signups_per_day(since, until)` (`DailySignups { day, signups }`: person accounts created per UTC day, leaving out service, temporary, deleted and bot accounts) and `UserRepository::list_logins_per_day(since, until)` (`DailyLogins { day, logins, unique_users }`: registered sessions started per UTC day)."

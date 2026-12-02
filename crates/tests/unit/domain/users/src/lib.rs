@@ -76,3 +76,6 @@ mod behavioral_bot_reasons_db;
 mod session_source_default_db;
 #[cfg(test)]
 mod session_traffic_rollup_db;
+
+#[cfg(test)]
+mod daily_activity_db;
