@@ -1,4 +1,5 @@
-//! The caller as the knowledge services see it, and the level an operation needs.
+//! The caller as the knowledge services see it, and the level an operation
+//! needs.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

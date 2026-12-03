@@ -15,6 +15,7 @@ use systemprompt_identifiers::SessionToken;
 use systemprompt_models::knowledge::exchange::KnowledgeRevisionConflict;
 use url::Url;
 
+use super::error::SLUG_TAKEN;
 use super::{KnowledgeClientError, KnowledgeClientResult, KnowledgeDownload};
 use crate::paths::KNOWLEDGE_BASE;
 
@@ -148,6 +149,11 @@ pub fn refusal(status: u16, body: &[u8]) -> KnowledgeClientError {
             .and_then(|details| serde_json::from_str::<KnowledgeRevisionConflict>(details).ok())
     {
         return KnowledgeClientError::RevisionConflict(conflict);
+    }
+    if envelope.error_key.as_deref() == Some(SLUG_TAKEN) {
+        return KnowledgeClientError::SlugTaken {
+            message: envelope.message,
+        };
     }
     KnowledgeClientError::Refused {
         status,

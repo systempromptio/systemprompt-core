@@ -20,4 +20,6 @@ mod store_backend;
 #[cfg(test)]
 mod store_fixture;
 #[cfg(test)]
+mod store_vectors;
+#[cfg(test)]
 mod tools;

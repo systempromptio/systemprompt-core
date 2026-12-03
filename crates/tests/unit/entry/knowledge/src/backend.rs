@@ -36,6 +36,7 @@ pub enum Fail {
     Forbidden,
     Store,
     Answers,
+    SlugTaken,
 }
 
 #[derive(Debug, Default)]
@@ -73,6 +74,9 @@ impl TestBackend {
             Some(Fail::Forbidden) => Err(KnowledgeFailure::Forbidden),
             Some(Fail::Store) => Err(KnowledgeFailure::Unavailable("pool closed".into())),
             Some(Fail::Answers) => Err(KnowledgeFailure::AnswerUnavailable("no model".into())),
+            Some(Fail::SlugTaken) => Err(KnowledgeFailure::SlugTaken {
+                slug: "handbook".to_owned(),
+            }),
         }
     }
 }

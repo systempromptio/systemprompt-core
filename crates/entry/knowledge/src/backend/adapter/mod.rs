@@ -6,7 +6,8 @@
 //! the access closure for the level it needs: a document or space the caller
 //! cannot read is reported missing, so its existence does not leak, and one
 //! they read but may not change is refused. The console and the reindex are
-//! for administrators.
+//! for administrators. An answer is written through the writer the
+//! [`AnswerWriters`] give the asking user, chosen per request.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -18,10 +19,12 @@ mod levels;
 mod retrieval;
 mod tree;
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use systemprompt_identifiers::{KnowledgeAssetId, KnowledgeDocumentId, KnowledgeSpaceId};
 use systemprompt_knowledge::KnowledgeRepository;
-use systemprompt_knowledge::answer::service::Answerer;
+use systemprompt_knowledge::answer::service::AnswerWriters;
 use systemprompt_knowledge::assets::service::AssetService;
 use systemprompt_knowledge::search::service::Searcher;
 use systemprompt_models::knowledge::exchange::{
@@ -50,24 +53,24 @@ use super::{
 pub struct KnowledgeStoreBackend {
     repo: KnowledgeRepository,
     searcher: Searcher,
-    answerer: Option<Answerer>,
+    answers: Option<Arc<dyn AnswerWriters>>,
     assets: AssetService,
     users: UserRepository,
 }
 
 impl KnowledgeStoreBackend {
     #[must_use]
-    pub const fn new(
+    pub fn new(
         repo: KnowledgeRepository,
         searcher: Searcher,
-        answerer: Option<Answerer>,
+        answers: Option<Arc<dyn AnswerWriters>>,
         assets: AssetService,
         users: UserRepository,
     ) -> Self {
         Self {
             repo,
             searcher,
-            answerer,
+            answers,
             assets,
             users,
         }

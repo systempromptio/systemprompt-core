@@ -2,7 +2,8 @@
 //! HTTP error envelope.
 //!
 //! An unknown target is 404, a refusal 403, a moved variant 409 with the
-//! [`KnowledgeRevisionConflict`] as the envelope's `details`, an invalid
+//! [`KnowledgeRevisionConflict`] as the envelope's `details`, a taken slug
+//! 409 with the `slug_taken` key, an invalid
 //! input 422, an oversized file 413, search, answers or storage being down
 //! 503, and anything else the fixed 500 body with the cause logged once.
 //! Every refusal carries the stable `error_key` of
@@ -58,6 +59,7 @@ impl From<KnowledgeFailure> for KnowledgeHttpError {
                     Err(error) => api.with_source(error),
                 }
             },
+            KnowledgeFailure::SlugTaken { .. } => ApiError::conflict(message),
             KnowledgeFailure::Input(_)
             | KnowledgeFailure::Property(_)
             | KnowledgeFailure::EmptyQuery

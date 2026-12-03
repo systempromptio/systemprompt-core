@@ -504,3 +504,24 @@ async fn the_console_and_the_reindex_answer_administrators_and_people_are_found(
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].id, owner.user_id);
 }
+
+#[tokio::test]
+async fn a_second_space_with_a_taken_slug_is_refused_as_slug_taken() {
+    let Some(fixture) = open().await else { return };
+    let owner = fixture.person("owner", &[]).await;
+    let slug = unique("dup");
+    let space = |slug: &str| NewKnowledgeSpace {
+        slug: slug.to_owned(),
+        name: "Handbook".to_owned(),
+        default_lang: "en".to_owned(),
+        langs: vec!["en".to_owned()],
+        properties: PropertySchema::default(),
+    };
+    fixture
+        .backend
+        .create_space(&owner, &space(&slug))
+        .await
+        .expect("the first space");
+    let taken = fixture.backend.create_space(&owner, &space(&slug)).await;
+    assert!(matches!(taken, Err(KnowledgeFailure::SlugTaken { slug: ref s }) if *s == slug));
+}

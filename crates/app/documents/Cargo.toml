@@ -12,7 +12,7 @@ keywords.workspace = true
 categories.workspace = true
 description = "The shared document store of systemprompt.io: the document engine, its MCP tools, signed links and the documents member."
 readme = "README.md"
-include = ["src/**/*", "Cargo.toml", "README.md", "CHANGELOG.md"]
+include = ["src/**/*", "schema/**/*", "Cargo.toml", "README.md", "CHANGELOG.md", ".sqlx/**/*"]
 
 [lints]
 workspace = true

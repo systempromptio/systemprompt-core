@@ -1,7 +1,7 @@
 //! The `ai` member's composed provides: the sealed repositories, keyed from
 //! the sealed secret store, the caller-bound personal credential view built
 //! from them and conferred on `gateway-http`, and the sealed inference
-//! provider.
+//! provider and the AI service it is, read by members that embed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,6 +20,7 @@ use systemprompt_traits::{
     ToolProvider,
 };
 
+use crate::error::AiError;
 use crate::repository::{AiRepositories, AiRequestRepositories};
 use crate::services::core::{InferenceNotConfigured, InferenceUnavailable};
 use crate::services::tools::NoopToolProvider;
@@ -61,16 +62,44 @@ pub(crate) fn personal_credential_names(
     Ok(personal_credentials(r)?)
 }
 
+// Why: an instance with no inference configured holds no AI service;
+// withholding it lets every reader take it as absent, and the inference provide
+// below logs why.
+pub(crate) fn service(r: &Resolved<'_>) -> Result<Arc<AiService>, ProvideError> {
+    if r.optional::<DynAiSessionProvider>().is_none() {
+        return Err(ProvideError::Withheld);
+    }
+    build_service(r)?.map_err(|_unconfigured| ProvideError::Withheld)
+}
+
 pub(crate) fn inference(r: &Resolved<'_>) -> Result<DynAiProvider, ProvideError> {
+    if let Some(service) = r.optional::<Arc<AiService>>() {
+        return Ok(service);
+    }
+    if r.optional::<DynAiSessionProvider>().is_none() {
+        return Ok(Arc::new(InferenceNotConfigured::new(
+            InferenceUnavailable::NoSessionProvider,
+        )));
+    }
+    match build_service(r)? {
+        Ok(service) => Ok(service),
+        Err(error) => {
+            tracing::warn!(error = %error, "Inference is not configured; the AI provider refuses every call");
+            Ok(Arc::new(InferenceNotConfigured::new(
+                InferenceUnavailable::NotConfigured(Arc::new(error)),
+            )))
+        },
+    }
+}
+
+fn build_service(r: &Resolved<'_>) -> Result<Result<Arc<AiService>, AiError>, ProvideError> {
     let db = r.get::<DbPool>()?;
     let services = r.get::<ServicesView>()?;
     let tools = r
         .optional::<Arc<dyn ToolProvider>>()
         .unwrap_or_else(|| Arc::new(NoopToolProvider::new()));
     let Some(sessions) = r.optional::<DynAiSessionProvider>() else {
-        return Ok(Arc::new(InferenceNotConfigured::new(
-            InferenceUnavailable::NoSessionProvider,
-        )));
+        return Err(ProvideError::Withheld);
     };
     let providers = AiServiceProviders {
         tools,
@@ -80,24 +109,17 @@ pub(crate) fn inference(r: &Resolved<'_>) -> Result<DynAiProvider, ProvideError>
         session_ttl_seconds: r.get::<Arc<Config>>()?.jwt_access_token_expiration,
     };
     let config = services.config();
-    match AiService::new(
+    Ok(AiService::new(
         Arc::clone(&services.catalog),
         &config.ai,
         providers,
         &AiRequestRepositories::new(&db),
-    ) {
-        Ok(service) => {
-            let service = match r.optional::<DynContextMaterializer>() {
-                Some(materializer) => service.with_context_materializer(materializer),
-                None => service,
-            };
-            Ok(Arc::new(service))
-        },
-        Err(error) => {
-            tracing::warn!(error = %error, "Inference is not configured; the AI provider refuses every call");
-            Ok(Arc::new(InferenceNotConfigured::new(
-                InferenceUnavailable::NotConfigured(Arc::new(error)),
-            )))
-        },
-    }
+    )
+    .map(|service| {
+        let service = match r.optional::<DynContextMaterializer>() {
+            Some(materializer) => service.with_context_materializer(materializer),
+            None => service,
+        };
+        Arc::new(service)
+    }))
 }

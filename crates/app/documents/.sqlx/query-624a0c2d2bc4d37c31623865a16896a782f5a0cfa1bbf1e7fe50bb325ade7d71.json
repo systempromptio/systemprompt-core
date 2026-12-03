@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT capabilities AS \"capabilities: Json<Capabilities>\", contract_version\n             FROM live_page_manifests\n            WHERE document_id = $1::text::uuid",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "capabilities: Json<Capabilities>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "live_page_manifests",
+            "name": "capabilities"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "contract_version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "live_page_manifests",
+            "name": "contract_version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "624a0c2d2bc4d37c31623865a16896a782f5a0cfa1bbf1e7fe50bb325ade7d71"
+}

@@ -19,7 +19,7 @@ use systemprompt_identifiers::{KnowledgeDocumentId, KnowledgeSpaceId, UserId};
 use systemprompt_knowledge::KnowledgeRepository;
 use systemprompt_knowledge::answer::prompt::AnswerPrompt;
 use systemprompt_knowledge::answer::service::{
-    AnswerFailure, AnswerWriter, Answerer, WrittenAnswer,
+    AnswerFailure, AnswerWriter, AnswerWriters, SharedAnswerWriter, WrittenAnswer,
 };
 use systemprompt_knowledge::assets::limits::AssetLimits;
 use systemprompt_knowledge::assets::service::AssetService;
@@ -39,6 +39,8 @@ pub struct Fixture {
     pub repo: KnowledgeRepository,
     pub backend: KnowledgeStoreBackend,
     pub bare: KnowledgeStoreBackend,
+    pub assets: AssetService,
+    pub users: UserRepository,
 }
 
 impl Fixture {
@@ -121,17 +123,25 @@ pub async fn open() -> Option<Fixture> {
             max_bytes: MAX_TEST_BYTES,
         },
     );
-    let answerer = Answerer::new(searcher.clone(), Arc::new(CitingWriter));
+    let answers: Arc<dyn AnswerWriters> = Arc::new(SharedAnswerWriter(Arc::new(CitingWriter)));
     let users = UserRepository::new(&Arc::new(Database::from_pools(shared, None)));
     Some(Fixture {
         backend: KnowledgeStoreBackend::new(
             repo.clone(),
             searcher.clone(),
-            Some(answerer),
+            Some(answers),
             assets.clone(),
             users.clone(),
         ),
-        bare: KnowledgeStoreBackend::new(repo.clone(), searcher, None, assets, users),
+        bare: KnowledgeStoreBackend::new(
+            repo.clone(),
+            searcher,
+            None,
+            assets.clone(),
+            users.clone(),
+        ),
+        assets,
+        users,
         repo,
         pool,
     })

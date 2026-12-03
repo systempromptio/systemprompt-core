@@ -66,6 +66,7 @@ mod surface {
     use std::sync::Arc;
 
     use systemprompt_database::DbPool;
+    use systemprompt_documents::live_pages::LivePageRepository;
     use systemprompt_extension::prelude::*;
     use systemprompt_extension::router::{DynDriveSurface, DynFilesSurface};
     use systemprompt_users::UserRepository;
@@ -99,6 +100,7 @@ mod surface {
         let db = r.get::<DbPool>()?;
         Ok(Arc::new(FilesHttpRepositories {
             users: Arc::new(UserRepository::new(&db)),
+            live_pages: Arc::new(LivePageRepository::new(&db)),
         }))
     }
 }

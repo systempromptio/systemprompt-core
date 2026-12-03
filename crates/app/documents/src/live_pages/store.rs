@@ -1,8 +1,8 @@
 //! Where a live page's state lives: its manifest, its viewers' consents,
 //! one-shot approvals, cached reads and the audit row of every call.
 //!
-//! Core owns no tables for these yet; a host that does binds its own
-//! [`LivePageStore`], and every other host binds
+//! [`super::LivePageRepository`] keeps them in the documents member's
+//! `live_page_*` tables; a host without them binds
 //! [`super::LivePagesStoreUnavailable`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -57,11 +57,13 @@ pub struct ApprovalKey {
 /// A stored read and when it was stored.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CachedCall {
+    // JSON: MCP-protocol boundary, a tool's result is schema-less.
     pub result: Value,
     pub stored_at: DateTime<Utc>,
 }
 
-/// The audit row of one call: its outcome and duration, never its input or result.
+/// The audit row of one call: its outcome and duration, never its input or
+/// result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolCallAudit {
     pub user: UserId,
@@ -73,6 +75,8 @@ pub struct ToolCallAudit {
 }
 
 /// The storage a live-page broker reads and writes.
+///
+/// Held as `Arc<dyn LivePageStore>` by the routes, hence `async_trait`.
 #[async_trait::async_trait]
 pub trait LivePageStore: Send + Sync {
     async fn find_manifest(
@@ -108,12 +112,15 @@ pub trait LivePageStore: Send + Sync {
 
     async fn delete_approval(&self, approval: &ApprovalKey) -> Result<bool, LivePageStoreError>;
 
-    async fn find_cached_call(&self, key: &CallKey)
-    -> Result<Option<CachedCall>, LivePageStoreError>;
+    async fn find_cached_call(
+        &self,
+        key: &CallKey,
+    ) -> Result<Option<CachedCall>, LivePageStoreError>;
 
     async fn set_cached_call(
         &self,
         key: &CallKey,
+        // JSON: MCP-protocol boundary, a tool's result is schema-less.
         result: &Value,
         expires_at: DateTime<Utc>,
     ) -> Result<(), LivePageStoreError>;

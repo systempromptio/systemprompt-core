@@ -25,6 +25,9 @@
 //!   materializer (optional). When the catalog serves no default model it is
 //!   [`InferenceNotConfigured`], which answers every call with a typed
 //!   configuration error;
+//! - after governance and before it, the same `Arc<AiService>` the provider is,
+//!   for provide fns that embed (the knowledge index); withheld when no
+//!   inference is configured, so a reader takes it as absent;
 //! - after governance, `DynProfileUsageSource`: the profile usage windows of
 //!   any user, read by the profile route and page, with the agent member's
 //!   recent-conversation report when it is provided (read optionally: without
@@ -113,6 +116,7 @@ impl Extension for AiExtension {
                     Ok(Arc::new(CatalogMigrationRepository::new(&db)))
                 },
             )
+            .provide_sealed_after_governance(crate::provides::service)
             .provide_sealed_after_governance(crate::provides::inference);
         contribute_usage_reports(c);
         crate::jobs::contribute(c);

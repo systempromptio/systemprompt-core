@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_page_manifests\n                (document_id, capabilities, contract_version, declared_by)\n           VALUES ($1::text::uuid, $2, $3, $4)\n           ON CONFLICT (document_id) DO UPDATE\n              SET capabilities = EXCLUDED.capabilities,\n                  contract_version = EXCLUDED.contract_version,\n                  declared_by = EXCLUDED.declared_by,\n                  declared_at = CURRENT_TIMESTAMP",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e3510d49825ebd4011c262f0e6b2abf37723ccb9219589a59cee2d65d7a34c20"
+}

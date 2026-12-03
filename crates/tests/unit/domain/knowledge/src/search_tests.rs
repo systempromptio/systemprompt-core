@@ -1,10 +1,12 @@
-//! The search: fusion, scope, filters, snippets, collapse and the hybrid searcher over a store double.
+//! The search: fusion, scope, filters, snippets, collapse and the hybrid
+//! searcher over a store double.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use systemprompt_identifiers::{KnowledgeChunkId, KnowledgeDocumentId, KnowledgeSpaceId};
+use systemprompt_knowledge::answer::rerank::{RerankFailure, Reranker};
 use systemprompt_knowledge::ingest::embed::{DIMENSIONS, EmbedFailure, Embedder, Embedding};
 use systemprompt_knowledge::ingest::store::{IndexStoreError, VectorSupport};
 use systemprompt_knowledge::search::filter::PropertyFilter;
@@ -323,4 +325,49 @@ async fn the_preferred_language_represents_a_document_and_the_limit_holds() {
     let outcome = searcher.search(&reader(), &spanish).await.expect("search");
     assert_eq!(outcome.hits.len(), 1);
     assert_eq!(outcome.hits[0].passage.chunk, cid(2));
+}
+
+/// A cross-encoder that scores the documents in reverse.
+#[derive(Debug)]
+struct ReversingReranker;
+
+#[async_trait]
+impl Reranker for ReversingReranker {
+    fn provider(&self) -> &'static str {
+        "reversing"
+    }
+
+    fn endpoint(&self) -> &'static str {
+        "test"
+    }
+
+    async fn rerank(
+        &self,
+        _query: &str,
+        documents: &[String],
+    ) -> Result<Vec<(usize, f64)>, RerankFailure> {
+        Ok((0..documents.len())
+            .rev()
+            .map(|index| (index, 1.0))
+            .collect())
+    }
+}
+
+#[tokio::test]
+async fn a_reranker_reorders_the_kept_hits() {
+    let searcher = Searcher::new(
+        Arc::new(corpus(VectorSupport::Available)),
+        Some(Arc::new(Fixed(true))),
+    )
+    .with_reranker(Arc::new(ReversingReranker));
+    let outcome = searcher
+        .search(&reader(), &ask("backup"))
+        .await
+        .expect("search");
+    let chunks: Vec<KnowledgeChunkId> = outcome
+        .hits
+        .iter()
+        .map(|hit| hit.passage.chunk.clone())
+        .collect();
+    assert_eq!(chunks, ids(&[1, 3]), "the reranker's order wins");
 }

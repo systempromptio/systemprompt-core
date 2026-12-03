@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 
 use systemprompt_identifiers::KnowledgeSpaceId;
 use systemprompt_knowledge::access::KnowledgeCaller;
-use systemprompt_knowledge::answer::service::KnowledgeAnswer as Answered;
+use systemprompt_knowledge::answer::service::{Answerer, KnowledgeAnswer as Answered};
 use systemprompt_knowledge::ingest::chunker::HEADING_SEPARATOR;
 use systemprompt_knowledge::search::filter::PropertyFilter;
 use systemprompt_knowledge::search::scope::ReaderScope;
@@ -58,9 +58,14 @@ impl KnowledgeStoreBackend {
         caller: &KnowledgeCaller,
         question: &KnowledgeQuestion,
     ) -> KnowledgeResult<KnowledgeAnswer> {
-        let Some(answerer) = &self.answerer else {
+        let Some(writer) = self
+            .answers
+            .as_ref()
+            .and_then(|answers| answers.writer_for(&caller.user))
+        else {
             return Err(KnowledgeFailure::AnswerUnavailable(Box::new(NoAnswerModel)));
         };
+        let answerer = Answerer::new(self.searcher.clone(), writer);
         let asked = KnowledgeSearchQuery {
             query: question.question.clone(),
             spaces: question.spaces.clone(),

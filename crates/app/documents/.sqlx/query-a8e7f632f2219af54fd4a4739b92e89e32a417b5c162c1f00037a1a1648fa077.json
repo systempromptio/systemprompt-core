@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_page_consents (user_id, document_id, scope, granted)\n           VALUES ($1, $2::text::uuid, $3, $4)\n           ON CONFLICT (user_id, document_id, scope) DO UPDATE\n              SET granted = EXCLUDED.granted,\n                  decided_at = CURRENT_TIMESTAMP",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a8e7f632f2219af54fd4a4739b92e89e32a417b5c162c1f00037a1a1648fa077"
+}

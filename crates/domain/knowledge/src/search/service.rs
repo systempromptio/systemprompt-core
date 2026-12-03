@@ -1,4 +1,5 @@
-//! The hybrid search: two arms inside the reader's access, fused, collapsed, cut into snippets.
+//! The hybrid search: two arms inside the reader's access, fused, collapsed,
+//! cut into snippets.
 //!
 //! A search with an empty scope returns nothing without touching the store.
 //! Otherwise the text arm always runs; the vector arm runs when an embedder is
@@ -6,7 +7,8 @@
 //! missing, [`SearchMode`] says so and why, typed, so a client can show that
 //! results are keyword only. The arms are fused by Reciprocal Rank Fusion,
 //! collapsed to one passage per document and near-duplicates dropped
-//! ([`super::dedup`]), and each kept passage gets its snippet.
+//! ([`super::dedup`]), each kept passage gets its snippet, and a configured
+//! [`Reranker`] reorders them, failing open to the fused order.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,6 +22,7 @@ use super::fusion::fuse;
 use super::scope::ReaderScope;
 use super::snippet::{Snippet, snippet};
 use super::store::{ARM_CANDIDATES, KnowledgeSearchFilters, Passage, SearchStore, VectorQuery};
+use crate::answer::rerank::{RerankBreaker, Reranker, rerank_hits};
 use crate::ingest::embed::{EmbedFailure, Embedder, vector_literal};
 use crate::ingest::store::{IndexStoreError, VectorSupport};
 
@@ -81,6 +84,8 @@ pub enum SearchError {
 pub struct Searcher {
     store: Arc<dyn SearchStore>,
     embedder: Option<Arc<dyn Embedder>>,
+    reranker: Option<Arc<dyn Reranker>>,
+    breaker: Arc<RerankBreaker>,
 }
 
 impl std::fmt::Debug for Searcher {
@@ -93,7 +98,18 @@ impl std::fmt::Debug for Searcher {
 
 impl Searcher {
     pub fn new(store: Arc<dyn SearchStore>, embedder: Option<Arc<dyn Embedder>>) -> Self {
-        Self { store, embedder }
+        Self {
+            store,
+            embedder,
+            reranker: None,
+            breaker: Arc::new(RerankBreaker::default()),
+        }
+    }
+
+    #[must_use]
+    pub fn with_reranker(mut self, reranker: Arc<dyn Reranker>) -> Self {
+        self.reranker = Some(reranker);
+        self
     }
 
     pub const fn has_embedder(&self) -> bool {
@@ -138,7 +154,10 @@ impl Searcher {
             })
             .collect();
         let limit = request.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-        let mut kept = dedup(hits, request.prefer_lang.as_deref());
+        let kept = dedup(hits, request.prefer_lang.as_deref());
+        let (mut kept, scoring) =
+            rerank_hits(self.reranker.as_deref(), &self.breaker, query, kept).await;
+        tracing::debug!(?scoring, "knowledge search scored");
         kept.truncate(limit);
         Ok(SearchOutcome { hits: kept, mode })
     }

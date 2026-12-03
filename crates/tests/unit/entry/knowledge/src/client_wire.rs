@@ -166,3 +166,16 @@ fn a_body_that_is_no_envelope_is_kept_as_the_message() {
         KnowledgeClientError::Refused { status: 502, key: None, ref message } if message == "bad gateway"
     ));
 }
+
+#[test]
+fn a_taken_slug_comes_back_typed() {
+    let error = refusal(
+        409,
+        br#"{"message":"the slug `hr` is already taken here","error_key":"slug_taken"}"#,
+    );
+    assert_eq!(error.key(), Some("slug_taken"));
+    assert!(matches!(
+        error,
+        KnowledgeClientError::SlugTaken { ref message } if message.contains("hr")
+    ));
+}

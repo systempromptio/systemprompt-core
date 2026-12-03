@@ -7,8 +7,10 @@
 //! routes and tools call, and the domain's `Indexer` over the repository and
 //! that embedder, which the `knowledge_index` job of the
 //! `knowledge` member reads from its dependencies. The embedder needs core's
-//! `AiService` in the composed state; until the `ai` member provides it the
-//! indexer only cuts documents and search runs as text only. Core's AI service
+//! `AiService`, which the `ai` member provides sealed after governance; on an
+//! instance with no inference configured it is withheld, the indexer only
+//! cuts documents and search runs as text only. Answers are written per
+//! asker through the seams, as that user. Core's AI service
 //! has no rerank call, so the reranker is `UnavailableReranker`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -22,7 +24,7 @@ use systemprompt_extension::prelude::*;
 use systemprompt_identifiers::UserId;
 use systemprompt_knowledge::KnowledgeRepository;
 use systemprompt_knowledge::answer::rerank::{Reranker, UnavailableReranker};
-use systemprompt_knowledge::answer::service::AnswerWriter;
+use systemprompt_knowledge::answer::service::{AnswerWriter, AnswerWriters};
 use systemprompt_knowledge::answer::synopsis::Summarizer;
 use systemprompt_knowledge::assets::limits::AssetLimits;
 use systemprompt_knowledge::assets::service::AssetService;
@@ -105,6 +107,12 @@ impl KnowledgeSeams {
     }
 }
 
+impl AnswerWriters for KnowledgeSeams {
+    fn writer_for(&self, asker: &UserId) -> Option<Arc<dyn AnswerWriter>> {
+        self.answer_writer(asker)
+    }
+}
+
 pub fn contribute(c: &mut Contributions<'_>) {
     c.provide_after_governance(seams)
         .provide_after_governance(indexer)
@@ -138,10 +146,16 @@ fn backend(r: &Resolved<'_>) -> Result<DynKnowledgeBackend, ProvideError> {
     let seams = r.get::<KnowledgeSeams>()?;
     let storage = r.get::<Arc<dyn FileStorage>>()?;
     let repo = KnowledgeRepository::new(&db);
-    let searcher = Searcher::new(Arc::new(repo.clone()), seams.embedder());
+    let searcher =
+        Searcher::new(Arc::new(repo.clone()), seams.embedder()).with_reranker(seams.reranker());
     let assets = AssetService::new(Arc::new(repo.clone()), storage, AssetLimits::default());
     let users = UserRepository::new(&db);
+    let answers: Arc<dyn AnswerWriters> = Arc::new(seams);
     Ok(Arc::new(KnowledgeStoreBackend::new(
-        repo, searcher, None, assets, users,
+        repo,
+        searcher,
+        Some(answers),
+        assets,
+        users,
     )))
 }

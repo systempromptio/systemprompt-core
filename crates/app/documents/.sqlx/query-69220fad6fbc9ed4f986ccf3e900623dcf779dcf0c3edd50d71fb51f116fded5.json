@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM live_page_call_cache\n            WHERE user_id = $1 AND document_id = $2::text::uuid\n              AND ($3::text IS NULL OR server = $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "69220fad6fbc9ed4f986ccf3e900623dcf779dcf0c3edd50d71fb51f116fded5"
+}

@@ -20,7 +20,7 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::knowledge::exchange::{KnowledgeRevisionConflict, KnowledgeSave};
 use systemprompt_models::knowledge::{
     KnowledgeDocumentMove, KnowledgeGrantChange, KnowledgeLevel, KnowledgeSubject,
-    KnowledgeVariantWrite,
+    KnowledgeVariantWrite, NewKnowledgeSpace, PropertySchema,
 };
 
 use crate::backend::{ASSET, CURRENT_REVISION, DOCUMENT, Fail, TestBackend};
@@ -281,4 +281,22 @@ fn the_route_sets_mount_at_a_valid_extension_base() {
     assert_eq!(KNOWLEDGE_BASE_PATH.path(), "/api/v1/knowledge");
     assert_eq!(user_routes().defs().len(), 22);
     assert_eq!(admin_routes().defs().len(), 2);
+}
+
+#[tokio::test]
+async fn a_taken_slug_is_409_slug_taken() {
+    let backend = TestBackend::failing(Fail::SlugTaken);
+    let space = NewKnowledgeSpace {
+        slug: "handbook".to_owned(),
+        name: "Handbook".to_owned(),
+        default_lang: "en".to_owned(),
+        langs: vec!["en".to_owned()],
+        properties: PropertySchema::default(),
+    };
+    let error = write::create_space(open(&backend), Json(space))
+        .await
+        .unwrap_err();
+    let (status, body) = refusal(error).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["error_key"], "slug_taken");
 }

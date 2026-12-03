@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH expired AS (\n               DELETE FROM live_page_call_cache\n                WHERE user_id = $1 AND expires_at <= CURRENT_TIMESTAMP\n                  AND NOT (document_id = $2::text::uuid AND server = $3\n                           AND tool = $4 AND input_hash = $5)\n           )\n           INSERT INTO live_page_call_cache\n                (user_id, document_id, server, tool, input_hash, result, stored_at, expires_at)\n           VALUES ($1, $2::text::uuid, $3, $4, $5, $6, CURRENT_TIMESTAMP, $7)\n           ON CONFLICT (user_id, document_id, server, tool, input_hash) DO UPDATE\n              SET result = EXCLUDED.result,\n                  stored_at = EXCLUDED.stored_at,\n                  expires_at = EXCLUDED.expires_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b1a57fd299cefb76eafb53e2aeb5e1f6182ba1031cd229bb03ccc0ba0d99a9a6"
+}

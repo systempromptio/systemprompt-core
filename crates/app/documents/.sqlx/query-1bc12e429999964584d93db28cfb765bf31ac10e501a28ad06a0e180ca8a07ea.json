@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM live_page_approvals\n            WHERE id = $1 AND user_id = $2 AND document_id = $3::text::uuid\n              AND server = $4 AND tool = $5 AND input_hash = $6\n              AND expires_at > CURRENT_TIMESTAMP",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1bc12e429999964584d93db28cfb765bf31ac10e501a28ad06a0e180ca8a07ea"
+}

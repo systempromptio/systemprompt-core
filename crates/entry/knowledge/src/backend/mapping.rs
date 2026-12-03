@@ -2,10 +2,10 @@
 //!
 //! Every variant is named, so a new one cannot slip through unmapped. A
 //! missing space, document or variant, and a document in the trash, are
-//! `NotFound`; a refused access is `Forbidden`; a taken slug or a language
-//! the space does not hold is the caller's input; a broken store connection
-//! is `Unavailable` and any other store failure `Internal`, both carrying
-//! their cause for the log.
+//! `NotFound`; a refused access is `Forbidden`; a taken slug is
+//! `SlugTaken`; a language the space does not hold is the caller's input; a
+//! broken store connection is `Unavailable` and any other store failure
+//! `Internal`, both carrying their cause for the log.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -36,7 +36,7 @@ impl From<KnowledgeError> for KnowledgeFailure {
                 Self::InvalidMove
             },
             KnowledgeError::SiblingSlugTaken { slug } | KnowledgeError::SpaceSlugTaken { slug } => {
-                Self::Input(KnowledgeInputError::InvalidSlug(slug))
+                Self::SlugTaken { slug }
             },
             KnowledgeError::Forbidden { .. } => Self::Forbidden,
             corrupt @ (KnowledgeError::Corrupt(_) | KnowledgeError::StoredRagMode(_)) => {

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM live_page_consents\n            WHERE user_id = $1 AND document_id = $2::text::uuid AND scope = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fbab51a251a47beff1e215a818745df27c93eaaa488df3eb804360c805cab2fe"
+}

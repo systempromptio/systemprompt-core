@@ -7,6 +7,8 @@ use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::knowledge::KnowledgeInputError;
 use systemprompt_models::knowledge::exchange::KnowledgeRevisionConflict;
 
+pub(crate) const SLUG_TAKEN: &str = "slug_taken";
+
 pub type KnowledgeClientResult<T> = Result<T, KnowledgeClientError>;
 
 /// A knowledge call that did not return its reply.
@@ -14,7 +16,8 @@ pub type KnowledgeClientResult<T> = Result<T, KnowledgeClientError>;
 /// `Refused` is the instance's answer with its status, its stable
 /// `error_key` (`knowledge_not_found`, `knowledge_forbidden`,
 /// `invalid_input`, `too_large`, `search_unavailable`...) and its message;
-/// a save refused because the variant moved on is `RevisionConflict`.
+/// a save refused because the variant moved on is `RevisionConflict`, and
+/// a space or document whose slug is taken is `SlugTaken`.
 #[derive(Debug, thiserror::Error)]
 pub enum KnowledgeClientError {
     #[error("the instance could not be reached")]
@@ -29,6 +32,8 @@ pub enum KnowledgeClientError {
     Id(#[from] IdValidationError),
     #[error("the variant is at revision {}, not {}", .0.current, .0.expected)]
     RevisionConflict(KnowledgeRevisionConflict),
+    #[error("the slug is already taken: {message}")]
+    SlugTaken { message: String },
     #[error("refused ({status}): {message}")]
     Refused {
         status: u16,
@@ -43,6 +48,7 @@ impl KnowledgeClientError {
         match self {
             Self::Refused { key, .. } => key.as_deref(),
             Self::RevisionConflict(_) => Some("revision_conflict"),
+            Self::SlugTaken { .. } => Some(SLUG_TAKEN),
             Self::Input(_) | Self::Id(_) => Some("invalid_input"),
             Self::Transport(_) | Self::Url(_) | Self::Undecodable(_) => None,
         }

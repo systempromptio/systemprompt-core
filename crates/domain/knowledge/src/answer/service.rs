@@ -1,8 +1,8 @@
 //! A retrieval-grounded answer: search, assemble, ask core's AI service, cite.
 //!
 //! The question is searched inside the reader's scope; with no passage the
-//! answer is [`KnowledgeAnswer::NotFound`] and no model is asked. Otherwise the hits
-//! become numbered sources ([`super::context`]) and the prompt goes to an
+//! answer is [`KnowledgeAnswer::NotFound`] and no model is asked. Otherwise the
+//! hits become numbered sources ([`super::context`]) and the prompt goes to an
 //! [`AnswerWriter`], which the entry layer implements over core's AI service
 //! so the request is routed, audited and governed there. A reply of
 //! `NOT_FOUND` is the refusal; any other reply carries the sources it cites.
@@ -13,6 +13,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use systemprompt_identifiers::UserId;
 
 use super::context::{ContextSource, QUOTA_CHARS, blocks};
 use super::prompt::{AnswerPrompt, cited, is_not_found, prompt};
@@ -40,10 +41,35 @@ pub enum AnswerFailure {
     Refused(#[source] FailureCause),
 }
 
-/// Writes an answer from a prompt; held as `Arc<dyn AnswerWriter>` so tests swap it, hence `#[async_trait]`.
+/// Writes an answer from a prompt; held as `Arc<dyn AnswerWriter>` so tests
+/// swap it, hence `#[async_trait]`.
 #[async_trait]
 pub trait AnswerWriter: Send + Sync {
     async fn write(&self, prompt: &AnswerPrompt) -> Result<WrittenAnswer, AnswerFailure>;
+}
+
+/// The answer model as each asker reaches it; held as `Arc<dyn AnswerWriters>`.
+///
+/// An answer is written as the user who asked, so the writer is chosen per
+/// request; `None` is an instance with no answer model.
+pub trait AnswerWriters: Send + Sync + std::fmt::Debug {
+    fn writer_for(&self, asker: &UserId) -> Option<Arc<dyn AnswerWriter>>;
+}
+
+/// One answer model every asker shares, as tests and single-user hosts use.
+#[derive(Clone)]
+pub struct SharedAnswerWriter(pub Arc<dyn AnswerWriter>);
+
+impl std::fmt::Debug for SharedAnswerWriter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SharedAnswerWriter").finish_non_exhaustive()
+    }
+}
+
+impl AnswerWriters for SharedAnswerWriter {
+    fn writer_for(&self, _asker: &UserId) -> Option<Arc<dyn AnswerWriter>> {
+        Some(Arc::clone(&self.0))
+    }
 }
 
 /// One source an answer cites, by its number in the prompt.

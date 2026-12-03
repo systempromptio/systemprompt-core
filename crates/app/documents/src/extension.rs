@@ -12,6 +12,13 @@
 //! for the bridge Drive routes that member builds; the API mounts them under
 //! the gateway whatever `gateway-http`'s standing.
 //!
+//! It declares the live-page tables (`live_page_*`, see
+//! [`crate::live_pages::LivePageRepository`]) and purges a person's consents,
+//! approvals and cached reads with them; the call audit stays. It provides,
+//! open, the host's live-page surface (`Arc<LivePages>`: the operator's
+//! `documents/live-pages.yaml` policy over the declared MCP servers), which
+//! the `files-http` member's live-page routes read.
+//!
 //! It contributes the `documents` toolset to the MCP host's `ToolsetSlot`,
 //! so a hosted server lists it only in a composition that admits this member.
 //!
@@ -38,6 +45,64 @@ use systemprompt_mcp_host::contract::ToolsetSlot;
 use systemprompt_traits::DynDriveTokens;
 
 use crate::provides::{documents_handles, drive_tokens, link_tokens};
+
+const LIVE_PAGE_SCHEMAS: &[(&str, &str, &[&str])] = &[
+    (
+        "live_page_manifests",
+        include_str!("../schema/live_page_manifests.sql"),
+        &["document_id", "capabilities", "contract_version"],
+    ),
+    (
+        "live_page_consents",
+        include_str!("../schema/live_page_consents.sql"),
+        &["user_id", "document_id", "scope", "granted"],
+    ),
+    (
+        "live_page_approvals",
+        include_str!("../schema/live_page_approvals.sql"),
+        &["id", "user_id", "document_id", "input_hash", "expires_at"],
+    ),
+    (
+        "live_page_call_cache",
+        include_str!("../schema/live_page_call_cache.sql"),
+        &[
+            "user_id",
+            "document_id",
+            "input_hash",
+            "result",
+            "expires_at",
+        ],
+    ),
+    (
+        "live_page_tool_calls",
+        include_str!("../schema/live_page_tool_calls.sql"),
+        &["id", "user_id", "document_id", "outcome", "called_at"],
+    ),
+];
+
+// Why: a person's consents, approvals and cached reads go with them; the
+// call audit is append-only and outlives the person it names.
+const LIVE_PAGE_PURGES: &[&str] = &[
+    "live_page_consents",
+    "live_page_approvals",
+    "live_page_call_cache",
+];
+
+fn contribute_live_pages(c: &mut Contributions<'_>) {
+    for (table, sql, columns) in LIVE_PAGE_SCHEMAS {
+        c.schema(
+            SchemaDefinition::new(*table, *sql)
+                .with_required_columns(columns.iter().map(|column| (*column).into()).collect()),
+        );
+    }
+    for &table in LIVE_PAGE_PURGES {
+        c.user_purge(UserPurgeTable {
+            table,
+            column: "user_id",
+            predicate: None,
+        });
+    }
+}
 use crate::tokens::DocumentLinkTokens;
 
 pub const DOCUMENTS_EXTENSION: &str = "documents";
@@ -57,6 +122,8 @@ impl Extension for DocumentsExtension {
 
     fn contribute(&self, c: &mut Contributions<'_>) -> Result<(), ContributionError> {
         crate::mcp::contribute_toolset(c.slot::<ToolsetSlot>());
+        contribute_live_pages(c);
+        c.provide(crate::provides::live_pages);
         c.provide_sealed_after_governance(documents_handles)
             .provide_sealed(crate::provides::mcp_users)
             .provide_conferred(

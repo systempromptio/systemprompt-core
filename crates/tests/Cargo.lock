@@ -10832,6 +10832,8 @@ dependencies = [
  "async-trait",
  "chrono",
  "serde_json",
+ "sqlx",
+ "systemprompt-database",
  "systemprompt-documents",
  "systemprompt-identifiers",
  "systemprompt-models",

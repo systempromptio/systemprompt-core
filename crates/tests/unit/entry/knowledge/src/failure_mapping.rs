@@ -1,4 +1,5 @@
-//! Every domain failure of the knowledge services maps to the failure the routes and tools answer.
+//! Every domain failure of the knowledge services maps to the failure the
+//! routes and tools answer.
 
 use std::sync::Arc;
 
@@ -65,13 +66,13 @@ fn store_errors_map_to_what_the_caller_can_act_on() {
             KnowledgeError::SiblingSlugTaken {
                 slug: "a".to_owned(),
             },
-            "invalid_input",
+            "slug_taken",
         ),
         (
             KnowledgeError::SpaceSlugTaken {
                 slug: "a".to_owned(),
             },
-            "invalid_input",
+            "slug_taken",
         ),
         (
             KnowledgeError::Forbidden {
@@ -94,7 +95,7 @@ fn a_taken_slug_names_the_slug_and_a_foreign_language_names_the_language() {
     });
     assert!(matches!(
         failure,
-        KnowledgeFailure::Input(KnowledgeInputError::InvalidSlug(slug)) if slug == "hr"
+        KnowledgeFailure::SlugTaken { slug } if slug == "hr"
     ));
     let failure = KnowledgeFailure::from(KnowledgeError::LanguageNotInSpace {
         lang: "de".to_owned(),

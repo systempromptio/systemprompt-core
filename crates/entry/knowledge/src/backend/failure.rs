@@ -26,6 +26,8 @@ pub enum KnowledgeFailure {
     EmptyQuery,
     #[error("the variant is at revision {}, not {}", .0.current, .0.expected)]
     RevisionConflict(KnowledgeRevisionConflict),
+    #[error("the slug `{slug}` is already taken here")]
+    SlugTaken { slug: String },
     #[error("a move may not put a document under itself or into another space")]
     InvalidMove,
     #[error("the file was refused: {0}")]
@@ -52,6 +54,7 @@ impl KnowledgeFailure {
             Self::Property(_) => "invalid_property",
             Self::EmptyQuery => "empty_query",
             Self::RevisionConflict(_) => "revision_conflict",
+            Self::SlugTaken { .. } => "slug_taken",
             Self::InvalidMove => "invalid_move",
             Self::AssetRefused(_) => "asset_refused",
             Self::TooLarge { .. } => "too_large",

@@ -1,12 +1,18 @@
-//! `/api/v1/live-pages/{document_id}/...`: the live-page broker over HTTP.
+//! `/api/v1/documents/live-pages/{document_id}/...`: the live-page broker
+//! over HTTP.
+//!
+//! The router is nested under the document routes ([`LIVE_PAGES_PREFIX`]), so
+//! it sits behind the same user gate: a signed-in person's web session or
+//! their `ui` session, never an agent or a download token alone.
 //!
 //! Every route takes the person: the authenticated session the request
 //! carries, resolved to the account's current roles, never an agent token's
 //! own standing. The document is read through [`DocumentService`] as that
 //! person, so a page they cannot see is a 404 exactly as in Drive, and every
-//! decision past that is the app layer's (`systemprompt_documents::live_pages`).
-//! The manifest, permissions, approve, call and publish routes are here; the
-//! framed page and its runtime script are not served yet.
+//! decision past that is the app layer's
+//! (`systemprompt_documents::live_pages`). The manifest, permissions, approve,
+//! call and publish routes are here; the framed page and its runtime script are
+//! not served yet.
 //!
 //! [`DocumentService`]: systemprompt_files::documents::DocumentService
 //!
@@ -23,11 +29,15 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
-use systemprompt_documents::live_pages::{LivePageRefusal, LivePageStore, LivePageTools, LivePages};
+use systemprompt_documents::live_pages::{
+    LivePageRefusal, LivePageStore, LivePageTools, LivePages,
+};
 
 use crate::http::documents::DocumentsState;
 
 const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
+
+pub const LIVE_PAGES_PREFIX: &str = "/live-pages";
 
 /// Router-scoped state of the live-page routes.
 #[derive(Clone)]

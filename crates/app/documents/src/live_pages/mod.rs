@@ -11,26 +11,33 @@
 //! this page. A tool that does not declare `readOnlyHint: true` also needs a
 //! one-shot approval of that exact call. A read may be served from the
 //! viewer's cache. Manifests, consents, approvals, cached reads and audit
-//! rows live behind [`LivePageStore`]; a host without that storage binds
-//! [`LivePagesStoreUnavailable`], under which no document is a live page.
+//! rows live behind [`LivePageStore`](crate::live_pages::LivePageStore):
+//! [`LivePageRepository`](crate::live_pages::LivePageRepository) keeps them
+//! in Postgres, and a host without that storage binds
+//! [`LivePagesStoreUnavailable`](crate::live_pages::LivePagesStoreUnavailable),
+//! under which no document is a live page.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod admit;
 mod call;
+mod host;
 mod live;
 mod publish;
 mod refusal;
+mod repository;
 mod store;
 mod tools;
 mod unavailable;
 
 pub use admit::{ServerStanding, admit, consent_of, mcp_scope, scope_states, servers_in};
 pub use call::{LivePageCall, approve, run_call};
+pub use host::{LivePagesLoadError, load_live_pages};
 pub use live::{LivePageServer, LivePages};
 pub use publish::{MAX_PAGE_BYTES, admit_publish, is_whole_page};
 pub use refusal::LivePageRefusal;
+pub use repository::LivePageRepository;
 pub use store::{
     ApprovalKey, CachedCall, CallKey, ConsentRecord, LivePageStore, LivePageStoreError,
     StoredManifest, ToolCallAudit,

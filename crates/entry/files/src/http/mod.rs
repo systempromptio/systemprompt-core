@@ -1,7 +1,8 @@
 //! The document store's HTTP handlers.
 //!
 //! They are contributed as the [`FilesSurface`] the API mount calls:
-//! `/api/v1/documents`,
+//! `/api/v1/documents` (with the live-page broker under
+//! `/api/v1/documents/live-pages`),
 //! `/api/v1/document-folders`, `/api/v1/uploads`, the anonymous public-link
 //! open `/s/{token}` and `/api/v1/issues`; and as the
 //! [`DriveSurface`](systemprompt_extension::router::DriveSurface)
@@ -28,6 +29,9 @@ mod user_content;
 
 use std::sync::Arc;
 
+use systemprompt_documents::live_pages::{
+    LivePageRepository, LivePageStore, LivePageToolsUnavailable, LivePages,
+};
 use systemprompt_extension::router::{
     DocumentRoutes, FilesRouteState, FilesRoutes, FilesSurface, FilesSurfaceError, TokenGatedRoutes,
 };
@@ -38,12 +42,14 @@ use systemprompt_users::UserRepository;
 
 use self::documents::DocumentsState;
 use self::issues::IssuesState;
+use self::live_pages::LivePagesState;
 
 /// The repositories the files routes read, built once in the member's
 /// provide.
 #[derive(Debug)]
 pub struct FilesHttpRepositories {
     pub users: Arc<UserRepository>,
+    pub live_pages: Arc<LivePageRepository>,
 }
 
 /// The configuration facts the files routes read, copied out of the
@@ -71,17 +77,47 @@ pub struct FilesHttpSurface;
 impl FilesSurface for FilesHttpSurface {
     fn build(&self, state: FilesRouteState<'_>) -> Result<FilesRoutes, FilesSurfaceError> {
         let issues = issues::router(IssuesState::build(&state)?);
-        let documents = DocumentsState::build(&state)?.map(document_routes);
+        let documents = match DocumentsState::build(&state)? {
+            Some(documents) => {
+                let live = live_pages_state(&state, &documents)?;
+                Some(document_routes(documents, live))
+            },
+            None => None,
+        };
         Ok(FilesRoutes { documents, issues })
     }
 }
 
-fn document_routes(state: DocumentsState) -> DocumentRoutes {
+// Why: without the `documents` member there is no live-page surface, and the
+// live-page routes are not mounted (404).
+fn live_pages_state(
+    state: &FilesRouteState<'_>,
+    documents: &DocumentsState,
+) -> Result<Option<LivePagesState>, FilesSurfaceError> {
+    let Some(live) = state.resolved.optional::<Arc<LivePages>>() else {
+        return Ok(None);
+    };
+    let repositories = state.resolved.get::<Arc<FilesHttpRepositories>>()?;
+    let repository: Arc<LivePageRepository> = Arc::clone(&repositories.live_pages);
+    let store: Arc<dyn LivePageStore> = repository;
+    Ok(Some(LivePagesState::new(
+        documents.clone(),
+        live,
+        store,
+        Arc::new(LivePageToolsUnavailable),
+    )))
+}
+
+fn document_routes(state: DocumentsState, live: Option<LivePagesState>) -> DocumentRoutes {
     let download_gate = state.clone();
     let upload_gate = state.clone();
+    let mut user_routes = documents::router(state.clone());
+    if let Some(live) = live {
+        user_routes = user_routes.nest(live_pages::LIVE_PAGES_PREFIX, live_pages::router(live));
+    }
     DocumentRoutes {
         documents: TokenGatedRoutes {
-            user_routes: documents::router(state.clone()),
+            user_routes,
             token_gate: Box::new(move |routes| {
                 documents::with_download_tokens(routes, download_gate)
             }),

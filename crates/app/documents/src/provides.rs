@@ -28,6 +28,7 @@ use systemprompt_files::issues::{IssueReportRepository, IssueService};
 use systemprompt_governance::authz::{
     AccessControlRepository, AuthzHookCell, LateAuthzHook, SubjectProviderSet,
 };
+use systemprompt_loader::ServicesState;
 use systemprompt_manifest::profile::BrainProfile;
 use systemprompt_manifest::services::root::ActiveServicesRoot;
 use systemprompt_models::auth::{DynRequestAuthenticator, TokenAuthority};
@@ -35,6 +36,7 @@ use systemprompt_models::authz::{CatalogRoleNames, SubjectAttributeSource};
 use systemprompt_traits::{BackgroundTasks, DynContextDirectory, DynDriveTokens, FileStorage};
 use systemprompt_users::UserRepository;
 
+use crate::live_pages::{LivePages, load_live_pages};
 use crate::tokens::{DocumentDriveTokens, DocumentLinkTokens};
 use crate::{
     BrainUnavailableSink, ContextsUnavailable, DocumentsRuntime, DocumentsRuntimeParts,
@@ -43,6 +45,13 @@ use crate::{
 
 fn failed(error: impl std::error::Error + Send + Sync + 'static) -> ProvideError {
     ProvideError::Failed(Box::new(error))
+}
+
+pub(crate) fn live_pages(r: &Resolved<'_>) -> Result<Arc<LivePages>, ProvideError> {
+    let services_root = r.get::<ActiveServicesRoot>()?;
+    let services = r.get::<ServicesState>()?;
+    let live = load_live_pages(&services_root.path, &services.config()).map_err(failed)?;
+    Ok(Arc::new(live))
 }
 
 pub(crate) fn documents_handles(r: &Resolved<'_>) -> Result<Arc<DocumentsHandles>, ProvideError> {
