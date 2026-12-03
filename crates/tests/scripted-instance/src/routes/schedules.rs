@@ -1,5 +1,5 @@
-//! The caller's schedules: list, create, read, pause or resume, and fire
-//! now, which starts a `Remote` session.
+//! The caller's schedules: list, create, read, edit, delete, pause or resume,
+//! and fire now, which starts a `Remote` session.
 
 use std::sync::Arc;
 
@@ -12,7 +12,7 @@ use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, RemoteIsolation, ScheduleListQuery, SchedulePage,
     SchedulePauseReason, ScheduleState, ScheduleSummary, SetSchedulePausedRequest,
-    StartRemoteSessionResponse,
+    StartRemoteSessionResponse, UpdateScheduleRequest,
 };
 
 use super::{refuse, session, sessions, unscripted};
@@ -95,6 +95,48 @@ pub(crate) async fn one(
         || unscripted(&state, &admitted, SCHEDULE, &id),
         |summary| Json(summary).into_response(),
     )
+}
+
+pub(crate) async fn update(
+    State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(request): Json<UpdateScheduleRequest>,
+) -> Response {
+    if let Err(refused) = session(&state, &headers) {
+        return refused;
+    }
+    let mut mobile = lock(&state.mobile);
+    let Some(summary) = mobile.schedules.get_mut(&ScheduledJobId::new(id.clone())) else {
+        drop(mobile);
+        return unscripted(&state, &admitted, SCHEDULE, &id);
+    };
+    summary.name = request.name;
+    summary.agent = request.agent;
+    summary.workspace = request.workspace;
+    summary.cadence = request.cadence;
+    let summary = summary.clone();
+    drop(mobile);
+    Json(summary).into_response()
+}
+
+pub(crate) async fn remove(
+    State(state): State<Arc<InstanceState>>,
+    Extension(admitted): Extension<Admitted>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    if let Err(refused) = session(&state, &headers) {
+        return refused;
+    }
+    let removed = lock(&state.mobile)
+        .schedules
+        .remove(&ScheduledJobId::new(id.clone()));
+    match removed {
+        Some(_) => StatusCode::NO_CONTENT.into_response(),
+        None => unscripted(&state, &admitted, SCHEDULE, &id),
+    }
 }
 
 pub(crate) async fn pause(

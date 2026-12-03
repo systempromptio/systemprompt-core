@@ -31,6 +31,7 @@ use url::Url;
 use crate::client::error::{ClientError, Incompatibility, excerpt};
 use crate::client::http::{DEFAULT_TIMEOUT, SMALL_BODY, decode, exchange, failure, protocol};
 use crate::client::instance::SpClient;
+use crate::client::ui_session::ExchangedCode;
 
 const DISCOVERY_ENDPOINT: &str = "GET /.well-known/systemprompt-bridge";
 const CAPABILITIES_ENDPOINT: &str = "GET /v1/auth/bridge/capabilities";
@@ -151,7 +152,7 @@ impl SpClient {
         &self,
         code: &OneTimeCode,
         device_name: Option<&str>,
-    ) -> Result<Pat, ClientError> {
+    ) -> Result<ExchangedCode, ClientError> {
         let body = SessionPatRequest {
             code: code.expose(),
             device_name,
@@ -164,7 +165,7 @@ impl SpClient {
             return Err(failure(SESSION_PAT_ENDPOINT, &answer));
         }
         let response: SessionPatResponse = decode(SESSION_PAT_ENDPOINT, &answer)?;
-        Ok(response.pat)
+        Ok(ExchangedCode::from(response))
     }
 
     pub async fn mint_session(

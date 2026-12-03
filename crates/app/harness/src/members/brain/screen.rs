@@ -6,10 +6,7 @@
 
 use systemprompt_engine::run::extension::EnabledExtensions;
 
-use crate::client::screen::brain::{
-    Availability, BrainFailure, FactFilter, PAGE_SIZE, failure_of_client,
-};
-use crate::members::brain::client::FactQuery;
+use crate::client::screen::brain::{Availability, BrainFailure, failure_of_client};
 use crate::members::brain::error::BrainError;
 use crate::members::brain::extension::BRAIN_EXTENSION;
 use crate::members::brain::service::BrainStatus;
@@ -39,19 +36,6 @@ impl From<&BrainError> for BrainFailure {
             BrainError::Conflict { .. } => Self::Conflict,
             BrainError::Invalid { .. } | BrainError::InvalidInput { .. } => Self::Invalid,
             BrainError::Client(error) => failure_of_client(error),
-        }
-    }
-}
-
-impl From<(&FactFilter, Option<String>)> for FactQuery {
-    fn from((filter, after): (&FactFilter, Option<String>)) -> Self {
-        Self {
-            kind: filter.kind.clone(),
-            subject: filter.subject.clone(),
-            statuses: filter.statuses.clone(),
-            limit: Some(PAGE_SIZE),
-            after,
-            ..Self::default()
         }
     }
 }

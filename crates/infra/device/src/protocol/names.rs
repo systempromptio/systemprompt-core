@@ -12,7 +12,9 @@
 //! most 64, and is empty when nothing is left. Plain ids, bundle paths and
 //! plugin segments are checked before they touch a file system. Fingerprints
 //! are hex SHA-256: of the raw ed25519 key bytes (prefixed `sha256:`), and of
-//! the install id and user id under a fixed domain line for a device.
+//! the install id and user id under a fixed domain line for a device. A phone
+//! is fingerprinted before anyone signs in, so its fingerprint is of the
+//! install id alone, under a domain line of its own.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -165,6 +167,13 @@ pub fn device_fingerprint(install_id: &InstallId, user_id: &UserId) -> String {
         )
         .as_bytes(),
     )
+}
+
+const PHONE_FINGERPRINT_DOMAIN: &str = "systemprompt-phone-device/v1";
+
+#[must_use]
+pub fn phone_fingerprint(install_id: &InstallId) -> String {
+    sha256_hex(format!("{PHONE_FINGERPRINT_DOMAIN}\n{}", install_id.as_str()).as_bytes())
 }
 
 fn hex(bytes: &[u8]) -> String {

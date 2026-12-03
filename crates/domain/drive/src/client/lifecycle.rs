@@ -6,14 +6,13 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use reqwest::Method;
-use serde::Serialize;
 use systemprompt_identifiers::{
     ContextId, DocumentFolderId, DocumentId, DocumentRevisionId, UserId,
 };
 use systemprompt_models::ApiPaths;
-use systemprompt_models::documents::EditOp;
 use systemprompt_models::documents::client::{
-    DriveCreated, DriveDocument, DriveFolder, EditRequest, FolderInherit, FolderInheritRequest,
+    CopyDocumentRequest, DriveCreated, DriveDocument, DriveFolder, EditRequest, FolderInherit,
+    FolderInheritRequest, MoveTarget, TransferRequest, UpdateDocumentRequest, UpdateFolderRequest,
 };
 
 use super::DriveClient;
@@ -29,59 +28,16 @@ const TRANSFER: &str = "POST /api/v1/documents/{id}/transfer";
 const UPDATE_FOLDER: &str = "PATCH /api/v1/document-folders/{id}";
 const FOLDER_INHERIT: &str = "PUT /api/v1/document-folders/{id}/inherit";
 
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
-enum UpdateBody<'a> {
-    Rename {
-        name: &'a str,
-    },
-    Move {
-        folder_id: Option<&'a DocumentFolderId>,
-    },
-}
-
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
-enum FolderUpdateBody<'a> {
-    Rename {
-        name: &'a str,
-    },
-    Move {
-        parent_id: Option<&'a DocumentFolderId>,
-    },
-}
-
-#[derive(Debug, Serialize)]
-struct CopyBody<'a> {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    folder_id: Option<&'a DocumentFolderId>,
-}
-
-#[derive(Debug, Serialize)]
-struct TransferBody<'a> {
-    transfer_to: &'a UserId,
-}
-
-fn restore_request(
-    revision: &DocumentRevisionId,
-    head: Option<&DocumentRevisionId>,
-) -> EditRequest {
-    EditRequest {
-        ops: vec![EditOp::Restore {
-            revision_id: revision.clone(),
-        }],
-        base_revision: head.cloned(),
-        mode: None,
-        op_id: None,
-        message: Some("restore".to_owned()),
-    }
-}
-
 impl DriveClient {
     pub async fn rename(&self, id: &DocumentId, name: &str) -> Result<DriveDocument, DriveError> {
-        self.update(id, &UpdateBody::Rename { name }).await
+        self.update(
+            id,
+            &UpdateDocumentRequest {
+                name: Some(name),
+                folder_id: None,
+            },
+        )
+        .await
     }
 
     pub async fn move_document(
@@ -89,14 +45,20 @@ impl DriveClient {
         id: &DocumentId,
         folder: Option<&DocumentFolderId>,
     ) -> Result<DriveDocument, DriveError> {
-        self.update(id, &UpdateBody::Move { folder_id: folder })
-            .await
+        self.update(
+            id,
+            &UpdateDocumentRequest {
+                name: None,
+                folder_id: Some(MoveTarget::of(folder)),
+            },
+        )
+        .await
     }
 
     async fn update(
         &self,
         id: &DocumentId,
-        body: &UpdateBody<'_>,
+        body: &UpdateDocumentRequest<'_>,
     ) -> Result<DriveDocument, DriveError> {
         let call = Call::new(Method::PATCH, self.document_url(id, &[])?, UPDATE).json(body)?;
         self.json(call, &[200]).await
@@ -107,8 +69,14 @@ impl DriveClient {
         id: &DocumentFolderId,
         name: &str,
     ) -> Result<DriveFolder, DriveError> {
-        self.update_folder(id, &FolderUpdateBody::Rename { name })
-            .await
+        self.update_folder(
+            id,
+            &UpdateFolderRequest {
+                name: Some(name),
+                parent_id: None,
+            },
+        )
+        .await
     }
 
     pub async fn move_folder(
@@ -116,14 +84,20 @@ impl DriveClient {
         id: &DocumentFolderId,
         parent: Option<&DocumentFolderId>,
     ) -> Result<DriveFolder, DriveError> {
-        self.update_folder(id, &FolderUpdateBody::Move { parent_id: parent })
-            .await
+        self.update_folder(
+            id,
+            &UpdateFolderRequest {
+                name: None,
+                parent_id: Some(MoveTarget::of(parent)),
+            },
+        )
+        .await
     }
 
     async fn update_folder(
         &self,
         id: &DocumentFolderId,
-        body: &FolderUpdateBody<'_>,
+        body: &UpdateFolderRequest<'_>,
     ) -> Result<DriveFolder, DriveError> {
         let folder = id.to_string();
         let url = self.url(ApiPaths::DOCUMENT_FOLDERS, &[folder.as_str()])?;
@@ -162,7 +136,7 @@ impl DriveClient {
         context_id: Option<&ContextId>,
     ) -> Result<DriveCreated, DriveError> {
         let call = Call::new(Method::POST, self.document_url(id, &["copy"])?, COPY)
-            .json(&CopyBody {
+            .json(&CopyDocumentRequest {
                 name,
                 folder_id: folder,
             })?
@@ -180,7 +154,7 @@ impl DriveClient {
             self.document_url(id, &["transfer"])?,
             TRANSFER,
         )
-        .json(&TransferBody { transfer_to: to })?;
+        .json(&TransferRequest { transfer_to: to })?;
         self.json(call, &[200]).await
     }
 
@@ -191,7 +165,7 @@ impl DriveClient {
         head: Option<&DocumentRevisionId>,
         context_id: Option<&ContextId>,
     ) -> Result<EditOutcome, DriveError> {
-        self.edit(id, &restore_request(revision, head), context_id)
+        self.edit(id, &EditRequest::restore(revision, head), context_id)
             .await
     }
 }

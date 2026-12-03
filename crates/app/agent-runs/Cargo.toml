@@ -30,6 +30,7 @@ tokio-util = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
+croner = { workspace = true }
 sqlx = { workspace = true }
 async-trait = { workspace = true }
 thiserror = { workspace = true }

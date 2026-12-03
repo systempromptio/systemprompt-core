@@ -6,6 +6,7 @@
 
 use systemprompt_identifiers::FactKindId;
 use systemprompt_identifiers::error::IdValidationError;
+use systemprompt_models::brain::client::FactQuery;
 use systemprompt_models::brain::{FactStatus, SubjectKey, SubjectKeyError};
 
 pub const PAGE_SIZE: u32 = 50;
@@ -72,6 +73,18 @@ impl FactFilter {
                 }
             })
             .collect();
+    }
+
+    #[must_use]
+    pub fn page(&self, after: Option<String>) -> FactQuery {
+        FactQuery {
+            kind: self.kind.clone(),
+            subject: self.subject.clone(),
+            statuses: self.statuses.clone(),
+            limit: Some(PAGE_SIZE),
+            after,
+            ..FactQuery::default()
+        }
     }
 
     #[must_use]

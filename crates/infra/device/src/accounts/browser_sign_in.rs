@@ -2,6 +2,10 @@
 //! opened with it as the redirect, and the one-time code it brings back
 //! exchanged for a PAT.
 //!
+//! When the host named its `person_ui` client the page also carries a PKCE
+//! challenge, and the redemption's `ui_code` opens the person's UI session
+//! once the account is stored.
+//!
 //! The sign-in runs when its outcome is awaited. Starting a second browser
 //! sign-in, or `Accounts::cancel_sign_in`, cancels the one in progress, which
 //! then resolves as `Cancelled`. While the page is open the snapshot names the
@@ -13,12 +17,14 @@
 use std::fmt;
 use std::pin::Pin;
 
-use crate::client::{CallbackOutcome, LoopbackCallback};
+use crate::client::{CallbackOutcome, LoopbackCallback, PersonUiClient};
 use crate::protocol::OneTimeCode;
 use crate::view::{SignInFailure, SignInOutcome};
 use tokio_util::sync::CancellationToken;
 
+use crate::accounts::completion::Redeemed;
 use crate::accounts::handle::Accounts;
+use crate::accounts::person::PersonPkce;
 use crate::accounts::signin::{Reached, until_cancelled};
 use crate::accounts::state::BrowserAttempt;
 
@@ -137,7 +143,13 @@ impl Accounts {
             Some(Err(failure)) => return SignInOutcome::Failed(failure),
             Some(Ok(reached)) => reached,
         };
-        let code = match self.browser_code(&reached, attempt, cancel).await {
+        let person = self
+            .person_client()
+            .map(|client| (client, PersonPkce::generate()));
+        let code = match self
+            .browser_code(&reached, person.as_ref(), attempt, cancel)
+            .await
+        {
             Ok(code) => code,
             Err(outcome) => return outcome,
         };
@@ -145,20 +157,28 @@ impl Accounts {
         let exchange = reached.client.exchange_code(&code, device_name);
         let exchanged = until_cancelled(cancel, exchange).await;
         drop(code);
-        let pat = match exchanged {
+        let exchanged = match exchanged {
             None => return SignInOutcome::Cancelled,
             Some(Err(error)) => {
                 tracing::info!(error = %error, "the one-time code was not exchanged");
                 return SignInOutcome::Failed(error.sign_in_failure());
             },
-            Some(Ok(pat)) => pat,
+            Some(Ok(exchanged)) => exchanged,
         };
-        self.complete(&reached, pat, keep, Some(cancel)).await
+        let grant = person
+            .zip(exchanged.ui_code)
+            .map(|((_, pkce), code)| pkce.grant(code));
+        let redeemed = Redeemed {
+            pat: exchanged.pat,
+            person: grant,
+        };
+        self.complete(&reached, redeemed, keep, Some(cancel)).await
     }
 
     async fn browser_code(
         &self,
         reached: &Reached,
+        person: Option<&(PersonUiClient, PersonPkce)>,
         attempt: u64,
         cancel: &CancellationToken,
     ) -> Result<OneTimeCode, SignInOutcome> {
@@ -168,10 +188,13 @@ impl Accounts {
                 tracing::warn!(error = %error, "the loopback listener could not be started");
                 SignInOutcome::Failed(SignInFailure::Failed)
             })?;
-        let page = reached
+        let mut page = reached
             .discovery
             .device_link_url(Some(callback.redirect_url()))
             .map_err(|error| SignInOutcome::Failed(error.sign_in_failure()))?;
+        if let Some((client, pkce)) = person {
+            page = client.device_link_page(page, pkce.challenge());
+        }
         if cancel.is_cancelled() {
             return Err(SignInOutcome::Cancelled);
         }

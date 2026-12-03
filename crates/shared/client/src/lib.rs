@@ -33,9 +33,11 @@
 
 mod agents;
 mod approvals;
+mod brain;
 mod client;
 mod documents;
 mod error;
+mod governance;
 pub mod guarded;
 mod notifications;
 mod phone;
@@ -45,7 +47,9 @@ mod streams;
 mod tls;
 
 pub use client::SystempromptClient;
-pub use documents::{DocumentListing, DocumentLiveStream, admit as admit_attachment};
+pub use documents::{
+    DocumentImport, DocumentListing, DocumentLiveStream, PageView, admit as admit_attachment,
+};
 pub use error::{ClientError, ClientResult};
 pub use guarded::{
     DEFAULT_MAX_REDIRECTS, GuardedClient, GuardedClientConfig, GuardedConnectError,

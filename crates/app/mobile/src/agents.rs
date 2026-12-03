@@ -1,6 +1,11 @@
 //! [`AgentDirectory`]: the agents the instance's registry lists for the
 //! caller.
 //!
+//! [`App::agents`] hands it out to anyone signed in, whichever feature
+//! slices the build and the instance admit: a run form and a schedule form
+//! name an agent where chat is not offered. The chat slice hands out the
+//! same directory.
+//!
 //! An agent crosses with what a person chooses it by: its name,
 //! description, version, provider, icon and documentation addresses, the
 //! modes it takes and gives, and its skills. Its interface addresses,
@@ -12,11 +17,12 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use systemprompt_harness::client::chat::{Agents, AgentsAction, AgentsState};
+use systemprompt_harness::client::agents::{Agents, AgentsAction, AgentsState};
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_identifiers::SkillId;
 use systemprompt_models::a2a::{AgentCard, AgentProvider, AgentSkill};
 
+use crate::app::App;
 use crate::error::MobileError;
 use crate::features::{self, FeaturePhase, FeatureWatch};
 
@@ -73,9 +79,18 @@ pub struct AgentDirectory {
 }
 
 impl AgentDirectory {
-    pub(crate) fn build(context: &ClientContext) -> Result<Arc<Self>, MobileError> {
-        let machine = Agents::new(context).map_err(features::not_admitted)?;
-        Ok(Arc::new(Self { machine }))
+    pub(crate) fn build(context: &ClientContext) -> Arc<Self> {
+        Arc::new(Self {
+            machine: Agents::new(context),
+        })
+    }
+}
+
+#[uniffi::export]
+impl App {
+    pub fn agents(&self) -> Result<Arc<AgentDirectory>, MobileError> {
+        let context = self.signed_in()?.context()?;
+        Ok(AgentDirectory::build(features::live(&context)?))
     }
 }
 

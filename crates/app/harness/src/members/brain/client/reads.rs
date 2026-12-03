@@ -10,7 +10,7 @@ use systemprompt_identifiers::BrainFactId;
 use systemprompt_models::brain::client::{FactPage, FactWhy};
 use systemprompt_models::brain::{BrainFact, BrainProposal, FactRevision, SubjectKey};
 
-use super::query::strip_empty_query;
+use super::query::{encode, strip_empty_query};
 use super::{BrainClient, FactQuery};
 use crate::members::brain::error::BrainError;
 use crate::members::brain::http::Call;
@@ -27,7 +27,7 @@ const LIST_BODY: usize = 8 * 1024 * 1024;
 impl BrainClient {
     pub async fn facts(&self, query: &FactQuery) -> Result<FactPage, BrainError> {
         let mut url = self.url(paths::BRAIN_FACTS, &[])?;
-        query.encode(&mut url);
+        encode(query, &mut url);
         let call = Call::new(Method::GET, url, FACTS).limit(LIST_BODY);
         self.json(call, 200).await
     }

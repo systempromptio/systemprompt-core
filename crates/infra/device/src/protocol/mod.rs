@@ -40,4 +40,6 @@ pub mod version;
 pub mod wire;
 
 pub use error::{JwtError, OriginError, PubkeyError, SecretError};
-pub use secret::{ClientSecret, DeviceCredential, HookToken, Jwt, OneTimeCode, Pat};
+pub use secret::{
+    ClientSecret, DeviceCredential, HookToken, Jwt, OneTimeCode, Pat, RefreshToken, UiCode,
+};

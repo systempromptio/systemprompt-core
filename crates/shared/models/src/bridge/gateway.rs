@@ -11,6 +11,11 @@
 //! has expired or was already redeemed. Too many attempts are a `429` with
 //! `Retry-After`.
 //!
+//! A device that also wants the person's UI session opens the device-link page
+//! with the `person_ui` client's request in the query parameters named by the
+//! `DEVICE_LINK_UI_*` constants; the approving page hands them to
+//! `issue_device_link_code`, and the redemption then carries `ui_code`.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -18,6 +23,12 @@ use std::collections::BTreeMap;
 
 pub const EXCHANGE_CODE_UNKNOWN: &str = "exchange_code_unknown";
 pub const EXCHANGE_CODE_EXPIRED: &str = "exchange_code_expired";
+
+pub const DEVICE_LINK_UI_CLIENT_ID: &str = "ui_client_id";
+pub const DEVICE_LINK_UI_REDIRECT_URI: &str = "ui_redirect_uri";
+pub const DEVICE_LINK_UI_SCOPE: &str = "ui_scope";
+pub const DEVICE_LINK_UI_CODE_CHALLENGE: &str = "ui_code_challenge";
+pub const DEVICE_LINK_UI_CODE_CHALLENGE_METHOD: &str = "ui_code_challenge_method";
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

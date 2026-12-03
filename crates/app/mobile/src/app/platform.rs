@@ -2,10 +2,14 @@
 //! sealed credential is kept in, the file the pinned manifest keys are kept
 //! in, and the device fingerprint the instance records.
 //!
+//! The fingerprint is the SHA-256 digest the instance's device records are
+//! keyed by (`phone_fingerprint`), made from the install id, which itself
+//! never leaves the device.
+//!
 //! A pinned key is public: it is kept as a plain owner-only file in the app
 //! container, one per instance, not in the keystore. A host build keeps its
-//! pins and a stable install id (its device fingerprint) in the per-user data
-//! directory, or in the directory the caller names.
+//! pins and a stable install id (what its device fingerprint is made from) in
+//! the per-user data directory, or in the directory the caller names.
 //!
 //! On Android the credential is sealed under the Keystore key and kept as an
 //! owner-only file in the container's no-backup directory. On iOS it is an
@@ -79,6 +83,7 @@ mod android {
 
     use systemprompt_device::platform::android::SealedFileStore;
     use systemprompt_device::protocol::Pat;
+    use systemprompt_device::protocol::names::phone_fingerprint;
     use systemprompt_device::secure::SecureError;
     use systemprompt_harness::client::sign_in::{CredentialVault, KeyPins, VaultError};
 
@@ -151,7 +156,7 @@ mod android {
         reason = "the signature is the platform contract; the other platforms record no fingerprint"
     )]
     pub(crate) fn device_fingerprint(device: &DeviceSlice, _data: Option<&Path>) -> Option<String> {
-        Some(device.install_id().as_str().to_owned())
+        Some(phone_fingerprint(device.install_id()))
     }
 
     pub(crate) const fn data_dir(_app_id: &str) -> Option<PathBuf> {
@@ -168,6 +173,7 @@ mod ios {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
+    use systemprompt_device::protocol::names::phone_fingerprint;
     use systemprompt_harness::client::sign_in::{CredentialVault, KeyPins};
 
     use super::pins::FilePins;
@@ -197,7 +203,7 @@ mod ios {
         reason = "the signature is the platform contract; a host build without a data directory records none"
     )]
     pub(crate) fn device_fingerprint(device: &DeviceSlice, _data: Option<&Path>) -> Option<String> {
-        Some(device.install_id().as_str().to_owned())
+        Some(phone_fingerprint(device.install_id()))
     }
 }
 
@@ -207,6 +213,8 @@ mod host {
     use std::sync::Arc;
 
     use systemprompt_device::platform::{DataRoot, Environment, RootName};
+    use systemprompt_device::protocol::ids::InstallId;
+    use systemprompt_device::protocol::names::phone_fingerprint;
     use systemprompt_device::secure::{
         MemorySealer, ensure_private_dir, read_optional, write_private,
     };
@@ -245,15 +253,19 @@ mod host {
             .and_then(|bytes| std::str::from_utf8(bytes).ok())
             .and_then(|text| uuid::Uuid::try_parse(text.trim()).ok())
         {
-            return Some(id.hyphenated().to_string());
+            return Some(fingerprint_of(id));
         }
-        let minted = uuid::Uuid::new_v4().hyphenated().to_string();
+        let minted = uuid::Uuid::new_v4();
         let parent = path.parent()?;
         ensure_private_dir(parent)
-            .and_then(|()| write_private(&path, minted.as_bytes()))
+            .and_then(|()| write_private(&path, minted.hyphenated().to_string().as_bytes()))
             .inspect_err(|error| tracing::warn!(%error, "the install id could not be kept"))
             .ok()?;
-        Some(minted)
+        Some(fingerprint_of(minted))
+    }
+
+    fn fingerprint_of(install: uuid::Uuid) -> String {
+        phone_fingerprint(&InstallId::new(install.hyphenated().to_string()))
     }
 
     #[expect(

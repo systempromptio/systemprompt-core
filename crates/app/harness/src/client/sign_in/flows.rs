@@ -157,7 +157,8 @@ impl SignIn {
             .instance
             .exchange_code(&code, self.settings.app.device_name.as_deref())
             .await
-            .map_err(|error| exchange_fault(&error))?;
+            .map_err(|error| exchange_fault(&error))?
+            .pat;
         self.platform
             .vault
             .keep(&discovered.facts.address, &pat)

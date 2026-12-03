@@ -18,11 +18,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-mod ids;
-mod shared;
-mod state;
-#[cfg(any(feature = "chat", feature = "runs"))]
-mod stream;
 #[cfg(any(
     feature = "chat",
     feature = "runs",
@@ -31,20 +26,18 @@ mod stream;
     feature = "documents",
     feature = "preferences"
 ))]
+mod admitted;
+mod ids;
+mod shared;
+mod state;
+#[cfg(any(feature = "chat", feature = "runs"))]
+mod stream;
 mod surface;
 mod watch;
 
 use systemprompt_harness::client::session::Features;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 
-pub use state::{FeatureFault, FeaturePhase};
-pub(crate) use state::{fault, phase};
-#[cfg(any(feature = "chat", feature = "runs"))]
-pub use stream::{SessionEvent, StreamPhase};
-#[cfg(any(feature = "chat", feature = "runs"))]
-pub(crate) use stream::{events, stream_phase};
-#[cfg(any(feature = "chat", feature = "runs", feature = "documents"))]
-pub(crate) use surface::live;
 #[cfg(any(
     feature = "chat",
     feature = "runs",
@@ -53,7 +46,16 @@ pub(crate) use surface::live;
     feature = "documents",
     feature = "preferences"
 ))]
-pub(crate) use surface::{admitted, not_admitted, perform};
+pub(crate) use admitted::{admitted, not_admitted};
+pub use state::{FeatureFault, FeaturePhase};
+pub(crate) use state::{fault, phase};
+#[cfg(any(feature = "chat", feature = "runs"))]
+pub use stream::{SessionEvent, StreamPhase};
+#[cfg(any(feature = "chat", feature = "runs"))]
+pub(crate) use stream::{events, stream_phase};
+#[cfg(any(feature = "chat", feature = "documents"))]
+pub(crate) use surface::call;
+pub(crate) use surface::{live, perform};
 pub use watch::FeatureWatch;
 pub(crate) use watch::watch;
 

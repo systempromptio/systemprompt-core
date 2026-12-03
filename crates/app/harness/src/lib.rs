@@ -1,9 +1,9 @@
 //! `systemprompt-harness` — the device composition.
 //!
 //! The device composition, the member contract and its sink, the governor,
-//! projection, update, the declared commands and the publishing of a host's
-//! local sessions, behind the `composition` feature; the client state machines
-//! a phone links, behind `client`.
+//! projection, update, the declared commands, the publishing of a host's
+//! local sessions and the host-only person session, behind the `composition`
+//! feature; the client state machines a phone links, behind `client`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,6 +20,8 @@ pub mod extension;
 pub mod governance;
 #[cfg(feature = "composition")]
 pub mod members;
+#[cfg(feature = "composition")]
+pub mod person;
 #[cfg(feature = "composition")]
 pub mod projection;
 #[cfg(feature = "composition")]

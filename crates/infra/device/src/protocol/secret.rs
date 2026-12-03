@@ -6,8 +6,8 @@
 //! body that has to carry one borrows `expose()` explicitly, so no derived
 //! `Serialize` can leak it into a log or a file. The kinds are the durable PAT,
 //! the session JWT minted from it, the device link's one-time code, an enrolled
-//! device's credential, the hook OAuth client's secret and a per-plugin hook
-//! token.
+//! device's credential, the hook OAuth client's secret, a per-plugin hook
+//! token, and the person's UI-session authorization code and refresh token.
 //!
 //! A pasted PAT or one-time code is trimmed; an empty credential is refused. A
 //! device credential must be `sp_device_` plus `[A-Za-z0-9._~+/=-]+`, at most
@@ -80,6 +80,8 @@ secret!(OneTimeCode, "one-time code");
 secret!(DeviceCredential, "device credential");
 secret!(ClientSecret, "client secret");
 secret!(HookToken, "hook token");
+secret!(UiCode, "UI-session authorization code");
+secret!(RefreshToken, "UI-session refresh token");
 
 fn non_empty(raw: String, kind: &'static str) -> Result<String, SecretError> {
     if raw.trim().is_empty() {
@@ -112,6 +114,18 @@ impl ClientSecret {
 }
 
 impl HookToken {
+    pub fn new(raw: impl Into<String>) -> Result<Self, SecretError> {
+        non_empty(raw.into(), Self::KIND).map(Self)
+    }
+}
+
+impl UiCode {
+    pub fn new(raw: impl Into<String>) -> Result<Self, SecretError> {
+        trimmed(raw.into(), Self::KIND).map(Self)
+    }
+}
+
+impl RefreshToken {
     pub fn new(raw: impl Into<String>) -> Result<Self, SecretError> {
         non_empty(raw.into(), Self::KIND).map(Self)
     }

@@ -11,6 +11,7 @@ use chrono::Utc;
 use http::StatusCode;
 use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy};
+use systemprompt_agent_runs::schedules::{ScheduleRepository, ScheduleService};
 use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
 use systemprompt_agent_runs::{ApprovalService, SessionService};
 use systemprompt_agent_runs_entry::http::sessions::{approval_routes, session_routes};
@@ -20,7 +21,7 @@ use systemprompt_governance::policy::{
 };
 use systemprompt_identifiers::{
     AgentName, AiToolCallId, CallId, ContextId, DeviceId, McpServerId, McpToolName, MessageId,
-    UserId,
+    ScheduledJobId, UserId,
 };
 use systemprompt_models::agui::{
     AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, TextMessageContentPayload,
@@ -28,8 +29,8 @@ use systemprompt_models::agui::{
     ToolCallStartPayload,
 };
 use systemprompt_models::sessions::{
-    ExecutionMode, RemoteIsolation, SessionCursor, SessionEvent, SessionProvenance, SessionState,
-    TurnIndex, WorkspaceSource,
+    CreateScheduleRequest, ExecutionMode, RemoteIsolation, ScheduleCadence, SessionCursor,
+    SessionEvent, SessionProvenance, SessionState, TurnIndex, WorkspaceSource,
 };
 use systemprompt_runtime::Kernel;
 use systemprompt_test_fixtures::{
@@ -48,6 +49,7 @@ pub(crate) struct Sessions {
     approvals_router: Router,
     sessions: SessionService,
     approvals: ApprovalService,
+    schedules: ScheduleService,
     store: ApprovalRepository,
     _kernel: Arc<Kernel>,
 }
@@ -93,10 +95,12 @@ pub(crate) fn mount_governed(pool: &DbPool, policy: Option<DecisionPolicy>) -> R
         Some(policy) => approvals.with_policy(policy),
         None => approvals,
     };
+    let schedules = ScheduleService::new(ScheduleRepository::new(pool), None);
     let seed = Dependencies::default()
         .with(Arc::clone(pool))
         .with(sessions.clone())
-        .with(approvals.clone());
+        .with(approvals.clone())
+        .with(schedules.clone());
     let kernel = Arc::new(fixture_kernel(pool, seed));
     let merge = |set: systemprompt_extension::router::RouteSet| -> Result<Router> {
         Ok(set
@@ -109,6 +113,7 @@ pub(crate) fn mount_governed(pool: &DbPool, policy: Option<DecisionPolicy>) -> R
         approvals_router: merge(approval_routes())?,
         sessions,
         approvals,
+        schedules,
         store,
         _kernel: kernel,
     })
@@ -129,6 +134,25 @@ pub(crate) async fn remote_session(state: &Sessions, owner: &UserId) -> Result<C
         })
         .await?;
     Ok(context_id)
+}
+
+pub(crate) async fn nightly_schedule(state: &Sessions, owner: &UserId) -> Result<ScheduledJobId> {
+    let created = state
+        .schedules
+        .create(
+            owner,
+            &CreateScheduleRequest {
+                name: "Nightly triage".to_owned(),
+                agent: AgentName::try_new("test-agent")?,
+                prompt: "Triage the inbox".to_owned(),
+                workspace: WorkspaceSource::None,
+                cadence: ScheduleCadence {
+                    cron: "0 2 * * *".to_owned(),
+                },
+            },
+        )
+        .await?;
+    Ok(created.id)
 }
 
 async fn device_session(state: &Sessions, owner: &UserId) -> Result<ContextId> {

@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "The instance serves a caller's schedules at `/api/v1/sessions/schedules` (list, create, read, replace, delete, pause or resume, fire now) from `session_schedules`, and the `session_schedule_fire` job starts a `Remote` session for each schedule that is due."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`ScheduleService`, `ScheduleRepository` and `SessionScheduleJob` keep and fire scheduled sessions in `session_schedules` (migration 012)."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Added"
+text = "`session_routes` serves the schedule routes; `SessionsState` holds a `ScheduleService`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::UpdateScheduleRequest`, the body of `PUT /api/v1/sessions/schedules/{schedule_id}`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient::update_schedule` and `PhoneClient::delete_schedule`."

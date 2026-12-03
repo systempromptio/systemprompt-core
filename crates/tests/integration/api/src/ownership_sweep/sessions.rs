@@ -8,7 +8,9 @@ use systemprompt_test_fixtures::seed_admin_credential;
 use super::engine::{Fixture, get, sweep};
 use super::table::Family;
 use crate::common::setup_ctx;
-use crate::routes_sessions::{Sessions as SessionRoutes, hold_call, mount, remote_session};
+use crate::routes_sessions::{
+    Sessions as SessionRoutes, hold_call, mount, nightly_schedule, remote_session,
+};
 
 struct Sessions {
     state: SessionRoutes,
@@ -36,6 +38,31 @@ impl Fixture for Sessions {
 
     fn owner_view(&self) -> Request<Body> {
         get(&format!("/{}", self.id))
+    }
+}
+
+struct Schedules {
+    state: SessionRoutes,
+    owner: UserId,
+    stranger: UserId,
+    id: String,
+}
+
+impl Fixture for Schedules {
+    fn owner(&self) -> Router {
+        self.state.sessions_as(&self.owner)
+    }
+
+    fn stranger(&self) -> Router {
+        self.state.sessions_as(&self.stranger)
+    }
+
+    fn resource(&self) -> &str {
+        &self.id
+    }
+
+    fn owner_view(&self) -> Request<Body> {
+        get(&format!("/schedules/{}", self.id))
     }
 }
 
@@ -92,6 +119,24 @@ async fn a_second_user_is_refused_every_owned_session_route() -> Result<()> {
             id,
         },
         Family::Sessions,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_second_user_is_refused_every_owned_schedule_route() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let (owner, stranger) = users(&pool, "schedule").await?;
+    let state = mount(&pool)?;
+    let id = nightly_schedule(&state, &owner).await?.as_str().to_owned();
+    sweep(
+        &Schedules {
+            state,
+            owner,
+            stranger,
+            id,
+        },
+        Family::Schedules,
     )
     .await
 }

@@ -1,0 +1,161 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id AS \"id: ScheduledJobId\", user_id AS \"user_id: UserId\", name, agent_name,\n                   prompt, workspace, cron, pause_reason, failures, next_fire_at, last_fired_at,\n                   created_at\n            FROM session_schedules\n            WHERE pause_reason IS NULL AND next_fire_at <= $1\n            ORDER BY next_fire_at\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: ScheduledJobId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "agent_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "agent_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "prompt",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "prompt"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "workspace",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "workspace"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "cron",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "cron"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "pause_reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "pause_reason"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "failures",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "failures"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "next_fire_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "next_fire_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "last_fired_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "last_fired_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "session_schedules",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "4349559958e08779510f79d1b2c285df532633dd182f7f053388278cf7560a56"
+}

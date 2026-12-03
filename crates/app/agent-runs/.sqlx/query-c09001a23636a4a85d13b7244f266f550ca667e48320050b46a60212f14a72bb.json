@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE session_schedules SET next_fire_at = $3, updated_at = NOW()\n            WHERE id = $1 AND next_fire_at = $2 AND pause_reason IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c09001a23636a4a85d13b7244f266f550ca667e48320050b46a60212f14a72bb"
+}

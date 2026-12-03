@@ -1,5 +1,6 @@
 //! The chat slice: the agents the caller may talk to
-//! ([`AgentDirectory`]), their past conversations ([`ChatHistory`]) and
+//! ([`AgentDirectory`], which `App::agents` also hands out without chat),
+//! their past conversations ([`ChatHistory`]) and
 //! one conversation with its streamed reply ([`ChatConversation`]).
 //!
 //! Releasing a conversation closes its stream; the stream closes with the
@@ -9,22 +10,16 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-mod agents;
 mod conversation;
 mod history;
 mod model;
 mod snapshot;
-
-pub(crate) use agents::profile;
 
 use std::sync::Arc;
 
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_identifiers::{AgentName, ContextId};
 
-pub use agents::{
-    AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile, AgentSkillProfile,
-};
 pub use conversation::{ChatConversation, ConversationListener};
 pub use history::{
     ChatHistory, ChatHistoryListener, ChatHistorySnapshot, ConversationStatus, PastConversation,
@@ -34,6 +29,7 @@ pub use snapshot::{
     TranscriptItem,
 };
 
+use crate::agents::AgentDirectory;
 use crate::app::{App, Feature};
 use crate::error::MobileError;
 use crate::features;
@@ -55,7 +51,7 @@ impl App {
 #[uniffi::export]
 impl Chat {
     pub fn agents(&self) -> Result<Arc<AgentDirectory>, MobileError> {
-        AgentDirectory::build(features::live(&self.context)?)
+        Ok(AgentDirectory::build(features::live(&self.context)?))
     }
 
     pub fn history(&self) -> Result<Arc<ChatHistory>, MobileError> {

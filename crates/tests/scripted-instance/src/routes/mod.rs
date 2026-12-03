@@ -10,6 +10,7 @@ pub(crate) mod decisions;
 pub(crate) mod documents;
 pub(crate) mod drive;
 pub(crate) mod hooks;
+pub(crate) mod manage;
 pub(crate) mod model;
 pub(crate) mod notify;
 pub(crate) mod release;

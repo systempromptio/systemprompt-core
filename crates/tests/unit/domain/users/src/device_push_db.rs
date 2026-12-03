@@ -1,5 +1,6 @@
 //! DB-backed tests for `DevicePushService`: a caller writes only its own
-//! device's token, a revoked device cannot register, a refresh replaces the
+//! device's token, a first registration enrols the caller's device, a
+//! revoked device cannot register, a refresh replaces the
 //! token, revocation and the user purge remove tokens, the admin list shows
 //! what a device reported, and the push token directory returns only the
 //! live tokens of unrevoked devices and revokes a token by its value.
@@ -162,12 +163,49 @@ async fn another_user_cannot_write_a_devices_token() {
 }
 
 #[tokio::test]
-async fn an_unknown_or_malformed_fingerprint_is_refused() {
+async fn a_first_registration_enrols_the_callers_device() {
     let ctx = setup("dps3").await;
+    let fingerprint = unique_fingerprint();
+    let token = unique_token();
+
+    let first = ctx
+        .push
+        .register(&ctx.owner, &fingerprint, &ios(&token))
+        .await
+        .expect("a device with no record is enrolled");
+    let again = ctx
+        .push
+        .register(&ctx.owner, &fingerprint, &ios(&token))
+        .await
+        .expect("the enrolled device registers again");
+    assert_eq!(first.device_id, again.device_id);
+    assert_eq!(live_tokens(&ctx, &ctx.owner).await, vec![token]);
+    let devices = ctx
+        .certs
+        .list_for_user(&ctx.owner)
+        .await
+        .expect("the owner's devices");
+    assert_eq!(devices.len(), 1);
+    assert_eq!(devices[0].label, format!("ios {APP_ID}"));
 
     let err = ctx
         .push
-        .register(&ctx.owner, &unique_fingerprint(), &ios(&unique_token()))
+        .register(&ctx.other, &fingerprint, &ios(&unique_token()))
+        .await
+        .expect_err("another user cannot take the fingerprint");
+    assert!(matches!(err, DevicePushError::DeviceNotEnrolled), "{err}");
+    assert!(live_tokens(&ctx, &ctx.other).await.is_empty());
+
+    cleanup(&ctx).await;
+}
+
+#[tokio::test]
+async fn an_unknown_or_malformed_fingerprint_is_refused() {
+    let ctx = setup("dps3b").await;
+
+    let err = ctx
+        .push
+        .revoke(&ctx.owner, &unique_fingerprint())
         .await
         .expect_err("no device holds the fingerprint");
     assert!(matches!(err, DevicePushError::DeviceNotEnrolled), "{err}");

@@ -2,10 +2,11 @@
 //! the instance's policy hides, which cannot be constructed.
 
 use systemprompt_mobile::{Feature, FeaturePhase, MobileError};
+use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
 use systemprompt_scripted_instance::ScriptedInstance;
 
-use crate::fixture::{app, signed_in};
+use crate::fixture::{AGENT, app, signed_in};
 
 #[tokio::test]
 async fn every_built_feature_is_admitted_under_the_default_policy() {
@@ -57,9 +58,44 @@ async fn a_feature_the_policy_disables_is_listed_disabled_and_refused() {
     assert!(phone.app.runs().is_ok());
 }
 
+#[tokio::test]
+async fn the_agent_directory_lists_the_registry_where_chat_is_disabled() {
+    let policy = PhoneMemberPolicy::try_new([(PhoneFeature::Chat, FeatureRule::Disabled)]).unwrap();
+    let card = AgentCard::builder(
+        AGENT.to_owned(),
+        "An agent".to_owned(),
+        "http://127.0.0.1/agent".to_owned(),
+        "1.0.0".to_owned(),
+    )
+    .build();
+    let instance = ScriptedInstance::builder()
+        .agent(card)
+        .member_policy(policy)
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    let agents = phone.app.agents().unwrap();
+
+    agents.refresh().await.unwrap();
+
+    let listed = agents.state();
+    assert_eq!(listed.phase, FeaturePhase::Content);
+    assert_eq!(listed.agents.len(), 1);
+    assert_eq!(listed.agents[0].name, AGENT);
+    assert_eq!(
+        phone.app.chat().map(|_| ()),
+        Err(MobileError::FeatureNotAdmitted {
+            feature: Feature::Chat
+        })
+    );
+}
+
 #[test]
 fn no_feature_is_constructed_before_anyone_signs_in() {
     let app = app();
+
+    assert_eq!(app.agents().map(|_| ()), Err(MobileError::NotSignedIn));
 
     assert_eq!(app.feature_admission(), Err(MobileError::NotSignedIn));
     assert_eq!(app.runs().map(|_| ()), Err(MobileError::NotSignedIn));

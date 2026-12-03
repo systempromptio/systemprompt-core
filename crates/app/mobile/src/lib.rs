@@ -10,7 +10,8 @@
 //! the device slice, the known [`Instances`] and, once someone has signed
 //! in, the signed-in session. [`App::sign_in`] gives out the sign-in by the
 //! three paths and [`App::session`] the session it completed, with home and
-//! the instance's appearance. [`App::check_version`]
+//! the instance's appearance. [`App::agents`] gives the instance's agent
+//! registry to anyone signed in, with or without chat. [`App::check_version`]
 //! compares the app's version with an instance's minimum. [`diagnostics`]
 //! and [`compiled_features`] are free functions. Every exported `async fn`
 //! runs on the one runtime in [`runtime`]; its documentation states how a
@@ -33,15 +34,22 @@
 //! `documents`, `preferences`. Each adds its slice to
 //! [`compiled_features`]; none is on by default. `remote` adds the phone
 //! side of remote control: the paired-desktop model and the desktop link.
+//! `brain` and `governance` add surfaces a Rust host drives, outside the
+//! generated binding and outside the phone member policy: `App::brain` (the
+//! facts and proposals as the brain screen's models) and `App::governance`
+//! (the person's governance decisions).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod address;
+mod agents;
 mod app;
 mod appearance;
 #[cfg(feature = "approvals")]
 mod approvals;
+#[cfg(feature = "brain")]
+mod brain;
 #[cfg(feature = "chat")]
 mod chat;
 mod diagnostics;
@@ -49,6 +57,8 @@ mod diagnostics;
 mod documents;
 mod error;
 mod features;
+#[cfg(feature = "governance")]
+mod governance;
 #[cfg(feature = "inbox")]
 mod inbox;
 mod instances;
@@ -67,6 +77,9 @@ mod session;
 mod sign_in;
 
 pub use address::{CleartextPolicy, InstanceAddress};
+pub use agents::{
+    AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile, AgentSkillProfile,
+};
 pub use app::{
     App, AppFacts, Feature, ManagedConfig, ManagedConfigFault, MobilePlatform, SignInOptions,
     VersionCheck, compiled_features,
@@ -78,25 +91,37 @@ pub use approvals::{
     ApprovalsSnapshot, CallId, DecidedApproval, DecisionFault, NetworkDestination, PathAccess,
     PolicyWidening, Recording,
 };
+#[cfg(feature = "brain")]
+pub use brain::Brain;
 #[cfg(feature = "chat")]
 pub use chat::{
-    AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile,
-    AgentSkillProfile, AttachmentProgress, Chat, ChatConversation, ChatHistory,
-    ChatHistoryListener, ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot,
-    ConversationListener, ConversationSnapshot, ConversationStatus, PastConversation,
-    TranscriptItem,
+    AttachmentProgress, Chat, ChatConversation, ChatHistory, ChatHistoryListener,
+    ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationListener,
+    ConversationSnapshot, ConversationStatus, PastConversation, TranscriptItem,
 };
 pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]
 pub use documents::{
     CommentSettleFault, DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener,
-    DocumentSnapshot, DocumentView, Documents,
+    DocumentScope, DocumentSnapshot, DocumentView, Documents, RestoredRevision,
 };
 pub use error::{Limit, MobileError, SignInRefusal};
 pub use features::{FeatureAdmission, FeatureFault, FeaturePhase, FeatureWatch};
+#[cfg(feature = "documents")]
+pub use systemprompt_client::PageView;
+#[cfg(feature = "documents")]
+pub use systemprompt_models::documents::AccessLevel;
+#[cfg(feature = "documents")]
+pub use systemprompt_models::documents::client::{
+    ContentFormat, DocumentBytes, DriveAccess, DriveCreated, DriveGrant, DriveGrantMade,
+    DriveInvite, DriveInviteMade, DrivePublicLink, DrivePublicLinkMade, EditOutcome, EditRequest,
+    RenderedPage,
+};
 // Why: a host matches a network fault's failure, and a test builds one.
 #[cfg(any(feature = "chat", feature = "runs"))]
 pub use features::{SessionEvent, StreamPhase};
+#[cfg(feature = "governance")]
+pub use governance::{Governance, GovernanceSnapshot};
 #[cfg(feature = "inbox")]
 pub use inbox::{
     Inbox, InboxListener, InboxSnapshot, MarkFault, PushState, PushTokenRefusal, Resolution,
@@ -150,6 +175,10 @@ pub use sign_in::{
 // Why: the phone shell names the records it draws a conversation, a run and
 // a schedule from, matches their states and modes, and builds the requests
 // it starts a run or a schedule with.
+// Why: a Rust host draws the brain from its screen models and acts on it
+// with the machine's own actions.
+#[cfg(feature = "brain")]
+pub use systemprompt_harness::client::brain::{BrainAction, BrainState, WriteOutcome};
 #[cfg(feature = "chat")]
 pub use systemprompt_harness::client::chat::{
     AttachmentSpec, ChatMessage, HeldCall, SentMessage, ToolActivity,

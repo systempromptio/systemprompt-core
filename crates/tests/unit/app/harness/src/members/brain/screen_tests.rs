@@ -107,7 +107,7 @@ fn a_filter_becomes_one_page_of_the_fact_query() {
         subject: None,
         statuses: vec![FactStatus::ALL[0]],
     };
-    let query = FactQuery::from((&filter, Some("cursor-1".to_owned())));
+    let query = filter.page(Some("cursor-1".to_owned()));
     assert_eq!(query.kind, filter.kind);
     assert_eq!(query.subject, None);
     assert_eq!(query.statuses, filter.statuses);
@@ -119,7 +119,7 @@ fn a_filter_becomes_one_page_of_the_fact_query() {
 
 #[test]
 fn an_empty_filter_asks_for_the_first_page_of_everything() {
-    let query = FactQuery::from((&FactFilter::default(), None));
+    let query = FactFilter::default().page(None);
     assert_eq!(
         query,
         FactQuery {

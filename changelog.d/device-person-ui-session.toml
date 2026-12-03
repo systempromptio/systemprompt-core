@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Desktop"
+text = "A desktop app can hold the person's UI session beside its agent credential. When the host names its `person_ui` client (`PersonSession::take` in `systemprompt-harness`), the device-link sign-in asks for the UI session with a PKCE challenge, redeems the link's `ui_code`, seals the refresh token in the account store and renews the UI-session token; the host's own surfaces get a `DriveClient` and a `PersonClient` built on it, so a person at the desktop can review an agent's proposal, share, trash and move. Nothing an agent can call reaches it. An instance that offers no `ui_code`, and a PAT sign-in, leave it absent. The approving device-link page reads the request from the `DEVICE_LINK_UI_*` query parameters."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Added"
+text = "`Accounts::take_person_sessions(PersonUiClient)` hands the person's UI sessions to the host once (`PersonSessions`: `is_held`, `credentials`, `drop_session`). The browser and code-page sign-ins add the `person_ui` client's PKCE request to the device-link page and open the UI session from the redeemed `ui_code`; its refresh token is sealed in the account store under `person`, the UI-session token is renewed before expiry and after a refusal, and a refused refresh, sign-out and removal drop it. Added `client::{PersonUiClient, UiSession, ExchangedCode}`, `SpClient::{redeem_ui_code, refresh_ui_session}`, `ClientError::ends_ui_session` and `protocol::{UiCode, RefreshToken}`."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`SpClient::exchange_code` returns `ExchangedCode` (`pat` and the optional `ui_code`) instead of the bare `Pat`; read `.pat`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`person::PersonSession` (`take`, `is_held`, `is_held_for`, `changes`, `client`, `drive`, `sign_out`) and `person::PersonClient`: the person's UI session for the host's own surfaces, taken before the extension context is built and never placed in its handles or handed to an engine half, a tool or the MCP projection."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`bridge::gateway::DEVICE_LINK_UI_{CLIENT_ID,REDIRECT_URI,SCOPE,CODE_CHALLENGE,CODE_CHALLENGE_METHOD}`: the device-link page's query parameters that carry a `person_ui` client's UI-session request."

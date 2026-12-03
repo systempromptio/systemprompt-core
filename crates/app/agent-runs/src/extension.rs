@@ -2,11 +2,12 @@
 //!
 //! It contributes the `agent_runs`, `agent_run_events` and session tables
 //! (`session_records`, `session_events`, `session_transcript`,
-//! `session_control_queue`, `session_tool_grants`), the run-directory retention
-//! job, the agent runner service, the `a2a` run origin (through
-//! [`RunOriginSlot`], which it opens), the session record ([`SessionService`]),
-//! approvals ([`ApprovalService`]), the approval timeout job and the `Remote`
-//! runtime ([`RemoteRunHandler`], with [`RemoteSessions`] as the node's
+//! `session_control_queue`, `session_tool_grants`, `session_schedules`), the
+//! run-directory retention job, the agent runner service, the `a2a` run origin
+//! (through [`RunOriginSlot`], which it opens), the session record
+//! ([`SessionService`]), approvals ([`ApprovalService`]) and their timeout job,
+//! scheduled sessions ([`ScheduleService`]) and their fire job, and the
+//! `Remote` runtime ([`RemoteRunHandler`], [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
 //! [`DynRoleLauncher`]; a node provided none refuses `Remote` starts.
 //! The `Remote` switch and the delegated cgroup parent are the profile's
@@ -59,6 +60,7 @@ use crate::remote::{
 use crate::repository::AgentRunRepository;
 use crate::retention::{AgentRunDirsCleanupJob, AgentRunRetention};
 use crate::runner::{AgentRunnerService, AgentRunnerSources, a2a_origin};
+use crate::schedules::{ScheduleRepository, ScheduleService, SessionScheduleJob};
 use crate::sessions::{DynSessionRuntime, SessionRepository, SessionService};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -142,7 +144,8 @@ impl Extension for AgentRunsExtension {
                 },
             )
             .job(AgentRunDirsCleanupJob)
-            .job(ApprovalTimeoutJob);
+            .job(ApprovalTimeoutJob)
+            .job(SessionScheduleJob);
         remote_handler(c);
         Ok(())
     }
@@ -216,6 +219,13 @@ fn schemas(c: &mut Contributions<'_>) {
             include_str!("../schema/session_tool_grants.sql"),
         )
         .with_required_columns(vec!["context_id".into(), "tool".into()]),
+    )
+    .schema(
+        SchemaDefinition::new(
+            "session_schedules",
+            include_str!("../schema/session_schedules.sql"),
+        )
+        .with_required_columns(vec!["id".into(), "user_id".into(), "cron".into()]),
     );
 }
 
@@ -277,6 +287,14 @@ fn remote_handler(c: &mut Contributions<'_>) {
                 launcher: r.optional::<DynRoleLauncher>(),
                 tasks: r.tasks().clone(),
             }))
+        },
+    )
+    .provide_after_governance(
+        |r: &Resolved<'_>| -> Result<ScheduleService, ProvideError> {
+            Ok(ScheduleService::new(
+                ScheduleRepository::new(&r.get::<DbPool>()?),
+                r.optional::<RemoteRunHandler>(),
+            ))
         },
     );
 }

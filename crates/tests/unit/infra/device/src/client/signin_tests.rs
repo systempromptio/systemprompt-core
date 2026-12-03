@@ -144,12 +144,13 @@ async fn a_code_is_exchanged_for_a_pat() {
     })
     .await;
     let code = OneTimeCode::new(CODE).unwrap();
-    let pat = fake
+    let exchanged = fake
         .client()
         .exchange_code(&code, Some("WS-01"))
         .await
         .unwrap();
-    assert_eq!(pat.expose(), "sp-live-abc");
+    assert_eq!(exchanged.pat.expose(), "sp-live-abc");
+    assert!(exchanged.ui_code.is_none());
     let sent = fake.last();
     assert_eq!(sent.json(), json!({ "code": CODE, "device_name": "WS-01" }));
     assert_eq!(sent.header("x-systemprompt-client"), Some("harness"));

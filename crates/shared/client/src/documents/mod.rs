@@ -25,17 +25,25 @@ use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::clients::AttachmentLimits;
 use systemprompt_models::documents::client::{
     CommentRequest, DriveBlob, DriveComment, DriveComments, DriveDetail, DriveListing,
-    DriveOutline, DrivePeople, DriveUpload, DriveUploadPart, OpenUploadRequest,
+    DriveOutline, DrivePeople, DriveScope, DriveUpload, DriveUploadPart, OpenUploadRequest,
 };
 
 use crate::phone::{LimitRefusal, PhoneClient, PhoneError, PhoneResult};
 
+mod content;
+mod import;
+mod lifecycle;
 mod live;
 mod proposals;
+mod sharing;
 
+pub use content::PageView;
+pub use import::DocumentImport;
 pub use live::DocumentLiveStream;
 
 const DOCUMENT_ID: &str = "document_id";
+const SCOPE: &str = "scope";
+const CONTEXT_ID: &str = "context_id";
 const QUERY: &str = "query";
 const FOLDER: &str = "folder";
 const CURSOR: &str = "cursor";
@@ -49,11 +57,13 @@ const PART: &str = "part";
 
 /// Which page of which listing [`PhoneClient::list_documents`] reads.
 ///
-/// The documents matching `query` inside `folder` (the top level when
-/// absent), from `cursor` (a listing's `next_cursor`) or from the first
-/// page, at most `limit` of them (the instance's page when absent).
+/// The documents of `scope` (the instance's own listing when absent)
+/// matching `query` inside `folder` (the top level when absent), from `cursor`
+/// (a listing's `next_cursor`) or from the first page, at most `limit` of them
+/// (the instance's page when absent).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DocumentListing<'a> {
+    pub scope: Option<&'a DriveScope>,
     pub query: Option<&'a str>,
     pub folder: Option<&'a DocumentFolderId>,
     pub cursor: Option<&'a str>,
@@ -65,6 +75,11 @@ impl PhoneClient {
         let url = self.url(ApiPaths::DOCUMENTS, &[])?;
         let limit = listing.limit.map(|limit| limit.to_string());
         let pairs: Vec<(&str, &str)> = [
+            listing.scope.map(|scope| (SCOPE, scope.as_str())),
+            listing
+                .scope
+                .and_then(DriveScope::context_id)
+                .map(|context| (CONTEXT_ID, context.as_str())),
             listing.query.map(|text| (QUERY, text)),
             listing.folder.map(|folder| (FOLDER, folder.as_str())),
             listing.cursor.map(|cursor| (CURSOR, cursor)),
@@ -143,6 +158,10 @@ impl PhoneClient {
         request: &OpenUploadRequest,
     ) -> PhoneResult<DriveUpload> {
         admit(limits, request)?;
+        self.open_upload(request).await
+    }
+
+    pub async fn open_upload(&self, request: &OpenUploadRequest) -> PhoneResult<DriveUpload> {
         let url = self.url(ApiPaths::UPLOADS, &[])?;
         self.call(self.request(Method::POST, url).json(request))
             .await

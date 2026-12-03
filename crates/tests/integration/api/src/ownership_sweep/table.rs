@@ -22,6 +22,7 @@ pub(super) enum Family {
     OAuthClients,
     ProviderCredentials,
     Sessions,
+    Schedules,
     Approvals,
 }
 

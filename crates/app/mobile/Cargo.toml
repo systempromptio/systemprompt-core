@@ -59,6 +59,10 @@ approvals = ["systemprompt-harness/client-approvals"]
 inbox = ["systemprompt-harness/client-inbox"]
 documents = ["systemprompt-harness/client-documents"]
 preferences = ["systemprompt-harness/client-preferences"]
+# Surfaces a Rust host drives, outside the generated binding and outside
+# compiled_features(): the brain and the person's governance decisions.
+brain = ["systemprompt-harness/client-brain"]
+governance = ["systemprompt-harness/client-governance"]
 # The phone side of remote control: the paired-desktop model and the
 # channel to a desktop over the relay (its claim, device socket and TLS).
 remote = [

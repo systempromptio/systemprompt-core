@@ -1,5 +1,5 @@
-//! Schedules: create, list, read, pause, resume and fire now. A fired
-//! schedule starts a `Remote` session.
+//! Schedules: create, list, read, edit, delete, pause, resume and fire now. A
+//! fired schedule starts a `Remote` session.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,7 +9,7 @@ use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::sessions::{
     CreateScheduleRequest, SchedulePage, ScheduleSummary, SetSchedulePausedRequest,
-    StartRemoteSessionResponse,
+    StartRemoteSessionResponse, UpdateScheduleRequest,
 };
 
 use crate::phone::{PhoneClient, PhoneResult};
@@ -37,6 +37,27 @@ impl PhoneClient {
             &[(SCHEDULE_ID, id.as_str())],
         )?;
         self.call(self.request(Method::GET, url)).await
+    }
+
+    pub async fn update_schedule(
+        &self,
+        id: &ScheduledJobId,
+        request: &UpdateScheduleRequest,
+    ) -> PhoneResult<ScheduleSummary> {
+        let url = self.url(
+            ApiPaths::SESSION_SCHEDULE_ROUTE,
+            &[(SCHEDULE_ID, id.as_str())],
+        )?;
+        self.call(self.request(Method::PUT, url).json(request))
+            .await
+    }
+
+    pub async fn delete_schedule(&self, id: &ScheduledJobId) -> PhoneResult<()> {
+        let url = self.url(
+            ApiPaths::SESSION_SCHEDULE_ROUTE,
+            &[(SCHEDULE_ID, id.as_str())],
+        )?;
+        self.call_empty(self.request(Method::DELETE, url)).await
     }
 
     pub async fn pause_schedule(&self, id: &ScheduledJobId) -> PhoneResult<ScheduleSummary> {

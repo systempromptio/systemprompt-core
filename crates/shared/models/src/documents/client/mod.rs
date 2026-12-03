@@ -14,10 +14,13 @@
 
 mod access;
 mod comments;
+mod content;
 mod documents;
 mod edits;
 mod errors;
+mod external;
 mod feed;
+mod lifecycle;
 mod live;
 mod proposals;
 mod thumbnails;
@@ -31,6 +34,7 @@ pub use comments::{
     CommentRequest, DriveAnchor, DriveComment, DriveComments, DriveOutline, DrivePeople,
     DrivePerson, MentionOption, OutlineLine, parse_outline_line,
 };
+pub use content::{ContentFormat, DocumentBytes, EditOutcome, RenderedPage, revision_of_etag};
 pub use documents::{
     CreateDocumentRequest, CreateFolderRequest, DriveContext, DriveContextData, DriveCreated,
     DriveDetail, DriveDocument, DriveFolder, DriveListing, DriveRevision, DriveRevisions,
@@ -38,9 +42,16 @@ pub use documents::{
 };
 pub use edits::{DriveLanded, DriveProposal, DriveProposals, DriveProposed, EditRequest};
 pub use errors::{DriveConflictDetail, DriveErrorBody};
+pub use external::{
+    DriveGrants, DriveInvite, DriveInviteMade, DriveInvites, DrivePublicLink, DrivePublicLinkMade,
+    DrivePublicLinks, InviteRequest, PublicLinkRequest,
+};
 pub use feed::{
     ChangeKind, CommitMeta, CommitOutcome, FeedChange, FeedChanges, FeedEntry, FeedManifest,
     MoveRequest, TrashOutcome, TrashRequest,
+};
+pub use lifecycle::{
+    CopyDocumentRequest, MoveTarget, TransferRequest, UpdateDocumentRequest, UpdateFolderRequest,
 };
 pub use live::DocumentLiveEvent;
 pub use proposals::{

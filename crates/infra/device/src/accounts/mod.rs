@@ -4,7 +4,8 @@
 //! (at most one active), the sign-in flows (a browser device link through a
 //! loopback callback, a pasted one-time code, a personal access token), the
 //! sealed PATs, the session tokens minted from them and kept in memory only,
-//! their renewal, and the trust of each instance's manifest key.
+//! their renewal, the person's UI session beside each account's agent
+//! credential, and the trust of each instance's manifest key.
 //!
 //! No sign-in flow returns an error: each ends in a `SignInOutcome` the UI maps
 //! to its copy. A sign-in only records a served manifest key as offered; trust
@@ -25,6 +26,7 @@ mod key_trust;
 mod keys;
 mod manage;
 mod mint;
+mod person;
 mod probe;
 mod renewal;
 pub mod schedule;
@@ -41,6 +43,7 @@ pub use browser::{Browser, BrowserError};
 pub use browser_sign_in::{BrowserSignIn, SignInCancel};
 pub use error::AccountsError;
 pub use handle::{Accounts, AccountsConfig, computer_name};
+pub use person::PersonSessions;
 pub use probe::{ProbeResult, ProbedInstance};
 pub use session::Renewed;
 pub use snapshot::{AccountsSnapshot, PendingKeyOffer};
