@@ -1,6 +1,6 @@
-//! [`Schedules`]: the caller's schedules, and creating, pausing, resuming
-//! and firing one now. A fired schedule starts a `Remote` run, which the
-//! run list then shows.
+//! [`Schedules`]: the caller's schedules, and creating, editing, deleting,
+//! pausing, resuming and firing one now. A fired schedule starts a `Remote`
+//! run, which the run list then shows.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ScheduleSummary, StartRemoteSessionResponse,
+    CreateScheduleRequest, ScheduleSummary, StartRemoteSessionResponse, UpdateScheduleRequest,
 };
 use systemprompt_screens::schedules::{ScheduleNote, SchedulesView};
 
@@ -20,6 +20,7 @@ use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScheduleChange {
     Saved(ScheduledJobId),
+    Deleted(ScheduledJobId),
     Fired {
         schedule: ScheduledJobId,
         run: StartRemoteSessionResponse,
@@ -46,6 +47,9 @@ impl SchedulesState {
             ScheduleChange::Saved(schedule) => ScheduleNote::Saved {
                 schedule: schedule.clone(),
             },
+            ScheduleChange::Deleted(schedule) => ScheduleNote::Deleted {
+                schedule: schedule.clone(),
+            },
             ScheduleChange::Fired { schedule, run } => ScheduleNote::Fired {
                 schedule: schedule.clone(),
                 run: run.context_id.clone(),
@@ -69,6 +73,8 @@ impl SchedulesState {
 pub enum SchedulesAction {
     Refresh,
     Create(CreateScheduleRequest),
+    Update(ScheduledJobId, UpdateScheduleRequest),
+    Delete(ScheduledJobId),
     Pause(ScheduledJobId),
     Resume(ScheduledJobId),
     RunNow(ScheduledJobId),
@@ -123,6 +129,20 @@ impl Schedules {
                     phone.create_schedule(&request).await.map(Changed::Saved),
                 )
             },
+            SchedulesAction::Update(id, request) => {
+                if !self.begin(Some(id.clone())) {
+                    return;
+                }
+                let saved = phone.update_schedule(&id, &request).await;
+                (Some(id), saved.map(Changed::Saved))
+            },
+            SchedulesAction::Delete(id) => {
+                if !self.begin(Some(id.clone())) {
+                    return;
+                }
+                let gone = phone.delete_schedule(&id).await;
+                (Some(id.clone()), gone.map(|()| Changed::Deleted(id)))
+            },
             SchedulesAction::Pause(id) => {
                 if !self.begin(Some(id.clone())) {
                     return;
@@ -151,6 +171,7 @@ impl Schedules {
         };
         let outcome = match change {
             Ok(Changed::Saved(summary)) => ScheduleChange::Saved(summary.id),
+            Ok(Changed::Deleted(schedule)) => ScheduleChange::Deleted(schedule),
             Ok(Changed::Fired(schedule, run)) => ScheduleChange::Fired { schedule, run },
             Err(error) => ScheduleChange::Refused {
                 schedule: target.clone(),
@@ -196,5 +217,6 @@ impl Schedules {
 
 enum Changed {
     Saved(ScheduleSummary),
+    Deleted(ScheduledJobId),
     Fired(ScheduledJobId, StartRemoteSessionResponse),
 }

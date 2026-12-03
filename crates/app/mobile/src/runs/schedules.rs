@@ -1,6 +1,6 @@
-//! [`RunSchedules`]: the caller's schedules, and creating, pausing,
-//! resuming and firing one now. A change to one schedule is sent once while
-//! it is in flight.
+//! [`RunSchedules`]: the caller's schedules, and creating, editing, deleting,
+//! pausing, resuming and firing one now. A change to one schedule is sent once
+//! while it is in flight.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -26,6 +26,9 @@ use crate::runs::model::without_credentials;
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum ScheduleOutcome {
     Saved {
+        schedule: ScheduledJobId,
+    },
+    Deleted {
         schedule: ScheduledJobId,
     },
     Fired {
@@ -97,6 +100,19 @@ impl RunSchedules {
         self.act(SchedulesAction::Create(request)).await
     }
 
+    pub async fn update(
+        &self,
+        schedule: ScheduledJobId,
+        request: CreateScheduleRequest,
+    ) -> Result<(), MobileError> {
+        without_credentials(&request.workspace)?;
+        self.act(SchedulesAction::Update(schedule, request)).await
+    }
+
+    pub async fn delete(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
+        self.act(SchedulesAction::Delete(schedule)).await
+    }
+
     pub async fn pause(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
         self.act(SchedulesAction::Pause(schedule)).await
     }
@@ -114,6 +130,9 @@ impl From<&RunSchedulesSnapshot> for SchedulesView<FeatureFault> {
     fn from(snapshot: &RunSchedulesSnapshot) -> Self {
         let note = snapshot.last_change.as_ref().map(|change| match change {
             ScheduleOutcome::Saved { schedule } => ScheduleNote::Saved {
+                schedule: schedule.clone(),
+            },
+            ScheduleOutcome::Deleted { schedule } => ScheduleNote::Deleted {
                 schedule: schedule.clone(),
             },
             ScheduleOutcome::Fired { schedule, run } => ScheduleNote::Fired {
@@ -156,6 +175,9 @@ fn snapshot(state: &SchedulesState) -> RunSchedulesSnapshot {
         changing: state.changing.clone(),
         last_change: state.last_change.as_ref().map(|change| match change {
             ScheduleChange::Saved(schedule) => ScheduleOutcome::Saved {
+                schedule: schedule.clone(),
+            },
+            ScheduleChange::Deleted(schedule) => ScheduleOutcome::Deleted {
                 schedule: schedule.clone(),
             },
             ScheduleChange::Fired { schedule, run } => ScheduleOutcome::Fired {
