@@ -5,6 +5,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_identifiers::ContextId;
+
 use super::ApiPaths;
 
 impl ApiPaths {
@@ -32,7 +34,7 @@ impl ApiPaths {
     pub const BRIDGE_SESSION_CONTROL_ACK: &'static str = "/v1/bridge/sessions/control/ack";
 
     #[must_use]
-    pub fn bridge_session_events(context_id: &str) -> String {
+    pub fn bridge_session_events(context_id: &ContextId) -> String {
         format!("{}/{context_id}/events", Self::BRIDGE_SESSIONS)
     }
 }

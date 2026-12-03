@@ -10,10 +10,9 @@
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::{McpToolName, NativeSessionId, TraceId};
 
-/// The rows a list answers when the query names no limit.
 pub const DECISIONS_DEFAULT_LIMIT: u32 = 50;
-/// The most rows one list answers, whatever the query asks for.
 pub const DECISIONS_MAX_LIMIT: u32 = 200;
 
 /// What the governance pipeline decided for one call.
@@ -27,7 +26,6 @@ pub enum DecisionVerdict {
 }
 
 impl DecisionVerdict {
-    /// The verdict a stored `governance_decisions.decision` value names.
     #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
         match value {
@@ -39,7 +37,6 @@ impl DecisionVerdict {
         }
     }
 
-    /// Whether the call was let through: a warning allows, a hold denies.
     #[must_use]
     pub const fn allowed(self) -> bool {
         matches!(self, Self::Allow | Self::Warn)
@@ -51,7 +48,7 @@ impl DecisionVerdict {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct GovernanceDecisionQuery {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub session_id: Option<String>,
+    pub session_id: Option<NativeSessionId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -59,7 +56,6 @@ pub struct GovernanceDecisionQuery {
 }
 
 impl GovernanceDecisionQuery {
-    /// The limit a list honours: the asked one, bounded, or the default.
     #[must_use]
     pub fn bounded_limit(&self) -> u32 {
         self.limit
@@ -72,12 +68,12 @@ impl GovernanceDecisionQuery {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct GovernanceDecisionView {
     pub id: String,
-    pub session_id: String,
-    pub tool_name: String,
+    pub session_id: NativeSessionId,
+    pub tool_name: McpToolName,
     pub verdict: DecisionVerdict,
     pub policy: String,
     pub reason: String,
-    pub trace_id: Option<String>,
+    pub trace_id: Option<TraceId>,
     pub decided_at: DateTime<Utc>,
 }
 

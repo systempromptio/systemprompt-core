@@ -91,6 +91,7 @@ pub struct LivePageManifestView {
 pub struct CallRequest {
     pub server: McpServerId,
     pub tool: McpToolName,
+    // JSON: MCP tool arguments, schema-less.
     #[serde(default)]
     pub input: Option<Value>,
     #[serde(default)]
@@ -105,6 +106,7 @@ pub struct CallRequest {
 pub struct ApproveRequest {
     pub server: McpServerId,
     pub tool: McpToolName,
+    // JSON: MCP tool arguments, schema-less.
     #[serde(default)]
     pub input: Option<Value>,
 }

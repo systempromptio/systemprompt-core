@@ -29,6 +29,10 @@ use systemprompt_identifiers::{ApiKeyId, UserId};
 
 use crate::BoxedSource;
 
+mod user_lookup;
+
+pub use user_lookup::UserLookup;
+
 pub type AuthResult<T> = Result<T, AuthProviderError>;
 
 #[derive(Debug, thiserror::Error)]
@@ -272,30 +276,6 @@ pub trait UserProvider: Send + Sync {
 }
 
 pub type DynUserProvider = std::sync::Arc<dyn UserProvider>;
-
-#[derive(Clone)]
-pub struct UserLookup(DynUserProvider);
-
-impl UserLookup {
-    #[must_use]
-    pub const fn new(users: DynUserProvider) -> Self {
-        Self(users)
-    }
-
-    pub async fn find_by_id(&self, id: &UserId) -> AuthResult<Option<AuthUser>> {
-        self.0.find_by_id(id).await
-    }
-
-    pub async fn find_by_email(&self, email: &str) -> AuthResult<Option<AuthUser>> {
-        self.0.find_by_email(email).await
-    }
-}
-
-impl std::fmt::Debug for UserLookup {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("UserLookup").finish_non_exhaustive()
-    }
-}
 
 pub trait RoleProvider: Send + Sync {
     fn get_roles(&self, user_id: &UserId) -> impl Future<Output = AuthResult<Vec<String>>> + Send;
