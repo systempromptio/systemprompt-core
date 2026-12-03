@@ -10,9 +10,15 @@
 //! as `<member>:<slug>`: the namespace is the contributing member's id,
 //! never one a classifier names, so a member cannot write another's reason
 //! or one of core's. Two classifiers one member names alike are refused.
+//! A classifier reads its candidates through [`SessionCandidates`], never
+//! from `user_sessions` itself.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
+
+mod candidates;
+
+pub use candidates::{CandidateWindow, FingerprintRotation, SessionCandidate, SessionCandidates};
 
 use std::collections::HashSet;
 use std::error::Error as StdError;

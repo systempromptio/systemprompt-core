@@ -73,6 +73,8 @@ mod privacy_fixture;
 #[cfg(test)]
 mod behavioral_bot_reasons_db;
 #[cfg(test)]
+mod session_candidates_db;
+#[cfg(test)]
 mod session_classifier_db;
 #[cfg(test)]
 mod user_sessions_retention_db;

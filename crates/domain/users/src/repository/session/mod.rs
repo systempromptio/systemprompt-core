@@ -5,6 +5,7 @@
 
 mod behavioral;
 mod behavioral_queries;
+mod candidates;
 mod fingerprint;
 mod geo;
 mod ip_counts;
