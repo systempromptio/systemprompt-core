@@ -4014,6 +4014,7 @@ dependencies = [
  "sha2 0.11.1",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-update",
  "tar",
  "tauri-winrt-notification",
  "tempfile",
@@ -4119,6 +4120,22 @@ dependencies = [
  "tracing",
  "xxhash-rust",
  "zeroize",
+]
+
+[[package]]
+name = "systemprompt-update"
+version = "0.88.0"
+dependencies = [
+ "futures-util",
+ "reqwest",
+ "semver",
+ "serde",
+ "sha2 0.11.1",
+ "systemprompt-models",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

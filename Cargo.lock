@@ -214,13 +214,13 @@ dependencies = [
 
 [[package]]
 name = "argon2"
-version = "0.5.3"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c3610892ee6e0cbce8ae2700349fcf8f98adb0dbfbee85aec3c9179d29cc072"
+checksum = "134c52ddac6d63c576bef8168db10c83c49c26444ecbc68060fef078925a901c"
 dependencies = [
  "base64ct",
- "blake2 0.10.6",
- "cpufeatures 0.2.17",
+ "blake2",
+ "cpufeatures 0.3.1",
  "password-hash",
 ]
 
@@ -495,12 +495,6 @@ dependencies = [
 
 [[package]]
 name = "base16ct"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c7f02d4ea65f2c1853089ffd8d2787bdbc63de2f0d29dedbcf8ccdfa0ccd4cf"
-
-[[package]]
-name = "base16ct"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd307490d624467aa6f74b0eabb77633d1f758a7b25f12bceb0b22e08d9726f6"
@@ -633,15 +627,6 @@ dependencies = [
 
 [[package]]
 name = "blake2"
-version = "0.10.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "46502ad458c9a52b69d4d4d32775c788b7a1b85e8bc9d482d92250fc0e3f8efe"
-dependencies = [
- "digest 0.10.7",
-]
-
-[[package]]
-name = "blake2"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5b5d4d889834ee8ecfc0f8426ad30faf7cdcb10f741a8e6d7224d95325479f6f"
@@ -678,6 +663,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -1278,18 +1264,6 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "crypto-bigint"
-version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0dc92fb57ca44df6db8059111ab3af99a63d5d0f8375d9972e319a379c6bab76"
-dependencies = [
- "generic-array",
- "rand_core 0.6.4",
- "subtle",
- "zeroize",
-]
-
-[[package]]
-name = "crypto-bigint"
 version = "0.7.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "914c195c4d7fbc5ed7f88d14cbf85914d5c664967658d43404b263913a477e82"
@@ -1328,9 +1302,9 @@ dependencies = [
 
 [[package]]
 name = "crypto-glue"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2199036d1ea8b42f94ec872d69dc641ec8b603ef12f9da7874cf8bfef419cb7"
+checksum = "57d90fe73514cb72a4ad8568a184472dfb4c2ffa65409a8e85720b83202cec83"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm",
@@ -1344,22 +1318,22 @@ dependencies = [
  "cts",
  "der 0.8.3",
  "digest 0.11.3",
- "ecdsa 0.17.0",
- "elliptic-curve 0.14.3",
+ "ecdsa",
+ "elliptic-curve",
  "hex",
  "hkdf 0.13.0",
  "hmac 0.13.0",
  "hybrid-array",
  "kbkdf",
  "md5 0.8.1",
- "p256 0.14.0",
- "p384 0.14.0",
+ "p256",
+ "p384",
  "p521",
  "pbkdf2",
  "pkcs8 0.11.0",
  "rand 0.10.3",
- "rsa 0.10.0-rc.19",
- "sec1 0.8.1",
+ "rsa 0.10.0",
+ "sec1",
  "serde",
  "sha1 0.11.0",
  "sha2 0.11.1",
@@ -1368,6 +1342,7 @@ dependencies = [
  "subtle",
  "tracing",
  "uuid",
+ "wasm-bindgen",
  "x509-cert",
  "zeroize",
 ]
@@ -1378,7 +1353,7 @@ version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3633a51a39c69ebbaa4feaa694bd83d241e4093901c84a0963b19d9bb3f0cf8f"
 dependencies = [
- "crypto-bigint 0.7.11",
+ "crypto-bigint",
  "rand_core 0.10.1",
 ]
 
@@ -1456,22 +1431,6 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "4.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "97fb8b7c4503de7d6ae7b42ab72a5a59857b4c937ec27a3d4539dba95b5ab2be"
-dependencies = [
- "cfg-if",
- "cpufeatures 0.2.17",
- "curve25519-dalek-derive",
- "digest 0.10.7",
- "fiat-crypto 0.2.9",
- "rustc_version",
- "subtle",
- "zeroize",
-]
-
-[[package]]
-name = "curve25519-dalek"
 version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
@@ -1480,9 +1439,10 @@ dependencies = [
  "cpufeatures 0.3.1",
  "curve25519-dalek-derive",
  "digest 0.11.3",
- "fiat-crypto 0.3.0",
+ "fiat-crypto",
  "rustc_version",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -1798,6 +1758,7 @@ dependencies = [
  "const-oid 0.10.3",
  "crypto-common 0.2.2",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -1867,41 +1828,17 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "ecdsa"
-version = "0.16.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee27f32b5c5292967d2d4a9d7f1e0b0aed2c15daded5a60300e4abb9d8020bca"
-dependencies = [
- "der 0.7.10",
- "digest 0.10.7",
- "elliptic-curve 0.13.8",
- "rfc6979 0.4.0",
- "signature 2.2.0",
- "spki 0.7.3",
-]
-
-[[package]]
-name = "ecdsa"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
 dependencies = [
  "der 0.8.3",
  "digest 0.11.3",
- "elliptic-curve 0.14.3",
- "rfc6979 0.6.0",
+ "elliptic-curve",
+ "rfc6979",
  "signature 3.0.0",
  "spki 0.8.1",
  "zeroize",
-]
-
-[[package]]
-name = "ed25519"
-version = "2.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "115531babc129696a58c64a4fef0a8bf9e9698629fb97e9e40767d235cfbcd53"
-dependencies = [
- "pkcs8 0.10.2",
- "signature 2.2.0",
 ]
 
 [[package]]
@@ -1916,28 +1853,15 @@ dependencies = [
 
 [[package]]
 name = "ed25519-dalek"
-version = "2.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70e796c081cee67dc755e1a36a0a172b897fab85fc3f6bc48307991f64e4eca9"
-dependencies = [
- "curve25519-dalek 4.1.3",
- "ed25519 2.2.3",
- "serde",
- "sha2 0.10.9",
- "subtle",
- "zeroize",
-]
-
-[[package]]
-name = "ed25519-dalek"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
- "curve25519-dalek 5.1.0",
- "ed25519 3.0.0",
+ "curve25519-dalek",
+ "ed25519",
  "sha2 0.11.1",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -1957,43 +1881,22 @@ dependencies = [
 
 [[package]]
 name = "elliptic-curve"
-version = "0.13.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5e6043086bf7973472e0c7dff2142ea0b680d30e18d9cc40f267efbf222bd47"
-dependencies = [
- "base16ct 0.2.0",
- "crypto-bigint 0.5.5",
- "digest 0.10.7",
- "ff 0.13.1",
- "generic-array",
- "group 0.13.0",
- "hkdf 0.12.4",
- "pem-rfc7468 0.7.0",
- "pkcs8 0.10.2",
- "rand_core 0.6.4",
- "sec1 0.7.3",
- "subtle",
- "zeroize",
-]
-
-[[package]]
-name = "elliptic-curve"
 version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "900f37e7e18d74a2347389af6cd69e3a30d5cc9e697f40004865679aa75e9c7c"
 dependencies = [
- "base16ct 1.0.0",
- "crypto-bigint 0.7.11",
+ "base16ct",
+ "crypto-bigint",
  "crypto-common 0.2.2",
  "digest 0.11.3",
- "ff 0.14.0",
- "group 0.14.0",
+ "ff",
+ "group",
  "hkdf 0.13.0",
  "hybrid-array",
  "pem-rfc7468 1.0.0",
  "pkcs8 0.11.0",
  "rand_core 0.10.1",
- "sec1 0.8.1",
+ "sec1",
  "subtle",
  "zeroize",
 ]
@@ -2211,16 +2114,6 @@ dependencies = [
 
 [[package]]
 name = "ff"
-version = "0.13.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0b50bfb653653f9ca9095b427bed08ab8d75a137839d9ad64eb11810d5b6393"
-dependencies = [
- "rand_core 0.6.4",
- "subtle",
-]
-
-[[package]]
-name = "ff"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a1f686ab92a9fb0eaf188f6c6c87b89490baa6fdb0db4544ba4dc47f7942489f"
@@ -2228,12 +2121,6 @@ dependencies = [
  "rand_core 0.10.1",
  "subtle",
 ]
-
-[[package]]
-name = "fiat-crypto"
-version = "0.2.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
 
 [[package]]
 name = "fiat-crypto"
@@ -2485,7 +2372,6 @@ checksum = "4bb6743198531e02858aeaea5398fcc883e71851fcbcb5a2f773e2fb6cb1edf2"
 dependencies = [
  "typenum",
  "version_check",
- "zeroize",
 ]
 
 [[package]]
@@ -2600,22 +2486,11 @@ dependencies = [
 
 [[package]]
 name = "group"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0f9ef7462f7c099f518d754361858f86d8a07af53ba9af0fe635bbccb151a63"
-dependencies = [
- "ff 0.13.1",
- "rand_core 0.6.4",
- "subtle",
-]
-
-[[package]]
-name = "group"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7fd1a1c7a5206c5b7a3f5a0d7ccd3ff85d0c8f5133d62a02680255b0004af5f4"
 dependencies = [
- "ff 0.14.0",
+ "ff",
  "rand_core 0.10.1",
  "subtle",
 ]
@@ -3611,24 +3486,23 @@ dependencies = [
 
 [[package]]
 name = "jsonwebtoken"
-version = "11.1.0"
+version = "12.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e75fe14a82d81e5f5af639997db37d8b96045938a7ac6ab18cdbe1c7467e05e1"
+checksum = "f347a975eb5fa8f5c4eadce6c1152c11c326cf32cf839fb64ff12d5cb8f4ce8b"
 dependencies = [
- "base64 0.22.1",
- "ed25519-dalek 2.2.0",
- "getrandom 0.2.17",
- "hmac 0.12.1",
+ "base64 0.23.1",
+ "ed25519-dalek",
+ "getrandom 0.4.3",
+ "hmac 0.13.0",
  "js-sys",
- "p256 0.13.2",
- "p384 0.13.1",
+ "p256",
+ "p384",
  "pem",
- "rand 0.8.8",
- "rsa 0.9.10",
+ "rsa 0.10.0",
  "serde",
  "serde_json",
- "sha2 0.10.9",
- "signature 2.2.0",
+ "sha2 0.11.1",
+ "signature 3.0.0",
  "simple_asn1",
  "zeroize",
 ]
@@ -4570,39 +4444,15 @@ checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
 
 [[package]]
 name = "p256"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c9863ad85fa8f4460f9c48cb909d38a0d689dba1f6f6988a5e3e0d31071bcd4b"
-dependencies = [
- "ecdsa 0.16.9",
- "elliptic-curve 0.13.8",
- "primeorder 0.13.6",
- "sha2 0.10.9",
-]
-
-[[package]]
-name = "p256"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2c9239b2dbc807adbbe147e8cf72ea7450c3a0aabe62cb8e75ff4ec22e1f72a"
 dependencies = [
- "ecdsa 0.17.0",
- "elliptic-curve 0.14.3",
+ "ecdsa",
+ "elliptic-curve",
  "primefield",
- "primeorder 0.14.0",
+ "primeorder",
  "sha2 0.11.1",
-]
-
-[[package]]
-name = "p384"
-version = "0.13.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe42f1670a52a47d448f14b6a5c61dd78fce51856e68edaa38f7ae3a46b8d6b6"
-dependencies = [
- "ecdsa 0.16.9",
- "elliptic-curve 0.13.8",
- "primeorder 0.13.6",
- "sha2 0.10.9",
 ]
 
 [[package]]
@@ -4611,11 +4461,11 @@ version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d17b851e6b3e378ab4ecb07fa2ed23f4d15f075735f8fec9fa1e7bdce5f8301f"
 dependencies = [
- "ecdsa 0.17.0",
- "elliptic-curve 0.14.3",
- "fiat-crypto 0.3.0",
+ "ecdsa",
+ "elliptic-curve",
+ "fiat-crypto",
  "primefield",
- "primeorder 0.14.0",
+ "primeorder",
  "sha2 0.11.1",
 ]
 
@@ -4625,11 +4475,11 @@ version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4ad64cc32c2dc466317c12ee5853e61f159f9eab1fe7efade0395dc2e7b43449"
 dependencies = [
- "base16ct 1.0.0",
- "ecdsa 0.17.0",
- "elliptic-curve 0.14.3",
+ "base16ct",
+ "ecdsa",
+ "elliptic-curve",
  "primefield",
- "primeorder 0.14.0",
+ "primeorder",
  "sha2 0.11.1",
 ]
 
@@ -4711,13 +4561,12 @@ dependencies = [
 
 [[package]]
 name = "password-hash"
-version = "0.5.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "346f04948ba92c43e8469c1ee6736c7563d71012b17d40745260fe106aac2166"
+checksum = "aab41826031698d6ffcd9cff78ef56ef998e39dc7e5067cdfebe373842d4723b"
 dependencies = [
- "base64ct",
- "rand_core 0.6.4",
- "subtle",
+ "getrandom 0.4.3",
+ "phc",
 ]
 
 [[package]]
@@ -4756,11 +4605,11 @@ checksum = "19b17cddbe7ec3f8bc800887bab5e717348c95ea2ca0b1bf0837fb964dc67099"
 
 [[package]]
 name = "pem"
-version = "3.0.6"
+version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d30c53c26bc5b31a98cd02d20f25a7c8567146caf63ed593a9d87b2775291be"
+checksum = "d354a98a3d1251555de99e8fdd8afda05573c31b82f59063a7b0a29b5527f120"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "serde_core",
 ]
 
@@ -4867,6 +4716,17 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 1.0.69",
+]
+
+[[package]]
+name = "phc"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "44dc769b75f93afdddd8c7fa12d685292ddeff1e66f7f0f3a234cf1818afe892"
+dependencies = [
+ "base64ct",
+ "ctutils",
+ "getrandom 0.4.3",
 ]
 
 [[package]]
@@ -5145,21 +5005,12 @@ version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c555a6e4eb7d4e158fcb028c835c3b8642206ddc279b5c6b202ef9a8bdb592f4"
 dependencies = [
- "crypto-bigint 0.7.11",
+ "crypto-bigint",
  "crypto-common 0.2.2",
- "ff 0.14.0",
+ "ff",
  "rand_core 0.10.1",
  "subtle",
  "zeroize",
-]
-
-[[package]]
-name = "primeorder"
-version = "0.13.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "353e1ca18966c16d9deb1c69278edbc5f194139612772bd9537af60ac231e1e6"
-dependencies = [
- "elliptic-curve 0.13.8",
 ]
 
 [[package]]
@@ -5168,7 +5019,7 @@ version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
 dependencies = [
- "elliptic-curve 0.14.3",
+ "elliptic-curve",
  "once_cell",
  "primefield",
  "serdect",
@@ -5652,21 +5503,11 @@ dependencies = [
 
 [[package]]
 name = "rfc6979"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8dd2a808d456c4a54e300a23e9f5a67e122c3024119acbfd73e3bf664491cb2"
-dependencies = [
- "hmac 0.12.1",
- "subtle",
-]
-
-[[package]]
-name = "rfc6979"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4a459cddafb3fe76b31fd8f1108007566c40301feb64dc7b54656eb7388172b"
 dependencies = [
- "crypto-bigint 0.7.11",
+ "crypto-bigint",
  "hmac 0.13.0",
 ]
 
@@ -5766,14 +5607,16 @@ dependencies = [
 
 [[package]]
 name = "rsa"
-version = "0.10.0-rc.19"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33405e321e16ef941ca66e254f6904c3aafd3c7ff001fb88bf11c73eb75c2b85"
+checksum = "23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699"
 dependencies = [
  "const-oid 0.10.3",
- "crypto-bigint 0.7.11",
+ "crypto-bigint",
+ "crypto-common 0.2.2",
  "crypto-primes",
  "digest 0.11.3",
+ "hmac 0.13.0",
  "pkcs1 0.8.0",
  "pkcs8 0.11.0",
  "rand_core 0.10.1",
@@ -6099,25 +5942,11 @@ dependencies = [
 
 [[package]]
 name = "sec1"
-version = "0.7.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3e97a565f76233a6003f9f5c54be1d9c5bdfa3eccfb189469f11ec4901c47dc"
-dependencies = [
- "base16ct 0.2.0",
- "der 0.7.10",
- "generic-array",
- "pkcs8 0.10.2",
- "subtle",
- "zeroize",
-]
-
-[[package]]
-name = "sec1"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d56d437c2f19203ce5f7122e507831de96f3d2d4d3be5af44a0b0a09d8a80e4d"
 dependencies = [
- "base16ct 1.0.0",
+ "base16ct",
  "ctutils",
  "der 0.8.3",
  "hybrid-array",
@@ -6361,7 +6190,7 @@ version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e"
 dependencies = [
- "base16ct 1.0.0",
+ "base16ct",
  "serde",
 ]
 
@@ -6580,12 +6409,12 @@ version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9cdc2f454d9ede9afabf52b058a4b871c856df58efb1ffa8ea1e67e32c40c42f"
 dependencies = [
- "blake2 0.11.0",
+ "blake2",
  "blake3",
  "chacha20poly1305",
- "curve25519-dalek 5.1.0",
+ "curve25519-dalek",
  "getrandom 0.4.3",
- "p256 0.14.0",
+ "p256",
  "ring",
  "rustc_version",
  "sha2 0.11.1",
@@ -7045,7 +6874,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -7125,7 +6954,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-agent"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -7162,7 +6991,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-agent-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7204,7 +7033,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-agent-runs"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7240,7 +7069,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-agent-runs-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-stream",
  "axum",
@@ -7262,7 +7091,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-ai"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -7296,7 +7125,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-analytics"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7320,7 +7149,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-analytics-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -7343,7 +7172,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-api"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7393,7 +7222,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-brain"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7423,7 +7252,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-brain-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "axum",
  "chrono",
@@ -7441,7 +7270,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-cli"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -7449,7 +7278,7 @@ dependencies = [
  "clap",
  "console",
  "dialoguer",
- "ed25519-dalek 3.0.0",
+ "ed25519-dalek",
  "futures",
  "futures-util",
  "indicatif",
@@ -7492,7 +7321,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-client"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "chrono",
  "futures",
@@ -7511,7 +7340,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-cloud"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -7542,7 +7371,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-cloud-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7580,7 +7409,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-config"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -7609,7 +7438,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-content"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7637,7 +7466,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-content-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -7664,7 +7493,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-database"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -7690,7 +7519,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-device"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -7698,7 +7527,7 @@ dependencies = [
  "chrono",
  "core-foundation",
  "dbus-secret-service-keyring-store",
- "ed25519-dalek 3.0.0",
+ "ed25519-dalek",
  "hostname",
  "jni",
  "keyring-core",
@@ -7729,7 +7558,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-documents"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -7766,7 +7595,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-drive"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "bytes",
  "chrono",
@@ -7792,7 +7621,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-engine"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -7833,7 +7662,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-events"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "axum",
  "chrono",
@@ -7854,7 +7683,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-extension"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -7884,7 +7713,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-files"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "ammonia",
  "async-trait",
@@ -7939,7 +7768,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-files-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -7973,7 +7802,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-gateway"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -8018,7 +7847,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-gateway-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -8057,7 +7886,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-generator"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8088,7 +7917,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-governance"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -8119,7 +7948,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-harness"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -8160,11 +7989,11 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-hosts"
-version = "0.87.0"
+version = "0.88.0"
 
 [[package]]
 name = "systemprompt-identifiers"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "chrono",
  "schemars 1.2.3",
@@ -8177,7 +8006,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-identity-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -8217,7 +8046,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-issues"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -8239,14 +8068,13 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-knowledge"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
  "futures",
  "hex",
  "serde",
- "serde_json",
  "sha2 0.11.1",
  "sqlx",
  "systemprompt-database",
@@ -8262,7 +8090,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-knowledge-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -8298,7 +8126,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-loader"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -8334,7 +8162,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-logging"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8365,7 +8193,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-machine"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "nix",
  "thiserror 2.0.21",
@@ -8375,7 +8203,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-manifest"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -8402,7 +8230,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-marketplace"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8434,7 +8262,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-marketplace-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -8459,7 +8287,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-mcp"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -8497,7 +8325,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-mcp-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -8528,13 +8356,15 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-mcp-host"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
+ "chrono",
  "futures",
  "http",
  "rmcp",
+ "serde",
  "serde_json",
  "systemprompt-config",
  "systemprompt-database",
@@ -8549,6 +8379,7 @@ dependencies = [
  "systemprompt-runtime",
  "systemprompt-security",
  "systemprompt-traits",
+ "systemprompt-users",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -8556,7 +8387,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-mobile"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "chrono",
  "futures-util",
@@ -8589,7 +8420,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-models"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -8621,7 +8452,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-notifications"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8651,7 +8482,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-notifications-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "axum",
  "serde",
@@ -8666,7 +8497,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-oauth"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -8704,7 +8535,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-oauth-issuance"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -8737,7 +8568,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-provider-contracts"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8754,11 +8585,11 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-proxy"
-version = "0.87.0"
+version = "0.88.0"
 
 [[package]]
 name = "systemprompt-relay"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -8782,7 +8613,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-relay-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -8790,7 +8621,6 @@ dependencies = [
  "chrono",
  "futures-util",
  "serde",
- "serde_json",
  "serde_yaml_ng",
  "sha2 0.11.1",
  "systemprompt-database",
@@ -8809,7 +8639,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-remote"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "indexmap 2.14.2",
  "serde",
@@ -8822,7 +8652,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-routines"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8843,11 +8673,11 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-runner"
-version = "0.87.0"
+version = "0.88.0"
 
 [[package]]
 name = "systemprompt-runtime"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8881,7 +8711,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-scheduler"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8916,7 +8746,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-screens"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "chrono",
  "schemars 1.2.3",
@@ -8929,14 +8759,14 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-security"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "axum",
  "base64 0.23.1",
  "chacha20poly1305",
  "chrono",
- "ed25519-dalek 3.0.0",
+ "ed25519-dalek",
  "hex",
  "hmac 0.13.0",
  "ipnet",
@@ -8965,7 +8795,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-slack"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "hex",
  "hmac 0.13.0",
@@ -8982,7 +8812,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-slack-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "axum",
  "chrono",
@@ -9003,7 +8833,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-storage"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -9030,7 +8860,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-teams"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "jsonwebtoken",
  "reqwest",
@@ -9046,7 +8876,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-teams-entry"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "axum",
  "chrono",
@@ -9067,7 +8897,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-template-provider"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "systemprompt-provider-contracts",
@@ -9077,7 +8907,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-templates"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "handlebars",
  "serde",
@@ -9091,7 +8921,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-theme"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -9102,7 +8932,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-traits"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -9127,13 +8957,12 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-update"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "futures-util",
  "reqwest",
  "semver",
  "serde",
- "serde_json",
  "sha2 0.11.1",
  "systemprompt-models",
  "thiserror 2.0.21",
@@ -9144,7 +8973,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-users"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -9171,7 +9000,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-wire"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -10576,8 +10405,8 @@ version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "795ca18b3fdb5e62bf982199278341ddcf7ebf7d32e25e212ad05d496e95f6fa"
 dependencies = [
- "ff 0.14.0",
- "group 0.14.0",
+ "ff",
+ "group",
  "hybrid-array",
  "primefield",
 ]
