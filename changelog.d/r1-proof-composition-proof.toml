@@ -1,0 +1,4 @@
+[root]
+section = "Added"
+area = "Composition proof"
+text = "A test resolves the reference composition, linked with `slack` and `teams`, in the API server, a CLI command and the MCP host, first with every member admitted and then with each member that may be disabled turned off in turn. It covers admission, kernel resolution, the route mount and the command tree. For each of four defect classes a synthetic install member must be refused with the expected error: a route under a reserved prefix, a provide reading a value inserted after its phase, a token-authority requirement in the MCP host, and a route body limit above the profile ceiling."

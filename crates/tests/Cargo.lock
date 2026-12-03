@@ -10032,8 +10032,11 @@ dependencies = [
 name = "systemprompt-cli-integration-tests"
 version = "0.0.11"
 dependencies = [
+ "anyhow",
  "assert_cmd",
+ "axum",
  "chrono",
+ "http",
  "nix",
  "predicates",
  "reqwest",
@@ -10047,11 +10050,14 @@ dependencies = [
  "systemprompt-cloud-entry",
  "systemprompt-config",
  "systemprompt-extension",
+ "systemprompt-governance",
  "systemprompt-identifiers",
  "systemprompt-loader",
  "systemprompt-manifest",
+ "systemprompt-mcp-host",
  "systemprompt-models",
  "systemprompt-oauth",
+ "systemprompt-runtime",
  "systemprompt-scheduler",
  "systemprompt-test-fixtures",
  "systemprompt-test-hack",
