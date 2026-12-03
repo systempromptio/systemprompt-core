@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE knowledge_variants SET indexed_hash = NULL WHERE document_id = ANY($1::text[])",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ba609bed8939687e4b9606593c1ce7c84502ebf09b82d9db3a3777f62f1b0a20"
+}

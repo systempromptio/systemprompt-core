@@ -9,6 +9,7 @@ use chrono::Utc;
 use futures::StreamExt;
 use systemprompt_identifiers::UserId;
 use systemprompt_identifiers::{KnowledgeAssetId, KnowledgeDocumentId};
+use systemprompt_knowledge::access::KnowledgeCaller;
 use systemprompt_knowledge::assets::limits::{AssetLimits, AssetRefusal, DEFAULT_MAX_BYTES};
 use systemprompt_knowledge::assets::markdown::{index_text, reference, references};
 use systemprompt_knowledge::assets::service::{AssetError, AssetService, storage_path};
@@ -175,12 +176,12 @@ struct Rows {
 impl AssetStore for Rows {
     async fn access(
         &self,
-        user: &UserId,
+        caller: &KnowledgeCaller,
         document: &KnowledgeDocumentId,
     ) -> Result<AssetAccess, IndexStoreError> {
         Ok(self
             .grants
-            .get(&(user.to_string(), document.as_str().to_owned()))
+            .get(&(caller.user.to_string(), document.as_str().to_owned()))
             .copied()
             .unwrap_or(AssetAccess::None))
     }
@@ -224,12 +225,27 @@ impl AssetStore for Rows {
         drop(rows);
         Ok(row)
     }
+    async fn list(
+        &self,
+        document: &KnowledgeDocumentId,
+    ) -> Result<Vec<KnowledgeAsset>, IndexStoreError> {
+        let rows = self.rows.lock().expect("rows");
+        Ok(rows
+            .iter()
+            .filter(|row| &row.document == document)
+            .cloned()
+            .collect())
+    }
 }
 
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\npixels";
 
-fn user(name: &str) -> UserId {
-    UserId::new(name)
+fn user(name: &str) -> KnowledgeCaller {
+    KnowledgeCaller {
+        user: UserId::new(name),
+        roles: Vec::new(),
+        groups: Vec::new(),
+    }
 }
 
 fn doc(name: &str) -> KnowledgeDocumentId {
@@ -323,6 +339,27 @@ async fn a_read_needs_read_access_and_a_hidden_file_is_missing() {
     ));
     assert!(matches!(
         assets.open(&user("bo"), &asset_id("nope")).await,
+        Err(AssetError::NotFound)
+    ));
+}
+
+#[tokio::test]
+async fn a_file_is_read_whole_and_listed_for_a_reader_only() {
+    let (assets, _) = service();
+    let uploaded = assets
+        .upload(&user("ana"), &doc("guide"), "e.png", PNG)
+        .await
+        .expect("upload");
+    let read = assets
+        .read_all(&user("bo"), &uploaded.asset.id)
+        .await
+        .expect("read");
+    assert_eq!(read.bytes, PNG);
+    assert!(read.inline);
+    let listed = assets.list(&user("bo"), &doc("guide")).await.expect("list");
+    assert_eq!(listed.len(), 1);
+    assert!(matches!(
+        assets.list(&user("cy"), &doc("guide")).await,
         Err(AssetError::NotFound)
     ));
 }

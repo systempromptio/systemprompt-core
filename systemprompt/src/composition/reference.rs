@@ -32,6 +32,8 @@ pub const CORE_MEMBER_IDS: &[&str] = &[
     "documents",
     "files",
     "brain",
+    "knowledge",
+    "knowledge-http",
     "notifications",
     "managed_resources",
     "gateway",
@@ -124,6 +126,8 @@ fn domain_members() -> Vec<Member> {
         )),
         #[cfg(feature = "brain")]
         Member::core::<systemprompt_brain::BrainExtension>(CoreTerms::OPTIONAL),
+        #[cfg(feature = "knowledge")]
+        Member::core::<systemprompt_knowledge::KnowledgeExtension>(CoreTerms::OPTIONAL),
         #[cfg(feature = "notifications")]
         Member::core::<systemprompt_notifications::NotificationsExtension>(CoreTerms::OPTIONAL),
         #[cfg(all(feature = "api", feature = "ai"))]
@@ -182,6 +186,10 @@ fn entry_members() -> Vec<Member> {
         #[cfg(feature = "brain")]
         Member::core::<systemprompt_brain_entry::extension::BrainHttpExtension>(
             CoreTerms::conferred(CoreId::BrainHttp),
+        ),
+        #[cfg(feature = "knowledge")]
+        Member::core::<systemprompt_knowledge_entry::extension::KnowledgeHttpExtension>(
+            CoreTerms::OPTIONAL,
         ),
         #[cfg(feature = "cloud")]
         Member::core::<systemprompt_cloud_entry::CloudCliExtension>(CoreTerms::conferred(

@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO knowledge_chunks\n                (id, document_id, lang, sequence, heading_path, content, content_hash, fts_config)\n         SELECT fresh.id, $1, $2, fresh.sequence, fresh.heading, fresh.content, fresh.hash,\n                $3::text::regconfig\n           FROM UNNEST($4::text[], $5::int4[], $6::text[], $7::text[], $8::text[])\n                AS fresh(id, sequence, heading, content, hash)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "TextArray",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d36a85ad8b67337dc5fb95346a1d04c0a90b13aa9d524728a1a49d91d8702b02"
+}

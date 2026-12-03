@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SELECT COUNT(*) FROM knowledge_spaces) AS \"spaces!\",\n                      (SELECT COUNT(*) FROM knowledge_documents WHERE trashed_at IS NULL) AS \"documents!\",\n                      (SELECT COUNT(*) FROM knowledge_variants) AS \"variants!\",\n                      (SELECT COUNT(*) FROM knowledge_chunks) AS \"chunks!\",\n                      (SELECT COUNT(*) FROM knowledge_assets WHERE trashed_at IS NULL) AS \"assets!\",\n                      (SELECT COUNT(*) FROM knowledge_index_jobs\n                        WHERE state IN ('pending', 'running')) AS \"pending_index!\",\n                      (SELECT COUNT(*) FROM knowledge_index_jobs WHERE state = 'failed') AS \"failed_index!\",\n                      (SELECT MAX(updated_at) FROM knowledge_index_jobs WHERE state = 'done') AS last_indexed_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "spaces!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "documents!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "variants!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "chunks!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "assets!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "pending_index!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "failed_index!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "last_indexed_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "0cbc5cb59218534b3d617a65ec8276ef19cdbe1a7b71d8e9cd9b8ddc48263142"
+}

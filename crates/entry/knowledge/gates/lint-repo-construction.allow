@@ -1,0 +1,2 @@
+# owner: entry/knowledge; reason: the member's provide fns (indexer, backend) build the knowledge repository over the pool the kernel resolves; this module is the member's composition root, as a provides.rs would be
+src/job/mod.rs

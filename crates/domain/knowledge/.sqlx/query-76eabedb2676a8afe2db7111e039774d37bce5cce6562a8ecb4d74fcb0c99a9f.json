@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.space_id AS \"space_id: KnowledgeSpaceId\",\n                      d.id AS \"document_id: KnowledgeDocumentId\",\n                      MAX(x.level) AS \"level!\"\n                 FROM knowledge_documents d\n                 JOIN knowledge_access x ON x.document_id = d.id\n                WHERE d.trashed_at IS NULL\n                  AND ((x.subject_kind = 'user' AND x.subject_id = $1)\n                       OR (x.subject_kind = 'role' AND x.subject_id = ANY($2::text[]))\n                       OR (x.subject_kind = 'group' AND x.subject_id = ANY($3::text[])))\n                GROUP BY d.space_id, d.id\n                ORDER BY d.space_id, d.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "space_id: KnowledgeSpaceId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_documents",
+            "name": "space_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "document_id: KnowledgeDocumentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_documents",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "level!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "76eabedb2676a8afe2db7111e039774d37bce5cce6562a8ecb4d74fcb0c99a9f"
+}

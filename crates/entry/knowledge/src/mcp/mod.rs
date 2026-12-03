@@ -13,9 +13,15 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod catalog;
+mod catalog_io;
+mod files;
 mod io;
+pub mod links;
 mod read;
 mod support;
+#[cfg(feature = "server")]
+pub mod toolset;
 mod write;
 
 use rmcp::ErrorData as McpError;
@@ -24,6 +30,15 @@ use systemprompt_extension::mcp::{McpToolHandler, ToolExecution, VerifiedCaller,
 use systemprompt_identifiers::McpServerId;
 use systemprompt_models::mcp::ClientProfile;
 
+pub use catalog::{
+    CreateTreeHandler, CreateTreeInput, CreateTreeOutput, ExportHandler, ExportInput, ExportOutput,
+    MetadataHandler, MetadataInput, MetadataOutput, MetadataSchemaHandler, MetadataSchemaOutput,
+    SpaceInput, TreeNodeInput,
+};
+pub use files::{
+    AssetLinkHandler, AssetLinkInput, AssetLinkOutput, AssetUploadHandler, AssetUploadInput,
+    AssetUploadOutput, RequestUploadHandler, RequestUploadInput, RequestUploadOutput,
+};
 pub use io::{
     AccessInput, AccessOutput, AnswerOutput, AssetsOutput, CreateInput, DocumentInput,
     DocumentOutput, MoveInput, ReadInput, ReadOutput, SearchOutput, TreeInput, TreeOutput,
@@ -35,6 +50,7 @@ pub use read::{
 pub use write::{CreateHandler, MoveHandler, TrashHandler, UpdateHandler};
 
 use crate::backend::DynKnowledgeBackend;
+use links::KnowledgeLinks;
 
 pub const INSTRUCTIONS: &str = "The knowledge base: spaces holding trees of documents, each \
     in one or more languages. Every call runs as the connected person and honours their \
@@ -42,9 +58,12 @@ pub const INSTRUCTIONS: &str = "The knowledge base: spaces holding trees of docu
     for passages, `knowledge_answer` for a cited answer, `knowledge_tree` to navigate and \
     `knowledge_read` for a whole document. Writing: `knowledge_create`, \
     `knowledge_update` (from the revision you read), `knowledge_move` and \
-    `knowledge_trash`. Search before creating, to avoid duplicates.";
+    `knowledge_trash`; `knowledge_create_tree` for a whole outline. Metadata: \
+    `knowledge_metadata` and `knowledge_metadata_schema`; `knowledge_export` for every \
+    language. Files: `knowledge_assets`, `knowledge_asset_upload`, `knowledge_asset_link` \
+    and `knowledge_request_upload`. Search before creating, to avoid duplicates.";
 
-pub const TOOL_NAMES: [&str; 10] = [
+pub const TOOL_NAMES: [&str; 17] = [
     "knowledge_tree",
     "knowledge_read",
     "knowledge_search",
@@ -55,6 +74,13 @@ pub const TOOL_NAMES: [&str; 10] = [
     "knowledge_update",
     "knowledge_move",
     "knowledge_trash",
+    "knowledge_create_tree",
+    "knowledge_export",
+    "knowledge_metadata",
+    "knowledge_metadata_schema",
+    "knowledge_asset_upload",
+    "knowledge_asset_link",
+    "knowledge_request_upload",
 ];
 
 /// One tool call, already authenticated by the composing server.
@@ -71,6 +97,7 @@ pub struct KnowledgeToolCall<'a> {
 pub struct KnowledgeMcpTools {
     backend: DynKnowledgeBackend,
     server_name: McpServerId,
+    links: Option<KnowledgeLinks>,
 }
 
 impl KnowledgeMcpTools {
@@ -79,7 +106,19 @@ impl KnowledgeMcpTools {
         Self {
             backend,
             server_name,
+            links: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_links(mut self, links: KnowledgeLinks) -> Self {
+        self.links = Some(links);
+        self
+    }
+
+    #[must_use]
+    pub const fn links(&self) -> Option<&KnowledgeLinks> {
+        self.links.as_ref()
     }
 
     #[must_use]
@@ -101,6 +140,13 @@ impl KnowledgeMcpTools {
             UpdateHandler { tools: self }.tool_definition(name),
             MoveHandler { tools: self }.tool_definition(name),
             TrashHandler { tools: self }.tool_definition(name),
+            CreateTreeHandler { tools: self }.tool_definition(name),
+            ExportHandler { tools: self }.tool_definition(name),
+            MetadataHandler { tools: self }.tool_definition(name),
+            MetadataSchemaHandler { tools: self }.tool_definition(name),
+            AssetUploadHandler { tools: self }.tool_definition(name),
+            AssetLinkHandler { tools: self }.tool_definition(name),
+            RequestUploadHandler { tools: self }.tool_definition(name),
         ]
     }
 
@@ -116,6 +162,13 @@ impl KnowledgeMcpTools {
             "knowledge_update" => run(call, &UpdateHandler { tools: self }).await,
             "knowledge_move" => run(call, &MoveHandler { tools: self }).await,
             "knowledge_trash" => run(call, &TrashHandler { tools: self }).await,
+            "knowledge_create_tree" => run(call, &CreateTreeHandler { tools: self }).await,
+            "knowledge_export" => run(call, &ExportHandler { tools: self }).await,
+            "knowledge_metadata" => run(call, &MetadataHandler { tools: self }).await,
+            "knowledge_metadata_schema" => run(call, &MetadataSchemaHandler { tools: self }).await,
+            "knowledge_asset_upload" => run(call, &AssetUploadHandler { tools: self }).await,
+            "knowledge_asset_link" => run(call, &AssetLinkHandler { tools: self }).await,
+            "knowledge_request_upload" => run(call, &RequestUploadHandler { tools: self }).await,
             other => Err(McpError::invalid_params(
                 format!(
                     "Unknown tool: '{other}'. This server exposes: {}.",

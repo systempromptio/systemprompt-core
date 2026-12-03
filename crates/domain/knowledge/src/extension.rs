@@ -1,4 +1,8 @@
-//! [`KnowledgeExtension`]: contributes the knowledge tables and the vector routine.
+//! [`KnowledgeExtension`]: contributes the knowledge tables, the vector routine
+//! and the `knowledge_index` job.
+//!
+//! The job reads the `Indexer` the `knowledge-http` member provides from the
+//! job dependencies; without one it reports that it is idle.
 //!
 //! The tables reference `users`, so the member declares that cross table.
 //! It declares no migration yet: the declarative files are the baseline a
@@ -10,6 +14,7 @@
 
 use systemprompt_extension::prelude::*;
 
+use crate::ingest::job::KnowledgeIndexJob;
 use crate::schema::{KNOWLEDGE_ROUTINES, KNOWLEDGE_SCHEMAS};
 
 /// The knowledge base member.
@@ -35,7 +40,7 @@ impl Extension for KnowledgeExtension {
         for sql in KNOWLEDGE_ROUTINES {
             c.schema(SchemaDefinition::sql_only(*sql));
         }
-        c.cross_table("users");
+        c.cross_table("users").job(KnowledgeIndexJob);
         Ok(())
     }
 }

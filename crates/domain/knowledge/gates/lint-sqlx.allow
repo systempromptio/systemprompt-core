@@ -1,0 +1,2 @@
+# owner: domain/knowledge; reason: the embedding column exists only where pgvector was found at run time, so the vector arm and the vector write cannot be checked macros; the text arm shares their constant scope clause; the text is this module's constants under AssertSqlSafe and every value is a bind
+src/repository/arms.rs

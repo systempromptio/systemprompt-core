@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH queued AS (\n               INSERT INTO knowledge_index_jobs (document_id, lang, content_hash)\n               SELECT document_id, lang, content_hash FROM knowledge_variants\n                WHERE document_id = ANY($1::text[])\n               ON CONFLICT (document_id, lang, content_hash) DO UPDATE SET\n                      state = 'pending', attempts = 0, last_error = NULL,\n                      updated_at = CURRENT_TIMESTAMP\n               RETURNING 1)\n           SELECT COUNT(*) AS \"queued!\" FROM queued",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "queued!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3da1f72c7b6f85b1dfe0e96cf429580cbfe0b77aad2fdd089ef589fac26af295"
+}

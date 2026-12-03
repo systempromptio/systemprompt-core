@@ -13,12 +13,14 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use systemprompt_identifiers::{KnowledgeAssetId, KnowledgeDocumentId, UserId};
+use futures::StreamExt;
+use systemprompt_identifiers::{KnowledgeAssetId, KnowledgeDocumentId};
 use systemprompt_traits::storage::{FileStorage, FileStorageError, StoredFileId, StoredFileRead};
 
 use super::limits::{AssetLimits, AssetRefusal};
 use super::sniff::{detect, is_inline, refine};
 use super::store::{AssetAccess, AssetStore, KnowledgeAsset, NewKnowledgeAsset};
+use crate::access::KnowledgeCaller;
 use crate::ingest::hash::sha256_hex;
 use crate::ingest::store::IndexStoreError;
 
@@ -52,6 +54,14 @@ pub struct ServedAsset {
     pub asset: KnowledgeAsset,
     pub inline: bool,
     pub read: StoredFileRead,
+}
+
+/// A file read whole for a reader.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssetBytes {
+    pub asset: KnowledgeAsset,
+    pub inline: bool,
+    pub bytes: Vec<u8>,
 }
 
 /// The files of the knowledge base.
@@ -89,12 +99,12 @@ impl AssetService {
 
     pub async fn upload(
         &self,
-        user: &UserId,
+        caller: &KnowledgeCaller,
         document: &KnowledgeDocumentId,
         name: &str,
         bytes: &[u8],
     ) -> Result<Uploaded, AssetError> {
-        if self.store.access(user, document).await? != AssetAccess::Write {
+        if self.store.access(caller, document).await? != AssetAccess::Write {
             return Err(AssetError::Forbidden);
         }
         self.limits.check(name, bytes.len() as u64)?;
@@ -118,7 +128,7 @@ impl AssetService {
                 size_bytes: i64::try_from(bytes.len()).unwrap_or(i64::MAX),
                 sha256,
                 storage_ref,
-                created_by: user.clone(),
+                created_by: caller.user.clone(),
             })
             .await?;
         Ok(Uploaded {
@@ -127,15 +137,43 @@ impl AssetService {
         })
     }
 
+    pub async fn list(
+        &self,
+        caller: &KnowledgeCaller,
+        document: &KnowledgeDocumentId,
+    ) -> Result<Vec<KnowledgeAsset>, AssetError> {
+        if self.store.access(caller, document).await? == AssetAccess::None {
+            return Err(AssetError::NotFound);
+        }
+        Ok(self.store.list(document).await?)
+    }
+
+    pub async fn read_all(
+        &self,
+        caller: &KnowledgeCaller,
+        asset: &KnowledgeAssetId,
+    ) -> Result<AssetBytes, AssetError> {
+        let mut served = self.open(caller, asset).await?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = served.read.body.next().await {
+            bytes.extend_from_slice(&chunk?);
+        }
+        Ok(AssetBytes {
+            asset: served.asset,
+            inline: served.inline,
+            bytes,
+        })
+    }
+
     pub async fn open(
         &self,
-        user: &UserId,
+        caller: &KnowledgeCaller,
         asset: &KnowledgeAssetId,
     ) -> Result<ServedAsset, AssetError> {
         let Some(asset) = self.store.find(asset).await? else {
             return Err(AssetError::NotFound);
         };
-        if self.store.access(user, &asset.document).await? == AssetAccess::None {
+        if self.store.access(caller, &asset.document).await? == AssetAccess::None {
             return Err(AssetError::NotFound);
         }
         let read = self

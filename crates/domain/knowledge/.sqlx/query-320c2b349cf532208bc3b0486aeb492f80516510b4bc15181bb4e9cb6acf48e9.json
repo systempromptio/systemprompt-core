@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO knowledge_embedding_usage (fingerprint, inputs, input_tokens, cost_microdollars)\n             SELECT $1, spent.inputs, spent.tokens, spent.cost\n               FROM UNNEST($2::int4[], $3::int8[], $4::int8[]) AS spent(inputs, tokens, cost)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4Array",
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "320c2b349cf532208bc3b0486aeb492f80516510b4bc15181bb4e9cb6acf48e9"
+}

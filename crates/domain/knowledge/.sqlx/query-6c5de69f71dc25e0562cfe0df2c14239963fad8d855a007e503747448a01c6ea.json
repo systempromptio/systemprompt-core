@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE knowledge_chunks SET sequence = -1 - sequence WHERE document_id = $1 AND lang = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6c5de69f71dc25e0562cfe0df2c14239963fad8d855a007e503747448a01c6ea"
+}

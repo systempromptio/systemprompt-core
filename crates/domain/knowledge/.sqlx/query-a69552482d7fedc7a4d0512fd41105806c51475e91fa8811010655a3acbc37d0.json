@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS \"id: KnowledgeChunkId\", v.title, c.heading_path, c.content,\n                      c.content_hash AS \"content_hash: ContentHash\"\n                 FROM knowledge_chunks c\n                 JOIN knowledge_variants v ON v.document_id = c.document_id AND v.lang = c.lang\n                WHERE NOT c.has_error\n                  AND (c.embedded_at IS NULL OR c.embedding_fingerprint IS DISTINCT FROM $1)\n                ORDER BY c.created_at, c.id\n                LIMIT $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KnowledgeChunkId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_chunks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "heading_path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_chunks",
+            "name": "heading_path"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "content",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_chunks",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "content_hash: ContentHash",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_chunks",
+            "name": "content_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a69552482d7fedc7a4d0512fd41105806c51475e91fa8811010655a3acbc37d0"
+}

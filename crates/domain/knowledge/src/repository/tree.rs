@@ -3,6 +3,8 @@
 //! A move rewrites the access closure of the moved document and its subtree
 //! in the same transaction. Trashing stamps the whole subtree; restoring
 //! clears the stamp only from the documents trashed with the restored one.
+//! Both queue the subtree's variants again, so the index drops what was
+//! trashed and takes back what was restored.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,6 +16,7 @@ use systemprompt_identifiers::{KnowledgeDocumentId, KnowledgeSpaceId, UserId};
 use super::KnowledgeRepository;
 use super::closure::{list_tree, lock_space, rewrite_access};
 use super::documents::{find_document_in, sibling_taken};
+use super::queue::requeue_documents;
 use super::rows::DocumentRow;
 use crate::access::subtree;
 use crate::error::KnowledgeError;
@@ -122,6 +125,7 @@ impl KnowledgeRepository {
             .await
             .map_err(|error| sibling_taken(error, &current.slug))?;
         }
+        requeue_documents(&mut tx, &ids).await?;
         let updated = find_document_in(&mut tx, document)
             .await?
             .ok_or_else(|| KnowledgeError::DocumentNotFound(document.clone()))?;

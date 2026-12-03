@@ -34,6 +34,7 @@ pub fn core_members() -> Vec<Box<dyn Extension>> {
         Box::new(systemprompt_files::FilesExtension::default()),
         Box::new(systemprompt_content::ContentExtension::default()),
         Box::new(systemprompt_brain::BrainExtension::default()),
+        Box::new(systemprompt_knowledge::KnowledgeExtension),
         Box::new(systemprompt_notifications::NotificationsExtension::default()),
         Box::new(systemprompt_agent_runs::AgentRunsExtension::default()),
         Box::new(systemprompt_scheduler::SchedulerExtension::default()),

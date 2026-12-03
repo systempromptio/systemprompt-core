@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO knowledge_index_jobs (document_id, lang, content_hash)\n         VALUES ($1, $2, $3)\n         ON CONFLICT (document_id, lang, content_hash) DO UPDATE SET\n                state = 'pending', attempts = 0, last_error = NULL, updated_at = CURRENT_TIMESTAMP\n          WHERE knowledge_index_jobs.state <> 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "25c3381a4e6b83ccfdebfc3261d1750b388e3b22b2033b69e0dc6eae965a85cb"
+}

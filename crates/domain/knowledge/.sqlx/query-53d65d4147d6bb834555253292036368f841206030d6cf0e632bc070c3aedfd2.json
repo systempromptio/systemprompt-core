@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO knowledge_variants\n                      (document_id, lang, title, description, body, front_matter, properties, content_hash,\n                       updated_by)\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n               ON CONFLICT (document_id, lang) DO UPDATE SET\n                      title = EXCLUDED.title,\n                      description = EXCLUDED.description,\n                      body = EXCLUDED.body,\n                      front_matter = EXCLUDED.front_matter,\n                      properties = EXCLUDED.properties,\n                      content_hash = EXCLUDED.content_hash,\n                      updated_by = EXCLUDED.updated_by,\n                      revision = knowledge_variants.revision + 1,\n                      updated_at = CURRENT_TIMESTAMP\n               RETURNING document_id AS \"document_id: KnowledgeDocumentId\", lang, title, description, body, front_matter AS \"front_matter: Json<KnowledgeFrontMatter>\", properties AS \"properties: Json<PropertyValues>\", content_hash AS \"content_hash: ContentHash\", revision, updated_by AS \"updated_by: UserId\", created_at, updated_at",
+  "query": "INSERT INTO knowledge_variants\n                  (document_id, lang, title, description, body, front_matter, properties, content_hash,\n                   updated_by)\n           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n           ON CONFLICT (document_id, lang) DO UPDATE SET\n                  title = EXCLUDED.title,\n                  description = EXCLUDED.description,\n                  body = EXCLUDED.body,\n                  front_matter = EXCLUDED.front_matter,\n                  properties = EXCLUDED.properties,\n                  content_hash = EXCLUDED.content_hash,\n                  updated_by = EXCLUDED.updated_by,\n                  revision = knowledge_variants.revision + 1,\n                  updated_at = CURRENT_TIMESTAMP\n           RETURNING document_id AS \"document_id: KnowledgeDocumentId\", lang, title, description, body, front_matter AS \"front_matter: Json<KnowledgeFrontMatter>\", properties AS \"properties: Json<PropertyValues>\", content_hash AS \"content_hash: ContentHash\", revision, updated_by AS \"updated_by: UserId\", created_at, updated_at",
   "describe": {
     "columns": [
       {
@@ -164,5 +164,5 @@
       false
     ]
   },
-  "hash": "6dd034fdb4bbc352be3be24260ad4a5a15cbbba0fb13580bbc93d7faf3a6182d"
+  "hash": "53d65d4147d6bb834555253292036368f841206030d6cf0e632bc070c3aedfd2"
 }

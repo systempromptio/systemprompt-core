@@ -33,7 +33,12 @@ fn only_the_reading_tools_are_read_only() {
         let read_only = tool.annotations.as_ref().and_then(|a| a.read_only_hint) == Some(true);
         let writes = matches!(
             tool.name.as_ref(),
-            "knowledge_create" | "knowledge_update" | "knowledge_move" | "knowledge_trash"
+            "knowledge_create"
+                | "knowledge_update"
+                | "knowledge_move"
+                | "knowledge_trash"
+                | "knowledge_create_tree"
+                | "knowledge_asset_upload"
         );
         assert_eq!(read_only, !writes, "{}", tool.name);
     }

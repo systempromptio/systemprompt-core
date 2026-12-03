@@ -1,6 +1,6 @@
 //! The indexer: one run works the queue, then embeds what has no vector yet.
 //!
-//! A run is safe to repeat and to interrupt. A queued document is purged when
+//! A run is safe to repeat and to interrupt. A queued variant is purged when
 //! it is gone or not eligible, skipped when its hash is the one it was indexed
 //! at, and otherwise re-cut and planned against its stored chunks, so only new
 //! text is embedded again. Embedding runs only where the store has pgvector and
@@ -11,14 +11,12 @@
 
 use std::sync::Arc;
 
-use systemprompt_identifiers::KnowledgeDocumentId;
-
 use super::bisect::{EmbedCandidate, embed_bisecting};
 use super::chunker::chunk_document;
 use super::embed::Embedder;
 use super::hash::embedding_input;
 use super::reindex::plan;
-use super::store::{IndexStore, IndexStoreError, VectorSupport};
+use super::store::{IndexStore, IndexStoreError, KnowledgeVariantKey, VectorSupport};
 use crate::assets::markdown::index_text;
 
 pub const QUEUE_BATCH: i64 = 50;
@@ -77,8 +75,8 @@ impl Indexer {
             if queued.is_empty() {
                 break;
             }
-            for document in &queued {
-                self.index_one(document, &mut report).await?;
+            for variant in &queued {
+                self.index_one(variant, &mut report).await?;
             }
         }
         let Some(embedder) = self.embedder.clone() else {
@@ -94,30 +92,30 @@ impl Indexer {
 
     async fn index_one(
         &self,
-        document: &KnowledgeDocumentId,
+        variant: &KnowledgeVariantKey,
         report: &mut IndexReport,
     ) -> Result<(), IndexStoreError> {
-        let source = self.store.source(document).await?;
+        let source = self.store.source(variant).await?;
         match source {
             Some(source) if source.eligible => {
                 if source.indexed_hash.as_ref() == Some(&source.content_hash) {
                     report.unchanged += 1;
                 } else {
                     let chunks = chunk_document(&index_text(&source.body));
-                    let stored = self.store.stored_chunks(document).await?;
+                    let stored = self.store.stored_chunks(variant).await?;
                     let reindex = plan(&stored, &chunks);
                     self.store
-                        .apply(document, &source.content_hash, &reindex)
+                        .apply(variant, &source.content_hash, &reindex)
                         .await?;
                     report.indexed += 1;
                 }
             },
             _ => {
-                self.store.purge(document).await?;
+                self.store.purge(variant).await?;
                 report.purged += 1;
             },
         }
-        self.store.settle(document).await
+        self.store.settle(variant).await
     }
 
     async fn embed_pending(
@@ -142,6 +140,7 @@ impl Indexer {
             let run = embed_bisecting(embedder, &candidates).await;
             self.store.store_vectors(&fingerprint, &run.vectors).await?;
             self.store.mark_rejected(&run.rejected).await?;
+            self.store.record_spends(&fingerprint, &run.spends).await?;
             report.embedded += run.vectors.len();
             report.rejected += run.rejected.len();
             if let Some(failure) = run.stopped {

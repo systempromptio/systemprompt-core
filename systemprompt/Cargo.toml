@@ -64,6 +64,7 @@ api = [
     "systemprompt-cloud-entry?/http",
     "systemprompt-agent-entry?/http",
     "systemprompt-brain-entry?/http",
+    "systemprompt-knowledge-entry?/server",
     "systemprompt-gateway-entry?/http",
     "systemprompt-documents?/http",
     "systemprompt-identity-entry?/http",
@@ -201,6 +202,11 @@ notifications = ["dep:systemprompt-notifications", "dep:systemprompt-notificatio
 # Without it the documents store records no brain event and the gateway injects no team memory.
 brain = ["dep:systemprompt-brain", "dep:systemprompt-brain-entry", "notifications"]
 
+# The knowledge base: spaces of authored documents, their index, search,
+# grounded answers, the knowledge routes and the `knowledge` MCP toolset.
+# `reference` implies it. It needs the AI capability for answers and embeddings.
+knowledge = ["dep:systemprompt-knowledge", "dep:systemprompt-knowledge-entry", "ai"]
+
 # The AI capability: provider dispatch, model routing and tool execution, and
 # the AI gateway (the `gateway` and `gateway-http` members: the inference
 # proxy, the bridge routes, the access log and accounting recovery).
@@ -235,6 +241,7 @@ reference = [
     "bridge",
     "notifications",
     "brain",
+    "knowledge",
     "identity",
     # Infrastructure crates for extension authors
     "loader",
@@ -315,6 +322,8 @@ systemprompt-agent-runs = { workspace = true, optional = true }
 systemprompt-files = { workspace = true, optional = true }
 systemprompt-notifications = { workspace = true, optional = true }
 systemprompt-brain = { workspace = true, optional = true }
+systemprompt-knowledge = { workspace = true, optional = true }
+systemprompt-knowledge-entry = { workspace = true, optional = true }
 
 # External dependencies for prelude re-exports
 axum = { workspace = true, optional = true }

@@ -1,8 +1,11 @@
 //! What the indexer reads and writes, as a port the knowledge repository implements.
 //!
-//! Writing a document queues it; the indexer claims a batch of queued documents,
-//! reads each one, re-cuts it and applies the plan, then embeds the chunks that
-//! have no vector for the current fingerprint. [`VectorSupport`] says whether
+//! The index is kept per variant: a document has one body per language, and
+//! each is cut with its own language's text-search configuration, so every
+//! call names a [`KnowledgeVariantKey`]. Writing a variant queues it; the
+//! indexer claims a batch of queued variants, reads each one, re-cuts it and
+//! applies the plan, then embeds the chunks that have no vector for the
+//! current fingerprint and records what each billed request cost. [`VectorSupport`] says whether
 //! the instance has pgvector: without it the chunks are still cut and searched
 //! by text, and nothing is embedded. The port is used as `&dyn`/`Arc<dyn>` so
 //! the job is written once over any store, hence `#[async_trait]`.
@@ -13,7 +16,7 @@
 use async_trait::async_trait;
 use systemprompt_identifiers::{ContentHash, KnowledgeChunkId, KnowledgeDocumentId};
 
-use super::bisect::Vectored;
+use super::bisect::{Spend, Vectored};
 use super::reindex::{ReindexPlan, StoredChunk};
 
 /// Whether the vector column and its index exist on this instance.
@@ -23,7 +26,24 @@ pub enum VectorSupport {
     Unavailable,
 }
 
-/// A document as the indexer reads it.
+/// One language of one document: the unit the index is kept in.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct KnowledgeVariantKey {
+    pub document: KnowledgeDocumentId,
+    pub lang: String,
+}
+
+impl KnowledgeVariantKey {
+    #[must_use]
+    pub fn new(document: KnowledgeDocumentId, lang: impl Into<String>) -> Self {
+        Self {
+            document,
+            lang: lang.into(),
+        }
+    }
+}
+
+/// A variant as the indexer reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IndexSource {
     pub title: String,
@@ -54,28 +74,28 @@ pub struct IndexStoreError(#[source] pub Box<dyn std::error::Error + Send + Sync
 pub trait IndexStore: Send + Sync {
     async fn vector_support(&self) -> Result<VectorSupport, IndexStoreError>;
 
-    async fn claim_queued(&self, limit: i64) -> Result<Vec<KnowledgeDocumentId>, IndexStoreError>;
+    async fn claim_queued(&self, limit: i64) -> Result<Vec<KnowledgeVariantKey>, IndexStoreError>;
 
     async fn source(
         &self,
-        document: &KnowledgeDocumentId,
+        variant: &KnowledgeVariantKey,
     ) -> Result<Option<IndexSource>, IndexStoreError>;
 
     async fn stored_chunks(
         &self,
-        document: &KnowledgeDocumentId,
+        variant: &KnowledgeVariantKey,
     ) -> Result<Vec<StoredChunk>, IndexStoreError>;
 
     async fn apply(
         &self,
-        document: &KnowledgeDocumentId,
+        variant: &KnowledgeVariantKey,
         content_hash: &ContentHash,
         plan: &ReindexPlan,
     ) -> Result<(), IndexStoreError>;
 
-    async fn purge(&self, document: &KnowledgeDocumentId) -> Result<(), IndexStoreError>;
+    async fn purge(&self, variant: &KnowledgeVariantKey) -> Result<(), IndexStoreError>;
 
-    async fn settle(&self, document: &KnowledgeDocumentId) -> Result<(), IndexStoreError>;
+    async fn settle(&self, variant: &KnowledgeVariantKey) -> Result<(), IndexStoreError>;
 
     async fn unembedded(
         &self,
@@ -90,4 +110,10 @@ pub trait IndexStore: Send + Sync {
     ) -> Result<(), IndexStoreError>;
 
     async fn mark_rejected(&self, chunks: &[KnowledgeChunkId]) -> Result<(), IndexStoreError>;
+
+    async fn record_spends(
+        &self,
+        fingerprint: &str,
+        spends: &[Spend],
+    ) -> Result<(), IndexStoreError>;
 }

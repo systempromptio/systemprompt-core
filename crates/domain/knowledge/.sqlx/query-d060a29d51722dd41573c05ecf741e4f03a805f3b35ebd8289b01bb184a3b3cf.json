@@ -1,0 +1,125 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id: KnowledgeAssetId\", document_id AS \"document: KnowledgeDocumentId\",\n                      name, mimetype, size_bytes, sha256, storage_ref,\n                      created_by AS \"created_by: UserId\", created_at\n                 FROM knowledge_assets\n                WHERE sha256 = $1\n                  AND ($2::text IS NULL OR (document_id = $2 AND trashed_at IS NULL))\n                ORDER BY created_at, id\n                LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KnowledgeAssetId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_assets",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "document: KnowledgeDocumentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_assets",
+            "name": "document_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_assets",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "mimetype",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_assets",
+            "name": "mimetype"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "size_bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "knowledge_assets",
+            "name": "size_bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "sha256",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_assets",
+            "name": "sha256"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "storage_ref",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_assets",
+            "name": "storage_ref"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "created_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_assets",
+            "name": "created_by"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "knowledge_assets",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d060a29d51722dd41573c05ecf741e4f03a805f3b35ebd8289b01bb184a3b3cf"
+}

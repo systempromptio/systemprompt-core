@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use systemprompt_identifiers::{ContentHash, KnowledgeChunkId, KnowledgeDocumentId};
 use systemprompt_knowledge::assets::markdown::index_text;
 use systemprompt_knowledge::ingest::bisect::{
-    EmbedCandidate, EmbeddingRun, Vectored, embed_bisecting,
+    EmbedCandidate, EmbeddingRun, Spend, Vectored, embed_bisecting,
 };
 use systemprompt_knowledge::ingest::chunker::{MAX_CHARS, chunk_document};
 use systemprompt_knowledge::ingest::embed::{DIMENSIONS, EmbedFailure, Embedder, Embedding};
@@ -15,7 +15,7 @@ use systemprompt_knowledge::ingest::hash::{chunk_hash, document_hash, embedding_
 use systemprompt_knowledge::ingest::indexer::Indexer;
 use systemprompt_knowledge::ingest::reindex::{ReindexPlan, StoredChunk, plan};
 use systemprompt_knowledge::ingest::store::{
-    EmbedTask, IndexSource, IndexStore, IndexStoreError, VectorSupport,
+    EmbedTask, IndexSource, IndexStore, IndexStoreError, KnowledgeVariantKey, VectorSupport,
 };
 
 fn same_as_python(document: &str, expected: &str) {
@@ -287,12 +287,13 @@ async fn a_lone_text_that_is_refused_is_marked() {
 #[derive(Default)]
 struct Memory {
     vectors: Option<VectorSupport>,
-    queue: Mutex<Vec<KnowledgeDocumentId>>,
-    sources: BTreeMap<KnowledgeDocumentId, IndexSource>,
-    applied: Mutex<Vec<(KnowledgeDocumentId, ReindexPlan)>>,
-    purged: Mutex<Vec<KnowledgeDocumentId>>,
+    queue: Mutex<Vec<KnowledgeVariantKey>>,
+    sources: BTreeMap<KnowledgeVariantKey, IndexSource>,
+    applied: Mutex<Vec<(KnowledgeVariantKey, ReindexPlan)>>,
+    purged: Mutex<Vec<KnowledgeVariantKey>>,
     pending: Mutex<Vec<EmbedTask>>,
     stored: Mutex<Vec<Vectored>>,
+    spends: Mutex<Vec<Spend>>,
 }
 
 #[async_trait]
@@ -300,40 +301,40 @@ impl IndexStore for Memory {
     async fn vector_support(&self) -> Result<VectorSupport, IndexStoreError> {
         Ok(self.vectors.unwrap_or(VectorSupport::Available))
     }
-    async fn claim_queued(&self, limit: i64) -> Result<Vec<KnowledgeDocumentId>, IndexStoreError> {
+    async fn claim_queued(&self, limit: i64) -> Result<Vec<KnowledgeVariantKey>, IndexStoreError> {
         let mut queue = self.queue.lock().expect("queue");
         let take = queue.len().min(usize::try_from(limit).expect("positive"));
         Ok(queue.drain(..take).collect())
     }
     async fn source(
         &self,
-        document: &KnowledgeDocumentId,
+        variant: &KnowledgeVariantKey,
     ) -> Result<Option<IndexSource>, IndexStoreError> {
-        Ok(self.sources.get(document).cloned())
+        Ok(self.sources.get(variant).cloned())
     }
     async fn stored_chunks(
         &self,
-        _: &KnowledgeDocumentId,
+        _: &KnowledgeVariantKey,
     ) -> Result<Vec<StoredChunk>, IndexStoreError> {
         Ok(Vec::new())
     }
     async fn apply(
         &self,
-        document: &KnowledgeDocumentId,
+        variant: &KnowledgeVariantKey,
         _: &ContentHash,
         plan: &ReindexPlan,
     ) -> Result<(), IndexStoreError> {
         self.applied
             .lock()
             .expect("applied")
-            .push((document.clone(), plan.clone()));
+            .push((variant.clone(), plan.clone()));
         Ok(())
     }
-    async fn purge(&self, document: &KnowledgeDocumentId) -> Result<(), IndexStoreError> {
-        self.purged.lock().expect("purged").push(document.clone());
+    async fn purge(&self, variant: &KnowledgeVariantKey) -> Result<(), IndexStoreError> {
+        self.purged.lock().expect("purged").push(variant.clone());
         Ok(())
     }
-    async fn settle(&self, _: &KnowledgeDocumentId) -> Result<(), IndexStoreError> {
+    async fn settle(&self, _: &KnowledgeVariantKey) -> Result<(), IndexStoreError> {
         Ok(())
     }
     async fn unembedded(&self, _: &str, _: i64) -> Result<Vec<EmbedTask>, IndexStoreError> {
@@ -349,10 +350,17 @@ impl IndexStore for Memory {
     async fn mark_rejected(&self, _: &[KnowledgeChunkId]) -> Result<(), IndexStoreError> {
         Ok(())
     }
+    async fn record_spends(&self, _: &str, spends: &[Spend]) -> Result<(), IndexStoreError> {
+        self.spends
+            .lock()
+            .expect("spends")
+            .extend_from_slice(spends);
+        Ok(())
+    }
 }
 
-fn doc(id: &str) -> KnowledgeDocumentId {
-    KnowledgeDocumentId::new(id)
+fn doc(id: &str) -> KnowledgeVariantKey {
+    KnowledgeVariantKey::new(KnowledgeDocumentId::new(id), "en")
 }
 
 fn source(body: &str, eligible: bool, indexed: bool) -> IndexSource {
@@ -416,6 +424,7 @@ async fn the_indexer_cuts_skips_purges_and_embeds() {
         vec![doc("hidden"), doc("gone")]
     );
     assert_eq!(memory.stored.lock().expect("stored").len(), 2);
+    assert_eq!(memory.spends.lock().expect("spends").len(), 1);
 }
 
 #[tokio::test]

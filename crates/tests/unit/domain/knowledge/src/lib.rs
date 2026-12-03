@@ -8,6 +8,8 @@
 #[cfg(test)]
 mod access_tests;
 #[cfg(test)]
+mod answer_extras_tests;
+#[cfg(test)]
 mod answer_tests;
 #[cfg(test)]
 mod assets_tests;

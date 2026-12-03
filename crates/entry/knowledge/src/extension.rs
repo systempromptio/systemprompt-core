@@ -31,6 +31,8 @@ impl Extension for KnowledgeHttpExtension {
         c.requires::<DynKnowledgeBackend>()
             .routes(user_routes())
             .routes(admin_routes());
+        #[cfg(feature = "server")]
+        crate::job::contribute(c);
         Ok(())
     }
 }

@@ -3,14 +3,19 @@
 //! [`KnowledgeBackend`] is every operation of the knowledge base as the
 //! signed-in caller asks it, over the wire types of
 //! `systemprompt_models::knowledge`; each one authorizes itself against the
-//! caller. The `systemprompt-knowledge` services implement it, and tests
+//! caller. [`KnowledgeStoreBackend`] implements it over the
+//! `systemprompt-knowledge` services (the `adapter` feature), and tests
 //! swap a fake in. [`KnowledgeFailure`] is how an operation is refused or
 //! fails, mapped once onto HTTP statuses and once onto tool errors.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+#[cfg(feature = "adapter")]
+mod adapter;
 mod failure;
+#[cfg(feature = "adapter")]
+mod mapping;
 
 use std::sync::Arc;
 
@@ -29,6 +34,8 @@ use systemprompt_models::knowledge::{
     KnowledgeVariant, NewKnowledgeSpace,
 };
 
+#[cfg(feature = "adapter")]
+pub use adapter::{KnowledgeStoreBackend, NoAnswerModel, knowledge_caller};
 pub use failure::{BoxedCause, KnowledgeFailure};
 pub use systemprompt_models::knowledge::exchange::KnowledgeTarget;
 

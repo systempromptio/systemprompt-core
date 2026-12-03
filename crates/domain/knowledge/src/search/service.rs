@@ -96,6 +96,10 @@ impl Searcher {
         Self { store, embedder }
     }
 
+    pub const fn has_embedder(&self) -> bool {
+        self.embedder.is_some()
+    }
+
     pub async fn search(
         &self,
         scope: &ReaderScope,

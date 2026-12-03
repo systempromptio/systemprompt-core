@@ -14,6 +14,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{KnowledgeAssetId, KnowledgeDocumentId, UserId};
 
+use crate::access::KnowledgeCaller;
 use crate::ingest::store::IndexStoreError;
 
 /// A file of a document.
@@ -55,7 +56,7 @@ pub enum AssetAccess {
 pub trait AssetStore: Send + Sync {
     async fn access(
         &self,
-        user: &UserId,
+        caller: &KnowledgeCaller,
         document: &KnowledgeDocumentId,
     ) -> Result<AssetAccess, IndexStoreError>;
 
@@ -71,4 +72,9 @@ pub trait AssetStore: Send + Sync {
     ) -> Result<Option<KnowledgeAsset>, IndexStoreError>;
 
     async fn insert(&self, asset: &NewKnowledgeAsset) -> Result<KnowledgeAsset, IndexStoreError>;
+
+    async fn list(
+        &self,
+        document: &KnowledgeDocumentId,
+    ) -> Result<Vec<KnowledgeAsset>, IndexStoreError>;
 }
