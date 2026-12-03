@@ -48,8 +48,6 @@ systemprompt-traits = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true }
 systemprompt-manifest = { workspace = true }
-
-[dev-dependencies]
 tokio = { workspace = true }
 
 [package.metadata.docs.rs]
