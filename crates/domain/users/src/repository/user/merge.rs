@@ -72,8 +72,8 @@ impl UserRepository {
 
         sqlx::query!(
             "UPDATE user_api_keys SET issued_by = $1 WHERE issued_by = $2",
-            target_id.as_str(),
-            source_id.as_str()
+            target_id as _,
+            source_id as _
         )
         .execute(&mut *tx)
         .await?;

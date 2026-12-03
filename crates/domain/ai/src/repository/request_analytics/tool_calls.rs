@@ -3,6 +3,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_identifiers::McpToolName;
 use systemprompt_traits::RepositoryError;
 
 use super::{AiRequestAnalyticsRepository, AiRequestFilter, FilterBinds};
@@ -10,7 +11,7 @@ use super::{AiRequestAnalyticsRepository, AiRequestFilter, FilterBinds};
 /// How often one tool was asked for, and by how many requests.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolCallCount {
-    pub tool_name: String,
+    pub tool_name: McpToolName,
     pub calls: i64,
     pub requests: i64,
 }
@@ -25,7 +26,7 @@ impl AiRequestAnalyticsRepository {
         sqlx::query_as!(
             ToolCallCount,
             r#"
-            SELECT t.tool_name AS "tool_name!",
+            SELECT t.tool_name AS "tool_name!: McpToolName",
                    COUNT(*)::bigint AS "calls!",
                    COUNT(DISTINCT t.request_id)::bigint AS "requests!"
             FROM ai_request_tool_calls t

@@ -117,12 +117,12 @@ impl ToolUsageRepository {
         let row = sqlx::query_as!(
             ExecutionRow,
             r#"SELECT
-                mcp_execution_id as "mcp_execution_id!",
-                tool_name as "tool_name!",
-                server_name as "server_name!",
+                mcp_execution_id as "mcp_execution_id!: McpExecutionId",
+                tool_name as "tool_name!: McpToolName",
+                server_name as "server_name!: McpServerId",
                 context_id,
-                ai_tool_call_id,
-                user_id as "user_id!",
+                ai_tool_call_id as "ai_tool_call_id: AiToolCallId",
+                user_id as "user_id!: UserId",
                 status as "status!: McpToolExecutionStatus",
                 input as "input!",
                 output,
@@ -149,12 +149,12 @@ impl ToolUsageRepository {
         let rows = sqlx::query_as!(
             ExecutionRow,
             r#"SELECT
-                mcp_execution_id as "mcp_execution_id!",
-                tool_name as "tool_name!",
-                server_name as "server_name!",
+                mcp_execution_id as "mcp_execution_id!: McpExecutionId",
+                tool_name as "tool_name!: McpToolName",
+                server_name as "server_name!: McpServerId",
                 context_id,
-                ai_tool_call_id,
-                user_id as "user_id!",
+                ai_tool_call_id as "ai_tool_call_id: AiToolCallId",
+                user_id as "user_id!: UserId",
                 status as "status!: McpToolExecutionStatus",
                 input as "input!",
                 output,
@@ -223,12 +223,12 @@ impl ToolExecutionLookup for ToolUsageRepository {
 }
 
 struct ExecutionRow {
-    mcp_execution_id: String,
-    tool_name: String,
-    server_name: String,
+    mcp_execution_id: McpExecutionId,
+    tool_name: McpToolName,
+    server_name: McpServerId,
     context_id: Option<String>,
-    ai_tool_call_id: Option<String>,
-    user_id: String,
+    ai_tool_call_id: Option<AiToolCallId>,
+    user_id: UserId,
     status: McpToolExecutionStatus,
     input: String,
     output: Option<String>,
@@ -244,9 +244,9 @@ impl ExecutionRow {
     fn into_execution(self) -> ToolExecution {
         let r = self;
         ToolExecution {
-            mcp_execution_id: McpExecutionId::new(r.mcp_execution_id),
-            tool_name: McpToolName::new(r.tool_name),
-            server_name: McpServerId::new(r.server_name),
+            mcp_execution_id: r.mcp_execution_id,
+            tool_name: r.tool_name,
+            server_name: r.server_name,
             context_id: r.context_id.and_then(|s| {
                 ContextId::try_new(&s)
                     .map_err(|e| {
@@ -255,8 +255,8 @@ impl ExecutionRow {
                     })
                     .ok()
             }),
-            ai_tool_call_id: r.ai_tool_call_id.map(AiToolCallId::new),
-            user_id: UserId::new(r.user_id),
+            ai_tool_call_id: r.ai_tool_call_id,
+            user_id: r.user_id,
             status: r.status,
             input: r.input,
             output: r.output,

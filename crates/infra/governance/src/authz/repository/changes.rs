@@ -194,7 +194,7 @@ async fn correct_rule_on(
         SET access = $2, justification = $3, source = $4, updated_at = NOW()
         WHERE id = $1
         "#,
-        correction.rule_id.as_str(),
+        correction.rule_id as _,
         correction.access.to_string(),
         correction.justification,
         correction.source,

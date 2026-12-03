@@ -63,7 +63,7 @@ impl McpSessionRepository {
             ORDER BY last_activity_at DESC
             LIMIT $2
             "#,
-            server_id.as_str(),
+            server_id as _,
             limit
         )
         .fetch_all(&*self.write_pool)

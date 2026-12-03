@@ -13,6 +13,7 @@
 
 mod aggregates;
 mod lookups;
+mod series;
 mod tool_calls;
 
 use std::sync::Arc;
@@ -27,6 +28,8 @@ use systemprompt_traits::RequestStatus;
 
 pub use lookups::{AiRequestReference, AiRequestReferenceKind, ReferenceSuggestion};
 pub use tool_calls::ToolCallCount;
+
+const ERROR_TAGS: [&str; 2] = [RequestStatus::Failed.as_str(), RequestStatus::Rejected.as_str()];
 
 #[must_use]
 #[derive(Debug, Clone)]

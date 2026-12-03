@@ -225,12 +225,12 @@ pub async fn list_trace_ids_with_decision(
 #[derive(Debug, Clone)]
 pub struct UserGovernanceDecisionRow {
     pub id: String,
-    pub session_id: String,
+    pub session_id: SessionId,
     pub tool_name: String,
     pub decision: String,
     pub policy: String,
     pub reason: String,
-    pub trace_id: Option<String>,
+    pub trace_id: Option<TraceId>,
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
 
@@ -242,14 +242,15 @@ pub struct UserGovernanceDecisionRow {
 pub async fn list_user_governance_decisions(
     pool: &PgPool,
     user_id: &UserId,
-    session_id: Option<&str>,
+    session_id: Option<&SessionId>,
     before: Option<chrono::DateTime<chrono::Utc>>,
     limit: i64,
 ) -> Result<Vec<UserGovernanceDecisionRow>, RepositoryError> {
     sqlx::query_as!(
         UserGovernanceDecisionRow,
         r#"
-        SELECT id, session_id, tool_name, decision, policy, reason, trace_id, created_at
+        SELECT id, session_id as "session_id: SessionId", tool_name, decision, policy, reason,
+               trace_id as "trace_id: TraceId", created_at
         FROM governance_decisions
         WHERE user_id = $1
           AND ($2::text IS NULL OR session_id = $2)
@@ -259,8 +260,8 @@ pub async fn list_user_governance_decisions(
         ORDER BY created_at DESC, id DESC
         LIMIT $4
         "#,
-        user_id.as_str(),
-        session_id,
+        user_id as _,
+        session_id as _,
         before,
         limit,
         PROMPT_TARGET_NAME

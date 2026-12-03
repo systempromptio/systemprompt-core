@@ -57,7 +57,7 @@ impl ContentRepository {
                 trend_direction = EXCLUDED.trend_direction,
                 updated_at = CURRENT_TIMESTAMP
             "#,
-            update.content_id.as_str(),
+            update.content_id as _,
             update.total_views,
             update.unique_visitors,
             update.avg_time_on_page_seconds,

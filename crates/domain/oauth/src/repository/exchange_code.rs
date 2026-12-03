@@ -193,7 +193,7 @@ impl OAuthRepository {
             "#,
             user_ids as _,
         )
-        .fetch_all(self.pool_ref())
+        .fetch_all(self.write_pool_ref())
         .await?)
     }
 

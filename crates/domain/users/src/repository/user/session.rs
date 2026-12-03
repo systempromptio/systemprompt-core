@@ -33,7 +33,7 @@ impl UserRepository {
             "#,
             user_ids as _
         )
-        .fetch_all(&*self.pool)
+        .fetch_all(&*self.write_pool)
         .await?)
     }
 
