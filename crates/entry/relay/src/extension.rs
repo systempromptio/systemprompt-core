@@ -52,7 +52,11 @@ impl Extension for RelayHttpExtension {
 
 fn provide_state(r: &Resolved<'_>) -> Result<RelayHttpState, ProvideError> {
     let database = r.get::<DbPool>()?;
-    let authority = r.get::<Arc<dyn TokenAuthority>>()?;
+    // Why: a context that serves no HTTP (the MCP host) holds no token
+    // authority, and there the relay's routes are never mounted.
+    let Some(authority) = r.optional::<Arc<dyn TokenAuthority>>() else {
+        return Err(ProvideError::Withheld);
+    };
     let branding = r
         .optional::<ActiveServicesRoot>()
         .map_or_else(Branding::default, |root| Branding::load(&root.path));

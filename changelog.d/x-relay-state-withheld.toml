@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Relay"
+text = "An MCP server process boots again in a composition with the relay member: `relay-http` withholds its state in a context that holds no token authority instead of failing the whole composition with `relay-http failed to provide RelayHttpState`."
