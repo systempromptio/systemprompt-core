@@ -41,10 +41,10 @@ struct ErrorBody {
 }
 
 pub(crate) fn classify(status: u16, body: &str) -> Option<Refusal> {
-    let error = match serde_json::from_str::<ErrorEnvelope>(body) {
-        Ok(envelope) => envelope.error,
-        Err(_) => None,
-    };
+    // Why: discard-ok: a non-JSON error body carries no typed refusal.
+    let error = serde_json::from_str::<ErrorEnvelope>(body)
+        .ok()
+        .and_then(|envelope| envelope.error);
     let key = error
         .as_ref()
         .and_then(|error| error.error_key.as_deref().or(error.kind.as_deref()));
