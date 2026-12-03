@@ -20,10 +20,9 @@ use systemprompt_models::brain::{FactStatus, RetrievalDoc, RetrievalTier, ScopeL
 
 use super::{BrainCaller, BrainService};
 use crate::error::BrainResult;
-use crate::recall::fusion;
-use crate::recall::held;
 use crate::recall::search_plan::SearchPolicy;
 use crate::recall::tiers::{self, FullTextInput, TierFilter, matched};
+use crate::recall::{fusion, held};
 use crate::repository::{FactRepository, SearchTermsRepository};
 
 const SCAN: i64 = 200;
