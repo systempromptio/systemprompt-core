@@ -1,7 +1,7 @@
 [root]
 section = "Fixed"
 area = "Composition and schema"
-text = "The MCP host member provides the account liveness its servers' event streams repeat, so a served toolset no longer builds user and session repositories per server. `systemprompt-extension` depends on `tokio` (`sync` only) solely through its `mcp` feature. MCP event binds pass typed identifiers as themselves. AI migration 062 backfills `tool_call_count` in bounded batches over requests that have tool calls."
+text = "The MCP host member provides the account liveness its servers' event streams repeat, so a served toolset no longer builds user and session repositories per server. `systemprompt-extension` depends on `tokio` (`sync` only) solely through its `mcp` feature. MCP event binds pass typed identifiers as themselves."
 
 [[crate]]
 name = "systemprompt-extension"
