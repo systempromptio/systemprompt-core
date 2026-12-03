@@ -1,0 +1,128 @@
+{
+ "scenario": "reasoning",
+ "root": "ses_001a1986eb6ea03c5833773fd5",
+ "sessions": [
+  "ses_001a1986eb6ea03c5833773fd5"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986eb6ea03c5833773fd5",
+    "project_id": "prj_001a1986eb6ea03d8306ce28a8",
+    "parent_id": null,
+    "directory": "/work/reasoning",
+    "title": "reasoning",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558755050,
+    "updated_at": 1793558755454,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986eb7f803e45ce32511b",
+    "session_id": "ses_001a1986eb6ea03c5833773fd5",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558755320
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986eb7f803f8419cab842",
+    "session_id": "ses_001a1986eb6ea03c5833773fd5",
+    "message_id": "msg_001a1986eb7f803e45ce32511b",
+    "created_at": 1793558755320,
+    "updated_at": 1793558755320,
+    "body": {
+     "type": "text",
+     "text": "[scenario:reasoning] What is two plus two?",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986eb802040952f9b1431",
+    "session_id": "ses_001a1986eb6ea03c5833773fd5",
+    "parent_id": "msg_001a1986eb7f803e45ce32511b",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558755330,
+    "completed_at": 1793558755451
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986eb874041e7d50d47ea",
+    "session_id": "ses_001a1986eb6ea03c5833773fd5",
+    "message_id": "msg_001a1986eb802040952f9b1431",
+    "created_at": 1793558755444,
+    "updated_at": 1793558755446,
+    "body": {
+     "type": "reasoning",
+     "text": "The user asks for the sum. Two and two make four, so the answer is four."
+    }
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986eb802042288ca3f06d",
+    "session_id": "ses_001a1986eb6ea03c5833773fd5",
+    "message_id": "msg_001a1986eb802040952f9b1431",
+    "created_at": 1793558755330,
+    "updated_at": 1793558755330,
+    "body": {
+     "type": "text",
+     "text": "Two plus two is four.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986eb6ea03c5833773fd5",
+   "after": "msg_001a1986eb802040952f9b1431",
+   "at": 1793558755454,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986eb6ea03c5833773fd5",
+   "running": false,
+   "outcome": "succeeded"
+  }
+ ]
+}

@@ -1,0 +1,118 @@
+{
+ "scenario": "abort",
+ "root": "ses_001a1986f39da00172669e7752",
+ "sessions": [
+  "ses_001a1986f39da00172669e7752"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986f39da00172669e7752",
+    "project_id": "prj_001a1986f39da0026696dffdea",
+    "parent_id": null,
+    "directory": "/work/abort",
+    "title": "abort",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558788570,
+    "updated_at": 1793558789542,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986f3afd0030757c97538",
+    "session_id": "ses_001a1986f39da00172669e7752",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558788861
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f3afd004b41ed04159",
+    "session_id": "ses_001a1986f39da00172669e7752",
+    "message_id": "msg_001a1986f3afd0030757c97538",
+    "created_at": 1793558788861,
+    "updated_at": 1793558788861,
+    "body": {
+     "type": "text",
+     "text": "[scenario:abort] Take your time",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986f3b0d005616175813e",
+    "session_id": "ses_001a1986f39da00172669e7752",
+    "parent_id": "msg_001a1986f3afd0030757c97538",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "error": {
+     "kind": "aborted",
+     "message": "Step interrupted",
+     "retryable": false
+    },
+    "usage": {
+     "input": 0,
+     "output": 0,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "finish": "error",
+    "created_at": 1793558788877,
+    "completed_at": 1793558789537
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f3b0d0060374ccb09b",
+    "session_id": "ses_001a1986f39da00172669e7752",
+    "message_id": "msg_001a1986f3b0d005616175813e",
+    "created_at": 1793558788877,
+    "updated_at": 1793558788877,
+    "body": {
+     "type": "text",
+     "text": "Working on it, ",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986f39da00172669e7752",
+   "after": "msg_001a1986f3b0d005616175813e",
+   "at": 1793558789542,
+   "outcome": "interrupted"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986f39da00172669e7752",
+   "running": false,
+   "outcome": "interrupted"
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+  "sessions": [
+    {
+      "id": "ses_001a1986f431501f10127e88db",
+      "title": "error",
+      "project": "error",
+      "directory": "/work/error",
+      "desktop": "Studio Mac",
+      "status": "error",
+      "updated": 1793558791308,
+      "background": 0
+    }
+  ],
+  "session": {
+    "row": {
+      "id": "ses_001a1986f431501f10127e88db",
+      "title": "error",
+      "project": "error",
+      "directory": "/work/error",
+      "desktop": "Studio Mac",
+      "status": "error",
+      "updated": 1793558791308,
+      "background": 0
+    },
+    "turns": [
+      {
+        "id": "msg_001a1986f444602115adf212e3",
+        "user": {
+          "id": "msg_001a1986f444602115adf212e3",
+          "text": "[scenario:error] Say hello",
+          "files": 0
+        },
+        "blocks": [
+          {
+            "kind": "error",
+            "message": "The fake provider refuses this request",
+            "code": "provider.invalid-request"
+          }
+        ],
+        "status": "error",
+        "startedAt": 1793558791238,
+        "endedAt": 1793558791308
+      }
+    ],
+    "background": {
+      "items": []
+    },
+    "needs": [],
+    "children": [],
+    "info": {
+      "model": "fake/fake-1",
+      "cost": 0,
+      "familyCost": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "messages": {
+        "user": 1,
+        "assistant": 1
+      },
+      "compactions": 0,
+      "created": 1793558790933,
+      "updated": 1793558791308
+    }
+  },
+  "children": []
+}

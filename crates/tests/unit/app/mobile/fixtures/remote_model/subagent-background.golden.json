@@ -1,0 +1,209 @@
+{
+  "sessions": [
+    {
+      "id": "ses_001a1986ee01a0538c8c86cefe",
+      "title": "subagent-background",
+      "project": "subagent-background",
+      "directory": "/work/subagent-background",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558768315,
+      "background": 0
+    }
+  ],
+  "session": {
+    "row": {
+      "id": "ses_001a1986ee01a0538c8c86cefe",
+      "title": "subagent-background",
+      "project": "subagent-background",
+      "directory": "/work/subagent-background",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558768315,
+      "background": 0
+    },
+    "turns": [
+      {
+        "id": "msg_001a1986ee15b056e8d79b0e3f",
+        "user": {
+          "id": "msg_001a1986ee15b056e8d79b0e3f",
+          "text": "[scenario:subagent-background] Run a slow subagent",
+          "files": 0
+        },
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "I will run a subagent in the background.",
+            "streaming": false
+          },
+          {
+            "kind": "subagent",
+            "id": "toolu_subagent-background_0_1",
+            "sessionID": "ses_001a1986ee210055a0959f1563",
+            "agent": "general",
+            "description": "Slow count",
+            "state": "completed",
+            "output": "one two three"
+          },
+          {
+            "kind": "text",
+            "text": "The subagent is running. I will wait for its report.",
+            "streaming": false
+          },
+          {
+            "kind": "text",
+            "text": "The subagent finished: it counted to three.",
+            "streaming": false
+          }
+        ],
+        "status": "done",
+        "startedAt": 1793558765915,
+        "endedAt": 1793558768315
+      }
+    ],
+    "background": {
+      "items": []
+    },
+    "needs": [],
+    "children": [
+      {
+        "id": "ses_001a1986ee210055a0959f1563",
+        "parentID": "ses_001a1986ee01a0538c8c86cefe",
+        "title": "Slow count",
+        "project": "subagent-background",
+        "directory": "/work/subagent-background",
+        "desktop": "Studio Mac",
+        "status": "done",
+        "updated": 1793558768285,
+        "background": 0
+      }
+    ],
+    "info": {
+      "model": "fake/fake-1",
+      "cost": 0,
+      "familyCost": 0,
+      "tokens": {
+        "input": 303,
+        "output": 33,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "context": {
+        "tokens": {
+          "input": 102,
+          "output": 12,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "total": 114,
+        "model": "fake/fake-1",
+        "cost": 0,
+        "at": 1793558768314
+      },
+      "messages": {
+        "user": 1,
+        "assistant": 3
+      },
+      "compactions": 0,
+      "created": 1793558765594,
+      "updated": 1793558768315
+    }
+  },
+  "children": [
+    {
+      "row": {
+        "id": "ses_001a1986ee210055a0959f1563",
+        "parentID": "ses_001a1986ee01a0538c8c86cefe",
+        "title": "Slow count",
+        "project": "subagent-background",
+        "directory": "/work/subagent-background",
+        "desktop": "Studio Mac",
+        "status": "done",
+        "updated": 1793558768285,
+        "background": 0
+      },
+      "turns": [
+        {
+          "id": "msg_001a1986ee22605f083e71c1eb",
+          "user": {
+            "id": "msg_001a1986ee22605f083e71c1eb",
+            "text": "You are a subagent spawned by another session.\n[scenario:subagent-background/child] Count to three slowly.",
+            "files": 0
+          },
+          "blocks": [
+            {
+              "kind": "toolGroup",
+              "tools": [
+                {
+                  "id": "toolu_subagent-background_child_0_0",
+                  "name": "shell",
+                  "label": "shell Count slowly",
+                  "status": "done",
+                  "output": "one two three\n"
+                }
+              ],
+              "running": 0,
+              "failed": 0
+            },
+            {
+              "kind": "text",
+              "text": "one two three",
+              "streaming": false
+            }
+          ],
+          "status": "done",
+          "startedAt": 1793558766118,
+          "endedAt": 1793558768285
+        }
+      ],
+      "background": {
+        "items": []
+      },
+      "needs": [],
+      "children": [],
+      "info": {
+        "agent": "general",
+        "model": "fake/fake-1",
+        "cost": 0,
+        "familyCost": 0,
+        "tokens": {
+          "input": 201,
+          "output": 21,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "context": {
+          "tokens": {
+            "input": 101,
+            "output": 11,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "total": 112,
+          "model": "fake/fake-1",
+          "cost": 0,
+          "at": 1793558768279
+        },
+        "messages": {
+          "user": 1,
+          "assistant": 2
+        },
+        "compactions": 0,
+        "created": 1793558766096,
+        "updated": 1793558768285
+      }
+    }
+  ]
+}

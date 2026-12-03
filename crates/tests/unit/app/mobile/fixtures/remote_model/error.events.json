@@ -1,0 +1,110 @@
+{
+ "scenario": "error",
+ "root": "ses_001a1986f431501f10127e88db",
+ "sessions": [
+  "ses_001a1986f431501f10127e88db"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986f431501f10127e88db",
+    "project_id": "prj_001a1986f43150205f58be1927",
+    "parent_id": null,
+    "directory": "/work/error",
+    "title": "error",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558790933,
+    "updated_at": 1793558791308,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986f444602115adf212e3",
+    "session_id": "ses_001a1986f431501f10127e88db",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558791238
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f4446022e435b67d65",
+    "session_id": "ses_001a1986f431501f10127e88db",
+    "message_id": "msg_001a1986f444602115adf212e3",
+    "created_at": 1793558791238,
+    "updated_at": 1793558791238,
+    "body": {
+     "type": "text",
+     "text": "[scenario:error] Say hello",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986f444e023ada0c5e082",
+    "session_id": "ses_001a1986f431501f10127e88db",
+    "parent_id": "msg_001a1986f444602115adf212e3",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "error": {
+     "kind": "api",
+     "message": "The fake provider refuses this request",
+     "status": 400,
+     "retryable": false
+    },
+    "usage": {
+     "input": 0,
+     "output": 0,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0
+    },
+    "finish": "error",
+    "created_at": 1793558791246,
+    "completed_at": 1793558791305
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986f431501f10127e88db",
+   "after": "msg_001a1986f444e023ada0c5e082",
+   "at": 1793558791308,
+   "outcome": "failed",
+   "error": {
+    "kind": "api",
+    "message": "The fake provider refuses this request",
+    "status": 400,
+    "retryable": false
+   }
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986f431501f10127e88db",
+   "running": false,
+   "outcome": "failed"
+  }
+ ]
+}

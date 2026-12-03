@@ -1,0 +1,39 @@
+# systemprompt-remote
+
+The DynWork remote-control wire protocol, ported from `@dynwork/remote`
+(`relay-protocol.md`). A phone and a desktop each hold one WebSocket to the
+instance's relay; everything they say to each other is end-to-end encrypted
+with Noise, and the relay routes opaque bytes.
+
+The crate is client-linkable: no server, no sqlx, no network and no async
+runtime. Everything is a pure state machine, or a future over a trait the host
+implements (`session::Wire`, `socket::RelayLink`, `desktop::DesktopLines`).
+
+| Module | What it holds |
+| ------ | ------------- |
+| `envelope`, `relay` | The 37-byte relay envelope; the relay's presence and control messages |
+| `frame` | The padded 20-byte-header frame, five ciphertext buckets |
+| `keys`, `pairing` | X25519 keys, peer ids, fingerprints, the `dynwork://pair#` QR |
+| `noise` | `Noise_XX` and `Noise_IK` (`25519_ChaChaPoly_SHA256`) on `snow` |
+| `session` | Sequencing, the replay window, resume, rekeying; the pair, reconnect and accept handshakes |
+| `mux` | HTTP and WebSocket streams with credit-based flow control |
+| `peer` | A session and its streams over one connection at a time |
+| `channel`, `phone`, `desktop` | Channel sequencing per end; the phone driver; the desktop demultiplexer |
+| `socket`, `tokens` | Relay routes, pacing and close codes; used pairing tokens |
+
+```rust
+use systemprompt_remote::keys::KeyPair;
+use systemprompt_remote::pairing::{Pairing, PairingRequest};
+
+let desktop = KeyPair::generate()?;
+let pairing = Pairing::create(PairingRequest {
+    instance: "https://instance.example".to_owned(),
+    desktop_key: desktop.public,
+    now: 1_800_000_000_000,
+    ttl_ms: 120_000,
+    relay: None,
+})?;
+let qr = pairing.encode();
+assert!(Pairing::parse(&qr, 1_800_000_000_000).is_ok());
+# Ok::<(), systemprompt_remote::RemoteError>(())
+```

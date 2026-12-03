@@ -1,0 +1,270 @@
+{
+ "scenario": "todos",
+ "root": "ses_001a1986f313f0746566c1a93c",
+ "sessions": [
+  "ses_001a1986f313f0746566c1a93c"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986f313f0746566c1a93c",
+    "project_id": "prj_001a1986f313f07594deae186d",
+    "parent_id": null,
+    "directory": "/work/todos",
+    "title": "todos",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558786367,
+    "updated_at": 1793558786772,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986f3247076b16d56819d",
+    "session_id": "ses_001a1986f313f0746566c1a93c",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558786631
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f3247077290d04c30d",
+    "session_id": "ses_001a1986f313f0746566c1a93c",
+    "message_id": "msg_001a1986f3247076b16d56819d",
+    "created_at": 1793558786631,
+    "updated_at": 1793558786631,
+    "body": {
+     "type": "text",
+     "text": "[scenario:todos] Plan the work",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986f325407858fcb87210",
+    "session_id": "ses_001a1986f313f0746566c1a93c",
+    "parent_id": "msg_001a1986f3247076b16d56819d",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "tool_calls",
+    "created_at": 1793558786644,
+    "completed_at": 1793558786710
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f328d079ef5fe91f27",
+    "session_id": "ses_001a1986f313f0746566c1a93c",
+    "message_id": "msg_001a1986f325407858fcb87210",
+    "created_at": 1793558786701,
+    "updated_at": 1793558786707,
+    "body": {
+     "type": "tool",
+     "call_id": "toolu_todos_0_0",
+     "tool": "todo",
+     "state": {
+      "status": "completed",
+      "input": {
+       "todos": [
+        {
+         "content": "Read the notes",
+         "status": "in_progress"
+        },
+        {
+         "content": "Write the summary",
+         "status": "pending"
+        },
+        {
+         "content": "Send it",
+         "status": "pending"
+        }
+       ]
+      },
+      "output": "Todos updated: 0/3 completed, 1 in progress, 2 pending. In progress: \"Read the notes\"",
+      "title": "",
+      "metadata": {
+       "todos": [
+        {
+         "content": "Read the notes",
+         "status": "in_progress"
+        },
+        {
+         "content": "Write the summary",
+         "status": "pending"
+        },
+        {
+         "content": "Send it",
+         "status": "pending"
+        }
+       ],
+       "truncated": false
+      },
+      "started": 1793558786703,
+      "ended": 1793558786707
+     }
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986f329e07ae93158411c",
+    "session_id": "ses_001a1986f313f0746566c1a93c",
+    "parent_id": "msg_001a1986f3247076b16d56819d",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 101,
+     "output": 11,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "tool_calls",
+    "created_at": 1793558786718,
+    "completed_at": 1793558786731
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f32a407ba55c71e329",
+    "session_id": "ses_001a1986f313f0746566c1a93c",
+    "message_id": "msg_001a1986f329e07ae93158411c",
+    "created_at": 1793558786724,
+    "updated_at": 1793558786731,
+    "body": {
+     "type": "tool",
+     "call_id": "toolu_todos_1_0",
+     "tool": "todo",
+     "state": {
+      "status": "completed",
+      "input": {
+       "todos": [
+        {
+         "content": "Read the notes",
+         "status": "completed"
+        },
+        {
+         "content": "Write the summary",
+         "status": "in_progress"
+        },
+        {
+         "content": "Send it",
+         "status": "pending"
+        }
+       ]
+      },
+      "output": "Todos updated: 1/3 completed, 1 in progress, 1 pending. In progress: \"Write the summary\"",
+      "title": "",
+      "metadata": {
+       "todos": [
+        {
+         "content": "Read the notes",
+         "status": "completed"
+        },
+        {
+         "content": "Write the summary",
+         "status": "in_progress"
+        },
+        {
+         "content": "Send it",
+         "status": "pending"
+        }
+       ],
+       "truncated": false
+      },
+      "started": 1793558786728,
+      "ended": 1793558786731
+     }
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986f32b907c2b754a8cfb",
+    "session_id": "ses_001a1986f313f0746566c1a93c",
+    "parent_id": "msg_001a1986f3247076b16d56819d",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 102,
+     "output": 12,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558786745,
+    "completed_at": 1793558786758
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f32b907d2b014eb038",
+    "session_id": "ses_001a1986f313f0746566c1a93c",
+    "message_id": "msg_001a1986f32b907c2b754a8cfb",
+    "created_at": 1793558786745,
+    "updated_at": 1793558786745,
+    "body": {
+     "type": "text",
+     "text": "Two of three steps are on their way.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986f313f0746566c1a93c",
+   "after": "msg_001a1986f32b907c2b754a8cfb",
+   "at": 1793558786772,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986f313f0746566c1a93c",
+   "running": false,
+   "outcome": "succeeded"
+  }
+ ]
+}

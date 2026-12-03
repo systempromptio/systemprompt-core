@@ -30,7 +30,8 @@
 //!
 //! One per feature slice: `chat`, `runs`, `approvals`, `inbox`,
 //! `documents`, `preferences`. Each adds its slice to
-//! [`compiled_features`]; none is on by default.
+//! [`compiled_features`]; none is on by default. `remote` adds the phone
+//! side of remote control: the paired-desktop model and the desktop link.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -51,9 +52,13 @@ mod features;
 mod inbox;
 mod instances;
 pub mod lifecycle;
+#[cfg(feature = "remote")]
+mod model;
 pub mod platform;
 #[cfg(feature = "preferences")]
 mod preferences;
+#[cfg(feature = "remote")]
+mod remote;
 #[cfg(feature = "runs")]
 mod runs;
 pub mod runtime;
@@ -101,6 +106,17 @@ pub use systemprompt_client::TransportFailure;
 // where a resolved notification leads, and opens a notification by its id.
 pub use instances::{AppRelease, InstanceDiscovery, Instances};
 pub use lifecycle::{AppState, Lifecycle};
+#[cfg(feature = "remote")]
+pub use model::{
+    PairedApproval, PairedAsk, PairedBackground, PairedBackgroundItem, PairedBackgroundKind,
+    PairedBlock, PairedCache, PairedChoice, PairedCompaction, PairedCompactionReason,
+    PairedContext, PairedCounts, PairedDiffFile, PairedEvent, PairedFileChange, PairedModel,
+    PairedOutcome, PairedPermission, PairedPrompt, PairedQuestion, PairedQuestionStatus,
+    PairedReply, PairedReportSource, PairedReportState, PairedRoute, PairedRow, PairedSession,
+    PairedSettle, PairedStatus, PairedSubagentState, PairedTodo, PairedTodoStatus, PairedTokens,
+    PairedTool, PairedToolStatus, PairedTurn, PairedTurnStatus, PairedUsage, paired_label,
+    paired_route,
+};
 #[cfg(target_os = "ios")]
 pub use platform::secure_storage_check;
 pub use platform::{PairingScan, apns_device_token, read_pairing_scan};
@@ -108,6 +124,12 @@ pub use platform::{PairingScan, apns_device_token, read_pairing_scan};
 pub use preferences::{
     Preferences, PreferencesListener, PreferencesSnapshot, SettingsStore, SettingsStoreError,
     SupportFacts,
+};
+#[cfg(feature = "remote")]
+pub use remote::{
+    DesktopLink, DesktopPairing, LinkEvent, LinkFault, LinkFuture, PairingRefusal,
+    PairingRejection, RemoteAnswer, RemoteConnection, RemoteControl, RemoteFault, RemoteListener,
+    RemotePhase, RemoteRefusal, RemoteRequest, RemoteSignal, RemoteSnapshot, read_desktop_pairing,
 };
 #[cfg(feature = "runs")]
 pub use runs::{

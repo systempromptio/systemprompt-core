@@ -1,0 +1,107 @@
+{
+  "sessions": [
+    {
+      "id": "ses_001a1986f313f0746566c1a93c",
+      "title": "todos",
+      "project": "todos",
+      "directory": "/work/todos",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558786772,
+      "background": 0
+    }
+  ],
+  "session": {
+    "row": {
+      "id": "ses_001a1986f313f0746566c1a93c",
+      "title": "todos",
+      "project": "todos",
+      "directory": "/work/todos",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558786772,
+      "background": 0
+    },
+    "turns": [
+      {
+        "id": "msg_001a1986f3247076b16d56819d",
+        "user": {
+          "id": "msg_001a1986f3247076b16d56819d",
+          "text": "[scenario:todos] Plan the work",
+          "files": 0
+        },
+        "blocks": [
+          {
+            "kind": "todos",
+            "items": [
+              {
+                "content": "Read the notes",
+                "status": "completed"
+              },
+              {
+                "content": "Write the summary",
+                "status": "in_progress"
+              },
+              {
+                "content": "Send it",
+                "status": "pending"
+              }
+            ],
+            "done": 1,
+            "total": 3
+          },
+          {
+            "kind": "text",
+            "text": "Two of three steps are on their way.",
+            "streaming": false
+          }
+        ],
+        "status": "done",
+        "startedAt": 1793558786631,
+        "endedAt": 1793558786772
+      }
+    ],
+    "background": {
+      "items": []
+    },
+    "needs": [],
+    "children": [],
+    "info": {
+      "model": "fake/fake-1",
+      "cost": 0,
+      "familyCost": 0,
+      "tokens": {
+        "input": 303,
+        "output": 33,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "context": {
+        "tokens": {
+          "input": 102,
+          "output": 12,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "total": 114,
+        "model": "fake/fake-1",
+        "cost": 0,
+        "at": 1793558786758
+      },
+      "messages": {
+        "user": 1,
+        "assistant": 3
+      },
+      "compactions": 0,
+      "created": 1793558786367,
+      "updated": 1793558786772
+    }
+  },
+  "children": []
+}

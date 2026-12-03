@@ -1,0 +1,198 @@
+{
+ "scenario": "question",
+ "root": "ses_001a1986f0957033d49adec6cc",
+ "sessions": [
+  "ses_001a1986f0957033d49adec6cc"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986f0957033d49adec6cc",
+    "project_id": "prj_001a1986f0957034d1fa64e469",
+    "parent_id": null,
+    "directory": "/work/question",
+    "title": "question",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558776151,
+    "updated_at": 1793558776924,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986f0a1d03578d849b1ac",
+    "session_id": "ses_001a1986f0957033d49adec6cc",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558776349
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f0a1d036dbe176ed15",
+    "session_id": "ses_001a1986f0957033d49adec6cc",
+    "message_id": "msg_001a1986f0a1d03578d849b1ac",
+    "created_at": 1793558776349,
+    "updated_at": 1793558776349,
+    "body": {
+     "type": "text",
+     "text": "[scenario:question] Greet me",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986f0a28037759c815863",
+    "session_id": "ses_001a1986f0957033d49adec6cc",
+    "parent_id": "msg_001a1986f0a1d03578d849b1ac",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "tool_calls",
+    "created_at": 1793558776360,
+    "completed_at": 1793558776894
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f0a55038fa3caad4d5",
+    "session_id": "ses_001a1986f0957033d49adec6cc",
+    "message_id": "msg_001a1986f0a28037759c815863",
+    "created_at": 1793558776405,
+    "updated_at": 1793558776891,
+    "body": {
+     "type": "tool",
+     "call_id": "toolu_question_0_0",
+     "tool": "question",
+     "state": {
+      "status": "completed",
+      "input": {
+       "questions": [
+        {
+         "header": "Language",
+         "question": "Which language should the greeting use?",
+         "options": [
+          {
+           "label": "English",
+           "description": "Say hello"
+          },
+          {
+           "label": "Spanish",
+           "description": "Say hola"
+          }
+         ]
+        }
+       ]
+      },
+      "output": "User has answered your questions: \"Which language should the greeting use?\"=\"Spanish\". You can now continue with the user's answers in mind.",
+      "title": "",
+      "metadata": {
+       "answers": [
+        [
+         "Spanish"
+        ]
+       ],
+       "truncated": false
+      },
+      "started": 1793558776407,
+      "ended": 1793558776891
+     }
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986f0c4a0390a74716666",
+    "session_id": "ses_001a1986f0957033d49adec6cc",
+    "parent_id": "msg_001a1986f0a1d03578d849b1ac",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 101,
+     "output": 11,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558776906,
+    "completed_at": 1793558776922
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f0c4a03aa74f5c5482",
+    "session_id": "ses_001a1986f0957033d49adec6cc",
+    "message_id": "msg_001a1986f0c4a0390a74716666",
+    "created_at": 1793558776906,
+    "updated_at": 1793558776906,
+    "body": {
+     "type": "text",
+     "text": "Understood, I will greet in Spanish.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986f0957033d49adec6cc",
+   "after": "msg_001a1986f0c4a0390a74716666",
+   "at": 1793558776924,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986f0957033d49adec6cc",
+   "running": false,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "question_asked",
+   "question": {
+    "id": "qst_000000000000003b8c7933336b",
+    "session_id": "ses_001a1986f0957033d49adec6cc",
+    "call_id": "toolu_question_0_0"
+   }
+  },
+  {
+   "type": "question_settled",
+   "id": "qst_000000000000003b8c7933336b",
+   "state": "answered"
+  }
+ ]
+}

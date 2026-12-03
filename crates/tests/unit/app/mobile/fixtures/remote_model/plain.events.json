@@ -1,0 +1,114 @@
+{
+ "scenario": "plain",
+ "root": "ses_001a1986eab5902d0e6c76c18f",
+ "sessions": [
+  "ses_001a1986eab5902d0e6c76c18f"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986eab5902d0e6c76c18f",
+    "project_id": "prj_001a1986eab5902e6eb2fa5b47",
+    "parent_id": null,
+    "directory": "/work/plain",
+    "title": "plain",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558752089,
+    "updated_at": 1793558753625,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986eb07102f87be24f053",
+    "session_id": "ses_001a1986eab5902d0e6c76c18f",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558753393
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986eb07103017e3736554",
+    "session_id": "ses_001a1986eab5902d0e6c76c18f",
+    "message_id": "msg_001a1986eb07102f87be24f053",
+    "created_at": 1793558753393,
+    "updated_at": 1793558753393,
+    "body": {
+     "type": "text",
+     "text": "[scenario:plain] Say hello",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986eb08f03103ff793618",
+    "session_id": "ses_001a1986eab5902d0e6c76c18f",
+    "parent_id": "msg_001a1986eb07102f87be24f053",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558753423,
+    "completed_at": 1793558753622
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986eb08f0324cbfd6fad1",
+    "session_id": "ses_001a1986eab5902d0e6c76c18f",
+    "message_id": "msg_001a1986eb08f03103ff793618",
+    "created_at": 1793558753423,
+    "updated_at": 1793558753423,
+    "body": {
+     "type": "text",
+     "text": "Hello from the fake provider. This is a plain answer, with `inline code` and a list:\n\n- one\n- two",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986eab5902d0e6c76c18f",
+   "after": "msg_001a1986eb08f03103ff793618",
+   "at": 1793558753625,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986eab5902d0e6c76c18f",
+   "running": false,
+   "outcome": "succeeded"
+  }
+ ]
+}

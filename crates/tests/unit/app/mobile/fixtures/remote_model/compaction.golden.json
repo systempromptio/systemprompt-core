@@ -1,0 +1,97 @@
+{
+  "sessions": [
+    {
+      "id": "ses_001a1986f23ab007d90b605336",
+      "title": "compaction",
+      "project": "compaction",
+      "directory": "/work/compaction",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558784967,
+      "background": 0
+    }
+  ],
+  "session": {
+    "row": {
+      "id": "ses_001a1986f23ab007d90b605336",
+      "title": "compaction",
+      "project": "compaction",
+      "directory": "/work/compaction",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558784967,
+      "background": 0
+    },
+    "turns": [
+      {
+        "id": "msg_001a1986f249a0095097e1fd5b",
+        "user": {
+          "id": "msg_001a1986f249a0095097e1fd5b",
+          "text": "[scenario:compaction] First question",
+          "files": 0
+        },
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "The first answer.",
+            "streaming": false
+          }
+        ],
+        "status": "done",
+        "startedAt": 1793558783130,
+        "endedAt": 1793558783216
+      },
+      {
+        "id": "msg_001a1986f282700d9aebbfac3e",
+        "user": {
+          "id": "msg_001a1986f282700d9aebbfac3e",
+          "text": "[scenario:compaction] Second question",
+          "files": 0
+        },
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "The second answer.",
+            "streaming": false
+          },
+          {
+            "kind": "compaction",
+            "status": "completed",
+            "reason": "manual",
+            "summary": "## Objective\n- Count the words in the notes\n\n## Requirements\n- (none)\n\n## Decisions\n- (none)\n\n## Work State\n### Completed\n- Counted the words\n\n### Active\n- (none)\n\n### Blocked\n- (none)\n\n## Next Move\n1. (none)\n\n## Relevant Files\n- (none)\n\n## Important Context\n- (none)"
+          }
+        ],
+        "status": "done",
+        "startedAt": 1793558784039,
+        "endedAt": 1793558784967
+      }
+    ],
+    "background": {
+      "items": []
+    },
+    "needs": [],
+    "children": [],
+    "info": {
+      "model": "fake/fake-1",
+      "cost": 0,
+      "familyCost": 0,
+      "tokens": {
+        "input": 303,
+        "output": 33,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "messages": {
+        "user": 2,
+        "assistant": 2
+      },
+      "compactions": 1,
+      "created": 1793558782891,
+      "updated": 1793558784967
+    }
+  },
+  "children": []
+}

@@ -1,0 +1,114 @@
+{
+ "scenario": "retry",
+ "root": "ses_001a1986f13440434b3712bc5f",
+ "sessions": [
+  "ses_001a1986f13440434b3712bc5f"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986f13440434b3712bc5f",
+    "project_id": "prj_001a1986f1344044b21e530b7a",
+    "parent_id": null,
+    "directory": "/work/retry",
+    "title": "retry",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558778692,
+    "updated_at": 1793558781107,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986f142c045cb408cf133",
+    "session_id": "ses_001a1986f13440434b3712bc5f",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558778924
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f142c046f6fc595e68",
+    "session_id": "ses_001a1986f13440434b3712bc5f",
+    "message_id": "msg_001a1986f142c045cb408cf133",
+    "created_at": 1793558778924,
+    "updated_at": 1793558778924,
+    "body": {
+     "type": "text",
+     "text": "[scenario:retry] Say hello",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986f1c9c04752b752afd0",
+    "session_id": "ses_001a1986f13440434b3712bc5f",
+    "parent_id": "msg_001a1986f142c045cb408cf133",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558781084,
+    "completed_at": 1793558781102
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986f1c9c0485cc77ae2a1",
+    "session_id": "ses_001a1986f13440434b3712bc5f",
+    "message_id": "msg_001a1986f1c9c04752b752afd0",
+    "created_at": 1793558781084,
+    "updated_at": 1793558781084,
+    "body": {
+     "type": "text",
+     "text": "The second attempt worked.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986f13440434b3712bc5f",
+   "after": "msg_001a1986f1c9c04752b752afd0",
+   "at": 1793558781107,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986f13440434b3712bc5f",
+   "running": false,
+   "outcome": "succeeded"
+  }
+ ]
+}

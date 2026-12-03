@@ -33,6 +33,9 @@ systemprompt-identifiers = { workspace = true }
 systemprompt-harness = { workspace = true, features = ["client"] }
 systemprompt-models = { workspace = true }
 systemprompt-device = { workspace = true }
+serde = { workspace = true, optional = true }
+systemprompt-screens = { workspace = true, optional = true }
+systemprompt-remote = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 security-framework = { workspace = true }
@@ -51,6 +54,9 @@ approvals = ["systemprompt-harness/client-approvals"]
 inbox = ["systemprompt-harness/client-inbox"]
 documents = ["systemprompt-harness/client-documents"]
 preferences = ["systemprompt-harness/client-preferences"]
+# The phone side of remote control: the paired-desktop model and the
+# channel to a desktop over the relay.
+remote = ["dep:serde", "dep:systemprompt-screens", "dep:systemprompt-remote"]
 
 [package.metadata.docs.rs]
 all-features = true

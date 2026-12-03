@@ -32,6 +32,7 @@ systemprompt-ai = { workspace = true }
 systemprompt-analytics = { workspace = true }
 systemprompt-brain = { workspace = true }
 systemprompt-knowledge = { workspace = true }
+systemprompt-relay = { workspace = true }
 systemprompt-content = { workspace = true }
 systemprompt-events = { workspace = true }
 systemprompt-files = { workspace = true }

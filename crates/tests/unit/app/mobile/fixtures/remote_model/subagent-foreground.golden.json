@@ -1,0 +1,199 @@
+{
+  "sessions": [
+    {
+      "id": "ses_001a1986ece810659eccccc7cc",
+      "title": "subagent-foreground",
+      "project": "subagent-foreground",
+      "directory": "/work/subagent-foreground",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558763784,
+      "background": 0
+    }
+  ],
+  "session": {
+    "row": {
+      "id": "ses_001a1986ece810659eccccc7cc",
+      "title": "subagent-foreground",
+      "project": "subagent-foreground",
+      "directory": "/work/subagent-foreground",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558763784,
+      "background": 0
+    },
+    "turns": [
+      {
+        "id": "msg_001a1986ecff7068671e62cc50",
+        "user": {
+          "id": "msg_001a1986ecff7068671e62cc50",
+          "text": "[scenario:subagent-foreground] Ask a subagent to read the notes",
+          "files": 0
+        },
+        "blocks": [
+          {
+            "kind": "subagent",
+            "id": "toolu_subagent-foreground_0_0",
+            "sessionID": "ses_001a1986ed084067e7320d61ed",
+            "agent": "explore",
+            "description": "Read the notes",
+            "state": "completed",
+            "output": "notes.md holds three lines: alpha, beta, gamma."
+          },
+          {
+            "kind": "text",
+            "text": "The subagent read the notes: three lines.",
+            "streaming": false
+          }
+        ],
+        "status": "done",
+        "startedAt": 1793558761463,
+        "endedAt": 1793558763784
+      }
+    ],
+    "background": {
+      "items": []
+    },
+    "needs": [],
+    "children": [
+      {
+        "id": "ses_001a1986ed084067e7320d61ed",
+        "parentID": "ses_001a1986ece810659eccccc7cc",
+        "title": "Read the notes",
+        "project": "subagent-foreground",
+        "directory": "/work/subagent-foreground",
+        "desktop": "Studio Mac",
+        "status": "done",
+        "updated": 1793558763754,
+        "background": 0
+      }
+    ],
+    "info": {
+      "model": "fake/fake-1",
+      "cost": 0,
+      "familyCost": 0,
+      "tokens": {
+        "input": 201,
+        "output": 21,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "context": {
+        "tokens": {
+          "input": 101,
+          "output": 11,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "total": 112,
+        "model": "fake/fake-1",
+        "cost": 0,
+        "at": 1793558763783
+      },
+      "messages": {
+        "user": 1,
+        "assistant": 2
+      },
+      "compactions": 0,
+      "created": 1793558761089,
+      "updated": 1793558763784
+    }
+  },
+  "children": [
+    {
+      "row": {
+        "id": "ses_001a1986ed084067e7320d61ed",
+        "parentID": "ses_001a1986ece810659eccccc7cc",
+        "title": "Read the notes",
+        "project": "subagent-foreground",
+        "directory": "/work/subagent-foreground",
+        "desktop": "Studio Mac",
+        "status": "done",
+        "updated": 1793558763754,
+        "background": 0
+      },
+      "turns": [
+        {
+          "id": "msg_001a1986ed09b06ec543b27a2b",
+          "user": {
+            "id": "msg_001a1986ed09b06ec543b27a2b",
+            "text": "You are a subagent spawned by another session.\n[scenario:subagent-foreground/child] Read notes.md and report what it holds.",
+            "files": 0
+          },
+          "blocks": [
+            {
+              "kind": "toolGroup",
+              "tools": [
+                {
+                  "id": "toolu_subagent-foreground_child_0_0",
+                  "name": "shell",
+                  "label": "shell Read the notes slowly",
+                  "status": "done",
+                  "output": "alpha line\nbeta line\ngamma line\n"
+                }
+              ],
+              "running": 0,
+              "failed": 0
+            },
+            {
+              "kind": "text",
+              "text": "notes.md holds three lines: alpha, beta, gamma.",
+              "streaming": false
+            }
+          ],
+          "status": "done",
+          "startedAt": 1793558761627,
+          "endedAt": 1793558763754
+        }
+      ],
+      "background": {
+        "items": []
+      },
+      "needs": [],
+      "children": [],
+      "info": {
+        "agent": "explore",
+        "model": "fake/fake-1",
+        "cost": 0,
+        "familyCost": 0,
+        "tokens": {
+          "input": 201,
+          "output": 21,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "context": {
+          "tokens": {
+            "input": 101,
+            "output": 11,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "total": 112,
+          "model": "fake/fake-1",
+          "cost": 0,
+          "at": 1793558763749
+        },
+        "messages": {
+          "user": 1,
+          "assistant": 2
+        },
+        "compactions": 0,
+        "created": 1793558761604,
+        "updated": 1793558763754
+      }
+    }
+  ]
+}

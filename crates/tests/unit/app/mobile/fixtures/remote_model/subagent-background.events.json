@@ -1,0 +1,399 @@
+{
+ "scenario": "subagent-background",
+ "root": "ses_001a1986ee01a0538c8c86cefe",
+ "sessions": [
+  "ses_001a1986ee01a0538c8c86cefe",
+  "ses_001a1986ee210055a0959f1563"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986ee01a0538c8c86cefe",
+    "project_id": "prj_001a1986ee01a054d683615136",
+    "parent_id": null,
+    "directory": "/work/subagent-background",
+    "title": "subagent-background",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558765594,
+    "updated_at": 1793558768315,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986ee210055a0959f1563",
+    "project_id": "prj_001a1986ee01a054d683615136",
+    "parent_id": "ses_001a1986ee01a0538c8c86cefe",
+    "directory": "/work/subagent-background",
+    "title": "Slow count",
+    "agent": "general",
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558766096,
+    "updated_at": 1793558768285,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986ee15b056e8d79b0e3f",
+    "session_id": "ses_001a1986ee01a0538c8c86cefe",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558765915
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ee15b057653505117b",
+    "session_id": "ses_001a1986ee01a0538c8c86cefe",
+    "message_id": "msg_001a1986ee15b056e8d79b0e3f",
+    "created_at": 1793558765915,
+    "updated_at": 1793558765915,
+    "body": {
+     "type": "text",
+     "text": "[scenario:subagent-background] Run a slow subagent",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ee1690588ecdee51d9",
+    "session_id": "ses_001a1986ee01a0538c8c86cefe",
+    "parent_id": "msg_001a1986ee15b056e8d79b0e3f",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "tool_calls",
+    "created_at": 1793558765929,
+    "completed_at": 1793558766108
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ee1690590228ca295d",
+    "session_id": "ses_001a1986ee01a0538c8c86cefe",
+    "message_id": "msg_001a1986ee1690588ecdee51d9",
+    "created_at": 1793558765929,
+    "updated_at": 1793558765929,
+    "body": {
+     "type": "text",
+     "text": "I will run a subagent in the background.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ee20105a23bac47b8e",
+    "session_id": "ses_001a1986ee01a0538c8c86cefe",
+    "message_id": "msg_001a1986ee1690588ecdee51d9",
+    "created_at": 1793558766081,
+    "updated_at": 1793558766107,
+    "body": {
+     "type": "tool",
+     "call_id": "toolu_subagent-background_0_1",
+     "tool": "task",
+     "state": {
+      "status": "completed",
+      "input": {
+       "agent": "general",
+       "description": "Slow count",
+       "prompt": "[scenario:subagent-background/child] Count to three slowly.",
+       "background": true
+      },
+      "output": "The subagent is working in the background (sessionID: ses_e67911df9ffel5a38OXrX4V4jc). You will be notified automatically when it finishes.\nDO NOT sleep, poll for progress, ask the subagent for status, or duplicate this subagent's work; avoid working with the same files or topics it is using.\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID.",
+      "title": "",
+      "metadata": {
+       "session_id": "ses_001a1986ee210055a0959f1563",
+       "status": "running",
+       "truncated": false
+      },
+      "started": 1793558766083,
+      "ended": 1793558766107
+     }
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ee22305b20bd1cd501",
+    "session_id": "ses_001a1986ee01a0538c8c86cefe",
+    "parent_id": "msg_001a1986ee15b056e8d79b0e3f",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 101,
+     "output": 11,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558766115,
+    "completed_at": 1793558766180
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ee22305cdac049f0de",
+    "session_id": "ses_001a1986ee01a0538c8c86cefe",
+    "message_id": "msg_001a1986ee22305b20bd1cd501",
+    "created_at": 1793558766115,
+    "updated_at": 1793558766115,
+    "body": {
+     "type": "text",
+     "text": "The subagent is running. I will wait for its report.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986ee01a0538c8c86cefe",
+   "after": "msg_001a1986ee22305b20bd1cd501",
+   "at": 1793558766184,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "reported",
+   "session_id": "ses_001a1986ee01a0538c8c86cefe",
+   "after": "msg_001a1986ee22305b20bd1cd501",
+   "at": 1793558768301,
+   "source": {
+    "kind": "subagent",
+    "session_id": "ses_001a1986ee210055a0959f1563"
+   },
+   "state": "completed",
+   "text": "<subagent sessionID=\"ses_e67911df9ffel5a38OXrX4V4jc\" state=\"completed\" description=\"Slow count\">\none two three\n</subagent>",
+   "description": "Slow count"
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986eeab305d14d445405b",
+    "session_id": "ses_001a1986ee01a0538c8c86cefe",
+    "parent_id": "msg_001a1986ee15b056e8d79b0e3f",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 102,
+     "output": 12,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558768307,
+    "completed_at": 1793558768314
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986eeab305e2d6f5f13f0",
+    "session_id": "ses_001a1986ee01a0538c8c86cefe",
+    "message_id": "msg_001a1986eeab305d14d445405b",
+    "created_at": 1793558768307,
+    "updated_at": 1793558768307,
+    "body": {
+     "type": "text",
+     "text": "The subagent finished: it counted to three.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986ee01a0538c8c86cefe",
+   "after": "msg_001a1986eeab305d14d445405b",
+   "at": 1793558768315,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986ee01a0538c8c86cefe",
+   "running": false,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986ee22605f083e71c1eb",
+    "session_id": "ses_001a1986ee210055a0959f1563",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558766118
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ee2260605ca25915f0",
+    "session_id": "ses_001a1986ee210055a0959f1563",
+    "message_id": "msg_001a1986ee22605f083e71c1eb",
+    "created_at": 1793558766118,
+    "updated_at": 1793558766118,
+    "body": {
+     "type": "text",
+     "text": "You are a subagent spawned by another session.\n[scenario:subagent-background/child] Count to three slowly.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ee22906190cb2f9b99",
+    "session_id": "ses_001a1986ee210055a0959f1563",
+    "parent_id": "msg_001a1986ee22605f083e71c1eb",
+    "agent": "general",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "tool_calls",
+    "created_at": 1793558766121,
+    "completed_at": 1793558768243
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ee258062785120b39e",
+    "session_id": "ses_001a1986ee210055a0959f1563",
+    "message_id": "msg_001a1986ee22906190cb2f9b99",
+    "created_at": 1793558766168,
+    "updated_at": 1793558768237,
+    "body": {
+     "type": "tool",
+     "call_id": "toolu_subagent-background_child_0_0",
+     "tool": "shell",
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "sleep 2 && echo one two three",
+       "description": "Count slowly"
+      },
+      "output": "one two three\n",
+      "title": "",
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      },
+      "started": 1793558766174,
+      "ended": 1793558768237
+     }
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986eea870635bda83622c",
+    "session_id": "ses_001a1986ee210055a0959f1563",
+    "parent_id": "msg_001a1986ee22605f083e71c1eb",
+    "agent": "general",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 101,
+     "output": 11,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558768263,
+    "completed_at": 1793558768279
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986eea870646ee585bd2e",
+    "session_id": "ses_001a1986ee210055a0959f1563",
+    "message_id": "msg_001a1986eea870635bda83622c",
+    "created_at": 1793558768263,
+    "updated_at": 1793558768263,
+    "body": {
+     "type": "text",
+     "text": "one two three",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986ee210055a0959f1563",
+   "after": "msg_001a1986eea870635bda83622c",
+   "at": 1793558768285,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986ee210055a0959f1563",
+   "running": false,
+   "outcome": "succeeded"
+  }
+ ]
+}

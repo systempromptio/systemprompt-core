@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE relay_devices SET revoked_at = $3\n         WHERE id = $1 AND user_id = $2 AND kind = 'phone' AND revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "de4b78ce7c549e0aa15cb4069da50d7b230ac2e91ec991914466fa2668b3bc4b"
+}

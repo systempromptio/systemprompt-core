@@ -1,0 +1,27 @@
+[package]
+name = "systemprompt-relay-entry-tests"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Unit tests for systemprompt-relay-entry crate"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+systemprompt-relay-entry = { workspace = true }
+
+[dev-dependencies]
+systemprompt-relay = { workspace = true }
+systemprompt-identifiers = { workspace = true }
+systemprompt-models = { workspace = true }
+systemprompt-security = { workspace = true }
+systemprompt-traits = { workspace = true }
+async-trait = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tower = { workspace = true }

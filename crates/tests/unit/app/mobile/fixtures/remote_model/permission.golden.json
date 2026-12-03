@@ -1,0 +1,116 @@
+{
+  "sessions": [
+    {
+      "id": "ses_001a1986eff6b02459a95c30ff",
+      "title": "permission",
+      "project": "permission",
+      "directory": "/work/permission",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558774383,
+      "background": 0
+    }
+  ],
+  "session": {
+    "row": {
+      "id": "ses_001a1986eff6b02459a95c30ff",
+      "title": "permission",
+      "project": "permission",
+      "directory": "/work/permission",
+      "desktop": "Studio Mac",
+      "status": "done",
+      "updated": 1793558774383,
+      "background": 0
+    },
+    "turns": [
+      {
+        "id": "msg_001a1986f004d026608628e8bb",
+        "user": {
+          "id": "msg_001a1986f004d026608628e8bb",
+          "text": "[scenario:permission] Change the greeting",
+          "files": 0
+        },
+        "blocks": [
+          {
+            "kind": "toolGroup",
+            "tools": [
+              {
+                "id": "toolu_permission_0_0",
+                "name": "edit",
+                "label": "edit hello.txt",
+                "status": "done",
+                "approval": "granted",
+                "output": "Edited hello.txt (1 replacement)"
+              }
+            ],
+            "running": 0,
+            "failed": 0
+          },
+          {
+            "kind": "text",
+            "text": "The edit was applied.",
+            "streaming": false
+          },
+          {
+            "kind": "diffSummary",
+            "files": [
+              {
+                "file": "hello.txt",
+                "additions": 1,
+                "deletions": 1,
+                "status": "modified"
+              }
+            ],
+            "additions": 1,
+            "deletions": 1
+          }
+        ],
+        "status": "done",
+        "startedAt": 1793558773837,
+        "endedAt": 1793558774383
+      }
+    ],
+    "background": {
+      "items": []
+    },
+    "needs": [],
+    "children": [],
+    "info": {
+      "model": "fake/fake-1",
+      "cost": 0,
+      "familyCost": 0,
+      "tokens": {
+        "input": 201,
+        "output": 21,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "context": {
+        "tokens": {
+          "input": 101,
+          "output": 11,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "total": 112,
+        "model": "fake/fake-1",
+        "cost": 0,
+        "at": 1793558774381
+      },
+      "messages": {
+        "user": 1,
+        "assistant": 2
+      },
+      "compactions": 0,
+      "created": 1793558773611,
+      "updated": 1793558774383
+    }
+  },
+  "children": []
+}

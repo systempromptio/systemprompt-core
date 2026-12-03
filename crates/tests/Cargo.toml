@@ -49,6 +49,7 @@ members = [
     "unit/shared/template-provider",
     "unit/shared/theme",
     "unit/shared/screens",
+    "unit/shared/remote",
     # Unit tests - infra layer
     "unit/infra/cloud",
     "unit/infra/config",
@@ -71,6 +72,7 @@ members = [
     "unit/domain/notifications",
     "unit/domain/brain",
     "unit/domain/knowledge",
+    "unit/domain/relay",
     "unit/domain/mcp",
     "unit/domain/oauth",
     "unit/domain/users",
@@ -111,6 +113,7 @@ members = [
     "unit/entry/agent",
     "unit/entry/brain",
     "unit/entry/knowledge",
+    "unit/entry/relay",
     "unit/entry/gateway",
     "unit/entry/identity",
     "unit/entry/api",
@@ -328,6 +331,7 @@ systemprompt-mobile = { path = "../app/mobile" }
 systemprompt-template-provider = { path = "../shared/template-provider", features = ["tokio"] }
 systemprompt-theme = { path = "../shared/theme" }
 systemprompt-screens = { path = "../shared/screens" }
+systemprompt-remote = { path = "../shared/remote" }
 systemprompt-database = { path = "../infra/database" }
 systemprompt-logging = { path = "../infra/logging" }
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "logs", "metrics"] }
@@ -345,6 +349,7 @@ systemprompt-files = { path = "../domain/files", features = ["office", "collab",
 systemprompt-notifications = { path = "../domain/notifications" }
 systemprompt-brain = { path = "../domain/brain" }
 systemprompt-knowledge = { path = "../domain/knowledge" }
+systemprompt-relay = { path = "../domain/relay" }
 systemprompt-analytics = { path = "../domain/analytics" }
 maxminddb = "0.32"
 systemprompt-content = { path = "../domain/content" }
@@ -385,6 +390,7 @@ systemprompt-mcp-entry = { path = "../entry/mcp" }
 systemprompt-agent-entry = { path = "../entry/agent" }
 systemprompt-brain-entry = { path = "../entry/brain" }
 systemprompt-knowledge-entry = { path = "../entry/knowledge" }
+systemprompt-relay-entry = { path = "../entry/relay" }
 systemprompt-gateway-entry = { path = "../entry/gateway" }
 systemprompt-identity-entry = { path = "../entry/identity" }
 systemprompt-notifications-entry = { path = "../entry/notifications" }

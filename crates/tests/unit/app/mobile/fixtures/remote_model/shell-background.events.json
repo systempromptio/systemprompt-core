@@ -1,0 +1,227 @@
+{
+ "scenario": "shell-background",
+ "root": "ses_001a1986ef04004997995cb4c3",
+ "sessions": [
+  "ses_001a1986ef04004997995cb4c3"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986ef04004997995cb4c3",
+    "project_id": "prj_001a1986ef04004a6845eb7c2c",
+    "parent_id": null,
+    "directory": "/work/shell-background",
+    "title": "shell-background",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558769728,
+    "updated_at": 1793558772186,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986ef13c04b3e5bec30d4",
+    "session_id": "ses_001a1986ef04004997995cb4c3",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558769980
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ef13c04ce8a940d464",
+    "session_id": "ses_001a1986ef04004997995cb4c3",
+    "message_id": "msg_001a1986ef13c04b3e5bec30d4",
+    "created_at": 1793558769980,
+    "updated_at": 1793558769980,
+    "body": {
+     "type": "text",
+     "text": "[scenario:shell-background] Start a slow build",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ef14104d3024966ef6",
+    "session_id": "ses_001a1986ef04004997995cb4c3",
+    "parent_id": "msg_001a1986ef13c04b3e5bec30d4",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "tool_calls",
+    "created_at": 1793558769985,
+    "completed_at": 1793558770085
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ef19504e187a9ad4d2",
+    "session_id": "ses_001a1986ef04004997995cb4c3",
+    "message_id": "msg_001a1986ef14104d3024966ef6",
+    "created_at": 1793558770069,
+    "updated_at": 1793558770084,
+    "body": {
+     "type": "tool",
+     "call_id": "toolu_shell-background_0_0",
+     "tool": "shell",
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "sleep 2 && echo built",
+       "description": "Slow build",
+       "background": true
+      },
+      "output": "Command moved to the background (shell ID: sh_1986ef19a0016KZ16Z5Vty2TGF).\nOutput is streaming to: /work/data/opencode/shell/56199a38dd81a205a313241ba174f0580efec622/sh_1986ef19a0016KZ16Z5Vty2TGF.out\nYou will be notified automatically when the command finishes. The notification will include the command's output. Unless the user explicitly asks otherwise, DO NOT poll for completion, even if you need the final result to continue. Repeatedly sleeping and reading or searching the output file is polling, not useful work. You may read the current output if it lets you do useful work now, but do not repeatedly check it while waiting for the command to finish. Keep working on anything that does not depend on the result. If you have nothing else to do, end your response; you will be resumed automatically when the command finishes.",
+      "title": "",
+      "metadata": {
+       "status": "running",
+       "truncated": false,
+       "shellID": "sh_1986ef19a0016KZ16Z5Vty2TGF"
+      },
+      "started": 1793558770071,
+      "ended": 1793558770084
+     }
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ef1ae04f9cb885ad5e",
+    "session_id": "ses_001a1986ef04004997995cb4c3",
+    "parent_id": "msg_001a1986ef13c04b3e5bec30d4",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 101,
+     "output": 11,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558770094,
+    "completed_at": 1793558770111
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ef1ae050889e0e3c78",
+    "session_id": "ses_001a1986ef04004997995cb4c3",
+    "message_id": "msg_001a1986ef1ae04f9cb885ad5e",
+    "created_at": 1793558770094,
+    "updated_at": 1793558770094,
+    "body": {
+     "type": "text",
+     "text": "The build runs in the background.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986ef04004997995cb4c3",
+   "after": "msg_001a1986ef1ae04f9cb885ad5e",
+   "at": 1793558770113,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "reported",
+   "session_id": "ses_001a1986ef04004997995cb4c3",
+   "after": "msg_001a1986ef1ae04f9cb885ad5e",
+   "at": 1793558772143,
+   "source": {
+    "kind": "shell",
+    "shell_id": "sh_1986ef19a0016KZ16Z5Vty2TGF"
+   },
+   "state": "completed",
+   "text": "<shell id=\"sh_1986ef19a0016KZ16Z5Vty2TGF\" state=\"completed\" command=\"sleep 2 && echo built\">\nbuilt\n\n</shell>",
+   "description": "sleep 2 && echo built"
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ef9bb051c3ec6e61c5",
+    "session_id": "ses_001a1986ef04004997995cb4c3",
+    "parent_id": "msg_001a1986ef13c04b3e5bec30d4",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 102,
+     "output": 12,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558772155,
+    "completed_at": 1793558772184
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ef9bb052ea65e173fc",
+    "session_id": "ses_001a1986ef04004997995cb4c3",
+    "message_id": "msg_001a1986ef9bb051c3ec6e61c5",
+    "created_at": 1793558772155,
+    "updated_at": 1793558772155,
+    "body": {
+     "type": "text",
+     "text": "The build finished.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986ef04004997995cb4c3",
+   "after": "msg_001a1986ef9bb051c3ec6e61c5",
+   "at": 1793558772186,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986ef04004997995cb4c3",
+   "running": false,
+   "outcome": "succeeded"
+  }
+ ]
+}

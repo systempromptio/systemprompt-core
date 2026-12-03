@@ -207,6 +207,11 @@ brain = ["dep:systemprompt-brain", "dep:systemprompt-brain-entry", "notification
 # `reference` implies it. It needs the AI capability for answers and embeddings.
 knowledge = ["dep:systemprompt-knowledge", "dep:systemprompt-knowledge-entry", "ai"]
 
+# The remote-control relay: paired devices, pairing tokens, the hub that
+# forwards end-to-end-encrypted envelopes between a person's desktops and
+# phones, and the phone's device-bound sign-in. `reference` implies it.
+relay = ["dep:systemprompt-relay", "dep:systemprompt-relay-entry"]
+
 # The AI capability: provider dispatch, model routing and tool execution, and
 # the AI gateway (the `gateway` and `gateway-http` members: the inference
 # proxy, the bridge routes, the access log and accounting recovery).
@@ -242,6 +247,7 @@ reference = [
     "notifications",
     "brain",
     "knowledge",
+    "relay",
     "identity",
     # Infrastructure crates for extension authors
     "loader",
@@ -324,6 +330,8 @@ systemprompt-notifications = { workspace = true, optional = true }
 systemprompt-brain = { workspace = true, optional = true }
 systemprompt-knowledge = { workspace = true, optional = true }
 systemprompt-knowledge-entry = { workspace = true, optional = true }
+systemprompt-relay = { workspace = true, optional = true }
+systemprompt-relay-entry = { workspace = true, optional = true }
 
 # External dependencies for prelude re-exports
 axum = { workspace = true, optional = true }

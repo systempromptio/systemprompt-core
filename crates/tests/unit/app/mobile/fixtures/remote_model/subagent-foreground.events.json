@@ -1,0 +1,325 @@
+{
+ "scenario": "subagent-foreground",
+ "root": "ses_001a1986ece810659eccccc7cc",
+ "sessions": [
+  "ses_001a1986ece810659eccccc7cc",
+  "ses_001a1986ed084067e7320d61ed"
+ ],
+ "events": [
+  {
+   "type": "desktop_named",
+   "name": "Studio Mac"
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986ece810659eccccc7cc",
+    "project_id": "prj_001a1986ece810663fddd525cd",
+    "parent_id": null,
+    "directory": "/work/subagent-foreground",
+    "title": "subagent-foreground",
+    "agent": null,
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558761089,
+    "updated_at": 1793558763784,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "session_updated",
+   "session": {
+    "id": "ses_001a1986ed084067e7320d61ed",
+    "project_id": "prj_001a1986ece810663fddd525cd",
+    "parent_id": "ses_001a1986ece810659eccccc7cc",
+    "directory": "/work/subagent-foreground",
+    "title": "Read the notes",
+    "agent": "explore",
+    "model": "fake/fake-1",
+    "permission": null,
+    "revert": null,
+    "summary": {
+     "additions": 0,
+     "deletions": 0,
+     "files": 0
+    },
+    "metadata": {},
+    "created_at": 1793558761604,
+    "updated_at": 1793558763754,
+    "archived_at": null
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986ecff7068671e62cc50",
+    "session_id": "ses_001a1986ece810659eccccc7cc",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558761463
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ecff70694f5bede753",
+    "session_id": "ses_001a1986ece810659eccccc7cc",
+    "message_id": "msg_001a1986ecff7068671e62cc50",
+    "created_at": 1793558761463,
+    "updated_at": 1793558761463,
+    "body": {
+     "type": "text",
+     "text": "[scenario:subagent-foreground] Ask a subagent to read the notes",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ed00f06a98fd1d5646",
+    "session_id": "ses_001a1986ece810659eccccc7cc",
+    "parent_id": "msg_001a1986ecff7068671e62cc50",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "tool_calls",
+    "created_at": 1793558761487,
+    "completed_at": 1793558763767
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ed06f06b78ef98c5a4",
+    "session_id": "ses_001a1986ece810659eccccc7cc",
+    "message_id": "msg_001a1986ed00f06a98fd1d5646",
+    "created_at": 1793558761583,
+    "updated_at": 1793558763765,
+    "body": {
+     "type": "tool",
+     "call_id": "toolu_subagent-foreground_0_0",
+     "tool": "task",
+     "state": {
+      "status": "completed",
+      "input": {
+       "agent": "explore",
+       "description": "Read the notes",
+       "prompt": "[scenario:subagent-foreground/child] Read notes.md and report what it holds."
+      },
+      "output": "<subagent sessionID=\"ses_e67912f84ffelkB1ZDWcFfksCj\" state=\"completed\">\nnotes.md holds three lines: alpha, beta, gamma.\n</subagent>",
+      "title": "",
+      "metadata": {
+       "session_id": "ses_001a1986ed084067e7320d61ed",
+       "status": "completed",
+       "truncated": false
+      },
+      "started": 1793558761586,
+      "ended": 1793558763765
+     }
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ed8fe06cc5c22956cb",
+    "session_id": "ses_001a1986ece810659eccccc7cc",
+    "parent_id": "msg_001a1986ecff7068671e62cc50",
+    "agent": "build",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 101,
+     "output": 11,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558763774,
+    "completed_at": 1793558763783
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ed8fe06ddd35875eff",
+    "session_id": "ses_001a1986ece810659eccccc7cc",
+    "message_id": "msg_001a1986ed8fe06cc5c22956cb",
+    "created_at": 1793558763774,
+    "updated_at": 1793558763774,
+    "body": {
+     "type": "text",
+     "text": "The subagent read the notes: three lines.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986ece810659eccccc7cc",
+   "after": "msg_001a1986ed8fe06cc5c22956cb",
+   "at": 1793558763784,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986ece810659eccccc7cc",
+   "running": false,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "user",
+    "id": "msg_001a1986ed09b06ec543b27a2b",
+    "session_id": "ses_001a1986ed084067e7320d61ed",
+    "agent": "",
+    "model": "",
+    "system": false,
+    "created_at": 1793558761627
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ed09b06ff0da6a8a88",
+    "session_id": "ses_001a1986ed084067e7320d61ed",
+    "message_id": "msg_001a1986ed09b06ec543b27a2b",
+    "created_at": 1793558761627,
+    "updated_at": 1793558761627,
+    "body": {
+     "type": "text",
+     "text": "You are a subagent spawned by another session.\n[scenario:subagent-foreground/child] Read notes.md and report what it holds.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ed09f07066373a8216",
+    "session_id": "ses_001a1986ed084067e7320d61ed",
+    "parent_id": "msg_001a1986ed09b06ec543b27a2b",
+    "agent": "explore",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 100,
+     "output": 10,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "tool_calls",
+    "created_at": 1793558761631,
+    "completed_at": 1793558763723
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ed0a507114702edd47",
+    "session_id": "ses_001a1986ed084067e7320d61ed",
+    "message_id": "msg_001a1986ed09f07066373a8216",
+    "created_at": 1793558761637,
+    "updated_at": 1793558763716,
+    "body": {
+     "type": "tool",
+     "call_id": "toolu_subagent-foreground_child_0_0",
+     "tool": "shell",
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "sleep 2 && cat notes.md",
+       "description": "Read the notes slowly"
+      },
+      "output": "alpha line\nbeta line\ngamma line\n",
+      "title": "",
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      },
+      "started": 1793558761648,
+      "ended": 1793558763716
+     }
+    }
+   }
+  },
+  {
+   "type": "message_updated",
+   "message": {
+    "role": "assistant",
+    "id": "msg_001a1986ed8dc072e07b49852c",
+    "session_id": "ses_001a1986ed084067e7320d61ed",
+    "parent_id": "msg_001a1986ed09b06ec543b27a2b",
+    "agent": "explore",
+    "model": "fake/fake-1",
+    "system": false,
+    "usage": {
+     "input": 101,
+     "output": 11,
+     "reasoning": 0,
+     "cache_read": 0,
+     "cache_write": 0,
+     "cost_microdollars": 0
+    },
+    "finish": "stop",
+    "created_at": 1793558763740,
+    "completed_at": 1793558763749
+   }
+  },
+  {
+   "type": "part_updated",
+   "part": {
+    "id": "prt_001a1986ed8dc07316223bb97e",
+    "session_id": "ses_001a1986ed084067e7320d61ed",
+    "message_id": "msg_001a1986ed8dc072e07b49852c",
+    "created_at": 1793558763740,
+    "updated_at": 1793558763740,
+    "body": {
+     "type": "text",
+     "text": "notes.md holds three lines: alpha, beta, gamma.",
+     "synthetic": false
+    }
+   }
+  },
+  {
+   "type": "turn_ended",
+   "session_id": "ses_001a1986ed084067e7320d61ed",
+   "after": "msg_001a1986ed8dc072e07b49852c",
+   "at": 1793558763754,
+   "outcome": "succeeded"
+  },
+  {
+   "type": "status",
+   "session_id": "ses_001a1986ed084067e7320d61ed",
+   "running": false,
+   "outcome": "succeeded"
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+[package]
+name = "systemprompt-relay-tests"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Unit tests for systemprompt-relay crate"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+systemprompt-relay = { workspace = true }
+
+[dev-dependencies]
+systemprompt-remote = { workspace = true }
+systemprompt-identifiers = { workspace = true }
+bytes = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }

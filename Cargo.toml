@@ -12,6 +12,7 @@ members = [
     "crates/shared/template-provider",
     "crates/shared/theme",
     "crates/shared/screens",
+    "crates/shared/remote",
     # Infrastructure layer
     "crates/infra/database",
     "crates/infra/logging",
@@ -41,6 +42,7 @@ members = [
     "crates/domain/notifications",
     "crates/domain/brain",
     "crates/domain/knowledge",
+    "crates/domain/relay",
     "crates/domain/engine",
     "crates/domain/proxy",
     "crates/domain/hosts",
@@ -75,6 +77,7 @@ members = [
     "crates/entry/agent",
     "crates/entry/brain",
     "crates/entry/knowledge",
+    "crates/entry/relay",
     "crates/entry/gateway",
     "crates/entry/identity",
     # Main library crate (for crates.io)
@@ -333,6 +336,7 @@ base64 = "0.23"
 jsonwebtoken = { version = "11", features = ["rust_crypto"] }
 sha2 = "0.11"
 subtle = "2"
+snow = { version = "0.10", default-features = false, features = ["std", "default-resolver", "use-chacha20poly1305", "use-sha2", "use-curve25519", "use-getrandom"] }
 hmac = "0.13"
 zeroize = { version = "1", features = ["zeroize_derive"] }
 # `danger-allow-state-serialisation`: multi-instance API replicas need the
@@ -392,6 +396,7 @@ systemprompt-client = { path = "crates/shared/client", version = "0.87.0" }
 systemprompt-template-provider = { path = "crates/shared/template-provider", version = "0.87.0" }
 systemprompt-theme = { path = "crates/shared/theme", version = "0.87.0" }
 systemprompt-screens = { path = "crates/shared/screens", version = "0.87.0" }
+systemprompt-remote = { path = "crates/shared/remote", version = "0.87.0" }
 systemprompt-database = { path = "crates/infra/database", version = "0.87.0" }
 systemprompt-logging = { path = "crates/infra/logging", version = "0.87.0" }
 systemprompt-config = { path = "crates/infra/config", version = "0.87.0" }
@@ -419,6 +424,7 @@ systemprompt-teams = { path = "crates/domain/teams", version = "0.87.0" }
 systemprompt-notifications = { path = "crates/domain/notifications", version = "0.87.0" }
 systemprompt-brain = { path = "crates/domain/brain", version = "0.87.0" }
 systemprompt-knowledge = { path = "crates/domain/knowledge", version = "0.87.0" }
+systemprompt-relay = { path = "crates/domain/relay", version = "0.87.0" }
 systemprompt-engine = { path = "crates/domain/engine", version = "0.87.0" }
 systemprompt-proxy = { path = "crates/domain/proxy", version = "0.87.0" }
 systemprompt-hosts = { path = "crates/domain/hosts", version = "0.87.0" }
@@ -451,6 +457,7 @@ systemprompt-mcp-entry = { path = "crates/entry/mcp", version = "0.87.0" }
 systemprompt-agent-entry = { path = "crates/entry/agent", version = "0.87.0" }
 systemprompt-brain-entry = { path = "crates/entry/brain", version = "0.87.0" }
 systemprompt-knowledge-entry = { path = "crates/entry/knowledge", version = "0.87.0" }
+systemprompt-relay-entry = { path = "crates/entry/relay", version = "0.87.0" }
 systemprompt-gateway-entry = { path = "crates/entry/gateway", version = "0.87.0" }
 systemprompt-identity-entry = { path = "crates/entry/identity", version = "0.87.0" }
 

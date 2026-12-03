@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE relay_mobile_grants\n             SET decided_at = $2, approved = $3, code_hash = $4, expires_at = $5\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Bool",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4d8e3f710d87ecebc4f512c252f7defb2fe14835d354c71212b627fdee7d80bf"
+}

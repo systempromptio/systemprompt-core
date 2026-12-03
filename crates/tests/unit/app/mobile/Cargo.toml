@@ -14,8 +14,9 @@ workspace = true
 all-slices = ["systemprompt-mobile/chat", "systemprompt-mobile/runs", "systemprompt-mobile/approvals", "systemprompt-mobile/inbox", "systemprompt-mobile/documents", "systemprompt-mobile/preferences"]
 
 [dependencies]
-systemprompt-mobile = { workspace = true }
+systemprompt-mobile = { workspace = true, features = ["remote"] }
 systemprompt-screens = { workspace = true }
+systemprompt-identifiers = { workspace = true }
 systemprompt-client = { workspace = true }
 systemprompt-models = { workspace = true }
 systemprompt-device = { workspace = true }

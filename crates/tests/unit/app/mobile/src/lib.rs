@@ -9,6 +9,8 @@
 //! - the APNs device token text and the pairing-scan reading
 //! - the managed configuration: default instance, lock and pinned key
 //! - the sign-in snapshot folded to the shared sign-in view
+//! - the paired-desktop model over the DynWork goldens, and the remote control
+//!   over a fake desktop link
 
 #[cfg(test)]
 mod address;
@@ -24,6 +26,10 @@ mod managed;
 mod platform;
 #[cfg(test)]
 mod readme;
+#[cfg(test)]
+mod remote_control;
+#[cfg(test)]
+mod remote_model;
 #[cfg(test)]
 mod sign_in;
 #[cfg(test)]
