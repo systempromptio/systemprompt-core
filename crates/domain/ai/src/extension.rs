@@ -44,8 +44,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-mod schemas;
-
 use std::sync::Arc;
 
 use systemprompt_database::DbPool;
@@ -62,8 +60,8 @@ use crate::repository::{
     AiRequestRepository, AiSafetyFindingRepository, AiUsageReportRepository,
     CatalogMigrationRepository,
 };
+use crate::schemas::{gateway_schemas, request_schemas};
 use crate::services::ProfileUsageService;
-use schemas::{gateway_schemas, request_schemas};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AiExtension;

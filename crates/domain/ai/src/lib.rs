@@ -57,6 +57,7 @@ pub mod jobs;
 pub mod models;
 mod provides;
 pub mod repository;
+pub(crate) mod schemas;
 pub mod services;
 
 pub use extension::AiExtension;
