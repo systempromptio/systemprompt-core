@@ -22,6 +22,7 @@ mod headers;
 mod jsonrpc;
 mod manager;
 mod reconcile;
+mod title;
 mod transport;
 mod types;
 
@@ -33,8 +34,9 @@ pub use client::{
 pub use error::{BoxError, McpError};
 pub use headers::{HeaderSource, RemoteHeaders};
 pub use manager::{ManagerConfig, McpManager, ServerConfig, ServerSpec, ServerStatus, StatusMap};
+pub use title::{humanize_tool_name, tool_title};
 pub use tokio_util::sync::CancellationToken;
 pub use types::{
     Attachment, CallResult, ClientInfo, Prompt, PromptArgument, PromptMessage, PromptResult,
-    Resource, ResourceContent, ServerInfo, ToolInfo,
+    Resource, ResourceContent, ServerInfo, ToolAnnotations, ToolInfo,
 };

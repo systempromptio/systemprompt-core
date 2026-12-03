@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value};
 
+use crate::mcp::title::tool_title;
 use crate::mcp::types::{ToolInfo, empty_object_schema};
 
 pub const MAX_QUALIFIED_NAME_LEN: usize = 64;
@@ -16,12 +17,15 @@ pub const MAX_QUALIFIED_NAME_LEN: usize = 64;
 ///
 /// Its qualified name is `server_tool` with every character outside
 /// `[a-zA-Z0-9_-]` replaced by `_`, cut to [`MAX_QUALIFIED_NAME_LEN`], with a
-/// numeric suffix when two tools would otherwise collide.
+/// numeric suffix when two tools would otherwise collide. Its `title` is the
+/// label a person sees: the server's declared title, else the name made
+/// readable (see [`tool_title`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct McpTool {
     pub server: String,
     pub name: String,
     pub qualified_name: String,
+    pub title: String,
     pub description: String,
     pub input_schema: Value,
 }
@@ -97,6 +101,7 @@ impl Catalog {
                     server: server.to_owned(),
                     name: tool.name.clone(),
                     qualified_name,
+                    title: tool_title(tool),
                     description: tool
                         .description
                         .clone()
