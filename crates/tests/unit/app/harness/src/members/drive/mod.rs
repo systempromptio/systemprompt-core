@@ -6,6 +6,7 @@ mod external_tests;
 mod fixtures;
 mod follow_tests;
 mod lifecycle_tests;
+mod lifecycle_tool_tests;
 mod propose_tests;
 mod receipt_tests;
 pub(crate) mod support;

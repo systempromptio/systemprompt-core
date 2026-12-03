@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Harness"
+text = "The desktop's Drive tools add `drive_trash`, `drive_rename` and `drive_move`. Each asks the permission gate under `drive` with the document it touches, and the instance stays the only authority: an agent trashes only where its policy grants the `trash` capability and moves only with the owner's rights, and a refusal tells the model to leave the change to the user. A trashed document stays in the Drive's trash, where the user can restore it."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`members::drive` offers `drive_trash`, `drive_rename` and `drive_move` beside the six earlier tools; `TOOL_NAMES` is `[&str; 9]`. Their refusals say \"ask the user to <verb> it themselves\" instead of suggesting a proposal."

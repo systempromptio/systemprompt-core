@@ -13,9 +13,9 @@ use crate::members::work::WorkBindings;
 
 /// What the Drive adds to sessions.
 ///
-/// Search, list, read, propose an edit, create and comment, each asking the
-/// permission gate itself under [`PERMISSION`]. A proposed edit defaults to the
-/// document the session is bound to in `work`.
+/// Search, list, read, propose an edit, create, comment, trash, rename and
+/// move, each asking the permission gate itself under [`PERMISSION`]. A
+/// proposed edit defaults to the document the session is bound to in `work`.
 #[derive(Debug, Clone)]
 pub struct DriveEngine {
     handle: DriveHandle,

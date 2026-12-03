@@ -12,7 +12,7 @@ use crate::members::drive::support::{
 };
 
 #[test]
-fn the_extension_is_drive_and_offers_its_six_tools() {
+fn the_extension_is_drive_and_offers_its_nine_tools() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
     let extension = DriveExtension::default();
@@ -34,7 +34,10 @@ fn the_extension_is_drive_and_offers_its_six_tools() {
             "drive_read",
             "drive_propose_edit",
             "drive_create",
-            "drive_comment"
+            "drive_comment",
+            "drive_trash",
+            "drive_rename",
+            "drive_move"
         ]
     );
     assert!(

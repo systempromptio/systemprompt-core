@@ -1,5 +1,5 @@
 //! The Drive as agent tools (search, list, read, propose an edit, create,
-//! comment): each asks the gate under `drive` and answers
+//! comment, trash, rename, move): each asks the gate under `drive` and answers
 //! `crate::members::drive::agent`'s text. A tool's input is first completed
 //! from the subject the session is bound to in the working pane
 //! ([`WorkBindings`]); a tool may also answer typed metadata for the shell.
@@ -9,6 +9,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod lifecycle;
 mod read;
 mod write;
 
@@ -24,6 +25,7 @@ use serde_json::{Value, json};
 use systemprompt_engine::tools::{PermissionRequest, Tool, ToolContext, ToolError, ToolOutput};
 use systemprompt_models::work::WorkContext;
 
+use self::lifecycle::{Move, Rename, Trash};
 use self::read::{List, Read, Search};
 use self::write::{Comment, Create, Propose};
 use super::handle::DriveHandle;
@@ -33,13 +35,16 @@ use systemprompt_drive::client::DriveClient;
 use systemprompt_drive::error::DriveError;
 
 pub const PERMISSION: &str = "drive";
-pub const TOOL_NAMES: [&str; 6] = [
+pub const TOOL_NAMES: [&str; 9] = [
     Search::NAME,
     List::NAME,
     Read::NAME,
     Propose::NAME,
     Create::NAME,
     Comment::NAME,
+    Trash::NAME,
+    Rename::NAME,
+    Move::NAME,
 ];
 const INPUT_REFUSED: &str =
     "An id in the input is not a Drive id; take ids from a listing or a read.";
@@ -54,6 +59,9 @@ pub(crate) fn drive_tools(handle: &DriveHandle, work: &WorkBindings) -> Vec<Arc<
         DriveTool::<Propose>::shared(handle, work),
         DriveTool::<Create>::shared(handle, work),
         DriveTool::<Comment>::shared(handle, work),
+        DriveTool::<Trash>::shared(handle, work),
+        DriveTool::<Rename>::shared(handle, work),
+        DriveTool::<Move>::shared(handle, work),
     ]
 }
 
@@ -113,6 +121,10 @@ trait DriveOperation: Send + Sync + 'static {
 
     fn bind(input: Self::Input, _work: Option<&WorkContext>) -> Self::Input {
         input
+    }
+
+    fn failure(error: &DriveError) -> String {
+        agent::failure_text(error)
     }
 
     fn call(
@@ -176,8 +188,7 @@ impl<O: DriveOperation> Tool for DriveTool<O> {
             () = ctx.cancel.cancelled() => return Err(ToolError::Aborted),
             answer = O::call(client, input) => answer,
         };
-        let answer =
-            answer.map_err(|error| ToolError::caused(agent::failure_text(&error), error))?;
+        let answer = answer.map_err(|error| ToolError::caused(O::failure(&error), error))?;
         let output = ToolOutput::new(O::TITLE, answer.text);
         Ok(match answer.metadata {
             Some(metadata) => output.with_metadata(metadata),
