@@ -38,12 +38,6 @@ mod watch;
 use systemprompt_harness::client::session::Features;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 
-pub use state::{FeatureFault, FeaturePhase};
-pub(crate) use state::{fault, phase};
-#[cfg(any(feature = "chat", feature = "runs"))]
-pub use stream::{SessionEvent, StreamPhase};
-#[cfg(any(feature = "chat", feature = "runs"))]
-pub(crate) use stream::{events, stream_phase};
 #[cfg(any(
     feature = "chat",
     feature = "runs",
@@ -53,6 +47,12 @@ pub(crate) use stream::{events, stream_phase};
     feature = "preferences"
 ))]
 pub(crate) use admitted::{admitted, not_admitted};
+pub use state::{FeatureFault, FeaturePhase};
+pub(crate) use state::{fault, phase};
+#[cfg(any(feature = "chat", feature = "runs"))]
+pub use stream::{SessionEvent, StreamPhase};
+#[cfg(any(feature = "chat", feature = "runs"))]
+pub(crate) use stream::{events, stream_phase};
 pub(crate) use surface::{live, perform};
 pub use watch::FeatureWatch;
 pub(crate) use watch::watch;

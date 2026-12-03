@@ -233,11 +233,13 @@ impl ScheduleService {
             let Some(due) = row.next_fire_at else {
                 continue;
             };
-            let following = next_fire(&row.cron, now)
-                .inspect_err(|error| {
+            let following = match next_fire(&row.cron, now) {
+                Ok(next) => Some(next),
+                Err(error) => {
                     tracing::warn!(schedule = %row.id, %error, "a stored cadence no longer fires");
-                })
-                .ok();
+                    None
+                },
+            };
             if !self
                 .repo
                 .update_claimed_fire(&row.id, due, following)

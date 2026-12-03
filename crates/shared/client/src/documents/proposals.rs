@@ -20,7 +20,10 @@ const PROPOSAL_ID: &str = "proposal_id";
 
 impl PhoneClient {
     pub async fn list_document_proposals(&self, id: &DocumentId) -> PhoneResult<DriveProposals> {
-        let url = self.url(ApiPaths::DOCUMENT_PROPOSALS_ROUTE, &[(DOCUMENT_ID, id.as_str())])?;
+        let url = self.url(
+            ApiPaths::DOCUMENT_PROPOSALS_ROUTE,
+            &[(DOCUMENT_ID, id.as_str())],
+        )?;
         self.call(self.request(Method::GET, url)).await
     }
 
@@ -44,7 +47,10 @@ impl PhoneClient {
         note: Option<&str>,
     ) -> PhoneResult<DriveReviewed> {
         let (route, note) = if accept {
-            (ApiPaths::DOCUMENT_PROPOSAL_ACCEPT_ROUTE, ReviewNote::default())
+            (
+                ApiPaths::DOCUMENT_PROPOSAL_ACCEPT_ROUTE,
+                ReviewNote::default(),
+            )
         } else {
             (
                 ApiPaths::DOCUMENT_PROPOSAL_REJECT_ROUTE,
