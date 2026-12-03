@@ -226,6 +226,17 @@ fn schemas() -> Vec<SchemaDefinition> {
             "traffic_class".into(),
             "sessions".into(),
         ]),
+        SchemaDefinition::new(
+            "session_dimension_rollup_hourly",
+            include_str!("../schema/session_dimension_rollup_hourly.sql"),
+        )
+        .with_required_columns(vec![
+            "bucket".into(),
+            "dimension".into(),
+            "dimension_key".into(),
+            "sessions".into(),
+        ]),
+        SchemaDefinition::sql_only(include_str!("../schema/user_session_activity.sql")),
         SchemaDefinition::new("banned_ips", include_str!("../schema/banned_ips.sql"))
             .with_required_columns(vec![
                 "ip_address".into(),

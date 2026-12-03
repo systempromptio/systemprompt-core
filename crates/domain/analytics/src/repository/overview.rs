@@ -1,9 +1,10 @@
 //! The session counts of the analytics overview.
 //!
 //! [`OverviewAnalyticsRepository`] reads the overview's session figures from
-//! the analytics-owned traffic views; the aggregate and series count human
-//! sessions that made at least one request, optionally split by a
-//! [`SessionDimension`]; [`DailyTraffic`] adds distinct visitors (by
+//! the analytics-owned traffic views; the aggregate and series read human
+//! sessions that made at least one request from the hourly write-time rollup
+//! `session_dimension_rollup_hourly` (a window starts at its hour), optionally
+//! split by a [`SessionDimension`]; [`DailyTraffic`] adds distinct visitors (by
 //! fingerprint, else session), bounced sessions (at most one engagement
 //! event) and engagement page views per UTC day. The conversation, agent,
 //! request, tool and cost figures belong to the members that own those views
@@ -113,14 +114,12 @@ impl OverviewAnalyticsRepository {
         Ok(sqlx::query_as!(
             SessionCount,
             r#"
-            SELECT CASE $3::text WHEN 'source' THEN COALESCE(referrer_source, '')
-                       WHEN 'country' THEN COALESCE(NULLIF(country, ''), 'Unknown')
-                       WHEN 'device' THEN COALESCE(NULLIF(device_type, ''), 'Unknown')
-                       ELSE '' END AS "key!",
-                   COUNT(*)::bigint AS "sessions!"
-            FROM report_clean_traffic
-            WHERE started_at >= $1 AND started_at < $2 AND request_count > 0
+            SELECT dimension_key AS "key!", SUM(sessions)::bigint AS "sessions!"
+            FROM session_dimension_rollup_hourly
+            WHERE dimension = COALESCE($3::text, 'all')
+              AND bucket >= date_trunc('hour', $1::timestamptz) AND bucket < $2
             GROUP BY 1
+            HAVING SUM(sessions) > 0
             ORDER BY 2 DESC, 1
             LIMIT $4
             "#,
@@ -143,15 +142,14 @@ impl OverviewAnalyticsRepository {
         Ok(sqlx::query_as!(
             SessionSeriesPoint,
             r#"
-            SELECT date_trunc($3::text, started_at) AS "bucket_start!",
-                   CASE $4::text WHEN 'source' THEN COALESCE(referrer_source, '')
-                       WHEN 'country' THEN COALESCE(NULLIF(country, ''), 'Unknown')
-                       WHEN 'device' THEN COALESCE(NULLIF(device_type, ''), 'Unknown')
-                       ELSE '' END AS "key!",
-                   COUNT(*)::bigint AS "sessions!"
-            FROM report_clean_traffic
-            WHERE started_at >= $1 AND started_at < $2 AND request_count > 0
+            SELECT date_trunc($3::text, bucket) AS "bucket_start!",
+                   dimension_key AS "key!",
+                   SUM(sessions)::bigint AS "sessions!"
+            FROM session_dimension_rollup_hourly
+            WHERE dimension = COALESCE($4::text, 'all')
+              AND bucket >= date_trunc('hour', $1::timestamptz) AND bucket < $2
             GROUP BY 1, 2
+            HAVING SUM(sessions) > 0
             ORDER BY 1, 3 DESC, 2
             "#,
             since,
