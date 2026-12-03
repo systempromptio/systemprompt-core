@@ -86,8 +86,6 @@ impl A2aTokenIssuer {
     }
 }
 
-/// One turn for one resolved user: what [`A2aLeg::send`] mints a bearer
-/// for and sends.
 pub(super) struct AgentTurn<'a> {
     pub(super) user: &'a User,
     pub(super) agent: &'a AgentName,
@@ -96,8 +94,6 @@ pub(super) struct AgentTurn<'a> {
     pub(super) trace_id: TraceId,
 }
 
-/// The A2A leg: a per-user bearer, the blocking `SendMessage`, the reply
-/// text.
 pub(super) struct A2aLeg {
     pub(super) tokens: A2aTokenIssuer,
     pub(super) dispatch: AgentDispatchCell,

@@ -107,8 +107,6 @@ pub enum AdmittedModelsError {
     GatewayDisabled,
 }
 
-/// The longest an [`AgentInvoker`] waits for an agent's reply before it
-/// answers [`AgentInvokeError::Timeout`].
 pub const AGENT_INVOCATION_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// One agent turn a member asks for: `text` sent to `agent` as `user`, in

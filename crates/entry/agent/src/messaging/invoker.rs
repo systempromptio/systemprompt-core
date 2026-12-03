@@ -86,7 +86,6 @@ impl AgentInvokerIssuer {
     }
 }
 
-/// The scopes an agent's OAuth configuration demands, read before the turn.
 struct AgentGate {
     required: bool,
     service_only: bool,
