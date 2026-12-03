@@ -1,5 +1,7 @@
 check-version-strings
 check-lockfile-registry
+check-lockfiles-locked
+lint-allowlist-ceilings
 machete
 lint-field-copy-from
 lint-env-vars

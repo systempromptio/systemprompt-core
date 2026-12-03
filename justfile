@@ -266,6 +266,14 @@ check-version-strings:
 check-lockfile-registry:
     ./scripts/check-lockfile-registry.sh
 
+# Every workspace of `workspaces` must resolve with --locked
+check-lockfiles-locked:
+    ./scripts/check-lockfiles-locked.sh
+
+# Each per-unit allowlist is at its row ceiling, and no ceiling rose since the last release
+lint-allowlist-ceilings:
+    python3 -B scripts/lib/gate_scope.py check-ceilings
+
 # Reject `From` impls that only restate the same fields, which say two types are one
 lint-field-copy-from *ARGS:
     python3 ./scripts/lint-field-copy-from.py {{ARGS}}

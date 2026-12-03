@@ -63,6 +63,40 @@ class Reader(unittest.TestCase):
         self.assertEqual(gate_scope.check_allowlists(), [])
 
 
+
+class Ceilings(unittest.TestCase):
+    def test_repository_is_at_its_ceilings(self):
+        self.assertEqual(gate_scope.check_ceilings(), [])
+
+    def test_every_allowlist_gate_has_a_ceiling(self):
+        ceilings = gate_scope.parse_ceilings((ROOT / gate_scope.CEILINGS).read_text())
+        self.assertEqual(set(ceilings), set(gate_scope.ALLOWLIST_GATES))
+
+    def test_a_row_over_the_ceiling_is_refused(self):
+        problems = gate_scope.check_ceilings({"lint-sqlx": 3}, {"lint-sqlx": 2}, None)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("a ceiling is never raised", problems[0])
+
+    def test_a_ceiling_above_the_count_must_be_lowered(self):
+        problems = gate_scope.check_ceilings({"lint-sqlx": 1}, {"lint-sqlx": 2}, None)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("lower the ceiling to 1", problems[0])
+
+    def test_a_ceiling_above_the_released_one_is_refused(self):
+        problems = gate_scope.check_ceilings({"lint-sqlx": 3}, {"lint-sqlx": 3}, {"lint-sqlx": 2})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("above the released ceiling 2", problems[0])
+
+    def test_an_unlisted_gate_and_an_unknown_ceiling_are_refused(self):
+        problems = gate_scope.check_ceilings({"lint-sqlx": 0}, {"lint-other": 0}, None)
+        self.assertEqual(len(problems), 2)
+
+    def test_a_malformed_ceiling_line_is_refused(self):
+        for text in ("lint-sqlx", "lint-sqlx many", "lint-sqlx 1\nlint-sqlx 2"):
+            with self.subTest(text=text), self.assertRaises(gate_scope.AllowlistError):
+                gate_scope.parse_ceilings(text)
+
+
 def git(cwd, *args):
     subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True,
                    env=os.environ | {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",

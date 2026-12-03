@@ -20,6 +20,8 @@
 #         bridge or release. The rust-contracts tests run with `errors`.
 check-version-strings       global  cheap    release 0.1s; every published version string against [workspace.package].version
 check-lockfile-registry     global  cheap    release 0.1s; every tracked Cargo.lock
+check-lockfiles-locked      global  cheap    release `cargo metadata --locked` over every workspace of the justfile's `workspaces`; needs cargo and the registry
+lint-allowlist-ceilings     global  cheap    release 0.3s; per-unit allowlist row counts against scripts/allowlist-ceilings.txt and the last release tag
 machete                     global  cheap    release cargo-machete over every workspace (`just machete`); needs the cargo-machete binary
 lint-field-copy-from        unit    cheap    sql     0.6s; struct field counts are read across the whole tree, findings reported in scope
 lint-env-vars               unit    cheap    sql     1.1s; allowlist reasons and staleness checked in full mode only
