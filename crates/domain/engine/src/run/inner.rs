@@ -23,6 +23,7 @@ use systemprompt_traits::{BackgroundTasks, CancellationToken};
 use tokio::sync::broadcast;
 
 use crate::run::db::Db;
+pub(crate) use crate::run::directory::project_name;
 use crate::run::directory::{DirState, formatter_config};
 use crate::run::error::EngineError;
 use crate::run::events::{EngineEvent, publish};
@@ -291,11 +292,4 @@ impl Inner {
     pub(crate) fn forget_session(&self, id: &SessionId) {
         self.rules.lock().remove(id);
     }
-}
-
-pub(crate) fn project_name(root: &Path) -> String {
-    root.file_name().map_or_else(
-        || root.display().to_string(),
-        |name| name.to_string_lossy().into_owned(),
-    )
 }

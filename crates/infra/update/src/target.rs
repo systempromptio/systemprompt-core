@@ -39,7 +39,7 @@ impl Product {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Bridge => "bridge",
-            Self::Harness => "harness",
+            Self::Harness => systemprompt_models::bridge::host::HostKind::Harness.as_str(),
         }
     }
 
@@ -75,7 +75,9 @@ impl Channel {
         if valid {
             Ok(Self(name.to_owned()))
         } else {
-            Err(UpdateError::InvalidChannel(name.to_owned()))
+            Err(UpdateError::InvalidChannel {
+                name: name.to_owned(),
+            })
         }
     }
 

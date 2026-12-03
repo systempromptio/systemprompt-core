@@ -177,8 +177,6 @@ impl SpClient {
         decode(GOVERN_ENDPOINT, &answer)
     }
 
-    /// The signed-in user's own governance decisions, newest first, read with
-    /// the user's JWT.
     pub async fn governance_decisions(
         &self,
         jwt: &Jwt,

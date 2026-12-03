@@ -28,8 +28,6 @@ const COPY: &str = "POST /api/v1/documents/{id}/copy";
 const TRANSFER: &str = "POST /api/v1/documents/{id}/transfer";
 const UPDATE_FOLDER: &str = "PATCH /api/v1/document-folders/{id}";
 
-/// Body of a document `PATCH`: an absent `folder_id` keeps the folder, a
-/// `null` one moves the document to the root.
 #[derive(Debug, Serialize)]
 struct UpdateBody<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -38,7 +36,6 @@ struct UpdateBody<'a> {
     folder_id: Option<Option<&'a DocumentFolderId>>,
 }
 
-/// Body of a folder `PATCH`, with the same absent and `null` reading.
 #[derive(Debug, Serialize)]
 struct FolderUpdateBody<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -60,7 +57,6 @@ struct TransferBody<'a> {
     transfer_to: &'a UserId,
 }
 
-/// A restore as the instance takes it: one `restore` edit based on the head.
 fn restore_request(
     revision: &DocumentRevisionId,
     head: Option<&DocumentRevisionId>,

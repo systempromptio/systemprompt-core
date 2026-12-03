@@ -75,17 +75,21 @@ fn unpack(archive: &Path, into: &Path) -> Result<PathBuf, UpdateError> {
             source,
         })?;
     if !out.status.success() {
-        return Err(UpdateError::Unpack(format!(
+        return Err(UpdateError::Unpack {
+            detail: format!(
             "ditto failed to expand the archive: {}",
             String::from_utf8_lossy(&out.stderr).trim()
-        )));
+        ),
+        });
     }
     std::fs::read_dir(into)
         .map_err(|e| UpdateError::io(into, e))?
         .flatten()
         .map(|e| e.path())
         .find(|p| p.extension().is_some_and(|e| e == "app"))
-        .ok_or_else(|| UpdateError::Unpack("the archive contains no .app bundle".to_owned()))
+        .ok_or_else(|| UpdateError::Unpack {
+            detail: "the archive contains no .app bundle".to_owned(),
+        })
 }
 
 fn verify_signature(bundle: &Path) -> Result<(), UpdateError> {
@@ -101,10 +105,12 @@ fn verify_signature(bundle: &Path) -> Result<(), UpdateError> {
             source,
         })?;
     if !codesign.status.success() {
-        return Err(UpdateError::Signature(format!(
+        return Err(UpdateError::Signature {
+            detail: format!(
             "the downloaded app is not validly signed: {}",
             String::from_utf8_lossy(&codesign.stderr).trim()
-        )));
+        ),
+        });
     }
 
     let spctl = crate::platform::command(OsStr::new("/usr/sbin/spctl"))
@@ -119,10 +125,12 @@ fn verify_signature(bundle: &Path) -> Result<(), UpdateError> {
             source,
         })?;
     if !spctl.status.success() {
-        return Err(UpdateError::Signature(format!(
+        return Err(UpdateError::Signature {
+            detail: format!(
             "the downloaded app was rejected by Gatekeeper: {}",
             String::from_utf8_lossy(&spctl.stderr).trim()
-        )));
+        ),
+        });
     }
 
     tracing::info!(path = %bundle.display(), "update: signature and Gatekeeper assessment passed");
@@ -140,10 +148,12 @@ fn swap(new_bundle: &Path, target: &Path) -> Result<(), UpdateError> {
 
     let copied = match out {
         Ok(o) if o.status.success() => Ok(()),
-        Ok(o) => Err(UpdateError::Unpack(format!(
+        Ok(o) => Err(UpdateError::Unpack {
+            detail: format!(
             "ditto failed to install the new bundle: {}",
             String::from_utf8_lossy(&o.stderr).trim()
-        ))),
+        ),
+        }),
         Err(source) => Err(UpdateError::Tool {
             stage: "installing the new bundle",
             tool: "ditto",

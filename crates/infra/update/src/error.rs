@@ -9,8 +9,8 @@ use std::path::PathBuf;
 pub enum UpdateError {
     #[error("this platform has no published build")]
     UnsupportedPlatform,
-    #[error("the release channel {0:?} is not a valid channel name")]
-    InvalidChannel(String),
+    #[error("the release channel {name:?} is not a valid channel name")]
+    InvalidChannel { name: String },
     #[error("the feed advertised an unparseable version {version:?}: {source}")]
     BadRemoteVersion {
         version: String,
@@ -76,10 +76,10 @@ pub enum UpdateError {
         #[source]
         source: std::io::Error,
     },
-    #[error("signature verification failed: {0}")]
-    Signature(String),
-    #[error("unpacking the download failed: {0}")]
-    Unpack(String),
+    #[error("signature verification failed: {detail}")]
+    Signature { detail: String },
+    #[error("unpacking the download failed: {detail}")]
+    Unpack { detail: String },
     #[error("io error at {path}: {source}")]
     Io {
         path: PathBuf,
@@ -121,8 +121,8 @@ impl UpdateError {
             Self::Cancelled => "The update was cancelled.".to_owned(),
             Self::ChecksumMismatch { .. }
             | Self::SizeMismatch { .. }
-            | Self::Signature(_)
-            | Self::Unpack(_) => {
+            | Self::Signature { .. }
+            | Self::Unpack { .. } => {
                 "The downloaded update failed verification and was not installed. Try again later."
                     .to_owned()
             },
@@ -154,7 +154,7 @@ impl UpdateError {
                  your administrator and run the installer."
             ),
             Self::UnsupportedPlatform
-            | Self::InvalidChannel(_)
+            | Self::InvalidChannel { .. }
             | Self::BadRemoteVersion { .. }
             | Self::BadLocalVersion { .. }
             | Self::BadFloorVersion { .. }

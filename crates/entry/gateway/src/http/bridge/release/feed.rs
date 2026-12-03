@@ -22,6 +22,7 @@ use systemprompt_models::bridge::gateway::ReleaseManifest;
 
 use super::CACHE_TTL;
 use super::cache::{Cache, RefreshThrottle};
+pub use super::channel::ChannelRead;
 use super::error::ReleaseError;
 use super::github::{asset_digest, resolve_asset};
 pub use super::upstream::{ResolvedAsset, ResolvedRelease};
@@ -67,30 +68,6 @@ pub struct ReleaseFeed {
     refresh: RefreshThrottle,
     ttl: Option<Duration>,
     ceiling: semver::Version,
-}
-
-/// One read of a release channel: the channel (`None` is the default) and
-/// whether a refresh was asked for.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ChannelRead<'a> {
-    pub channel: Option<&'a str>,
-    pub refresh: bool,
-}
-
-impl<'a> ChannelRead<'a> {
-    pub const fn cached(channel: Option<&'a str>) -> Self {
-        Self {
-            channel,
-            refresh: false,
-        }
-    }
-
-    pub const fn fresh(channel: Option<&'a str>) -> Self {
-        Self {
-            channel,
-            refresh: true,
-        }
-    }
 }
 
 impl ReleaseFeed {

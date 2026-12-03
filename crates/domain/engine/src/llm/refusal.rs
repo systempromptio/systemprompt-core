@@ -12,7 +12,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use serde_json::Value;
+use serde::Deserialize;
 
 pub(crate) const SESSION_REFUSED_KEY: &str = "gateway_authentication_refused";
 pub(crate) const UPSTREAM_CREDENTIAL_REFUSED: &str = "upstream_credential_refused";
@@ -26,24 +26,37 @@ pub(crate) enum Refusal {
     },
 }
 
+#[derive(Debug, Deserialize)]
+struct ErrorEnvelope {
+    error: Option<ErrorBody>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ErrorBody {
+    error_key: Option<String>,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    provider: Option<String>,
+    model: Option<String>,
+}
+
 pub(crate) fn classify(status: u16, body: &str) -> Option<Refusal> {
-    let parsed = serde_json::from_str::<Value>(body).ok();
-    let error = parsed.as_ref().and_then(|value| value.get("error"));
-    let key = field(error, "error_key").or_else(|| field(error, "type"));
+    // Why: discard-ok: a body that is not the gateway's JSON error carries no typed refusal
+    let envelope = serde_json::from_str::<ErrorEnvelope>(body).ok();
+    let error = envelope.and_then(|envelope| envelope.error);
+    let key = error
+        .as_ref()
+        .and_then(|error| error.error_key.as_deref().or(error.kind.as_deref()));
     match key {
         Some(SESSION_REFUSED_KEY) if status == 401 => Some(Refusal::Session),
-        Some(UPSTREAM_CREDENTIAL_REFUSED) => Some(Refusal::ProviderCredential {
-            provider: field(error, "provider").map(str::to_owned),
-            model: field(error, "model").map(str::to_owned),
-        }),
+        Some(UPSTREAM_CREDENTIAL_REFUSED) => {
+            let (provider, model) = error.map_or((None, None), |error| (error.provider, error.model));
+            Some(Refusal::ProviderCredential { provider, model })
+        },
         _ if status == 401 => Some(Refusal::ProviderCredential {
             provider: None,
             model: None,
         }),
         _ => None,
     }
-}
-
-fn field<'a>(error: Option<&'a Value>, name: &str) -> Option<&'a str> {
-    error?.get(name)?.as_str()
 }

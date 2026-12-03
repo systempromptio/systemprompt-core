@@ -26,7 +26,7 @@ impl ReleaseProduct {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Bridge => "bridge",
-            Self::Harness => "harness",
+            Self::Harness => systemprompt_models::bridge::host::HostKind::Harness.as_str(),
         }
     }
 

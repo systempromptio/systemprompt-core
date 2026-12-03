@@ -58,6 +58,7 @@ use systemprompt_manifest::services::BridgeReleasesSpec;
 use systemprompt_models::bridge::gateway::ReleaseManifest;
 
 mod cache;
+mod channel;
 mod error;
 mod feed;
 mod github;
@@ -166,7 +167,6 @@ pub async fn latest(
     Ok(Json(resolved.map_err(|err| caller.told(err))?.manifest))
 }
 
-/// One release route: the product it serves, the gateway's state and the feed.
 struct ReleaseRoute {
     product: ReleaseProduct,
     state: BridgeRouteState,
