@@ -80,7 +80,7 @@ async fn scenario_06_agents_are_listed_and_a_chat_streams_its_reply() {
         .await
         .unwrap();
     let phone = signed_in(&instance).await;
-    let agents = Agents::new(&phone.context).unwrap();
+    let agents = Agents::new(&phone.context);
 
     agents.act(AgentsAction::Refresh).await;
     let conversation = Conversation::open(&phone.context, context_id)

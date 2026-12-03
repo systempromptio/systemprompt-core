@@ -5,12 +5,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-mod agents;
 mod composer;
 mod conversation;
 mod history;
 
-pub use agents::{Agents, AgentsAction, AgentsState};
+pub use crate::client::agents::{Agents, AgentsAction, AgentsState};
 pub use composer::{Attachment, AttachmentFile, AttachmentSpec, AttachmentState, Composer};
 pub use conversation::{
     ChatMessage, Conversation, ConversationAction, ConversationState, HeldCall, SendFault,

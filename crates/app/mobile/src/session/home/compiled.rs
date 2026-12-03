@@ -72,7 +72,7 @@ impl From<&HomeState> for HomeSnapshot {
             agents: state
                 .agents
                 .as_ref()
-                .map(|agents| agents.iter().map(crate::chat::profile).collect()),
+                .map(|agents| agents.iter().map(crate::agents::profile).collect()),
             #[cfg(feature = "inbox")]
             unread: state.unread,
         }

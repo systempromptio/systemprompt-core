@@ -10,7 +10,8 @@
 //! the device slice, the known [`Instances`] and, once someone has signed
 //! in, the signed-in session. [`App::sign_in`] gives out the sign-in by the
 //! three paths and [`App::session`] the session it completed, with home and
-//! the instance's appearance. [`App::check_version`]
+//! the instance's appearance. [`App::agents`] gives the instance's agent
+//! registry to anyone signed in, with or without chat. [`App::check_version`]
 //! compares the app's version with an instance's minimum. [`diagnostics`]
 //! and [`compiled_features`] are free functions. Every exported `async fn`
 //! runs on the one runtime in [`runtime`]; its documentation states how a
@@ -37,6 +38,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod address;
+mod agents;
 mod app;
 mod appearance;
 #[cfg(feature = "approvals")]
@@ -66,6 +68,10 @@ mod session;
 mod sign_in;
 
 pub use address::{CleartextPolicy, InstanceAddress};
+pub use agents::{
+    AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile,
+    AgentSkillProfile,
+};
 pub use app::{
     App, AppFacts, Feature, ManagedConfig, ManagedConfigFault, MobilePlatform, SignInOptions,
     VersionCheck, compiled_features,
@@ -79,8 +85,7 @@ pub use approvals::{
 };
 #[cfg(feature = "chat")]
 pub use chat::{
-    AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile,
-    AgentSkillProfile, AttachmentProgress, Chat, ChatConversation, ChatHistory,
+    AttachmentProgress, Chat, ChatConversation, ChatHistory,
     ChatHistoryListener, ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot,
     ConversationListener, ConversationSnapshot, ConversationStatus, PastConversation,
     TranscriptItem,
