@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 
-use crate::run::Question;
+use systemprompt_screens::run::Question;
 
 pub const TASK_DESCRIPTION: &str = r"Start a subagent that carries out a task on its own and returns a report. The available subagents are listed in the system prompt under Subagents; choose one by name in agent.
 Good uses: a broad search of unfamiliar code, research that would fill your context with material you will not need afterwards, and independent parts of a larger job. Independent tasks run in parallel when you start them in the same turn.
@@ -136,30 +136,46 @@ pub fn question_schema() -> Value {
     })
 }
 
-/// Checks the questions the model wrote against the tool's limits, returning
-/// a message that says how to fix the call when they break one.
-pub fn check_questions(questions: &[Question]) -> Result<(), String> {
-    if questions.is_empty() || questions.len() > QUESTION_MAX_QUESTIONS {
-        return Err(format!("ask between 1 and {QUESTION_MAX_QUESTIONS} questions"));
+/// Why a question call breaks the question tool's limits. The Display text
+/// tells the model how to fix the call.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum QuestionCallError {
+    #[error("ask between 1 and {QUESTION_MAX_QUESTIONS} questions")]
+    QuestionCount { count: usize },
+    #[error(
+        "\"{question}\" has {count} options; a free_text question offers at most {QUESTION_MAX_OPTIONS}"
+    )]
+    TooManySuggestions { question: String, count: usize },
+    #[error(
+        "\"{question}\" has {count} options; give {QUESTION_MIN_OPTIONS} to {QUESTION_MAX_OPTIONS} options, or set free_text to true so the user types the answer (then 0 to {QUESTION_MAX_OPTIONS} options are allowed)"
+    )]
+    OptionCount { question: String, count: usize },
+}
+
+pub fn check_questions(questions: &[Question]) -> Result<(), QuestionCallError> {
+    let count = questions.len();
+    if count == 0 || count > QUESTION_MAX_QUESTIONS {
+        return Err(QuestionCallError::QuestionCount { count });
     }
     questions.iter().try_for_each(check_options)
 }
 
-fn check_options(question: &Question) -> Result<(), String> {
+fn check_options(question: &Question) -> Result<(), QuestionCallError> {
     let count = question.options.len();
-    let text = &question.question;
     if question.free_text {
         if count > QUESTION_MAX_OPTIONS {
-            return Err(format!(
-                "\"{text}\" has {count} options; a free_text question offers at most {QUESTION_MAX_OPTIONS}"
-            ));
+            return Err(QuestionCallError::TooManySuggestions {
+                question: question.question.clone(),
+                count,
+            });
         }
         return Ok(());
     }
     if (QUESTION_MIN_OPTIONS..=QUESTION_MAX_OPTIONS).contains(&count) {
         return Ok(());
     }
-    Err(format!(
-        "\"{text}\" has {count} options; give {QUESTION_MIN_OPTIONS} to {QUESTION_MAX_OPTIONS} options, or set free_text to true so the user types the answer (then 0 to {QUESTION_MAX_OPTIONS} options are allowed)"
-    ))
+    Err(QuestionCallError::OptionCount {
+        question: question.question.clone(),
+        count,
+    })
 }

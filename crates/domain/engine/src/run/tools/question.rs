@@ -51,7 +51,7 @@ impl Tool for QuestionTool {
     async fn run(&self, input: Value, ctx: &ToolContext) -> Result<ToolOutput, ToolError> {
         let input: Input =
             serde_json::from_value(input).map_err(|error| ToolError::malformed("", error))?;
-        check_questions(&input.questions).map_err(ToolError::invalid)?;
+        check_questions(&input.questions).map_err(|error| ToolError::malformed("", error))?;
         ctx.ask(PermissionRequest {
             permission: QUESTION.to_owned(),
             patterns: vec!["*".to_owned()],
