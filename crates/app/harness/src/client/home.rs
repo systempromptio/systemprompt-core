@@ -89,7 +89,10 @@ impl Home {
             #[cfg(feature = "client-approvals")]
             approvals: Approvals::new(context).ok(),
             #[cfg(feature = "client-chat")]
-            agents: Agents::new(context).ok(),
+            agents: context
+                .admission()
+                .admits(PhoneFeature::Chat)
+                .then(|| Agents::new(context)),
             #[cfg(feature = "client-inbox")]
             inbox: Inbox::new(context).ok(),
         };

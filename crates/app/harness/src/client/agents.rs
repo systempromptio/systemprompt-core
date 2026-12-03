@@ -1,13 +1,16 @@
 //! [`Agents`]: the agents the instance's registry lists for the caller.
 //!
+//! The registry is read by every surface that names an agent (a chat, a run
+//! form, a schedule form), so the machine stands on the signed-in context
+//! alone and no feature admits it.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
 use systemprompt_models::AgentCard;
-use systemprompt_models::bridge::manifest::PhoneFeature;
 
-use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, Phase, StateCell};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AgentsState {
@@ -28,16 +31,16 @@ pub struct Agents {
 }
 
 impl Agents {
-    pub fn new(context: &ClientContext) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Chat)?;
-        Ok(Self {
+    #[must_use]
+    pub fn new(context: &ClientContext) -> Self {
+        Self {
             cell: StateCell::new(AgentsState {
                 phase: Phase::Loading,
                 agents: Vec::new(),
                 refreshed_at: None,
             }),
             context: context.clone(),
-        })
+        }
     }
 
     #[must_use]

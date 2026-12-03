@@ -90,11 +90,11 @@ client-approvals = ["client"]
 client-inbox = ["client"]
 client-documents = ["client"]
 client-preferences = ["client"]
-# The desktop screen models (`src/client/screen`): the plain models of
-# `systemprompt-screens`, built here from the engine store's state. Not in
-# `client-all`: a phone does not link the engine; it links
-# `systemprompt-screens` itself; `client` links it already, since the
-# client machines re-export its plain types.
+# The desktop screen models built from the engine store's state (the sidebar,
+# the session header, the composer, the transcript edits; with `composition`
+# the Drive and the permission settings). Not in `client-all`: a phone does
+# not link the engine. The engine-free models of `src/client/screen` (brain,
+# governance, destinations) are present with `client` alone.
 client-screens = ["client", "dep:systemprompt-engine"]
 client-all = [
     "client-chat",
