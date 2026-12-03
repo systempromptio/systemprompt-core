@@ -70,7 +70,15 @@ impl Accounts {
             _ => CredentialError::SignedOut,
         })?;
         match client.refresh_ui_session(&person, &refresh).await {
-            Ok(session) => self.install_person(account, &person, session, Origin::Renewal(&source)),
+            Ok(session) => self.install_person(
+                account,
+                &person,
+                session,
+                Origin {
+                    used: Some(&source.refresh),
+                    kept: source.kept,
+                },
+            ),
             Err(error) if error.ends_ui_session() => {
                 tracing::info!(account = %account, error = %error, "the person session ended");
                 self.drop_person(account);

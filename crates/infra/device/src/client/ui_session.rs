@@ -21,7 +21,7 @@ use systemprompt_models::bridge::gateway::{
 };
 use url::Url;
 
-use crate::protocol::wire::UiSessionAnswer;
+use crate::protocol::wire::{SessionPatResponse, UiSessionAnswer};
 use crate::protocol::{Jwt, Pat, RefreshToken, UiCode};
 
 use crate::client::error::ClientError;
@@ -58,6 +58,15 @@ pub struct UiSession {
     pub access: Jwt,
     pub expires_at: DateTime<Utc>,
     pub refresh: Option<RefreshToken>,
+}
+
+impl From<SessionPatResponse> for ExchangedCode {
+    fn from(response: SessionPatResponse) -> Self {
+        Self {
+            pat: response.pat,
+            ui_code: response.ui_code,
+        }
+    }
 }
 
 impl PersonUiClient {

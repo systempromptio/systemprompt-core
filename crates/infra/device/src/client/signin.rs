@@ -165,10 +165,7 @@ impl SpClient {
             return Err(failure(SESSION_PAT_ENDPOINT, &answer));
         }
         let response: SessionPatResponse = decode(SESSION_PAT_ENDPOINT, &answer)?;
-        Ok(ExchangedCode {
-            pat: response.pat,
-            ui_code: response.ui_code,
-        })
+        Ok(ExchangedCode::from(response))
     }
 
     pub async fn mint_session(

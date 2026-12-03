@@ -21,7 +21,6 @@ pub(crate) struct PersonPkce {
     challenge: String,
 }
 
-/// A redeemed device link's UI code and the verifier that opens it.
 pub(crate) struct PersonGrant {
     pub(crate) code: UiCode,
     pub(crate) verifier: Zeroizing<String>,

@@ -48,8 +48,6 @@ struct Arrival {
     key: Option<ManifestKey>,
 }
 
-/// What a sign-in flow brings to the completion: the PAT and, from a device
-/// link redeemed with a UI-session request, the person's grant.
 pub(crate) struct Redeemed {
     pub(crate) pat: Pat,
     pub(crate) person: Option<PersonGrant>,

@@ -33,8 +33,6 @@ pub(crate) struct PersonState {
     pub(crate) code_page: Option<PendingCodePage>,
 }
 
-/// The proof key of a code page opened for the person's session, kept until
-/// the code it shows is pasted back.
 #[derive(Debug)]
 pub(crate) struct PendingCodePage {
     pub(crate) base: String,
@@ -56,14 +54,12 @@ pub(crate) struct HeldUi {
     pub(crate) expires_at: DateTime<Utc>,
 }
 
-/// Where a UI session being installed came from: a sign-in, kept or not, or
-/// the renewal of a held refresh token.
-pub(crate) enum Origin<'a> {
-    SignIn { keep: bool },
-    Renewal(&'a Source),
+#[derive(Clone, Copy)]
+pub(crate) struct Origin<'a> {
+    pub(crate) used: Option<&'a SealedString>,
+    pub(crate) kept: bool,
 }
 
-/// The refresh token a renewal starts from and where it is kept.
 pub(crate) struct Source {
     pub(crate) refresh: SealedString,
     pub(crate) kept: bool,
@@ -122,7 +118,15 @@ impl Accounts {
             .await
         {
             Ok(session) => {
-                match self.install_person(account, &person, session, Origin::SignIn { keep }) {
+                match self.install_person(
+                    account,
+                    &person,
+                    session,
+                    Origin {
+                        used: None,
+                        kept: keep,
+                    },
+                ) {
                     Ok(_) => tracing::info!(account = %account, "person session opened"),
                     Err(error) => {
                         tracing::info!(account = %account, error = %error, "person session not kept");
@@ -146,10 +150,7 @@ impl Accounts {
         session: UiSession,
         origin: Origin<'_>,
     ) -> Result<HeldUi, CredentialError> {
-        let (used, kept) = match origin {
-            Origin::SignIn { keep } => (None, keep),
-            Origin::Renewal(source) => (Some(&source.refresh), source.kept),
-        };
+        let Origin { used, kept } = origin;
         let refresh = match &session.refresh {
             Some(token) => Some(
                 SealedString::seal(&*self.inner.sealer, token.expose())
