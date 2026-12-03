@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 systemprompt-knowledge = { workspace = true }
+systemprompt-test-hack = { version = "0.1", path = "../../../common/hack" }
 
 [dev-dependencies]
 systemprompt-extension = { workspace = true }

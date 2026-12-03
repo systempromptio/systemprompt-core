@@ -107,7 +107,7 @@ impl ToolExecutionAnalyticsRepository {
             then_by.map(ToolExecutionDimension::as_str),
             limit,
             McpToolExecutionStatus::Success.as_str(),
-            &FAILED_TAGS[..],
+            &FAILED_TAGS[..] as _,
             McpToolExecutionStatus::Pending.as_str()
         )
         .fetch_all(self.pool.as_ref())
@@ -178,7 +178,7 @@ impl ToolExecutionAnalyticsRepository {
             bucket.as_str(),
             by.map(ToolExecutionDimension::as_str),
             McpToolExecutionStatus::Success.as_str(),
-            &FAILED_TAGS[..]
+            &FAILED_TAGS[..] as _
         )
         .fetch_all(self.pool.as_ref())
         .await

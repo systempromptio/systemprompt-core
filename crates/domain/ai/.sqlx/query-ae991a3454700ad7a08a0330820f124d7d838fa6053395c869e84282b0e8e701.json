@@ -1,0 +1,55 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT t.tool_name AS \"tool_name!: McpToolName\",\n                   COUNT(*)::bigint AS \"calls!\",\n                   COUNT(DISTINCT t.request_id)::bigint AS \"requests!\"\n            FROM ai_request_tool_calls t\n            JOIN ai_requests r ON r.id = t.request_id\n            WHERE ($1::timestamptz IS NULL OR r.created_at >= $1)\n              AND ($2::timestamptz IS NULL OR r.created_at < $2)\n              AND ($3::text[] IS NULL OR r.user_id = ANY($3))\n              AND (NOT $4::bool OR r.traffic = 'production')\n              AND ($5::text IS NULL OR r.session_id = $5 OR r.client_session_id = $5)\n              AND ($6::text IS NULL OR r.context_id = $6) AND ($7::text IS NULL OR r.trace_id = $7)\n              AND ($8::text[] IS NULL OR r.status = ANY($8)) AND ($9::text IS NULL OR r.actor_kind = $9)\n              AND ($10::text IS NULL OR r.actor_id = $10) AND ($11::text IS NULL OR r.actor_kind <> $11)\n              AND ($12::text IS NULL OR r.model = $12) AND ($13::text IS NULL OR r.provider = $13)\n            GROUP BY t.tool_name\n            ORDER BY COUNT(*) DESC, t.tool_name\n            LIMIT $14\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tool_name!: McpToolName",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "ai_request_tool_calls",
+            "name": "tool_name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "calls!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "requests!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "TextArray",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "ae991a3454700ad7a08a0330820f124d7d838fa6053395c869e84282b0e8e701"
+}

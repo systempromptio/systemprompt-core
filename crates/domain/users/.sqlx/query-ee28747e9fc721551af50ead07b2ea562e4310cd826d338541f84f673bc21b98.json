@@ -1,10 +1,6 @@
 {
   "db_name": "PostgreSQL",
-<<<<<<<< HEAD:crates/domain/users/.sqlx/query-ee28747e9fc721551af50ead07b2ea562e4310cd826d338541f84f673bc21b98.json
   "query": "\n            SELECT k.id, k.user_id as \"user_id: UserId\", k.name, k.key_prefix, k.key_hash,\n                   k.created_at, k.last_used_at, k.expires_at, k.revoked_at,\n                   k.model_allowlist, k.budget_microdollars, k.max_requests,\n                   k.request_window_seconds, k.purpose, k.kind AS \"kind: crate::models::ApiKeyKind\",\n                   k.issued_by as \"issued_by: UserId\",\n                   ARRAY(SELECT s.dimension FROM user_api_key_scopes s\n                         WHERE s.key_id = k.id ORDER BY s.dimension) AS \"scope_dimensions!\",\n                   ARRAY(SELECT s.value FROM user_api_key_scopes s\n                         WHERE s.key_id = k.id ORDER BY s.dimension) AS \"scope_values!\"\n            FROM user_api_keys k\n            WHERE k.user_id = $1 AND k.name = $2\n            ORDER BY k.created_at DESC\n            ",
-========
-  "query": "\n            SELECT k.id, k.user_id as \"user_id: UserId\", k.name, k.key_prefix, k.key_hash,\n                   k.created_at, k.last_used_at, k.expires_at, k.revoked_at,\n                   k.model_allowlist, k.budget_microdollars, k.max_requests,\n                   k.request_window_seconds, k.purpose, k.kind,\n                   k.issued_by as \"issued_by: UserId\",\n                   ARRAY(SELECT s.dimension FROM user_api_key_scopes s\n                         WHERE s.key_id = k.id ORDER BY s.dimension) AS \"scope_dimensions!\",\n                   ARRAY(SELECT s.value FROM user_api_key_scopes s\n                         WHERE s.key_id = k.id ORDER BY s.dimension) AS \"scope_values!\"\n            FROM user_api_keys k\n            WHERE k.key_prefix = $1\n              AND k.revoked_at IS NULL\n            ",
->>>>>>>> origin/next:crates/domain/users/.sqlx/query-17dc827333567fc95c326ebdc3209f152de494046393fa546be2baac88a845d7.json
   "describe": {
     "columns": [
       {
@@ -223,9 +219,5 @@
       null
     ]
   },
-<<<<<<<< HEAD:crates/domain/users/.sqlx/query-ee28747e9fc721551af50ead07b2ea562e4310cd826d338541f84f673bc21b98.json
   "hash": "ee28747e9fc721551af50ead07b2ea562e4310cd826d338541f84f673bc21b98"
-========
-  "hash": "17dc827333567fc95c326ebdc3209f152de494046393fa546be2baac88a845d7"
->>>>>>>> origin/next:crates/domain/users/.sqlx/query-17dc827333567fc95c326ebdc3209f152de494046393fa546be2baac88a845d7.json
 }

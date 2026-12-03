@@ -15,6 +15,7 @@ systemprompt-knowledge-entry = { workspace = true, features = ["http", "mcp", "c
 systemprompt-knowledge = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true }
+systemprompt-test-hack = { version = "0.1", path = "../../../common/hack" }
 
 [dev-dependencies]
 async-trait = { workspace = true }

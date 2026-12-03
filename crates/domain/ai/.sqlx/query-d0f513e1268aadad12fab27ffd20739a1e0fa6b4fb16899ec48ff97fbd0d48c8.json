@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT r.id AS \"request_id!: AiRequestId\",\n                   (SELECT COUNT(*) FROM ai_request_messages m WHERE m.request_id = r.id)\n                       AS \"messages!\",\n                   (SELECT COUNT(*) FROM ai_request_tool_calls t WHERE t.request_id = r.id)\n                       AS \"tool_calls!\"\n            FROM ai_requests r\n            WHERE r.id = ANY($1)\n            ",
+  "query": "\n            SELECT r.id AS \"request_id!: AiRequestId\",\n                   r.message_count::bigint AS \"messages!\",\n                   r.tool_call_count::bigint AS \"tool_calls!\"\n            FROM ai_requests r\n            WHERE r.id = ANY($1)\n            ",
   "describe": {
     "columns": [
       {
@@ -38,5 +38,5 @@
       null
     ]
   },
-  "hash": "02dacfcb9c2b40036f54c34f723d18a0d3670513e66780ddc71d0cc7383c90ff"
+  "hash": "d0f513e1268aadad12fab27ffd20739a1e0fa6b4fb16899ec48ff97fbd0d48c8"
 }

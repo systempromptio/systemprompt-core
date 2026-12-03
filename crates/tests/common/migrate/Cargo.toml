@@ -34,6 +34,7 @@ systemprompt-brain = { workspace = true }
 systemprompt-knowledge = { workspace = true }
 systemprompt-relay = { workspace = true }
 systemprompt-content = { workspace = true }
+systemprompt-documents = { workspace = true }
 systemprompt-events = { workspace = true }
 systemprompt-files = { workspace = true }
 systemprompt-logging = { workspace = true }
