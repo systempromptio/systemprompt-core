@@ -381,18 +381,19 @@ async fn a_byte_limit_above_the_profile_ceiling_refuses_the_mount_naming_the_rou
 }
 
 #[tokio::test]
-async fn a_core_route_byte_limit_above_the_default_is_an_exemption_even_within_the_ceiling() {
+async fn a_core_route_byte_limit_is_governed_by_the_profile_ceiling_as_an_install_routes_is() {
     let mib = 1024 * 1024;
+    let _mounted = mounted(vec![routed("probe-core", sized(1024, 3 * mib), vec![])])
+        .await
+        .expect("a core route's own limit within the ceiling mounts");
     assert!(
         matches!(
-            mounted(vec![routed("probe-core", sized(1024, 3 * mib), vec![])]).await,
-            Err(MountError::UnlistedBodyExemption { declared, .. }) if declared == 3 * mib
+            mounted(vec![routed("probe-core", sized(1024, CEILING + 1), vec![])]).await,
+            Err(MountError::RouteBodyLimit { declared, ceiling, .. })
+                if (declared, ceiling) == (CEILING + 1, CEILING)
         ),
-        "the profile ceiling governs install routes only"
+        "a core route's own limit past the ceiling is refused"
     );
-    let _mounted = mounted(vec![install(sized(1024, 3 * mib))])
-        .await
-        .expect("negative control: the same limit on an install route mounts");
 }
 
 async fn site(request: Request) -> String {

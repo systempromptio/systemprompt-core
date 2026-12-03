@@ -8,6 +8,7 @@ const DOC: &str = "6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f";
 const REV: &str = "11111111-2222-4333-8444-555555555555";
 const LANDED: &str = "33333333-4444-4555-8666-777777777777";
 const PROPOSAL: &str = "22222222-3333-4444-8555-666666666666";
+const SHA256: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 const USER: &str = "1ecce4e3-bc87-441d-b374-ea29bab88da8";
 
 fn proposal_event(status: &str, landed: Option<&str>) -> String {
@@ -28,7 +29,7 @@ fn proposal_json() -> serde_json::Value {
 #[test]
 fn a_revision_frame_decodes() {
     let data = json!({
-        "document_id": DOC, "revision_id": REV, "content_sha256": "abc", "author_id": USER,
+        "document_id": DOC, "revision_id": REV, "content_sha256": SHA256, "author_id": USER,
         "actor_kind": "agent", "origin_kind": "api"
     })
     .to_string();

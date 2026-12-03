@@ -460,10 +460,6 @@ async fn no_open_value_carries_a_member_sealed_capability() {
             >(),
         ),
         (
-            type_name::<DynConferralIssuer<dyn systemprompt_traits::AgentInvoker>>(),
-            carrier::<systemprompt_agent_entry::messaging::invoker::AgentInvokerIssuer>(),
-        ),
-        (
             type_name::<systemprompt_extension::router::DynDeviceCredentials>(),
             carrier::<systemprompt_marketplace::managed::consumer::ConsumerDeviceCredentials>(),
         ),

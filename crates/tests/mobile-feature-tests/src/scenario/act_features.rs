@@ -42,6 +42,7 @@ impl Drive {
                 home.refresh().await
             },
             Step::RefreshApprovals => self.approvals()?.refresh().await,
+            Step::OpenApproval { call_id } => self.approvals()?.open(call_id.clone()).await,
             Step::TickApprovals => self.approvals()?.tick().await,
             Step::Decide { call_id, decision } => {
                 self.approvals()?

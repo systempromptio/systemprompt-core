@@ -53,7 +53,16 @@ fn observing(id: &'static str, declare: bool) -> Probe {
 
 async fn context() -> Arc<AppContext> {
     ensure_test_bootstrap();
-    systemprompt_test_fixtures::test_app_context(&test_database_url()).await
+    let mut members = systemprompt_test_fixtures::fixture_core_members();
+    members.push(Box::new(
+        systemprompt_agent_entry::extension::AgentHttpExtension,
+    ));
+    systemprompt_test_fixtures::fixture_app_context_with_extensions(
+        systemprompt_test_fixtures::fixture_config(&test_database_url()),
+        systemprompt_test_fixtures::fixture_admitted_of(members),
+    )
+    .await
+    .expect("a context with agent-http builds")
 }
 
 fn resolve(ctx: &AppContext, probes: Vec<Probe>, forged: bool) -> Result<Kernel, KernelError> {

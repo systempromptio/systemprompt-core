@@ -17,10 +17,17 @@ const PNG: &[u8] = &[
 /// A scripted engine on a 10,000 token window whose session holds one
 /// exchange that nearly filled it, so the next prompt starts a compaction.
 async fn near_the_ceiling(turns: &[&str]) -> (Scripted, systemprompt_engine::store::SessionId) {
+    near_a_ceiling_of(10_000, turns).await
+}
+
+async fn near_a_ceiling_of(
+    window: u32,
+    turns: &[&str],
+) -> (Scripted, systemprompt_engine::store::SessionId) {
     let scripted = Scripted::with(
         turns.iter().copied().map(text_turn).collect(),
         Setup {
-            context_window: Some(10_000),
+            context_window: Some(window),
             ..Setup::default()
         },
     )
@@ -31,7 +38,7 @@ async fn near_the_ceiling(turns: &[&str]) -> (Scripted, systemprompt_engine::sto
         &id,
         "large first question",
         "big answer",
-        9_500,
+        u64::from(window) - 500,
     );
     (scripted, id)
 }
@@ -92,11 +99,14 @@ async fn media_in_the_kept_tail_is_described_not_resent() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_fork_keeps_the_verbatim_tail_of_the_summary_it_copied() {
-    let (scripted, id) = near_the_ceiling(&[
-        "SUMMARY of the first exchange",
-        "tail answer",
-        "fork answer",
-    ])
+    let (scripted, id) = near_a_ceiling_of(
+        40_000,
+        &[
+            "SUMMARY of the first exchange",
+            "tail answer",
+            "fork answer",
+        ],
+    )
     .await;
     ask(
         &scripted.engine,

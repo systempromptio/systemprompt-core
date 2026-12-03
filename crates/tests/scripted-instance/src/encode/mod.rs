@@ -14,6 +14,7 @@ use systemprompt_wire::WireProtocol;
 
 use crate::script::{Respond, StopReason, ToolCall, Turn, TurnFault, Usage};
 
+const AUTHENTICATION_REFUSED_KEY: &str = "gateway_authentication_refused";
 const MALFORMED_FRAME: &str = "data: {\"type\": \n\n";
 const MALFORMED_BODY: &str = "{\"id\": ";
 
@@ -180,7 +181,7 @@ pub(crate) fn error_body(protocol: WireProtocol, status: u16, message: &str) -> 
         400..=499 => "invalid_request_error",
         _ => "api_error",
     };
-    match protocol {
+    let mut body = match protocol {
         WireProtocol::OpenAiChat => serde_json::json!({
             "error": { "message": message, "type": kind, "param": null, "code": null },
         }),
@@ -188,5 +189,9 @@ pub(crate) fn error_body(protocol: WireProtocol, status: u16, message: &str) -> 
             "type": "error",
             "error": { "type": kind, "message": message },
         }),
+    };
+    if status == 401 {
+        body["error"]["error_key"] = Value::from(AUTHENTICATION_REFUSED_KEY);
     }
+    body
 }

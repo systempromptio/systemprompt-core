@@ -55,6 +55,9 @@ pub(crate) enum Step {
     },
     RefreshHome,
     RefreshApprovals,
+    OpenApproval {
+        call_id: CallId,
+    },
     /// The approvals' clock reads now: a call past its expiry is shown
     /// timed out.
     TickApprovals,

@@ -49,7 +49,16 @@ fn probes() -> Vec<Probe> {
 #[tokio::test]
 async fn the_api_kernel_issues_every_declared_conferral() {
     ensure_test_bootstrap();
-    let ctx = systemprompt_test_fixtures::test_app_context(&test_database_url()).await;
+    let mut members = systemprompt_test_fixtures::fixture_core_members();
+    members.push(Box::new(
+        systemprompt_agent_entry::extension::AgentHttpExtension,
+    ));
+    let ctx = systemprompt_test_fixtures::fixture_app_context_with_extensions(
+        systemprompt_test_fixtures::fixture_config(&test_database_url()),
+        systemprompt_test_fixtures::fixture_admitted_of(members),
+    )
+    .await
+    .expect("the API context with agent-http builds");
     let mut kernel = Kernel::detached(BackgroundTasks::new(), ctx.kernel().state().clone());
     kernel
         .resolve(&probe_admitted(ComposedParts {

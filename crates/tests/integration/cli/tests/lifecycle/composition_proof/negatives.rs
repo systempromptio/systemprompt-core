@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use systemprompt::{CompositionError, reference};
 use systemprompt_extension::router::{
-    ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
+    ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec, WebBase,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, MissingDependency, ProvideError, RateBudget, RateLimit, Resolved,
@@ -71,12 +71,14 @@ fn a1_a_route_set_under_a_reserved_prefix_without_its_conferral_is_refused() {
     let error = reference()
         .with(Probe::new("probe-reserved", |c| {
             c.routes(
-                RouteSet::at::<ProbeState>(
-                    BasePath::Api(ApiBase::Extension("/api/v1/admin/probe")),
-                    RouteGroup::Extensions,
-                )
-                .route(http::Method::GET, "/", ok, spec(BodyLimit::Default))
-                .build(),
+                RouteSet::at::<ProbeState>(BasePath::Web(WebBase::Root), RouteGroup::Extensions)
+                    .route(
+                        http::Method::GET,
+                        "/api/v1/admin/probe",
+                        ok,
+                        spec(BodyLimit::Default),
+                    )
+                    .build(),
             );
         }))
         .build(&test_boot_profile())

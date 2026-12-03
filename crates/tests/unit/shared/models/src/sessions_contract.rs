@@ -78,6 +78,7 @@ fn a_session_row_carries_its_mode_and_provenance() {
         "provenance": {"kind": "device", "device_id": "dev-1"},
         "state": "awaiting_approval",
         "pending_approvals": 1,
+        "archived": false,
         "created_at": "2026-11-28T10:00:00Z",
         "updated_at": "2026-11-28T10:05:00Z"
     });

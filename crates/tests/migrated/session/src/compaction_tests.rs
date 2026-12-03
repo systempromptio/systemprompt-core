@@ -124,12 +124,12 @@ async fn a_failed_compaction_leaves_the_conversation_intact_and_later_prompts_ru
 async fn compaction_starts_on_its_own_near_the_context_ceiling_and_keeps_the_latest_prompt() {
     let scripted = Scripted::with(
         vec![
-            with_usage(text_turn("big answer"), 9_500, 100),
+            with_usage(text_turn("big answer"), 39_500, 100),
             text_turn("SUMMARY of the big exchange"),
             text_turn("answer after auto compaction"),
         ],
         Setup {
-            context_window: Some(10_000),
+            context_window: Some(40_000),
             ..Setup::default()
         },
     )

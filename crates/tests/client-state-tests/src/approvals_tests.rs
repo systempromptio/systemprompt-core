@@ -140,6 +140,10 @@ async fn scenario_14_an_approval_that_times_out_shows_as_timed_out() {
     let phone = signed_in(&instance).await;
     let approvals = Approvals::new(&phone.context).unwrap();
 
+    phone.fakes.clock.advance(TimeDelta::minutes(-2));
+    approvals
+        .act(ApprovalsAction::Open(expired.call_id.clone()))
+        .await;
     approvals
         .act(ApprovalsAction::Decide {
             call_id: expired.call_id.clone(),
@@ -148,7 +152,7 @@ async fn scenario_14_an_approval_that_times_out_shows_as_timed_out() {
         .await;
     approvals.act(ApprovalsAction::Refresh).await;
     let listed = approvals.state();
-    phone.fakes.clock.advance(TimeDelta::minutes(3));
+    phone.fakes.clock.advance(TimeDelta::minutes(5));
     approvals.act(ApprovalsAction::Tick).await;
 
     let state = approvals.state();
