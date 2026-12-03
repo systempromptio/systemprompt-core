@@ -42,7 +42,7 @@ pub use compiled::Home;
 
 use crate::app::Feature;
 #[cfg(feature = "chat")]
-use crate::chat::AgentProfile;
+use crate::agents::AgentProfile;
 use crate::features::FeaturePhase;
 #[cfg(feature = "approvals")]
 use systemprompt_models::sessions::ApprovalView;

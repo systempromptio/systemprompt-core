@@ -9,9 +9,9 @@
 //!
 //! It owns the content audience rollups (`content_engagement_rollup_hourly`,
 //! `analytics_page_view_rollup_hourly`) and the human-visit rollup
-//! (`session_dimension_rollup_hourly`, kept by triggers on the `users`
-//! member's session and user tables), and binds their backfill to the
-//! kernel's rollup drainer.
+//! (`session_dimension_rollup_hourly`, a projection over the `users` member's
+//! session and user tables), and binds their backfill to the kernel's rollup
+//! drainer.
 //!
 //! It provides the per-endpoint viewer counts (`DynContentAudienceCounts`)
 //! the content member ranks its popular lists by.

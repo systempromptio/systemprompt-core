@@ -39,6 +39,7 @@ pub(crate) mod models;
 mod provides;
 pub(crate) mod repository;
 pub mod revocations;
+mod schemas;
 pub(crate) mod services;
 
 pub use extension::UsersExtension;
