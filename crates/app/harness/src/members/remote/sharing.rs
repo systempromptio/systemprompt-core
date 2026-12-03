@@ -54,6 +54,7 @@ fn withhold(shared: &DeskShared, link: &PhoneLink, session: &SessionId) -> bool 
     {
         tracing::debug!(%error, "a phone did not hear that sharing stopped");
     }
+    drop(state);
     true
 }
 
