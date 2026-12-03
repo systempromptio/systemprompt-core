@@ -7,7 +7,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-pub const RELAY_BASE: &str = "/api/v1/relay";
+use systemprompt_models::modules::ApiPaths;
+
+pub const RELAY_BASE: &str = ApiPaths::RELAY_BASE;
 
 pub const DESKTOP_SOCKET: &str = "/desktop";
 pub const DEVICE_SOCKET: &str = "/device";

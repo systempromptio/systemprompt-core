@@ -193,7 +193,9 @@ fn entry_members() -> Vec<Member> {
             CoreTerms::conferred(CoreId::BrainHttp),
         ),
         #[cfg(feature = "relay")]
-        Member::core::<systemprompt_relay_entry::RelayHttpExtension>(CoreTerms::OPTIONAL),
+        Member::core::<systemprompt_relay_entry::RelayHttpExtension>(CoreTerms::conferred(
+            CoreId::RelayHttp,
+        )),
         #[cfg(feature = "cloud")]
         Member::core::<systemprompt_cloud_entry::CloudCliExtension>(CoreTerms::conferred(
             CoreId::Cloud,

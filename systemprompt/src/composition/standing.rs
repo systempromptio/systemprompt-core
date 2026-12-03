@@ -40,6 +40,7 @@ impl CoreTerms {
         feature = "agents",
         feature = "identity",
         feature = "brain",
+        feature = "relay",
         feature = "cloud",
         feature = "slack",
         feature = "teams",

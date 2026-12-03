@@ -36,6 +36,7 @@ mod conferrals;
 mod install_seeds;
 mod messaging_shapes;
 mod nesting;
+mod relay_shapes;
 mod shapes;
 
 pub use cli::{RESERVED_CLI_PATHS, ReservedCliPath};
@@ -45,6 +46,7 @@ pub use conferrals::{
 };
 pub use install_seeds::{INSTALL_SEEDS, InstallSeed, install_reads};
 pub use nesting::{nested_rows_are_bounded, nested_under_another_owner};
+pub use relay_shapes::RELAY_AUTH_ROUTES;
 pub use shapes::{
     AGENT_REGISTRY_ROUTES, CONTENT_GENERATE_ROUTES, CONTENT_LINK_ANALYTICS_ROUTES,
     CONTENT_REDIRECT_ROUTES, MCP_REGISTRY_ROUTES, PRIVILEGED_SHAPES,
@@ -160,6 +162,7 @@ pub const RESERVED_PATHS: &[ReservedPath] = &[
     held(CoreId::MarketplaceHttp, ApiPaths::MARKETPLACE_BASE),
     held(CoreId::BrainHttp, ApiPaths::BRAIN),
     subtree(CoreId::BrainHttp, ApiPaths::ADMIN_BRAIN),
+    held(CoreId::RelayHttp, ApiPaths::RELAY_BASE),
 ];
 
 pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 33] = &[
@@ -216,11 +219,12 @@ pub enum CoreId {
     GatewayHttp,
     IdentityHttp,
     Issues,
+    RelayHttp,
     Kernel,
 }
 
 impl CoreId {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::ContentHttp,
         Self::AnalyticsHttp,
         Self::NotificationsHttp,
@@ -236,6 +240,7 @@ impl CoreId {
         Self::GatewayHttp,
         Self::IdentityHttp,
         Self::Issues,
+        Self::RelayHttp,
         Self::Kernel,
     ];
 
@@ -262,6 +267,7 @@ impl CoreId {
             Self::GatewayHttp => "gateway-http",
             Self::IdentityHttp => "identity-http",
             Self::Issues => "issues",
+            Self::RelayHttp => "relay-http",
             Self::Kernel => "kernel",
         }
     }

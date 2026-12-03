@@ -24,6 +24,7 @@ impl ApiPaths {
     pub const META_BASE: &'static str = "/api/v1/meta";
     pub const SLACK_BASE: &'static str = "/api/v1/slack";
     pub const TEAMS_BASE: &'static str = "/api/v1/teams";
+    pub const RELAY_BASE: &'static str = "/api/v1/relay";
 
     pub const CORE_CONTEXTS: &'static str = "/api/v1/core/contexts";
     pub const CORE_TASKS: &'static str = "/api/v1/core/tasks";

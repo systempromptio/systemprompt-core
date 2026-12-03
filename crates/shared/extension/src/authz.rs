@@ -23,7 +23,8 @@
 //!
 //! A few core groups authenticate in their handlers or in a token gate the
 //! group itself carries (a signed webhook, a device credential, a gateway
-//! credential, an MCP hop token, a document or upload token). They declare
+//! credential, an MCP hop token, a document or upload token, a relay
+//! credential). They declare
 //! [`AuthzPolicy::handler_verified`] naming the [`HandlerVerifier`]; such a
 //! policy admits no caller type at the host gate, so the host mounts it
 //! without a context middleware or gate and the named verifier is the only
@@ -46,6 +47,11 @@ pub enum HandlerVerifier {
     McpHopToken,
     DocumentDownloadToken,
     DocumentUploadToken,
+    RelayPersonToken,
+    RelayDeviceCredential,
+    RelayMobileCredential,
+    RelayMobileToken,
+    RelayPairingToken,
 }
 
 /// The caller types a route group admits.

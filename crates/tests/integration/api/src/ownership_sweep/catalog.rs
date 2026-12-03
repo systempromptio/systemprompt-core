@@ -39,6 +39,9 @@ const STATIC: &str = "static site and prerendered page serving; no per-user reso
 const MODES: &str = "reports the execution modes this node can start for the calling surface; it names no session and reads no stored user resource";
 const AGENT_PROCESS: &str = "the hosted agent process's A2A message endpoint, reached through the authorised agent proxy and checked by the agent's own OAuth middleware; it addresses no stored resource by id";
 
+const RELAY_CREDENTIAL: &str = "relay route handler-verified by its relay credential (the person token, a device or mobile credential, the relay-mobile token or a pairing token); it reads and changes only the verified person's own devices and pairings, and another person's revocation is refused in systemprompt-relay-entry-tests";
+const RELAY_SIGN_IN: &str = "the phone's relay sign-in step (discovery, the consent page and decision behind the instance's browser sign-in, the one-time code exchange with its PKCE verifier); the flow state is the subject, no stored resource is addressed by id";
+
 #[rustfmt::skip]
 pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("agent-runs/http/sessions/mod.rs::remote_routes", "GET", r#""/modes""#, MODES),
@@ -70,6 +73,32 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("content/http/mod.rs::public_routes", "GET", r#""/{source_id}/{slug}/{suffix}""#, CONTENT),
     free("content/http/mod.rs::public_routes", "POST", r#""/query""#, CONTENT),
     free("content/http/mod.rs::redirect_routes", "GET", r#""/r/{short_code}""#, CONTENT),
+    free("relay/mount.rs::relay_routes", "GET", "DESKTOP_SOCKET", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "GET", "DEVICE_SOCKET", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "POST", "PAIRINGS", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "POST", "PAIRING_CLAIM", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "GET", "DEVICES", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "DELETE", "DEVICE", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "GET", "MOBILE_DISCOVERY", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_routes", "GET", "MOBILE_AUTHORIZE", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_routes", "POST", "MOBILE_DECISION", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_routes", "POST", "MOBILE_TOKEN", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_routes", "POST", "MOBILE_REFRESH", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "GET", "MOBILE_SESSION", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "POST", "MOBILE_REVOKE", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "DESKTOP_SOCKET", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "DEVICE_SOCKET", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "POST", "PAIRINGS", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "POST", "PAIRING_CLAIM", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "DEVICES", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "DELETE", "DEVICE", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "MOBILE_DISCOVERY", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_router", "GET", "MOBILE_AUTHORIZE", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_router", "POST", "MOBILE_DECISION", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_router", "POST", "MOBILE_TOKEN", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_router", "POST", "MOBILE_REFRESH", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "MOBILE_SESSION", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "POST", "MOBILE_REVOKE", RELAY_CREDENTIAL),
     free("files/http/drive/mod.rs::router", "POST", "ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_TOKEN)", TOKEN),
     free("files/http/documents/mod.rs::router", "GET", r#""/people""#, CATALOG),
     free("files/http/documents/external.rs::with_public_links", "POST", r#""/invites/claim""#, INVITE_CLAIM),
