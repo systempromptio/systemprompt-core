@@ -43,6 +43,16 @@ pub enum HistoryChange {
     },
 }
 
+impl HistoryChange {
+    #[must_use]
+    pub const fn conversation(&self) -> &ContextId {
+        match self {
+            Self::Renamed(id) | Self::Archived(id) | Self::Restored(id) | Self::Deleted(id) => id,
+            Self::Refused { conversation, .. } => conversation,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryState {
     pub phase: Phase,
@@ -149,8 +159,9 @@ impl History {
         fresh
     }
 
-    fn settle(&self, id: &ContextId, change: HistoryChange, renamed: Option<SessionSummary>) {
+    fn settle(&self, change: HistoryChange, renamed: Option<SessionSummary>) {
         self.cell.update(|state| {
+            let id = change.conversation();
             state.changing.retain(|held| held != id);
             match (&change, renamed) {
                 (HistoryChange::Refused { .. }, _) => {},
@@ -174,9 +185,9 @@ impl History {
         });
     }
 
-    fn refused(&self, id: &ContextId, error: &PhoneError) -> HistoryChange {
+    fn refused(&self, conversation: ContextId, error: &PhoneError) -> HistoryChange {
         HistoryChange::Refused {
-            conversation: id.clone(),
+            conversation,
             fault: self.context.fault(error),
         }
     }
@@ -186,8 +197,8 @@ impl History {
             return;
         }
         match self.context.phone().rename_session(&id, title).await {
-            Ok(summary) => self.settle(&id, HistoryChange::Renamed(id.clone()), Some(summary)),
-            Err(error) => self.settle(&id, self.refused(&id, &error), None),
+            Ok(summary) => self.settle(HistoryChange::Renamed(id), Some(summary)),
+            Err(error) => self.settle(self.refused(id, &error), None),
         }
     }
 
@@ -195,17 +206,17 @@ impl History {
         if !self.begin(&id) {
             return;
         }
-        let change = match self
+        let answer = self
             .context
             .phone()
             .set_session_archived(&id, archived)
-            .await
-        {
-            Ok(_summary) if archived => HistoryChange::Archived(id.clone()),
-            Ok(_summary) => HistoryChange::Restored(id.clone()),
-            Err(error) => self.refused(&id, &error),
+            .await;
+        let change = match answer {
+            Ok(_summary) if archived => HistoryChange::Archived(id),
+            Ok(_summary) => HistoryChange::Restored(id),
+            Err(error) => self.refused(id, &error),
         };
-        self.settle(&id, change, None);
+        self.settle(change, None);
     }
 
     async fn delete(&self, id: ContextId) {
@@ -213,10 +224,10 @@ impl History {
             return;
         }
         let change = match self.context.phone().delete_session(&id).await {
-            Ok(()) => HistoryChange::Deleted(id.clone()),
-            Err(error) => self.refused(&id, &error),
+            Ok(()) => HistoryChange::Deleted(id),
+            Err(error) => self.refused(id, &error),
         };
-        self.settle(&id, change, None);
+        self.settle(change, None);
     }
 
     async fn load(&self, cursor: Option<String>) {

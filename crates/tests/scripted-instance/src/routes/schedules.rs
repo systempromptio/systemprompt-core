@@ -93,24 +93,19 @@ pub(crate) async fn one(
         return refused;
     }
     let key = ScheduledJobId::new(id.clone());
-    let held = {
-        let mobile = lock(&state.mobile);
-        mobile
-            .schedules
-            .get(&key)
-            .cloned()
-            .map(|summary| ScheduleDetail {
-                summary,
-                prompt: mobile
-                    .schedule_prompts
-                    .get(&key)
-                    .cloned()
-                    .unwrap_or_default(),
-            })
-    };
+    let mobile = lock(&state.mobile);
+    let held = mobile.schedules.get(&key).cloned();
+    let prompt = mobile.schedule_prompts.get(&key).cloned();
+    drop(mobile);
     held.map_or_else(
         || unscripted(&state, &admitted, SCHEDULE, &id),
-        |detail| Json(detail).into_response(),
+        |summary| {
+            Json(ScheduleDetail {
+                summary,
+                prompt: prompt.unwrap_or_default(),
+            })
+            .into_response()
+        },
     )
 }
 
@@ -150,11 +145,10 @@ pub(crate) async fn remove(
         return refused;
     }
     let key = ScheduledJobId::new(id.clone());
-    let removed = {
-        let mut mobile = lock(&state.mobile);
-        mobile.schedule_prompts.remove(&key);
-        mobile.schedules.remove(&key)
-    };
+    let mut mobile = lock(&state.mobile);
+    mobile.schedule_prompts.remove(&key);
+    let removed = mobile.schedules.remove(&key);
+    drop(mobile);
     match removed {
         Some(_) => StatusCode::NO_CONTENT.into_response(),
         None => unscripted(&state, &admitted, SCHEDULE, &id),
