@@ -50,13 +50,13 @@ mod device_push_db;
 #[cfg(test)]
 mod authoritative_reads_db;
 #[cfg(test)]
-mod session_dimension_rollup_db;
-#[cfg(test)]
 mod session_mutations;
 #[cfg(test)]
 mod session_queries;
 #[cfg(test)]
 mod session_support;
+#[cfg(test)]
+mod user_session_activity_db;
 
 #[cfg(test)]
 mod ai_session_provider;

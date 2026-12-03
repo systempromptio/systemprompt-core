@@ -107,7 +107,11 @@ fn the_analytics_member_declares_its_schemas() {
         .iter()
         .filter_map(|schema| schema.table.as_deref())
         .collect();
-    for table in ["engagement_events", "fingerprint_reputation"] {
+    for table in [
+        "engagement_events",
+        "fingerprint_reputation",
+        "session_dimension_rollup_hourly",
+    ] {
         assert!(tables.contains(&table), "{table} in {tables:?}");
     }
     for moved in ["tool_usage_rollup_hourly", "agent_task_rollup_hourly"] {
@@ -122,7 +126,7 @@ fn the_analytics_member_declares_its_schemas() {
 }
 
 #[test]
-fn the_content_audience_rollups_are_bound_to_the_kernel_backfill_drainer() {
+fn the_analytics_rollups_are_bound_to_the_kernel_backfill_drainer() {
     let sink = contributed();
     let projections: Vec<(&str, &str)> = sink
         .projections()
@@ -141,7 +145,11 @@ fn the_content_audience_rollups_are_bound_to_the_kernel_backfill_drainer() {
                 "analytics_page_view_rollup_hourly",
                 "refresh_analytics_page_view_rollup_hourly"
             ),
+            (
+                "session_dimension_rollup_hourly",
+                "refresh_session_dimension_rollup_hourly"
+            ),
         ]
     );
-    assert_eq!(sink.projections().len(), 2);
+    assert_eq!(sink.projections().len(), 3);
 }

@@ -7,6 +7,7 @@
 //! use, with no create, revoke or end), the user-role audience resolver the
 //! notifications and brain slots append as a core default (`CoreSeam<dyn
 //! NotificationAudienceResolver, RoleAudience>`), its three maintenance jobs,
+//! the drainer of its `user_session_activity` projection,
 //! the role directory governance's `RoleDirectorySlot` holds, the `role`
 //! subject-attribute provider, and the purge of its own user-keyed tables a
 //! user delete clears. It also provides the AI session provider
@@ -49,7 +50,10 @@ use systemprompt_traits::{
     CoreSeam, DynIpBanStore, DynSessionStore, DynSessionTelemetry, DynSessionUsageCounters,
 };
 
-use crate::jobs::{CleanupAnonymousUsersJob, CleanupInactiveSessionsJob, UserRateLimitPruneJob};
+use crate::jobs::{
+    CleanupAnonymousUsersJob, CleanupInactiveSessionsJob, UserRateLimitPruneJob,
+    UserSessionActivityRollupJob,
+};
 use crate::repository::{
     BannedIpRepository, SessionRepository, UserRepository, UsersRoleDirectory,
     UsersRoleSubjectProvider,
@@ -135,7 +139,8 @@ impl Extension for UsersExtension {
             .provide_sealed(crate::provides::service_accounts)
             .provide_sealed_after_governance(crate::provides::user_provider)
             .job(CleanupAnonymousUsersJob)
-            .job(CleanupInactiveSessionsJob);
+            .job(CleanupInactiveSessionsJob)
+            .job(UserSessionActivityRollupJob);
         c.slot::<RoleDirectorySlot>().directory(|r: &Resolved<'_>| {
             let db = r.get::<DbPool>()?;
             let directory: SharedRoleDirectory = UsersRoleDirectory::shared(db.write_pool());
@@ -224,16 +229,6 @@ fn schemas() -> Vec<SchemaDefinition> {
         .with_required_columns(vec![
             "bucket".into(),
             "traffic_class".into(),
-            "sessions".into(),
-        ]),
-        SchemaDefinition::new(
-            "session_dimension_rollup_hourly",
-            include_str!("../schema/session_dimension_rollup_hourly.sql"),
-        )
-        .with_required_columns(vec![
-            "bucket".into(),
-            "dimension".into(),
-            "dimension_key".into(),
             "sessions".into(),
         ]),
         SchemaDefinition::new(
