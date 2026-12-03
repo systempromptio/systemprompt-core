@@ -24,7 +24,6 @@ members = [
     "crates/infra/cloud",
     "crates/infra/loader",
     "crates/infra/device",
-    "crates/infra/machine",
     "crates/infra/update",
     # Domain layer
     "crates/domain/users",
@@ -41,13 +40,9 @@ members = [
     "crates/domain/teams",
     "crates/domain/notifications",
     "crates/domain/brain",
-    "crates/domain/knowledge",
     "crates/domain/relay",
     "crates/domain/engine",
-    "crates/domain/proxy",
-    "crates/domain/hosts",
     "crates/domain/drive",
-    "crates/domain/runner",
     # Application layer
     "crates/app/runtime",
     "crates/app/mcp-host",
@@ -76,7 +71,6 @@ members = [
     "crates/entry/mcp",
     "crates/entry/agent",
     "crates/entry/brain",
-    "crates/entry/knowledge",
     "crates/entry/relay",
     "crates/entry/gateway",
     "crates/entry/identity",
@@ -409,7 +403,6 @@ systemprompt-governance = { path = "crates/infra/governance", version = "0.88.0"
 systemprompt-cloud = { path = "crates/infra/cloud", version = "0.88.0" }
 systemprompt-loader = { path = "crates/infra/loader", version = "0.88.0" }
 systemprompt-device = { path = "crates/infra/device", version = "0.88.0" }
-systemprompt-machine = { path = "crates/infra/machine", version = "0.88.0" }
 systemprompt-update = { path = "crates/infra/update", version = "0.88.0" }
 systemprompt-users = { path = "crates/domain/users", version = "0.88.0" }
 systemprompt-oauth = { path = "crates/domain/oauth", version = "0.88.0" }
@@ -425,13 +418,9 @@ systemprompt-slack = { path = "crates/domain/slack", version = "0.88.0" }
 systemprompt-teams = { path = "crates/domain/teams", version = "0.88.0" }
 systemprompt-notifications = { path = "crates/domain/notifications", version = "0.88.0" }
 systemprompt-brain = { path = "crates/domain/brain", version = "0.88.0" }
-systemprompt-knowledge = { path = "crates/domain/knowledge", version = "0.88.0" }
 systemprompt-relay = { path = "crates/domain/relay", version = "0.88.0" }
 systemprompt-engine = { path = "crates/domain/engine", version = "0.88.0" }
-systemprompt-proxy = { path = "crates/domain/proxy", version = "0.88.0" }
-systemprompt-hosts = { path = "crates/domain/hosts", version = "0.88.0" }
 systemprompt-drive = { path = "crates/domain/drive", version = "0.88.0" }
-systemprompt-runner = { path = "crates/domain/runner", version = "0.88.0" }
 systemprompt-runtime = { path = "crates/app/runtime", version = "0.88.0" }
 systemprompt-mcp-host = { path = "crates/app/mcp-host", version = "0.88.0" }
 systemprompt-scheduler = { path = "crates/app/scheduler", version = "0.88.0" }
@@ -458,7 +447,6 @@ systemprompt-files-entry = { path = "crates/entry/files", version = "0.88.0" }
 systemprompt-mcp-entry = { path = "crates/entry/mcp", version = "0.88.0" }
 systemprompt-agent-entry = { path = "crates/entry/agent", version = "0.88.0" }
 systemprompt-brain-entry = { path = "crates/entry/brain", version = "0.88.0" }
-systemprompt-knowledge-entry = { path = "crates/entry/knowledge", version = "0.88.0" }
 systemprompt-relay-entry = { path = "crates/entry/relay", version = "0.88.0" }
 systemprompt-gateway-entry = { path = "crates/entry/gateway", version = "0.88.0" }
 systemprompt-identity-entry = { path = "crates/entry/identity", version = "0.88.0" }

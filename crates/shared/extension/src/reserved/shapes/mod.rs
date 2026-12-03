@@ -54,9 +54,8 @@ pub const MCP_REGISTRY_ROUTES: &[(Method, &str)] = &[(Method::GET, "/")];
 pub const AGENT_REGISTRY_ROUTES: &[(Method, &str)] = &[(Method::GET, "/")];
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
-const KNOWLEDGE_LIMITS: RouteLimits = limits(RateLimit::new("knowledge", RateBudget::Content));
 
-const ALWAYS: [PrivilegedShape; 24] = [
+const ALWAYS: [PrivilegedShape; 23] = [
     PrivilegedShape {
         owner: CoreId::ContentHttp,
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
@@ -273,14 +272,6 @@ const ALWAYS: [PrivilegedShape; 24] = [
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
         shape: shape(AuthzPolicy::admin(), ContextKind::User, BRAIN_LIMITS),
-        routes: None,
-    },
-    PrivilegedShape {
-        owner: CoreId::KnowledgeHttp,
-        base: BaseRef::Path(BasePath::Api(ApiBase::AdminKnowledge)),
-        group: RouteGroup::ContentAndMisc,
-        allowance: Allowance::ReservedPrefix,
-        shape: shape(AuthzPolicy::admin(), ContextKind::User, KNOWLEDGE_LIMITS),
         routes: None,
     },
 ];

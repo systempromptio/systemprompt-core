@@ -20,18 +20,14 @@ LAYERS = {
     "systemprompt-client": "shared",
     "systemprompt-database": "infra",
     "systemprompt-device": "infra",
-    "systemprompt-machine": "infra",
     "systemprompt-engine": "domain",
-    "systemprompt-proxy": "domain",
-    "systemprompt-hosts": "domain",
     "systemprompt-drive": "domain",
-    "systemprompt-runner": "domain",
     "systemprompt-users": "domain",
     "systemprompt-harness": "app",
     "systemprompt-mobile": "app",
     "systemprompt-api": "entry",
 }
-OUTSIDE = ("machine", "engine", "proxy", "hosts", "drive", "runner")
+OUTSIDE = ("engine", "drive")
 
 
 def dep(name, optional=False, features=(), kind=None, default=True):
@@ -136,20 +132,20 @@ class PhoneClosure(unittest.TestCase):
             graph(
                 {
                     "systemprompt-mobile": ["systemprompt-harness"],
-                    "systemprompt-harness": [dep("systemprompt-proxy", optional=True)],
+                    "systemprompt-harness": [dep("systemprompt-drive", optional=True)],
                 },
-                {"systemprompt-harness": {"default": ["proxy"], "proxy": ["dep:systemprompt-proxy"]}},
+                {"systemprompt-harness": {"default": ["drive"], "drive": ["dep:systemprompt-drive"]}},
             ),
-            ["systemprompt-harness -> systemprompt-proxy"],
+            ["systemprompt-harness -> systemprompt-drive"],
         )
 
     def test_every_feature_of_the_binding_crate_is_judged(self):
         self.check(
             graph(
-                {"systemprompt-mobile": [dep("systemprompt-runner", optional=True)]},
-                {"systemprompt-mobile": {"runs": ["dep:systemprompt-runner"]}},
+                {"systemprompt-mobile": [dep("systemprompt-engine", optional=True)]},
+                {"systemprompt-mobile": {"runs": ["dep:systemprompt-engine"]}},
             ),
-            ["systemprompt-mobile -> systemprompt-runner"],
+            ["systemprompt-mobile -> systemprompt-engine"],
         )
 
     def test_feature_forwarded_to_a_slice_is_followed(self):
