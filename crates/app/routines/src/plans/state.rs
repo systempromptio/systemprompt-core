@@ -76,10 +76,7 @@ pub fn plan_state(facts: PlanFacts<'_>) -> PlanState {
 
 impl PlanFront {
     pub fn is_draft(&self) -> bool {
-        match self.activated.as_deref() {
-            Some(at) => at.is_empty(),
-            None => true,
-        }
+        self.activated.as_deref().is_none_or(str::is_empty)
     }
 
     pub fn activate(&mut self, by: &str, at: &str) -> Result<(), PlanChangeError> {
