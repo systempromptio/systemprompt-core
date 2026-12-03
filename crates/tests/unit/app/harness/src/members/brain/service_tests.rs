@@ -71,7 +71,7 @@ async fn clearing_the_instance_detaches_the_brain() {
     })
     .await;
     assert_eq!(rig.settled().await, BrainStatus::Enabled);
-    assert_eq!(rig.service.fact(&fact()).await.unwrap().id, fact());
+    assert_eq!(rig.service.fact(&fact()).await.unwrap().fact.id, fact());
     rig.applier.clear();
     assert_eq!(rig.service.status(), BrainStatus::Detached);
     assert!(matches!(

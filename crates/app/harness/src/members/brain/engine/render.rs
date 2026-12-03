@@ -5,7 +5,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::TopicId;
-use systemprompt_models::brain::client::{FactPage, FactWhy};
+use systemprompt_models::brain::client::FactWhy;
+use systemprompt_models::brain::views::FactViewPage;
 use systemprompt_models::brain::{BrainFact, FactScope};
 
 use crate::members::brain::error::BrainError;
@@ -41,14 +42,14 @@ pub(super) fn fact_detail(fact: &BrainFact) -> String {
     text
 }
 
-pub(super) fn page_text(page: &FactPage) -> String {
+pub(super) fn page_text(page: &FactViewPage) -> String {
     if page.facts.is_empty() {
         return "No visible fact matches.".to_owned();
     }
     let mut text = format!("{} facts:", page.facts.len());
-    for fact in &page.facts {
+    for view in &page.facts {
         text.push('\n');
-        text.push_str(&fact_line(fact));
+        text.push_str(&fact_line(&view.fact));
     }
     if let Some(next) = &page.next {
         text.push_str("\nMore facts follow; pass after=\"");

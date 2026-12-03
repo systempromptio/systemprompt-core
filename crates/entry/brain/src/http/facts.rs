@@ -7,13 +7,12 @@ use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use chrono::Utc;
+use systemprompt_brain::FactFilter;
 use systemprompt_brain::service::FactWhy;
-use systemprompt_brain::{FactFilter, FactPage};
 use systemprompt_identifiers::{BrainFactId, FactKindId};
 use systemprompt_models::RequestContext;
-use systemprompt_models::brain::{
-    BrainFact, EnteredFact, FactRevision, FactStatus, RecallCtx, SubjectKey,
-};
+use systemprompt_models::brain::views::{FactView, FactViewPage};
+use systemprompt_models::brain::{EnteredFact, FactRevision, FactStatus, RecallCtx, SubjectKey};
 
 use super::dto::{EnterAccepted, PageParams, SearchParams, WhyParams};
 use super::{BrainHttpError, OpenBrain};
@@ -54,11 +53,11 @@ pub(super) async fn search(
     state: OpenBrain,
     Extension(req_ctx): Extension<RequestContext>,
     Query(params): Query<SearchParams>,
-) -> Result<Json<FactPage>, BrainHttpError> {
+) -> Result<Json<FactViewPage>, BrainHttpError> {
     let (service, caller) = state.open(&req_ctx)?;
     let caller = caller.with_project(params.project.clone());
     let filter = filter(params)?;
-    Ok(Json(service.search(&caller, &filter).await?))
+    Ok(Json(service.search_views(&caller, &filter).await?))
 }
 
 pub(super) async fn subject(
@@ -66,7 +65,7 @@ pub(super) async fn subject(
     Extension(req_ctx): Extension<RequestContext>,
     Path((kind, id)): Path<(String, String)>,
     Query(page): Query<PageParams>,
-) -> Result<Json<FactPage>, BrainHttpError> {
+) -> Result<Json<FactViewPage>, BrainHttpError> {
     let (service, caller) = state.open(&req_ctx)?;
     let mut filter = FactFilter::new()
         .with_subject(SubjectKey::new(kind, id))
@@ -74,7 +73,7 @@ pub(super) async fn subject(
     if let Some(after) = page.after {
         filter = filter.with_after(after);
     }
-    Ok(Json(service.search(&caller, &filter).await?))
+    Ok(Json(service.search_views(&caller, &filter).await?))
 }
 
 pub(super) async fn enter(
@@ -91,9 +90,9 @@ pub(super) async fn get(
     state: OpenBrain,
     Extension(req_ctx): Extension<RequestContext>,
     Path(id): Path<BrainFactId>,
-) -> Result<Json<BrainFact>, BrainHttpError> {
+) -> Result<Json<FactView>, BrainHttpError> {
     let (service, caller) = state.open(&req_ctx)?;
-    Ok(Json(service.get(&caller, &id).await?))
+    Ok(Json(service.get_view(&caller, &id).await?))
 }
 
 pub(super) async fn timeline(

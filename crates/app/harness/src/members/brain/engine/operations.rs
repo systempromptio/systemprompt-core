@@ -72,7 +72,7 @@ impl BrainOperation for Lookup {
 
     async fn call(service: BrainService, input: LookupInput) -> Result<String, BrainError> {
         if let Some(id) = &input.fact_id {
-            return Ok(fact_detail(&service.fact(id).await?));
+            return Ok(fact_detail(&service.fact(id).await?.fact));
         }
         let query = FactQuery {
             kind: input.kind,

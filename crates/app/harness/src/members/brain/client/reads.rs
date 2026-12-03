@@ -7,8 +7,9 @@
 use reqwest::Method;
 use systemprompt_device::protocol::paths;
 use systemprompt_identifiers::BrainFactId;
-use systemprompt_models::brain::client::{FactPage, FactWhy};
-use systemprompt_models::brain::{BrainFact, BrainProposal, FactRevision, SubjectKey};
+use systemprompt_models::brain::client::FactWhy;
+use systemprompt_models::brain::views::{FactView, FactViewPage};
+use systemprompt_models::brain::{BrainProposal, FactRevision, SubjectKey};
 
 use super::query::{encode, strip_empty_query};
 use super::{BrainClient, FactQuery};
@@ -25,14 +26,14 @@ const PROPOSALS: &str = "GET /api/v1/brain/proposals";
 const LIST_BODY: usize = 8 * 1024 * 1024;
 
 impl BrainClient {
-    pub async fn facts(&self, query: &FactQuery) -> Result<FactPage, BrainError> {
+    pub async fn facts(&self, query: &FactQuery) -> Result<FactViewPage, BrainError> {
         let mut url = self.url(paths::BRAIN_FACTS, &[])?;
         encode(query, &mut url);
         let call = Call::new(Method::GET, url, FACTS).limit(LIST_BODY);
         self.json(call, 200).await
     }
 
-    pub async fn fact(&self, id: &BrainFactId) -> Result<BrainFact, BrainError> {
+    pub async fn fact(&self, id: &BrainFactId) -> Result<FactView, BrainError> {
         let url = self.url(paths::BRAIN_FACTS, &[id.as_str()])?;
         self.json(Call::new(Method::GET, url, FACT), 200).await
     }
@@ -60,7 +61,7 @@ impl BrainClient {
         subject: &SubjectKey,
         limit: Option<u32>,
         after: Option<&str>,
-    ) -> Result<FactPage, BrainError> {
+    ) -> Result<FactViewPage, BrainError> {
         let mut url = self.url(paths::BRAIN_SUBJECTS, &[&subject.kind, &subject.id])?;
         {
             let mut pairs = url.query_pairs_mut();

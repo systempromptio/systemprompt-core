@@ -18,7 +18,7 @@ use systemprompt_identifiers::FactKindId;
 use systemprompt_models::brain::views::{SearchHit, SearchResults};
 use systemprompt_models::brain::{FactStatus, RetrievalDoc, RetrievalTier, ScopeLevel};
 
-use super::{BrainCaller, BrainService};
+use super::{BrainCaller, BrainService, authority};
 use crate::error::BrainResult;
 use crate::recall::fusion;
 use crate::recall::held;
@@ -121,6 +121,12 @@ impl BrainService {
             .into_iter()
             .filter_map(|ranked| {
                 visible.remove(&ranked.id).map(|fact| SearchHit {
+                    can_govern: authority::can_govern(
+                        caller,
+                        &fact.scope,
+                        &fact.kind,
+                        &declared.workflows,
+                    ),
                     fact,
                     score: ranked.score,
                 })

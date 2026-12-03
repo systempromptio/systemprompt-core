@@ -1,7 +1,9 @@
 //! The brain's read views over `/api/v1/brain`.
 //!
-//! The overview, recall receipts, the subject graph, ranked search hits,
-//! disputes and the declared kinds and topics. The instance writes them and
+//! The overview, fact views, recall receipts, the subject graph, ranked
+//! search hits, disputes and the declared kinds and topics. A fact view and
+//! a search hit say whether the caller may govern the fact, decided by the
+//! rule the governance actions enforce. The instance writes them and
 //! a device client reads them, field for field.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -92,6 +94,8 @@ pub struct BrainOverview {
     pub personal_facts: i64,
     #[serde(default)]
     pub open_proposals: Option<i64>,
+    #[serde(default)]
+    pub is_admin: bool,
     pub open_disputes: i64,
     pub recalls_30d: i64,
     pub injected_30d: i64,
@@ -202,6 +206,23 @@ pub struct SearchHit {
     #[serde(flatten)]
     pub fact: BrainFact,
     pub score: f64,
+    #[serde(default)]
+    pub can_govern: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FactView {
+    #[serde(flatten)]
+    pub fact: BrainFact,
+    #[serde(default)]
+    pub can_govern: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FactViewPage {
+    pub facts: Vec<FactView>,
+    #[serde(default)]
+    pub next: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

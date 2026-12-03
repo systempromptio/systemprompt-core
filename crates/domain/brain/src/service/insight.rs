@@ -72,6 +72,7 @@ impl BrainService {
             kinds,
             personal_facts,
             open_proposals,
+            is_admin: admin,
             open_disputes,
             recalls_30d: recalls.recalls,
             injected_30d: recalls.injected,
