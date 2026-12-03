@@ -67,7 +67,7 @@ pub enum PropertyValue {
     Integer(i64),
     Float(f64),
     Text(String),
-    List(Vec<PropertyValue>),
+    List(Vec<Self>),
 }
 
 /// The property values of a variant, by property name.
