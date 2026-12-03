@@ -17,11 +17,13 @@ use tokio::sync::broadcast::error::RecvError;
 use super::exec_error::ExecError;
 use super::execution::{ExecRef, ExecStart, ExecUpdate, RunPlace};
 use super::run_engine::{RunEngine, RunStart, RunStartError};
+use crate::members::task_set::TaskSet;
 
 pub(super) async fn start(
     engine: Arc<dyn RunEngine>,
     start: &ExecStart,
     updates: broadcast::Sender<ExecUpdate>,
+    followers: &TaskSet,
 ) -> Result<ExecRef, ExecError> {
     if start.resume.is_some() {
         return Err(ExecError::NoResume {
@@ -39,7 +41,10 @@ pub(super) async fn start(
         .await?;
     let session = SessionId::parse(&opened)
         .map_err(|_unparsable| RunStartError("the engine named no session".to_owned()))?;
-    tokio::spawn(follow(engine, heard, session.clone(), updates));
+    followers.spawn(
+        "routines-local-follow",
+        follow(engine, heard, session.clone(), updates),
+    );
     Ok(ExecRef::Local(session))
 }
 

@@ -125,8 +125,7 @@ impl DriveClient {
             return Ok(response);
         }
         let headers = response.headers().clone();
-        // Why: discard-ok: a refusal whose body does not arrive classifies by its
-        // status.
+        // Why: discard-ok: an unread refusal body classifies by status.
         let body = response.bytes().await.unwrap_or_default();
         Err(classify(LIVE, status, &headers, &body))
     }

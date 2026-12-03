@@ -10,7 +10,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_device::protocol::ids::AccountId;
@@ -19,7 +19,7 @@ use systemprompt_remote::error::{RemoteError, RemoteResult};
 use systemprompt_remote::keys::{KeyPair, PublicKey};
 use systemprompt_remote::peer::Peer;
 use systemprompt_remote::session::{Accepted, SessionOptions, Wire, accept};
-use systemprompt_traits::{CancellationToken, OwnedTask};
+use systemprompt_traits::CancellationToken;
 
 use super::desk::DeskOps;
 use super::history::DeskConnectionEnd;
@@ -30,30 +30,10 @@ use super::policy::TunnelPolicy;
 use super::relay::{RelayFrame, RelaySocket};
 use super::serve::serve_line;
 use super::shared::{DeskShared, now_ms};
+use crate::members::task_set::TaskSet;
 
 pub(super) const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(30);
 const SWEEP_EVERY: Duration = Duration::from_secs(30);
-
-#[derive(Debug, Default)]
-pub(super) struct TaskSet(Mutex<Vec<OwnedTask<()>>>);
-
-impl TaskSet {
-    pub(super) fn spawn<F>(&self, name: &'static str, task: F)
-    where
-        F: Future<Output = ()> + Send + 'static,
-    {
-        let mut tasks = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        tasks.retain(|task| !task.is_finished());
-        tasks.push(OwnedTask::spawn(name, task));
-    }
-
-    pub(super) fn abort_all(&self) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear();
-    }
-}
 
 #[derive(Debug, Clone)]
 pub(super) struct LineCtx {

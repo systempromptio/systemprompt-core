@@ -16,6 +16,8 @@ pub mod routines;
 pub mod slack;
 pub mod work;
 
+mod task_set;
+
 use crate::extension::{ExtensionError, SpExtensionRegistration, SpExtensions};
 use crate::governance::GovernanceExtension;
 use crate::members::brain::{BRAIN_EXTENSION, BrainExtension};

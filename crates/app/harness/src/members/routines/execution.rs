@@ -26,6 +26,7 @@ use super::exec_error::ExecError;
 use super::exec_remote::RemoteSessions;
 use super::handle::RoutinesHandle;
 use super::{exec_farm, exec_local, exec_remote};
+use crate::members::task_set::TaskSet;
 
 const UPDATES: usize = 64;
 pub const EXEC_POLL: Duration = Duration::from_secs(5);
@@ -114,6 +115,7 @@ pub trait RunExecutor: Send + Sync {
 pub(crate) struct ExecutionState {
     updates: broadcast::Sender<ExecUpdate>,
     remote: watch::Sender<Option<Arc<dyn RemoteSessions>>>,
+    followers: TaskSet,
 }
 
 impl Default for ExecutionState {
@@ -121,6 +123,7 @@ impl Default for ExecutionState {
         Self {
             updates: broadcast::channel(UPDATES).0,
             remote: watch::channel(None).0,
+            followers: TaskSet::default(),
         }
     }
 }
@@ -189,6 +192,10 @@ impl RoutinesExecutor {
             .ok_or(ExecError::Withheld)
     }
 
+    fn followers(&self) -> &TaskSet {
+        &self.handle.execution().followers
+    }
+
     fn sender(&self) -> broadcast::Sender<ExecUpdate> {
         self.handle.execution().updates.clone()
     }
@@ -215,13 +222,27 @@ impl RunExecutor for RoutinesExecutor {
         match start.place {
             RunPlace::Local => {
                 let engine = self.handle.engine()?;
-                exec_local::start(engine, &start, self.sender()).await
+                exec_local::start(engine, &start, self.sender(), self.followers()).await
             },
             RunPlace::Farm => {
-                exec_farm::start(self.farm()?, &start, self.sender(), self.poll).await
+                exec_farm::start(
+                    self.farm()?,
+                    &start,
+                    self.sender(),
+                    self.followers(),
+                    self.poll,
+                )
+                .await
             },
             RunPlace::Remote => {
-                exec_remote::start(self.remote()?, &start, self.sender(), self.poll).await
+                exec_remote::start(
+                    self.remote()?,
+                    &start,
+                    self.sender(),
+                    self.followers(),
+                    self.poll,
+                )
+                .await
             },
         }
     }

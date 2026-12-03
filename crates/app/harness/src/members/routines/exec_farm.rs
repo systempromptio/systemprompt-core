@@ -18,6 +18,7 @@ use tokio::sync::broadcast;
 
 use super::exec_error::ExecError;
 use super::execution::{ExecOrigin, ExecRef, ExecStart, ExecUpdate};
+use crate::members::task_set::TaskSet;
 
 const QUESTION_PREFIX: &str = "q-";
 
@@ -25,6 +26,7 @@ pub(super) async fn start(
     farm: FarmClient,
     start: &ExecStart,
     updates: broadcast::Sender<ExecUpdate>,
+    followers: &TaskSet,
     poll: Duration,
 ) -> Result<ExecRef, ExecError> {
     let launched = match &start.resume {
@@ -36,7 +38,10 @@ pub(super) async fn start(
         None => farm.launch(&launch_of(start)).await?,
     };
     let task = launched.task_id;
-    tokio::spawn(follow(farm, task.clone(), updates, poll));
+    followers.spawn(
+        "routines-farm-follow",
+        follow(farm, task.clone(), updates, poll),
+    );
     Ok(ExecRef::Farm(task))
 }
 
