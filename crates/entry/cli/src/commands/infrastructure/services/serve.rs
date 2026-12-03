@@ -12,14 +12,22 @@ use systemprompt_manifest::Profile;
 use systemprompt_runtime::{ShutdownRequest, validate_system};
 use systemprompt_traits::{Phase, StartupEvent, StartupEventExt, StartupEventSender};
 
-use super::port_conflict::ensure_port_free;
-use super::{get_api_addr, get_api_port};
+use super::port_conflict::{PortRequest, ensure_port_free};
+use super::{get_api_addr, get_api_port, get_api_root};
 
 #[derive(Debug, Clone, Copy)]
 pub struct ServeOptions {
     pub foreground: bool,
     pub kill_port_process: bool,
     pub run_migrations: bool,
+}
+
+fn port_request(profile: &Profile, kill_port_process: bool) -> PortRequest<'_> {
+    PortRequest {
+        port: get_api_port(profile),
+        root: get_api_root(profile),
+        kill_port_process,
+    }
 }
 
 pub async fn execute_with_events(
@@ -40,7 +48,8 @@ pub async fn execute_with_events(
         CliService::startup_banner(Some("Starting services..."));
     }
 
-    ensure_port_free(prompter, port, kill_port_process, &ctx.cli, events).await?;
+    let request = port_request(profile, kill_port_process);
+    ensure_port_free(prompter, request, &ctx.cli, events).await?;
 
     let shutdown = ShutdownRequest::default();
     let early = bind_early(profile, foreground, events, shutdown.clone()).await?;

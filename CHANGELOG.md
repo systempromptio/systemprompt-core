@@ -2,9 +2,19 @@
 
 ## [Unreleased]
 
+### Breaking
+
+- **Breaking:** **Loader:** `ChildKind` loses `Api` and `api_server_service()` is removed. The API server is identified by its installation root: `identifies_api_server(environ, root)` and `owns_api_server(pid, root)` replace `ChildKind::Api.identifies` and `owns(pid, ChildKind::Api, ..)`, and `stamp_api_server` takes the root. An empty root identifies no process. Migrate by passing the profile's `paths.system`.
+- **Breaking:** **Models:** `subprocess::environ_identifies_api_server` takes the installation root as `&str` and refuses an empty one; `API_SERVER_SERVICE` is removed.
+- **Breaking:** **Scheduler:** `stop_api_listeners`, `ServiceManagementService::stop_api_by_port` and `cleanup_all_orphans` take the installation root and signal only a listener whose marker names it. Migrate by passing the profile's `paths.system`.
+
 ### Added
 
 - **Users:** an administrator binds a caller purpose to a service account's API key: `POST /api/v1/admin/api-keys` takes an optional `purpose` and `admin users api-key issue` takes `--purpose`. Only a purpose matching a pattern in the profile's `security.api_keys.issuable_purposes` is admitted (`*` stands for one segment; the empty default admits none), only for a service account and only when the issuer is known; a refusal creates no key. Each such key records its issuer in `issued_by` (the administrator over HTTP, the system admin from the CLI), and `--if-absent` reuses a key only when it is bound to the same purpose. `ApiKeyService::issue_for_admin` and `ensure_for_admin` carry the rule.
+
+### Fixed
+
+- **CLI (security):** `infra services stop`, `restart api`, a confirmed `cleanup` and the `serve` port-conflict path signal an API server only when it belongs to this installation. The marker a server carries was the same on every installation, so a server of another installation listening on the profile's port passed the ownership check and was sent `SIGTERM`. The marker now carries the installation root (`paths.system`); a listener carrying another root or the unscoped marker is reported and left running, and `stop` prints `API server not running` when nothing of this installation holds the port. A server started by an earlier build carries the unscoped marker and is stopped by hand once.
 
 ## [0.88.0] - 2026-11-30
 

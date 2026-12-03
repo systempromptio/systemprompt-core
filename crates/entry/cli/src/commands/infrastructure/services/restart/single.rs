@@ -32,16 +32,7 @@ pub async fn execute_api(prompter: &dyn Prompter, ctx: &CommandContext) -> Resul
             CliService::warning("API server is not running");
             CliService::info("Starting API server...");
         }
-        super::super::serve::execute(
-            prompter,
-            super::super::serve::ServeFlags {
-                foreground: true,
-                kill_port_process: false,
-                skip_migrate: false,
-            },
-            ctx,
-        )
-        .await?;
+        serve_in_foreground(prompter, ctx).await?;
         let output = RestartOutput {
             service_type: "api".to_owned(),
             service_name: None,
@@ -56,9 +47,14 @@ pub async fn execute_api(prompter: &dyn Prompter, ctx: &CommandContext) -> Resul
         CliService::info(&format!("Stopping API server (PID: {})...", pid));
     }
 
-    let stops =
-        ServiceManagementService::stop_api_by_port(port, &ctx.profile()?.server.shutdown, false)
-            .await?;
+    let profile = ctx.profile()?;
+    let stops = ServiceManagementService::stop_api_by_port(
+        port,
+        super::super::get_api_root(profile),
+        &profile.server.shutdown,
+        false,
+    )
+    .await?;
     if let Some(foreign) = stops
         .iter()
         .find(|stop| stop.outcome == StopOutcome::NotOurs)
@@ -76,16 +72,7 @@ pub async fn execute_api(prompter: &dyn Prompter, ctx: &CommandContext) -> Resul
         CliService::info("Starting API server...");
     }
 
-    super::super::serve::execute(
-        prompter,
-        super::super::serve::ServeFlags {
-            foreground: true,
-            kill_port_process: false,
-            skip_migrate: false,
-        },
-        ctx,
-    )
-    .await?;
+    serve_in_foreground(prompter, ctx).await?;
 
     let message = "API server restarted successfully".to_owned();
     if !quiet {
@@ -101,6 +88,19 @@ pub async fn execute_api(prompter: &dyn Prompter, ctx: &CommandContext) -> Resul
     };
 
     Ok(CommandOutput::card_value("Restart API Server", &output))
+}
+
+async fn serve_in_foreground(prompter: &dyn Prompter, ctx: &CommandContext) -> Result<()> {
+    super::super::serve::execute(
+        prompter,
+        super::super::serve::ServeFlags {
+            foreground: true,
+            kill_port_process: false,
+            skip_migrate: false,
+        },
+        ctx,
+    )
+    .await
 }
 
 pub async fn execute_agent(

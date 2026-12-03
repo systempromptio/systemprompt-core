@@ -10,8 +10,11 @@
 //! ever signalled once both the marker and the exact pairing are found.
 //!
 //! The API server is not a spawned child: `infra services serve` re-executes
-//! itself once with [`API_SERVER_ENV`] so a later `stop api` can prove a port
-//! holder is the API server before signalling it. It does not carry
+//! itself once with [`API_SERVER_ENV`] set to its installation root (the
+//! profile's system directory), so a later `stop api` can prove a port holder
+//! is the API server of *this* installation before signalling it; a server of
+//! another installation on the same host carries a different root and is never
+//! signalled. It does not carry
 //! [`SUBPROCESS_MARKER_ENV`], so no reconciliation pass mistakes it for a
 //! supervised child.
 //!
@@ -41,7 +44,6 @@ pub const AGENT_NAME_ENV: &str = "AGENT_NAME";
 pub const MCP_SERVICE_ID_ENV: &str = "MCP_SERVICE_ID";
 pub const VERIFICATION_KEYS_ENV: &str = "VERIFICATION_KEYS";
 pub const API_SERVER_ENV: &str = "SYSTEMPROMPT_API_SERVER";
-pub const API_SERVER_SERVICE: &str = "api";
 pub const CLI_CHILD_ENV: &str = "SYSTEMPROMPT_CLI_CHILD";
 
 pub const DEPLOYMENT_HOST_ENV: &str = "SYSTEMPROMPT_DEPLOYMENT_HOST";
@@ -123,16 +125,16 @@ pub fn environ_identifies_child(
 }
 
 #[must_use]
-pub fn environ_identifies_api_server(environ: &[u8], service_name: &ServiceName) -> bool {
-    environ_has_entry(environ, API_SERVER_ENV, service_name)
+pub fn environ_identifies_api_server(environ: &[u8], installation_root: &str) -> bool {
+    !installation_root.is_empty() && environ_has_entry(environ, API_SERVER_ENV, installation_root)
 }
 
 #[must_use]
 pub fn environ_identifies_cli_child(environ: &[u8], token: &ServiceName) -> bool {
-    environ_has_entry(environ, CLI_CHILD_ENV, token)
+    environ_has_entry(environ, CLI_CHILD_ENV, token.as_str())
 }
 
-fn environ_has_entry(environ: &[u8], key: &str, value: &ServiceName) -> bool {
+fn environ_has_entry(environ: &[u8], key: &str, value: &str) -> bool {
     let expected = format!("{key}={value}");
     environ
         .split(|&b| b == 0)

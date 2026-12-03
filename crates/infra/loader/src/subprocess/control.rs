@@ -13,6 +13,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::path::Path;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -53,9 +54,24 @@ pub async fn is_running(pid: u32) -> bool {
 
 pub async fn owns(pid: u32, kind: ChildKind, service: &ServiceName) -> bool {
     let service = service.clone();
+    live_environ_matches(pid, move |environ| kind.identifies(environ, &service)).await
+}
+
+pub async fn owns_api_server(pid: u32, root: &Path) -> bool {
+    let root = root.to_path_buf();
+    live_environ_matches(pid, move |environ| {
+        super::identifies_api_server(environ, &root)
+    })
+    .await
+}
+
+async fn live_environ_matches(
+    pid: u32,
+    identifies: impl FnOnce(&[u8]) -> bool + Send + 'static,
+) -> bool {
     let verdict = tokio::task::spawn_blocking(move || {
         !platform::has_exited(pid)
-            && super::live_environ(pid).is_some_and(|environ| kind.identifies(&environ, &service))
+            && super::live_environ(pid).is_some_and(|environ| identifies(&environ))
     })
     .await;
     match verdict {

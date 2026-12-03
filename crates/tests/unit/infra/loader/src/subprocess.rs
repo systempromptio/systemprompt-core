@@ -1,4 +1,7 @@
-use systemprompt_loader::subprocess::{ChildKind, api_server_service, live_pid_is_subprocess};
+use std::path::Path;
+
+use systemprompt_identifiers::ServiceName;
+use systemprompt_loader::subprocess::{ChildKind, identifies_api_server, live_pid_is_subprocess};
 use systemprompt_models::subprocess::{
     AGENT_NAME_ENV, MCP_SERVICE_ID_ENV, environ_from_procargs2, environ_has_entries,
     environ_identifies_api_server, environ_identifies_child,
@@ -39,21 +42,39 @@ fn matches_mcp_child_with_marker_and_name() {
 
 #[test]
 fn api_server_marker_identifies_without_the_subprocess_marker() {
-    let env = environ(&["PATH=/usr/bin", "SYSTEMPROMPT_API_SERVER=api"]);
-    assert!(environ_identifies_api_server(&env, &api_server_service()));
-    assert!(ChildKind::Api.identifies(&env, &api_server_service()));
+    let env = environ(&[
+        "PATH=/usr/bin",
+        "SYSTEMPROMPT_API_SERVER=/srv/sp-this/system",
+    ]);
+    assert!(environ_identifies_api_server(&env, "/srv/sp-this/system"));
+    assert!(identifies_api_server(
+        &env,
+        Path::new("/srv/sp-this/system")
+    ));
 }
 
 #[test]
-fn api_server_identity_rejects_child_markers_and_other_names() {
-    let child = environ(&["SYSTEMPROMPT_SUBPROCESS=1", "AGENT_NAME=api"]);
-    assert!(!ChildKind::Api.identifies(&child, &api_server_service()));
+fn api_server_identity_rejects_child_markers_and_other_installations() {
+    let this = Path::new("/srv/sp-this/system");
 
-    let renamed = environ(&["SYSTEMPROMPT_API_SERVER=apix"]);
-    assert!(!ChildKind::Api.identifies(&renamed, &api_server_service()));
+    let child = environ(&[
+        "SYSTEMPROMPT_SUBPROCESS=1",
+        "AGENT_NAME=/srv/sp-this/system",
+    ]);
+    assert!(!identifies_api_server(&child, this));
+
+    let other = environ(&["SYSTEMPROMPT_API_SERVER=/srv/sp-other/system"]);
+    assert!(!identifies_api_server(&other, this));
+
+    let unscoped = environ(&["SYSTEMPROMPT_API_SERVER=api"]);
+    assert!(!identifies_api_server(&unscoped, this));
+    assert!(!environ_identifies_api_server(&unscoped, ""));
+
+    let empty_root = environ(&["SYSTEMPROMPT_API_SERVER="]);
+    assert!(!identifies_api_server(&empty_root, Path::new("")));
 
     let api = environ(&["SYSTEMPROMPT_API_SERVER=api"]);
-    assert!(!ChildKind::Agent.identifies(&api, &api_server_service()));
+    assert!(!ChildKind::Agent.identifies(&api, &ServiceName::new("api")));
 }
 
 #[test]
