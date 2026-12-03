@@ -1,14 +1,17 @@
 //! Role-management subcommands for users.
 //!
-//! [`RoleCommands`] covers assigning arbitrary roles plus the built-in admin
-//! promote/demote shortcuts. All operations require a full profile context.
+//! [`RoleCommands`] covers assigning the built-in roles and the roles admitted
+//! members declare, plus the built-in admin promote/demote shortcuts. All operations require a full profile context.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod assign;
+mod assignable;
 mod demote;
 mod promote;
+
+pub use assignable::{UnknownRoleError, assignable_role_names, check_assignable_roles};
 
 use anyhow::{Result, bail};
 use clap::Subcommand;

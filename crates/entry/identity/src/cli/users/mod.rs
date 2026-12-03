@@ -41,6 +41,7 @@ use systemprompt_extension::cli::{
 };
 
 pub use apikey::{ApiKeyCommands, IssueArgs as ApiKeyIssueArgs};
+pub use role::{UnknownRoleError, assignable_role_names, check_assignable_roles};
 pub use types::{
     BanAddOutput, BanCheckOutput, BanCleanupOutput, BanListOutput, BanRemoveOutput, BanSummary,
     BulkDeleteOutput, BulkUpdateOutput, RoleAssignOutput, SessionCleanupOutput, SessionEndOutput,

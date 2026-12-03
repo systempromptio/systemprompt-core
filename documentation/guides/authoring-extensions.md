@@ -546,3 +546,20 @@ The identity plane refuses the declaration unless all of these hold:
 - it is not also `person_ui: true`.
 
 `kind` defaults to `standard`, so a client that leaves it out mints ordinary tokens. Changing a client's `kind` revokes its outstanding refresh tokens. Removing the declaration releases the client, and the mark is no longer honoured. `person_ui` still covers loopback and private-scheme UIs: those mint a `ui`-audience UI session, not a browser session.
+
+### Assigning a member's roles
+
+A role a member declares with `Contributions::role` joins the composition's role catalog. Once the member is admitted, an operator can assign that role from the CLI, alongside the built-in `admin`, `user` and `anonymous` roles:
+
+```rust
+fn contribute(&self, c: &mut Contributions<'_>) -> Result<(), ContributionError> {
+    c.role(ExtensionRole::new("brain_editor", "Brain editor", "Curates team memory"));
+    Ok(())
+}
+```
+
+```bash
+systemprompt admin users role assign <USER_ID> --roles user,brain_editor
+```
+
+`--roles` replaces the user's whole role list. A name that is neither built in nor declared by an admitted member is refused, and the error lists the valid names. Code that needs the same check can call `systemprompt_identity_entry::cli::users::check_assignable_roles(&roles, &catalog)`; the `CatalogRoleNames` it takes comes from the kernel (`resolved.get::<Arc<CatalogRoleNames>>()`). While `services/identity/` is file-managed, role grants belong in the declaration (`users[].roles`), and the command is refused there as before.
