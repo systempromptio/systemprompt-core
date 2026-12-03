@@ -107,10 +107,20 @@ pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]
 pub use documents::{
     CommentSettleFault, DocumentList, DocumentListListener, DocumentListSnapshot, DocumentListener,
-    DocumentSnapshot, DocumentView, Documents,
+    DocumentScope, DocumentSnapshot, DocumentView, Documents, RestoredRevision,
 };
 pub use error::{Limit, MobileError, SignInRefusal};
 pub use features::{FeatureAdmission, FeatureFault, FeaturePhase, FeatureWatch};
+#[cfg(feature = "documents")]
+pub use systemprompt_client::PageView;
+#[cfg(feature = "documents")]
+pub use systemprompt_models::documents::AccessLevel;
+#[cfg(feature = "documents")]
+pub use systemprompt_models::documents::client::{
+    ContentFormat, DocumentBytes, DriveAccess, DriveCreated, DriveGrant, DriveGrantMade,
+    DriveInvite, DriveInviteMade, DrivePublicLink, DrivePublicLinkMade, EditOutcome, EditRequest,
+    RenderedPage,
+};
 // Why: a host matches a network fault's failure, and a test builds one.
 #[cfg(any(feature = "chat", feature = "runs"))]
 pub use features::{SessionEvent, StreamPhase};

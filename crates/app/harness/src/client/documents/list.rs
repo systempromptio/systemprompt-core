@@ -1,5 +1,7 @@
 //! [`DocumentList`]: the caller's documents and folders, matched by name,
-//! inside a folder, page by page, with their owners named.
+//! inside a folder, page by page, with their owners named. A scope lists
+//! another set (shared with the caller, recent, or those a conversation
+//! touched) from its top level; with none it is the instance's own listing.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -8,7 +10,7 @@ use chrono::{DateTime, Utc};
 use systemprompt_client::DocumentListing;
 use systemprompt_identifiers::DocumentFolderId;
 use systemprompt_models::bridge::manifest::PhoneFeature;
-use systemprompt_models::documents::client::{DriveDocument, DriveFolder, DrivePerson};
+use systemprompt_models::documents::client::{DriveDocument, DriveFolder, DrivePerson, DriveScope};
 
 use super::{name, record};
 use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
@@ -18,6 +20,7 @@ const PAGE: u32 = 25;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocumentListState {
     pub phase: Phase,
+    pub scope: Option<DriveScope>,
     pub query: Option<String>,
     pub folder: Option<DocumentFolderId>,
     pub folders: Vec<DriveFolder>,
@@ -31,6 +34,7 @@ pub struct DocumentListState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DocumentListAction {
     Refresh,
+    Scope(Option<DriveScope>),
     Search(Option<String>),
     OpenFolder(Option<DocumentFolderId>),
     NextPage,
@@ -48,6 +52,7 @@ impl DocumentList {
         Ok(Self {
             cell: StateCell::new(DocumentListState {
                 phase: Phase::Loading,
+                scope: None,
                 query: None,
                 folder: None,
                 folders: Vec::new(),
@@ -79,6 +84,13 @@ impl DocumentList {
         }
         match action {
             DocumentListAction::Refresh => self.load(None).await,
+            DocumentListAction::Scope(scope) => {
+                self.restart(|state| {
+                    state.scope = scope;
+                    state.folder = None;
+                });
+                self.load(None).await;
+            },
             DocumentListAction::Search(query) => {
                 self.restart(|state| state.query = query.filter(|text| !text.trim().is_empty()));
                 self.load(None).await;
@@ -108,8 +120,14 @@ impl DocumentList {
 
     async fn load(&self, cursor: Option<String>) {
         let appending = cursor.is_some();
-        let DocumentListState { query, folder, .. } = self.state();
+        let DocumentListState {
+            scope,
+            query,
+            folder,
+            ..
+        } = self.state();
         let listing = DocumentListing {
+            scope: scope.as_ref(),
             query: query.as_deref(),
             folder: folder.as_ref(),
             cursor: cursor.as_deref(),
@@ -120,7 +138,7 @@ impl DocumentList {
                 let now = self.context.now();
                 let mut current = true;
                 self.cell.update(|state| {
-                    if state.query != query || state.folder != folder {
+                    if state.scope != scope || state.query != query || state.folder != folder {
                         current = false;
                         return;
                     }

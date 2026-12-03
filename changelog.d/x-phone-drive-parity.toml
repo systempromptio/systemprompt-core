@@ -1,0 +1,29 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "The phone's documents slice manages the Drive: folders and documents are made, renamed, moved, trashed and restored, files are uploaded, a document is shared by grant, public link and invite, and its bytes, rendered page and revisions are read for a viewer."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`Documents` creates folders and documents, uploads a file, renames, moves, trashes, restores, copies and transfers a document, shares it (grants, public links, invites, people lookup) and reads its content, rendered page and revisions; `DocumentList::show` lists another `DocumentScope`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient` gains the Drive's life-cycle, sharing, content, revision, structured-edit and import calls, and `DocumentListing` takes a `scope`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "The Drive client contract holds the public link, invite, content, rendered page, edit outcome and life-cycle request types both device clients share, and `ApiPaths` names a document's content, sharing and life-cycle routes."
+
+[[crate]]
+name = "systemprompt-drive"
+section = "Changed"
+text = "The public link, invite, content and edit outcome types are re-exported from `systemprompt-models`, where the phone client shares them."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`DocumentList` lists a `DriveScope` (`DocumentListAction::Scope`): shared, recent or the documents a conversation touched."

@@ -6,6 +6,8 @@
 
 use std::future::Future;
 
+#[cfg(any(feature = "chat", feature = "documents"))]
+use systemprompt_client::PhoneResult;
 use systemprompt_harness::client::core::ClientContext;
 
 use crate::error::MobileError;
@@ -18,6 +20,23 @@ where
     runtime::run(async move {
         work.await;
         Ok(())
+    })
+    .await
+}
+
+#[cfg(any(feature = "chat", feature = "documents"))]
+pub(crate) async fn call<T, F, Fut>(context: ClientContext, work: F) -> Result<T, MobileError>
+where
+    T: Send + 'static,
+    F: FnOnce(ClientContext) -> Fut + Send + 'static,
+    Fut: Future<Output = PhoneResult<T>> + Send,
+{
+    live(&context)?;
+    runtime::run(async move {
+        let reporter = context.clone();
+        work(context).await.map_err(|error| MobileError::Faulted {
+            fault: crate::features::fault(&reporter.fault(&error)),
+        })
     })
     .await
 }

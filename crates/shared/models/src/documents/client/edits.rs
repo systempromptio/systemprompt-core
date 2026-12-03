@@ -11,6 +11,8 @@ use crate::documents::EditOp;
 use crate::documents::access::EditMode;
 use systemprompt_identifiers::{DocumentId, DocumentProposalId, DocumentRevisionId};
 
+const RESTORE_MESSAGE: &str = "restore";
+
 /// An edit proposal waiting for a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DriveProposal {
@@ -72,4 +74,19 @@ pub struct EditRequest {
     pub op_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+}
+
+impl EditRequest {
+    #[must_use]
+    pub fn restore(revision: &DocumentRevisionId, head: Option<&DocumentRevisionId>) -> Self {
+        Self {
+            ops: vec![EditOp::Restore {
+                revision_id: revision.clone(),
+            }],
+            base_revision: head.cloned(),
+            mode: None,
+            op_id: None,
+            message: Some(RESTORE_MESSAGE.to_owned()),
+        }
+    }
 }

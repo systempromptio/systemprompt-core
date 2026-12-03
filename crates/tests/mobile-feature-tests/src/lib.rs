@@ -15,6 +15,8 @@ mod brain_tests;
 #[cfg(test)]
 mod chat_tests;
 #[cfg(test)]
+mod documents_manage_tests;
+#[cfg(test)]
 mod documents_tests;
 #[cfg(test)]
 mod fixture;

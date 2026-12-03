@@ -34,16 +34,18 @@ use serde::Serialize;
 use systemprompt_device::client::{CredentialSource, HttpClient, SpClient, with_jwt};
 use systemprompt_identifiers::DocumentId;
 use systemprompt_models::ApiPaths;
+use systemprompt_models::documents::client::revision_of_etag;
 use url::Url;
 
-pub use external::{
-    DriveInvite, DriveInviteMade, DrivePublicLink, DrivePublicLinkMade, InviteRequest,
-    PublicLinkRequest,
-};
 pub use collab_live::{CollabLive, CollabLiveEvent};
 pub use collab_session::{CollabRefusal, RejoinReason};
 pub use collab_wire::{
-    CollabApplied, CollabAwarenessPosted, CollabCheckpoint, CollabJoinMode, CollabJoined, CollabLeft,
+    CollabApplied, CollabAwarenessPosted, CollabCheckpoint, CollabJoinMode, CollabJoined,
+    CollabLeft,
+};
+pub use external::{
+    DriveInvite, DriveInviteMade, DrivePublicLink, DrivePublicLinkMade, InviteRequest,
+    PublicLinkRequest,
 };
 pub use live::DocumentLive;
 pub use thumbnails::DriveThumbnail;
@@ -163,9 +165,7 @@ fn decode<T: serde::de::DeserializeOwned>(
 }
 
 fn revision_of(answer: &Answer) -> Option<String> {
-    let raw = answer.header("etag")?;
-    let tag = raw.trim().trim_start_matches("W/").trim_matches('"');
-    (!tag.is_empty()).then(|| tag.to_owned())
+    revision_of_etag(&answer.header("etag")?)
 }
 
 fn strip_empty_query(url: &mut Url) {

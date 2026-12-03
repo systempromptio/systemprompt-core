@@ -7,14 +7,17 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use reqwest::Method;
-use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{
     ContextId, DocumentCommentId, DocumentId, DocumentInviteId, PublicLinkId, UserId,
 };
 use systemprompt_models::ApiPaths;
-use systemprompt_models::documents::AccessLevel;
 use systemprompt_models::documents::client::{
-    CommentRequest, DriveComment, DriveGrant, DriveListing, DrivePeople, DrivePerson, DriveScope,
+    CommentRequest, DriveComment, DriveGrant, DriveGrants, DriveInvites, DriveListing, DrivePeople,
+    DrivePerson, DrivePublicLinks, DriveScope,
+};
+pub use systemprompt_models::documents::client::{
+    DriveInvite, DriveInviteMade, DrivePublicLink, DrivePublicLinkMade, InviteRequest,
+    PublicLinkRequest,
 };
 
 use super::types::ListQuery;
@@ -32,89 +35,6 @@ const GRANTS: &str = "GET /api/v1/documents/{id}/grants";
 const PEOPLE: &str = "GET /api/v1/documents/people";
 const REOPEN: &str = "POST /api/v1/documents/{id}/comments/{comment}/reopen";
 
-/// A public link; its token is only in the [`DrivePublicLinkMade`] answer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DrivePublicLink {
-    pub id: PublicLinkId,
-    pub document_id: DocumentId,
-    pub has_password: bool,
-    pub expires_at: String,
-    #[serde(default)]
-    pub revoked_at: Option<String>,
-    pub created_by: UserId,
-    pub created_at: String,
-    pub open_count: i64,
-    #[serde(default)]
-    pub last_opened_at: Option<String>,
-}
-
-/// `201` of a public link: the link, its token and the path that opens it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DrivePublicLinkMade {
-    pub link: DrivePublicLink,
-    pub token: String,
-    pub path: String,
-}
-
-/// An invite to an email address.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DriveInvite {
-    pub id: DocumentInviteId,
-    pub document_id: DocumentId,
-    pub email: String,
-    pub level: AccessLevel,
-    pub invited_by: UserId,
-    pub created_at: String,
-    pub expires_at: String,
-    #[serde(default)]
-    pub revoked_at: Option<String>,
-    #[serde(default)]
-    pub claimed_by_user_id: Option<UserId>,
-    #[serde(default)]
-    pub claimed_at: Option<String>,
-}
-
-/// `201` of an invite: the invite, its token and the path the invitee opens.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DriveInviteMade {
-    pub invite: DriveInvite,
-    pub token: String,
-    pub path: String,
-}
-
-/// What a public link is made with.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct PublicLinkRequest {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub password: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub days: Option<u32>,
-}
-
-/// What an invite is made with.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct InviteRequest {
-    pub email: String,
-    pub level: AccessLevel,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub days: Option<u32>,
-}
-
-#[derive(Deserialize)]
-struct Links {
-    links: Vec<DrivePublicLink>,
-}
-
-#[derive(Deserialize)]
-struct Invites {
-    invites: Vec<DriveInvite>,
-}
-
-#[derive(Deserialize)]
-struct Grants {
-    grants: Vec<DriveGrant>,
-}
-
 impl DriveClient {
     pub async fn public_links(&self, id: &DocumentId) -> Result<Vec<DrivePublicLink>, DriveError> {
         let call = Call::new(
@@ -122,7 +42,7 @@ impl DriveClient {
             self.document_url(id, &["public-links"])?,
             LINKS,
         );
-        let answer: Links = self.json(call, &[200]).await?;
+        let answer: DrivePublicLinks = self.json(call, &[200]).await?;
         Ok(answer.links)
     }
 
@@ -150,7 +70,7 @@ impl DriveClient {
 
     pub async fn invites(&self, id: &DocumentId) -> Result<Vec<DriveInvite>, DriveError> {
         let call = Call::new(Method::GET, self.document_url(id, &["invites"])?, INVITES);
-        let answer: Invites = self.json(call, &[200]).await?;
+        let answer: DriveInvites = self.json(call, &[200]).await?;
         Ok(answer.invites)
     }
 
@@ -178,7 +98,7 @@ impl DriveClient {
 
     pub async fn grants(&self, id: &DocumentId) -> Result<Vec<DriveGrant>, DriveError> {
         let call = Call::new(Method::GET, self.document_url(id, &["grants"])?, GRANTS);
-        let answer: Grants = self.json(call, &[200]).await?;
+        let answer: DriveGrants = self.json(call, &[200]).await?;
         Ok(answer.grants)
     }
 

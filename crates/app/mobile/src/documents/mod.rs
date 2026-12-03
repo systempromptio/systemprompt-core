@@ -4,10 +4,23 @@
 //! while one is in flight; a reply names its parent. Both snapshots carry
 //! `people`, the owners and authors they show as the instance names them.
 //!
+//! The list shows one [`DocumentScope`] at a time. [`Documents`] also manages
+//! the Drive (`manage`), shares a document (`sharing`) and reads its content
+//! for a viewer (`content`): each of those calls answers once, with what the
+//! instance recorded.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod content;
+mod manage;
 mod model;
+mod model_sharing;
+mod scope;
+mod sharing;
+
+pub use content::RestoredRevision;
+pub use scope::DocumentScope;
 
 use std::sync::Arc;
 
@@ -30,6 +43,7 @@ use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct DocumentListSnapshot {
     pub phase: FeaturePhase,
+    pub scope: Option<DocumentScope>,
     pub query: Option<String>,
     pub folder: Option<DocumentFolderId>,
     pub folders: Vec<DriveFolder>,
@@ -145,6 +159,11 @@ impl DocumentList {
         self.act(DocumentListAction::Refresh).await
     }
 
+    pub async fn show(&self, scope: Option<DocumentScope>) -> Result<(), MobileError> {
+        self.act(DocumentListAction::Scope(scope.map(Into::into)))
+            .await
+    }
+
     pub async fn search(&self, query: Option<String>) -> Result<(), MobileError> {
         self.act(DocumentListAction::Search(query)).await
     }
@@ -205,6 +224,7 @@ impl DocumentView {
 fn list_snapshot(state: &DocumentListState) -> DocumentListSnapshot {
     DocumentListSnapshot {
         phase: features::phase(&state.phase),
+        scope: state.scope.as_ref().and_then(scope::shown),
         query: state.query.clone(),
         folder: state.folder.clone(),
         folders: state.folders.clone(),
