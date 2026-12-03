@@ -101,10 +101,12 @@ pub struct SetSessionArchivedRequest {
     pub archived: bool,
 }
 
-/// The filters of `GET` [`crate::ApiPaths::SESSIONS`]. Results are the
-/// caller's sessions in every mode, newest first, paged by an opaque cursor.
-/// An empty `states` or `modes` means no filter on it. `archived` lists the
-/// sessions the caller archived instead of the ones they did not.
+/// The filters of `GET` [`crate::ApiPaths::SESSIONS`].
+///
+/// Results are the caller's sessions in every mode, newest first, paged by an
+/// opaque cursor. An empty `states` or `modes` means no filter on it.
+/// `archived` lists the sessions the caller archived instead of the ones they
+/// did not.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionListQuery {
