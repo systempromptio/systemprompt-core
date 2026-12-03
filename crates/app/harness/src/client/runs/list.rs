@@ -125,6 +125,7 @@ impl RunList {
         let query = SessionListQuery {
             states: filter.states.clone(),
             modes: filter.modes.clone(),
+            archived: false,
             cursor,
             limit: Some(PAGE),
         };

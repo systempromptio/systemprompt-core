@@ -1,7 +1,10 @@
 //! [`ChatHistory`]: the caller's past conversations, newest first, page by
 //! page, of every chat or of one ([`ChatHistory::filter_by_agent`]); each
 //! reopens with `Chat::open` on its `context_id`. A filtered page can hold
-//! fewer conversations than a page, or none while `has_more` is set.
+//! fewer conversations than a page, or none while `has_more` is set. A
+//! conversation is renamed, archived, restored and deleted here; the list
+//! shows the ones that are not archived, or the archived ones
+//! ([`ChatHistory::show_archived`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,13 +12,13 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use systemprompt_harness::client::chat::{History, HistoryAction, HistoryState};
+use systemprompt_harness::client::chat::{History, HistoryAction, HistoryChange, HistoryState};
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_identifiers::{AgentName, ContextId};
 use systemprompt_models::sessions::{SessionState, SessionSummary};
 
 use crate::error::MobileError;
-use crate::features::{self, FeaturePhase, FeatureWatch};
+use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
 
 /// Where a past conversation's session is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -41,11 +44,39 @@ pub struct PastConversation {
     pub updated_at: DateTime<Utc>,
 }
 
-/// The history's state: `has_more` says `next_page` would load more.
+/// The outcome of the last change to a conversation.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum ConversationChange {
+    Renamed {
+        conversation: ContextId,
+    },
+    Archived {
+        conversation: ContextId,
+    },
+    Restored {
+        conversation: ContextId,
+    },
+    Deleted {
+        conversation: ContextId,
+    },
+    Refused {
+        conversation: ContextId,
+        fault: FeatureFault,
+    },
+}
+
+/// The history's state.
+///
+/// `has_more` says `next_page` would load more. `archived` says the list
+/// holds the archived conversations; `changing` names the ones a change is
+/// in flight for.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ChatHistorySnapshot {
     pub phase: FeaturePhase,
     pub agent: Option<AgentName>,
+    pub archived: bool,
+    pub changing: Vec<ContextId>,
+    pub last_change: Option<ConversationChange>,
     pub conversations: Vec<PastConversation>,
     pub has_more: bool,
     pub refreshed_at: Option<DateTime<Utc>>,
@@ -102,15 +133,62 @@ impl ChatHistory {
     pub async fn filter_by_agent(&self, agent: Option<AgentName>) -> Result<(), MobileError> {
         self.act(HistoryAction::FilterByAgent(agent)).await
     }
+
+    pub async fn show_archived(&self, archived: bool) -> Result<(), MobileError> {
+        self.act(HistoryAction::ShowArchived(archived)).await
+    }
+
+    pub async fn rename(&self, conversation: ContextId, title: String) -> Result<(), MobileError> {
+        self.act(HistoryAction::Rename(conversation, title)).await
+    }
+
+    pub async fn archive(&self, conversation: ContextId) -> Result<(), MobileError> {
+        self.act(HistoryAction::Archive(conversation)).await
+    }
+
+    pub async fn restore(&self, conversation: ContextId) -> Result<(), MobileError> {
+        self.act(HistoryAction::Restore(conversation)).await
+    }
+
+    pub async fn delete(&self, conversation: ContextId) -> Result<(), MobileError> {
+        self.act(HistoryAction::Delete(conversation)).await
+    }
 }
 
 fn snapshot(state: &HistoryState) -> ChatHistorySnapshot {
     ChatHistorySnapshot {
         phase: features::phase(&state.phase),
         agent: state.agent.clone(),
+        archived: state.archived,
+        changing: state.changing.clone(),
+        last_change: state.last_change.as_ref().map(change),
         conversations: state.conversations.iter().map(past).collect(),
         has_more: state.next_cursor.is_some(),
         refreshed_at: state.refreshed_at,
+    }
+}
+
+fn change(change: &HistoryChange) -> ConversationChange {
+    match change {
+        HistoryChange::Renamed(conversation) => ConversationChange::Renamed {
+            conversation: conversation.clone(),
+        },
+        HistoryChange::Archived(conversation) => ConversationChange::Archived {
+            conversation: conversation.clone(),
+        },
+        HistoryChange::Restored(conversation) => ConversationChange::Restored {
+            conversation: conversation.clone(),
+        },
+        HistoryChange::Deleted(conversation) => ConversationChange::Deleted {
+            conversation: conversation.clone(),
+        },
+        HistoryChange::Refused {
+            conversation,
+            fault,
+        } => ConversationChange::Refused {
+            conversation: conversation.clone(),
+            fault: features::fault(fault),
+        },
     }
 }
 

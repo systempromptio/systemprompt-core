@@ -6,9 +6,10 @@ use systemprompt_models::sessions::{
     ArgumentRedaction, ClientSessionEvent, ControlAck, ControlEnvelope, ControlSendRequest,
     CreateScheduleRequest, DecisionRecording, DeviceControl, EmptyModePolicy, ExecutionMode,
     InstanceModePolicy, ModeAvailability, ModeAvailabilityReport, ModeUnavailable, PolicyWidening,
-    PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, ScheduleDetail, ScheduleSummary,
-    SessionCursor, SessionCustomEvent, SessionEvent, SessionEventName, SessionListQuery,
-    SessionProvenance, SessionSummary, StartRemoteSessionRequest, TurnIndex, WidenPolicyRequest,
+    PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, RenameSessionRequest,
+    ScheduleDetail, ScheduleSummary, SessionCursor, SessionCustomEvent, SessionEvent,
+    SessionEventName, SessionListQuery, SessionProvenance, SessionSummary,
+    SetSessionArchivedRequest, StartRemoteSessionRequest, TurnIndex, WidenPolicyRequest,
     WorkspaceSource,
 };
 
@@ -161,6 +162,14 @@ fn remote_sessions_and_workspaces_round_trip() {
     }
     let isolation: RemoteIsolation = serde_json::from_value(json!("micro_vm")).expect("decodes");
     assert!(isolation > RemoteIsolation::Sandbox);
+}
+
+#[test]
+fn a_session_is_named_and_archived() {
+    assert_round_trip::<RenameSessionRequest>(json!({"title": "Quarterly notes"}));
+    assert_round_trip::<SetSessionArchivedRequest>(json!({"archived": true}));
+    assert_round_trip::<SessionListQuery>(json!({"archived": true}));
+    assert_round_trip::<SessionListQuery>(json!({}));
 }
 
 #[test]

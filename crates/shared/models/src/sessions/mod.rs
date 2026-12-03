@@ -48,8 +48,8 @@ pub use mode::{
 pub use path::{AbsolutePath, NotAbsolute};
 pub use publish::{PublishAck, PublishBatch};
 pub use record::{
-    SessionDetail, SessionIsolation, SessionListQuery, SessionPage, SessionProvenance,
-    SessionState, SessionSummary,
+    RenameSessionRequest, SessionDetail, SessionIsolation, SessionListQuery, SessionPage,
+    SessionProvenance, SessionState, SessionSummary, SetSessionArchivedRequest,
 };
 pub use remote::{
     ROLE_PURPOSE_PREFIX, RemoteIsolation, RepositoryCheckout, StartRemoteSessionRequest,

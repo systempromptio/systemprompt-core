@@ -41,6 +41,8 @@ use convert::{isolation_str, pending_event, provenance_str};
 
 mod read;
 
+mod manage;
+
 mod events;
 
 mod control;

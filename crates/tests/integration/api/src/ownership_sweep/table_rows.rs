@@ -31,6 +31,8 @@ const REMOTE: &str = "agent-runs/http/sessions/mod.rs::remote_routes";
 const SCHEDULE: &str = "agent-runs/http/sessions/mod.rs::schedule_routes";
 const SCHEDULE_BODY: &str = r#"{"name":"Sweep","agent":"test-agent","prompt":"Probe","workspace":{"kind":"none"},"cadence":{"cron":"0 2 * * *"}}"#;
 const SCHEDULE_PAUSED: &str = r#"{"paused":true}"#;
+const SESSION_TITLE: &str = r#"{"title":"taken over"}"#;
+const SESSION_ARCHIVED: &str = r#"{"archived":true}"#;
 const APPROVAL: &str = "agent-runs/http/sessions/mod.rs::approval_routes";
 const DEVICE_SESSION: &str = "agent-runs/http/sessions/mod.rs::bridge_session_routes";
 const DEVICE_SCOPED: &str = "owned by the verified device the bridge credential names, not by the caller alone; another device of the same user, a caller with no device and another user's device are each refused in bridge_sessions_device";
@@ -214,6 +216,9 @@ pub(super) const OWNED: &[Row] = &[
     owned(SESSION, "GET", r#""/""#, Sessions, Listing, Empty),
     owned(REMOTE, "POST", r#""/remote""#, Sessions, Create, Json("{}")),
     owned(SESSION, "GET", r#""/{context_id}""#, Sessions, NotFound, Empty),
+    owned(SESSION, "DELETE", r#""/{context_id}""#, Sessions, NotFound, Empty),
+    owned(SESSION, "PUT", r#""/{context_id}/title""#, Sessions, NotFound, Json(SESSION_TITLE)),
+    owned(SESSION, "PUT", r#""/{context_id}/archive""#, Sessions, NotFound, Json(SESSION_ARCHIVED)),
     owned(SESSION, "GET", r#""/{context_id}/stream""#, Sessions, NotFound, Empty),
     owned(SESSION, "POST", r#""/{context_id}/control""#, Sessions, NotFound, Json(CONTROL)),
     owned(SCHEDULE, "GET", r#""/schedules""#, Schedules, Listing, Empty),

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   (r.provenance = 'device' AND (r.device_seen_at IS NULL\n                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS \"device_offline!\",\n                   r.created_at, r.updated_at\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.user_id = $1\n              AND (cardinality($2::text[]) = 0 OR r.state = ANY($2::text[]))\n              AND (cardinality($3::text[]) = 0 OR r.mode = ANY($3::text[]))\n              AND ($4::timestamptz IS NULL OR (r.updated_at, r.context_id) < ($4::timestamptz, $5::text))\n            ORDER BY r.updated_at DESC, r.context_id DESC\n            LIMIT $6\n            ",
+  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(r.title, c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   (r.provenance = 'device' AND (r.device_seen_at IS NULL\n                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS \"device_offline!\",\n                   r.created_at, r.updated_at, (r.archived_at IS NOT NULL) AS \"archived!\"\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.context_id = $1 AND r.user_id = $2\n            ",
   "describe": {
     "columns": [
       {
@@ -119,16 +119,18 @@
             "name": "updated_at"
           }
         }
+      },
+      {
+        "ordinal": 12,
+        "name": "archived!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
         "Text",
-        "TextArray",
-        "TextArray",
-        "Timestamptz",
-        "Text",
-        "Int8"
+        "Text"
       ]
     },
     "nullable": [
@@ -143,8 +145,9 @@
       null,
       null,
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "56702dbf16077916cdd9bbd18af34af18caf5a7604bdeeb8be2d463f75a0afa0"
+  "hash": "1fc9238a51dfb47cda42ad1fbfeb643c9748f8b5af9a4331d0cc251db53d3633"
 }

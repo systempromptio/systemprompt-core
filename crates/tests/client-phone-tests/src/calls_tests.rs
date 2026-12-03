@@ -68,6 +68,7 @@ async fn sessions_are_filtered_by_state_and_mode_and_paged_newest_first() {
     let mut query = SessionListQuery {
         states: vec![SessionState::Running],
         modes: vec![ExecutionMode::Remote],
+        archived: false,
         cursor: None,
         limit: Some(1),
     };
@@ -395,4 +396,55 @@ async fn the_feed_is_read_marked_read_and_seen_and_the_push_token_is_refreshed_a
     assert!(!revoked_again.revoked);
     assert_eq!(instance.live_push_tokens(), 0);
     assert_eq!(requests_on(&instance, Route::PushToken).len(), 4);
+}
+
+#[tokio::test]
+async fn a_session_is_renamed_archived_restored_and_deleted() {
+    let ended = summary(ExecutionMode::Remote, SessionState::Completed, 1);
+    let running = summary(ExecutionMode::Remote, SessionState::Running, 2);
+    let instance = ScriptedInstance::builder()
+        .session(SessionScript::new(ended.clone()))
+        .session(SessionScript::new(running.clone()))
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+    let archived_only = SessionListQuery {
+        archived: true,
+        ..SessionListQuery::default()
+    };
+
+    let renamed = client
+        .rename_session(&ended.context_id, "Quarterly notes")
+        .await
+        .unwrap();
+    let archived = client
+        .set_session_archived(&ended.context_id, true)
+        .await
+        .unwrap();
+    let listed = client
+        .list_sessions(&SessionListQuery::default())
+        .await
+        .unwrap();
+    let shelved = client.list_sessions(&archived_only).await.unwrap();
+    let restored = client
+        .set_session_archived(&ended.context_id, false)
+        .await
+        .unwrap();
+    let live = client.delete_session(&running.context_id).await;
+    client.delete_session(&ended.context_id).await.unwrap();
+    let left = client
+        .list_sessions(&SessionListQuery::default())
+        .await
+        .unwrap();
+
+    assert_eq!(renamed.title, "Quarterly notes");
+    assert!(archived.archived);
+    assert_eq!(listed.sessions.len(), 1);
+    assert_eq!(listed.sessions[0].context_id, running.context_id);
+    assert_eq!(shelved.sessions, vec![archived]);
+    assert!(!restored.archived);
+    assert!(live.is_err(), "a running session is not deleted");
+    assert_eq!(left.sessions.len(), 1);
+    assert_eq!(left.sessions[0].context_id, running.context_id);
 }

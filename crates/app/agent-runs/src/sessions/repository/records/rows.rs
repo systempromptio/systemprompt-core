@@ -34,6 +34,7 @@ pub struct SessionRow {
     pub title: String,
     pub pending_approvals: i64,
     pub device_offline: bool,
+    pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -53,6 +54,7 @@ pub struct LockedRecord {
 pub struct ListFilter<'a> {
     pub states: &'a [String],
     pub modes: &'a [String],
+    pub archived: bool,
     pub after: Option<(DateTime<Utc>, &'a str)>,
     pub limit: i64,
 }

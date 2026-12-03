@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "A caller names, archives, restores and deletes their own sessions: `PUT /api/v1/sessions/{context_id}/title`, `PUT /api/v1/sessions/{context_id}/archive` and `DELETE /api/v1/sessions/{context_id}`. An archived session leaves the list unless `archived=true` asks for the archived ones, and a live session is not deleted (409 `session_live`). Migration 013 adds `session_records.title` and `session_records.archived_at`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`RenameSessionRequest`, `SetSessionArchivedRequest`, `SessionSummary::archived`, `SessionListQuery::archived`, and `ApiPaths::SESSION_TITLE_ROUTE` and `SESSION_ARCHIVE_ROUTE`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`SessionService::rename`, `set_archived` and `delete` over `session_records.title` and `archived_at` (migration 013); `SessionsError::InvalidTitle` and `SessionLive`; `MAX_SESSION_TITLE_LEN`."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Added"
+text = "The session routes serve a session's title, archive and deletion, and the list takes `archived`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient::rename_session`, `set_session_archived` and `delete_session`; `list_sessions` sends `archived`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`HistoryAction::Rename`, `Archive`, `Restore`, `Delete` and `ShowArchived`; `HistoryState` carries `archived`, `changing` and `last_change` (`HistoryChange`)."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`ChatHistory::rename`, `archive`, `restore`, `delete` and `show_archived`; `ChatHistorySnapshot` carries `archived`, `changing` and `last_change` (`ConversationChange`); `SessionSummary::archived`."

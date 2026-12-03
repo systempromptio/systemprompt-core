@@ -79,13 +79,32 @@ pub struct SessionSummary {
     pub state: SessionState,
     #[serde(default)]
     pub pending_approvals: u32,
+    #[serde(default)]
+    pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
 
+/// `PUT` [`crate::ApiPaths::SESSION_TITLE_ROUTE`]: name one of the caller's
+/// sessions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenameSessionRequest {
+    pub title: String,
+}
+
+/// `PUT` [`crate::ApiPaths::SESSION_ARCHIVE_ROUTE`]: archive or restore one
+/// of the caller's sessions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetSessionArchivedRequest {
+    pub archived: bool,
+}
+
 /// The filters of `GET` [`crate::ApiPaths::SESSIONS`]. Results are the
 /// caller's sessions in every mode, newest first, paged by an opaque cursor.
-/// An empty `states` or `modes` means no filter on it.
+/// An empty `states` or `modes` means no filter on it. `archived` lists the
+/// sessions the caller archived instead of the ones they did not.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionListQuery {
@@ -93,6 +112,8 @@ pub struct SessionListQuery {
     pub states: Vec<SessionState>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub modes: Vec<ExecutionMode>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub archived: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

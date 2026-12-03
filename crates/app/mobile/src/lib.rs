@@ -100,8 +100,9 @@ pub use brain::Brain;
 #[cfg(feature = "chat")]
 pub use chat::{
     AttachmentProgress, Chat, ChatConversation, ChatHistory, ChatHistoryListener,
-    ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationListener,
-    ConversationSnapshot, ConversationStatus, PastConversation, TranscriptItem,
+    ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationChange,
+    ConversationListener, ConversationSnapshot, ConversationStatus, PastConversation,
+    TranscriptItem,
 };
 pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]

@@ -14,6 +14,8 @@ impl ApiPaths {
     pub const SESSION_ROUTE: &'static str = "/api/v1/sessions/{context_id}";
     pub const SESSION_STREAM_ROUTE: &'static str = "/api/v1/sessions/{context_id}/stream";
     pub const SESSION_CONTROL_ROUTE: &'static str = "/api/v1/sessions/{context_id}/control";
+    pub const SESSION_TITLE_ROUTE: &'static str = "/api/v1/sessions/{context_id}/title";
+    pub const SESSION_ARCHIVE_ROUTE: &'static str = "/api/v1/sessions/{context_id}/archive";
     pub const SESSIONS_REMOTE: &'static str = "/api/v1/sessions/remote";
     pub const SESSION_MODES: &'static str = "/api/v1/sessions/modes";
 

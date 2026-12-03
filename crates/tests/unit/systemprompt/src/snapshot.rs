@@ -113,6 +113,21 @@ const ROUTE_DELTA: &[(&str, Side, &str)] = &[
         SESSIONS_ADDED,
     ),
     (
+        "DELETE /api/v1/sessions/{context_id}",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "PUT /api/v1/sessions/{context_id}/title",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "PUT /api/v1/sessions/{context_id}/archive",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
         "GET /api/v1/sessions/{context_id}/stream",
         Side::OnlyAdmitted,
         SESSIONS_ADDED,

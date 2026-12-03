@@ -36,6 +36,7 @@ pub struct SessionSummary {
     pub provenance: SessionProvenance,
     pub state: SessionState,
     pub pending_approvals: u32,
+    pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
