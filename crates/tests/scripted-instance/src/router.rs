@@ -10,13 +10,13 @@ use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::routing::{get, post, put};
+use axum::routing::{get, patch, post, put};
 use systemprompt_models::ApiPaths;
 
 use crate::record::{RecordedBody, Route};
 use crate::routes::{
-    self, approvals, attach, auth, brain, consumer, decisions, documents, drive, hooks, model,
-    notify, release, schedules, sessions, sync,
+    self, approvals, attach, auth, brain, consumer, decisions, documents, drive, hooks, manage,
+    model, notify, release, schedules, sessions, sync,
 };
 use crate::state::{Arrival, InstanceState};
 
@@ -60,7 +60,15 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
         )
         .route(ApiPaths::DOCUMENTS, get(drive::documents))
         .route(ApiPaths::DOCUMENT_PEOPLE, get(documents::people))
-        .route(ApiPaths::DOCUMENT_ROUTE, get(documents::read))
+        .route(ApiPaths::DOCUMENT_IMPORT, post(manage::import))
+        .route(
+            ApiPaths::DOCUMENT_ROUTE,
+            get(documents::read)
+                .patch(manage::update)
+                .delete(manage::trash),
+        )
+        .route(ApiPaths::DOCUMENT_UNTRASH_ROUTE, post(manage::untrash))
+        .route(ApiPaths::DOCUMENT_CONTENT_ROUTE, get(manage::content))
         .route(ApiPaths::DOCUMENT_READ_ROUTE, get(documents::outline))
         .route(
             ApiPaths::DOCUMENT_COMMENT_RESOLVE_ROUTE,
@@ -74,7 +82,14 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
             ApiPaths::DOCUMENT_COMMENTS_ROUTE,
             get(documents::comments).post(documents::comment),
         )
-        .route(ApiPaths::DOCUMENT_FOLDERS, get(drive::folders))
+        .route(
+            ApiPaths::DOCUMENT_FOLDERS,
+            get(drive::folders).post(manage::create_folder),
+        )
+        .route(
+            ApiPaths::DOCUMENT_FOLDER_ROUTE,
+            patch(manage::update_folder).delete(manage::delete_folder),
+        )
         .route(ApiPaths::BRIDGE_DRIVE_TOKEN, post(drive::token))
         .route(ApiPaths::BRIDGE_DRIVE_MANIFEST, get(drive::manifest))
         .route(ApiPaths::BRIDGE_DRIVE_CHANGES, get(drive::changes))

@@ -62,41 +62,22 @@ impl Conversation {
             Err(error) => return Some(AttachmentState::Failed(context.fault(&error))),
         };
         let upload_id = upload.upload_id.clone();
-        let mut sent_bytes = 0;
-        if !self.place(
-            key,
-            AttachmentState::Uploading {
-                upload_id: upload_id.clone(),
-                sent_bytes,
-            },
-        ) {
-            return None;
-        }
-        for part in 1..=upload.part_count {
-            let Some(range) = upload.part_range(part) else {
-                break;
-            };
-            let bytes = usize::try_from(range.start)
-                .ok()
-                .zip(usize::try_from(range.end).ok())
-                .and_then(|(start, end)| body.get(start..end))
-                .unwrap_or_default();
-            if let Err(error) = phone
-                .put_attachment_part(&upload_id, part, bytes.to_vec())
-                .await
-            {
-                return Some(AttachmentState::Failed(context.fault(&error)));
-            }
-            sent_bytes = range.end;
-            if !self.place(
+        let placed = |sent_bytes| {
+            self.place(
                 key,
                 AttachmentState::Uploading {
                     upload_id: upload_id.clone(),
                     sent_bytes,
                 },
-            ) {
-                return None;
-            }
+            )
+        };
+        if !placed(0) {
+            return None;
+        }
+        match phone.put_upload_parts(&upload, body, placed).await {
+            Ok(true) => {},
+            Ok(false) => return None,
+            Err(error) => return Some(AttachmentState::Failed(context.fault(&error))),
         }
         Some(match phone.complete_attachment_upload(&upload_id).await {
             Ok(blob) => AttachmentState::Uploaded {

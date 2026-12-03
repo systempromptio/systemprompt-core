@@ -12,6 +12,8 @@ mod client;
 #[cfg(test)]
 mod documents_proposals;
 #[cfg(test)]
+mod documents_sharing;
+#[cfg(test)]
 mod error;
 #[cfg(test)]
 mod guarded;

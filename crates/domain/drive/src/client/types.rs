@@ -7,8 +7,9 @@
 
 use bytes::Bytes;
 use systemprompt_identifiers::{ContextId, DocumentFolderId};
-use systemprompt_models::documents::client::{
-    DriveLanded, DriveProposal, DriveProposed, DriveRevision, DriveScope,
+use systemprompt_models::documents::client::DriveScope;
+pub use systemprompt_models::documents::client::{
+    ContentFormat, DocumentBytes, EditOutcome, RenderedPage,
 };
 
 /// What `GET /api/v1/documents` lists, one page at a time.
@@ -35,34 +36,6 @@ impl Default for ListQuery {
     }
 }
 
-/// An HTML answer (`rendered` or `preview`): the page, the policy the instance
-/// served it under, and what it shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RenderedPage {
-    pub html: String,
-    pub content_security_policy: Option<String>,
-    pub revision: Option<String>,
-    pub sha256: Option<String>,
-}
-
-/// A document's bytes in one of the formats the instance serves.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DocumentBytes {
-    pub bytes: Vec<u8>,
-    pub content_type: Option<String>,
-    pub revision: Option<String>,
-    pub sha256: Option<String>,
-}
-
-/// Which bytes [`DriveClient::content`](crate::DriveClient::content) asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ContentFormat {
-    Stored,
-    Pdf,
-    Markdown,
-    Docx,
-}
-
 /// Which view of a document's nodes `GET /{id}/read` answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadView {
@@ -75,32 +48,6 @@ impl ReadView {
         match self {
             Self::Outline => "outline",
             Self::Text => "text",
-        }
-    }
-}
-
-/// What a structured edit did: landed as a revision, or left as a proposal for
-/// a person.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EditOutcome {
-    Landed(Box<DriveLanded>),
-    Proposed(Box<DriveProposed>),
-}
-
-impl EditOutcome {
-    #[must_use]
-    pub const fn revision(&self) -> &DriveRevision {
-        match self {
-            Self::Landed(landed) => &landed.revision,
-            Self::Proposed(proposed) => &proposed.revision,
-        }
-    }
-
-    #[must_use]
-    pub const fn proposal(&self) -> Option<&DriveProposal> {
-        match self {
-            Self::Landed(_) => None,
-            Self::Proposed(proposed) => Some(&proposed.proposal),
         }
     }
 }

@@ -6,6 +6,7 @@
 
 mod api_paths;
 mod api_paths_device;
+mod api_paths_documents;
 mod api_paths_relative;
 mod api_paths_sessions;
 mod cli_paths;
