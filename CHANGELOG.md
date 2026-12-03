@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Breaking
+
+- **Breaking:** **Extension:** `InstallConferral` gains `AgentInvocations` (`agent-invocations`). Migrate an exhaustive `match` by adding the arm.
+
+### Added
+
+- **Agents:** the `agent-invocations` install conferral. A member that declares it (`Contributions::conferral(InstallConferral::AgentInvocations)`) reads an `AgentInvoker` through `Resolved::agent_invoker` and sends one turn to an agent as a named user: `invoke(AgentInvocation { user, agent, context, text })` returns the reply text. The user must be an active account, the agent configured and enabled (`UnknownAgent`), its OAuth scopes and the instance's authz hook must admit the user (`Denied`); the bearer carries the user's own permissions for the A2A and MCP audiences only, and every call is bounded by `AGENT_INVOCATION_TIMEOUT` (120 s). `agent-http` provides the issuer sealed, over the same A2A leg the Slack and Teams dispatcher now shares.
+
 ### Fixed
 
 - **Engine:** a failed MCP tool call says why. The tool's error read `the <server> server could not run <tool>` and kept the cause only as the error's source, so the model and the transcript never read it. The sentence now ends with the cause: the server's own message for a JSON-RPC error, otherwise the error with its sources (a timeout, a closed connection, an HTTP status).

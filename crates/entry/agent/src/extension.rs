@@ -17,7 +17,9 @@
 //! streams subscribe through **sealed** (only its own route state reads it);
 //! the chat-platform messaging dispatcher **sealed**, built here from the
 //! host's authz hook cell, signing keys, issuer and agent dispatch cell, which
-//! the kernel binds into the messaging cell while it builds its routes; and
+//! the kernel binds into the messaging cell while it builds its routes; the
+//! issuer of the `agent-invocations` conferral **sealed**, over the same
+//! collaborators and the services view; and
 //! the `DynAgentServer` the kernel's `admin agent-host run` child host serves
 //! one agent through, **sealed** after governance (it reads the AI provider).
 //! A composition without `agent-http` has no agent server: an agent child
@@ -90,9 +92,12 @@ mod routes {
     use systemprompt_extension::router::DynAgentSurface;
     use systemprompt_governance::authz::AuthzHookCell;
     use systemprompt_manifest::Config;
+    use systemprompt_manifest::services::ServicesView;
     use systemprompt_models::a2a::dispatch::AgentDispatchCell;
     use systemprompt_security::keys::SigningKeys;
-    use systemprompt_traits::{DynAgentServer, MessagingDispatcher};
+    use systemprompt_traits::{
+        AgentInvoker, DynAgentServer, DynConferralIssuer, MessagingDispatcher,
+    };
     use systemprompt_users::UserRepository;
 
     use crate::a2a_server::serve::HostedAgentServer;
@@ -101,6 +106,7 @@ mod routes {
         AgentHttpSurface, ContextEventPublisher, artifacts_routes, contexts_routes,
         registry_routes, tasks_routes,
     };
+    use crate::messaging::invoker::AgentInvokerIssuer;
     use crate::messaging::{A2aMessagingDispatcher, DispatcherInputs, NoMessagingDispatch};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
@@ -124,6 +130,7 @@ mod routes {
             },
         )
         .provide_sealed(messaging_dispatcher)
+        .provide_sealed(agent_invoker_issuer)
         .provide_sealed_after_governance(
             |r: &Resolved<'_>| -> Result<DynAgentServer, ProvideError> {
                 Ok(Arc::new(HostedAgentServer::from_resolved(r)?))
@@ -153,6 +160,34 @@ mod routes {
             keys,
             dispatch,
         })))
+    }
+
+    fn agent_invoker_issuer(
+        r: &Resolved<'_>,
+    ) -> Result<DynConferralIssuer<dyn AgentInvoker>, ProvideError> {
+        if r.optional::<systemprompt_extension::ConferralsWithheld>()
+            .is_some()
+        {
+            return Err(ProvideError::Withheld);
+        }
+        let (Some(keys), Some(dispatch)) = (
+            r.optional::<SigningKeys>(),
+            r.optional::<AgentDispatchCell>(),
+        ) else {
+            return Err(ProvideError::Withheld);
+        };
+        let db = r.get::<DbPool>()?;
+        let config = r.get::<Arc<Config>>()?;
+        Ok(Arc::new(AgentInvokerIssuer::new(
+            DispatcherInputs {
+                users: Arc::new(UserRepository::new(&db)),
+                authz: r.get::<AuthzHookCell>()?,
+                issuer: config.jwt_issuer.clone(),
+                keys,
+                dispatch,
+            },
+            r.get::<ServicesView>()?,
+        )))
     }
 }
 

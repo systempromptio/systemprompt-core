@@ -266,8 +266,9 @@ pub use user_retention::{ArchivedUserPurge, DynUserRetention, UserRetention};
 
 pub mod conferred;
 pub use conferred::{
-    AdmittedModels, AdmittedModelsError, BrokerCallRefused, BrokerCallVerifier, ConferralIssuer,
-    DynConferralIssuer, GitSourceSync, GitSourceSyncError, GitSourceSyncRequest, GitSourceSynced,
-    MEMBER_CIPHER_ENVELOPE, MemberCipher, MemberCipherError, MemberGrant, SHARE_TOKEN_MAX_TTL,
-    ShareTokenError, ShareTokenSigner, TokenAudienceGrant,
+    AGENT_INVOCATION_TIMEOUT, AdmittedModels, AdmittedModelsError, AgentInvocation,
+    AgentInvokeError, AgentInvoker, AgentReply, BrokerCallRefused, BrokerCallVerifier,
+    ConferralIssuer, DynConferralIssuer, GitSourceSync, GitSourceSyncError, GitSourceSyncRequest,
+    GitSourceSynced, MEMBER_CIPHER_ENVELOPE, MemberCipher, MemberCipherError, MemberGrant,
+    SHARE_TOKEN_MAX_TTL, ShareTokenError, ShareTokenSigner, TokenAudienceGrant,
 };

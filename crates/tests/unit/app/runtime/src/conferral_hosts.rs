@@ -27,6 +27,7 @@ fn read(r: &Resolved<'_>, row: InstallConferral) -> Option<ConferralError> {
         InstallConferral::ScopedTokens => r.token_minter().err(),
         InstallConferral::BrokerCalls => r.broker_calls().err(),
         InstallConferral::AdmittedModels => r.admitted_models().err(),
+        InstallConferral::AgentInvocations => r.agent_invoker().err(),
     }
 }
 

@@ -5,7 +5,9 @@
 //! the deterministic conversation context, per-user A2A token minting, the
 //! blocking `SendMessage` through the agent dispatch, and reply extraction.
 //! The platform surfaces (the Slack and Teams entry crates) never name this
-//! module.
+//! module. The same A2A leg answers the `agent-invocations` conferral
+//! ([`invoker`]), which lets an install member send a turn to an agent as a
+//! named user of this instance.
 //!
 //! The `agent-http` member builds it in its provide fn and provides it
 //! **sealed** (`Arc<dyn MessagingDispatcher>`): it mints a token for the user
@@ -28,6 +30,7 @@
 
 pub mod a2a;
 pub mod identity;
+pub mod invoker;
 
 use std::sync::Arc;
 
@@ -37,7 +40,7 @@ use systemprompt_governance::authz::{
     AuthzContext, AuthzDecision, AuthzDecisionHook, AuthzHookCell, AuthzRequest, EntityRef,
     LateAuthzHook,
 };
-use systemprompt_identifiers::{Actor, SessionId, TraceId};
+use systemprompt_identifiers::{Actor, TraceId};
 use systemprompt_models::a2a::dispatch::{AgentDispatchCell, AgentDispatchError};
 use systemprompt_oauth::OauthError;
 use systemprompt_security::keys::SigningKeys;
@@ -47,7 +50,7 @@ use systemprompt_traits::{
 };
 use systemprompt_users::{UserError, UserRepository};
 
-use a2a::{A2aTokenIssuer, authenticated_user, build_a2a_request, run_agent};
+use a2a::{A2aLeg, A2aTokenIssuer, AgentTurn};
 use identity::resolve_or_link_user;
 
 /// Failures along the dispatch pipeline. This is an internal system surface;
@@ -90,8 +93,7 @@ impl std::fmt::Debug for DispatcherInputs {
 pub struct A2aMessagingDispatcher {
     users: Arc<UserRepository>,
     authz: LateAuthzHook,
-    tokens: A2aTokenIssuer,
-    dispatch: AgentDispatchCell,
+    leg: A2aLeg,
 }
 
 impl std::fmt::Debug for A2aMessagingDispatcher {
@@ -104,14 +106,20 @@ impl std::fmt::Debug for A2aMessagingDispatcher {
 impl A2aMessagingDispatcher {
     #[must_use]
     pub fn new(inputs: DispatcherInputs) -> Self {
+        let DispatcherInputs {
+            users,
+            authz,
+            issuer,
+            keys,
+            dispatch,
+        } = inputs;
         Self {
-            users: inputs.users,
-            authz: LateAuthzHook::new(inputs.authz),
-            tokens: A2aTokenIssuer {
-                issuer: inputs.issuer,
-                keys: inputs.keys,
+            users,
+            authz: LateAuthzHook::new(authz),
+            leg: A2aLeg {
+                tokens: A2aTokenIssuer { issuer, keys },
+                dispatch,
             },
-            dispatch: inputs.dispatch,
         }
     }
 
@@ -132,9 +140,8 @@ impl A2aMessagingDispatcher {
             },
             Err(err) => return Err(err),
         };
-        let authed = authenticated_user(&user);
-
         let context_id = inbound.conversation.context_id();
+        let trace_id = TraceId::generate();
 
         let authz = AuthzRequest {
             entity: authz_entity(&inbound.conversation),
@@ -144,7 +151,7 @@ impl A2aMessagingDispatcher {
             access_scope: None,
             roles: user.roles.clone(),
             attributes: std::collections::BTreeMap::new(),
-            trace_id: TraceId::generate(),
+            trace_id: trace_id.clone(),
             session_id: None,
             context: AuthzContext::extension(
                 format!("{}.message", inbound.conversation.platform()),
@@ -158,16 +165,16 @@ impl A2aMessagingDispatcher {
             return Ok(DispatchOutcome::Denied(format!("{policy}: {reason}")));
         }
 
-        let session_id = SessionId::new(uuid::Uuid::new_v4().to_string());
-        let token = self.tokens.mint(&authed, &session_id)?;
-
-        let request = build_a2a_request(&inbound, &authed, &session_id, &token, &context_id)?;
-        let dispatch = self
-            .dispatch
-            .get()
-            .cloned()
-            .ok_or(MessagingError::DispatchUnbound)?;
-        let reply = run_agent(dispatch.as_ref(), &inbound.agent_name, request).await?;
+        let reply = self
+            .leg
+            .send(AgentTurn {
+                user: &user,
+                agent: &inbound.agent_name,
+                context_id: &context_id,
+                text: &inbound.text,
+                trace_id,
+            })
+            .await?;
         Ok(DispatchOutcome::Replied(reply))
     }
 }
