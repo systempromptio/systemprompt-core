@@ -30,7 +30,7 @@ impl McpToolAdapter {
                 // error is its message alone, without the JSON-RPC code.
                 let cause = match &other {
                     McpError::Rpc { message, .. } => message.clone(),
-                    _ => crate::mcp::error::describe(&other),
+                    _ => crate::mcp::describe(&other),
                 };
                 let message = format!(
                     "the {} server could not run {}: {cause}",

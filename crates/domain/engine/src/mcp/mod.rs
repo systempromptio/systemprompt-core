@@ -31,6 +31,7 @@ pub use client::{
     DEFAULT_REQUEST_TIMEOUT, LATEST_PROTOCOL_VERSION, McpClient, RequestOptions,
     SUPPORTED_PROTOCOL_VERSIONS, ServerNotification,
 };
+pub(crate) use error::describe;
 pub use error::{BoxError, McpError};
 pub use headers::{HeaderSource, RemoteHeaders};
 pub use manager::{ManagerConfig, McpManager, ServerConfig, ServerSpec, ServerStatus, StatusMap};
