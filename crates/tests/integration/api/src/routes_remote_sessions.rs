@@ -23,6 +23,7 @@ use systemprompt_agent_runs::remote::{
     SessionDirs, sweep_abandoned,
 };
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
+use systemprompt_agent_runs::schedules::{ScheduleRepository, ScheduleService};
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
     ApprovalService, RemoteRunHandler, RemoteRuntimeConfig, RemoteSessions, SessionService,
@@ -344,6 +345,10 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         .with(Arc::clone(pool))
         .with(sessions)
         .with(approvals)
+        .with(ScheduleService::new(
+            ScheduleRepository::new(pool),
+            Some(remote.clone()),
+        ))
         .with(remote);
     let kernel = Arc::new(fixture_kernel(pool, seed));
     let merge = |set: systemprompt_extension::router::RouteSet| -> Result<Router> {

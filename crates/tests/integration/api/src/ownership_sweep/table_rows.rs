@@ -1,7 +1,7 @@
 use super::table::Family::{
     AgentRuns, Approvals, Artifacts, Brain, BridgeNotifications, Contexts, Documents, Drive,
-    Folders, Issues, McpExecutions, Notifications, OAuthClients, ProviderCredentials, Sessions,
-    Subscriptions, Tasks, Uploads, Webhooks,
+    Folders, Issues, McpExecutions, Notifications, OAuthClients, ProviderCredentials, Schedules,
+    Sessions, Subscriptions, Tasks, Uploads, Webhooks,
 };
 use super::table::Payload::{Built, Empty, Json, Multipart, Raw};
 use super::table::Shape::{CallerScoped, Create, Forbidden, Listing, NotFound};
@@ -28,6 +28,9 @@ const BRAIN: &str = "brain/http/mount.rs::user_routes";
 const CLIENTS: &str = "identity/http/oauth/clients.rs::router";
 const SESSION: &str = "agent-runs/http/sessions/mod.rs::record_routes";
 const REMOTE: &str = "agent-runs/http/sessions/mod.rs::remote_routes";
+const SCHEDULE: &str = "agent-runs/http/sessions/mod.rs::schedule_routes";
+const SCHEDULE_BODY: &str = r#"{"name":"Sweep","agent":"test-agent","prompt":"Probe","workspace":{"kind":"none"},"cadence":{"cron":"0 2 * * *"}}"#;
+const SCHEDULE_PAUSED: &str = r#"{"paused":true}"#;
 const APPROVAL: &str = "agent-runs/http/sessions/mod.rs::approval_routes";
 const DEVICE_SESSION: &str = "agent-runs/http/sessions/mod.rs::bridge_session_routes";
 const DEVICE_SCOPED: &str = "owned by the verified device the bridge credential names, not by the caller alone; another device of the same user, a caller with no device and another user's device are each refused in bridge_sessions_device";
@@ -213,6 +216,13 @@ pub(super) const OWNED: &[Row] = &[
     owned(SESSION, "GET", r#""/{context_id}""#, Sessions, NotFound, Empty),
     owned(SESSION, "GET", r#""/{context_id}/stream""#, Sessions, NotFound, Empty),
     owned(SESSION, "POST", r#""/{context_id}/control""#, Sessions, NotFound, Json(CONTROL)),
+    owned(SCHEDULE, "GET", r#""/schedules""#, Schedules, Listing, Empty),
+    owned(SCHEDULE, "POST", r#""/schedules""#, Schedules, Create, Json(SCHEDULE_BODY)),
+    owned(SCHEDULE, "GET", r#""/schedules/{schedule_id}""#, Schedules, NotFound, Empty),
+    owned(SCHEDULE, "PUT", r#""/schedules/{schedule_id}""#, Schedules, NotFound, Json(SCHEDULE_BODY)),
+    owned(SCHEDULE, "DELETE", r#""/schedules/{schedule_id}""#, Schedules, NotFound, Empty),
+    owned(SCHEDULE, "PUT", r#""/schedules/{schedule_id}/pause""#, Schedules, NotFound, Json(SCHEDULE_PAUSED)),
+    owned(SCHEDULE, "POST", r#""/schedules/{schedule_id}/run""#, Schedules, NotFound, Empty),
     owned(APPROVAL, "GET", r#""/""#, Approvals, Listing, Empty),
     owned(APPROVAL, "GET", r#""/{call_id}""#, Approvals, NotFound, Empty),
     owned(APPROVAL, "POST", r#""/{call_id}/decision""#, Approvals, NotFound, Json(DECISION)),

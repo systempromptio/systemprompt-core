@@ -37,6 +37,7 @@ pub mod repository;
 pub mod request;
 pub mod retention;
 pub mod runner;
+pub mod schedules;
 pub mod service;
 pub mod sessions;
 
@@ -69,6 +70,7 @@ pub use runner::{
     AGENT_RUN_ORIGIN_KIND, AgentRunHandler, AgentRunnerConfig, AgentRunnerService,
     AgentRunnerSources,
 };
+pub use schedules::{ScheduleError, ScheduleService};
 pub use sessions::{
     DynSessionRuntime, PolicyRefusal, SessionRuntime, SessionService, SessionsError,
 };

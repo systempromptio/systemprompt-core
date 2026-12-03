@@ -4,7 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_agent_runs::{RemoteStartError, SessionsError};
+use systemprompt_agent_runs::{RemoteStartError, ScheduleError, SessionsError};
 use systemprompt_extension::capability_error_response;
 use systemprompt_extension::router::{ApiHttpError, IntoApiError};
 use systemprompt_identifiers::error::IdValidationError;
@@ -24,6 +24,8 @@ pub(crate) enum SessionsHttpError {
     Sessions(#[from] SessionsError),
     #[error(transparent)]
     Remote(#[from] RemoteStartError),
+    #[error(transparent)]
+    Schedules(#[from] ScheduleError),
     #[error("an agent credential may not {0}")]
     AgentCredential(&'static str),
     #[error("only a verified device may publish a session or read its control")]
@@ -49,6 +51,7 @@ impl IntoApiError for SessionsHttpError {
         match self {
             Self::Sessions(error) => sessions_error(error),
             Self::Remote(error) => remote_error(error),
+            Self::Schedules(error) => schedule_error(error),
             Self::AgentCredential(_) => ApiError::forbidden(self.to_string()),
             Self::NoDevice => ApiError::forbidden(self.to_string()).with_error_key(DEVICE_REQUIRED),
             Self::Http(error) => error.into_api_error(),
@@ -76,6 +79,18 @@ fn remote_error(error: RemoteStartError) -> ApiError {
         other @ (RemoteStartError::Launch(_) | RemoteStartError::Io(_)) => {
             ApiError::internal("The Remote session did not start", other)
         },
+    }
+}
+
+fn schedule_error(error: ScheduleError) -> ApiError {
+    match error {
+        ScheduleError::NotFound(_) => ApiError::not_found(error.to_string()),
+        ScheduleError::InvalidName
+        | ScheduleError::EmptyPrompt
+        | ScheduleError::InvalidCadence { .. }
+        | ScheduleError::MalformedCursor(_) => ApiError::bad_request(error.to_string()),
+        ScheduleError::Remote(error) => remote_error(error),
+        other => ApiError::internal("Schedule storage failed", other),
     }
 }
 

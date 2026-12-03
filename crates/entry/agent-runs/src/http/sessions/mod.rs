@@ -17,10 +17,11 @@
 //! Both bases are reserved to this member ([`ApiBase::Sessions`],
 //! [`ApiBase::Approvals`]). `/api/v1/sessions` is one mount:
 //! [`session_routes`] assembles its route set from parts, one function per
-//! concern, each taking the builder and adding its routes. Remote start,
-//! modes and schedules are added as further parts of that one set, with
+//! concern, each taking the builder and adding its routes: the record,
+//! remote start and modes, and the caller's schedules (`schedules`), with
 //! whatever they need held on [`SessionsState`]; a second route set at the
-//! same base is never mounted.
+//! same base is never mounted. A schedule path is static, so it is matched
+//! before the `{context_id}` capture beside it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,11 +33,12 @@ mod error;
 mod handlers;
 mod query;
 mod remote;
+mod schedules;
 mod stream;
 
 use axum::http::Method;
 use systemprompt_agent_runs::sessions::SessionEventNotifier;
-use systemprompt_agent_runs::{ApprovalService, RemoteRunHandler, SessionService};
+use systemprompt_agent_runs::{ApprovalService, RemoteRunHandler, ScheduleService, SessionService};
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::router::{
@@ -54,6 +56,7 @@ pub struct SessionsState {
     pub(crate) approvals: ApprovalService,
     pub(crate) notifier: SessionEventNotifier,
     pub(crate) remote: Option<RemoteRunHandler>,
+    pub(crate) schedules: ScheduleService,
 }
 
 impl std::fmt::Debug for SessionsState {
@@ -70,6 +73,7 @@ impl FromState for SessionsState {
             approvals: r.get::<ApprovalService>()?,
             notifier: SessionEventNotifier::spawn(r.tasks(), db.notifications()),
             remote: r.optional::<RemoteRunHandler>(),
+            schedules: r.get::<ScheduleService>()?,
         })
     }
 }
@@ -92,7 +96,42 @@ type SessionsBuilder = RouteSetBuilder<SessionsState>;
 #[must_use]
 pub fn session_routes() -> RouteSet {
     let set = RouteSet::at::<SessionsState>(SESSIONS_BASE, RouteGroup::Agent);
-    remote_routes(record_routes(set)).build()
+    schedule_routes(remote_routes(record_routes(set))).build()
+}
+
+fn schedule_routes(set: SessionsBuilder) -> SessionsBuilder {
+    set.route(Method::GET, "/schedules", schedules::list, USER)
+        .route(Method::POST, "/schedules", schedules::create, USER)
+        .route(
+            Method::GET,
+            "/schedules/{schedule_id}",
+            schedules::get_schedule,
+            USER,
+        )
+        .route(
+            Method::PUT,
+            "/schedules/{schedule_id}",
+            schedules::update,
+            USER,
+        )
+        .route(
+            Method::DELETE,
+            "/schedules/{schedule_id}",
+            schedules::delete,
+            USER,
+        )
+        .route(
+            Method::PUT,
+            "/schedules/{schedule_id}/pause",
+            schedules::set_paused,
+            USER,
+        )
+        .route(
+            Method::POST,
+            "/schedules/{schedule_id}/run",
+            schedules::run_now,
+            USER,
+        )
 }
 
 fn remote_routes(set: SessionsBuilder) -> SessionsBuilder {

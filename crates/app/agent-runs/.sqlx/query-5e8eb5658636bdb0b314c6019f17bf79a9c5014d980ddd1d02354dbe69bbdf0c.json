@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE session_schedules\n            SET name = $3, agent_name = $4, prompt = $5, workspace = $6, cron = $7,\n                next_fire_at = $8, updated_at = NOW()\n            WHERE id = $1 AND user_id = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5e8eb5658636bdb0b314c6019f17bf79a9c5014d980ddd1d02354dbe69bbdf0c"
+}

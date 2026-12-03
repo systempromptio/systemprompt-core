@@ -13,6 +13,7 @@ PostgreSQL schema for the `systemprompt-agent-runs` crate. Each table lives in i
 | `session_transcript.sql` | `session_transcript` | The transcript parts rebuilt from the log, raw and redacted for clients. |
 | `session_control_queue.sql` | `session_control_queue` | Control commands addressed to the one device of a local session. |
 | `session_tool_grants.sql` | `session_tool_grants` | "Allow for this session" grants, one per (session, tool). |
+| `session_schedules.sql` | `session_schedules` | A user's scheduled sessions: prompt, agent, workspace, cron cadence and next fire (migration 012). |
 
 `session_records.device_seen_at` (migration 011) records when a device-reported session's device was last heard from.
 

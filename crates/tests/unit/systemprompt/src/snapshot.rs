@@ -46,6 +46,9 @@ const TARGET_ADDED: &str = "a notification opened from a push resolves what it o
 const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is denied by the approval \
      timeout job (the mobile surface)";
 
+const SCHEDULES_ADDED: &str = "a caller keeps schedules that start a Remote session each time they \
+     fire, and the schedule fire job fires what is due (the mobile surface)";
+
 const ROUTE_DELTA: &[(&str, Side, &str)] = &[
     ("GET /api/v1/approvals", Side::OnlyAdmitted, SESSIONS_ADDED),
     (
@@ -68,6 +71,41 @@ const ROUTE_DELTA: &[(&str, Side, &str)] = &[
         "POST /api/v1/sessions/remote",
         Side::OnlyAdmitted,
         REMOTE_ADDED,
+    ),
+    (
+        "GET /api/v1/sessions/schedules",
+        Side::OnlyAdmitted,
+        SCHEDULES_ADDED,
+    ),
+    (
+        "POST /api/v1/sessions/schedules",
+        Side::OnlyAdmitted,
+        SCHEDULES_ADDED,
+    ),
+    (
+        "GET /api/v1/sessions/schedules/{schedule_id}",
+        Side::OnlyAdmitted,
+        SCHEDULES_ADDED,
+    ),
+    (
+        "PUT /api/v1/sessions/schedules/{schedule_id}",
+        Side::OnlyAdmitted,
+        SCHEDULES_ADDED,
+    ),
+    (
+        "DELETE /api/v1/sessions/schedules/{schedule_id}",
+        Side::OnlyAdmitted,
+        SCHEDULES_ADDED,
+    ),
+    (
+        "PUT /api/v1/sessions/schedules/{schedule_id}/pause",
+        Side::OnlyAdmitted,
+        SCHEDULES_ADDED,
+    ),
+    (
+        "POST /api/v1/sessions/schedules/{schedule_id}/run",
+        Side::OnlyAdmitted,
+        SCHEDULES_ADDED,
     ),
     (
         "GET /api/v1/sessions/{context_id}",
@@ -115,11 +153,14 @@ const COMMAND_DELTA: &[(&str, Side, &str)] = &[
     ("admin secrets", Side::OnlyAdmitted, RESEAL_ADDED),
     ("admin secrets reseal", Side::OnlyAdmitted, RESEAL_ADDED),
 ];
-const JOB_DELTA: &[(&str, Side, &str)] = &[(
-    "session_approval_timeout",
-    Side::OnlyAdmitted,
-    APPROVAL_TIMEOUT_ADDED,
-)];
+const JOB_DELTA: &[(&str, Side, &str)] = &[
+    (
+        "session_approval_timeout",
+        Side::OnlyAdmitted,
+        APPROVAL_TIMEOUT_ADDED,
+    ),
+    ("session_schedule_fire", Side::OnlyAdmitted, SCHEDULES_ADDED),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Side {
