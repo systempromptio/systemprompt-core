@@ -144,7 +144,7 @@ impl RelayLink for PhoneSocket {
     }
 }
 
-fn engine(root: &Path, cancel: &CancellationToken) -> Engine {
+pub(crate) fn engine(root: &Path, cancel: &CancellationToken) -> Engine {
     let governor: Arc<dyn Governor> = Governance::new(cancel);
     Engine::new(EngineOptions {
         paths: Paths {

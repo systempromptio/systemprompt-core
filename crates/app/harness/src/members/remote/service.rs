@@ -78,12 +78,12 @@ async fn connected_once(
     tokio::select! {
         code = &mut tunnel => Ok(code),
         _ = config.changed() => {
-            close_all(shared, "stopped");
+            close_all(shared);
             stop.cancel();
             Ok(tunnel.await)
         },
         () = cancel.cancelled() => {
-            close_all(shared, "stopped");
+            close_all(shared);
             stop.cancel();
             Ok(tunnel.await)
         },

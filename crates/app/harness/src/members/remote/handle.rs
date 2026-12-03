@@ -22,6 +22,7 @@ use tokio::sync::watch;
 
 use super::desk::DeskOps;
 use super::error::RemoteDeskError;
+use super::history::DeskConnectionEnd;
 use super::identity::desk_key;
 use super::ledger::{DeskAuditEvent, LedgerPhone, PhoneLedger};
 use super::relay::{RelayAccount, RelayPeerKind};
@@ -72,6 +73,9 @@ impl RemoteDeskHandle {
                 return Err(error);
             },
         };
+        if let Some(ledger) = self.shared.ledger.get() {
+            ledger.note_desk_key(&key.public.fingerprint(), now_ms().cast_signed())?;
+        }
         *lock(&self.shared.attached) = Some(Attached {
             ops: DeskOps {
                 engine: host.engine,
@@ -154,7 +158,9 @@ impl RemoteDeskHandle {
         let key = paired_key(ledger, relay.as_ref(), phone).ok_or(RemoteDeskError::UnknownPhone)?;
         let removed = ledger.remove(relay.account(), &key)?;
         if let Some(link) = self.shared.book.remove(phone) {
-            link.close(self.shared.live().as_deref(), "revoked", now_ms());
+            let lines = self.shared.live();
+            self.shared
+                .end(&link, lines.as_deref(), DeskConnectionEnd::Revoked);
         }
         lock(&self.shared.online).remove(phone);
         let label = removed.map_or_else(|| key.fingerprint(), |stored| stored.label());
@@ -219,6 +225,9 @@ impl RemoteDeskHandle {
             }),
             phones,
             audit: ledger.map(PhoneLedger::log).unwrap_or_default(),
+            driving: self.driving(),
+            recent: ledger.map(PhoneLedger::recent).unwrap_or_default(),
+            key_changed: ledger.and_then(PhoneLedger::key_change),
         }
     }
 }

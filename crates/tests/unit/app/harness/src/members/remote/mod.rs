@@ -4,6 +4,7 @@
 
 mod access_tests;
 mod ledger_tests;
+mod live_tests;
 mod support;
 mod tunnel_tests;
 mod turns_tests;

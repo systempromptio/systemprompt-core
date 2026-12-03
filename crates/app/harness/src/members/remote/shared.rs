@@ -7,14 +7,15 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use systemprompt_remote::PeerId;
-use systemprompt_remote::keys::KeyPair;
+use systemprompt_remote::keys::{KeyPair, PublicKey};
 use systemprompt_remote::pairing::Pairing;
 use tokio::sync::watch;
 
 use super::desk::DeskOps;
+use super::history::{DeskConnection, DeskConnectionEnd};
 use super::ledger::{DeskAuditEvent, PhoneLedger};
 use super::lines::TunnelLines;
-use super::peers::PeerBook;
+use super::peers::{PeerBook, PhoneLink};
 use super::relay::RelayAccount;
 use super::view::{DeskFailure, DeskStatus};
 
@@ -118,6 +119,41 @@ impl DeskShared {
             if let Some(stored) = known {
                 self.audit(stored.label(), DeskAuditEvent::Disconnected);
             }
+        }
+        self.touch();
+    }
+
+    pub(super) fn label(&self, key: &PublicKey) -> String {
+        let id = key.peer_id();
+        self.relay()
+            .and_then(|relay| self.ledger.get()?.find(relay.account(), key))
+            .and_then(|stored| stored.name)
+            .or_else(|| lock(&self.names).get(&id).cloned())
+            .unwrap_or_else(|| key.fingerprint())
+    }
+
+    // Why: closes a phone's session, telling it why, and logs the connection
+    // when this call is what ended it.
+    pub(super) fn end(
+        &self,
+        link: &PhoneLink,
+        lines: Option<&TunnelLines>,
+        end: DeskConnectionEnd,
+    ) {
+        let now = now_ms().cast_signed();
+        let live = link.close(lines, end.reason(), now.unsigned_abs());
+        let ended = if live { end } else { DeskConnectionEnd::Closed };
+        let connection = DeskConnection {
+            phone: link.key.peer_id(),
+            name: self.label(&link.key),
+            started_at: link.connected_at,
+            ended_at: now,
+            ended,
+        };
+        if let Some(ledger) = self.ledger.get()
+            && let Err(error) = ledger.record_connection(connection)
+        {
+            tracing::warn!(%error, "a phone's connection could not be logged");
         }
         self.touch();
     }

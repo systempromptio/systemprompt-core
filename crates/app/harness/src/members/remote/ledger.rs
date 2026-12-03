@@ -74,7 +74,7 @@ struct UsedToken {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-struct LedgerFile {
+pub(super) struct LedgerFile {
     #[serde(default)]
     enabled: bool,
     #[serde(default)]
@@ -84,7 +84,11 @@ struct LedgerFile {
     #[serde(default)]
     tokens: Vec<UsedToken>,
     #[serde(default)]
-    audit: Vec<DeskAudit>,
+    pub(super) audit: Vec<DeskAudit>,
+    #[serde(default)]
+    pub(super) key: super::history::DeskKeyRecord,
+    #[serde(default)]
+    pub(super) recent: Vec<super::history::DeskConnection>,
 }
 
 /// The remote-control ledger, written through on every change.
@@ -112,7 +116,10 @@ impl PhoneLedger {
         })
     }
 
-    fn change<T>(&self, apply: impl FnOnce(&mut LedgerFile) -> T) -> Result<T, RemoteDeskError> {
+    pub(super) fn change<T>(
+        &self,
+        apply: impl FnOnce(&mut LedgerFile) -> T,
+    ) -> Result<T, RemoteDeskError> {
         let mut file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         let mut next = file.clone();
         let value = apply(&mut next);
@@ -134,7 +141,7 @@ impl PhoneLedger {
         Ok(value)
     }
 
-    fn read<T>(&self, look: impl FnOnce(&LedgerFile) -> T) -> T {
+    pub(super) fn read<T>(&self, look: impl FnOnce(&LedgerFile) -> T) -> T {
         look(&self.file.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
@@ -261,36 +268,5 @@ impl PhoneLedger {
             file.tokens.push(UsedToken { hash, expires });
             true
         })
-    }
-
-    pub fn audit(
-        &self,
-        phone: String,
-        event: DeskAuditEvent,
-        at: i64,
-    ) -> Result<(), RemoteDeskError> {
-        self.change(|file| {
-            match file.audit.first_mut() {
-                Some(last) if last.phone == phone && last.event == event => {
-                    last.at = at;
-                    last.count = last.count.saturating_add(1);
-                },
-                _ => file.audit.insert(
-                    0,
-                    DeskAudit {
-                        at,
-                        count: 1,
-                        since: at,
-                        phone,
-                        event,
-                    },
-                ),
-            }
-            file.audit.truncate(AUDIT_LENGTH);
-        })
-    }
-
-    pub fn log(&self) -> Vec<DeskAudit> {
-        self.read(|file| file.audit.clone())
     }
 }

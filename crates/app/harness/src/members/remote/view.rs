@@ -6,8 +6,10 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
+use systemprompt_engine::store::SessionId;
 use systemprompt_remote::PeerId;
 
+use super::history::{DeskConnection, DeskKeyChange};
 use super::ledger::DeskAudit;
 
 /// Where the desktop's relay connection stands: `Off` (the toggle is off),
@@ -63,4 +65,32 @@ pub struct RemoteDeskView {
     pub pairing: Option<ShownQr>,
     pub phones: Vec<DeskPhone>,
     pub audit: Vec<DeskAudit>,
+    #[serde(default)]
+    pub driving: Vec<DeskDrive>,
+    #[serde(default)]
+    pub recent: Vec<DeskConnection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_changed: Option<DeskKeyChange>,
+}
+
+/// Where a driven session's turn stands on this desktop's engine.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum DeskTurn {
+    #[default]
+    Idle,
+    Running,
+    Retrying {
+        attempt: u32,
+    },
+}
+
+/// A session a phone drives now: which phone, since when, and its turn.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeskDrive {
+    pub session_id: SessionId,
+    pub phone: PeerId,
+    pub phone_name: String,
+    pub since: i64,
+    pub turn: DeskTurn,
 }

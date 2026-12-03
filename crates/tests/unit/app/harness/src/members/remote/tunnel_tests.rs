@@ -12,7 +12,7 @@ use systemprompt_remote::session::{PairInput, SessionOptions};
 
 use super::support::{Desk, PhoneEnd, RELAY_TOKEN, now};
 
-async fn paired_phone(desk: &Desk, key: &KeyPair) -> PhoneEnd {
+pub(super) async fn paired_phone(desk: &Desk, key: &KeyPair) -> PhoneEnd {
     let shown = desk.handle.pair().await.unwrap();
     assert!(desk.handle.view().pairing.is_some());
     let pairing = Pairing::parse(&shown.qr, now()).unwrap();
@@ -35,7 +35,7 @@ async fn paired_phone(desk: &Desk, key: &KeyPair) -> PhoneEnd {
     }
 }
 
-async fn ask(phone: &mut PhoneEnd, op: serde_json::Value) -> serde_json::Value {
+pub(super) async fn ask(phone: &mut PhoneEnd, op: serde_json::Value) -> serde_json::Value {
     let body = serde_json::to_vec(&op).unwrap();
     let stream = phone.fetch("POST", "/v1/remote", Some(&body)).await;
     phone.until(|phone| phone.finished(stream)).await;

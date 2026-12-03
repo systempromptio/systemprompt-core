@@ -48,6 +48,17 @@ pub enum PhoneOp {
     },
 }
 
+impl PhoneOp {
+    pub const fn session_id(&self) -> Option<&SessionId> {
+        match self {
+            Self::Open { session_id }
+            | Self::Prompt { session_id, .. }
+            | Self::Stop { session_id } => Some(session_id),
+            _ => None,
+        }
+    }
+}
+
 /// The desktop's answer to one [`PhoneOp`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "outcome", rename_all = "snake_case")]
@@ -211,6 +222,17 @@ pub enum DeskEvent {
         id: QuestionId,
         state: DeskSettle,
     },
+    SharingStopped {
+        session_id: SessionId,
+        reason: DeskShareEnd,
+    },
+}
+
+/// Why the desktop stopped sharing a session with a phone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeskShareEnd {
+    StoppedOnDesktop,
 }
 
 /// One message of a transcript page with its parts.
@@ -239,6 +261,25 @@ pub struct DeskPage {
 }
 
 impl DeskEvent {
+    pub fn session_id(&self) -> Option<&SessionId> {
+        match self {
+            Self::SessionUpdated { session } => Some(&session.id),
+            Self::MessageUpdated { message } => Some(message.session_id()),
+            Self::PermissionAsked { permission } => Some(&permission.session_id),
+            Self::QuestionAsked { question } => Some(&question.session_id),
+            Self::PartUpdated { part } => Some(&part.session_id),
+            Self::SessionRemoved { session_id }
+            | Self::MessageRemoved { session_id, .. }
+            | Self::PartDelta { session_id, .. }
+            | Self::Status { session_id, .. }
+            | Self::TurnEnded { session_id, .. }
+            | Self::Retrying { session_id, .. }
+            | Self::Reported { session_id, .. }
+            | Self::SharingStopped { session_id, .. } => Some(session_id),
+            _ => None,
+        }
+    }
+
     pub fn line(&self) -> Vec<u8> {
         // Why: discard-ok: a derived enum of derived records always serialises.
         let mut bytes = serde_json::to_vec(self).unwrap_or_default();

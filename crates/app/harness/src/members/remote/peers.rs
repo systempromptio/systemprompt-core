@@ -39,6 +39,8 @@ pub(super) struct LinkState {
     pub(super) bodies: HashMap<u32, Vec<u8>>,
     pub(super) events: Option<u32>,
     pub(super) opened: HashSet<SessionId>,
+    pub(super) since: HashMap<SessionId, i64>,
+    pub(super) withheld: HashSet<SessionId>,
     outboxes: HashMap<u32, Outbox>,
 }
 
@@ -97,6 +99,7 @@ impl LinkState {
 #[derive(Debug)]
 pub(super) struct PhoneLink {
     pub(super) key: PublicKey,
+    pub(super) connected_at: i64,
     state: Mutex<LinkState>,
     follower: Mutex<Option<OwnedTask<()>>>,
 }
@@ -106,6 +109,7 @@ impl PhoneLink {
         let generation = peer.generation();
         Self {
             key,
+            connected_at: super::shared::now_ms().cast_signed(),
             state: Mutex::new(LinkState {
                 peer,
                 line: Some(line),
@@ -114,6 +118,8 @@ impl PhoneLink {
                 bodies: HashMap::new(),
                 events: None,
                 opened: HashSet::new(),
+                since: HashMap::new(),
+                withheld: HashSet::new(),
                 outboxes: HashMap::new(),
             }),
             follower: Mutex::new(None),
@@ -145,9 +151,11 @@ impl PhoneLink {
         }
     }
 
-    pub(super) fn close(&self, lines: Option<&TunnelLines>, reason: &str, now: u64) {
+    // Why: the answer is whether this call ended a live session.
+    pub(super) fn close(&self, lines: Option<&TunnelLines>, reason: &str, now: u64) -> bool {
         self.follow(None);
         let mut state = self.state();
+        let live = state.peer.closed().is_none();
         let line = state.line;
         match state.peer.close(reason, now) {
             Ok(sealed) => {
@@ -159,6 +167,7 @@ impl PhoneLink {
             },
             Err(error) => tracing::debug!(%error, "a phone session was already closed"),
         }
+        live
     }
 
     fn resumable(&self, id: &RemoteSessionId) -> Option<u32> {
