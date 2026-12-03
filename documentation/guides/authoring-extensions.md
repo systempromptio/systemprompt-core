@@ -750,3 +750,19 @@ for job in startup.owner_waits.waiting() {
 ```
 
 A job with no `owner` runs as the profile's system admin. Bootstrap jobs run once at boot, so a bootstrap job whose owner is absent then is skipped for that boot.
+
+### Reading where a run ran and whether its after-hook settled
+
+Every `AgentRunRow` that core prepared records two marks. Read them instead of rebuilding paths or waiting out the hook timeout.
+
+- `workspace_path: Option<String>` is the workspace the host ran in. It is the path your `before_run` returned (resolved under the run directory) or the request's `workspace`. Core writes it once the run is prepared, before any credential is issued. It stays `None` for a run cancelled before start or refused by `before_run`.
+- `after_hook_at: Option<DateTime<Utc>>` records when your origin's `after_run` hook settled. A hook that returns an error, panics or times out has settled too. It is `None` while the hook is still running, for an origin with no hooks, and for a run released back to the queue on shutdown. `after_run` itself always sees `None`.
+
+```rust
+let Some(row) = runs.find_run(&run_id).await? else { return Ok(()) };
+if row.status.is_terminal() && row.after_hook_at.is_some() {
+    if let Some(workspace) = row.workspace_path.as_deref().map(std::path::PathBuf::from) {
+        reconcile_outputs(&row, &workspace).await?;
+    }
+}
+```

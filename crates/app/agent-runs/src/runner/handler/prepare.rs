@@ -93,6 +93,11 @@ impl AgentRunHandler {
                 },
             }
         }
+        claimed
+            .repo
+            .record_workspace(&row.id, &claimed.lease, &request.workspace)
+            .await?
+            .applied(&row.id)?;
         let credentials = self
             .credentials
             .issue(credential_request(

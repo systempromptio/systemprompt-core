@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS agent_runs (
     error TEXT,
     diff_summary JSONB,
     cancel_requested_at TIMESTAMPTZ,
+    workspace_path TEXT,
+    after_hook_at TIMESTAMPTZ,
     task_id TEXT,
     context_id TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

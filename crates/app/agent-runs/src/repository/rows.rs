@@ -52,6 +52,8 @@ pub struct AgentRunRow {
     pub diff_summary: Option<serde_json::Value>,
     pub harness_digest: Option<String>,
     pub cancel_requested_at: Option<DateTime<Utc>>,
+    pub workspace_path: Option<String>,
+    pub after_hook_at: Option<DateTime<Utc>>,
     pub task_id: Option<TaskId>,
     pub context_id: Option<ContextId>,
     pub created_at: DateTime<Utc>,
@@ -89,6 +91,7 @@ impl AgentRunRepository {
                    error_class AS "error_class: ErrorClass", turns,
                    input_tokens, output_tokens, cost_microdollars, structured_output,
                    exit_code, error, diff_summary, harness_digest, cancel_requested_at,
+                   workspace_path, after_hook_at,
                    task_id AS "task_id: TaskId", context_id AS "context_id: ContextId",
                    created_at, updated_at
             FROM agent_runs
@@ -120,6 +123,7 @@ impl AgentRunRepository {
                    error_class AS "error_class: ErrorClass", turns,
                    input_tokens, output_tokens, cost_microdollars, structured_output,
                    exit_code, error, diff_summary, harness_digest, cancel_requested_at,
+                   workspace_path, after_hook_at,
                    task_id AS "task_id: TaskId", context_id AS "context_id: ContextId",
                    created_at, updated_at
             FROM agent_runs
