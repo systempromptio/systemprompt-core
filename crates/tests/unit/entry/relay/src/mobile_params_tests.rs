@@ -2,7 +2,7 @@ use systemprompt_relay::credential::{
     AuthorizationCode, ConsentRequest, CredentialHash, MobileCredential,
 };
 use systemprompt_relay::ids::RelayDeviceId;
-use systemprompt_relay::store::MobileAccount;
+use systemprompt_relay_entry::accounts::MobileAccount;
 use systemprompt_relay_entry::auth::verify_desktop;
 use systemprompt_relay_entry::mobile::branding::Branding;
 use systemprompt_relay_entry::mobile::page::escape;

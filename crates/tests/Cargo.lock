@@ -11736,11 +11736,13 @@ dependencies = [
  "systemprompt-engine",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-remote",
  "systemprompt-routines",
  "systemprompt-screens",
  "systemprompt-traits",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-tungstenite",
  "tokio-util",
  "tracing",
  "url",
@@ -11763,6 +11765,7 @@ dependencies = [
  "systemprompt-harness",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-remote",
  "systemprompt-traits",
  "tempfile",
  "tokio",
@@ -12580,9 +12583,12 @@ name = "systemprompt-mobile"
 version = "0.87.0"
 dependencies = [
  "chrono",
+ "futures-util",
  "jni 0.22.4",
  "paranoid-android",
+ "reqwest",
  "rustls",
+ "rustls-platform-verifier",
  "security-framework",
  "semver",
  "serde",
@@ -12596,6 +12602,8 @@ dependencies = [
  "systemprompt-screens",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
  "tracing",
  "tracing-subscriber",
  "uniffi",
@@ -12628,6 +12636,7 @@ dependencies = [
 name = "systemprompt-mobile-tests"
 version = "0.0.11"
 dependencies = [
+ "futures-util",
  "reqwest",
  "semver",
  "serde_json",
@@ -12636,10 +12645,12 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-mobile",
  "systemprompt-models",
+ "systemprompt-remote",
  "systemprompt-screens",
  "systemprompt-scripted-instance",
  "systemprompt-test-hack",
  "tokio",
+ "tokio-tungstenite",
  "wiremock",
 ]
 
@@ -13130,6 +13141,7 @@ dependencies = [
  "systemprompt-models",
  "systemprompt-relay",
  "systemprompt-traits",
+ "systemprompt-users",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
@@ -13142,16 +13154,29 @@ version = "0.0.11"
 dependencies = [
  "async-trait",
  "axum",
+ "bytes",
  "chrono",
+ "futures-util",
+ "reqwest",
  "serde_json",
+ "systemprompt-device",
+ "systemprompt-engine",
+ "systemprompt-extension",
+ "systemprompt-harness",
  "systemprompt-identifiers",
+ "systemprompt-mobile",
  "systemprompt-models",
  "systemprompt-relay",
  "systemprompt-relay-entry",
+ "systemprompt-remote",
  "systemprompt-security",
+ "systemprompt-test-hack",
  "systemprompt-traits",
+ "tempfile",
  "tokio",
+ "tokio-tungstenite",
  "tower",
+ "url",
 ]
 
 [[package]]
@@ -13159,11 +13184,14 @@ name = "systemprompt-relay-tests"
 version = "0.0.11"
 dependencies = [
  "bytes",
+ "chrono",
  "serde_json",
+ "sqlx",
  "systemprompt-identifiers",
  "systemprompt-relay",
  "systemprompt-remote",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -14686,7 +14714,11 @@ checksum = "8f72a05e828585856dacd553fba484c242c46e391fb0e58917c942ee9202915c"
 dependencies = [
  "futures-util",
  "log",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-pki-types",
  "tokio",
+ "tokio-rustls",
  "tungstenite",
 ]
 
@@ -15044,6 +15076,8 @@ dependencies = [
  "httparse",
  "log",
  "rand 0.9.5",
+ "rustls",
+ "rustls-pki-types",
  "sha1 0.10.7",
  "thiserror 2.0.21",
 ]

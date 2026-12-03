@@ -19,6 +19,7 @@ systemprompt-drive = { workspace = true }
 systemprompt-engine = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true }
+systemprompt-remote = { workspace = true }
 systemprompt-traits = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }

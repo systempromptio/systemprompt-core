@@ -1,5 +1,8 @@
-//! The mobile sign-in half of the storage port: consent grants, their
-//! one-time codes, and the accounts a phone's token is issued for.
+//! The mobile sign-in half of the storage port.
+//!
+//! It holds consent grants and their one-time codes. Whether the person may
+//! sign in is the entry layer's question, asked of the users domain before
+//! and after the store.
 //!
 //! A grant moves through three steps, each one locked transaction: insert
 //! (the consent page is shown), decide (Allow or Deny), redeem (the phone
@@ -18,15 +21,6 @@ use systemprompt_identifiers::UserId;
 use super::{DeviceRecord, RelayStoreError};
 use crate::credential::CredentialHash;
 use crate::ids::{MobileGrantId, PeerId, RelayDeviceId};
-
-/// A signed-in, active person: who a phone's token is issued for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MobileAccount {
-    pub user: UserId,
-    pub name: String,
-    pub email: String,
-    pub roles: Vec<String>,
-}
 
 /// A consent the page is about to show.
 #[derive(Debug, Clone)]
@@ -47,7 +41,6 @@ pub struct NewGrant {
 pub enum GrantOutcome {
     Inserted,
     TooMany,
-    UnknownUser,
 }
 
 /// Allow carries the hash of the code it issues and that code's expiry; Deny
@@ -87,7 +80,6 @@ pub struct CodeRedemption {
 pub enum RedeemOutcome {
     SignedIn {
         device: DeviceRecord,
-        account: MobileAccount,
         replaced: Option<RelayDeviceId>,
     },
     Unknown,
@@ -97,7 +89,6 @@ pub enum RedeemOutcome {
     },
     Expired,
     Mismatch,
-    UnknownUser,
     DeviceLimit,
     PeerTaken,
 }
@@ -117,8 +108,6 @@ pub trait MobileAuthStore: Send + Sync {
         &self,
         redemption: &CodeRedemption,
     ) -> Result<RedeemOutcome, RelayStoreError>;
-
-    async fn find_account(&self, user: &UserId) -> Result<Option<MobileAccount>, RelayStoreError>;
 
     async fn delete_expired_grants(&self, before: DateTime<Utc>) -> Result<u64, RelayStoreError>;
 }

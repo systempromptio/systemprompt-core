@@ -127,9 +127,12 @@ pub use preferences::{
 };
 #[cfg(feature = "remote")]
 pub use remote::{
-    DesktopLink, DesktopPairing, LinkEvent, LinkFault, LinkFuture, PairingRefusal,
-    PairingRejection, RemoteAnswer, RemoteConnection, RemoteControl, RemoteFault, RemoteListener,
-    RemotePhase, RemoteRefusal, RemoteRequest, RemoteSignal, RemoteSnapshot, read_desktop_pairing,
+    DesktopLink, DesktopPairing, DesktopVault, EVENTS_PATH, KeptDesktop, LinkEvent, LinkFault,
+    LinkFuture, MemoryDesktopVault, PairingRefusal, PairingRejection, PhoneRelayEnd,
+    PhoneRelaySocket, REQUEST_PATH, RelayAccess, RelayClaim, RelayClaimed, RelayDesktopLink,
+    RelayRefusalBody, RemoteAnswer, RemoteConnection, RemoteControl, RemoteFault, RemoteListener,
+    RemotePhase, RemoteRefusal, RemoteRequest, RemoteSignal, RemoteSnapshot, WebRelay,
+    read_desktop_pairing, relay_remote_control,
 };
 #[cfg(feature = "runs")]
 pub use runs::{

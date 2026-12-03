@@ -3,7 +3,9 @@
 //!
 //! Close codes follow the relay: `4000` (the socket's lifetime) and `1012`
 //! (shutdown) dial again at once, `4003` is a revoked device, anything else
-//! backs off from one second to thirty.
+//! backs off from one second to thirty. A paired desktop that answers under
+//! another key, or no longer knows the phone, is `KeyChanged`: the phone
+//! pairs again from a new code.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -25,6 +27,7 @@ pub enum RemotePhase {
     Connected,
     Reconnecting { attempt: u32, retry_in_ms: u32 },
     Revoked,
+    KeyChanged,
     Refused { fault: LinkFault },
 }
 
@@ -124,6 +127,10 @@ impl RemoteConnection {
                 self.redial(false)
             },
             LinkFault::Relay { status: 401 } if self.paired => self.revoke(),
+            LinkFault::KeyMismatch if self.paired => {
+                self.paired = false;
+                RemotePhase::KeyChanged
+            },
             fault => RemotePhase::Refused { fault },
         }
     }

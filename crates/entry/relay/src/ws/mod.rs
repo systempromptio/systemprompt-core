@@ -23,6 +23,7 @@ use systemprompt_relay::ids::{PeerId, PeerKind};
 use systemprompt_relay::store::{DesktopRegistration, RegisterOutcome};
 use tokio::sync::OwnedSemaphorePermit;
 
+use crate::accounts::require_person;
 use crate::auth::{RelayAuthError, bearer, verify_desktop, verify_device};
 use crate::error::RelayHttpError;
 use crate::paths::PEER_HEADER;
@@ -66,6 +67,7 @@ pub async fn desktop_socket(
     let desktop = verify_desktop(state.authority.as_ref(), bearer(&headers)?)?;
     let peer = peer_header(&headers)?;
     let lifetime = lifetime(&state, Some(desktop.expires_at))?;
+    require_person(state.accounts.as_ref(), &desktop.user).await?;
     let permit = permit(&state)?;
     let registration = DesktopRegistration {
         user: desktop.user.clone(),
@@ -77,7 +79,6 @@ pub async fn desktop_socket(
         RegisterOutcome::Registered(device) => device,
         RegisterOutcome::DeviceLimit => return Err(RelayHttpError::DeviceLimit),
         RegisterOutcome::PeerTaken => return Err(RelayHttpError::PeerTaken),
-        RegisterOutcome::UnknownUser => return Err(RelayAuthError::UnknownUser.into()),
     };
     let endpoint = RelayEndpoint {
         user: desktop.user,

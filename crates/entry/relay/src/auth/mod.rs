@@ -15,6 +15,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use systemprompt_models::auth::TokenError;
 use systemprompt_relay::RelayStoreError;
 
+use crate::accounts::RelayAccountsError;
+
 pub use desktop::{DESKTOP_AUDIENCES, DesktopIdentity, verify_desktop};
 pub use device::{
     DeviceCredentialVerifier, DeviceVerifier, MobileCredentialVerifier, VerifiedDevice,
@@ -40,13 +42,15 @@ pub enum RelayAuthError {
     Expired,
     #[error("the credential could not be checked")]
     Store(#[from] RelayStoreError),
+    #[error("the account could not be checked")]
+    Accounts(#[from] RelayAccountsError),
 }
 
 impl RelayAuthError {
     #[must_use]
     pub const fn status(&self) -> StatusCode {
         match self {
-            Self::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Store(_) | Self::Accounts(_) => StatusCode::INTERNAL_SERVER_ERROR,
             _ => StatusCode::UNAUTHORIZED,
         }
     }
@@ -54,7 +58,7 @@ impl RelayAuthError {
     #[must_use]
     pub const fn key(&self) -> &'static str {
         match self {
-            Self::Store(_) => "internal",
+            Self::Store(_) | Self::Accounts(_) => "internal",
             _ => "unauthorized",
         }
     }

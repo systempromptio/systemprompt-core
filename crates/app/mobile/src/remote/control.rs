@@ -10,6 +10,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -27,6 +28,7 @@ struct Inner {
     model: Mutex<PairedModel>,
     connection: Mutex<RemoteConnection>,
     listener: Mutex<Option<Arc<dyn RemoteListener>>>,
+    following: AtomicBool,
 }
 
 /// The phone's session to its paired desktop.
@@ -61,6 +63,7 @@ impl RemoteControl {
                 model: Mutex::new(PairedModel::default()),
                 connection: Mutex::new(connection),
                 listener: Mutex::new(None),
+                following: AtomicBool::new(false),
             }),
         })
     }
@@ -149,6 +152,20 @@ impl Inner {
         }
     }
 
+    // Why: one follower reads the link at a time; a second connect finds it
+    // running and starts none.
+    fn follow_on(self: &Arc<Self>) {
+        if self.following.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        match runtime::runtime() {
+            Ok(runtime) => {
+                runtime.spawn(Arc::clone(self).follow());
+            },
+            Err(_gone) => self.following.store(false, Ordering::Release),
+        }
+    }
+
     async fn follow(self: Arc<Self>) {
         while self.pump().await {
             let wait = held(&self.connection).redial_in_ms();
@@ -160,6 +177,7 @@ impl Inner {
                 }
             }
         }
+        self.following.store(false, Ordering::Release);
     }
 }
 
@@ -196,6 +214,7 @@ impl RemoteControl {
                 inner.signal(RemoteSignal::Failed { fault });
                 return Err(fault.into());
             }
+            inner.follow_on();
             inner.connect().await
         })
         .await
@@ -205,9 +224,7 @@ impl RemoteControl {
         let inner = Arc::clone(&self.inner);
         run(async move {
             inner.connect().await?;
-            if let Ok(runtime) = runtime::runtime() {
-                runtime.spawn(Arc::clone(&inner).follow());
-            }
+            inner.follow_on();
             Ok(())
         })
         .await

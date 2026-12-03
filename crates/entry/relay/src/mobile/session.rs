@@ -15,6 +15,7 @@ use systemprompt_relay::store::DeviceRecord;
 
 use super::jwt;
 use super::token::{cut, mint, no_store, session};
+use crate::accounts::require_person;
 use crate::auth::{RelayAuthError, bearer};
 use crate::error::RelayHttpError;
 use crate::state::RelayHttpState;
@@ -38,11 +39,7 @@ pub async fn refresh(
     headers: HeaderMap,
 ) -> Result<Response, RelayHttpError> {
     let device = signed_in_device(&state, &headers).await?;
-    let account = state
-        .store
-        .find_account(&device.user)
-        .await?
-        .ok_or(RelayAuthError::UnknownUser)?;
+    let account = require_person(state.accounts.as_ref(), &device.user).await?;
     let token = mint(&state, &account, device.id)?;
     Ok(no_store(
         StatusCode::OK,

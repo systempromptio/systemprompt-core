@@ -18,6 +18,7 @@ systemprompt-extension             kernel
 systemprompt-template-provider     kernel
 systemprompt-theme                 kernel
 systemprompt-screens               kernel
+systemprompt-remote                kernel
 systemprompt-database              kernel
 systemprompt-logging               kernel
 systemprompt-config                kernel
@@ -69,6 +70,8 @@ systemprompt-issues                capability:files
 systemprompt-agent-runs            capability:agents
 systemprompt-agent-runs-entry      capability:agents
 systemprompt-bridge                capability:bridge
+systemprompt-relay                 capability:relay
+systemprompt-relay-entry           capability:relay
 # Tooling
 rust-contracts                     tooling
 systemprompt-bench                 tooling

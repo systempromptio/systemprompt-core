@@ -3,6 +3,7 @@
 mod brain;
 mod drive;
 mod notifications;
+mod remote;
 mod routines;
 mod slack;
 mod work;

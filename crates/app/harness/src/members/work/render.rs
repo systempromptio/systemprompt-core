@@ -66,12 +66,16 @@ fn section_text(key: &str, title: &str) -> String {
             " Find documents with drive_list and drive_search and read one with drive_read; no single document \
              is open, so drive_propose_edit needs a document_id."
         },
-        "brain" => " Read team memory with brain_lookup; a person confirms, retracts and edits facts.",
+        "brain" => {
+            " Read team memory with brain_lookup; a person confirms, retracts and edits facts."
+        },
         "governance" => {
             " They are looking at the rules in force and the decisions recorded against tool calls; a person \
              records and changes decisions."
         },
-        "inbox" | "notifications" => " They are looking at their notices; no single notice is open.",
+        "inbox" | "notifications" => {
+            " They are looking at their notices; no single notice is open."
+        },
         _ => "",
     };
     format!(

@@ -20,7 +20,9 @@ use systemprompt_models::auth::TokenAuthority;
 use systemprompt_relay::repository::listen_hints;
 use systemprompt_relay::sweeper::RelaySweeper;
 use systemprompt_relay::{PgRelayStore, RelayExtension, RelayStore};
+use systemprompt_users::UserRepository;
 
+use crate::accounts::UsersDirectory;
 use crate::mobile::branding::Branding;
 use crate::mount::relay_routes;
 use crate::state::RelayHttpState;
@@ -56,7 +58,8 @@ fn provide_state(r: &Resolved<'_>) -> Result<RelayHttpState, ProvideError> {
         .map_or_else(Branding::default, |root| Branding::load(&root.path));
     let store = Arc::new(PgRelayStore::new(database.write_pool()));
     let shared: Arc<dyn RelayStore> = Arc::<PgRelayStore>::clone(&store);
-    let state = RelayHttpState::builder(shared, authority, r.tasks().clone())
+    let accounts = Arc::new(UsersDirectory::new(UserRepository::new(&database)));
+    let state = RelayHttpState::builder(shared, accounts, authority, r.tasks().clone())
         .branding(branding)
         .build()
         .map_err(|error| ProvideError::Failed(Box::new(error)))?;

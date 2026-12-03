@@ -67,7 +67,8 @@ impl Answer {
     fn with_metadata<T: serde::Serialize>(text: String, metadata: &T) -> Self {
         Self {
             text,
-            // Why: discard-ok: metadata of ids and tags always encodes; without it the shell reads the text.
+            // Why: discard-ok: metadata of ids and tags always encodes; without it the shell reads
+            // the text.
             metadata: serde_json::to_value(metadata).ok(),
         }
     }

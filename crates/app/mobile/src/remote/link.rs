@@ -109,6 +109,10 @@ pub enum LinkFault {
     Network,
     #[error("the channel closed with code {code}")]
     Closed { code: u16 },
+    #[error("no desktop is paired")]
+    NotPaired,
+    #[error("the paired desktop could not be kept")]
+    Vault,
 }
 
 /// What the link hears from the desktop or the relay.

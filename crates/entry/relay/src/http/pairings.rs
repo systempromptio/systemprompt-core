@@ -17,7 +17,8 @@ use systemprompt_relay::credential::{CredentialHash, DeviceCredential, PairingTo
 use systemprompt_relay::ids::{PairingId, RelayDeviceId};
 use systemprompt_relay::store::{ClaimOutcome, NewPairing, PairingOutcome, PhoneClaim};
 
-use crate::auth::{RelayAuthError, bearer, verify_desktop};
+use crate::accounts::require_person;
+use crate::auth::{bearer, verify_desktop};
 use crate::error::RelayHttpError;
 use crate::state::RelayHttpState;
 use crate::wire::{ClaimRequest, Claimed, PairingCreated};
@@ -30,6 +31,7 @@ pub async fn create(
     headers: HeaderMap,
 ) -> Result<(StatusCode, Json<PairingCreated>), RelayHttpError> {
     let desktop = verify_desktop(state.authority.as_ref(), bearer(&headers)?)?;
+    require_person(state.accounts.as_ref(), &desktop.user).await?;
     let now = state.clock.now();
     let ttl = chrono::Duration::from_std(state.limits.pairing_ttl)
         .map_err(|_out_of_range| RelayHttpError::BadRequest("pairing ttl out of range"))?;
@@ -48,7 +50,6 @@ pub async fn create(
     {
         PairingOutcome::Inserted => {},
         PairingOutcome::TooMany => return Err(RelayHttpError::TooManyPairings),
-        PairingOutcome::UnknownUser => return Err(RelayAuthError::UnknownUser.into()),
     }
     state.audit.record(&RelayAuditEvent::PairingCreated {
         user: pairing.user.clone(),
@@ -111,6 +112,13 @@ pub async fn claim(
         max_devices: state.limits.devices_per_user,
     };
     let (device, pairing) = claimed(state.store.claim_pairing(&claim).await?)?;
+    if state.accounts.find_person(&device.user).await?.is_none() {
+        state
+            .store
+            .revoke_device(&device.user, device.id, claim.now)
+            .await?;
+        return Err(RelayHttpError::PairingUnknown);
+    }
     state.audit.record(&RelayAuditEvent::Pair {
         user: device.user.clone(),
         pairing,

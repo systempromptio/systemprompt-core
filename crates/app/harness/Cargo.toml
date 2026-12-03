@@ -34,6 +34,7 @@ systemprompt-drive = { workspace = true, optional = true }
 systemprompt-engine = { workspace = true, optional = true }
 systemprompt-identifiers.workspace = true
 systemprompt-models.workspace = true
+systemprompt-remote = { workspace = true, optional = true }
 systemprompt-routines = { workspace = true, optional = true }
 systemprompt-screens = { workspace = true, optional = true }
 systemprompt-traits.workspace = true
@@ -45,6 +46,7 @@ sha2 = { workspace = true, optional = true }
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util = { workspace = true, optional = true }
+tokio-tungstenite = { workspace = true, optional = true, features = ["connect", "rustls-tls-native-roots"] }
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
@@ -68,6 +70,9 @@ composition = [
     "dep:systemprompt-routines",
     "dep:systemprompt-screens",
     "dep:tokio-util",
+    "dep:systemprompt-remote",
+    "dep:tokio-tungstenite",
+    "dep:futures",
 ]
 # The client state machines (`src/client`): the shared core, sign-in, the
 # signed-in session and home. Each feature slice adds its own machine.

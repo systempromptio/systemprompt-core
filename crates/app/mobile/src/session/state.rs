@@ -42,7 +42,9 @@ pub enum KeyTrust {
     Changed { pinned: String, offered: String },
 }
 
-/// Why the manifest sync stopped. `ManagedKeyMismatch` is a manifest signed
+/// Why the manifest sync stopped.
+///
+/// `ManagedKeyMismatch` is a manifest signed
 /// by a key other than the one the managed configuration pins: nothing on
 /// the device can trust it, so the app shows a sync that failed with this
 /// cause and never the trust step.

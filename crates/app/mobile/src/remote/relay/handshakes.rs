@@ -1,0 +1,61 @@
+//! The link's two dial-time steps: the credential a pairing dials with, and
+//! the IK reconnect to the pinned desktop key, both bounded in time.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use systemprompt_remote::error::RemoteError;
+use systemprompt_remote::keys::KeyPair;
+use systemprompt_remote::peer::Peer;
+use systemprompt_remote::phone::{PhoneChannel, PhoneReconnect, reconnect_phone};
+use systemprompt_remote::session::SessionOptions;
+
+use super::RelayDesktopLink;
+use super::access::{PhoneRelaySocket, RelayClaim};
+use super::driver::now_ms;
+use super::kept::KeptDesktop;
+use crate::remote::link::{LinkFault, PairingRejection};
+use crate::remote::pairing::DesktopPairing;
+
+impl RelayDesktopLink {
+    pub(super) async fn credential_for(
+        &self,
+        pairing: &DesktopPairing,
+        key: &KeyPair,
+        phone_name: &str,
+    ) -> Result<String, LinkFault> {
+        let Some(token) = pairing.relay_token() else {
+            return self.credential.clone().ok_or(LinkFault::PairingRejected {
+                rejection: PairingRejection::Token,
+            });
+        };
+        let claim = RelayClaim {
+            token: token.to_owned(),
+            peer_id: key.public.peer_id(),
+            name: phone_name.to_owned(),
+        };
+        let claimed = self.access.claim(&pairing.instance(), claim).await?;
+        Ok(claimed.credential)
+    }
+
+    pub(super) async fn reconnect(
+        &self,
+        socket: &mut PhoneRelaySocket,
+        kept: &KeptDesktop,
+        peer: &mut Option<Peer>,
+    ) -> Result<PhoneChannel, RemoteError> {
+        let request = PhoneReconnect {
+            static_key: &kept.phone_key,
+            desktop_key: kept.desktop_key,
+            versions: None,
+            options: SessionOptions::default(),
+            now: now_ms(),
+        };
+        tokio::time::timeout(
+            self.handshake_timeout,
+            reconnect_phone(socket, request, peer),
+        )
+        .await
+        .unwrap_or_else(|_late| Err(RemoteError::handshake("the desktop did not answer")))
+    }
+}

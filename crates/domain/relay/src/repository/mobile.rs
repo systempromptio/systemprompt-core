@@ -1,8 +1,8 @@
 //! [`MobileAuthStore`] over Postgres.
 //!
 //! Each step locks its grant row (`FOR UPDATE`), so two requests racing on
-//! the same consent or the same code see one outcome each. Redeeming locks
-//! the owner's `users` row as device creation does elsewhere, so the device
+//! the same consent or the same code see one outcome each. Redeeming takes
+//! the owner's advisory lock as device creation does elsewhere, so the device
 //! limit holds against a concurrent pairing claim.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -10,45 +10,24 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use sqlx::{PgExecutor, Postgres, Transaction};
+use sqlx::{Postgres, Transaction};
 use systemprompt_identifiers::UserId;
 
 use super::PgRelayStore;
 use super::rows::{
-    NewDevice, corrupt, count_live_devices, find_live_peer, insert_device, lock_user, revoke_live,
+    NewDevice, corrupt, count_live_devices, find_live_peer, insert_device, lock_owner, revoke_live,
 };
 use crate::ids::{PeerKind, RelayDeviceId};
 use crate::store::{
-    CodeRedemption, DecisionOutcome, GrantDecision, GrantOutcome, MobileAccount, MobileAuthStore,
-    NewGrant, RedeemOutcome, RelayStoreError,
+    CodeRedemption, DecisionOutcome, GrantDecision, GrantOutcome, MobileAuthStore, NewGrant,
+    RedeemOutcome, RelayStoreError,
 };
-
-async fn select_account(
-    executor: impl PgExecutor<'_>,
-    user: &UserId,
-) -> Result<Option<MobileAccount>, RelayStoreError> {
-    let row = sqlx::query!(
-        "SELECT id, name, email, roles FROM users
-         WHERE id = $1 AND status = 'active' AND account_kind = 'person'",
-        user.as_str()
-    )
-    .fetch_optional(executor)
-    .await?;
-    Ok(row.map(|row| MobileAccount {
-        user: UserId::new(row.id),
-        name: row.name,
-        email: row.email,
-        roles: row.roles,
-    }))
-}
 
 #[async_trait]
 impl MobileAuthStore for PgRelayStore {
     async fn insert_grant(&self, grant: &NewGrant) -> Result<GrantOutcome, RelayStoreError> {
         let mut tx = self.pool.begin().await?;
-        if !lock_user(&mut tx, &grant.user).await? {
-            return Ok(GrantOutcome::UnknownUser);
-        }
+        lock_owner(&mut tx, &grant.user).await?;
         let open = sqlx::query_scalar!(
             "SELECT COUNT(*) FROM relay_mobile_grants
              WHERE user_id = $1 AND decided_at IS NULL AND expires_at > $2",
@@ -169,17 +148,12 @@ impl MobileAuthStore for PgRelayStore {
             RedeemOutcome::Expired
         } else if grant.code_challenge != redemption.challenge {
             RedeemOutcome::Mismatch
-        } else if !lock_user(&mut tx, &user).await? {
-            RedeemOutcome::UnknownUser
         } else {
+            lock_owner(&mut tx, &user).await?;
             sign_in(&mut tx, &grant.id, &user, &grant.device_name, redemption).await?
         };
         tx.commit().await?;
         Ok(outcome)
-    }
-
-    async fn find_account(&self, user: &UserId) -> Result<Option<MobileAccount>, RelayStoreError> {
-        select_account(&*self.pool, user).await
     }
 
     async fn delete_expired_grants(&self, before: DateTime<Utc>) -> Result<u64, RelayStoreError> {
@@ -200,9 +174,6 @@ async fn sign_in(
     name: &str,
     redemption: &CodeRedemption,
 ) -> Result<RedeemOutcome, RelayStoreError> {
-    let Some(account) = select_account(&mut **tx, user).await? else {
-        return Ok(RedeemOutcome::UnknownUser);
-    };
     let replaced = match find_live_peer(tx, user, redemption.peer).await? {
         Some(existing) if existing.kind == PeerKind::Desktop => {
             return Ok(RedeemOutcome::PeerTaken);
@@ -236,9 +207,5 @@ async fn sign_in(
     )
     .execute(&mut **tx)
     .await?;
-    Ok(RedeemOutcome::SignedIn {
-        device,
-        account,
-        replaced,
-    })
+    Ok(RedeemOutcome::SignedIn { device, replaced })
 }

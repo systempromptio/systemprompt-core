@@ -20,11 +20,12 @@ use systemprompt_identifiers::UserId;
 use systemprompt_relay::audit::RelayAuditEvent;
 use systemprompt_relay::credential::{CredentialHash, MobileCredential};
 use systemprompt_relay::ids::RelayDeviceId;
-use systemprompt_relay::store::{CodeRedemption, DeviceRecord, MobileAccount, RedeemOutcome};
+use systemprompt_relay::store::{CodeRedemption, DeviceRecord, RedeemOutcome};
 
 use super::REDIRECT_URI;
 use super::jwt::{self, MobileToken};
 use super::params::{challenge_of, valid_verifier};
+use crate::accounts::MobileAccount;
 use crate::auth::RelayAuthError;
 use crate::error::RelayHttpError;
 use crate::paths::{
@@ -102,13 +103,9 @@ pub async fn discovery(State(state): State<RelayHttpState>) -> Json<MobileDiscov
 fn signed_in(
     state: &RelayHttpState,
     outcome: RedeemOutcome,
-) -> Result<(DeviceRecord, MobileAccount, Option<RelayDeviceId>), RelayHttpError> {
+) -> Result<(DeviceRecord, Option<RelayDeviceId>), RelayHttpError> {
     match outcome {
-        RedeemOutcome::SignedIn {
-            device,
-            account,
-            replaced,
-        } => Ok((device, account, replaced)),
+        RedeemOutcome::SignedIn { device, replaced } => Ok((device, replaced)),
         RedeemOutcome::Used { user, revoked } => {
             if let Some(device) = revoked {
                 cut(state, user, device);
@@ -118,7 +115,6 @@ fn signed_in(
         RedeemOutcome::Unknown | RedeemOutcome::Expired | RedeemOutcome::Mismatch => {
             Err(RelayHttpError::InvalidGrant)
         },
-        RedeemOutcome::UnknownUser => Err(RelayAuthError::UnknownUser.into()),
         RedeemOutcome::DeviceLimit => Err(RelayHttpError::DeviceLimit),
         RedeemOutcome::PeerTaken => Err(RelayHttpError::PeerTaken),
     }
@@ -147,11 +143,18 @@ pub async fn exchange(
         now: state.clock.now(),
         max_devices: state.limits.devices_per_user,
     };
-    let (device, account, replaced) =
-        signed_in(&state, state.store.redeem_code(&redemption).await?)?;
+    let (device, replaced) = signed_in(&state, state.store.redeem_code(&redemption).await?)?;
     if let Some(previous) = replaced {
         cut(&state, device.user.clone(), previous);
     }
+    let Some(account) = state.accounts.find_person(&device.user).await? else {
+        state
+            .store
+            .revoke_device(&device.user, device.id, redemption.now)
+            .await?;
+        cut(&state, device.user.clone(), device.id);
+        return Err(RelayAuthError::UnknownUser.into());
+    };
     state.audit.record(&RelayAuditEvent::MobileSignIn {
         user: device.user.clone(),
         device: device.id,

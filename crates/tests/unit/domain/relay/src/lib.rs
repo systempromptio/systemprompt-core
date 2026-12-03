@@ -5,6 +5,9 @@
 //! - hub, hint: routing, presence, holding, revocation and the change hint
 //! - audit, schema: the events and the declarative tables
 //! - tunnel: a phone and a desktop paired through the hub end to end
+//! - pg_store, pg_mobile, pg_watch: `PgRelayStore`, the hint listener and the
+//!   sweeper against Postgres (`DATABASE_URL`; each test returns early with a
+//!   named reason when it is unset)
 
 #[cfg(test)]
 mod audit_tests;
@@ -20,6 +23,14 @@ mod hub_tests;
 mod ids_tests;
 #[cfg(test)]
 mod limits_tests;
+#[cfg(test)]
+mod pg_mobile_tests;
+#[cfg(test)]
+mod pg_store_tests;
+#[cfg(test)]
+mod pg_support;
+#[cfg(test)]
+mod pg_watch_tests;
 #[cfg(test)]
 mod rate_tests;
 #[cfg(test)]

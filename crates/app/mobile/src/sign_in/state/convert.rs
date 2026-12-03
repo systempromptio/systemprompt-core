@@ -106,7 +106,6 @@ impl From<machine::SignInFault> for SignInFault {
             machine::SignInFault::Locked { instance } => Self::Locked { instance },
             machine::SignInFault::OutOfStep => Self::OutOfStep,
             machine::SignInFault::ForeignRedirect => Self::ForeignRedirect,
-            machine::SignInFault::Refused => Self::Refused,
             machine::SignInFault::CodeExpired => Self::CodeExpired,
             machine::SignInFault::CodeRejected => Self::CodeRejected,
             machine::SignInFault::RateLimited { retry_after } => Self::RateLimited {
@@ -122,7 +121,8 @@ impl From<machine::SignInFault> for SignInFault {
             machine::SignInFault::Certificate(refusal) => Self::CertificateRefused { refusal },
             // Why: a phone names no host, so the instance never refuses it
             // as a harness; were it to, the phone reads a plain refusal.
-            machine::SignInFault::HarnessHostWithheld
+            machine::SignInFault::Refused
+            | machine::SignInFault::HarnessHostWithheld
             | machine::SignInFault::HarnessNotEnabledForUser => Self::Refused,
         }
     }

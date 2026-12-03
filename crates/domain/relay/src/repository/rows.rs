@@ -1,5 +1,10 @@
-//! Row mapping and the transaction steps the store composes: lock the owner,
-//! count live devices, find a live peer, insert a device.
+//! Row mapping and the transaction steps the store composes.
+//!
+//! The steps lock the owner, count live devices, find a live peer and insert
+//! a device. The owner lock is a transaction-scoped advisory lock keyed on the
+//! person, not a row lock on `users`: that table belongs to the users domain,
+//! and whether the person may hold a device is the entry layer's question,
+//! asked through `systemprompt-users` before the store is called.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -57,17 +62,20 @@ pub(super) struct NewDevice<'a> {
     pub(super) now: DateTime<Utc>,
 }
 
-pub(super) async fn lock_user(
+const OWNER_LOCK_PREFIX: &str = "relay-owner:";
+
+pub(super) async fn lock_owner(
     tx: &mut Transaction<'_, Postgres>,
     user: &UserId,
-) -> Result<bool, RelayStoreError> {
-    let row = sqlx::query_scalar!(
-        "SELECT id FROM users WHERE id = $1 FOR UPDATE",
-        user.as_str()
+) -> Result<(), RelayStoreError> {
+    let key = format!("{OWNER_LOCK_PREFIX}{user}");
+    sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM pg_advisory_xact_lock(hashtextextended($1, 0))"#,
+        key
     )
-    .fetch_optional(&mut **tx)
+    .fetch_one(&mut **tx)
     .await?;
-    Ok(row.is_some())
+    Ok(())
 }
 
 pub(super) async fn count_live_devices(

@@ -71,6 +71,14 @@ async fn open_grant(
     user: BrowserUser,
     request: AuthorizeRequest,
 ) -> Response {
+    match state.accounts.find_person(&user.user).await {
+        Ok(Some(_)) => {},
+        Ok(None) => return error_page(state, StatusCode::UNAUTHORIZED, copy::SIGNED_OUT),
+        Err(error) => {
+            tracing::error!(%error, "relay mobile: account lookup failed");
+            return error_page(state, StatusCode::INTERNAL_SERVER_ERROR, copy::UNAVAILABLE);
+        },
+    }
     let now = state.clock.now();
     let (token, hash) = ConsentRequest::mint();
     let grant = NewGrant {
@@ -96,9 +104,6 @@ async fn open_grant(
             StatusCode::TOO_MANY_REQUESTS,
             copy::TOO_MANY_REQUESTS,
         ),
-        Ok(GrantOutcome::UnknownUser) => {
-            error_page(state, StatusCode::UNAUTHORIZED, copy::SIGNED_OUT)
-        },
         Err(error) => {
             tracing::error!(error = ?error, "relay mobile: grant insert failed");
             error_page(state, StatusCode::INTERNAL_SERVER_ERROR, copy::UNAVAILABLE)

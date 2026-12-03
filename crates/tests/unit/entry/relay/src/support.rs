@@ -70,15 +70,25 @@ pub(crate) struct Relay {
 }
 
 pub(crate) fn relay(users: &[&str]) -> Relay {
+    relay_with(users, systemprompt_relay::RelayLimits::default())
+}
+
+pub(crate) fn relay_with(users: &[&str], limits: systemprompt_relay::RelayLimits) -> Relay {
     let store = Arc::new(MemoryStore::default());
     for name in users {
         store.add_user(&user(name));
     }
     let clock = Arc::new(TestClock(Mutex::new(Utc::now())));
-    let state = RelayHttpState::builder(store.clone(), authority(), BackgroundTasks::new())
-        .clock(clock.clone())
-        .build()
-        .expect("valid limits");
+    let state = RelayHttpState::builder(
+        store.clone(),
+        store.clone(),
+        authority(),
+        BackgroundTasks::new(),
+    )
+    .clock(clock.clone())
+    .limits(limits)
+    .build()
+    .expect("valid limits");
     Relay {
         router: relay_router(state.clone()),
         store,

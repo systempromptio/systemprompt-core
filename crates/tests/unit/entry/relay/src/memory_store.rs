@@ -1,6 +1,6 @@
 //! An in-memory `RelayStore` with the Postgres store's rules, so the socket
-//! and route suites run without a database. `postgres_store.rs` holds the
-//! real store to the same rules.
+//! and route suites run without a database. The relay unit suite's
+//! `pg_store_tests.rs` holds the real store to the same rules.
 
 #![expect(
     clippy::significant_drop_tightening,
@@ -72,9 +72,6 @@ impl RelayStore for MemoryStore {
         registration: &DesktopRegistration,
     ) -> Result<RegisterOutcome, RelayStoreError> {
         let mut mem = self.mem.lock().unwrap();
-        if !mem.users.contains(&registration.user) {
-            return Ok(RegisterOutcome::UnknownUser);
-        }
         if let Some(existing) = mem
             .live(&registration.user)
             .find(|device| device.peer == registration.peer)
@@ -122,9 +119,6 @@ impl RelayStore for MemoryStore {
         max_open: u32,
     ) -> Result<PairingOutcome, RelayStoreError> {
         let mut mem = self.mem.lock().unwrap();
-        if !mem.users.contains(&pairing.user) {
-            return Ok(PairingOutcome::UnknownUser);
-        }
         let open = mem
             .pairings
             .values()

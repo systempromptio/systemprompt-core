@@ -5,12 +5,14 @@
 //! - [`wire`]: the request and response bodies, lossless both ways.
 //! - [`state`]: [`RelayHttpState`], what every route shares.
 //! - [`auth`]: who is on a socket or a request.
+//! - [`accounts`]: who may hold a device, asked of the users domain.
 //! - [`http`], [`ws`], [`mobile`]: the handlers.
 //! - [`mount`], [`extension`]: the route set and the `relay-http` member.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+pub mod accounts;
 pub mod auth;
 pub mod error;
 pub mod extension;

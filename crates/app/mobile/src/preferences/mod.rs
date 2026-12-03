@@ -54,8 +54,9 @@ pub trait SettingsStore: Send + Sync {
     fn save(&self, settings: Settings) -> Result<(), SettingsStoreError>;
 }
 
-/// What a support request carries: versions, the instance and the admitted
-/// features, no secret. `build` is the app's own version as it gave it in
+/// What a support request carries: versions, the instance and the features.
+///
+/// It holds no secret. `build` is the app's own version as it gave it in
 /// [`crate::AppFacts`]; `core_version` the systemprompt-core release this
 /// library was built from.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]

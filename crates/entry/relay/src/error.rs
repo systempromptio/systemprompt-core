@@ -9,6 +9,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use systemprompt_relay::RelayStoreError;
 
+use crate::accounts::RelayAccountsError;
 use crate::auth::RelayAuthError;
 use crate::wire::RelayErrorBody;
 
@@ -43,6 +44,12 @@ pub enum RelayHttpError {
     Signing,
     #[error("relay store failure")]
     Store(#[from] RelayStoreError),
+}
+
+impl From<RelayAccountsError> for RelayHttpError {
+    fn from(error: RelayAccountsError) -> Self {
+        Self::Auth(RelayAuthError::Accounts(error))
+    }
 }
 
 impl RelayHttpError {

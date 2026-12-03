@@ -10,7 +10,7 @@
 //! - the managed configuration: default instance, lock and pinned key
 //! - the sign-in snapshot folded to the shared sign-in view
 //! - the paired-desktop model over the DynWork goldens, and the remote control
-//!   over a fake desktop link
+//!   over a fake desktop link and over the relay link to a scripted desktop
 
 #[cfg(test)]
 mod address;
@@ -30,6 +30,8 @@ mod readme;
 mod remote_control;
 #[cfg(test)]
 mod remote_model;
+#[cfg(test)]
+mod remote_relay;
 #[cfg(test)]
 mod sign_in;
 #[cfg(test)]

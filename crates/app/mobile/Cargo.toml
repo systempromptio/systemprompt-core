@@ -36,6 +36,11 @@ systemprompt-device = { workspace = true }
 serde = { workspace = true, optional = true }
 systemprompt-screens = { workspace = true, optional = true }
 systemprompt-remote = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true, features = ["sink"] }
+reqwest = { workspace = true, optional = true }
+rustls-platform-verifier = { workspace = true, optional = true }
+tokio-rustls = { workspace = true, optional = true }
+tokio-tungstenite = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 security-framework = { workspace = true }
@@ -55,8 +60,17 @@ inbox = ["systemprompt-harness/client-inbox"]
 documents = ["systemprompt-harness/client-documents"]
 preferences = ["systemprompt-harness/client-preferences"]
 # The phone side of remote control: the paired-desktop model and the
-# channel to a desktop over the relay.
-remote = ["dep:serde", "dep:systemprompt-screens", "dep:systemprompt-remote"]
+# channel to a desktop over the relay (its claim, device socket and TLS).
+remote = [
+    "dep:serde",
+    "dep:systemprompt-screens",
+    "dep:systemprompt-remote",
+    "dep:futures-util",
+    "dep:reqwest",
+    "dep:rustls-platform-verifier",
+    "dep:tokio-rustls",
+    "dep:tokio-tungstenite",
+]
 
 [package.metadata.docs.rs]
 all-features = true

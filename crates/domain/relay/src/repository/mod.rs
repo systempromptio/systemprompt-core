@@ -1,9 +1,9 @@
 //! [`crate::store::RelayStore`] over Postgres, with compile-time checked
 //! queries, and the change hint's `NOTIFY` and listener.
 //!
-//! Device creation locks the owner's `users` row for the transaction, so two
-//! concurrent pairings cannot both slip under the per-person device limit,
-//! and a claim locks its pairing row, so a token is redeemed once.
+//! Device creation takes the owner's advisory lock for the transaction, so
+//! two concurrent pairings cannot both slip under the per-person device
+//! limit, and a claim locks its pairing row, so a token is redeemed once.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,7 +23,7 @@ use systemprompt_identifiers::UserId;
 pub use hint::{listen_hints, publish_hint};
 
 use rows::{
-    DeviceRow, NewDevice, corrupt, count_live_devices, find_live_peer, insert_device, lock_user,
+    DeviceRow, NewDevice, corrupt, count_live_devices, find_live_peer, insert_device, lock_owner,
 };
 
 use crate::credential::CredentialHash;
@@ -58,9 +58,7 @@ impl RelayStore for PgRelayStore {
         registration: &DesktopRegistration,
     ) -> Result<RegisterOutcome, RelayStoreError> {
         let mut tx = self.pool.begin().await?;
-        if !lock_user(&mut tx, &registration.user).await? {
-            return Ok(RegisterOutcome::UnknownUser);
-        }
+        lock_owner(&mut tx, &registration.user).await?;
         if let Some(existing) =
             find_live_peer(&mut tx, &registration.user, registration.peer).await?
         {

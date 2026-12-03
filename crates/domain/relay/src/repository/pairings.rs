@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use systemprompt_identifiers::UserId;
 
 use super::rows::{
-    NewDevice, corrupt, count_live_devices, find_live_peer, insert_device, lock_user,
+    NewDevice, corrupt, count_live_devices, find_live_peer, insert_device, lock_owner,
 };
 use crate::ids::{PairingId, PeerKind, RelayDeviceId};
 use crate::store::{
@@ -21,9 +21,7 @@ pub(super) async fn insert(
     max_open: u32,
 ) -> Result<PairingOutcome, RelayStoreError> {
     let mut tx = pool.begin().await?;
-    if !lock_user(&mut tx, &pairing.user).await? {
-        return Ok(PairingOutcome::UnknownUser);
-    }
+    lock_owner(&mut tx, &pairing.user).await?;
     let open = sqlx::query_scalar!(
         "SELECT COUNT(*) FROM relay_pairings
          WHERE user_id = $1 AND claimed_at IS NULL AND expires_at > $2",
@@ -74,9 +72,7 @@ pub(super) async fn claim(
     }
     let id: PairingId = pairing.id.parse().map_err(corrupt("relay_pairings.id"))?;
     let user = UserId::new(pairing.user_id);
-    if !lock_user(&mut tx, &user).await? {
-        return Ok(ClaimOutcome::Unknown);
-    }
+    lock_owner(&mut tx, &user).await?;
     if find_live_peer(&mut tx, &user, claim.peer).await?.is_some() {
         return Ok(ClaimOutcome::PeerTaken);
     }

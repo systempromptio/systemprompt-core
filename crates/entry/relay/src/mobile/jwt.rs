@@ -17,8 +17,8 @@ use systemprompt_models::auth::{
     UserType,
 };
 use systemprompt_relay::ids::RelayDeviceId;
-use systemprompt_relay::store::MobileAccount;
 
+use crate::accounts::MobileAccount;
 use crate::auth::RelayAuthError;
 
 pub const MOBILE_AUDIENCE: &str = "relay-mobile";

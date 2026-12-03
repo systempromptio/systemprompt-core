@@ -1,5 +1,6 @@
 //! The in-memory store's mobile sign-in, with `PgRelayStore`'s rules:
-//! `postgres_mobile.rs` holds the real store to the same outcomes.
+//! the relay unit suite's `pg_mobile_tests.rs` holds the real store to the
+//! same outcomes.
 
 #![expect(
     clippy::significant_drop_tightening,
@@ -12,9 +13,10 @@ use systemprompt_identifiers::UserId;
 use systemprompt_relay::credential::CredentialHash;
 use systemprompt_relay::ids::{MobileGrantId, PeerKind, RelayDeviceId};
 use systemprompt_relay::store::{
-    CodeRedemption, DecisionOutcome, DeviceRecord, GrantDecision, GrantOutcome, MobileAccount,
-    MobileAuthStore, NewGrant, RedeemOutcome, RelayStoreError,
+    CodeRedemption, DecisionOutcome, DeviceRecord, GrantDecision, GrantOutcome, MobileAuthStore,
+    NewGrant, RedeemOutcome, RelayStoreError,
 };
+use systemprompt_relay_entry::accounts::{MobileAccount, RelayAccounts, RelayAccountsError};
 
 use crate::memory_store::{Mem, MemoryStore};
 
@@ -57,9 +59,6 @@ impl MemoryStore {
 }
 
 fn sign_in(mem: &mut Mem, grant: &Grant, redemption: &CodeRedemption) -> RedeemOutcome {
-    let Some(account) = account(mem, &grant.user) else {
-        return RedeemOutcome::UnknownUser;
-    };
     let existing = mem
         .live(&grant.user)
         .find(|device| device.peer == redemption.peer)
@@ -90,10 +89,16 @@ fn sign_in(mem: &mut Mem, grant: &Grant, redemption: &CodeRedemption) -> RedeemO
     if let Some(row) = mem.grants.iter_mut().find(|row| row.id == grant.id) {
         row.device = Some(redemption.device);
     }
-    RedeemOutcome::SignedIn {
-        device,
-        account,
-        replaced,
+    RedeemOutcome::SignedIn { device, replaced }
+}
+
+#[async_trait]
+impl RelayAccounts for MemoryStore {
+    async fn find_person(
+        &self,
+        user: &UserId,
+    ) -> Result<Option<MobileAccount>, RelayAccountsError> {
+        Ok(account(&self.mem.lock().unwrap(), user))
     }
 }
 
@@ -101,9 +106,6 @@ fn sign_in(mem: &mut Mem, grant: &Grant, redemption: &CodeRedemption) -> RedeemO
 impl MobileAuthStore for MemoryStore {
     async fn insert_grant(&self, grant: &NewGrant) -> Result<GrantOutcome, RelayStoreError> {
         let mut mem = self.mem.lock().unwrap();
-        if !mem.users.contains(&grant.user) {
-            return Ok(GrantOutcome::UnknownUser);
-        }
         let open = mem
             .grants
             .iter()
@@ -193,10 +195,6 @@ impl MobileAuthStore for MemoryStore {
         } else {
             sign_in(&mut mem, &grant, redemption)
         })
-    }
-
-    async fn find_account(&self, user: &UserId) -> Result<Option<MobileAccount>, RelayStoreError> {
-        Ok(account(&self.mem.lock().unwrap(), user))
     }
 
     async fn delete_expired_grants(&self, before: DateTime<Utc>) -> Result<u64, RelayStoreError> {

@@ -19,8 +19,8 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::UserId;
 
 pub use mobile::{
-    CodeRedemption, DecisionOutcome, GrantDecision, GrantOutcome, MobileAccount, MobileAuthStore,
-    NewGrant, RedeemOutcome,
+    CodeRedemption, DecisionOutcome, GrantDecision, GrantOutcome, MobileAuthStore, NewGrant,
+    RedeemOutcome,
 };
 pub use types::{
     ClaimOutcome, DesktopRegistration, NewPairing, PairingOutcome, PhoneClaim, RegisterOutcome,

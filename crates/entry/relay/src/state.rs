@@ -15,6 +15,7 @@ use systemprompt_relay::{RelayHub, RelayLimits, RelayStore};
 use systemprompt_traits::BackgroundTasks;
 use tokio::sync::Semaphore;
 
+use crate::accounts::RelayAccounts;
 use crate::auth::{DeviceCredentialVerifier, DeviceVerifier, MobileCredentialVerifier};
 use crate::mobile::branding::Branding;
 
@@ -22,6 +23,7 @@ use crate::mobile::branding::Branding;
 #[derive(Debug)]
 pub struct RelayShared {
     pub store: Arc<dyn RelayStore>,
+    pub accounts: Arc<dyn RelayAccounts>,
     pub hub: Arc<RelayHub>,
     pub authority: Arc<dyn TokenAuthority>,
     pub device_verifiers: Vec<Arc<dyn DeviceVerifier>>,
@@ -49,11 +51,13 @@ impl RelayHttpState {
     #[must_use]
     pub fn builder(
         store: Arc<dyn RelayStore>,
+        accounts: Arc<dyn RelayAccounts>,
         authority: Arc<dyn TokenAuthority>,
         tasks: BackgroundTasks,
     ) -> RelayHttpStateBuilder {
         RelayHttpStateBuilder {
             store,
+            accounts,
             authority,
             tasks,
             limits: RelayLimits::default(),
@@ -69,6 +73,7 @@ impl RelayHttpState {
 #[derive(Debug)]
 pub struct RelayHttpStateBuilder {
     store: Arc<dyn RelayStore>,
+    accounts: Arc<dyn RelayAccounts>,
     authority: Arc<dyn TokenAuthority>,
     tasks: BackgroundTasks,
     limits: RelayLimits,
@@ -120,6 +125,7 @@ impl RelayHttpStateBuilder {
             hub: Arc::new(RelayHub::new(self.limits.ring, self.limits.outbound_queue)),
             tunnels: Arc::new(Semaphore::new(self.limits.max_tunnels)),
             store: self.store,
+            accounts: self.accounts,
             authority: self.authority,
             device_verifiers,
             limits: self.limits,

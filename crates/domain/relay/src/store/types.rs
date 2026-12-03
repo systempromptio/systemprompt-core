@@ -25,7 +25,6 @@ pub enum RegisterOutcome {
     Registered(DeviceRecord),
     DeviceLimit,
     PeerTaken,
-    UnknownUser,
 }
 
 /// A pairing token to store, by its hash.
@@ -69,7 +68,6 @@ pub enum ClaimOutcome {
 pub enum PairingOutcome {
     Inserted,
     TooMany,
-    UnknownUser,
 }
 
 /// What revoking a device came to.

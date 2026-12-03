@@ -8,8 +8,7 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use systemprompt_harness::client::core::ClientContext;
-use systemprompt_harness::client::core::Phase;
+use systemprompt_harness::client::core::{ClientContext, Phase};
 use systemprompt_harness::client::runs::{
     ScheduleChange, ScheduleNote, Schedules, SchedulesAction, SchedulesState, SchedulesView,
 };
