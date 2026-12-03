@@ -5,16 +5,19 @@
 --                          `last_activity_at` among its sessions, to within
 --                          one minute
 --
--- Statement triggers on user_sessions keep it. An insert or update advances a
--- user's row only when the session's activity is more than a minute past the
--- stored value, so the per-request activity bump on a session writes this
--- table at most once a minute per user and never writes `users`. A delete,
--- or an update that moves a session to another user, recounts each user whose
--- stored activity may have left with the row and removes the row of a user
--- left with no session. The foreign key removes the row with its user.
--- `user_session_activity_recount(after, batch)` recounts the next `batch`
--- users after the id `after` and returns the last id it took (NULL past the
--- end); migration 039 walks it on an upgraded database.
+-- A projection keyed by user id. Statement triggers on user_sessions stamp it
+-- where the transition table alone determines the value: an insert or update
+-- advances a user's row only when the session's activity is more than a minute
+-- past the stored value, so the per-request activity bump on a session writes
+-- this table at most once a minute per user and never writes `users`. A
+-- delete, or an update that moves a session to another user, can only be
+-- answered from the sessions left, so it queues each user whose stored
+-- activity may have left with the row (`queue_projection_backlog`); until the
+-- drain such a row is pending. The foreign key removes the row with its user.
+-- `refresh_user_session_activity(keys)` recounts the users named by `keys`
+-- and removes the row of a user left with no session; migration 038 queues
+-- every user that holds a session and the `user_session_activity_rollup` job
+-- drains them.
 CREATE TABLE IF NOT EXISTS user_session_activity (
     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     last_activity_at TIMESTAMPTZ NOT NULL
@@ -22,45 +25,27 @@ CREATE TABLE IF NOT EXISTS user_session_activity (
 
 COMMENT ON TABLE user_session_activity IS 'The latest last_activity_at among each user''s sessions, to within one minute; maintained by statement triggers on user_sessions';
 
-CREATE OR REPLACE FUNCTION user_session_activity_forget(user_ids TEXT[])
-RETURNS VOID LANGUAGE plpgsql AS $$
-BEGIN
-    UPDATE user_session_activity a
-    SET last_activity_at = l.last_activity_at
-    FROM (
-        SELECT s.user_id, MAX(s.last_activity_at) AS last_activity_at
-        FROM user_sessions s
-        WHERE s.user_id = ANY(user_ids)
-        GROUP BY s.user_id
-    ) l
-    WHERE a.user_id = l.user_id AND a.last_activity_at <> l.last_activity_at;
-    DELETE FROM user_session_activity a
-    WHERE a.user_id = ANY(user_ids)
-      AND NOT EXISTS (SELECT 1 FROM user_sessions s WHERE s.user_id = a.user_id);
-END $$;
-
-CREATE OR REPLACE FUNCTION user_session_activity_recount(after_user_id TEXT, batch_size INTEGER)
-RETURNS TEXT LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION refresh_user_session_activity(keys TEXT[])
+RETURNS BIGINT LANGUAGE plpgsql AS $$
 DECLARE
-    batch TEXT[];
+    written BIGINT;
+    removed BIGINT;
 BEGIN
-    SELECT array_agg(id ORDER BY id) INTO batch
-    FROM (SELECT id FROM users WHERE id > after_user_id ORDER BY id LIMIT batch_size) ids;
-    IF batch IS NULL THEN
-        RETURN NULL;
-    END IF;
+    PERFORM 1 FROM user_session_activity WHERE user_id = ANY(keys) ORDER BY user_id FOR UPDATE;
     INSERT INTO user_session_activity (user_id, last_activity_at)
     SELECT s.user_id, MAX(s.last_activity_at)
     FROM user_sessions s
-    WHERE s.user_id = ANY(batch)
+    WHERE s.user_id = ANY(keys)
     GROUP BY s.user_id
     ORDER BY s.user_id
     ON CONFLICT (user_id) DO UPDATE SET last_activity_at = EXCLUDED.last_activity_at
         WHERE user_session_activity.last_activity_at <> EXCLUDED.last_activity_at;
+    GET DIAGNOSTICS written = ROW_COUNT;
     DELETE FROM user_session_activity a
-    WHERE a.user_id = ANY(batch)
+    WHERE a.user_id = ANY(keys)
       AND NOT EXISTS (SELECT 1 FROM user_sessions s WHERE s.user_id = a.user_id);
-    RETURN batch[array_length(batch, 1)];
+    GET DIAGNOSTICS removed = ROW_COUNT;
+    RETURN written + removed;
 END $$;
 
 CREATE OR REPLACE FUNCTION user_session_activity_inserted()
@@ -121,7 +106,7 @@ BEGIN
     JOIN new_rows n ON n.session_id = o.session_id
     WHERE o.user_id IS NOT NULL AND o.user_id IS DISTINCT FROM n.user_id;
     IF left_users IS NOT NULL THEN
-        PERFORM user_session_activity_forget(left_users);
+        PERFORM queue_projection_backlog('user_session_activity', left_users);
     END IF;
     RETURN NULL;
 END $$;
@@ -140,7 +125,7 @@ BEGIN
         HAVING MAX(o.last_activity_at) >= a.last_activity_at
     ) d;
     IF left_users IS NOT NULL THEN
-        PERFORM user_session_activity_forget(left_users);
+        PERFORM queue_projection_backlog('user_session_activity', left_users);
     END IF;
     RETURN NULL;
 END $$;
