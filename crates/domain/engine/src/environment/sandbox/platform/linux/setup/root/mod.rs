@@ -30,7 +30,7 @@ use std::ffi::CString;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use systemprompt_models::sessions::ModeUnavailable;
+use systemprompt_models::sessions::{AbsolutePath, ModeUnavailable};
 
 use super::super::SYSTEM_READ;
 use super::{check, cstring};
@@ -90,8 +90,8 @@ impl Root {
             return Ok(None);
         };
         let mut sources: Vec<&Path> = SYSTEM_READ.iter().map(Path::new).collect();
-        sources.extend(readable.iter().map(|root| root.as_path()));
-        sources.extend(policy.writable_roots.iter().map(|root| root.as_path()));
+        sources.extend(readable.iter().map(AbsolutePath::as_path));
+        sources.extend(policy.writable_roots.iter().map(AbsolutePath::as_path));
         let program = Path::new(&spec.program);
         if program.is_absolute() {
             sources.push(program);

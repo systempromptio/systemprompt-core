@@ -5,7 +5,7 @@
 
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 
-use crate::store::error::{Result, corrupt};
+use crate::store::error::{Result, StoreError};
 use crate::store::id::{MessageId, SessionId, column, optional_column, optional_param, param};
 use crate::store::model::{Artifact, ArtifactId};
 
@@ -43,8 +43,11 @@ fn artifact_row(row: &Row<'_>) -> rusqlite::Result<ArtifactRow> {
 
 impl ArtifactRow {
     fn decode(self) -> Result<Artifact> {
-        let version = u32::try_from(self.version)
-            .map_err(|_| corrupt("artifact.version", self.version.to_string()))?;
+        let version = u32::try_from(self.version).map_err(|source| StoreError::OutOfRange {
+            column: "artifact.version",
+            value: self.version,
+            source,
+        })?;
         Ok(Artifact {
             id: ArtifactId::new(self.id),
             session_id: self.session_id,

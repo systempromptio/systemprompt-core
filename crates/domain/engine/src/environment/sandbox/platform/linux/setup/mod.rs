@@ -99,6 +99,7 @@ pub(super) struct Confinement {
     pub(super) cgroup_procs: Option<RawFd>,
     pub(super) pid_namespace: bool,
     pub(super) handled: u64,
+    pub(super) own_root: Option<Root>,
 }
 
 impl Setup {
@@ -107,8 +108,7 @@ impl Setup {
         routes: &[SocketAddrV4],
         handback: RawFd,
         limits: ProcessLimits,
-        confinement: &Confinement,
-        own_root: Option<Root>,
+        confinement: Confinement,
     ) -> io::Result<Self> {
         // SAFETY: getuid and getgid cannot fail and touch no memory.
         let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
@@ -163,7 +163,7 @@ impl Setup {
                     )))
                 })
                 .transpose()?,
-            own_root,
+            own_root: confinement.own_root,
         })
     }
 

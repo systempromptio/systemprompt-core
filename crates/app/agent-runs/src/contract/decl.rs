@@ -10,7 +10,9 @@ use systemprompt_identifiers::AgentRunId;
 pub const DEFAULT_RUN_CONCURRENCY: usize = 2;
 pub const DEFAULT_HOOK_TIMEOUT: Duration = Duration::from_secs(120);
 
-/// One declared run origin: its `origin_kind`, how many of its runs execute
+/// One declared run origin.
+///
+/// It names its `origin_kind`, how many of its runs execute
 /// at once on a node, the credential name prefix (`<credential_name>-<run
 /// id>`), the purpose bound to the run's key (`<purpose>:<run id>`, the tag its
 /// spend is attributed to) and how long each hook may take.

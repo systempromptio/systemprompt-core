@@ -77,7 +77,7 @@ impl LiveReplica {
     }
 
     pub fn toggle_mark(
-        &mut self,
+        &self,
         block: &DocumentNodeId,
         range: Range<usize>,
         mark: &LiveMark,
@@ -93,7 +93,7 @@ impl LiveReplica {
     }
 
     pub fn insert_mention(
-        &mut self,
+        &self,
         block: &DocumentNodeId,
         at: usize,
         mention: &LiveMention,
