@@ -680,3 +680,30 @@ impl SitemapProvider for SitePages {
 ```
 
 A publish step passes the built hooks: `generate_sitemap(repo, &config, paths, ctx.get::<Arc<ContentHooks>>()?)`. Do not edit `sitemap.xml` after it is written.
+
+### Assets a member ships
+
+A member declares each file it publishes into the web dist once, in `contribute`:
+
+```rust
+c.asset_with(|paths: &dyn AssetPaths| {
+    vec![
+        AssetDefinition::css(paths.storage_files().join("site/site.css"), "css/site.css"),
+        AssetDefinition::builder(paths.storage_files().join("site/og.png"), "img/og.png", AssetType::Image)
+            .optional()
+            .build(),
+    ]
+});
+```
+
+The kernel collects every admitted member's declarations into `AdmittedAssets`, an open state value with no secrets. The generator member's `copy_extension_assets` job (node-scoped, every 15 minutes) copies all of them into `web/dist`. A missing required asset fails the run. A missing optional asset is counted and logged. A disabled member's assets are not copied. No member reads or copies another member's assets.
+
+A publish pipeline that runs the copy itself calls the same step:
+
+```rust
+let paths = ctx.get::<Arc<AppPaths>>()?;
+let assets = ctx.get::<AdmittedAssets>()?;
+systemprompt_generator::copy_admitted_assets(paths, assets).await?;
+```
+
+Do not contribute a job named `copy_extension_assets`: the generator member owns that name.

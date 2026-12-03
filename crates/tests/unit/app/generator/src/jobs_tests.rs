@@ -41,7 +41,10 @@ fn the_generator_member_contributes_both_prerender_jobs() {
         .expect("the generator member contributes");
     let mut owned: Vec<&str> = sink.jobs().iter().map(|job| job.job().name()).collect();
     owned.sort_unstable();
-    assert_eq!(owned, vec!["content_prerender", "page_prerender"]);
+    assert_eq!(
+        owned,
+        vec!["content_prerender", "copy_extension_assets", "page_prerender"]
+    );
     assert!(sink.schemas().is_empty());
     assert_eq!(sink.provides().len(), 1);
 }
