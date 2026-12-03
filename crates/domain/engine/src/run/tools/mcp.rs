@@ -25,8 +25,15 @@ impl McpToolAdapter {
         match error {
             McpError::Cancelled => ToolError::Aborted,
             other => {
+                // Why: the sentence is all the model and the transcript read
+                // of a failed call, so it carries the cause; a server's own
+                // error is its message alone, without the JSON-RPC code.
+                let cause = match &other {
+                    McpError::Rpc { message, .. } => message.clone(),
+                    _ => crate::mcp::error::describe(&other),
+                };
                 let message = format!(
-                    "the {} server could not run {}",
+                    "the {} server could not run {}: {cause}",
                     self.tool.server, self.tool.name
                 );
                 ToolError::caused(message, other)
