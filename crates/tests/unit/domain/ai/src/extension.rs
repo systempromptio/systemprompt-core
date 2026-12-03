@@ -150,6 +150,10 @@ fn the_ai_member_provides_its_lookups_its_sealed_stores_and_the_inference_provid
                 TypeId::of::<systemprompt_traits::DynCatalogMigrationPort>(),
                 true
             ),
+            (
+                TypeId::of::<std::sync::Arc<systemprompt_ai::AiService>>(),
+                true
+            ),
             (TypeId::of::<systemprompt_models::ai::DynAiProvider>(), true),
             (
                 TypeId::of::<systemprompt_traits::usage_reports::ai::DynAiUsageReport>(),
