@@ -1,0 +1,29 @@
+[root]
+section = "Added"
+area = "Brain"
+text = "Read views under `/api/v1/brain` for a signed-in user: `GET /overview` (kind health and totals; store-wide for an admin, otherwise the kinds the caller can see a fact of and the caller's own recall totals), `GET /kinds` and `GET /topics` (the declarations), `GET /search` (ranked by recall's full-text and subject tiers; an empty `q` is `400` `empty_query`), `GET /recalls` and `GET /recalls/{id}` (the caller's own receipts; `mine=false` is admin only, and another user's receipt is `404` `recall_not_found`), `GET /graph` (subjects and the links between them, counting only live facts the caller may see) and `GET /disputes` (disputes on facts the caller may see). Every view applies the per-fact visibility of `GET /facts`; the rendered recall block is never returned."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Added"
+text = "`BrainService::{overview, kinds, topics, text_search, recalls, recall, graph, disputes}` with `GraphQuery` and `TextQuery`; `RowCursor`; the repository reads `RecallRepository::{list_page, find_receipt, list_signals, get_totals_since}`, `DisputeRepository::list_page`, `FactRepository::{list_kind_health, count_personal}`, `ProposalRepository::count_open`, `FactLinkRepository::{list_for_facts, list_live_facts_linking}` and `SubjectRepository::list_display_names`."
+
+[[crate]]
+name = "systemprompt-brain-entry"
+section = "Added"
+text = "The routes `GET /overview`, `/kinds`, `/topics`, `/search`, `/recalls`, `/recalls/{id}`, `/graph` and `/disputes` in the user route set, with their query types `TextSearchParams`, `RecallParams`, `GraphParams` and `DisputeParams`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`brain::views`, the bodies of the brain read views, and the `ApiPaths` constants `BRAIN_OVERVIEW`, `BRAIN_KINDS`, `BRAIN_TOPICS`, `BRAIN_SEARCH`, `BRAIN_RECALLS` and `BRAIN_GRAPH`."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Added"
+text = "`protocol::paths` names the brain read views: `BRAIN_OVERVIEW`, `BRAIN_KINDS`, `BRAIN_TOPICS`, `BRAIN_SEARCH`, `BRAIN_RECALLS` and `BRAIN_GRAPH`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`BrainClient` and `BrainService` read the brain's views: `overview`, `kinds`, `topics`, `search`, `recalls`, `recall`, `graph` and `disputes`, with the query types `SearchQuery`, `RecallsQuery`, `GraphQuery` and `DisputeQuery`."

@@ -16,6 +16,7 @@
 
 mod actions;
 mod probe;
+mod views;
 
 use std::fmt;
 use std::future::Future;

@@ -22,7 +22,7 @@ const LATE_SKIP: &str = "deadline";
 
 #[derive(Debug, Clone)]
 pub struct RecallRepository {
-    pools: Pools,
+    pub(super) pools: Pools,
 }
 
 impl RecallRepository {

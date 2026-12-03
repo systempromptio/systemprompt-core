@@ -1,0 +1,194 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT kind AS \"kind!: FactKindId\", candidate AS \"candidate!\",\n                      proposed AS \"proposed!\", confirmed AS \"confirmed!\",\n                      disputed AS \"disputed!\", stale AS \"stale!\",\n                      superseded AS \"superseded!\", retired AS \"retired!\",\n                      review_due AS \"review_due!\", injected AS \"injected!\",\n                      cited AS \"cited!\", corrected AS \"corrected!\",\n                      cited_rate, corrected_rate, open_disputes AS \"open_disputes!\"\n               FROM v_brain_kind_health ORDER BY kind",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!: FactKindId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "candidate!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "candidate"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "proposed!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "proposed"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "confirmed!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "confirmed"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "disputed!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "disputed"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "stale!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "stale"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "superseded!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "superseded"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "retired!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "retired"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "review_due!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "review_due"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "injected!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "injected"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "cited!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "cited"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "corrected!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "corrected"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "cited_rate",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "cited_rate"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "corrected_rate",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "corrected_rate"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "open_disputes!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "v_brain_kind_health",
+            "name": "open_disputes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "310e620f849e23a1b35039d1d7140f3ab8c2b2f50e862a453c6655f17036e61c"
+}

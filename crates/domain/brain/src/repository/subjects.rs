@@ -29,7 +29,7 @@ pub struct AliasMatch {
 
 #[derive(Debug, Clone)]
 pub struct SubjectRepository {
-    pools: Pools,
+    pub(super) pools: Pools,
 }
 
 impl SubjectRepository {
