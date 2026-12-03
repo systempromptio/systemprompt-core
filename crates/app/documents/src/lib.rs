@@ -22,6 +22,8 @@ pub mod discovery;
 pub mod download;
 /// The documents member.
 pub mod extension;
+/// The document-grant capability the member confers.
+pub mod grants_conferral;
 #[cfg(feature = "http")]
 pub mod http;
 /// Signed links an MCP server obtains from the API.

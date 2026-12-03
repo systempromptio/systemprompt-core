@@ -29,7 +29,9 @@
 //!
 //! It also provides, sealed, the user lookup a hosted MCP server's document
 //! tools read (`Arc<DocumentsMcpUsers>`), so the child host builds no user
-//! repository of its own.
+//! repository of its own, and the issuer of the `document-grants` conferral
+//! ([`crate::grants_conferral::DocumentGrantsIssuer`]), which lets a member
+//! share, revoke and list grants as a named user in process.
 //!
 //! With `files.documents.enabled` off the store is still built and the
 //! bound handles carry no document service.
@@ -126,6 +128,7 @@ impl Extension for DocumentsExtension {
         c.provide(crate::provides::live_pages);
         c.provide_sealed_after_governance(documents_handles)
             .provide_sealed(crate::provides::mcp_users)
+            .provide_sealed(crate::grants_conferral::DocumentGrantsIssuer::provide)
             .provide_conferred(
                 ConferralRow::DocumentLinkTokens,
                 |r: &Resolved<'_>| -> Result<Arc<DocumentLinkTokens>, ProvideError> {

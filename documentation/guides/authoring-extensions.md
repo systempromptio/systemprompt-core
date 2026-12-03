@@ -791,3 +791,25 @@ let outcome = access.apply_entity_changes(&changes).await?;
 If any write in the set fails, the rules and their end times roll back together. The value is written exactly as given: `None` on an upsert or a correction clears an earlier end time.
 
 Once the end time passes, the rule takes no part in decisions. The resolver's reads (`list_rules_for_entity`, `list_rules_bulk`) skip it straight away, apart from the resolver cache's TTL. `list_rule_records` still returns the row, with `RuleRecord::valid_until`, so a console can show it as expired. To delete expired rows, call `access.delete_expired_rules().await?` from a scheduled job. It returns how many rows it removed.
+
+### Sharing documents as a user (`document-grants`)
+
+A member that shares, revokes or lists grants on a document or folder on a user's behalf declares the `document-grants` conferral and calls the store in process, never over HTTP. The handle acts as the user the `GrantCaller` names, with the authorisation the sharing routes apply to that user: the account must be active and is checked with its current roles, a UI session older than `security.ui_session.step_up_max_age_secs` is refused with `DocumentGrantsError::StepUpRequired`, the call runs as the request's actor, and every sharing rule holds.
+
+```rust
+c.conferral(InstallConferral::DocumentGrants);
+c.provide(|r: &Resolved<'_>| -> Result<Arc<MyService>, ProvideError> {
+    Ok(Arc::new(MyService { grants: r.document_grants()? }))
+});
+
+let caller = GrantCaller::from_request(&req_ctx);
+let grant = service.grants.share(&caller, ConferredShare {
+    target: DocumentGrantTarget::Document(document_id),
+    subject: GrantSubject::user(&recipient),
+    level: AccessLevel::View,
+    valid_until: None,
+    message: Some("Shared in a conversation".into()),
+}).await?;
+```
+
+`GrantCaller::from_request` takes the user, trace, actor and UI-session sign-in time from the request; `GrantCaller::agent(user, trace, name)` acts as an unattended agent for a member's own work. Refusals are `Forbidden`, `NotFound`, `Invalid`, `InactiveUser`, `StepUpRequired` and `Disabled`. The document routes check the origin of a request authenticated by the session cookie only.
