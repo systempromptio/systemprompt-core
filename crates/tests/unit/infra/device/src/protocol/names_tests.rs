@@ -2,7 +2,7 @@ use systemprompt_device::protocol::PubkeyError;
 use systemprompt_device::protocol::ids::InstallId;
 use systemprompt_device::protocol::names::{
     canonical_session_uuid, device_fingerprint, is_plain_id, is_plain_relative_path,
-    is_safe_plugin_segment, key_fingerprint, mcp_server_slug, native_session_id,
+    is_safe_plugin_segment, key_fingerprint, mcp_server_slug, native_session_id, phone_fingerprint,
     pubkey_fingerprint, session_uuid, session_uuid_string, skill_dir_name,
 };
 use systemprompt_identifiers::UserId;
@@ -104,4 +104,22 @@ fn fingerprints() {
         device_fingerprint(&InstallId::new("install-1"), &UserId::new("user-1")),
         "296d1df91516312ec3f8e9e0743bff539ed339a1dc8ef5386a09c4170661e548"
     );
+}
+
+#[test]
+fn a_phone_fingerprint_is_a_digest_that_does_not_carry_the_install_id() {
+    let install = InstallId::new("install-1");
+    let fingerprint = phone_fingerprint(&install);
+    assert_eq!(
+        fingerprint,
+        "ca18d9cd1a4c0f2f475a607fc051847a34e694f4dfe2cdf6932be4515ccb3586"
+    );
+    assert_eq!(fingerprint.len(), 64);
+    assert!(fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert!(!fingerprint.contains(install.as_str()));
+    assert_ne!(
+        fingerprint,
+        device_fingerprint(&install, &UserId::new("user-1"))
+    );
+    assert_ne!(fingerprint, phone_fingerprint(&InstallId::new("install-2")));
 }
