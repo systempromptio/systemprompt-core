@@ -1,6 +1,8 @@
 //! The disputes a caller may see: those raised against a fact the caller
 //! passes the per-fact visibility check for, newest first, in keyset pages
-//! that keep reading until full or the listing ends.
+//! that keep reading until full, the listing ends, or `MAX_PASSES` batches
+//! were read, when the page may be short and carries the cursor of the last
+//! row read.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,6 +11,7 @@ use std::collections::HashMap;
 
 use systemprompt_models::brain::views::{DisputePage, DisputeState, DisputeView};
 
+use super::reads::MAX_PASSES;
 use super::{BrainCaller, BrainService};
 use crate::error::BrainResult;
 use crate::models::{DisputeStatus, RowCursor};
@@ -43,7 +46,9 @@ impl BrainService {
             .transpose()?;
         let held = held::build(&caller.user_id, caller.project.as_deref(), &self.audiences).await;
         let status = status.map(ledger_status);
+        let mut passes = 0;
         loop {
+            passes += 1;
             let rows = self
                 .repos
                 .disputes
@@ -100,6 +105,10 @@ impl BrainService {
                     disputes,
                     next: None,
                 });
+            }
+            if passes == MAX_PASSES {
+                let next = Some(last.encode(&caller.user_id));
+                return Ok(DisputePage { disputes, next });
             }
             after = Some(last);
         }

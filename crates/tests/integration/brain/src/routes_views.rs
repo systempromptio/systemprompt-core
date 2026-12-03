@@ -166,7 +166,11 @@ async fn a_graph_deeper_than_two_is_refused() -> Result<()> {
     Ok(())
 }
 
-async fn seed_org_fact(pool: &DbPool, author: &UserId) -> Result<(BrainFactId, String)> {
+async fn seed_shared_fact(
+    pool: &DbPool,
+    author: &UserId,
+    scope: FactScope,
+) -> Result<(BrainFactId, String)> {
     let subject = format!("service:svc-{}", Uuid::new_v4().simple());
     let key: SubjectKey = subject.parse()?;
     let candidate = FactCandidate::builder(
@@ -182,7 +186,7 @@ async fn seed_org_fact(pool: &DbPool, author: &UserId) -> Result<(BrainFactId, S
     .build();
     let fact = NewFact::builder(
         candidate,
-        FactScope::Org,
+        scope,
         "Billing owns the deploy gate.",
         format!("identity:{key}:{}", Uuid::new_v4().simple()),
     )
@@ -215,7 +219,7 @@ async fn an_admin_reads_is_admin_and_governs_a_shared_fact() -> Result<()> {
     let fx = brain_fixture().await?;
     let author = owner(&fx.pool, "brain-can-govern-author").await?;
     let admin = seed_admin(&fx.pool).await?;
-    let (id, subject) = seed_org_fact(&fx.pool, &author.user_id).await?;
+    let (id, subject) = seed_shared_fact(&fx.pool, &author.user_id, FactScope::Org).await?;
 
     let (status, overview) = call(&fx.kernel, &admin, Method::GET, "/overview", None).await?;
     assert_eq!(status, StatusCode::OK, "{overview}");
@@ -250,7 +254,7 @@ async fn a_non_admin_governs_their_own_fact_and_not_a_shared_one() -> Result<()>
     let author = owner(&fx.pool, "brain-can-govern-shared").await?;
     let me = owner(&fx.pool, "brain-can-govern-me").await?;
     let mine = seed_personal_fact(&fx.pool, &me.user_id, FactStatus::Confirmed).await?;
-    let (shared, subject) = seed_org_fact(&fx.pool, &author.user_id).await?;
+    let (shared, subject) = seed_shared_fact(&fx.pool, &author.user_id, FactScope::Org).await?;
     let user = &me.user_id;
 
     let (status, overview) = call(&fx.kernel, user, Method::GET, "/overview", None).await?;
@@ -325,4 +329,112 @@ async fn a_non_admin_governs_their_own_fact_and_not_a_shared_one() -> Result<()>
         "negative control: can_govern true is honoured: {body}"
     );
     Ok(())
+}
+
+#[tokio::test]
+async fn a_project_fact_listed_under_its_project_opens_under_it_too() -> Result<()> {
+    let fx = brain_fixture().await?;
+    let author = owner(&fx.pool, "brain-project-author").await?;
+    let me = owner(&fx.pool, "brain-project-reader").await?;
+    let project = format!("proj-{}", Uuid::new_v4().simple());
+    let (id, subject) = seed_shared_fact(
+        &fx.pool,
+        &author.user_id,
+        FactScope::Project(project.clone()),
+    )
+    .await?;
+    let user = &me.user_id;
+    let path = subject.replacen(':', "/", 1);
+
+    let uri = format!("/subjects/{path}?project={project}");
+    let (status, page) = call(&fx.kernel, user, Method::GET, &uri, None).await?;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    let flag = listed_flag(&page, &id).context("listed under its project")?;
+
+    let uri = format!("/facts/{id}?project={project}");
+    let (status, fact) = call(&fx.kernel, user, Method::GET, &uri, None).await?;
+    assert_eq!(status, StatusCode::OK, "opened under its project: {fact}");
+    assert_eq!(
+        fact["can_govern"], flag,
+        "the detail agrees with the listing: {fact}"
+    );
+
+    let uri = format!("/facts/{id}/timeline?project={project}");
+    let (status, timeline) = call(&fx.kernel, user, Method::GET, &uri, None).await?;
+    assert_eq!(status, StatusCode::OK, "{timeline}");
+
+    let (status, body) = call(&fx.kernel, user, Method::GET, &format!("/facts/{id}"), None).await?;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "outside its project it stays hidden: {body}"
+    );
+    let (status, page) = call(
+        &fx.kernel,
+        user,
+        Method::GET,
+        &format!("/subjects/{path}"),
+        None,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    assert_eq!(listed_flag(&page, &id), None, "{page}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() -> Result<()> {
+    let fx = brain_fixture().await?;
+    let me = owner(&fx.pool, "brain-dispute-scan-me").await?;
+    let stranger = owner(&fx.pool, "brain-dispute-scan-stranger").await?;
+
+    let mine = seed_personal_fact(&fx.pool, &me.user_id, FactStatus::Confirmed).await?;
+    let (status, created) = call(
+        &fx.kernel,
+        &me.user_id,
+        Method::POST,
+        &format!("/facts/{mine}/dispute"),
+        Some(json!({"reason": "mine"})),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let my_dispute = created["dispute_id"]
+        .as_str()
+        .context("dispute id")?
+        .to_owned();
+
+    for n in 0..12 {
+        let hidden = seed_personal_fact(&fx.pool, &stranger.user_id, FactStatus::Confirmed).await?;
+        let (status, body) = call(
+            &fx.kernel,
+            &stranger.user_id,
+            Method::POST,
+            &format!("/facts/{hidden}/dispute"),
+            Some(json!({"reason": format!("hidden {n}")})),
+        )
+        .await?;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+    }
+
+    let mut uri = "/disputes?limit=1".to_owned();
+    let mut short_with_cursor = false;
+    for _ in 0..200 {
+        let (status, page) = call(&fx.kernel, &me.user_id, Method::GET, &uri, None).await?;
+        assert_eq!(status, StatusCode::OK, "{page}");
+        let disputes = page["disputes"].as_array().context("disputes")?;
+        assert!(disputes.len() <= 1, "{page}");
+        if disputes.iter().any(|d| d["id"] == json!(my_dispute)) {
+            assert!(
+                short_with_cursor,
+                "twelve hidden disputes newer than mine take more than one bounded scan"
+            );
+            return Ok(());
+        }
+        let next = page["next"]
+            .as_str()
+            .context("the scan stopped before mine without a cursor")?;
+        short_with_cursor |= disputes.is_empty();
+        uri = format!("/disputes?limit=1&after={next}");
+    }
+    anyhow::bail!("the caller's own dispute was never reached by following the cursor")
 }

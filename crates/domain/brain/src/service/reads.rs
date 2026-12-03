@@ -4,7 +4,9 @@
 //! per-fact visibility; a hidden fact reads as not found. A listing reads
 //! only facts reachable through the caller's working-set keys, in keyset
 //! pages, and keeps reading until the page is full of visible facts or
-//! the listing ends. A fact view adds whether the caller may govern the
+//! the listing ends, or until it has read `MAX_PASSES` batches, when it
+//! answers the visible facts found so far, perhaps fewer than the page size,
+//! with the cursor of the last row read. A fact view adds whether the caller may govern the
 //! fact, decided by the rule the governance actions enforce over the facts
 //! already read, with no further query per fact.
 //!
@@ -33,6 +35,8 @@ pub struct FactWhy {
     pub terms: ImportanceTerms,
     pub withheld: Option<WithheldReason>,
 }
+
+pub(crate) const MAX_PASSES: usize = 10;
 
 fn view(caller: &BrainCaller, fact: BrainFact, workflows: &[WorkflowProfileDecl]) -> FactView {
     FactView {
@@ -84,7 +88,9 @@ impl BrainService {
             .map(|token| FactCursor::decode(token, &caller.user_id))
             .transpose()?;
         let held = held::build(&caller.user_id, caller.project.as_deref(), &self.audiences).await;
+        let mut passes = 0;
         loop {
+            passes += 1;
             let mut batch = self
                 .repos
                 .facts
@@ -110,6 +116,10 @@ impl BrainService {
             }
             if exhausted {
                 return Ok(FactPage { facts, next: None });
+            }
+            if passes == MAX_PASSES {
+                let next = Some(last.encode(&caller.user_id));
+                return Ok(FactPage { facts, next });
             }
             after = Some(last);
         }
