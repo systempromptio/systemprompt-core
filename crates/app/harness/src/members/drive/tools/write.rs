@@ -25,7 +25,9 @@ use crate::members::drive::ops::ProposeOp;
 
 #[derive(Deserialize, JsonSchema)]
 pub(super) struct ProposeInput {
-    #[schemars(description = "The document's id; defaults to the document open in the working pane.")]
+    #[schemars(
+        description = "The document's id; defaults to the document open in the working pane."
+    )]
     #[serde(default)]
     document_id: Option<DocumentId>,
     #[schemars(description = "The edit operations, in order.")]

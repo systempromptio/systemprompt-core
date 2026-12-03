@@ -6,8 +6,7 @@
 
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{
-    AiToolCallId, ContextId, McpExecutionId, McpServerId, McpToolName, SessionId, TraceId,
-    UserId,
+    AiToolCallId, ContextId, McpExecutionId, McpServerId, McpToolName, SessionId, TraceId, UserId,
 };
 use systemprompt_models::analytics::TimeBucket;
 use systemprompt_models::mcp::McpToolExecutionStatus;

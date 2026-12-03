@@ -2,7 +2,8 @@
 //!
 //! The device composition, the member contract and its sink, the governor,
 //! projection, update, the declared commands and the publishing of a host's
-//! local sessions, behind the `composition` feature; the client state machines a phone links, behind `client`.
+//! local sessions, behind the `composition` feature; the client state machines
+//! a phone links, behind `client`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -3,8 +3,9 @@
 //! `high` and `low` split the reranker's score of the best result at the
 //! threshold (0.70 by default; 0 switches the signal off and answers `high`).
 //! Scores the reranker did not make come from the fusion, two orders of
-//! magnitude lower, so the verdict is `unrated`: the tool cannot judge, which is
-//! not the same as the answer missing. The notes are dynbrain's, word for word.
+//! magnitude lower, so the verdict is `unrated`: the tool cannot judge, which
+//! is not the same as the answer missing. The notes are dynbrain's, word for
+//! word.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

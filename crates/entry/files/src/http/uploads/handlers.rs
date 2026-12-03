@@ -11,11 +11,11 @@ use axum::extract::{Path, State};
 use axum::http::{Extensions, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
+use systemprompt_documents::actor::request_actor;
 use systemprompt_files::uploads::{NewUpload, UploadedBy};
 use systemprompt_identifiers::DocumentUploadId;
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_models::RequestContext;
-use systemprompt_documents::actor::request_actor;
 use systemprompt_traits::FileStorageError;
 
 use super::principal::{unauthenticated, uploader};

@@ -283,7 +283,10 @@ fn an_approval_names_its_rule_and_a_decision_its_decider() {
     });
     assert_round_trip::<ApprovalView>(held.clone());
     let view: ApprovalView = serde_json::from_value(held).expect("decodes");
-    assert_eq!(view.rule.as_deref(), Some("production deploys need a person"));
+    assert_eq!(
+        view.rule.as_deref(),
+        Some("production deploys need a person")
+    );
     let decided = json!({
         "call_id": "call-1",
         "recording": "recorded",

@@ -176,9 +176,17 @@ impl DriveClient {
         self.json(call, &[201]).await
     }
 
-    pub async fn transfer(&self, id: &DocumentId, to: &UserId) -> Result<DriveDocument, DriveError> {
-        let call = Call::new(Method::POST, self.document_url(id, &["transfer"])?, TRANSFER)
-            .json(&TransferBody { transfer_to: to })?;
+    pub async fn transfer(
+        &self,
+        id: &DocumentId,
+        to: &UserId,
+    ) -> Result<DriveDocument, DriveError> {
+        let call = Call::new(
+            Method::POST,
+            self.document_url(id, &["transfer"])?,
+            TRANSFER,
+        )
+        .json(&TransferBody { transfer_to: to })?;
         self.json(call, &[200]).await
     }
 
@@ -193,4 +201,3 @@ impl DriveClient {
             .await
     }
 }
-

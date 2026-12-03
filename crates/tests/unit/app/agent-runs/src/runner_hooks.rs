@@ -197,7 +197,11 @@ async fn a_before_run_error_fails_the_run_before_any_credential() {
     let r = rig().await;
     let hooks = Recorder::new(Before::Fails);
     let row = run_with(&r, "touch spawned", Arc::clone(&hooks)).await;
-    assert_refused(&row, ErrorClass::HookDenied, "the checkout could not be cloned");
+    assert_refused(
+        &row,
+        ErrorClass::HookDenied,
+        "the checkout could not be cloned",
+    );
     assert_eq!(hooks.seen().len(), 1, "after_run still sees the failed row");
     assert_eq!(hooks.seen()[0].row.status, RunStatus::Failed);
 }

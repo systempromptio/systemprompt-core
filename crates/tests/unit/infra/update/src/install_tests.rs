@@ -24,7 +24,11 @@ fn the_installer_command_names_the_verified_setup_and_its_switches() {
     let passed: Vec<&OsStr> = command.get_args().collect();
     assert_eq!(
         passed,
-        vec![OsStr::new("/S"), OsStr::new("/UPDATE=1"), OsStr::new("/RELAUNCH=1")]
+        vec![
+            OsStr::new("/S"),
+            OsStr::new("/UPDATE=1"),
+            OsStr::new("/RELAUNCH=1")
+        ]
     );
 }
 

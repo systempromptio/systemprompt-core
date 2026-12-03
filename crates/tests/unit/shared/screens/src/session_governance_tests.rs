@@ -9,7 +9,13 @@ fn at(seconds: i64) -> DateTime<Utc> {
     DateTime::<Utc>::UNIX_EPOCH + TimeDelta::seconds(seconds)
 }
 
-fn record(session: &SessionId, call: &str, tool: &str, ruling: Ruling, when: i64) -> DecisionRecord {
+fn record(
+    session: &SessionId,
+    call: &str,
+    tool: &str,
+    ruling: Ruling,
+    when: i64,
+) -> DecisionRecord {
     DecisionRecord {
         session: session.clone(),
         call: CallId::try_new(call).unwrap(),
@@ -29,14 +35,24 @@ fn applied_rules_keep_layer_order_and_source() {
         Rule::new("fetch", "*", Action::Deny),
     ];
     let layers = [
-        RuleLayer { source: PolicySource::Project, rules: &project },
-        RuleLayer { source: PolicySource::User, rules: &user },
+        RuleLayer {
+            source: PolicySource::Project,
+            rules: &project,
+        },
+        RuleLayer {
+            source: PolicySource::User,
+            rules: &user,
+        },
     ];
     let model = session_governance(&session, &layers, &[], at(0));
     let sources: Vec<_> = model.applied.iter().map(|a| a.source).collect();
     assert_eq!(
         sources,
-        [PolicySource::Project, PolicySource::User, PolicySource::User]
+        [
+            PolicySource::Project,
+            PolicySource::User,
+            PolicySource::User
+        ]
     );
     let ids: Vec<_> = model.applied.iter().map(|a| a.id.as_str()).collect();
     assert_eq!(ids, ["0.0", "1.0", "1.1"]);

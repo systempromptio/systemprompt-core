@@ -8,8 +8,8 @@
 //!
 //! [`builtin`] builds the standard set: `shell`, `read`, `write`, `edit`,
 //! `patch`, `glob`, `grep`, `fetch`, `todo` when a [`TodoSink`] is configured,
-//! and `artifact_create` with `artifact_update` when an [`ArtifactSink`] is. It detects the shell once, so the set is built at startup and
-//! reused.
+//! and `artifact_create` with `artifact_update` when an [`ArtifactSink`] is. It
+//! detects the shell once, so the set is built at startup and reused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

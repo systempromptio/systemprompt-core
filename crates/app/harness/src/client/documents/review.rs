@@ -36,10 +36,9 @@ impl ProposalReview {
     #[must_use]
     pub fn of(detail: DriveProposalDetail) -> Self {
         let changes: Vec<ReviewChange> = detail.changes.into_iter().map(review_change).collect();
-        let stat = changes
-            .iter()
-            .flat_map(|change| change.lines.iter())
-            .fold(Stat::default(), |stat, line| match line.kind {
+        let stat = changes.iter().flat_map(|change| change.lines.iter()).fold(
+            Stat::default(),
+            |stat, line| match line.kind {
                 LineKind::Added => Stat {
                     added: stat.added + 1,
                     ..stat
@@ -49,7 +48,8 @@ impl ProposalReview {
                     ..stat
                 },
                 LineKind::Context | LineKind::NoNewline => stat,
-            });
+            },
+        );
         Self {
             proposal: detail.proposal,
             changes,

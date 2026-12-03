@@ -175,19 +175,35 @@ pub fn release_routes(state: &BridgeRouteState) -> Result<Router, ReleaseError> 
     Ok(Router::new()
         .route(
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_LATEST),
-            get(release::latest_handler(state, ReleaseProduct::Bridge, &bridge)),
+            get(release::latest_handler(
+                state,
+                ReleaseProduct::Bridge,
+                &bridge,
+            )),
         )
         .route(
             ApiPaths::gateway_relative(ApiPaths::BRIDGE_DOWNLOAD_ROUTE),
-            get(release::download_handler(state, ReleaseProduct::Bridge, &bridge)),
+            get(release::download_handler(
+                state,
+                ReleaseProduct::Bridge,
+                &bridge,
+            )),
         )
         .route(
             ApiPaths::gateway_relative(ApiPaths::HARNESS_LATEST),
-            get(release::latest_handler(state, ReleaseProduct::Harness, &harness)),
+            get(release::latest_handler(
+                state,
+                ReleaseProduct::Harness,
+                &harness,
+            )),
         )
         .route(
             ApiPaths::gateway_relative(ApiPaths::HARNESS_DOWNLOAD_ROUTE),
-            get(release::download_handler(state, ReleaseProduct::Harness, &harness)),
+            get(release::download_handler(
+                state,
+                ReleaseProduct::Harness,
+                &harness,
+            )),
         ))
 }
 

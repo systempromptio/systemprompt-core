@@ -82,7 +82,12 @@ fn a_channel_replaces_the_prefix_and_does_not_inherit_the_default_pin() {
 #[test]
 fn unknown_keys_are_refused_in_the_section_and_in_a_channel() {
     assert!(parse(&format!("{BASE}  colour: red\n")).is_err());
-    assert!(parse(&format!("{BASE}  channels:\n    canary:\n      colour: red\n")).is_err());
+    assert!(
+        parse(&format!(
+            "{BASE}  channels:\n    canary:\n      colour: red\n"
+        ))
+        .is_err()
+    );
 }
 
 #[test]
@@ -108,7 +113,10 @@ fn an_inverted_window_is_refused_as_a_harness_error() {
         .validate()
         .expect_err("inverted window");
     assert!(
-        matches!(error, GatewayProfileError::HarnessVersionWindowInverted { .. }),
+        matches!(
+            error,
+            GatewayProfileError::HarnessVersionWindowInverted { .. }
+        ),
         "{error:?}"
     );
 }
@@ -162,11 +170,10 @@ fn a_channel_pin_that_is_not_semver_names_its_channel() {
 
 #[test]
 fn a_channel_pin_outside_the_window_is_refused() {
-    let error = gateway(
-        "  min_version: 0.80.0\n  channels:\n    hold:\n      pinned_version: 0.79.0\n",
-    )
-    .validate()
-    .expect_err("channel pin outside window");
+    let error =
+        gateway("  min_version: 0.80.0\n  channels:\n    hold:\n      pinned_version: 0.79.0\n")
+            .validate()
+            .expect_err("channel pin outside window");
     assert!(
         matches!(
             error,
@@ -234,7 +241,10 @@ fn bridge_validation_keeps_its_own_variants() {
     .validate()
     .expect_err("inverted window");
     assert!(
-        matches!(error, GatewayProfileError::BridgeVersionWindowInverted { .. }),
+        matches!(
+            error,
+            GatewayProfileError::BridgeVersionWindowInverted { .. }
+        ),
         "{error:?}"
     );
 }

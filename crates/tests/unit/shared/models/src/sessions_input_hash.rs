@@ -13,7 +13,8 @@ use systemprompt_models::sessions::{
 fn the_input_hash_ignores_key_order_but_not_values() {
     let input = json!({"command": "ls", "workdir": "/srv", "flags": ["-l", {"b": 1, "a": 2}]});
     let reordered = json!({"flags": ["-l", {"a": 2, "b": 1}], "workdir": "/srv", "command": "ls"});
-    let other = json!({"command": "rm -rf /", "workdir": "/srv", "flags": ["-l", {"b": 1, "a": 2}]});
+    let other =
+        json!({"command": "rm -rf /", "workdir": "/srv", "flags": ["-l", {"b": 1, "a": 2}]});
     assert_eq!(input_hash(&input), input_hash(&reordered));
     assert_ne!(input_hash(&input), input_hash(&other));
     assert_eq!(input_hash(&input).len(), 64);

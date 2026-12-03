@@ -35,7 +35,9 @@ impl McpEventStore for McpEventRepository {
         server: &McpServerId,
         event: NewEvent<'_>,
     ) -> McpEventStoreResult<ToolsetEvent> {
-        Self::publish(self, server, event).await.map_err(store_error)
+        Self::publish(self, server, event)
+            .await
+            .map_err(store_error)
     }
 
     async fn list_after(&self, read: EventRead<'_>) -> McpEventStoreResult<Vec<ToolsetEvent>> {

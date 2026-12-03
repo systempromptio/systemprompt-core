@@ -203,10 +203,16 @@ async fn the_sweep_removes_what_finished_and_abandoned_sessions_left_on_disk() {
     let (swept, _killed) = node.sweep().await;
 
     assert_eq!(swept, 1, "only the abandoned role is withdrawn");
-    assert!(!finished.workspace.exists(), "a finished workspace is removed");
+    assert!(
+        !finished.workspace.exists(),
+        "a finished workspace is removed"
+    );
     assert_eq!(std::fs::read_to_string(finished.patch()).unwrap(), "kept");
     assert!(!abandoned_dirs.workspace.exists());
-    assert!(live_dirs.workspace.exists(), "a held session keeps its workspace");
+    assert!(
+        live_dirs.workspace.exists(),
+        "a held session keeps its workspace"
+    );
     node.close().await;
 }
 

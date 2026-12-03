@@ -49,15 +49,13 @@ impl DocumentLiveEvent {
     #[must_use]
     pub fn decode(event: &str, data: &str) -> Self {
         match DocumentEventName::from_name(event) {
-            Some(DocumentEventName::RevisionCreated) => {
-                serde_json::from_str::<DocumentRevisionCreatedEvent>(data).map_or(
-                    Self::Other,
-                    |created| Self::RevisionCreated {
-                        document_id: created.document_id,
-                        revision_id: created.revision_id,
-                    },
-                )
-            },
+            Some(DocumentEventName::RevisionCreated) => serde_json::from_str::<
+                DocumentRevisionCreatedEvent,
+            >(data)
+            .map_or(Self::Other, |created| Self::RevisionCreated {
+                document_id: created.document_id,
+                revision_id: created.revision_id,
+            }),
             Some(
                 name @ (DocumentEventName::ProposalOpened
                 | DocumentEventName::ProposalAccepted

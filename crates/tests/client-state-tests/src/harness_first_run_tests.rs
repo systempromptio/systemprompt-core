@@ -60,7 +60,10 @@ async fn a_phone_signs_in_to_an_instance_that_withholds_the_harness() {
         .await
         .unwrap();
     let fakes = fakes(Arc::new(Unmanaged), None, PhoneMemberPolicy::default());
-    let sign_in = SignIn::new(fakes.platform.clone(), settings(semver::Version::new(1, 0, 0)));
+    let sign_in = SignIn::new(
+        fakes.platform.clone(),
+        settings(semver::Version::new(1, 0, 0)),
+    );
 
     sign_in
         .act(SignInAction::EnterAddress(instance.base_url().to_owned()))

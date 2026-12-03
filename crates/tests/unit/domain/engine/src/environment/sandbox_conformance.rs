@@ -140,7 +140,8 @@ async fn a_read_outside_the_named_scope_is_refused() {
     assert!(ran.stdout.contains("visible"));
     assert!(!ran.stdout.contains("hidden"));
     assert!(
-        ran.stderr.contains("No such file or directory") || ran.stderr.contains("Permission denied"),
+        ran.stderr.contains("No such file or directory")
+            || ran.stderr.contains("Permission denied"),
         "a path outside the named scope is absent from the sandbox's root, or refused: {}",
         ran.stderr
     );

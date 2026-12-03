@@ -104,7 +104,8 @@ fn a_blocked_first_rename_leaves_the_install_untouched() {
     let err = swap_with(&i.staged, &i.target, &nonce('1'), &rename).expect_err("blocked");
     assert!(matches!(err, UpdateError::ReplaceBlocked { .. }), "{err:?}");
     assert!(
-        err.user_message("Bridge").contains("run the installer again"),
+        err.user_message("Bridge")
+            .contains("run the installer again"),
         "{}",
         err.user_message("Bridge")
     );

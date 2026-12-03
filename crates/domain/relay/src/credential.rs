@@ -69,26 +69,11 @@ macro_rules! secret {
     };
 }
 
-secret!(
-    DeviceCredential,
-    CREDENTIAL_PREFIX
-);
-secret!(
-    PairingToken,
-    PAIRING_PREFIX
-);
-secret!(
-    MobileCredential,
-    MOBILE_PREFIX
-);
-secret!(
-    AuthorizationCode,
-    CODE_PREFIX
-);
-secret!(
-    ConsentRequest,
-    REQUEST_PREFIX
-);
+secret!(DeviceCredential, CREDENTIAL_PREFIX);
+secret!(PairingToken, PAIRING_PREFIX);
+secret!(MobileCredential, MOBILE_PREFIX);
+secret!(AuthorizationCode, CODE_PREFIX);
+secret!(ConsentRequest, REQUEST_PREFIX);
 
 /// The SHA-256 of a relay secret, as lowercase hex.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

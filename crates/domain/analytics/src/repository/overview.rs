@@ -5,9 +5,10 @@
 //! sessions that made at least one request, optionally split by a
 //! [`SessionDimension`]; [`DailyTraffic`] adds distinct visitors (by
 //! fingerprint, else session), bounced sessions (at most one engagement
-//! event) and engagement page views per UTC day. The conversation, agent, request, tool
-//! and cost figures belong to the members that own those views and are read
-//! through their report ports (`systemprompt_traits::usage_reports`).
+//! event) and engagement page views per UTC day. The conversation, agent,
+//! request, tool and cost figures belong to the members that own those views
+//! and are read through their report ports
+//! (`systemprompt_traits::usage_reports`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -7,9 +7,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub use systemprompt_screens::store::{
-    Artifact, ArtifactBody, ArtifactId, ArtifactKind, AssistantMessage, Attachment, Cell, ChartKind,
-    DiffSummary, FieldKind, FinishReason, FormField, FormSubmission, FormValue, JsonMap, ListItem,
-    Message, MessageError, MessageErrorKind, MessagePage, MessageWithParts, NewSession, Part,
-    PartBody, Point, Project, RevertMarker, Role, Series, Session, TableColumn, Todo, TodoPriority,
-    TodoStatus, ToolState, Usage, UserMessage,
+    Artifact, ArtifactBody, ArtifactId, ArtifactKind, AssistantMessage, Attachment, Cell,
+    ChartKind, DiffSummary, FieldKind, FinishReason, FormField, FormSubmission, FormValue, JsonMap,
+    ListItem, Message, MessageError, MessageErrorKind, MessagePage, MessageWithParts, NewSession,
+    Part, PartBody, Point, Project, RevertMarker, Role, Series, Session, TableColumn, Todo,
+    TodoPriority, TodoStatus, ToolState, Usage, UserMessage,
 };

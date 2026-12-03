@@ -70,7 +70,10 @@ fn each_proposal_transition_decodes_to_its_own_variant() {
         DocumentEventName::ProposalRejected.as_str(),
         &proposal_event("rejected", None),
     );
-    assert!(matches!(rejected, DocumentLiveEvent::ProposalRejected { .. }));
+    assert!(matches!(
+        rejected,
+        DocumentLiveEvent::ProposalRejected { .. }
+    ));
     let superseded = DocumentLiveEvent::decode(
         DocumentEventName::ProposalSuperseded.as_str(),
         &proposal_event("superseded", None),
@@ -81,7 +84,10 @@ fn each_proposal_transition_decodes_to_its_own_variant() {
     ));
     for event in [&opened, &accepted, &rejected, &superseded] {
         assert!(event.touches_proposals());
-        assert_eq!(event.document_id().map(ToString::to_string), Some(DOC.to_owned()));
+        assert_eq!(
+            event.document_id().map(ToString::to_string),
+            Some(DOC.to_owned())
+        );
     }
 }
 

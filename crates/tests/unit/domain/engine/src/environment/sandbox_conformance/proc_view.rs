@@ -132,7 +132,9 @@ async fn a_process_that_reads_named_roots_sees_only_its_own_mounts() {
     let points = mount_points(&ran.stdout);
     assert!(!points.is_empty(), "{}{}", ran.stdout, ran.stderr);
     assert!(
-        points.iter().any(|(point, kind)| point == "/" && kind == "tmpfs"),
+        points
+            .iter()
+            .any(|(point, kind)| point == "/" && kind == "tmpfs"),
         "the root is the sandbox's own: {}",
         ran.stdout
     );
@@ -146,7 +148,10 @@ async fn a_process_that_reads_named_roots_sees_only_its_own_mounts() {
                 && !OWN_MOUNTS.iter().any(|own| point.starts_with(own))
         })
         .collect();
-    assert!(foreign.is_empty(), "mounts of the node are listed: {foreign:?}");
+    assert!(
+        foreign.is_empty(),
+        "mounts of the node are listed: {foreign:?}"
+    );
 }
 
 #[tokio::test]

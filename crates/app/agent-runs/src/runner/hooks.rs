@@ -1,4 +1,5 @@
-//! Running a member's [`RunHooks`](crate::contract::RunHooks) isolated from the run.
+//! Running a member's [`RunHooks`](crate::contract::RunHooks) isolated from the
+//! run.
 //!
 //! Each hook runs on its own task under its origin's timeout, so a panic is a
 //! join error and a stalled hook is aborted; either is a [`HookFailure`],

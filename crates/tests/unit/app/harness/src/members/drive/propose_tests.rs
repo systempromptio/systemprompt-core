@@ -68,7 +68,10 @@ fn every_op_keeps_the_document_store_wire_shape() {
     ];
     for (op, wire) in cases {
         assert_eq!(serde_json::to_value(&op).unwrap(), wire);
-        assert_eq!(serde_json::from_value::<ProposeOp>(wire.clone()).unwrap(), op);
+        assert_eq!(
+            serde_json::from_value::<ProposeOp>(wire.clone()).unwrap(),
+            op
+        );
         let store = EditOp::from(op);
         let sent = serde_json::to_value(&store).unwrap();
         assert_eq!(sent["op"], wire["op"]);
@@ -144,7 +147,10 @@ async fn a_bound_session_proposes_against_its_document_and_answers_a_receipt() {
     let body = sent.json();
     assert_eq!(body["base_revision"], REV);
     assert_eq!(body["mode"], "propose");
-    assert_eq!(body["ops"], json!([{ "op": "append_markdown", "markdown": "## End" }]));
+    assert_eq!(
+        body["ops"],
+        json!([{ "op": "append_markdown", "markdown": "## End" }])
+    );
     assert_eq!(
         gate.asked.lock().unwrap()[0].patterns,
         vec![format!("drive_propose_edit {DOC}")]

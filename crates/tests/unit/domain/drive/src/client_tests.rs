@@ -191,7 +191,8 @@ async fn a_proposal_reads_with_its_changes() {
     let fake = FakeInstance::start(|_| {
         let mut body = reviewed("open");
         body["lines"] = json!(["n1:abcd1234| Hello"]);
-        body["changes"] = json!([{ "node": "n1", "kind": "changed", "before": "Hola", "after": "Hello" }]);
+        body["changes"] =
+            json!([{ "node": "n1", "kind": "changed", "before": "Hola", "after": "Hello" }]);
         FakeResponse::json(200, &body)
     })
     .await;

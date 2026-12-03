@@ -64,10 +64,11 @@ pub struct ToolsetCall<'a> {
 /// a toolset scopes what it lists and serves to it.
 ///
 /// A toolset that emits events (SEP-3415) lists their types in `event_types`
-/// and publishes through [`McpEventPublisher`](super::McpEventPublisher). The host serves
-/// `events/list` and `events/stream` for them: `validate_subscription` refuses
-/// arguments the type cannot honour before a stream opens, and `accepts`
-/// decides, per published event, whether one subscription receives it.
+/// and publishes through [`McpEventPublisher`](super::McpEventPublisher). The
+/// host serves `events/list` and `events/stream` for them:
+/// `validate_subscription` refuses arguments the type cannot honour before a
+/// stream opens, and `accepts` decides, per published event, whether one
+/// subscription receives it.
 ///
 /// `#[async_trait]` because the host holds toolsets as `Box<dyn McpToolset>`,
 /// which native `async fn` in traits cannot be.

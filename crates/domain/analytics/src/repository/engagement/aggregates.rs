@@ -76,7 +76,11 @@ impl EngagementRepository {
         .await?)
     }
 
-    pub async fn pages(&self, filter: &EngagementFilter, limit: i64) -> Result<Vec<PageEngagement>> {
+    pub async fn pages(
+        &self,
+        filter: &EngagementFilter,
+        limit: i64,
+    ) -> Result<Vec<PageEngagement>> {
         Ok(sqlx::query_as!(
             PageEngagement,
             r#"

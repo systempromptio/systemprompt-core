@@ -77,9 +77,9 @@ fn unpack(archive: &Path, into: &Path) -> Result<PathBuf, UpdateError> {
     if !out.status.success() {
         return Err(UpdateError::Unpack {
             detail: format!(
-            "ditto failed to expand the archive: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        ),
+                "ditto failed to expand the archive: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
         });
     }
     std::fs::read_dir(into)
@@ -107,9 +107,9 @@ fn verify_signature(bundle: &Path) -> Result<(), UpdateError> {
     if !codesign.status.success() {
         return Err(UpdateError::Signature {
             detail: format!(
-            "the downloaded app is not validly signed: {}",
-            String::from_utf8_lossy(&codesign.stderr).trim()
-        ),
+                "the downloaded app is not validly signed: {}",
+                String::from_utf8_lossy(&codesign.stderr).trim()
+            ),
         });
     }
 
@@ -127,9 +127,9 @@ fn verify_signature(bundle: &Path) -> Result<(), UpdateError> {
     if !spctl.status.success() {
         return Err(UpdateError::Signature {
             detail: format!(
-            "the downloaded app was rejected by Gatekeeper: {}",
-            String::from_utf8_lossy(&spctl.stderr).trim()
-        ),
+                "the downloaded app was rejected by Gatekeeper: {}",
+                String::from_utf8_lossy(&spctl.stderr).trim()
+            ),
         });
     }
 
@@ -150,9 +150,9 @@ fn swap(new_bundle: &Path, target: &Path) -> Result<(), UpdateError> {
         Ok(o) if o.status.success() => Ok(()),
         Ok(o) => Err(UpdateError::Unpack {
             detail: format!(
-            "ditto failed to install the new bundle: {}",
-            String::from_utf8_lossy(&o.stderr).trim()
-        ),
+                "ditto failed to install the new bundle: {}",
+                String::from_utf8_lossy(&o.stderr).trim()
+            ),
         }),
         Err(source) => Err(UpdateError::Tool {
             stage: "installing the new bundle",

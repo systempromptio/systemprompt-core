@@ -77,7 +77,10 @@ fn admission_names_each_listed_extension_and_refuses_the_rest() {
     let offer = served(&["drive", "brain"]);
     assert_eq!(offer.admission("drive"), ExtensionAdmission::Admitted);
     assert_eq!(offer.admission("brain"), ExtensionAdmission::Admitted);
-    assert_eq!(offer.admission("governance"), ExtensionAdmission::NotAdmitted);
+    assert_eq!(
+        offer.admission("governance"),
+        ExtensionAdmission::NotAdmitted
+    );
     assert_eq!(
         HarnessOffer::Withheld.admission("drive"),
         ExtensionAdmission::NotAdmitted
@@ -88,16 +91,31 @@ fn admission_names_each_listed_extension_and_refuses_the_rest() {
 fn a_document_states_each_extension_through_its_offer() {
     let older = document(serde_json::Value::Null);
     assert_eq!(older.harness, None);
-    assert_eq!(older.harness_extension("drive"), ExtensionAdmission::Unstated);
+    assert_eq!(
+        older.harness_extension("drive"),
+        ExtensionAdmission::Unstated
+    );
     assert!(
-        serde_json::to_value(&older).unwrap().get("harness").is_none(),
+        serde_json::to_value(&older)
+            .unwrap()
+            .get("harness")
+            .is_none(),
         "an absent offer stays absent on the wire"
     );
 
     let withheld = document(json!({ "state": "withheld" }));
-    assert_eq!(withheld.harness_extension("drive"), ExtensionAdmission::NotAdmitted);
+    assert_eq!(
+        withheld.harness_extension("drive"),
+        ExtensionAdmission::NotAdmitted
+    );
 
     let admitted = document(json!({ "state": "served", "admitted_extensions": ["drive"] }));
-    assert_eq!(admitted.harness_extension("drive"), ExtensionAdmission::Admitted);
-    assert_eq!(admitted.harness_extension("brain"), ExtensionAdmission::NotAdmitted);
+    assert_eq!(
+        admitted.harness_extension("drive"),
+        ExtensionAdmission::Admitted
+    );
+    assert_eq!(
+        admitted.harness_extension("brain"),
+        ExtensionAdmission::NotAdmitted
+    );
 }

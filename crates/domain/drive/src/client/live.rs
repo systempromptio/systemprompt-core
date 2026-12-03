@@ -125,7 +125,8 @@ impl DriveClient {
             return Ok(response);
         }
         let headers = response.headers().clone();
-        // Why: discard-ok: a refusal whose body does not arrive classifies by its status.
+        // Why: discard-ok: a refusal whose body does not arrive classifies by its
+        // status.
         let body = response.bytes().await.unwrap_or_default();
         Err(classify(LIVE, status, &headers, &body))
     }
@@ -147,7 +148,10 @@ async fn relay(
             },
         };
         let Some(frames) = parser.push(&chunk) else {
-            tracing::debug!(endpoint = LIVE, "a live frame passed its size limit; reopening");
+            tracing::debug!(
+                endpoint = LIVE,
+                "a live frame passed its size limit; reopening"
+            );
             return Ended::Dropped;
         };
         for Frame { event, data, id } in frames {

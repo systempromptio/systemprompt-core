@@ -62,7 +62,11 @@ pub(crate) async fn list(
         .filter(|d| query.before.is_none_or(|before| d.decided_at < before))
         .cloned()
         .collect();
-    decisions.sort_by(|a, b| b.decided_at.cmp(&a.decided_at).then_with(|| b.id.cmp(&a.id)));
+    decisions.sort_by(|a, b| {
+        b.decided_at
+            .cmp(&a.decided_at)
+            .then_with(|| b.id.cmp(&a.id))
+    });
     decisions.truncate(usize::try_from(query.bounded_limit()).unwrap_or(usize::MAX));
     Json(GovernanceDecisionList { decisions }).into_response()
 }
