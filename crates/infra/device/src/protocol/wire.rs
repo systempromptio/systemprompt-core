@@ -13,12 +13,28 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use systemprompt_identifiers::{ClientId, DeviceId, SessionId, UserId};
 
-use crate::protocol::secret::{ClientSecret, DeviceCredential, HookToken, Jwt, Pat};
+use crate::protocol::secret::{
+    ClientSecret, DeviceCredential, HookToken, Jwt, Pat, RefreshToken, UiCode,
+};
 
-/// Answer of `POST /v1/auth/bridge/session-pat`: a durable PAT.
+/// Answer of `POST /v1/auth/bridge/session-pat`: a durable PAT and, when the
+/// link was approved for a `person_ui` client, the authorization code of the
+/// person's UI session.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SessionPatResponse {
     pub pat: Pat,
+    #[serde(default)]
+    pub ui_code: Option<UiCode>,
+}
+
+/// Answer of the token endpoint to a `person_ui` client's code or refresh
+/// grant: the UI-session token and the rotated refresh token.
+#[derive(Debug, Clone, Deserialize)]
+pub struct UiSessionAnswer {
+    pub access_token: Jwt,
+    pub expires_in: i64,
+    #[serde(default)]
+    pub refresh_token: Option<RefreshToken>,
 }
 
 /// Answer of `POST /v1/auth/bridge/pat` (PAT as bearer, no body) and of `POST

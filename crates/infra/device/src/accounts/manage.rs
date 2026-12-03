@@ -1,8 +1,8 @@
 //! Account management: activating an account, signing it out, removing it, its
 //! client and its instance key.
 //!
-//! Signing out forgets the account's PAT, session, device credential and outbox
-//! pointer and keeps the row, signed out. When the account that leaves was
+//! Signing out forgets the account's PAT, session, device credential, person
+//! session and outbox pointer and keeps the row, signed out. When the account that leaves was
 //! active, the first other signed-in account becomes active. Shutting the
 //! accounts down stops every renewal task and any browser sign-in; the accounts
 //! stay readable.
@@ -41,6 +41,7 @@ impl Accounts {
 
     pub fn sign_out(&self, id: &AccountId) -> Result<(), AccountsError> {
         self.drop_session(id);
+        self.forget_person_memory(id);
         {
             let mut state = self.inner.state.lock();
             state.volatile.remove(id);
@@ -51,6 +52,7 @@ impl Accounts {
             record.pat = None;
             record.device = None;
             record.outbox = None;
+            record.person = None;
             let was_active = std::mem::replace(&mut record.active, false);
             if was_active {
                 activate_successor(store, volatile, id);
@@ -64,6 +66,7 @@ impl Accounts {
 
     pub fn remove(&self, id: &AccountId) -> Result<(), AccountsError> {
         self.drop_session(id);
+        self.forget_person_memory(id);
         {
             let mut state = self.inner.state.lock();
             state.volatile.remove(id);

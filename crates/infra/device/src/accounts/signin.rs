@@ -6,7 +6,10 @@
 //! secure store is unavailable. The code page is the instance's device-link
 //! page opened without a redirect; it shows the one-time code the user pastes
 //! back. With `keep == false` the PAT is held sealed in memory for this run and
-//! never written.
+//! never written. When the host named its `person_ui` client the code page
+//! carries a PKCE challenge whose verifier is kept until the code is pasted,
+//! so the code sign-in opens the person's UI session too; a token sign-in has
+//! no device link and never does.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,6 +20,7 @@ use crate::view::{SignInFailure, SignInOutcome};
 use tokio_util::sync::CancellationToken;
 
 use crate::accounts::handle::Accounts;
+use crate::accounts::person::{PendingCodePage, PersonPkce};
 
 pub(crate) struct Reached {
     pub(crate) client: SpClient,
@@ -31,9 +35,17 @@ impl Accounts {
             .discover()
             .await
             .map_err(|error| error.sign_in_failure())?;
-        let page = discovery
+        let mut page = discovery
             .device_link_url(None)
             .map_err(|error| error.sign_in_failure())?;
+        if let Some(person) = self.person_client() {
+            let pkce = PersonPkce::generate();
+            page = person.device_link_page(page, pkce.challenge());
+            self.inner.state.lock().person.code_page = Some(PendingCodePage {
+                base: client.base().to_owned(),
+                pkce,
+            });
+        }
         self.inner.browser.open(&page).map_err(|error| {
             tracing::warn!(error = %error, "the device-link page could not be opened");
             SignInFailure::Failed
@@ -52,15 +64,19 @@ impl Accounts {
             Err(failure) => return SignInOutcome::Failed(failure),
         };
         let device_name = Some(self.inner.device_name.as_str());
-        let pat = match reached.client.exchange_code(&code, device_name).await {
-            Ok(pat) => pat,
+        let pkce = self.code_page_pkce(reached.client.base());
+        let exchanged = match reached.client.exchange_code(&code, device_name).await {
+            Ok(exchanged) => exchanged,
             Err(error) => {
                 tracing::info!(error = %error, "the one-time code was not exchanged");
                 return SignInOutcome::Failed(error.sign_in_failure());
             },
         };
         drop(code);
-        let outcome = self.complete(&reached, pat, keep, None).await;
+        let person = pkce.and_then(|pkce| pkce.grant(exchanged.ui_code));
+        let outcome = self
+            .complete(&reached, exchanged.pat, keep, None, person)
+            .await;
         tracing::info!(outcome = ?outcome, "code sign-in ended");
         outcome
     }
@@ -76,7 +92,7 @@ impl Accounts {
             Ok(reached) => reached,
             Err(failure) => return SignInOutcome::Failed(failure),
         };
-        let outcome = self.complete(&reached, pat, keep, None).await;
+        let outcome = self.complete(&reached, pat, keep, None, None).await;
         tracing::info!(outcome = ?outcome, "token sign-in ended");
         outcome
     }
@@ -89,6 +105,11 @@ impl Accounts {
             error.sign_in_failure()
         })?;
         Ok(Reached { client, discovery })
+    }
+
+    fn code_page_pkce(&self, base: &str) -> Option<PersonPkce> {
+        let pending = self.inner.state.lock().person.code_page.take()?;
+        (pending.base == base).then_some(pending.pkce)
     }
 
     pub(crate) fn refuse_without_secure_storage(&self) -> Option<SignInOutcome> {

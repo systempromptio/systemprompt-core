@@ -8,7 +8,9 @@
 //! explicit user decision after `AccountsError::StoreCorrupt` or
 //! `AccountsError::StoreVersion` was shown, moves it to `<name>.corrupt-<UTC
 //! time>` so the next start begins empty. Secrets in it are sealed
-//! (`SealedString`); a PAT kept for one run only is never written.
+//! (`SealedString`): the PAT, the device credential and the person's
+//! UI-session refresh token, each under its own key; a PAT kept for one run
+//! only, and the person session of such a sign-in, are never written.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,7 +22,7 @@ use crate::secure::SealedString;
 use crate::view::KeyFingerprint;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{DeviceId, UserId};
+use systemprompt_identifiers::{ClientId, DeviceId, UserId};
 use systemprompt_models::bridge::manifest_version::ManifestVersion;
 
 use crate::accounts::error::AccountsError;
@@ -107,6 +109,8 @@ pub(crate) struct AccountRecord {
     pub(crate) device: Option<DeviceRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) outbox: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) person: Option<PersonRecord>,
     #[serde(default)]
     pub(crate) active: bool,
     pub(crate) added_at: DateTime<Utc>,
@@ -137,6 +141,7 @@ impl AccountRecord {
             applied_version: None,
             device: None,
             outbox: None,
+            person: None,
             active: false,
             added_at,
             extra: Extra::new(),
@@ -159,6 +164,24 @@ pub(crate) struct DeviceRecord {
     pub(crate) credential: SealedString,
     #[serde(flatten)]
     pub(crate) extra: Extra,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct PersonRecord {
+    pub(crate) client_id: ClientId,
+    pub(crate) refresh: SealedString,
+    #[serde(flatten)]
+    pub(crate) extra: Extra,
+}
+
+impl PersonRecord {
+    pub(crate) fn new(client_id: ClientId, refresh: SealedString) -> Self {
+        Self {
+            client_id,
+            refresh,
+            extra: Extra::new(),
+        }
+    }
 }
 
 pub(crate) fn load(path: &Path) -> Result<Option<StoreFile>, AccountsError> {

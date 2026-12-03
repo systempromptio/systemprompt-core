@@ -4,7 +4,8 @@
 //! records it as offered (a sign-in never trusts a key), summarises the first
 //! manifest verified against that key, and stores the account, active only when
 //! no account is. A user other than the one the account last held forgets the
-//! previous user's sync state.
+//! previous user's sync state. A sign-in replaces the account's person
+//! session: with a redeemed `ui_code` it opens a new one, without it none.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,6 +24,7 @@ use uuid::Uuid;
 use crate::accounts::error::AccountsError;
 use crate::accounts::handle::Accounts;
 use crate::accounts::keys;
+use crate::accounts::person::PersonGrant;
 use crate::accounts::probe::label_for;
 use crate::accounts::signin::{Reached, until_cancelled};
 use crate::accounts::slug::unique_slug;
@@ -53,6 +55,7 @@ impl Accounts {
         pat: Pat,
         keep: bool,
         cancel: Option<&CancellationToken>,
+        person: Option<PersonGrant>,
     ) -> SignInOutcome {
         let contacted = match cancel {
             Some(cancel) => until_cancelled(cancel, first_contact(&reached.client, &pat)).await,
@@ -77,6 +80,8 @@ impl Accounts {
         match self.commit_sign_in(reached, contact, credential, keep) {
             Ok(account) => {
                 tracing::info!(account = %account, keep, "signed in");
+                self.begin_person_session(&reached.client, &account, person, keep)
+                    .await;
                 SignInOutcome::SignedIn
             },
             Err(error) => {

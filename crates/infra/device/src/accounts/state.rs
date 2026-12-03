@@ -1,6 +1,6 @@
 //! The memory-only state beside the store: PATs kept for this run, session
-//! slots, instance summaries, the browser sign-in in progress and the last
-//! account signed in to.
+//! slots, instance summaries, the browser sign-in in progress, the last
+//! account signed in to and the person sessions.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -12,6 +12,7 @@ use crate::secure::SealedString;
 use crate::view::InstanceSummary;
 use tokio_util::sync::CancellationToken;
 
+use crate::accounts::person::PersonState;
 use crate::accounts::session::SessionSlot;
 use crate::accounts::snapshot::{AccountsSnapshot, pending_offers, view};
 use crate::accounts::store::{AccountRecord, StoreFile};
@@ -25,6 +26,7 @@ pub(crate) struct State {
     pub(crate) sign_in: Option<BrowserAttempt>,
     pub(crate) sequence: u64,
     pub(crate) last_signed_in: Option<AccountId>,
+    pub(crate) person: PersonState,
 }
 
 #[derive(Debug)]

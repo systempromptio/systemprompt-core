@@ -2,7 +2,7 @@
 //!
 //! [`SpClient`] speaks every route the harness uses: discovery and the health
 //! probe, the device-link sign-in and its code exchange, PAT to JWT sessions,
-//! the signed manifest, profile, model catalog, identity and plugin bundle
+//! the person's UI session (`ui_session`), the signed manifest, profile, model catalog, identity and plugin bundle
 //! files, the governance hooks (hook client, hook token, track, govern), the
 //! device-authenticated consumer API, the heartbeat, and a device's side of
 //! the local sessions it publishes. It is stateless about
@@ -28,6 +28,7 @@ pub mod manifest;
 mod reads;
 pub mod sessions;
 pub mod signin;
+pub mod ui_session;
 
 pub use consumer::ConsumerOutcome;
 pub use credentials::{CredentialError, CredentialSource, DeviceTokenSource, Freshness, with_jwt};
@@ -39,3 +40,4 @@ pub use loopback::{CallbackOutcome, LoopbackCallback, LoopbackError};
 pub use manifest::{ManifestFetch, ManifestKey, open_manifest, verify};
 pub use sessions::{SessionAnswer, SessionRefusal};
 pub use signin::{InstanceDiscovery, InstanceProbe, JwtSession};
+pub use ui_session::{ExchangedCode, PersonUiClient, UiSession};
