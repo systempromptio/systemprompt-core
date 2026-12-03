@@ -141,7 +141,7 @@ async fn a2_a_provide_reading_a_value_inserted_after_its_phase_refuses_the_api_c
 
 #[tokio::test]
 async fn a3_a_token_authority_requirement_refuses_the_mcp_host() {
-    let error = boot_mcp_host(|profile| {
+    let Err(error) = boot_mcp_host(|profile| {
         reference()
             .with(Probe::new("probe-token-reader", |c| {
                 c.requires::<Arc<dyn TokenAuthority>>();
@@ -149,8 +149,9 @@ async fn a3_a_token_authority_requirement_refuses_the_mcp_host() {
             .build(profile)
     })
     .await
-    .err()
-    .expect("the MCP host seeds no token authority");
+    else {
+        panic!("the MCP host seeds no token authority");
+    };
     let found =
         kernel_error(&error).unwrap_or_else(|| panic!("expected a kernel refusal, got {error:?}"));
     assert!(
