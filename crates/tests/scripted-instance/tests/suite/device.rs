@@ -82,11 +82,11 @@ async fn the_paste_code_flow_completes_without_a_browser() {
     let shown: Value = reqwest::get(page).await.unwrap().json().await.unwrap();
     let code = OneTimeCode::new(shown["code"].as_str().unwrap()).unwrap();
 
-    let pat = client
+    let exchanged = client
         .exchange_code(&code, Some("a test device"))
         .await
         .unwrap();
-    assert_eq!(pat.expose(), instance.pat().as_str());
+    assert_eq!(exchanged.pat.expose(), instance.pat().as_str());
     let reused = client.exchange_code(&code, None).await.unwrap_err();
     assert!(reused.is_unauthorized());
     assert!(

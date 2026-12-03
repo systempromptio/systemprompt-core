@@ -13,7 +13,7 @@
 //! A refresh the instance refuses, signing out and removing the account all
 //! drop the person session.
 //!
-//! [`Accounts::person_sessions`] hands the [`PersonSessions`] out once: the
+//! [`Accounts::take_person_sessions`] hands the [`PersonSessions`] out once: the
 //! host's composition root takes it before it builds anything an agent can
 //! reach, so a later caller holding the same accounts (an engine half, a tool)
 //! gets `None`.
@@ -53,7 +53,7 @@ pub struct PersonSessions {
 
 impl Accounts {
     #[must_use]
-    pub fn person_sessions(&self, client: PersonUiClient) -> Option<PersonSessions> {
+    pub fn take_person_sessions(&self, client: PersonUiClient) -> Option<PersonSessions> {
         {
             let mut state = self.inner.state.lock();
             if state.person.taken {

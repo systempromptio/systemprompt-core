@@ -14,6 +14,13 @@ use url::Url;
 pub(crate) const TOKEN: &str = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1MSIsImV4cCI6MTg5MzQ1NjAwMCwic2Vzc2lvbl9pZCI6InNlc3MtMSJ9.c2ln";
 pub(crate) const PAT: &str = "sp-live-test-token";
 pub(crate) const CODE: &str = "abc123def456";
+pub(crate) const PLAIN_CODE: &str = "plain987zyx654";
+pub(crate) const UI_CODE: &str = "ui-code-1";
+pub(crate) const UI_TOKEN: &str = "ui-token-1";
+pub(crate) const UI_TOKEN_RENEWED: &str = "ui-token-2";
+pub(crate) const REFRESH: &str = "refresh-token-1";
+pub(crate) const REFRESH_ROTATED: &str = "refresh-token-2";
+pub(crate) const UI_CLIENT: &str = "desktop-ui";
 const PUBKEY: &str = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
 
 struct Request {
@@ -134,8 +141,12 @@ fn answer(
             serde_json::json!({ "status": "ok", "version": "0.90.0" }),
         ),
         ("POST", "/v1/auth/bridge/session-pat") if request.body.contains(CODE) => {
+            (200, serde_json::json!({ "pat": PAT, "ui_code": UI_CODE }))
+        },
+        ("POST", "/v1/auth/bridge/session-pat") if request.body.contains(PLAIN_CODE) => {
             (200, serde_json::json!({ "pat": PAT }))
         },
+        ("POST", "/api/v1/core/oauth/token") => ui_token(&request.body),
         ("POST", "/v1/auth/bridge/pat") if bearer(PAT) && !refuse_pat => (
             200,
             serde_json::json!({ "token": TOKEN, "ttl": 3600, "headers": { "x-session-id": "sess-1" } }),
@@ -156,6 +167,34 @@ fn answer(
         ),
         _ => (404, serde_json::json!({})),
     }
+}
+
+fn ui_token(form: &str) -> (u16, serde_json::Value) {
+    let has = |pair: &str| form.split('&').any(|field| field == pair);
+    let verified = form.split('&').any(|field| {
+        field
+            .strip_prefix("code_verifier=")
+            .is_some_and(|v| v.len() >= 43)
+    });
+    let public_client = has(&format!("client_id={UI_CLIENT}"));
+    if public_client
+        && has("grant_type=authorization_code")
+        && has(&format!("code={UI_CODE}"))
+        && verified
+    {
+        return (
+            200,
+            serde_json::json!({ "access_token": UI_TOKEN, "token_type": "Bearer", "expires_in": 900, "refresh_token": REFRESH }),
+        );
+    }
+    if public_client && has("grant_type=refresh_token") && has(&format!("refresh_token={REFRESH}"))
+    {
+        return (
+            200,
+            serde_json::json!({ "access_token": UI_TOKEN_RENEWED, "token_type": "Bearer", "expires_in": 900, "refresh_token": REFRESH_ROTATED }),
+        );
+    }
+    (400, serde_json::json!({ "error": "invalid_grant" }))
 }
 
 #[derive(Debug, Default)]
