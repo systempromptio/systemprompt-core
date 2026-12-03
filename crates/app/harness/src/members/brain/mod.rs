@@ -40,7 +40,7 @@ pub mod service;
 /// The person's brain preferences.
 pub mod settings;
 
-pub use client::{BrainClient, FactQuery};
+pub use client::{BrainClient, DisputeQuery, FactQuery, GraphQuery, RecallsQuery, SearchQuery};
 pub use engine::BrainEngine;
 pub use error::BrainError;
 pub use extension::{BRAIN_EXTENSION, BrainExtension};
