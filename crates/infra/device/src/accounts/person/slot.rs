@@ -56,6 +56,13 @@ pub(crate) struct HeldUi {
     pub(crate) expires_at: DateTime<Utc>,
 }
 
+/// Where a UI session being installed came from: a sign-in, kept or not, or
+/// the renewal of a held refresh token.
+pub(crate) enum Origin<'a> {
+    SignIn { keep: bool },
+    Renewal(&'a Source),
+}
+
 /// The refresh token a renewal starts from and where it is kept.
 pub(crate) struct Source {
     pub(crate) refresh: SealedString,
@@ -65,31 +72,33 @@ pub(crate) struct Source {
 impl Accounts {
     pub(crate) fn person_held(&self, account: &AccountId) -> bool {
         let state = self.inner.state.lock();
-        if state.current_credential(account).is_none() {
-            return false;
-        }
         let in_memory = state
             .person
             .slots
             .get(account)
             .is_some_and(|slot| slot.refresh.is_some() || slot.held.is_some());
-        in_memory || stored_source(&state, account).is_some()
+        let held = state.current_credential(account).is_some()
+            && (in_memory || stored_source(&state, account).is_some());
+        drop(state);
+        held
     }
 
     pub(crate) fn person_source(&self, account: &AccountId) -> Option<Source> {
         let state = self.inner.state.lock();
-        if let Some(slot) = state.person.slots.get(account)
-            && let Some(refresh) = &slot.refresh
-        {
-            return Some(Source {
-                refresh: refresh.clone(),
+        let in_memory = state.person.slots.get(account).and_then(|slot| {
+            slot.refresh.clone().map(|refresh| Source {
+                refresh,
                 kept: slot.kept,
-            });
-        }
-        stored_source(&state, account).map(|refresh| Source {
-            refresh,
-            kept: true,
-        })
+            })
+        });
+        let source = in_memory.or_else(|| {
+            stored_source(&state, account).map(|refresh| Source {
+                refresh,
+                kept: true,
+            })
+        });
+        drop(state);
+        source
     }
 
     pub(crate) fn person_lock(&self, account: &AccountId) -> Arc<tokio::sync::Mutex<()>> {
@@ -112,11 +121,13 @@ impl Accounts {
             .redeem_ui_code(&person, &grant.code, &grant.verifier)
             .await
         {
-            Ok(session) => match self.install_person(account, &person, session, None, keep) {
-                Ok(_) => tracing::info!(account = %account, "person session opened"),
-                Err(error) => {
-                    tracing::info!(account = %account, error = %error, "person session not kept");
-                },
+            Ok(session) => {
+                match self.install_person(account, &person, session, Origin::SignIn { keep }) {
+                    Ok(_) => tracing::info!(account = %account, "person session opened"),
+                    Err(error) => {
+                        tracing::info!(account = %account, error = %error, "person session not kept");
+                    },
+                }
             },
             Err(error) => {
                 tracing::info!(
@@ -133,9 +144,12 @@ impl Accounts {
         account: &AccountId,
         person: &PersonUiClient,
         session: UiSession,
-        used: Option<&SealedString>,
-        kept: bool,
+        origin: Origin<'_>,
     ) -> Result<HeldUi, CredentialError> {
+        let (used, kept) = match origin {
+            Origin::SignIn { keep } => (None, keep),
+            Origin::Renewal(source) => (Some(&source.refresh), source.kept),
+        };
         let refresh = match &session.refresh {
             Some(token) => Some(
                 SealedString::seal(&*self.inner.sealer, token.expose())

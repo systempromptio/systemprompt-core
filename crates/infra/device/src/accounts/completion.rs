@@ -48,15 +48,22 @@ struct Arrival {
     key: Option<ManifestKey>,
 }
 
+/// What a sign-in flow brings to the completion: the PAT and, from a device
+/// link redeemed with a UI-session request, the person's grant.
+pub(crate) struct Redeemed {
+    pub(crate) pat: Pat,
+    pub(crate) person: Option<PersonGrant>,
+}
+
 impl Accounts {
     pub(crate) async fn complete(
         &self,
         reached: &Reached,
-        pat: Pat,
+        redeemed: Redeemed,
         keep: bool,
         cancel: Option<&CancellationToken>,
-        person: Option<PersonGrant>,
     ) -> SignInOutcome {
+        let Redeemed { pat, person } = redeemed;
         let contacted = match cancel {
             Some(cancel) => until_cancelled(cancel, first_contact(&reached.client, &pat)).await,
             None => Some(first_contact(&reached.client, &pat).await),

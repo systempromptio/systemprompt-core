@@ -19,6 +19,7 @@ use crate::protocol::{OneTimeCode, Pat};
 use crate::view::{SignInFailure, SignInOutcome};
 use tokio_util::sync::CancellationToken;
 
+use crate::accounts::completion::Redeemed;
 use crate::accounts::handle::Accounts;
 use crate::accounts::person::{PendingCodePage, PersonPkce};
 
@@ -73,9 +74,19 @@ impl Accounts {
             },
         };
         drop(code);
-        let person = pkce.and_then(|pkce| pkce.grant(exchanged.ui_code));
+        let person = pkce
+            .zip(exchanged.ui_code)
+            .map(|(pkce, code)| pkce.grant(code));
         let outcome = self
-            .complete(&reached, exchanged.pat, keep, None, person)
+            .complete(
+                &reached,
+                Redeemed {
+                    pat: exchanged.pat,
+                    person,
+                },
+                keep,
+                None,
+            )
             .await;
         tracing::info!(outcome = ?outcome, "code sign-in ended");
         outcome
@@ -92,7 +103,9 @@ impl Accounts {
             Ok(reached) => reached,
             Err(failure) => return SignInOutcome::Failed(failure),
         };
-        let outcome = self.complete(&reached, pat, keep, None, None).await;
+        let outcome = self
+            .complete(&reached, Redeemed { pat, person: None }, keep, None)
+            .await;
         tracing::info!(outcome = ?outcome, "token sign-in ended");
         outcome
     }

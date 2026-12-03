@@ -14,7 +14,7 @@ use crate::protocol::ids::AccountId;
 use crate::protocol::{Jwt, RefreshToken};
 
 use crate::accounts::handle::Accounts;
-use crate::accounts::person::slot::HeldUi;
+use crate::accounts::person::slot::{HeldUi, Origin};
 use crate::accounts::schedule::satisfies;
 
 impl Accounts {
@@ -70,13 +70,7 @@ impl Accounts {
             _ => CredentialError::SignedOut,
         })?;
         match client.refresh_ui_session(&person, &refresh).await {
-            Ok(session) => self.install_person(
-                account,
-                &person,
-                session,
-                Some(&source.refresh),
-                source.kept,
-            ),
+            Ok(session) => self.install_person(account, &person, session, Origin::Renewal(&source)),
             Err(error) if error.ends_ui_session() => {
                 tracing::info!(account = %account, error = %error, "the person session ended");
                 self.drop_person(account);
@@ -95,7 +89,7 @@ impl Accounts {
     }
 }
 
-fn minted_since(freshness: Freshness) -> Freshness {
+const fn minted_since(freshness: Freshness) -> Freshness {
     match freshness {
         Freshness::Fresh => Freshness::Any,
         other => other,

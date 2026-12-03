@@ -22,6 +22,7 @@ use crate::protocol::OneTimeCode;
 use crate::view::{SignInFailure, SignInOutcome};
 use tokio_util::sync::CancellationToken;
 
+use crate::accounts::completion::Redeemed;
 use crate::accounts::handle::Accounts;
 use crate::accounts::person::PersonPkce;
 use crate::accounts::signin::{Reached, until_cancelled};
@@ -164,9 +165,14 @@ impl Accounts {
             },
             Some(Ok(exchanged)) => exchanged,
         };
-        let grant = person.and_then(|(_, pkce)| pkce.grant(exchanged.ui_code));
-        self.complete(&reached, exchanged.pat, keep, Some(cancel), grant)
-            .await
+        let grant = person
+            .zip(exchanged.ui_code)
+            .map(|((_, pkce), code)| pkce.grant(code));
+        let redeemed = Redeemed {
+            pat: exchanged.pat,
+            person: grant,
+        };
+        self.complete(&reached, redeemed, keep, Some(cancel)).await
     }
 
     async fn browser_code(

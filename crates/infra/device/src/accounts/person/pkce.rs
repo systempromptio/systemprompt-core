@@ -45,11 +45,11 @@ impl PersonPkce {
         &self.challenge
     }
 
-    pub(crate) fn grant(self, code: Option<UiCode>) -> Option<PersonGrant> {
-        code.map(|code| PersonGrant {
+    pub(crate) fn grant(self, code: UiCode) -> PersonGrant {
+        PersonGrant {
             code,
             verifier: self.verifier,
-        })
+        }
     }
 }
 
