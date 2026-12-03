@@ -26,6 +26,7 @@ mod dispatch;
 mod instants;
 mod job_context;
 mod missed;
+mod owner_waits;
 mod owners;
 mod registration;
 mod unlisted;
@@ -51,6 +52,7 @@ use tracing::{debug, info, warn};
 
 pub(crate) use claim::{ClaimPolicy, claim_policy};
 pub use instants::{CronInstants, DynSchedulerClock, SchedulerClock, SystemClock};
+pub use owner_waits::OwnerWaits;
 pub(crate) use job_context::{
     JobDeployment, JobRun, deployment_dependencies, job_dependencies, kernel_handles,
     make_job_context,
@@ -102,22 +104,25 @@ impl SchedulerHandle {
 /// Outcome of [`SchedulerService::start`].
 ///
 /// `handle` is `None` when the scheduler is disabled; `degraded` lists jobs
-/// dropped because their explicit owner did not resolve or because
-/// registration failed, for the caller to surface as a health signal.
+/// dropped because registration failed, for the caller to surface as a health
+/// signal. `owner_waits` is the live set of registered jobs waiting for their
+/// configured owner to exist; it empties as owners resolve on later ticks.
 /// `scheduled` is how many jobs are actually on the cron loop, as distinct
 /// from the number of jobs the admitted composition contributes.
 #[derive(Debug)]
 pub struct SchedulerStartup {
     pub handle: Option<SchedulerHandle>,
     pub degraded: Vec<SkippedJob>,
+    pub owner_waits: OwnerWaits,
     pub scheduled: usize,
 }
 
 impl SchedulerStartup {
-    const fn disabled() -> Self {
+    fn disabled() -> Self {
         Self {
             handle: None,
             degraded: Vec::new(),
+            owner_waits: OwnerWaits::new(),
             scheduled: 0,
         }
     }
@@ -127,7 +132,8 @@ struct RegistrationCtx<'a> {
     scheduler: &'a JobScheduler,
     registered_jobs: &'a JobMap,
     running_jobs: &'a RunningJobs,
-    owners: &'a HashMap<JobName, UserId>,
+    pending_owners: &'a HashSet<&'a JobName>,
+    owner_waits: &'a OwnerWaits,
 }
 
 pub struct SchedulerService {
@@ -209,31 +215,30 @@ impl SchedulerService {
         );
 
         let running_jobs: RunningJobs = Arc::new(Mutex::new(HashSet::new()));
-
+        let pending_owners: HashSet<&JobName> = resolved.skipped_names().collect();
+        let owner_waits = OwnerWaits::new();
         let scheduler = JobScheduler::new().await?;
         let ctx = RegistrationCtx {
             scheduler: &scheduler,
             registered_jobs: &registered_jobs,
             running_jobs: &running_jobs,
-            owners: resolved.owner_map(),
+            pending_owners: &pending_owners,
+            owner_waits: &owner_waits,
         };
         let outcome = self.register_jobs(&ctx).await;
         scheduler.start().await?;
         self.apply_missed_runs(&outcome.registered).await;
 
-        let mut degraded = resolved.into_degraded();
-        if !outcome.skipped.is_empty() {
-            warn!(
-                count = outcome.skipped.len(),
-                "jobs were skipped because they could not be registered"
-            );
-            degraded.extend(outcome.skipped);
+        let degraded = outcome.skipped;
+        if !degraded.is_empty() {
+            warn!(count = degraded.len(), "jobs skipped: they could not be registered");
         }
 
         info!("Scheduler started");
         Ok(SchedulerStartup {
             handle: Some(SchedulerHandle { scheduler }),
             degraded,
+            owner_waits,
             scheduled: outcome.registered.len(),
         })
     }

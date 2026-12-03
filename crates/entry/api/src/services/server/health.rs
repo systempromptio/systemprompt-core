@@ -241,6 +241,7 @@ pub async fn handle_health(
     );
 
     let degraded_jobs = scheduler_health.degraded();
+    let waiting_jobs = scheduler_health.waiting_for_owner();
     let relay_status = state
         .get::<Arc<EventBridgeHandle>>()
         .map_err(seed_error)?
@@ -252,6 +253,7 @@ pub async fn handle_health(
     let (status, http_status) = if !db_healthy {
         ("unhealthy", StatusCode::SERVICE_UNAVAILABLE)
     } else if degraded_jobs.is_empty()
+        && waiting_jobs.is_empty()
         && relay_listening
         && unapplied.is_none()
         && services_source.is_none()
@@ -267,7 +269,10 @@ pub async fn handle_health(
         "build": state.get::<BuildIdentity>().map_err(seed_error)?,
     });
     if !degraded_jobs.is_empty() {
-        body["scheduler"] = json!({ "degraded_jobs": degraded_jobs });
+        body["scheduler"]["degraded_jobs"] = json!(degraded_jobs);
+    }
+    if !waiting_jobs.is_empty() {
+        body["scheduler"]["waiting_for_owner"] = json!(waiting_jobs);
     }
     if !relay_listening {
         body["events"] = json!({ "relay": relay_label(relay_status) });

@@ -724,3 +724,29 @@ c.asset_with(|paths: &dyn AssetPaths| {
 ```
 
 Routes the kernel mounts under `/.well-known/` (OAuth and OpenID discovery, JWKS, agent cards, app association files) always take precedence over a dist file with the same name. A `/.well-known/` path with no file in the dist still answers the JSON 404. Paths with `.` or `..` segments are never served from the dist.
+
+### Job owners that do not exist yet
+
+A configured job may name an `owner` (a user name). The job runs as that user. The owner does not have to exist when the server boots:
+
+```yaml
+scheduler:
+  enabled: true
+  jobs:
+    - name: publish_pipeline
+      owner: content-bot
+      schedule: "0 */15 * * * *"
+```
+
+If `content-bot` is not an active user at boot, the job is still registered on the cron loop. Each tick looks the owner up again. While no active user of that name exists the tick is skipped, an `ERROR` row is written to `logs` once at start, and `/health` reports the scheduler as `degraded` with the job under `scheduler.waiting_for_owner`. Create the user and the job runs on its next tick, with no restart, and leaves the waiting list.
+
+Code that starts the scheduler can read the same live set:
+
+```rust
+let startup = SchedulerService::new(config, &pool, ctx, schedule)?.start().await?;
+for job in startup.owner_waits.waiting() {
+    tracing::warn!(job = %job.job_name, owner = %job.owner, "waiting for owner");
+}
+```
+
+A job with no `owner` runs as the profile's system admin. Bootstrap jobs run once at boot, so a bootstrap job whose owner is absent then is skipped for that boot.

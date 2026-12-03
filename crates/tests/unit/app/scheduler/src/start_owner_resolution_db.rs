@@ -1,8 +1,8 @@
 //! DB-backed tests for owner resolution in [`SchedulerService::start`].
 //!
 //! A job with no explicit owner runs as the profile `system_admin`; a job whose
-//! explicit owner does not resolve to an active user is skipped (not fatal) and
-//! recorded as an ERROR in the `logs` table. These tests touch the shared
+//! explicit owner does not resolve to an active user is registered, waits for
+//! its owner (not fatal) and is recorded as an ERROR in the `logs` table. These tests touch the shared
 //! `scheduled_jobs`/`logs` tables and join the serialized `scheduler-jobs-db`
 //! nextest group. Tests fail when `DATABASE_URL`
 //! is unset.
@@ -49,7 +49,7 @@ mod start_owner_resolution_db {
     }
 
     #[tokio::test]
-    async fn unresolved_explicit_owner_is_skipped_and_logged() {
+    async fn unresolved_explicit_owner_waits_and_is_logged() {
         let url = test_database_url();
         let pool = test_db_pool().await;
         let (app_ctx, schedule) = crate::test_extension::scheduled_app(&url).await;
@@ -79,15 +79,15 @@ mod start_owner_resolution_db {
             startup.handle.is_some(),
             "one bad owner must not abort the scheduler"
         );
-        assert_eq!(
-            startup.degraded.len(),
-            1,
-            "exactly the bad-owner job is degraded, got {:?}",
+        assert!(
+            startup.degraded.is_empty(),
+            "a missing owner does not fail registration, got {:?}",
             startup.degraded
         );
-        let skipped = &startup.degraded[0];
-        assert_eq!(skipped.job_name, "cleanup_empty_contexts");
-        assert_eq!(skipped.owner, bad_owner);
+        let waiting = startup.owner_waits.waiting();
+        assert_eq!(waiting.len(), 1, "exactly the bad-owner job waits, got {waiting:?}");
+        assert_eq!(waiting[0].job_name, "cleanup_empty_contexts");
+        assert_eq!(waiting[0].owner, bad_owner);
 
         let logs = LoggingRepository::new(&pool)
             .get_logs_by_module_patterns(&["scheduler".to_owned()], 1000)

@@ -15,7 +15,8 @@ use systemprompt_identifiers::{InstanceId, JobName, ScheduledJobId};
 
 pub use systemprompt_manifest::services::{JobConfig, SchedulerConfig};
 
-/// A job dropped from the schedule due to an unresolved explicit owner.
+/// A job dropped from the schedule: registration failed, or (for a bootstrap
+/// pass) its explicit owner did not resolve.
 ///
 /// Surfaced in the scheduler health signal and persisted to the `logs` table
 /// so a misconfigured owner is observable rather than silently dropped.
@@ -24,6 +25,16 @@ pub struct SkippedJob {
     pub job_name: JobName,
     pub owner: String,
     pub reason: String,
+}
+
+/// A registered job whose configured owner is not an active user yet.
+///
+/// Its ticks are skipped until a user of that name exists; the scheduler
+/// health signal lists it as waiting for its owner.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitingJob {
+    pub job_name: JobName,
+    pub owner: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

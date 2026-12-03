@@ -66,7 +66,9 @@ pub use error::{SchedulerError, SchedulerResult};
 pub use extension::SchedulerExtension;
 
 pub use jobs::DatabaseCleanupJob;
-pub use models::{JobConfig, JobRunRecord, JobStatus, ScheduledJob, SchedulerConfig, SkippedJob};
+pub use models::{
+    JobConfig, JobRunRecord, JobStatus, ScheduledJob, SchedulerConfig, SkippedJob, WaitingJob,
+};
 pub use repository::{
     JobRepository, JobRunRepository, LicenceCheckinRepository, LicenceCheckinState,
     LockKeyCollision, RunClaim, RunKey, SchedulerRepository, find_lock_key_collision,
@@ -74,7 +76,7 @@ pub use repository::{
 pub use services::{
     ApiListenerStop, CronInstants, DbServiceRecord, DesiredStatus, DynSchedulerClock,
     JobBatchReport, JobExecutionService, JobPruneService, JobRunReport, JobSelection,
-    OrphanCleanupReport, OrphanDisposition, OrphanOutcome, ReconciliationResult, RestartPlan,
+    OrphanCleanupReport, OwnerWaits, OrphanDisposition, OrphanOutcome, ReconciliationResult, RestartPlan,
     RestartScope, RestartTarget, SchedulerClock, SchedulerHandle, SchedulerService,
     SchedulerStartup, ServiceAction, ServiceConfig, ServiceManagementService, ServiceReconciler,
     ServiceSnapshot, ServiceStateVerifier, ServiceType, StartupPlan, StartupRequest, SystemClock,
