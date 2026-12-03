@@ -32,6 +32,7 @@ use systemprompt_agent_runs::sessions::SESSION_EVENT_PAGE;
 use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::{ClientSessionEvent, SessionCursor, SessionState, TurnIndex};
+use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::SessionsState;
@@ -167,24 +168,28 @@ pub(super) async fn session_stream(
                     yield Ok(Event::default().event("end").data(context_id.as_str()));
                     return;
                 }
-                let deadline = tokio::time::sleep(BACKSTOP);
-                tokio::pin!(deadline);
-                loop {
-                    tokio::select! {
-                        () = &mut deadline => break,
-                        received = wake.recv() => match received {
-                            Ok(id) if id == context_id => break,
-                            Ok(_) => {},
-                            Err(RecvError::Lagged(_)) => break,
-                            Err(RecvError::Closed) => {
-                                deadline.as_mut().await;
-                                break;
-                            }
-                        },
-                    }
-                }
+                wait_for_wake(&mut wake, &context_id).await;
             }
         }
     };
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
+}
+
+async fn wait_for_wake(wake: &mut broadcast::Receiver<ContextId>, context_id: &ContextId) {
+    let deadline = tokio::time::sleep(BACKSTOP);
+    tokio::pin!(deadline);
+    loop {
+        tokio::select! {
+            () = &mut deadline => break,
+            received = wake.recv() => match received {
+                Ok(id) if &id == context_id => break,
+                Ok(_) => {},
+                Err(RecvError::Lagged(_)) => break,
+                Err(RecvError::Closed) => {
+                    deadline.as_mut().await;
+                    break;
+                }
+            },
+        }
+    }
 }
