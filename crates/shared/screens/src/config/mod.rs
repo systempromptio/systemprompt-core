@@ -1,6 +1,7 @@
-//! Permission rules as plain data: what a rule decides and the
-//! `(permission, pattern, action)` triple, with the wildcard match a rule is
-//! read by. The ruleset, its layers and the settings it is parsed from stay in
+//! Permission rules as plain data.
+//!
+//! What a rule decides and the `(permission, pattern, action)` triple, with
+//! the wildcard match a rule is read by. The ruleset, its layers and the settings it is parsed from stay in
 //! `systemprompt_engine::config`, which re-exports these at their old paths.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

@@ -22,7 +22,7 @@ const MENTION_LABEL_MAX: usize = 120;
 
 impl LiveReplica {
     pub fn insert_text(
-        &mut self,
+        &self,
         block: &DocumentNodeId,
         at: usize,
         text: &str,
@@ -34,7 +34,7 @@ impl LiveReplica {
     }
 
     pub fn delete_text(
-        &mut self,
+        &self,
         block: &DocumentNodeId,
         range: Range<usize>,
     ) -> Result<(), LiveModelError> {
@@ -47,7 +47,7 @@ impl LiveReplica {
     }
 
     pub fn set_mark(
-        &mut self,
+        &self,
         block: &DocumentNodeId,
         range: Range<usize>,
         mark: &LiveMark,
@@ -57,15 +57,13 @@ impl LiveReplica {
         if range.is_empty() {
             return Ok(());
         }
-        let value = mark
-            .value()
-            .map_or(LoroValue::Bool(true), |value| LoroValue::from(value));
+        let value = mark.value().map_or(LoroValue::Bool(true), LoroValue::from);
         target.mark(range, mark.key().key(), value)?;
         Ok(())
     }
 
     pub fn clear_mark(
-        &mut self,
+        &self,
         block: &DocumentNodeId,
         range: Range<usize>,
         key: LiveMarkKey,

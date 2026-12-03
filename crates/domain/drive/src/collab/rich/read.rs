@@ -37,15 +37,16 @@ pub(crate) fn read_blocks(list: &LoroMovableList, in_cell: bool) -> Vec<LiveBloc
 
 pub(crate) fn read_block(map: &LoroMap, in_cell: bool) -> Option<LiveBlock> {
     let id = id_of(map)?;
-    if !in_cell && list_of(map, "rows").is_some() {
-        if let Some(table) = read_table(map) {
-            return Some(LiveBlock {
-                id,
-                kind: LiveBlockKind::Table,
-                runs: Vec::new(),
-                table: Some(table),
-            });
-        }
+    if !in_cell
+        && list_of(map, "rows").is_some()
+        && let Some(table) = read_table(map)
+    {
+        return Some(LiveBlock {
+            id,
+            kind: LiveBlockKind::Table,
+            runs: Vec::new(),
+            table: Some(table),
+        });
     }
     let kind = read_kind(&string_of(map, "kind").unwrap_or_default());
     let runs = text_of(map).map_or_else(Vec::new, |text| match kind {

@@ -39,8 +39,9 @@ impl Ruling {
     }
 }
 
-/// One decision the governor took, as the client keeps it: the session and
-/// call it was for, the tool, the subject it acted on (a command, a path, a
+/// One decision the governor took, as the client keeps it.
+///
+/// It holds the session and call it was for, the tool, the subject it acted on (a command, a path, a
 /// URL; empty when the input names none), the ruling and when.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecisionRecord {
@@ -147,7 +148,7 @@ pub fn session_governance(
         .iter()
         .filter(|record| &record.session == session)
         .collect();
-    records.sort_by(|a, b| b.at.cmp(&a.at));
+    records.sort_by_key(|record| std::cmp::Reverse(record.at));
     let decisions: Vec<GovernorDecision> = records
         .into_iter()
         .map(|record| decision(record, now))

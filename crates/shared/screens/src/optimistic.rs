@@ -1,5 +1,7 @@
 //! The mutating actions a surface offers, each one's policy, and the offline
-//! queue as a view reads it. The machines that move them (`Action`,
+//! queue as a view reads it.
+//!
+//! The machines that move them (`Action`,
 //! `Outbox`) stay in `systemprompt_harness::client::optimistic`, which
 //! re-exports these at their old paths.
 //!

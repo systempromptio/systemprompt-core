@@ -30,19 +30,25 @@ const UPDATE_FOLDER: &str = "PATCH /api/v1/document-folders/{id}";
 const FOLDER_INHERIT: &str = "PUT /api/v1/document-folders/{id}/inherit";
 
 #[derive(Debug, Serialize)]
-struct UpdateBody<'a> {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    folder_id: Option<Option<&'a DocumentFolderId>>,
+#[serde(untagged)]
+enum UpdateBody<'a> {
+    Rename {
+        name: &'a str,
+    },
+    Move {
+        folder_id: Option<&'a DocumentFolderId>,
+    },
 }
 
 #[derive(Debug, Serialize)]
-struct FolderUpdateBody<'a> {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    parent_id: Option<Option<&'a DocumentFolderId>>,
+#[serde(untagged)]
+enum FolderUpdateBody<'a> {
+    Rename {
+        name: &'a str,
+    },
+    Move {
+        parent_id: Option<&'a DocumentFolderId>,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -75,14 +81,7 @@ fn restore_request(
 
 impl DriveClient {
     pub async fn rename(&self, id: &DocumentId, name: &str) -> Result<DriveDocument, DriveError> {
-        self.update(
-            id,
-            &UpdateBody {
-                name: Some(name),
-                folder_id: None,
-            },
-        )
-        .await
+        self.update(id, &UpdateBody::Rename { name }).await
     }
 
     pub async fn move_document(
@@ -90,14 +89,8 @@ impl DriveClient {
         id: &DocumentId,
         folder: Option<&DocumentFolderId>,
     ) -> Result<DriveDocument, DriveError> {
-        self.update(
-            id,
-            &UpdateBody {
-                name: None,
-                folder_id: Some(folder),
-            },
-        )
-        .await
+        self.update(id, &UpdateBody::Move { folder_id: folder })
+            .await
     }
 
     async fn update(
@@ -114,14 +107,8 @@ impl DriveClient {
         id: &DocumentFolderId,
         name: &str,
     ) -> Result<DriveFolder, DriveError> {
-        self.update_folder(
-            id,
-            &FolderUpdateBody {
-                name: Some(name),
-                parent_id: None,
-            },
-        )
-        .await
+        self.update_folder(id, &FolderUpdateBody::Rename { name })
+            .await
     }
 
     pub async fn move_folder(
@@ -129,14 +116,8 @@ impl DriveClient {
         id: &DocumentFolderId,
         parent: Option<&DocumentFolderId>,
     ) -> Result<DriveFolder, DriveError> {
-        self.update_folder(
-            id,
-            &FolderUpdateBody {
-                name: None,
-                parent_id: Some(parent),
-            },
-        )
-        .await
+        self.update_folder(id, &FolderUpdateBody::Move { parent_id: parent })
+            .await
     }
 
     async fn update_folder(

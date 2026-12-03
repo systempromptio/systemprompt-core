@@ -99,7 +99,7 @@ impl LiveReplica {
         Ok(Some(update))
     }
 
-    pub fn apply_update(&mut self, update: &[u8]) -> Result<LiveChanges, LiveModelError> {
+    pub fn apply_update(&self, update: &[u8]) -> Result<LiveChanges, LiveModelError> {
         self.doc.commit();
         let before = self.doc.state_frontiers();
         let status = self.doc.import(update)?;

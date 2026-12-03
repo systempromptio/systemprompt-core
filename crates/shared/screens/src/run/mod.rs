@@ -1,5 +1,6 @@
-//! What a run is asked and offers, as plain data: the questions the model
-//! asks, how a prompt is delivered and what it carries, the slash commands and
+//! What a run is asked and offers, as plain data.
+//!
+//! The questions the model asks, how a prompt is delivered and what it carries, the slash commands and
 //! the models on offer, and how a refused call is marked. The engine
 //! (`systemprompt_engine::run`) re-exports each at its old path.
 //!

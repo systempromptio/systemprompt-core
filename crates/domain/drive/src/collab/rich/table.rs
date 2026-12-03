@@ -130,7 +130,7 @@ impl LiveReplica {
     }
 
     pub fn delete_table_row(
-        &mut self,
+        &self,
         table: &DocumentNodeId,
         row: &DocumentNodeId,
     ) -> Result<(), LiveModelError> {
@@ -155,26 +155,22 @@ impl LiveReplica {
     }
 
     pub fn delete_table_column(
-        &mut self,
+        &self,
         table: &DocumentNodeId,
         at: usize,
     ) -> Result<(), LiveModelError> {
         let rows = self.table_rows(table)?;
         for r in 0..rows.len() {
-            if let Some(cells) = map_at(&rows, r).and_then(|row| list_of(&row, "cells")) {
-                if at < cells.len() {
-                    cells.delete(at, 1)?;
-                }
+            if let Some(cells) = map_at(&rows, r).and_then(|row| list_of(&row, "cells"))
+                && at < cells.len()
+            {
+                cells.delete(at, 1)?;
             }
         }
         Ok(())
     }
 
-    pub fn set_header_rows(
-        &mut self,
-        table: &DocumentNodeId,
-        rows: u32,
-    ) -> Result<(), LiveModelError> {
+    pub fn set_header_rows(&self, table: &DocumentNodeId, rows: u32) -> Result<(), LiveModelError> {
         let located = self
             .locate(table)
             .ok_or_else(|| LiveModelError::Unknown { id: table.clone() })?;

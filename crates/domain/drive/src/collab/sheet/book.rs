@@ -15,7 +15,7 @@ use crate::collab::{LiveModelError, LiveReplica};
 
 impl LiveReplica {
     pub fn set_cell_format(
-        &mut self,
+        &self,
         sheet: &DocumentNodeId,
         cells: &[(usize, usize)],
         format: Option<&str>,
@@ -47,7 +47,7 @@ impl LiveReplica {
         Ok(())
     }
 
-    pub fn move_sheet(&mut self, sheet: &DocumentNodeId, to: usize) -> Result<(), LiveModelError> {
+    pub fn move_sheet(&self, sheet: &DocumentNodeId, to: usize) -> Result<(), LiveModelError> {
         let list = self.doc().get_movable_list(SHEETS);
         let from =
             position(&list, sheet).ok_or_else(|| LiveModelError::Unknown { id: sheet.clone() })?;
@@ -58,7 +58,7 @@ impl LiveReplica {
         Ok(())
     }
 
-    pub fn delete_sheet(&mut self, sheet: &DocumentNodeId) -> Result<(), LiveModelError> {
+    pub fn delete_sheet(&self, sheet: &DocumentNodeId) -> Result<(), LiveModelError> {
         let list = self.doc().get_movable_list(SHEETS);
         let at =
             position(&list, sheet).ok_or_else(|| LiveModelError::Unknown { id: sheet.clone() })?;

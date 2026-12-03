@@ -1,5 +1,6 @@
-//! The schedules page as a view reads it: each schedule with its agent,
-//! cadence, pause and fire times and whether a change to it is in flight; a
+//! The schedules page as a view reads it.
+//!
+//! Each schedule with its agent, cadence, pause and fire times and whether a change to it is in flight; a
 //! create in flight; what the last change did (saved, fired, refused); and
 //! the page's phase, which says loading, empty, stale or failed. `name_of`
 //! names a schedule a note is about, by its id when it has left the list. The
