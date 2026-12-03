@@ -131,12 +131,20 @@ pub fn build_server(
         recorders,
         toolsets,
     })?;
+    Ok(with_event_stream(ctx, server_id, server))
+}
+
+fn with_event_stream(
+    ctx: &HostContext,
+    server_id: &McpServerId,
+    server: ToolsetServer,
+) -> ToolsetServer {
     if !server.declares_events() {
-        return Ok(server);
+        return server;
     }
-    let Some(store) = state.find::<DynMcpEventStore>() else {
+    let Some(store) = ctx.state().find::<DynMcpEventStore>() else {
         tracing::warn!(server = %server_id, "the composition provides no MCP event store; events are not streamed");
-        return Ok(server);
+        return server;
     };
     let limits = ctx.profile().mcp_events;
     let hub = McpEventHub::start(
@@ -154,7 +162,7 @@ pub fn build_server(
         },
         ctx.background_tasks(),
     );
-    Ok(server.with_events(hub))
+    server.with_events(hub)
 }
 
 pub async fn serve(ctx: Arc<HostContext>, server_id: McpServerId) -> Result<(), McpHostError> {
