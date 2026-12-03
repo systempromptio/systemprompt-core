@@ -130,20 +130,17 @@ BEGIN
     RETURN NULL;
 END $$;
 
-DROP TRIGGER IF EXISTS user_session_activity_insert ON user_sessions;
-CREATE TRIGGER user_session_activity_insert
+CREATE OR REPLACE TRIGGER user_session_activity_insert
     AFTER INSERT ON user_sessions
     REFERENCING NEW TABLE AS new_rows
     FOR EACH STATEMENT EXECUTE FUNCTION user_session_activity_inserted();
 
-DROP TRIGGER IF EXISTS user_session_activity_update ON user_sessions;
-CREATE TRIGGER user_session_activity_update
+CREATE OR REPLACE TRIGGER user_session_activity_update
     AFTER UPDATE ON user_sessions
     REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
     FOR EACH STATEMENT EXECUTE FUNCTION user_session_activity_updated();
 
-DROP TRIGGER IF EXISTS user_session_activity_delete ON user_sessions;
-CREATE TRIGGER user_session_activity_delete
+CREATE OR REPLACE TRIGGER user_session_activity_delete
     AFTER DELETE ON user_sessions
     REFERENCING OLD TABLE AS old_rows
     FOR EACH STATEMENT EXECUTE FUNCTION user_session_activity_deleted();

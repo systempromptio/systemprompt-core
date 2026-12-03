@@ -204,31 +204,26 @@ BEGIN
     RETURN OLD;
 END $$;
 
-DROP TRIGGER IF EXISTS session_dimension_rollup_insert ON user_sessions;
-CREATE TRIGGER session_dimension_rollup_insert
+CREATE OR REPLACE TRIGGER session_dimension_rollup_insert
     AFTER INSERT ON user_sessions
     REFERENCING NEW TABLE AS new_rows
     FOR EACH STATEMENT EXECUTE FUNCTION session_dimension_rollup_inserted();
 
-DROP TRIGGER IF EXISTS session_dimension_rollup_delete ON user_sessions;
-CREATE TRIGGER session_dimension_rollup_delete
+CREATE OR REPLACE TRIGGER session_dimension_rollup_delete
     AFTER DELETE ON user_sessions
     REFERENCING OLD TABLE AS old_rows
     FOR EACH STATEMENT EXECUTE FUNCTION session_dimension_rollup_deleted();
 
-DROP TRIGGER IF EXISTS session_dimension_rollup_update ON user_sessions;
-CREATE TRIGGER session_dimension_rollup_update
+CREATE OR REPLACE TRIGGER session_dimension_rollup_update
     AFTER UPDATE ON user_sessions
     REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
     FOR EACH STATEMENT EXECUTE FUNCTION session_dimension_rollup_updated();
 
-DROP TRIGGER IF EXISTS session_dimension_rollup_user_status ON users;
-CREATE TRIGGER session_dimension_rollup_user_status
+CREATE OR REPLACE TRIGGER session_dimension_rollup_user_status
     AFTER UPDATE ON users
     REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
     FOR EACH STATEMENT EXECUTE FUNCTION session_dimension_rollup_user_status_changed();
 
-DROP TRIGGER IF EXISTS session_dimension_rollup_user_delete ON users;
-CREATE TRIGGER session_dimension_rollup_user_delete
+CREATE OR REPLACE TRIGGER session_dimension_rollup_user_delete
     BEFORE DELETE ON users
     FOR EACH ROW EXECUTE FUNCTION session_dimension_rollup_deleted_user_removed();

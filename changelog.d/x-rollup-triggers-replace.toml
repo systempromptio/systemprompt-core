@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Analytics"
+text = "A schema install no longer deadlocks with a reader of the session reports. The session dimension rollup and the user session activity schemas dropped and recreated their triggers on `user_sessions` and `users`, which took an exclusive lock a concurrent `SELECT` over a report view then waited behind while the installer waited for that view. Both schemas now use `CREATE OR REPLACE TRIGGER`."
+
+[[crate]]
+name = "systemprompt-analytics"
+section = "Fixed"
+text = "`session_dimension_rollup_hourly.sql` replaces its five triggers in place."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Fixed"
+text = "`user_session_activity.sql` replaces its three triggers in place."
