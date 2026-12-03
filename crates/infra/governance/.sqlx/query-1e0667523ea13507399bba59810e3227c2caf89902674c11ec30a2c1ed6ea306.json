@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT id, session_id, tool_name, decision, policy, reason, trace_id, created_at\n        FROM governance_decisions\n        WHERE user_id = $1\n          AND ($2::text IS NULL OR session_id = $2)\n          AND ($3::timestamptz IS NULL OR created_at < $3)\n          AND evaluated_rules ? 'call_id'\n          AND tool_name <> $5\n        ORDER BY created_at DESC, id DESC\n        LIMIT $4\n        ",
+  "query": "\n        SELECT id, session_id as \"session_id: SessionId\", tool_name, decision, policy, reason,\n               trace_id as \"trace_id: TraceId\", created_at\n        FROM governance_decisions\n        WHERE user_id = $1\n          AND ($2::text IS NULL OR session_id = $2)\n          AND ($3::timestamptz IS NULL OR created_at < $3)\n          AND evaluated_rules ? 'call_id'\n          AND tool_name <> $5\n        ORDER BY created_at DESC, id DESC\n        LIMIT $4\n        ",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "session_id",
+        "name": "session_id: SessionId",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -71,7 +71,7 @@
       },
       {
         "ordinal": 6,
-        "name": "trace_id",
+        "name": "trace_id: TraceId",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -112,5 +112,5 @@
       false
     ]
   },
-  "hash": "d5f23783a7774367e1d439a75007312ebe55fa830c686a381192c936d8839a93"
+  "hash": "1e0667523ea13507399bba59810e3227c2caf89902674c11ec30a2c1ed6ea306"
 }
