@@ -48,3 +48,7 @@ impl WorkBindings {
             .map(|(id, revision)| (id.clone(), revision.cloned()))
     }
 }
+
+pub fn bind_work(bindings: &WorkBindings, session: &SessionId, work: Option<WorkContext>) {
+    bindings.bind(session, work);
+}

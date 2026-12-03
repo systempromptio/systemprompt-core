@@ -47,7 +47,9 @@ fn start(
 ) -> Result<DueRun, RoutinesError> {
     let stored = state
         .routine_mut(routine)
-        .ok_or_else(|| RoutinesError::UnknownRoutine(routine.to_string()))?;
+        .ok_or_else(|| RoutinesError::UnknownRoutine {
+            routine: routine.to_string(),
+        })?;
     if planned.trigger != RoutineRunTrigger::Manual {
         stored.due = Some(stored.due.map_or(planned.due, |due| due.max(planned.due)));
     }

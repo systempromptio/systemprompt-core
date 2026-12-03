@@ -39,7 +39,9 @@ fn run_mut<'a>(
         .runs
         .iter_mut()
         .find(|stored| &stored.id == run)
-        .ok_or_else(|| RoutinesError::UnknownRun(run.to_string()))
+        .ok_or_else(|| RoutinesError::UnknownRun {
+            run: run.to_string(),
+        })
 }
 
 fn report(state: &mut StoredRoutines, run: &RunId) -> Result<(), RoutinesError> {

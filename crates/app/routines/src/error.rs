@@ -14,14 +14,14 @@ pub enum RoutinesError {
     EmptyId { kind: &'static str },
     #[error("the schedule cannot run: {0}")]
     Cron(CronProblem),
-    #[error("unknown time zone {0}")]
-    UnknownZone(String),
+    #[error("unknown time zone {zone}")]
+    UnknownZone { zone: String },
     #[error("the stored routines could not be read: {0}")]
     Decode(#[from] serde_json::Error),
-    #[error("no routine {0} in the store")]
-    UnknownRoutine(String),
-    #[error("no run {0} in the store")]
-    UnknownRun(String),
+    #[error("no routine {routine} in the store")]
+    UnknownRoutine { routine: String },
+    #[error("no run {run} in the store")]
+    UnknownRun { run: String },
     #[error("the stored routines could not be written: {0}")]
     Io(#[from] std::io::Error),
 }

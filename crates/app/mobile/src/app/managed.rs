@@ -35,17 +35,11 @@ pub struct ManagedConfig {
 /// Why a managed configuration cannot be applied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum ManagedConfigFault {
-    /// Other instances are not allowed, but no default instance is named.
     LockWithoutInstance,
-    /// A manifest key is pinned, but no default instance is named for it.
     KeyWithoutInstance,
-    /// The pinned manifest key is not a base64 key of 32 bytes.
     UnreadableKey,
 }
 
-/// A managed configuration that has been checked: the instance in the form
-/// sign-in keys its pins by, the key that instance must sign with, and
-/// whether the app is locked to it.
 #[derive(Debug, Clone)]
 pub(crate) struct Managed {
     instance: Option<String>,
@@ -105,9 +99,6 @@ impl Managed {
         }
     }
 
-    /// The pins sign-in reads, with the managed key written to the store
-    /// before any discovery. A pin already kept for the instance under
-    /// another key is replaced: the console's key is the one trusted.
     pub(crate) fn pins(&self, store: Arc<dyn KeyPins>) -> Result<Arc<dyn KeyPins>, MobileError> {
         let (Some(instance), Some(key)) = (&self.instance, &self.key) else {
             return Ok(store);
@@ -128,8 +119,6 @@ impl Managed {
     }
 }
 
-/// The address as sign-in keys an instance: parsed, without its trailing
-/// slash.
 fn instance_key(address: &str) -> Result<String, MobileError> {
     let url = Url::parse(address.trim().trim_end_matches('/'))
         .map_err(|_unparsable| MobileError::InvalidAddress)?;
@@ -139,9 +128,6 @@ fn instance_key(address: &str) -> Result<String, MobileError> {
     Ok(url.as_str().trim_end_matches('/').to_owned())
 }
 
-/// The key pins with the managed instance held to the managed key: it reads
-/// as pinned whatever the store holds, and pinning any other key for it is
-/// refused, so a changed key is never trusted on the device.
 struct ManagedPins {
     store: Arc<dyn KeyPins>,
     instance: String,

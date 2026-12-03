@@ -32,14 +32,11 @@ macro_rules! chat_id {
 pub(crate) use chat_id;
 
 chat_id!(
-    /// A cloud chat thread: `ses_` and a ULID.
     ChatThreadId
 );
 chat_id!(
-    /// A message of a cloud chat: `msg_` and a ULID.
     ChatMessageId
 );
 chat_id!(
-    /// A model provider, as `OpenCode` names it.
     ChatProviderId
 );

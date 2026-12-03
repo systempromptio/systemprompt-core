@@ -19,6 +19,7 @@ mod runs;
 mod storage;
 mod sync;
 mod sync_send;
+mod sync_settle;
 
 pub use edits::{LocalEdit, apply_edit, take_plan};
 pub use exchange::{SyncCall, SyncExchange, SyncReport, pull, push, sync_pass};
@@ -36,7 +37,8 @@ pub use runs::{
 };
 pub use storage::{MemoryStorage, RoutineStorage};
 pub use sync::{SyncDevice, SyncPass};
-pub use sync_send::{PutRoutineBody, PutRunBody, SyncAnswer, SyncRequest, SyncSent};
+pub use sync_send::{PutRoutineBody, PutRunBody, SyncRequest};
+pub use sync_settle::{SyncAnswer, SyncSent};
 
 pub const ROUTINES_PATH: &str = "/api/dynwork/routines/v1";
 pub const POLL_MS: i64 = 5 * 60_000;

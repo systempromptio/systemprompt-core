@@ -19,6 +19,7 @@ pub(crate) const KEPT_DECISIONS: usize = 256;
 // that names what the tool acts on; tools name it differently.
 const SUBJECT_KEYS: [&str; 6] = ["command", "file_path", "path", "url", "pattern", "query"];
 
+// JSON: a tool call's input is the tool's own arguments object.
 fn subject(input: &Value) -> String {
     SUBJECT_KEYS
         .iter()

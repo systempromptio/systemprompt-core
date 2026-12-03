@@ -30,10 +30,6 @@ pub use state::{
 };
 mod refused;
 mod sync;
-#[cfg(feature = "composition")]
-mod work;
-#[cfg(feature = "composition")]
-pub use work::bind_work;
 
 pub(crate) struct SessionParts {
     pub(crate) facts: InstanceFacts,

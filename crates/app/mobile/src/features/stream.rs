@@ -65,9 +65,6 @@ pub struct SessionEvent {
 }
 
 impl SessionEvent {
-    /// The served event read back into its AG-UI shape, so a host folds a
-    /// session's events without parsing the body itself; `None` for a body
-    /// this build cannot read.
     #[must_use]
     pub fn agui(&self) -> Option<AgUiEvent> {
         serde_json::from_str(&self.body).ok()

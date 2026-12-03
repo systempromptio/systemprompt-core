@@ -14,26 +14,25 @@ use systemprompt_device::control::{
     ControlConsumer, ControlCursor, ControlSource, InstanceControls,
 };
 use systemprompt_engine::run::Engine;
-use systemprompt_engine::run::publish::{DynIngest, Journal, PublishState, Publisher};
+use systemprompt_engine::run::publish::{DynIngest, Journal, Publisher};
 use systemprompt_engine::store::SessionId;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId};
 use systemprompt_models::sessions::{
     ExecutionMode, SessionCursor, SessionOpenedPayload, SessionProvenance, TurnIndex,
 };
 use systemprompt_traits::{CancellationToken, OwnedTask};
-use tokio::sync::watch;
-
 use super::apply::{Target, apply};
 use super::command::control_command;
 use super::error::DeviceSessionError;
 use super::ingest::InstanceIngest;
+use super::publishing::SessionPublishing;
 use super::record::{Forward, opened_event, prompts_of};
 
 const JOURNAL_DIR: &str = "journal";
 const RECORDS_DIR: &str = "records";
 const CONTROL_CURSOR: &str = "control.cursor";
 
-type Targets = Arc<Mutex<HashMap<ContextId, Target>>>;
+pub(super) type Targets = Arc<Mutex<HashMap<ContextId, Target>>>;
 
 /// What the host already holds: its engine, its accounts, the directory the
 /// device keeps its session journals and control cursor in, and the
@@ -79,47 +78,6 @@ impl std::fmt::Debug for DeviceSessions {
         f.debug_struct("DeviceSessions")
             .field("device_id", &self.device_id)
             .finish_non_exhaustive()
-    }
-}
-
-/// The publishing of one session while it is held.
-///
-/// It holds the session's record id on the instance and where its upload
-/// stands. Dropping it stops the publishing; what is journaled is sent when
-/// the session is attached again.
-pub struct SessionPublishing {
-    context_id: ContextId,
-    state: watch::Receiver<PublishState>,
-    targets: Targets,
-    _tasks: [OwnedTask<()>; 2],
-}
-
-impl std::fmt::Debug for SessionPublishing {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SessionPublishing")
-            .field("context_id", &self.context_id)
-            .finish_non_exhaustive()
-    }
-}
-
-impl SessionPublishing {
-    #[must_use]
-    pub const fn context_id(&self) -> &ContextId {
-        &self.context_id
-    }
-
-    #[must_use]
-    pub fn state(&self) -> watch::Receiver<PublishState> {
-        self.state.clone()
-    }
-}
-
-impl Drop for SessionPublishing {
-    fn drop(&mut self) {
-        self.targets
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.context_id);
     }
 }
 

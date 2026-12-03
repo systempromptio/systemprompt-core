@@ -25,7 +25,6 @@ use crate::governance::instance::JWT_MIN_VALIDITY;
 // twice is one record and never collides with a local engine call id.
 const CALL_PREFIX: &str = "decision:";
 
-/// The call id a record read from the instance carries.
 #[must_use]
 pub fn instance_call_id(id: &str) -> Option<CallId> {
     CallId::try_new(format!("{CALL_PREFIX}{id}")).ok()
@@ -53,8 +52,6 @@ fn record(session: &SessionId, view: GovernanceDecisionView) -> Option<DecisionR
     })
 }
 
-/// The session's decisions the instance recorded, newest first, read over
-/// `api` with `jwt`; the session is named as the instance knows it.
 pub async fn instance_decisions(
     api: &dyn HookApi,
     jwt: &Jwt,
@@ -77,11 +74,6 @@ pub async fn instance_decisions(
         .collect())
 }
 
-/// The user's decisions the instance recorded across sessions.
-///
-/// Newest first, each under the local session it was taken in: `known` names
-/// the sessions this window holds, matched to the instance's ids, and a row
-/// from a session this window does not hold is left out.
 pub async fn instance_user_decisions(
     api: &dyn HookApi,
     jwt: &Jwt,
@@ -112,7 +104,6 @@ pub async fn instance_user_decisions(
 }
 
 impl Governance {
-    /// The session's decisions the applied instance recorded, newest first.
     pub async fn instance_decisions(
         &self,
         session: &SessionId,
@@ -127,8 +118,6 @@ impl Governance {
         instance_decisions(instance.api.as_ref(), &jwt, session, limit).await
     }
 
-    /// The user's decisions the applied instance recorded in the sessions
-    /// `known` names, newest first.
     pub async fn instance_user_decisions(
         &self,
         known: &[SessionId],

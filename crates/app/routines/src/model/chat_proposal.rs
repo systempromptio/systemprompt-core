@@ -52,7 +52,7 @@ pub enum ChatNotify {
 pub struct ChatEvent {
     pub server: String,
     pub event: String,
-    // Why: the subscription arguments are the MCP server's own, with no schema to derive from.
+    // JSON: the subscription arguments are the MCP server's own, with no schema to derive from.
     #[serde(
         default,
         deserialize_with = "super::nullable::present",

@@ -46,7 +46,9 @@ fn touch<'a>(
 ) -> Result<&'a mut StoredRoutine, RoutinesError> {
     let stored = state
         .routine_mut(id)
-        .ok_or_else(|| RoutinesError::UnknownRoutine(id.to_string()))?;
+        .ok_or_else(|| RoutinesError::UnknownRoutine {
+            routine: id.to_string(),
+        })?;
     stored.updated = now;
     stored.reason = None;
     Ok(stored)
@@ -86,7 +88,9 @@ pub fn apply_edit(
         LocalEdit::Duplicate { from, id, name } => {
             let mut definition = state
                 .routine(&from)
-                .ok_or_else(|| RoutinesError::UnknownRoutine(from.to_string()))?
+                .ok_or_else(|| RoutinesError::UnknownRoutine {
+            routine: from.to_string(),
+        })?
                 .definition
                 .clone();
             definition.name = name;
@@ -98,7 +102,9 @@ pub fn apply_edit(
         LocalEdit::Remove { id } => {
             let revision = state
                 .routine(&id)
-                .ok_or_else(|| RoutinesError::UnknownRoutine(id.to_string()))?
+                .ok_or_else(|| RoutinesError::UnknownRoutine {
+            routine: id.to_string(),
+        })?
                 .revision;
             state.routines.retain(|stored| stored.id != id);
             state.runs.retain(|run| run.routine != id);
@@ -127,7 +133,9 @@ pub fn take_plan(
 ) -> Result<Vec<RunId>, RoutinesError> {
     let stored = state
         .routine_mut(routine)
-        .ok_or_else(|| RoutinesError::UnknownRoutine(routine.to_string()))?;
+        .ok_or_else(|| RoutinesError::UnknownRoutine {
+            routine: routine.to_string(),
+        })?;
     if let Some(due) = plan.due {
         stored.due = Some(due);
     }

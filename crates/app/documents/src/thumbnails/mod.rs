@@ -44,8 +44,8 @@ pub const RASTER_MIME_TYPES: [&str; 5] = [
 /// Why a thumbnail request is refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ThumbnailRefusal {
-    #[error("thumbnail size `{0}` is not one of small, medium or large")]
-    UnknownSize(String),
+    #[error("thumbnail size `{size}` is not one of small, medium or large")]
+    UnknownSize { size: String },
     #[error("the image is {size} bytes; thumbnails are made from images up to {limit} bytes")]
     SourceTooLarge { size: u64, limit: u64 },
     #[error(
@@ -73,7 +73,9 @@ pub fn requested_size(raw: Option<&str>) -> Result<ThumbnailSize, ThumbnailRefus
     raw.map_or_else(
         || Ok(ThumbnailSize::default()),
         |raw| {
-            ThumbnailSize::parse(raw).ok_or_else(|| ThumbnailRefusal::UnknownSize(raw.to_owned()))
+            ThumbnailSize::parse(raw).ok_or_else(|| ThumbnailRefusal::UnknownSize {
+                size: raw.to_owned(),
+            })
         },
     )
 }

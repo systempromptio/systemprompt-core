@@ -46,7 +46,7 @@ pub enum RoutineFieldDisplay {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RoutineFieldWhen {
     pub key: String,
-    // Why: compared with the other field's value, whose type that field's kind decides.
+    // JSON: compared with the other field's value, whose type that field's kind decides.
     pub equals: serde_json::Value,
 }
 
@@ -73,7 +73,7 @@ pub struct RoutineField {
     pub max: Option<serde_json::Number>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pattern: Option<String>,
-    // Why: a default of the field's own kind, which only `kind` decides at runtime.
+    // JSON: a default of the field's own kind, which only `kind` decides at runtime.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

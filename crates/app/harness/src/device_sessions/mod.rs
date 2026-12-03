@@ -24,9 +24,11 @@ mod command;
 mod error;
 mod hub;
 mod ingest;
+mod publishing;
 mod record;
 
 pub use command::control_command;
 pub use error::DeviceSessionError;
-pub use hub::{DeviceSessions, DeviceSessionsParts, LocalSession, SessionPublishing};
+pub use hub::{DeviceSessions, DeviceSessionsParts, LocalSession};
 pub use ingest::{InstanceIngest, ingest_error, refusal_of};
+pub use publishing::SessionPublishing;

@@ -63,22 +63,22 @@ impl ChatLogEvent {
     }
 
     pub fn body(&self) -> ChatEventBody {
-        let text = |key: &str| {
+        let field = |key: &str| {
             self.data
                 .get(key)
                 .and_then(Value::as_str)
                 .map(str::to_owned)
         };
-        let reply = text("assistantMessageID").map(ChatMessageId::new);
+        let reply = field("assistantMessageID").map(ChatMessageId::new);
         match (self.kind.as_str(), reply) {
             ("session.execution.started", Some(reply)) => ChatEventBody::ExecutionStarted { reply },
             ("session.text.delta", Some(reply)) => ChatEventBody::TextDelta {
                 reply,
-                delta: text("delta").unwrap_or_default(),
+                delta: field("delta").unwrap_or_default(),
             },
             ("session.text.ended", Some(reply)) => ChatEventBody::TextEnded {
                 reply,
-                text: text("text").unwrap_or_default(),
+                text: field("text").unwrap_or_default(),
             },
             ("session.execution.succeeded", _) => ChatEventBody::ExecutionSucceeded,
             ("session.execution.failed", _) => ChatEventBody::ExecutionFailed {

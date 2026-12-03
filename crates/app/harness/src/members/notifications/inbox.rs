@@ -91,9 +91,6 @@ impl Inbox {
         }
     }
 
-    /// A live inbox holding one fetched page, as the feed leaves it after its
-    /// first answer. For a shell that draws or tests an inbox it did not
-    /// poll for.
     #[must_use]
     pub fn from_page(page: NotificationPage, refreshed_at: DateTime<Utc>) -> Self {
         let mut inbox = Self::empty(FeedStatus::Live { refreshed_at }, 0);

@@ -133,7 +133,9 @@ impl ZonedCron {
             return Err(RoutinesError::Cron(problem));
         }
         let Ok(zone) = Tz::from_str(timezone) else {
-            return Err(RoutinesError::UnknownZone(timezone.to_owned()));
+            return Err(RoutinesError::UnknownZone {
+                zone: timezone.to_owned(),
+            });
         };
         let Ok(cron) = parser().parse(cron.trim()) else {
             return Err(RoutinesError::Cron(CronProblem::Count));

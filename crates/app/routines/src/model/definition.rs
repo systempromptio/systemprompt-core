@@ -75,7 +75,7 @@ pub struct RoutineOnce {
 pub struct RoutineEvent {
     pub server: String,
     pub event: String,
-    // Why: the subscription arguments are the MCP server's own, with no schema to derive from.
+    // JSON: the subscription arguments are the MCP server's own, with no schema to derive from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub args: Option<BTreeMap<String, serde_json::Value>>,
 }
@@ -121,7 +121,7 @@ pub struct RoutineDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schedule: Option<RoutineSchedule>,
     pub enabled: bool,
-    // Why: backend fields keyed by the backend's own Field.key, declared at runtime by its
+    // JSON: backend fields keyed by the backend's own Field.key, declared at runtime by its
     // capabilities.
     pub options: BTreeMap<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

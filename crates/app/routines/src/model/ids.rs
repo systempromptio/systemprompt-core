@@ -46,39 +46,30 @@ macro_rules! routine_id {
 }
 
 routine_id!(
-    /// The name a routines backend registered under, such as `local` or `farm`.
     BackendId
 );
 routine_id!(
-    /// A routine, by its backend's own id.
     RoutineId
 );
 routine_id!(
-    /// A run, by its backend's own id.
     RunId
 );
 routine_id!(
-    /// A question a running run asks; an answer names it.
     QuestionId
 );
 routine_id!(
-    /// A device that runs local routines: its relay peer id.
     DeviceId
 );
 routine_id!(
-    /// One change waiting in the outbox.
     OutboxOpId
 );
 routine_id!(
-    /// The Governance account a local routine belongs to.
     SyncAccountId
 );
 routine_id!(
-    /// A pending request of the routines chat tools.
     ChatRequestId
 );
 routine_id!(
-    /// The chat session a routines chat request came from.
     ChatSessionId
 );
 

@@ -43,6 +43,8 @@ pub enum AddressProbe {
 }
 
 /// Probes an address for the Instances page.
+///
+/// Held as `Arc<dyn AddressProber>` by [`AddInstance`], hence `async_trait`.
 #[async_trait]
 pub trait AddressProber: Send + Sync + fmt::Debug {
     async fn probe(&self, url: &InstanceUrl) -> AddressProbe;

@@ -4,6 +4,5 @@
 //! See <https://systemprompt.io> for licensing details.
 
 crate::chats::ids::chat_id!(
-    /// A farm agent, by its slug.
     FarmAgentId
 );

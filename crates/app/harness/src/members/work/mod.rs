@@ -2,7 +2,7 @@
 //! working pane.
 //!
 //! [`WorkBindings`] holds one [`WorkContext`] per engine session; the shell
-//! sets it with `crate::client::session::bind_work` when the person opens or
+//! sets it with [`bind_work`] when the person opens or
 //! closes a subject beside the chat. `provide` shares the bindings through
 //! `ctx.handles`, where the Drive's tools find them; the engine half tells the
 //! agent what the session is bound to in a "Working on" prompt section. The
@@ -23,7 +23,7 @@ use crate::extension::{
     EngineExtension, ExtensionId, ExtensionMetadata, SpContext, SpExtension, extension_id,
 };
 
-pub use bindings::WorkBindings;
+pub use bindings::{WorkBindings, bind_work};
 pub use engine::WorkEngine;
 pub use render::{HEADING, work_section, work_text};
 

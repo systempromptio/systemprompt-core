@@ -106,9 +106,9 @@ impl LivePages {
         tools: &dyn LivePageTools,
     ) -> Result<(), LivePageRefusal> {
         let refuse = |why: String| Err(LivePageRefusal::told(LivePageCode::BadRequest, why));
-        capabilities
-            .check_shape()
-            .map_err(|why| LivePageRefusal::told(LivePageCode::BadRequest, why.to_string()))?;
+        if let Err(why) = capabilities.check_shape() {
+            return refuse(why.to_string());
+        }
         for declared in capabilities.servers() {
             let server = &declared.server;
             match self.standing(server) {

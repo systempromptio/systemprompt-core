@@ -15,7 +15,6 @@ use super::keychain::{Keychain, unavailable_now};
 
 const SESSION: &str = "session";
 
-/// Keeps the credential of each instance as one item of the app's Keychain.
 #[derive(Debug)]
 pub(crate) struct KeychainVault {
     keychain: Keychain,
