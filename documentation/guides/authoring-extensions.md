@@ -563,3 +563,46 @@ systemprompt admin users role assign <USER_ID> --roles user,brain_editor
 ```
 
 `--roles` replaces the user's whole role list. A name that is neither built in nor declared by an admitted member is refused, and the error lists the valid names. Code that needs the same check can call `systemprompt_identity_entry::cli::users::check_assignable_roles(&roles, &catalog)`; the `CatalogRoleNames` it takes comes from the kernel (`resolved.get::<Arc<CatalogRoleNames>>()`). While `services/identity/` is file-managed, role grants belong in the declaration (`users[].roles`), and the command is refused there as before.
+
+### Session classifiers
+
+A member that judges sessions to be bots contributes a `SessionClassifier` to the users member's `SessionClassifierSlot` instead of writing `user_sessions` itself. The users member's `session_classifiers` job (every 15 minutes) runs each contributed classifier and stamps every verdict through `SessionRepository::mark_behavioral_bot`.
+
+- A verdict names a session, a reason slug (`BotReasonSlug`: 1-64 of `a-z`, `0-9`, `_`, starting with a letter) and a score from 1 to 100.
+- Core stores the reason as `<member>:<slug>` in `behavioral_bot_reason`, using the id of the member that contributed the classifier. A classifier cannot write another member's namespace or one of core's own reasons (`request_count_exceeded`, `ghost_session`, `no_javascript`, which never contain `:`). Read a stored value back with `SessionBotReason::parse_stored`.
+- Only sessions that `is_human_traffic()` still passes are stamped. A session another signal already classified keeps its reason. The score is raised to at least the verdict's score.
+- A classifier that returns `Err`, or a verdict with a score outside 1..=100, counts as a failure for that run. The other classifiers and verdicts still apply.
+- If one member gives two classifiers the same `name()`, the slot is refused.
+
+```rust
+use systemprompt::users::contract::{
+    SessionBotVerdict, SessionClassifier, SessionClassifierError, SessionClassifierSlot,
+};
+use systemprompt::models::analytics::BotReasonSlug;
+
+struct TemplateUa(DbPool);
+
+#[async_trait::async_trait]
+impl SessionClassifier for TemplateUa {
+    fn name(&self) -> &'static str { "template_ua" }
+
+    async fn classify(&self, _ctx: &JobContext)
+        -> Result<Vec<SessionBotVerdict>, SessionClassifierError>
+    {
+        let reason = BotReasonSlug::parse("template_ua")
+            .map_err(|e| SessionClassifierError::Unavailable(Box::new(e)))?;
+        let ids = load_candidates(&self.0).await
+            .map_err(|e| SessionClassifierError::Unavailable(Box::new(e)))?;
+        Ok(ids.into_iter()
+            .map(|session_id| SessionBotVerdict { session_id, reason: reason.clone(), score: 40 })
+            .collect())
+    }
+}
+
+// in contribute:
+c.slot::<SessionClassifierSlot>().classifier(|r: &Resolved<'_>| {
+    let classifier: Arc<dyn SessionClassifier> = Arc::new(TemplateUa(r.get::<DbPool>()?));
+    Ok(classifier)
+});
+// stored as `site-ops:template_ua`, score 40
+```

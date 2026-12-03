@@ -23,6 +23,9 @@ mod work_context;
 mod bot_keywords;
 
 #[cfg(test)]
+mod session_bot_reason;
+
+#[cfg(test)]
 mod path_confine_logs;
 
 #[cfg(test)]

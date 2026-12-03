@@ -43,6 +43,8 @@ const REMOTE_ADDED: &str = "a caller starts a Remote session on the instance and
      execution modes this node can run (the Remote runtime)";
 const TARGET_ADDED: &str = "a notification opened from a push resolves what it opens, the session, \
      held call or document its subjects name (the mobile surface)";
+const CLASSIFIERS_ADDED: &str = "the users member runs every member-contributed session classifier \
+     (SessionClassifierSlot)";
 const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is denied by the approval \
      timeout job (the mobile surface)";
 
@@ -115,11 +117,18 @@ const COMMAND_DELTA: &[(&str, Side, &str)] = &[
     ("admin secrets", Side::OnlyAdmitted, RESEAL_ADDED),
     ("admin secrets reseal", Side::OnlyAdmitted, RESEAL_ADDED),
 ];
-const JOB_DELTA: &[(&str, Side, &str)] = &[(
-    "session_approval_timeout",
-    Side::OnlyAdmitted,
-    APPROVAL_TIMEOUT_ADDED,
-)];
+const JOB_DELTA: &[(&str, Side, &str)] = &[
+    (
+        "session_approval_timeout",
+        Side::OnlyAdmitted,
+        APPROVAL_TIMEOUT_ADDED,
+    ),
+    (
+        "session_classifiers",
+        Side::OnlyAdmitted,
+        CLASSIFIERS_ADDED,
+    ),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Side {
