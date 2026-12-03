@@ -22,9 +22,10 @@
 //! `android_initialiser!`, which exists only on Android targets (see
 //! `platform::android`). iOS needs no start-up call: the device slice is the
 //! app's Keychain and container (see `platform::ios`), and
-//! `platform::ios::secure_storage_check`, compiled on iOS alone, proves the Keychain keeps
-//! and returns an item. [`apns_device_token`] and [`read_pairing_scan`] read
-//! the two inputs the operating system hands the app.
+//! `platform::ios::secure_storage_check`, compiled on iOS alone, proves the
+//! Keychain keeps and returns an item. [`apns_device_token`] and
+//! [`read_pairing_scan`] read the two inputs the operating system hands the
+//! app.
 //!
 //! # Feature flags
 //!
