@@ -1,16 +1,21 @@
 //! Build `sitemap.xml` (and a sitemap index when the URL count exceeds the
-//! 50 000 URL limit) from configured content sources.
+//! 50 000 URL limit) from configured content sources and the static URLs of
+//! every sitemap provider in the content hooks, deduplicated by `loc`: the
+//! first entry for a `loc` wins, so a configured source's URL outranks a
+//! provider's, and an earlier provider's outranks a later one's.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::Utc;
+use std::collections::HashSet;
 use std::path::Path;
 use systemprompt_config::paths::AppPaths;
-use systemprompt_content::ContentRepository;
+use systemprompt_content::{ContentHooks, ContentRepository};
 
 use systemprompt_manifest::{ConfigView, WebConfig};
 use systemprompt_models::{ContentConfigRaw, ContentSourceConfigRaw};
+use systemprompt_provider_contracts::SitemapUrlEntry;
 use tokio::fs;
 
 use super::database_urls::{FetchParams, fetch_urls_from_database};
@@ -32,9 +37,10 @@ pub async fn generate_sitemap(
     content_repo: ContentRepository,
     config: &ConfigView,
     paths: &AppPaths,
+    hooks: &ContentHooks,
 ) -> Result<()> {
     let ctx = load_sitemap_context(content_repo, config, paths).await?;
-    let urls = collect_sitemap_urls(&ctx).await?;
+    let urls = collect_sitemap_urls(&ctx, hooks).await?;
     write_sitemap_files(&ctx.web_dir, &urls, &ctx.base_url).await?;
     tracing::debug!(url_count = urls.len(), "Sitemap generation completed");
     Ok(())
@@ -76,7 +82,10 @@ async fn load_sitemap_context(
     })
 }
 
-async fn collect_sitemap_urls(ctx: &SitemapContext) -> Result<Vec<SitemapUrl>> {
+async fn collect_sitemap_urls(
+    ctx: &SitemapContext,
+    hooks: &ContentHooks,
+) -> Result<Vec<SitemapUrl>> {
     let mut all_urls = Vec::new();
 
     for (source_name, source) in &ctx.config.content_sources {
@@ -84,7 +93,34 @@ async fn collect_sitemap_urls(ctx: &SitemapContext) -> Result<Vec<SitemapUrl>> {
         all_urls.extend(urls);
     }
 
+    all_urls.extend(
+        hooks
+            .sitemap_providers()
+            .iter()
+            .flat_map(|provider| provider.static_urls(&ctx.base_url))
+            .map(provider_url),
+    );
+
+    let mut seen = HashSet::new();
+    all_urls.retain(|url| seen.insert(url.loc.clone()));
     Ok(all_urls)
+}
+
+fn provider_url(entry: SitemapUrlEntry) -> SitemapUrl {
+    SitemapUrl {
+        loc: entry.loc,
+        lastmod: entry.lastmod,
+        changefreq: entry.changefreq,
+        priority: entry.priority,
+        alternates: entry
+            .alternates
+            .into_iter()
+            .map(|alt| SitemapUrlAlternate {
+                hreflang: alt.hreflang.to_string(),
+                href: alt.href,
+            })
+            .collect(),
+    }
 }
 
 async fn collect_source_urls(

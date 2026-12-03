@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Generator"
+text = "`generate_sitemap` takes the built `&ContentHooks` and writes every registered `SitemapProvider`'s `static_urls` into `sitemap.xml` (and into the sitemap index chunks), deduplicated by `loc` with configured sources first. Migrate by passing `ctx.get::<Arc<ContentHooks>>()?` as the fourth argument and dropping any post-hoc sitemap splicing."
+
+[[crate]]
+name = "systemprompt-generator"
+section = "Breaking"
+text = "`generate_sitemap(content_repo, config, paths, hooks: &ContentHooks)` adds each sitemap provider's `static_urls`, deduplicated by `loc` (first wins), before chunking into a sitemap index."

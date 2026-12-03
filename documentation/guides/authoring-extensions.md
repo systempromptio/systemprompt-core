@@ -650,3 +650,33 @@ retention:
 ```
 
 As with every target, only enforced runs delete rows, a hold can clamp the cutoff, and two purges for one table refuse the run. Use a `RetentionSweep` only for a table that no target names.
+
+### Sitemap URLs a member contributes
+
+`generate_sitemap` writes `sitemap.xml` from the configured content sources and from every `SitemapProvider` a member registers in the content slot. Each provider's `static_urls(base_url)` is added to the sitemap. Entries are deduplicated by `loc` and the first one wins: a configured source's URL beats a provider's, and an earlier member's beats a later one's in composition order. Deduplication runs before the sitemap is split into a sitemap index at 50 000 URLs, so it applies there too.
+
+```rust
+c.slot::<ContentSlot>(|b| {
+    b.sitemap_provider(|_: &Resolved<'_>| -> Built<dyn SitemapProvider> {
+        Ok(Some(Arc::new(SitePages)))
+    });
+});
+
+#[async_trait]
+impl SitemapProvider for SitePages {
+    fn provider_id(&self) -> &'static str { "site-pages" }
+    fn static_urls(&self, base_url: &str) -> Vec<SitemapUrlEntry> {
+        vec![SitemapUrlEntry {
+            loc: format!("{base_url}/pricing"),
+            lastmod: "2026-12-01".to_owned(),
+            changefreq: "monthly".to_owned(),
+            priority: 0.6,
+            alternates: Vec::new(),
+        }]
+    }
+    async fn resolve_placeholders(&self, _: &SitemapContext<'_>, _: &serde_json::Value, _: &[PlaceholderMapping])
+        -> ProviderResult<HashMap<String, String>> { Ok(HashMap::new()) }
+}
+```
+
+A publish step passes the built hooks: `generate_sitemap(repo, &config, paths, ctx.get::<Arc<ContentHooks>>()?)`. Do not edit `sitemap.xml` after it is written.

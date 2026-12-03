@@ -29,6 +29,8 @@ pub(crate) mod config_error_db;
 #[cfg(test)]
 mod content;
 #[cfg(test)]
+mod copy_assets_member_tests;
+#[cfg(test)]
 mod copy_assets_tests;
 #[cfg(test)]
 mod css_steps_tests;
@@ -73,6 +75,8 @@ mod sitemap_generator_db;
 mod sitemap_generator_extra_db;
 #[cfg(test)]
 mod sitemap_provider_tests;
+#[cfg(test)]
+pub(crate) mod sitemap_static_urls_db;
 #[cfg(test)]
 mod sitemap_tests;
 #[cfg(test)]
