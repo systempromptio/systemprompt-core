@@ -84,7 +84,7 @@ impl McpEventRepository {
         let mut tx = self.write_pool.begin().await?;
         sqlx::query!(
             "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-            server.as_str()
+            server as _
         )
         .execute(&mut *tx)
         .await?;
@@ -95,11 +95,11 @@ impl McpEventRepository {
             ON CONFLICT (server_name, name, event_key) DO NOTHING
             RETURNING seq, occurred_at
             "#,
-            id.as_str(),
-            server.as_str(),
+            &id as _,
+            server as _,
             name,
-            key.as_str(),
-            audience.user().map(UserId::as_str),
+            key as _,
+            audience.user() as _,
             &payload
         )
         .fetch_optional(&mut *tx)
@@ -109,13 +109,9 @@ impl McpEventRepository {
             tx.commit().await?;
             return Ok(stored);
         };
-        sqlx::query!(
-            "SELECT pg_notify($1, $2)",
-            MCP_EVENTS_CHANNEL,
-            server.as_str()
-        )
-        .execute(&mut *tx)
-        .await?;
+        sqlx::query!("SELECT pg_notify($1, $2)", MCP_EVENTS_CHANNEL, server as _)
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
         Ok(ToolsetEvent {
             id,
@@ -139,9 +135,9 @@ impl McpEventRepository {
                 FROM mcp_events
                 WHERE server_name = $1 AND name = $2 AND event_key = $3
                 "#,
-            server.as_str(),
+            server as _,
             name,
-            key.as_str()
+            key as _
         )
         .fetch_one(&mut **tx)
         .await?;
@@ -167,10 +163,10 @@ impl McpEventRepository {
             ORDER BY seq
             LIMIT $5
             "#,
-            read.server.as_str(),
+            read.server as _,
             read.name,
             read.after,
-            read.user.map(UserId::as_str),
+            read.user as _,
             read.limit
         )
         .fetch_all(&*self.pool)
@@ -191,7 +187,7 @@ impl McpEventRepository {
     pub async fn head(&self, server: &McpServerId) -> McpDomainResult<i64> {
         let head = sqlx::query_scalar!(
             r#"SELECT COALESCE(MAX(seq), 0) AS "head!" FROM mcp_events WHERE server_name = $1"#,
-            server.as_str()
+            server as _
         )
         .fetch_one(&*self.pool)
         .await?;
@@ -210,7 +206,7 @@ impl McpEventRepository {
             SELECT MAX(seq) FROM mcp_events
             WHERE server_name = $1 AND name = $2 AND seq > $3 AND occurred_at < $4
             "#,
-            server.as_str(),
+            server as _,
             name,
             after,
             not_before
@@ -223,7 +219,7 @@ impl McpEventRepository {
     pub async fn oldest(&self, server: &McpServerId) -> McpDomainResult<Option<i64>> {
         let oldest = sqlx::query_scalar!(
             "SELECT MIN(seq) FROM mcp_events WHERE server_name = $1",
-            server.as_str()
+            server as _
         )
         .fetch_one(&*self.pool)
         .await?;
