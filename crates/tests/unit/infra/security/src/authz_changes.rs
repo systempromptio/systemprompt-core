@@ -51,6 +51,7 @@ fn rule<'a>(id: &'a str, value: &'a str, access: Access, why: Option<&'a str>) -
         access,
         justification: why,
         source: SOURCE,
+        valid_until: None,
     }
 }
 
@@ -87,6 +88,7 @@ async fn apply_entity_changes_writes_the_whole_set_in_one_go() {
                 access: Access::Allow,
                 justification: Some("changed"),
                 source: SOURCE,
+                valid_until: None,
             }],
             justification_clears: vec![guest.clone()],
             ..EntityChanges::default()

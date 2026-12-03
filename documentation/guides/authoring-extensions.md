@@ -766,3 +766,28 @@ if row.status.is_terminal() && row.after_hook_at.is_some() {
     }
 }
 ```
+
+### Time-bound rules: `valid_until`
+
+A rule can have an end time. `access_control_rules.valid_until` (`TIMESTAMPTZ`, `NULL` means it never expires) is written in the same transaction as the rule itself. A member that syncs rules with `AccessControlRepository::apply_entity_changes` sets the end time on each `RuleUpsert` and `RuleCorrection`, and does not keep a validity table of its own:
+
+```rust
+let changes = EntityChanges {
+    rule_upserts: vec![RuleUpsert {
+        kind: EntityKind::Skill,
+        entity_id: "incident-runbook",
+        rule_type: RuleType::ROLE,
+        rule_value: "contractor",
+        access: Access::Allow,
+        justification: Some("Q4 engagement"),
+        source: "code:services/access-control/rules.yaml",
+        valid_until: Some(engagement_ends),
+    }],
+    ..EntityChanges::default()
+};
+let outcome = access.apply_entity_changes(&changes).await?;
+```
+
+If any write in the set fails, the rules and their end times roll back together. The value is written exactly as given: `None` on an upsert or a correction clears an earlier end time.
+
+Once the end time passes, the rule takes no part in decisions. The resolver's reads (`list_rules_for_entity`, `list_rules_bulk`) skip it straight away, apart from the resolver cache's TTL. `list_rule_records` still returns the row, with `RuleRecord::valid_until`, so a console can show it as expired. To delete expired rows, call `access.delete_expired_rules().await?` from a scheduled job. It returns how many rows it removed.

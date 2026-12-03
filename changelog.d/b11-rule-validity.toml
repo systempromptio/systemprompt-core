@@ -1,0 +1,10 @@
+[root]
+section = "Breaking"
+area = "Governance"
+
+text = "Access-control rules can expire: `access_control_rules.valid_until` (migration 032) is set on `RuleUpsert` and `RuleCorrection` and committed in the same `apply_entity_changes` transaction as the rule. An expired rule takes no part in decisions, and `AccessControlRepository::delete_expired_rules` deletes expired rows. To migrate, add `valid_until: None` to existing `RuleUpsert`/`RuleCorrection` literals."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Breaking"
+text = "`RuleUpsert` and `RuleCorrection` carry `valid_until: Option<DateTime<Utc>>`, written in the same transaction as the rule. `RuleRecord` exposes `valid_until`. `list_rules_for_entity` and `list_rules_bulk` skip expired rules, and the new `AccessControlRepository::delete_expired_rules` deletes them. Migrate by adding `valid_until: None` to existing literals."

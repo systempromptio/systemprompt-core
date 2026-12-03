@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, entity_type AS \"kind: EntityKind\", entity_id, rule_type, rule_value,\n                   access, justification, source, created_at, updated_at\n            FROM access_control_rules\n            WHERE ($1::text IS NULL OR entity_type = $1)\n              AND ($2::text IS NULL OR entity_id = $2)\n            ORDER BY entity_type, entity_id, rule_type, rule_value\n            ",
+  "query": "\n            SELECT id, entity_type AS \"kind: EntityKind\", entity_id, rule_type, rule_value,\n                   access, justification, source, valid_until, created_at, updated_at\n            FROM access_control_rules\n            WHERE ($1::text IS NULL OR entity_type = $1)\n              AND ($2::text IS NULL OR entity_id = $2)\n            ORDER BY entity_type, entity_id, rule_type, rule_value\n            ",
   "describe": {
     "columns": [
       {
@@ -93,6 +93,17 @@
       },
       {
         "ordinal": 8,
+        "name": "valid_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "access_control_rules",
+            "name": "valid_until"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -129,9 +140,10 @@
       false,
       true,
       false,
+      true,
       false,
       false
     ]
   },
-  "hash": "ddc5cc7d7fde1dc9da73a6676c6233acbce2a841c8311effd0c92f22ce122f25"
+  "hash": "671e1ec545878725600badd10f70fee4862a9cae6749f9730effea5233106aee"
 }

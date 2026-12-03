@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, rule_type, rule_value, access, justification\n            FROM access_control_rules\n            WHERE entity_type = $1 AND entity_id = $2\n            ORDER BY rule_type, rule_value\n            ",
+  "query": "\n            SELECT id, rule_type, rule_value, access, justification\n            FROM access_control_rules\n            WHERE entity_type = $1 AND entity_id = $2\n              AND (valid_until IS NULL OR valid_until > NOW())\n            ORDER BY rule_type, rule_value\n            ",
   "describe": {
     "columns": [
       {
@@ -73,5 +73,5 @@
       true
     ]
   },
-  "hash": "afdc08244fa0c8440797e3b51609c9c10d6d877d1bb52225a674f7fd0e08049b"
+  "hash": "df276246106ca1787453c68e51e04d0b61d9f337ced270269705b5fcf6726a10"
 }

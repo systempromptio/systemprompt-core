@@ -11,6 +11,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
 use systemprompt_identifiers::RuleId;
 
@@ -30,7 +31,8 @@ pub struct EntityUpsert<'a> {
 
 /// An `access_control_rules` row keyed by entity, rule type and value. An
 /// existing row takes `access`, `justification` (including `None`) and
-/// `source` exactly as given.
+/// `source` exactly as given, and `valid_until` too: `None` makes the row
+/// open-ended again.
 #[derive(Debug, Clone)]
 pub struct RuleUpsert<'a> {
     pub kind: EntityKind,
@@ -40,15 +42,18 @@ pub struct RuleUpsert<'a> {
     pub access: Access,
     pub justification: Option<&'a str>,
     pub source: &'a str,
+    pub valid_until: Option<DateTime<Utc>>,
 }
 
-/// A correction of an existing rule row, by id.
+/// A correction of an existing rule row, by id; `valid_until` is written as
+/// given.
 #[derive(Debug, Clone)]
 pub struct RuleCorrection<'a> {
     pub rule_id: &'a RuleId,
     pub access: Access,
     pub justification: Option<&'a str>,
     pub source: &'a str,
+    pub valid_until: Option<DateTime<Utc>>,
 }
 
 /// An entity deleted only when its `source` matches and no rule names it.
@@ -161,12 +166,14 @@ async fn upsert_rule_on(conn: &mut PgConnection, rule: &RuleUpsert<'_>) -> Authz
     let id = sqlx::query_scalar!(
         r#"
         INSERT INTO access_control_rules
-            (id, entity_type, entity_id, rule_type, rule_value, access, justification, source)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            (id, entity_type, entity_id, rule_type, rule_value, access, justification, source,
+             valid_until)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         ON CONFLICT (entity_type, entity_id, rule_type, rule_value) DO UPDATE
         SET access = EXCLUDED.access,
             justification = EXCLUDED.justification,
             source = EXCLUDED.source,
+            valid_until = EXCLUDED.valid_until,
             updated_at = NOW()
         RETURNING id
         "#,
@@ -178,6 +185,7 @@ async fn upsert_rule_on(conn: &mut PgConnection, rule: &RuleUpsert<'_>) -> Authz
         rule.access.to_string(),
         rule.justification,
         rule.source,
+        rule.valid_until,
     )
     .fetch_one(conn)
     .await?;
@@ -191,13 +199,14 @@ async fn correct_rule_on(
     let result = sqlx::query!(
         r#"
         UPDATE access_control_rules
-        SET access = $2, justification = $3, source = $4, updated_at = NOW()
+        SET access = $2, justification = $3, source = $4, valid_until = $5, updated_at = NOW()
         WHERE id = $1
         "#,
         correction.rule_id as _,
         correction.access.to_string(),
         correction.justification,
         correction.source,
+        correction.valid_until,
     )
     .execute(conn)
     .await?;

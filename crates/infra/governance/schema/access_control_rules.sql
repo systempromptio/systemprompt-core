@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS access_control_rules (
     changed_by TEXT,
     changed_at TIMESTAMPTZ,
     reason TEXT,
+    -- End of the validity window; NULL is open-ended. An expired rule decides
+    -- nothing and is removed by the expiry sweep.
+    valid_until TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE(entity_type, entity_id, rule_type, rule_value),
@@ -45,3 +48,5 @@ CREATE TABLE IF NOT EXISTS access_control_rules (
 
 CREATE INDEX IF NOT EXISTS idx_acl_rule ON access_control_rules(rule_type, rule_value);
 CREATE INDEX IF NOT EXISTS idx_access_control_rules_source ON access_control_rules(source);
+CREATE INDEX IF NOT EXISTS idx_access_control_rules_valid_until
+    ON access_control_rules(valid_until) WHERE valid_until IS NOT NULL;
