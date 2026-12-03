@@ -38,7 +38,6 @@ serde_yaml = { workspace = true }
 chrono = { workspace = true }
 tokio = { workspace = true }
 anyhow = { workspace = true }
-axum = { workspace = true }
 http = { workspace = true }
 sqlx = { workspace = true }
 uuid = { workspace = true }

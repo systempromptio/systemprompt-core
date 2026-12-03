@@ -10034,7 +10034,6 @@ version = "0.0.11"
 dependencies = [
  "anyhow",
  "assert_cmd",
- "axum",
  "chrono",
  "http",
  "nix",
