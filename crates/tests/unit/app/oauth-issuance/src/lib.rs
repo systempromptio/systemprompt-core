@@ -12,6 +12,8 @@ mod drive_sync;
 #[cfg(test)]
 mod error;
 #[cfg(test)]
+mod identity_first_party_web;
+#[cfg(test)]
 mod identity_plane;
 #[cfg(test)]
 mod request;

@@ -519,3 +519,30 @@ install_admitted_schemas(
 
 - [concepts/extensions.md](../concepts/extensions.md) — the composition contract and how the pieces fit together.
 - [configure-providers.md](configure-providers.md) — configuring AI providers through the gateway.
+
+### Declaring your web UI as a first-party web client
+
+A member that serves its own web UI from the site (an admin console, for example) declares the UI's OAuth client in `services/identity/`, with `kind: first_party_web`. Its authorization-code grant, and every refresh, mints a **browser session**, the same session the built-in `sp_web` client carries. The person signed in through that UI is treated as the person, not as an agent acting for them.
+
+```yaml
+# services/identity/console.yaml
+oauth_clients:
+  - client_id: console
+    name: Console
+    owner: ops@example.com
+    kind: first_party_web
+    redirect_uris:
+      - /admin/login
+      - https://example.com/admin/login
+    scopes: [admin, user]
+```
+
+The identity plane refuses the declaration unless all of these hold:
+
+- the client is public, so there is no `secret_key`;
+- `grant_types` includes `authorization_code` and allows nothing except `refresh_token` besides it;
+- it has at least one redirect URI, and every redirect URI is either a path on the site (`/admin/login`, not `//host/...`) or an `https` URI with no fragment, with all the `https` URIs on one host;
+- it is not a platform client (`sp_web`, `sp_bridge`, `sp_cli`, `sys_*`, or a CIMD URL);
+- it is not also `person_ui: true`.
+
+`kind` defaults to `standard`, so a client that leaves it out mints ordinary tokens. Changing a client's `kind` revokes its outstanding refresh tokens. Removing the declaration releases the client, and the mark is no longer honoured. `person_ui` still covers loopback and private-scheme UIs: those mint a `ui`-audience UI session, not a browser session.

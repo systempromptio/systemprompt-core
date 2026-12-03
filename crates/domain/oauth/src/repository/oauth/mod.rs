@@ -129,6 +129,13 @@ impl OAuthRepository {
         self.client_repo.is_person_ui(client_id).await
     }
 
+    pub async fn is_first_party_web_client(&self, client_id: &ClientId) -> OauthResult<bool> {
+        if *client_id == ClientId::web() {
+            return Ok(true);
+        }
+        self.client_repo.is_first_party_web(client_id).await
+    }
+
     pub async fn find_registration_token_hash(
         &self,
         client_id: &ClientId,

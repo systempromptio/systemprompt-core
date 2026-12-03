@@ -5,9 +5,8 @@
 //! session, signs the access token and stores the rotated refresh token,
 //! carrying the refresh-token family forward when one is given.
 //!
-//! Every token minted here carries the grant's sign-in time as `auth_time`:
-//! the code grant takes it from the code, a refresh from the token it rotates,
-//! so a refresh never passes for a new sign-in.
+//! Every token carries the grant's sign-in time as `auth_time`, from the code
+//! or the refresh token it rotates, so a refresh never passes for a sign-in.
 //!
 //! A grant for a client the operator declared `person_ui` mints the person's
 //! UI session instead: exactly the `ui` audience, the `ui_session` claim, and
@@ -73,6 +72,7 @@ pub struct UserTokenParams<'a> {
     pub session_started_at: DateTime<Utc>,
     pub authenticated_at: DateTime<Utc>,
     pub ui_session: bool,
+    pub first_party_web: bool,
     pub config: &'a Arc<IdentityConfigView>,
 }
 
@@ -180,7 +180,7 @@ impl GrantShape {
                 access_ttl: Duration::seconds(config.jwt_access_token_expiration),
                 refresh_expires_at,
                 auth_time,
-                browser_session: *params.client_id == ClientId::web(),
+                browser_session: params.first_party_web,
             });
         }
         if params.resource.is_some() {

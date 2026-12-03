@@ -214,6 +214,7 @@ fn person_ui_client(
         secret_key: None,
         active: true,
         person_ui: true,
+        kind: systemprompt_oauth_issuance::identity::declaration::DeclaredClientKind::Standard,
     }
 }
 
