@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Engine question tool"
+text = "`check_questions` returns the typed `QuestionCallError` instead of a `String`. Migrate by matching its variants or rendering it with `Display`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`prompt::engine_tools::check_questions` returns `Result<(), QuestionCallError>`; `QuestionCallError` has `QuestionCount`, `TooManySuggestions` and `OptionCount`."
