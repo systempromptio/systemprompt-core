@@ -46,6 +46,8 @@ mod jobs;
 #[cfg(test)]
 mod jobs_db;
 #[cfg(test)]
+mod late_owner_db;
+#[cfg(test)]
 mod licence_checkin;
 #[cfg(test)]
 mod licence_state_db;
@@ -78,6 +80,8 @@ mod retention_enforce_db;
 mod retention_holds;
 #[cfg(test)]
 mod retention_holds_db;
+#[cfg(test)]
+mod retention_member_target_db;
 #[cfg(test)]
 mod retention_targets_db;
 #[cfg(test)]

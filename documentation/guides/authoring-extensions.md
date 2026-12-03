@@ -606,3 +606,47 @@ c.slot::<SessionClassifierSlot>().classifier(|r: &Resolved<'_>| {
 });
 // stored as `site-ops:template_ua`, score 40
 ```
+
+### Retention for sessions and the secret audit log
+
+`database_cleanup` prunes every `RetentionTarget` through the `RetentionDecl::Purge` that the owner of the target's table contributes, using the window from `profile.retention`. Two targets cover tables outside the operational log set:
+
+| Target | Table / column | Window | Purged by |
+|---|---|---|---|
+| `RetentionTarget::UserSessions` | `user_sessions.last_activity_at` | `retention.user_sessions_days` (90) | the users member: a session goes once its last activity and its expiry are both before the cutoff |
+| `RetentionTarget::SecretAuditLog` | `secret_audit_log.created_at` | `retention.secret_audit_log_days` (365) | the member that owns `secret_audit_log`; core ships no such table, so the target is skipped until a member contributes the purge |
+
+A member that owns a target's table contributes the purge, keeps the SQL in its repository and deletes in batches:
+
+```rust
+struct SecretAuditPurge;
+
+#[async_trait::async_trait]
+impl RetentionPurge for SecretAuditPurge {
+    fn table(&self) -> &'static str {
+        RetentionTarget::SecretAuditLog.table()
+    }
+
+    async fn purge_before(&self, ctx: &JobContext, cutoff: DateTime<Utc>, batch: i64)
+        -> ProviderResult<u64>
+    {
+        let db = Arc::clone(ctx.get::<DbPool>()?);
+        SecretAuditRepository::new(&db)
+            .purge_before(cutoff, batch)
+            .await
+            .map_err(|e| ProviderError::Internal(Box::new(e)))
+    }
+}
+
+// in contribute:
+c.retention(RetentionDecl::Purge(Arc::new(SecretAuditPurge)));
+```
+
+```yaml
+# profile
+retention:
+  user_sessions_days: 90
+  secret_audit_log_days: 30
+```
+
+As with every target, only enforced runs delete rows, a hold can clamp the cutoff, and two purges for one table refuse the run. Use a `RetentionSweep` only for a table that no target names.
