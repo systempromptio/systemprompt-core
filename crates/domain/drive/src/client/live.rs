@@ -76,7 +76,10 @@ impl DriveClient {
             match self.open_live(&url, last_event_id.as_deref()).await {
                 Ok(response) => {
                     backoff = FIRST_BACKOFF;
-                    if let Ended::Finished = relay(response, &sender, &mut last_event_id).await {
+                    if matches!(
+                        relay(response, &sender, &mut last_event_id).await,
+                        Ended::Finished
+                    ) {
                         return;
                     }
                 },

@@ -126,9 +126,10 @@ impl DriveClient {
             match self.open_collab(&url, last_event_id.as_deref()).await {
                 Ok(response) => {
                     backoff = FIRST_BACKOFF;
-                    if let CollabEnded::Finished =
-                        relay(response, &sender, &mut last_event_id).await
-                    {
+                    if matches!(
+                        relay(response, &sender, &mut last_event_id).await,
+                        CollabEnded::Finished
+                    ) {
                         return;
                     }
                 },

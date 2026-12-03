@@ -54,6 +54,13 @@ pub enum StoreError {
     },
     #[error("column {column} holds an unknown value {value:?}")]
     Corrupt { column: &'static str, value: String },
+    #[error("column {column} holds {value}, outside the range it is read into")]
+    OutOfRange {
+        column: &'static str,
+        value: i64,
+        #[source]
+        source: std::num::TryFromIntError,
+    },
 }
 
 pub type Result<T, E = StoreError> = std::result::Result<T, E>;

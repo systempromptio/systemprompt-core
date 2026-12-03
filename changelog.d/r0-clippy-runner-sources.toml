@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Agent runner and live replica signatures"
+text = "`AgentRunnerService::new` takes the runner's origins inside `AgentRunnerSources` (new `origins` field) instead of as a separate argument, and the `LiveReplica` write methods take `&self`. Migrate by moving the origins into the sources struct."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`AgentRunnerSources` gains `origins: Vec<OriginRuntime>`; `AgentRunnerService::new` drops its `origins` parameter."
+
+[[crate]]
+name = "systemprompt-drive"
+section = "Changed"
+text = "`LiveReplica` block, text, table, deck, sheet and update-apply methods take `&self`; Loro containers mutate through shared handles."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`StoreError` gains `OutOfRange`, which keeps the integer conversion error of a stored value outside its target range as its source."

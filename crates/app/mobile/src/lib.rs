@@ -117,7 +117,8 @@ pub use model::{
     PairedTool, PairedToolStatus, PairedTurn, PairedTurnStatus, PairedUsage, paired_label,
     paired_route,
 };
-pub use platform::target_exports::*;
+#[cfg(target_os = "ios")]
+pub use platform::ios::secure_storage_check;
 pub use platform::{PairingScan, apns_device_token, read_pairing_scan};
 #[cfg(feature = "preferences")]
 pub use preferences::{

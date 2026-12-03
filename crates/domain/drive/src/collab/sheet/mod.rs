@@ -87,17 +87,13 @@ impl LiveReplica {
         Ok(id)
     }
 
-    pub fn rename_sheet(
-        &mut self,
-        sheet: &DocumentNodeId,
-        name: &str,
-    ) -> Result<(), LiveModelError> {
+    pub fn rename_sheet(&self, sheet: &DocumentNodeId, name: &str) -> Result<(), LiveModelError> {
         self.sheet_map(sheet)?.insert("name", name)?;
         Ok(())
     }
 
     pub fn write_cells(
-        &mut self,
+        &self,
         sheet: &DocumentNodeId,
         writes: &[LiveCellWrite],
     ) -> Result<(), LiveModelError> {
@@ -128,7 +124,7 @@ impl LiveReplica {
     }
 
     pub fn set_cell_style(
-        &mut self,
+        &self,
         sheet: &DocumentNodeId,
         row: usize,
         col: usize,
@@ -162,7 +158,7 @@ impl LiveReplica {
     }
 
     pub fn delete_sheet_line(
-        &mut self,
+        &self,
         sheet: &DocumentNodeId,
         axis: SheetAxis,
         at: usize,

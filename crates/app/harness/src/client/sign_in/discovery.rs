@@ -77,6 +77,7 @@ pub(super) async fn discover(base: &Url, harness: bool) -> Result<Discovered, Si
     })
 }
 
+#[cfg(feature = "client-screens")]
 pub(crate) async fn discover_facts(
     address: &str,
     harness: bool,

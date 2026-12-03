@@ -21,7 +21,9 @@ const ARTIFACT_PART: &str = "SELECT id FROM part WHERE message_id = ?1 AND kind 
      AND json_extract(payload, '$.artifact_id') = ?3 ORDER BY ordinal LIMIT 1";
 
 /// A versioned replacement of an artifact's body, and of its title when
-/// `title` is set. `base_version` is the version the writer started from;
+/// `title` is set.
+///
+/// `base_version` is the version the writer started from;
 /// `message_id` is the message whose `artifact` part should show the result.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArtifactEdit {
@@ -162,8 +164,5 @@ fn artifact_part(
             |row| column::<PartId>(row, 0),
         )
         .optional()?;
-    match found {
-        Some(id) => load_part(connection, &id),
-        None => Ok(None),
-    }
+    found.map_or_else(|| Ok(None), |id| load_part(connection, &id))
 }

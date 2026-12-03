@@ -49,7 +49,9 @@ impl RunHookError {
     }
 }
 
-/// A member's reaction to its origin's runs. Held as `Arc<dyn RunHooks>`
+/// A member's reaction to its origin's runs.
+///
+/// Held as `Arc<dyn RunHooks>`
 /// because each origin picks its own at runtime; `#[async_trait]` keeps it
 /// `dyn`-compatible. `before_run` may return a workspace under the run
 /// directory for the host to run in; an error, a panic or a timeout fails

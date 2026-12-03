@@ -29,7 +29,7 @@ impl Submission {
     }
 
     #[must_use]
-    pub fn form(form: FormSubmission, delivery: Delivery) -> Self {
+    pub const fn form(form: FormSubmission, delivery: Delivery) -> Self {
         Self {
             text: String::new(),
             attachments: Vec::new(),

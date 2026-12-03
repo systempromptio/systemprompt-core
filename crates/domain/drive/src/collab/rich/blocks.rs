@@ -75,7 +75,7 @@ impl LiveReplica {
     }
 
     pub fn join_with_previous(
-        &mut self,
+        &self,
         block: &DocumentNodeId,
     ) -> Result<(DocumentNodeId, usize), LiveModelError> {
         let (located, text) = self.text_block(block)?;
@@ -96,7 +96,7 @@ impl LiveReplica {
     }
 
     pub fn set_block_kind(
-        &mut self,
+        &self,
         block: &DocumentNodeId,
         kind: &LiveBlockKind,
     ) -> Result<(), LiveModelError> {
@@ -111,7 +111,7 @@ impl LiveReplica {
         Ok(())
     }
 
-    pub fn indent_list(&mut self, block: &DocumentNodeId, by: i8) -> Result<u8, LiveModelError> {
+    pub fn indent_list(&self, block: &DocumentNodeId, by: i8) -> Result<u8, LiveModelError> {
         let (located, _) = self.text_block(block)?;
         let LiveBlockKind::ListItem {
             level,
@@ -131,7 +131,7 @@ impl LiveReplica {
         Ok(level)
     }
 
-    pub fn delete_block(&mut self, block: &DocumentNodeId) -> Result<(), LiveModelError> {
+    pub fn delete_block(&self, block: &DocumentNodeId) -> Result<(), LiveModelError> {
         let located = self
             .locate(block)
             .ok_or_else(|| LiveModelError::Unknown { id: block.clone() })?;

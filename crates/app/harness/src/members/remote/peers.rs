@@ -154,10 +154,12 @@ impl PhoneLink {
     // Why: the answer is whether this call ended a live session.
     pub(super) fn close(&self, lines: Option<&TunnelLines>, reason: &str, now: u64) -> bool {
         self.follow(None);
-        let mut state = self.state();
-        let live = state.peer.closed().is_none();
-        let line = state.line;
-        match state.peer.close(reason, now) {
+        let (was_live, line, closed) = {
+            let mut state = self.state();
+            let was_live = state.peer.closed().is_none();
+            (was_live, state.line, state.peer.close(reason, now))
+        };
+        match closed {
             Ok(sealed) => {
                 if let (Some(lines), Some(line)) = (lines, line)
                     && let Err(error) = lines.send_sealed(line, sealed)
@@ -167,7 +169,7 @@ impl PhoneLink {
             },
             Err(error) => tracing::debug!(%error, "a phone session was already closed"),
         }
-        live
+        was_live
     }
 
     fn resumable(&self, id: &RemoteSessionId) -> Option<u32> {

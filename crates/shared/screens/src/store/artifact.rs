@@ -36,7 +36,9 @@ impl Artifact {
     }
 }
 
-/// What an artifact holds. The serde tag `type` names the kind: Markdown text,
+/// What an artifact holds.
+///
+/// The serde tag `type` names the kind: Markdown text,
 /// a table whose rows hold one cell per column in column order, a list, a chart
 /// of named series, or a form the person fills in and submits to the agent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
