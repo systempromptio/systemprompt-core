@@ -31,6 +31,11 @@ pub struct CreateScheduleRequest {
     pub cadence: ScheduleCadence,
 }
 
+/// `PUT` [`crate::ApiPaths::SESSION_SCHEDULE_ROUTE`]: replace what one of the
+/// caller's schedules runs and when. The body is a whole schedule, as on
+/// create; whether the schedule is paused is not part of it and is kept.
+pub type UpdateScheduleRequest = CreateScheduleRequest;
+
 /// Why a schedule is not firing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

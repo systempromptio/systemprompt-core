@@ -92,7 +92,12 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
             ApiPaths::SESSION_SCHEDULES,
             get(schedules::list).post(schedules::create),
         )
-        .route(ApiPaths::SESSION_SCHEDULE_ROUTE, get(schedules::one))
+        .route(
+            ApiPaths::SESSION_SCHEDULE_ROUTE,
+            get(schedules::one)
+                .put(schedules::update)
+                .delete(schedules::remove),
+        )
         .route(
             ApiPaths::SESSION_SCHEDULE_PAUSE_ROUTE,
             put(schedules::pause),
