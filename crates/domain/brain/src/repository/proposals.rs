@@ -64,7 +64,7 @@ fn encode_enum<T: serde::Serialize>(value: T) -> Result<String, RepositoryError>
 
 #[derive(Debug, Clone)]
 pub struct ProposalRepository {
-    pools: Pools,
+    pub(super) pools: Pools,
 }
 
 impl ProposalRepository {

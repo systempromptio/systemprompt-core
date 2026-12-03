@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT fact_id AS \"fact_id: BrainFactId\", subject_kind, subject_id, via_field\n               FROM brain_fact_links WHERE fact_id = ANY($1)\n               ORDER BY fact_id, via_field, subject_kind, subject_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fact_id: BrainFactId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_fact_links",
+            "name": "fact_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "subject_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_fact_links",
+            "name": "subject_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "subject_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_fact_links",
+            "name": "subject_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "via_field",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_fact_links",
+            "name": "via_field"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "449179b39b5a63f7f954fba381c11c26db64356c3db1f23a492998edbdc6d66d"
+}

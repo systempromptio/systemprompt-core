@@ -12,6 +12,7 @@ mod ledger;
 mod plane;
 mod read;
 mod row;
+mod row_cursor;
 
 pub use change::{FactChange, NewRevision};
 pub use cursor::{CursorError, FactCursor};
@@ -21,3 +22,4 @@ pub use ledger::{DisputeStatus, EventOutcome, EventResult, NewDispute, NewExtrac
 pub use plane::{PlaneRow, PlaneSource};
 pub use read::{FactFilter, FactPage, NewOutcome, NewProposal, NewRecall, NewRecallBuilder};
 pub(crate) use row::{FactRow, FieldMap, RevisionRow, decode_status};
+pub use row_cursor::RowCursor;

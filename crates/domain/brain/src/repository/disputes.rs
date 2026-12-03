@@ -13,7 +13,7 @@ use crate::models::{DisputeStatus, NewDispute};
 
 #[derive(Debug, Clone)]
 pub struct DisputeRepository {
-    pools: Pools,
+    pub(super) pools: Pools,
 }
 
 impl DisputeRepository {
