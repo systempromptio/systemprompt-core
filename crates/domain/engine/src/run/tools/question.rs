@@ -1,15 +1,12 @@
-//! The question tool: asks the user one to four multiple-choice questions
-//! through the shell and waits.
+//! The question tool: asks the user one to four questions, multiple-choice or
+//! free-text, through the shell and waits.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
 
-use crate::prompt::engine_tools::{
-    QUESTION_DESCRIPTION, QUESTION_MAX_OPTIONS, QUESTION_MAX_QUESTIONS, QUESTION_MIN_OPTIONS,
-    question_schema,
-};
+use crate::prompt::engine_tools::{QUESTION_DESCRIPTION, check_questions, question_schema};
 use crate::prompt::tool_names::QUESTION;
 use crate::tools::{PermissionRequest, Tool, ToolContext, ToolError, ToolOutput};
 use async_trait::async_trait;
@@ -54,7 +51,7 @@ impl Tool for QuestionTool {
     async fn run(&self, input: Value, ctx: &ToolContext) -> Result<ToolOutput, ToolError> {
         let input: Input =
             serde_json::from_value(input).map_err(|error| ToolError::malformed("", error))?;
-        check(&input.questions)?;
+        check_questions(&input.questions).map_err(ToolError::invalid)?;
         ctx.ask(PermissionRequest {
             permission: QUESTION.to_owned(),
             patterns: vec!["*".to_owned()],
@@ -82,24 +79,6 @@ impl Tool for QuestionTool {
         let text = render(&input.questions, &answers);
         Ok(ToolOutput::new("Asked the user", text).with_metadata(json!({ "answers": answers })))
     }
-}
-
-fn check(questions: &[Question]) -> Result<(), ToolError> {
-    if questions.is_empty() || questions.len() > QUESTION_MAX_QUESTIONS {
-        let message = format!("ask between 1 and {QUESTION_MAX_QUESTIONS} questions");
-        return Err(ToolError::invalid(message));
-    }
-    let allowed = QUESTION_MIN_OPTIONS..=QUESTION_MAX_OPTIONS;
-    if let Some(question) = questions
-        .iter()
-        .find(|question| !allowed.contains(&question.options.len()))
-    {
-        return Err(ToolError::invalid(format!(
-            "\"{}\" needs between {QUESTION_MIN_OPTIONS} and {QUESTION_MAX_OPTIONS} options",
-            question.question
-        )));
-    }
-    Ok(())
 }
 
 fn render(questions: &[Question], answers: &[Vec<String>]) -> String {

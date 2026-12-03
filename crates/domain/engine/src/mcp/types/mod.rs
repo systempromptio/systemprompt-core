@@ -100,6 +100,15 @@ pub struct ToolInfo {
     pub description: Option<String>,
     #[serde(default = "empty_object_schema")]
     pub input_schema: Value,
+    #[serde(default)]
+    pub annotations: Option<ToolAnnotations>,
+}
+
+/// The display hints a server attaches to a tool; only its title is read.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+pub struct ToolAnnotations {
+    #[serde(default)]
+    pub title: Option<String>,
 }
 
 // JSON: the JSON Schema for a tool that takes no arguments.

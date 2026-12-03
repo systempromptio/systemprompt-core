@@ -48,4 +48,7 @@ pub const LIMIT: &str = "limit";
 pub const EXPIRES: &str = "expires";
 pub const SIGNATURE: &str = "sig";
 
-pub const MAX_ASSET_BYTES: usize = 25 * 1024 * 1024;
+// Why: a member route's own body limit may not exceed the profile's default
+// ceiling (`server.max_route_body_bytes`, 16 MiB) unless core names an
+// allowance for its base path, and the knowledge base has none.
+pub const MAX_ASSET_BYTES: usize = 16 * 1024 * 1024;

@@ -38,8 +38,8 @@
 //! window or protection layer the server has no primitive for, is refused
 //! with a typed [`MountError`] at boot. A body limit above
 //! [`DEFAULT_BODY_LIMIT_BYTES`] mounts only at the base and with the limit of
-//! the kernel's body-limit privileged shape (the agent proxy); an install
-//! route's own byte limit is governed instead by
+//! the kernel's body-limit privileged shape (the agent proxy); a member
+//! route's own byte limit, core or install, is governed instead by
 //! [`MountLayers::body_ceiling`] (the profile's `server.max_route_body_bytes`)
 //! in the enumerating mount.
 //!

@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "MCP"
+text = "An MCP tool call is titled with the title its server declares for the tool (`title`, then `annotations.title`, else its name made readable, so `users` reads `Users`) instead of `server: tool`. The engine's `McpTool` gains a public `title` field and `ToolInfo` an `annotations` field, so a struct literal of either must name them, and the call's metadata keeps `server`, `tool` and now `title`, so a row can show one label with the server beside it."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`mcp::McpTool` gains `title` and `mcp::ToolInfo` gains `annotations` (`mcp::ToolAnnotations`); a struct literal of either must name the new field. Added `mcp::{tool_title, humanize_tool_name}`. A declared title is cut to its first line, stripped of control characters and capped at 80 characters."

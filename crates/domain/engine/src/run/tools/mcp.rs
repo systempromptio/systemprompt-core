@@ -86,10 +86,11 @@ impl Tool for McpToolAdapter {
         if result.is_error {
             return Err(ToolError::failed(truncated.text));
         }
-        let title = format!("{}: {}", self.tool.server, self.tool.name);
+        let title = self.tool.title.clone();
         let metadata = json!({
             "server": self.tool.server,
             "tool": self.tool.name,
+            "title": self.tool.title,
             "truncated": truncated.truncated,
             "structured": result.structured,
         });

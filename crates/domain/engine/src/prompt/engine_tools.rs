@@ -6,6 +6,8 @@
 
 use serde_json::{Value, json};
 
+use crate::run::Question;
+
 pub const TASK_DESCRIPTION: &str = r"Start a subagent that carries out a task on its own and returns a report. The available subagents are listed in the system prompt under Subagents; choose one by name in agent.
 Good uses: a broad search of unfamiliar code, research that would fill your context with material you will not need afterwards, and independent parts of a larger job. Independent tasks run in parallel when you start them in the same turn.
 Do it yourself instead when it takes one or two calls, such as reading a known file or a single search.
@@ -69,7 +71,8 @@ pub const QUESTION_MAX_QUESTIONS: usize = 4;
 pub const QUESTION_MIN_OPTIONS: usize = 2;
 pub const QUESTION_MAX_OPTIONS: usize = 4;
 
-pub const QUESTION_DESCRIPTION: &str = r#"Ask the user one to four questions and wait for the answers. Each question offers two to four options; the user can always type an answer of their own instead, so never add an "Other" option.
+pub const QUESTION_DESCRIPTION: &str = r#"Ask the user one to four questions and wait for the answers.
+A multiple-choice question offers two to four options. For an open question whose answer the user types, such as a name, an email address or a path, set free_text to true; it may then offer zero to four options as suggestions. Never add an "Other" option.
 Use it when you need a decision or preference only the user can give, when the request is ambiguous in a way that changes the result, or to confirm a risky step. Do not use it for things you can find out yourself or to ask leave for routine steps.
 Put the option you recommend first and end its label with "(recommended)". Group related questions into one call rather than asking them one at a time."#;
 
@@ -95,7 +98,8 @@ pub fn question_schema() -> Value {
                         },
                         "options": {
                             "type": "array",
-                            "minItems": QUESTION_MIN_OPTIONS,
+                            "description": "Two to four choices; zero to four suggestions when free_text is true.",
+                            "minItems": 0,
                             "maxItems": QUESTION_MAX_OPTIONS,
                             "items": {
                                 "type": "object",
@@ -116,6 +120,10 @@ pub fn question_schema() -> Value {
                         "multiple": {
                             "type": "boolean",
                             "description": "True when the user may pick more than one option."
+                        },
+                        "free_text": {
+                            "type": "boolean",
+                            "description": "True for an open question the user answers by typing, such as a name or an email address."
                         }
                     },
                     "required": ["question", "header", "options"],
@@ -126,4 +134,32 @@ pub fn question_schema() -> Value {
         "required": ["questions"],
         "additionalProperties": false
     })
+}
+
+/// Checks the questions the model wrote against the tool's limits, returning
+/// a message that says how to fix the call when they break one.
+pub fn check_questions(questions: &[Question]) -> Result<(), String> {
+    if questions.is_empty() || questions.len() > QUESTION_MAX_QUESTIONS {
+        return Err(format!("ask between 1 and {QUESTION_MAX_QUESTIONS} questions"));
+    }
+    questions.iter().try_for_each(check_options)
+}
+
+fn check_options(question: &Question) -> Result<(), String> {
+    let count = question.options.len();
+    let text = &question.question;
+    if question.free_text {
+        if count > QUESTION_MAX_OPTIONS {
+            return Err(format!(
+                "\"{text}\" has {count} options; a free_text question offers at most {QUESTION_MAX_OPTIONS}"
+            ));
+        }
+        return Ok(());
+    }
+    if (QUESTION_MIN_OPTIONS..=QUESTION_MAX_OPTIONS).contains(&count) {
+        return Ok(());
+    }
+    Err(format!(
+        "\"{text}\" has {count} options; give {QUESTION_MIN_OPTIONS} to {QUESTION_MAX_OPTIONS} options, or set free_text to true so the user types the answer (then 0 to {QUESTION_MAX_OPTIONS} options are allowed)"
+    ))
 }

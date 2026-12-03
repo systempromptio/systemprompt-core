@@ -198,7 +198,7 @@ fn entry_members() -> Vec<Member> {
         ),
         #[cfg(feature = "knowledge")]
         Member::core::<systemprompt_knowledge_entry::extension::KnowledgeHttpExtension>(
-            CoreTerms::OPTIONAL,
+            CoreTerms::conferred(CoreId::KnowledgeHttp),
         ),
         #[cfg(feature = "relay")]
         Member::core::<systemprompt_relay_entry::RelayHttpExtension>(CoreTerms::OPTIONAL),

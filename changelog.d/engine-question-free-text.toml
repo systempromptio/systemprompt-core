@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Engine"
+text = "The built-in question tool accepts open questions: a question with `free_text: true` offers zero to four options and the user types the answer, and a multiple-choice question with the wrong number of options is refused with a message that names the fix."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "The question tool schema takes an optional `free_text` boolean per question, carried to `Question::free_text`; `engine_tools::check_questions` validates a call (2 to 4 options, or 0 to 4 with `free_text`)."

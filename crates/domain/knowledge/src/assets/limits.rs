@@ -7,7 +7,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-pub const DEFAULT_MAX_BYTES: u64 = 25 * 1024 * 1024;
+pub const DEFAULT_MAX_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_NAME_CHARS: usize = 255;
 
 /// The limits of one instance.
