@@ -35,7 +35,7 @@ A theme that resolves has every role set in both schemes, no reference cycle and
 
 ```toml
 [dependencies]
-systemprompt-theme = "0.87"
+systemprompt-theme = "0.88"
 ```
 
 ```rust,ignore

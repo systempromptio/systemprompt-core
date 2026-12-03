@@ -182,10 +182,19 @@ pub fn mint_mcp_hop(
         purpose: None,
         interaction: None,
         mcp_session: mcp_session.map(str::to_owned),
+        credential_exp: None,
         execution: None,
     };
+    mint_mcp_hop_identity(server, &identity, issuer)
+}
+
+pub fn mint_mcp_hop_identity(
+    server: &systemprompt_identifiers::McpServerId,
+    identity: &systemprompt_models::auth::McpHopIdentity,
+    issuer: &str,
+) -> String {
     test_token_authority(issuer)
-        .mint_mcp_hop(server, &identity)
+        .mint_mcp_hop(server, identity)
         .expect("mint mcp hop token")
 }
 
@@ -210,6 +219,7 @@ pub fn fixture_hop_identity(
         purpose: ctx.caller_purpose().map(str::to_owned),
         interaction: None,
         mcp_session: None,
+        credential_exp: ctx.token_exp(),
         execution: Some(systemprompt_models::auth::McpHopExecution::of(ctx)),
     }
 }

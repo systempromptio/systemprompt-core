@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Breaking
+
+- `DataPlane` gains `mcp_event_repository`. Migrate a struct literal by adding the field.
+
+### Added
+
+- `AppContext::mcp_event_repository()` and `HostContext::mcp_event_repository()`; an extension's context carries `McpEventRepository` in its dependencies.
+- `AccountLiveness`, the `CallerLiveness` the toolset host uses.
+- The `demo-events` toolset: a `tick` event once a minute.
+
 ## [0.86.1] - 2026-11-23
 
 ### Fixed

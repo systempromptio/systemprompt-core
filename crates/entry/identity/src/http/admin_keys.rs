@@ -6,6 +6,11 @@
 //! administrator who issued it, and issuing a purpose-bound key is logged under
 //! the `api_key_issuance` target without the secret.
 //!
+//! `POST /` may bind a caller `purpose` to a service account's key when
+//! `security.api_keys.issuable_purposes` lists it. The key records the
+//! administrator who issued it, and issuing a purpose-bound key is logged under
+//! the `api_key_issuance` target without the secret.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -149,6 +154,17 @@ async fn issue_key(
         )
         .await
         .map_err(ApiError::from)?;
+
+    if let Some(purpose) = issued.record.purpose.as_deref() {
+        tracing::info!(
+            target: "api_key_issuance",
+            key_id = %issued.record.id,
+            target_user = %target_user,
+            issued_by = %req_ctx.user_id(),
+            purpose,
+            "api key issued with a caller purpose"
+        );
+    }
 
     if let Some(purpose) = issued.record.purpose.as_deref() {
         tracing::info!(

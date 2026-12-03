@@ -75,7 +75,7 @@ src/
 
 ```toml
 [dependencies]
-systemprompt-api = "0.87"
+systemprompt-api = "0.88"
 ```
 
 A product binary does not call the server directly: `systemprompt::reference().run()` (or a `Composition` with its own members) declares every member, admits the composition against the profile and serves it through `systemprompt infra services serve`. The server reads every host value it needs as a typed kernel seed (`ctx.kernel().state().get::<T>()`) from the `AppContext` the runtime builds over the admitted composition.

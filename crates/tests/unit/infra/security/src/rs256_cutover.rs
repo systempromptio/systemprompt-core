@@ -90,7 +90,7 @@ fn hs256_token_is_rejected_by_kid_lookup() {
     let token = encode(
         &header,
         &sample_claims("issuer"),
-        &EncodingKey::from_secret(b"shared-secret-not-rs256"),
+        &EncodingKey::from_secret(b"shared-secret-not-rs256").expect("hmac key"),
     )
     .expect("encode hs256");
 

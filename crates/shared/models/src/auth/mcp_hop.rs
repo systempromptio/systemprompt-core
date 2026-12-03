@@ -53,6 +53,8 @@ pub struct McpHopIdentity {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp_session: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential_exp: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution: Option<McpHopExecution>,
 }
 
@@ -120,6 +122,9 @@ impl McpHopIdentity {
         }
         if let Some(purpose) = self.purpose.clone() {
             context = context.with_caller_purpose(purpose);
+        }
+        if let Some(expiry) = self.credential_exp {
+            context = context.with_token_exp(expiry);
         }
         if let Some(mode) = self.interaction_mode() {
             context = context.with_interaction_mode(mode);

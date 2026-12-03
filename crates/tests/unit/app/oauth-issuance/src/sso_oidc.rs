@@ -1,4 +1,4 @@
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::sec1::ToSec1Point;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -136,7 +136,7 @@ fn ec_secret() -> p256::SecretKey {
 }
 
 fn ec_jwk() -> Value {
-    let point = ec_secret().public_key().to_encoded_point(false);
+    let point = ec_secret().public_key().to_sec1_point(false);
     json!({
         "kty": "EC",
         "crv": "P-256",

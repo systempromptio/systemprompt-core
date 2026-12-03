@@ -36,11 +36,11 @@ Facade (1)     systemprompt (re-exports with feature gates; owns the composition
 ```toml
 # The reference composition
 [dependencies]
-systemprompt = { version = "0.87", features = ["reference"] }
+systemprompt = { version = "0.88", features = ["reference"] }
 
 # Selective (pick what you need; `mcp` adds `rmcp` only, the
 # `systemprompt::mcp` domain module comes with `reference`)
-systemprompt = { version = "0.87", features = ["core", "database", "mcp"] }
+systemprompt = { version = "0.88", features = ["core", "database", "mcp"] }
 ```
 
 Requires PostgreSQL 18+ at runtime.

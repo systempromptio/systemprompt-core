@@ -20,6 +20,7 @@ fn profile(cloud: Option<CloudConfig>) -> Profile {
         config_planes: Default::default(),
         licence: Default::default(),
         notifications: Default::default(),
+        mcp_events: Default::default(),
         brain: Default::default(),
         remote: Default::default(),
         device_sessions: Default::default(),

@@ -1,7 +1,7 @@
 [root]
 section = "Added"
 area = "Devices"
-text = "A device record carries its platform, operating-system version, app version, app identifier and when it was last seen, and holds a push token. `PUT /api/v1/notifications/push-token` registers or refreshes the calling device's token and `DELETE` removes it; the caller names its device with the `x-systemprompt-device-fingerprint` header, and an unknown, revoked or foreign device is refused with 403 `device_not_enrolled`. Revoking a device, archiving a user and purging a user remove the tokens. `GET /api/v1/admin/notifications/devices` lists device records with platform and app version. Users migration 035 adds the columns and the `user_device_push_tokens` table."
+text = "A device record carries its platform, operating-system version, app version, app identifier and when it was last seen, and holds a push token. `PUT /api/v1/notifications/push-token` registers or refreshes the calling device's token and `DELETE` removes it; the caller names its device with the `x-systemprompt-device-fingerprint` header, and an unknown, revoked or foreign device is refused with 403 `device_not_enrolled`. Revoking a device, archiving a user and purging a user remove the tokens. `GET /api/v1/admin/notifications/devices` lists device records with platform and app version. Users migration 037 adds the columns and the `user_device_push_tokens` table."
 
 [[crate]]
 name = "systemprompt-users"

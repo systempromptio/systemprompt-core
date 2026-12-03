@@ -61,6 +61,7 @@ impl LocalProfileBuilder {
             config_planes: systemprompt_manifest::profile::ConfigPlanesConfig::default(),
             licence: systemprompt_manifest::profile::LicenceConfig::default(),
             notifications: systemprompt_manifest::profile::NotificationsProfile::default(),
+            mcp_events: systemprompt_manifest::profile::McpEventsProfile::default(),
             brain: systemprompt_manifest::profile::BrainProfile::default(),
             remote: systemprompt_manifest::profile::RemoteProfile::default(),
             device_sessions: systemprompt_manifest::profile::DeviceSessionsProfile::default(),

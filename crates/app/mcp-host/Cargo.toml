@@ -25,9 +25,11 @@ default = []
 [dependencies]
 async-trait = { workspace = true }
 axum = { workspace = true }
+chrono = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }
 rmcp = { workspace = true, features = ["transport-streamable-http-server", "transport-streamable-http-server-session"] }
+serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
@@ -45,3 +47,4 @@ systemprompt-provider-contracts = { workspace = true }
 systemprompt-runtime = { workspace = true }
 systemprompt-security = { workspace = true }
 systemprompt-traits = { workspace = true }
+systemprompt-users = { workspace = true }

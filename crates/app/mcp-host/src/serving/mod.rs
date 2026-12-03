@@ -80,6 +80,11 @@ async fn mcp_request_logger(req: Request, next: Next) -> Response {
         .get(systemprompt_identifiers::headers::MCP_METHOD)
         .and_then(|v| v.to_str().ok())
         .map(String::from);
+    let mcp_name = req
+        .headers()
+        .get(systemprompt_identifiers::headers::MCP_NAME)
+        .and_then(|v| v.to_str().ok())
+        .map(String::from);
     let has_hop = req.extensions().get::<middleware::VerifiedHop>().is_some();
 
     tracing::info!(
@@ -87,6 +92,7 @@ async fn mcp_request_logger(req: Request, next: Next) -> Response {
         %uri,
         session_id = ?session_id,
         mcp_method = ?mcp_method,
+        mcp_name = ?mcp_name,
         has_hop,
         "MCP request received"
     );

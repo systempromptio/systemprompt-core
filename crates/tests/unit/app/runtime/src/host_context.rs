@@ -295,6 +295,7 @@ async fn the_token_authority_the_host_holds_verifies_and_never_signs() {
         purpose: None,
         interaction: None,
         mcp_session: None,
+        credential_exp: None,
         execution: None,
     };
     let refused = tokens

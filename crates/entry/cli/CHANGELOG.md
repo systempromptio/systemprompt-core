@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Changed
+
+- A profile written by `admin setup` and the cloud profile builders carries the default `mcp_events` block.
+
 ## [0.87.0] - 2026-11-24
 
 ### Breaking

@@ -1,6 +1,10 @@
 {
   "db_name": "PostgreSQL",
+<<<<<<<< HEAD:crates/domain/users/.sqlx/query-ec7b8780f5e8eb55778c8cf4e9c1084bb0562650117ae03f886c776b67c650d4.json
   "query": "\n        INSERT INTO user_api_keys\n            (id, user_id, name, key_prefix, key_hash, expires_at,\n             model_allowlist, budget_microdollars, max_requests, request_window_seconds,\n             purpose, kind, issued_by)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)\n        RETURNING id, user_id as \"user_id: UserId\", name, key_prefix, key_hash,\n                  created_at, last_used_at, expires_at, revoked_at,\n                  model_allowlist, budget_microdollars, max_requests, request_window_seconds,\n                  purpose, kind AS \"kind: crate::models::ApiKeyKind\", issued_by as \"issued_by: UserId\",\n                  ARRAY[]::TEXT[] AS \"scope_dimensions!\", ARRAY[]::TEXT[] AS \"scope_values!\"\n        ",
+========
+  "query": "\n        INSERT INTO user_api_keys\n            (id, user_id, name, key_prefix, key_hash, expires_at,\n             model_allowlist, budget_microdollars, max_requests, request_window_seconds,\n             purpose, kind, issued_by)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)\n        RETURNING id, user_id as \"user_id: UserId\", name, key_prefix, key_hash,\n                  created_at, last_used_at, expires_at, revoked_at,\n                  model_allowlist, budget_microdollars, max_requests, request_window_seconds,\n                  purpose, kind, issued_by as \"issued_by: UserId\",\n                  ARRAY[]::TEXT[] AS \"scope_dimensions!\", ARRAY[]::TEXT[] AS \"scope_values!\"\n        ",
+>>>>>>>> origin/next:crates/domain/users/.sqlx/query-a4596f41a4e74e5ffecb5e05d56b7bead06340a34924e11e5f59e08f6b91344f.json
   "describe": {
     "columns": [
       {
@@ -230,5 +234,9 @@
       null
     ]
   },
+<<<<<<<< HEAD:crates/domain/users/.sqlx/query-ec7b8780f5e8eb55778c8cf4e9c1084bb0562650117ae03f886c776b67c650d4.json
   "hash": "ec7b8780f5e8eb55778c8cf4e9c1084bb0562650117ae03f886c776b67c650d4"
+========
+  "hash": "a4596f41a4e74e5ffecb5e05d56b7bead06340a34924e11e5f59e08f6b91344f"
+>>>>>>>> origin/next:crates/domain/users/.sqlx/query-a4596f41a4e74e5ffecb5e05d56b7bead06340a34924e11e5f59e08f6b91344f.json
 }
