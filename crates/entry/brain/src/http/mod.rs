@@ -1,7 +1,8 @@
 //! `/api/v1/brain` and `/api/v1/admin/brain` over HTTP.
 //!
-//! The user routes search, read, enter and govern facts, resolve disputes
-//! and decide proposals; the admin route simulates a recall for a chosen
+//! The user routes search, read, enter and govern facts, resolve disputes,
+//! decide proposals and read the overview, recall receipts, the subject
+//! graph, disputes and the declared kinds and topics; the admin route simulates a recall for a chosen
 //! principal without recording it. [`user_routes`] and [`admin_routes`] are
 //! the two route sets [`crate::extension::BrainHttpExtension`] contributes.
 //! [`OpenBrain`], the first extractor of every handler of both groups, reads
@@ -23,6 +24,8 @@ mod facts;
 mod lifecycle;
 mod mount;
 mod proposals;
+mod read_params;
+mod views;
 
 use std::ops::Deref;
 use std::sync::Arc;
@@ -46,6 +49,7 @@ pub use dto::{
 };
 pub use error::BrainHttpError;
 pub use mount::{admin_routes, user_routes};
+pub use read_params::{DisputeParams, GraphParams, RecallParams, TextSearchParams};
 
 /// Router-scoped state of the brain routes.
 ///
