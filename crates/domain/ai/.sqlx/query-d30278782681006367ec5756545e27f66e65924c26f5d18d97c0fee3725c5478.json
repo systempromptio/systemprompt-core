@@ -1,0 +1,94 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH spine AS (\n                SELECT generate_series(\n                    date_trunc($14::text, $1::timestamptz),\n                    date_trunc($14::text, COALESCE($2::timestamptz, now())),\n                    ('1 ' || $14::text)::interval\n                ) AS bucket_start\n                WHERE $1::timestamptz IS NOT NULL\n            ),\n            agg AS (\n                SELECT\n                    date_trunc($14::text, r.created_at) AS bucket_start,\n                    CASE $15::text WHEN 'model' THEN COALESCE(r.model, 'unrouted')\n                    WHEN 'provider' THEN COALESCE(r.provider, 'unrouted')\n                    WHEN 'requested_model' THEN COALESCE(r.requested_model, r.model, 'unrouted')\n                    WHEN 'status' THEN r.status WHEN 'user' THEN r.user_id\n                    WHEN 'client_kind' THEN r.client_kind WHEN 'billing_source' THEN r.billing_source\n                    WHEN 'session' THEN COALESCE(r.session_id, r.client_session_id, '')\n                    WHEN 'context' THEN r.context_id WHEN 'trace' THEN COALESCE(r.trace_id, '')\n                    WHEN 'hour_of_day' THEN EXTRACT(HOUR FROM r.created_at)::int::text\n                    WHEN 'request_kind' THEN r.request_kind\n                    WHEN 'client_session' THEN COALESCE(r.client_session_id, '') ELSE ''\n                END AS key,\n                    COUNT(*) AS requests,\n                    COUNT(*) FILTER (WHERE r.status = ANY($16::text[])) AS errors,\n                    SUM(r.input_tokens) AS input_tokens,\n                    SUM(r.output_tokens) AS output_tokens,\n                    SUM(COALESCE(r.tokens_used, COALESCE(r.input_tokens, 0)\n                        + COALESCE(r.output_tokens, 0) + COALESCE(r.cache_read_tokens, 0)\n                        + COALESCE(r.cache_creation_tokens, 0))) AS total_tokens,\n                    SUM(r.cost_microdollars) AS cost_microdollars,\n                    COUNT(DISTINCT r.user_id) AS active_users\n                FROM ai_requests r\n                WHERE ($1::timestamptz IS NULL OR r.created_at >= $1)\n              AND ($2::timestamptz IS NULL OR r.created_at < $2)\n              AND ($3::text[] IS NULL OR r.user_id = ANY($3))\n              AND (NOT $4::bool OR r.traffic = 'production')\n              AND ($5::text IS NULL OR r.session_id = $5 OR r.client_session_id = $5)\n              AND ($6::text IS NULL OR r.context_id = $6) AND ($7::text IS NULL OR r.trace_id = $7)\n              AND ($8::text[] IS NULL OR r.status = ANY($8)) AND ($9::text IS NULL OR r.actor_kind = $9)\n              AND ($10::text IS NULL OR r.actor_id = $10) AND ($11::text IS NULL OR r.actor_kind <> $11)\n              AND ($12::text IS NULL OR r.model = $12) AND ($13::text IS NULL OR r.provider = $13)\n                GROUP BY 1, 2\n            )\n            SELECT\n                COALESCE(a.bucket_start, s.bucket_start) AS \"bucket_start!\",\n                COALESCE(a.key, '') AS \"key!\",\n                COALESCE(a.requests, 0)::bigint AS \"requests!\",\n                COALESCE(a.errors, 0)::bigint AS \"errors!\",\n                COALESCE(a.input_tokens, 0)::bigint AS \"input_tokens!\",\n                COALESCE(a.output_tokens, 0)::bigint AS \"output_tokens!\",\n                COALESCE(a.total_tokens, 0)::bigint AS \"total_tokens!\",\n                COALESCE(a.cost_microdollars, 0)::bigint AS \"cost_microdollars!\",\n                COALESCE(a.active_users, 0)::bigint AS \"active_users!\"\n            FROM agg a\n            FULL JOIN spine s ON s.bucket_start = a.bucket_start\n            ORDER BY 1, 2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bucket_start!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "requests!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "errors!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "input_tokens!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "output_tokens!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "total_tokens!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "cost_microdollars!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "active_users!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "TextArray",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d30278782681006367ec5756545e27f66e65924c26f5d18d97c0fee3725c5478"
+}
