@@ -52,7 +52,6 @@ workspace-members = [
     "systemprompt-bridge-verdicts-tests",
     "systemprompt-bridge-window-state-tests",
     "systemprompt-device-tests",
-    "systemprompt-machine-tests",
     "systemprompt-update-tests",
     "systemprompt-drive-tests",
     "systemprompt-engine-tests",

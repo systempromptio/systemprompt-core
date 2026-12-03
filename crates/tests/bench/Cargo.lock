@@ -6947,8 +6947,6 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-identity-entry",
  "systemprompt-issues",
- "systemprompt-knowledge",
- "systemprompt-knowledge-entry",
  "systemprompt-loader",
  "systemprompt-logging",
  "systemprompt-manifest",
@@ -8106,64 +8104,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "systemprompt-knowledge"
-version = "0.88.0"
-dependencies = [
- "async-trait",
- "chrono",
- "futures",
- "hex",
- "serde",
- "sha2 0.11.1",
- "sqlx",
- "systemprompt-database",
- "systemprompt-extension",
- "systemprompt-identifiers",
- "systemprompt-models",
- "systemprompt-provider-contracts",
- "systemprompt-traits",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "systemprompt-knowledge-entry"
-version = "0.88.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.23.1",
- "bytes",
- "chrono",
- "futures-util",
- "hex",
- "hmac",
- "reqwest",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "sha2 0.11.1",
- "sqlx",
- "systemprompt-ai",
- "systemprompt-database",
- "systemprompt-extension",
- "systemprompt-identifiers",
- "systemprompt-knowledge",
- "systemprompt-manifest",
- "systemprompt-mcp-host",
- "systemprompt-models",
- "systemprompt-security",
- "systemprompt-traits",
- "systemprompt-users",
- "thiserror 2.0.21",
- "tracing",
- "url",
-]
-
-[[package]]
 name = "systemprompt-loader"
 version = "0.88.0"
 dependencies = [
@@ -9100,7 +9040,6 @@ dependencies = [
  "systemprompt-files-entry",
  "systemprompt-identifiers",
  "systemprompt-identity-entry",
- "systemprompt-knowledge-entry",
  "systemprompt-logging",
  "systemprompt-marketplace-entry",
  "systemprompt-mcp-entry",
@@ -9151,7 +9090,6 @@ dependencies = [
  "systemprompt-files",
  "systemprompt-governance",
  "systemprompt-identifiers",
- "systemprompt-knowledge",
  "systemprompt-logging",
  "systemprompt-marketplace",
  "systemprompt-mcp",
