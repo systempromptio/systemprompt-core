@@ -67,6 +67,36 @@ Also observed:
   are honest, and they are the gap: admission, provider resolution and mount
   checks only run in a real composition.
 
+### A6. The phone's Schedules has a client and no server
+
+`systemprompt-client` calls `GET` and `POST` `ApiPaths::SESSION_SCHEDULES`
+(`/api/v1/sessions/schedules`, `crates/shared/client/src/runs/schedules.rs`)
+and `systemprompt-mobile` draws a Schedules destination over it. No server
+crate mounts that path: `crates/entry/agent-runs/src/http/sessions/mod.rs`
+has `/`, `/{context_id}`, `/remote` and `/modes`, and its module comment
+says schedules "are added as further parts". Only the scripted instance
+(`crates/tests/scripted-instance`) answers it, so every mobile test passes.
+Against a real instance the request falls into `/{context_id}` and returns
+400 `ContextId: invalid character: found 's' at 0`; the phone shows
+"This could not load" and New schedule lists no agent. Seen on a local
+instance at `14bc92fd5d`, 2026-12-03.
+
+### A7. A phone cannot register for push on a real instance
+
+The phone sends its install id (a UUID) as `DEVICE_FINGERPRINT`
+(`crates/app/mobile/src/app/platform.rs`, `device_fingerprint`). The devices
+route (`crates/entry/notifications/src/http/devices`) requires the SHA-256
+fingerprint a device certificate was enrolled under and answers 400
+`invalid_device_fingerprint`. A phone signed in by pairing code has no
+enrolled certificate, so there is no value it could send. The phone's Inbox
+shows "Notifications could not be turned on" on every visit. The scripted
+instance accepts any fingerprint.
+
+Both are the same failure as A1 to A4 from the other side: a client contract
+proven only against a test double. The composition test of D1 should drive
+the real routes with `systemprompt-client`'s phone surface, and the scripted
+instance should refuse what the server refuses.
+
 ## B. The template re-derives what core owns
 
 Severity is the reviewer's; "drifted" means the copy already disagrees with
