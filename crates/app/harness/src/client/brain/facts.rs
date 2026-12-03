@@ -5,7 +5,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::BrainFactId;
-use systemprompt_models::brain::client::FactQuery;
 
 use super::Brain;
 use crate::client::screen::brain::{FactDetail, Load};
@@ -19,7 +18,7 @@ impl Brain {
                 return;
             }
             let generation = state.listing.begin(more);
-            started = Some((generation, FactQuery::from((&state.listing.filter, after))));
+            started = Some((generation, state.listing.filter.page(after)));
         });
         let Some((generation, query)) = started else {
             return;

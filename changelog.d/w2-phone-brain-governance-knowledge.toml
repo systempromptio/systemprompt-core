@@ -16,7 +16,7 @@ text = "`client-brain` adds `client::brain::{Brain, BrainAction, BrainState, Wri
 [[crate]]
 name = "systemprompt-harness"
 section = "Changed"
-text = "`members::brain::FactQuery` is `systemprompt_models::brain::client::FactQuery`, re-exported; `FactQuery::from((&FactFilter, Option<String>))` is implemented in `systemprompt-screens`."
+text = "`members::brain::FactQuery` is `systemprompt_models::brain::client::FactQuery`, re-exported; the conversion from a filter and a cursor is `FactFilter::page(after)` in `systemprompt-screens`."
 
 [[crate]]
 name = "systemprompt-client"
@@ -31,4 +31,4 @@ text = "`brain::client::FactQuery` with `pairs()`, the fact listing's filter as 
 [[crate]]
 name = "systemprompt-screens"
 section = "Added"
-text = "`FactQuery: From<(&FactFilter, Option<String>)>`: one page of `PAGE_SIZE` facts under a filter, continued from a cursor."
+text = "`FactFilter::page(after)`: the `FactQuery` for one page of `PAGE_SIZE` facts under the filter, continued from a cursor."

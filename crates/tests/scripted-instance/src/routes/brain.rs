@@ -324,7 +324,9 @@ pub(crate) async fn fact_action(
     };
     fact.revision += 1;
     fact.updated_at = Utc::now();
-    Json(revision(fact, change)).into_response()
+    let revised = revision(fact, change);
+    drop(brain);
+    Json(revised).into_response()
 }
 
 pub(crate) async fn proposals(

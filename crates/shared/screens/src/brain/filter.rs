@@ -76,20 +76,19 @@ impl FactFilter {
     }
 
     #[must_use]
-    pub const fn is_empty(&self) -> bool {
-        self.kind.is_none() && self.subject.is_none() && self.statuses.is_empty()
-    }
-}
-
-impl From<(&FactFilter, Option<String>)> for FactQuery {
-    fn from((filter, after): (&FactFilter, Option<String>)) -> Self {
-        Self {
-            kind: filter.kind.clone(),
-            subject: filter.subject.clone(),
-            statuses: filter.statuses.clone(),
+    pub fn page(&self, after: Option<String>) -> FactQuery {
+        FactQuery {
+            kind: self.kind.clone(),
+            subject: self.subject.clone(),
+            statuses: self.statuses.clone(),
             limit: Some(PAGE_SIZE),
             after,
-            ..Self::default()
+            ..FactQuery::default()
         }
+    }
+
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.kind.is_none() && self.subject.is_none() && self.statuses.is_empty()
     }
 }
