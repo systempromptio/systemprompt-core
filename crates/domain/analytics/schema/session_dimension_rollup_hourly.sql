@@ -1,5 +1,7 @@
 -- Human visits per hour and dimension, counted at write time (store, don't
--- compute).
+-- compute). The analytics member owns the counter; its statement triggers sit
+-- on the users member's user_sessions and users, as report_views.sql reads
+-- them.
 --
 --   session_dimension_rollup_hourly  sessions per hour bucket that pass
 --                                    `is_human_traffic` and made at least one
@@ -15,10 +17,11 @@
 -- inserted, deleted, enters or leaves membership, or changes bucket, owner or
 -- key; a statement trigger on users moves a user's sessions out of (or back
 -- into) the counts when its status crosses 'deleted'.
--- `session_dimension_rollup_recount(from, to)` recomputes the buckets of the
--- hours in [from, to) from the ledger, holding the counter's SHARE ROW
--- EXCLUSIVE lock only for that range; migration 039 walks it a day at a time
--- on an upgraded database.
+-- `refresh_session_dimension_rollup_hourly(keys)` rebuilds whole hours (keys
+-- are `YYYY-MM-DDTHH:00:00Z`) from the ledger under the counter's SHARE ROW
+-- EXCLUSIVE lock, so a session write whose trigger is in flight is either in
+-- the rebuild or added after it. Migration 020 queues every hour that
+-- predates the table and the `backfill_rollups` job drains them.
 CREATE TABLE IF NOT EXISTS session_dimension_rollup_hourly (
     bucket TIMESTAMPTZ NOT NULL,
     dimension TEXT NOT NULL CHECK (dimension IN ('all', 'source', 'country', 'device')),
@@ -55,21 +58,21 @@ AS $$
            ('device', COALESCE(NULLIF(device_type, ''), 'Unknown'))
 $$;
 
-CREATE OR REPLACE FUNCTION session_dimension_rollup_recount(from_hour TIMESTAMPTZ, to_hour TIMESTAMPTZ)
+CREATE OR REPLACE FUNCTION refresh_session_dimension_rollup_hourly(keys TEXT[])
 RETURNS BIGINT LANGUAGE plpgsql AS $$
 DECLARE
-    lo TIMESTAMPTZ := date_trunc('hour', from_hour);
-    hi TIMESTAMPTZ := date_trunc('hour', to_hour);
+    hours TIMESTAMPTZ[];
     written BIGINT;
 BEGIN
+    hours := ARRAY(SELECT DISTINCT date_trunc('hour', k::timestamptz, 'UTC') FROM unnest(keys) k);
     LOCK TABLE session_dimension_rollup_hourly IN SHARE ROW EXCLUSIVE MODE;
-    DELETE FROM session_dimension_rollup_hourly WHERE bucket >= lo AND bucket < hi;
+    DELETE FROM session_dimension_rollup_hourly WHERE bucket = ANY(hours);
     INSERT INTO session_dimension_rollup_hourly (bucket, dimension, dimension_key, sessions)
-    SELECT date_trunc('hour', s.started_at), k.dimension, k.dimension_key, COUNT(*)
-    FROM user_sessions s
+    SELECT h.b, k.dimension, k.dimension_key, COUNT(*)
+    FROM unnest(hours) h(b)
+    JOIN user_sessions s ON s.started_at >= h.b AND s.started_at < h.b + INTERVAL '1 hour'
     CROSS JOIN LATERAL session_dimension_keys(s.referrer_source, s.country, s.device_type) k
-    WHERE s.started_at >= lo AND s.started_at < hi
-      AND session_is_counted_visit(s.is_bot, s.is_ai_crawler, s.is_scanner, s.is_behavioral_bot, s.request_count)
+    WHERE session_is_counted_visit(s.is_bot, s.is_ai_crawler, s.is_scanner, s.is_behavioral_bot, s.request_count)
       AND NOT EXISTS (SELECT 1 FROM users d WHERE d.id = s.user_id AND d.status = 'deleted')
     GROUP BY 1, 2, 3;
     GET DIAGNOSTICS written = ROW_COUNT;
