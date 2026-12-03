@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id AS \"user_id!: UserId\", last_session_activity_at AS \"last_activity_at!\"\n            FROM users\n            WHERE last_session_activity_at IS NOT NULL\n              AND ($1::text[] IS NULL OR id = ANY($1))\n            ",
+  "query": "\n            SELECT user_id AS \"user_id!: UserId\", last_activity_at AS \"last_activity_at!\"\n            FROM user_session_activity\n            WHERE $1::text[] IS NULL OR user_id = ANY($1)\n            ",
   "describe": {
     "columns": [
       {
@@ -9,8 +9,8 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "users",
-            "name": "id"
+            "table": "user_session_activity",
+            "name": "user_id"
           }
         }
       },
@@ -20,8 +20,8 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "users",
-            "name": "last_session_activity_at"
+            "table": "user_session_activity",
+            "name": "last_activity_at"
           }
         }
       }
@@ -33,8 +33,8 @@
     },
     "nullable": [
       false,
-      true
+      false
     ]
   },
-  "hash": "c6cf475e3f312e297cb778b10a6d3dc8b7526c7ab478cd2683e6c315167a8875"
+  "hash": "155beee8defb27577ee4da85da2ee76b67809e9270788cb90e7913c756bc2794"
 }

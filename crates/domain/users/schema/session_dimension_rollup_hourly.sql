@@ -15,8 +15,10 @@
 -- inserted, deleted, enters or leaves membership, or changes bucket, owner or
 -- key; a statement trigger on users moves a user's sessions out of (or back
 -- into) the counts when its status crosses 'deleted'.
--- `session_dimension_rollup_rebuild()` recomputes the whole table from the
--- ledger and is what migration 039 runs on an upgraded database.
+-- `session_dimension_rollup_recount(from, to)` recomputes the buckets of the
+-- hours in [from, to) from the ledger, holding the counter's SHARE ROW
+-- EXCLUSIVE lock only for that range; migration 039 walks it a day at a time
+-- on an upgraded database.
 CREATE TABLE IF NOT EXISTS session_dimension_rollup_hourly (
     bucket TIMESTAMPTZ NOT NULL,
     dimension TEXT NOT NULL CHECK (dimension IN ('all', 'source', 'country', 'device')),
@@ -53,17 +55,21 @@ AS $$
            ('device', COALESCE(NULLIF(device_type, ''), 'Unknown'))
 $$;
 
-CREATE OR REPLACE FUNCTION session_dimension_rollup_rebuild()
+CREATE OR REPLACE FUNCTION session_dimension_rollup_recount(from_hour TIMESTAMPTZ, to_hour TIMESTAMPTZ)
 RETURNS BIGINT LANGUAGE plpgsql AS $$
-DECLARE written BIGINT;
+DECLARE
+    lo TIMESTAMPTZ := date_trunc('hour', from_hour);
+    hi TIMESTAMPTZ := date_trunc('hour', to_hour);
+    written BIGINT;
 BEGIN
     LOCK TABLE session_dimension_rollup_hourly IN SHARE ROW EXCLUSIVE MODE;
-    DELETE FROM session_dimension_rollup_hourly;
+    DELETE FROM session_dimension_rollup_hourly WHERE bucket >= lo AND bucket < hi;
     INSERT INTO session_dimension_rollup_hourly (bucket, dimension, dimension_key, sessions)
     SELECT date_trunc('hour', s.started_at), k.dimension, k.dimension_key, COUNT(*)
     FROM user_sessions s
     CROSS JOIN LATERAL session_dimension_keys(s.referrer_source, s.country, s.device_type) k
-    WHERE session_is_counted_visit(s.is_bot, s.is_ai_crawler, s.is_scanner, s.is_behavioral_bot, s.request_count)
+    WHERE s.started_at >= lo AND s.started_at < hi
+      AND session_is_counted_visit(s.is_bot, s.is_ai_crawler, s.is_scanner, s.is_behavioral_bot, s.request_count)
       AND NOT EXISTS (SELECT 1 FROM users d WHERE d.id = s.user_id AND d.status = 'deleted')
     GROUP BY 1, 2, 3;
     GET DIAGNOSTICS written = ROW_COUNT;

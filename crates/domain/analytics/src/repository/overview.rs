@@ -3,12 +3,12 @@
 //! [`OverviewAnalyticsRepository`] reads the overview's session figures from
 //! the analytics-owned traffic views; the aggregate and series read human
 //! sessions that made at least one request from the hourly write-time rollup
-//! `session_dimension_rollup_hourly` (a window starts at its hour), optionally
-//! split by a [`SessionDimension`]; [`DailyTraffic`] adds distinct visitors (by
-//! fingerprint, else session), bounced sessions (at most one engagement
-//! event) and engagement page views per UTC day. The conversation, agent,
-//! request, tool and cost figures belong to the members that own those views
-//! and are read through their report ports
+//! `session_dimension_rollup_hourly` (whole hours: see [`SessionCount`]),
+//! optionally split by a [`SessionDimension`]; [`DailyTraffic`] adds distinct
+//! visitors (by fingerprint, else session), bounced sessions (at most one
+//! engagement event) and engagement page views per UTC day. The conversation,
+//! agent, request, tool and cost figures belong to the members that own those
+//! views and are read through their report ports
 //! (`systemprompt_traits::usage_reports`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -42,12 +42,18 @@ impl SessionDimension {
     }
 }
 
+/// The sessions of one key in a window counted by whole hours: the window
+/// covers every hour it touches, from the hour containing `since` up to the
+/// hour containing `until` (that hour is left out when `until` falls on
+/// it), so an unaligned `since` takes in the sessions of its whole hour.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionCount {
     pub key: String,
     pub sessions: i64,
 }
 
+/// One bucket of a session series, counted by whole hours under the same
+/// window rule as [`SessionCount`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionSeriesPoint {
     pub bucket_start: DateTime<Utc>,

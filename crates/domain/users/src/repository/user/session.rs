@@ -10,8 +10,8 @@ use crate::error::Result;
 use crate::models::UserSession;
 use crate::repository::{MAX_PAGE_SIZE, UserRepository};
 
-/// The latest session activity one user has recorded, read from the stamp
-/// `users.last_session_activity_at`.
+/// The latest session activity one user has recorded, to within one minute,
+/// read from `user_session_activity`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionActivity {
     pub user_id: UserId,
@@ -26,10 +26,9 @@ impl UserRepository {
         Ok(sqlx::query_as!(
             SessionActivity,
             r#"
-            SELECT id AS "user_id!: UserId", last_session_activity_at AS "last_activity_at!"
-            FROM users
-            WHERE last_session_activity_at IS NOT NULL
-              AND ($1::text[] IS NULL OR id = ANY($1))
+            SELECT user_id AS "user_id!: UserId", last_activity_at AS "last_activity_at!"
+            FROM user_session_activity
+            WHERE $1::text[] IS NULL OR user_id = ANY($1)
             "#,
             user_ids as _
         )
