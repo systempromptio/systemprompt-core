@@ -100,7 +100,7 @@ impl Store {
         self.read(|connection| {
             query_artifacts(
                 connection,
-                "WHERE session_id = ?1 ORDER BY created_at, id",
+                "WHERE session_id = ?1 ORDER BY created_at, rowid",
                 params![param(session_id)],
             )
         })
