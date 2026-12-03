@@ -17,7 +17,6 @@ use crate::documents::model::formats::{ModelError, import_rich_text};
 use crate::documents::model::new_mentions;
 use crate::documents::models::{Document, DocumentRevision};
 
-/// Why the mentions of a landed revision could not be told.
 #[derive(Debug, thiserror::Error)]
 enum MentionsUnread {
     #[error(transparent)]

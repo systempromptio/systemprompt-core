@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT date_trunc($3::text, bucket) AS \"bucket_start!\",\n                   dimension_key AS \"key!\",\n                   SUM(sessions)::bigint AS \"sessions!\"\n            FROM session_dimension_rollup_hourly\n            WHERE dimension = COALESCE($4::text, 'all')\n              AND bucket >= date_trunc('hour', $1::timestamptz) AND bucket < $2\n            GROUP BY 1, 2\n            HAVING SUM(sessions) > 0\n            ORDER BY 1, 3 DESC, 2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bucket_start!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_dimension_rollup_hourly",
+            "name": "dimension_key"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sessions!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "dfcc3905e103e50e0da74d65f8aece4e0d57b9ac3e91ec87fffbbbd3144b44c8"
+}

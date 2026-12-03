@@ -1,13 +1,14 @@
 //! The session counts of the analytics overview.
 //!
 //! [`OverviewAnalyticsRepository`] reads the overview's session figures from
-//! the analytics-owned traffic views; the aggregate and series count human
-//! sessions that made at least one request, optionally split by a
-//! [`SessionDimension`]; [`DailyTraffic`] adds distinct visitors (by
-//! fingerprint, else session), bounced sessions (at most one engagement
-//! event) and engagement page views per UTC day. The conversation, agent,
-//! request, tool and cost figures belong to the members that own those views
-//! and are read through their report ports
+//! the analytics-owned traffic views; the aggregate and series read human
+//! sessions that made at least one request from the hourly write-time rollup
+//! `session_dimension_rollup_hourly` (whole hours: see [`SessionCount`]),
+//! optionally split by a [`SessionDimension`]; [`DailyTraffic`] adds distinct
+//! visitors (by fingerprint, else session), bounced sessions (at most one
+//! engagement event) and engagement page views per UTC day. The conversation,
+//! agent, request, tool and cost figures belong to the members that own those
+//! views and are read through their report ports
 //! (`systemprompt_traits::usage_reports`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -41,12 +42,18 @@ impl SessionDimension {
     }
 }
 
+/// The sessions of one key in a window counted by whole hours: the window
+/// covers every hour it touches, from the hour containing `since` up to the
+/// hour containing `until` (that hour is left out when `until` falls on
+/// it), so an unaligned `since` takes in the sessions of its whole hour.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionCount {
     pub key: String,
     pub sessions: i64,
 }
 
+/// One bucket of a session series, counted by whole hours under the same
+/// window rule as [`SessionCount`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionSeriesPoint {
     pub bucket_start: DateTime<Utc>,
@@ -113,14 +120,12 @@ impl OverviewAnalyticsRepository {
         Ok(sqlx::query_as!(
             SessionCount,
             r#"
-            SELECT CASE $3::text WHEN 'source' THEN COALESCE(referrer_source, '')
-                       WHEN 'country' THEN COALESCE(NULLIF(country, ''), 'Unknown')
-                       WHEN 'device' THEN COALESCE(NULLIF(device_type, ''), 'Unknown')
-                       ELSE '' END AS "key!",
-                   COUNT(*)::bigint AS "sessions!"
-            FROM report_clean_traffic
-            WHERE started_at >= $1 AND started_at < $2 AND request_count > 0
+            SELECT dimension_key AS "key!", SUM(sessions)::bigint AS "sessions!"
+            FROM session_dimension_rollup_hourly
+            WHERE dimension = COALESCE($3::text, 'all')
+              AND bucket >= date_trunc('hour', $1::timestamptz) AND bucket < $2
             GROUP BY 1
+            HAVING SUM(sessions) > 0
             ORDER BY 2 DESC, 1
             LIMIT $4
             "#,
@@ -143,15 +148,14 @@ impl OverviewAnalyticsRepository {
         Ok(sqlx::query_as!(
             SessionSeriesPoint,
             r#"
-            SELECT date_trunc($3::text, started_at) AS "bucket_start!",
-                   CASE $4::text WHEN 'source' THEN COALESCE(referrer_source, '')
-                       WHEN 'country' THEN COALESCE(NULLIF(country, ''), 'Unknown')
-                       WHEN 'device' THEN COALESCE(NULLIF(device_type, ''), 'Unknown')
-                       ELSE '' END AS "key!",
-                   COUNT(*)::bigint AS "sessions!"
-            FROM report_clean_traffic
-            WHERE started_at >= $1 AND started_at < $2 AND request_count > 0
+            SELECT date_trunc($3::text, bucket) AS "bucket_start!",
+                   dimension_key AS "key!",
+                   SUM(sessions)::bigint AS "sessions!"
+            FROM session_dimension_rollup_hourly
+            WHERE dimension = COALESCE($4::text, 'all')
+              AND bucket >= date_trunc('hour', $1::timestamptz) AND bucket < $2
             GROUP BY 1, 2
+            HAVING SUM(sessions) > 0
             ORDER BY 1, 3 DESC, 2
             "#,
             since,

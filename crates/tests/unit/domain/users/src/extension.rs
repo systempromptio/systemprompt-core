@@ -53,6 +53,8 @@ mod extension_schema_tests {
                 "users",
                 "user_sessions",
                 "session_traffic_rollup_hourly",
+                "session_dimension_rollup_hourly",
+                "user_session_activity",
                 "banned_ips",
                 "user_api_keys",
                 "user_api_key_scopes",

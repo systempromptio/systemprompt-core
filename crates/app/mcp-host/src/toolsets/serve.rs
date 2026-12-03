@@ -29,11 +29,10 @@ use systemprompt_extension::mcp::{
 };
 use systemprompt_identifiers::McpServerId;
 use systemprompt_provider_contracts::MissingDependency;
-use systemprompt_users::{SessionRepository, UserRepository};
+use systemprompt_traits::DynCallerLiveness;
 use tokio::net::TcpListener;
 
 use super::factory::ToolsetBuildError;
-use super::liveness::AccountLiveness;
 use crate::HostContext;
 use crate::contract::Toolsets;
 
@@ -127,10 +126,7 @@ pub fn build_server(
             hook: Arc::clone(ctx.authz_hook()),
             services,
             subjects: ctx.subject_providers().clone(),
-            liveness: Arc::new(AccountLiveness::new(
-                Arc::new(UserRepository::new(ctx.db_pool())),
-                SessionRepository::new(ctx.db_pool()),
-            )),
+            liveness: Arc::clone(state.get::<DynCallerLiveness>()?),
         },
         recorders,
         toolsets,
