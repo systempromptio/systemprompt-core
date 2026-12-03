@@ -100,7 +100,7 @@ fn a_duplicate_copies_the_definition_under_its_new_name() -> TestResult {
         30,
         None,
     );
-    assert!(matches!(missing, Err(RoutinesError::UnknownRoutine(_))));
+    assert!(matches!(missing, Err(RoutinesError::UnknownRoutine { .. })));
     Ok(())
 }
 

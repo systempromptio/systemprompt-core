@@ -179,16 +179,35 @@ impl DurableOutboxRepository {
     }
 
     pub(crate) async fn backlog(pool: &PgPool) -> Result<Vec<OutboxBacklog>, sqlx::Error> {
-        sqlx::query_as!(
-            OutboxBacklog,
-            r#"SELECT consumer, COUNT(*)::BIGINT AS "pending!", MIN(created_at) AS "oldest_at!"
-               FROM event_outbox
-               WHERE processed_at IS NULL
+        let counts = sqlx::query!(
+            r#"SELECT consumer AS "consumer!", SUM(delta)::BIGINT AS "pending!"
+               FROM event_outbox_backlog
                GROUP BY consumer
+               HAVING SUM(delta) > 0
                ORDER BY consumer"#
         )
         .fetch_all(pool)
-        .await
+        .await?;
+        let mut backlog = Vec::with_capacity(counts.len());
+        for row in counts {
+            let oldest_at = sqlx::query_scalar!(
+                r#"SELECT created_at AS "created_at!"
+                   FROM event_outbox
+                   WHERE consumer = $1 AND processed_at IS NULL
+                   ORDER BY created_at, id LIMIT 1"#,
+                row.consumer
+            )
+            .fetch_optional(pool)
+            .await?;
+            if let Some(oldest_at) = oldest_at {
+                backlog.push(OutboxBacklog {
+                    consumer: Some(row.consumer),
+                    pending: row.pending,
+                    oldest_at,
+                });
+            }
+        }
+        Ok(backlog)
     }
 
     pub(crate) async fn mark_processed(

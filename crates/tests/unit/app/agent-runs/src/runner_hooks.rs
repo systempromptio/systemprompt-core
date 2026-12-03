@@ -154,9 +154,9 @@ async fn run_with(r: &Rig, script: &str, hooks: Arc<Recorder>) -> AgentRunRow {
     row
 }
 
-fn assert_refused(row: &AgentRunRow, expected: &str) {
+fn assert_refused(row: &AgentRunRow, class: ErrorClass, expected: &str) {
     assert_eq!(row.status, RunStatus::Failed);
-    assert_eq!(row.error_class, Some(ErrorClass::HostCrashed));
+    assert_eq!(row.error_class, Some(class));
     let error = row.error.as_deref().unwrap_or_default();
     assert!(error.contains(expected), "{error}");
     assert_eq!(row.api_key_id, None, "no credential is issued");
@@ -197,7 +197,7 @@ async fn a_before_run_error_fails_the_run_before_any_credential() {
     let r = rig().await;
     let hooks = Recorder::new(Before::Fails);
     let row = run_with(&r, "touch spawned", Arc::clone(&hooks)).await;
-    assert_refused(&row, "the checkout could not be cloned");
+    assert_refused(&row, ErrorClass::HookDenied, "the checkout could not be cloned");
     assert_eq!(hooks.seen().len(), 1, "after_run still sees the failed row");
     assert_eq!(hooks.seen()[0].row.status, RunStatus::Failed);
 }
@@ -206,7 +206,7 @@ async fn a_before_run_error_fails_the_run_before_any_credential() {
 async fn a_before_run_panic_fails_the_run() {
     let r = rig().await;
     let row = run_with(&r, "touch spawned", Recorder::new(Before::Panics)).await;
-    assert_refused(&row, "before_run hook panicked");
+    assert_refused(&row, ErrorClass::HostCrashed, "before_run hook panicked");
 }
 
 #[tokio::test]
@@ -218,14 +218,14 @@ async fn a_before_run_timeout_fails_the_run() {
     )
     .await
     .expect("the stalled hook is abandoned");
-    assert_refused(&row, "did not finish within");
+    assert_refused(&row, ErrorClass::Timeout, "did not finish within");
 }
 
 #[tokio::test]
 async fn a_workspace_outside_the_run_directory_fails_the_run() {
     let r = rig().await;
     let row = run_with(&r, "touch spawned", Recorder::new(Before::Outside)).await;
-    assert_refused(&row, "not under the run directory");
+    assert_refused(&row, ErrorClass::HostCrashed, "not under the run directory");
 }
 
 #[tokio::test]

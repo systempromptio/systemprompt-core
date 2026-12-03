@@ -186,7 +186,7 @@ impl SpClient {
         {
             let mut pairs = url.query_pairs_mut();
             if let Some(session) = &query.session_id {
-                pairs.append_pair("session_id", session);
+                pairs.append_pair("session_id", session.as_str());
             }
             pairs.append_pair("limit", &query.bounded_limit().to_string());
             if let Some(before) = query.before {

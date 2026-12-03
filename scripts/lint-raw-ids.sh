@@ -78,6 +78,8 @@ BOUNDARY=(
     "crates/app/gateway/src/captures.rs|tool_name|provider wire tool_use name captured verbatim for audit"
     "crates/app/agent-runs/src/event.rs|tool_name|host stream tool name relayed verbatim; built-in host tools (Bash, Edit) are not MCP tools"
     "crates/infra/governance/src/authz/audit/repository.rs|tool_name|governance_decisions.tool_name mixes tool names, entity ids and a merge label"
+    "crates/infra/governance/src/authz/audit/analytics/mod.rs|tool_name|governance_decisions.tool_name mixes tool names, entity ids and a merge label (analytics reads of the same column)"
+    "crates/domain/mcp/src/repository/tool_usage/queries.rs|context_id|persisted tool-usage context_id column holds legacy non-UUID values; validated with ContextId::try_new, invalid rows logged and skipped"
     "crates/shared/models/src/audit_spans.rs|tool_name|governance_decisions.tool_name carried on the exported audit span (same mixed column)"
     "crates/shared/identifiers/src/actor.rs|tool_name|Actor::from_tool_name parses an external tool-name string"
     "crates/shared/models/src/modules/api_paths/builders.rs|server_name agent_name|URL builders over path segments"

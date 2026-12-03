@@ -81,7 +81,7 @@ fn a_channel_that_would_change_the_query_is_refused() {
     let long = "a".repeat(33);
     for bad in ["", "beta&x=1", "Beta", "a b", "../x", long.as_str()] {
         assert!(
-            matches!(Channel::try_new(bad), Err(UpdateError::InvalidChannel(_))),
+            matches!(Channel::try_new(bad), Err(UpdateError::InvalidChannel { .. })),
             "{bad:?} was accepted"
         );
     }

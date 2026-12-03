@@ -12,7 +12,7 @@ fn size_defaults_to_medium_and_refuses_unknown() {
     assert_eq!(requested_size(Some("large")), Ok(ThumbnailSize::Large));
     assert_eq!(
         requested_size(Some("huge")),
-        Err(ThumbnailRefusal::UnknownSize("huge".to_owned()))
+        Err(ThumbnailRefusal::UnknownSize { size: "huge".to_owned() })
     );
 }
 

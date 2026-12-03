@@ -138,10 +138,8 @@ impl AiRequestRepository {
             RequestChildCounts,
             r#"
             SELECT r.id AS "request_id!: AiRequestId",
-                   (SELECT COUNT(*) FROM ai_request_messages m WHERE m.request_id = r.id)
-                       AS "messages!",
-                   (SELECT COUNT(*) FROM ai_request_tool_calls t WHERE t.request_id = r.id)
-                       AS "tool_calls!"
+                   r.message_count::bigint AS "messages!",
+                   r.tool_call_count::bigint AS "tool_calls!"
             FROM ai_requests r
             WHERE r.id = ANY($1)
             "#,

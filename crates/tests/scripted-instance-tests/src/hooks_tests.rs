@@ -1,5 +1,5 @@
 use serde_json::json;
-use systemprompt_identifiers::PluginId;
+use systemprompt_identifiers::{NativeSessionId, PluginId};
 use systemprompt_device::protocol::Jwt;
 use systemprompt_models::bridge::governance_decisions::{DecisionVerdict, GovernanceDecisionQuery};
 use systemprompt_models::bridge::hook_events::HookEvent;
@@ -111,7 +111,7 @@ async fn the_decisions_route_lists_the_users_verdicts_newest_first() {
     }
 
     let session = GovernanceDecisionQuery {
-        session_id: Some("5b0c1a52-9a44-5d0e-8a0c-3f1d2b7c9e10".to_owned()),
+        session_id: Some(NativeSessionId::new("5b0c1a52-9a44-5d0e-8a0c-3f1d2b7c9e10")),
         ..GovernanceDecisionQuery::default()
     };
     let listed = signed
@@ -142,7 +142,7 @@ async fn the_decisions_route_lists_the_users_verdicts_newest_first() {
     assert_eq!(bounded.decisions.len(), 1);
 
     let other = GovernanceDecisionQuery {
-        session_id: Some("00000000-0000-5000-8000-000000000000".to_owned()),
+        session_id: Some(NativeSessionId::new("00000000-0000-5000-8000-000000000000")),
         ..GovernanceDecisionQuery::default()
     };
     let none = signed.client.governance_decisions(&jwt, &other).await.unwrap();
