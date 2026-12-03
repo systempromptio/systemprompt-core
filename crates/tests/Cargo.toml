@@ -61,7 +61,6 @@ members = [
     "unit/infra/security",
     "unit/infra/security/authz",
     "unit/infra/device",
-    "unit/infra/machine",
     "unit/infra/update",
     # Unit tests - domain layer
     "unit/domain/agent",
@@ -71,7 +70,6 @@ members = [
     "unit/domain/files",
     "unit/domain/notifications",
     "unit/domain/brain",
-    "unit/domain/knowledge",
     "unit/domain/relay",
     "unit/domain/mcp",
     "unit/domain/oauth",
@@ -112,7 +110,6 @@ members = [
     "unit/entry/mcp",
     "unit/entry/agent",
     "unit/entry/brain",
-    "unit/entry/knowledge",
     "unit/entry/relay",
     "unit/entry/gateway",
     "unit/entry/identity",
@@ -349,7 +346,6 @@ systemprompt-oauth = { path = "../domain/oauth" }
 systemprompt-files = { path = "../domain/files", features = ["office", "collab", "collab-loro"] }
 systemprompt-notifications = { path = "../domain/notifications" }
 systemprompt-brain = { path = "../domain/brain" }
-systemprompt-knowledge = { path = "../domain/knowledge" }
 systemprompt-relay = { path = "../domain/relay" }
 systemprompt-analytics = { path = "../domain/analytics" }
 maxminddb = "0.32"
@@ -364,7 +360,6 @@ systemprompt-teams = { path = "../domain/teams" }
 systemprompt-engine = { path = "../domain/engine" }
 systemprompt-drive = { path = "../domain/drive" }
 systemprompt-device = { path = "../infra/device" }
-systemprompt-machine = { path = "../infra/machine" }
 systemprompt-update = { path = "../infra/update" }
 systemprompt-runtime = { path = "../app/runtime" }
 systemprompt-mcp-host = { path = "../app/mcp-host" }
@@ -390,7 +385,6 @@ systemprompt-files-entry = { path = "../entry/files" }
 systemprompt-mcp-entry = { path = "../entry/mcp" }
 systemprompt-agent-entry = { path = "../entry/agent" }
 systemprompt-brain-entry = { path = "../entry/brain" }
-systemprompt-knowledge-entry = { path = "../entry/knowledge" }
 systemprompt-relay-entry = { path = "../entry/relay" }
 systemprompt-gateway-entry = { path = "../entry/gateway" }
 systemprompt-identity-entry = { path = "../entry/identity" }

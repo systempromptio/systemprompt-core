@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use systemprompt_extension::reserved::CoreId;
 
-const ALL: [CoreId; 17] = [
+const ALL: [CoreId; 16] = [
     CoreId::ContentHttp,
     CoreId::AnalyticsHttp,
     CoreId::NotificationsHttp,
@@ -23,7 +23,6 @@ const ALL: [CoreId; 17] = [
     CoreId::IdentityHttp,
     CoreId::Issues,
     CoreId::Kernel,
-    CoreId::KnowledgeHttp,
 ];
 
 const fn listed(id: CoreId) -> usize {
@@ -44,7 +43,6 @@ const fn listed(id: CoreId) -> usize {
         CoreId::IdentityHttp => 13,
         CoreId::Issues => 14,
         CoreId::Kernel => 15,
-        CoreId::KnowledgeHttp => 16,
     }
 }
 

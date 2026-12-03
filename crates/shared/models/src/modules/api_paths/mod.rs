@@ -174,7 +174,6 @@ impl ApiPaths {
     pub const ADMIN_NOTIFICATIONS_DEVICES: &'static str = "/api/v1/admin/notifications/devices";
     pub const BRAIN: &'static str = "/api/v1/brain";
     pub const ADMIN_BRAIN: &'static str = "/api/v1/admin/brain";
-    pub const ADMIN_KNOWLEDGE: &'static str = "/api/v1/admin/knowledge";
     pub const ADMIN_API_KEYS: &'static str = "/api/v1/admin/api-keys";
     pub const BRIDGE_AUTH_PAT: &'static str = "/v1/auth/bridge/pat";
     pub const BRIDGE_AUTH_SESSION: &'static str = "/v1/auth/bridge/session";

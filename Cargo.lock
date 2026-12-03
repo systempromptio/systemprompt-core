@@ -6916,8 +6916,6 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-identity-entry",
  "systemprompt-issues",
- "systemprompt-knowledge",
- "systemprompt-knowledge-entry",
  "systemprompt-loader",
  "systemprompt-logging",
  "systemprompt-manifest",
@@ -7987,10 +7985,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "systemprompt-hosts"
-version = "0.88.0"
-
-[[package]]
 name = "systemprompt-identifiers"
 version = "0.88.0"
 dependencies = [
@@ -8066,64 +8060,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "systemprompt-knowledge"
-version = "0.88.0"
-dependencies = [
- "async-trait",
- "chrono",
- "futures",
- "hex",
- "serde",
- "sha2 0.11.1",
- "sqlx",
- "systemprompt-database",
- "systemprompt-extension",
- "systemprompt-identifiers",
- "systemprompt-models",
- "systemprompt-provider-contracts",
- "systemprompt-traits",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "systemprompt-knowledge-entry"
-version = "0.88.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.23.1",
- "bytes",
- "chrono",
- "futures-util",
- "hex",
- "hmac 0.13.0",
- "reqwest",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "sha2 0.11.1",
- "sqlx",
- "systemprompt-ai",
- "systemprompt-database",
- "systemprompt-extension",
- "systemprompt-identifiers",
- "systemprompt-knowledge",
- "systemprompt-manifest",
- "systemprompt-mcp-host",
- "systemprompt-models",
- "systemprompt-security",
- "systemprompt-traits",
- "systemprompt-users",
- "thiserror 2.0.21",
- "tracing",
- "url",
-]
-
-[[package]]
 name = "systemprompt-loader"
 version = "0.88.0"
 dependencies = [
@@ -8188,16 +8124,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
-]
-
-[[package]]
-name = "systemprompt-machine"
-version = "0.88.0"
-dependencies = [
- "nix",
- "thiserror 2.0.21",
- "tracing",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -8583,10 +8509,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "systemprompt-proxy"
-version = "0.88.0"
-
-[[package]]
 name = "systemprompt-relay"
 version = "0.88.0"
 dependencies = [
@@ -8669,10 +8591,6 @@ dependencies = [
  "url",
  "uuid",
 ]
-
-[[package]]
-name = "systemprompt-runner"
-version = "0.88.0"
 
 [[package]]
 name = "systemprompt-runtime"

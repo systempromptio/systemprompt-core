@@ -32,8 +32,6 @@ pub const CORE_MEMBER_IDS: &[&str] = &[
     "documents",
     "files",
     "brain",
-    "knowledge",
-    "knowledge-http",
     "relay",
     "relay-http",
     "notifications",
@@ -133,8 +131,6 @@ fn domain_members() -> Vec<Member> {
         )),
         #[cfg(feature = "brain")]
         Member::core::<systemprompt_brain::BrainExtension>(CoreTerms::OPTIONAL),
-        #[cfg(feature = "knowledge")]
-        Member::core::<systemprompt_knowledge::KnowledgeExtension>(CoreTerms::OPTIONAL),
         #[cfg(feature = "relay")]
         Member::core::<systemprompt_relay::RelayExtension>(CoreTerms::OPTIONAL),
         #[cfg(feature = "notifications")]
@@ -195,10 +191,6 @@ fn entry_members() -> Vec<Member> {
         #[cfg(feature = "brain")]
         Member::core::<systemprompt_brain_entry::extension::BrainHttpExtension>(
             CoreTerms::conferred(CoreId::BrainHttp),
-        ),
-        #[cfg(feature = "knowledge")]
-        Member::core::<systemprompt_knowledge_entry::extension::KnowledgeHttpExtension>(
-            CoreTerms::conferred(CoreId::KnowledgeHttp),
         ),
         #[cfg(feature = "relay")]
         Member::core::<systemprompt_relay_entry::RelayHttpExtension>(CoreTerms::OPTIONAL),

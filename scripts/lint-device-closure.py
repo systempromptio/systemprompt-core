@@ -39,13 +39,9 @@ from units import UNITS, load_units  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 DEVICE = (
     "systemprompt-device",
-    "systemprompt-machine",
     "systemprompt-update",
     "systemprompt-engine",
-    "systemprompt-proxy",
-    "systemprompt-hosts",
     "systemprompt-drive",
-    "systemprompt-runner",
     "systemprompt-harness",
     "systemprompt-routines",
     "systemprompt-mobile",

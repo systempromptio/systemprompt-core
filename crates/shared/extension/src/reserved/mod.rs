@@ -160,7 +160,6 @@ pub const RESERVED_PATHS: &[ReservedPath] = &[
     held(CoreId::MarketplaceHttp, ApiPaths::MARKETPLACE_BASE),
     held(CoreId::BrainHttp, ApiPaths::BRAIN),
     subtree(CoreId::BrainHttp, ApiPaths::ADMIN_BRAIN),
-    subtree(CoreId::KnowledgeHttp, ApiPaths::ADMIN_KNOWLEDGE),
 ];
 
 pub const BUILTIN_GATEWAY_PREFIXES: &[&str; 33] = &[
@@ -218,11 +217,10 @@ pub enum CoreId {
     IdentityHttp,
     Issues,
     Kernel,
-    KnowledgeHttp,
 }
 
 impl CoreId {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 16] = [
         Self::ContentHttp,
         Self::AnalyticsHttp,
         Self::NotificationsHttp,
@@ -239,7 +237,6 @@ impl CoreId {
         Self::IdentityHttp,
         Self::Issues,
         Self::Kernel,
-        Self::KnowledgeHttp,
     ];
 
     #[must_use]
@@ -266,7 +263,6 @@ impl CoreId {
             Self::IdentityHttp => "identity-http",
             Self::Issues => "issues",
             Self::Kernel => "kernel",
-            Self::KnowledgeHttp => "knowledge-http",
         }
     }
 }

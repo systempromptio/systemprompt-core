@@ -111,13 +111,9 @@ LEGACY_DOMAIN_EDGES = set()
 # the same crates (scripts/test-lint-device-closure.py holds the two lists equal).
 DEVICE_LAYERS = {
     "systemprompt-device": "infra",
-    "systemprompt-machine": "infra",
     "systemprompt-update": "infra",
     "systemprompt-engine": "domain",
-    "systemprompt-proxy": "domain",
-    "systemprompt-hosts": "domain",
     "systemprompt-drive": "domain",
-    "systemprompt-runner": "domain",
     "systemprompt-harness": "app",
     "systemprompt-routines": "app",
     "systemprompt-mobile": "app",

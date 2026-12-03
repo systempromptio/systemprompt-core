@@ -95,7 +95,6 @@ pub mod extension;
 pub mod feedback;
 pub mod hooks;
 pub mod issues;
-pub mod knowledge;
 pub mod late_bound;
 pub mod licence;
 pub mod managed;

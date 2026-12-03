@@ -1,0 +1,24 @@
+[root]
+section = "Removed"
+area = "Composition"
+text = "The knowledge base is no longer a core capability: the `knowledge` facade feature, the `knowledge` and `knowledge-http` members, the `systemprompt-knowledge` and `systemprompt-knowledge-entry` crates, `systemprompt_models::knowledge`, the `Knowledge*Id` identifiers, `CoreId::KnowledgeHttp` with its reserved `/api/v1/admin/knowledge` subtree and `ApiPaths::ADMIN_KNOWLEDGE` are gone; a knowledge base is an install extension. The empty device crates `systemprompt-machine`, `systemprompt-proxy`, `systemprompt-hosts` and `systemprompt-runner` are not part of the workspace."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Removed"
+text = "`CoreId::KnowledgeHttp` (`CoreId::ALL` holds 16 ids), its reserved `/api/v1/admin/knowledge` subtree and privileged shape, and `ApiBase::AdminKnowledge`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Removed"
+text = "The `knowledge` module and `ApiPaths::ADMIN_KNOWLEDGE`."
+
+[[crate]]
+name = "systemprompt-identifiers"
+section = "Removed"
+text = "`KnowledgeSpaceId`, `KnowledgeDocumentId`, `KnowledgeGrantId`, `KnowledgeAssetId`, `KnowledgeUploadId` and `KnowledgeChunkId`."
+
+[[crate]]
+name = "systemprompt"
+section = "Removed"
+text = "The `knowledge` feature; `reference` no longer names it."
