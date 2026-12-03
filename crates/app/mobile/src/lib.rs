@@ -22,7 +22,7 @@
 //! `android_initialiser!`, which exists only on Android targets (see
 //! `platform::android`). iOS needs no start-up call: the device slice is the
 //! app's Keychain and container (see `platform::ios`), and
-//! `secure_storage_check`, exported on iOS alone, proves the Keychain keeps
+//! `platform::ios::secure_storage_check`, compiled on iOS alone, proves the Keychain keeps
 //! and returns an item. [`apns_device_token`] and [`read_pairing_scan`] read
 //! the two inputs the operating system hands the app.
 //!
@@ -117,8 +117,6 @@ pub use model::{
     PairedTool, PairedToolStatus, PairedTurn, PairedTurnStatus, PairedUsage, paired_label,
     paired_route,
 };
-#[cfg(target_os = "ios")]
-pub use platform::ios::secure_storage_check;
 pub use platform::{PairingScan, apns_device_token, read_pairing_scan};
 #[cfg(feature = "preferences")]
 pub use preferences::{
