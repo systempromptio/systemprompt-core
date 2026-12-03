@@ -119,6 +119,22 @@ fn blocked_comes_before_waiting_and_waiting_before_running() -> TestResult {
 }
 
 #[test]
+fn an_empty_activation_reads_as_a_draft_and_withholds_running() -> TestResult {
+    let mut plan = front(false)?;
+    plan.activated = Some(String::new());
+    assert!(!plan.is_activated());
+    assert_eq!(
+        state(&plan, &[("01", PhaseStatus::Pending)], &[]),
+        PlanState::Draft
+    );
+    assert_eq!(plan.pause(), Err(PlanChangeError::Draft));
+    assert_eq!(plan.resume(), Err(PlanChangeError::Draft));
+    plan.activate("Ed", "2026-12-02T09:00:00Z")?;
+    assert!(plan.is_activated());
+    Ok(())
+}
+
+#[test]
 fn the_person_activates_pauses_resumes_and_cancels() -> TestResult {
     let mut plan = front(false)?;
     assert_eq!(plan.pause(), Err(PlanChangeError::Draft));

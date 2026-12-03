@@ -31,7 +31,7 @@ pub fn plan_state(facts: PlanFacts<'_>) -> PlanState {
     if front.cancelled == Some(true) {
         return PlanState::Cancelled;
     }
-    if front.is_draft() {
+    if !front.is_activated() {
         return PlanState::Draft;
     }
     let phases = facts.phases;
@@ -75,13 +75,13 @@ pub fn plan_state(facts: PlanFacts<'_>) -> PlanState {
 }
 
 impl PlanFront {
-    pub fn is_draft(&self) -> bool {
-        self.activated.as_deref().is_none_or(str::is_empty)
+    pub fn is_activated(&self) -> bool {
+        self.activated.as_deref().is_some_and(|at| !at.is_empty())
     }
 
     pub fn activate(&mut self, by: &str, at: &str) -> Result<(), PlanChangeError> {
         self.open()?;
-        if !self.is_draft() {
+        if self.is_activated() {
             return Err(PlanChangeError::Active);
         }
         self.activated = Some(at.to_owned());
@@ -116,7 +116,7 @@ impl PlanFront {
 
     fn running(&self) -> Result<(), PlanChangeError> {
         self.open()?;
-        if self.is_draft() {
+        if !self.is_activated() {
             return Err(PlanChangeError::Draft);
         }
         Ok(())
