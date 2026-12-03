@@ -55,6 +55,7 @@ impl Brain {
         self.load(false).await;
     }
 
+    // JSON: a fact's fields, shaped by its kind's declaration on the instance.
     pub(super) async fn edit(&self, fields: Map<String, Value>) {
         let Some(id) = self.open_fact() else {
             return;
