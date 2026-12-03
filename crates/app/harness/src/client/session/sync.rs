@@ -76,16 +76,7 @@ impl Session {
                 });
             },
             Err(ClientError::KeyChanged { pinned, offered }) => {
-                let stop = if parts.platform.pins.is_managed(&parts.facts.address) {
-                    SyncStop::ManagedKeyMismatch
-                } else {
-                    SyncStop::KeyChanged
-                };
-                self.inner.cell.update(|state| {
-                    state.phase = Phase::Content;
-                    state.trust = KeyTrust::Changed { pinned, offered };
-                    state.sync = SyncState::Stopped(stop);
-                });
+                self.key_changed(KeyTrust::Changed { pinned, offered });
             },
             Err(error) if error.is_unauthorized() => {
                 self.sign_out(SignOutReason::CredentialRefused).await;
@@ -95,6 +86,20 @@ impl Session {
                 None => self.sync_failed(&error),
             },
         }
+    }
+
+    fn key_changed(&self, trust: KeyTrust) {
+        let parts = &self.inner.parts;
+        let stop = if parts.platform.pins.is_managed(&parts.facts.address) {
+            SyncStop::ManagedKeyMismatch
+        } else {
+            SyncStop::KeyChanged
+        };
+        self.inner.cell.update(|state| {
+            state.phase = Phase::Content;
+            state.trust = trust;
+            state.sync = SyncState::Stopped(stop);
+        });
     }
 
     pub(super) async fn modes_failed(&self, error: &PhoneError) {

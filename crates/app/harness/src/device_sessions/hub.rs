@@ -258,20 +258,18 @@ async fn consume(
             .unwrap_or_else(PoisonError::into_inner)
             .get(&envelope.context_id)
             .cloned();
-        match target {
-            Some(target) => {
-                let pending = engine.pending_permissions();
-                if let Some(command) = control_command(&envelope.command, &target.session, &pending)
-                {
-                    let applied = apply(&engine, &target, command).await;
-                    tracing::debug!(seq = envelope.seq, applied, "device control carried out");
-                }
-            },
-            None => tracing::info!(
+        if let Some(target) = target {
+            let pending = engine.pending_permissions();
+            if let Some(command) = control_command(&envelope.command, &target.session, &pending) {
+                let applied = apply(&engine, &target, command).await;
+                tracing::debug!(seq = envelope.seq, applied, "device control carried out");
+            }
+        } else {
+            tracing::info!(
                 context = %envelope.context_id,
                 seq = envelope.seq,
                 "a control for a session this device does not run now; nothing to apply"
-            ),
+            );
         }
         if let Err(error) = consumer.applied(envelope.seq).await {
             tracing::warn!(%error, "the control cursor could not be kept; controls stop");

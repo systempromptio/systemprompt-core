@@ -1,3 +1,5 @@
+//! The release feed the bridge and the harness update from.
+//!
 //! `GET /v1/bridge/latest` and `GET /v1/bridge/download/{platform}`, the feed
 //! the desktop bridge's self-updater reads, and `GET /v1/harness/latest` and
 //! `GET /v1/harness/download/{platform}`, the same feed over the harness's
@@ -64,7 +66,7 @@ mod product;
 mod upstream;
 
 pub use self::error::ReleaseError;
-pub use self::feed::{REFRESH_INTERVAL, ReleaseFeed, ResolvedAsset, ResolvedRelease};
+pub use self::feed::{ChannelRead, REFRESH_INTERVAL, ReleaseFeed, ResolvedAsset, ResolvedRelease};
 pub use self::github::parse_sha256sums;
 pub use self::product::ReleaseProduct;
 pub use self::upstream::{NOTES_LIMIT, asset_content_type, release_notes};
@@ -93,7 +95,6 @@ pub struct DownloadQuery {
     pub channel: Option<String>,
 }
 
-#[must_use]
 pub fn latest_handler(
     state: &BridgeRouteState,
     product: ReleaseProduct,
@@ -109,7 +110,6 @@ pub fn latest_handler(
     }
 }
 
-#[must_use]
 pub fn download_handler(
     state: &BridgeRouteState,
     product: ReleaseProduct,
@@ -124,7 +124,14 @@ pub fn download_handler(
     move |headers, path, query| {
         let state = state.clone();
         let feed = Arc::clone(&feed);
-        Box::pin(async move { download(product, state, feed, headers, path, query).await })
+        Box::pin(async move {
+            let route = ReleaseRoute {
+                product,
+                state,
+                feed,
+            };
+            download(route, headers, path, query).await
+        })
     }
 }
 
@@ -146,19 +153,37 @@ pub async fn latest(
     let secrets = &*state.releases;
     let fresh = query.refresh && caller == Caller::Authenticated;
     let resolved = feed
-        .resolve_channel(&spec, secrets, &query.platform, channel, fresh)
+        .resolve_channel(
+            &spec,
+            secrets,
+            &query.platform,
+            ChannelRead {
+                channel,
+                refresh: fresh,
+            },
+        )
         .await;
     Ok(Json(resolved.map_err(|err| caller.told(err))?.manifest))
 }
 
-pub async fn download(
+/// One release route: the product it serves, the gateway's state and the feed.
+struct ReleaseRoute {
     product: ReleaseProduct,
     state: BridgeRouteState,
     feed: Arc<ReleaseFeed>,
+}
+
+async fn download(
+    route: ReleaseRoute,
     headers: HeaderMap,
     Path(platform): Path<String>,
     Query(query): Query<DownloadQuery>,
 ) -> Result<Response, ReleaseError> {
+    let ReleaseRoute {
+        product,
+        state,
+        feed,
+    } = route;
     if product == ReleaseProduct::Harness
         && let Some((dir, version)) = local_artifact(&state, &platform)
     {

@@ -1,14 +1,32 @@
 //! Drive thumbnails: which answer a document gets, its cache key and the
 //! limits a source must meet.
 //!
-//! A raster image (PNG, JPEG, GIF, WebP) up to [`THUMBNAIL_SOURCE_LIMIT`]
-//! bytes is answered with its own bytes and the box to draw it in; SVG is
+//! A raster image (PNG, JPEG, GIF, WebP) up to
+//! [`THUMBNAIL_SOURCE_LIMIT`](crate::thumbnails::THUMBNAIL_SOURCE_LIMIT)
+//! bytes is decoded under limits, downscaled to fit its size (never
+//! upscaled; an animated image answers its first frame) and served as PNG,
+//! the one format a client must decode; SVG is
 //! drawn as a placeholder because it can carry script. Every other document
-//! answers a typed [`ThumbnailPlaceholder`]. The `ETag` names the size and
+//! answers a typed
+//! [`ThumbnailPlaceholder`](systemprompt_models::documents::client::ThumbnailPlaceholder).
+//! The `ETag` names the size and
 //! the revision's content hash, so a new revision is a new thumbnail.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
+
+mod cache;
+mod render;
+#[cfg(feature = "http")]
+mod serve;
+
+pub use cache::{THUMBNAIL_CACHE_BUDGET, ThumbnailCache};
+pub use render::{
+    RenderedThumbnail, THUMBNAIL_CONTENT_TYPE, THUMBNAIL_DECODE_ALLOC_LIMIT,
+    THUMBNAIL_SOURCE_EDGE_LIMIT, render_thumbnail,
+};
+#[cfg(feature = "http")]
+pub use serve::cached_thumbnail;
 
 use systemprompt_identifiers::ContentHash;
 use systemprompt_models::documents::client::{ThumbnailKind, ThumbnailPlaceholder, ThumbnailSize};
@@ -30,6 +48,18 @@ pub enum ThumbnailRefusal {
     UnknownSize(String),
     #[error("the image is {size} bytes; thumbnails are made from images up to {limit} bytes")]
     SourceTooLarge { size: u64, limit: u64 },
+    #[error(
+        "the image is {width}x{height}; thumbnails are made from images up to {limit} pixels on each edge"
+    )]
+    SourceDimensionsTooLarge { width: u32, height: u32, limit: u32 },
+    #[error("decoding the image needs more than {limit} bytes")]
+    DecodeBudgetExceeded { limit: u64 },
+    #[error("the image is not a PNG, JPEG, GIF or WebP that decodes")]
+    Undecodable,
+    #[error("the thumbnail could not be encoded")]
+    Encode,
+    #[error("the thumbnail render did not finish")]
+    Interrupted,
 }
 
 /// What a thumbnail request is answered with.
@@ -40,9 +70,12 @@ pub enum ThumbnailPlan {
 }
 
 pub fn requested_size(raw: Option<&str>) -> Result<ThumbnailSize, ThumbnailRefusal> {
-    raw.map_or(Ok(ThumbnailSize::default()), |raw| {
-        ThumbnailSize::parse(raw).ok_or_else(|| ThumbnailRefusal::UnknownSize(raw.to_owned()))
-    })
+    raw.map_or_else(
+        || Ok(ThumbnailSize::default()),
+        |raw| {
+            ThumbnailSize::parse(raw).ok_or_else(|| ThumbnailRefusal::UnknownSize(raw.to_owned()))
+        },
+    )
 }
 
 #[must_use]

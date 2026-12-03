@@ -12,6 +12,7 @@ use systemprompt_models::net::{HTTP_CONNECT_TIMEOUT, HTTP_DEFAULT_TIMEOUT};
 
 use systemprompt_models::bridge::clients::ANDROID_PACKAGE_CONTENT_TYPE;
 use systemprompt_models::bridge::gateway::ReleaseManifest;
+use systemprompt_models::bridge::rollout::ReleaseRollout;
 
 use super::error::ReleaseError;
 
@@ -47,6 +48,7 @@ pub struct ResolvedAsset {
     pub size: u64,
     pub notes_url: Option<String>,
     pub notes: Option<String>,
+    pub rollout: Option<ReleaseRollout>,
     pub name: String,
     pub url: String,
     pub(super) sums_url: Option<String>,

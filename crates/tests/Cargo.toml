@@ -247,6 +247,7 @@ axum = "0.8"
 # so every test crate whose graph reaches reqwest declares it directly.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls", "query", "form"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 http = "1.5"
 handlebars = "6"
 tower-http = { version = "0.7", features = ["cors", "trace", "fs"] }

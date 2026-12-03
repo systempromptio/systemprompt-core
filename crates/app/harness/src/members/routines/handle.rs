@@ -145,6 +145,7 @@ impl RoutinesHandle {
         let mut store = self.shared.store.lock().await;
         let made = change(&mut store)?;
         self.save(&store)?;
+        drop(store);
         Ok(made)
     }
 
@@ -192,6 +193,7 @@ impl RoutinesHandle {
         let started = tick(&mut store, device, now, |routine| going.contains(routine))?;
         if !started.is_empty() {
             self.save(&store)?;
+            drop(store);
             for run in &started {
                 self.announce(run);
             }
@@ -215,6 +217,7 @@ impl RoutinesHandle {
         };
         let report = sync_pass(&mut pass, &target.sync).await?;
         self.save(&store)?;
+        drop(store);
         Ok(report)
     }
 

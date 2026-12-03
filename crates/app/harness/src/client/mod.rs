@@ -38,6 +38,8 @@ pub mod chat;
 pub mod documents;
 #[cfg(feature = "client-inbox")]
 pub mod inbox;
+#[cfg(feature = "client-screens")]
+pub mod instances;
 #[cfg(feature = "client-preferences")]
 pub mod preferences;
 #[cfg(feature = "client-runs")]

@@ -26,6 +26,7 @@ fn manifest(sha256: String, size: u64) -> ReleaseManifest {
         size,
         notes_url: None,
         notes: None,
+        rollout: None,
     }
 }
 

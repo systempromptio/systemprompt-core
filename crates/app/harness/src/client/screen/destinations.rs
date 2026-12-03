@@ -1,4 +1,6 @@
-//! The extension destinations' admission, from what the instance states: the
+//! The extension destinations' admission.
+//!
+//! The admission comes from what the instance states: the
 //! signed manifest's `host_extensions` entry for the harness when a synced
 //! manifest carries one, else the discovery document's `harness` offer. The
 //! model itself is `systemprompt_screens::destinations`.

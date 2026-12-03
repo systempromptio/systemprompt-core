@@ -43,7 +43,6 @@ mod live;
 mod media;
 mod people;
 mod proposals;
-mod thumbnail;
 pub mod public_link;
 mod read;
 mod rendered;
@@ -51,6 +50,7 @@ mod requests;
 mod schema;
 mod sharing;
 mod step_up;
+mod thumbnail;
 mod views;
 
 use std::sync::Arc;
@@ -162,6 +162,20 @@ fn step_up_of(
     }
 }
 
+fn with_comments(router: Router<DocumentsState>) -> Router<DocumentsState> {
+    router
+        .route("/{id}/comments", get(comments::list).post(comments::create))
+        .route(
+            "/{id}/comments/{comment_id}/resolve",
+            post(comments::resolve),
+        )
+        .route("/{id}/comments/{comment_id}/reopen", post(comments::reopen))
+        .route(
+            "/{id}/comments/{comment_id}",
+            patch(comments::edit).delete(comments::delete),
+        )
+}
+
 fn with_views(router: Router<DocumentsState>) -> Router<DocumentsState> {
     router
         .route("/{id}/projection", get(history::projection))
@@ -174,84 +188,76 @@ fn with_views(router: Router<DocumentsState>) -> Router<DocumentsState> {
 
 pub fn router(state: DocumentsState) -> Router {
     let stepped_up = step_up_of(&state);
-    external::with_public_links(with_views(with_collab(Router::new())), &state)
-        .route("/", get(listing::list).post(items::create))
-        .route("/import", post(import::import))
-        .route("/schema", get(schema::schema))
-        .route(
-            "/{id}",
-            get(items::get)
-                .head(items::get)
-                .patch(items::update)
-                .merge(stepped_up(delete(items::delete))),
-        )
-        .route(
-            "/{id}/content",
-            get(content::read).head(content::read).put(commits::write),
-        )
-        .route("/{id}/edits", post(commits::edits))
-        .route("/{id}/read", get(read::read))
-        .route(
-            "/{id}/thumbnail",
-            get(thumbnail::thumbnail).head(thumbnail::thumbnail),
-        )
-        .route("/{id}/live", get(live::live))
-        .route("/{id}/collab/awareness", post(live::awareness))
-        .route("/{id}/comments", get(comments::list).post(comments::create))
-        .route(
-            "/{id}/comments/{comment_id}/resolve",
-            post(comments::resolve),
-        )
-        .route("/{id}/comments/{comment_id}/reopen", post(comments::reopen))
-        .route(
-            "/{id}/comments/{comment_id}",
-            patch(comments::edit).delete(comments::delete),
-        )
-        .route("/{id}/export/docx", get(export::docx))
-        .route("/{id}/export/markdown", get(export::markdown))
-        .route("/{id}/media", get(media::image))
-        .route("/{id}/access", get(access::access))
-        .route(
-            "/{id}/agent-cap",
-            get(agent_cap::get_document).merge(stepped_up(put(agent_cap::put_document))),
-        )
-        .route("/{id}/transfer", stepped_up(post(access::transfer)))
-        .route("/{id}/grants/all", stepped_up(delete(access::revoke_all)))
-        .route("/{id}/untrash", post(lifecycle::untrash))
-        .route("/{id}/copy", post(lifecycle::copy))
-        .route("/subject-kinds", get(access::subject_kinds))
-        .route("/subjects", get(access::subjects))
-        .route("/people", get(people::people))
-        .route("/{id}/access-requests", post(requests::create))
-        .route(
-            "/{id}/access-requests/{rid}/grant",
-            stepped_up(post(requests::grant)),
-        )
-        .route(
-            "/{id}/access-requests/{rid}/decline",
-            post(requests::decline),
-        )
-        .route("/{id}/revisions", get(history::revisions))
-        .route("/{id}/proposals", get(proposals::list))
-        .route("/{id}/proposals/{pid}", get(proposals::get))
-        .route("/{id}/proposals/{pid}/accept", post(proposals::accept))
-        .route("/{id}/proposals/{pid}/reject", post(proposals::reject))
-        .route(
-            "/{id}/grants",
-            get(sharing::list_grants)
-                .merge(stepped_up(post(sharing::share).delete(sharing::revoke))),
-        )
-        .route(
-            "/{id}/presence",
-            put(sharing::touch_presence).get(sharing::presence),
-        )
-        .route(
-            "/{id}/lock",
-            post(sharing::acquire_lock).delete(sharing::release_lock),
-        )
-        .layer(DefaultBodyLimit::max(state.max_body_bytes()))
-        .route_layer(axum::middleware::from_fn(actor_scope::scope))
-        .with_state(state)
+    external::with_public_links(
+        with_comments(with_views(with_collab(Router::new()))),
+        &state,
+    )
+    .route("/", get(listing::list).post(items::create))
+    .route("/import", post(import::import))
+    .route("/schema", get(schema::schema))
+    .route(
+        "/{id}",
+        get(items::get)
+            .head(items::get)
+            .patch(items::update)
+            .merge(stepped_up(delete(items::delete))),
+    )
+    .route(
+        "/{id}/content",
+        get(content::read).head(content::read).put(commits::write),
+    )
+    .route("/{id}/edits", post(commits::edits))
+    .route("/{id}/read", get(read::read))
+    .route(
+        "/{id}/thumbnail",
+        get(thumbnail::thumbnail).head(thumbnail::thumbnail),
+    )
+    .route("/{id}/live", get(live::live))
+    .route("/{id}/collab/awareness", post(live::awareness))
+    .route("/{id}/export/docx", get(export::docx))
+    .route("/{id}/export/markdown", get(export::markdown))
+    .route("/{id}/media", get(media::image))
+    .route("/{id}/access", get(access::access))
+    .route(
+        "/{id}/agent-cap",
+        get(agent_cap::get_document).merge(stepped_up(put(agent_cap::put_document))),
+    )
+    .route("/{id}/transfer", stepped_up(post(access::transfer)))
+    .route("/{id}/grants/all", stepped_up(delete(access::revoke_all)))
+    .route("/{id}/untrash", post(lifecycle::untrash))
+    .route("/{id}/copy", post(lifecycle::copy))
+    .route("/subject-kinds", get(access::subject_kinds))
+    .route("/subjects", get(access::subjects))
+    .route("/people", get(people::people))
+    .route("/{id}/access-requests", post(requests::create))
+    .route(
+        "/{id}/access-requests/{rid}/grant",
+        stepped_up(post(requests::grant)),
+    )
+    .route(
+        "/{id}/access-requests/{rid}/decline",
+        post(requests::decline),
+    )
+    .route("/{id}/revisions", get(history::revisions))
+    .route("/{id}/proposals", get(proposals::list))
+    .route("/{id}/proposals/{pid}", get(proposals::get))
+    .route("/{id}/proposals/{pid}/accept", post(proposals::accept))
+    .route("/{id}/proposals/{pid}/reject", post(proposals::reject))
+    .route(
+        "/{id}/grants",
+        get(sharing::list_grants).merge(stepped_up(post(sharing::share).delete(sharing::revoke))),
+    )
+    .route(
+        "/{id}/presence",
+        put(sharing::touch_presence).get(sharing::presence),
+    )
+    .route(
+        "/{id}/lock",
+        post(sharing::acquire_lock).delete(sharing::release_lock),
+    )
+    .layer(DefaultBodyLimit::max(state.max_body_bytes()))
+    .route_layer(axum::middleware::from_fn(actor_scope::scope))
+    .with_state(state)
 }
 
 pub fn with_download_tokens(router: Router, state: DocumentsState) -> Router {

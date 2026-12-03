@@ -6,9 +6,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::ffi::OsStr;
-use std::path::Path;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt as _;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 // Why: the desktop products are Windows GUI-subsystem binaries with no

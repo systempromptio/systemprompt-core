@@ -206,7 +206,8 @@ impl RoutinesRunner {
     async fn engine(&self, cancel: &CancellationToken) -> Option<std::sync::Arc<dyn RunEngine>> {
         let mut engines = self.handle.engines();
         loop {
-            if let Some(engine) = engines.borrow_and_update().clone() {
+            let current = engines.borrow_and_update().clone();
+            if let Some(engine) = current {
                 return Some(engine);
             }
             tokio::select! {

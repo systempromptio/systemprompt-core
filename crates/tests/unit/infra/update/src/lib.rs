@@ -18,6 +18,10 @@ mod manifest_tests;
 #[cfg(test)]
 mod phase_tests;
 #[cfg(test)]
+mod prompt_tests;
+#[cfg(test)]
+mod rollout_tests;
+#[cfg(test)]
 mod status_tests;
 #[cfg(test)]
 mod swap_tests;

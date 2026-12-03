@@ -38,6 +38,7 @@ pub(super) async fn read(
         size: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
         notes_url: None,
         notes: None,
+        rollout: None,
     };
     Ok(LocalArtifact {
         name,

@@ -11,6 +11,7 @@ use serde::Deserialize;
 use systemprompt_gateway::surface::views::BridgeReleaseSource;
 use systemprompt_manifest::services::BridgeReleasesSpec;
 use systemprompt_models::bridge::instance::BridgeVersionWindow;
+use systemprompt_models::bridge::rollout::{ROLLOUT_FILE, ReleaseRollout};
 
 use super::error::ReleaseError;
 use super::upstream::{ResolvedAsset, known_platform, release_notes};
@@ -58,12 +59,15 @@ pub(super) async fn resolve_asset(
             asset: asset_name.clone(),
         })?;
 
+    let version = release
+        .tag_name
+        .strip_prefix(&spec.tag_prefix)
+        .unwrap_or(&release.tag_name)
+        .to_owned();
+    let rollout = release_rollout(http, spec, secrets, &release, &version).await;
     Ok(ResolvedAsset {
-        version: release
-            .tag_name
-            .strip_prefix(&spec.tag_prefix)
-            .unwrap_or(&release.tag_name)
-            .to_owned(),
+        version,
+        rollout,
         size: asset.size,
         notes_url: release.html_url.clone(),
         notes: release_notes(release.body.as_deref()),
@@ -149,6 +153,29 @@ fn sums_url(release: &GhRelease) -> Option<&str> {
         .map(|a| a.url.as_str())
 }
 
+// Why: a rollout that cannot be read or does not name its release holds
+// nothing back, as an install without one updates as it always has.
+async fn release_rollout(
+    http: &reqwest::Client,
+    spec: &BridgeReleasesSpec,
+    secrets: &BridgeReleaseSource,
+    release: &GhRelease,
+    version: &str,
+) -> Option<ReleaseRollout> {
+    let asset = release.assets.iter().find(|a| a.name == ROLLOUT_FILE)?;
+    let text = asset_text(http, spec, secrets, &asset.url, "rollout.json fetch")
+        .await
+        .map_err(|error| {
+            tracing::warn!(tag = %release.tag_name, %error, "rollout.json unreadable; serving no rollout");
+        })
+        .ok()?;
+    ReleaseRollout::parse(&text, version)
+        .map_err(|problem| {
+            tracing::warn!(tag = %release.tag_name, %problem, "rollout.json refused; serving no rollout");
+        })
+        .ok()
+}
+
 pub(super) async fn asset_digest(
     http: &reqwest::Client,
     spec: &BridgeReleasesSpec,
@@ -156,31 +183,36 @@ pub(super) async fn asset_digest(
     sums_url: &str,
     asset_name: &str,
 ) -> Result<String, ReleaseError> {
-    let resp = github(http, spec, secrets, sums_url)?
+    let body = asset_text(http, spec, secrets, sums_url, "SHA256SUMS fetch").await?;
+    parse_sha256sums(&body, asset_name).ok_or_else(|| ReleaseError::ChecksumMissing {
+        asset: asset_name.to_owned(),
+    })
+}
+
+async fn asset_text(
+    http: &reqwest::Client,
+    spec: &BridgeReleasesSpec,
+    secrets: &BridgeReleaseSource,
+    url: &str,
+    stage: &'static str,
+) -> Result<String, ReleaseError> {
+    let resp = github(http, spec, secrets, url)?
         .header(header::ACCEPT, "application/octet-stream")
         .send()
         .await
-        .map_err(|source| ReleaseError::Request {
-            stage: "SHA256SUMS fetch",
-            source,
-        })?;
+        .map_err(|source| ReleaseError::Request { stage, source })?;
     // Why: GitHub answers a refused or rate-limited asset download with a JSON
-    // error body, which would otherwise parse as a SHA256SUMS with no entry.
+    // error body, which would otherwise parse as the asset's text.
     if !resp.status().is_success() {
         return Err(ReleaseError::upstream(
-            "SHA256SUMS fetch",
+            stage,
             &resp,
             spec.token_secret.as_deref(),
         ));
     }
-    let body = resp.text().await.map_err(|source| ReleaseError::Request {
-        stage: "SHA256SUMS read",
-        source,
-    })?;
-
-    parse_sha256sums(&body, asset_name).ok_or_else(|| ReleaseError::ChecksumMissing {
-        asset: asset_name.to_owned(),
-    })
+    resp.text()
+        .await
+        .map_err(|source| ReleaseError::Request { stage, source })
 }
 
 pub fn parse_sha256sums(body: &str, asset_name: &str) -> Option<String> {

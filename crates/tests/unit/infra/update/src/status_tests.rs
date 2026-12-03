@@ -7,6 +7,7 @@ fn manifest(version: &str) -> ReleaseManifest {
         size: 1,
         notes_url: Some("https://example.test/notes".to_owned()),
         notes: None,
+        rollout: None,
     }
 }
 

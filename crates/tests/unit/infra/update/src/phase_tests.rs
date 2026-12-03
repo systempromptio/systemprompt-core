@@ -7,6 +7,7 @@ fn manifest(notes: Option<&str>) -> ReleaseManifest {
         size: 100,
         notes_url: None,
         notes: notes.map(str::to_owned),
+        rollout: None,
     }
 }
 

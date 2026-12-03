@@ -1,5 +1,7 @@
-//! The transcript: order-keeping edits to a session's messages and their
-//! parts with the effect each edit had. What a tool call shows in its row is
+//! The transcript's order-keeping edits.
+//!
+//! Edits to a session's messages and their parts keep order and carry the
+//! effect each edit had. What a tool call shows in its row is
 //! `systemprompt_screens::transcript`, re-exported here at its old path.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

@@ -150,8 +150,8 @@ pub async fn comments_view(
                 .find(|person| person.value == comment.author_user_id.as_str())
                 .map(|person| person.display.clone());
             CommentItem {
-                context_name,
                 author_name,
+                context_name,
                 ..CommentItem::from(comment)
             }
         })

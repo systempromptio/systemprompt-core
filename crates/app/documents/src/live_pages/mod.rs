@@ -3,15 +3,16 @@
 //!
 //! A live page never holds a credential and never reaches a server itself;
 //! it asks the broker, and the broker runs the tool through a
-//! [`LivePageTools`] seam as the viewer, so the viewer's per-tool access and
-//! a connector's per-user OAuth apply exactly as for an agent's call. Every
-//! call first passes one admission ([`admit`]): the viewer sees the
-//! document, the page's manifest declares the server and the tool, the
-//! operator's policy allows them, and the viewer has allowed the server for
-//! this page. A tool that does not declare `readOnlyHint: true` also needs a
-//! one-shot approval of that exact call. A read may be served from the
-//! viewer's cache. Manifests, consents, approvals, cached reads and audit
-//! rows live behind [`LivePageStore`](crate::live_pages::LivePageStore):
+//! [`LivePageTools`](crate::live_pages::LivePageTools) seam as the viewer, so
+//! the viewer's per-tool access and a connector's per-user OAuth apply exactly
+//! as for an agent's call. Every call first passes one admission
+//! ([`admit`](crate::live_pages::admit)): the viewer sees the document, the
+//! page's manifest declares the server and the tool, the operator's policy
+//! allows them, and the viewer has allowed the server for this page. A tool
+//! that does not declare `readOnlyHint: true` also needs a one-shot approval of
+//! that exact call. A read may be served from the viewer's cache. Manifests,
+//! consents, approvals, cached reads and audit rows live behind
+//! [`LivePageStore`](crate::live_pages::LivePageStore):
 //! [`LivePageRepository`](crate::live_pages::LivePageRepository) keeps them
 //! in Postgres, and a host without that storage binds
 //! [`LivePagesStoreUnavailable`](crate::live_pages::LivePagesStoreUnavailable),

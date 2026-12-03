@@ -61,6 +61,7 @@ pub mod manifest_version;
 pub mod opencode;
 pub mod plugin_bundle;
 pub mod profile;
+pub mod rollout;
 pub mod session;
 pub mod update_policy;
 

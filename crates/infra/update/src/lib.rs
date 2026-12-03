@@ -22,6 +22,8 @@ pub mod install;
 mod phase;
 mod platform;
 pub mod progress;
+pub mod prompt;
+pub mod rollout;
 pub mod staged;
 mod status;
 pub mod swap;
@@ -34,6 +36,12 @@ pub use feed::{check, fetch_manifest};
 pub use install::{AfterInstall, InstallStrategy, relaunch};
 pub use phase::UpdatePhase;
 pub use progress::{Cancel, DownloadProgress, Watch};
+pub use prompt::{
+    Deferral, DeferralPolicy, PromptCommand, PromptEvent, PromptState, UpdateInstant, UpdatePrompt,
+};
+pub use rollout::{
+    Admission, AdmissionReason, ReleaseRollout, RolloutBucket, RolloutCheck, RolloutProblem,
+};
 pub use staged::StagedUpdate;
 pub use status::{UpdateStatus, compare, is_newer};
 pub use systemprompt_models::bridge::gateway::ReleaseManifest;

@@ -77,6 +77,16 @@ pub(super) async fn discover(base: &Url, harness: bool) -> Result<Discovered, Si
     })
 }
 
+pub(crate) async fn discover_facts(
+    address: &str,
+    harness: bool,
+) -> Result<InstanceFacts, SignInFault> {
+    let base = normalized(address)?;
+    discover(&base, harness)
+        .await
+        .map(|discovered| discovered.facts)
+}
+
 pub(super) fn update_offer(
     document_clients: &DiscoveryClients,
     platform: DevicePlatform,
@@ -137,7 +147,11 @@ pub(super) fn fault_of(error: &ClientError) -> SignInFault {
     match error {
         ClientError::Unauthorized { .. }
         | ClientError::SessionMismatch { .. }
-        | ClientError::Forbidden { .. } => SignInFault::Refused,
+        | ClientError::Forbidden { .. }
+        | ClientError::SignatureInvalid { .. }
+        | ClientError::KeyChanged { .. }
+        | ClientError::Protocol { .. }
+        | ClientError::Credential(_) => SignInFault::Refused,
         ClientError::RateLimited { retry_after, .. } => SignInFault::RateLimited {
             retry_after: *retry_after,
         },
@@ -152,9 +166,5 @@ pub(super) fn fault_of(error: &ClientError) -> SignInFault {
         } => SignInFault::HarnessHostWithheld,
         ClientError::Incompatible { .. } => SignInFault::Incompatible,
         ClientError::Origin(_) | ClientError::InvalidInput { .. } => SignInFault::UnusableAddress,
-        ClientError::SignatureInvalid { .. }
-        | ClientError::KeyChanged { .. }
-        | ClientError::Protocol { .. }
-        | ClientError::Credential(_) => SignInFault::Refused,
     }
 }

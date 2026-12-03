@@ -6,7 +6,7 @@
 use axum::http::StatusCode;
 use systemprompt_gateway::surface::views::BridgeReleaseSource;
 use systemprompt_gateway_entry::http::bridge::release::{
-    NOTES_LIMIT, ReleaseError, ReleaseFeed, release_notes,
+    ChannelRead, NOTES_LIMIT, ReleaseError, ReleaseFeed, release_notes,
 };
 use systemprompt_manifest::services::{BridgeReleasesSpec, HarnessReleasesSpec};
 use systemprompt_test_fixtures::ensure_test_secrets_bootstrap;
@@ -76,7 +76,11 @@ async fn the_default_feed_resolves_the_newest_harness_tag_with_its_notes() {
     mount_list(
         &server,
         serde_json::json!([
-            release(&server, "harness-v0.80.0", Some("## What's new\n\n- Faster start\n\n")),
+            release(
+                &server,
+                "harness-v0.80.0",
+                Some("## What's new\n\n- Faster start\n\n")
+            ),
             release(&server, "harness-canary-v0.80.2", None),
             release(&server, "bridge-v0.85.0", None),
         ]),
@@ -87,7 +91,12 @@ async fn the_default_feed_resolves_the_newest_harness_tag_with_its_notes() {
 
     let resolved = ReleaseFeed::new()
         .expect("the feed builds")
-        .resolve_channel(&feed_of(&spec, None), &secrets(), PLATFORM, None, false)
+        .resolve_channel(
+            &feed_of(&spec, None),
+            &secrets(),
+            PLATFORM,
+            ChannelRead::cached(None),
+        )
         .await
         .expect("the default feed resolves");
 
@@ -122,7 +131,12 @@ async fn a_channel_resolves_its_own_prefix_and_is_cached_apart_from_the_default(
     let feed = ReleaseFeed::new().expect("the feed builds");
 
     let stable = feed
-        .resolve_channel(&feed_of(&spec, None), &secrets(), PLATFORM, None, false)
+        .resolve_channel(
+            &feed_of(&spec, None),
+            &secrets(),
+            PLATFORM,
+            ChannelRead::cached(None),
+        )
         .await
         .expect("default");
     let canary = feed
@@ -130,13 +144,17 @@ async fn a_channel_resolves_its_own_prefix_and_is_cached_apart_from_the_default(
             &feed_of(&spec, Some("canary")),
             &secrets(),
             PLATFORM,
-            Some("canary"),
-            false,
+            ChannelRead::cached(Some("canary")),
         )
         .await
         .expect("canary");
     let stable_again = feed
-        .resolve_channel(&feed_of(&spec, None), &secrets(), PLATFORM, None, false)
+        .resolve_channel(
+            &feed_of(&spec, None),
+            &secrets(),
+            PLATFORM,
+            ChannelRead::cached(None),
+        )
         .await
         .expect("default, cached");
 
@@ -153,10 +171,11 @@ async fn a_channel_pin_fetches_that_tag_under_the_default_prefix() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path(format!("{RELEASES}/tags/harness-v0.79.0")))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_json(release(&server, "harness-v0.79.0", Some("held"))),
-        )
+        .respond_with(ResponseTemplate::new(200).set_body_json(release(
+            &server,
+            "harness-v0.79.0",
+            Some("held"),
+        )))
         .mount(&server)
         .await;
     mount_sums(&server, "harness-v0.79.0", STABLE_DIGEST).await;
@@ -171,8 +190,7 @@ async fn a_channel_pin_fetches_that_tag_under_the_default_prefix() {
             &feed_of(&spec, Some("hold")),
             &secrets(),
             PLATFORM,
-            Some("hold"),
-            false,
+            ChannelRead::cached(Some("hold")),
         )
         .await
         .expect("the pinned release resolves");
@@ -197,7 +215,12 @@ async fn the_window_bounds_the_default_feed() {
 
     let resolved = ReleaseFeed::new()
         .expect("the feed builds")
-        .resolve_channel(&feed_of(&spec, None), &secrets(), PLATFORM, None, false)
+        .resolve_channel(
+            &feed_of(&spec, None),
+            &secrets(),
+            PLATFORM,
+            ChannelRead::cached(None),
+        )
         .await
         .expect("a release inside the window resolves");
 
@@ -211,7 +234,12 @@ async fn a_platform_the_section_does_not_publish_is_a_not_found() {
 
     let error = ReleaseFeed::new()
         .expect("the feed builds")
-        .resolve_channel(&feed_of(&spec, None), &secrets(), "windows", None, false)
+        .resolve_channel(
+            &feed_of(&spec, None),
+            &secrets(),
+            "windows",
+            ChannelRead::cached(None),
+        )
         .await
         .expect_err("no windows asset");
 
@@ -234,7 +262,7 @@ async fn a_forced_refresh_reads_past_the_cache() {
     let spec = harness(&server, serde_json::json!({}));
     let feed = ReleaseFeed::new().expect("the feed builds");
     let default = feed_of(&spec, None);
-    feed.resolve_channel(&default, &secrets(), PLATFORM, None, false)
+    feed.resolve_channel(&default, &secrets(), PLATFORM, ChannelRead::cached(None))
         .await
         .expect("first");
 
@@ -247,11 +275,11 @@ async fn a_forced_refresh_reads_past_the_cache() {
     mount_sums(&server, "harness-v0.80.1", CANARY_DIGEST).await;
 
     let cached = feed
-        .resolve_channel(&default, &secrets(), PLATFORM, None, false)
+        .resolve_channel(&default, &secrets(), PLATFORM, ChannelRead::cached(None))
         .await
         .expect("cached");
     let fresh = feed
-        .resolve_channel(&default, &secrets(), PLATFORM, None, true)
+        .resolve_channel(&default, &secrets(), PLATFORM, ChannelRead::fresh(None))
         .await
         .expect("refreshed");
 
@@ -274,11 +302,19 @@ async fn a_long_release_body_is_cut_to_the_notes_limit_in_the_manifest() {
 
     let resolved = ReleaseFeed::new()
         .expect("the feed builds")
-        .resolve_channel(&feed_of(&spec, None), &secrets(), PLATFORM, None, false)
+        .resolve_channel(
+            &feed_of(&spec, None),
+            &secrets(),
+            PLATFORM,
+            ChannelRead::cached(None),
+        )
         .await
         .expect("resolves");
 
-    assert_eq!(resolved.manifest.notes.as_deref().map(str::len), Some(NOTES_LIMIT));
+    assert_eq!(
+        resolved.manifest.notes.as_deref().map(str::len),
+        Some(NOTES_LIMIT)
+    );
 }
 
 #[test]

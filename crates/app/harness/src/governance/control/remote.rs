@@ -77,9 +77,10 @@ pub async fn instance_decisions(
         .collect())
 }
 
-/// The user's decisions the instance recorded across sessions, newest
-/// first, each under the local session it was taken in: `known` names the
-/// sessions this window holds, matched to the instance's ids, and a row
+/// The user's decisions the instance recorded across sessions.
+///
+/// Newest first, each under the local session it was taken in: `known` names
+/// the sessions this window holds, matched to the instance's ids, and a row
 /// from a session this window does not hold is left out.
 pub async fn instance_user_decisions(
     api: &dyn HookApi,

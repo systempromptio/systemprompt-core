@@ -91,7 +91,8 @@ pub struct DevicePatResponse {
 /// `sha256` and `size`
 /// are what the updater must reproduce over the downloaded bytes before it
 /// will install them; `notes` is the release's Markdown notes, when the feed
-/// carries them.
+/// carries them; `rollout` is the staged rollout published beside the
+/// release, when there is one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReleaseManifest {
     pub version: String,
@@ -101,4 +102,6 @@ pub struct ReleaseManifest {
     pub notes_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rollout: Option<super::rollout::ReleaseRollout>,
 }

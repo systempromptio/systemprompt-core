@@ -1,3 +1,5 @@
+//! The caller's documents, one document, and its proposals.
+//!
 //! Documents: the caller's documents, matched by name, inside a folder and
 //! page by page ([`DocumentList`]), one document with its body and its
 //! comment thread ([`Document`]), and one document's proposals with one opened

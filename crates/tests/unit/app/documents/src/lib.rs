@@ -5,4 +5,6 @@ mod live_pages;
 #[cfg(test)]
 mod live_pages_store;
 #[cfg(test)]
+mod thumbnail_render;
+#[cfg(test)]
 mod thumbnails;

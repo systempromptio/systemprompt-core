@@ -51,6 +51,7 @@ pub use platform::{
 
 const USER_AGENT: &str = "systemprompt-harness-client";
 
+pub(crate) use discovery::discover_facts;
 pub use discovery::harness_refusal;
 use discovery::{discover, normalized, update_offer};
 pub use state::{

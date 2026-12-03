@@ -21,6 +21,11 @@ pub enum UpdateError {
         version: String,
         source: semver::Error,
     },
+    #[error("the instance states an unparseable version floor {version:?}: {source}")]
+    BadFloorVersion {
+        version: String,
+        source: semver::Error,
+    },
     #[error("update check failed: {0}")]
     Feed(#[source] Box<reqwest::Error>),
     #[error("the update feed answered status={status}")]
@@ -152,6 +157,7 @@ impl UpdateError {
             | Self::InvalidChannel(_)
             | Self::BadRemoteVersion { .. }
             | Self::BadLocalVersion { .. }
+            | Self::BadFloorVersion { .. }
             | Self::NoUpdateDir
             | Self::LocateInstall { .. }
             | Self::LocateExe(_)

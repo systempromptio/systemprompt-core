@@ -69,6 +69,30 @@ pub struct ReleaseFeed {
     ceiling: semver::Version,
 }
 
+/// One read of a release channel: the channel (`None` is the default) and
+/// whether a refresh was asked for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChannelRead<'a> {
+    pub channel: Option<&'a str>,
+    pub refresh: bool,
+}
+
+impl<'a> ChannelRead<'a> {
+    pub const fn cached(channel: Option<&'a str>) -> Self {
+        Self {
+            channel,
+            refresh: false,
+        }
+    }
+
+    pub const fn fresh(channel: Option<&'a str>) -> Self {
+        Self {
+            channel,
+            refresh: true,
+        }
+    }
+}
+
 impl ReleaseFeed {
     pub fn new() -> Result<Self, ReleaseError> {
         Self::with_ceiling(server_version())
@@ -103,7 +127,8 @@ impl ReleaseFeed {
         secrets: &BridgeReleaseSource,
         platform: &str,
     ) -> Result<ResolvedRelease, ReleaseError> {
-        self.resolve_channel(spec, secrets, platform, None, false).await
+        self.resolve_channel(spec, secrets, platform, ChannelRead::cached(None))
+            .await
     }
 
     pub async fn resolve_fresh(
@@ -112,7 +137,8 @@ impl ReleaseFeed {
         secrets: &BridgeReleaseSource,
         platform: &str,
     ) -> Result<ResolvedRelease, ReleaseError> {
-        self.resolve_channel(spec, secrets, platform, None, true).await
+        self.resolve_channel(spec, secrets, platform, ChannelRead::fresh(None))
+            .await
     }
 
     pub async fn resolve_channel(
@@ -120,9 +146,9 @@ impl ReleaseFeed {
         spec: &BridgeReleasesSpec,
         secrets: &BridgeReleaseSource,
         platform: &str,
-        channel: Option<&str>,
-        refresh_requested: bool,
+        read: ChannelRead<'_>,
     ) -> Result<ResolvedRelease, ReleaseError> {
+        let ChannelRead { channel, refresh } = read;
         known_platform(spec, platform)?;
         let key = cache_key(platform, channel);
         let slot = Slot {
@@ -131,7 +157,7 @@ impl ReleaseFeed {
         };
         let lookup = Lookup {
             started: Instant::now(),
-            bypass_cache: refresh_requested && self.refresh.admit(&key).await,
+            bypass_cache: refresh && self.refresh.admit(&key).await,
         };
         let upstream = Upstream { spec, secrets };
         let asset = self.resolve_asset_with(upstream, slot, lookup).await?;
@@ -143,6 +169,7 @@ impl ReleaseFeed {
                 size: asset.size,
                 notes_url: asset.notes_url.clone(),
                 notes: asset.notes.clone(),
+                rollout: asset.rollout.clone(),
             },
             asset,
         })
@@ -154,7 +181,8 @@ impl ReleaseFeed {
         secrets: &BridgeReleaseSource,
         platform: &str,
     ) -> Result<ResolvedAsset, ReleaseError> {
-        self.resolve_channel_asset(spec, secrets, platform, None).await
+        self.resolve_channel_asset(spec, secrets, platform, None)
+            .await
     }
 
     pub async fn resolve_channel_asset(

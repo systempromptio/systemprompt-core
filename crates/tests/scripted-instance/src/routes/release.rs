@@ -67,6 +67,7 @@ fn manifest(version: &str, bytes: &[u8], notes: Option<String>) -> ReleaseManife
         size: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
         notes_url: None,
         notes,
+        rollout: None,
     }
 }
 
@@ -114,7 +115,9 @@ fn harness_release<'a>(
     headers: &HeaderMap,
 ) -> Result<&'a HarnessRelease, Response> {
     if !holds_model_credential(state, headers) {
-        return Err(unauthorized("a credential this instance issued is required"));
+        return Err(unauthorized(
+            "a credential this instance issued is required",
+        ));
     }
     state.harness_release.as_ref().ok_or_else(|| {
         refuse(

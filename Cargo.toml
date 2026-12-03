@@ -280,6 +280,7 @@ pdf-writer = "=0.15.0"
 subsetter = "=0.2.6"
 ttf-parser = "0.25"
 png = "0.18"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 tar = "0.4"
 tokio-cron-scheduler = "0.15"
 croner = "3.0"

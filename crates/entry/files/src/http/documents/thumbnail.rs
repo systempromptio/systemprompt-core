@@ -2,8 +2,9 @@
 //!
 //! The caller is resolved and the document read through [`DocumentService`]
 //! exactly as `/{id}/content` does, so a thumbnail is visible to whoever may
-//! read the content and to no one else. A raster image answers its own bytes
-//! with the box to draw them in; every other document answers a typed
+//! read the content and to no one else. A raster image answers a PNG
+//! downscaled to fit the requested box (rendered off the async runtime and
+//! cached by content hash and size); every other document answers a typed
 //! placeholder as JSON. The `ETag` names the size and the content hash and a
 //! matching `If-None-Match` is `304`.
 //!
@@ -12,20 +13,29 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderName, HeaderValue, Method, header};
 use axum::response::{IntoResponse, Response};
+use futures_util::TryStreamExt;
 use serde::Deserialize;
 use systemprompt_documents::http::error::DocumentsResult;
 use systemprompt_documents::http::headers::none_match;
 use systemprompt_documents::thumbnails::{
-    THUMBNAIL_CACHE_CONTROL, ThumbnailPlan, ThumbnailRefusal, plan, requested_size, thumbnail_etag,
+    RenderedThumbnail, THUMBNAIL_CACHE_CONTROL, THUMBNAIL_CONTENT_TYPE, THUMBNAIL_SOURCE_LIMIT,
+    ThumbnailCache, ThumbnailPlan, ThumbnailRefusal, cached_thumbnail, plan, requested_size,
+    thumbnail_etag,
 };
 use systemprompt_files::documents::service::StreamRequest;
-use systemprompt_models::documents::client::{THUMBNAIL_EDGE_HEADER, THUMBNAIL_KIND_HEADER};
+use systemprompt_identifiers::ContentHash;
+use systemprompt_models::documents::client::{
+    THUMBNAIL_EDGE_HEADER, THUMBNAIL_KIND_HEADER, ThumbnailSize,
+};
+use systemprompt_traits::FileByteStream;
 
 use super::DocumentsState;
 use super::caller::caller;
@@ -41,7 +51,38 @@ pub(super) struct ThumbnailQuery {
 }
 
 fn refused(refusal: ThumbnailRefusal) -> ApiHttpError {
-    ApiHttpError::bad_request(refusal.to_string())
+    match refusal {
+        ThumbnailRefusal::Encode | ThumbnailRefusal::Interrupted => {
+            ApiHttpError::internal("thumbnail render", refusal)
+        },
+        other => ApiHttpError::bad_request(other.to_string()),
+    }
+}
+
+async fn collect(body: FileByteStream) -> Result<Vec<u8>, ApiHttpError> {
+    let limit = usize::try_from(THUMBNAIL_SOURCE_LIMIT).unwrap_or(usize::MAX);
+    body.map_err(|error| ApiHttpError::internal("thumbnail source read", error))
+        .try_fold(Vec::new(), |mut bytes, chunk| async move {
+            if bytes.len() + chunk.len() > limit {
+                return Err(refused(ThumbnailRefusal::SourceTooLarge {
+                    size: (bytes.len() + chunk.len()) as u64,
+                    limit: THUMBNAIL_SOURCE_LIMIT,
+                }));
+            }
+            bytes.extend_from_slice(&chunk);
+            Ok(bytes)
+        })
+        .await
+}
+
+async fn rendered(
+    hash: &ContentHash,
+    size: ThumbnailSize,
+    body: FileByteStream,
+) -> Result<Arc<RenderedThumbnail>, ApiHttpError> {
+    cached_thumbnail(ThumbnailCache::shared(), hash, size, || collect(body))
+        .await?
+        .map_err(refused)
 }
 
 pub(super) async fn thumbnail(
@@ -79,14 +120,11 @@ pub(super) async fn thumbnail(
                 let body = if head {
                     Body::empty()
                 } else {
-                    Body::from_stream(read.body)
+                    let png = rendered(&revision.content_sha256, *size, read.body).await?;
+                    Body::from(png.png.clone())
                 };
                 let mut response = Response::new(body);
-                set(
-                    &mut response,
-                    header::CONTENT_TYPE,
-                    &view.document.mime_type,
-                );
+                set(&mut response, header::CONTENT_TYPE, THUMBNAIL_CONTENT_TYPE);
                 set(
                     &mut response,
                     HeaderName::from_static(THUMBNAIL_KIND_HEADER),

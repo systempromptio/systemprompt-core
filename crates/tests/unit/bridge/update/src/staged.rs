@@ -15,6 +15,7 @@ fn manifest(version: &str) -> ReleaseManifest {
         size: 1,
         notes_url: None,
         notes: None,
+        rollout: None,
     }
 }
 

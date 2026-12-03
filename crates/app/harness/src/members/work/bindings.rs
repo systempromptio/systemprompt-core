@@ -37,9 +37,14 @@ impl WorkBindings {
     }
 
     #[must_use]
-    pub fn document(&self, session: &SessionId) -> Option<(DocumentId, Option<DocumentRevisionId>)> {
-        let bound = self.bound.read();
-        let (id, revision) = bound.get(session)?.document()?;
-        Some((id.clone(), revision.cloned()))
+    pub fn document(
+        &self,
+        session: &SessionId,
+    ) -> Option<(DocumentId, Option<DocumentRevisionId>)> {
+        self.bound
+            .read()
+            .get(session)?
+            .document()
+            .map(|(id, revision)| (id.clone(), revision.cloned()))
     }
 }
