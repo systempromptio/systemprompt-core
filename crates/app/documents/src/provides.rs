@@ -28,8 +28,8 @@ use systemprompt_files::issues::{IssueReportRepository, IssueService};
 use systemprompt_governance::authz::{
     AccessControlRepository, AuthzHookCell, LateAuthzHook, SubjectProviderSet,
 };
-use systemprompt_loader::ServicesState;
 use systemprompt_manifest::profile::BrainProfile;
+use systemprompt_manifest::services::ServicesView;
 use systemprompt_manifest::services::root::ActiveServicesRoot;
 use systemprompt_models::auth::{DynRequestAuthenticator, TokenAuthority};
 use systemprompt_models::authz::{CatalogRoleNames, SubjectAttributeSource};
@@ -49,7 +49,7 @@ fn failed(error: impl std::error::Error + Send + Sync + 'static) -> ProvideError
 
 pub(crate) fn live_pages(r: &Resolved<'_>) -> Result<Arc<LivePages>, ProvideError> {
     let services_root = r.get::<ActiveServicesRoot>()?;
-    let services = r.get::<ServicesState>()?;
+    let services = r.get::<ServicesView>()?;
     let live = load_live_pages(&services_root.path, &services.config()).map_err(failed)?;
     Ok(Arc::new(live))
 }

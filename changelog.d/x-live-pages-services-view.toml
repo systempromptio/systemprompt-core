@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Documents"
+text = "An instance with the documents member boots again: the live-pages provider reads the services config through `ServicesView`, which exists when providers resolve, instead of `ServicesState`, which the kernel seals only afterwards. Every command and the server failed with `documents failed to provide LivePages`."
