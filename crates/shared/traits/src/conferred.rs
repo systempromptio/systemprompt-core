@@ -4,8 +4,10 @@
 //! ([`MemberCipher`]), a share-token signer ([`ShareTokenSigner`]), a
 //! Git source sync handle ([`GitSourceSync`]) and a verify-only check of
 //! core's credential-broker calls ([`BrokerCallVerifier`]), the per-caller
-//! model admission the gateway member answers ([`AdmittedModels`]); the scoped
-//! token minter is beside the token authority in `systemprompt_models::auth`.
+//! model admission the gateway member answers ([`AdmittedModels`]) and an
+//! agent turn sent as a named user ([`AgentInvoker`]), which the agent member
+//! answers; the scoped token minter is beside the token authority in
+//! `systemprompt_models::auth`.
 //!
 //! Core holds one [`ConferralIssuer`] per capability, sealed. A member never
 //! reads an issuer: it reads its own handle through `Resolved`, which the
@@ -23,8 +25,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use systemprompt_identifiers::{
-    ExtensionId, JwtToken, ManagedReconciliationId, ManagedResourceId, ManagedSourceId, ModelId,
-    ResourceRevisionId, SourceSnapshotId, WithdrawalProposalId,
+    AgentName, ContextId, ExtensionId, JwtToken, ManagedReconciliationId, ManagedResourceId,
+    ManagedSourceId, ModelId, ResourceRevisionId, SourceSnapshotId, UserId, WithdrawalProposalId,
 };
 
 use crate::BoxedSource;
@@ -103,6 +105,58 @@ pub enum AdmittedModelsError {
     Unauthenticated(#[source] BoxedSource),
     #[error("the gateway is disabled on this instance")]
     GatewayDisabled,
+}
+
+/// The longest an [`AgentInvoker`] waits for an agent's reply before it
+/// answers [`AgentInvokeError::Timeout`].
+pub const AGENT_INVOCATION_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// One agent turn a member asks for: `text` sent to `agent` as `user`, in
+/// the conversation context `context`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentInvocation {
+    pub user: UserId,
+    pub agent: AgentName,
+    pub context: ContextId,
+    pub text: String,
+}
+
+/// The agent's reply: the text parts of its final message, joined by
+/// newlines; empty when the agent answered with no text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentReply {
+    pub text: String,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum AgentInvokeError {
+    #[error("the user may not use this agent: {0}")]
+    Denied(String),
+    #[error("no enabled agent is named {0}")]
+    UnknownAgent(AgentName),
+    #[error("agent invocation is not available on this host")]
+    Unavailable,
+    #[error("the agent did not answer within {0:?}")]
+    Timeout(Duration),
+    #[error("the agent invocation failed")]
+    Failed(#[source] BoxedSource),
+}
+
+/// Sends one turn to an agent as a named user and returns its reply.
+///
+/// The agent member answers it the way it answers a chat-platform message:
+/// the user is looked up and must be an active account, the agent must be
+/// enabled and its OAuth scopes must admit the user, the instance's authz
+/// hook decides the agent for that user (a refusal is
+/// [`AgentInvokeError::Denied`]), and a bearer is minted with the user's own
+/// permissions for the A2A and MCP audiences only, never elevated. The turn
+/// carries one trace id from the authz decision to the agent call, and every
+/// call is bounded by [`AGENT_INVOCATION_TIMEOUT`]. The handle holds no
+/// signing key, hook or dispatch a member could reuse. Held as
+/// `Arc<dyn AgentInvoker>`, hence `#[async_trait]`.
+#[async_trait]
+pub trait AgentInvoker: Send + Sync + std::fmt::Debug {
+    async fn invoke(&self, request: AgentInvocation) -> Result<AgentReply, AgentInvokeError>;
 }
 
 /// Authenticated encryption under a key derived for one member.

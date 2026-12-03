@@ -3,7 +3,9 @@
 //! Mints a per-user bearer (`A2aTokenIssuer`), builds the blocking
 //! `SendMessage` request the proxy forwards to the agent service, sends it
 //! through the kernel's sealed agent dispatch (the API's agent proxy), and
-//! extracts the agent's reply text.
+//! extracts the agent's reply text. [`A2aLeg`] is that whole leg for one
+//! resolved user; the chat-platform dispatcher and the conferred agent
+//! invoker ([`super::invoker`]) both send through it.
 //!
 //! This is the only part of dispatch that speaks the A2A wire protocol; the
 //! orchestration in [`super`] stays platform- and protocol-agnostic.
@@ -20,12 +22,11 @@ use systemprompt_identifiers::{
     Actor, AgentName, ContextId, JwtToken, MessageId, SessionId, TraceId,
 };
 use systemprompt_models::RequestContext;
-use systemprompt_models::a2a::dispatch::AgentDispatch;
+use systemprompt_models::a2a::dispatch::{AgentDispatch, AgentDispatchCell};
 use systemprompt_models::a2a::methods;
 use systemprompt_models::auth::{AuthenticatedUser, BaseRoles, JwtAudience, Permission};
 use systemprompt_oauth::services::{JwtConfig, JwtSigningParams, generate_jwt};
 use systemprompt_security::keys::SigningKeys;
-use systemprompt_traits::MessagingInbound;
 use systemprompt_users::User;
 
 use super::MessagingError;
@@ -85,19 +86,65 @@ impl A2aTokenIssuer {
     }
 }
 
-pub(super) fn build_a2a_request(
-    inbound: &MessagingInbound,
-    authed: &AuthenticatedUser,
-    session_id: &SessionId,
-    token: &str,
-    context_id: &ContextId,
+/// One turn for one resolved user: what [`A2aLeg::send`] mints a bearer
+/// for and sends.
+pub(super) struct AgentTurn<'a> {
+    pub(super) user: &'a User,
+    pub(super) agent: &'a AgentName,
+    pub(super) context_id: &'a ContextId,
+    pub(super) text: &'a str,
+    pub(super) trace_id: TraceId,
+}
+
+/// The A2A leg: a per-user bearer, the blocking `SendMessage`, the reply
+/// text.
+pub(super) struct A2aLeg {
+    pub(super) tokens: A2aTokenIssuer,
+    pub(super) dispatch: AgentDispatchCell,
+}
+
+impl A2aLeg {
+    pub(super) async fn send(&self, turn: AgentTurn<'_>) -> Result<String, MessagingError> {
+        let authed = authenticated_user(turn.user);
+        let session_id = SessionId::new(uuid::Uuid::new_v4().to_string());
+        let token = self.tokens.mint(&authed, &session_id)?;
+        let request = build_a2a_request(&RequestParts {
+            text: turn.text,
+            agent: turn.agent,
+            authed: &authed,
+            session_id: &session_id,
+            token: &token,
+            context_id: turn.context_id,
+            trace_id: turn.trace_id,
+        })?;
+        let dispatch = self
+            .dispatch
+            .get()
+            .cloned()
+            .ok_or(MessagingError::DispatchUnbound)?;
+        run_agent(dispatch.as_ref(), turn.agent, request).await
+    }
+}
+
+struct RequestParts<'a> {
+    text: &'a str,
+    agent: &'a AgentName,
+    authed: &'a AuthenticatedUser,
+    session_id: &'a SessionId,
+    token: &'a str,
+    context_id: &'a ContextId,
+    trace_id: TraceId,
+}
+
+fn build_a2a_request(
+    parts: &RequestParts<'_>,
 ) -> Result<(Vec<u8>, RequestContext), MessagingError> {
     let message = Message {
         role: MessageRole::User,
-        parts: vec![Part::text(inbound.text.clone())],
+        parts: vec![Part::text(parts.text.to_owned())],
         message_id: MessageId::generate(),
         task_id: None,
-        context_id: context_id.clone(),
+        context_id: parts.context_id.clone(),
         metadata: None,
         extensions: None,
         reference_task_ids: None,
@@ -121,18 +168,18 @@ pub(super) fn build_a2a_request(
     let body = serde_json::to_vec(&rpc).map_err(MessagingError::Encode)?;
 
     let req_context = RequestContext::new(
-        session_id.clone(),
-        TraceId::generate(),
-        context_id.clone(),
-        inbound.agent_name.clone(),
-        Actor::user(authed.id.clone()),
+        parts.session_id.clone(),
+        parts.trace_id.clone(),
+        parts.context_id.clone(),
+        parts.agent.clone(),
+        Actor::user(parts.authed.id.clone()),
     )
-    .with_user(authed.clone())
-    .with_auth_token(JwtToken::new(token));
+    .with_user(parts.authed.clone())
+    .with_auth_token(JwtToken::new(parts.token));
     Ok((body, req_context))
 }
 
-pub(super) async fn run_agent(
+async fn run_agent(
     dispatch: &dyn AgentDispatch,
     agent: &AgentName,
     request: (Vec<u8>, RequestContext),
