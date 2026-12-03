@@ -84,10 +84,11 @@ fn mark_of(spec: &MarkSpec) -> Result<MarkKind, CodecError> {
         | MarkKind::Font { .. }
         | MarkKind::Size { .. }
         | MarkKind::Field { .. }
+        | MarkKind::Mention { .. }
             if value.is_empty() =>
         {
             Err(malformed(
-                "valued marks (link, color, highlight, font, size, field) need a value",
+                "valued marks (link, color, highlight, font, size, field, mention) need a value",
             ))
         },
         kind => Ok(kind),
@@ -108,6 +109,7 @@ const fn writes(format: DocumentFormat, kind: &MarkKind) -> bool {
                 | MarkKind::Superscript
                 | MarkKind::Subscript
                 | MarkKind::Footnote { .. }
+                | MarkKind::Mention { .. }
         ),
         _ => false,
     }

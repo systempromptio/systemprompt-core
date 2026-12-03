@@ -116,7 +116,7 @@ async fn rejects_a_token_that_is_not_rs256() {
     let token = encode(
         &header,
         &claims(&config, &Uuid::new_v4().to_string(), "admin"),
-        &EncodingKey::from_secret(b"not-the-authority"),
+        &EncodingKey::from_secret(b"not-the-authority").expect("hmac key"),
     )
     .expect("sign");
 

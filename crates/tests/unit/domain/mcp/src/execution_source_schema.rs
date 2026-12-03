@@ -16,7 +16,7 @@ const ARTIFACTS_SCHEMA: &str = include_str!("../../../../../domain/mcp/schema/mc
 const MIGRATION_008: &str =
     include_str!("../../../../../domain/mcp/schema/migrations/008_artifact_narrow_waist.sql");
 const MIGRATION_022: &str = include_str!(
-    "../../../../../domain/mcp/schema/migrations/022_execution_source_hook_harness.sql"
+    "../../../../../domain/mcp/schema/migrations/023_execution_source_hook_harness.sql"
 );
 const REPORT_LIST: &str =
     include_str!("../../../../../domain/mcp/src/repository/usage_report/list.rs");

@@ -32,14 +32,14 @@ fn metadata_names_the_mcp_member() {
 }
 
 #[test]
-fn the_mcp_member_declares_its_eight_tables() {
+fn the_mcp_member_declares_its_nine_tables() {
     let sink = contributed();
     let names: Vec<&str> = sink
         .schemas()
         .iter()
         .filter_map(|s| s.table.as_deref())
         .collect();
-    assert_eq!(names.len(), 8, "{names:?}");
+    assert_eq!(names.len(), 9, "{names:?}");
     for table in [
         "tool_usage_rollup_hourly",
         "mcp_tool_executions",
@@ -47,6 +47,7 @@ fn the_mcp_member_declares_its_eight_tables() {
         "mcp_artifacts",
         "mcp_external_sessions",
         "tool_result_ingest_marks",
+        "mcp_events",
     ] {
         assert!(names.contains(&table), "{table} in {names:?}");
     }

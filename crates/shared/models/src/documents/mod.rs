@@ -22,6 +22,7 @@ pub mod comment_events;
 pub mod drive;
 pub mod events;
 pub mod live_pages;
+pub mod mentions;
 pub mod sharing_events;
 pub mod uri;
 
@@ -51,6 +52,7 @@ pub use events::{
     DocumentOwnershipTransferredEvent, DocumentPresenceEvent, DocumentProposalEvent,
     DocumentRevisionCreatedEvent, DocumentSharedEvent, SHARED_EVENT_VERSION,
 };
+pub use mentions::{DocumentMention, MentionSubject, MentionSubjectError};
 pub use systemprompt_provider_contracts::documents::{
     CellValue, ContentAs, DocumentFormat, EditOp, NodeKind, NodeTarget, Projection, ProjectionNode,
     QuoteTarget, UnknownDocumentFormat, content_hash, hash8,

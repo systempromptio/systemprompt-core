@@ -3,7 +3,7 @@
 //! Typed tool handlers, their artifact output schema, declarative toolsets,
 //! the execution seam a toolset runs a handler through (for a hop-verified
 //! caller only), the access-recorder
-//! slot and the session store the toolset host reads. Compiled with the
+//! slot, and the session store and event store the toolset host reads. Compiled with the
 //! `mcp` feature; the MCP member provides the
 //! execution implementation (`ToolExecutions`), and the toolset host and the
 //! members that contribute toolsets name only this module.
@@ -14,6 +14,7 @@
 pub mod artifacts;
 mod caller;
 pub mod capabilities;
+mod events;
 mod execution;
 mod handler;
 mod recorder;
@@ -23,6 +24,10 @@ mod session_store;
 mod toolset;
 
 pub use caller::VerifiedCaller;
+pub use events::{
+    DynMcpEventStore, EventRead, McpEventPublisher, McpEventStore, McpEventStoreError,
+    McpEventStoreResult, NewEvent,
+};
 pub use execution::{
     DynToolExecution, DynToolExecutions, ToolExecution, ToolExecutions, ToolOutput, ToolRun,
     execute,

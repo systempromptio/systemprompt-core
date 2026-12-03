@@ -24,6 +24,7 @@ pub(crate) struct ScriptedEngine {
     pub(crate) begun: Mutex<Vec<(String, RunStart)>>,
     pub(crate) answered: Mutex<Vec<(String, String)>>,
     pub(crate) live: Mutex<Vec<String>>,
+    pub(crate) last: Mutex<Option<String>>,
 }
 
 impl ScriptedEngine {
@@ -34,7 +35,12 @@ impl ScriptedEngine {
             begun: Mutex::new(Vec::new()),
             answered: Mutex::new(Vec::new()),
             live: Mutex::new(Vec::new()),
+            last: Mutex::new(None),
         })
+    }
+
+    pub(crate) fn emit(&self, event: EngineEvent) {
+        self.events.send(event).unwrap();
     }
 
     pub(crate) fn session(&self) -> SessionId {
@@ -108,6 +114,10 @@ impl RunEngine for ScriptedEngine {
 
     fn going(&self, session: &str) -> bool {
         self.live.lock().unwrap().iter().any(|own| own == session)
+    }
+
+    async fn last_text(&self, _session: &str) -> Option<String> {
+        self.last.lock().unwrap().clone()
     }
 }
 

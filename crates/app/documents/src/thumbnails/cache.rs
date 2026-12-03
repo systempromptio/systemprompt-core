@@ -1,4 +1,4 @@
-//! The process-wide cache of rendered thumbnails, keyed by content hash and
+//! The cache of rendered thumbnails, keyed by content hash and
 //! size.
 //!
 //! A revision's bytes never change under its hash, so an entry is never stale;
@@ -8,7 +8,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use systemprompt_identifiers::ContentHash;
 use systemprompt_models::documents::client::ThumbnailSize;
@@ -40,11 +40,6 @@ impl ThumbnailCache {
             budget,
             state: Mutex::new(CacheState::default()),
         }
-    }
-
-    pub fn shared() -> &'static Self {
-        static SHARED: OnceLock<ThumbnailCache> = OnceLock::new();
-        SHARED.get_or_init(|| Self::new(THUMBNAIL_CACHE_BUDGET))
     }
 
     pub fn get(&self, hash: &ContentHash, size: ThumbnailSize) -> Option<Arc<RenderedThumbnail>> {

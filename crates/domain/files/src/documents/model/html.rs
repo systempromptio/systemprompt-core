@@ -238,6 +238,13 @@ fn inline(buf: &mut InlineBuf, node: NodeRef<'_, Node>) {
                         thread: thread.to_owned(),
                     })
                     .or_else(|| {
+                        element
+                            .attr("data-mention")
+                            .map(|subject| MarkKind::Mention {
+                                subject: subject.to_owned(),
+                            })
+                    })
+                    .or_else(|| {
                         style_value(element.attr("style"), "color")
                             .map(|value| MarkKind::Color { value })
                     }),

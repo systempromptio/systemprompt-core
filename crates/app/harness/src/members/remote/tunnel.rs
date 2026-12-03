@@ -22,6 +22,7 @@ use systemprompt_remote::session::{Accepted, SessionOptions, Wire, accept};
 use systemprompt_traits::{CancellationToken, OwnedTask};
 
 use super::desk::DeskOps;
+use super::history::DeskConnectionEnd;
 use super::ledger::DeskAuditEvent;
 use super::lines::TunnelLines;
 use super::peers::PhoneLink;
@@ -102,7 +103,8 @@ fn install(ctx: &LineCtx, held: &Arc<PhoneLink>) {
     if let Some(older) = ctx.shared.book.insert(Arc::clone(held))
         && !Arc::ptr_eq(&older, held)
     {
-        older.close(Some(&ctx.lines), "replaced", now_ms());
+        ctx.shared
+            .end(&older, Some(&ctx.lines), DeskConnectionEnd::Replaced);
     }
 }
 
@@ -197,7 +199,7 @@ fn routed(ctx: &LineCtx, bytes: &[u8]) {
 
 fn sweep(ctx: &LineCtx) {
     for held in ctx.shared.book.sweep() {
-        held.close(None, "expired", now_ms());
+        ctx.shared.end(&held, None, DeskConnectionEnd::Expired);
     }
 }
 
@@ -252,10 +254,10 @@ pub(super) async fn run_tunnel(
 }
 
 // Why: remote control stopped; every phone hears why before the socket goes.
-pub(super) fn close_all(shared: &DeskShared, reason: &str) {
+pub(super) fn close_all(shared: &DeskShared) {
     let lines = shared.live();
     for held in shared.book.all() {
-        held.close(lines.as_deref(), reason, now_ms());
+        shared.end(&held, lines.as_deref(), DeskConnectionEnd::Stopped);
         if let Some(phone) = shared.book.remove(&held.key.peer_id()) {
             phone.follow(None);
         }

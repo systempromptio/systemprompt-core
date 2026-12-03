@@ -53,7 +53,7 @@ impl SpClient {
         context_id: &ContextId,
         batch: &PublishBatch,
     ) -> Result<SessionAnswer<PublishAck>, ClientError> {
-        let path = ApiPaths::bridge_session_events(context_id.as_str());
+        let path = ApiPaths::bridge_session_events(context_id);
         let request = self
             .post(self.at(&path)?)
             .bearer_auth(jwt.expose())

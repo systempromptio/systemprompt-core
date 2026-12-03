@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Breaking
+
+- `IssuanceError` gains `UnauthorizedClient { grant_type }`. Migrate an exhaustive `match` by adding the arm.
+
+### Fixed
+
+- **Security:** `client_credentials` is issued only to a client that authenticates with a secret and registered the grant. A public client, or one that did not register `client_credentials`, is refused with `unauthorized_client`.
+
 ## [0.86.0] - 2026-11-23
 
 ### Added

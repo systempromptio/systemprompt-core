@@ -3969,7 +3969,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-bridge"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "apple-native-keyring-store",
  "arc-swap",
@@ -4042,7 +4042,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-identifiers"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "chrono",
  "schemars",
@@ -4054,7 +4054,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-models"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "base64",
@@ -4083,7 +4083,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-provider-contracts"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -4099,7 +4099,7 @@ dependencies = [
 
 [[package]]
 name = "systemprompt-traits"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "arc-swap",
  "async-trait",

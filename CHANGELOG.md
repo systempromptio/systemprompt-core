@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Breaking
+
+- **Breaking:** **OAuth (security):** the `client_credentials` grant is issued only to a client that authenticates with a secret and registered `client_credentials` among its grant types. A client whose `token_endpoint_auth_method` is `none` was issued a token for its owner with no proof, and a client that registered other grants was not refused. Both now answer `400` `unauthorized_client`. Migrate a machine client by registering the grant. `IssuanceError` gains `UnauthorizedClient { grant_type }`; migrate an exhaustive `match` by adding the arm.
+- **Breaking:** **MCP:** `McpAccessOutcome` gains `Subscribed`, and `ToolsetHostError` gains `DuplicateEvent` and `HeaderAnnotatedEvent`. Migrate an exhaustive `match` by adding the arms.
+- **Breaking:** **MCP:** `ToolsetAuthz` gains `liveness`; migrate a struct literal by adding the field (`AccountLiveness` is the runtime's implementation). `McpDomainError` gains `EventTooLarge`; migrate an exhaustive `match` by adding the arm.
+- **Breaking:** **Models:** `McpHopIdentity` gains `credential_exp`, and the runtime's `DataPlane` gains `mcp_event_repository`. Migrate a struct literal by adding the field.
+- **Breaking:** **Manifest:** `Profile` gains `mcp_events`. Migrate a struct literal with `McpEventsProfile::default()`. A profile file needs no change.
+- **Breaking:** **Cloud:** `CloudCredentials`, `StoredTenant` and `TenantStore` no longer implement `validator::Validate`. Each has an inherent `validate()` returning `CloudStoreValidationError`, with the same rules: the API URL parses, and a tenant name is not empty. Migrate a caller that imported the trait by dropping the import, and one that matched `validator::ValidationErrors` by matching the new enum.
+
+### Added
+
+- **MCP:** a hosted toolset can declare event types and publish events (MCP Events, SEP-3415). `McpToolset` gains the defaulted `event_types`, `validate_subscription` and `accepts`, and `McpEventPublisher` publishes to everyone or to one person. The host declares the `io.modelcontextprotocol/events` extension and serves `events/list` and push delivery over `events/stream`, with replay from a cursor, stable event ids and `truncated` when a cursor cannot be honoured. An event type is granted to the callers its toolset's access admits; access is judged again on every heartbeat.
+- **MCP:** the `mcp_events:` profile block bounds an event stream: `heartbeat_secs` (30), `max_stream_lifetime_secs` (3600) and `max_streams_per_user` (32). Published events are pruned by `mcp_session_cleanup` after `event_retention_hours` (24).
+- **MCP:** `McpEventPublisher::publish` takes an `McpEventKey` that names the occurrence: a published event is named by a key. Publishing the same key again for the same event type returns the stored event and wakes no stream, so a source that retries produces one event. An event's `data` is at most 64 KiB (`MAX_EVENT_DATA_BYTES`).
+- **MCP:** an event stream closes when the credential that opened it expires, and each heartbeat re-attests the caller's account and session through `CallerLiveness` (`systemprompt_traits`), which also reports whether the account is a service account. A caller whose account is inactive or whose session is revoked receives `notifications/events/terminated`, and opens no new stream: the host attests the caller before it opens one.
+- **MCP:** `mcp_events.max_streams_per_service_account` (256) caps a service account's open streams separately from a person's.
+- **Runtime:** `AppContext::mcp_event_repository()`, and `McpEventRepository` in the dependencies an extension's context carries.
+- **MCP:** the `demo-events` toolset publishes a `tick` event once a minute, for exercising a client end to end.
+- **Runtime:** `HostContext::mcp_event_repository()`.
+
+### Changed
+
+- **Dependencies (security):** `jsonwebtoken` 12 and `curve25519-dalek` 5.1 (RUSTSEC-2026-0620). `curve25519-dalek` 4, `ed25519-dalek` 2 and `crypto-bigint` 0.5 leave every lockfile, so the RUSTSEC-2026-0387 ignore is removed.
+- **Dependencies:** `validator` is no longer a dependency, and `tabled` and `tracing-subscriber` are built without the default features nothing used (`tracing-subscriber`'s `ansi`, `tabled`'s `macros` and `assert`). Nine crates leave the build. `cargo deny` refuses `validator` in any workspace.
+
+### Fixed
+
+- **API:** the MCP proxy forwards `Mcp-Method` and `Mcp-Name` to managed and external servers. They were dropped by the header allow-list, so a server could not check `Mcp-Name` against the request it names.
+- **API (security):** the content link analytics reads (`GET /api/v1/content/links`, `/links/{link_id}/performance`, `/links/{link_id}/clicks`, `/links/campaigns/{campaign_id}/performance` and `/links/journey`) require an admin. They were mounted on the public content router, so an unauthenticated caller could read every click's user id, session id, IP address, user agent and referrer. An anonymous caller and a non-admin user are now refused. Content reads, `/links/generate` and `/r/{short_code}` are unchanged.
+
 ## [0.87.0] - 2026-11-24
 
 ### Breaking

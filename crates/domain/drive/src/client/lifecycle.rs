@@ -13,7 +13,7 @@ use systemprompt_identifiers::{
 use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::EditOp;
 use systemprompt_models::documents::client::{
-    DriveCreated, DriveDocument, DriveFolder, EditRequest,
+    DriveCreated, DriveDocument, DriveFolder, EditRequest, FolderInherit, FolderInheritRequest,
 };
 
 use super::DriveClient;
@@ -27,6 +27,7 @@ const UNTRASH: &str = "POST /api/v1/documents/{id}/untrash";
 const COPY: &str = "POST /api/v1/documents/{id}/copy";
 const TRANSFER: &str = "POST /api/v1/documents/{id}/transfer";
 const UPDATE_FOLDER: &str = "PATCH /api/v1/document-folders/{id}";
+const FOLDER_INHERIT: &str = "PUT /api/v1/document-folders/{id}/inherit";
 
 #[derive(Debug, Serialize)]
 struct UpdateBody<'a> {
@@ -149,6 +150,18 @@ impl DriveClient {
         self.json(call, &[200]).await
     }
 
+    pub async fn set_folder_inherit(
+        &self,
+        id: &DocumentFolderId,
+        inherit_grants: bool,
+    ) -> Result<FolderInherit, DriveError> {
+        let folder = id.to_string();
+        let url = self.url(ApiPaths::DOCUMENT_FOLDERS, &[folder.as_str(), "inherit"])?;
+        let call = Call::new(Method::PUT, url, FOLDER_INHERIT)
+            .json(&FolderInheritRequest { inherit_grants })?;
+        self.json(call, &[200]).await
+    }
+
     pub async fn trash(&self, id: &DocumentId) -> Result<(), DriveError> {
         let call = Call::new(Method::DELETE, self.document_url(id, &[])?, TRASH);
         self.answer(call, &[200, 204]).await.map(|_| ())
@@ -176,9 +189,17 @@ impl DriveClient {
         self.json(call, &[201]).await
     }
 
-    pub async fn transfer(&self, id: &DocumentId, to: &UserId) -> Result<DriveDocument, DriveError> {
-        let call = Call::new(Method::POST, self.document_url(id, &["transfer"])?, TRANSFER)
-            .json(&TransferBody { transfer_to: to })?;
+    pub async fn transfer(
+        &self,
+        id: &DocumentId,
+        to: &UserId,
+    ) -> Result<DriveDocument, DriveError> {
+        let call = Call::new(
+            Method::POST,
+            self.document_url(id, &["transfer"])?,
+            TRANSFER,
+        )
+        .json(&TransferBody { transfer_to: to })?;
         self.json(call, &[200]).await
     }
 
@@ -193,4 +214,3 @@ impl DriveClient {
             .await
     }
 }
-

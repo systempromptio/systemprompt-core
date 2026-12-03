@@ -4,13 +4,15 @@
 //! one string: a link's href, a hex colour, a font family, a size in points
 //! (`"10.5"`), a comment thread id, or a field code (`PAGE`, `NUMPAGES`,
 //! `DATE`) whose marked text is the field's cached result, or a footnote
-//! label whose marked text is the reference.
+//! label whose marked text is the reference, or a mention subject token
+//! (`user:<id>`, `agent:<name>`) whose marked text is its display text.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use systemprompt_models::documents::{MentionSubject, MentionSubjectError};
 
 #[derive(
     Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -33,6 +35,7 @@ pub enum MarkKind {
     Caps,
     Field { code: String },
     Footnote { label: String },
+    Mention { subject: String },
 }
 
 impl MarkKind {
@@ -55,6 +58,7 @@ impl MarkKind {
             Self::Caps => "caps",
             Self::Field { .. } => "field",
             Self::Footnote { .. } => "footnote",
+            Self::Mention { .. } => "mention",
         }
     }
 
@@ -68,7 +72,8 @@ impl MarkKind {
             | Self::Font { value: v }
             | Self::Size { value: v }
             | Self::Field { code: v }
-            | Self::Footnote { label: v } => v,
+            | Self::Footnote { label: v }
+            | Self::Mention { subject: v } => v,
             Self::Bold
             | Self::Italic
             | Self::Underline
@@ -115,11 +120,12 @@ impl MarkKind {
             "caps" => Self::Caps,
             "field" => Self::Field { code: owned() },
             "footnote" => Self::Footnote { label: owned() },
+            "mention" => Self::Mention { subject: owned() },
             _ => return None,
         })
     }
 
-    pub const KEYS: [&'static str; 16] = [
+    pub const KEYS: [&'static str; 17] = [
         "bold",
         "italic",
         "underline",
@@ -136,7 +142,22 @@ impl MarkKind {
         "caps",
         "field",
         "footnote",
+        "mention",
     ];
+
+    #[must_use]
+    pub fn mention(subject: &MentionSubject) -> Self {
+        Self::Mention {
+            subject: subject.token(),
+        }
+    }
+
+    pub fn mention_subject(&self) -> Option<Result<MentionSubject, MentionSubjectError>> {
+        match self {
+            Self::Mention { subject } => Some(MentionSubject::parse(subject)),
+            _ => None,
+        }
+    }
 }
 
 pub const FIELD_CODES: [&str; 3] = ["PAGE", "NUMPAGES", "DATE"];

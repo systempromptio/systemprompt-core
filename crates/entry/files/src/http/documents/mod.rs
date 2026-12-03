@@ -30,6 +30,7 @@ mod content;
 mod download;
 mod export;
 mod external;
+mod folder_inherit;
 mod folder_sharing;
 mod folders;
 mod history;
@@ -279,6 +280,10 @@ pub fn folders_router(state: DocumentsState) -> Router {
             )),
         )
         .route("/{id}/access", get(folder_sharing::access))
+        .route(
+            "/{id}/inherit",
+            get(folder_inherit::get_inherit).merge(stepped_up(put(folder_inherit::put_inherit))),
+        )
         .route(
             "/{id}/agent-cap",
             get(agent_cap::get_folder).merge(stepped_up(put(agent_cap::put_folder))),

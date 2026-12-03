@@ -5,7 +5,9 @@
 //! builds each toolset, takes the built access recorders and the MCP member's
 //! tool execution for the server and
 //! hands the lot to [`ToolsetServer`], which refuses a `tools:` entry no
-//! toolset serves.
+//! toolset serves. A server whose toolsets declare event types is also given
+//! an event hub over the MCP member's event store, with the profile's
+//! `mcp_events` limits, so it serves `events/stream`.
 //! [`serve`] binds the deployment's `port:` on the loopback interface only
 //! (the API proxy on the same host is its one caller, and every request must
 //! carry the proxy's hop token, verified against the context's public key
@@ -17,18 +19,21 @@
 use std::sync::Arc;
 
 use crate::serving::host::{
-    ToolsetAuthz, ToolsetHostError, ToolsetServer, ToolsetServerParts, serve_router,
+    McpEventHub, McpEventsConfig, ToolsetAuthz, ToolsetHostError, ToolsetServer,
+    ToolsetServerParts, serve_router,
 };
 use crate::serving::middleware::HopVerifier;
 use crate::serving::{McpHttpConfig, bind_loopback, create_router};
 use systemprompt_extension::mcp::{
-    AccessRecorders, DynMcpSessionStore, DynToolExecutions, McpToolset,
+    AccessRecorders, DynMcpEventStore, DynMcpSessionStore, DynToolExecutions, McpToolset,
 };
 use systemprompt_identifiers::McpServerId;
 use systemprompt_provider_contracts::MissingDependency;
+use systemprompt_users::{SessionRepository, UserRepository};
 use tokio::net::TcpListener;
 
 use super::factory::ToolsetBuildError;
+use super::liveness::AccountLiveness;
 use crate::HostContext;
 use crate::contract::Toolsets;
 
@@ -115,18 +120,45 @@ pub fn build_server(
     let executor = state
         .get::<DynToolExecutions>()?
         .for_server(server_id.clone());
-    ToolsetServer::new(ToolsetServerParts {
+    let server = ToolsetServer::new(ToolsetServerParts {
         server_id: server_id.clone(),
         executor,
         authz: ToolsetAuthz {
             hook: Arc::clone(ctx.authz_hook()),
             services,
             subjects: ctx.subject_providers().clone(),
+            liveness: Arc::new(AccountLiveness::new(
+                Arc::new(UserRepository::new(ctx.db_pool())),
+                SessionRepository::new(ctx.db_pool()),
+            )),
         },
         recorders,
         toolsets,
-    })
-    .map_err(McpHostError::from)
+    })?;
+    if !server.declares_events() {
+        return Ok(server);
+    }
+    let Some(store) = state.find::<DynMcpEventStore>() else {
+        tracing::warn!(server = %server_id, "the composition provides no MCP event store; events are not streamed");
+        return Ok(server);
+    };
+    let limits = ctx.profile().mcp_events;
+    let hub = McpEventHub::start(
+        Arc::clone(store),
+        server_id,
+        McpEventsConfig {
+            heartbeat: limits.heartbeat(),
+            max_stream_lifetime: limits.max_stream_lifetime(),
+            max_streams_per_user: usize::try_from(limits.max_streams_per_user)
+                .unwrap_or(usize::MAX),
+            max_streams_per_service_account: usize::try_from(
+                limits.max_streams_per_service_account,
+            )
+            .unwrap_or(usize::MAX),
+        },
+        ctx.background_tasks(),
+    );
+    Ok(server.with_events(hub))
 }
 
 pub async fn serve(ctx: Arc<HostContext>, server_id: McpServerId) -> Result<(), McpHostError> {

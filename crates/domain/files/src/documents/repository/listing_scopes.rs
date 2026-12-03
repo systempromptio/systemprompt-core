@@ -34,7 +34,7 @@ impl DocumentRepository {
                folder_rank AS (
                    SELECT MAX(array_position(ARRAY['view','comment','edit','share','own'], g.access_level)) AS rank
                    FROM document_folders f
-                   JOIN document_grants g ON g.folder_id = ANY(f.ancestor_ids || f.id)
+                   JOIN document_grants g ON g.folder_id = ANY(document_folder_grant_chain(f.id))
                    JOIN subject s ON s.kind = g.subject_kind AND s.value = g.subject_value
                    WHERE f.id = $10::text::uuid
                      AND (g.valid_until IS NULL OR g.valid_until > now())

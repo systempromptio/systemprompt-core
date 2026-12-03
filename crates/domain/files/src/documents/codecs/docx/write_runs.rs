@@ -1,13 +1,15 @@
 //! The runs of a written paragraph: one `w:r` per stretch of text with the
 //! same marks, its `w:rPr` children in the order the schema requires, a
 //! field mark as `w:fldSimple` and a link as `w:hyperlink` with its
-//! external relationship (plain text inside a header or footer part).
+//! external relationship (plain text inside a header or footer part), and a
+//! mention as an inline `w:sdt` content control tagged `mention:<subject>`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use super::links::hyperlink;
 use super::markup::run;
+use super::read_runs::MENTION_TAG;
 use super::write::{CODE_FONT, WriteCtx};
 use crate::documents::model::MarkKind;
 
@@ -42,16 +44,28 @@ pub(super) fn runs(text: &str, active: &[&MarkKind], ctx: &mut WriteCtx<'_>) -> 
         Some(href) if !ctx.in_part => ctx.links.id_for(href),
         _ => None,
     };
-    match id {
+    let piece = match id {
         Some(id) => hyperlink(&id, &piece),
         None => piece,
+    };
+    match marks.mention {
+        Some(subject) => mention_control(subject, &piece),
+        None => piece,
     }
+}
+
+fn mention_control(subject: &str, runs: &str) -> String {
+    let tag = escape_attr(&format!("{MENTION_TAG}{subject}"));
+    format!(
+        "<w:sdt><w:sdtPr><w:tag w:val=\"{tag}\"/></w:sdtPr><w:sdtContent>{runs}</w:sdtContent></w:sdt>"
+    )
 }
 
 #[derive(Default)]
 struct RunMarks<'a> {
     flags: Vec<&'a str>,
     link: Option<&'a str>,
+    mention: Option<&'a str>,
     field: Option<&'a str>,
     font: Option<&'a str>,
     color: Option<String>,
@@ -67,6 +81,7 @@ impl<'a> RunMarks<'a> {
         for kind in active {
             match kind {
                 MarkKind::Link { href } => marks.link = Some(href.as_str()),
+                MarkKind::Mention { subject } => marks.mention = Some(subject.as_str()),
                 MarkKind::Field { code } => marks.field = Some(code.as_str()),
                 MarkKind::Font { value } => marks.font = Some(value.as_str()),
                 MarkKind::Color { value } => marks.color = hex(value),

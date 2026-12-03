@@ -248,6 +248,7 @@ fn check_mark(
             .is_ok_and(|pt| (1.0..=1638.0).contains(&pt)),
         MarkKind::Field { code } => super::FIELD_CODES.contains(&code.as_str()),
         MarkKind::Font { value } => !value.is_empty() && !value.contains(['<', '>', '"']),
+        MarkKind::Mention { .. } => mark.kind.mention_subject().is_some_and(|s| s.is_ok()),
         MarkKind::Bold
         | MarkKind::Italic
         | MarkKind::Underline

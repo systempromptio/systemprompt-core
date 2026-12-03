@@ -32,6 +32,7 @@ const fn written(kind: &MarkKind) -> bool {
             | MarkKind::Comment { .. }
             | MarkKind::Field { .. }
             | MarkKind::Footnote { .. }
+            | MarkKind::Mention { .. }
             | MarkKind::Code
     )
 }

@@ -71,11 +71,10 @@ impl DocumentAccessService {
         let Some(pairs) = self.pairs_of(user).await? else {
             return Ok(None);
         };
-        let mut chain = Vec::new();
-        if let Some(folder) = &document.folder_id {
-            chain.push(folder.clone());
-            chain.extend(self.folders.ancestors(folder).await?);
-        }
+        let chain = match &document.folder_id {
+            Some(folder) => self.folders.grant_chain(folder).await?,
+            None => Vec::new(),
+        };
         Ok(self
             .grants
             .effective_level(&document.id, &chain, &pairs)
@@ -96,11 +95,10 @@ impl DocumentAccessService {
                 None => SubjectPairs::default(),
             });
         }
-        let mut chain = Vec::new();
-        if let Some(folder) = &document.folder_id {
-            chain.push(folder.clone());
-            chain.extend(self.folders.ancestors(folder).await?);
-        }
+        let chain = match &document.folder_id {
+            Some(folder) => self.folders.grant_chain(folder).await?,
+            None => Vec::new(),
+        };
         let levels = self
             .grants
             .effective_levels(&document.id, &chain, &pairs)

@@ -99,6 +99,21 @@ pub struct DriveAgentCap {
     pub unattended: CapReading,
 }
 
+/// `/api/v1/document-folders/{id}/inherit`: whether a folder takes the
+/// grants of the folders above it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FolderInherit {
+    pub folder_id: DocumentFolderId,
+    pub inherit_grants: bool,
+}
+
+/// Body of `PUT /api/v1/document-folders/{id}/inherit`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FolderInheritRequest {
+    pub inherit_grants: bool,
+}
+
 /// Body of `POST /api/v1/documents/{id}/grants`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ShareRequest {

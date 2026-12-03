@@ -86,6 +86,7 @@ fn apply(run: &mut Run, kind: &MarkKind) {
             run.underline = true;
             run.color = run.color.or(Some(LINK_BLUE));
         },
+        MarkKind::Mention { .. } => run.color = run.color.or(Some(LINK_BLUE)),
         MarkKind::Link { .. }
         | MarkKind::Comment { .. }
         | MarkKind::Font { .. }

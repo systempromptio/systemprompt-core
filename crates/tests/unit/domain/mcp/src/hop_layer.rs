@@ -143,6 +143,7 @@ async fn an_expired_hop_token_is_refused() {
             purpose: None,
             interaction: None,
             mcp_session: None,
+            credential_exp: None,
             execution: None,
         },
     );
@@ -172,6 +173,7 @@ async fn a_hop_token_signed_by_an_unknown_key_is_refused() {
             purpose: None,
             interaction: None,
             mcp_session: None,
+            credential_exp: None,
             execution: None,
         },
     );
@@ -258,6 +260,7 @@ fn staged_identity() -> systemprompt_models::auth::McpHopIdentity {
         purpose: None,
         interaction: None,
         mcp_session: None,
+        credential_exp: None,
         execution: None,
     }
 }

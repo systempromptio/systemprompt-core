@@ -12,6 +12,11 @@
 
 mod clock;
 mod engine;
+mod exec_error;
+mod exec_farm;
+mod exec_local;
+mod exec_remote;
+mod execution;
 mod handle;
 mod plans;
 mod run_engine;
@@ -32,6 +37,11 @@ use crate::extension::{
 
 pub use clock::RoutinesClock;
 pub use engine::{PERMISSION, RoutinesEngine};
+pub use exec_error::ExecError;
+pub use exec_remote::{RemoteCallError, RemoteSessions};
+pub use execution::{
+    EXEC_POLL, ExecOrigin, ExecRef, ExecStart, ExecUpdate, RoutinesExecutor, RunExecutor, RunPlace,
+};
 pub use handle::{RoutinesHandle, RoutinesHandleError, RoutinesTarget};
 pub use plans::{
     DecisionAnswer, DecisionFile, PlanFileError, answer_decision, read_decisions, read_plan_front,

@@ -9,6 +9,9 @@ mod artifact;
 mod artifact_finding;
 mod artifact_ingest;
 mod artifact_payload;
+mod event;
+mod event_store;
+mod event_wake;
 mod execution_analytics;
 mod external_session;
 mod ingest_mark;
@@ -25,6 +28,7 @@ pub use artifact::{
 pub use artifact_finding::{ArtifactFindingRecord, ArtifactFindingRepository};
 pub use artifact_ingest::ArtifactIngestRepositories;
 pub use artifact_payload::{ArtifactPayloadRecord, ArtifactPayloadRepository};
+pub use event::{EventRead, MCP_EVENTS_CHANNEL, McpEventRepository, NewEvent};
 pub use execution_analytics::{
     ToolExecutionAggregate, ToolExecutionAnalyticsRepository, ToolExecutionDimension,
     ToolExecutionFilter, ToolExecutionRow, ToolExecutionSeriesPoint,

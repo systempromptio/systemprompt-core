@@ -45,7 +45,7 @@ fn record(session: &SessionId, view: GovernanceDecisionView) -> Option<DecisionR
     Some(DecisionRecord {
         session: session.clone(),
         call,
-        tool: view.tool_name,
+        tool: view.tool_name.as_str().to_owned(),
         subject: view.policy,
         ruling,
         at: view.decided_at,
@@ -59,7 +59,7 @@ pub async fn instance_decisions(
     limit: u32,
 ) -> Result<Vec<DecisionRecord>, GovernanceError> {
     let query = GovernanceDecisionQuery {
-        session_id: Some(native_session_id(session.as_str()).as_str().to_owned()),
+        session_id: Some(native_session_id(session.as_str())),
         limit: Some(limit),
         before: None,
     };

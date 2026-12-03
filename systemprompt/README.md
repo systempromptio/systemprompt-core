@@ -8,7 +8,7 @@ For what the platform is and why it exists, see the [repository README](https://
 
 ```toml
 [dependencies]
-systemprompt = { version = "0.87.0", features = ["reference"] }
+systemprompt = { version = "0.88.0", features = ["reference"] }
 ```
 
 A product binary is a composition of the core members and your own:

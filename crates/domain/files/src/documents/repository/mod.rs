@@ -32,6 +32,7 @@ mod feed;
 mod comments;
 mod comments_granting;
 mod comments_write;
+mod folder_inherit;
 mod folder_listing;
 mod folder_locks;
 mod folder_move;

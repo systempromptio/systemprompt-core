@@ -16,6 +16,7 @@ pub mod capabilities;
 pub mod client_profile;
 pub mod connector;
 pub mod deployment;
+pub mod events;
 pub mod execution_source;
 pub mod execution_status;
 mod external_auth;
@@ -43,6 +44,10 @@ pub use client_profile::ClientProfile;
 pub use deployment::{
     Deployment, DeploymentConfig, ExternalAuth, McpServerType, OAuthRequirement, Settings,
     ToolMetadata, validate_child_env,
+};
+pub use events::{
+    EVENT_HEADER_ANNOTATION, EVENTS_EXTENSION_ID, EventAudience, EventSubscription,
+    MAX_EVENT_DATA_BYTES, ToolsetEvent, ToolsetEventType,
 };
 pub use execution_source::{Correlation, ExecutionSource};
 pub use execution_status::{McpToolExecutionStatus, UnknownMcpToolExecutionStatus};

@@ -24,3 +24,5 @@ src/repository/user/list.rs#74ad49c7b3
 src/repository/user/purge.rs#d0762297f3
 # owner: domain/users; reason: grandfathered ledger read that predates lint-ledger-reads (baseline may only shrink): debt to burn down, or a documented raw-window analytics query no rollup answers
 src/repository/user/updates.rs#f5c289cc80
+# owner: domain/users; reason: documented raw-window analytics query: distinct users logging in per day (COUNT DISTINCT), which no additive rollup answers
+src/repository/user/activity.rs#21af92ef9d

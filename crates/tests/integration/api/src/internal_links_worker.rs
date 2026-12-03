@@ -76,6 +76,7 @@ fn hop(ctx: &AppContext, user: &AuthenticatedUser, server: &str) -> JwtToken {
         purpose: None,
         interaction: None,
         mcp_session: None,
+        credential_exp: None,
         execution: None,
     };
     JwtToken::new(

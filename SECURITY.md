@@ -32,7 +32,7 @@ We will keep you informed throughout triage. If a fix requires more time than th
 
 | Version | Security fixes |
 |---------|----------------|
-| Latest `0.x` minor (currently 0.87.x) | Yes |
+| Latest `0.x` minor (currently 0.88.x) | Yes |
 | The minor before it | Critical and High only |
 | Older | No |
 

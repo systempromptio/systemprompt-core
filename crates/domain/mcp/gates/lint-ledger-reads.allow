@@ -6,3 +6,7 @@ src/repository/usage_report/detail.rs#845e184e9c
 src/repository/usage_report/detail.rs#8ae0a32cac
 # owner: domain/mcp; reason: grandfathered ledger read relocated from domain/analytics with the member's report port (the owning member now answers it); debt to burn down onto a rollup
 src/repository/usage_report/detail.rs#c704199b8a
+# owner: domain/mcp; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/execution_analytics/queries.rs#7e2adfa8c7
+# owner: domain/mcp; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/execution_analytics/queries.rs#e052b66d0f

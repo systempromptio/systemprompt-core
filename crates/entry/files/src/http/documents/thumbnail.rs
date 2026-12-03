@@ -76,11 +76,12 @@ async fn collect(body: FileByteStream) -> Result<Vec<u8>, ApiHttpError> {
 }
 
 async fn rendered(
+    cache: &ThumbnailCache,
     hash: &ContentHash,
     size: ThumbnailSize,
     body: FileByteStream,
 ) -> Result<Arc<RenderedThumbnail>, ApiHttpError> {
-    cached_thumbnail(ThumbnailCache::shared(), hash, size, || collect(body))
+    cached_thumbnail(cache, hash, size, || collect(body))
         .await?
         .map_err(refused)
 }
@@ -120,7 +121,7 @@ pub(super) async fn thumbnail(
                 let body = if head {
                     Body::empty()
                 } else {
-                    let png = rendered(&revision.content_sha256, *size, read.body).await?;
+                    let png = rendered(&state.thumbnails, &revision.content_sha256, *size, read.body).await?;
                     Body::from(png.png.clone())
                 };
                 let mut response = Response::new(body);

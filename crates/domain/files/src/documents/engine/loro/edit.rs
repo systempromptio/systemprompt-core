@@ -15,6 +15,7 @@ use std::fmt;
 
 use crate::documents::model::{Block, MarkKind};
 use loro::{LoroDoc, LoroMap, LoroMovableList, LoroText, LoroValue, UpdateOptions};
+use systemprompt_models::documents::MentionSubject;
 
 use super::rich::{WriteError, block_map, blocks, list_of, string_of, text_of};
 use super::table::is_table_map;
@@ -188,6 +189,19 @@ pub fn unmark(
     key: &str,
 ) -> Result<(), EditError> {
     Ok(text(&located(doc, block_id)?.map)?.unmark(range, key)?)
+}
+
+pub fn insert_mention(
+    doc: &LoroDoc,
+    block_id: &str,
+    at: usize,
+    subject: &MentionSubject,
+    display: &str,
+) -> Result<std::ops::Range<usize>, EditError> {
+    let range = at..at + display.chars().count();
+    insert_text(doc, block_id, at, display)?;
+    mark(doc, block_id, range.clone(), &MarkKind::mention(subject))?;
+    Ok(range)
 }
 
 pub fn set_kind(doc: &LoroDoc, block: &Block) -> Result<(), EditError> {

@@ -192,7 +192,7 @@ async fn the_users_decision_list_holds_tool_calls_only() {
     prompt.tool_name = "user_prompt";
     repo.insert(&prompt).await.expect("prompt row");
 
-    for session in [None, Some(SESSION.as_str())] {
+    for session in [None, Some(&*SESSION)] {
         let rows = list_user_governance_decisions(&pool, &user, session, None, 50)
             .await
             .expect("the list reads");

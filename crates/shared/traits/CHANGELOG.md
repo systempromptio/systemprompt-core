@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Added
+
+- `CallerLiveness` (`DynCallerLiveness`, `LiveCaller`): re-attests the account and session behind an open stream, and reports whether the account is a service account.
+
 ## [0.86.0] - 2026-11-23
 
 ### Added

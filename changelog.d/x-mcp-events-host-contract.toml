@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "MCP"
+text = "MCP Events are served by the toolset host in `systemprompt-mcp-host` and reach the event log through the extension contract. `McpEventPublisher`, `McpEventStore` (`DynMcpEventStore`), `EventRead` and `NewEvent` are in `systemprompt_extension::mcp`; the `mcp` member provides the store over `mcp_events`, and a host whose composition lacks it serves no event streams. `AccountLiveness` and the `demo-events` toolset are the host's, and `HostContext::mcp_event_repository` and `AppContext::mcp_event_repository` are gone: build a publisher with `McpEventPublisher::new(store, server)` from the `DynMcpEventStore` in the host's state."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`mcp::McpEventStore` (`DynMcpEventStore`), `mcp::McpEventPublisher`, `mcp::EventRead`, `mcp::NewEvent` and `mcp::McpEventStoreError`. `McpToolset` gains the defaulted `event_types`, `validate_subscription` and `accepts`, and `McpAccessOutcome` gains `Subscribed`."
+
+[[crate]]
+name = "systemprompt-mcp"
+section = "Added"
+text = "`McpEventRepository` implements `McpEventStore`, and the member provides it as `DynMcpEventStore`; its wake signal is a `LISTEN` on `mcp_events`."
+
+[[crate]]
+name = "systemprompt-mcp-host"
+section = "Added"
+text = "`ToolsetServer` serves `events/list` and `events/stream` for the event types its toolsets declare when `build_server` finds an event store, with the profile's `mcp_events` limits. `ToolsetAuthz` gains `liveness` (`AccountLiveness`), and the host contributes the `demo-events` toolset."

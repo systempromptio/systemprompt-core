@@ -44,6 +44,13 @@ domain_error! {
             source: BoxedSource,
         },
 
+        #[error("event '{name}' data is {size} bytes when serialised; the limit is {max}")]
+        EventTooLarge {
+            name: String,
+            size: usize,
+            max: usize,
+        },
+
         #[error("Schema validation failed: {0}")]
         SchemaValidation(#[from] SchemaViolation),
 

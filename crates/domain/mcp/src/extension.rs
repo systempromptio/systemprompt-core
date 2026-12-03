@@ -7,7 +7,9 @@
 //! (`DynToolUsageReport`, open: the analytics `tools` commands read it), the
 //! MCP session store (`DynMcpSessionStore`, **sealed**: a restore lookup takes
 //! the server and user to match, so only the toolset host reads it, with the
-//! principal it verified), the artifact ingest (`Arc<ArtifactIngest>`, open: it
+//! principal it verified), the MCP event log (`DynMcpEventStore`, open: a
+//! toolset publishes through it and the toolset host streams from it), the
+//! artifact ingest (`Arc<ArtifactIngest>`, open: it
 //! scans with the installation's secret scanner cell and records tool results)
 //! and the same ingest as the shared `DynToolResultIngest` contract the gateway
 //! reads (open, as the ingest is), the built UI renderers as the shared
@@ -41,7 +43,9 @@ use systemprompt_config::paths::AppPaths;
 use systemprompt_database::{DbPool, ServiceRepository};
 use systemprompt_extension::artifact_ui::DynArtifactUiRenderer;
 use systemprompt_extension::mcp::artifacts::DynToolResultIngest;
-use systemprompt_extension::mcp::{AccessRecorderSlot, DynMcpSessionStore, DynToolExecutions};
+use systemprompt_extension::mcp::{
+    AccessRecorderSlot, DynMcpEventStore, DynMcpSessionStore, DynToolExecutions,
+};
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::service_process::ServiceProcessSlot;
 use systemprompt_governance::policy::secrets::SecretScannerCell;
@@ -57,7 +61,9 @@ use systemprompt_traits::{
 };
 
 use crate::contract::UiSlot;
-use crate::repository::{McpSessionRepository, ToolUsageReportRepository, ToolUsageRepository};
+use crate::repository::{
+    McpEventRepository, McpSessionRepository, ToolUsageReportRepository, ToolUsageRepository,
+};
 use crate::services::McpServiceObserver;
 use crate::services::artifact_ingest::ArtifactIngest;
 use crate::services::process_set::McpProcessSet;
@@ -191,6 +197,11 @@ fn contribute_stores(c: &mut Contributions<'_>) {
     c.provide_sealed(
         |r: &Resolved<'_>| -> Result<DynMcpSessionStore, ProvideError> {
             Ok(Arc::new(McpSessionRepository::new(&r.get::<DbPool>()?)))
+        },
+    )
+    .provide(
+        |r: &Resolved<'_>| -> Result<DynMcpEventStore, ProvideError> {
+            Ok(Arc::new(McpEventRepository::new(&r.get::<DbPool>()?)))
         },
     )
     .provide(

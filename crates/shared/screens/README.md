@@ -41,7 +41,7 @@ The plain types the engine and the client machines publish also live here, so a 
 
 ```toml
 [dependencies]
-systemprompt-screens = "0.87"
+systemprompt-screens = "0.88"
 ```
 
 ```rust,ignore

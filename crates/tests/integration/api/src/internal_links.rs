@@ -53,6 +53,7 @@ fn identity(user: &AuthenticatedUser) -> McpHopIdentity {
         purpose: None,
         interaction: None,
         mcp_session: None,
+        credential_exp: None,
         execution: None,
     }
 }

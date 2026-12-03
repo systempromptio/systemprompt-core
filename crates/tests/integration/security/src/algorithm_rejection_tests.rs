@@ -57,7 +57,7 @@ async fn hs256_token_is_rejected_with_unsupported_algorithm_error() {
     let token = encode(
         &header,
         &sample_claims("integration-issuer"),
-        &EncodingKey::from_secret(b"shared-secret-not-rs256"),
+        &EncodingKey::from_secret(b"shared-secret-not-rs256").expect("hmac key"),
     )
     .expect("encode hs256");
 

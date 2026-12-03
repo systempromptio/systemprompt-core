@@ -49,7 +49,7 @@ impl DocumentFolderRepository {
                  AND (f.owner_user_id = $2 OR EXISTS (
                      SELECT 1 FROM document_grants g
                      JOIN subject s ON s.kind = g.subject_kind AND s.value = g.subject_value
-                     WHERE g.folder_id = ANY(f.ancestor_ids || f.id)
+                     WHERE g.folder_id = ANY(document_folder_grant_chain(f.id))
                        AND (g.valid_until IS NULL OR g.valid_until > now())))
                ORDER BY f.name, f.id
                LIMIT $8"#,

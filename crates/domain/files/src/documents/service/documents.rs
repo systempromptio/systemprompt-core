@@ -198,8 +198,12 @@ impl DocumentService {
                 return Err(error);
             },
         };
+        let new_mentions = self
+            .landed_mentions(&document, &revision, &content.bytes)
+            .await;
         self.index_text(&document, &revision, content.bytes).await;
-        self.announce_revision(&document, &revision).await;
+        self.announce_revision(&document, &revision, new_mentions)
+            .await;
         let document = self.load_document(&document.id).await?;
         Ok((document, revision))
     }

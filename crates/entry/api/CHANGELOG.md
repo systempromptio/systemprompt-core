@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.88.0] - 2026-11-30
+
+### Changed
+
+- `GET /api/v1/core/oauth/clients` checks its `status` filter by hand; `validator` is no longer a dependency.
+
+### Fixed
+
+- **Security:** the content link analytics reads require an admin. They were mounted on the public content router.
+- The MCP proxy forwards `Mcp-Method` and `Mcp-Name` to managed and external servers, and tells a managed server when the presented credential expires.
+- `unauthorized_client` from the token endpoint is a `400` naming the grant.
+
 ## [0.87.0] - 2026-11-24
 
 ### Breaking

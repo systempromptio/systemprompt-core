@@ -8,6 +8,7 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
+use super::execution::ExecutionState;
 use super::run_engine::RunEngine;
 
 use systemprompt_device::protocol::ids::AccountId;
@@ -73,6 +74,7 @@ struct Shared {
     due: broadcast::Sender<DueRun>,
     engine: watch::Sender<Option<Arc<dyn RunEngine>>>,
     instance: AtomicU64,
+    execution: ExecutionState,
 }
 
 impl Default for RoutinesHandle {
@@ -88,6 +90,7 @@ impl Default for RoutinesHandle {
                 due: broadcast::channel(DUE).0,
                 engine: watch::channel(None).0,
                 instance: AtomicU64::new(0),
+                execution: ExecutionState::default(),
             }),
         }
     }
@@ -124,6 +127,10 @@ impl RoutinesHandle {
 
     pub fn attach_engine(&self, engine: Arc<dyn RunEngine>) {
         self.shared.engine.send_replace(Some(engine));
+    }
+
+    pub(crate) fn execution(&self) -> &ExecutionState {
+        &self.shared.execution
     }
 
     pub(crate) fn engines(&self) -> watch::Receiver<Option<Arc<dyn RunEngine>>> {

@@ -4,3 +4,19 @@ src/repository/ai_requests/queries.rs#5af296e7d6
 src/repository/ai_requests/queries.rs#e0b1df6373
 # owner: domain/ai; reason: grandfathered ledger read that predates lint-ledger-reads (baseline may only shrink): debt to burn down, or a documented raw-window analytics query no rollup answers
 src/repository/ai_requests/trace.rs#ecf42d4434
+# owner: domain/ai; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/ai_safety_findings/filtered.rs#53cef984fd
+# owner: domain/ai; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/ai_safety_findings/filtered.rs#e4f8a095f7
+# owner: domain/ai; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/request_analytics/aggregates.rs#40ae5cf3b2
+# owner: domain/ai; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/request_analytics/aggregates.rs#f9c5bd3027
+# owner: domain/ai; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/request_analytics/lookups.rs#eb362f3ba8
+# owner: domain/ai; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/request_analytics/series.rs#6548bd7241
+# owner: domain/ai; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/request_analytics/series.rs#c8a15470cb
+# owner: domain/ai; reason: documented raw-window analytics query under arbitrary caller-chosen filters (percentiles, distinct counts, top-N, prefix search); not additive, so no rollup answers it
+src/repository/request_analytics/tool_calls.rs#6db5b52374

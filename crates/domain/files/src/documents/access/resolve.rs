@@ -1,6 +1,8 @@
 //! Grant resolution: the level a user holds on a target before the hook is
 //! asked. The folder chain it resolves through is nearest-first: the
-//! target's folder (or the folder itself), then each folder above it.
+//! target's folder (or the folder itself), then each folder above it. The
+//! grants that count stop at the nearest folder in that chain whose
+//! `inherit_grants` is false; the authz hook still sees the whole chain.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -41,8 +43,12 @@ impl DocumentAccessService {
                 let level = if document.owner_user_id == who.id {
                     Some(AccessLevel::Own)
                 } else {
+                    let grant_chain = match &document.folder_id {
+                        Some(folder) => self.folders.grant_chain(folder).await?,
+                        None => Vec::new(),
+                    };
                     self.grants
-                        .effective_level(id, &chain, pairs)
+                        .effective_level(id, &grant_chain, pairs)
                         .await?
                         .map(granted_ceiling)
                 };
@@ -67,8 +73,9 @@ impl DocumentAccessService {
                 let level = if folder.owner_user_id == who.id {
                     Some(AccessLevel::Own)
                 } else {
+                    let grant_chain = self.folders.grant_chain(&folder.id).await?;
                     self.grants
-                        .effective_level(&no_document(), &chain, pairs)
+                        .effective_level(&no_document(), &grant_chain, pairs)
                         .await?
                         .map(granted_ceiling)
                 };

@@ -7,6 +7,7 @@
 //! collected for the caller; VML pictures, embedded objects and markup
 //! compatibility blocks flag the paragraph as one the model cannot hold.
 //! The colour and underline Word gives a hyperlink are its look, not marks.
+//! A content control tagged `mention:<subject>` is a mention mark.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -33,6 +34,8 @@ pub(super) const CODE_FONTS: [&str; 3] = ["Courier New", "Consolas", "Courier"];
 
 pub(super) const LINK_COLOR: &str = "#0563C1";
 
+pub(super) const MENTION_TAG: &str = "mention:";
+
 pub(super) struct Runs<'a> {
     xml: &'a str,
     ctx: &'a ReadCtx,
@@ -43,6 +46,7 @@ pub(super) struct Runs<'a> {
     pub(super) page_break: bool,
     pub(super) toc: Option<u8>,
     link: Option<String>,
+    mention: Option<String>,
     field: Option<String>,
     instr: Option<String>,
     len: usize,
@@ -60,6 +64,7 @@ impl<'a> Runs<'a> {
             page_break: false,
             toc: None,
             link: None,
+            mention: None,
             field: None,
             instr: None,
             len: 0,
@@ -78,6 +83,11 @@ impl<'a> Runs<'a> {
                     let outer = std::mem::replace(&mut self.link, href);
                     self.walk(child);
                     self.link = outer;
+                },
+                "w:sdt" if mention_tag(child).is_some() => {
+                    let outer = std::mem::replace(&mut self.mention, mention_tag(child));
+                    self.walk(child);
+                    self.mention = outer;
                 },
                 "w:fldSimple" => {
                     let code = child.attr("w:instr").and_then(field_code);
@@ -152,7 +162,11 @@ impl<'a> Runs<'a> {
         let (start, end) = (self.len, self.len + len);
         let link = self.link.clone().map(|href| MarkKind::Link { href });
         let field = self.field.clone().map(|code| MarkKind::Field { code });
-        for kind in base.iter().cloned().chain(link).chain(field) {
+        let mention = self
+            .mention
+            .clone()
+            .map(|subject| MarkKind::Mention { subject });
+        for kind in base.iter().cloned().chain(link).chain(field).chain(mention) {
             extend(&mut self.marks, start, end, kind);
         }
         self.text.push_str(piece);
@@ -231,6 +245,11 @@ pub(super) fn half_points(value: &str) -> Option<String> {
     } else {
         format!("{}.5", half / 2)
     })
+}
+
+fn mention_tag(sdt: &Element) -> Option<String> {
+    let tag = sdt.child("w:sdtPr")?.child("w:tag")?.attr("w:val")?;
+    tag.strip_prefix(MENTION_TAG).map(str::to_owned)
 }
 
 fn field_code(instr: &str) -> Option<String> {

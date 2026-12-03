@@ -24,6 +24,7 @@ pub mod desk;
 pub mod error;
 pub mod follow;
 pub mod handle;
+pub mod history;
 pub mod http_relay;
 pub mod identity;
 pub mod ledger;
@@ -31,9 +32,11 @@ mod lines;
 mod peers;
 mod policy;
 pub mod relay;
+mod reply;
 mod serve;
 pub mod service;
 mod shared;
+mod sharing;
 mod tunnel;
 pub mod turns;
 pub mod view;
@@ -48,12 +51,13 @@ use crate::extension::{
 
 pub use error::RemoteDeskError;
 pub use handle::{RemoteDeskHandle, RemoteDeskHost};
+pub use history::{DeskConnection, DeskConnectionEnd, DeskKeyChange};
 pub use http_relay::InstanceRelay;
 pub use relay::{
     MintedPairing, RelayAccount, RelayDeviceRow, RelayFrame, RelayPeerKind, RelaySocket,
 };
 pub use service::RemoteDeskService;
-pub use view::{DeskFailure, DeskPhone, DeskStatus, RemoteDeskView, ShownQr};
+pub use view::{DeskDrive, DeskFailure, DeskPhone, DeskStatus, DeskTurn, RemoteDeskView, ShownQr};
 
 /// Remote control from paired phones, as a member of the device composition.
 #[derive(Debug, Default)]

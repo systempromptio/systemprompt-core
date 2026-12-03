@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use systemprompt_engine::run::{Delivery, Engine, EngineEvent, PromptInput, RunStatus};
+use systemprompt_engine::store::{PartBody, Role};
 use systemprompt_identifiers::engine::{QuestionId, SessionId};
 use tokio::sync::broadcast;
 
@@ -36,6 +37,10 @@ pub trait RunEngine: Send + Sync {
     fn answer(&self, question: &str, text: &str) -> bool;
     fn stop(&self, session: &str) -> bool;
     fn going(&self, session: &str) -> bool;
+
+    async fn last_text(&self, _session: &str) -> Option<String> {
+        None
+    }
 }
 
 #[async_trait]
@@ -73,5 +78,26 @@ impl RunEngine for Engine {
 
     fn going(&self, session: &str) -> bool {
         SessionId::parse(session).is_ok_and(|id| self.status(&id) != RunStatus::Idle)
+    }
+
+    async fn last_text(&self, session: &str) -> Option<String> {
+        let id = SessionId::parse(session).ok()?;
+        let messages = self.messages(&id).await.ok()?;
+        let last = messages
+            .iter()
+            .rev()
+            .find(|message| message.message.role() == Role::Assistant)?;
+        let text: Vec<&str> = last
+            .parts
+            .iter()
+            .filter_map(|part| match &part.body {
+                PartBody::Text {
+                    text,
+                    synthetic: false,
+                } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        (!text.is_empty()).then(|| text.join("\n"))
     }
 }

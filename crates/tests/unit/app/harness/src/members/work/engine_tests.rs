@@ -110,7 +110,7 @@ fn the_section_follows_the_session_binding() {
     let other = SessionId::mint(&IdClock::new());
     let model = ModelId::new("model");
     assert!(engine.prompt_sections(&step(&session, &model)).is_empty());
-    systemprompt_harness::client::session::bind_work(&shared, &session, Some(document(Some(REV))));
+    systemprompt_harness::members::work::bind_work(&shared, &session, Some(document(Some(REV))));
     let sections = engine.prompt_sections(&step(&session, &model));
     assert_eq!(sections.len(), 1);
     assert_eq!(sections[0].heading, HEADING);

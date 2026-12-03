@@ -22,7 +22,7 @@ use rmcp::model::{
     ReadResourceResult, Tool,
 };
 use systemprompt_identifiers::JwtToken;
-use systemprompt_models::mcp::ClientProfile;
+use systemprompt_models::mcp::{ClientProfile, EventSubscription, ToolsetEvent, ToolsetEventType};
 
 use super::caller::VerifiedCaller;
 use super::execution::ToolExecution;
@@ -63,6 +63,12 @@ pub struct ToolsetCall<'a> {
 /// verified, and hands that caller to `list_resources` and `read_resource`, so
 /// a toolset scopes what it lists and serves to it.
 ///
+/// A toolset that emits events (SEP-3415) lists their types in `event_types`
+/// and publishes through [`McpEventPublisher`](super::McpEventPublisher). The host serves
+/// `events/list` and `events/stream` for them: `validate_subscription` refuses
+/// arguments the type cannot honour before a stream opens, and `accepts`
+/// decides, per published event, whether one subscription receives it.
+///
 /// `#[async_trait]` because the host holds toolsets as `Box<dyn McpToolset>`,
 /// which native `async fn` in traits cannot be.
 #[async_trait]
@@ -90,5 +96,17 @@ pub trait McpToolset: Send + Sync + Debug {
         _read: ResourceRead<'_>,
     ) -> Option<Result<ReadResourceResult, McpError>> {
         None
+    }
+
+    fn event_types(&self) -> Vec<ToolsetEventType> {
+        Vec::new()
+    }
+
+    fn validate_subscription(&self, _subscription: &EventSubscription<'_>) -> Result<(), McpError> {
+        Ok(())
+    }
+
+    fn accepts(&self, _subscription: &EventSubscription<'_>, _event: &ToolsetEvent) -> bool {
+        true
     }
 }

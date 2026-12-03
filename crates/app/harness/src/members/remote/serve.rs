@@ -12,48 +12,21 @@
 
 use std::sync::Arc;
 
+use systemprompt_engine::run::EngineEvent;
 use systemprompt_remote::desktop::LineId;
 use systemprompt_remote::error::RemoteResult;
-use systemprompt_remote::mux::{MuxEvent, StreamHeaders};
+use systemprompt_remote::mux::MuxEvent;
 use systemprompt_traits::OwnedTask;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::access::{StreamRoute, route};
 use super::follow::{of_change, of_engine};
 use super::peers::{LinkState, MAX_BODY, PhoneLink};
+use super::reply::{JSON, NDJSON, NOT_FOUND, OK, TOO_LARGE, headers, push, reply};
 use super::shared::now_ms;
 use super::tunnel::LineCtx;
 use super::turns::TurnTracker;
 use super::wire::{DeskAnswer, DeskEvent, DeskRefusal, PhoneOp};
-
-const CONTENT_TYPE: &str = "content-type";
-const JSON: &str = "application/json";
-const NDJSON: &str = "application/x-ndjson";
-const OK: u16 = 200;
-const NOT_FOUND: u16 = 404;
-const TOO_LARGE: u16 = 413;
-
-fn headers(kind: &str) -> StreamHeaders {
-    let mut headers = StreamHeaders::new();
-    headers.insert(CONTENT_TYPE.to_owned(), kind.to_owned());
-    headers
-}
-
-fn reply(state: &mut LinkState, stream: u32, status: u16, kind: &str, body: &[u8]) {
-    if let Err(error) = state.peer.mux_mut().respond(stream, status, headers(kind)) {
-        tracing::debug!(stream, %error, "a phone stream closed before its answer");
-        return;
-    }
-    state.put(stream, body, true);
-}
-
-fn push(state: &mut LinkState, events: &[DeskEvent]) {
-    if let Some(stream) = state.events {
-        for event in events {
-            state.put(stream, &event.line(), false);
-        }
-    }
-}
 
 enum Pending {
     Ask { stream: u32, body: Vec<u8> },
@@ -207,6 +180,9 @@ fn page(ctx: &LineCtx, held: &PhoneLink, stream: u32, route: &StreamRoute) {
     };
     let found = ctx.ops.page(session_id, before.clone(), *limit);
     finish(ctx, held, |state| match found {
+        Some(_) if state.withheld.contains(session_id) => {
+            reply(state, stream, NOT_FOUND, JSON, b"{}");
+        },
         Some(page) => {
             // Why: discard-ok: a derived record of derived records always serialises.
             let body = serde_json::to_vec(&page).unwrap_or_default();
@@ -222,6 +198,16 @@ async fn answer(ctx: &LineCtx, held: &PhoneLink, stream: u32, body: &[u8]) {
             tracing::debug!(%error, "a phone sent a request this desktop does not know");
             let refused = DeskAnswer::Refused {
                 reason: DeskRefusal::UnknownRequest,
+            };
+            (refused, Vec::new(), None)
+        },
+        Ok(op)
+            if op
+                .session_id()
+                .is_some_and(|session| held.state().withheld.contains(session)) =>
+        {
+            let refused = DeskAnswer::Refused {
+                reason: DeskRefusal::NotAllowed,
             };
             (refused, Vec::new(), None)
         },
@@ -242,11 +228,16 @@ async fn answer(ctx: &LineCtx, held: &PhoneLink, stream: u32, body: &[u8]) {
     let bytes = serde_json::to_vec(&verdict).unwrap_or_default();
     finish(ctx, held, |state| {
         if let Some(session) = open {
+            state
+                .since
+                .entry(session.clone())
+                .or_insert(now_ms().cast_signed());
             state.opened.insert(session);
         }
         push(state, &events);
         reply(state, stream, OK, JSON, &bytes);
     });
+    ctx.shared.touch();
 }
 
 async fn follow(ctx: LineCtx, held: Arc<PhoneLink>) {
@@ -269,6 +260,11 @@ async fn follow(ctx: LineCtx, held: Arc<PhoneLink>) {
             },
             event = events.recv() => match event {
                 Ok(event) => {
+                    if let EngineEvent::Status { session, .. } = &event
+                        && held.state().since.contains_key(session)
+                    {
+                        ctx.shared.touch();
+                    }
                     let mut out: Vec<DeskEvent> = of_engine(&event).into_iter().collect();
                     out.extend(turns.on_engine(&event, chrono::Utc::now().timestamp_millis()));
                     finish(&ctx, &held, |state| push(state, &out));

@@ -13,7 +13,7 @@ use systemprompt_governance::authz::{
     AllowAllHook, DenyAllHook, SharedAuthzHook, SubjectAttributeError, SubjectAttributeProvider,
     SubjectDimension, SubjectProviderEntry, SubjectProviderSet,
 };
-use systemprompt_identifiers::{ExtensionId, McpServerId, UserId};
+use systemprompt_identifiers::{ExtensionId, McpServerId, SessionId, UserId};
 use systemprompt_mcp::repository::ToolUsageRepository;
 use systemprompt_mcp::services::ui_renderer::UiRendererRegistry;
 use systemprompt_mcp::{ArtifactIngest, McpToolExecutor};
@@ -23,6 +23,7 @@ use systemprompt_mcp_host::serving::host::{
 use systemprompt_models::auth::{AuthenticatedUser, Permission};
 use systemprompt_provider_contracts::governance::RuleType;
 use systemprompt_test_fixtures::{FIXTURE_EXTERNAL_URL, mint_bridge_jwt, mint_mcp_hop};
+use systemprompt_traits::{BoxedSource, CallerLiveness, LiveCaller};
 
 use crate::harness::bootstrap_with_services;
 
@@ -169,7 +170,23 @@ fn toolsets(resources: bool) -> Vec<Box<dyn McpToolset>> {
     ]
 }
 
-async fn parts(
+#[derive(Debug)]
+struct AlwaysLive;
+
+#[async_trait]
+impl CallerLiveness for AlwaysLive {
+    async fn attest(
+        &self,
+        _user: &UserId,
+        _session: &SessionId,
+    ) -> Result<Option<LiveCaller>, BoxedSource> {
+        Ok(Some(LiveCaller {
+            service_account: false,
+        }))
+    }
+}
+
+pub(crate) async fn parts(
     server: &str,
     hook: SharedAuthzHook,
     groups: Option<Result<Vec<String>, ()>>,
@@ -209,6 +226,7 @@ async fn parts(
             hook,
             services: crate::harness::services_state().view(),
             subjects,
+            liveness: Arc::new(AlwaysLive),
         },
         recorders: vec![Arc::clone(&recorded) as Arc<dyn McpAccessRecorder>],
         toolsets: sets,
@@ -237,12 +255,19 @@ pub(crate) fn deny() -> SharedAuthzHook {
 }
 
 fn caller(email: &str, permissions: Vec<Permission>) -> Vec<(String, String)> {
-    let user = AuthenticatedUser::new(
+    caller_as(
         UserId::new(uuid::Uuid::new_v4().to_string()),
-        email.to_owned(),
-        email.to_owned(),
+        email,
         permissions,
-    );
+    )
+}
+
+pub(crate) fn caller_as(
+    id: UserId,
+    email: &str,
+    permissions: Vec<Permission>,
+) -> Vec<(String, String)> {
+    let user = AuthenticatedUser::new(id, email.to_owned(), email.to_owned(), permissions);
     let relay = mint_bridge_jwt(&user.id, email, FIXTURE_EXTERNAL_URL);
     let hop = mint_mcp_hop(&McpServerId::new(SERVER), user, None, FIXTURE_EXTERNAL_URL);
     vec![

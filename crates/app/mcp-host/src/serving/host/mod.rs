@@ -12,11 +12,13 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod catalog;
+mod events;
 mod gate;
 mod server;
 mod wire;
 
 pub use catalog::{HostedCatalog, HostedTool, ToolsetHostError, resolve_tool_access};
+pub use events::{HostedEventType, HostedEvents, McpEventHub, McpEventsConfig};
 pub use server::{ToolsetAuthz, ToolsetServer, ToolsetServerParts};
 pub use wire::{build_tool_list_result, client_profile_from_peer, default_server_icons};
 

@@ -92,7 +92,11 @@ mod documents_folders;
 #[cfg(test)]
 mod documents_foreign_lock;
 #[cfg(test)]
+mod documents_inherit_grants;
+#[cfg(test)]
 mod documents_jobs_run;
+#[cfg(test)]
+mod documents_landed_mentions;
 #[cfg(test)]
 mod documents_lifecycle;
 #[cfg(test)]

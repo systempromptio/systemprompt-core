@@ -10,7 +10,9 @@
 //! server refuses a token presented with any other session. The token also
 //! carries the execution the edge attributed the request to, so the server
 //! records it under that conversation context, trace, task and tool call and
-//! under nothing a header or the toolset supplies.
+//! under nothing a header or the toolset supplies. It also carries the expiry
+//! of the credential the caller presented, so a stream the server holds open
+//! ends when that credential does.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -56,6 +58,7 @@ pub fn hop_identity(grant: &HopGrant<'_>) -> McpHopIdentity {
             }),
         mcp_session: session_id_header(grant.request_headers).map(|id| id.as_str().to_owned()),
         execution: Some(McpHopExecution::of(context)),
+        credential_exp: context.token_exp(),
     }
 }
 

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH subject AS (\n                   SELECT s.kind, s.value FROM UNNEST($3::text[], $4::text[]) AS s(kind, value)\n               )\n               SELECT f.id::text AS \"id!: DocumentFolderId\",\n                      f.parent_id::text AS \"parent_id: DocumentFolderId\",\n                      f.name,\n                      f.ancestor_ids::text[] AS \"ancestor_ids!: Vec<DocumentFolderId>\",\n                      f.owner_user_id AS \"owner_user_id: UserId\",\n                      f.created_by AS \"created_by: UserId\",\n                      f.created_at, f.updated_at, f.deleted_at, f.agent_edit_policy\n               FROM document_folders f\n               WHERE f.parent_id IS NOT DISTINCT FROM $1::text::uuid\n                 AND f.deleted_at IS NULL\n                 AND ($5::text IS NULL OR f.name ILIKE $5)\n                 AND ($6::text IS NULL OR (f.name, f.id) > ($6::text, $7::text::uuid))\n                 AND (f.owner_user_id = $2 OR EXISTS (\n                     SELECT 1 FROM document_grants g\n                     JOIN subject s ON s.kind = g.subject_kind AND s.value = g.subject_value\n                     WHERE g.folder_id = ANY(f.ancestor_ids || f.id)\n                       AND (g.valid_until IS NULL OR g.valid_until > now())))\n               ORDER BY f.name, f.id\n               LIMIT $8",
+  "query": "WITH subject AS (\n                   SELECT s.kind, s.value FROM UNNEST($3::text[], $4::text[]) AS s(kind, value)\n               )\n               SELECT f.id::text AS \"id!: DocumentFolderId\",\n                      f.parent_id::text AS \"parent_id: DocumentFolderId\",\n                      f.name,\n                      f.ancestor_ids::text[] AS \"ancestor_ids!: Vec<DocumentFolderId>\",\n                      f.owner_user_id AS \"owner_user_id: UserId\",\n                      f.created_by AS \"created_by: UserId\",\n                      f.created_at, f.updated_at, f.deleted_at, f.agent_edit_policy\n               FROM document_folders f\n               WHERE f.parent_id IS NOT DISTINCT FROM $1::text::uuid\n                 AND f.deleted_at IS NULL\n                 AND ($5::text IS NULL OR f.name ILIKE $5)\n                 AND ($6::text IS NULL OR (f.name, f.id) > ($6::text, $7::text::uuid))\n                 AND (f.owner_user_id = $2 OR EXISTS (\n                     SELECT 1 FROM document_grants g\n                     JOIN subject s ON s.kind = g.subject_kind AND s.value = g.subject_value\n                     WHERE g.folder_id = ANY(document_folder_grant_chain(f.id))\n                       AND (g.valid_until IS NULL OR g.valid_until > now())))\n               ORDER BY f.name, f.id\n               LIMIT $8",
   "describe": {
     "columns": [
       {
@@ -124,5 +124,5 @@
       false
     ]
   },
-  "hash": "0a2f033c66fa77f52b12bd82ba77be445728c9ad3ed0fe102cf37ea5f55d9c6d"
+  "hash": "706d6c14f312ac628cffc4dd99492746c8111d5bc56bc645c124fb9765f58bef"
 }

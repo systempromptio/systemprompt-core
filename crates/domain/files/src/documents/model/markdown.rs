@@ -166,9 +166,7 @@ impl Builder {
             Tag::Emphasis => self.inline.open(MarkKind::Italic),
             Tag::Strong => self.inline.open(MarkKind::Bold),
             Tag::Strikethrough => self.inline.open(MarkKind::Strike),
-            Tag::Link { dest_url, .. } => self.inline.open(MarkKind::Link {
-                href: dest_url.to_string(),
-            }),
+            Tag::Link { dest_url, .. } => self.inline.open(link_mark(&dest_url)),
             Tag::Image {
                 dest_url, title, ..
             } => {
@@ -217,7 +215,7 @@ impl Builder {
             TagEnd::Emphasis => self.inline.close_key("italic"),
             TagEnd::Strong => self.inline.close_key("bold"),
             TagEnd::Strikethrough => self.inline.close_key("strike"),
-            TagEnd::Link => self.inline.close_key("link"),
+            TagEnd::Link => self.inline.close_any(&["link", "mention"]),
             _ => {},
         }
     }
@@ -253,4 +251,16 @@ impl Builder {
         self.blocks
             .push(Block::new(self.ids.next_id(), kind, String::new()));
     }
+}
+
+fn link_mark(dest: &str) -> MarkKind {
+    let mention = dest
+        .strip_prefix(super::inline::MENTION_SCHEME)
+        .map(|subject| MarkKind::Mention {
+            subject: subject.to_owned(),
+        })
+        .filter(|kind| kind.mention_subject().is_some_and(|parsed| parsed.is_ok()));
+    mention.unwrap_or_else(|| MarkKind::Link {
+        href: dest.to_owned(),
+    })
 }
