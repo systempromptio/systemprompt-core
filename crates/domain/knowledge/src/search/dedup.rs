@@ -1,4 +1,5 @@
-//! One passage per document, and no near-duplicates, as dynbrain's `_dedup_hits` keeps.
+//! One passage per document, and no near-duplicates, as dynbrain's
+//! `_dedup_hits` keeps.
 //!
 //! Documents stay in the order they ranked. Within a document the passages in
 //! the preferred language come first; nothing is filtered by language. A

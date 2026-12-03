@@ -16,8 +16,8 @@
 
 use std::path::{Path, PathBuf};
 
-pub use systemprompt_update::staged::{StagedUpdate, hash_program};
 use systemprompt_update::staged::on_disk;
+pub use systemprompt_update::staged::{StagedUpdate, hash_program};
 
 use super::error::UpdateError;
 use crate::release_version::is_newer;

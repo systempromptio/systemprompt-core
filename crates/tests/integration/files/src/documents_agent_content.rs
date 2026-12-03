@@ -229,7 +229,10 @@ async fn a_blob_an_agent_uploaded_flags_the_document_a_person_imports_it_as() {
     upload(&h, &owner, &bytes, UploadedBy::Agent).await;
     let id = imported(&h, &owner, &bytes).await;
     assert!(flagged(&h, &id).await);
-    assert!(column(&id).await, "the column is set with the first revision");
+    assert!(
+        column(&id).await,
+        "the column is set with the first revision"
+    );
 }
 
 #[tokio::test]

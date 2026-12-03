@@ -66,7 +66,11 @@ fn a_replaced_block_is_its_old_text_removed_then_its_new_text_added() {
 
     assert_eq!(
         lines(&review, 0),
-        vec![line("Removed", "old"), line("Added", "new"), line("Added", "more")]
+        vec![
+            line("Removed", "old"),
+            line("Added", "new"),
+            line("Added", "more")
+        ]
     );
     assert!(
         review.changes[0]

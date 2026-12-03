@@ -19,9 +19,7 @@ async fn an_allow_refused_by_policy_is_policy_denied_and_a_deny_is_recorded() {
     let (client, _token) = sign_in(&instance).await;
 
     let listed = client.pending_approvals().await.unwrap();
-    let allow = client
-        .decide_approval(&view, ApprovalDecision::Allow)
-        .await;
+    let allow = client.decide_approval(&view, ApprovalDecision::Allow).await;
     let for_session = client
         .decide_approval(&view, ApprovalDecision::AllowForSession)
         .await;
@@ -54,9 +52,7 @@ async fn a_decision_whose_connection_drops_is_a_transport_fault() {
         .unwrap();
     let (client, _token) = sign_in(&instance).await;
 
-    let answer = client
-        .decide_approval(&view, ApprovalDecision::Allow)
-        .await;
+    let answer = client.decide_approval(&view, ApprovalDecision::Allow).await;
 
     assert!(
         matches!(answer, Err(PhoneError::Transport { .. })),

@@ -36,7 +36,12 @@ impl AgentRunHandler {
             .applied(id)
     }
 
-    pub(super) async fn after(&self, claimed: &ClaimedRun, layout: RunLayout, workspace: Option<PathBuf>) {
+    pub(super) async fn after(
+        &self,
+        claimed: &ClaimedRun,
+        layout: RunLayout,
+        workspace: Option<PathBuf>,
+    ) {
         let Some(run_hooks) = &self.origin.hooks else {
             return;
         };

@@ -3,8 +3,8 @@
 //! The access of a document is resolved top-down:
 //!
 //! - it starts from what its parent (its space, for a top-level document)
-//!   resolves to, unless the document has `inherit_access` off, in which
-//!   case it starts empty;
+//!   resolves to, unless the document has `inherit_access` off, in which case
+//!   it starts empty;
 //! - its own grants are added on top, and an own grant for a subject it
 //!   inherited replaces the inherited level, lower or higher;
 //! - an own `none` grant removes the subject, here and below, until a

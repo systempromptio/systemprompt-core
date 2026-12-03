@@ -254,7 +254,11 @@ async fn a_served_key_that_is_not_the_managed_one_is_never_trusted() {
             stop: SyncStop::ManagedKeyMismatch
         }
     );
-    assert!(matches!(held.trust, KeyTrust::Changed { .. }), "{:?}", held.trust);
+    assert!(
+        matches!(held.trust, KeyTrust::Changed { .. }),
+        "{:?}",
+        held.trust
+    );
     assert_eq!(
         state.sync,
         SyncState::Stopped {

@@ -100,7 +100,7 @@ impl AiRequestAnalyticsRepository {
             b.provider,
             bucket.as_str(),
             by.map(AiRequestDimension::as_str),
-            &ERROR_TAGS[..]
+            &ERROR_TAGS[..] as _
         )
         .fetch_all(self.pool.as_ref())
         .await
@@ -187,7 +187,7 @@ impl AiRequestAnalyticsRepository {
             b.model,
             b.provider,
             buckets.max(1),
-            &ERROR_TAGS[..]
+            &ERROR_TAGS[..] as _
         )
         .fetch_all(self.pool.as_ref())
         .await

@@ -45,33 +45,15 @@ macro_rules! routine_id {
     };
 }
 
-routine_id!(
-    BackendId
-);
-routine_id!(
-    RoutineId
-);
-routine_id!(
-    RunId
-);
-routine_id!(
-    QuestionId
-);
-routine_id!(
-    DeviceId
-);
-routine_id!(
-    OutboxOpId
-);
-routine_id!(
-    SyncAccountId
-);
-routine_id!(
-    ChatRequestId
-);
-routine_id!(
-    ChatSessionId
-);
+routine_id!(BackendId);
+routine_id!(RoutineId);
+routine_id!(RunId);
+routine_id!(QuestionId);
+routine_id!(DeviceId);
+routine_id!(OutboxOpId);
+routine_id!(SyncAccountId);
+routine_id!(ChatRequestId);
+routine_id!(ChatSessionId);
 
 impl OutboxOpId {
     pub fn fresh() -> Self {

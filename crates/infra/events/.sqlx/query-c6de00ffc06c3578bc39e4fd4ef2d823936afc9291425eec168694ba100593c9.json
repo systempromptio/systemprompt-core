@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT consumer AS \"consumer!\", SUM(delta)::BIGINT AS \"pending!\"\n               FROM event_outbox_backlog\n               GROUP BY consumer\n               HAVING SUM(delta) > 0\n               ORDER BY consumer",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "consumer!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_outbox_backlog",
+            "name": "consumer"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "pending!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "c6de00ffc06c3578bc39e4fd4ef2d823936afc9291425eec168694ba100593c9"
+}

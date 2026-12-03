@@ -31,12 +31,6 @@ macro_rules! chat_id {
 
 pub(crate) use chat_id;
 
-chat_id!(
-    ChatThreadId
-);
-chat_id!(
-    ChatMessageId
-);
-chat_id!(
-    ChatProviderId
-);
+chat_id!(ChatThreadId);
+chat_id!(ChatMessageId);
+chat_id!(ChatProviderId);

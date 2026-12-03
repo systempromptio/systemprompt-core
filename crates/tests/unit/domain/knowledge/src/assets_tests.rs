@@ -1,4 +1,5 @@
-//! The files of documents: types from bytes, references, limits, dedupe and authorised reads.
+//! The files of documents: types from bytes, references, limits, dedupe and
+//! authorised reads.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -7,8 +8,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use chrono::Utc;
 use futures::StreamExt;
-use systemprompt_identifiers::UserId;
-use systemprompt_identifiers::{KnowledgeAssetId, KnowledgeDocumentId};
+use systemprompt_identifiers::{KnowledgeAssetId, KnowledgeDocumentId, UserId};
 use systemprompt_knowledge::access::KnowledgeCaller;
 use systemprompt_knowledge::assets::limits::{AssetLimits, AssetRefusal, DEFAULT_MAX_BYTES};
 use systemprompt_knowledge::assets::markdown::{index_text, reference, references};

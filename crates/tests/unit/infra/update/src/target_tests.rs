@@ -17,7 +17,11 @@ fn target(product: Product, channel: Option<&str>, install: InstallStrategy) -> 
 
 #[test]
 fn the_harness_feed_carries_the_platform_and_channel() {
-    let t = target(Product::Harness, Some("beta"), InstallStrategy::installer_update());
+    let t = target(
+        Product::Harness,
+        Some("beta"),
+        InstallStrategy::installer_update(),
+    );
     assert_eq!(
         t.latest_url(false),
         "https://instance.example/v1/harness/latest?platform=windows&channel=beta"
@@ -70,7 +74,10 @@ fn a_trailing_slash_on_the_instance_url_is_not_doubled() {
         "systemprompt-harness",
     );
     if let Ok(t) = t {
-        assert!(t.latest_url(false).starts_with("https://instance.example/v1/harness/latest?"));
+        assert!(
+            t.latest_url(false)
+                .starts_with("https://instance.example/v1/harness/latest?")
+        );
     } else {
         assert!(matches!(t, Err(UpdateError::UnsupportedPlatform)));
     }
@@ -81,11 +88,17 @@ fn a_channel_that_would_change_the_query_is_refused() {
     let long = "a".repeat(33);
     for bad in ["", "beta&x=1", "Beta", "a b", "../x", long.as_str()] {
         assert!(
-            matches!(Channel::try_new(bad), Err(UpdateError::InvalidChannel { .. })),
+            matches!(
+                Channel::try_new(bad),
+                Err(UpdateError::InvalidChannel { .. })
+            ),
             "{bad:?} was accepted"
         );
     }
-    assert_eq!(Channel::try_new("rc-2_x").expect("valid").as_str(), "rc-2_x");
+    assert_eq!(
+        Channel::try_new("rc-2_x").expect("valid").as_str(),
+        "rc-2_x"
+    );
 }
 
 #[test]

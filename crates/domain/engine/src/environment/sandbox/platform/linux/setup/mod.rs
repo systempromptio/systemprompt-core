@@ -1,8 +1,8 @@
 //! What the forked child does before it runs its program: a user, network
 //! and mount namespace of its own, loopback up, a root of its own holding only
 //! what the policy reads where it names that (`root`), the name file that
-//! points allowlisted hosts at loopback, one listening socket per destination handed
-//! back to the launcher, a pid namespace with its own `/proc` where the
+//! points allowlisted hosts at loopback, one listening socket per destination
+//! handed back to the launcher, a pid namespace with its own `/proc` where the
 //! kernel allows one (`pidns`), the process limits, the system-call filter, and
 //! last the Landlock restriction, after which none of this can be changed
 //! again. A child given a cgroup joins it first, so everything it starts is

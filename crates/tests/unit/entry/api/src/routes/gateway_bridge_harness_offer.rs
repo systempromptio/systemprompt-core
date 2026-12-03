@@ -8,10 +8,9 @@ use systemprompt_api::routes::wellknown::bridge::{discovery_document, harness_of
 use systemprompt_gateway_entry::http::bridge::error::BridgeError;
 use systemprompt_gateway_entry::http::bridge::manifest::hosts;
 use systemprompt_identifiers::ExternalAgentId;
-use systemprompt_manifest::services::ServicesConfig;
 use systemprompt_manifest::services::external_agent::{ExternalAgentConfig, ExternalAgentKind};
 use systemprompt_manifest::services::gateway::GatewayState;
-use systemprompt_manifest::services::{BridgeInstanceSpec, GatewayConfig};
+use systemprompt_manifest::services::{BridgeInstanceSpec, GatewayConfig, ServicesConfig};
 use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::instance::{ExtensionAdmission, HarnessOffer};
@@ -60,7 +59,10 @@ fn an_instance_that_declares_no_harness_withholds_it() {
         harness_offer(&ServicesConfig::default()),
         HarnessOffer::Withheld
     );
-    assert_eq!(harness_offer(&harness(false, &["drive"])), HarnessOffer::Withheld);
+    assert_eq!(
+        harness_offer(&harness(false, &["drive"])),
+        HarnessOffer::Withheld
+    );
 }
 
 #[test]
@@ -81,8 +83,8 @@ fn an_instance_that_serves_the_harness_lists_the_extensions_it_admits() {
 
 #[test]
 fn the_discovery_document_carries_the_harness_offer() {
-    let withheld = discovery_document(&with_bridge_instance(ServicesConfig::default()))
-        .expect("configured");
+    let withheld =
+        discovery_document(&with_bridge_instance(ServicesConfig::default())).expect("configured");
     assert_eq!(withheld.harness, Some(HarnessOffer::Withheld));
     assert_eq!(
         serde_json::to_value(&withheld).expect("serialise")["harness"],
@@ -95,8 +97,14 @@ fn the_discovery_document_carries_the_harness_offer() {
         serde_json::to_value(&served).expect("serialise")["harness"],
         serde_json::json!({ "state": "served", "admitted_extensions": ["drive"] })
     );
-    assert_eq!(served.harness_extension("drive"), ExtensionAdmission::Admitted);
-    assert_eq!(served.harness_extension("brain"), ExtensionAdmission::NotAdmitted);
+    assert_eq!(
+        served.harness_extension("drive"),
+        ExtensionAdmission::Admitted
+    );
+    assert_eq!(
+        served.harness_extension("brain"),
+        ExtensionAdmission::NotAdmitted
+    );
 }
 
 #[test]

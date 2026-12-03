@@ -40,11 +40,11 @@ async fn an_allow_for_other_input_is_refused_and_one_for_its_input_applies() {
                 .reply_bound_permission(&ask.id, Reply::Once, &other)
         );
         assert_eq!(harness.engine.pending_permissions().len(), 1);
-        assert!(
-            harness
-                .engine
-                .reply_bound_permission(&ask.id, Reply::Once, &input_hash(&ask.input))
-        );
+        assert!(harness.engine.reply_bound_permission(
+            &ask.id,
+            Reply::Once,
+            &input_hash(&ask.input)
+        ));
     })
     .await;
     assert_eq!(asked, 1);

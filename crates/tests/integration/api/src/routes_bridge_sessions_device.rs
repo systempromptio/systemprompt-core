@@ -17,7 +17,9 @@ use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::headers::DEVICE_CREDENTIAL;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId};
 use systemprompt_models::ApiPaths;
-use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload, StepStartedPayload};
+use systemprompt_models::agui::{
+    AgUiEvent, CustomPayload, GenericCustomPayload, StepStartedPayload,
+};
 use systemprompt_models::sessions::{
     ExecutionMode, PublishBatch, SessionCursor, SessionCustomEvent, SessionEvent,
     SessionOpenedPayload, SessionProvenance, TurnIndex, role_purpose,
@@ -27,7 +29,9 @@ use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_app_context_admitting_device_sessions, seed_bridge_credential,
     test_db_pool,
 };
-use systemprompt_users::{ApiKeyKind, ApiKeyLifetime, ApiKeyLimits, ApiKeyService, IssueApiKeyParams};
+use systemprompt_users::{
+    ApiKeyKind, ApiKeyLifetime, ApiKeyLimits, ApiKeyService, IssueApiKeyParams,
+};
 use tower::ServiceExt;
 
 use super::common::edge_view;
@@ -37,13 +41,21 @@ struct Enrolled {
     credential: String,
 }
 
-async fn mounted() -> Result<(Router, systemprompt_database::DbPool, std::sync::Arc<AppContext>)> {
+async fn mounted() -> Result<(
+    Router,
+    systemprompt_database::DbPool,
+    std::sync::Arc<AppContext>,
+)> {
     let bootstrap = ensure_test_bootstrap();
     let pool = test_db_pool().await;
     let ctx = fixture_app_context_admitting_device_sessions(&bootstrap.database_url).await?;
     let gateway =
         gateway_router(&ctx, ctx.admitted(), ctx.kernel())?.layer(axum::Extension(edge_view(&ctx)));
-    Ok((Router::new().nest(ApiPaths::GATEWAY_BASE, gateway), pool, ctx))
+    Ok((
+        Router::new().nest(ApiPaths::GATEWAY_BASE, gateway),
+        pool,
+        ctx,
+    ))
 }
 
 async fn send(
@@ -86,8 +98,12 @@ async fn enrol(app: &Router, jwt: &str, label: &str) -> Result<Enrolled> {
     .await?;
     assert_eq!(status, StatusCode::OK, "enrolment: {enrolled}");
     Ok(Enrolled {
-        device_id: DeviceId::try_new(enrolled["device_id"].as_str().expect("device id")).expect("device id"),
-        credential: enrolled["credential"].as_str().expect("credential").to_owned(),
+        device_id: DeviceId::try_new(enrolled["device_id"].as_str().expect("device id"))
+            .expect("device id"),
+        credential: enrolled["credential"]
+            .as_str()
+            .expect("credential")
+            .to_owned(),
     })
 }
 
@@ -226,8 +242,16 @@ async fn a_caller_with_no_device_credential_is_refused_every_route() -> Result<(
     let bearer = [("authorization", format!("Bearer {}", user.jwt.as_str()))];
     let context_id = ContextId::generate();
     for (method, path, body) in [
-        (Method::POST, events_path(&context_id), r#"{"events":[]}"#.to_owned()),
-        (Method::GET, ApiPaths::BRIDGE_SESSION_CONTROL.to_owned(), String::new()),
+        (
+            Method::POST,
+            events_path(&context_id),
+            r#"{"events":[]}"#.to_owned(),
+        ),
+        (
+            Method::GET,
+            ApiPaths::BRIDGE_SESSION_CONTROL.to_owned(),
+            String::new(),
+        ),
         (
             Method::POST,
             ApiPaths::BRIDGE_SESSION_CONTROL_ACK.to_owned(),
@@ -236,7 +260,10 @@ async fn a_caller_with_no_device_credential_is_refused_every_route() -> Result<(
     ] {
         let (status, refused) = send(&app, method, &path, &bearer, body).await?;
         assert_eq!(status, StatusCode::FORBIDDEN, "{path}: {refused}");
-        assert!(refused.to_string().contains("device_required"), "{path}: {refused}");
+        assert!(
+            refused.to_string().contains("device_required"),
+            "{path}: {refused}"
+        );
     }
     Ok(())
 }
@@ -256,7 +283,10 @@ async fn a_device_credential_of_another_user_is_refused() -> Result<()> {
     )
     .await?;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
-    assert!(body.to_string().contains("invalid_device_credential"), "{body}");
+    assert!(
+        body.to_string().contains("invalid_device_credential"),
+        "{body}"
+    );
     Ok(())
 }
 
@@ -265,8 +295,12 @@ async fn a_remote_roles_credential_is_refused() -> Result<()> {
     let (app, pool, ctx) = mounted().await?;
     let uniq = uuid::Uuid::new_v4();
     let user = systemprompt_identifiers::UserId::new(uniq.to_string());
-    systemprompt_test_fixtures::seed_user_row(&pool, &user, &format!("role-{uniq}@example.invalid"))
-        .await?;
+    systemprompt_test_fixtures::seed_user_row(
+        &pool,
+        &user,
+        &format!("role-{uniq}@example.invalid"),
+    )
+    .await?;
     let purpose = role_purpose(&ContextId::generate());
     let issued = ApiKeyService::new(
         systemprompt_test_fixtures::user_repository(&ctx),
@@ -286,7 +320,10 @@ async fn a_remote_roles_credential_is_refused() -> Result<()> {
     for (method, path) in [
         (Method::POST, events_path(&ContextId::generate())),
         (Method::GET, ApiPaths::BRIDGE_SESSION_CONTROL.to_owned()),
-        (Method::POST, ApiPaths::BRIDGE_SESSION_CONTROL_ACK.to_owned()),
+        (
+            Method::POST,
+            ApiPaths::BRIDGE_SESSION_CONTROL_ACK.to_owned(),
+        ),
     ] {
         let (status, body) = send(&app, method, &path, &headers, "{}".to_owned()).await?;
         assert_eq!(status, StatusCode::FORBIDDEN, "{path}: {body}");

@@ -2,8 +2,8 @@
 //! cadence, pause and fire times and whether a change to it is in flight; a
 //! create in flight; what the last change did (saved, fired, refused); and
 //! the page's phase, which says loading, empty, stale or failed. `name_of`
-//! names a schedule a note is about, by its id when it has left the list. The client
-//! machines and the phone's snapshot each reduce themselves to a
+//! names a schedule a note is about, by its id when it has left the list. The
+//! client machines and the phone's snapshot each reduce themselves to a
 //! [`SchedulesView`]; a surface draws only this.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

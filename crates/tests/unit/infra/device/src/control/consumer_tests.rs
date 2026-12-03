@@ -98,11 +98,21 @@ async fn a_command_is_handed_over_once_across_a_reconnect() {
     source.0.lock().unwrap().offline_reads = 1;
     source.0.lock().unwrap().commands.push(envelope(2));
 
-    assert_eq!(next_seq(&mut consumer).await, 2, "1 is not handed over again");
+    assert_eq!(
+        next_seq(&mut consumer).await,
+        2,
+        "1 is not handed over again"
+    );
     assert_eq!(*link.borrow(), ControlLink::Online);
     let reads = source.0.lock().unwrap().reads.clone();
-    assert!(reads.iter().filter(|after| **after == Some(1)).count() >= 2, "{reads:?}");
-    assert!(source.0.lock().unwrap().acknowledged.is_empty(), "nothing applied, nothing acknowledged");
+    assert!(
+        reads.iter().filter(|after| **after == Some(1)).count() >= 2,
+        "{reads:?}"
+    );
+    assert!(
+        source.0.lock().unwrap().acknowledged.is_empty(),
+        "nothing applied, nothing acknowledged"
+    );
 }
 
 #[tokio::test]
@@ -118,7 +128,10 @@ async fn the_consumer_reads_as_offline_while_the_instance_is_unreachable() {
     assert!(waited.is_err(), "nothing is handed over while offline");
     assert_eq!(*link.borrow(), ControlLink::Offline);
     let reads = source.0.lock().unwrap().reads.len();
-    assert!(reads <= 3, "the consumer backs off (1 s, then 2 s): {reads} reads in 3.5 s");
+    assert!(
+        reads <= 3,
+        "the consumer backs off (1 s, then 2 s): {reads} reads in 3.5 s"
+    );
 }
 
 #[tokio::test]

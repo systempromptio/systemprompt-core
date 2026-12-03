@@ -79,9 +79,11 @@ pub(super) fn gateway_schemas() -> Vec<SchemaDefinition> {
         )
         .with_required_columns(columns(&["id", "name", "spec"])),
         SchemaDefinition::sql_only(include_str!(
-            "../schema/ai_gateway_policies_cache_notify.sql"
+            "../../schema/ai_gateway_policies_cache_notify.sql"
         )),
-        SchemaDefinition::sql_only(include_str!("../../schema/ai_gateway_policies_provenance.sql")),
+        SchemaDefinition::sql_only(include_str!(
+            "../../schema/ai_gateway_policies_provenance.sql"
+        )),
         SchemaDefinition::new(
             "ai_gateway_thought_signatures",
             include_str!("../../schema/ai_gateway_thought_signatures.sql"),

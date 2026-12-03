@@ -12,8 +12,9 @@
 //! `session_opened` event first (this device, the local mode, the agent),
 //! then what the session projection makes of the engine's changes, through
 //! the engine's journal and publisher ([`InstanceIngest`]). A control the
-//! owner sent the session becomes a [`ControlCommand`](crate::command::ControlCommand) applied to the
-//! engine; an allow keeps the input hash it was recorded for, and one with
+//! owner sent the session becomes a
+//! [`ControlCommand`](crate::command::ControlCommand) applied to the engine; an
+//! allow keeps the input hash it was recorded for, and one with
 //! none is refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

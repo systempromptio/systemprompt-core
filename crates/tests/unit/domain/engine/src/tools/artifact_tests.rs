@@ -33,7 +33,10 @@ impl ArtifactSink for Sink {
 
     async fn revise(&self, revision: ArtifactRevision) -> Result<RevisionOutcome, ToolError> {
         let mut stored = self.0.lock().unwrap();
-        let Some(current) = stored.iter_mut().find(|found| found.id == revision.artifact_id) else {
+        let Some(current) = stored
+            .iter_mut()
+            .find(|found| found.id == revision.artifact_id)
+        else {
             return Err(ToolError::failed("no such artifact"));
         };
         if current.version != revision.base_version {
@@ -71,18 +74,27 @@ async fn create_then_update_then_a_stale_update() {
     assert_eq!(out.metadata["kind"], "table");
     let id = out.metadata["artifact_id"].as_str().unwrap().to_owned();
     assert!(out.output.contains(&id));
-    assert_eq!(sink.0.lock().unwrap()[0].message_id.as_ref(), Some(&ctx.message_id));
+    assert_eq!(
+        sink.0.lock().unwrap()[0].message_id.as_ref(),
+        Some(&ctx.message_id)
+    );
 
     let body = json!({"type": "text", "markdown": "done"});
     let out = update
-        .run(json!({"artifact_id": id, "base_version": 1, "body": body}), &ctx)
+        .run(
+            json!({"artifact_id": id, "base_version": 1, "body": body}),
+            &ctx,
+        )
         .await
         .unwrap();
     assert_eq!(out.metadata["version"], 2);
     assert_eq!(out.title, "Totals");
 
     let err = update
-        .run(json!({"artifact_id": id, "base_version": 1, "body": body}), &ctx)
+        .run(
+            json!({"artifact_id": id, "base_version": 1, "body": body}),
+            &ctx,
+        )
         .await
         .unwrap_err();
     let message = invalid_message(&err);

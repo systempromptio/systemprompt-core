@@ -18,7 +18,7 @@ pub mod wire;
 
 pub use cache::{CacheOption, CacheTuning, Freshness, input_hash};
 pub use manifest::{
-    ArtifactDeclaration, Capabilities, CONTRACT_VERSION, DeclarationRefused, McpDeclaration,
+    ArtifactDeclaration, CONTRACT_VERSION, Capabilities, DeclarationRefused, McpDeclaration,
     ServerDeclaration, UserDeclaration, UserScope, is_name,
 };
 pub use policy::{LivePagesPolicy, LivePagesPolicyError};

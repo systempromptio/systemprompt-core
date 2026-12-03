@@ -1,5 +1,5 @@
-//! The built-in file, search, web, todo and artifact tools. The shell tool lives in its
-//! own module.
+//! The built-in file, search, web, todo and artifact tools. The shell tool
+//! lives in its own module.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

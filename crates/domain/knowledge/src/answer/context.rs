@@ -1,12 +1,13 @@
-//! The text an answer is written from, assembled as dynbrain's `_build_context` does.
+//! The text an answer is written from, assembled as dynbrain's `_build_context`
+//! does.
 //!
 //! Every source document gets the same share, 25,000 characters by default. A
-//! document that fits is given whole; one that does not is given its chunks most
-//! relevant to the question, each whole, back in reading order, with `[...]`
-//! wherever a chunk was left out. Only the best chunk is ever cut, when it alone
-//! overflows the share, and the cut is marked. Blocks are numbered by the
-//! position of their source, `[n] title (path, lang=xx)`, which is the number a
-//! citation names.
+//! document that fits is given whole; one that does not is given its chunks
+//! most relevant to the question, each whole, back in reading order, with
+//! `[...]` wherever a chunk was left out. Only the best chunk is ever cut, when
+//! it alone overflows the share, and the cut is marked. Blocks are numbered by
+//! the position of their source, `[n] title (path, lang=xx)`, which is the
+//! number a citation names.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

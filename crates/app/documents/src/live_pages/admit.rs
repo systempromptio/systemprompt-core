@@ -53,15 +53,24 @@ pub fn admit(
     let standing = live.standing(server);
     match standing {
         ServerStanding::Unknown => {
-            return refuse(LivePageCode::BadRequest, "this instance has no such MCP server");
+            return refuse(
+                LivePageCode::BadRequest,
+                "this instance has no such MCP server",
+            );
         },
         ServerStanding::Off => {
-            return refuse(LivePageCode::ServerUnavailable, "this MCP server is switched off");
+            return refuse(
+                LivePageCode::ServerUnavailable,
+                "this MCP server is switched off",
+            );
         },
         ServerStanding::Closed | ServerStanding::Open => {},
     }
     if !manifest.is_some_and(|manifest| manifest.declares(server, tool)) {
-        return refuse(LivePageCode::NotInManifest, "the page does not declare this tool");
+        return refuse(
+            LivePageCode::NotInManifest,
+            "the page does not declare this tool",
+        );
     }
     if standing == ServerStanding::Closed || !live.allows(server, tool) {
         return refuse(
@@ -102,7 +111,10 @@ pub fn scope_states(
         })
         .collect();
     if !decided.is_empty() {
-        let all = if decided.iter().all(|consent| *consent == ConsentState::Granted) {
+        let all = if decided
+            .iter()
+            .all(|consent| *consent == ConsentState::Granted)
+        {
             ConsentState::Granted
         } else if decided.contains(&ConsentState::Prompt) {
             ConsentState::Prompt

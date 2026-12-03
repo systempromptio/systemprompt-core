@@ -1,4 +1,5 @@
-//! The `knowledge` toolset this crate contributes to the MCP host's `ToolsetSlot`.
+//! The `knowledge` toolset this crate contributes to the MCP host's
+//! `ToolsetSlot`.
 //!
 //! A hosted server that lists `knowledge` serves [`KnowledgeMcpTools`] over the
 //! backend the `knowledge-http` member provides, with signed links when the

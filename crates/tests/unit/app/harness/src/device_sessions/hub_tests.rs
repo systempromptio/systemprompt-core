@@ -128,7 +128,10 @@ async fn nothing_is_published_when_the_instance_does_not_admit_device_sessions()
     assert!(sessions.is_none());
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert!(ingest.0.lock().unwrap().is_empty());
-    assert!(!root.path().join("device-sessions").exists(), "no journal or cursor is written");
+    assert!(
+        !root.path().join("device-sessions").exists(),
+        "no journal or cursor is written"
+    );
     cancel.cancel();
 }
 
@@ -175,10 +178,16 @@ async fn an_admitted_session_opens_its_record_first() {
     let opened = &first.events[0];
     assert_eq!(opened.seq, SessionCursor(0));
     let AgUiEvent::Custom { payload, .. } = &opened.event else {
-        panic!("the first event is the session's opening: {:?}", opened.event);
+        panic!(
+            "the first event is the session's opening: {:?}",
+            opened.event
+        );
     };
     let text = serde_json::to_string(payload).unwrap();
-    assert!(text.contains("session_opened") && text.contains("device-1"), "{text}");
+    assert!(
+        text.contains("session_opened") && text.contains("device-1"),
+        "{text}"
+    );
     assert!(!publishing.context_id().as_str().is_empty());
     cancel.cancel();
 }

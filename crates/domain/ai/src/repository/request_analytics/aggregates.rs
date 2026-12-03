@@ -118,7 +118,7 @@ impl AiRequestAnalyticsRepository {
             by.map(AiRequestDimension::as_str),
             then_by.map(AiRequestDimension::as_str),
             limit,
-            &ERROR_TAGS[..]
+            &ERROR_TAGS[..] as _
         )
         .fetch_all(self.pool.as_ref())
         .await

@@ -19,8 +19,8 @@ use async_trait::async_trait;
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResult, Tool};
 use serde_json::{Map, Value, json};
-use systemprompt_identifiers::{McpEventKey, McpServerId};
 use systemprompt_extension::mcp::{DynMcpEventStore, McpEventPublisher, McpToolset, ToolsetCall};
+use systemprompt_identifiers::{McpEventKey, McpServerId};
 use systemprompt_models::mcp::{EventAudience, EventSubscription, ToolsetEvent, ToolsetEventType};
 
 use super::factory::ToolsetBuildResult;

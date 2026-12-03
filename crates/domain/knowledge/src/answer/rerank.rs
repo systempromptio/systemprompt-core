@@ -47,7 +47,8 @@ impl RerankFailure {
     }
 }
 
-/// A cross-encoder scoring documents against a query; held as `Arc<dyn Reranker>`, hence `#[async_trait]`.
+/// A cross-encoder scoring documents against a query; held as `Arc<dyn
+/// Reranker>`, hence `#[async_trait]`.
 #[async_trait]
 pub trait Reranker: Send + Sync + std::fmt::Debug {
     fn provider(&self) -> &str;

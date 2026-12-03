@@ -1,11 +1,12 @@
-//! What the assets keep in the database, as a port the knowledge repository implements.
+//! What the assets keep in the database, as a port the knowledge repository
+//! implements.
 //!
 //! A row names a document, the file name, the type read from the bytes, the
 //! size, the SHA-256 and the reference of the bytes in core's file storage. The
-//! same bytes attached to the same document twice are one row ([`AssetStore::find_by_hash`]),
-//! and the same bytes on two documents share one stored object. Who may read or
-//! attach is the knowledge access rules' decision ([`AssetAccess`]). Held as
-//! `dyn`, hence `#[async_trait]`.
+//! same bytes attached to the same document twice are one row
+//! ([`AssetStore::find_by_hash`]), and the same bytes on two documents share
+//! one stored object. Who may read or attach is the knowledge access rules'
+//! decision ([`AssetAccess`]). Held as `dyn`, hence `#[async_trait]`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -51,7 +52,8 @@ pub enum AssetAccess {
     Write,
 }
 
-/// The assets' view of the knowledge repository and its access rules; held as `dyn`, hence `#[async_trait]`.
+/// The assets' view of the knowledge repository and its access rules; held as
+/// `dyn`, hence `#[async_trait]`.
 #[async_trait]
 pub trait AssetStore: Send + Sync {
     async fn access(

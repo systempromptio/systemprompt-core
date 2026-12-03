@@ -36,7 +36,10 @@ pub(super) async fn manifest(
     Ok(Json(LivePageManifestView {
         declared: page.manifest.is_some(),
         servers: state.live.names(page.capabilities()),
-        contract: page.manifest.as_ref().map(|stored| stored.contract_version.clone()),
+        contract: page
+            .manifest
+            .as_ref()
+            .map(|stored| stored.contract_version.clone()),
         capabilities: page.manifest.map(|stored| stored.capabilities),
     }))
 }
@@ -118,7 +121,10 @@ async fn answer(
             email: Some(viewer.user.email.clone()).filter(|email| !email.is_empty()),
             owner: page.view.document.owner_user_id == viewer.user.id,
         },
-        contract_version: page.manifest.as_ref().map(|stored| stored.contract_version.clone()),
+        contract_version: page
+            .manifest
+            .as_ref()
+            .map(|stored| stored.contract_version.clone()),
         capabilities: page.manifest.map(|stored| stored.capabilities),
     })
 }

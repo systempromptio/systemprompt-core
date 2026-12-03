@@ -121,7 +121,13 @@ pub(super) async fn thumbnail(
                 let body = if head {
                     Body::empty()
                 } else {
-                    let png = rendered(&state.thumbnails, &revision.content_sha256, *size, read.body).await?;
+                    let png = rendered(
+                        &state.thumbnails,
+                        &revision.content_sha256,
+                        *size,
+                        read.body,
+                    )
+                    .await?;
                     Body::from(png.png.clone())
                 };
                 let mut response = Response::new(body);

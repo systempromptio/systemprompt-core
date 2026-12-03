@@ -22,12 +22,13 @@ pub fn installer_command(setup: &Path, args: &[String]) -> Command {
 }
 
 pub(super) fn launch(setup: &Path, args: &[String]) -> Result<(), UpdateError> {
-    let child = installer_command(setup, args)
-        .spawn()
-        .map_err(|source| UpdateError::Installer {
-            path: setup.to_path_buf(),
-            source,
-        })?;
+    let child =
+        installer_command(setup, args)
+            .spawn()
+            .map_err(|source| UpdateError::Installer {
+                path: setup.to_path_buf(),
+                source,
+            })?;
     tracing::info!(
         pid = child.id(),
         path = %setup.display(),

@@ -32,7 +32,8 @@ pub struct Passage {
     pub content: String,
 }
 
-/// A query vector, as Postgres reads it, and the fingerprint of the model that made it.
+/// A query vector, as Postgres reads it, and the fingerprint of the model that
+/// made it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VectorQuery<'a> {
     pub fingerprint: &'a str,
@@ -48,7 +49,8 @@ pub struct KnowledgeSearchFilters {
     pub properties: PropertyFilter,
 }
 
-/// The search's view of the knowledge repository; held as `dyn`, hence `#[async_trait]`.
+/// The search's view of the knowledge repository; held as `dyn`, hence
+/// `#[async_trait]`.
 #[async_trait]
 pub trait SearchStore: Send + Sync {
     async fn vector_support(&self) -> Result<VectorSupport, IndexStoreError>;

@@ -131,7 +131,9 @@ fn admitted(
     };
     let key = body.idempotency_key.trim();
     if key.is_empty() || key.len() > 256 {
-        return Err(ApiHttpError::bad_request("idempotency_key must be 1-256 characters"));
+        return Err(ApiHttpError::bad_request(
+            "idempotency_key must be 1-256 characters",
+        ));
     }
     let request = &mut body.request;
     if !request.add_dirs.is_empty() || !request.plugin_dirs.is_empty() {

@@ -52,7 +52,10 @@ fn a_served_offer_admits_what_it_lists_and_disables_the_rest() {
         [
             (ExtensionDestination::Drive, DestinationAdmission::Admitted),
             (ExtensionDestination::Brain, NOT_ADMITTED),
-            (ExtensionDestination::Governance, DestinationAdmission::Admitted),
+            (
+                ExtensionDestination::Governance,
+                DestinationAdmission::Admitted
+            ),
         ]
     );
     assert!(!model.admission(ExtensionDestination::Brain).opens());
@@ -87,7 +90,10 @@ fn the_manifest_list_wins_over_the_discovery_offer() {
 
     let empty = destinations_model(None, Some(&[][..]));
     assert!(
-        empty.entries.iter().all(|entry| entry.admission == NOT_ADMITTED),
+        empty
+            .entries
+            .iter()
+            .all(|entry| entry.admission == NOT_ADMITTED),
         "an empty manifest entry says the instance admits none"
     );
 }

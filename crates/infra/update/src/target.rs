@@ -177,7 +177,11 @@ impl UpdateTarget {
 
     #[must_use]
     pub fn artifact_path(&self, version: &str) -> PathBuf {
-        let suffix = if self.install.is_installer() { ".exe" } else { "" };
+        let suffix = if self.install.is_installer() {
+            ".exe"
+        } else {
+            ""
+        };
         self.data_dir
             .join(format!("update-{version}-{}{suffix}", self.platform))
     }

@@ -1,10 +1,10 @@
 use systemprompt_identifiers::DocumentNodeId;
-use systemprompt_models::documents::{ContentAs, EditMode, EditOp, NodeKind, NodeTarget};
 use systemprompt_models::documents::client::{
     CommentRequest, DriveAgentCap, DriveComment, DriveContext, DriveDetail, DriveDocument,
     DriveErrorBody, DriveLanded, DriveListing, DriveScope, DriveUpload, EditRequest, OutlineLine,
     parse_outline_line,
 };
+use systemprompt_models::documents::{ContentAs, EditMode, EditOp, NodeKind, NodeTarget};
 
 const DOC: &str = "6f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f";
 const FOLDER: &str = "0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9";

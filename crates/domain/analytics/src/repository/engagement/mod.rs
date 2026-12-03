@@ -2,7 +2,8 @@
 //!
 //! [`EngagementRepository`] records [`EngagementEvent`]s (scroll, click,
 //! focus, and reading-pattern metrics), reads them back by id or per user,
-//! and aggregates page views over a window. Writes go to the write pool; reads to the read pool.
+//! and aggregates page views over a window. Writes go to the write pool; reads
+//! to the read pool.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

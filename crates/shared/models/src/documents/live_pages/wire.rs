@@ -100,7 +100,8 @@ pub struct CallRequest {
     pub cache: Option<CacheOption>,
 }
 
-/// `POST .../mcp/approve`: the viewer's Allow for one write, as it will be called.
+/// `POST .../mcp/approve`: the viewer's Allow for one write, as it will be
+/// called.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ApproveRequest {

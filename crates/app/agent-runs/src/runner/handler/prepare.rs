@@ -80,11 +80,8 @@ impl AgentRunHandler {
                 Ok(None) => {},
                 Err(error) => {
                     tracing::warn!(run_id = %row.id, origin = %self.origin.decl.name, %error, "agent run refused by its before_run hook");
-                    let outcome = unexecuted(
-                        RunStatus::Failed,
-                        error.error_class(),
-                        &error.to_string(),
-                    );
+                    let outcome =
+                        unexecuted(RunStatus::Failed, error.error_class(), &error.to_string());
                     return claimed
                         .repo
                         .finish(&row.id, &claimed.lease, &outcome, None)

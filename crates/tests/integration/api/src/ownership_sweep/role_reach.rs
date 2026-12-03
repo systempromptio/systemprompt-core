@@ -78,10 +78,19 @@ fn a_role_route_is_matched_by_method_and_template() {
     assert!(!role_may_reach(&Method::POST, ApiPaths::HEALTH));
     assert!(role_may_reach(&Method::POST, ApiPaths::PUBLIC_HOOKS_GOVERN));
     assert!(!role_may_reach(&Method::GET, ApiPaths::PUBLIC_HOOKS_GOVERN));
-    assert!(role_may_reach(&Method::GET, ApiPaths::PUBLIC_HOOKS_DECISIONS));
-    assert!(!role_may_reach(&Method::POST, ApiPaths::PUBLIC_HOOKS_DECISIONS));
+    assert!(role_may_reach(
+        &Method::GET,
+        ApiPaths::PUBLIC_HOOKS_DECISIONS
+    ));
+    assert!(!role_may_reach(
+        &Method::POST,
+        ApiPaths::PUBLIC_HOOKS_DECISIONS
+    ));
     assert!(!role_may_reach(&Method::GET, "/api/v1/health/"));
-    assert!(!role_may_reach(&Method::GET, "/.well-known/systemprompt-bridge/x"));
+    assert!(!role_may_reach(
+        &Method::GET,
+        "/.well-known/systemprompt-bridge/x"
+    ));
 }
 
 async fn issue_key_as(purpose: Option<String>) -> StatusCode {
@@ -152,10 +161,17 @@ async fn the_real_health_mounts_refuse_a_role_the_detail_and_serve_it_health() {
 
     let (status, body) = health_call(&app, ApiPaths::HEALTH_DETAIL, Some(&purpose)).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-    assert!(body.contains(ROLE_REFUSAL), "refused by the role gate: {body}");
+    assert!(
+        body.contains(ROLE_REFUSAL),
+        "refused by the role gate: {body}"
+    );
 
     let (status, body) = health_call(&app, ApiPaths::HEALTH_DETAIL, None).await;
-    assert_ne!(status, StatusCode::FORBIDDEN, "the owner reads the detail: {body}");
+    assert_ne!(
+        status,
+        StatusCode::FORBIDDEN,
+        "the owner reads the detail: {body}"
+    );
 
     for path in [ApiPaths::HEALTH, ApiPaths::HEALTH_ROOT] {
         let (status, body) = health_call(&app, path, Some(&purpose)).await;
