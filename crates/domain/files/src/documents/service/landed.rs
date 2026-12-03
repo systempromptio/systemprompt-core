@@ -73,10 +73,14 @@ impl DocumentService {
         bytes: Vec<u8>,
     ) -> Vec<CommitWarning> {
         let mut warnings = Vec::new();
+        let new_mentions = self.landed_mentions(document, revision, &bytes).await;
         if !self.index_text(document, revision, bytes).await {
             warnings.push(CommitWarning::SearchIndexStale);
         }
-        if !self.announce_revision(document, revision).await {
+        if !self
+            .announce_revision(document, revision, new_mentions)
+            .await
+        {
             warnings.push(CommitWarning::EventsNotDelivered);
         }
         warnings

@@ -215,8 +215,7 @@ impl DocumentService {
     ) -> Result<Vec<UserId>, DocumentsError> {
         let mut grants = self.repos.grants.list_for_document(&document.id).await?;
         if let Some(folder) = &document.folder_id {
-            let mut chain = vec![folder.clone()];
-            chain.extend(self.repos.folders.ancestors(folder).await?);
+            let chain = self.repos.folders.grant_chain(folder).await?;
             grants.extend(self.repos.grants.list_for_folders(&chain).await?);
         }
         let mut candidates = BTreeSet::new();

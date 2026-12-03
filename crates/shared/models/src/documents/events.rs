@@ -22,6 +22,7 @@ use super::comment_events::{
     DocumentCommentUpdatedEvent,
 };
 use super::drive::{PresenceSource, PresenceState};
+use super::mentions::DocumentMention;
 
 pub use super::sharing_events::{
     DocumentAccessRequestedEvent, DocumentOwnershipTransferredEvent, DocumentSharedEvent,
@@ -142,6 +143,8 @@ pub struct DocumentRevisionCreatedEvent {
     pub author_id: UserId,
     pub actor_kind: ActorKind,
     pub origin_kind: RevisionOriginKind,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub new_mentions: Vec<DocumentMention>,
 }
 
 impl DocumentRevisionCreatedEvent {

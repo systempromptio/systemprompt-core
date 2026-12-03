@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE document_folders SET inherit_grants = $2, updated_at = now()\n               WHERE id = $1::text::uuid AND deleted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f059e27f200ef3f78509b1ad86514bd8f75fca3a9151e4fdc26ec619aa04e76e"
+}

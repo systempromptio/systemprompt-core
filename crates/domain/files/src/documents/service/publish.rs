@@ -8,7 +8,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_models::documents::DocumentRevisionCreatedEvent;
+use systemprompt_models::documents::{DocumentMention, DocumentRevisionCreatedEvent};
 
 use super::DocumentService;
 use super::drive_hint::DriveHint;
@@ -47,6 +47,7 @@ impl DocumentService {
         &self,
         document: &Document,
         revision: &DocumentRevision,
+        new_mentions: Vec<DocumentMention>,
     ) -> bool {
         let event = DocumentRevisionCreatedEvent {
             document_id: document.id.clone(),
@@ -56,6 +57,7 @@ impl DocumentService {
             author_id: revision.author_user_id.clone(),
             actor_kind: revision.actor_kind,
             origin_kind: revision.origin.kind(),
+            new_mentions,
         };
         self.hint_drive_changed(DriveHint::document(document, &revision.author_user_id));
         self.events.revision_created(&event).await.is_ok()

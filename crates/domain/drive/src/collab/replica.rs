@@ -18,7 +18,7 @@ use super::changes::{LiveChanges, changes};
 use super::error::LiveModelError;
 use crate::client::collab_wire;
 
-const TEXT_STYLES: [(&str, ExpandType); 16] = [
+const TEXT_STYLES: [(&str, ExpandType); 17] = [
     ("bold", ExpandType::After),
     ("italic", ExpandType::After),
     ("underline", ExpandType::After),
@@ -35,6 +35,7 @@ const TEXT_STYLES: [(&str, ExpandType); 16] = [
     ("caps", ExpandType::After),
     ("field", ExpandType::None),
     ("footnote", ExpandType::None),
+    ("mention", ExpandType::None),
 ];
 
 /// One replica of a live document: the Loro document, how far this peer's

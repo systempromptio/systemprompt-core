@@ -84,7 +84,7 @@ impl std::error::Error for ReadError {
     }
 }
 
-pub const TEXT_STYLES: [(&str, ExpandType); 16] = [
+pub const TEXT_STYLES: [(&str, ExpandType); 17] = [
     ("bold", ExpandType::After),
     ("italic", ExpandType::After),
     ("underline", ExpandType::After),
@@ -101,6 +101,7 @@ pub const TEXT_STYLES: [(&str, ExpandType); 16] = [
     ("caps", ExpandType::After),
     ("field", ExpandType::None),
     ("footnote", ExpandType::None),
+    ("mention", ExpandType::None),
 ];
 
 pub fn configure(doc: &LoroDoc) {

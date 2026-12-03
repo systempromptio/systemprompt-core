@@ -3,8 +3,9 @@
 //! Markdown holds headings, paragraphs, quotes, alerts (callouts), fenced
 //! code with its language, lists and task lists, GFM tables with one header
 //! row, images with a caption (their title), footnotes, dividers, front
-//! matter, and the marks bold, italic, strike, code, links, underline,
-//! superscript and subscript (the last three as inline HTML). Anything
+//! matter, and the marks bold, italic, strike, code, links, mentions (a
+//! link to `mention:<subject>`), underline, superscript and subscript (the
+//! last three as inline HTML). Anything
 //! else (colours, highlights, fonts, sizes, caps, fields, paragraph
 //! formatting, page and section breaks, a table of contents, styled or
 //! merged tables, sized images, numbering definitions, styles, themes and

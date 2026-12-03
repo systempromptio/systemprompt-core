@@ -31,6 +31,7 @@ mod collab_model;
 mod collab_rich_ops;
 mod collab_sheet_ops;
 mod commit_plan;
+mod document_mentions;
 mod docx_fixture;
 mod docx_numbering_write;
 mod docx_read_drawing;

@@ -92,7 +92,7 @@ impl DocumentTextIndexRepository {
                  AND (d.folder_id IS NULL OR f.deleted_at IS NULL)
                  AND (d.owner_user_id = $2 OR EXISTS (
                      SELECT 1 FROM document_grants g
-                     WHERE (g.document_id = d.id OR g.folder_id = ANY(f.ancestor_ids || f.id))
+                     WHERE (g.document_id = d.id OR g.folder_id = ANY(document_folder_grant_chain(f.id)))
                        AND (g.subject_kind, g.subject_value) IN (
                            SELECT * FROM UNNEST($3::text[], $4::text[]))
                        AND (g.valid_until IS NULL OR g.valid_until > now())))

@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS document_folders (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TIMESTAMPTZ,
     agent_edit_policy TEXT NOT NULL DEFAULT 'direct' CHECK (agent_edit_policy IN ('direct', 'propose')),
-    agent_cap TEXT CHECK (agent_cap IN ('none', 'read', 'comment', 'suggest', 'edit'))
+    agent_cap TEXT CHECK (agent_cap IN ('none', 'read', 'comment', 'suggest', 'edit')),
+    inherit_grants BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_document_folders_parent_name
@@ -19,3 +20,24 @@ CREATE INDEX IF NOT EXISTS idx_document_folders_ancestor_ids
     ON document_folders USING gin (ancestor_ids);
 CREATE INDEX IF NOT EXISTS idx_document_folders_owner
     ON document_folders (owner_user_id) WHERE deleted_at IS NULL;
+
+-- The folders whose grants reach a folder and the documents in it, nearest
+-- first: the folder, then each folder above it, stopping after the nearest
+-- one (the folder itself included) whose inherit_grants is false.
+CREATE OR REPLACE FUNCTION document_folder_grant_chain(folder UUID)
+RETURNS UUID[]
+LANGUAGE sql STABLE
+AS $$
+    SELECT COALESCE(
+        (SELECT array_agg(u.folder_id ORDER BY u.ord DESC)
+         FROM document_folders f
+         CROSS JOIN LATERAL unnest(f.ancestor_ids || f.id) WITH ORDINALITY AS u(folder_id, ord)
+         WHERE f.id = folder
+           AND u.ord >= COALESCE(
+               (SELECT max(v.ord)
+                FROM unnest(f.ancestor_ids || f.id) WITH ORDINALITY AS v(folder_id, ord)
+                JOIN document_folders a ON a.id = v.folder_id
+                WHERE NOT a.inherit_grants),
+               1)),
+        '{}'::uuid[])
+$$;

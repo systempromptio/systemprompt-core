@@ -2,7 +2,8 @@
 //!
 //! A caller below `share` reads only the owner and their own level, never
 //! the other subjects, the audit log or the open access requests. A grant
-//! inherited from an ancestor folder names that folder. The audit log is
+//! inherited from an ancestor folder names that folder; the chain stops at
+//! the nearest folder whose `inherit_grants` is false. The audit log is
 //! read only on request, newest first and capped at
 //! [`MAX_GRANT_HISTORY`] rows.
 //!
@@ -38,7 +39,9 @@ pub struct InheritedGrant {
 /// Its owner, its own grants, the grants it inherits from its folder chain,
 /// the caller's level and, for a caller holding `share`, the audit log when
 /// asked for and (documents only) the open access requests. Everything but
-/// the owner and the caller's level is empty below `share`.
+/// the owner, the caller's level and whether a folder inherits is empty
+/// below `share`. The inherited grants stop at the nearest folder that does
+/// not inherit; a document always inherits from its folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TargetAccess<T> {
     pub target: T,
@@ -49,6 +52,7 @@ pub struct TargetAccess<T> {
     pub history: Vec<DocumentGrantEvent>,
     pub requests: Vec<DocumentAccessRequest>,
     pub agent_cap: Option<EffectiveCap>,
+    pub inherit_grants: bool,
 }
 
 pub type DocumentAccess = TargetAccess<Document>;
@@ -85,8 +89,7 @@ impl DocumentService {
         let target = GrantTarget::Document(document.clone());
         access.grants = self.list_grants(&target).await?;
         if let Some(folder) = &access.target.folder_id {
-            let mut chain = vec![folder.clone()];
-            chain.extend(self.repos.folders.ancestors(folder).await?);
+            let chain = self.repos.folders.grant_chain(folder).await?;
             access.inherited = self.inherited_from(&chain).await?;
         }
         access.history = self.history_if(history, &target).await?;
@@ -118,12 +121,25 @@ impl DocumentService {
             Some(cap) => Some(self.access.redact_source(who, cap).await),
             None => None,
         };
+        access.inherit_grants = self
+            .repos
+            .folders
+            .find_inherit_grants(folder)
+            .await?
+            .unwrap_or(true);
         if access.my_access < AccessLevel::Share {
             return Ok(access);
         }
         let target = GrantTarget::Folder(folder.clone());
         access.grants = self.list_grants(&target).await?;
-        let chain = self.repos.folders.ancestors(folder).await?;
+        let chain: Vec<DocumentFolderId> = self
+            .repos
+            .folders
+            .grant_chain(folder)
+            .await?
+            .into_iter()
+            .filter(|id| id != folder)
+            .collect();
         access.inherited = self.inherited_from(&chain).await?;
         access.history = self.history_if(history, &target).await?;
         Ok(access)
@@ -186,6 +202,7 @@ impl<T> TargetAccess<T> {
             history: Vec::new(),
             requests: Vec::new(),
             agent_cap: None,
+            inherit_grants: true,
         }
     }
 }

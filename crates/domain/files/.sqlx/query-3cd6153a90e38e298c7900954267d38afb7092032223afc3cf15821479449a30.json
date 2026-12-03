@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT inherit_grants FROM document_folders\n               WHERE id = $1::text::uuid AND deleted_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "inherit_grants",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "document_folders",
+            "name": "inherit_grants"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3cd6153a90e38e298c7900954267d38afb7092032223afc3cf15821479449a30"
+}

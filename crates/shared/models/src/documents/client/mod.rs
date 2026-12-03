@@ -25,7 +25,7 @@ mod uploads;
 
 pub use access::{
     AccessCap, CapReading, CapSource, DriveAccess, DriveAgentCap, DriveGrant, DriveGrantMade,
-    InheritedFrom, ShareRequest,
+    FolderInherit, FolderInheritRequest, InheritedFrom, ShareRequest,
 };
 pub use comments::{
     CommentRequest, DriveAnchor, DriveComment, DriveComments, DriveOutline, DrivePeople,

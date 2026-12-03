@@ -116,7 +116,7 @@ impl DocumentRepository {
                               FROM document_grants g
                               LEFT JOIN document_folders f ON f.id = d.folder_id
                               WHERE (g.document_id = d.id
-                                     OR g.folder_id = ANY(f.ancestor_ids || f.id))
+                                     OR g.folder_id = ANY(document_folder_grant_chain(f.id)))
                                 AND (g.subject_kind, g.subject_value) IN (
                                     SELECT * FROM UNNEST($8::text[], $9::text[]))
                                 AND (g.valid_until IS NULL OR g.valid_until > now()))

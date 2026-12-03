@@ -36,6 +36,7 @@ pub const SHARED_LISTING_SQL: &str = r#"WITH subject AS (
                    SELECT d.id, g.rank FROM granted g
                    JOIN document_folders f ON f.ancestor_ids @> ARRAY[g.folder_id]
                         AND f.deleted_at IS NULL
+                        AND g.folder_id = ANY(document_folder_grant_chain(f.id))
                    JOIN documents d ON d.folder_id = f.id AND d.deleted_at IS NULL
                    WHERE g.folder_id IS NOT NULL
                ),
@@ -130,6 +131,7 @@ impl DocumentRepository {
                    SELECT d.id, g.rank FROM granted g
                    JOIN document_folders f ON f.ancestor_ids @> ARRAY[g.folder_id]
                         AND f.deleted_at IS NULL
+                        AND g.folder_id = ANY(document_folder_grant_chain(f.id))
                    JOIN documents d ON d.folder_id = f.id AND d.deleted_at IS NULL
                    WHERE g.folder_id IS NOT NULL
                ),

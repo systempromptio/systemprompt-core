@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 
 use super::rich_text::{Mark, MarkKind};
 
+pub(crate) const MENTION_SCHEME: &str = "mention:";
+
 #[derive(Debug, Default)]
 pub(crate) struct InlineBuf {
     text: String,
@@ -27,7 +29,15 @@ impl InlineBuf {
     }
 
     pub(crate) fn close_key(&mut self, key: &str) {
-        if let Some(at) = self.open.iter().rposition(|(kind, _)| kind.key() == key) {
+        self.close_any(&[key]);
+    }
+
+    pub(crate) fn close_any(&mut self, keys: &[&str]) {
+        if let Some(at) = self
+            .open
+            .iter()
+            .rposition(|(kind, _)| keys.contains(&kind.key()))
+        {
             let (kind, start) = self.open.remove(at);
             self.close(kind, start);
         }
@@ -101,7 +111,9 @@ pub(crate) fn render_markdown(text: &str, marks: &[Mark]) -> String {
                 piece = format!("{fence}{piece}{fence}");
             }
         }
-        if let Some(MarkKind::Link { href }) = active.iter().find(|kind| kind.key() == "link") {
+        if let Some(MarkKind::Mention { subject }) = active.iter().find(|k| k.key() == "mention") {
+            piece = format!("[{piece}]({MENTION_SCHEME}{subject})");
+        } else if let Some(MarkKind::Link { href }) = active.iter().find(|k| k.key() == "link") {
             piece = format!("[{piece}]({href})");
         }
         out.push_str(&piece);
@@ -170,6 +182,10 @@ pub(crate) fn render_html(text: &str, marks: &[Mark]) -> String {
                 MarkKind::Field { code } => {
                     format!("<span data-field=\"{}\">{piece}</span>", escape_html(code))
                 },
+                MarkKind::Mention { subject } => format!(
+                    "<span data-mention=\"{}\">{piece}</span>",
+                    escape_html(subject)
+                ),
             };
         }
         out.push_str(&piece);
