@@ -1,6 +1,8 @@
-//! Job draining the `user_session_activity` projection: users whose latest
-//! session activity may have left with a deleted or moved session, and the
-//! users an upgrade queued before the table existed. Inserts and activity
+//! Job draining the `user_session_activity` projection.
+//!
+//! The queue holds users whose latest session activity may have left with a
+//! deleted or moved session, and the users an upgrade queued before the table
+//! existed. Inserts and activity
 //! bumps are stamped by the statement triggers.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

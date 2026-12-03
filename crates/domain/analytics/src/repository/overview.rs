@@ -45,8 +45,9 @@ impl SessionDimension {
 /// A window of whole UTC hours, `[start, end)`.
 ///
 /// It is the only unit the session rollup answers in, so a caller chooses how
-/// an arbitrary window becomes one. [`HourWindow::exact`] refuses a bound that is not on the hour;
-/// [`HourWindow::covering`] widens a window to every hour it touches.
+/// an arbitrary window becomes one. [`HourWindow::exact`] refuses a bound that
+/// is not on the hour; [`HourWindow::covering`] widens a window to every hour
+/// it touches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HourWindow {
     start: DateTime<Utc>,
