@@ -41,8 +41,9 @@ impl Ruling {
 
 /// One decision the governor took, as the client keeps it.
 ///
-/// It holds the session and call it was for, the tool, the subject it acted on (a command, a path, a
-/// URL; empty when the input names none), the ruling and when.
+/// It holds the session and call it was for, the tool, the subject it acted on
+/// (a command, a path, a URL; empty when the input names none), the ruling and
+/// when.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecisionRecord {
     pub session: SessionId,

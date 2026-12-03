@@ -13,8 +13,9 @@ const ROOT_LISTS: [&str; 3] = ["blocks", "sheets", "slides"];
 
 /// What an import changed.
 ///
-/// The ids of the top-level blocks, sheets or slides whose content moved, and whether the root list itself changed (an entry
-/// added, removed or moved), when a view rebuilds its order too.
+/// The ids of the top-level blocks, sheets or slides whose content moved, and
+/// whether the root list itself changed (an entry added, removed or moved),
+/// when a view rebuilds its order too.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LiveChanges {
     pub structure: bool,
