@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "HTTP"
+text = "A core member's route may declare its own byte body limit, bounded by `server.max_route_body_bytes` as an install member's already was. The knowledge asset upload, a core route with its own limit, was refused at mount with `route group at '/api/v1/knowledge' declares a … body limit above the profile ceiling that no core allowance names`, so a server with the knowledge member did not start."

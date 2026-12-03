@@ -74,9 +74,7 @@ pub fn mount_admitted(
         for (def, router) in set.set.defs().iter().zip(routers) {
             check_route_body_limit(set.set.base(), def, layers)?;
             let protection = protection_of(&def.spec);
-            let protected = if set.standing == StandingTag::Install
-                && matches!(def.spec.limits.body, BodyLimit::Bytes(_))
-            {
+            let protected = if matches!(def.spec.limits.body, BodyLimit::Bytes(_)) {
                 protect_layered(router, &protection, layers, base.path())?
             } else {
                 protect(router, &protection, layers, base.path())?
