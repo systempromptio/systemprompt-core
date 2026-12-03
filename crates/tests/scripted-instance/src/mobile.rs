@@ -235,6 +235,7 @@ pub(crate) struct MobileStore {
     pub(crate) decisions: Vec<ReceivedDecision>,
     pub(crate) controls: Vec<RecordedControl>,
     pub(crate) schedules: BTreeMap<ScheduledJobId, ScheduleSummary>,
+    pub(crate) schedule_prompts: BTreeMap<ScheduledJobId, String>,
     pub(crate) documents: BTreeMap<String, DocumentScript>,
     pub(crate) trashed: BTreeMap<String, DocumentScript>,
     pub(crate) document_bytes: BTreeMap<String, Vec<u8>>,

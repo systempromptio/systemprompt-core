@@ -11,8 +11,8 @@ use crate::error::MobileError;
 use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId};
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
-    RepositoryCheckout, ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary,
-    SessionProvenance, SessionState, SessionSummary, StartRemoteSessionRequest,
+    RepositoryCheckout, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
+    ScheduleSummary, SessionProvenance, SessionState, SessionSummary, StartRemoteSessionRequest,
     StartRemoteSessionResponse, WorkspaceSource,
 };
 
@@ -131,7 +131,14 @@ pub struct ScheduleSummary {
     pub state: ScheduleState,
     pub next_fire_at: Option<DateTime<Utc>>,
     pub last_fired_at: Option<DateTime<Utc>>,
+    pub consecutive_failures: u32,
     pub created_at: DateTime<Utc>,
+}
+
+#[uniffi::remote(Record)]
+pub struct ScheduleDetail {
+    pub summary: ScheduleSummary,
+    pub prompt: String,
 }
 
 pub(crate) fn without_credentials(workspace: &WorkspaceSource) -> Result<(), MobileError> {

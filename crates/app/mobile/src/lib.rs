@@ -209,9 +209,9 @@ pub use systemprompt_models::notifications::PushProvider;
 #[cfg(feature = "runs")]
 pub use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
-    RepositoryCheckout, ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary,
-    SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
-    WorkspaceSource,
+    RepositoryCheckout, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
+    ScheduleSummary, SessionState, SessionSummary, StartRemoteSessionRequest,
+    StartRemoteSessionResponse, WorkspaceSource,
 };
 
 uniffi::setup_scaffolding!();

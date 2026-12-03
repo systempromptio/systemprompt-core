@@ -57,7 +57,8 @@ pub use remote::{
 };
 pub use role::{RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome};
 pub use schedule::{
-    CreateScheduleRequest, ScheduleCadence, ScheduleListQuery, SchedulePage, SchedulePauseReason,
-    ScheduleState, ScheduleSummary, SetSchedulePausedRequest, UpdateScheduleRequest,
+    CreateScheduleRequest, ScheduleCadence, ScheduleDetail, ScheduleListQuery, SchedulePage,
+    SchedulePauseReason, ScheduleState, ScheduleSummary, SetSchedulePausedRequest,
+    UpdateScheduleRequest,
 };
 pub use widen::{NetworkDestination, PathAccess, PolicyWidening, WidenPolicyRequest};

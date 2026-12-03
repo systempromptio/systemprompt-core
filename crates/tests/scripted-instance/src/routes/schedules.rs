@@ -1,5 +1,6 @@
 //! The caller's schedules: list, create, read, edit, delete, pause or resume,
-//! and fire now, which starts a `Remote` session.
+//! and fire now, which starts a `Remote` session. A read returns the prompt
+//! a create or an edit stored; a schedule the script seeded has an empty one.
 
 use std::sync::Arc;
 
@@ -10,8 +11,8 @@ use axum::{Extension, Json};
 use chrono::Utc;
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ExecutionMode, RemoteIsolation, ScheduleListQuery, SchedulePage,
-    SchedulePauseReason, ScheduleState, ScheduleSummary, SetSchedulePausedRequest,
+    CreateScheduleRequest, ExecutionMode, RemoteIsolation, ScheduleDetail, ScheduleListQuery,
+    SchedulePage, SchedulePauseReason, ScheduleState, ScheduleSummary, SetSchedulePausedRequest,
     StartRemoteSessionResponse, UpdateScheduleRequest,
 };
 
@@ -70,11 +71,15 @@ pub(crate) async fn create(
         state: ScheduleState::Active,
         next_fire_at: None,
         last_fired_at: None,
+        consecutive_failures: 0,
         created_at: Utc::now(),
     };
-    lock(&state.mobile)
-        .schedules
-        .insert(summary.id.clone(), summary.clone());
+    let mut mobile = lock(&state.mobile);
+    mobile
+        .schedule_prompts
+        .insert(summary.id.clone(), request.prompt);
+    mobile.schedules.insert(summary.id.clone(), summary.clone());
+    drop(mobile);
     (StatusCode::CREATED, Json(summary)).into_response()
 }
 
@@ -87,13 +92,25 @@ pub(crate) async fn one(
     if let Err(refused) = session(&state, &headers) {
         return refused;
     }
-    let held = lock(&state.mobile)
-        .schedules
-        .get(&ScheduledJobId::new(id.clone()))
-        .cloned();
+    let key = ScheduledJobId::new(id.clone());
+    let held = {
+        let mobile = lock(&state.mobile);
+        mobile
+            .schedules
+            .get(&key)
+            .cloned()
+            .map(|summary| ScheduleDetail {
+                summary,
+                prompt: mobile
+                    .schedule_prompts
+                    .get(&key)
+                    .cloned()
+                    .unwrap_or_default(),
+            })
+    };
     held.map_or_else(
         || unscripted(&state, &admitted, SCHEDULE, &id),
-        |summary| Json(summary).into_response(),
+        |detail| Json(detail).into_response(),
     )
 }
 
@@ -107,8 +124,9 @@ pub(crate) async fn update(
     if let Err(refused) = session(&state, &headers) {
         return refused;
     }
+    let key = ScheduledJobId::new(id.clone());
     let mut mobile = lock(&state.mobile);
-    let Some(summary) = mobile.schedules.get_mut(&ScheduledJobId::new(id.clone())) else {
+    let Some(summary) = mobile.schedules.get_mut(&key) else {
         drop(mobile);
         return unscripted(&state, &admitted, SCHEDULE, &id);
     };
@@ -117,6 +135,7 @@ pub(crate) async fn update(
     summary.workspace = request.workspace;
     summary.cadence = request.cadence;
     let summary = summary.clone();
+    mobile.schedule_prompts.insert(key, request.prompt);
     drop(mobile);
     Json(summary).into_response()
 }
@@ -130,9 +149,12 @@ pub(crate) async fn remove(
     if let Err(refused) = session(&state, &headers) {
         return refused;
     }
-    let removed = lock(&state.mobile)
-        .schedules
-        .remove(&ScheduledJobId::new(id.clone()));
+    let key = ScheduledJobId::new(id.clone());
+    let removed = {
+        let mut mobile = lock(&state.mobile);
+        mobile.schedule_prompts.remove(&key);
+        mobile.schedules.remove(&key)
+    };
     match removed {
         Some(_) => StatusCode::NO_CONTENT.into_response(),
         None => unscripted(&state, &admitted, SCHEDULE, &id),

@@ -200,7 +200,9 @@ async fn a_schedule_is_created_paused_resumed_and_run_now() {
     assert!(matches!(paused.state, ScheduleState::Paused { .. }));
     assert_eq!(resumed.state, ScheduleState::Active);
     assert_eq!(fired.mode, ExecutionMode::Remote);
-    assert!(read.last_fired_at.is_some());
+    assert!(read.summary.last_fired_at.is_some());
+    assert_eq!(read.prompt, "Triage the inbox");
+    assert_eq!(read.summary.name, created.name);
     assert!(
         sessions
             .sessions

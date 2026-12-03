@@ -53,8 +53,10 @@ pub enum ScheduleState {
     Paused { reason: SchedulePauseReason },
 }
 
-/// One row of `GET` [`crate::ApiPaths::SESSION_SCHEDULES`]: the caller's own
-/// schedules only.
+/// One row of `GET` [`crate::ApiPaths::SESSION_SCHEDULES`].
+///
+/// The caller's own schedules only. `consecutive_failures` counts the fires
+/// since the last one that started a session: zero when the last fire did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScheduleSummary {
     pub id: ScheduledJobId,
@@ -67,7 +69,21 @@ pub struct ScheduleSummary {
     pub next_fire_at: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_fired_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub consecutive_failures: u32,
     pub created_at: DateTime<Utc>,
+}
+
+/// `GET` [`crate::ApiPaths::SESSION_SCHEDULE_ROUTE`]: one schedule in full.
+///
+/// The summary's fields sit beside `prompt` in one object, so the body also
+/// reads as a [`ScheduleSummary`]. Together they are what an edit sends back
+/// as an [`UpdateScheduleRequest`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduleDetail {
+    #[serde(flatten)]
+    pub summary: ScheduleSummary,
+    pub prompt: String,
 }
 
 /// `PUT` [`crate::ApiPaths::SESSION_SCHEDULE_PAUSE_ROUTE`]: pause or resume

@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Sessions"
+text = "`GET /api/v1/sessions/schedules/{schedule_id}` returns the schedule with its `prompt`, so an edit form opens filled, and every schedule reports `consecutive_failures`, the fires since the last one that started a session. Firing a schedule now clears that count when the session starts."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ScheduleDetail { summary, prompt }`, the body of one schedule's `GET`, and `ScheduleSummary::consecutive_failures`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`ScheduleService::detail` reads one schedule with its prompt; `run_now` records a started fire with no failures."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Changed"
+text = "`GET /schedules/{schedule_id}` answers with a `ScheduleDetail`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Breaking"
+text = "`PhoneClient::read_schedule` returns a `ScheduleDetail`; the summary it returned is its `summary` field."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`SchedulesAction::Open(ScheduledJobId)` reads a schedule into `SchedulesState::opened` and `SchedulesAction::Close` clears it; saving or deleting the opened schedule clears it too."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`RunSchedules::open(schedule)` and `RunSchedules::close()`; `RunSchedulesSnapshot::opened` holds the `ScheduleDetail`."

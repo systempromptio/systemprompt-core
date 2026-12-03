@@ -80,6 +80,8 @@ async fn a_schedule_is_edited_then_deleted() {
         ))
         .await;
     let edited = schedules.state();
+    schedules.act(SchedulesAction::Open(id.clone())).await;
+    let opened = schedules.state().opened;
     schedules.act(SchedulesAction::Delete(id.clone())).await;
     let deleted = schedules.state();
 
@@ -87,6 +89,10 @@ async fn a_schedule_is_edited_then_deleted() {
     assert_eq!(edited.schedules[0].name, "Weekly");
     assert_eq!(edited.schedules[0].cadence.cron, "0 9 * * 1");
     assert!(edited.changing.is_empty());
+    let opened = opened.expect("the schedule opened");
+    assert_eq!(opened.summary.id, id);
+    assert_eq!(opened.prompt, "Triage the inbox");
+    assert_eq!(deleted.opened, None);
     assert_eq!(deleted.last_change, Some(ScheduleChange::Deleted(id)));
     assert!(deleted.schedules.is_empty());
     assert!(instance.schedules().is_empty());
@@ -107,6 +113,34 @@ async fn deleting_a_schedule_the_instance_does_not_hold_is_refused() {
         schedules.state().last_change,
         Some(ScheduleChange::Refused { schedule: Some(ref id), .. }) if *id == missing
     ));
+}
+
+#[tokio::test]
+async fn opening_a_schedule_the_instance_does_not_hold_is_refused_and_close_clears() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
+    let phone = signed_in(&instance).await;
+    let schedules = Schedules::new(&phone.context).unwrap();
+    let missing = ScheduledJobId::generate();
+
+    schedules
+        .act(SchedulesAction::Create(nightly("Nightly", "0 2 * * *")))
+        .await;
+    let id = schedules.state().schedules[0].id.clone();
+    schedules.act(SchedulesAction::Open(id)).await;
+    schedules.act(SchedulesAction::Open(missing.clone())).await;
+    let refused = schedules.state();
+    schedules.act(SchedulesAction::Close).await;
+
+    assert!(
+        refused.opened.is_some(),
+        "a refused open keeps the last one"
+    );
+    assert!(matches!(
+        refused.last_change,
+        Some(ScheduleChange::Refused { schedule: Some(ref id), .. }) if *id == missing
+    ));
+    assert!(refused.changing.is_empty());
+    assert_eq!(schedules.state().opened, None);
 }
 
 #[tokio::test]

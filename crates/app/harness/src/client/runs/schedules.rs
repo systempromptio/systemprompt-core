@@ -1,6 +1,7 @@
 //! [`Schedules`]: the caller's schedules, and creating, editing, deleting,
-//! pausing, resuming and firing one now. A fired schedule starts a `Remote`
-//! run, which the run list then shows.
+//! pausing, resuming and firing one now. Opening one reads it with its
+//! prompt, which is what an edit form starts from. A fired schedule starts a
+//! `Remote` run, which the run list then shows.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,7 +10,8 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ScheduleSummary, StartRemoteSessionResponse, UpdateScheduleRequest,
+    CreateScheduleRequest, ScheduleDetail, ScheduleSummary, StartRemoteSessionResponse,
+    UpdateScheduleRequest,
 };
 use systemprompt_screens::schedules::{ScheduleNote, SchedulesView};
 
@@ -35,6 +37,7 @@ pub enum ScheduleChange {
 pub struct SchedulesState {
     pub phase: Phase,
     pub schedules: Vec<ScheduleSummary>,
+    pub opened: Option<ScheduleDetail>,
     pub changing: Vec<Option<ScheduledJobId>>,
     pub last_change: Option<ScheduleChange>,
     pub refreshed_at: Option<DateTime<Utc>>,
@@ -75,6 +78,8 @@ pub enum SchedulesAction {
     Create(CreateScheduleRequest),
     Update(ScheduledJobId, UpdateScheduleRequest),
     Delete(ScheduledJobId),
+    Open(ScheduledJobId),
+    Close,
     Pause(ScheduledJobId),
     Resume(ScheduledJobId),
     RunNow(ScheduledJobId),
@@ -93,6 +98,7 @@ impl Schedules {
             cell: StateCell::new(SchedulesState {
                 phase: Phase::Loading,
                 schedules: Vec::new(),
+                opened: None,
                 changing: Vec::new(),
                 last_change: None,
                 refreshed_at: None,
@@ -120,6 +126,8 @@ impl Schedules {
         let phone = self.context.phone();
         let (target, change) = match action {
             SchedulesAction::Refresh => return self.refresh().await,
+            SchedulesAction::Open(id) => return self.open(id).await,
+            SchedulesAction::Close => return self.cell.update(|state| state.opened = None),
             SchedulesAction::Create(request) => {
                 if !self.begin(None) {
                     return;
@@ -178,11 +186,39 @@ impl Schedules {
                 fault: self.context.fault(&error),
             },
         };
+        let closes = matches!(
+            outcome,
+            ScheduleChange::Saved(_) | ScheduleChange::Deleted(_)
+        );
         self.cell.update(|state| {
             state.changing.retain(|held| *held != target);
+            if closes && state.opened.as_ref().map(|open| &open.summary.id) == target.as_ref() {
+                state.opened = None;
+            }
             state.last_change = Some(outcome);
         });
         self.refresh().await;
+    }
+
+    async fn open(&self, id: ScheduledJobId) {
+        if !self.begin(Some(id.clone())) {
+            return;
+        }
+        let read = self.context.phone().read_schedule(&id).await;
+        let read = read.map_err(|error| self.context.fault(&error));
+        let target = Some(id);
+        self.cell.update(|state| {
+            state.changing.retain(|held| *held != target);
+            match read {
+                Ok(detail) => state.opened = Some(detail),
+                Err(fault) => {
+                    state.last_change = Some(ScheduleChange::Refused {
+                        schedule: target,
+                        fault,
+                    });
+                },
+            }
+        });
     }
 
     fn begin(&self, target: Option<ScheduledJobId>) -> bool {
