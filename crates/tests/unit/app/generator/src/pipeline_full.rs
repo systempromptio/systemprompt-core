@@ -173,6 +173,7 @@ async fn generate_sitemap_with_empty_sources_writes_sitemap_xml() {
         content_repo(&db),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &paths,
+        &systemprompt_content::ContentHooks::default(),
     )
     .await
     .unwrap();
@@ -300,6 +301,7 @@ async fn generate_sitemap_with_source_writes_xml() {
         content_repo(&db),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &boot.app_paths,
+        &systemprompt_content::ContentHooks::default(),
     )
     .await
     .unwrap();
