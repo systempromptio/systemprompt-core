@@ -29,6 +29,9 @@ use systemprompt_models::bridge::profile::BridgeProfileResponse as Profile;
 use tokio::sync::watch;
 
 mod catalog;
+mod progress;
+
+use progress::progress;
 
 use crate::sync::acceptance::accept;
 use crate::sync::bundles::BundleCache;
@@ -116,9 +119,9 @@ impl<S: Store, T: Target> Poller<S, T> {
                 )
         };
         if !keep {
-            self.scope.status.send_replace(SyncStatus::Syncing {
-                account: account.clone(),
-            });
+            self.scope
+                .status
+                .send_replace(SyncStatus::syncing(account.clone()));
         }
         let failure = match self.attempt(request, planner).await {
             Ok(()) => return Outcome::Synced,
@@ -225,9 +228,15 @@ impl<S: Store, T: Target> Poller<S, T> {
         manifest: &Manifest,
     ) -> Result<(), PollError> {
         let wanted = wanted_bundle_files(manifest, HostKind::Harness);
+        let total = u32::try_from(wanted.len())
+            .unwrap_or(u32::MAX)
+            .saturating_add(1);
+        let (status, account) = (&self.scope.status, &self.scope.account);
+        let mut step = |applied: u32| progress(status, account, applied, total);
+        step(0);
         let files = self
             .bundles
-            .fetch(&self.scope.instance, source, &wanted)
+            .fetch(&self.scope.instance, source, &wanted, &mut step)
             .await
             .map_err(PollError::Client)?;
         let instance_key = self.scope.store.instance_key(&self.scope.account)?;
@@ -261,6 +270,7 @@ impl<S: Store, T: Target> Poller<S, T> {
                 ExtensionPolicy::enabled(manifest),
             )
             .map_err(PollError::Apply)?;
+        progress(&self.scope.status, &self.scope.account, total, total);
         tracing::info!(account = %self.scope.account, digest = %content, "instance content applied");
         self.pushed = Some(content);
         self.counts = report.sync_counts();

@@ -9,6 +9,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::client::{CredentialError, CredentialSource, Freshness, JwtSession};
@@ -120,6 +121,29 @@ impl Accounts {
             "session token minted"
         );
         Ok(session)
+    }
+
+    #[must_use]
+    pub fn person_until(&self, account: &AccountId) -> Option<DateTime<Utc>> {
+        let state = self.inner.state.lock();
+        state
+            .sessions
+            .get(account)
+            .and_then(|slot| slot.held.as_ref())
+            .and_then(|held| held.session.person_until)
+    }
+
+    #[must_use]
+    pub fn person_sessions(&self) -> HashMap<AccountId, DateTime<Utc>> {
+        let state = self.inner.state.lock();
+        state
+            .sessions
+            .iter()
+            .filter_map(|(account, slot)| {
+                let until = slot.held.as_ref()?.session.person_until?;
+                Some((account.clone(), until))
+            })
+            .collect()
     }
 
     pub(crate) fn drop_session(&self, account: &AccountId) {

@@ -11,7 +11,7 @@ publish = false
 workspace = true
 
 [dependencies]
-systemprompt-knowledge-entry = { workspace = true, features = ["http", "mcp", "client", "adapter"] }
+systemprompt-knowledge-entry = { workspace = true, features = ["http", "mcp", "client", "adapter", "server"] }
 systemprompt-knowledge = { workspace = true }
 systemprompt-extension = { workspace = true }
 systemprompt-identifiers = { workspace = true }

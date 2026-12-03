@@ -3,9 +3,10 @@
 //! A write replaces the variant's whole content, checks it against the
 //! space (language and property values), bumps the variant's revision,
 //! appends the written content to `knowledge_revisions` and queues the
-//! content for indexing, all in one transaction. [`KnowledgeRepository::save_variant`]
-//! first compares the variant's revision with the one the writer last read,
-//! under the document's row lock, and writes nothing when it moved on.
+//! content for indexing, all in one transaction.
+//! [`KnowledgeRepository::save_variant`] first compares the variant's revision
+//! with the one the writer last read, under the document's row lock, and writes
+//! nothing when it moved on.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

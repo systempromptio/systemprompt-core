@@ -54,6 +54,7 @@ pub struct Desk {
     pub resumes: Vec<bool>,
     pub sessions: Vec<RemoteSessionId>,
     pub closed: Option<String>,
+    pub revoked: Vec<(String, String, String)>,
     parked: Option<(Peer, u64, Option<u32>)>,
     wire: Option<UnboundedSender<Out>>,
     serving: Option<JoinHandle<()>>,
@@ -255,6 +256,21 @@ impl RelayAccess for ScriptedRelay {
             });
             Ok(socket)
         })
+    }
+
+    fn revoke(
+        &self,
+        instance: &str,
+        device: &systemprompt_identifiers::DeviceId,
+        bearer: &str,
+    ) -> LinkFuture<'_, ()> {
+        let call = (
+            instance.to_owned(),
+            device.as_str().to_owned(),
+            bearer.to_owned(),
+        );
+        self.0.with(|desk| desk.revoked.push(call));
+        Box::pin(async { Ok(()) })
     }
 }
 

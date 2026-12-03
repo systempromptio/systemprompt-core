@@ -12,6 +12,8 @@ mod client_wire;
 #[cfg(test)]
 mod failure_mapping;
 #[cfg(test)]
+mod index_config;
+#[cfg(test)]
 mod links;
 #[cfg(test)]
 mod routes;
@@ -19,6 +21,8 @@ mod routes;
 mod store_backend;
 #[cfg(test)]
 mod store_fixture;
+#[cfg(test)]
+mod store_synopses;
 #[cfg(test)]
 mod store_vectors;
 #[cfg(test)]

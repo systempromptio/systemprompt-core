@@ -6,12 +6,13 @@
 //! prepared at run time and only once the column is known to exist, and the
 //! text arm shares their access and filter clause.
 //! The repository implements the index, search and asset ports
-//! ([`crate::ingest::store::IndexStore`], [`crate::search::store::SearchStore`],
-//! [`crate::assets::store::AssetStore`]). Every write that changes a space's tree or its
-//! grants first locks the space row (`FOR UPDATE`), so two such writes on one
-//! space run one after the other, and rewrites the access closure of the
-//! documents it affects before it commits: retrieval never sees a tree and a
-//! closure that disagree.
+//! ([`crate::ingest::store::IndexStore`],
+//! [`crate::search::store::SearchStore`],
+//! [`crate::assets::store::AssetStore`]). Every write that changes a space's
+//! tree or its grants first locks the space row (`FOR UPDATE`), so two such
+//! writes on one space run one after the other, and rewrites the access closure
+//! of the documents it affects before it commits: retrieval never sees a tree
+//! and a closure that disagree.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -30,6 +31,7 @@ mod readers;
 mod rows;
 mod search_store;
 mod spaces;
+mod synopses;
 mod tree;
 mod variants;
 mod vectors;

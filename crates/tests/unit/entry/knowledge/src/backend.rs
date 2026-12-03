@@ -8,8 +8,8 @@ use systemprompt_identifiers::{
     ContentHash, KnowledgeAssetId, KnowledgeDocumentId, KnowledgeSpaceId, UserId,
 };
 use systemprompt_knowledge_entry::backend::{
-    KnowledgeAssetBytes, KnowledgeBackend, KnowledgeFailure, KnowledgeRequestCaller,
-    KnowledgeResult, KnowledgeTarget, KnowledgeUpload,
+    KnowledgeAssetBytes, KnowledgeAssetStream, KnowledgeBackend, KnowledgeFailure,
+    KnowledgeRequestCaller, KnowledgeResult, KnowledgeTarget, KnowledgeUpload,
 };
 use systemprompt_models::knowledge::exchange::{
     KnowledgeAnswer, KnowledgeAssetList, KnowledgeAssetUploaded, KnowledgeAssetView,
@@ -404,6 +404,19 @@ impl KnowledgeBackend for TestBackend {
             asset: asset(false, "text/html"),
             bytes: b"<p>".to_vec(),
         })
+    }
+
+    async fn open_linked_asset(
+        &self,
+        wanted: &KnowledgeAssetId,
+    ) -> KnowledgeResult<KnowledgeAssetStream> {
+        if wanted.as_str() != ASSET {
+            return Err(KnowledgeFailure::NotFound);
+        }
+        Ok(KnowledgeAssetStream::whole(KnowledgeAssetBytes {
+            asset: asset(false, "text/html"),
+            bytes: b"<p>".to_vec(),
+        }))
     }
 
     async fn console(&self, caller: &KnowledgeRequestCaller) -> KnowledgeResult<KnowledgeConsole> {

@@ -16,26 +16,9 @@ use crate::router::{
 };
 
 mod joined;
+mod parts;
 pub use joined::PRIVILEGED_SHAPES;
-
-pub(super) const fn limits(rate: RateLimit) -> RouteLimits {
-    RouteLimits {
-        rate,
-        body: BodyLimit::Default,
-    }
-}
-
-pub(super) const fn shape(
-    policy: AuthzPolicy,
-    context: ContextKind,
-    limits: RouteLimits,
-) -> RouteShape {
-    RouteShape {
-        policy,
-        context,
-        limits,
-    }
-}
+pub(super) use parts::{limits, shape};
 
 const CONTENT_LIMITS: RouteLimits = limits(RateLimit::new("content", RateBudget::Content));
 const NOTIFICATIONS_LIMITS: RouteLimits =
@@ -71,8 +54,9 @@ pub const MCP_REGISTRY_ROUTES: &[(Method, &str)] = &[(Method::GET, "/")];
 pub const AGENT_REGISTRY_ROUTES: &[(Method, &str)] = &[(Method::GET, "/")];
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
+const KNOWLEDGE_LIMITS: RouteLimits = limits(RateLimit::new("knowledge", RateBudget::Content));
 
-const ALWAYS: [PrivilegedShape; 23] = [
+const ALWAYS: [PrivilegedShape; 24] = [
     PrivilegedShape {
         owner: CoreId::ContentHttp,
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
@@ -289,6 +273,14 @@ const ALWAYS: [PrivilegedShape; 23] = [
         group: RouteGroup::ContentAndMisc,
         allowance: Allowance::ReservedPrefix,
         shape: shape(AuthzPolicy::admin(), ContextKind::User, BRAIN_LIMITS),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::KnowledgeHttp,
+        base: BaseRef::Path(BasePath::Api(ApiBase::AdminKnowledge)),
+        group: RouteGroup::ContentAndMisc,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(AuthzPolicy::admin(), ContextKind::User, KNOWLEDGE_LIMITS),
         routes: None,
     },
 ];

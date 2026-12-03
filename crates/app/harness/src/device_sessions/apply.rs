@@ -59,6 +59,7 @@ async fn prompt(engine: &Engine, target: &Target, text: String, delivery: Delive
         model: None,
         delivery,
         form: None,
+        effort: None,
     };
     match engine.prompt(input).await {
         Ok(_admitted) => true,

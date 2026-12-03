@@ -107,3 +107,15 @@ fn the_sync_token_redacts_and_refuses_empty() {
         .is_err()
     );
 }
+
+#[test]
+fn pat_session_reads_the_person_session_end_when_sent() {
+    let body = r#"{"token":"a.b.c","ttl":3600,"person_until":"2026-12-04T10:00:00Z"}"#;
+    let session: PatSession = serde_json::from_str(body).unwrap();
+    assert_eq!(
+        session.person_until.map(|until| until.to_rfc3339()),
+        Some("2026-12-04T10:00:00+00:00".to_owned())
+    );
+    let older: PatSession = serde_json::from_str(r#"{"token":"a.b.c","ttl":3600}"#).unwrap();
+    assert!(older.person_until.is_none());
+}

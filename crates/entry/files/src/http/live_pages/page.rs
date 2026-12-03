@@ -17,6 +17,7 @@ use super::LivePagesState;
 pub(super) struct Viewer {
     pub(super) user: AuthenticatedUser,
     pub(super) trace: TraceId,
+    pub(super) session: RequestContext,
 }
 
 pub(super) struct Page {
@@ -30,12 +31,17 @@ impl Page {
         self.manifest.as_ref().map(|stored| &stored.capabilities)
     }
 
-    pub(super) fn call<'a>(&'a self, state: &'a LivePagesState, viewer: &'a Viewer) -> LivePageCall<'a> {
+    pub(super) fn call<'a>(
+        &'a self,
+        state: &'a LivePagesState,
+        viewer: &'a Viewer,
+    ) -> LivePageCall<'a> {
         LivePageCall {
             live: &state.live,
             store: state.store.as_ref(),
             tools: state.tools.as_ref(),
             viewer: &viewer.user,
+            session: Some(&viewer.session),
             document: &self.document,
             manifest: self.capabilities(),
         }
@@ -46,9 +52,15 @@ const fn not_found() -> LivePageRefusal {
     LivePageRefusal::new(LivePageCode::NotFound, "document not found")
 }
 
-pub(super) async fn viewer(state: &LivePagesState, parts: &Parts) -> Result<Viewer, LivePageRefusal> {
+pub(super) async fn viewer(
+    state: &LivePagesState,
+    parts: &Parts,
+) -> Result<Viewer, LivePageRefusal> {
     let reauth = || LivePageRefusal::new(LivePageCode::Reauth, "sign in again to use this page");
-    let context = parts.extensions.get::<RequestContext>().ok_or_else(reauth)?;
+    let context = parts
+        .extensions
+        .get::<RequestContext>()
+        .ok_or_else(reauth)?;
     let found = state
         .documents
         .users
@@ -59,6 +71,7 @@ pub(super) async fn viewer(state: &LivePagesState, parts: &Parts) -> Result<View
         Some(user) if user.is_active => Ok(Viewer {
             user: AuthenticatedUser::from_provider_user(user),
             trace: context.trace_id().clone(),
+            session: context.clone(),
         }),
         _ => Err(reauth()),
     }

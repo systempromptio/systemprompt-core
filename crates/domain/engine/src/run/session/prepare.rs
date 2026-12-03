@@ -48,6 +48,7 @@ pub(super) async fn prepare(
     request.tools = toolbox.defs();
     request.params.temperature = ctx.agent.temperature.map(f64::from);
     request.params.max_output = output_limit(&ctx.agent, &ctx.model);
+    request.params.effort = meta::effort(&ctx.session);
     let max_steps = ctx
         .agent
         .steps

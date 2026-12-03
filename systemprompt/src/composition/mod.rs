@@ -48,6 +48,8 @@ mod admit;
 mod declared;
 mod error;
 mod http_admission;
+#[cfg(feature = "live-pages")]
+pub mod live_pages;
 mod providers;
 mod reference;
 mod routes;

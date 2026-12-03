@@ -205,6 +205,7 @@ async fn converse<W: Write + Send>(
             model: request.model.clone(),
             delivery: Delivery::Queue,
             form: None,
+            effort: None,
         },
         failure: None,
         interrupted: None,

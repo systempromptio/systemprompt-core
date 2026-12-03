@@ -63,6 +63,17 @@ pub trait RelayAccess: Send + Sync + Debug {
         credential: &str,
         peer: PeerId,
     ) -> LinkFuture<'_, PhoneRelaySocket>;
+
+    // Why: an unpair ends the phone's relay device too; an access that cannot
+    // reach the relay's device routes leaves it to the desktop's revoke.
+    fn revoke(&self, _instance: &str, _device: &DeviceId, _bearer: &str) -> LinkFuture<'_, ()> {
+        Box::pin(std::future::ready(Ok(())))
+    }
+}
+
+/// The signed-in person's token, read when the phone unpairs.
+pub trait PersonToken: Send + Sync + Debug {
+    fn bearer(&self) -> Option<String>;
 }
 
 /// The link's side of a dialed relay socket.

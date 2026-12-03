@@ -27,9 +27,10 @@ pub use link::{
     RemoteRequest,
 };
 pub use pairing::{DesktopPairing, PairingRefusal, read_desktop_pairing};
+pub use relay::vault::{PAIRING_KEY, SealedDesktopVault};
 pub use relay::{
-    DesktopVault, EVENTS_PATH, KeptDesktop, MemoryDesktopVault, PhoneRelayEnd, PhoneRelaySocket,
-    REQUEST_PATH, RelayAccess, RelayClaim, RelayClaimed, RelayDesktopLink, RelayRefusalBody,
-    WebRelay, relay_remote_control,
+    DesktopVault, EVENTS_PATH, KeptDesktop, MemoryDesktopVault, PersonToken, PhoneRelayEnd,
+    PhoneRelaySocket, REQUEST_PATH, RelayAccess, RelayClaim, RelayClaimed, RelayDesktopLink,
+    RelayRefusalBody, WebRelay, relay_remote_control,
 };
 pub use surface::{RemoteFault, RemoteListener, RemoteSnapshot};

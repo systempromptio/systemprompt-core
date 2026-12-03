@@ -4,6 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_identifiers::DeviceId;
 use systemprompt_remote::error::RemoteError;
 use systemprompt_remote::keys::KeyPair;
 use systemprompt_remote::peer::Peer;
@@ -23,11 +24,12 @@ impl RelayDesktopLink {
         pairing: &DesktopPairing,
         key: &KeyPair,
         phone_name: &str,
-    ) -> Result<String, LinkFault> {
+    ) -> Result<(String, Option<DeviceId>), LinkFault> {
         let Some(token) = pairing.relay_token() else {
-            return self.credential.clone().ok_or(LinkFault::PairingRejected {
+            let credential = self.credential.clone().ok_or(LinkFault::PairingRejected {
                 rejection: PairingRejection::Token,
-            });
+            })?;
+            return Ok((credential, None));
         };
         let claim = RelayClaim {
             token: token.to_owned(),
@@ -35,7 +37,7 @@ impl RelayDesktopLink {
             name: phone_name.to_owned(),
         };
         let claimed = self.access.claim(&pairing.instance(), claim).await?;
-        Ok(claimed.credential)
+        Ok((claimed.credential, Some(claimed.device_id)))
     }
 
     pub(super) async fn reconnect(

@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use systemprompt_engine::llm::{
-    Attachment, Content, Message, ModelSpec, Params, Protocol, Reasoning, Request, Supports,
-    ToolChoice, ToolDef, request_body,
+    Attachment, Content, EffortLevel, Message, ModelSpec, Params, Protocol, Reasoning, Request,
+    Supports, ToolChoice, ToolDef, request_body,
 };
 
 fn spec() -> ModelSpec {
@@ -19,6 +19,7 @@ fn spec() -> ModelSpec {
         },
         cost: None,
         provider: None,
+        effort: Vec::new(),
     }
 }
 
@@ -105,4 +106,37 @@ fn endpoint_metadata_merges_into_the_body() {
     let body = request_body(&request, Some(&extra));
     assert_eq!(body["metadata"], json!({"trace": "t", "user_id": "u"}));
     assert_eq!(body["service_tier"], json!("flex"));
+}
+
+fn effort_request(model: ModelSpec, level: &str) -> Request {
+    let mut request = Request::new(model);
+    request.messages.push(Message::user_text("hello"));
+    request.params.temperature = Some(0.3);
+    request.params.effort = Some(EffortLevel::new(level));
+    request
+}
+
+#[test]
+fn a_chosen_effort_is_the_reasoning_effort_as_written() {
+    let body = body(&effort_request(spec(), "minimal"));
+    assert_eq!(body["reasoning_effort"], "minimal");
+    assert!(body.get("temperature").is_none());
+}
+
+#[test]
+fn an_effort_on_a_model_that_does_not_reason_is_not_sent() {
+    let mut model = spec();
+    model.supports.reasoning = false;
+    let body = body(&effort_request(model, "high"));
+    assert!(body.get("reasoning_effort").is_none());
+    assert_eq!(body["temperature"], json!(0.3));
+}
+
+#[test]
+fn a_model_whose_card_lists_levels_takes_the_effort() {
+    let mut model = spec();
+    model.supports.reasoning = false;
+    model.effort = vec![EffortLevel::new("low"), EffortLevel::new("high")];
+    let body = body(&effort_request(model, "high"));
+    assert_eq!(body["reasoning_effort"], "high");
 }

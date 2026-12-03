@@ -1,8 +1,9 @@
 //! [`KnowledgeHttpExtension`] (`knowledge-http`): the knowledge route sets.
 //!
-//! It contributes the user and admin route sets of [`crate::http`] and
-//! `requires` the backend they call (`Arc<dyn KnowledgeBackend>`), which the
-//! knowledge member's slot build provides.
+//! It contributes the user and admin route sets of [`crate::http`] (with
+//! `server`, the public signed-link route set too, through `job::contribute`)
+//! and `requires` the backend they call (`Arc<dyn KnowledgeBackend>`), which
+//! the knowledge member's slot build provides.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

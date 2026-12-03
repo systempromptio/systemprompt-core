@@ -21,7 +21,8 @@ use super::{KnowledgeRepository, arms, store_error};
 use crate::ingest::bisect::{Spend, Vectored};
 use crate::ingest::reindex::{ReindexPlan, StoredChunk};
 use crate::ingest::store::{
-    EmbedTask, IndexSource, IndexStore, IndexStoreError, KnowledgeVariantKey, VectorSupport,
+    EmbedTask, IndexSource, IndexStore, IndexStoreError, KnowledgeVariantKey, SynopsisTask,
+    SynopsisWait, SynopsisWrite, VectorSupport,
 };
 
 #[async_trait]
@@ -161,22 +162,41 @@ impl IndexStore for KnowledgeRepository {
         fingerprint: &str,
         limit: i64,
     ) -> Result<Vec<EmbedTask>, IndexStoreError> {
-        Ok(sqlx::query_as!(
-            EmbedTask,
-            r#"SELECT c.id AS "id: KnowledgeChunkId", v.title, c.heading_path, c.content,
-                      c.content_hash AS "content_hash: ContentHash"
-                 FROM knowledge_chunks c
-                 JOIN knowledge_variants v ON v.document_id = c.document_id AND v.lang = c.lang
-                WHERE NOT c.has_error
-                  AND (c.embedded_at IS NULL OR c.embedding_fingerprint IS DISTINCT FROM $1)
-                ORDER BY c.created_at, c.id
-                LIMIT $2"#,
-            fingerprint,
-            limit
-        )
-        .fetch_all(&*self.read)
-        .await
-        .map_err(store_error)?)
+        self.list_unembedded(fingerprint, limit, SynopsisWait::Nothing)
+            .await
+            .map_err(store_error)
+    }
+
+    async fn unembedded_after(
+        &self,
+        fingerprint: &str,
+        limit: i64,
+        wait: SynopsisWait,
+    ) -> Result<Vec<EmbedTask>, IndexStoreError> {
+        self.list_unembedded(fingerprint, limit, wait)
+            .await
+            .map_err(store_error)
+    }
+
+    async fn synopsis_tasks(
+        &self,
+        limit: i64,
+        every: bool,
+    ) -> Result<Vec<SynopsisTask>, IndexStoreError> {
+        self.list_synopsis_tasks(limit, every)
+            .await
+            .map_err(store_error)
+    }
+
+    async fn store_synopses(&self, writes: &[SynopsisWrite]) -> Result<u64, IndexStoreError> {
+        self.update_synopses(writes).await.map_err(store_error)
+    }
+
+    async fn mark_synopsis_errors(
+        &self,
+        chunks: &[KnowledgeChunkId],
+    ) -> Result<(), IndexStoreError> {
+        self.set_synopsis_errors(chunks).await.map_err(store_error)
     }
 
     async fn store_vectors(

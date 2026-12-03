@@ -103,6 +103,7 @@ impl Governor for OpenGovernor {
                 tool_calls: true,
                 ..Supports::default()
             },
+            effort: Vec::new(),
         }]
     }
 

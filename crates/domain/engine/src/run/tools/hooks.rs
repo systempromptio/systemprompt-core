@@ -10,9 +10,7 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use crate::lsp::{DiagnosticFormat, DiagnosticScope, LspManager, Severity, format_diagnostics};
-use crate::store::{
-    Artifact, ArtifactEdit, SessionId, StoreError, Todo, TodoPriority, TodoStatus,
-};
+use crate::store::{Artifact, ArtifactEdit, SessionId, StoreError, Todo, TodoPriority, TodoStatus};
 use crate::tools::{
     ArtifactRevision, ArtifactSink, FileObserver, JobListener, JobReport, NewArtifact,
     RevisionOutcome, TodoItem, TodoSink, ToolError,
@@ -69,9 +67,7 @@ impl ArtifactSink for StoreArtifacts {
             body,
         } = artifact;
         self.db
-            .run(move |store| {
-                store.create_artifact(&session_id, Some(&message_id), &title, body)
-            })
+            .run(move |store| store.create_artifact(&session_id, Some(&message_id), &title, body))
             .await
             .map_err(|error| ToolError::caused("could not save the artifact", error))
     }
@@ -84,7 +80,11 @@ impl ArtifactSink for StoreArtifacts {
             body: revision.body,
             message_id: Some(revision.message_id),
         };
-        match self.db.run(move |store| store.update_artifact(&id, edit)).await {
+        match self
+            .db
+            .run(move |store| store.update_artifact(&id, edit))
+            .await
+        {
             Ok(artifact) => Ok(RevisionOutcome::Updated(artifact)),
             Err(EngineError::Store(StoreError::StaleArtifact {
                 current_version, ..

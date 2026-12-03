@@ -8,6 +8,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use futures_util::StreamExt;
 use reqwest::{Client, Method, RequestBuilder, Response, header};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -16,8 +17,10 @@ use systemprompt_models::knowledge::exchange::KnowledgeRevisionConflict;
 use url::Url;
 
 use super::error::SLUG_TAKEN;
-use super::{KnowledgeClientError, KnowledgeClientResult, KnowledgeDownload};
-use crate::paths::KNOWLEDGE_BASE;
+use super::{
+    KnowledgeClientError, KnowledgeClientResult, KnowledgeDownload, KnowledgeDownloadStream,
+};
+use crate::paths::{ADMIN_KNOWLEDGE_BASE, KNOWLEDGE_BASE};
 
 const OCTET_STREAM: &str = "application/octet-stream";
 const REVISION_CONFLICT: &str = "revision_conflict";
@@ -67,13 +70,21 @@ impl KnowledgeClient {
     }
 
     pub(super) fn url(&self, route: &str, params: &[(&str, &str)]) -> Url {
+        self.url_under(KNOWLEDGE_BASE, route, params)
+    }
+
+    pub(super) fn admin_url(&self, route: &str) -> Url {
+        self.url_under(ADMIN_KNOWLEDGE_BASE, route, &[])
+    }
+
+    fn url_under(&self, base: &str, route: &str, params: &[(&str, &str)]) -> Url {
         let mut path = route.to_owned();
         for (name, value) in params {
             path = path.replace(&format!("{{{name}}}"), &segment(value));
         }
         let mut url = self.base.clone();
         let prefix = url.path().trim_end_matches('/').to_owned();
-        url.set_path(&format!("{prefix}{KNOWLEDGE_BASE}{path}"));
+        url.set_path(&format!("{prefix}{base}{path}"));
         url
     }
 
@@ -113,6 +124,28 @@ impl KnowledgeClient {
         Ok(KnowledgeDownload {
             mimetype,
             bytes: bytes.to_vec(),
+        })
+    }
+
+    pub(super) async fn download_stream(
+        &self,
+        request: RequestBuilder,
+    ) -> KnowledgeClientResult<KnowledgeDownloadStream> {
+        let response = accepted(request).await?;
+        let mimetype = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or(OCTET_STREAM)
+            .to_owned();
+        let size = response.content_length();
+        let body = response
+            .bytes_stream()
+            .map(|chunk| chunk.map_err(KnowledgeClientError::Transport));
+        Ok(KnowledgeDownloadStream {
+            mimetype,
+            size,
+            body: Box::pin(body),
         })
     }
 }

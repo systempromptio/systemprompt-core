@@ -74,6 +74,7 @@ impl LivePageStore for LivePagesStoreUnavailable {
         Ok(None)
     }
 
+    // JSON: the cached result of an MCP tool call, schema-less.
     async fn set_cached_call(
         &self,
         _key: &CallKey,
@@ -110,9 +111,13 @@ impl LivePageTools for LivePageToolsUnavailable {
         _viewer: &AuthenticatedUser,
         _server: &McpServerId,
     ) -> Result<Vec<ListedTool>, LivePageRefusal> {
-        Err(LivePageRefusal::new(LivePageCode::ServerUnavailable, UNREACHABLE))
+        Err(LivePageRefusal::new(
+            LivePageCode::ServerUnavailable,
+            UNREACHABLE,
+        ))
     }
 
+    // JSON: MCP-protocol boundary, the tool's arguments and result.
     async fn call_tool(
         &self,
         _viewer: &AuthenticatedUser,
@@ -120,6 +125,9 @@ impl LivePageTools for LivePageToolsUnavailable {
         _tool: &McpToolName,
         _arguments: Value,
     ) -> Result<Value, LivePageRefusal> {
-        Err(LivePageRefusal::new(LivePageCode::ServerUnavailable, UNREACHABLE))
+        Err(LivePageRefusal::new(
+            LivePageCode::ServerUnavailable,
+            UNREACHABLE,
+        ))
     }
 }

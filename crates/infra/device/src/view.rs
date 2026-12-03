@@ -107,12 +107,20 @@ pub enum SyncErrorKind {
 }
 
 /// The live sync of the active instance.
+///
+/// `Syncing` counts the items of the running sync applied so far out of its
+/// total (the plugin bundle files, then the apply itself); both are 0 until
+/// the total is known.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "kebab-case")]
 pub enum SyncStatus {
     Idle,
     Syncing {
         account: AccountId,
+        #[serde(default)]
+        applied: u32,
+        #[serde(default)]
+        total: u32,
     },
     Synced {
         account: AccountId,
@@ -128,10 +136,19 @@ pub enum SyncStatus {
 
 impl SyncStatus {
     #[must_use]
+    pub const fn syncing(account: AccountId) -> Self {
+        Self::Syncing {
+            account,
+            applied: 0,
+            total: 0,
+        }
+    }
+
+    #[must_use]
     pub const fn account(&self) -> Option<&AccountId> {
         match self {
             Self::Idle => None,
-            Self::Syncing { account }
+            Self::Syncing { account, .. }
             | Self::Synced { account, .. }
             | Self::Error { account, .. } => Some(account),
         }

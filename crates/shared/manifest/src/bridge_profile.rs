@@ -25,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use systemprompt_identifiers::ModelId;
 
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::bridge::profile::{
     AdvertisedLimits, BridgeProfileResponse, ProviderHealth,
 };
@@ -208,6 +209,11 @@ pub fn build(
                 .map(|name| (model.id.clone(), name.clone()))
         })
         .collect();
+    let model_efforts: BTreeMap<ModelId, Vec<EffortLevel>> = servable
+        .iter()
+        .filter(|model| !model.effort.is_empty())
+        .map(|model| (model.id.clone(), model.effort.clone()))
+        .collect();
     BridgeProfileResponse {
         inference_gateway_base_url,
         auth_scheme,
@@ -216,6 +222,7 @@ pub fn build(
         organization_uuid,
         model_limits,
         model_names,
+        model_efforts,
         providers: provider_health(catalog, facts),
         device_sessions: false,
     }

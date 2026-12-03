@@ -16,6 +16,7 @@ use std::time::Duration;
 use futures_util::{SinkExt, StreamExt};
 use rustls::pki_types::ServerName;
 use rustls_platform_verifier::ConfigVerifierExt;
+use systemprompt_identifiers::DeviceId;
 use systemprompt_models::net::HTTP_DEFAULT_TIMEOUT;
 use systemprompt_remote::ids::PeerId;
 use systemprompt_remote::socket::{PEER_HEADER, RELAY_BASE_PATH, RelayEnd, relay_url};
@@ -36,6 +37,7 @@ use crate::remote::link::{LinkFault, LinkFuture};
 use crate::runtime;
 
 const CLAIM_PATH: &str = "/pairings/claim";
+const DEVICES_PATH: &str = "/devices";
 const QUEUE: usize = 64;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const NO_STATUS: u16 = 1005;
@@ -60,18 +62,49 @@ impl RelayAccess for WebRelay {
         let request = socket_request(instance, credential, peer);
         Box::pin(async move { dial(request?).await })
     }
+
+    fn revoke(&self, instance: &str, device: &DeviceId, bearer: &str) -> LinkFuture<'_, ()> {
+        let base = instance.trim_end_matches('/');
+        let url = format!("{base}{RELAY_BASE_PATH}{DEVICES_PATH}/{}", device.as_str());
+        let bearer = bearer.to_owned();
+        Box::pin(async move { revoke_device(&url, &bearer).await })
+    }
+}
+
+fn client_for(url: &str) -> Result<reqwest::Client, LinkFault> {
+    reqwest::Client::builder()
+        .https_only(url.starts_with("https:"))
+        .connect_timeout(HTTP_DEFAULT_TIMEOUT)
+        .build()
+        .map_err(|error| {
+            tracing::warn!(%error, "the relay client could not be built");
+            LinkFault::Network
+        })
+}
+
+// Why: a device the relay no longer holds (404) is already revoked.
+async fn revoke_device(url: &str, bearer: &str) -> Result<(), LinkFault> {
+    let response = client_for(url)?
+        .delete(url)
+        .bearer_auth(bearer)
+        .send()
+        .await
+        .map_err(|error| {
+            tracing::debug!(%error, "the relay could not be reached to revoke");
+            LinkFault::Network
+        })?;
+    let status = response.status();
+    if status.is_success() || status == reqwest::StatusCode::NOT_FOUND {
+        return Ok(());
+    }
+    Err(LinkFault::Relay {
+        status: status.as_u16(),
+    })
 }
 
 async fn claim_token(instance: &str, claim: &RelayClaim) -> Result<RelayClaimed, LinkFault> {
     let base = instance.trim_end_matches('/');
-    let http = reqwest::Client::builder()
-        .https_only(base.starts_with("https:"))
-        .connect_timeout(HTTP_DEFAULT_TIMEOUT)
-        .build()
-        .map_err(|error| {
-            tracing::warn!(%error, "the claim client could not be built");
-            LinkFault::Network
-        })?;
+    let http = client_for(base)?;
     let response = http
         .post(format!("{base}{RELAY_BASE_PATH}{CLAIM_PATH}"))
         .json(claim)

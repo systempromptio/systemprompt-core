@@ -1,4 +1,5 @@
-//! Signed links: a download of one file, or an upload into one document, without a token.
+//! Signed links: a download of one file, or an upload into one document,
+//! without a token.
 //!
 //! A link names its subject and an expiry and carries an HMAC-SHA256 over
 //! both under the instance's link key, so whoever holds it may use it until it
@@ -16,8 +17,8 @@ use sha2::Sha256;
 use systemprompt_identifiers::{KnowledgeAssetId, KnowledgeDocumentId, UserId};
 
 use crate::paths::KNOWLEDGE_BASE;
+pub use crate::paths::SIGNED_ASSET;
 
-pub const SIGNED_ASSET: &str = "/assets/{asset_id}/signed";
 pub const SIGNED_UPLOAD: &str = "/documents/{document_id}/assets/signed";
 pub const LINK_TTL_MINUTES: i64 = 15;
 

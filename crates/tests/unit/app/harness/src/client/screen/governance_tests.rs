@@ -118,9 +118,7 @@ fn holdings_survive_a_later_sync_attempt() {
         counts: counts(),
     };
     let last = remember_synced(None, &synced);
-    let syncing = SyncStatus::Syncing {
-        account: AccountId::new("a1"),
-    };
+    let syncing = SyncStatus::syncing(AccountId::new("a1"));
     let last = remember_synced(last, &syncing);
     let rows = instances(inputs(&accounts, Some(&syncing), last.as_ref()));
     assert_eq!(rows[0].sync, SyncLine::Syncing);
@@ -214,9 +212,7 @@ fn a_pending_key_comes_first_and_stops_sync_now() {
 #[test]
 fn another_accounts_status_reads_as_waiting() {
     let accounts = snapshot(vec![account("a1", "Alpha", true, AccountStatus::SignedIn)]);
-    let status = SyncStatus::Syncing {
-        account: AccountId::new("zz"),
-    };
+    let status = SyncStatus::syncing(AccountId::new("zz"));
     assert_eq!(
         instances(inputs(&accounts, Some(&status), None))[0].sync,
         SyncLine::Waiting

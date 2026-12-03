@@ -66,6 +66,7 @@ pub use governor::{
     ToolCall, ToolOutcome, UserPrompt, Verdict,
 };
 pub use options::EngineOptions;
+pub use session::meta::effort as session_effort;
 pub use session::{
     Admitted, AttachmentInput, CommandInfo, CommandInput, CommandOutcome, Delivery, PromptInput,
 };

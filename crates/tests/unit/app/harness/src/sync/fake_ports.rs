@@ -240,6 +240,7 @@ impl Store for FakeStore {
                 "sess-{minted}"
             ))),
             device_token: None,
+            person_until: None,
         }))
     }
 

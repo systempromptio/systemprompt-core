@@ -1,4 +1,5 @@
-//! The text rules of Python's `str` that the dynbrain chunker was written against.
+//! The text rules of Python's `str` that the dynbrain chunker was written
+//! against.
 //!
 //! Whitespace is Python's (`str.isspace`, which also counts the four
 //! information separators), a line ends at any of the breaks `splitlines`

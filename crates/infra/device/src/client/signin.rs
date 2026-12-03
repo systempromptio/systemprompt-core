@@ -84,8 +84,9 @@ pub struct InstanceProbe {
     pub version: Option<String>,
 }
 
-/// A JWT minted from a PAT, with the session the instance bound it to and the
-/// device token it issued beside it.
+/// A JWT minted from a PAT, with the session the instance bound it to, the
+/// device token it issued beside it and when the person's sign-in ends, when
+/// the instance says.
 #[derive(Debug, Clone)]
 pub struct JwtSession {
     pub jwt: Jwt,
@@ -93,6 +94,7 @@ pub struct JwtSession {
     pub expires_at: DateTime<Utc>,
     pub session_id: Option<SessionId>,
     pub device_token: Option<Jwt>,
+    pub person_until: Option<DateTime<Utc>>,
 }
 
 impl SpClient {
@@ -197,6 +199,7 @@ impl SpClient {
             expires_at,
             session_id,
             device_token: session.device_token,
+            person_until: session.person_until,
             jwt: session.token,
         })
     }

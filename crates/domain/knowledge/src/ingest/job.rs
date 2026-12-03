@@ -38,7 +38,7 @@ impl Job for KnowledgeIndexJob {
             return Ok(JobResult::success().with_message("no knowledge index is configured"));
         };
         let report = indexer
-            .run()
+            .run_as(&ctx.actor().user_id)
             .await
             .map_err(|error| ProviderError::Internal(Box::new(error)))?;
         let processed = report.indexed + report.purged + report.embedded;

@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ModelId;
 
+use crate::ai::EffortLevel;
 use crate::providers::ClientFamily;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,6 +37,11 @@ pub struct BridgeProfileResponse {
     pub model_limits: BTreeMap<ModelId, AdvertisedLimits>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub model_names: BTreeMap<ModelId, String>,
+    // Why: the effort levels each model's card lists, in the card's order, for
+    // a host's effort chip; absent from an older server, so it defaults to
+    // empty and the chip offers only the provider's default.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub model_efforts: BTreeMap<ModelId, Vec<EffortLevel>>,
     // Why: whether the instance takes the log of a local session published
     // by the device that runs it (the profile's `device_sessions.admit`);
     // absent from an older server, so a device publishes nothing.

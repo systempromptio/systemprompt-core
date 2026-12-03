@@ -74,6 +74,7 @@ pub(crate) fn model(protocol: Protocol) -> ModelSpec {
         supports: Supports::default(),
         cost: None,
         provider: None,
+        effort: Vec::new(),
     }
 }
 

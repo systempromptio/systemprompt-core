@@ -1,14 +1,18 @@
 //! What an account's instance holds, as counted from its first manifest. The
 //! manifest is verified against the key the account was offered, else the one
 //! it trusts; the summary is kept in memory for the run.
+//! [`Accounts::summaries`] counts every signed-in account, fetching the ones
+//! not counted yet.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::collections::HashMap;
+
 use crate::client::ManifestFetch;
 use crate::protocol::ids::AccountId;
 use crate::protocol::manifest::Manifest;
-use crate::view::InstanceSummary;
+use crate::view::{AccountStatus, InstanceSummary};
 
 use crate::accounts::error::AccountsError;
 use crate::accounts::handle::Accounts;
@@ -49,6 +53,28 @@ impl Accounts {
             .summaries
             .insert(id.clone(), summary.clone());
         Ok(summary)
+    }
+
+    pub async fn summaries(&self) -> HashMap<AccountId, InstanceSummary> {
+        let signed_in: Vec<AccountId> = self
+            .snapshot()
+            .accounts
+            .into_iter()
+            .filter(|account| account.status == AccountStatus::SignedIn)
+            .map(|account| account.id)
+            .collect();
+        let mut held = HashMap::new();
+        for id in signed_in {
+            match self.summary(&id).await {
+                Ok(summary) => {
+                    held.insert(id, summary);
+                },
+                Err(error) => {
+                    tracing::debug!(account = %id, error = %error, "no instance summary");
+                },
+            }
+        }
+        held
     }
 }
 

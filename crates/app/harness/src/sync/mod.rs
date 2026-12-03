@@ -26,6 +26,7 @@ pub mod bundles;
 /// Poll intervals, jitter and every backoff, pure over an injected clock and
 /// jitter source.
 pub mod cadence;
+pub mod counts;
 mod engine;
 mod error;
 pub mod heartbeat;
@@ -43,6 +44,7 @@ pub mod runtime;
 mod supervisor;
 pub mod target;
 
+pub use counts::{AccountCounts, with_summaries};
 pub use engine::{Launch, SyncDeps, SyncEngine};
 pub use error::SyncError;
 pub use heartbeat::{BRIDGE_PROTOCOL_VERSION, HeartbeatState};

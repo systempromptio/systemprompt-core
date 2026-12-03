@@ -96,6 +96,7 @@ pub(crate) fn model(protocol: Protocol, supports: Supports) -> ModelSpec {
         supports,
         cost: None,
         provider: None,
+        effort: Vec::new(),
     }
 }
 

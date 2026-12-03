@@ -34,15 +34,19 @@ pub(crate) fn body(request: &Request) -> Value {
     if let Some(max_output) = max_output.filter(|n| *n > 0) {
         body.insert("max_tokens".into(), max_output.into());
     }
-    match request
-        .params
-        .reasoning
-        .filter(|_| model.supports.reasoning)
-    {
-        Some(reasoning) => {
-            body.insert("reasoning_effort".into(), effort(reasoning).into());
-        },
-        None => insert_sampling(&request.params, &mut body),
+    if let Some(level) = request.effort() {
+        body.insert("reasoning_effort".into(), level.as_str().into());
+    } else {
+        match request
+            .params
+            .reasoning
+            .filter(|_| model.supports.reasoning)
+        {
+            Some(reasoning) => {
+                body.insert("reasoning_effort".into(), effort(reasoning).into());
+            },
+            None => insert_sampling(&request.params, &mut body),
+        }
     }
     if !request.metadata.is_empty() {
         body.insert("metadata".into(), Value::Object(request.metadata.clone()));

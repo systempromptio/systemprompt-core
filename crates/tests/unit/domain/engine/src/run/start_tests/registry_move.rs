@@ -24,6 +24,7 @@ fn input(session: &SessionId, directory: &Path) -> PromptInput {
         model: None,
         delivery: Delivery::Steer,
         form: None,
+        effort: None,
     }
 }
 

@@ -45,6 +45,10 @@ impl AiEmbedder {
     pub fn openai(ai: Arc<AiService>) -> Self {
         Self::new(ai, EMBEDDING_PROVIDER, EMBEDDING_MODEL)
     }
+
+    pub fn configured(ai: Arc<AiService>, model: &super::KnowledgeEmbeddingModel) -> Self {
+        Self::new(ai, model.provider.as_str(), model.model.as_str())
+    }
 }
 
 #[async_trait]

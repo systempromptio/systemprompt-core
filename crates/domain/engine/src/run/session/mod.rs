@@ -31,6 +31,7 @@ mod user_content;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::llm::EffortLevel;
 use crate::store::{
     FormSubmission, JsonMap, MessageId, NewSession, PartBody, Session, SessionId, StoreError,
 };
@@ -43,9 +44,14 @@ use crate::run::governor::SessionEvent;
 use crate::run::inner::{Inner, project_name};
 use crate::run::start::record as start_record;
 
-/// A user prompt. Agent and model fall back to the session's, then the
+/// A user prompt.
+///
+/// Agent and model fall back to the session's, then the
 /// configuration's, then the first model on offer. `form` is a submitted form
-/// artifact's values, stored on the user message as their own part.
+/// artifact's values, stored on the user message as their own part; `effort`
+/// the reasoning effort level the session takes from this prompt on (the
+/// provider's default for `EffortLevel::DEFAULT`), `None` keeping the
+/// session's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PromptInput {
     pub session_id: SessionId,
@@ -56,6 +62,7 @@ pub struct PromptInput {
     pub model: Option<String>,
     pub delivery: Delivery,
     pub form: Option<FormSubmission>,
+    pub effort: Option<EffortLevel>,
 }
 
 /// What became of a prompt.

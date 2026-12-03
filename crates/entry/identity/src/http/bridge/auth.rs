@@ -19,6 +19,7 @@
 use axum::Json;
 use axum::extract::Request;
 use axum::http::{HeaderMap, header};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use systemprompt_extension::router::ApiHttpError;
@@ -40,6 +41,11 @@ pub struct AuthResponse {
     pub headers: HashMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_token: Option<String>,
+    // Why: when the person's sign-in on the device ends (the presented key's
+    // expiry), so the device warns before it must sign in again; a key without
+    // an expiry sends none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub person_until: Option<DateTime<Utc>>,
 }
 
 impl From<BridgeAuthResult> for AuthResponse {
@@ -49,6 +55,7 @@ impl From<BridgeAuthResult> for AuthResponse {
             ttl: r.ttl,
             headers: r.headers,
             device_token: r.device_token,
+            person_until: None,
         }
     }
 }
@@ -119,7 +126,10 @@ pub async fn pat(
     .await
     .map_err(oauth_error)?;
 
-    Ok(Json(result.into()))
+    Ok(Json(AuthResponse {
+        person_until: record.expires_at,
+        ..result.into()
+    }))
 }
 
 fn bridge_access_from_pat<'a>(

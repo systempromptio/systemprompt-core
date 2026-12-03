@@ -3,7 +3,10 @@
 //! The user routes read the tree, read and write documents and their
 //! language variants, list revisions, move, trash and restore, search,
 //! answer, read and change grants, list people to grant and attach and serve
-//! files; the admin routes read the console figures and queue a reindex.
+//! files, whole or streamed; the admin routes, under the kernel's admin base
+//! (`/api/v1/admin/knowledge`), read the console figures and queue a reindex.
+//! With `mcp`, the public signed route ([`signed`]) serves the file a
+//! signed link names.
 //! [`OpenKnowledge`], the first extractor of every handler, refuses a request
 //! with no verified caller with 401 before any path, query or body is read,
 //! and hands the handler the backend and the [`KnowledgeRequestCaller`]. Every
@@ -21,6 +24,8 @@ mod error;
 mod mount;
 pub mod params;
 pub mod read;
+#[cfg(feature = "mcp")]
+pub mod signed;
 pub mod write;
 
 use std::sync::Arc;
@@ -32,7 +37,7 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::api::ApiError;
 
 pub use error::KnowledgeHttpError;
-pub use mount::{KNOWLEDGE_BASE_PATH, admin_routes, user_routes};
+pub use mount::{ADMIN_KNOWLEDGE_PATH, KNOWLEDGE_BASE_PATH, admin_routes, user_routes};
 
 use crate::backend::{DynKnowledgeBackend, KnowledgeRequestCaller};
 

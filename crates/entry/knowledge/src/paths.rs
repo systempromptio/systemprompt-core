@@ -1,14 +1,17 @@
 //! The knowledge route paths.
 //!
-//! Every route is relative to [`KNOWLEDGE_BASE`], with `{name}` path
+//! Every user route is relative to [`KNOWLEDGE_BASE`], with `{name}` path
 //! parameters, so the server mounts and the client fills the same strings.
-//! The admin console routes sit under `/admin` of the same base, behind the
-//! admin gate: `/api/v1/admin` is the kernel's own prefix.
+//! The admin console routes ([`CONSOLE`], [`REINDEX`]) are relative to
+//! [`ADMIN_KNOWLEDGE_BASE`], the subtree of the kernel's admin prefix
+//! reserved for `knowledge-http`, behind the admin gate. A signed link
+//! ([`SIGNED_ASSET`]) carries no token: its signature is its permission.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 pub const KNOWLEDGE_BASE: &str = "/api/v1/knowledge";
+pub const ADMIN_KNOWLEDGE_BASE: &str = "/api/v1/admin/knowledge";
 
 pub const TREE: &str = "/tree";
 pub const SPACES: &str = "/spaces";
@@ -26,12 +29,14 @@ pub const DOCUMENT_ACCESS: &str = "/documents/{document_id}/access";
 pub const DOCUMENT_INHERIT: &str = "/documents/{document_id}/inherit";
 pub const DOCUMENT_ASSETS: &str = "/documents/{document_id}/assets";
 pub const ASSET: &str = "/assets/{asset_id}";
+pub const ASSET_STREAM: &str = "/assets/{asset_id}/stream";
+pub const SIGNED_ASSET: &str = "/assets/{asset_id}/signed";
 pub const PEOPLE: &str = "/people";
 pub const SEARCH: &str = "/search";
 pub const ANSWER: &str = "/answer";
 
-pub const CONSOLE: &str = "/admin/console";
-pub const REINDEX: &str = "/admin/reindex";
+pub const CONSOLE: &str = "/console";
+pub const REINDEX: &str = "/reindex";
 
 pub const SPACE_ID: &str = "space_id";
 pub const DOCUMENT_ID: &str = "document_id";
@@ -40,5 +45,7 @@ pub const LANG: &str = "lang";
 pub const NAME: &str = "name";
 pub const QUERY: &str = "query";
 pub const LIMIT: &str = "limit";
+pub const EXPIRES: &str = "expires";
+pub const SIGNATURE: &str = "sig";
 
 pub const MAX_ASSET_BYTES: usize = 25 * 1024 * 1024;

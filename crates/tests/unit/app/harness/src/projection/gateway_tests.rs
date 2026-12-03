@@ -257,3 +257,34 @@ fn an_insecure_instance_url_lists_nothing() {
     assert_eq!(gateway.base_url, None);
     assert_eq!(warnings.len(), 1);
 }
+
+#[test]
+fn the_profiles_effort_levels_reach_the_model_in_card_order() {
+    let profile = profile(json!({
+        "models": ["claude-sonnet-5-5", "claude-haiku-5-5"],
+        "providers": [
+            { "name": "anthropic", "credential": "anthropic", "clients": ["claude"], "configured": true,
+              "models": ["claude-sonnet-5-5", "claude-haiku-5-5"] }
+        ],
+        "model_efforts": { "claude-sonnet-5-5": ["low", "medium", "high", "xhigh", "max"] }
+    }));
+    let (gateway, _) = gateway(
+        json!({ "host_model_protocols": { HostKind::Harness.as_str(): ["claude"] } }),
+        &profile,
+        None,
+        "https://sp.example.com/",
+    );
+    let levels = |id: &str| -> Vec<String> {
+        gateway
+            .models
+            .iter()
+            .find(|model| model.id == id)
+            .map(|model| model.effort.iter().map(ToString::to_string).collect())
+            .unwrap_or_default()
+    };
+    assert_eq!(
+        levels("claude-sonnet-5-5"),
+        ["low", "medium", "high", "xhigh", "max"]
+    );
+    assert!(levels("claude-haiku-5-5").is_empty());
+}

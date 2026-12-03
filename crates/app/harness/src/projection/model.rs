@@ -12,6 +12,7 @@ use systemprompt_device::protocol::ids::InstanceKey;
 use systemprompt_device::view::SyncCounts;
 use systemprompt_engine::llm::ModelProvider;
 use systemprompt_identifiers::{McpServerId, PluginId, SkillId};
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::bridge::ids::ToolPolicy;
 use systemprompt_models::bridge::manifest::{ManagedPublicationRef, ThemeMode};
 
@@ -88,9 +89,12 @@ impl Protocol {
     }
 }
 
-/// One model the gateway serves to this host. `families` are the client
-/// families its provider is served to; `provider` is that provider, unknown
-/// when no provider of the profile lists the model.
+/// One model the gateway serves to this host.
+///
+/// `families` are the client families its provider is served to; `provider` is
+/// that provider, unknown when no provider of the profile lists the model;
+/// `effort` the reasoning effort levels its model card lists, in the card's
+/// order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GatewayModel {
     pub id: String,
@@ -100,6 +104,7 @@ pub struct GatewayModel {
     pub output: Option<u64>,
     pub families: Vec<String>,
     pub provider: Option<ModelProvider>,
+    pub effort: Vec<EffortLevel>,
 }
 
 /// The model list of the instance's gateway.

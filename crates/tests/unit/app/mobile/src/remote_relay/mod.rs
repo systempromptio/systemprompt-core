@@ -4,6 +4,8 @@
 //! device, a forgotten phone and a refused claim.
 
 mod desktop;
+mod unpair;
+mod vault;
 mod web;
 
 use std::sync::Arc;

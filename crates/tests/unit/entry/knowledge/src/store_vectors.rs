@@ -60,6 +60,7 @@ async fn a_query_no_word_of_the_text_matches_is_found_by_its_vector() {
         .await
         .expect("the vector switch");
     if !enabled {
+        // skip-ok: this Postgres has no pgvector, so there is no vector store to test.
         return;
     }
     let marker = unique("okapi").replace('-', "");

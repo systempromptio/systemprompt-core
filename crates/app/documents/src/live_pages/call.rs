@@ -20,6 +20,7 @@ use chrono::{DateTime, Duration, Utc};
 // JSON: MCP-protocol boundary, a tool's arguments and result are schema-less.
 use serde_json::{Map, Value};
 use systemprompt_identifiers::{DocumentId, DocumentRevisionId};
+use systemprompt_models::RequestContext;
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::live_pages::{
     ApprovalGrant, ApproveRequest, CallRequest, Capabilities, Freshness, LivePageCode, cache,
@@ -27,7 +28,7 @@ use systemprompt_models::documents::live_pages::{
 };
 
 use super::{
-    ApprovalKey, CallKey, LivePageRefusal, LivePageStore, LivePageTools, LivePages,
+    ApprovalKey, CallKey, LivePageActor, LivePageRefusal, LivePageStore, LivePageTools, LivePages,
     ToolCallAudit, admit,
 };
 
@@ -42,8 +43,19 @@ pub struct LivePageCall<'a> {
     pub store: &'a dyn LivePageStore,
     pub tools: &'a dyn LivePageTools,
     pub viewer: &'a AuthenticatedUser,
+    pub session: Option<&'a RequestContext>,
     pub document: &'a DocumentId,
     pub manifest: Option<&'a Capabilities>,
+}
+
+impl<'a> LivePageCall<'a> {
+    #[must_use]
+    pub const fn actor(&self) -> LivePageActor<'a> {
+        LivePageActor {
+            user: self.viewer,
+            session: self.session,
+        }
+    }
 }
 
 impl std::fmt::Debug for LivePageCall<'_> {
@@ -207,7 +219,10 @@ async fn in_session(
     key: &CallKey,
     arguments: Value,
 ) -> Result<(Value, bool), LivePageRefusal> {
-    let tools = call.tools.list_tools(call.viewer, &request.server).await?;
+    let tools = call
+        .tools
+        .list_tools_as(call.actor(), &request.server)
+        .await?;
     let Some(listed) = tools.iter().find(|tool| tool.name == request.tool) else {
         return Err(LivePageRefusal::new(
             LivePageCode::BlockedByPolicy,
@@ -219,7 +234,7 @@ async fn in_session(
         spend_approval(call, request, key).await?;
     }
     call.tools
-        .call_tool(call.viewer, &request.server, &request.tool, arguments)
+        .call_tool_as(call.actor(), &request.server, &request.tool, arguments)
         .await
         .map(|result| (result, read))
 }

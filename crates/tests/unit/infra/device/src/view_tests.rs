@@ -74,3 +74,17 @@ fn rejected_manifest_kinds_serialize_in_kebab_case() {
         );
     }
 }
+
+#[test]
+fn a_syncing_status_without_progress_reads_as_nothing_applied() {
+    let json = serde_json::json!({ "status": "syncing", "account": "acct" });
+    let status: SyncStatus = serde_json::from_value(json).unwrap();
+    assert_eq!(
+        status,
+        SyncStatus::syncing(systemprompt_device::protocol::ids::AccountId::new("acct"))
+    );
+    let SyncStatus::Syncing { applied, total, .. } = status else {
+        unreachable!("a syncing status");
+    };
+    assert_eq!((applied, total), (0, 0));
+}

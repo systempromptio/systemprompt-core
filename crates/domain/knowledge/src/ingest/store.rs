@@ -1,11 +1,15 @@
-//! What the indexer reads and writes, as a port the knowledge repository implements.
+//! What the indexer reads and writes, as a port the knowledge repository
+//! implements.
 //!
 //! The index is kept per variant: a document has one body per language, and
 //! each is cut with its own language's text-search configuration, so every
 //! call names a [`KnowledgeVariantKey`]. Writing a variant queues it; the
 //! indexer claims a batch of queued variants, reads each one, re-cuts it and
 //! applies the plan, then embeds the chunks that have no vector for the
-//! current fingerprint and records what each billed request cost. [`VectorSupport`] says whether
+//! current fingerprint and records what each billed request cost. Between the
+//! two it writes the synopses the context strategy waits for
+//! ([`SynopsisTask`], [`SynopsisWrite`]); a store without synopses keeps the
+//! defaults, under which nothing waits. [`VectorSupport`] says whether
 //! the instance has pgvector: without it the chunks are still cut and searched
 //! by text, and nothing is embedded. The port is used as `&dyn`/`Arc<dyn>` so
 //! the job is written once over any store, hence `#[async_trait]`.
@@ -54,14 +58,44 @@ pub struct IndexSource {
     pub eligible: bool,
 }
 
-/// A chunk waiting for its vector.
+/// A chunk waiting for its vector, with the document context its prefix is made
+/// from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmbedTask {
     pub id: KnowledgeChunkId,
     pub title: String,
+    pub description: String,
     pub heading_path: String,
+    pub synopsis: Option<String>,
     pub content: String,
     pub content_hash: ContentHash,
+}
+
+/// A chunk waiting for its synopsis, with the language and body of its variant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SynopsisTask {
+    pub id: KnowledgeChunkId,
+    pub lang: String,
+    pub content: String,
+    pub content_hash: ContentHash,
+    pub body: String,
+}
+
+/// A synopsis to store, bound to the chunk text it describes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SynopsisWrite {
+    pub id: KnowledgeChunkId,
+    pub text: String,
+    pub content_hash: ContentHash,
+}
+
+/// Which chunks wait for their synopsis before they are embedded.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SynopsisWait {
+    #[default]
+    Nothing,
+    Headingless,
+    Every,
 }
 
 /// Why the index store failed.
@@ -69,7 +103,8 @@ pub struct EmbedTask {
 #[error("the knowledge index store failed: {0}")]
 pub struct IndexStoreError(#[source] pub Box<dyn std::error::Error + Send + Sync>);
 
-/// The index's view of the knowledge repository; held as `dyn` by the job, hence `#[async_trait]`.
+/// The index's view of the knowledge repository; held as `dyn` by the job,
+/// hence `#[async_trait]`.
 #[async_trait]
 pub trait IndexStore: Send + Sync {
     async fn vector_support(&self) -> Result<VectorSupport, IndexStoreError>;
@@ -116,4 +151,32 @@ pub trait IndexStore: Send + Sync {
         fingerprint: &str,
         spends: &[Spend],
     ) -> Result<(), IndexStoreError>;
+
+    async fn unembedded_after(
+        &self,
+        fingerprint: &str,
+        limit: i64,
+        _wait: SynopsisWait,
+    ) -> Result<Vec<EmbedTask>, IndexStoreError> {
+        self.unembedded(fingerprint, limit).await
+    }
+
+    async fn synopsis_tasks(
+        &self,
+        _limit: i64,
+        _every: bool,
+    ) -> Result<Vec<SynopsisTask>, IndexStoreError> {
+        Ok(Vec::new())
+    }
+
+    async fn store_synopses(&self, _writes: &[SynopsisWrite]) -> Result<u64, IndexStoreError> {
+        Ok(0)
+    }
+
+    async fn mark_synopsis_errors(
+        &self,
+        _chunks: &[KnowledgeChunkId],
+    ) -> Result<(), IndexStoreError> {
+        Ok(())
+    }
 }

@@ -1,11 +1,13 @@
 //! Engine bookkeeping kept in a session's metadata: which user messages were
-//! steering messages, and where the latest compaction's verbatim tail begins.
+//! steering messages, where the latest compaction's verbatim tail begins, and
+//! the effort level the last prompt chose.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::HashSet;
 
+use crate::llm::EffortLevel;
 use crate::store::{MessageId, Session, SessionId, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -15,6 +17,7 @@ use crate::run::error::EngineError;
 
 const STEERED: &str = "steered";
 const COMPACTION: &str = "compaction";
+const EFFORT: &str = "effort";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct CompactionMark {
@@ -35,6 +38,36 @@ pub(crate) fn steered(session: &Session) -> HashSet<MessageId> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+#[must_use]
+pub fn effort(session: &Session) -> Option<EffortLevel> {
+    session
+        .metadata
+        .get(EFFORT)
+        .and_then(Value::as_str)
+        .map(EffortLevel::new)
+        .filter(|level| !level.is_default())
+}
+
+pub(crate) fn effort_changes(session: &Session, level: Option<&EffortLevel>) -> bool {
+    level.is_some_and(|level| {
+        let wanted = Some(level).filter(|level| !level.is_default());
+        effort(session).as_ref() != wanted
+    })
+}
+
+pub(crate) fn set_effort(session: &mut Session, level: Option<&EffortLevel>) {
+    let Some(level) = level else {
+        return;
+    };
+    if level.is_default() {
+        session.metadata.remove(EFFORT);
+    } else {
+        session
+            .metadata
+            .insert(EFFORT.to_owned(), Value::String(level.as_str().to_owned()));
+    }
 }
 
 pub(crate) fn compaction(session: &Session) -> Option<CompactionMark> {

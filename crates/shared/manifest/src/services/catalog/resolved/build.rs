@@ -114,6 +114,7 @@ impl ResolvedCatalog {
             pricing: entry.pricing,
             governance: entry.governance,
             clients,
+            effort: entry.effort.clone(),
         }
     }
 

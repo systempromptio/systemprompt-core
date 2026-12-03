@@ -22,6 +22,7 @@ use systemprompt_device::protocol::names::is_plain_id;
 use systemprompt_device::protocol::origin::normalize_instance_url;
 use systemprompt_engine::llm::ModelProvider;
 use systemprompt_identifiers::ProviderId;
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::bridge::catalog::{ModelCatalog, base_model_id};
 use systemprompt_models::bridge::profile::{BridgeProfileResponse as Profile, ProviderHealth};
 
@@ -129,7 +130,23 @@ fn listed(
         ]),
         families,
         provider,
+        effort: efforts(profile, id),
     })
+}
+
+fn efforts(profile: &Profile, id: &str) -> Vec<EffortLevel> {
+    profile
+        .model_efforts
+        .iter()
+        .find(|(key, _)| key.as_str() == id)
+        .map(|(_, levels)| {
+            levels
+                .iter()
+                .filter(|level| !level.is_blank())
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn served_families(

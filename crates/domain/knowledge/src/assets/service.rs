@@ -1,11 +1,14 @@
 //! Attaching files to documents and serving them, over core's file storage.
 //!
-//! An upload needs write access to its document and passes the [`super::limits`]
-//! before anything is stored. Its type is read from its bytes. The same bytes on
-//! the same document return the row already there; the same bytes on another
-//! document reuse the stored object, so each distinct file is stored once. A
-//! read needs read access to the document the file belongs to, and a file the
-//! reader may not see is reported missing, so its existence does not leak.
+//! An upload needs write access to its document and passes the
+//! [`super::limits`] before anything is stored. Its type is read from its
+//! bytes. The same bytes on the same document return the row already there; the
+//! same bytes on another document reuse the stored object, so each distinct
+//! file is stored once. A read needs read access to the document the file
+//! belongs to, and a file the reader may not see is reported missing, so its
+//! existence does not leak. A file opened through a verified signed link
+//! ([`AssetService::open_linked`]) skips that check: the link's signature, made
+//! after the signer's own access check, is its permission.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -176,6 +179,17 @@ impl AssetService {
         if self.store.access(caller, &asset.document).await? == AssetAccess::None {
             return Err(AssetError::NotFound);
         }
+        self.served(asset).await
+    }
+
+    pub async fn open_linked(&self, asset: &KnowledgeAssetId) -> Result<ServedAsset, AssetError> {
+        let Some(asset) = self.store.find(asset).await? else {
+            return Err(AssetError::NotFound);
+        };
+        self.served(asset).await
+    }
+
+    async fn served(&self, asset: KnowledgeAsset) -> Result<ServedAsset, AssetError> {
         let read = self
             .storage
             .open(&StoredFileId::new(asset.storage_ref.clone()), None)

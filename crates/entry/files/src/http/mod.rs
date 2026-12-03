@@ -30,7 +30,7 @@ mod user_content;
 use std::sync::Arc;
 
 use systemprompt_documents::live_pages::{
-    LivePageRepository, LivePageStore, LivePageToolsUnavailable, LivePages,
+    DynLivePageTools, LivePageRepository, LivePageStore, LivePageToolsUnavailable, LivePages,
 };
 use systemprompt_extension::router::{
     DocumentRoutes, FilesRouteState, FilesRoutes, FilesSurface, FilesSurfaceError, TokenGatedRoutes,
@@ -104,7 +104,10 @@ fn live_pages_state(
         documents.clone(),
         live,
         store,
-        Arc::new(LivePageToolsUnavailable),
+        state
+            .resolved
+            .optional::<DynLivePageTools>()
+            .unwrap_or_else(|| Arc::new(LivePageToolsUnavailable)),
     )))
 }
 

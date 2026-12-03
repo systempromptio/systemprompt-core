@@ -65,6 +65,8 @@ systemprompt-notifications         capability:notifications
 systemprompt-notifications-entry   capability:notifications
 systemprompt-brain                 capability:brain
 systemprompt-brain-entry           capability:brain
+systemprompt-knowledge             capability:knowledge
+systemprompt-knowledge-entry       capability:knowledge
 systemprompt-documents             capability:files
 systemprompt-issues                capability:files
 systemprompt-agent-runs            capability:agents
@@ -89,4 +91,5 @@ systemprompt-hosts                 capability:device
 systemprompt-drive                 capability:device
 systemprompt-runner                capability:device
 systemprompt-harness               capability:device
+systemprompt-routines              capability:device
 systemprompt-mobile                capability:device

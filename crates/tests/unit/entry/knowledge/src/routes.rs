@@ -12,16 +12,21 @@ use systemprompt_identifiers::{
 };
 use systemprompt_knowledge_entry::backend::DynKnowledgeBackend;
 use systemprompt_knowledge_entry::http::params::{LangParams, UploadParams};
-use systemprompt_knowledge_entry::http::{
-    KNOWLEDGE_BASE_PATH, KnowledgeHttpError, KnowledgeHttpState, OpenKnowledge, access, admin,
-    admin_routes, assets, read, user_routes, write,
+use systemprompt_knowledge_entry::http::signed::{
+    KnowledgeSignedState, SignedParams, signed, signed_routes,
 };
-use systemprompt_models::RequestContext;
+use systemprompt_knowledge_entry::http::{
+    ADMIN_KNOWLEDGE_PATH, KNOWLEDGE_BASE_PATH, KnowledgeHttpError, KnowledgeHttpState,
+    OpenKnowledge, access, admin, admin_routes, assets, read, user_routes, write,
+};
+use systemprompt_knowledge_entry::mcp::links::KnowledgeLinks;
+use systemprompt_knowledge_entry::paths;
 use systemprompt_models::knowledge::exchange::{KnowledgeRevisionConflict, KnowledgeSave};
 use systemprompt_models::knowledge::{
     KnowledgeDocumentMove, KnowledgeGrantChange, KnowledgeLevel, KnowledgeSubject,
     KnowledgeVariantWrite, NewKnowledgeSpace, PropertySchema,
 };
+use systemprompt_models::{ApiPaths, RequestContext};
 
 use crate::backend::{ASSET, CURRENT_REVISION, DOCUMENT, Fail, TestBackend};
 
@@ -279,8 +284,11 @@ async fn the_console_and_a_reindex_answer_the_backend_figures() {
 fn the_route_sets_mount_at_a_valid_extension_base() {
     KNOWLEDGE_BASE_PATH.validate().unwrap();
     assert_eq!(KNOWLEDGE_BASE_PATH.path(), "/api/v1/knowledge");
-    assert_eq!(user_routes().defs().len(), 22);
+    assert_eq!(user_routes().defs().len(), 23);
     assert_eq!(admin_routes().defs().len(), 2);
+    assert_eq!(ADMIN_KNOWLEDGE_PATH.path(), paths::ADMIN_KNOWLEDGE_BASE);
+    assert_eq!(ADMIN_KNOWLEDGE_PATH.path(), ApiPaths::ADMIN_KNOWLEDGE);
+    assert_eq!(signed_routes().defs().len(), 1);
 }
 
 #[tokio::test]
@@ -299,4 +307,81 @@ async fn a_taken_slug_is_409_slug_taken() {
     let (status, body) = refusal(error).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(body["error_key"], "slug_taken");
+}
+
+async fn body_of(response: Response) -> Bytes {
+    to_bytes(response.into_body(), 1024).await.unwrap()
+}
+
+#[tokio::test]
+async fn a_streamed_file_carries_the_same_guard_headers() {
+    let backend = TestBackend::shared();
+    let response = assets::stream(open(&backend), Path(KnowledgeAssetId::new(ASSET)))
+        .await
+        .unwrap();
+    assert_eq!(
+        response.headers()[header::CONTENT_DISPOSITION],
+        "attachment"
+    );
+    assert_eq!(
+        response.headers()[header::CONTENT_SECURITY_POLICY],
+        "sandbox"
+    );
+    assert_eq!(body_of(response).await, Bytes::from_static(b"<p>"));
+}
+
+fn signed_state(backend: &Arc<TestBackend>, links: Option<KnowledgeLinks>) -> KnowledgeSignedState {
+    let backend: DynKnowledgeBackend = Arc::<TestBackend>::clone(backend);
+    KnowledgeSignedState::new(backend, links)
+}
+
+fn link_params(url: &str) -> SignedParams {
+    let part = |key: &str| {
+        url.split(['?', '&'])
+            .find_map(|part| part.strip_prefix(&format!("{key}=")))
+            .unwrap()
+            .to_owned()
+    };
+    SignedParams {
+        expires: part("expires").parse().unwrap(),
+        sig: part("sig"),
+    }
+}
+
+#[tokio::test]
+async fn a_signed_link_serves_its_file_without_a_caller_and_nothing_else() {
+    let backend = TestBackend::shared();
+    let links = KnowledgeLinks::new(b"link-key", "https://kb.example").unwrap();
+    let asset = KnowledgeAssetId::new(ASSET);
+    let link = links.download(&asset, chrono::Utc::now());
+    let state = axum::extract::State(signed_state(&backend, Some(links.clone())));
+    let response = signed(
+        state.clone(),
+        Path(asset.clone()),
+        Query(link_params(&link.url)),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        response.headers()[header::X_CONTENT_TYPE_OPTIONS],
+        "nosniff"
+    );
+    assert_eq!(body_of(response).await, Bytes::from_static(b"<p>"));
+    assert!(backend.called().is_empty());
+    let mut forged = link_params(&link.url);
+    forged.expires += 60;
+    let error = signed(state.clone(), Path(asset.clone()), Query(forged))
+        .await
+        .unwrap_err();
+    assert_eq!(refusal(error).await.0, StatusCode::FORBIDDEN);
+    let other = KnowledgeAssetId::generate();
+    let error = signed(state, Path(other), Query(link_params(&link.url)))
+        .await
+        .unwrap_err();
+    assert_eq!(refusal(error).await.0, StatusCode::FORBIDDEN);
+    let unkeyed = axum::extract::State(signed_state(&backend, None));
+    let error = signed(unkeyed, Path(asset), Query(link_params(&link.url)))
+        .await
+        .unwrap_err();
+    assert_eq!(refusal(error).await.0, StatusCode::NOT_FOUND);
 }

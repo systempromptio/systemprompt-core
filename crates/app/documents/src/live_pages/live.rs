@@ -18,7 +18,7 @@ use systemprompt_models::documents::live_pages::{
     Capabilities, LivePageCode, LivePagesPolicy, ServerName,
 };
 
-use super::{LivePageRefusal, LivePageTools, ServerStanding};
+use super::{LivePageActor, LivePageRefusal, LivePageTools, ServerStanding};
 
 /// One MCP server of this instance as a live page sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,6 +92,19 @@ impl LivePages {
         author: &AuthenticatedUser,
         tools: &dyn LivePageTools,
     ) -> Result<(), LivePageRefusal> {
+        let actor = LivePageActor {
+            user: author,
+            session: None,
+        };
+        self.check_declaration_as(capabilities, actor, tools).await
+    }
+
+    pub async fn check_declaration_as(
+        &self,
+        capabilities: &Capabilities,
+        author: LivePageActor<'_>,
+        tools: &dyn LivePageTools,
+    ) -> Result<(), LivePageRefusal> {
         let refuse = |why: String| Err(LivePageRefusal::told(LivePageCode::BadRequest, why));
         capabilities
             .check_shape()
@@ -112,12 +125,16 @@ impl LivePages {
                 },
                 ServerStanding::Open => {},
             }
-            if let Some(tool) = declared.tools.iter().find(|tool| !self.allows(server, tool)) {
+            if let Some(tool) = declared
+                .tools
+                .iter()
+                .find(|tool| !self.allows(server, tool))
+            {
                 return refuse(format!(
                     "the live-pages policy does not let a page call `{tool}` on `{server}`"
                 ));
             }
-            let listed = tools.list_tools(author, server).await.map_err(|error| {
+            let listed = tools.list_tools_as(author, server).await.map_err(|error| {
                 LivePageRefusal::told(
                     LivePageCode::ServerUnavailable,
                     format!(

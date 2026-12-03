@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE knowledge_chunks c\n                SET synopsis = u.synopsis, synopsis_hash = u.content_hash, embedded_at = NULL\n               FROM UNNEST($1::text[], $2::text[], $3::text[]) AS u(id, synopsis, content_hash)\n              WHERE c.id = u.id AND c.content_hash = u.content_hash",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bf9f1cf56a845fbe906e1d79137846b98aef5da82c15308dadd47876301f0c03"
+}

@@ -149,6 +149,7 @@ async fn play(
             model: None,
             delivery: Delivery::Steer,
             form: None,
+            effort: None,
         })
         .await
         .unwrap();

@@ -10,9 +10,12 @@
 //! own standing. The document is read through [`DocumentService`] as that
 //! person, so a page they cannot see is a 404 exactly as in Drive, and every
 //! decision past that is the app layer's
-//! (`systemprompt_documents::live_pages`). The manifest, permissions, approve,
-//! call and publish routes are here; the framed page and its runtime script are
-//! not served yet.
+//! (`systemprompt_documents::live_pages`). The manifest (read, and `PUT` to
+//! declare it), permissions, approve, call and publish routes are here; the
+//! framed page and its runtime script are not served yet. The tool seam is
+//! the composition's `DynLivePageTools` when one is provided (the facade's
+//! `live_page_tools` member, over core's MCP client with the viewer's own
+//! session), and the refusing seam otherwise.
 //!
 //! [`DocumentService`]: systemprompt_files::documents::DocumentService
 //!
@@ -20,6 +23,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod calls;
+mod declare;
 mod page;
 mod routes;
 
@@ -93,7 +97,10 @@ impl IntoResponse for Refused {
 
 pub fn router(state: LivePagesState) -> Router {
     Router::new()
-        .route("/{id}/manifest", get(routes::manifest))
+        .route(
+            "/{id}/manifest",
+            get(routes::manifest).put(declare::declare),
+        )
         .route(
             "/{id}/permissions",
             get(routes::permissions).post(routes::decide),

@@ -22,6 +22,8 @@ mod faults;
 mod handshakes;
 mod kept;
 mod streams;
+mod unpair;
+pub(super) mod vault;
 mod web;
 
 use std::fmt;
@@ -29,7 +31,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use access::{
-    PhoneRelayEnd, PhoneRelaySocket, RelayAccess, RelayClaim, RelayClaimed, RelayRefusalBody,
+    PersonToken, PhoneRelayEnd, PhoneRelaySocket, RelayAccess, RelayClaim, RelayClaimed,
+    RelayRefusalBody,
 };
 pub use exports::relay_remote_control;
 pub use kept::{DesktopVault, KeptDesktop, MemoryDesktopVault};
@@ -52,7 +55,6 @@ use super::pairing::DesktopPairing;
 use crate::runtime;
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
-
 #[derive(Debug)]
 struct LinkLive {
     commands: UnboundedSender<LinkCommand>,
@@ -70,6 +72,7 @@ pub struct RelayDesktopLink {
     access: Arc<dyn RelayAccess>,
     vault: Arc<dyn DesktopVault>,
     credential: Option<String>,
+    person: Option<Arc<dyn PersonToken>>,
     handshake_timeout: Duration,
     held: Mutex<LinkHeld>,
     events_in: UnboundedSender<EventSlot>,
@@ -93,6 +96,7 @@ impl RelayDesktopLink {
             access,
             vault,
             credential: None,
+            person: None,
             handshake_timeout: HANDSHAKE_TIMEOUT,
             held: Mutex::new(LinkHeld::default()),
             events_in,
@@ -178,7 +182,7 @@ impl RelayDesktopLink {
         held.parked = ParkedSession::default();
         self.drain_stale_events();
         let key = KeyPair::generate().map_err(|error| link_fault(&error))?;
-        let credential = self.credential_for(pairing, &key, phone_name).await?;
+        let (credential, device) = self.credential_for(pairing, &key, phone_name).await?;
         let instance = pairing.instance();
         let mut socket = self
             .access
@@ -201,6 +205,7 @@ impl RelayDesktopLink {
             desktop_key: pairing.pairing().desktop_key,
             phone_key: key,
             credential,
+            device,
         })?;
         self.start(&mut held, (socket, peer, channel), None)?;
         drop(held);
@@ -285,6 +290,7 @@ impl RelayDesktopLink {
         Self::halt(&mut held, Some("unpaired")).await;
         held.parked = ParkedSession::default();
         drop(held);
+        self.revoke_kept().await;
         self.vault.forget()?;
         // Why: discard-ok: no follower left means no one to end.
         let _gone = self.events_in.send(None);

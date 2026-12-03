@@ -23,6 +23,7 @@ use super::follow::{of_change, of_engine};
 use super::peers::{LinkState, MAX_BODY, PhoneLink};
 use super::shared::now_ms;
 use super::tunnel::LineCtx;
+use super::turns::TurnTracker;
 use super::wire::{DeskAnswer, DeskEvent, DeskRefusal, PhoneOp};
 
 const CONTENT_TYPE: &str = "content-type";
@@ -251,10 +252,12 @@ async fn answer(ctx: &LineCtx, held: &PhoneLink, stream: u32, body: &[u8]) {
 async fn follow(ctx: LineCtx, held: Arc<PhoneLink>) {
     let mut changes = ctx.ops.engine.store().subscribe();
     let mut events = ctx.ops.engine.subscribe();
+    let mut turns = TurnTracker::default();
     loop {
         let lagged = tokio::select! {
             change = changes.recv() => match change {
                 Ok(change) => {
+                    turns.observe(&change);
                     finish(&ctx, &held, |state| {
                         let event = of_change(&change, &state.opened);
                         push(state, event.as_slice());
@@ -266,8 +269,9 @@ async fn follow(ctx: LineCtx, held: Arc<PhoneLink>) {
             },
             event = events.recv() => match event {
                 Ok(event) => {
-                    let event = of_engine(&event);
-                    finish(&ctx, &held, |state| push(state, event.as_slice()));
+                    let mut out: Vec<DeskEvent> = of_engine(&event).into_iter().collect();
+                    out.extend(turns.on_engine(&event, chrono::Utc::now().timestamp_millis()));
+                    finish(&ctx, &held, |state| push(state, &out));
                     false
                 },
                 Err(RecvError::Lagged(_)) => true,

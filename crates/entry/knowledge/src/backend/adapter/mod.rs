@@ -44,8 +44,8 @@ pub use levels::knowledge_caller;
 pub use retrieval::NoAnswerModel;
 
 use super::{
-    KnowledgeAssetBytes, KnowledgeBackend, KnowledgeRequestCaller, KnowledgeResult,
-    KnowledgeTarget, KnowledgeUpload,
+    KnowledgeAssetBytes, KnowledgeAssetStream, KnowledgeBackend, KnowledgeRequestCaller,
+    KnowledgeResult, KnowledgeTarget, KnowledgeUpload,
 };
 
 /// The knowledge base over its repository, search, answers and files.
@@ -258,6 +258,21 @@ impl KnowledgeBackend for KnowledgeStoreBackend {
         asset: &KnowledgeAssetId,
     ) -> KnowledgeResult<KnowledgeAssetBytes> {
         self.read_asset(&knowledge_caller(caller), asset).await
+    }
+
+    async fn stream_asset(
+        &self,
+        caller: &KnowledgeRequestCaller,
+        asset: &KnowledgeAssetId,
+    ) -> KnowledgeResult<KnowledgeAssetStream> {
+        self.stream_file(&knowledge_caller(caller), asset).await
+    }
+
+    async fn open_linked_asset(
+        &self,
+        asset: &KnowledgeAssetId,
+    ) -> KnowledgeResult<KnowledgeAssetStream> {
+        self.linked_file(asset).await
     }
 
     async fn console(&self, caller: &KnowledgeRequestCaller) -> KnowledgeResult<KnowledgeConsole> {

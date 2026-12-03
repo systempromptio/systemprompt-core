@@ -149,6 +149,7 @@ impl VertexRateCardEntry {
             pricing: self.pricing,
             governance: None,
             clients,
+            effort: Vec::new(),
         }
     }
 

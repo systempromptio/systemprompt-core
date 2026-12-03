@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use systemprompt_engine::llm::{
-    Content, Message, ModelSpec, Params, Protocol, Reasoning, ReasoningEffort, Request, Supports,
-    ToolDef, request_body,
+    Content, EffortLevel, Message, ModelSpec, Params, Protocol, Reasoning, ReasoningEffort,
+    Request, Supports, ToolDef, request_body,
 };
 
 fn spec() -> ModelSpec {
@@ -19,6 +19,7 @@ fn spec() -> ModelSpec {
         },
         cost: None,
         provider: None,
+        effort: Vec::new(),
     }
 }
 
@@ -142,4 +143,23 @@ fn final_assistant_prefill_is_trimmed_and_consecutive_turns_merge() {
         Some(2)
     );
     assert_eq!(body["messages"][1]["content"][0]["text"], json!("prefill"));
+}
+
+#[test]
+fn a_chosen_effort_is_sent_as_written_and_wins_over_a_budget() {
+    let mut request = sample_request();
+    request.params.reasoning = Some(Reasoning::Budget(8_000));
+    request.params.effort = Some(EffortLevel::new("xhigh"));
+    let body = body(&request);
+    assert_eq!(body["thinking"], json!({"type": "adaptive"}));
+    assert_eq!(body["output_config"], json!({"effort": "xhigh"}));
+}
+
+#[test]
+fn the_default_effort_sends_no_effort() {
+    let mut request = sample_request();
+    request.params.effort = Some(EffortLevel::provider_default());
+    let body = body(&request);
+    assert!(body.get("output_config").is_none());
+    assert!(body.get("thinking").is_none());
 }

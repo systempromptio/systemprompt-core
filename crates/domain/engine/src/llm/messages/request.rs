@@ -91,6 +91,11 @@ fn insert_tools(request: &Request, body: &mut Map<String, Value>) {
 
 // JSON: the Messages request body under construction.
 fn insert_thinking(request: &Request, max_tokens: u32, body: &mut Map<String, Value>) -> bool {
+    if let Some(level) = request.effort() {
+        body.insert("thinking".into(), json!({"type": "adaptive"}));
+        body.insert("output_config".into(), json!({"effort": level.as_str()}));
+        return true;
+    }
     match request
         .params
         .reasoning

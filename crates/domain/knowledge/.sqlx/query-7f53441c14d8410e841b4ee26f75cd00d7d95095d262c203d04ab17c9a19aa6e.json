@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS \"id: KnowledgeChunkId\", c.lang, c.content,\n                      c.content_hash AS \"content_hash: ContentHash\", v.body\n                 FROM knowledge_chunks c\n                 JOIN knowledge_variants v ON v.document_id = c.document_id AND v.lang = c.lang\n                 JOIN knowledge_documents d ON d.id = c.document_id\n                WHERE c.synopsis_hash IS DISTINCT FROM c.content_hash\n                  AND NOT c.synopsis_error AND d.trashed_at IS NULL\n                  AND ($2::bool OR c.heading_path = '')\n                ORDER BY c.document_id, c.lang, c.sequence\n                LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KnowledgeChunkId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_chunks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "lang",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_chunks",
+            "name": "lang"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "content",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_chunks",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "content_hash: ContentHash",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_chunks",
+            "name": "content_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "knowledge_variants",
+            "name": "body"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7f53441c14d8410e841b4ee26f75cd00d7d95095d262c203d04ab17c9a19aa6e"
+}

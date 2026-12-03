@@ -27,6 +27,7 @@ DEVICE_LAYERS = {
     "systemprompt-drive": "domain",
     "systemprompt-runner": "domain",
     "systemprompt-harness": "app",
+    "systemprompt-routines": "app",
     "systemprompt-mobile": "app",
 }
 SERVER = {

@@ -31,6 +31,10 @@ pub struct PatSession {
     pub headers: BTreeMap<String, String>,
     #[serde(default)]
     pub device_token: Option<Jwt>,
+    // Why: when the person's sign-in on this device ends and the browser
+    // sign-in must run again; an instance that names no end leaves it unknown.
+    #[serde(default)]
+    pub person_until: Option<DateTime<Utc>>,
 }
 
 impl PatSession {

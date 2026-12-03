@@ -1,4 +1,5 @@
-//! The indexing pipeline: the chunker against dynbrain, hashes, re-index plans, bisection and the indexer.
+//! The indexing pipeline: the chunker against dynbrain, hashes, re-index plans,
+//! bisection and the indexer.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -379,7 +380,9 @@ fn task(id: i64) -> EmbedTask {
     EmbedTask {
         id: cid(id),
         title: "T".to_owned(),
+        description: String::new(),
         heading_path: String::new(),
+        synopsis: None,
         content: format!("c{id}"),
         content_hash: chunk_hash("", &format!("h{id}")),
     }

@@ -155,6 +155,7 @@ impl DeskOps {
             model: session.model,
             delivery: Delivery::Queue,
             form: None,
+            effort: None,
         };
         match self.engine.prompt(input).await {
             Ok(_admitted) => DeskAnswer::Done,

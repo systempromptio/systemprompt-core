@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ModelId;
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::providers::ClientFamily;
 use systemprompt_wire::ModelLimits;
 
@@ -121,6 +122,10 @@ pub struct ModelEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub governance: Option<ModelGovernance>,
     pub clients: Vec<ClientFamily>,
+    // Why: the reasoning effort levels the model takes, in the order a picker
+    // offers them; a card that names none leaves the provider's default only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effort: Vec<EffortLevel>,
 }
 
 impl ModelEntry {
@@ -134,6 +139,7 @@ impl ModelEntry {
             pricing: ModelPricing::default(),
             governance: None,
             clients,
+            effort: Vec::new(),
         }
     }
 

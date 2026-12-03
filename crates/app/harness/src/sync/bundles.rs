@@ -44,34 +44,48 @@ impl BundleCache {
         instance: &I,
         source: &dyn CredentialSource,
         wanted: &[(PluginId, String, Sha256Digest)],
+        progress: &mut (dyn FnMut(u32) + Send),
     ) -> Result<BundleFiles, ClientError> {
         let mut files = BundleFiles::new();
-        for (plugin, path, digest) in wanted {
-            if let Some(bytes) = self.held.get(digest) {
-                files.insert(plugin, path.clone(), bytes.clone());
-                continue;
-            }
-            if let Some(bytes) = read_cached(self.dir.clone(), digest.clone()).await {
-                self.held.insert(digest.clone(), bytes.clone());
-                files.insert(plugin, path.clone(), bytes);
-                continue;
-            }
-            let Some(bytes) = download(instance, source, plugin, path).await? else {
-                continue;
-            };
-            if sha256_hex(&bytes) == digest.as_str() {
-                self.held.insert(digest.clone(), bytes.clone());
-                write_cached(self.dir.clone(), digest.clone(), bytes.clone()).await;
-            } else {
-                tracing::warn!(plugin = %plugin.as_str(), file = %path, "a bundle file does not match its digest");
-            }
-            files.insert(plugin, path.clone(), bytes);
+        for (done, (plugin, path, digest)) in (1u32..).zip(wanted) {
+            self.fetch_one(instance, source, (plugin, path, digest), &mut files)
+                .await?;
+            progress(done);
         }
         let keep: HashSet<Sha256Digest> =
             wanted.iter().map(|(_, _, digest)| digest.clone()).collect();
         self.held.retain(|digest, _| keep.contains(digest));
         prune_cached(self.dir.clone(), keep).await;
         Ok(files)
+    }
+
+    async fn fetch_one<I: Instance>(
+        &mut self,
+        instance: &I,
+        source: &dyn CredentialSource,
+        (plugin, path, digest): (&PluginId, &String, &Sha256Digest),
+        files: &mut BundleFiles,
+    ) -> Result<(), ClientError> {
+        if let Some(bytes) = self.held.get(digest) {
+            files.insert(plugin, path.clone(), bytes.clone());
+            return Ok(());
+        }
+        if let Some(bytes) = read_cached(self.dir.clone(), digest.clone()).await {
+            self.held.insert(digest.clone(), bytes.clone());
+            files.insert(plugin, path.clone(), bytes);
+            return Ok(());
+        }
+        let Some(bytes) = download(instance, source, plugin, path).await? else {
+            return Ok(());
+        };
+        if sha256_hex(&bytes) == digest.as_str() {
+            self.held.insert(digest.clone(), bytes.clone());
+            write_cached(self.dir.clone(), digest.clone(), bytes.clone()).await;
+        } else {
+            tracing::warn!(plugin = %plugin.as_str(), file = %path, "a bundle file does not match its digest");
+        }
+        files.insert(plugin, path.clone(), bytes);
+        Ok(())
     }
 }
 

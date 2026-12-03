@@ -69,6 +69,7 @@ impl Governor for RigGovernor {
                 images: self.model.images,
                 ..Supports::default()
             },
+            effort: Vec::new(),
         }]
     }
 
@@ -202,6 +203,7 @@ impl Rig {
             model: None,
             delivery: Delivery::Steer,
             form: None,
+            effort: None,
         }
     }
 

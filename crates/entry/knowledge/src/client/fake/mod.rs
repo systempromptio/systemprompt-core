@@ -7,9 +7,9 @@
 //! reader below `write` is refused writes with `knowledge_forbidden` and one
 //! below `manage` grant changes, and a level of `none` hides everything as
 //! `knowledge_not_found`. Search matches words of titles and bodies on text
-//! alone; an answer cites the first hit or reports none found. [`FakeKnowledge::refuse_next`]
-//! makes the next call fail with a chosen refusal, and [`FakeKnowledge::calls`]
-//! lists the calls made, for host tests.
+//! alone; an answer cites the first hit or reports none found.
+//! [`FakeKnowledge::refuse_next`] makes the next call fail with a chosen
+//! refusal, and [`FakeKnowledge::calls`] lists the calls made, for host tests.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

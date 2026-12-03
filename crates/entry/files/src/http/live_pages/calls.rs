@@ -15,7 +15,9 @@ use axum::extract::{Path, State};
 use axum::http::request::Parts;
 // JSON: MCP-protocol boundary, a tool's result is schema-less.
 use serde_json::Value;
-use systemprompt_documents::live_pages::{LivePageRefusal, admit_publish, approve as approve_call, run_call};
+use systemprompt_documents::live_pages::{
+    LivePageRefusal, admit_publish, approve as approve_call, run_call,
+};
 use systemprompt_files::documents::DocumentsError;
 use systemprompt_files::documents::model::Media;
 use systemprompt_files::documents::models::{RevisionAttribution, RevisionOrigin};
@@ -31,15 +33,22 @@ use super::{LivePagesState, Refused};
 
 const MESSAGE: &str = "Published from the page";
 
-fn parsed<T: serde::de::DeserializeOwned>(body: &[u8], shape: &'static str) -> Result<T, LivePageRefusal> {
-    serde_json::from_slice(body).map_err(|_unparsed| LivePageRefusal::new(LivePageCode::BadRequest, shape))
+fn parsed<T: serde::de::DeserializeOwned>(
+    body: &[u8],
+    shape: &'static str,
+) -> Result<T, LivePageRefusal> {
+    serde_json::from_slice(body)
+        .map_err(|_unparsed| LivePageRefusal::new(LivePageCode::BadRequest, shape))
 }
 
 fn named(server: &str, tool: &str) -> Result<(), LivePageRefusal> {
     if is_name(server) && is_name(tool) {
         Ok(())
     } else {
-        Err(LivePageRefusal::new(LivePageCode::BadRequest, "`server` and `tool` are MCP names"))
+        Err(LivePageRefusal::new(
+            LivePageCode::BadRequest,
+            "`server` and `tool` are MCP names",
+        ))
     }
 }
 
@@ -54,7 +63,9 @@ pub(super) async fn approve(
     let body: ApproveRequest = parsed(&body, "the body is `{server, tool, input}`")?;
     named(body.server.as_str(), body.tool.as_str())?;
     let page = page(&state, &viewer, document).await?;
-    Ok(Json(approve_call(page.call(&state, &viewer), &body, chrono::Utc::now()).await?))
+    Ok(Json(
+        approve_call(page.call(&state, &viewer), &body, chrono::Utc::now()).await?,
+    ))
 }
 
 // JSON: MCP-protocol boundary, the tool's result as the page receives it.
@@ -66,10 +77,15 @@ pub(super) async fn call(
 ) -> Result<Json<Value>, Refused> {
     let viewer = viewer(&state, &parts).await?;
     let document = document_id(&id)?;
-    let body: CallRequest = parsed(&body, "the body is `{server, tool, input, approval, cache}`")?;
+    let body: CallRequest = parsed(
+        &body,
+        "the body is `{server, tool, input, approval, cache}`",
+    )?;
     named(body.server.as_str(), body.tool.as_str())?;
     let page = page(&state, &viewer, document).await?;
-    Ok(Json(run_call(page.call(&state, &viewer), &body, chrono::Utc::now()).await?))
+    Ok(Json(
+        run_call(page.call(&state, &viewer), &body, chrono::Utc::now()).await?,
+    ))
 }
 
 pub(super) async fn publish(
@@ -104,7 +120,11 @@ pub(super) async fn publish(
         op_id: None,
         media: Media::new(),
     };
-    let committed = state.documents.service.commit(&viewer.user, request, &viewer.trace).await;
+    let committed = state
+        .documents
+        .service
+        .commit(&viewer.user, request, &viewer.trace)
+        .await;
     Ok(Json(landed(committed)?))
 }
 
@@ -122,12 +142,18 @@ fn landed(committed: Result<CommitOutcome, DocumentsError>) -> Result<Published,
             LivePageCode::TooLarge,
             "the page is larger than this document may be",
         )),
-        Err(error @ (DocumentsError::ContentRefused { .. } | DocumentsError::InvalidParams { .. })) => {
-            Err(LivePageRefusal::told(LivePageCode::InvalidContent, error.to_string()))
-        },
+        Err(
+            error @ (DocumentsError::ContentRefused { .. } | DocumentsError::InvalidParams { .. }),
+        ) => Err(LivePageRefusal::told(
+            LivePageCode::InvalidContent,
+            error.to_string(),
+        )),
         Err(error) => {
             tracing::error!(%error, "the document service refused a page's publish");
-            Err(LivePageRefusal::new(LivePageCode::Internal, "the page could not be published"))
+            Err(LivePageRefusal::new(
+                LivePageCode::Internal,
+                "the page could not be published",
+            ))
         },
     }
 }

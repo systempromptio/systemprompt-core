@@ -35,6 +35,8 @@ pub mod ios;
 mod other;
 mod pairing;
 mod push;
+#[cfg(feature = "remote")]
+mod remote_store;
 
 #[cfg(target_os = "android")]
 pub use android::{DeviceSlice, prepare};
@@ -44,6 +46,8 @@ pub use ios::{DeviceSlice, prepare, secure_storage_check};
 pub use other::{DeviceSlice, prepare};
 pub use pairing::{PairingScan, read_pairing_scan};
 pub use push::apns_device_token;
+#[cfg(feature = "remote")]
+pub(crate) use remote_store::pairing_store;
 
 // Why: the HTTP client is built without a cryptography provider, so one must
 // be installed before the first client is built or the build panics. Android

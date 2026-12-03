@@ -6,7 +6,10 @@
 //! caller. [`KnowledgeStoreBackend`] implements it over the
 //! `systemprompt-knowledge` services (the `adapter` feature), and tests
 //! swap a fake in. [`KnowledgeFailure`] is how an operation is refused or
-//! fails, mapped once onto HTTP statuses and once onto tool errors.
+//! fails, mapped once onto HTTP statuses and once onto tool errors. A file is
+//! read whole ([`KnowledgeAssetBytes`]) or streamed
+//! ([`KnowledgeAssetStream`]); a file a verified signed link names is opened
+//! without the caller's access check, which the link's signer already passed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -67,6 +70,35 @@ pub struct KnowledgeAssetBytes {
     pub bytes: Vec<u8>,
 }
 
+/// A file's bytes as they come, chunk by chunk.
+pub type KnowledgeByteStream =
+    std::pin::Pin<Box<dyn futures_util::Stream<Item = Result<bytes::Bytes, BoxedCause>> + Send>>;
+
+/// A file opened for streaming: its row and its bytes as they come.
+pub struct KnowledgeAssetStream {
+    pub asset: KnowledgeAssetView,
+    pub body: KnowledgeByteStream,
+}
+
+impl std::fmt::Debug for KnowledgeAssetStream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KnowledgeAssetStream")
+            .field("asset", &self.asset)
+            .finish_non_exhaustive()
+    }
+}
+
+impl KnowledgeAssetStream {
+    #[must_use]
+    pub fn whole(file: KnowledgeAssetBytes) -> Self {
+        let chunk: Result<bytes::Bytes, BoxedCause> = Ok(bytes::Bytes::from(file.bytes));
+        Self {
+            asset: file.asset,
+            body: Box::pin(futures_util::stream::iter([chunk])),
+        }
+    }
+}
+
 /// A file to attach: its name and bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnowledgeUpload {
@@ -74,7 +106,8 @@ pub struct KnowledgeUpload {
     pub bytes: Vec<u8>,
 }
 
-/// Every knowledge operation, as the caller asks it; held as `dyn`, hence `#[async_trait]`.
+/// Every knowledge operation, as the caller asks it; held as `dyn`, hence
+/// `#[async_trait]`.
 #[async_trait]
 pub trait KnowledgeBackend: Send + Sync + std::fmt::Debug {
     async fn tree(
@@ -206,6 +239,23 @@ pub trait KnowledgeBackend: Send + Sync + std::fmt::Debug {
         caller: &KnowledgeRequestCaller,
         asset: &KnowledgeAssetId,
     ) -> KnowledgeResult<KnowledgeAssetBytes>;
+
+    async fn stream_asset(
+        &self,
+        caller: &KnowledgeRequestCaller,
+        asset: &KnowledgeAssetId,
+    ) -> KnowledgeResult<KnowledgeAssetStream> {
+        Ok(KnowledgeAssetStream::whole(
+            self.open_asset(caller, asset).await?,
+        ))
+    }
+
+    async fn open_linked_asset(
+        &self,
+        _asset: &KnowledgeAssetId,
+    ) -> KnowledgeResult<KnowledgeAssetStream> {
+        Err(KnowledgeFailure::NotFound)
+    }
 
     async fn console(&self, caller: &KnowledgeRequestCaller) -> KnowledgeResult<KnowledgeConsole>;
 

@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ProviderId;
+pub use systemprompt_models::ai::EffortLevel;
 
 /// The wire protocol a model is served on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -49,6 +50,11 @@ pub struct ModelSpec {
     // not name the provider leaves it unknown, and older payloads still read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<ModelProvider>,
+    // Why: the reasoning effort levels the model's card lists, in the order an
+    // effort chip offers them; empty leaves the provider's default only, and a
+    // catalogue written before the field existed still reads.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effort: Vec<EffortLevel>,
 }
 
 /// The provider that serves a model: its catalog id, and the display name the

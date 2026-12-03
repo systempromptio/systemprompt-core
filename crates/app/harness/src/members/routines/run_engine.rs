@@ -27,6 +27,8 @@ pub struct RunStartError(pub String);
 
 /// The engine as the runner reaches it: open a prompted session, answer its
 /// question, stop it, and tell whether it is still going.
+///
+/// The runner holds it as `Arc<dyn RunEngine>`, so it uses `#[async_trait]`.
 #[async_trait]
 pub trait RunEngine: Send + Sync {
     fn events(&self) -> broadcast::Receiver<EngineEvent>;
@@ -54,6 +56,7 @@ impl RunEngine for Engine {
             model: start.model,
             delivery: Delivery::Queue,
             form: None,
+            effort: None,
         };
         self.prompt(input).await.map_err(failed)?;
         Ok(session.id.to_string())

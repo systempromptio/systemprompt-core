@@ -159,4 +159,21 @@ impl LivePageStore for LivePageRepository {
             .await
             .map_err(failed)
     }
+
+    async fn set_manifest(
+        &self,
+        document: &DocumentId,
+        manifest: &StoredManifest,
+        declared_by: &UserId,
+    ) -> Result<(), LivePageStoreError> {
+        pages::set_manifest(&self.pool, document, manifest, declared_by)
+            .await
+            .map_err(failed)
+    }
+
+    async fn delete_manifest(&self, document: &DocumentId) -> Result<(), LivePageStoreError> {
+        pages::delete_manifest(&self.pool, document)
+            .await
+            .map_err(failed)
+    }
 }

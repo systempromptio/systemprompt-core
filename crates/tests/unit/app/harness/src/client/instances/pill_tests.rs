@@ -51,7 +51,7 @@ fn the_pill_follows_the_sync_of_the_active_instance() {
         look(Some(&failed), &seen),
         Some((PillIcon::Alert, PillTone::Danger, PillWord::Error))
     );
-    let other = SyncStatus::Syncing { account: id("b") };
+    let other = SyncStatus::syncing(id("b"));
     assert_eq!(
         look(Some(&other), &seen).map(|look| look.2),
         Some(PillWord::Waiting)

@@ -175,6 +175,7 @@ pub(crate) async fn profile(
             .filter_map(|model| Some((model.id.clone(), model.display_name.clone()?)))
             .collect(),
         device_sessions: false,
+        model_efforts: std::collections::BTreeMap::new(),
     })
     .into_response()
 }

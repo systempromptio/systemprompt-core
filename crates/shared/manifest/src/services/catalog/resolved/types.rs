@@ -13,6 +13,7 @@ use std::collections::{BTreeSet, HashMap};
 use systemprompt_identifiers::{
     CredentialId, EndpointId, ModelId, ProviderId, RouteId, SecretName,
 };
+use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::providers::ClientFamily;
 use systemprompt_wire::anthropic::AnthropicBeta;
 use systemprompt_wire::{Hosting, ModelLimits, WireProtocol};
@@ -128,6 +129,7 @@ pub struct ResolvedModel {
     pub pricing: ModelPricing,
     pub governance: Option<ModelGovernance>,
     pub clients: Vec<ClientFamily>,
+    pub effort: Vec<EffortLevel>,
 }
 
 impl ResolvedModel {

@@ -44,6 +44,7 @@ impl Governor for VisionGovernor {
                 tool_calls: true,
                 ..Supports::default()
             },
+            effort: Vec::new(),
         }]
     }
 
@@ -157,6 +158,7 @@ impl Vision {
             model: None,
             delivery: Delivery::Steer,
             form: None,
+            effort: None,
         }
     }
 

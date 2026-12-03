@@ -1,5 +1,10 @@
-//! The relay link behind the [`DesktopLink`] seam, and the binding's way to a
-//! [`RemoteControl`] over it.
+//! The relay link behind the [`DesktopLink`] seam, and the binding's ways to
+//! a [`RemoteControl`] over it.
+//!
+//! [`relay_remote_control`] keeps the pairing in this process only;
+//! [`App::remote_control`] keeps it in the platform's secret storage: the
+//! sealed-file store on Android, the Keychain on iOS, and on a host build
+//! this process's memory.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,8 +12,10 @@
 use std::sync::Arc;
 
 use super::RelayDesktopLink;
-use super::kept::MemoryDesktopVault;
+use super::kept::{DesktopVault, MemoryDesktopVault};
+use super::vault::SealedDesktopVault;
 use super::web::WebRelay;
+use crate::app::App;
 use crate::remote::control::RemoteControl;
 use crate::remote::link::{DesktopLink, LinkEvent, LinkFuture, RemoteAnswer, RemoteRequest};
 use crate::remote::pairing::DesktopPairing;
@@ -37,12 +44,26 @@ impl DesktopLink for RelayDesktopLink {
     }
 }
 
-// Why: the phone's remote control over the real relay; the pairing is kept in
-// this process until a platform vault is joined.
+fn control_over(vault: Arc<dyn DesktopVault>) -> Arc<RemoteControl> {
+    let link = RelayDesktopLink::new(Arc::new(WebRelay), vault);
+    let paired = link.is_paired();
+    RemoteControl::new(Arc::new(link), paired)
+}
+
+// Why: the phone's remote control over the real relay with the pairing kept in
+// this process; `App::remote_control` keeps it across launches.
 #[uniffi::export]
 #[must_use]
 pub fn relay_remote_control() -> Arc<RemoteControl> {
-    let link = RelayDesktopLink::new(Arc::new(WebRelay), Arc::new(MemoryDesktopVault::default()));
-    let paired = link.is_paired();
-    RemoteControl::new(Arc::new(link), paired)
+    control_over(Arc::new(MemoryDesktopVault::default()))
+}
+
+#[uniffi::export]
+impl App {
+    #[must_use]
+    pub fn remote_control(&self) -> Arc<RemoteControl> {
+        control_over(Arc::new(SealedDesktopVault::new(
+            crate::platform::pairing_store(self),
+        )))
+    }
 }

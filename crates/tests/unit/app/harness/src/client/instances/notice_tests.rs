@@ -77,3 +77,49 @@ fn reconnect_failures_and_lapse_reasons() {
     assert_eq!(lapse_reason(&refused, false), Some(LapseReason::Revoked));
     assert_eq!(lapse_reason(&refused, true), Some(LapseReason::Refused));
 }
+
+#[test]
+fn the_person_session_is_read_from_the_end_the_instance_sent() {
+    let now = at(0);
+    assert_eq!(
+        PersonSession::observed(Some(at(3_600)), AccountStatus::SignedIn, now),
+        PersonSession::On { until: at(3_600) }
+    );
+    assert_eq!(
+        PersonSession::observed(Some(at(-1)), AccountStatus::SignedIn, now),
+        PersonSession::Ended
+    );
+    assert_eq!(
+        PersonSession::observed(None, AccountStatus::SignedIn, now),
+        PersonSession::Unavailable
+    );
+    assert_eq!(
+        PersonSession::observed(Some(at(3_600)), AccountStatus::SignedOut, now),
+        PersonSession::Unavailable
+    );
+}
+
+#[test]
+fn observing_the_people_fills_the_expiry_notice_and_keeps_a_renewal() {
+    let accounts = snapshot(vec![
+        account("a", "A", true, AccountStatus::SignedIn),
+        account("b", "B", false, AccountStatus::SignedIn),
+    ]);
+    let until = std::collections::HashMap::from([(id("a"), at(3_600))]);
+    let mut seen = InstanceObservations::default();
+    seen.observe_people(&accounts.accounts, &until, at(0));
+    assert_eq!(
+        seen.person(&id("a")),
+        PersonSession::On { until: at(3_600) }
+    );
+    assert_eq!(seen.person(&id("b")), PersonSession::Unavailable);
+    let notice = expiry_notice(&accounts, &seen, None, at(0));
+    assert_eq!(notice.map(|notice| notice.until), Some(at(3_600)));
+    seen.person
+        .insert(id("a"), PersonSession::Renewing { until: at(3_600) });
+    seen.observe_people(&accounts.accounts, &until, at(10));
+    assert_eq!(
+        seen.person(&id("a")),
+        PersonSession::Renewing { until: at(3_600) }
+    );
+}

@@ -33,7 +33,11 @@ fn routes() -> Router<KnowledgeHttpState> {
         .route(paths::DOCUMENT_ASSETS, post(assets::upload))
         .route(paths::ASSET, get(assets::serve))
         .route(paths::SEARCH, post(read::search))
-        .route(paths::CONSOLE, get(admin::console))
+        .route(paths::ASSET_STREAM, get(assets::stream))
+}
+
+fn admin() -> Router<KnowledgeHttpState> {
+    Router::new().route(paths::CONSOLE, get(admin::console))
 }
 
 async fn serve(backend: Arc<TestBackend>) -> KnowledgeClient {
@@ -49,6 +53,7 @@ async fn serve(backend: Arc<TestBackend>) -> KnowledgeClient {
     );
     let app = Router::new()
         .nest(paths::KNOWLEDGE_BASE, routes())
+        .nest(paths::ADMIN_KNOWLEDGE_BASE, admin())
         .with_state(KnowledgeHttpState::new(backend))
         .layer(Extension(caller));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -178,4 +183,27 @@ fn a_taken_slug_comes_back_typed() {
         error,
         KnowledgeClientError::SlugTaken { ref message } if message.contains("hr")
     ));
+}
+
+#[tokio::test]
+async fn a_file_streams_in_chunks_with_its_type_and_size() {
+    use futures::StreamExt;
+    let client = serve(TestBackend::shared()).await;
+    let mut download = client
+        .download_asset_stream(&KnowledgeAssetId::new(ASSET))
+        .await
+        .unwrap();
+    assert_eq!(download.mimetype, "text/html");
+    let mut bytes = Vec::new();
+    while let Some(chunk) = download.body.next().await {
+        bytes.extend_from_slice(&chunk.unwrap());
+    }
+    assert_eq!(bytes, b"<p>");
+}
+
+#[test]
+fn the_console_goes_to_the_kernel_admin_base() {
+    assert_eq!(paths::ADMIN_KNOWLEDGE_BASE, "/api/v1/admin/knowledge");
+    assert_eq!(paths::CONSOLE, "/console");
+    assert_eq!(paths::REINDEX, "/reindex");
 }

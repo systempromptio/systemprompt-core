@@ -1,4 +1,5 @@
-//! The context a chunk is embedded with, and the synopsis that can be part of it.
+//! The context a chunk is embedded with, and the synopsis that can be part of
+//! it.
 //!
 //! A chunk cut out of its document loses what the document knew about it, so
 //! the embedding is made from a prefix plus the chunk: the document's title
@@ -12,7 +13,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
+use systemprompt_identifiers::UserId;
 
 use super::service::AnswerFailure;
 use crate::ingest::text::{byte_index_of_char, strip};
@@ -74,10 +78,20 @@ pub struct SynopsisPrompt {
     pub user: String,
 }
 
-/// Writes one synopsis; held as `Arc<dyn Summarizer>` so tests swap it, hence `#[async_trait]`.
+/// Writes one synopsis; held as `Arc<dyn Summarizer>` so tests swap it, hence
+/// `#[async_trait]`.
 #[async_trait]
 pub trait Summarizer: Send + Sync {
     async fn summarize(&self, prompt: &SynopsisPrompt) -> Result<String, AnswerFailure>;
+}
+
+/// The synopsis model as each job owner reaches it; held as `Arc<dyn
+/// Summarizers>`.
+///
+/// A synopsis is written as the owner of the run that asks for it, so the
+/// model is chosen per run; `None` is an instance with no chat model.
+pub trait Summarizers: Send + Sync {
+    fn summarizer_for(&self, owner: &UserId) -> Option<Arc<dyn Summarizer>>;
 }
 
 pub fn document_context(title: &str, description: &str) -> String {

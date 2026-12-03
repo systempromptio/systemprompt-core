@@ -1,11 +1,11 @@
 //! What the indexer and the search ask of an embedding model.
 //!
-//! The model sits behind [`Embedder`]; the entry layer implements it over core's
-//! AI service, so every vector is routed, priced and governed there and this
-//! crate makes no call of its own. A [`EmbedFailure`] says what to do about a
-//! failed call: a rate limit, an outage or a missing configuration is about the
-//! provider, so the run stops and the chunks stay queued; a rejection is about
-//! the text that was sent.
+//! The model sits behind [`Embedder`]; the entry layer implements it over
+//! core's AI service, so every vector is routed, priced and governed there and
+//! this crate makes no call of its own. A [`EmbedFailure`] says what to do
+//! about a failed call: a rate limit, an outage or a missing configuration is
+//! about the provider, so the run stops and the chunks stay queued; a rejection
+//! is about the text that was sent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,7 +14,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-// Why: the index column is `vector(1536)`; a vector of another size cannot be stored.
+// Why: the index column is `vector(1536)`; a vector of another size cannot be
+// stored.
 pub const DIMENSIONS: usize = 1536;
 
 pub type FailureCause = Arc<dyn std::error::Error + Send + Sync>;
@@ -46,7 +47,8 @@ pub struct Embedding {
     pub cost_microdollars: i64,
 }
 
-/// Turns texts into vectors; held as `Arc<dyn Embedder>` so the job and the search share one and tests swap it, hence `#[async_trait]`.
+/// Turns texts into vectors; held as `Arc<dyn Embedder>` so the job and the
+/// search share one and tests swap it, hence `#[async_trait]`.
 #[async_trait]
 pub trait Embedder: Send + Sync {
     fn fingerprint(&self) -> String;

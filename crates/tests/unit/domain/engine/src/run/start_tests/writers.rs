@@ -24,6 +24,7 @@ fn input(session: &systemprompt_engine::store::SessionId, directory: &Path) -> P
         model: None,
         delivery: Delivery::Steer,
         form: None,
+        effort: None,
     }
 }
 

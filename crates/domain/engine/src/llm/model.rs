@@ -5,7 +5,9 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-pub use systemprompt_screens::run::{ModelCost, ModelProvider, ModelSpec, Protocol, Supports};
+pub use systemprompt_screens::run::{
+    EffortLevel, ModelCost, ModelProvider, ModelSpec, Protocol, Supports,
+};
 
 /// A named reasoning level, for models that take an effort rather than a token
 /// budget.
@@ -65,6 +67,11 @@ pub struct Params {
     pub reasoning: Option<Reasoning>,
     #[serde(default)]
     pub tool_choice: ToolChoice,
+    // Why: an effort level the person chose, sent as the provider names it;
+    // set, it wins over `reasoning`, and a level this build does not know
+    // reaches the wire unchanged.
+    #[serde(default)]
+    pub effort: Option<EffortLevel>,
 }
 
 /// A tool offered to the model; `input_schema` is a JSON Schema object.
@@ -189,5 +196,14 @@ impl Request {
             params: Params::default(),
             metadata: Map::new(),
         }
+    }
+
+    #[must_use]
+    pub fn effort(&self) -> Option<&EffortLevel> {
+        let reasons = self.model.supports.reasoning || !self.model.effort.is_empty();
+        self.params
+            .effort
+            .as_ref()
+            .filter(|level| reasons && !level.is_default())
     }
 }

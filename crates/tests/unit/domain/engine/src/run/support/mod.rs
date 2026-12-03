@@ -37,6 +37,7 @@ pub(crate) fn model() -> ModelSpec {
             tool_calls: true,
             ..Supports::default()
         },
+        effort: Vec::new(),
     }
 }
 
@@ -132,6 +133,7 @@ pub(crate) fn prompt(
         model: None,
         delivery,
         form: None,
+        effort: None,
     }
 }
 

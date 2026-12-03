@@ -1,9 +1,9 @@
 //! What the phone keeps of its paired desktop between connections.
 //!
 //! A [`KeptDesktop`] is the instance, the desktop's static key the phone pins,
-//! the phone's own static key pair and the relay credential that opens its
-//! socket. [`DesktopVault`] keeps one; [`MemoryDesktopVault`] keeps it in this
-//! process only.
+//! the phone's own static key pair, the relay credential that opens its
+//! socket and the relay device that credential names. [`DesktopVault`] keeps
+//! one; [`MemoryDesktopVault`] keeps it in this process only.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,6 +11,7 @@
 use std::fmt;
 use std::sync::{Mutex, PoisonError};
 
+use systemprompt_identifiers::DeviceId;
 use systemprompt_remote::keys::{KeyPair, PublicKey};
 
 use crate::remote::link::LinkFault;
@@ -22,6 +23,7 @@ pub struct KeptDesktop {
     pub desktop_key: PublicKey,
     pub phone_key: KeyPair,
     pub credential: String,
+    pub device: Option<DeviceId>,
 }
 
 impl fmt::Debug for KeptDesktop {

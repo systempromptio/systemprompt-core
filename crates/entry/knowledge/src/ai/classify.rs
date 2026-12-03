@@ -1,4 +1,5 @@
-//! How a failed AI call reads to the knowledge base: about the provider or about the text.
+//! How a failed AI call reads to the knowledge base: about the provider or
+//! about the text.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

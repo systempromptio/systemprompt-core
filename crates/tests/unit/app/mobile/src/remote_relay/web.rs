@@ -10,7 +10,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
-use wiremock::matchers::{body_partial_json, method, path};
+use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn claim(peer: systemprompt_remote::ids::PeerId) -> RelayClaim {
@@ -109,4 +109,29 @@ async fn the_device_socket_carries_binary_envelopes_and_the_relay_close_code() {
     let closed = socket.receive().await.expect_err("closed");
     assert_eq!(closed.to_string(), "closed: relay:4000");
     relay.await.expect("the relay ran");
+}
+
+#[tokio::test]
+async fn a_revoke_deletes_the_device_with_the_person_token() {
+    let server = MockServer::start().await;
+    let device = systemprompt_identifiers::DeviceId::try_new("dev-1").expect("an id");
+    let gone = systemprompt_identifiers::DeviceId::try_new("dev-2").expect("an id");
+    let broken = systemprompt_identifiers::DeviceId::try_new("dev-3").expect("an id");
+    for (id, status) in [("dev-1", 204), ("dev-2", 404), ("dev-3", 500)] {
+        Mock::given(method("DELETE"))
+            .and(path(format!("/api/v1/relay/devices/{id}")))
+            .and(header("authorization", "Bearer person-jwt"))
+            .respond_with(ResponseTemplate::new(status))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    let relay = WebRelay;
+    let base = server.uri();
+    assert_eq!(relay.revoke(&base, &device, "person-jwt").await, Ok(()));
+    assert_eq!(relay.revoke(&base, &gone, "person-jwt").await, Ok(()));
+    assert_eq!(
+        relay.revoke(&base, &broken, "person-jwt").await,
+        Err(LinkFault::Relay { status: 500 })
+    );
 }

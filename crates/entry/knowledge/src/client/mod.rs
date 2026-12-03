@@ -5,7 +5,10 @@
 //! the account's bearer token; [`fake::FakeKnowledge`] answers in memory, the
 //! same refusals included, for view and host tests. Nothing here links a
 //! server crate. Answers do not stream: the route answers once, with the
-//! answer and its citations.
+//! answer and its citations. A file downloads whole
+//! ([`KnowledgeApi::download_asset`]) or as it arrives
+//! ([`KnowledgeApi::download_asset_stream`]); the console and the reindex go
+//! to the kernel's admin base.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -42,7 +45,42 @@ pub struct KnowledgeDownload {
     pub bytes: Vec<u8>,
 }
 
-/// Every knowledge route as the signed-in account; held as `dyn` by the hosts, hence `#[async_trait]`.
+/// A downloaded file's bytes as they arrive.
+pub type KnowledgeChunks =
+    std::pin::Pin<Box<dyn futures_util::Stream<Item = KnowledgeClientResult<bytes::Bytes>> + Send>>;
+
+/// A file as it downloads: its type, its size when the server says it, and its
+/// bytes as they arrive.
+pub struct KnowledgeDownloadStream {
+    pub mimetype: String,
+    pub size: Option<u64>,
+    pub body: KnowledgeChunks,
+}
+
+impl std::fmt::Debug for KnowledgeDownloadStream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KnowledgeDownloadStream")
+            .field("mimetype", &self.mimetype)
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
+}
+
+impl KnowledgeDownloadStream {
+    #[must_use]
+    pub fn whole(download: KnowledgeDownload) -> Self {
+        let size = Some(download.bytes.len() as u64);
+        let chunk: KnowledgeClientResult<bytes::Bytes> = Ok(bytes::Bytes::from(download.bytes));
+        Self {
+            mimetype: download.mimetype,
+            size,
+            body: Box::pin(futures_util::stream::iter([chunk])),
+        }
+    }
+}
+
+/// Every knowledge route as the signed-in account; held as `dyn` by the hosts,
+/// hence `#[async_trait]`.
 #[async_trait]
 pub trait KnowledgeApi: Send + Sync + std::fmt::Debug {
     async fn tree(&self, lang: Option<&str>) -> KnowledgeClientResult<KnowledgeTree>;
@@ -147,6 +185,15 @@ pub trait KnowledgeApi: Send + Sync + std::fmt::Debug {
         &self,
         asset: &KnowledgeAssetId,
     ) -> KnowledgeClientResult<KnowledgeDownload>;
+
+    async fn download_asset_stream(
+        &self,
+        asset: &KnowledgeAssetId,
+    ) -> KnowledgeClientResult<KnowledgeDownloadStream> {
+        Ok(KnowledgeDownloadStream::whole(
+            self.download_asset(asset).await?,
+        ))
+    }
 
     async fn console(&self) -> KnowledgeClientResult<KnowledgeConsole>;
 

@@ -128,11 +128,11 @@ pub use preferences::{
 #[cfg(feature = "remote")]
 pub use remote::{
     DesktopLink, DesktopPairing, DesktopVault, EVENTS_PATH, KeptDesktop, LinkEvent, LinkFault,
-    LinkFuture, MemoryDesktopVault, PairingRefusal, PairingRejection, PhoneRelayEnd,
-    PhoneRelaySocket, REQUEST_PATH, RelayAccess, RelayClaim, RelayClaimed, RelayDesktopLink,
-    RelayRefusalBody, RemoteAnswer, RemoteConnection, RemoteControl, RemoteFault, RemoteListener,
-    RemotePhase, RemoteRefusal, RemoteRequest, RemoteSignal, RemoteSnapshot, WebRelay,
-    read_desktop_pairing, relay_remote_control,
+    LinkFuture, MemoryDesktopVault, PAIRING_KEY, PairingRefusal, PairingRejection, PersonToken,
+    PhoneRelayEnd, PhoneRelaySocket, REQUEST_PATH, RelayAccess, RelayClaim, RelayClaimed,
+    RelayDesktopLink, RelayRefusalBody, RemoteAnswer, RemoteConnection, RemoteControl, RemoteFault,
+    RemoteListener, RemotePhase, RemoteRefusal, RemoteRequest, RemoteSignal, RemoteSnapshot,
+    SealedDesktopVault, WebRelay, read_desktop_pairing, relay_remote_control,
 };
 #[cfg(feature = "runs")]
 pub use runs::{

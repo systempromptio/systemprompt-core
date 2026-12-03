@@ -3,7 +3,7 @@
 //!
 //! [`super::LivePageRepository`] keeps them in the documents member's
 //! `live_page_*` tables; a host without them binds
-//! [`super::LivePagesStoreUnavailable`].
+//! [`super::LivePagesStoreUnavailable`], which records no manifest.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -133,4 +133,17 @@ pub trait LivePageStore: Send + Sync {
     ) -> Result<(), LivePageStoreError>;
 
     async fn insert_tool_call(&self, audit: &ToolCallAudit) -> Result<(), LivePageStoreError>;
+
+    async fn set_manifest(
+        &self,
+        _document: &DocumentId,
+        _manifest: &StoredManifest,
+        _declared_by: &UserId,
+    ) -> Result<(), LivePageStoreError> {
+        Err(LivePageStoreError::Unavailable)
+    }
+
+    async fn delete_manifest(&self, _document: &DocumentId) -> Result<(), LivePageStoreError> {
+        Err(LivePageStoreError::Unavailable)
+    }
 }

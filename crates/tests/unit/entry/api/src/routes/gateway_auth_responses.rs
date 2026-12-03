@@ -42,6 +42,7 @@ fn auth_response_serializes_token_ttl_headers() {
         ttl: 3600,
         headers,
         device_token: None,
+        person_until: None,
     };
     let v = serde_json::to_value(&resp).expect("serialize");
     assert_eq!(v["token"], "jwt-value");

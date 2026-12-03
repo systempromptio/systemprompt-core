@@ -76,6 +76,7 @@ impl Governor for ScriptedGovernor {
                 tool_calls: true,
                 ..Supports::default()
             },
+            effort: Vec::new(),
         }]
     }
 
@@ -239,6 +240,7 @@ impl Scripted {
             model: None,
             delivery,
             form: None,
+            effort: None,
         }
     }
 

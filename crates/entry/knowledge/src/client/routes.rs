@@ -18,12 +18,15 @@ use systemprompt_models::knowledge::{
     KnowledgeVariant, NewKnowledgeSpace,
 };
 
-use super::{KnowledgeApi, KnowledgeClient, KnowledgeClientResult, KnowledgeDownload};
+use super::{
+    KnowledgeApi, KnowledgeClient, KnowledgeClientResult, KnowledgeDownload,
+    KnowledgeDownloadStream,
+};
 use crate::paths::{
-    ANSWER, ASSET, ASSET_ID, CONSOLE, DOCUMENT, DOCUMENT_ACCESS, DOCUMENT_ASSETS, DOCUMENT_ID,
-    DOCUMENT_INHERIT, DOCUMENT_MOVE, DOCUMENT_RESTORE, DOCUMENT_REVISIONS, DOCUMENT_TRASH,
-    DOCUMENT_VARIANT, DOCUMENT_VARIANTS, DOCUMENTS, LANG, LIMIT, NAME, PEOPLE, QUERY, REINDEX,
-    SEARCH, SPACE, SPACE_ACCESS, SPACE_ID, SPACES, TREE,
+    ANSWER, ASSET, ASSET_ID, ASSET_STREAM, CONSOLE, DOCUMENT, DOCUMENT_ACCESS, DOCUMENT_ASSETS,
+    DOCUMENT_ID, DOCUMENT_INHERIT, DOCUMENT_MOVE, DOCUMENT_RESTORE, DOCUMENT_REVISIONS,
+    DOCUMENT_TRASH, DOCUMENT_VARIANT, DOCUMENT_VARIANTS, DOCUMENTS, LANG, LIMIT, NAME, PEOPLE,
+    QUERY, REINDEX, SEARCH, SPACE, SPACE_ACCESS, SPACE_ID, SPACES, TREE,
 };
 
 fn lang_query(lang: Option<&str>) -> Vec<(&'static str, &str)> {
@@ -227,13 +230,21 @@ impl KnowledgeApi for KnowledgeClient {
         self.download(self.request(Method::GET, url)).await
     }
 
+    async fn download_asset_stream(
+        &self,
+        asset: &KnowledgeAssetId,
+    ) -> KnowledgeClientResult<KnowledgeDownloadStream> {
+        let url = self.url(ASSET_STREAM, &[(ASSET_ID, asset.as_str())]);
+        self.download_stream(self.request(Method::GET, url)).await
+    }
+
     async fn console(&self) -> KnowledgeClientResult<KnowledgeConsole> {
-        let url = self.url(CONSOLE, &[]);
+        let url = self.admin_url(CONSOLE);
         self.call(self.request(Method::GET, url)).await
     }
 
     async fn reindex(&self) -> KnowledgeClientResult<KnowledgeReindexQueued> {
-        let url = self.url(REINDEX, &[]);
+        let url = self.admin_url(REINDEX);
         self.call(self.request(Method::POST, url)).await
     }
 }

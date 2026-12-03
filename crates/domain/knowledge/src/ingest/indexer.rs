@@ -1,22 +1,34 @@
-//! The indexer: one run works the queue, then embeds what has no vector yet.
+//! The indexer: one run works the queue, writes the synopses chunks wait for,
+//! then embeds what has no vector yet.
 //!
 //! A run is safe to repeat and to interrupt. A queued variant is purged when
 //! it is gone or not eligible, skipped when its hash is the one it was indexed
 //! at, and otherwise re-cut and planned against its stored chunks, so only new
-//! text is embedded again. Embedding runs only where the store has pgvector and
-//! an embedder is configured, in batches that bisect around a refused text.
+//! text is embedded again. A run made as its owner ([`Indexer::run_as`]) asks
+//! the owner's synopsis model for the chunks the context strategy situates by
+//! synopsis ([`super::synopses`]). Embedding runs only where the store has
+//! pgvector and an embedder is configured, in batches that bisect around a
+//! refused text, each chunk prefixed with its document context as dynbrain
+//! does ([`crate::answer::synopsis::prefix`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
 
+use systemprompt_identifiers::{ContentHash, UserId};
+
 use super::bisect::{EmbedCandidate, embed_bisecting};
 use super::chunker::chunk_document;
 use super::embed::Embedder;
-use super::hash::embedding_input;
+use super::hash::sha256_hex;
 use super::reindex::plan;
-use super::store::{IndexStore, IndexStoreError, KnowledgeVariantKey, VectorSupport};
+use super::store::{
+    EmbedTask, IndexStore, IndexStoreError, KnowledgeVariantKey, SynopsisWait, VectorSupport,
+};
+use crate::answer::synopsis::{
+    ChunkContext, ContextStrategy, Summarizers, document_context, embedding_text, prefix,
+};
 use crate::assets::markdown::index_text;
 
 pub const QUEUE_BATCH: i64 = 50;
@@ -30,6 +42,9 @@ pub struct IndexReport {
     pub purged: usize,
     pub embedded: usize,
     pub rejected: usize,
+    pub synopses: usize,
+    pub synopsis_errors: usize,
+    pub synopses_waiting: usize,
     pub vectors: Option<VectorSupport>,
     pub stopped: Option<String>,
 }
@@ -42,33 +57,69 @@ impl IndexReport {
             None => "not configured",
         };
         format!(
-            "indexed {}, unchanged {}, purged {}, embedded {}, rejected {}, vectors {vectors}",
-            self.indexed, self.unchanged, self.purged, self.embedded, self.rejected
+            "indexed {}, unchanged {}, purged {}, synopses {} ({} refused, {} waiting), embedded {}, rejected {}, vectors {vectors}",
+            self.indexed,
+            self.unchanged,
+            self.purged,
+            self.synopses,
+            self.synopsis_errors,
+            self.synopses_waiting,
+            self.embedded,
+            self.rejected
         )
     }
 }
 
-/// Works the index queue over a store and an optional embedder.
+/// Works the index queue over a store, an optional embedder and optional
+/// synopses.
 #[derive(Clone)]
 pub struct Indexer {
-    store: Arc<dyn IndexStore>,
+    pub(super) store: Arc<dyn IndexStore>,
     embedder: Option<Arc<dyn Embedder>>,
+    pub(super) summarizers: Option<Arc<dyn Summarizers>>,
+    pub(super) strategy: ContextStrategy,
 }
 
 impl std::fmt::Debug for Indexer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Indexer")
             .field("embedder", &self.embedder.as_ref().map(|e| e.fingerprint()))
+            .field("synopses", &self.summarizers.is_some())
+            .field("strategy", &self.strategy)
             .finish_non_exhaustive()
     }
 }
 
 impl Indexer {
     pub fn new(store: Arc<dyn IndexStore>, embedder: Option<Arc<dyn Embedder>>) -> Self {
-        Self { store, embedder }
+        Self {
+            store,
+            embedder,
+            summarizers: None,
+            strategy: ContextStrategy::default(),
+        }
+    }
+
+    #[must_use]
+    pub fn with_synopses(
+        mut self,
+        summarizers: Arc<dyn Summarizers>,
+        strategy: ContextStrategy,
+    ) -> Self {
+        self.summarizers = Some(summarizers);
+        self.strategy = strategy;
+        self
     }
 
     pub async fn run(&self) -> Result<IndexReport, IndexStoreError> {
+        self.run_for(None).await
+    }
+
+    pub async fn run_as(&self, owner: &UserId) -> Result<IndexReport, IndexStoreError> {
+        self.run_for(Some(owner)).await
+    }
+
+    async fn run_for(&self, owner: Option<&UserId>) -> Result<IndexReport, IndexStoreError> {
         let mut report = IndexReport::default();
         loop {
             let queued = self.store.claim_queued(QUEUE_BATCH).await?;
@@ -79,13 +130,15 @@ impl Indexer {
                 self.index_one(variant, &mut report).await?;
             }
         }
+        let wait = self.write_synopses(owner, &mut report).await?;
         let Some(embedder) = self.embedder.clone() else {
             return Ok(report);
         };
         let support = self.store.vector_support().await?;
         report.vectors = Some(support);
         if support == VectorSupport::Available {
-            self.embed_pending(embedder.as_ref(), &mut report).await?;
+            self.embed_pending(embedder.as_ref(), wait, &mut report)
+                .await?;
         }
         Ok(report)
     }
@@ -121,22 +174,20 @@ impl Indexer {
     async fn embed_pending(
         &self,
         embedder: &dyn Embedder,
+        wait: SynopsisWait,
         report: &mut IndexReport,
     ) -> Result<(), IndexStoreError> {
         let fingerprint = embedder.fingerprint();
         loop {
-            let tasks = self.store.unembedded(&fingerprint, EMBED_BATCH).await?;
+            let tasks = self
+                .store
+                .unembedded_after(&fingerprint, EMBED_BATCH, wait)
+                .await?;
             if tasks.is_empty() {
                 return Ok(());
             }
-            let candidates: Vec<EmbedCandidate> = tasks
-                .into_iter()
-                .map(|task| EmbedCandidate {
-                    id: task.id,
-                    text: embedding_input(&task.title, &task.heading_path, &task.content),
-                    context_hash: task.content_hash,
-                })
-                .collect();
+            let candidates: Vec<EmbedCandidate> =
+                tasks.iter().map(|task| self.candidate(task)).collect();
             let run = embed_bisecting(embedder, &candidates).await;
             self.store.store_vectors(&fingerprint, &run.vectors).await?;
             self.store.mark_rejected(&run.rejected).await?;
@@ -150,6 +201,21 @@ impl Indexer {
             if run.vectors.is_empty() && run.rejected.is_empty() {
                 return Ok(());
             }
+        }
+    }
+
+    fn candidate(&self, task: &EmbedTask) -> EmbedCandidate {
+        let document = document_context(&task.title, &index_text(&task.description));
+        let chunk = ChunkContext {
+            content: &task.content,
+            heading_path: &task.heading_path,
+            synopsis: task.synopsis.as_deref(),
+        };
+        let lead = prefix(self.strategy, &document, &chunk);
+        EmbedCandidate {
+            id: task.id.clone(),
+            text: embedding_text(&lead, &task.content),
+            context_hash: ContentHash::new(sha256_hex(lead.as_bytes())),
         }
     }
 }

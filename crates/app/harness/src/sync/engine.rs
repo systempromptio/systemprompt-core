@@ -22,6 +22,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::sync::account_loop::LoopContext;
 use crate::sync::cadence::{Clock, SystemClock};
+use crate::sync::counts::{self, AccountCounts};
 use crate::sync::error::SyncError;
 use crate::sync::heartbeat::{Heartbeat, HeartbeatState, Reporter};
 use crate::sync::ports::Store;
@@ -65,6 +66,7 @@ pub struct SyncEngine {
 
 struct Shared {
     status: Arc<watch::Sender<SyncStatus>>,
+    counts: Arc<watch::Sender<AccountCounts>>,
     heartbeat: Arc<watch::Sender<HeartbeatState>>,
     focused: watch::Sender<bool>,
     sync_now: watch::Sender<u64>,
@@ -136,6 +138,7 @@ impl SyncEngine {
     pub fn launch<S: Store, T: Target>(launch: Launch<S, T>, runtime: &Handle) -> Self {
         let cancel = launch.cancel.child_token();
         let status = Arc::new(watch::Sender::new(SyncStatus::Idle));
+        let counts = Arc::new(watch::Sender::new(AccountCounts::new()));
         let heartbeat = Arc::new(watch::Sender::new(HeartbeatState::default()));
         let focused = watch::Sender::new(true);
         let sync_now = watch::Sender::new(0u64);
@@ -165,6 +168,10 @@ impl SyncEngine {
         let tasks = vec![
             OwnedTask::spawn("sync-supervisor", supervisor.run(cancel.clone())),
             OwnedTask::spawn("sync-heartbeat", beats.run(cancel.clone())),
+            OwnedTask::spawn(
+                "sync-counts",
+                counts::follow(status.subscribe(), Arc::clone(&counts), cancel.clone()),
+            ),
         ];
         drop(entered);
         tracing::info!("sync engine started");
@@ -172,6 +179,7 @@ impl SyncEngine {
         Self {
             shared: Arc::new(Shared {
                 status,
+                counts,
                 heartbeat,
                 focused,
                 sync_now,
@@ -189,6 +197,16 @@ impl SyncEngine {
     #[must_use]
     pub fn status(&self) -> SyncStatus {
         self.shared.status.borrow().clone()
+    }
+
+    #[must_use]
+    pub fn counts(&self) -> AccountCounts {
+        self.shared.counts.borrow().clone()
+    }
+
+    #[must_use]
+    pub fn subscribe_counts(&self) -> watch::Receiver<AccountCounts> {
+        self.shared.counts.subscribe()
     }
 
     #[must_use]

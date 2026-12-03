@@ -282,7 +282,7 @@ async fn reads_cache_and_writes_spend_one_approval() {
     };
     let user = viewer();
     let document = DocumentId::generate();
-    let call = LivePageCall { live: &live, store: &store, tools: &Tools, viewer: &user, document: &document, manifest: Some(&manifest) };
+    let call = LivePageCall { live: &live, store: &store, tools: &Tools, viewer: &user, session: None, document: &document, manifest: Some(&manifest) };
     let now = Utc::now();
     let tuned = Some(CacheOption::Tuned(CacheTuning { stale_time: Some(60_000), gc_time: None, refresh: false }));
     let read = run_call(call, &request("lookup", None, tuned), now).await.expect("read runs");
@@ -307,7 +307,7 @@ async fn an_unavailable_store_makes_no_page_live() {
     let document = DocumentId::generate();
     let store = LivePagesStoreUnavailable;
     assert!(store.find_manifest(&document).await.expect("answers").is_none());
-    let call = LivePageCall { live: &live, store: &store, tools: &Tools, viewer: &user, document: &document, manifest: None };
+    let call = LivePageCall { live: &live, store: &store, tools: &Tools, viewer: &user, session: None, document: &document, manifest: None };
     let refused = run_call(call, &request("lookup", None, None), Utc::now()).await.expect_err("nothing declared");
     assert_eq!(refused.code, LivePageCode::NotInManifest);
 }

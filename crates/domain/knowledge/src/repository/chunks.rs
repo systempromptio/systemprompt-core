@@ -1,10 +1,10 @@
 //! Applying a re-index plan to a variant's chunks.
 //!
-//! In one transaction, under the variant's row lock: every stored chunk the plan does not keep is deleted,
-//! the kept ones are moved to their new sequence (through negative numbers,
-//! so no two rows ever hold one place), the new ones are added with the
-//! variant language's text-search configuration, and the variant records the
-//! content hash its chunks were cut from.
+//! In one transaction, under the variant's row lock: every stored chunk the
+//! plan does not keep is deleted, the kept ones are moved to their new sequence
+//! (through negative numbers, so no two rows ever hold one place), the new ones
+//! are added with the variant language's text-search configuration, and the
+//! variant records the content hash its chunks were cut from.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

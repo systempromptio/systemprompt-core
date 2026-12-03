@@ -2,9 +2,9 @@
 //!
 //! A chunk is matched to the stored one with the same hash, so a document whose
 //! first paragraph changed keeps the vectors of every chunk after it. Matching
-//! takes each stored chunk once; a document that repeats a passage keeps as many
-//! of its copies as are stored and adds the rest. Sequence numbers always follow
-//! the fresh cut.
+//! takes each stored chunk once; a document that repeats a passage keeps as
+//! many of its copies as are stored and adds the rest. Sequence numbers always
+//! follow the fresh cut.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

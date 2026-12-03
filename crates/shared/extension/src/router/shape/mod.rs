@@ -42,6 +42,7 @@ pub enum ApiBase {
     AgentsRegistry,
     Brain,
     AdminBrain,
+    AdminKnowledge,
     Extension(&'static str),
 }
 
@@ -75,6 +76,7 @@ impl BasePath {
                 ApiBase::AgentsRegistry => ApiPaths::AGENTS_REGISTRY,
                 ApiBase::Brain => ApiPaths::BRAIN,
                 ApiBase::AdminBrain => ApiPaths::ADMIN_BRAIN,
+                ApiBase::AdminKnowledge => ApiPaths::ADMIN_KNOWLEDGE,
                 ApiBase::Extension(path) => path,
             },
             Self::Web(WebBase::TrackEngagement) => ApiPaths::TRACK_ENGAGEMENT,

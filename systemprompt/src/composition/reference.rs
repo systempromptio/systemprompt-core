@@ -43,6 +43,7 @@ pub const CORE_MEMBER_IDS: &[&str] = &[
     "generator",
     "scheduler",
     "remote_runtime",
+    "live_page_tools",
     CoreId::ContentHttp.id(),
     CoreId::AnalyticsHttp.id(),
     CoreId::NotificationsHttp.id(),
@@ -73,6 +74,10 @@ pub fn reference() -> Composition {
     members.extend(entry_members());
     #[cfg(feature = "remote-runtime")]
     members.push(Member::core::<crate::remote::RemoteRuntimeExtension>(
+        CoreTerms::OPTIONAL,
+    ));
+    #[cfg(feature = "live-pages")]
+    members.push(Member::core::<super::live_pages::LivePageToolsExtension>(
         CoreTerms::OPTIONAL,
     ));
     Composition {

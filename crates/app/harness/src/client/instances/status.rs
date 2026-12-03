@@ -12,6 +12,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::HashMap;
+use std::hash::BuildHasher;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use systemprompt_device::protocol::ids::AccountId;
@@ -40,6 +41,19 @@ impl PersonSession {
         match self {
             Self::On { until } | Self::Renewing { until } => Some(*until),
             Self::Unavailable | Self::Ended => None,
+        }
+    }
+
+    #[must_use]
+    pub fn observed(
+        until: Option<DateTime<Utc>>,
+        status: AccountStatus,
+        now: DateTime<Utc>,
+    ) -> Self {
+        match (status, until) {
+            (AccountStatus::SignedOut, _) | (_, None) => Self::Unavailable,
+            (AccountStatus::SignedIn, Some(until)) if until <= now => Self::Ended,
+            (AccountStatus::SignedIn, Some(until)) => Self::On { until },
         }
     }
 
@@ -79,6 +93,30 @@ impl InstanceObservations {
             .get(account)
             .copied()
             .unwrap_or(PersonSession::Unavailable)
+    }
+
+    pub fn observe_people<S: BuildHasher>(
+        &mut self,
+        accounts: &[AccountView],
+        until: &HashMap<AccountId, DateTime<Utc>, S>,
+        now: DateTime<Utc>,
+    ) {
+        let observed: HashMap<AccountId, PersonSession> = accounts
+            .iter()
+            .map(|account| {
+                let fresh =
+                    PersonSession::observed(until.get(&account.id).copied(), account.status, now);
+                let kept = match (self.person(&account.id), fresh) {
+                    (
+                        held @ PersonSession::Renewing { until: was },
+                        PersonSession::On { until },
+                    ) if was == until => held,
+                    _ => fresh,
+                };
+                (account.id.clone(), kept)
+            })
+            .collect();
+        self.person = observed;
     }
 }
 

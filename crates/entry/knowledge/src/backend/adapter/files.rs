@@ -1,8 +1,9 @@
 //! The files of documents, and the administrator's console and reindex.
 //!
 //! Listing a document's files needs read access to it and attaching one
-//! needs write access; a file is opened whole. The console and the reindex
-//! answer administrators only.
+//! needs write access; a file is opened whole or streamed, and a file a
+//! verified signed link names is streamed without the access check. The console
+//! and the reindex answer administrators only.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,8 +18,14 @@ use systemprompt_models::knowledge::exchange::{
     KnowledgeReindexQueued, KnowledgeVectorState,
 };
 
+use futures_util::StreamExt;
+use systemprompt_knowledge::assets::service::ServedAsset;
+
 use super::KnowledgeStoreBackend;
-use crate::backend::{KnowledgeAssetBytes, KnowledgeFailure, KnowledgeResult, KnowledgeUpload};
+use crate::backend::{
+    BoxedCause, KnowledgeAssetBytes, KnowledgeAssetStream, KnowledgeFailure, KnowledgeResult,
+    KnowledgeUpload,
+};
 
 impl KnowledgeStoreBackend {
     pub(super) async fn document_assets(
@@ -64,6 +71,21 @@ impl KnowledgeStoreBackend {
         })
     }
 
+    pub(super) async fn stream_file(
+        &self,
+        caller: &KnowledgeCaller,
+        asset: &KnowledgeAssetId,
+    ) -> KnowledgeResult<KnowledgeAssetStream> {
+        Ok(streamed(self.assets.open(caller, asset).await?))
+    }
+
+    pub(super) async fn linked_file(
+        &self,
+        asset: &KnowledgeAssetId,
+    ) -> KnowledgeResult<KnowledgeAssetStream> {
+        Ok(streamed(self.assets.open_linked(asset).await?))
+    }
+
     pub(super) async fn figures(
         &self,
         caller: &KnowledgeCaller,
@@ -102,6 +124,17 @@ impl KnowledgeStoreBackend {
         Ok(KnowledgeReindexQueued {
             queued: self.repo.requeue_all().await?,
         })
+    }
+}
+
+fn streamed(served: ServedAsset) -> KnowledgeAssetStream {
+    let body = served
+        .read
+        .body
+        .map(|chunk| chunk.map_err(|error| -> BoxedCause { Box::new(error) }));
+    KnowledgeAssetStream {
+        asset: view(&served.asset),
+        body: Box::pin(body),
     }
 }
 
