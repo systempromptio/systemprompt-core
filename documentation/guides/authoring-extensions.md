@@ -707,3 +707,20 @@ systemprompt_generator::copy_admitted_assets(paths, assets).await?;
 ```
 
 Do not contribute a job named `copy_extension_assets`: the generator member owns that name.
+
+### Files under `/.well-known/`
+
+A file the web dist holds under `.well-known/` is served as static content, for example `web/dist/.well-known/security.txt` at `/.well-known/security.txt`. Ship it like any other asset:
+
+```rust
+c.asset_with(|paths: &dyn AssetPaths| {
+    vec![AssetDefinition::builder(
+        paths.storage_files().join("site/security.txt"),
+        ".well-known/security.txt",
+        AssetType::Other,
+    )
+    .build()]
+});
+```
+
+Routes the kernel mounts under `/.well-known/` (OAuth and OpenID discovery, JWKS, agent cards, app association files) always take precedence over a dist file with the same name. A `/.well-known/` path with no file in the dist still answers the JSON 404. Paths with `.` or `..` segments are never served from the dist.
