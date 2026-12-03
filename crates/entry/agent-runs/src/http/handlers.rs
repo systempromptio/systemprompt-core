@@ -121,33 +121,32 @@ fn admitted(
     body: &mut EnqueueBody,
     origins: &RunOrigins,
     layout: &RunLayout,
-) -> Result<AdmittedOrigin, String> {
+) -> Result<AdmittedOrigin, ApiHttpError> {
     let Some(origin) = origins.admit(&body.origin_kind) else {
-        return Err(format!(
+        return Err(ApiHttpError::bad_request(format!(
             "origin_kind '{}' is not registered; registered: {:?}",
             body.origin_kind,
             origins.names()
-        ));
+        )));
     };
     let key = body.idempotency_key.trim();
     if key.is_empty() || key.len() > 256 {
-        return Err("idempotency_key must be 1-256 characters".to_owned());
+        return Err(ApiHttpError::bad_request("idempotency_key must be 1-256 characters"));
     }
     let request = &mut body.request;
     if !request.add_dirs.is_empty() || !request.plugin_dirs.is_empty() {
-        return Err(
-            "add_dirs and plugin_dirs name server paths and are not accepted over the API"
-                .to_owned(),
-        );
+        return Err(ApiHttpError::bad_request(
+            "add_dirs and plugin_dirs name server paths and are not accepted over the API",
+        ));
     }
     if request
         .mcp_servers
         .values()
         .any(|spec| matches!(spec, McpServerSpec::Stdio { .. }))
     {
-        return Err(
-            "stdio MCP servers run server commands and are not accepted over the API".to_owned(),
-        );
+        return Err(ApiHttpError::bad_request(
+            "stdio MCP servers run server commands and are not accepted over the API",
+        ));
     }
     request.workspace.clone_from(&layout.workspace);
     Ok(origin)
@@ -159,8 +158,7 @@ pub(super) async fn enqueue(
     Json(mut body): Json<EnqueueBody>,
 ) -> Result<Response, AgentRunsHttpError> {
     let id = AgentRunId::generate();
-    let origin = admitted(&mut body, &state.origins, &state.layouts.layout(&id))
-        .map_err(ApiHttpError::bad_request)?;
+    let origin = admitted(&mut body, &state.origins, &state.layouts.layout(&id))?;
     let key = body.idempotency_key.trim().to_owned();
     let enqueued = state
         .runs

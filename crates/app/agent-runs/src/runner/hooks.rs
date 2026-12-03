@@ -1,4 +1,4 @@
-//! Running a member's [`RunHooks`] isolated from the run.
+//! Running a member's [`RunHooks`](crate::contract::RunHooks) isolated from the run.
 //!
 //! Each hook runs on its own task under its origin's timeout, so a panic is a
 //! join error and a stalled hook is aborted; either is a [`HookFailure`],
@@ -15,6 +15,7 @@ use std::time::Duration;
 use systemprompt_traits::OwnedTask;
 
 use crate::contract::{AfterRun, BeforeRun, RunHookError, SharedRunHooks};
+use crate::outcome::ErrorClass;
 
 #[derive(Debug, thiserror::Error)]
 pub enum HookFailure {
@@ -33,6 +34,17 @@ pub enum HookFailure {
     },
     #[error("before_run returned workspace {path}, which is not under the run directory {root}", path = path.display(), root = root.display())]
     WorkspaceOutside { path: PathBuf, root: PathBuf },
+}
+
+impl HookFailure {
+    #[must_use]
+    pub const fn error_class(&self) -> ErrorClass {
+        match self {
+            Self::Failed { .. } => ErrorClass::HookDenied,
+            Self::TimedOut { .. } => ErrorClass::Timeout,
+            Self::Panicked { .. } | Self::WorkspaceOutside { .. } => ErrorClass::HostCrashed,
+        }
+    }
 }
 
 async fn isolated<T, F>(hook: &'static str, timeout: Duration, work: F) -> Result<T, HookFailure>

@@ -114,7 +114,7 @@ pub async fn sweep_abandoned<F>(
     leftover: F,
 ) -> std::io::Result<usize>
 where
-    F: Fn(&str) -> std::io::Result<bool>,
+    F: Fn(&str) -> std::io::Result<bool> + Send + Sync,
 {
     let found = unheld(config).await?;
     let mut withdrawn = 0;
@@ -154,7 +154,7 @@ async fn withdraw_role<F>(
     leftover: &F,
 ) -> std::io::Result<bool>
 where
-    F: Fn(&str) -> std::io::Result<bool>,
+    F: Fn(&str) -> std::io::Result<bool> + Sync,
 {
     remove_leaves(context_id, leftover);
     match credentials.revoke_purpose(&role_purpose(context_id)).await {

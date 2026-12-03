@@ -69,8 +69,6 @@ const SERVICE_NAME: &str = "agent_runs";
 const GOVERN_PATH: &str = "/api/public/hooks/govern";
 const TRACK_PATH: &str = "/api/public/hooks/track";
 
-/// The `a2a` origin as `agent_runs` declares it: two runs at a time, keys
-/// named `a2a-run-<run id>`, no purpose.
 #[must_use]
 pub fn a2a_origin() -> RunOriginDecl {
     RunOriginDecl::new(AGENT_RUN_ORIGIN_KIND)
@@ -209,8 +207,6 @@ impl AgentRunnerService {
         )
     }
 
-    /// One handler per origin, each a clone of `base` (so all share its
-    /// credential service, configuration and host) bound to that origin.
     #[must_use]
     pub fn from_handler(
         base: &AgentRunHandler,
