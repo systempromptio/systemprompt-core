@@ -13,8 +13,8 @@
 //! A refresh the instance refuses, signing out and removing the account all
 //! drop the person session.
 //!
-//! [`Accounts::take_person_sessions`] hands the [`PersonSessions`] out once: the
-//! host's composition root takes it before it builds anything an agent can
+//! [`Accounts::take_person_sessions`] hands the [`PersonSessions`] out once:
+//! the host's composition root takes it before it builds anything an agent can
 //! reach, so a later caller holding the same accounts (an engine half, a tool)
 //! gets `None`.
 //!

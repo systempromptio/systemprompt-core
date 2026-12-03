@@ -2,10 +2,10 @@
 //! client and its instance key.
 //!
 //! Signing out forgets the account's PAT, session, device credential, person
-//! session and outbox pointer and keeps the row, signed out. When the account that leaves was
-//! active, the first other signed-in account becomes active. Shutting the
-//! accounts down stops every renewal task and any browser sign-in; the accounts
-//! stay readable.
+//! session and outbox pointer and keeps the row, signed out. When the account
+//! that leaves was active, the first other signed-in account becomes active.
+//! Shutting the accounts down stops every renewal task and any browser sign-in;
+//! the accounts stay readable.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

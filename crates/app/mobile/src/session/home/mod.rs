@@ -40,9 +40,9 @@ pub use absent::Home;
 ))]
 pub use compiled::Home;
 
-use crate::app::Feature;
 #[cfg(feature = "chat")]
 use crate::agents::AgentProfile;
+use crate::app::Feature;
 use crate::features::FeaturePhase;
 #[cfg(feature = "approvals")]
 use systemprompt_models::sessions::ApprovalView;
