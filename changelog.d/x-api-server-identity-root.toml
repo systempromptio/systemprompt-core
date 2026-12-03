@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "CLI"
+text = "`infra services stop`, `restart api`, `cleanup` and the serve port-conflict path signal an API server only when it belongs to this installation. The identity marker a server carries was the same constant on every installation, so a server of another checkout listening on the profile's port passed the ownership check and was sent SIGTERM. The marker now carries the installation root (`paths.system`), a listener carrying another root or the unscoped marker is reported and left running, and `stop` prints `API server not running` when nothing of this installation holds the port. A server started by an earlier build carries the unscoped marker and must be stopped by hand once."
+
+[[crate]]
+name = "systemprompt-loader"
+section = "Breaking"
+text = "`ChildClaim::ApiServer` carries `root: PathBuf` (construct it with `ChildClaim::api_server(root)`), and `stamp_api_server` takes the installation root; an empty root never identifies a process."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`subprocess::environ_identifies_api_server` takes the installation root and refuses an empty one."
+
+[[crate]]
+name = "systemprompt-scheduler"
+section = "Breaking"
+text = "`stop_api_listeners`, `ServiceManagementService::stop_api_by_port` and `cleanup_all_orphans` take the installation root and signal only a listener whose marker names it."

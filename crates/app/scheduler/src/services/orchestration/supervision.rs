@@ -8,16 +8,20 @@
 //! claim ([`stop_owned_port_holders`]).
 //!
 //! The API server is not spawned by us; `infra services serve` stamps itself
-//! with the API marker ([`subprocess::stamp_api_server`]).
+//! with the API marker naming its installation root
+//! ([`subprocess::stamp_api_server`]).
 //! [`stop_api_listeners`] serves the operator commands that name the API port
 //! (`services stop api`, `services restart api`, a confirmed `services
-//! cleanup`): it signals only a listener carrying that marker, and reports any
-//! other listener as [`StopOutcome::NotOurs`] without signalling it. A
+//! cleanup`): it signals only a listener carrying that marker for the caller's
+//! own installation root, and reports any other listener (including the API
+//! server of another installation on the same host) as
+//! [`StopOutcome::NotOurs`] without signalling it. A
 //! protected database port is never examined.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::path::Path;
 use std::time::Duration;
 
 use systemprompt_loader::subprocess::{self, ChildClaim, ChildKind, StopOutcome};
@@ -65,13 +69,15 @@ pub struct ApiListenerStop {
 
 pub async fn stop_api_listeners(
     port: u16,
+    root: &Path,
     grace: Duration,
 ) -> SchedulerResult<Vec<ApiListenerStop>> {
+    let claim = ChildClaim::api_server(root);
     let mut stops = Vec::new();
     for pid in port_holders(port).await? {
         let outcome = if !subprocess::is_running(pid).await {
             StopOutcome::NotRunning
-        } else if subprocess::owns(pid, &ChildClaim::ApiServer).await {
+        } else if subprocess::owns(pid, &claim).await {
             StopOutcome::Stopped(subprocess::terminate_gracefully(pid, grace).await?)
         } else {
             StopOutcome::NotOurs

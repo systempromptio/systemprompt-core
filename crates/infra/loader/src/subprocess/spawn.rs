@@ -51,28 +51,32 @@ pub(super) fn stamp_marker(cmd: &mut Command, kind: ChildKind, service: &Service
 // identity cannot be stamped at spawn. `execve` keeps the pid, so replacing
 // the image once with the marker added is invisible to whatever supervises
 // the process. An environment that cannot be read back (no platform probe, a
-// hardened binary) is left unstamped rather than re-executed in a loop.
+// hardened binary), or a root the marker cannot carry exactly, is left
+// unstamped rather than re-executed in a loop.
 #[cfg(unix)]
-pub fn stamp_api_server() -> std::io::Result<ApiServerStamp> {
+pub fn stamp_api_server(root: &std::path::Path) -> std::io::Result<ApiServerStamp> {
     use std::os::unix::process::CommandExt;
 
-    let service = super::api_server_service();
+    if root.to_str().is_none_or(str::is_empty) {
+        return Ok(ApiServerStamp::Unverifiable);
+    }
+    let claim = super::ChildClaim::api_server(root);
     let Some(environ) = super::live_environ(std::process::id())
         .filter(|environ| systemprompt_models::subprocess::environ_has_entries(environ))
     else {
         return Ok(ApiServerStamp::Unverifiable);
     };
-    if super::ChildClaim::ApiServer.identifies(&environ) {
+    if claim.identifies(&environ) {
         return Ok(ApiServerStamp::Stamped);
     }
     let mut cmd = Command::new(std::env::current_exe()?);
     cmd.args(std::env::args_os().skip(1));
-    stamp_marker(&mut cmd, ChildKind::Api, &service);
+    cmd.env(ChildKind::Api.marker_env(), root);
     Err(cmd.exec())
 }
 
 #[cfg(not(unix))]
-pub const fn stamp_api_server() -> std::io::Result<ApiServerStamp> {
+pub const fn stamp_api_server(_root: &std::path::Path) -> std::io::Result<ApiServerStamp> {
     Ok(ApiServerStamp::Unverifiable)
 }
 

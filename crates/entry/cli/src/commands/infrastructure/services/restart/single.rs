@@ -17,6 +17,19 @@ use systemprompt_traits::{RestartMode, ServiceProcessKind};
 use super::super::lifecycle;
 use super::super::types::RestartOutput;
 
+async fn serve_in_foreground(prompter: &dyn Prompter, host: &dyn KernelHost) -> Result<()> {
+    super::super::serve::execute(
+        prompter,
+        super::super::serve::ServeFlags {
+            foreground: true,
+            kill_port_process: false,
+            skip_migrate: false,
+        },
+        host,
+    )
+    .await
+}
+
 pub async fn execute_api(prompter: &dyn Prompter, host: &dyn KernelHost) -> Result<CommandOutput> {
     let config = host.output();
     let quiet = config.is_json_output();
@@ -31,16 +44,7 @@ pub async fn execute_api(prompter: &dyn Prompter, host: &dyn KernelHost) -> Resu
             CliService::warning("API server is not running");
             CliService::info("Starting API server...");
         }
-        super::super::serve::execute(
-            prompter,
-            super::super::serve::ServeFlags {
-                foreground: true,
-                kill_port_process: false,
-                skip_migrate: false,
-            },
-            host,
-        )
-        .await?;
+        serve_in_foreground(prompter, host).await?;
         let output = RestartOutput {
             service_type: "api".to_owned(),
             service_name: None,
@@ -55,9 +59,14 @@ pub async fn execute_api(prompter: &dyn Prompter, host: &dyn KernelHost) -> Resu
         CliService::info(&format!("Stopping API server (PID: {})...", pid));
     }
 
-    let stops =
-        ServiceManagementService::stop_api_by_port(port, &host.profile()?.server.shutdown, false)
-            .await?;
+    let profile = host.profile()?;
+    let stops = ServiceManagementService::stop_api_by_port(
+        port,
+        super::super::get_api_root(profile),
+        &profile.server.shutdown,
+        false,
+    )
+    .await?;
     if let Some(foreign) = stops
         .iter()
         .find(|stop| stop.outcome == StopOutcome::NotOurs)
@@ -75,16 +84,7 @@ pub async fn execute_api(prompter: &dyn Prompter, host: &dyn KernelHost) -> Resu
         CliService::info("Starting API server...");
     }
 
-    super::super::serve::execute(
-        prompter,
-        super::super::serve::ServeFlags {
-            foreground: true,
-            kill_port_process: false,
-            skip_migrate: false,
-        },
-        host,
-    )
-    .await?;
+    serve_in_foreground(prompter, host).await?;
 
     let message = "API server restarted successfully".to_owned();
     if !quiet {

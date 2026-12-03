@@ -19,7 +19,7 @@ use systemprompt_traits::{ServiceProcessKind, StopMode};
 
 use super::start::ServiceTarget;
 use super::types::{StopIndividualOutput, StopServiceOutput};
-use super::{get_api_port, lifecycle};
+use super::{get_api_port, get_api_root, lifecycle};
 
 pub(super) async fn execute(
     target: ServiceTarget,
@@ -82,21 +82,26 @@ pub(super) async fn execute(
 async fn stop_api(profile: &Profile, force: bool, quiet: bool) -> Result<bool> {
     let port = get_api_port(profile);
 
-    let stops =
-        ServiceManagementService::stop_api_by_port(port, &profile.server.shutdown, force).await?;
-    let mut cleared = true;
+    let stops = ServiceManagementService::stop_api_by_port(
+        port,
+        get_api_root(profile),
+        &profile.server.shutdown,
+        force,
+    )
+    .await?;
+    let mut stopped = false;
     for stop in &stops {
         match stop.outcome {
             StopOutcome::Stopped(_) => {
+                stopped = true;
                 if !quiet {
                     CliService::info(&format!("Stopped API server (PID: {})", stop.pid));
                 }
             },
             StopOutcome::NotOurs => {
-                cleared = false;
                 CliService::warning(&format!(
-                    "Left PID {} running on port {port}: it is not a verified systemprompt API \
-                     server. Stop it by hand, or use `infra services serve --kill-port-process`.",
+                    "Left PID {} running on port {port}: it is not this installation's \
+                     systemprompt API server, so it was not signalled.",
                     stop.pid
                 ));
             },
@@ -104,10 +109,14 @@ async fn stop_api(profile: &Profile, force: bool, quiet: bool) -> Result<bool> {
         }
     }
 
-    if cleared && !quiet {
-        CliService::success("API server stopped");
+    if !quiet {
+        if stopped {
+            CliService::success("API server stopped");
+        } else {
+            CliService::info("API server not running");
+        }
     }
-    Ok(cleared)
+    Ok(stopped)
 }
 
 async fn stop_agents(

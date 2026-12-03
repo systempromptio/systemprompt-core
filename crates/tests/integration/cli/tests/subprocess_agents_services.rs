@@ -7,10 +7,12 @@
 //! single test with a dedicated agent name so ordering is self-contained.
 //!
 //! Every command must be handled: exit 0 or 1, no panic and no clap usage
-//! error.
+//! error. A service stop signals only a process this installation provably
+//! owns: a listener on the fixture's API port that carries another
+//! installation's API marker survives `stop --all`.
 
 use systemprompt_cli_integration_tests::full_bootstrap::{
-    fixture_mcp_server, run, run_with_formats, usage_error,
+    cli_command, fixture_mcp_server, full_fixture, run, run_with_formats, usage_error,
 };
 
 #[test]
@@ -122,11 +124,84 @@ fn services_stop_mcp_fixture() {
     run(&["infra", "services", "stop", "mcp", fixture_mcp_server()]);
 }
 
+#[cfg(unix)]
+struct ForeignApiListener(std::process::Child);
+
+#[cfg(unix)]
+impl ForeignApiListener {
+    fn spawn(port: u16) -> Self {
+        use std::io::{BufRead, BufReader};
+        use std::process::{Command, Stdio};
+
+        let mut child = Command::new("python3")
+            .args([
+                "-c",
+                "import socket,sys,time\ns=socket.socket()\ns.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)\ns.bind(('127.0.0.1',int(sys.argv[1])))\ns.listen(1)\nprint('ready',flush=True)\ntime.sleep(300)",
+                &port.to_string(),
+            ])
+            .env(
+                systemprompt_models::subprocess::API_SERVER_ENV,
+                "/nonexistent/another-installation/system",
+            )
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("spawn the foreign API port listener");
+        let stdout = child.stdout.take().expect("listener stdout");
+        let mut line = String::new();
+        BufReader::new(stdout)
+            .read_line(&mut line)
+            .expect("listener reports ready");
+        assert_eq!(
+            line.trim(),
+            "ready",
+            "the foreign listener must hold port {port}"
+        );
+        Self(child)
+    }
+
+    fn is_alive(&mut self) -> bool {
+        self.0
+            .try_wait()
+            .expect("poll the foreign listener")
+            .is_none()
+    }
+}
+
+#[cfg(unix)]
+impl Drop for ForeignApiListener {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[cfg(unix)]
 #[test]
 fn services_stop_groups() {
+    let mut foreign = ForeignApiListener::spawn(full_fixture().api_port);
+
     run(&["infra", "services", "stop", "--agents"]);
     run(&["infra", "services", "stop", "--mcp"]);
-    run(&["infra", "services", "stop", "--all"]);
+
+    let mut stop_all = cli_command();
+    stop_all.args(["infra", "services", "stop", "--all"]);
+    let output = stop_all.output().expect("spawn systemprompt");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(
+        foreign.is_alive(),
+        "stop --all signalled a listener it does not own: {stdout}{stderr}"
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stop --all with nothing of ours running exits 0: {stdout}{stderr}"
+    );
+    assert!(
+        !stdout.contains("Stopped API server") && !stderr.contains("Stopped API server"),
+        "no API server of this installation was running: {stdout}{stderr}"
+    );
 }
 
 #[test]
