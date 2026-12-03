@@ -1,4 +1,0 @@
-[root]
-section = "Fixed"
-area = "Composition"
-text = "The reference composition admits its knowledge member again: `knowledge-http` holds the conferral for the reserved `/api/v1/admin/knowledge` subtree it mounts, so a build with the `knowledge` feature no longer fails at boot with `knowledge-http mounts under reserved prefix /api/v1/admin/knowledge`."

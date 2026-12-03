@@ -1,0 +1,24 @@
+[root]
+section = "Added"
+area = "Remote control"
+text = "The reference composition carries the remote-control relay: the `relay` and `relay-http` members pair a person's desktops and phones, forward their end-to-end-encrypted envelopes without holding a key that opens them, and sign the phone in on a device-bound credential. New crate `systemprompt-routines` holds scheduled routines for the device clients."
+
+[[crate]]
+name = "systemprompt-remote"
+section = "Added"
+text = "New crate: the remote-control wire protocol. The relay envelope with its presence and control messages, padded frames, device keys and the pairing QR, Noise XX and IK channels on `snow`, sessions with resume, replay protection and rekeying, stream multiplexing with credit-based flow control, and the channel drivers of both ends, as state machines over a host-supplied `session::Wire` or `socket::RelayLink` with no network or async runtime."
+
+[[crate]]
+name = "systemprompt-relay"
+section = "Added"
+text = "New crate: the relay's domain and the `relay` member. Peer, device, pairing and grant ids; the relay's view of an envelope; typed limits; issued bearer secrets kept as hashes; the in-process hub (routing by peer id, presence, rings, rate limit); the `store` port with its Postgres repository; the revocation sweeper, audit events and the desktop change hint; and the declarative tables."
+
+[[crate]]
+name = "systemprompt-relay-entry"
+section = "Added"
+text = "New crate: the `relay-http` member. Route paths shared by server and clients, lossless request and response bodies, `RelayHttpState`, socket and request authentication, account eligibility asked of the users domain, the HTTP, WebSocket and phone sign-in handlers and their route set. Where no token authority is provided the member withholds its state, so a host without one still resolves."
+
+[[crate]]
+name = "systemprompt-routines"
+section = "Added"
+text = "New crate: scheduled routines with no server dependency. The routine and chat wire types, the local clock (cron in a time zone, one-time, catch-up and retry), the sync store, credential references, the farm client, proposal tools and plan decisions; times are epoch milliseconds."
