@@ -23,6 +23,10 @@
 //! from; a live device-reported session whose device has gone quiet is read
 //! as `Offline`.
 //!
+//! An owner names a session, archives or restores it, and deletes it once it
+//! is no longer live; an archived session leaves the list unless the list
+//! asks for the archived ones.
+//!
 //! [`SessionDetail`]: systemprompt_models::sessions::SessionDetail
 //! [`ClientSessionEvent`]: systemprompt_models::sessions::ClientSessionEvent
 //! [`ClientSessionEvent::project`]: systemprompt_models::sessions::ClientSessionEvent::project
@@ -38,7 +42,7 @@ mod runtime;
 pub(crate) mod service;
 mod transcript;
 
-pub use error::{PolicyRefusal, SessionsError, SessionsResult};
+pub use error::{MAX_SESSION_TITLE_LEN, PolicyRefusal, SessionsError, SessionsResult};
 pub use notify::{SESSION_EVENTS_CHANNEL, SessionEventNotifier};
 pub use redaction::AuditRedaction;
 pub use repository::{NewSessionRecord, SessionRepository, SessionRow};

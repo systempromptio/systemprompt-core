@@ -1,6 +1,7 @@
 //! Sessions: the filtered, paged list; one session read as a
-//! [`SessionDetail`]; starting a `Remote` session; the modes a surface may
-//! start; and steering or cancelling a running session.
+//! [`SessionDetail`]; renaming, archiving and deleting one; starting a `Remote`
+//! session; the modes a surface may start; and steering or cancelling a running
+//! session.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,9 +14,9 @@ use systemprompt_models::ApiPaths;
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{
     ArgumentRedaction, ClientControl, ClientEvent, ClientSessionEvent, ClientSurface,
-    ControlSendRequest, ModeAvailabilityReport, SessionCursor, SessionDetail, SessionEvent,
-    SessionListQuery, SessionPage, SessionSummary, StartRemoteSessionRequest,
-    StartRemoteSessionResponse, TurnIndex,
+    ControlSendRequest, ModeAvailabilityReport, RenameSessionRequest, SessionCursor, SessionDetail,
+    SessionEvent, SessionListQuery, SessionPage, SessionSummary, SetSessionArchivedRequest,
+    StartRemoteSessionRequest, StartRemoteSessionResponse, TurnIndex,
 };
 
 use crate::phone::{PhoneClient, PhoneError, PhoneResult, ProtocolFailure};
@@ -69,6 +70,9 @@ fn list_pairs(query: &SessionListQuery) -> PhoneResult<Vec<(&'static str, String
     for mode in &query.modes {
         pairs.push(("modes", mode.as_str().to_owned()));
     }
+    if query.archived {
+        pairs.push(("archived", "true".to_owned()));
+    }
     if let Some(cursor) = &query.cursor {
         pairs.push(("cursor", cursor.clone()));
     }
@@ -98,6 +102,45 @@ impl PhoneClient {
             state: wire.state.map(served_event),
             cursor: wire.cursor,
         })
+    }
+
+    pub async fn rename_session(
+        &self,
+        context_id: &ContextId,
+        title: &str,
+    ) -> PhoneResult<SessionSummary> {
+        let url = self.url(
+            ApiPaths::SESSION_TITLE_ROUTE,
+            &[(CONTEXT_ID, context_id.as_str())],
+        )?;
+        let body = RenameSessionRequest {
+            title: title.to_owned(),
+        };
+        self.call(self.request(Method::PUT, url).json(&body)).await
+    }
+
+    pub async fn set_session_archived(
+        &self,
+        context_id: &ContextId,
+        archived: bool,
+    ) -> PhoneResult<SessionSummary> {
+        let url = self.url(
+            ApiPaths::SESSION_ARCHIVE_ROUTE,
+            &[(CONTEXT_ID, context_id.as_str())],
+        )?;
+        self.call(
+            self.request(Method::PUT, url)
+                .json(&SetSessionArchivedRequest { archived }),
+        )
+        .await
+    }
+
+    pub async fn delete_session(&self, context_id: &ContextId) -> PhoneResult<()> {
+        let url = self.url(
+            ApiPaths::SESSION_ROUTE,
+            &[(CONTEXT_ID, context_id.as_str())],
+        )?;
+        self.call_empty(self.request(Method::DELETE, url)).await
     }
 
     pub async fn start_remote_session(

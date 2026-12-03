@@ -48,8 +48,8 @@ pub use mode::{
 pub use path::{AbsolutePath, NotAbsolute};
 pub use publish::{PublishAck, PublishBatch};
 pub use record::{
-    SessionDetail, SessionIsolation, SessionListQuery, SessionPage, SessionProvenance,
-    SessionState, SessionSummary,
+    RenameSessionRequest, SessionDetail, SessionIsolation, SessionListQuery, SessionPage,
+    SessionProvenance, SessionState, SessionSummary, SetSessionArchivedRequest,
 };
 pub use remote::{
     ROLE_PURPOSE_PREFIX, RemoteIsolation, RepositoryCheckout, StartRemoteSessionRequest,
@@ -57,7 +57,8 @@ pub use remote::{
 };
 pub use role::{RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome};
 pub use schedule::{
-    CreateScheduleRequest, ScheduleCadence, ScheduleListQuery, SchedulePage, SchedulePauseReason,
-    ScheduleState, ScheduleSummary, SetSchedulePausedRequest, UpdateScheduleRequest,
+    CreateScheduleRequest, ScheduleCadence, ScheduleDetail, ScheduleListQuery, SchedulePage,
+    SchedulePauseReason, ScheduleState, ScheduleSummary, SetSchedulePausedRequest,
+    UpdateScheduleRequest,
 };
 pub use widen::{NetworkDestination, PathAccess, PolicyWidening, WidenPolicyRequest};

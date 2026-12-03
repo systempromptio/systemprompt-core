@@ -7,8 +7,8 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary,
-    StartRemoteSessionRequest,
+    CreateScheduleRequest, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
+    ScheduleSummary, StartRemoteSessionRequest,
 };
 
 use super::cadence::Cadence;
@@ -78,7 +78,16 @@ pub(super) fn summary_of(row: ScheduleRow) -> ScheduleResult<ScheduleSummary> {
         state,
         next_fire_at: row.next_fire_at,
         last_fired_at: row.last_fired_at,
+        consecutive_failures: u32::try_from(row.failures).unwrap_or(0),
         created_at: row.created_at,
+    })
+}
+
+pub(super) fn detail_of(row: ScheduleRow) -> ScheduleResult<ScheduleDetail> {
+    let prompt = row.prompt.clone();
+    Ok(ScheduleDetail {
+        summary: summary_of(row)?,
+        prompt,
     })
 }
 

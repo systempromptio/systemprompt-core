@@ -1,0 +1,139 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id: BrainDisputeId\", fact_id AS \"fact_id: BrainFactId\", candidate,\n                      similarity, reason, status, resolution, opened_at,\n                      resolved_by AS \"resolved_by: UserId\", resolved_at\n               FROM brain_disputes\n               WHERE ($1::text IS NULL OR status = $1)\n                 AND ($2::timestamptz IS NULL OR (opened_at, id) < ($2, $3::text))\n               ORDER BY opened_at DESC, id DESC LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: BrainDisputeId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "fact_id: BrainFactId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "fact_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "candidate",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "candidate"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "similarity",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "similarity"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "resolution",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "resolution"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "opened_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "opened_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "resolved_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "resolved_by"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "resolved_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "resolved_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "894f13d8204fc15446e0a8d978e4dbc0dfcdd4b6d04c407be80344b611b8b50b"
+}

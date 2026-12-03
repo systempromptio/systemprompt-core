@@ -54,6 +54,7 @@ impl SessionService {
                 ListFilter {
                     states: &states,
                     modes: &modes,
+                    archived: query.archived,
                     after: after.as_ref().map(|cursor| (cursor.at, cursor.id.as_str())),
                     limit: i64::from(limit) + 1,
                 },

@@ -1,0 +1,19 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "The phone edits and deletes a schedule: `RunSchedules::update` replaces one and `RunSchedules::delete` removes it, each reported through the same in-flight and last-change state as a create or a pause."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`RunSchedules::update(schedule, request)` and `RunSchedules::delete(schedule)`; `ScheduleOutcome::Deleted { schedule }`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`SchedulesAction::Update(ScheduledJobId, UpdateScheduleRequest)` and `SchedulesAction::Delete(ScheduledJobId)`; `ScheduleChange::Deleted`."
+
+[[crate]]
+name = "systemprompt-screens"
+section = "Added"
+text = "`ScheduleNote::Deleted { schedule }`."

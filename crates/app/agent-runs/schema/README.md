@@ -15,7 +15,7 @@ PostgreSQL schema for the `systemprompt-agent-runs` crate. Each table lives in i
 | `session_tool_grants.sql` | `session_tool_grants` | "Allow for this session" grants, one per (session, tool). |
 | `session_schedules.sql` | `session_schedules` | A user's scheduled sessions: prompt, agent, workspace, cron cadence and next fire (migration 012). |
 
-`session_records.device_seen_at` (migration 011) records when a device-reported session's device was last heard from.
+`session_records.device_seen_at` (migration 011) records when a device-reported session's device was last heard from. `session_records.title` and `session_records.archived_at` (migration 013) hold the title an owner gave a session and when they archived it.
 
 Each session table's file is its final state; migrations 005 to 009 created the same tables on databases installed before the files existed, so a fresh install and an upgraded one end identical.
 

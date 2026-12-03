@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id AS \"id: BrainFactId\" FROM brain_facts f\n               WHERE f.status IN ('candidate', 'proposed', 'confirmed', 'disputed', 'stale')\n                 AND EXISTS (\n                     SELECT 1 FROM brain_fact_links l\n                     JOIN unnest($1::text[], $2::text[]) AS s(kind, id)\n                       ON s.kind = l.subject_kind AND s.id = l.subject_id\n                     WHERE l.fact_id = f.id)\n               ORDER BY f.updated_at DESC, f.id DESC LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: BrainFactId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_facts",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "be85641aa2e8a1c2b569737e97e3965dda7d965020adca350d5ffc397688c938"
+}

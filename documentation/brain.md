@@ -438,6 +438,14 @@ All `/api/v1/brain` routes require a signed-in, active user; an inactive account
 | `GET /api/v1/brain/facts/{id}/timeline` | None | `200` with the fact's revisions |
 | `GET /api/v1/brain/facts/{id}/why` | Query: `project`, `client` | `200` with `{fact, terms, withheld}` |
 | `GET /api/v1/brain/subjects/{kind}/{id}` | None | `200` with the subject's facts |
+| `GET /api/v1/brain/overview` | None | `200` with `{scope, totals, kinds, personal_facts, open_proposals, open_disputes, recalls_30d, injected_30d}`. An admin reads the store-wide kind health (`scope: global`); anyone else the health of the kinds they can see a fact of, their own recall totals and no proposal count (`scope: caller`) |
+| `GET /api/v1/brain/kinds` | None | `200` with the declared kinds |
+| `GET /api/v1/brain/topics` | None | `200` with the declared topics |
+| `GET /api/v1/brain/search` | Query: `q` (required), `kind`, `status` (comma-separated), `limit` (1 to 100, default 20), `project` | `200` with `{facts}`, each fact with its fused `score`, ranked by recall's full-text and subject tiers over the facts recall admits; an empty `q` answers `400` `empty_query` |
+| `GET /api/v1/brain/recalls` | Query: `mine` (default `true`), `limit`, `after` | `200` with `{recalls, next}`; `mine=false` lists every principal's and is admin only (`403` otherwise) |
+| `GET /api/v1/brain/recalls/{id}` | None | `200` with the receipt, its injected facts (kind and statement only when the caller may see the fact now) and withheld counts by reason; another user's receipt answers `404` `recall_not_found` unless the caller is an admin. The rendered block is never returned |
+| `GET /api/v1/brain/graph` | Query: `subject` (`kind:id`), `kind`, `topic`, `depth` (1 or 2, default 1), `limit` (up to 500, default 200), `project` | `200` with `{nodes, edges, truncated}` over the live facts the caller may see |
+| `GET /api/v1/brain/disputes` | Query: `status` (`open` or `resolved`), `limit`, `after`, `project` | `200` with `{disputes, next}`, only disputes on facts the caller may see |
 | `POST /api/v1/brain/facts/{id}/confirm` | None | `200` with the revision |
 | `POST /api/v1/brain/facts/{id}/dispute` | `{reason}` | `201` with `{dispute_id}` |
 | `POST /api/v1/brain/facts/{id}/retract` | `{reason?}` | `200` with the revision |

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM brain_facts\n               WHERE scope_level = 'user' AND scope_key = $1\n                 AND status NOT IN ('superseded', 'retired')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "87fccafe20edf3de77c6c2eaf3ca536c4116e70a5c8407c23e1c30c45f2630ea"
+}

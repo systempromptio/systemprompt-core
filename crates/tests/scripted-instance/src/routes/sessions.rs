@@ -66,6 +66,11 @@ fn list_query(pairs: &[(String, String)]) -> Result<SessionListQuery, String> {
             "modes" | "mode" => query
                 .modes
                 .push(parsed(value).ok_or_else(|| format!("unknown execution mode {value:?}"))?),
+            "archived" => {
+                query.archived = value
+                    .parse()
+                    .map_err(|_bad| format!("archived is true or false, not {value:?}"))?;
+            },
             "cursor" => query.cursor = Some(value.clone()),
             "limit" => {
                 query.limit = Some(
@@ -104,6 +109,7 @@ pub(crate) async fn list(
         .map(|held| held.script.summary.clone())
         .filter(|summary| query.states.is_empty() || query.states.contains(&summary.state))
         .filter(|summary| query.modes.is_empty() || query.modes.contains(&summary.mode))
+        .filter(|summary| summary.archived == query.archived)
         .collect();
     matching.sort_by_key(|summary| std::cmp::Reverse(summary.created_at));
     let total = matching.len();
@@ -342,6 +348,7 @@ pub(crate) fn start(
         provenance: SessionProvenance::Instance,
         state: SessionState::Running,
         pending_approvals: 0,
+        archived: false,
         created_at: now,
         updated_at: now,
     }));

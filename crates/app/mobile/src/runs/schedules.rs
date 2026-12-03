@@ -1,6 +1,7 @@
-//! [`RunSchedules`]: the caller's schedules, and creating, pausing,
-//! resuming and firing one now. A change to one schedule is sent once while
-//! it is in flight.
+//! [`RunSchedules`]: the caller's schedules, and creating, editing, deleting,
+//! pausing, resuming and firing one now. Opening one puts it, with its
+//! prompt, in the snapshot for an edit form. A change to one schedule is sent
+//! once while it is in flight.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,7 +15,7 @@ use systemprompt_harness::client::runs::{
 };
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ScheduleSummary, StartRemoteSessionResponse,
+    CreateScheduleRequest, ScheduleDetail, ScheduleSummary, StartRemoteSessionResponse,
 };
 
 use crate::error::MobileError;
@@ -28,6 +29,9 @@ pub enum ScheduleOutcome {
     Saved {
         schedule: ScheduledJobId,
     },
+    Deleted {
+        schedule: ScheduledJobId,
+    },
     Fired {
         schedule: ScheduledJobId,
         run: StartRemoteSessionResponse,
@@ -38,11 +42,15 @@ pub enum ScheduleOutcome {
     },
 }
 
-/// The schedules' state. A `None` in `changing` is a create in flight.
+/// The schedules' state.
+///
+/// A `None` in `changing` is a create in flight. `opened` is the schedule
+/// last opened, until it is closed, saved or deleted.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct RunSchedulesSnapshot {
     pub phase: FeaturePhase,
     pub schedules: Vec<ScheduleSummary>,
+    pub opened: Option<ScheduleDetail>,
     pub changing: Vec<Option<ScheduledJobId>>,
     pub last_change: Option<ScheduleOutcome>,
     pub refreshed_at: Option<DateTime<Utc>>,
@@ -97,6 +105,27 @@ impl RunSchedules {
         self.act(SchedulesAction::Create(request)).await
     }
 
+    pub async fn update(
+        &self,
+        schedule: ScheduledJobId,
+        request: CreateScheduleRequest,
+    ) -> Result<(), MobileError> {
+        without_credentials(&request.workspace)?;
+        self.act(SchedulesAction::Update(schedule, request)).await
+    }
+
+    pub async fn delete(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
+        self.act(SchedulesAction::Delete(schedule)).await
+    }
+
+    pub async fn open(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
+        self.act(SchedulesAction::Open(schedule)).await
+    }
+
+    pub async fn close(&self) -> Result<(), MobileError> {
+        self.act(SchedulesAction::Close).await
+    }
+
     pub async fn pause(&self, schedule: ScheduledJobId) -> Result<(), MobileError> {
         self.act(SchedulesAction::Pause(schedule)).await
     }
@@ -114,6 +143,9 @@ impl From<&RunSchedulesSnapshot> for SchedulesView<FeatureFault> {
     fn from(snapshot: &RunSchedulesSnapshot) -> Self {
         let note = snapshot.last_change.as_ref().map(|change| match change {
             ScheduleOutcome::Saved { schedule } => ScheduleNote::Saved {
+                schedule: schedule.clone(),
+            },
+            ScheduleOutcome::Deleted { schedule } => ScheduleNote::Deleted {
                 schedule: schedule.clone(),
             },
             ScheduleOutcome::Fired { schedule, run } => ScheduleNote::Fired {
@@ -153,9 +185,13 @@ fn snapshot(state: &SchedulesState) -> RunSchedulesSnapshot {
     RunSchedulesSnapshot {
         phase: features::phase(&state.phase),
         schedules: state.schedules.clone(),
+        opened: state.opened.clone(),
         changing: state.changing.clone(),
         last_change: state.last_change.as_ref().map(|change| match change {
             ScheduleChange::Saved(schedule) => ScheduleOutcome::Saved {
+                schedule: schedule.clone(),
+            },
+            ScheduleChange::Deleted(schedule) => ScheduleOutcome::Deleted {
                 schedule: schedule.clone(),
             },
             ScheduleChange::Fired { schedule, run } => ScheduleOutcome::Fired {

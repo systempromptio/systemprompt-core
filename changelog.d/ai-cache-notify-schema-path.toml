@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "AI"
+text = "The AI domain crate compiles again: the gateway policies cache-notify schema is included from the crate's `schema/` directory, where the file is (the include named a path one level short, so every build of `systemprompt-ai` failed to read it)."
+
+[[crate]]
+name = "systemprompt-ai"
+section = "Fixed"
+text = "`extension::schemas` includes `schema/ai_gateway_policies_cache_notify.sql` by its real path."

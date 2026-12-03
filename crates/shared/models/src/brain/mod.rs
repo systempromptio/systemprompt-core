@@ -37,6 +37,7 @@ pub mod statement;
 pub mod status;
 pub mod subject;
 pub mod version;
+pub mod views;
 
 pub use candidate::{FactCandidate, FactCandidateBuilder};
 pub use declarations::{

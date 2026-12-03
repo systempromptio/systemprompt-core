@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"recalls!\",\n                      COALESCE(SUM(jsonb_array_length(injected)) FILTER (WHERE skipped IS NULL), 0)::bigint\n                          AS \"injected!\"\n               FROM brain_recalls\n               WHERE created_at >= $2 AND ($1::text IS NULL OR principal_user_id = $1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "recalls!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "injected!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "ac1ff13bf8a60fd0df737be26092db7b70eb41568b93a5b180c548a63ff9e08a"
+}

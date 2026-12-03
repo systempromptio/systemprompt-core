@@ -12,6 +12,8 @@
 
 mod query;
 mod reads;
+mod view_query;
+mod views;
 mod writes;
 
 use std::fmt;
@@ -22,6 +24,7 @@ use systemprompt_device::client::{CredentialSource, HttpClient, SpClient, with_j
 use url::Url;
 
 pub use query::FactQuery;
+pub use view_query::{DisputeQuery, GraphQuery, RecallsQuery, SearchQuery};
 
 use crate::members::brain::error::{BrainError, classify, decode_failure};
 use crate::members::brain::http::{Answer, Call, route, send_once};

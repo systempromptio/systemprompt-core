@@ -43,6 +43,8 @@ const REMOTE_ADDED: &str = "a caller starts a Remote session on the instance and
      execution modes this node can run (the Remote runtime)";
 const TARGET_ADDED: &str = "a notification opened from a push resolves what it opens, the session, \
      held call or document its subjects name (the mobile surface)";
+const BRAIN_VIEWS_ADDED: &str = "the brain's read views: the overview, the declared kinds and topics, \
+     ranked search, recall receipts, the subject graph and disputes (the desktop brain views)";
 const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is denied by the approval \
      timeout job (the mobile surface)";
 
@@ -50,6 +52,46 @@ const SCHEDULES_ADDED: &str = "a caller keeps schedules that start a Remote sess
      fire, and the schedule fire job fires what is due (the mobile surface)";
 
 const ROUTE_DELTA: &[(&str, Side, &str)] = &[
+    (
+        "GET /api/v1/brain/disputes",
+        Side::OnlyAdmitted,
+        BRAIN_VIEWS_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/graph",
+        Side::OnlyAdmitted,
+        BRAIN_VIEWS_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/kinds",
+        Side::OnlyAdmitted,
+        BRAIN_VIEWS_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/overview",
+        Side::OnlyAdmitted,
+        BRAIN_VIEWS_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/recalls",
+        Side::OnlyAdmitted,
+        BRAIN_VIEWS_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/recalls/{id}",
+        Side::OnlyAdmitted,
+        BRAIN_VIEWS_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/search",
+        Side::OnlyAdmitted,
+        BRAIN_VIEWS_ADDED,
+    ),
+    (
+        "GET /api/v1/brain/topics",
+        Side::OnlyAdmitted,
+        BRAIN_VIEWS_ADDED,
+    ),
     ("GET /api/v1/approvals", Side::OnlyAdmitted, SESSIONS_ADDED),
     (
         "GET /api/v1/approvals/{call_id}",
@@ -109,6 +151,21 @@ const ROUTE_DELTA: &[(&str, Side, &str)] = &[
     ),
     (
         "GET /api/v1/sessions/{context_id}",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "DELETE /api/v1/sessions/{context_id}",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "PUT /api/v1/sessions/{context_id}/title",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "PUT /api/v1/sessions/{context_id}/archive",
         Side::OnlyAdmitted,
         SESSIONS_ADDED,
     ),

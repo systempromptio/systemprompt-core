@@ -9,11 +9,24 @@ use systemprompt_harness::client::runs::{
 use systemprompt_identifiers::{ScheduledJobId, TaskId};
 use systemprompt_models::agui::AgUiEventBuilder;
 use systemprompt_models::sessions::{
-    ExecutionMode, InstanceModePolicy, ModeAvailability, ModeUnavailable, SessionState, TurnIndex,
+    CreateScheduleRequest, ExecutionMode, InstanceModePolicy, ModeAvailability, ModeUnavailable,
+    ScheduleCadence, SessionState, TurnIndex, WorkspaceSource,
 };
 use systemprompt_scripted_instance::{ScriptedInstance, SessionScript};
 
-use crate::fixture::{Recorder, signed_in, summary, until};
+use crate::fixture::{Recorder, agent, signed_in, summary, until};
+
+fn nightly(name: &str, cron: &str) -> CreateScheduleRequest {
+    CreateScheduleRequest {
+        name: name.to_owned(),
+        agent: agent(),
+        prompt: "Triage the inbox".to_owned(),
+        workspace: WorkspaceSource::None,
+        cadence: ScheduleCadence {
+            cron: cron.to_owned(),
+        },
+    }
+}
 
 #[tokio::test]
 async fn a_remote_start_the_instance_disables_says_why() {
@@ -48,6 +61,86 @@ async fn a_refused_schedule_change_names_its_schedule() {
         schedules.state().last_change,
         Some(ScheduleChange::Refused { schedule: Some(ref id), .. }) if *id == missing
     ));
+}
+
+#[tokio::test]
+async fn a_schedule_is_edited_then_deleted() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
+    let phone = signed_in(&instance).await;
+    let schedules = Schedules::new(&phone.context).unwrap();
+
+    schedules
+        .act(SchedulesAction::Create(nightly("Nightly", "0 2 * * *")))
+        .await;
+    let id = schedules.state().schedules[0].id.clone();
+    schedules
+        .act(SchedulesAction::Update(
+            id.clone(),
+            nightly("Weekly", "0 9 * * 1"),
+        ))
+        .await;
+    let edited = schedules.state();
+    schedules.act(SchedulesAction::Open(id.clone())).await;
+    let opened = schedules.state().opened;
+    schedules.act(SchedulesAction::Delete(id.clone())).await;
+    let deleted = schedules.state();
+
+    assert_eq!(edited.last_change, Some(ScheduleChange::Saved(id.clone())));
+    assert_eq!(edited.schedules[0].name, "Weekly");
+    assert_eq!(edited.schedules[0].cadence.cron, "0 9 * * 1");
+    assert!(edited.changing.is_empty());
+    let opened = opened.expect("the schedule opened");
+    assert_eq!(opened.summary.id, id);
+    assert_eq!(opened.prompt, "Triage the inbox");
+    assert_eq!(deleted.opened, None);
+    assert_eq!(deleted.last_change, Some(ScheduleChange::Deleted(id)));
+    assert!(deleted.schedules.is_empty());
+    assert!(instance.schedules().is_empty());
+}
+
+#[tokio::test]
+async fn deleting_a_schedule_the_instance_does_not_hold_is_refused() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
+    let phone = signed_in(&instance).await;
+    let schedules = Schedules::new(&phone.context).unwrap();
+    let missing = ScheduledJobId::generate();
+
+    schedules
+        .act(SchedulesAction::Delete(missing.clone()))
+        .await;
+
+    assert!(matches!(
+        schedules.state().last_change,
+        Some(ScheduleChange::Refused { schedule: Some(ref id), .. }) if *id == missing
+    ));
+}
+
+#[tokio::test]
+async fn opening_a_schedule_the_instance_does_not_hold_is_refused_and_close_clears() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
+    let phone = signed_in(&instance).await;
+    let schedules = Schedules::new(&phone.context).unwrap();
+    let missing = ScheduledJobId::generate();
+
+    schedules
+        .act(SchedulesAction::Create(nightly("Nightly", "0 2 * * *")))
+        .await;
+    let id = schedules.state().schedules[0].id.clone();
+    schedules.act(SchedulesAction::Open(id)).await;
+    schedules.act(SchedulesAction::Open(missing.clone())).await;
+    let refused = schedules.state();
+    schedules.act(SchedulesAction::Close).await;
+
+    assert!(
+        refused.opened.is_some(),
+        "a refused open keeps the last one"
+    );
+    assert!(matches!(
+        refused.last_change,
+        Some(ScheduleChange::Refused { schedule: Some(ref id), .. }) if *id == missing
+    ));
+    assert!(refused.changing.is_empty());
+    assert_eq!(schedules.state().opened, None);
 }
 
 #[tokio::test]

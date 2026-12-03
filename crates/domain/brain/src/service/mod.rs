@@ -11,11 +11,16 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod authority;
+mod dispute_reads;
 mod disputes;
 mod enter;
+mod graph;
+mod insight;
 mod lifecycle;
 mod proposals;
 mod reads;
+mod recall_reads;
+mod text_search;
 mod visibility;
 
 use std::sync::Arc;
@@ -31,7 +36,9 @@ use systemprompt_models::notifications::NotificationEvent;
 
 pub use authority::BrainCaller;
 pub use disputes::{DisputeOutcome, DisputeResolution, FACT_DISPUTED, FACT_SUBJECT};
+pub use graph::GraphQuery;
 pub use reads::FactWhy;
+pub use text_search::TextQuery;
 pub(crate) use visibility::NoSourceAccess;
 
 use crate::error::{BrainError, BrainResult};

@@ -16,6 +16,7 @@
 
 mod alias_owner;
 mod dedupe_set;
+mod dispute_listing;
 mod disputes;
 mod event_results;
 mod extractions;
@@ -25,6 +26,8 @@ mod fact_lifecycle;
 mod fact_listing;
 mod facts;
 mod failures;
+mod graph_links;
+mod kind_health;
 mod links;
 mod locks;
 mod outcomes;
@@ -32,6 +35,7 @@ mod pipeline_versions;
 mod plane;
 mod plane_docs;
 mod proposals;
+mod recall_listing;
 mod recalls;
 mod retention;
 mod revisions;
@@ -51,11 +55,13 @@ use systemprompt_database::DbPool;
 
 pub use alias_owner::ReleasedAlias;
 pub use dedupe_set::DedupeSetRepository;
+pub use dispute_listing::DisputeRow;
 pub use disputes::DisputeRepository;
 pub use event_results::EventResultRepository;
 pub use extractions::ExtractionRepository;
 pub use facts::{FactCounts, FactRepository};
 pub use failures::FailureRepository;
+pub use kind_health::KindHealthRow;
 pub use links::{FactLink, FactLinkRepository};
 pub use locks::BrainLocks;
 pub use outcomes::OutcomeRepository;
@@ -65,6 +71,7 @@ pub use plane::{
 };
 pub use plane_docs::ConfigDocRepository;
 pub use proposals::ProposalRepository;
+pub use recall_listing::{RecallReceiptRow, RecallTotals};
 pub use recalls::RecallRepository;
 pub use retention::RetentionRepository;
 pub use revisions::FactRevisionRepository;

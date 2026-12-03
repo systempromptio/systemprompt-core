@@ -24,6 +24,7 @@ fn summary(name: &str, state: ScheduleState) -> ScheduleSummary {
         state,
         next_fire_at: Some(Utc.with_ymd_and_hms(2026, 12, 7, 9, 0, 0).unwrap()),
         last_fired_at: None,
+        consecutive_failures: 0,
         created_at: Utc.with_ymd_and_hms(2026, 11, 1, 9, 0, 0).unwrap(),
     }
 }

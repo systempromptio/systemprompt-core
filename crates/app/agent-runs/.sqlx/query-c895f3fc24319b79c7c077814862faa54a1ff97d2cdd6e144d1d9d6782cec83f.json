@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE session_records\n            SET archived_at = CASE WHEN $3::bool THEN COALESCE(archived_at, NOW()) END\n            WHERE context_id = $1 AND user_id = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c895f3fc24319b79c7c077814862faa54a1ff97d2cdd6e144d1d9d6782cec83f"
+}

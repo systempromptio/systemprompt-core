@@ -92,6 +92,7 @@ pub(crate) fn summary(
         provenance: SessionProvenance::Instance,
         state,
         pending_approvals: 0,
+        archived: false,
         created_at: at,
         updated_at: at,
     }

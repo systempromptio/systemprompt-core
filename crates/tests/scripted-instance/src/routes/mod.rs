@@ -15,6 +15,7 @@ pub(crate) mod model;
 pub(crate) mod notify;
 pub(crate) mod release;
 pub(crate) mod schedules;
+pub(crate) mod session_manage;
 pub(crate) mod sessions;
 pub(crate) mod sync;
 

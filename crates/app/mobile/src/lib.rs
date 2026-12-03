@@ -96,8 +96,9 @@ pub use brain::Brain;
 #[cfg(feature = "chat")]
 pub use chat::{
     AttachmentProgress, Chat, ChatConversation, ChatHistory, ChatHistoryListener,
-    ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationListener,
-    ConversationSnapshot, ConversationStatus, PastConversation, TranscriptItem,
+    ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationChange,
+    ConversationListener, ConversationSnapshot, ConversationStatus, PastConversation,
+    TranscriptItem,
 };
 pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]
@@ -202,9 +203,9 @@ pub use systemprompt_models::notifications::PushProvider;
 #[cfg(feature = "runs")]
 pub use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
-    RepositoryCheckout, ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary,
-    SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
-    WorkspaceSource,
+    RepositoryCheckout, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
+    ScheduleSummary, SessionState, SessionSummary, StartRemoteSessionRequest,
+    StartRemoteSessionResponse, WorkspaceSource,
 };
 
 uniffi::setup_scaffolding!();

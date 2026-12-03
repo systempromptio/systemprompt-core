@@ -15,4 +15,4 @@ pub use conversation::{
     ChatMessage, Conversation, ConversationAction, ConversationState, HeldCall, SendFault,
     SentMessage, ToolActivity, TranscriptEntry,
 };
-pub use history::{History, HistoryAction, HistoryState};
+pub use history::{History, HistoryAction, HistoryChange, HistoryState};

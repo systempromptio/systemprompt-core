@@ -1,0 +1,153 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id: BrainRecallId\", created_at AS at,\n                      principal_user_id AS \"principal_user_id: UserId\",\n                      session_id AS \"session_id: SessionId\",\n                      gateway_conversation_id AS \"gateway_conversation_id: GatewayConversationId\",\n                      client, project, workflow AS \"workflow: WorkflowId\", tokens, skipped,\n                      jsonb_array_length(injected) AS \"injected_count!\",\n                      (SELECT COALESCE(SUM(w.value::bigint), 0)::bigint\n                       FROM jsonb_each_text(withheld) w) AS \"withheld_count!\"\n               FROM brain_recalls\n               WHERE ($1::text IS NULL OR principal_user_id = $1)\n                 AND ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3::text))\n               ORDER BY created_at DESC, id DESC LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: BrainRecallId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "principal_user_id: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "principal_user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "session_id: SessionId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "gateway_conversation_id: GatewayConversationId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "gateway_conversation_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "client",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "client"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "project",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "project"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "workflow: WorkflowId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "workflow"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "tokens",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "tokens"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "skipped",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_recalls",
+            "name": "skipped"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "injected_count!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "withheld_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "b9e31abca922a3812a68ff81463d8d5acb8956ae8e31b67e5ae1c1b4ad394757"
+}

@@ -6,8 +6,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use serde_json::{Map, Value};
 use systemprompt_identifiers::{BrainDisputeId, BrainFactId, BrainProposalId, EventOutboxId};
-use systemprompt_models::brain::client::{FactPage, FactWhy};
+use systemprompt_models::brain::client::{
+    FactPage, FactWhy, ReplayReport, ReplayRequest, ResolveRequest,
+};
 use systemprompt_models::brain::{BrainFact, BrainProposal, EnteredFact, FactRevision, SubjectKey};
 
 use super::{BrainService, Change};
@@ -128,6 +131,49 @@ impl BrainService {
     pub async fn reject(&self, proposal: &BrainProposalId) -> Result<(), BrainError> {
         self.call(Change::Proposals, |client| async move {
             client.reject(proposal).await
+        })
+        .await
+    }
+
+    pub async fn erase(&self, id: &BrainFactId) -> Result<(), BrainError> {
+        self.call(
+            Change::Facts,
+            |client| async move { client.erase(id).await },
+        )
+        .await
+    }
+
+    // JSON: fact fields are typed by the fact's kind declaration, which only the
+    // instance holds.
+    pub async fn edit_fields(
+        &self,
+        id: &BrainFactId,
+        fields: Map<String, Value>,
+    ) -> Result<FactRevision, BrainError> {
+        self.call(Change::Facts, |client| async move {
+            client.edit_fields(id, fields).await
+        })
+        .await
+    }
+
+    pub async fn resolve_dispute(
+        &self,
+        dispute: &BrainDisputeId,
+        resolution: &ResolveRequest,
+    ) -> Result<(), BrainError> {
+        self.call(Change::Facts, |client| async move {
+            client.resolve_dispute(dispute, resolution).await
+        })
+        .await
+    }
+
+    pub async fn replay(
+        &self,
+        proposal: &BrainProposalId,
+        window: &ReplayRequest,
+    ) -> Result<ReplayReport, BrainError> {
+        self.call(Change::Proposals, |client| async move {
+            client.replay(proposal, window).await
         })
         .await
     }

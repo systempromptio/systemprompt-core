@@ -14,11 +14,11 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{ScheduledJobId, UserId};
 use systemprompt_models::api::KeysetCursor;
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ScheduleListQuery, SchedulePage, SchedulePauseReason, ScheduleSummary,
-    StartRemoteSessionResponse, UpdateScheduleRequest,
+    CreateScheduleRequest, ScheduleDetail, ScheduleListQuery, SchedulePage, SchedulePauseReason,
+    ScheduleSummary, StartRemoteSessionResponse, UpdateScheduleRequest,
 };
 
-use super::convert::{next_fire, reason_str, start_request, summary_of, vet};
+use super::convert::{detail_of, next_fire, reason_str, start_request, summary_of, vet};
 use super::error::{ScheduleError, ScheduleResult};
 use super::repository::ScheduleRepository;
 use super::rows::{FireRecord, ScheduleDefinition, ScheduleRow};
@@ -141,6 +141,14 @@ impl ScheduleService {
         summary_of(self.owned(owner, id).await?)
     }
 
+    pub async fn detail(
+        &self,
+        owner: &UserId,
+        id: &ScheduledJobId,
+    ) -> ScheduleResult<ScheduleDetail> {
+        detail_of(self.owned(owner, id).await?)
+    }
+
     pub async fn set_paused(
         &self,
         owner: &UserId,
@@ -211,7 +219,7 @@ impl ScheduleService {
                 id,
                 FireRecord {
                     fired_at: Utc::now(),
-                    failures: row.failures,
+                    failures: 0,
                     pause_reason: row.pause_reason.as_deref(),
                 },
             )

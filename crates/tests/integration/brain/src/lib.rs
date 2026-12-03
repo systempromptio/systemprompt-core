@@ -108,6 +108,8 @@ mod routes_govern;
 #[cfg(test)]
 mod routes_inactive;
 #[cfg(test)]
+mod routes_views;
+#[cfg(test)]
 mod seams_discovery;
 #[cfg(test)]
 mod search_filter;
