@@ -9,7 +9,6 @@ use std::sync::{Mutex, PoisonError};
 
 use systemprompt_traits::OwnedTask;
 
-/// The owned background tasks of one member.
 #[derive(Debug, Default)]
 pub(crate) struct TaskSet(Mutex<Vec<OwnedTask<()>>>);
 
