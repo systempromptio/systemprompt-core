@@ -90,6 +90,10 @@ client-approvals = ["client"]
 client-inbox = ["client"]
 client-documents = ["client"]
 client-preferences = ["client"]
+# The brain and the governance decisions as a signed-in person reads them.
+# No phone member policy feature names either; the instance decides each call.
+client-brain = ["client"]
+client-governance = ["client"]
 # The desktop screen models built from the engine store's state (the sidebar,
 # the session header, the composer, the transcript edits; with `composition`
 # the Drive and the permission settings). Not in `client-all`: a phone does
@@ -103,6 +107,8 @@ client-all = [
     "client-inbox",
     "client-documents",
     "client-preferences",
+    "client-brain",
+    "client-governance",
 ]
 
 [lints]

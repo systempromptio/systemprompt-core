@@ -124,12 +124,19 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
             ApiPaths::NOTIFICATIONS_PUSH_TOKEN,
             put(notify::register).delete(notify::revoke),
         )
-        .route(ApiPaths::BRAIN_FACTS, get(brain::facts))
+        .route(ApiPaths::BRAIN_FACTS, get(brain::facts).post(brain::enter))
+        .route(ApiPaths::BRAIN_FACT_ROUTE, get(brain::fact))
+        .route(
+            ApiPaths::BRAIN_FACT_ACTION_ROUTE,
+            get(brain::fact_action)
+                .post(brain::fact_action)
+                .patch(brain::fact_action),
+        )
         .route(
             ApiPaths::BRAIN_PROPOSALS,
             get(brain::proposals).post(brain::propose),
         )
-        .route(brain::PROPOSAL_DECISION_ROUTE, post(brain::decide))
+        .route(ApiPaths::BRAIN_PROPOSAL_ACTION_ROUTE, post(brain::decide))
         .route(ApiPaths::AGENTS_REGISTRY, get(attach::agents))
         .route(ApiPaths::UPLOADS, post(attach::open))
         .route(ApiPaths::UPLOAD_PART_ROUTE, put(attach::put_part))

@@ -33,9 +33,11 @@
 
 mod agents;
 mod approvals;
+mod brain;
 mod client;
 mod documents;
 mod error;
+mod governance;
 pub mod guarded;
 mod notifications;
 mod phone;

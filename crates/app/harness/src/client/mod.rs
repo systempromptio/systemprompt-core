@@ -10,9 +10,10 @@
 //!
 //! The slices sit behind their own cargo features (`client-chat`,
 //! `client-runs`, `client-approvals`, `client-inbox`, `client-documents`,
-//! `client-preferences`). Sign-in, the signed-in session, home, the agent
-//! registry ([`agents`]) and the shared [`core`] are present with `client`
-//! alone, so a build that names one slice links no other. The screen models
+//! `client-preferences`, `client-brain`, `client-governance`). Sign-in, the
+//! signed-in session, home, the agent registry ([`agents`]) and the shared
+//! [`core`] are present with `client` alone, so a build that names one slice
+//! links no other. The screen models
 //! in [`screen`] that read no engine type are present with `client` too;
 //! those built from the engine store's state sit behind `client-screens`.
 //!
@@ -34,10 +35,14 @@ pub mod sign_in;
 
 #[cfg(feature = "client-approvals")]
 pub mod approvals;
+#[cfg(feature = "client-brain")]
+pub mod brain;
 #[cfg(feature = "client-chat")]
 pub mod chat;
 #[cfg(feature = "client-documents")]
 pub mod documents;
+#[cfg(feature = "client-governance")]
+pub mod governance;
 #[cfg(feature = "client-inbox")]
 pub mod inbox;
 #[cfg(feature = "client-screens")]

@@ -12,13 +12,13 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{
     BrainDisputeId, BrainFactId, EventOutboxId, FactKindId, PipelineVersion,
 };
 
-use super::{BrainFact, FactRef, WithheldReason};
+use super::{BrainFact, FactRef, FactStatus, SubjectKey, WithheldReason};
 
 pub const MEMORY_OFF: &str = "off";
 
@@ -29,6 +29,49 @@ pub struct FactPage {
     pub facts: Vec<BrainFact>,
     #[serde(default)]
     pub next: Option<String>,
+}
+
+/// Which facts a listing returns.
+///
+/// A kind, a subject, any of several statuses, a page size (1 to 500; the
+/// instance's default is 100), the project whose facts are visible, the
+/// instant to read the facts as of, and the cursor of the page to continue
+/// from. Every filter left out is not sent.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FactQuery {
+    pub kind: Option<FactKindId>,
+    pub subject: Option<SubjectKey>,
+    pub statuses: Vec<FactStatus>,
+    pub limit: Option<u32>,
+    pub project: Option<String>,
+    pub as_of: Option<DateTime<Utc>>,
+    pub after: Option<String>,
+}
+
+impl FactQuery {
+    #[must_use]
+    pub fn pairs(&self) -> Vec<(&'static str, String)> {
+        let statuses: Vec<&str> = self.statuses.iter().map(|status| status.as_str()).collect();
+        [
+            (
+                "kind",
+                self.kind.as_ref().map(|kind| kind.as_str().to_owned()),
+            ),
+            ("subject", self.subject.as_ref().map(ToString::to_string)),
+            ("status", (!statuses.is_empty()).then(|| statuses.join(","))),
+            ("limit", self.limit.map(|limit| limit.to_string())),
+            ("project", self.project.clone()),
+            (
+                "as_of",
+                self.as_of
+                    .map(|as_of| as_of.to_rfc3339_opts(SecondsFormat::AutoSi, true)),
+            ),
+            ("after", self.after.clone()),
+        ]
+        .into_iter()
+        .filter_map(|(name, value)| value.map(|value| (name, value)))
+        .collect()
+    }
 }
 
 /// The terms of one fact's in-context importance.

@@ -4,6 +4,8 @@
 //! attachment refused before any request, and a refused credential.
 
 #[cfg(test)]
+mod brain_tests;
+#[cfg(test)]
 mod calls_tests;
 #[cfg(test)]
 mod decision_faults_tests;

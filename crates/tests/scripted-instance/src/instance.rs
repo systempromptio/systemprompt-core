@@ -10,7 +10,7 @@ use chrono::Utc;
 use systemprompt_identifiers::{ContextId, NotificationId};
 use systemprompt_models::a2a::AgentCard;
 use systemprompt_models::agui::AgUiEvent;
-use systemprompt_models::brain::BrainProposal;
+use systemprompt_models::brain::{BrainFact, BrainProposal, EnteredFact};
 use systemprompt_models::bridge::clients::{AttachmentLimits, DiscoveryClients};
 use systemprompt_models::bridge::governance_decisions::GovernanceDecisionView;
 use systemprompt_models::bridge::heartbeat::HEARTBEAT_INTERVAL_SECS;
@@ -91,6 +91,15 @@ impl ScriptedInstanceBuilder {
     #[must_use]
     pub fn brain_disabled(mut self) -> Self {
         self.brain.enabled = false;
+        self
+    }
+
+    /// A fact the brain holds from the start, as a person entered it: it is
+    /// listed as proposed, owned by the scripted user as that user stands
+    /// when this is called.
+    #[must_use]
+    pub fn brain_fact(mut self, entered: EnteredFact) -> Self {
+        let _held = self.brain.enter(entered, &self.user.user_id);
         self
     }
 
@@ -511,6 +520,11 @@ impl ScriptedInstance {
     /// Every governance decision the instance holds, in the order recorded.
     pub fn governance_decisions(&self) -> Vec<GovernanceDecisionView> {
         lock(&self.state.decisions).clone()
+    }
+
+    /// Every fact the brain holds, in the order entered.
+    pub fn brain_facts(&self) -> Vec<BrainFact> {
+        lock(&self.state.brain).facts.clone()
     }
 
     /// Every proposal the brain holds, decided ones included.

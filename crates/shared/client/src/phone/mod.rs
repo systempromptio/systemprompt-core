@@ -2,7 +2,8 @@
 //!
 //! [`PhoneClient`] holds the instance's base URL, the session credential and
 //! one `reqwest::Client`. Every typed call in `agents`, `runs`,
-//! `approvals`, `notifications`, `documents` and `streams` goes through
+//! `approvals`, `notifications`, `documents`, `brain`, `governance` and
+//! `streams` goes through
 //! the helpers here: a URL is built only from an `ApiPaths` route constant,
 //! with each `{name}` segment filled and percent-encoded, and every response
 //! is decoded into its contract type or mapped to one [`PhoneError`].
@@ -81,6 +82,11 @@ impl PhoneClient {
     #[must_use]
     pub fn base_url(&self) -> &str {
         self.base.as_str()
+    }
+
+    #[must_use]
+    pub const fn token(&self) -> &SessionToken {
+        &self.token
     }
 
     pub(crate) fn url(

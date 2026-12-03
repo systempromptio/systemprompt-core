@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Phone"
+text = "`systemprompt-mobile` gains the `brain`, `governance` and `knowledge` features: `App::brain` (facts listed, opened, governed, entered, edited and erased, proposals decided, as the brain screen's models), `App::governance` (the person's governance decisions, paged and narrowed to a session) and `App::knowledge` (the instance address and session bearer a knowledge client is built from). `PhoneClient` carries the brain and decision calls, and `FactQuery` is a `systemprompt-models` type."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "Features `brain`, `governance` and `knowledge`, each a surface a Rust host drives outside the generated binding and outside the phone member policy: `App::brain` returns `Brain` (`state` is `BrainState`, `watch`, `act(BrainAction)`), `App::governance` returns `Governance` (`GovernanceSnapshot`, `refresh`, `narrow`, `more`), and `App::knowledge` returns `InstanceAccess { base_url, token }`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`client-brain` adds `client::brain::{Brain, BrainAction, BrainState, WriteOutcome, failure_of}`, the brain over `PhoneClient` with the brain screen's models as its state; `client-governance` adds `client::governance::{Decisions, DecisionsAction, DecisionsState}`. Both are in `client-all`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Changed"
+text = "`members::brain::FactQuery` is `systemprompt_models::brain::client::FactQuery`, re-exported; `FactQuery::from((&FactFilter, Option<String>))` is implemented in `systemprompt-screens`."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient` reads and changes the brain (`list_facts`, `read_fact`, `fact_timeline`, `fact_why`, `enter_fact`, `confirm_fact`, `pin_fact`, `unpin_fact`, `dispute_fact`, `retract_fact`, `erase_fact`, `edit_fact_fields`, `list_brain_proposals`, `approve_brain_proposal`, `reject_brain_proposal`), lists the caller's governance decisions (`governance_decisions`) and exposes its bearer (`token`)."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`brain::client::FactQuery` with `pairs()`, the fact listing's filter as query parameters, and the `ApiPaths` routes `BRAIN_FACT_ROUTE`, `BRAIN_FACT_ACTION_ROUTE` and `BRAIN_PROPOSAL_ACTION_ROUTE`."
+
+[[crate]]
+name = "systemprompt-screens"
+section = "Added"
+text = "`FactQuery: From<(&FactFilter, Option<String>)>`: one page of `PAGE_SIZE` facts under a filter, continued from a cursor."

@@ -25,4 +25,8 @@ impl ApiPaths {
     pub const BRAIN_SUBJECTS: &'static str = "/api/v1/brain/subjects";
     pub const BRAIN_DISPUTES: &'static str = "/api/v1/brain/disputes";
     pub const BRAIN_PROPOSALS: &'static str = "/api/v1/brain/proposals";
+    pub const BRAIN_FACT_ROUTE: &'static str = "/api/v1/brain/facts/{fact_id}";
+    pub const BRAIN_FACT_ACTION_ROUTE: &'static str = "/api/v1/brain/facts/{fact_id}/{action}";
+    pub const BRAIN_PROPOSAL_ACTION_ROUTE: &'static str =
+        "/api/v1/brain/proposals/{proposal_id}/{action}";
 }
