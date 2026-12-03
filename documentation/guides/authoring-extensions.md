@@ -813,3 +813,57 @@ let grant = service.grants.share(&caller, ConferredShare {
 ```
 
 `GrantCaller::from_request` takes the user, trace, actor and UI-session sign-in time from the request; `GrantCaller::agent(user, trace, name)` acts as an unattended agent for a member's own work. Refusals are `Forbidden`, `NotFound`, `Invalid`, `InactiveUser`, `StepUpRequired` and `Disabled`. The document routes check the origin of a request authenticated by the session cookie only.
+
+#### Reading candidates
+
+A classifier never queries `user_sessions` itself, and the table-ownership gate refuses a member that does. Build `SessionCandidates` from the job context and use its typed reads instead. Each read returns `SessionCandidate { session_id, user_agent, fingerprint_hash, ip_address, started_at }`. It returns only sessions that `is_human_traffic()` still passes, meaning no other signal has classified them yet. They are sessions started within the `CandidateWindow` (`CandidateWindow::new(days, limit)`), newest first, and at most `limit` of them.
+
+- `by_user_agent(&[needles], window)` returns sessions whose user agent contains any needle. The match is a literal, case-sensitive substring, so `%` and `_` in a needle are not wildcards.
+- `with_templated_user_agent(window)` returns sessions whose user agent is empty or starts with `{`, which is what an unrendered template sends.
+- `by_fingerprint_rotation(FingerprintRotation::new(min_sessions, min_distinct_ip_percent), window)` returns the sessions of every fingerprint seen on at least `min_sessions` sessions in the window, where at least that percentage of them came from distinct IPs.
+
+```rust
+use systemprompt::users::contract::{
+    CandidateWindow, FingerprintRotation, SessionBotVerdict, SessionCandidates,
+    SessionClassifier, SessionClassifierError,
+};
+
+struct ProxyRotation;
+
+#[async_trait::async_trait]
+impl SessionClassifier for ProxyRotation {
+    fn name(&self) -> &'static str { "residential_proxy_rotation" }
+
+    async fn classify(&self, ctx: &JobContext)
+        -> Result<Vec<SessionBotVerdict>, SessionClassifierError>
+    {
+        let reason = BotReasonSlug::parse("residential_proxy_rotation")
+            .map_err(|e| SessionClassifierError::Unavailable(Box::new(e)))?;
+        let candidates = SessionCandidates::from_context(ctx)?
+            .by_fingerprint_rotation(FingerprintRotation::new(10, 95), CandidateWindow::new(30, 5_000))
+            .await?;
+        Ok(candidates.into_iter()
+            .map(|c| SessionBotVerdict { session_id: c.session_id, reason: reason.clone(), score: 50 })
+            .collect())
+    }
+}
+
+// in contribute: no pool needed
+c.slot::<SessionClassifierSlot>().classifier(|_: &Resolved<'_>| {
+    let classifier: Arc<dyn SessionClassifier> = Arc::new(ProxyRotation);
+    Ok(classifier)
+});
+```
+
+## Layout constants and stacking order in the theme
+
+A theme can declare its page layout constants and its z-index scale beside its other tokens, so no hand-written CSS custom properties sit next to the generated ones. `layout` maps a token name to a length in px (it must be zero or more). `z` maps a token name to an integer, and negatives are allowed. An alias names a value with `{"layout": name}`, which is written as `{n}px`, or with `{"z": name}`, which is written as a bare integer. Both are the same in light and dark. An alias to a name that isn't declared fails at resolve time. Both maps are optional, and a theme without them keeps its digest.
+
+```json
+"layout": { "container-max": 1200, "header-height": 72 },
+"z": { "behind": -1, "modal": 1000 },
+"css": {
+  "--sp-container-max": { "layout": "container-max" },
+  "--sp-z-modal": { "z": "modal" }
+}
+```

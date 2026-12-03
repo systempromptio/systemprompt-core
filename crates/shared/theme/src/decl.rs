@@ -46,6 +46,9 @@ pub const THEME_SCHEMA_VERSION: u32 = 1;
 /// corner sets beside the radius scale, such as the brand's notched card.
 /// `shapes` names, for each surface that carries a corner set of its own
 /// (cards, dialogs, controls, the brand mark), an entry of `corners`.
+/// `layout` holds the page's layout constants (container width, header
+/// height, sidebar widths, border widths) in px, and `z` its stacking order
+/// as integers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ThemeDecl {
@@ -77,6 +80,10 @@ pub struct ThemeDecl {
     pub corners: BTreeMap<TokenName, Corners>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shapes: Option<ShapeSet<TokenName>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub layout: BTreeMap<TokenName, f64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub z: BTreeMap<TokenName, i32>,
     pub motion: MotionDecl,
     pub glyphs: GlyphsDecl,
     pub metrics: MetricsDecl,

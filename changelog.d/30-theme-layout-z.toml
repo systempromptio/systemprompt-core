@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Theme"
+text = "A theme declares layout constants (`layout`, px) and a stacking order (`z`, integers), and its css alias table names them with `{\"layout\": name}` and `{\"z\": name}`; both maps are optional and a theme without them keeps its digest."
+
+[[crate]]
+name = "systemprompt-theme"
+section = "Added"
+text = "`ThemeDecl::layout` (`BTreeMap<TokenName, f64>`) and `ThemeDecl::z` (`BTreeMap<TokenName, i32>`), mirrored on `ResolvedTheme`, with `CssTarget::Layout` written as px and `CssTarget::Z` written as an integer; a negative layout length or an alias to an undeclared name is refused at resolve."

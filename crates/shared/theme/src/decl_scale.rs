@@ -156,8 +156,8 @@ closed_set!(ControlScale, ControlSize { sm => Sm, md => Md, lg => Lg });
 /// the backdrop blur and hairline width (px), a toast's time on screen (ms),
 /// the sidebar's open width and the reading column's width (px), and the
 /// size-class breakpoints: compact below `compact_below`, wide from
-/// `wide_from` (px). Layout constants that never vary by brand (z-index,
-/// density, header height) stay in hand-written CSS.
+/// `wide_from` (px). Page layout constants and the stacking order live in
+/// the declaration's `layout` and `z` maps.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MetricsDecl {

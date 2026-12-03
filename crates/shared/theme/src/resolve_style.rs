@@ -241,6 +241,9 @@ pub(crate) fn check_scales(decl: &ThemeDecl) -> Result<(), ResolveError> {
     open_steps("tracking", &decl.ty.tracking, none, |at, em| {
         check(at, Field::Length, *em, |_| true)
     })?;
+    open_steps("layout", &decl.layout, none, |at, px| {
+        check(at, Field::Length, *px, |p| p >= 0.0)
+    })?;
     check_metrics(&decl.metrics)?;
     check_motion(&decl.motion)
 }

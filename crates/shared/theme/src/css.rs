@@ -159,5 +159,7 @@ fn value(
         },
         CssTarget::Glyph(step) => text::px(*theme.glyphs.sizes.get(*step)),
         CssTarget::Control(size) => text::px(*theme.metrics.control.get(*size)),
+        CssTarget::Layout(key) => text::px(*find(name, "layout constant", &theme.layout, key)?),
+        CssTarget::Z(key) => find(name, "stacking index", &theme.z, key)?.to_string(),
     })
 }
