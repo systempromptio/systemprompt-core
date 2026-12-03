@@ -81,10 +81,7 @@ pub fn probe_admitted(parts: ComposedParts) -> Admitted {
 // The members a child host admits (`host_admitted`) under core standing,
 // with the probes beside them under install standing.
 pub fn host_probe_admitted(probes: Vec<Probe>) -> Admitted {
-    let mut core = systemprompt_test_migrate::core_members();
-    core.push(Box::new(
-        systemprompt_documents::extension::DocumentsExtension,
-    ));
+    let core = systemprompt_test_migrate::core_members();
     let members = core
         .iter()
         .map(|ext| {
