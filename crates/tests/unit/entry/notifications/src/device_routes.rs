@@ -263,6 +263,35 @@ async fn a_device_registers_refreshes_and_revokes_its_own_token() {
 }
 
 #[tokio::test]
+async fn a_first_registration_enrols_the_callers_device() {
+    let ctx = context().await;
+    let (user, _, enrolled) = user_with_device(&ctx, "dr7").await;
+    let fingerprint = unique_fingerprint();
+
+    let (status, body) = call(
+        app(&ctx, Some(&user)),
+        Method::PUT,
+        "/push-token",
+        Some(&fingerprint),
+        Some(registration(&token())),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_ne!(body["device_id"], enrolled.id.as_str());
+
+    let (status, body) = call(
+        app(&ctx, Some(&user)),
+        Method::DELETE,
+        "/push-token",
+        Some(&unique_fingerprint()),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error_key"], "device_not_enrolled");
+}
+
+#[tokio::test]
 async fn a_caller_cannot_write_another_users_device() {
     let ctx = context().await;
     let (_, fingerprint, _) = user_with_device(&ctx, "dr3").await;

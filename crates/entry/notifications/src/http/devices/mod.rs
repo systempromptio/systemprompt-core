@@ -5,10 +5,12 @@
 //! `DELETE /push-token` removes it, which a device does when it signs out.
 //! Neither names a device id. The authenticated principal carries a user and
 //! no device, so the caller proves which device it is with the
-//! [`DEVICE_FINGERPRINT`] header: the fingerprint that device was
-//! enrolled under. The users member resolves it to the active device record
-//! of the caller and refuses an unknown fingerprint, a revoked device and
-//! another user's device alike with 403 `device_not_enrolled`.
+//! [`DEVICE_FINGERPRINT`] header: its device's SHA-256 fingerprint. The users
+//! member resolves it to the active device record of the caller, and a first
+//! `PUT` under a fingerprint no record has held enrols the caller's device
+//! under it. A revoked device and another user's device are refused alike
+//! with 403 `device_not_enrolled`, as is a `DELETE` under a fingerprint no
+//! active record holds.
 //!
 //! `GET /devices` on the admin surface lists device records, newest first,
 //! optionally for one user, with platform, versions and the provider of the
