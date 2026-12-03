@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Engine:** a failed MCP tool call says why. The tool's error read `the <server> server could not run <tool>` and kept the cause only as the error's source, so the model and the transcript never read it. The sentence now ends with the cause: the server's own message for a JSON-RPC error, otherwise the error with its sources (a timeout, a closed connection, an HTTP status).
+
 ## [0.88.0] - 2026-11-30
 
 ### Breaking
