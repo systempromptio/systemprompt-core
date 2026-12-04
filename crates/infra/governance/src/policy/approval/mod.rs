@@ -20,6 +20,6 @@ mod waiter;
 
 pub use repository::{
     ApprovalListFilter, ApprovalRepository, ApprovalRequest, ApprovalStats, ApprovalStatus,
-    ApprovalVerdict, ExpiredApproval, NewApprovalRequest, args_digest,
+    ApprovalVerdict, ExpiredApproval, HeldSpend, NewApprovalRequest, args_digest,
 };
 pub use waiter::{ApprovalOutcome, wait_for_decision};

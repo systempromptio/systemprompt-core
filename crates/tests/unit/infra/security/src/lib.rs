@@ -59,6 +59,8 @@ mod oauth_wire;
 #[cfg(test)]
 mod policy_approval;
 #[cfg(test)]
+mod policy_approval_spend;
+#[cfg(test)]
 mod policy_audit;
 #[cfg(test)]
 mod policy_audit_verdicts;

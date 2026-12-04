@@ -39,7 +39,7 @@ pub mod types;
 
 pub use approval::{
     ApprovalListFilter, ApprovalOutcome, ApprovalRepository, ApprovalRequest, ApprovalStats,
-    ApprovalStatus, ApprovalVerdict, ExpiredApproval, NewApprovalRequest, args_digest,
+    ApprovalStatus, ApprovalVerdict, ExpiredApproval, HeldSpend, NewApprovalRequest, args_digest,
     wait_for_decision,
 };
 pub use audit::{

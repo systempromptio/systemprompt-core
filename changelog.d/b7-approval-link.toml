@@ -6,7 +6,7 @@ text = "A remote role's `tools/call` to a managed MCP server that needs its owne
 [[crate]]
 name = "systemprompt-agent-runs"
 section = "Added"
-text = "`approvals::HeldCalls` provides the `DynHeldCallLedger` sealed under the `held-call-ledger` conferral row; `ApprovalService::admit_held`, `ApprovalLinkRepository::{find_held, update_spent, find_standing}`, `HeldCallRow`, `HeldCallScope` and `remote::HeldTargets` (whether a role's held call names a well-formed target on an enabled internal MCP server) are new. A remote role's held call is opened with the managed server and tool it names, under their governed name."
+text = "`approvals::HeldCalls` provides the `DynHeldCallLedger` sealed under the `held-call-ledger` conferral row; `ApprovalService::admit_held`, `ApprovalLinkRepository::{find_held, find_standing}`, `HeldCallRow`, `HeldCallScope` and `remote::HeldTargets` (whether a role's held call names a well-formed target on an enabled internal MCP server) are new. A remote role's held call is opened with the managed server and tool it names, under their governed name."
 
 [[crate]]
 name = "systemprompt-agent-runs"
@@ -21,7 +21,7 @@ text = "`HeldCallLedger` (`DynHeldCallLedger`), with `HeldCallClaim` (session, o
 [[crate]]
 name = "systemprompt-governance"
 section = "Added"
-text = "A governed decision record whose allow names the policy that settled it and whose chain is that one passing policy is labelled with it in the `policy` column instead of `default_allow`; an allow the chain reaches keeps its label. `GovernanceEngine::uncharged`: every enabled rate window at position zero, for an evaluation that is not another call. Migration `033_approval_requests_held_target` adds `approval_requests.mcp_server`, `mcp_tool` and `consumed_at` with the `approval_held_target_whole` and `approval_consumed_when_allowed` checks; the base schema carries the same."
+text = "A governed decision record whose allow names the policy that settled it and whose chain is that one passing policy is labelled with it in the `policy` column instead of `default_allow`; an allow the chain reaches keeps its label. `GovernanceEngine::uncharged`: every enabled rate window at position zero, for an evaluation that is not another call. `ApprovalRepository::update_spent` spends an allowed held call once, in one statement that compares its session, requester, managed MCP server, tool and argument digest exactly (`HeldSpend`). Migration `033_approval_requests_held_target` adds `approval_requests.mcp_server`, `mcp_tool` and `consumed_at` with the `approval_held_target_whole` and `approval_consumed_when_allowed` checks; the base schema carries the same."
 
 [[crate]]
 name = "systemprompt-governance"
