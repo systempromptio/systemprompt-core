@@ -57,7 +57,7 @@ views limit what reporting roles can see.
 | Layer | Responsibility |
 |-------|----------------|
 | In transit (ingress) | Customer: TLS termination at the reverse proxy ([Production deployment](../guides/deploy-production.md)) |
-| In transit (outbound) | HTTPS to provider endpoints, using the customer-supplied trust store |
+| In transit (outbound) | HTTPS to provider endpoints, using the customer-supplied trust store. TLS 1.3 and 1.2 through rustls on the `aws-lc-rs` provider; the hybrid post-quantum key exchange `X25519MLKEM768` is preferred wherever the endpoint offers it, with the classical groups kept for endpoints that do not. The same client stack carries the Postgres connection and the bridge's gateway traffic. |
 | At rest (database, volumes, backups) | Customer: storage or database encryption |
 | Secrets | Customer: envelope encryption of the secrets file (Vault, cloud KMS, sops) ([Vault secrets](../guides/vault-secrets.md)) |
 | Tokens | RS256-signed JWTs; signing key supplied by the customer |

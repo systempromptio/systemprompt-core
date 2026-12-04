@@ -12,6 +12,10 @@
 
 - **Users:** an administrator binds a caller purpose to a service account's API key: `POST /api/v1/admin/api-keys` takes an optional `purpose` and `admin users api-key issue` takes `--purpose`. Only a purpose matching a pattern in the profile's `security.api_keys.issuable_purposes` is admitted (`*` stands for one segment; the empty default admits none), only for a service account and only when the issuer is known; a refusal creates no key. Each such key records its issuer in `issued_by` (the administrator over HTTP, the system admin from the CLI), and `--if-absent` reuses a key only when it is bound to the same purpose. `ApiKeyService::issue_for_admin` and `ensure_for_admin` carry the rule.
 
+### Changed
+
+- **TLS (security):** outbound TLS (HTTP clients, the Postgres connection and the bridge) runs on the `aws-lc-rs` provider in place of `ring` and prefers the hybrid post-quantum key exchange `X25519MLKEM768` wherever the peer offers it, so a recorded session is not opened by a later break of X25519 alone. TLS 1.2 and the classical groups stay enabled for peers that offer nothing newer. Building from source now compiles `aws-lc-sys`, which needs a C compiler; the Windows MSVC build uses its prebuilt assembly and needs no NASM.
+
 ### Fixed
 
 - **CLI (security):** `infra services stop`, `restart api`, a confirmed `cleanup` and the `serve` port-conflict path signal an API server only when it belongs to this installation. The marker a server carries was the same on every installation, so a server of another installation listening on the profile's port passed the ownership check and was sent `SIGTERM`. The marker now carries the installation root (`paths.system`); a listener carrying another root or the unscoped marker is reported and left running, and `stop` prints `API server not running` when nothing of this installation holds the port. A server started by an earlier build carries the unscoped marker and is stopped by hand once.

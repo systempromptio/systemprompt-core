@@ -184,7 +184,7 @@ async-trait = "0.1"
 arc-swap = "1.9"
 
 # Database
-sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "macros", "postgres", "migrate", "chrono", "rust_decimal", "json"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "macros", "postgres", "migrate", "chrono", "rust_decimal", "json"] }
 rust_decimal = "1.43"
 
 # Serialization
@@ -201,7 +201,7 @@ jsonschema = { version = "0.61", default-features = false }
 # HTTP/API (for API crate)
 axum = "0.8"
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls-no-provider", "query", "form"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "logging", "tls12"] }
 http = "1.5"
 tower-http = { version = "0.7", features = ["catch-panic", "cors", "trace", "fs"] }
 tower = { version = "0.5", features = ["util"] }
