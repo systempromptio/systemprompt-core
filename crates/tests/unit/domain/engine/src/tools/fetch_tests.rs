@@ -41,7 +41,7 @@ async fn serve(body: Vec<u8>, content_type: &'static str) -> String {
 
 async fn fetch(root: &Path, url: &str, format: &str) -> Result<ToolOutput, ToolError> {
     let (ctx, _) = recorded(root);
-    let tool = FetchTool::new(FetchConfig::default(), OutputLimits::default());
+    let tool = FetchTool::new(FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)), OutputLimits::default());
     tool.run(json!({"url": url, "format": format}), &ctx).await
 }
 

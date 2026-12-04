@@ -67,7 +67,7 @@ fn a_withheld_harness_disables_every_destination_with_its_reason() {
     for entry in &model.entries {
         assert_eq!(
             entry.admission,
-            DestinationAdmission::NotAdmitted(NotAdmittedReason::HarnessWithheld)
+            DestinationAdmission::NotAdmitted(NotAdmittedReason::HostWithheld)
         );
     }
 }

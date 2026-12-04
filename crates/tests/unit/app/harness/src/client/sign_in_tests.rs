@@ -44,10 +44,10 @@ fn any_other_refusal_names_no_harness_fault() {
 fn a_view_reads_each_harness_fault_by_name() {
     assert_eq!(
         fault_kind(&SignInFault::HostWithheld),
-        SignInFaultKind::HarnessHostWithheld
+        SignInFaultKind::HostWithheld
     );
     assert_eq!(
         fault_kind(&SignInFault::HostNotEnabledForUser),
-        SignInFaultKind::HarnessNotEnabledForUser
+        SignInFaultKind::HostNotEnabledForUser
     );
 }

@@ -18,8 +18,8 @@ fn an_instance_out_of_reach_refusing_or_serving_no_harness_will_not_work() {
         SyncFailure::Refused,
         SyncFailure::BadSignature,
         SyncFailure::Insecure,
-        SyncFailure::HarnessHostWithheld,
-        SyncFailure::HarnessNotEnabledForUser,
+        SyncFailure::HostWithheld,
+        SyncFailure::HostNotEnabledForUser,
     ] {
         assert!(unusable(kind), "{kind:?}");
         assert!(failed(kind).unusable(), "{kind:?}");

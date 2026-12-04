@@ -35,7 +35,7 @@ fn the_preferred_shell_is_read_from_settings_and_a_change_is_seen_on_reload() {
     let settings =
         |shell: &Path| serde_json::json!({ "shell": shell.to_string_lossy() }).to_string();
     write(&repo.join("harness.json"), &settings(&first));
-    let loaded = Loaded::load(&paths, &Layout::default(), &repo, Vec::new()).unwrap();
+    let loaded = Loaded::load(&paths, &Layout::new(".harness", "harness.json"), &repo, Vec::new()).unwrap();
     let preferred = loaded.settings.shell.clone().unwrap();
     let spec = ShellSpec::detect(Some(Path::new(&preferred)));
     assert_eq!(spec.path, first);
@@ -43,7 +43,7 @@ fn the_preferred_shell_is_read_from_settings_and_a_change_is_seen_on_reload() {
     std::thread::sleep(std::time::Duration::from_millis(20));
     write(&repo.join("harness.json"), &settings(&second));
     assert!(loaded.is_stale());
-    let reloaded = Loaded::load(&paths, &Layout::default(), &repo, Vec::new()).unwrap();
+    let reloaded = Loaded::load(&paths, &Layout::new(".harness", "harness.json"), &repo, Vec::new()).unwrap();
     let spec = ShellSpec::detect(reloaded.settings.shell.as_deref().map(Path::new));
     assert_eq!(spec.path, second);
     assert_eq!(spec.kind, systemprompt_engine::tools::ShellKind::Pwsh);

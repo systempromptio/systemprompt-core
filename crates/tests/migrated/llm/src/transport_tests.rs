@@ -171,15 +171,10 @@ async fn model_calls_identify_the_application_and_its_version() {
 }
 
 #[test]
-fn the_fetch_tool_identifies_the_application_and_its_version() {
-    let config = systemprompt_engine::tools::FetchConfig::default();
-    let agent = &config.user_agent;
-    let (name, version) = agent.split_once('/').unwrap();
-    assert_eq!(name, "harness");
-    assert!(
-        !version.is_empty() && version.chars().next().is_some_and(|c| c.is_ascii_digit()),
-        "{agent}"
-    );
+fn the_fetch_tool_carries_the_user_agent_its_composer_names() {
+    let agent = "acme/4.2.0";
+    let config = systemprompt_engine::tools::ToolsConfig::new(agent);
+    assert_eq!(config.fetch.user_agent, agent);
 }
 
 const PROXY_CHILD: &str = "MIGRATED_LLM_PROXY_CHILD";

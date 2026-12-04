@@ -82,7 +82,7 @@ pub(crate) fn context(root: &Path, documents: Option<PathBuf>) -> SpContext {
                 state: root.join("state"),
                 tmp: root.join("tmp"),
             },
-            layout: Layout::default(),
+            layout: Layout::new(".harness", "harness.json"),
             state: root.join("state"),
             cache: root.join("cache"),
             documents,

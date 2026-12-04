@@ -1,6 +1,5 @@
 use chrono::Utc;
 use systemprompt_device::client::{ManifestFetch, open_manifest, verify};
-use systemprompt_harness::extension::ExtensionPolicy;
 use systemprompt_harness::sync::acceptance::accept;
 use systemprompt_scripted_instance::ModelScript;
 
@@ -47,10 +46,6 @@ async fn the_signed_manifest_verifies_is_accepted_and_applies_its_extensions() {
     assert!(
         !applied.gateway.models.is_empty(),
         "the applied gateway offers no model"
-    );
-    assert_eq!(
-        ExtensionPolicy::enabled(&manifest),
-        ExtensionPolicy::enabled_for(&manifest, &systemprompt_identifiers::HostId::new("harness"))
     );
     composition.shutdown().await;
     signed.accounts.shutdown();

@@ -147,11 +147,11 @@ fn a_sync_line_names_offline_stale_and_denied() {
     assert_eq!(declared(&failed(SyncFailure::Stale)), ScreenState::Stale);
     assert_eq!(declared(&failed(SyncFailure::Service)), ScreenState::Error);
     assert_eq!(
-        declared(&failed(SyncFailure::HarnessNotEnabledForUser)),
+        declared(&failed(SyncFailure::HostNotEnabledForUser)),
         ScreenState::Denied
     );
     assert_eq!(
-        declared(&failed(SyncFailure::HarnessHostWithheld)),
+        declared(&failed(SyncFailure::HostWithheld)),
         ScreenState::Error
     );
     assert_eq!(

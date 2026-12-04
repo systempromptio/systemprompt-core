@@ -3,6 +3,7 @@
 
 use serde_json::json;
 use systemprompt_bridge::gateway::manifest::ManifestMarketplace;
+use systemprompt_models::bridge::host::HostCatalog;
 use systemprompt_models::bridge::manifest::{
     OPENCODE_V2_MIN_BRIDGE, manifest_min_bridge_version, min_bridge_version,
 };
@@ -40,12 +41,16 @@ fn an_opencode_block_raises_the_bridge_floor() {
     let without = parsed(json!(null));
     assert!(without.opencode.is_none());
     assert_eq!(
-        manifest_min_bridge_version(std::slice::from_ref(&without), std::iter::empty()),
+        manifest_min_bridge_version(
+            std::slice::from_ref(&without),
+            &HostCatalog::bridge_hosts(),
+            std::iter::empty()
+        ),
         min_bridge_version()
     );
     let with = parsed(json!({}));
     assert_eq!(
-        manifest_min_bridge_version(&[with], std::iter::empty()),
+        manifest_min_bridge_version(&[with], &HostCatalog::bridge_hosts(), std::iter::empty()),
         OPENCODE_V2_MIN_BRIDGE
     );
 }

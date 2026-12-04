@@ -52,6 +52,7 @@ fn app() -> Arc<App> {
             platform: MobilePlatform::Android,
             os_version: "14".to_owned(),
             product_features: Vec::new(),
+            host: systemprompt_identifiers::HostId::new("fixture-host"),
             cleartext: CleartextPolicy {
                 allowed_hosts: vec!["127.0.0.1".to_owned()],
             },

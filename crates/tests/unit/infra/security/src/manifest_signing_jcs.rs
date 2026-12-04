@@ -288,12 +288,13 @@ fn an_absent_member_policy_leaves_the_signed_bytes_unchanged() {
 
 #[test]
 fn a_member_policy_is_part_of_what_is_signed() {
-    use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
+    use systemprompt_identifiers::PhoneFeatureId;
+    use systemprompt_models::bridge::manifest::{FeatureRule, PhoneMemberPolicy};
 
     let pubkey = manifest_keys().manifest_pubkey_b64();
     let mut manifest = sample_manifest();
     let bare = sealed_envelope(&manifest);
-    let policy = PhoneMemberPolicy::try_new([(PhoneFeature::Approvals, FeatureRule::Required)])
+    let policy = PhoneMemberPolicy::try_new([(PhoneFeatureId::new("approvals"), FeatureRule::Required)])
         .expect("a valid policy");
     manifest.members = Some(policy.clone());
     let envelope = sealed_envelope(&manifest);

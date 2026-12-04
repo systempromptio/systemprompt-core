@@ -6,14 +6,14 @@
 use chrono::Utc;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use systemprompt_identifiers::AiToolCallId;
+use systemprompt_identifiers::{AiToolCallId, PhoneFeatureId};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::agui::{
     AgUiEvent, AgUiEventBuilder, MessagesSnapshotPayload, ToolCallArgsPayload,
 };
 use systemprompt_models::bridge::gateway::ReleaseManifest;
 use systemprompt_models::bridge::manifest::{
-    FeatureRule, PhoneFeature, PhoneMemberPolicy, SignedManifest, SignedManifestEnvelope,
+    FeatureRule, PhoneMemberPolicy, SignedManifest, SignedManifestEnvelope,
 };
 use systemprompt_models::devices::DevicePlatform;
 use systemprompt_models::documents::client::{
@@ -398,8 +398,8 @@ async fn a_public_origin_names_every_url_the_instance_hands_out() {
 #[tokio::test]
 async fn the_member_policy_is_signed_into_the_manifest() {
     let policy = PhoneMemberPolicy::try_new([
-        (PhoneFeature::Documents, FeatureRule::Disabled),
-        (PhoneFeature::Approvals, FeatureRule::Required),
+        (PhoneFeatureId::new("documents"), FeatureRule::Disabled),
+        (PhoneFeatureId::new("approvals"), FeatureRule::Required),
     ])
     .unwrap();
     let instance = ScriptedInstance::builder()

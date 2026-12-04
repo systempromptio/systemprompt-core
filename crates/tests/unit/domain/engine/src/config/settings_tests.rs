@@ -16,7 +16,7 @@ fn load_files(
     for (path, text) in files {
         write(path, text);
     }
-    let loaded = Loaded::load(paths, &Layout::default(), cwd, Vec::new())?;
+    let loaded = Loaded::load(paths, &Layout::new(".harness", "harness.json"), cwd, Vec::new())?;
     Ok((loaded.settings, loaded.settings_files, loaded.problems))
 }
 

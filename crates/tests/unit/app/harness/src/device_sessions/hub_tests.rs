@@ -97,7 +97,7 @@ fn parts(root: &Path, cancel: &CancellationToken) -> DeviceSessionsParts {
             state: root.join("state"),
             tmp: root.join("tmp"),
         },
-        layout: Layout::default(),
+        layout: Layout::new(".harness", "harness.json"),
         store: Store::open_in_memory().unwrap(),
         governor,
         transport: Arc::new(HttpTransport::new().unwrap()),

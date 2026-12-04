@@ -161,7 +161,7 @@ pub(crate) fn engine(root: &Path, cancel: &CancellationToken) -> Engine {
             state: root.join("state"),
             tmp: root.join("tmp"),
         },
-        layout: Layout::default(),
+        layout: Layout::new(".harness", "harness.json"),
         store: Store::open_in_memory().unwrap(),
         governor,
         transport: Arc::new(HttpTransport::new().unwrap()),

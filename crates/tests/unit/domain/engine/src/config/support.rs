@@ -28,9 +28,9 @@ pub(crate) fn repo(root: &Path) -> PathBuf {
 }
 
 pub(crate) fn load(paths: &Paths, cwd: &Path) -> Loaded {
-    Loaded::load(paths, &Layout::default(), cwd, Vec::new()).unwrap()
+    Loaded::load(paths, &Layout::new(".harness", "harness.json"), cwd, Vec::new()).unwrap()
 }
 
 pub(crate) fn load_with(paths: &Paths, cwd: &Path, builtins: Vec<AgentDef>) -> Loaded {
-    Loaded::load(paths, &Layout::default(), cwd, builtins).unwrap()
+    Loaded::load(paths, &Layout::new(".harness", "harness.json"), cwd, builtins).unwrap()
 }

@@ -93,7 +93,7 @@ pub(crate) fn context(root: &Path) -> SpContext {
         },
         paths: SpPaths {
             engine: engine_paths(root),
-            layout: Layout::default(),
+            layout: Layout::new(".harness", "harness.json"),
             state: root.join("state"),
             cache: root.join("cache"),
             documents: None::<PathBuf>,

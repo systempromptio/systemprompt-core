@@ -131,7 +131,7 @@ fn engine_over(store: &Store, root: &Path, transport: Arc<Scripted>) -> Engine {
             state: root.join("state"),
             tmp: root.join("tmp"),
         },
-        layout: Layout::default(),
+        layout: Layout::new(".harness", "harness.json"),
         store: store.clone(),
         governor: Arc::new(TestGovernor::default()),
         transport,
