@@ -16,17 +16,19 @@ use systemprompt_models::oauth::{OAuthServerConfig, ProtectedResourceMetadata};
 use systemprompt_oauth::services::validation::id_jag::ID_JAG_GRANT_PROFILE;
 use systemprompt_oauth_issuance::surface::IdentityConfigView;
 use systemprompt_security::http::RequestBaseUrl;
+use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::McpRegistryProvider;
 
 /// What the discovery documents read beyond the request.
 ///
-/// Whether dynamic client registration is open, the UI-session lifetimes, and
-/// the MCP registry a per-server protected-resource document reads its scopes
-/// from.
+/// Whether dynamic client registration is open, the UI-session lifetimes, the
+/// algorithms of the active and staged token keys, and the MCP registry a
+/// per-server protected-resource document reads its scopes from.
 #[derive(Clone)]
 pub struct DiscoveryState {
     pub allow_dynamic_client_registration: bool,
     pub ui_session: UiSessionDiscovery,
+    pub id_token_signing_algs: Vec<String>,
     pub mcp_registry: Option<Arc<dyn McpRegistryProvider>>,
 }
 
@@ -34,11 +36,18 @@ impl DiscoveryState {
     #[must_use]
     pub fn from_config(
         config: &IdentityConfigView,
+        keys: &SigningKeys,
         mcp_registry: Option<Arc<dyn McpRegistryProvider>>,
     ) -> Self {
         Self {
             allow_dynamic_client_registration: config.allow_dynamic_client_registration,
             ui_session: UiSessionDiscovery::from_config(&config.ui_session),
+            id_token_signing_algs: keys
+                .keyring()
+                .signing_algorithms()
+                .into_iter()
+                .map(|algorithm| algorithm.as_str().to_owned())
+                .collect(),
             mcp_registry,
         }
     }
@@ -113,13 +122,7 @@ pub async fn handle_well_known(
         ],
         code_challenge_methods_supported: config.supported_code_challenge_methods,
         subject_types_supported: vec!["public".to_owned()],
-        id_token_signing_alg_values_supported: ctx
-            .signing_keys()
-            .keyring()
-            .signing_algorithms()
-            .into_iter()
-            .map(|algorithm| algorithm.as_str().to_owned())
-            .collect(),
+        id_token_signing_alg_values_supported: state.id_token_signing_algs,
         claims_supported: vec![
             "sub".to_owned(),
             "username".to_owned(),

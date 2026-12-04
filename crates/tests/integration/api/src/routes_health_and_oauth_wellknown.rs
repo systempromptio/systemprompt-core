@@ -35,6 +35,7 @@ async fn oauth_wellknown_routes_oauth_authz_server() -> anyhow::Result<()> {
         wellknown_routes(
             systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
                 &systemprompt_oauth_issuance::surface::IdentityConfigView::of(ctx.config()),
+                ctx.signing_keys(),
                 ctx.kernel()
                     .state()
                     .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
@@ -57,6 +58,7 @@ async fn oauth_wellknown_routes_openid_config() -> anyhow::Result<()> {
         wellknown_routes(
             systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
                 &systemprompt_oauth_issuance::surface::IdentityConfigView::of(ctx.config()),
+                ctx.signing_keys(),
                 ctx.kernel()
                     .state()
                     .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
@@ -79,6 +81,7 @@ async fn oauth_wellknown_routes_protected_resource() -> anyhow::Result<()> {
         wellknown_routes(
             systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
                 &systemprompt_oauth_issuance::surface::IdentityConfigView::of(ctx.config()),
+                ctx.signing_keys(),
                 ctx.kernel()
                     .state()
                     .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
@@ -101,6 +104,7 @@ async fn oauth_wellknown_routes_protected_resource_with_path() -> anyhow::Result
         wellknown_routes(
             systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
                 &systemprompt_oauth_issuance::surface::IdentityConfigView::of(ctx.config()),
+                ctx.signing_keys(),
                 ctx.kernel()
                     .state()
                     .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()

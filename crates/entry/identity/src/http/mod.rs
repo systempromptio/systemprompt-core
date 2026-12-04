@@ -97,7 +97,8 @@ impl IdentitySurface for IdentityHttpSurface {
         }
 
         let sso = sso::SsoRouteState::build(&host.config, &db, &oauth_state, &host.sso);
-        let discovery = DiscoveryState::from_config(&host.config, mcp_registry);
+        let discovery =
+            DiscoveryState::from_config(&host.config, &r.get::<SigningKeys>()?, mcp_registry);
         let keys = Arc::new(ApiKeyService::new(
             Arc::clone(&own.users),
             ApiKeyLifetime::from_max_days(host.config.api_key_max_lifetime_days),

@@ -94,6 +94,7 @@ async fn discovery_omits_registration_endpoint_when_dcr_is_closed() {
             &systemprompt_oauth_issuance::surface::IdentityConfigView::of(AppContextSeeds::config(
                 &*ctx,
             )),
+            AppContextSeeds::signing_keys(&*ctx),
             ctx.kernel()
                 .state()
                 .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
