@@ -27,14 +27,16 @@ use std::sync::Arc;
 
 use sqlx::PgPool;
 use systemprompt_database::DbPool;
+use systemprompt_governance::policy::ApprovalStatus;
 use systemprompt_identifiers::{CallId, ContextId, McpServerId, McpToolName, UserId};
 
-use crate::sessions::SessionsResult;
+use crate::sessions::{SessionsError, SessionsResult};
 
 /// A held call as a role's `tools/call` is checked against it: the session
 /// that holds it and that session's owner, the managed MCP server and tool
 /// it was held for (none for any other engine tool), the digest of the input
-/// the owner was shown, its decision (`approval_requests.status`) and
+/// the owner was shown, its decision (`approval_requests.status`, read as
+/// an [`ApprovalStatus`]; a spelling outside it is refused as corrupt) and
 /// whether a call spent it.
 #[derive(Debug, Clone)]
 pub struct HeldCallRow {
@@ -44,7 +46,7 @@ pub struct HeldCallRow {
     pub mcp_server: Option<McpServerId>,
     pub mcp_tool: Option<McpToolName>,
     pub args_digest: String,
-    pub status: String,
+    pub status: ApprovalStatus,
     pub consumed: bool,
 }
 
@@ -145,14 +147,23 @@ impl ApprovalLinkRepository {
         )
         .fetch_optional(&*self.pool)
         .await?;
-        Ok(row.map(|r| HeldCallRow {
+        let Some(r) = row else {
+            return Ok(None);
+        };
+        let Some(status) = ApprovalStatus::parse(&r.status) else {
+            return Err(SessionsError::Corrupt {
+                column: "approval_requests.status",
+                value: r.status,
+            });
+        };
+        Ok(Some(HeldCallRow {
             context_id: r.context_id,
             requested_by: r.requested_by,
             owner: r.owner,
             mcp_server: r.mcp_server,
             mcp_tool: r.mcp_tool,
             args_digest: r.args_digest,
-            status: r.status,
+            status,
             consumed: r.consumed,
         }))
     }

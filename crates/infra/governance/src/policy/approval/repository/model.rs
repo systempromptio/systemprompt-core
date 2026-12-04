@@ -49,6 +49,18 @@ impl ApprovalStatus {
     }
 
     #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "pending" => Some(Self::Pending),
+            "approved" => Some(Self::Approved),
+            "allowed_for_session" => Some(Self::AllowedForSession),
+            "denied" => Some(Self::Denied),
+            "expired" => Some(Self::Expired),
+            _ => None,
+        }
+    }
+
+    #[must_use]
     pub const fn is_resolved(self) -> bool {
         !matches!(self, Self::Pending)
     }

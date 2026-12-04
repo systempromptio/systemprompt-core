@@ -1,0 +1,14 @@
+[root]
+section = "Changed"
+area = "Held-call admission"
+text = "A held call's stored status is read as a typed `ApprovalStatus` when a remote role's call is checked against it; a spelling outside the known set is refused as a corrupt value instead of being compared as text."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`HeldCallRow::status` is an `ApprovalStatus`; `ApprovalLinkRepository::find_held` returns `SessionsError::Corrupt` for an unknown `approval_requests.status`."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Added"
+text = "`ApprovalStatus::parse` reads a stored status spelling, `None` outside the known set."
