@@ -67,7 +67,9 @@ pub const fn refusal_of(error: &BrainError) -> Option<BrainRefusalCode> {
     match error {
         BrainError::UnknownKind(_) => Some(BrainRefusalCode::UnknownKind),
         BrainError::Tombstoned => Some(BrainRefusalCode::Tombstoned),
-        BrainError::Forbidden { .. } => Some(BrainRefusalCode::Forbidden),
+        BrainError::Forbidden { .. } | BrainError::Conflict { .. } => {
+            Some(BrainRefusalCode::Forbidden)
+        },
         BrainError::NotFound(_) | BrainError::ProposalNotFound(_) => {
             Some(BrainRefusalCode::NotFound)
         },
