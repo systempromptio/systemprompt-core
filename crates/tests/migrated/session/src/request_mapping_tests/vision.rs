@@ -8,20 +8,22 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde_json::Value;
 use systemprompt_engine::config::{Layout, Paths};
-use systemprompt_engine::llm::HttpTransport;
+use systemprompt_engine::llm::{HttpTransport, MessagesCodec};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{
-    Answer, EnabledExtensions, Endpoint, Engine, EngineOptions, ExtensionSet, GovernError,
-    Governor, McpSpec, ModelCall, PromptInput, Protocol, ResponseAction, ToolCall, Usage, Verdict,
+    Answer, EnabledExtensions, Endpoint, Engine, EngineOptions, GovernError, Governor, McpSpec,
+    ModelCall, PromptInput, ResponseAction, ToolCall, Usage, Verdict,
 };
 use systemprompt_engine::store::{SessionId, Store};
-use systemprompt_models::session::run::{AttachmentInput, Delivery, ModelSpec, Supports};
+use systemprompt_models::session::run::{
+    AttachmentInput, Delivery, ModelProtocolId, ModelSpec, Supports,
+};
 use systemprompt_scripted_instance::{
     ModelFixture, ModelScript, RecordedBody, Route, ScriptedInstance, Turn,
 };
 use url::Url;
 
-use crate::support::{MODEL, settle};
+use crate::support::{MODEL, builtin_extensions, settle};
 
 struct VisionGovernor {
     base: Url,
@@ -36,7 +38,7 @@ impl Governor for VisionGovernor {
             provider: None,
             id: MODEL.to_owned(),
             name: "Scripted vision model".to_owned(),
-            protocol: Protocol::Messages,
+            protocol: ModelProtocolId::new(MessagesCodec::ID),
             context_window: 200_000,
             max_output: 8_192,
             supports: Supports {
@@ -112,16 +114,18 @@ impl Vision {
             base,
             token: instance.pat().as_str().to_owned(),
         });
+        let store = Store::open_in_memory().unwrap();
+        let extensions = builtin_extensions(&store);
         let engine = Engine::new(EngineOptions {
             paths,
             layout: Layout::default(),
-            store: Store::open_in_memory().unwrap(),
+            store,
             governor,
             transport: Arc::new(HttpTransport::new().unwrap()),
             client_info: ClientInfo::new("migrated-session-tests", "0"),
             search_path: Some(OsString::new()),
             path_ext: None,
-            extensions: ExtensionSet::default(),
+            extensions,
             lsp_client_name: None,
         })
         .unwrap();

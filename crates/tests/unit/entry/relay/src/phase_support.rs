@@ -16,18 +16,19 @@ use systemprompt_device::protocol::ids::AccountId;
 use systemprompt_device::protocol::secret::Jwt;
 use systemprompt_device::secure::MemorySealer;
 use systemprompt_engine::config::{Layout, Paths};
-use systemprompt_engine::llm::{HttpRequest, HttpResponse, Transport, TransportError};
+use systemprompt_engine::llm::{ChatCodec, HttpRequest, HttpResponse, Transport, TransportError};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{
     Answer, EnabledExtensions, Endpoint, Engine, EngineOptions, ExtensionSet, GovernError,
-    Governor, McpSpec, ModelCall, Protocol, ResponseAction, ToolCall, Usage, Verdict,
+    Governor, McpSpec, ModelCall, ResponseAction, StoreArtifacts, StoreTodos, ToolCall, Usage,
+    Verdict, artifact, question, todo,
 };
 use systemprompt_engine::store::Store;
 use systemprompt_harness::extension::BackgroundService;
 use systemprompt_harness::members::remote::{
     DeskStatus, InstanceRelay, RemoteDeskHandle, RemoteDeskHost, RemoteDeskService,
 };
-use systemprompt_models::session::run::{ModelSpec, Supports};
+use systemprompt_models::session::run::{ModelProtocolId, ModelSpec, Supports};
 use systemprompt_models::session::{NewSession, Session};
 use systemprompt_traits::{CancellationToken, OwnedTask};
 use url::Url;
@@ -98,7 +99,7 @@ impl Governor for OpenGovernor {
             provider: None,
             id: "scripted".to_owned(),
             name: "Scripted".to_owned(),
-            protocol: Protocol::ChatCompletions,
+            protocol: ModelProtocolId::new(ChatCodec::ID),
             context_window: 200_000,
             max_output: 4_096,
             supports: Supports {
@@ -149,6 +150,13 @@ impl CredentialSource for OwnerToken {
 }
 
 fn engine(root: &Path, model: Arc<ScriptedModel>) -> Engine {
+    let store = Store::open_in_memory().unwrap();
+    let extensions = ExtensionSet::resolve([
+        todo::extension(Arc::new(StoreTodos::new(store.clone()))),
+        artifact::extension(Arc::new(StoreArtifacts::new(store.clone()))),
+        question::extension(),
+    ])
+    .unwrap();
     Engine::new(EngineOptions {
         paths: Paths {
             home: root.join("home"),
@@ -159,13 +167,13 @@ fn engine(root: &Path, model: Arc<ScriptedModel>) -> Engine {
             tmp: root.join("tmp"),
         },
         layout: Layout::default(),
-        store: Store::open_in_memory().unwrap(),
+        store,
         governor: Arc::new(OpenGovernor),
         transport: model,
         client_info: ClientInfo::new("phase-proof", "0"),
         search_path: Some(OsString::new()),
         path_ext: None,
-        extensions: ExtensionSet::default(),
+        extensions,
         lsp_client_name: None,
     })
     .unwrap()

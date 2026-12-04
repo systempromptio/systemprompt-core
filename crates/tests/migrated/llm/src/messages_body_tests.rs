@@ -3,11 +3,11 @@
 
 use serde_json::{Value, json};
 use systemprompt_engine::llm::{
-    Attachment, Content, Message, Protocol, Reasoning, ReasoningEffort, ToolChoice, ToolDef,
+    Attachment, Content, Message, Reasoning, ReasoningEffort, ToolChoice, ToolDef,
 };
 use systemprompt_models::session::run::Supports;
 
-use crate::support::{all_supports, body, model, request};
+use crate::support::{Protocol, all_supports, body, model, request};
 
 fn tool(name: &str) -> ToolDef {
     ToolDef {

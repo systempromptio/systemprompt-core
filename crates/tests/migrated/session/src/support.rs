@@ -11,15 +11,16 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use systemprompt_engine::config::{Layout, Paths};
-use systemprompt_engine::llm::HttpTransport;
+use systemprompt_engine::llm::{HttpTransport, MessagesCodec};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{
     Answer, EnabledExtensions, Endpoint, Engine, EngineEvent, EngineOptions, ExtensionSet,
-    GovernError, Governor, McpSpec, ModelCall, PermissionAsk, PromptInput, Protocol, Purpose,
-    ResponseAction, RunStatus, SessionFailure, ToolCall, Usage, Verdict,
+    GovernError, Governor, McpSpec, ModelCall, PermissionAsk, PromptInput, Purpose, ResponseAction,
+    RunStatus, SessionFailure, StoreArtifacts, StoreTodos, ToolCall, Usage, Verdict, artifact,
+    question, todo,
 };
 use systemprompt_engine::store::{SessionId, Store};
-use systemprompt_models::session::run::{Delivery, ModelSpec, Supports};
+use systemprompt_models::session::run::{Delivery, ModelProtocolId, ModelSpec, Supports};
 use systemprompt_models::session::{MessageWithParts, PartBody, ToolState};
 use systemprompt_scripted_instance::{
     Expect, ModelFixture, ModelScript, Respond, ScriptedInstance, StopReason, ToolCall as Call,
@@ -29,6 +30,15 @@ use tokio::sync::broadcast;
 use url::Url;
 
 pub(crate) const MODEL: &str = "scripted-model";
+
+pub(crate) fn builtin_extensions(store: &Store) -> ExtensionSet {
+    ExtensionSet::resolve([
+        todo::extension(Arc::new(StoreTodos::new(store.clone()))),
+        artifact::extension(Arc::new(StoreArtifacts::new(store.clone()))),
+        question::extension(),
+    ])
+    .unwrap()
+}
 const SETTLE: Duration = Duration::from_secs(60);
 
 /// Governs every call to the scripted instance: one model on the Messages
@@ -71,7 +81,7 @@ impl Governor for ScriptedGovernor {
             provider: None,
             id: MODEL.to_owned(),
             name: "Scripted model".to_owned(),
-            protocol: Protocol::Messages,
+            protocol: ModelProtocolId::new(MessagesCodec::ID),
             context_window: self.context_window,
             max_output: 8_192,
             supports: Supports {
@@ -190,16 +200,18 @@ impl Scripted {
             title_first: setup.title_first,
             title_done: std::sync::atomic::AtomicBool::new(false),
         });
+        let store = Store::open_in_memory().unwrap();
+        let extensions = builtin_extensions(&store);
         let engine = Engine::new(EngineOptions {
             paths,
             layout: Layout::default(),
-            store: Store::open_in_memory().unwrap(),
+            store,
             governor: Arc::clone(&governor) as Arc<dyn Governor>,
             transport: Arc::new(HttpTransport::new().unwrap()),
             client_info: ClientInfo::new("migrated-session-tests", "0"),
             search_path: Some(OsString::new()),
             path_ext: None,
-            extensions: ExtensionSet::default(),
+            extensions,
             lsp_client_name: None,
         })
         .unwrap();

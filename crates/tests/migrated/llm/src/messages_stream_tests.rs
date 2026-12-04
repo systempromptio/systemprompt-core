@@ -2,10 +2,10 @@
 //! stop reasons and error frames.
 
 use serde_json::json;
-use systemprompt_engine::llm::{Content, Event, FinishReason, LlmError, Message, Protocol};
+use systemprompt_engine::llm::{Content, Event, FinishReason, LlmError, Message};
 
 use crate::support::{
-    all_supports, body, decode, decode_ok, errors, finish, message_end, message_start,
+    Protocol, all_supports, body, decode, decode_ok, errors, finish, message_end, message_start,
     messages_answer, messages_sse, oks, request, text_block, texts, tool_block, tool_ends,
 };
 

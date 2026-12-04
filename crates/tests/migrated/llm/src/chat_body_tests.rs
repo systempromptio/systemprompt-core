@@ -3,13 +3,14 @@
 
 use serde_json::json;
 use systemprompt_engine::llm::{
-    Attachment, Content, Message, Protocol, Reasoning, ReasoningEffort, ToolChoice, ToolDef,
+    Attachment, ChatCodec, Content, Message, MessagesCodec, Reasoning, ReasoningEffort, ToolChoice,
+    ToolDef,
 };
 use systemprompt_models::session::run::Supports;
 
 use url::Url;
 
-use crate::support::{all_supports, body, request};
+use crate::support::{Protocol, all_supports, body, request};
 
 fn tool(name: &str) -> ToolDef {
     ToolDef {
@@ -294,12 +295,14 @@ fn endpoint_query_parameters_survive_the_protocol_path() {
     let endpoint = systemprompt_engine::llm::Endpoint::new(
         Url::parse("https://gateway.test/v1?api-version=2026-01&tenant=t1").unwrap(),
     );
-    let prepared = systemprompt_engine::llm::prepare(&endpoint, &req).unwrap();
+    let prepared =
+        systemprompt_engine::llm::prepare(&ChatCodec::default(), &endpoint, &req).unwrap();
     assert_eq!(
         prepared.url.as_str(),
         "https://gateway.test/v1/chat/completions?api-version=2026-01&tenant=t1"
     );
-    req.model.protocol = Protocol::Messages;
-    let prepared = systemprompt_engine::llm::prepare(&endpoint, &req).unwrap();
+    req.model.protocol = Protocol::Messages.id();
+    let prepared =
+        systemprompt_engine::llm::prepare(&MessagesCodec::default(), &endpoint, &req).unwrap();
     assert_eq!(prepared.url.query(), Some("api-version=2026-01&tenant=t1"));
 }

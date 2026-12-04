@@ -15,12 +15,7 @@ fn keys_for(accounts: &[serde_json::Value]) -> Vec<String> {
     );
     let opened = open_plain(&path);
     ids.iter()
-        .map(|id| {
-            opened
-                .instance_key(&AccountId::new(id.as_str()))
-                .unwrap()
-                .into_inner()
-        })
+        .map(|id| String::from(opened.instance_key(&AccountId::new(id.as_str())).unwrap()))
         .collect()
 }
 

@@ -2,11 +2,11 @@
 //! buffering, finish reasons and failures.
 
 use serde_json::json;
-use systemprompt_engine::llm::{Event, FinishReason, LlmError, Protocol};
+use systemprompt_engine::llm::{Event, FinishReason, LlmError};
 
 use crate::support::{
-    Canned, chat_delta, chat_finish, chat_sse, collect, decode, decode_ok, errors, finish, oks,
-    texts, tool_ends,
+    Canned, Protocol, chat_delta, chat_finish, chat_sse, collect, decode, decode_ok, errors,
+    finish, oks, texts, tool_ends,
 };
 
 fn call(index: u64, id: &str, name: &str, arguments: &str) -> serde_json::Value {

@@ -33,7 +33,7 @@ fn every_bridge_host_round_trips_through_its_wire_id() {
     for kind in HostKind::ALL {
         assert_eq!(kind.as_str().parse::<HostKind>(), Ok(kind));
         assert_eq!(HostKind::from_id(&kind.id()), Some(kind));
-        assert_eq!(kind.config_owner(), ConfigOwner::Bridge);
+        assert_eq!(kind.descriptor().config_owner, ConfigOwner::Bridge);
     }
     assert!("harness".parse::<HostKind>().is_err());
     assert_eq!(HostKind::from_id(&host("fixture-host")), None);

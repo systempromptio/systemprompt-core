@@ -72,9 +72,9 @@ fn the_evaluator_client_wire_is_kebab_case_with_no_alias() {
 
 #[test]
 fn an_evaluator_client_accepts_both_packagings_of_its_product() {
-    assert!(EvaluatorClient::Codex.accepts(HostKind::CodexCli));
-    assert!(EvaluatorClient::Codex.accepts(HostKind::Codex));
-    assert!(EvaluatorClient::OpenCode.accepts(HostKind::OpenCode));
-    assert!(EvaluatorClient::OpenCode.accepts(HostKind::OpenCodeCli));
-    assert!(!EvaluatorClient::Codex.accepts(HostKind::Hermes));
+    assert!(EvaluatorClient::Codex.accepts(&HostKind::CodexCli.id()));
+    assert!(EvaluatorClient::Codex.accepts(&HostKind::Codex.id()));
+    assert!(EvaluatorClient::OpenCode.accepts(&HostKind::OpenCode.id()));
+    assert!(EvaluatorClient::OpenCode.accepts(&HostKind::OpenCodeCli.id()));
+    assert!(!EvaluatorClient::Codex.accepts(&HostKind::Hermes.id()));
 }

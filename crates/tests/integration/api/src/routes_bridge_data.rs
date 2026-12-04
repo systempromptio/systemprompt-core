@@ -3,7 +3,7 @@
 //! API keys and the per-host enablement round trip.
 
 use systemprompt_identifiers::UserId;
-use systemprompt_models::bridge::host::{HostKind, InstanceHosts};
+use systemprompt_models::bridge::host::{HostCatalog, HostKind, InstanceHosts};
 use systemprompt_oauth::repository::BridgeHostPrefsRepository;
 use systemprompt_test_fixtures::{AppContextSeeds as _, ensure_test_bootstrap};
 use systemprompt_users::UserRepository;
@@ -57,20 +57,24 @@ async fn set_host_enabled_round_trip() -> anyhow::Result<()> {
         .execute(exec_pool.as_ref())
         .await?;
     let instance = InstanceHosts {
-        enabled: vec![HostKind::ClaudeCode, HostKind::OpenCode],
+        enabled: vec![HostKind::ClaudeCode.id(), HostKind::OpenCode.id()],
         opt_in: Default::default(),
+        catalog: HostCatalog::bridge_hosts(),
     };
     let repo = BridgeHostPrefsRepository::new(ctx.db_pool());
-    repo.set_enabled(&user, HostKind::ClaudeCode, true, &instance)
+    repo.set_enabled(&user, &HostKind::ClaudeCode.id(), true, &instance)
         .await?;
     let prefs = repo.get_enabled_prefs(&user).await?;
-    assert!(prefs.hosts.contains(&HostKind::ClaudeCode), "got {prefs:?}");
-    repo.set_enabled(&user, HostKind::OpenCode, true, &instance)
+    assert!(
+        prefs.hosts.contains(&HostKind::ClaudeCode.id()),
+        "got {prefs:?}"
+    );
+    repo.set_enabled(&user, &HostKind::OpenCode.id(), true, &instance)
         .await?;
-    repo.set_enabled(&user, HostKind::ClaudeCode, false, &instance)
+    repo.set_enabled(&user, &HostKind::ClaudeCode.id(), false, &instance)
         .await?;
     let prefs2 = repo.get_enabled_prefs(&user).await?;
-    assert!(!prefs2.hosts.contains(&HostKind::ClaudeCode));
-    assert!(prefs2.hosts.contains(&HostKind::OpenCode));
+    assert!(!prefs2.hosts.contains(&HostKind::ClaudeCode.id()));
+    assert!(prefs2.hosts.contains(&HostKind::OpenCode.id()));
     Ok(())
 }
