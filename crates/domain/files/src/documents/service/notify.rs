@@ -207,7 +207,15 @@ impl DocumentService {
                 user: user.clone(),
                 attention: None,
             }))
+            .with_title(format!(
+                "{} shared {}",
+                notice.who.username, notice.document.name
+            ))
             .with_payload(payload);
+        let event = match notice.message {
+            Some(message) => event.with_body(message),
+            None => event,
+        };
         self.notifications
             .emit(conn, &attributed(event, notice.via_agent))
             .await?;
