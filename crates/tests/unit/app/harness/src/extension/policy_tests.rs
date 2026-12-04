@@ -2,7 +2,6 @@
 
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_harness::extension::ExtensionPolicy;
-use systemprompt_models::bridge::host::HostKind;
 
 use crate::extension::support::id;
 

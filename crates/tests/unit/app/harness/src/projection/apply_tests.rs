@@ -7,7 +7,6 @@ use systemprompt_harness::projection::{
     BundleFile, BundleFiles, Projection, ProjectionError, RULES_BEGIN,
 };
 use systemprompt_identifiers::PluginId;
-use systemprompt_models::bridge::host::HostKind;
 
 use crate::projection::fixtures::{self, projected, skill};
 
@@ -132,7 +131,7 @@ fn bundle_files_have_their_own_ledger_and_only_listed_files_go() {
     let applier = fixtures::applier(root.path());
     let config = applier.config_dir().to_path_buf();
     let theme = "{ \"base\": {} }\n";
-    let theme_path = format!("hosts/{}/themes/astound.json", "harness");
+    let theme_path = "hosts/harness/themes/astound.json";
     let theme_sha = sha256_hex(theme.as_bytes());
     let manifest = fixtures::manifest(json!({
         "plugins": [{ "id": "commons", "files": [

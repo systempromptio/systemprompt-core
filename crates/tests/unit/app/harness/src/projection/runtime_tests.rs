@@ -27,7 +27,7 @@ fn installation(files: Vec<InstallationPlanFile>) -> ConsumerInstallationPlan {
         "revision_id": "802c1429-27ed-4274-afd9-51e2ed79ea79",
         "generation": 1,
         "bundle_digest": sha256_hex(b"bundle"),
-        "host": systemprompt_models::bridge::host::"harness",
+        "host": "harness",
         "canonical_files": [],
         "runtime_files": []
     }))

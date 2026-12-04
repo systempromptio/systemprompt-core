@@ -1,8 +1,9 @@
-//! The discovery document's `harness` section: its wire shape, a document
-//! from an instance older than the section, and the admission it states for
-//! one extension.
+//! The discovery document's `host_offers` section: the offer's wire shape, a
+//! document that names no host, and the admission it states for one
+//! extension of one host.
 
 use serde_json::json;
+use systemprompt_identifiers::HostId;
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::instance::{BridgeDiscovery, ExtensionAdmission, HostOffer};
 
@@ -15,7 +16,11 @@ fn served(ids: &[&str]) -> HostOffer {
     }
 }
 
-fn document(harness: serde_json::Value) -> BridgeDiscovery {
+fn harness() -> HostId {
+    HostId::new("harness")
+}
+
+fn document(offer: serde_json::Value) -> BridgeDiscovery {
     let mut value = json!({
         "contract": "1",
         "device_link_path": "/bridge-auth/device-link",
@@ -23,14 +28,14 @@ fn document(harness: serde_json::Value) -> BridgeDiscovery {
         "branding": {},
         "enabled_hosts": [],
     });
-    if !harness.is_null() {
-        value["harness"] = harness;
+    if !offer.is_null() {
+        value["host_offers"] = json!({ "harness": offer });
     }
     serde_json::from_value(value).expect("document parses")
 }
 
 #[test]
-fn a_harness_offer_round_trips_tagged_by_state() {
+fn a_host_offer_round_trips_tagged_by_state() {
     assert_eq!(
         serde_json::to_value(HostOffer::Withheld).unwrap(),
         json!({ "state": "withheld" })
@@ -88,34 +93,39 @@ fn admission_names_each_listed_extension_and_refuses_the_rest() {
 }
 
 #[test]
-fn a_document_states_each_extension_through_its_offer() {
-    let older = document(serde_json::Value::Null);
-    assert_eq!(older.harness, None);
+fn a_document_states_each_extension_through_its_host_offer() {
+    let silent = document(serde_json::Value::Null);
+    assert!(silent.host_offers.is_empty());
     assert_eq!(
-        older.harness_extension("drive"),
+        silent.host_extension(&harness(), "drive"),
         ExtensionAdmission::Unstated
     );
     assert!(
-        serde_json::to_value(&older)
+        serde_json::to_value(&silent)
             .unwrap()
-            .get("harness")
+            .get("host_offers")
             .is_none(),
-        "an absent offer stays absent on the wire"
+        "an empty offer map stays absent on the wire"
     );
 
     let withheld = document(json!({ "state": "withheld" }));
     assert_eq!(
-        withheld.harness_extension("drive"),
+        withheld.host_extension(&harness(), "drive"),
         ExtensionAdmission::NotAdmitted
     );
 
     let admitted = document(json!({ "state": "served", "admitted_extensions": ["drive"] }));
     assert_eq!(
-        admitted.harness_extension("drive"),
+        admitted.host_extension(&harness(), "drive"),
         ExtensionAdmission::Admitted
     );
     assert_eq!(
-        admitted.harness_extension("brain"),
+        admitted.host_extension(&harness(), "brain"),
         ExtensionAdmission::NotAdmitted
+    );
+    assert_eq!(
+        admitted.host_extension(&HostId::new("other-host"), "drive"),
+        ExtensionAdmission::Unstated,
+        "a host the section does not name is told nothing"
     );
 }

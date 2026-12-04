@@ -2,7 +2,9 @@
 //!
 //! `ai_requests.client_kind`, `ai_requests.wire_protocol` and
 //! `ai_requests.client_attestation` are CHECK constraints over the strings the
-//! origin enums write, and `ai_request_client_evidence` mirrors two of them.
+//! origin enums write (for `client_kind`: the four kinds that name no host,
+//! and a host id pattern for every host), and `ai_request_client_evidence`
+//! mirrors two of them.
 //! If any pair drifts, an insert fails in production; these tests fail first,
 //! against both the base schema (fresh installs) and the migrations
 //! (established databases).
@@ -20,9 +22,13 @@ const MIGRATION_027: &str = include_str!(
 const MIGRATION_059: &str = include_str!(
     "../../../../../../domain/ai/schema/migrations/059_ai_requests_client_kind_harness.sql"
 );
+const MIGRATION_063: &str =
+    include_str!("../../../../../../domain/ai/schema/migrations/063_client_kind_open.sql");
 const MIGRATION_034: &str = include_str!(
     "../../../../../../domain/ai/schema/migrations/034_claude_metadata_json_marker.sql"
 );
+
+const HOST_PATTERN: &str = "'^[a-z][a-z0-9-]{0,47}$'";
 
 fn check_list<'a>(sql: &'a str, constraint: &str) -> &'a str {
     let start = sql
@@ -34,9 +40,45 @@ fn check_list<'a>(sql: &'a str, constraint: &str) -> &'a str {
     &rest[open..open + close]
 }
 
-fn assert_list_is_exactly(list: &str, values: impl Iterator<Item = &'static str>, what: &str) {
+fn or_list<'a>(sql: &'a str, anchor: &str) -> &'a str {
+    let start = sql
+        .find(anchor)
+        .unwrap_or_else(|| panic!("{anchor} missing"));
+    let rest = &sql[start..];
+    let open = rest.find("IN (").expect("IN (");
+    let close = rest[open..].find(')').expect(")");
+    &rest[open..open + close]
+}
+
+fn statement_from<'a>(sql: &'a str, anchor: &str) -> &'a str {
+    let rest = &sql[sql
+        .find(anchor)
+        .unwrap_or_else(|| panic!("{anchor} missing"))..];
+    &rest[..rest.find(';').expect("statement end")]
+}
+
+fn matches_host_pattern(value: &str) -> bool {
+    let mut chars = value.chars();
+    chars.next().is_some_and(|first| first.is_ascii_lowercase())
+        && value.len() <= 48
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+fn fixed_client_kinds() -> Vec<String> {
+    ClientKind::FIXED
+        .iter()
+        .map(|kind| kind.as_str().to_owned())
+        .collect()
+}
+
+fn assert_list_is_exactly<S: AsRef<str>>(
+    list: &str,
+    values: impl IntoIterator<Item = S>,
+    what: &str,
+) {
     let mut count = 0;
     for value in values {
+        let value = value.as_ref();
         assert!(
             list.contains(&format!("'{value}'")),
             "{value} missing from {what}"
@@ -51,32 +93,66 @@ fn assert_list_is_exactly(list: &str, values: impl Iterator<Item = &'static str>
 }
 
 #[test]
-fn client_kind_strings_are_all_in_every_check_list() {
-    for (sql, constraint) in [
-        (BASE_SCHEMA, "ai_requests_client_kind_check"),
-        (MIGRATION_059, "ai_requests_client_kind_widened"),
-    ] {
-        assert_list_is_exactly(
-            check_list(sql, constraint),
-            ClientKind::FIXED.iter().map(|kind| kind.as_str()),
-            "client_kind CHECK",
-        );
-    }
-    for (sql, constraint) in [
+fn client_kind_names_and_the_host_pattern_cover_every_fixed_string() {
+    let fixed = fixed_client_kinds();
+    let fixed_kinds = ClientKind::FIXED;
+    let non_host: Vec<&str> = fixed_kinds
+        .iter()
+        .filter(|kind| kind.product().is_none())
+        .map(ClientKind::as_str)
+        .collect();
+    assert_eq!(non_host, ["pi", "other", "internal", "unknown"]);
+    for (sql, anchor, what) in [
+        (
+            BASE_SCHEMA,
+            "ai_requests_client_kind_check",
+            "client_kind base schema",
+        ),
+        (
+            MIGRATION_063,
+            "ADD CONSTRAINT ai_requests_client_kind_widened",
+            "client_kind in migration 063",
+        ),
         (
             EVIDENCE_SCHEMA,
             "ai_request_client_evidence_attested_host_check",
+            "attested_host base schema",
         ),
         (
-            MIGRATION_059,
-            "ai_request_client_evidence_attested_host_widened",
+            MIGRATION_063,
+            "ADD CONSTRAINT ai_request_client_evidence_attested_host_widened",
+            "attested_host in migration 063",
         ),
     ] {
-        assert_list_is_exactly(
-            check_list(sql, constraint),
-            ClientKind::FIXED.iter().map(|kind| kind.as_str()),
-            "attested_host CHECK",
+        assert_list_is_exactly(or_list(sql, anchor), non_host.iter().copied(), what);
+        assert!(
+            statement_from(sql, anchor).contains(HOST_PATTERN),
+            "{what} lacks the host pattern"
         );
+    }
+    for kind in &fixed {
+        assert!(
+            non_host.contains(&kind.as_str()) || matches_host_pattern(kind),
+            "{kind} is admitted by neither the names nor the pattern"
+        );
+    }
+    assert!(
+        matches_host_pattern("harness"),
+        "a host id is a client_kind"
+    );
+    assert!(!matches_host_pattern("Harness"));
+    assert!(!matches_host_pattern("9lives"));
+}
+
+#[test]
+fn migration_059_is_history_naming_every_kind_of_its_day() {
+    let mut day = fixed_client_kinds();
+    day.push("harness".to_owned());
+    for anchor in [
+        "ai_requests_client_kind_widened",
+        "ai_request_client_evidence_attested_host_widened",
+    ] {
+        assert_list_is_exactly(or_list(MIGRATION_059, anchor), &day, "migration 059");
     }
     assert!(
         !check_list(MIGRATION_027, "ai_requests_client_kind_check").contains("'harness'"),

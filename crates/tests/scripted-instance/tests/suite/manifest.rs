@@ -2,7 +2,6 @@ use chrono::Utc;
 use systemprompt_device::client::{ClientError, ManifestFetch};
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::version::{dated_beyond_skew, is_newer};
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_scripted_instance::{
     ManifestFault, ManifestFixture, ModelFixture, ScriptedInstance,
 };

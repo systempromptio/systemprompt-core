@@ -23,7 +23,6 @@ use std::sync::atomic::Ordering;
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_json::json;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::{
     HostExtensionId, ManifestSignature, PhoneMemberPolicy, PluginEntry, SignedManifest,
     SignedManifestEnvelope,

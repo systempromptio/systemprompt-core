@@ -16,7 +16,6 @@ use systemprompt_device::client::{
 use systemprompt_device::protocol::Jwt;
 use systemprompt_device::protocol::names::sha256_hex;
 use systemprompt_models::bridge::heartbeat::{HeartbeatRequest, HeartbeatResponse};
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::SignedManifestEnvelope;
 use systemprompt_models::feedback::receipts::SessionBindingRequest;
 

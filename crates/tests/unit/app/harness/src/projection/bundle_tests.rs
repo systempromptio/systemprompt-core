@@ -7,7 +7,6 @@ use systemprompt_harness::projection::{
     BundleFile, BundleFiles, Projection, ProjectionError, wanted_bundle_files,
 };
 use systemprompt_identifiers::PluginId;
-use systemprompt_models::bridge::host::HostKind;
 
 use crate::projection::fixtures;
 
@@ -49,7 +48,7 @@ fn texts(files: &[BundleFile]) -> Vec<(String, String)> {
 
 #[test]
 fn wanted_lists_agents_and_pinned_themes_by_plugin_id() {
-    let theme_path = format!("hosts/{}/themes/astound.json", "harness");
+    let theme_path = "hosts/harness/themes/astound.json".to_owned();
     let manifest = with_plugins(
         &[
             plugin(
@@ -89,7 +88,7 @@ fn wanted_lists_agents_and_pinned_themes_by_plugin_id() {
 
 #[test]
 fn a_theme_is_taken_only_at_the_pinned_digest() {
-    let theme_path = format!("hosts/{}/themes/astound.json", "harness");
+    let theme_path = "hosts/harness/themes/astound.json".to_owned();
     let files = [(theme_path.as_str(), THEME)];
     let pinned = |harness: Option<Value>| {
         let manifest = with_plugins(&[plugin("p", &files)], harness);

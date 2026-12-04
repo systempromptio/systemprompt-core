@@ -2,7 +2,6 @@ use chrono::Utc;
 use systemprompt_device::client::{ManifestFetch, open_manifest, verify};
 use systemprompt_harness::extension::ExtensionPolicy;
 use systemprompt_harness::sync::acceptance::accept;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_scripted_instance::ModelScript;
 
 use crate::fixture::{MODEL, Signed};

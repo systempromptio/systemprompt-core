@@ -3,15 +3,19 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::LazyLock;
 
 use serde_json::{Value, json};
 use systemprompt_device::protocol::ids::InstanceKey;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_engine::config::{Layout, Paths};
+use systemprompt_harness::host::harness_host;
 use systemprompt_harness::projection::{Applier, BundleFiles, Projection, ProjectionInput, plan};
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::HostId;
 
 pub(crate) const INSTANCE_URL: &str = "https://sp.example.com";
+
+pub(crate) static HARNESS: LazyLock<HostId> = LazyLock::new(harness_host);
 
 pub(crate) fn merge(base: &mut Value, patch: Value) {
     if let (Value::Object(base), Value::Object(patch)) = (base, patch) {
@@ -120,7 +124,7 @@ pub(crate) fn input<'a>(
         catalog: None,
         instance_url: INSTANCE_URL,
         instance_key: key,
-        host: systemprompt_identifiers::HostId::new("harness"),
+        host: &HARNESS,
         bundle_files: files,
     }
 }

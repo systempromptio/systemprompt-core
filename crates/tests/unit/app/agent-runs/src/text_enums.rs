@@ -56,12 +56,9 @@ fn undeclared_hosts_are_unsupported() {
 }
 
 #[test]
-fn harness_is_unsupported_headless() {
+fn harness_is_not_a_headless_host_kind() {
     assert!(
-        matches!(
-            host_for(systemprompt_identifiers::HostId::new("harness")),
-            Execution::Unsupported { .. }
-        ),
-        "no run is dispatched to a host with no headless adapter"
+        HostKind::from_str("harness").is_err(),
+        "a host that configures itself has no headless adapter and no HostKind"
     );
 }

@@ -4,7 +4,6 @@ use systemprompt_harness::projection::{
     BundleFiles, Counts, DefaultTheme, Projection, wanted_bundle_files,
 };
 use systemprompt_identifiers::PluginId;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::ThemeMode;
 
 use crate::projection::fixtures::{self, projected, skill};
@@ -154,7 +153,7 @@ fn owners_publications_governance_and_rules() {
 #[test]
 fn defaults_take_the_first_marketplace_and_the_theme_needs_its_file() {
     let theme = "{ \"base\": {} }\n";
-    let theme_path = format!("hosts/{}/themes/astound.json", "harness");
+    let theme_path = "hosts/harness/themes/astound.json";
     let sha = sha256_hex(theme.as_bytes());
     let manifest = fixtures::manifest(json!({
         "plugins": [{ "id": "commons", "files": [{ "path": theme_path, "sha256": sha }] }],

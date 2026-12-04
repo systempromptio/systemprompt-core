@@ -2,7 +2,6 @@ use std::fs;
 
 use serde_json::{Value, json};
 use systemprompt_harness::projection::{AGENTS_FILE, BundleFiles, RULES_BEGIN, RULES_END};
-use systemprompt_models::bridge::host::HostKind;
 
 use crate::projection::fixtures;
 

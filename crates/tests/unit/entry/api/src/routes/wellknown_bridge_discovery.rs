@@ -4,18 +4,22 @@
 //! that configures itself is never listed, declared or not: the bridge is the
 //! document's only reader and manages no such host. The `clients` section
 //! lists the phone apps the instance declares and is absent when it declares
-//! none. The `harness` section is always present and says whether the
-//! instance serves the harness host and which of its extensions it admits.
+//! none. The `host_offers` section names each host that configures itself and
+//! the instance declares, and says whether the instance serves it and which of
+//! its extensions it admits; it is absent when the instance declares no such
+//! host.
 
 use systemprompt_api::routes::wellknown::bridge::discovery_document;
-use systemprompt_identifiers::ExternalAgentId;
-use systemprompt_manifest::services::external_agent::{ExternalAgentConfig, ExternalAgentKind};
+use systemprompt_identifiers::{ExternalAgentId, HostId, HostProductId};
+use systemprompt_manifest::services::external_agent::{
+    ExternalAgentConfig, ExternalAgentKind, HostOwnedDeclaration,
+};
 use systemprompt_manifest::services::gateway::GatewayState;
 use systemprompt_manifest::services::{
     BridgeInstanceSpec, GatewayConfig, GatewayConfigSpec, ServicesConfig,
 };
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
-use systemprompt_models::bridge::instance::DISCOVERY_CONTRACT;
+use systemprompt_models::bridge::host::HostKind;
+use systemprompt_models::bridge::instance::{DISCOVERY_CONTRACT, HostOffer};
 
 fn with_instance(instance: Option<BridgeInstanceSpec>) -> ServicesConfig {
     ServicesConfig {
@@ -136,11 +140,12 @@ fn the_document_carries_the_configured_routes_and_branding() {
     assert_eq!(document.enabled_hosts, bridge_configured());
 }
 
-fn bridge_configured() -> Vec<HostKind> {
-    HostKind::ALL
-        .into_iter()
-        .filter(|host| host.config_owner() == ConfigOwner::Bridge)
-        .collect()
+fn bridge_configured() -> Vec<HostId> {
+    HostKind::ALL.into_iter().map(HostKind::id).collect()
+}
+
+fn harness() -> HostId {
+    HostId::new("harness")
 }
 
 fn agent(id: &str, enabled: bool) -> (ExternalAgentId, ExternalAgentConfig) {
@@ -158,6 +163,10 @@ fn agent(id: &str, enabled: bool) -> (ExternalAgentId, ExternalAgentConfig) {
             docs_url: None,
             desktop_policy: systemprompt_models::bridge::desktop_policy::DesktopPolicy::default(),
             extensions: Vec::new(),
+            host_owned: Some(HostOwnedDeclaration {
+                product: HostProductId::new("harness"),
+                min_bridge_version: Some(semver::Version::new(0, 88, 0)),
+            }),
         },
     )
 }
@@ -165,18 +174,16 @@ fn agent(id: &str, enabled: bool) -> (ExternalAgentId, ExternalAgentConfig) {
 #[test]
 fn the_document_never_lists_a_host_that_configures_itself() {
     let default_document = discovery_document(&with_instance(Some(acme()))).expect("configured");
+    assert!(!default_document.enabled_hosts.contains(&harness()));
     assert!(
-        !default_document
-            .enabled_hosts
-            .contains(&systemprompt_identifiers::HostId::new("harness"))
+        default_document.host_offers.is_empty(),
+        "an instance that declares no such host names none"
     );
 
     let mut services = with_instance(Some(acme()));
     services.external_agents.extend([agent("harness", true)]);
     assert!(
-        services
-            .instance_enabled_hosts()
-            .contains(&systemprompt_identifiers::HostId::new("harness")),
+        services.instance_enabled_hosts().contains(&harness()),
         "the instance serves harness"
     );
     let document = discovery_document(&services).expect("configured");
@@ -189,6 +196,21 @@ fn the_document_never_lists_a_host_that_configures_itself() {
     assert!(
         !wire["enabled_hosts"].to_string().contains("harness"),
         "{wire}"
+    );
+    assert_eq!(
+        document.host_offers.get(&harness()),
+        Some(&HostOffer::Served {
+            admitted_extensions: Vec::new(),
+        }),
+        "the host learns it is served from its own section"
+    );
+
+    let mut withheld = with_instance(Some(acme()));
+    withheld.external_agents.extend([agent("harness", false)]);
+    let document = discovery_document(&withheld).expect("configured");
+    assert_eq!(
+        document.host_offers.get(&harness()),
+        Some(&HostOffer::Withheld)
     );
 }
 
@@ -209,10 +231,11 @@ fn the_document_omits_hosts_the_instance_disabled() {
             docs_url: None,
             desktop_policy: systemprompt_models::bridge::desktop_policy::DesktopPolicy::default(),
             extensions: Vec::new(),
+            host_owned: None,
         },
     );
     let document = discovery_document(&services).expect("configured");
-    assert!(!document.enabled_hosts.contains(&HostKind::CodexCli));
+    assert!(!document.enabled_hosts.contains(&HostKind::CodexCli.id()));
 }
 
 #[test]
@@ -233,8 +256,13 @@ fn the_document_wire_shape_has_no_trust_material() {
             "contract",
             "device_link_path",
             "enabled_hosts",
-            "harness",
             "identity_path"
         ]
     );
+
+    let mut declaring = with_instance(Some(acme()));
+    declaring.external_agents.extend([agent("harness", true)]);
+    let json = serde_json::to_value(discovery_document(&declaring).expect("configured"))
+        .expect("serialise");
+    assert!(json.get("host_offers").is_some(), "{json}");
 }

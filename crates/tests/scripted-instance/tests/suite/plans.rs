@@ -3,7 +3,6 @@ use systemprompt_device::client::{ConsumerOutcome, ManifestFetch};
 use systemprompt_device::protocol::DeviceCredential;
 use systemprompt_device::protocol::receipts::{build_receipt, plan_matches};
 use systemprompt_identifiers::ConsumerInstallationId;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::feedback::ContentDigest;
 use systemprompt_models::feedback::receipts::{
     ReadbackStatus, ReceiptAcknowledgement, RuntimeFileReadback,

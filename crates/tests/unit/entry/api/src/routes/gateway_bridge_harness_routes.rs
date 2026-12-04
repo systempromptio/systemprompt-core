@@ -13,8 +13,9 @@ use std::sync::{Arc, OnceLock};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
+use systemprompt_identifiers::HostId;
 use systemprompt_marketplace::AllowAllFilter;
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
+use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::{
     SignedManifest, SignedManifestEnvelope, min_bridge_version,
@@ -33,6 +34,9 @@ const DECLARING: &str = r#"external_agents:
     enabled: true
     extensions:
       - drive
+    host_owned:
+      product: harness
+      min_bridge_version: 0.88.0
 "#;
 
 const WITHHOLDING: &str = r#"external_agents:
@@ -41,6 +45,9 @@ const WITHHOLDING: &str = r#"external_agents:
     display_name: Harness
     kind: desktop_app
     enabled: false
+    host_owned:
+      product: harness
+      min_bridge_version: 0.88.0
 "#;
 
 // Each bootstrap owns the tempdir holding the services tree the handlers read
@@ -127,17 +134,16 @@ async fn manifest(app: &Router, user: &AuthedFixture) -> SignedManifest {
     serde_json::from_str(&envelope.payload).expect("the payload is the manifest")
 }
 
-fn bridge_configured() -> Vec<HostKind> {
-    HostKind::ALL
-        .into_iter()
-        .filter(|host| host.config_owner() == ConfigOwner::Bridge)
-        .collect()
+fn bridge_configured() -> Vec<HostId> {
+    HostKind::ALL.into_iter().map(HostKind::id).collect()
+}
+
+fn harness() -> HostId {
+    HostId::new("harness")
 }
 
 fn harness_floor() -> semver::Version {
-    systemprompt_identifiers::HostId::new("harness")
-        .min_bridge_version()
-        .expect("harness names the first bridge that parses it")
+    semver::Version::new(0, 88, 0)
 }
 
 const ENABLED_HOSTS: &str = "/bridge/profile/enabled_hosts";
@@ -168,13 +174,11 @@ async fn enabling_harness_adds_it_to_the_signed_manifest_and_raises_its_floor() 
     let after = manifest(&app, &user).await;
     assert_eq!(
         after.enabled_hosts,
-        HostKind::ALL.to_vec(),
+        [bridge_configured(), vec![harness()]].concat(),
         "the first preference a user stores being harness switches no bridge host off"
     );
     assert_eq!(
-        after
-            .host_extensions
-            .get(&systemprompt_identifiers::HostId::new("harness")),
+        after.host_extensions.get(&harness()),
         Some(&vec![HostExtensionId::try_new("drive").expect("id")])
     );
     assert_eq!(after.min_bridge_version, Some(harness_floor()));
@@ -217,11 +221,7 @@ async fn a_filter_key_alone_raises_the_floor_of_the_signed_manifest() {
         bridge_configured(),
         "a filter does not enable the host"
     );
-    assert!(
-        signed
-            .host_model_protocols
-            .contains_key(&systemprompt_identifiers::HostId::new("harness"))
-    );
+    assert!(signed.host_model_protocols.contains_key(&harness()));
     assert_eq!(
         signed.min_bridge_version,
         Some(harness_floor()),

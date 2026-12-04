@@ -23,7 +23,6 @@ use systemprompt_identifiers::{
 };
 use systemprompt_models::bridge::consumer::SessionBinding;
 use systemprompt_models::bridge::gateway::{SelfEnrollRequest, SelfEnrollResponse};
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::feedback::receipts::{
     ConsumerReceiptRequest, ConsumerReceiptResponse, ReceiptAcknowledgement, SessionBindingRequest,
 };

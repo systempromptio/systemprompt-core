@@ -3,7 +3,6 @@ use systemprompt_harness::projection::{
     BundleFiles, DEFAULT_MODEL_FAMILIES, Gateway, Protocol, plan,
 };
 use systemprompt_models::bridge::catalog::ModelCatalog;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::profile::BridgeProfileResponse;
 
 use crate::projection::fixtures;

@@ -64,7 +64,7 @@ fn a_channel_on_the_bridge_feed_or_an_undeclared_harness_channel_is_a_not_found(
     ] {
         let error = product
             .spec(&config, Some(channel))
-            .expect_err(product.name());
+            .expect_err(&format!("{product:?}"));
         assert!(
             matches!(error, ReleaseError::UnknownChannel { channel: ref c } if c == channel),
             "{error:?}"

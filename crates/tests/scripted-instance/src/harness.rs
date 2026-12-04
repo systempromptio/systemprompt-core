@@ -1,12 +1,11 @@
 //! Whether the instance serves the harness host: the discovery document's
-//! `harness` offer, and the manifest route's refusal of a caller that names
+//! `host_offers` entry for it, and the manifest route's refusal of a caller that names
 //! itself a harness, as core's gateway refuses one (a 403 whose `error_key`
 //! says why).
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use systemprompt_identifiers::headers;
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::{HostId, headers};
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::instance::HostOffer;
 use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
@@ -44,7 +43,7 @@ impl HarnessScript {
     }
 
     /// No harness host on this instance: discovery says so and the manifest
-    /// refuses a harness with `harness_host_withheld`.
+    /// refuses a harness with `host_withheld`.
     #[must_use]
     pub const fn withheld() -> Self {
         Self {
@@ -54,7 +53,7 @@ impl HarnessScript {
     }
 
     /// Served, but not for the signed-in user: the manifest refuses a
-    /// harness with `harness_not_enabled_for_user`.
+    /// harness with `host_not_enabled_for_user`.
     #[must_use]
     pub fn not_enabled_for_user(mut self) -> Self {
         self.enabled_for_user = false;
@@ -69,9 +68,8 @@ impl HarnessScript {
         let caller = request
             .get(headers::CLIENT_KIND)
             .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.trim().parse::<HostKind>().ok());
-        if caller != Some(systemprompt_identifiers::HostId::new("harness")) || self.enabled_for_user
-        {
+            .and_then(|value| HostId::try_new(value.trim()).ok());
+        if caller != Some(HostId::new("harness")) || self.enabled_for_user {
             return None;
         }
         let key = match self.offer {

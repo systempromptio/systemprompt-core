@@ -6,7 +6,6 @@ use systemprompt_device::protocol::Pat;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::version::is_newer;
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::HostExtensionId;
 use systemprompt_models::documents::client::{ChangeKind, FeedChanges};
 use systemprompt_models::documents::content_hash;
