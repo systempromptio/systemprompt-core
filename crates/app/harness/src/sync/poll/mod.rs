@@ -1,4 +1,6 @@
-//! One poll of one account: the manifest with the last ETag against the pinned
+//! One poll of one account.
+//!
+//! The poll runs the manifest with the last ETag against the pinned
 //! key, its acceptance, the profile and model catalog when due, the bundle
 //! files, the apply when the projected content changed, the applied version,
 //! the status, and then the skills' runtime files when something is left to

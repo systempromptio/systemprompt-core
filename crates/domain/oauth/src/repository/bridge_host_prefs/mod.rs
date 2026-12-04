@@ -4,17 +4,18 @@
 //!
 //! - `bridge_user_host_prefs`: whether a user has enabled a host. The rows hold
 //!   two independent sets. The hosts the bridge configures
-//!   ([`ConfigOwner::Bridge`](systemprompt_models::bridge::host::ConfigOwner::Bridge)) that the instance serves by default follow "no
-//!   enabled rows means every one of them": the bridge GUI reads them at sync
-//!   time so disabling a host on one device disables sync to it everywhere, and
-//!   disabling one for a user with no such rows first records the instance's
-//!   other bridge-configured default hosts as enabled, in one transaction. A
-//!   host that configures itself ([`ConfigOwner::Host`](systemprompt_models::bridge::host::ConfigOwner::Host)) and an opt-in host
-//!   (see [`InstanceHosts::enabled_by_own_row`]) are each enabled only by their
-//!   own row: writing one never reads, counts towards or changes the first set,
-//!   and `default_enabled` does not reach a host that configures itself. The
-//!   last-host guard counts the first set only, and a stored row this build
-//!   cannot parse is never the host that satisfies it.
+//!   ([`ConfigOwner::Bridge`](systemprompt_models::bridge::host::ConfigOwner::Bridge))
+//!   that the instance serves by default follow "no enabled rows means every
+//!   one of them": the bridge GUI reads them at sync time so disabling a host
+//!   on one device disables sync to it everywhere, and disabling one for a user
+//!   with no such rows first records the instance's other bridge-configured
+//!   default hosts as enabled, in one transaction. A host that configures
+//!   itself ([`ConfigOwner::Host`](systemprompt_models::bridge::host::ConfigOwner::Host))
+//!   and an opt-in host (see [`InstanceHosts::enabled_by_own_row`]) are each
+//!   enabled only by their own row: writing one never reads, counts towards or
+//!   changes the first set, and `default_enabled` does not reach a host that
+//!   configures itself. The last-host guard counts the first set only, and a
+//!   stored row this build cannot parse is never the host that satisfies it.
 //! - `bridge_user_host_model_prefs`: an optional per-host wire-protocol filter.
 //!   A row's presence is the override (an empty `model_protocols` array means
 //!   "all models"); absence means the host's built-in default applies. Kept in
