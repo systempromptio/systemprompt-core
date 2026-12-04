@@ -16,7 +16,9 @@ use systemprompt_device::client::{
 use systemprompt_device::protocol::Jwt;
 use systemprompt_device::protocol::names::sha256_hex;
 use systemprompt_models::bridge::heartbeat::{HeartbeatRequest, HeartbeatResponse};
-use systemprompt_models::bridge::manifest::SignedManifestEnvelope;
+use systemprompt_models::bridge::manifest::{
+    EnvelopeSignature, ManifestSigAlg, SignedManifestEnvelope,
+};
 use systemprompt_models::feedback::receipts::SessionBindingRequest;
 
 use systemprompt_harness::sync::cadence::{Clock, Jitter};
@@ -65,7 +67,11 @@ pub(crate) fn fetched(manifest: Manifest, etag: &str) -> ManifestFetch {
     let envelope = SignedManifestEnvelope {
         payload: String::new(),
         signature: ManifestSignature::new("sig"),
-        signatures: Vec::new(),
+        signatures: vec![EnvelopeSignature {
+            alg: ManifestSigAlg::Ed25519,
+            key_id: "fake-key".to_owned(),
+            sig_b64: "sig".to_owned(),
+        }],
     };
     ManifestFetch::Fetched {
         envelope,

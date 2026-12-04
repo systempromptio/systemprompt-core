@@ -3,10 +3,14 @@
 //!
 //! The envelope's `payload` is verified with strict Ed25519 over its exact
 //! UTF-8 bytes, as the instance signed them, before anything is parsed; it is
-//! never re-canonicalised. Only then is the schema floor probed (so a newer
-//! schema reports as incompatible rather than as an undecodable field) and the
-//! manifest decoded. When a payload does not verify, the served key is fetched
-//! again: a different key is a key change, the same key a bad signature.
+//! never re-canonicalised. Only the `signatures` list is read, under the
+//! selection rule the bridge applies: the list must be non-empty, at least one
+//! Ed25519 entry must carry the pinned key's id, every such entry must verify,
+//! and entries under another algorithm or key id are ignored. Only then is
+//! the schema floor probed (so a newer schema reports as incompatible rather
+//! than as an undecodable field) and the manifest decoded. When a payload does
+//! not verify, the served key is fetched again: a different key is a key
+//! change, the same key a bad signature.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,7 +27,9 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use reqwest::header::{CACHE_CONTROL, ETAG, HeaderValue, IF_NONE_MATCH};
 use systemprompt_identifiers::HostId;
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::manifest::SignedManifestEnvelope;
+use systemprompt_models::bridge::manifest::{
+    PinnedSignatureError, SignedManifestEnvelope, pinned_ed25519_signatures,
+};
 use systemprompt_models::bridge::session::PubkeyResponse;
 
 use crate::client::error::{ClientError, Incompatibility};
@@ -81,6 +87,21 @@ impl fmt::Debug for ManifestKey {
     }
 }
 
+/// Why a manifest envelope's signatures are refused under the pinned key.
+#[derive(Debug, thiserror::Error)]
+pub enum SignatureRefusal {
+    #[error("the pinned manifest key is not a usable Ed25519 key")]
+    Key(#[source] ed25519_dalek::SignatureError),
+    #[error("no signature is checkable under the pinned key")]
+    Unpinned(#[from] PinnedSignatureError),
+    #[error("a pinned signature is not standard base64")]
+    Base64(#[source] base64::DecodeError),
+    #[error("a pinned signature is {0} bytes, not 64")]
+    Length(usize),
+    #[error("a pinned signature does not verify")]
+    Mismatch(#[source] ed25519_dalek::SignatureError),
+}
+
 /// The answer to a manifest read: unchanged since the `ETag` given, or a
 /// verified manifest with its envelope (whose `payload` is the exact signed
 /// string, to persist and verify again later).
@@ -95,18 +116,30 @@ pub enum ManifestFetch {
 }
 
 pub fn verify(envelope: &SignedManifestEnvelope, key: &ManifestKey) -> Result<(), ClientError> {
-    let invalid = || ClientError::SignatureInvalid {
+    check_signatures(envelope, key).map_err(|reason| ClientError::SignatureInvalid {
         endpoint: MANIFEST_ENDPOINT,
-    };
-    let verifying = VerifyingKey::from_bytes(key.raw()).map_err(|_bad_key| invalid())?;
-    let decoded = STANDARD
-        .decode(envelope.signature.as_str().trim())
-        .map_err(|_not_base64| invalid())?;
-    let bytes = <[u8; 64]>::try_from(decoded.as_slice()).map_err(|_wrong_length| invalid())?;
-    let signature = Signature::from_bytes(&bytes);
-    verifying
-        .verify_strict(envelope.payload.as_bytes(), &signature)
-        .map_err(|_mismatch| invalid())
+        reason,
+    })
+}
+
+fn check_signatures(
+    envelope: &SignedManifestEnvelope,
+    key: &ManifestKey,
+) -> Result<(), SignatureRefusal> {
+    let verifying = VerifyingKey::from_bytes(key.raw()).map_err(SignatureRefusal::Key)?;
+    let pinned = pinned_ed25519_signatures(&envelope.signatures, &key.to_base64())?;
+    for entry in pinned {
+        let decoded = STANDARD
+            .decode(entry.sig_b64.trim())
+            .map_err(SignatureRefusal::Base64)?;
+        let Ok(bytes) = <[u8; 64]>::try_from(decoded.as_slice()) else {
+            return Err(SignatureRefusal::Length(decoded.len()));
+        };
+        verifying
+            .verify_strict(envelope.payload.as_bytes(), &Signature::from_bytes(&bytes))
+            .map_err(SignatureRefusal::Mismatch)?;
+    }
+    Ok(())
 }
 
 pub fn open_manifest(

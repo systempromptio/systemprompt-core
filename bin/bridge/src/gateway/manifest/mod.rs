@@ -19,9 +19,9 @@ use ed25519_dalek::{Signature, VerifyingKey};
 pub use systemprompt_models::bridge::manifest::{
     AgentEntry, ArtifactEntry, EnvelopeSignature, HookEntry, MANIFEST_INLINE_SCHEMA_VERSION,
     MANIFEST_SCHEMA_HEADER, MANIFEST_SCHEMA_VERSION, ManagedMcpServer, ManifestClaudeCode,
-    ManifestMarketplace, ManifestSigAlg, PluginEntry, PluginFile, RuleEntry, SignedManifest,
-    SignedManifestEnvelope, SkillEntry, SkillSource, UserInfo, bridge_version_is_supported,
-    key_id_for_pubkey,
+    ManifestMarketplace, ManifestSigAlg, PinnedSignatureError, PluginEntry, PluginFile, RuleEntry,
+    SignedManifest, SignedManifestEnvelope, SkillEntry, SkillSource, UserInfo,
+    bridge_version_is_supported, key_id_for_pubkey, pinned_ed25519_signatures,
 };
 pub use systemprompt_models::bridge::manifest_version::ManifestVersion;
 pub use systemprompt_models::bridge::update_policy::AutoUpdatePolicy;
@@ -100,18 +100,15 @@ pub fn verify_envelope(
         .map_err(|_len| ManifestError::PubkeyLengthMismatch)?;
     let key = VerifyingKey::from_bytes(&arr).map_err(ManifestError::PubkeyParse)?;
 
-    if envelope.signatures.is_empty() {
-        return Err(ManifestError::NoSignatures);
-    }
-    let key_id = key_id_for_pubkey(pubkey_b64.trim());
-    let pinned: Vec<&EnvelopeSignature> = envelope
-        .signatures
-        .iter()
-        .filter(|entry| entry.alg == ManifestSigAlg::Ed25519 && entry.key_id == key_id)
-        .collect();
-    if pinned.is_empty() {
-        return Err(ManifestError::MissingPinnedSignature { key_id });
-    }
+    let pinned =
+        pinned_ed25519_signatures(&envelope.signatures, pubkey_b64.trim()).map_err(|refusal| {
+            match refusal {
+                PinnedSignatureError::NoSignatures => ManifestError::NoSignatures,
+                PinnedSignatureError::MissingPinned { key_id } => {
+                    ManifestError::MissingPinnedSignature { key_id }
+                },
+            }
+        })?;
     for entry in pinned {
         verify_ed25519(&key, envelope.payload.as_bytes(), &entry.sig_b64)?;
     }

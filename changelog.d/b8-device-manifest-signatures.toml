@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Device manifest verification"
+text = "The device manifest verifier (phone, harness, headless) reads only the envelope's `signatures` list, under the selection rule the bridge applies: an envelope without signatures is refused, at least one Ed25519 entry must carry the pinned key's id, every such entry must verify, and entries under another algorithm or key id are ignored. The legacy `signature` field is no longer read by any device client."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`verify` and `open_manifest` refuse an envelope whose `signatures` list is empty or holds no valid Ed25519 entry under the pinned key's id; `ClientError::SignatureInvalid` gains a `reason: SignatureRefusal` source. Migrate by updating constructors of `SignatureInvalid` and serving `signatures` from test instances."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`bridge::manifest::pinned_ed25519_signatures` and `PinnedSignatureError`: the one selection rule bridge and device verifiers apply to an envelope's `signatures`."

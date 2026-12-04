@@ -9,7 +9,7 @@ use systemprompt_device::view::{KeyFingerprint, SyncErrorKind};
 use systemprompt_identifiers::HostId;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::ids::HostExtensionId;
-use systemprompt_models::bridge::manifest::SignedManifestEnvelope;
+use systemprompt_models::bridge::manifest::{SignedManifestEnvelope, key_id_for_pubkey};
 
 use crate::client::support::{FakeInstance, FakeResponse, jwt};
 
@@ -35,8 +35,13 @@ fn manifest_key(seed: u8) -> ManifestKey {
 }
 
 fn envelope_json(signer: &SigningKey, payload_text: &str, served: &str) -> serde_json::Value {
-    let signature = signer.sign(payload_text.as_bytes());
-    json!({ "payload": served, "signature": STANDARD.encode(signature.to_bytes()) })
+    let signature = STANDARD.encode(signer.sign(payload_text.as_bytes()).to_bytes());
+    let key_id = key_id_for_pubkey(&STANDARD.encode(signer.verifying_key().to_bytes()));
+    json!({
+        "payload": served,
+        "signature": signature,
+        "signatures": [{ "alg": "ed25519", "key_id": key_id, "sig_b64": signature }],
+    })
 }
 
 #[tokio::test]
@@ -160,9 +165,9 @@ fn a_newer_schema_is_incompatible_after_verification() {
             ..
         }
     ));
-    let forged: SignedManifestEnvelope =
-        serde_json::from_value(json!({ "payload": payload_text, "signature": "not base64!" }))
-            .unwrap();
+    let mut forged: SignedManifestEnvelope =
+        serde_json::from_value(envelope_json(&signer, &payload_text, &payload_text)).unwrap();
+    forged.signatures[0].sig_b64 = "not base64!".to_owned();
     assert!(matches!(
         open_manifest(&forged, &manifest_key(7), &harness()),
         Err(ClientError::SignatureInvalid { .. })

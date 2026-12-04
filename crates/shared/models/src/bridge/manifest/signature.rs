@@ -5,6 +5,10 @@
 //! that verifies it, so both derive it here: the first 16 lowercase hex
 //! characters of the SHA-256 digest of the raw public key bytes.
 //!
+//! [`pinned_ed25519_signatures`] is the one selection rule every verifier
+//! applies before checking bytes: the list must be non-empty, and the entries
+//! a verifier checks are exactly the Ed25519 ones under the pinned key's id.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -35,6 +39,34 @@ pub struct EnvelopeSignature {
     pub alg: ManifestSigAlg,
     pub key_id: String,
     pub sig_b64: String,
+}
+
+/// Why an envelope offers no signature a verifier can check under its pinned
+/// key.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PinnedSignatureError {
+    #[error("the envelope carries no signature list")]
+    NoSignatures,
+    #[error("the envelope carries no ed25519 signature from the pinned key {key_id}")]
+    MissingPinned { key_id: String },
+}
+
+pub fn pinned_ed25519_signatures<'a>(
+    signatures: &'a [EnvelopeSignature],
+    pubkey_b64: &str,
+) -> Result<Vec<&'a EnvelopeSignature>, PinnedSignatureError> {
+    if signatures.is_empty() {
+        return Err(PinnedSignatureError::NoSignatures);
+    }
+    let key_id = key_id_for_pubkey(pubkey_b64);
+    let pinned: Vec<&EnvelopeSignature> = signatures
+        .iter()
+        .filter(|entry| entry.alg == ManifestSigAlg::Ed25519 && entry.key_id == key_id)
+        .collect();
+    if pinned.is_empty() {
+        return Err(PinnedSignatureError::MissingPinned { key_id });
+    }
+    Ok(pinned)
 }
 
 #[must_use]
