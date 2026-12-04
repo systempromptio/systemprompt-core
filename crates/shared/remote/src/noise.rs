@@ -10,11 +10,11 @@
 
 use snow::Builder;
 use snow::params::NoiseParams;
+use systemprompt_remote_wire::envelope::MAX_MESSAGE;
 
 use crate::error::{DecryptStage, RemoteError, RemoteResult};
 use crate::keys::{KEY_LENGTH, KeyPair, PublicKey, SecretKey, is_low_order};
 
-pub const MAX_MESSAGE: usize = 65535;
 pub const TAG_LENGTH: usize = 16;
 
 /// The two handshake patterns the channel speaks.

@@ -12,6 +12,7 @@ members = [
     "crates/shared/template-provider",
     "crates/shared/theme",
     "crates/shared/screens",
+    "crates/shared/remote-wire",
     "crates/shared/remote",
     # Infrastructure layer
     "crates/infra/database",
@@ -392,6 +393,7 @@ systemprompt-client = { path = "crates/shared/client", version = "0.88.0" }
 systemprompt-template-provider = { path = "crates/shared/template-provider", version = "0.88.0" }
 systemprompt-theme = { path = "crates/shared/theme", version = "0.88.0" }
 systemprompt-screens = { path = "crates/shared/screens", version = "0.88.0" }
+systemprompt-remote-wire = { path = "crates/shared/remote-wire", version = "0.88.0" }
 systemprompt-remote = { path = "crates/shared/remote", version = "0.88.0" }
 systemprompt-database = { path = "crates/infra/database", version = "0.88.0" }
 systemprompt-logging = { path = "crates/infra/logging", version = "0.88.0" }

@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::envelope::{ENVELOPE_VERSION, Envelope};
+use crate::envelope::ENVELOPE_VERSION;
 use crate::ids::{PEER_ID_LENGTH, PeerId};
 
 pub const RELAY_CONTROL_VERSION: u8 = 0xff;
@@ -122,29 +122,5 @@ impl RelayControl {
         bytes.extend_from_slice(self.to.as_bytes());
         bytes.extend_from_slice(&body);
         bytes
-    }
-}
-
-/// One relay message, classified the way a desktop reads it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RelayInbound {
-    Envelope(Envelope),
-    Presence(Presence),
-    Control(RelayControl),
-    Ignored,
-}
-
-// Why: byte 0 first; presence when it decodes as presence, otherwise a control
-// message, anything else ignored.
-pub fn classify(bytes: &[u8]) -> RelayInbound {
-    match message_kind(bytes) {
-        RelayMessageKind::Envelope => {
-            Envelope::decode(bytes).map_or(RelayInbound::Ignored, RelayInbound::Envelope)
-        },
-        RelayMessageKind::RelayControl => Presence::decode(bytes).map_or_else(
-            || RelayControl::decode(bytes).map_or(RelayInbound::Ignored, RelayInbound::Control),
-            RelayInbound::Presence,
-        ),
-        RelayMessageKind::Ignored => RelayInbound::Ignored,
     }
 }

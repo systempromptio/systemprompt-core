@@ -4,9 +4,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_remote_wire::ids::PeerId;
+
 use crate::envelope::Envelope;
 use crate::error::RemoteError;
-use crate::ids::PeerId;
 
 use super::router::{DesktopRouter, LineId, PhoneLines};
 
