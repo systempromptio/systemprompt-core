@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Gates"
+text = "lint-taxonomy refuses a device crate named by any non-device crate (not only the kernel) and limits a device crate to device crates and the non-server kernel shared crates; it also finds a product brand assembled from string literals. `systemprompt-remote`, a wire contract with no server, network or runtime, is a kernel shared crate like `systemprompt-wire`, so both ends of the remote protocol may link it."

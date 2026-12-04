@@ -29,7 +29,7 @@ CRATES = {
     "systemprompt-relay": ("domain", "capability:relay"),
     "systemprompt-theme": ("shared", "device:theme"),
     "systemprompt-screens": ("shared", "device:screens"),
-    "systemprompt-remote": ("shared", "device:remote"),
+    "systemprompt-remote": ("shared", "kernel"),
     "systemprompt-device": ("infra", "device:device"),
     "systemprompt-engine": ("domain", "device:engine"),
     "systemprompt-drive": ("domain", "device:drive"),
@@ -128,9 +128,12 @@ class Taxonomy(unittest.TestCase):
 
     def test_rule_1_capability_naming_a_device_crate_fails(self):
         self.assert_fails(
-            graph({"systemprompt-relay": ["systemprompt-remote"]}),
-            "systemprompt-relay -> systemprompt-remote: a capability:relay crate names no device crate",
+            graph({"systemprompt-relay": ["systemprompt-harness"]}),
+            "systemprompt-relay -> systemprompt-harness: a capability:relay crate names no device crate",
         )
+
+    def test_rule_1_capability_naming_the_remote_wire_contract_passes(self):
+        self.assert_passes(graph({"systemprompt-relay": ["systemprompt-remote"]}))
 
     def test_rule_1_tooling_naming_a_device_crate_fails(self):
         self.assert_fails(
@@ -153,8 +156,8 @@ class Taxonomy(unittest.TestCase):
 
     def test_rule_2_device_crate_naming_a_non_kernel_shared_crate_fails(self):
         self.assert_fails(
-            graph({"systemprompt-remote": ["systemprompt-relay-wire"]}),
-            "systemprompt-remote -> systemprompt-relay-wire: a device crate names no shared capability:relay crate",
+            graph({"systemprompt-screens": ["systemprompt-relay-wire"]}),
+            "systemprompt-screens -> systemprompt-relay-wire: a device crate names no shared capability:relay crate",
         )
 
     def test_rule_3_domain_crate_naming_a_view_crate_fails(self):

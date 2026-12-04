@@ -17,8 +17,7 @@ user's machine or phone and never into an instance. The gate refuses:
   4. A crate in the production closure of the `device:mobile` crate (every
      feature of that crate enabled, optional dependencies counted only when an
      enabled feature turns them on) outside `device:device`,
-     `device:harness`, `device:screens`, `device:remote` and the
-     non-device shared crates.
+     `device:harness`, `device:screens` and the non-device shared crates.
   5. A workspace package with no unit row (a row listed twice fails to parse).
   6. The product brands `dynwork` and `dynapps`, in any case, in a tracked
      source file of core: under a `src` or `schema` directory, a `build.rs`
@@ -59,7 +58,7 @@ FACADE = "facade"
 DEVICE_PREFIX = "device:"
 VIEW_UNITS = ("device:screens", "device:theme")
 PHONE_UNIT = "device:mobile"
-PHONE_UNITS = (PHONE_UNIT, "device:device", "device:harness", "device:screens", "device:remote")
+PHONE_UNITS = (PHONE_UNIT, "device:device", "device:harness", "device:screens")
 SERVER_SHARED = ("systemprompt-extension", "systemprompt-manifest")
 BRANDS = re.compile(r"dynwork|dynapps", re.IGNORECASE)
 LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
