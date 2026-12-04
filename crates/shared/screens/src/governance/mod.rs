@@ -1,6 +1,7 @@
 //! The Governance page's models: an instance's name and sync line, the
-//! actions its row offers and the fix for a failed sync. A session's rules in
-//! force and the governor's decisions are
+//! actions its row offers and the fix for a failed sync.
+//!
+//! A session's rules in force and the governor's decisions are
 //! `systemprompt_models::session::governance`.
 //!
 //! [`unusable`] (and [`SyncLine::unusable`]) says when a failed sync means
