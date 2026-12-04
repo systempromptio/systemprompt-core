@@ -78,7 +78,7 @@ fn a_desktop_code_is_read_with_its_secrets_kept_in_rust() {
 
 #[test]
 fn a_bad_desktop_code_is_refused_before_dialing() {
-    let refused = |text: &str| read_desktop_pairing(text, protocol(), NOW).expect_err("refused");
+    let refused = |text: &str| read_desktop_pairing(text, &protocol(), NOW).expect_err("refused");
     assert_eq!(refused("0a1b2c3d4e5f"), PairingRefusal::NotAPairingCode);
     assert!(matches!(
         refused(&format!("{SCHEME}***")),
