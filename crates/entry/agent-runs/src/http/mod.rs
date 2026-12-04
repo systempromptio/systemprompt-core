@@ -29,7 +29,7 @@ use std::sync::Arc;
 
 use axum::http::Method;
 use systemprompt_agent_runs::notify::RunEventNotifier;
-use systemprompt_agent_runs::{AgentRunRepository, AgentRunnerConfig, RunOrigins};
+use systemprompt_agent_runs::{AgentRunRepository, AgentRunnerConfig, ApprovalDecider, RunOrigins};
 use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_extension::RouteGroup;
@@ -123,6 +123,7 @@ pub(crate) fn contribute(c: &mut Contributions<'_>) {
                 )))
             },
         )
+        .provide_sealed_after_host_seeds(ApprovalDecider::provide)
         .routes(routes())
         .routes(sessions::session_routes())
         .routes(sessions::approval_routes())

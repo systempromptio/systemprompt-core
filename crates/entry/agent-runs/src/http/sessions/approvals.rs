@@ -20,7 +20,9 @@ pub(super) async fn list_pending(
     State(state): State<SessionsState>,
 ) -> Result<impl IntoResponse, SessionsHttpError> {
     not_a_role(&req_ctx)?;
-    Ok(Json(state.approvals.pending(req_ctx.user_id()).await?))
+    Ok(Json(
+        state.decider.approvals().pending(req_ctx.user_id()).await?,
+    ))
 }
 
 pub(super) async fn get_approval(
@@ -31,7 +33,11 @@ pub(super) async fn get_approval(
     not_a_role(&req_ctx)?;
     let call_id = CallId::new(call_id);
     Ok(Json(
-        state.approvals.view(req_ctx.user_id(), &call_id).await?,
+        state
+            .decider
+            .approvals()
+            .view(req_ctx.user_id(), &call_id)
+            .await?,
     ))
 }
 
@@ -44,7 +50,7 @@ pub(super) async fn decide(
     a_person(&req_ctx, "decide a held call")?;
     let call_id = CallId::new(call_id);
     let response = state
-        .approvals
+        .decider
         .decide(
             req_ctx.user_id(),
             &call_id,

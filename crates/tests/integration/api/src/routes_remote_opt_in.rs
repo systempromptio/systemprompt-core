@@ -11,7 +11,7 @@ use anyhow::Result;
 use systemprompt::remote::HeadlessRoleLauncher;
 use systemprompt_agent_runs::approvals::ApprovalLinkRepository;
 use systemprompt_agent_runs::credentials::RunCredentialService;
-use systemprompt_agent_runs::remote::RemoteRunParts;
+use systemprompt_agent_runs::remote::{RemoteRunParts, SessionGrants};
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
@@ -124,7 +124,11 @@ async fn remote_is_off_unless_the_profile_switches_it_on() -> Result<()> {
         }
     );
     let refused = remote
-        .start(&UserId::new("remote-opt-in-off"), chat())
+        .start(
+            &UserId::new("remote-opt-in-off"),
+            chat(),
+            SessionGrants::OwnerDecides,
+        )
         .await
         .expect_err("a start is refused while Remote is off");
     assert!(
@@ -201,7 +205,11 @@ async fn an_opt_in_without_a_parent_refuses_every_start() -> Result<()> {
         }
     );
     let refused = remote
-        .start(&UserId::new("remote-opt-in-no-parent"), chat())
+        .start(
+            &UserId::new("remote-opt-in-no-parent"),
+            chat(),
+            SessionGrants::OwnerDecides,
+        )
         .await
         .expect_err("a start with no cgroup parent is refused");
     assert!(

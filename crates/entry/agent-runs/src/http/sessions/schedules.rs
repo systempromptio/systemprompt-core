@@ -15,6 +15,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
+use systemprompt_agent_runs::remote::SessionGrants;
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::{
@@ -104,6 +105,13 @@ pub(super) async fn run_now(
 ) -> Result<impl IntoResponse, SessionsHttpError> {
     a_person(&req_ctx, "fire a schedule")?;
     let id = ScheduledJobId::try_new(schedule_id)?;
-    let started = state.schedules.run_now(req_ctx.user_id(), &id).await?;
+    let started = state
+        .schedules
+        .run_now(
+            req_ctx.user_id(),
+            &id,
+            SessionGrants::Checked(state.decider.clone()),
+        )
+        .await?;
     Ok(Json(started))
 }

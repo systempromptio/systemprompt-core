@@ -26,7 +26,8 @@ use systemprompt_agent_runs::repository::RunCredentialRepositories;
 use systemprompt_agent_runs::schedules::{ScheduleRepository, ScheduleService};
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
-    ApprovalService, RemoteRunHandler, RemoteRuntimeConfig, RemoteSessions, SessionService,
+    ApprovalDecider, ApprovalService, RemoteRunHandler, RemoteRuntimeConfig, RemoteSessions,
+    SessionService,
 };
 use systemprompt_agent_runs_entry::http::sessions::{approval_routes, session_routes};
 use systemprompt_database::DbPool;
@@ -311,10 +312,11 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
     );
-    let approvals = match policy {
-        Some(policy) => approvals.with_policy(policy),
-        None => approvals.with_policy(super::routes_sessions::permitting()?),
+    let policy = match policy {
+        Some(policy) => policy,
+        None => super::routes_sessions::permitting()?,
     };
+    let decider = ApprovalDecider::new(approvals.clone(), policy);
     let mut config = RemoteRuntimeConfig::provisional(root.path());
     config.enabled = enabled;
     config.per_user_sessions = per_user;
@@ -345,6 +347,7 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         .with(Arc::clone(pool))
         .with(sessions)
         .with(approvals)
+        .with(decider)
         .with(ScheduleService::new(
             ScheduleRepository::new(pool),
             Some(remote.clone()),

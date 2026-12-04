@@ -8,7 +8,7 @@
 //! person's allow is checked against governance first ([`DecisionPolicy`]). The
 //! store records a decision with `UPDATE ... WHERE status = 'pending' AND
 //! expires_at > NOW()`, so the database decides which decision wins:
-//! [`ApprovalService::decide`] reports the first as `Recorded` and every later
+//! [`ApprovalDecider::decide`] reports the first as `Recorded` and every later
 //! one as `AlreadyDecided` or `Expired` with the outcome the store holds. A
 //! request no one answered in time is marked `expired` by
 //! [`ApprovalTimeoutJob`] (or by the decision that finds it past its time) and
@@ -29,4 +29,4 @@ mod service;
 pub use job::ApprovalTimeoutJob;
 pub use policy::DecisionPolicy;
 pub use repository::{ApprovalLinkRepository, SessionLink};
-pub use service::{APPROVAL_REQUESTED_KIND, ApprovalService};
+pub use service::{APPROVAL_REQUESTED_KIND, ApprovalDecider, ApprovalService};

@@ -131,9 +131,6 @@ impl From<sqlx::Error> for SessionsError {
 pub enum PolicyRefusal {
     #[error("governance denies it: {reason}")]
     Denied { reason: String },
-
-    #[error("no governance engine is configured, so the allow cannot be checked")]
-    Unchecked,
 }
 
 pub type SessionsResult<T> = Result<T, SessionsError>;

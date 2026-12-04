@@ -38,6 +38,7 @@
 mod availability;
 mod config;
 mod error;
+mod grants;
 mod handler;
 mod launcher;
 mod owner;
@@ -49,6 +50,7 @@ mod workspace;
 pub use availability::mode_report;
 pub use config::{CheckoutLimits, OWED_BEFORE_DEFAULT, RemoteRuntimeConfig, RoleLimits};
 pub use error::{RemoteRunError, RemoteStartError, RoleNotRevoked};
+pub use grants::SessionGrants;
 pub use handler::{RemoteRunHandler, RemoteRunParts};
 pub use launcher::{DynRoleLauncher, RoleEnd, RoleGuard, RoleLaunch, RoleLauncher, RoleProcess};
 pub use owner::{SessionLiveness, SessionOwner};

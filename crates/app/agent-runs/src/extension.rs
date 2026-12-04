@@ -5,7 +5,10 @@
 //! `session_control_queue`, `session_tool_grants`, `session_schedules`), the
 //! run-directory retention job, the agent runner service, the `a2a` run origin
 //! (through [`RunOriginSlot`], which it opens), the session record
-//! ([`SessionService`]), approvals ([`ApprovalService`]) and their timeout job,
+//! ([`SessionService`]), approvals ([`ApprovalService`]; the deciding
+//! [`ApprovalDecider`](crate::ApprovalDecider) needs the host's governance
+//! watch and is provided by the routes' member once the host seeds it) and
+//! their timeout job,
 //! scheduled sessions ([`ScheduleService`]) and their fire job, and the
 //! `Remote` runtime ([`RemoteRunHandler`], [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
@@ -40,17 +43,15 @@ use systemprompt_database::DbPool;
 use systemprompt_extension::DynNotificationSink;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::revision_bundles::DynRevisionBundleSource;
-use systemprompt_governance::policy::{ApprovalRepository, GovernanceEngine};
+use systemprompt_governance::policy::ApprovalRepository;
 use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::{DeviceSessionsProfile, RemoteProfile};
 use systemprompt_oauth::repository::OAuthRepositories;
 use systemprompt_security::keys::SigningKeys;
-use systemprompt_traits::{ConfigWatch, DynAgentRunLauncher, RunnerService};
+use systemprompt_traits::{DynAgentRunLauncher, RunnerService};
 use systemprompt_users::UserRepository;
 
-use crate::approvals::{
-    ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob, DecisionPolicy,
-};
+use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob};
 use crate::contract::{RunOriginSlot, RunOrigins};
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
@@ -98,17 +99,13 @@ impl Extension for AgentRunsExtension {
             .provide(
                 |r: &Resolved<'_>| -> Result<ApprovalService, ProvideError> {
                     let db = r.get::<DbPool>()?;
-                    let approvals = ApprovalService::new(
+                    Ok(ApprovalService::new(
                         r.get::<SessionService>()?,
                         ApprovalLinkRepository::new(&db),
                         ApprovalRepository::new(db.write_pool().as_ref().clone()),
                         Arc::new(UserRepository::new(&db)),
                         r.optional::<DynNotificationSink>(),
-                    );
-                    Ok(match r.optional::<ConfigWatch<GovernanceEngine>>() {
-                        Some(governance) => approvals.with_policy(DecisionPolicy::new(governance)),
-                        None => approvals,
-                    })
+                    ))
                 },
             )
             .provide(
