@@ -146,8 +146,8 @@ where
         let pending = Arc::new(Coalescer::<S>::default());
         let render: Arc<dyn Fn(&S) + Send + Sync> =
             Arc::new(move |state: &S| deliver(snapshot(state)));
-        let flushed = Arc::clone(&render);
-        let flusher = Arc::clone(&pending).flusher(interval, move |state: &S| flushed(state));
+        let render_latest = Arc::clone(&render);
+        let flusher = Arc::clone(&pending).flusher(interval, move |state: &S| render_latest(state));
         let first = AtomicBool::new(true);
         let subscription = cell.on_change(move |state| {
             if first.swap(false, Ordering::AcqRel) {

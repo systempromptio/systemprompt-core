@@ -189,7 +189,13 @@ async fn a_combined_update_onto_a_taken_name_leaves_the_name_and_records_nothing
     let Some(Err(DocumentsError::NameTaken { name })) = &refused else {
         panic!("expected NameTaken, got {refused:?}");
     };
-    assert_eq!(name, &taken);
+    let held = h
+        .service
+        .get(&owner, &holder, &trace())
+        .await
+        .expect("the owner reads the holder")
+        .document;
+    assert_eq!(name, &held.name, "the refusal names the name as stored");
 
     let after = h
         .service

@@ -132,7 +132,7 @@ pub fn cancel(&self)
 
 // Free functions (secure_storage_check exists on iOS alone)
 pub fn diagnostics() -> Diagnostics
-pub fn compiled_features() -> Vec<Feature>
+pub fn compiled_features() -> Vec<PhoneFeatureId>
 pub fn apns_device_token(token: Vec<u8>) -> String
 pub fn read_pairing_scan(scanned: &str) -> Option<PairingScan>
 pub fn secure_storage_check(app_id: &str) -> Result<(), MobileError>

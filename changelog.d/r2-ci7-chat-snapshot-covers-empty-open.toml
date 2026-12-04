@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Chat"
+text = "A messages snapshot replaces an open message that holds no text yet, so a snapshot after an empty start no longer leaves an empty assistant message beside the next reply; the message's first delta after the snapshot opens it again."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Fixed"
+text = "The snapshot merge keeps only open messages that hold streamed text; an empty open message is covered by the snapshot."

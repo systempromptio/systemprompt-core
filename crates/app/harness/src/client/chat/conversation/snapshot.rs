@@ -7,11 +7,13 @@
 //! middle of a reply: a message or tool call still open keeps its place after
 //! the snapshot's record, a message the snapshot holds shorter than the open
 //! one keeps the open text and stays open, so the deltas after the snapshot
-//! keep extending it and nothing streamed is lost. The messages this device
-//! sent stay in `sent` but leave the transcript, because the snapshot holds
-//! them as the session's own user messages. Live events after it extend the
-//! transcript as usual. A message whose shape is not one of the three is
-//! skipped.
+//! keep extending it and nothing streamed is lost. An open message with no
+//! text yet is covered by the snapshot and leaves with the record it
+//! replaces; its first delta after the snapshot opens it again. The messages
+//! this device sent stay in `sent` but leave the transcript, because the
+//! snapshot holds them as the session's own user messages. Live events after it
+//! extend the transcript as usual. A message whose shape is not one of the
+//! three is skipped.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -56,7 +58,7 @@ pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) 
     let open_messages: Vec<ChatMessage> = state
         .messages
         .drain(..)
-        .filter(|message| !message.complete)
+        .filter(|message| !message.complete && !message.text.is_empty())
         .collect();
     let open_tools: Vec<ToolActivity> = state
         .tools
