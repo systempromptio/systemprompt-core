@@ -23,6 +23,7 @@ fn sample_audit() -> DecisionAudit {
             agent_id: Some(AgentId::new("agent-1")),
             agent_scope: AccessScope::User,
             client_id: None,
+            caller_purpose: None,
         },
         target: AuditTarget {
             tool_name: McpToolName::new("read_file"),
@@ -356,4 +357,17 @@ fn client_lands_in_the_principal_blob() {
 fn absent_client_is_omitted_from_the_blob() {
     let blob = serde_json::to_value(sample_audit()).expect("serialize");
     assert!(blob["principal"].get("client_id").is_none());
+}
+
+#[test]
+fn a_bound_purpose_lands_in_the_principal_blob_and_an_absent_one_is_omitted() {
+    let mut audit = sample_audit();
+    assert!(
+        serde_json::to_value(&audit).expect("serialize")["principal"]
+            .get("caller_purpose")
+            .is_none()
+    );
+    audit.principal.caller_purpose = Some("remote-session:ctx-1".to_owned());
+    let blob = serde_json::to_value(&audit).expect("serialize");
+    assert_eq!(blob["principal"]["caller_purpose"], "remote-session:ctx-1");
 }

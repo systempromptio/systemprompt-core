@@ -13,7 +13,9 @@
 //! read through the [`DynProxyBackendResolver`] the `mcp-http` member
 //! provides; an MCP request with no resolver is refused. A node that supervises
 //! no processes, or a worker that does not hold the process's lease, forwards
-//! to the owning replica instead (see [`owner`]).
+//! to the owning replica instead (see [`owner`]). A remote role's request is
+//! refused on an external server and governed per `tools/call` on a managed
+//! one (see [`role_call`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -26,6 +28,8 @@ pub mod hop;
 pub mod mcp_session;
 pub mod outbound;
 pub mod owner;
+mod resolved;
+pub mod role_call;
 mod target;
 mod upstream;
 
@@ -42,13 +46,11 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::auth::{AuthenticatedUser, TokenAuthority};
 use systemprompt_runtime::AppContext;
 
-use super::auth::AccessValidator;
 use super::backend::{
     MCP_REQUEST_BODY_LIMIT, ProxyError, RequestBuilder, ResponseHandler, UrlResolver,
 };
 use super::client::ClientPool;
-use super::resolver::ServiceResolver;
-use target::{external_server, unknown_service_error};
+use target::external_server;
 use upstream::{Upstream, forward_context};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,6 +125,10 @@ impl ProxyService {
         if let Some(server_config) =
             external_server(proxy_kind, service_name, self.backends.as_ref())?
         {
+            role_call::refuse_on_external(
+                service_name,
+                request.extensions().get::<RequestContext>(),
+            )?;
             return self
                 .proxy_external_mcp(service_name, request, ctx, server_config)
                 .await;
@@ -139,44 +145,14 @@ impl ProxyService {
             return self.forward_to(&owner, service_name, request, &ctx).await;
         }
 
-        let service = ServiceResolver::resolve(service_name, &ctx, self.backends.as_deref())
-            .await
-            .map_err(|err| unknown_service_error(service_name, proxy_kind, &request, &ctx, err))?;
-
-        let req_ctx = request.extensions().get::<RequestContext>().cloned();
-        let authenticated_user = AccessValidator::validate(
-            request.headers(),
-            service_name,
-            &service,
-            &ctx,
-            req_ctx.as_ref(),
-        )
-        .await?;
-        let req_ctx = if service.module_name == ServiceModule::Mcp {
-            let scope = context_owner::ensure_owned(
-                &ctx,
-                service_name,
-                request.headers(),
-                authenticated_user.as_ref(),
-                req_ctx.as_ref(),
-            )
-            .await?;
-            req_ctx.map(|context| scope.apply(context))
-        } else {
-            req_ctx
-        };
-
-        let tokens = Arc::clone(ctx.kernel().state().get::<Arc<dyn TokenAuthority>>()?);
-        self.proxy_managed(
-            ManagedRequest {
-                service: &service,
+        self.proxy_resolved(
+            ProxyTarget {
                 service_name,
                 path,
-                user: authenticated_user,
-                req_ctx,
-                tokens: tokens.as_ref(),
+                kind: proxy_kind,
             },
             request,
+            &ctx,
         )
         .await
     }

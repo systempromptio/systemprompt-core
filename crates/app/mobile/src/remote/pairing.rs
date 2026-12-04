@@ -102,7 +102,7 @@ impl DesktopPairing {
 #[uniffi::export]
 pub fn read_desktop_pairing(
     text: &str,
-    protocol: RemoteProtocol,
+    protocol: &RemoteProtocol,
     now_ms: i64,
 ) -> Result<Arc<DesktopPairing>, PairingRefusal> {
     let text = text.trim();
@@ -110,7 +110,7 @@ pub fn read_desktop_pairing(
         return Err(PairingRefusal::NotAPairingCode);
     }
     let now = now_ms.max(0).cast_unsigned();
-    Pairing::parse(text, &protocol, now)
+    Pairing::parse(text, protocol, now)
         .map(|pairing| Arc::new(DesktopPairing { pairing }))
         .map_err(refusal)
 }

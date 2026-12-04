@@ -26,6 +26,7 @@ impl ToolsetServer {
             server: &self.inner.server_id,
             tool,
             user_id: ctx.map(SysRequestContext::user_id),
+            caller_purpose: ctx.and_then(SysRequestContext::caller_purpose),
             outcome,
         };
         for recorder in &self.inner.recorders {

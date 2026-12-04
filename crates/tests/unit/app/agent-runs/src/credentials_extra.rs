@@ -5,7 +5,8 @@ use systemprompt_agent_runs::credentials::{
     IssueRunCredentials, RunCredentialLimits, RunCredentialService,
 };
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
-use systemprompt_identifiers::UserId;
+use systemprompt_identifiers::{ContextId, UserId};
+use systemprompt_models::sessions::role_purpose;
 use systemprompt_test_fixtures::DisposableDb;
 
 const ISSUER: &str = "https://issuer.headless-extra.test";
@@ -101,6 +102,36 @@ async fn issue_without_purpose_mints_no_mcp_token() {
 
     service.revoke(&creds).await.expect("revoke");
     assert_eq!(live_keys(&pool, &user).await, 0);
+    pool.write_pool().close().await;
+    database.drop_now().await;
+}
+
+#[tokio::test]
+async fn issue_for_a_remote_role_mints_no_mcp_token() {
+    let database = DisposableDb::with_schema("agent_run_credentials_rolempc").await;
+    let pool = database.test_pool().await;
+    let user = seed_user(&pool).await;
+    let service = RunCredentialService::new(
+        RunCredentialRepositories::new(
+            &pool,
+            systemprompt_test_fixtures::oauth_fixture_repository(&pool),
+        ),
+        systemprompt_users::ApiKeyLifetime::unbounded(),
+        systemprompt_test_fixtures::test_token_authority(ISSUER),
+        &systemprompt_test_fixtures::test_config(),
+    );
+    let purpose = role_purpose(&ContextId::generate());
+
+    let creds = service
+        .issue(request(&user, Duration::from_secs(600), Some(&purpose)))
+        .await
+        .expect("issue");
+    assert!(creds.mcp_token.is_none());
+    assert!(creds.mcp_token_jti.is_none());
+    assert!(creds.mcp_token_expires_at.is_none());
+    assert_eq!(live_keys(&pool, &user).await, 1);
+
+    service.revoke(&creds).await.expect("revoke");
     pool.write_pool().close().await;
     database.drop_now().await;
 }
