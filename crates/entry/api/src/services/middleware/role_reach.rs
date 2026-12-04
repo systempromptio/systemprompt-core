@@ -10,8 +10,16 @@
 //! On the routes behind the authorization gate the role reaches exactly
 //! [`ROLE_ROUTES`], each by method and route template: the bridge discovery
 //! document, the two governance hooks that check and record its own tool
-//! calls, the read of its own recorded decisions, and the plain health probe
-//! (never the health detail, which reports the node). The gateway surface
+//! calls, the read of its own recorded decisions, the plain health probe
+//! (never the health detail, which reports the node), and an MCP server's
+//! endpoint by the three methods its transport uses. The gate only lets the
+//! role arrive at that endpoint: the proxy behind it judges the credential as
+//! it judges any caller's (the server's audience, its required scopes against
+//! the owner's permissions, the access rules), signs the role's purpose into
+//! the hop token so the server and a credential broker can refuse by it, and
+//! audits the call under the session. Nothing else under the MCP base is
+//! reached: not the registry, not the executions lookup, not a server's
+//! OAuth discovery documents. The gateway surface
 //! (`/v1` and the public gateway base) authenticates inside its handlers,
 //! outside that gate, so the mount places [`role_gateway_gate`] over all of it:
 //! the role reaches exactly [`ROLE_GATEWAY_ROUTES`], each by method and route
@@ -71,13 +79,23 @@ const fn post(path: &'static str) -> RoleGatewayRoute {
     }
 }
 
-pub const ROLE_ROUTES: [RoleGatewayRoute; 6] = [
+const fn delete(path: &'static str) -> RoleGatewayRoute {
+    RoleGatewayRoute {
+        method: Method::DELETE,
+        path,
+    }
+}
+
+pub const ROLE_ROUTES: [RoleGatewayRoute; 9] = [
     get(ApiPaths::WELLKNOWN_BRIDGE),
     post(ApiPaths::PUBLIC_HOOKS_GOVERN),
     get(ApiPaths::PUBLIC_HOOKS_DECISIONS),
     post(ApiPaths::PUBLIC_HOOKS_TRACK),
     get(ApiPaths::HEALTH),
     get(ApiPaths::HEALTH_ROOT),
+    post(ApiPaths::MCP_SERVER_ENDPOINT_ROUTE),
+    get(ApiPaths::MCP_SERVER_ENDPOINT_ROUTE),
+    delete(ApiPaths::MCP_SERVER_ENDPOINT_ROUTE),
 ];
 
 pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 11] = [
