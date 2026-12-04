@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Brain"
+text = "A person-entered fact whose fields do not fit its kind declaration (an undeclared field, a required or material field without a value, a value of the wrong type) is refused with 422 `invalid_fields` before anything is queued, as a field edit already was, instead of being queued and rejected later by the consumer."

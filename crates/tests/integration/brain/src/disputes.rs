@@ -81,7 +81,10 @@ async fn confirming_a_disputed_fact_is_refused_and_leaves_it_disputed() {
         .confirm(&caller, &fact.id)
         .await
         .expect_err("a disputed fact is not confirmed past its dispute");
-    assert!(matches!(refused, BrainError::Conflict { .. }), "{refused:?}");
+    assert!(
+        matches!(refused, BrainError::Conflict { .. }),
+        "{refused:?}"
+    );
     assert_eq!(h.fact(&fact.id).await.status, FactStatus::Disputed);
     assert_eq!(open_disputes(&h, &fact.id).await, 1);
 

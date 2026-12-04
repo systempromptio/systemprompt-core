@@ -95,6 +95,11 @@ pub(super) fn failure_text(error: &BrainError) -> String {
             "The instance does not let you do this for that fact or scope."
         },
         BrainError::Tombstoned { .. } => "That fact was erased and cannot be recorded again.",
+        BrainError::Conflict { error_key, .. }
+            if error_key.as_deref() == Some("brain_conflict") =>
+        {
+            "The fact has an open dispute; resolve the dispute first."
+        },
         BrainError::Conflict { .. } => "The instance reported a storage conflict; try again.",
         BrainError::Invalid { error_key, .. } => match error_key.as_deref() {
             Some("unknown_kind") => "That kind of fact is not declared on this instance.",
