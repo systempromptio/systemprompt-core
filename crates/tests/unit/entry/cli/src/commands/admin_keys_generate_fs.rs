@@ -1,6 +1,6 @@
 //! Tests for `admin keys generate`.
 //!
-//! The command mints an RSA-2048 PKCS#8 PEM at the requested path and refuses
+//! The command mints an Ed25519 PKCS#8 PEM at the requested path and refuses
 //! to clobber an existing key without `--force`.
 
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo)]
@@ -46,6 +46,11 @@ async fn generate_writes_a_pkcs8_pem_at_the_requested_path() {
     let pem = std::fs::read_to_string(&out).unwrap();
     assert!(pem.contains("BEGIN PRIVATE KEY"), "{pem}");
     assert!(pem.contains("END PRIVATE KEY"), "{pem}");
+    let key = systemprompt_security::keys::TokenSigningKey::from_pkcs8_pem(&pem).unwrap();
+    assert_eq!(
+        key.algorithm(),
+        systemprompt_security::keys::SigningAlgorithm::EdDsa
+    );
 }
 
 #[tokio::test]

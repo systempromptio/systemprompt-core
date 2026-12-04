@@ -8,15 +8,16 @@
 //! nothing. An API whose secret store lacks a key seeds no issuer for it, so a
 //! member that declared the row is refused at its read.
 //!
-//! [`KernelTokenMinters`] mints a member's tokens: an RS256 JWT under the
-//! deployment's issuer whose `aud` is exactly one audience the member
-//! declared, whose `scope` holds only scopes declared for it, which lives at
-//! most `SCOPED_TOKEN_MAX_TTL_SECS` and names the member in `azp`. The
-//! system admin is never a subject. Each mint writes a `governance_decisions`
-//! row (policy `conferred_token_mint`) before the token is returned, with
-//! the member as the actor (`member:<id>`) and the subject beside it; when
-//! that write fails, the token is dropped and the mint fails. No handle's
-//! `Debug` prints the authority, the issuer or the audit repository.
+//! [`KernelTokenMinters`] mints a member's tokens: a JWT signed with the
+//! deployment key under the deployment's issuer whose `aud` is exactly one
+//! audience the member declared, whose `scope` holds only scopes declared for
+//! it, which lives at most `SCOPED_TOKEN_MAX_TTL_SECS` and names the member in
+//! `azp`. The system admin is never a subject. Each mint writes a
+//! `governance_decisions` row (policy `conferred_token_mint`) before the token
+//! is returned, with the member as the actor (`member:<id>`) and the subject
+//! beside it; when that write fails, the token is dropped and the mint fails.
+//! No handle's `Debug` prints the authority, the issuer or the audit
+//! repository.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -12,7 +12,8 @@ use ed25519_dalek::{Signer, SigningKey};
 use systemprompt_bridge::config::store::policy_apply::withheld_keys;
 use systemprompt_bridge::config::{PinSource, TrustRecord};
 use systemprompt_bridge::gateway::manifest::{
-    MANIFEST_SCHEMA_VERSION, ManagedMcpServer, SignedManifest, SignedManifestEnvelope,
+    EnvelopeSignature, MANIFEST_SCHEMA_VERSION, ManagedMcpServer, ManifestSigAlg, SignedManifest,
+    SignedManifestEnvelope, key_id_for_pubkey,
 };
 use systemprompt_bridge::gateway::manifest_version::ManifestVersion;
 use systemprompt_bridge::ids::{
@@ -110,10 +111,15 @@ pub(crate) fn manifest(servers: Vec<ManagedMcpServer>) -> SignedManifest {
 
 pub(crate) fn envelope(key: &SigningKey, manifest: &SignedManifest) -> SignedManifestEnvelope {
     let payload = serde_json::to_string(manifest).unwrap();
-    let sig = key.sign(payload.as_bytes());
+    let sig = B64.encode(key.sign(payload.as_bytes()).to_bytes());
     SignedManifestEnvelope {
         payload,
-        signature: ManifestSignature::new(B64.encode(sig.to_bytes())),
+        signatures: vec![EnvelopeSignature {
+            alg: ManifestSigAlg::Ed25519,
+            key_id: key_id_for_pubkey(&B64.encode(key.verifying_key().to_bytes())),
+            sig_b64: sig.clone(),
+        }],
+        signature: ManifestSignature::new(sig),
     }
 }
 

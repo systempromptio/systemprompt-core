@@ -1,13 +1,12 @@
 //! Signing-key rotation with an overlap window.
 //!
 //! After a rotation the replaced key stays a verify-only member of the set
-//! until its expiry: tokens it signed keep validating through the full RS256
-//! path, the JWKS keeps publishing it, and from the expiry on both stop. The
-//! verify-only key set serialises without private material.
+//! until its expiry: tokens it signed keep validating through the full
+//! first-party decode path, the JWKS keeps publishing it, and from the expiry
+//! on both stop. The verify-only key set serialises without private material.
 
 use chrono::{Duration, Utc};
-use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use rsa::pkcs1::EncodeRsaPrivateKey;
+use jsonwebtoken::{Header, encode};
 use systemprompt_config::{PreviousSigningKey, SigningKeyState};
 use systemprompt_identifiers::{ClientId, SessionId};
 use systemprompt_models::auth::{
@@ -15,10 +14,10 @@ use systemprompt_models::auth::{
     UserType,
 };
 use systemprompt_security::AuthError;
-use systemprompt_security::jwt::{ValidationPolicy, decode_rs256_claims};
+use systemprompt_security::jwt::{ValidationPolicy, decode_first_party_claims};
 use systemprompt_security::keys::{
-    RetiredJwk, RotationMode, RsaSigningKey, SigningKeys, SigningKeysError, TokenVerificationKeys,
-    VerificationKeyring, promote, retired_jwk, stage,
+    RetiredJwk, RotationMode, SigningKeys, SigningKeysError, TokenSigningKey,
+    TokenVerificationKeys, VerificationKeyring, promote, retired_jwk, stage,
 };
 
 const ISSUER: &str = "https://issuer.test";
@@ -58,14 +57,13 @@ fn claims() -> JwtClaims {
     }
 }
 
-pub(crate) fn mint(key: &RsaSigningKey) -> String {
-    let mut header = Header::new(Algorithm::RS256);
+pub(crate) fn mint(key: &TokenSigningKey) -> String {
+    let mut header = Header::new(key.algorithm().jwt());
     header.kid = Some(key.kid().to_owned());
-    let der = key.private_key().to_pkcs1_der().expect("der");
     encode(
         &header,
         &claims(),
-        &EncodingKey::from_rsa_der(der.as_bytes()),
+        &key.encoding_key().expect("encoding key"),
     )
     .expect("mint")
 }
@@ -78,14 +76,14 @@ pub(crate) fn verify_with(
     keyring: &VerificationKeyring,
     token: &str,
 ) -> Result<JwtClaims, AuthError> {
-    decode_rs256_claims(keyring, token, &ValidationPolicy::session_context(ISSUER))
+    decode_first_party_claims(keyring, token, &ValidationPolicy::session_context(ISSUER))
 }
 
-pub(crate) fn keys_after(next: RsaSigningKey, state: &SigningKeyState) -> SigningKeys {
+pub(crate) fn keys_after(next: TokenSigningKey, state: &SigningKeyState) -> SigningKeys {
     let staged = state
         .staged_private_pem
         .as_deref()
-        .map(|pem| RsaSigningKey::from_pkcs8_pem(pem).expect("staged").jwk());
+        .map(|pem| TokenSigningKey::from_pkcs8_pem(pem).expect("staged").jwk());
     let retired = state
         .previous
         .iter()
@@ -95,7 +93,7 @@ pub(crate) fn keys_after(next: RsaSigningKey, state: &SigningKeyState) -> Signin
 }
 
 pub(crate) fn state_of(
-    current: &RsaSigningKey,
+    current: &TokenSigningKey,
     previous: Vec<PreviousSigningKey>,
 ) -> SigningKeyState {
     SigningKeyState {
@@ -106,24 +104,24 @@ pub(crate) fn state_of(
 }
 
 fn rotate_at(
-    current: &RsaSigningKey,
+    current: &TokenSigningKey,
     previous: Vec<PreviousSigningKey>,
     mode: RotationMode,
     now: chrono::DateTime<Utc>,
-) -> (RsaSigningKey, SigningKeyState) {
+) -> (TokenSigningKey, SigningKeyState) {
     let (_, staged) = stage(&state_of(current, previous)).expect("stage");
     promote(&staged, mode, now).expect("promote")
 }
 
 fn rotate(
-    current: &RsaSigningKey,
+    current: &TokenSigningKey,
     previous: Vec<PreviousSigningKey>,
     mode: RotationMode,
-) -> (RsaSigningKey, SigningKeyState) {
+) -> (TokenSigningKey, SigningKeyState) {
     rotate_at(current, previous, mode, Utc::now())
 }
 
-fn rotated(overlap: Duration) -> (RsaSigningKey, SigningKeys) {
+fn rotated(overlap: Duration) -> (TokenSigningKey, SigningKeys) {
     let old = systemprompt_test_fixtures::next_test_key();
     let (next, rotation) = rotate(&old, Vec::new(), RotationMode::Overlap(overlap));
     let keys = keys_after(next, &rotation);
@@ -195,7 +193,7 @@ fn the_rotation_retires_the_public_half_of_the_current_key() {
     assert!(!entry.public_pem.contains("PRIVATE"));
     assert_eq!(entry.expires_at, now + Duration::hours(2));
     assert_eq!(entry.kid, old.kid());
-    let reloaded = RsaSigningKey::from_pkcs8_pem(&rotation.active_private_pem).expect("pem");
+    let reloaded = TokenSigningKey::from_pkcs8_pem(&rotation.active_private_pem).expect("pem");
     assert_eq!(reloaded.kid(), next.kid());
     assert_eq!(retired_jwk(entry).expect("retired").jwk.kid, old.kid());
 }
@@ -212,9 +210,9 @@ fn the_verification_key_set_round_trips_without_private_material() {
     assert_eq!(&parsed, keys.verification_keys());
 
     let ring = VerificationKeyring::new(parsed).expect("ring");
-    assert!(ring.decoding_key_for_kid(old.kid()).is_some());
-    assert!(ring.decoding_key_for_kid(keys.active_kid()).is_some());
-    assert!(ring.decoding_key_for_kid("unknown").is_none());
+    assert!(ring.key_for_kid(old.kid()).is_some());
+    assert!(ring.key_for_kid(keys.active_kid()).is_some());
+    assert!(ring.key_for_kid("unknown").is_none());
 }
 
 #[test]
@@ -232,12 +230,12 @@ fn the_keyring_honours_the_retired_expiry_at_the_given_instant() {
     })
     .expect("ring");
     assert!(
-        ring.decoding_key_for_kid_at(old.kid(), until - Duration::seconds(1))
+        ring.key_for_kid_at(old.kid(), until - Duration::seconds(1))
             .is_some()
     );
-    assert!(ring.decoding_key_for_kid_at(old.kid(), until).is_none());
+    assert!(ring.key_for_kid_at(old.kid(), until).is_none());
     assert!(
-        ring.decoding_key_for_kid_at(active.kid(), until + Duration::days(1))
+        ring.key_for_kid_at(active.kid(), until + Duration::days(1))
             .is_some()
     );
 }

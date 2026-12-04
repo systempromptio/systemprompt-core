@@ -64,7 +64,7 @@ pub enum HostBootError {
     #[error("{VERIFICATION_KEYS_ENV} is not a verification key set")]
     VerificationKeysInvalid(#[source] serde_json::Error),
     #[error("{VERIFICATION_KEYS_ENV} holds a key that cannot verify")]
-    VerificationKey(#[source] jsonwebtoken::errors::Error),
+    VerificationKey(#[source] systemprompt_security::keys::KeyError),
     #[error("the services composition the API resolved could not be read")]
     ServicesRoot(#[source] Box<systemprompt_loader::BundleError>),
     #[error("the services configuration could not be loaded")]

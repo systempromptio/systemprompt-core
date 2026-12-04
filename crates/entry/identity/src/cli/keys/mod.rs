@@ -1,6 +1,6 @@
-//! `admin keys` command tree: RSA signing-key management for the JWT plane.
+//! `admin keys` command tree: token signing-key management for the JWT plane.
 //!
-//! [`KeysCommands`] generates fresh RS256 keypairs and rotates the
+//! [`KeysCommands`] generates fresh Ed25519 keys and rotates the
 //! deployment's token key in two phases (stage, then promote) with a
 //! verification overlap, through the kernel-held signing handle the
 //! `signing-keys` grant serves, and mints admin hook credentials
@@ -23,7 +23,7 @@ use systemprompt_extension::cli::{
 
 #[derive(Debug, Subcommand)]
 pub enum KeysCommands {
-    #[command(about = "Generate a fresh RSA-2048 signing keypair")]
+    #[command(about = "Generate a fresh Ed25519 token signing key")]
     Generate(generate::GenerateArgs),
 
     #[command(
@@ -42,7 +42,7 @@ pub enum KeysCommands {
 
     #[command(
         name = "issue-plugin-token",
-        about = "Mint a long-lived RS256 JWT with `aud=plugin` for hook/governance authentication"
+        about = "Mint a long-lived JWT with `aud=plugin` for hook/governance authentication"
     )]
     IssuePluginToken(plugin_token::IssuePluginTokenArgs),
 }
@@ -76,7 +76,7 @@ impl DescribeCommand for KeysCommands {
 
 impl CliCommandGroup for KeysCommands {
     const NAME: &'static str = "keys";
-    const ABOUT: &'static str = "RSA signing-key generation for the federated JWT plane";
+    const ABOUT: &'static str = "Token signing-key management for the federated JWT plane";
 
     async fn run(self, host: &dyn CommandHost) -> Result<CommandOutput, CommandError> {
         execute(self, host).await.map_err(crate::cli::command_error)

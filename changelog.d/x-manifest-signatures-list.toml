@@ -1,0 +1,14 @@
+[root]
+section = "Changed"
+area = "Marketplace (security)"
+text = "the signed bridge manifest envelope carries `signatures`, a list whose entries each name an algorithm, a key id and a signature, so a second signature (a post-quantum one) can be added with no further wire change. The gateway emits one Ed25519 entry under its manifest key and keeps the single `signature` field, carrying the same signature, for installed bridges that read only that field. A signature entry under an algorithm a bridge does not know parses and is skipped. A bridge does not revalidate a stored envelope that has no `signatures` and fetches the manifest in full instead."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`SignedManifestEnvelope` gains `signatures: Vec<EnvelopeSignature>`, and `EnvelopeSignature` and `ManifestSigAlg` are new. Migrate a struct literal by adding the field; `GatewayManifestSigner::seal` fills it."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`manifest_signing::key_id_for_pubkey` moves to `systemprompt_models::bridge::manifest::key_id_for_pubkey`, the one key id rule the gateway and the bridge share. Migrate by changing the import; the value is unchanged."

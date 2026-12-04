@@ -9,7 +9,7 @@ use systemprompt_models::auth::{
 use systemprompt_security::jwt::{
     decode_scoped_token, encode_mcp_hop, mcp_hop_claims, mint_owner_hop, verify_owner_hop,
 };
-use systemprompt_security::keys::{RsaSigningKey, SigningKeys};
+use systemprompt_security::keys::{SigningKeys, TokenSigningKey};
 use systemprompt_security::{AuthError, DeploymentTokenAuthority};
 use systemprompt_test_fixtures::test_signing_keys;
 
@@ -88,8 +88,8 @@ fn an_expired_hop_token_is_refused() {
 
 #[test]
 fn a_hop_token_signed_by_an_unknown_key_is_refused() {
-    let foreign =
-        SigningKeys::new(RsaSigningKey::generate().expect("key"), &[9; 32]).expect("keys");
+    let foreign = SigningKeys::new(TokenSigningKey::generate_ed25519().expect("key"), &[9; 32])
+        .expect("keys");
     let token =
         encode_mcp_hop(&foreign, &mcp_hop_claims(ISSUER, &server(), &identity())).expect("encode");
     let err = authority()
@@ -171,7 +171,7 @@ fn a_hop_token_is_not_an_owner_hop_marker() {
 }
 
 #[test]
-fn a_hop_token_with_a_non_rs256_algorithm_is_refused() {
+fn a_hop_token_whose_algorithm_is_not_its_keys_is_refused() {
     let claims = mcp_hop_claims(ISSUER, &server(), &identity());
     let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     header.kid = Some(test_signing_keys().active_kid().to_owned());
@@ -206,10 +206,10 @@ fn a_hop_token_without_a_kid_is_refused() {
 
 #[test]
 fn a_hop_token_signed_by_the_staged_key_verifies() {
-    let staged = RsaSigningKey::generate().expect("staged");
+    let staged = TokenSigningKey::generate_ed25519().expect("staged");
     let signer = SigningKeys::new(staged.clone(), &[5; 32]).expect("signer");
     let verifier = SigningKeys::with_verification_keys(
-        RsaSigningKey::generate().expect("active"),
+        systemprompt_test_fixtures::next_test_key(),
         Some(staged.jwk()),
         Vec::new(),
         &[5; 32],

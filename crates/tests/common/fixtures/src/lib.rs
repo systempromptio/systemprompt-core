@@ -118,9 +118,11 @@ pub use jwt::{
     fixture_hop_identity, fixture_mcp_spawn, fixture_request_authenticator,
     fixture_verification_keys, fixture_verified_caller, mint_admin_jwt, mint_bridge_jwt,
     mint_bridge_jwt_for, mint_mcp_hop, mint_mcp_hop_identity, session_cookie_with,
-    test_oauth_signing, test_signing_keys, test_token_authority,
+    test_ed25519_signing_keys, test_oauth_signing, test_signing_keys, test_token_authority,
 };
-pub use keys::{next_test_key, test_key, AUTHORITY_KEY_INDEX, ROTATING_KEY_COUNT};
+pub use keys::{
+    ed25519_test_key, next_test_key, test_key, AUTHORITY_KEY_INDEX, ROTATING_KEY_COUNT,
+};
 pub use keystore::install_headless_keystore;
 pub use liveness::LivePids;
 pub use marketplace::{fixture_admitted_with_filter, fixture_managed_repository, FilterMember};

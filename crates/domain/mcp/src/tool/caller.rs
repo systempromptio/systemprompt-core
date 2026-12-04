@@ -1,11 +1,12 @@
 //! The re-check every tool execution makes of the caller it is handed.
 //!
 //! A [`VerifiedCaller`] reaching the executor is evidence:
-//! [`CallerVerification`] decodes its hop token again (RS256 under the
-//! deployment's verification keys, the hop `typ`, this deployment's issuer, the
-//! one server's audience and expiry) and requires the token's identity to vouch
-//! for the caller's context. Anything else is a typed [`CallerRefused`] and the
-//! execution is not recorded.
+//! [`CallerVerification`] decodes its hop token again (a known `kid` of the
+//! deployment's verification keys whose key's algorithm the header names, the
+//! hop `typ`, this deployment's issuer, the one server's audience and expiry)
+//! and requires the token's identity to vouch for the caller's context.
+//! Anything else is a typed [`CallerRefused`] and the execution is not
+//! recorded.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

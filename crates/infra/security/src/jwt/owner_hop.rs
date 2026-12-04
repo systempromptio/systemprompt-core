@@ -4,9 +4,9 @@
 //! A replica that receives a request carrying a marker it can verify serves
 //! it locally instead of forwarding again; a marker it cannot verify (absent,
 //! client-supplied, expired, for another service) is ignored and the request
-//! is routed as if it had arrived directly. The marker is an RS256 token with
-//! `typ` [`OWNER_HOP_TOKEN_TYPE`], audience `owner-hop:<service>` and an
-//! [`OWNER_HOP_TTL`] expiry.
+//! is routed as if it had arrived directly. The marker is a token signed
+//! with the deployment key, with `typ` [`OWNER_HOP_TOKEN_TYPE`], audience
+//! `owner-hop:<service>` and an [`OWNER_HOP_TTL`] expiry.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

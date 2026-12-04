@@ -22,7 +22,7 @@ use systemprompt_extension::cli::{
 use systemprompt_loader::BootContext;
 use systemprompt_manifest::profile::SecurityConfig;
 use systemprompt_security::jwt::{cut_off_by, rotation_overlap, signed_token_lifetimes};
-use systemprompt_security::keys::{RotationMode, RsaSigningKey, promote, stage};
+use systemprompt_security::keys::{RotationMode, TokenSigningKey, promote, stage};
 
 /// The deployment signing state of the profile the CLI booted.
 pub struct KernelSigningKeys {
@@ -100,8 +100,9 @@ impl KernelSigningKeys {
 }
 
 fn key_set(state: &SigningKeyState) -> Result<TokenKeySet> {
-    let kid =
-        |pem: &str| -> Result<String> { Ok(RsaSigningKey::from_pkcs8_pem(pem)?.kid().to_owned()) };
+    let kid = |pem: &str| -> Result<String> {
+        Ok(TokenSigningKey::from_pkcs8_pem(pem)?.kid().to_owned())
+    };
     Ok(TokenKeySet {
         active_kid: kid(&state.active_private_pem)?,
         staged_kid: state.staged_private_pem.as_deref().map(kid).transpose()?,

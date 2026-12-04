@@ -61,11 +61,13 @@ fn host(role: HeadlessRole) -> HeadlessHost {
 
 // Why: reqwest 0.13 is built with `rustls-no-provider`; the role's clients
 // panic unless a process-wide provider is installed before the first one.
+// aws-lc-rs is the
+// provider that offers the hybrid post-quantum group X25519MLKEM768.
 fn install_crypto_provider() {
     if rustls::crypto::CryptoProvider::get_default().is_some() {
         return;
     }
-    if rustls::crypto::ring::default_provider()
+    if rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .is_err()
     {

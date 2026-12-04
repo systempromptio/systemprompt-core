@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Security (operators)"
+text = "a relying party that pinned RS256 for this issuer must accept `EdDSA` before `admin keys promote` (or `rotate`) moves an RSA install to Ed25519. The staged key is published in the JWKS ahead of promotion, so a relying party that reads the JWKS learns it before it signs."

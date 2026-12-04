@@ -1,0 +1,54 @@
+[root]
+section = "Changed"
+area = "Security"
+text = "first-party JWTs are signed with the algorithm of the deployment's token key: `EdDSA` for an Ed25519 key, RS256 for an RSA key. The verification keyring binds each `kid` to its key type's algorithm when it is built, and a token whose header names another algorithm is refused, so HS256, `none` and an RS256/EdDSA swap on a known `kid` cannot verify; the header never selects the key or the algorithm. New installs (`admin identity generate`, `admin setup`, a new cloud profile) and `admin keys generate` produce an Ed25519 key, and `admin keys stage` and `rotate` always stage one. An install holding an RSA key keeps signing RS256 and moves to Ed25519 through the existing stage and promote; secrets and their names are unchanged. The JWKS publishes an Ed25519 key as an `OKP` member (`crv` `Ed25519`, `alg` `EdDSA`), and discovery's `id_token_signing_alg_values_supported` lists the algorithms of the active and staged keys. Microsoft Teams verification, the Google service-account assertion, the GitHub App JWT and trusted-issuer tokens are unchanged."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`RsaSigningKey` and `DEFAULT_RSA_BITS` are removed. The token key is `TokenSigningKey`, an `Rsa` or `Ed25519` key whose algorithm (`SigningAlgorithm::Rs256` or `EdDsa`) follows from its type; `from_pkcs8_pem` reads either type by its PKCS#8 algorithm identifier and refuses any other with `KeyError::UnsupportedKeyAlgorithm`. `SigningKeys::new`, `with_verification_keys` and `signing_key`, and `rotation::stage`/`promote`, take and return it. Migrate `RsaSigningKey::generate()` to `TokenSigningKey::generate_ed25519()` (`generate_rsa()` keeps an RSA key), and `private_key()`/`public_key()` to `encoding_key()`, `public_key()` (a `TokenPublicKey`) or `jwk()`."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`keys::compute_kid` and `keys::public_key_from_spki_pem` are removed. Migrate to `TokenPublicKey::from_spki_pem(pem)?` and its `kid()`; the `kid` of an existing RSA key is unchanged."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`jwt::encode_rs256` is renamed `encode_first_party` and `jwt::decode_rs256_claims` `decode_first_party_claims`; the header algorithm is the active key's. Migrate by renaming the call."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`VerificationKeyring::decoding_key_for_kid`, `decoding_key_for_kid_at` and `SigningKeys::decoding_key_for_kid` are replaced by `key_for_kid` and `key_for_kid_at`, which return the decoding key with the `SigningAlgorithm` bound to it. Migrate by destructuring `(key, algorithm)` and building `Validation::new(algorithm.jwt())`."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`VerificationKeyring::new` returns `KeyError` in place of `jsonwebtoken::errors::Error`, and the runtime's `HostBootError::VerificationKey` carries it. `SigningKeysError` loses `Pkcs1Encode` and `VerificationKey`, both now reported as `SigningKeysError::Key`, and `KeyError` gains the Ed25519 encoding variants, `UnsupportedKeyAlgorithm` and the `Jwk*` variants. Migrate an exhaustive `match` by adding the arms."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`Jwk` gains `crv` and `x`, and `n`/`e` become `Option<String>`; an RSA member serialises exactly as before. `impl From<&Jwk> for VerificationKey` is replaced by `Jwk::verification_key()`, which returns `None` for an `OKP` key. Migrate a struct literal by adding the fields and a reader of `n`/`e` by unwrapping the option."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`AuthError::UnsupportedAlgorithm` gains `expected`, the algorithm of the key the token's `kid` resolved to. A first-party token without a `kid` or with an unknown one fails `MissingKid`/`UnknownKid` before its algorithm is considered. Migrate a struct literal by adding the field."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`TokenError::UnsupportedAlgorithm` gains `expected`, the algorithm of the key the token's `kid` resolved to. Migrate a struct literal by adding the field."
+
+[[crate]]
+name = "systemprompt-oauth"
+section = "Changed"
+text = "`OauthError::TokenAlgMismatch` carries the algorithm of the key the token's `kid` resolved to in `expected`, in place of a fixed `RS256`."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Breaking"
+text = "`HostBootError::VerificationKey` carries `systemprompt_security::keys::KeyError` in place of `jsonwebtoken::errors::Error`. Migrate an exhaustive `match` on its source by changing the type."

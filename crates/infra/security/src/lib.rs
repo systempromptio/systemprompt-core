@@ -4,12 +4,13 @@
 //! API and the runtime layer:
 //!
 //! - Asymmetric signing key plane ([`keys`]) — the in-process `TokenAuthority`
-//!   holds the active RSA keypair, exposes the public set for
+//!   holds the active token key (RSA or Ed25519), exposes the public set for
 //!   `/.well-known/jwks.json`, and caches federated JWKS documents under a
 //!   bounded LRU with an HTTPS allowlist.
 //! - JWT minting ([`jwt`]) for admin tokens and ([`session`]) for
-//!   session-scoped tokens. Tokens are signed RS256 via `TokenAuthority` and
-//!   carry a `kid` header; HS256 is rejected on validation.
+//!   session-scoped tokens. Tokens are signed via `TokenAuthority` with the
+//!   algorithm the active key's type fixes (RS256 or `EdDSA`) and carry a `kid`
+//!   header; a header naming any other algorithm is rejected on validation.
 //! - Token extraction ([`extraction`]) from `Authorization` headers, MCP proxy
 //!   headers, and cookies.
 //! - The kernel's request authenticator ([`request_auth`]):

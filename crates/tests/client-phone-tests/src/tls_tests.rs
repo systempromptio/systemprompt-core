@@ -97,7 +97,7 @@ async fn a_handshake_the_verifier_refuses_is_a_certificate_failure_not_a_connect
         .unwrap();
     let key = PrivateKeyDer::from_pem_slice(UNTRUSTED_KEY).unwrap();
     let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
+        rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_safe_default_protocol_versions()
     .unwrap()

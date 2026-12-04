@@ -1,6 +1,6 @@
 //! The lifetime bound of every token signed with the deployment key.
 //!
-//! Every RS256 token this deployment mints is bounded either by a profile
+//! Every token this deployment mints is bounded either by a profile
 //! value or by [`MAX_TOKEN_LIFETIME`], which every minting path enforces.
 //! [`signed_token_lifetimes`] lists each kind with its bound, read from the
 //! same profile fields the minting paths read, so a key rotation can keep the

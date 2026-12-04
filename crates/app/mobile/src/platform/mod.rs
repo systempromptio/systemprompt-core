@@ -51,11 +51,12 @@ pub(crate) use remote_store::pairing_store;
 
 // Why: the HTTP client is built without a cryptography provider, so one must
 // be installed before the first client is built or the build panics. Android
-// installs it in its JNI start-up.
+// installs it in its JNI start-up. aws-lc-rs is the provider that offers the
+// hybrid post-quantum group X25519MLKEM768.
 #[cfg(not(target_os = "android"))]
 fn install_provider() {
     if rustls::crypto::CryptoProvider::get_default().is_none()
-        && rustls::crypto::ring::default_provider()
+        && rustls::crypto::aws_lc_rs::default_provider()
             .install_default()
             .is_err()
     {

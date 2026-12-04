@@ -4,11 +4,12 @@
 //! The oauth member provides it **sealed** and confers it on `identity-http`
 //! alone (the `identity-plugin-tokens` row), so only that member's commands
 //! and route state read it; an install command reads nothing. It mints one
-//! shape of token and no other: an RS256 JWT with the `hook` audience plus the
-//! `plugin` resource audience, the `HookGovern` and `HookTrack` permissions
-//! and the plugin id as its `plugin_id` claim, for one to 365 days. It mints
-//! only for an existing, active user holding the admin role, and
-//! each token is backed by a fresh CLI session row of the same lifetime.
+//! shape of token and no other: a JWT signed with the deployment key, with the
+//! `hook` audience plus the `plugin` resource audience, the `HookGovern` and
+//! `HookTrack` permissions and the plugin id as its `plugin_id` claim, for one
+//! to 365 days. It mints only for an existing, active user holding the admin
+//! role, and each token is backed by a fresh CLI session row of the same
+//! lifetime.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
