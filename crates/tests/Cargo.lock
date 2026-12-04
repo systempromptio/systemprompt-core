@@ -11992,6 +11992,7 @@ dependencies = [
  "systemprompt-manifest",
  "systemprompt-marketplace",
  "systemprompt-marketplace-entry",
+ "systemprompt-models",
  "systemprompt-runtime",
  "systemprompt-test-fixtures",
  "systemprompt-test-hack",
