@@ -1,0 +1,4 @@
+[root]
+section = "Added"
+area = "Phone"
+text = "`App::instance_access` gives a Rust host the signed-in instance's address and the person's bearer as `InstanceAccess`, from which the client of a member's declared client calls is built; `InstanceAccess::url` joins a declared path to the instance."

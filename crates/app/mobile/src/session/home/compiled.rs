@@ -62,8 +62,8 @@ impl From<&HomeState> for HomeSnapshot {
     fn from(state: &HomeState) -> Self {
         Self {
             phase: features::phase(&state.phase),
-            admitted: features::built(state.admitted.clone()),
-            disabled: features::built(state.disabled.clone()),
+            admitted: state.admitted.clone(),
+            disabled: state.disabled.clone(),
             #[cfg(feature = "runs")]
             active_runs: state.active_runs.clone(),
             #[cfg(feature = "approvals")]

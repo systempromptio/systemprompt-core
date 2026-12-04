@@ -11,13 +11,15 @@
 //! in, the signed-in session. [`App::sign_in`] gives out the sign-in by the
 //! three paths and [`App::session`] the session it completed, with home and
 //! the instance's appearance. [`App::agents`] gives the instance's agent
-//! registry to anyone signed in, with or without chat. [`App::check_version`]
+//! registry to anyone signed in, with or without chat. [`App::instance_access`]
+//! gives a Rust host the address and bearer a member's declared client calls
+//! are made with. [`App::check_version`]
 //! compares the app's version with an instance's minimum. [`diagnostics`]
 //! and [`compiled_features`] are free functions. Every exported `async fn`
 //! runs on the one runtime in [`runtime`]; its documentation states how a
 //! change callback reaches the app. Every failure crosses the boundary as a
-//! [`MobileError`]. No token, credential or key type is exported, and no
-//! exported call returns one.
+//! [`MobileError`]. No token, credential or key type crosses the generated
+//! binding, and no exported call returns one.
 //!
 //! On Android the binding library defines its JNI start-up entry with
 //! `android_initialiser!`, which exists only on Android targets (see
@@ -50,6 +52,7 @@ mod appearance;
 mod approvals;
 #[cfg(feature = "brain")]
 mod brain;
+mod calls;
 #[cfg(feature = "chat")]
 mod chat;
 mod diagnostics;
@@ -81,8 +84,8 @@ pub use agents::{
     AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile, AgentSkillProfile,
 };
 pub use app::{
-    App, AppFacts, Feature, ManagedConfig, ManagedConfigFault, MobilePlatform, SignInOptions,
-    VersionCheck, compiled_features,
+    App, AppFacts, ManagedConfig, ManagedConfigFault, MobilePlatform, SignInOptions, VersionCheck,
+    compiled_features,
 };
 pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
 #[cfg(feature = "approvals")]
@@ -93,6 +96,7 @@ pub use approvals::{
 };
 #[cfg(feature = "brain")]
 pub use brain::Brain;
+pub use calls::InstanceAccess;
 #[cfg(feature = "chat")]
 pub use chat::{
     AttachmentProgress, Chat, ChatConversation, ChatHistory, ChatHistoryListener,

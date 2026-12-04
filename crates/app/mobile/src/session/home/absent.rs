@@ -24,8 +24,8 @@ impl Home {
         Arc::new(Self {
             cell: StateCell::new(HomeSnapshot {
                 phase: FeaturePhase::Empty,
-                admitted: features::built(admission.features()),
-                disabled: features::built(admission.disabled()),
+                admitted: admission.features(),
+                disabled: admission.disabled(),
             }),
         })
     }

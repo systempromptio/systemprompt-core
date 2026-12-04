@@ -1,7 +1,8 @@
 //! A desktop's pairing code, scanned from its QR or typed, read and checked
 //! before anything is dialed.
 //!
-//! The text is the protocol crate's pairing payload
+//! The text is the protocol crate's pairing payload under the pairing scheme
+//! of the [`RemoteProtocol`] the app passes in
 //! ([`systemprompt_remote::pairing::Pairing`]): the instance both devices are
 //! signed in to, the desktop's static key, the end-to-end token, its expiry
 //! and the relay's one-time claim token. That crate refuses an unknown
@@ -19,7 +20,14 @@ use std::sync::Arc;
 
 use systemprompt_remote::RemoteError;
 use systemprompt_remote::error::PairingRejection as ProtocolRejection;
-use systemprompt_remote::pairing::{PAIRING_SCHEME, Pairing};
+use systemprompt_remote::pairing::Pairing;
+use systemprompt_remote::protocol::RemoteProtocol;
+
+#[uniffi::remote(Record)]
+pub struct RemoteProtocol {
+    pub prologue: Vec<u8>,
+    pub pairing_scheme: String,
+}
 
 /// Why a pairing code was refused before dialing.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
@@ -94,14 +102,15 @@ impl DesktopPairing {
 #[uniffi::export]
 pub fn read_desktop_pairing(
     text: &str,
+    protocol: RemoteProtocol,
     now_ms: i64,
 ) -> Result<Arc<DesktopPairing>, PairingRefusal> {
     let text = text.trim();
-    if !text.starts_with(PAIRING_SCHEME) {
+    if !text.starts_with(protocol.pairing_scheme.as_str()) {
         return Err(PairingRefusal::NotAPairingCode);
     }
     let now = now_ms.max(0).cast_unsigned();
-    Pairing::parse(text, now)
+    Pairing::parse(text, &protocol, now)
         .map(|pairing| Arc::new(DesktopPairing { pairing }))
         .map_err(refusal)
 }

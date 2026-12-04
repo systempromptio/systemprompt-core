@@ -23,8 +23,9 @@ use systemprompt_identifiers::ContextId;
 pub use detail::{RunDetail, RunDetailListener, RunDetailSnapshot};
 pub use list::{RunList, RunListListener, RunListSnapshot, RunStart};
 pub use schedules::{RunSchedules, RunSchedulesListener, RunSchedulesSnapshot, ScheduleOutcome};
+use systemprompt_harness::client::core::features::RUNS;
 
-use crate::app::{App, Feature};
+use crate::app::App;
 use crate::error::MobileError;
 use crate::features;
 
@@ -37,7 +38,7 @@ pub struct Runs {
 #[uniffi::export]
 impl App {
     pub fn runs(&self) -> Result<Arc<Runs>, MobileError> {
-        let (_signed_in, context) = features::admitted(self, Feature::Runs)?;
+        let (_signed_in, context) = features::admitted(self, RUNS)?;
         Ok(Arc::new(Runs { context }))
     }
 }

@@ -15,7 +15,9 @@ use systemprompt_client::{
 };
 use uuid::Uuid;
 
-use crate::app::{Feature, ManagedConfigFault};
+use systemprompt_identifiers::PhoneFeatureId;
+
+use crate::app::ManagedConfigFault;
 use crate::features::FeatureFault;
 
 /// What a native app can act on.
@@ -62,7 +64,7 @@ pub enum MobileError {
     #[error("the platform has not been initialised")]
     PlatformNotInitialised,
     #[error("this feature is not admitted in this build or by this instance")]
-    FeatureNotAdmitted { feature: Feature },
+    FeatureNotAdmitted { feature: PhoneFeatureId },
     #[error("the instance refused the call")]
     Faulted { fault: FeatureFault },
     #[error("internal error {correlation_id}")]

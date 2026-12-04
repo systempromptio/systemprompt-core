@@ -14,7 +14,7 @@ mod managed;
 mod platform;
 mod signed_in;
 
-pub use features::{Feature, compiled_features};
+pub use features::compiled_features;
 pub use managed::{ManagedConfig, ManagedConfigFault};
 
 pub(crate) use signed_in::{SignedIn, SignedInSlot};
@@ -28,6 +28,7 @@ use systemprompt_harness::client::core::{Lifecycle as Presence, Presence as Pres
 use systemprompt_harness::client::sign_in::{
     self as machine, AppIdentity, CredentialVault, KeyPins,
 };
+use systemprompt_identifiers::PhoneFeatureId;
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 
@@ -51,6 +52,9 @@ pub enum MobilePlatform {
 ///
 /// `cleartext` names the hosts plain HTTP may reach; a release build passes
 /// an empty policy, and every `http://` address is then refused.
+/// `product_features` are the features the app implements beyond the
+/// compiled slices; the instance's policy admits or refuses them by the same
+/// keys.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct AppFacts {
     pub app_id: String,
@@ -58,6 +62,7 @@ pub struct AppFacts {
     pub platform: MobilePlatform,
     pub os_version: String,
     pub cleartext: CleartextPolicy,
+    pub product_features: Vec<PhoneFeatureId>,
 }
 
 /// How this app's version stands against an instance's minimum.
@@ -156,6 +161,7 @@ impl App {
             },
             redirect,
             stream_policy: StreamPolicy::default(),
+            features: features::admissible(&self.facts.product_features),
         };
         let passkey_offered = platform.passkeys.is_some();
         let slot = Arc::clone(&self.signed);

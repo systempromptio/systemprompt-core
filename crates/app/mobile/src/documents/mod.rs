@@ -26,6 +26,7 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use systemprompt_harness::client::core::ClientContext;
+use systemprompt_harness::client::core::features::DOCUMENTS;
 use systemprompt_harness::client::documents::{
     CommentChange, CommentChangeFault, Document, DocumentAction, DocumentBody,
     DocumentList as ListMachine, DocumentListAction, DocumentListState, DocumentState,
@@ -35,7 +36,7 @@ use systemprompt_models::documents::client::{
     CommentRequest, DriveComment, DriveDetail, DriveDocument, DriveFolder, DrivePerson,
 };
 
-use crate::app::{App, Feature};
+use crate::app::App;
 use crate::error::MobileError;
 use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
 
@@ -112,7 +113,7 @@ pub struct DocumentView {
 #[uniffi::export]
 impl App {
     pub fn documents(&self) -> Result<Arc<Documents>, MobileError> {
-        let (_signed_in, context) = features::admitted(self, Feature::Documents)?;
+        let (_signed_in, context) = features::admitted(self, DOCUMENTS)?;
         Ok(Arc::new(Documents { context }))
     }
 }

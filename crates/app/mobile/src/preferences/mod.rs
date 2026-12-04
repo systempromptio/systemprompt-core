@@ -10,12 +10,14 @@
 use std::fmt;
 use std::sync::Arc;
 
+use systemprompt_harness::client::core::features::PREFERENCES;
 use systemprompt_harness::client::preferences::{
     PreferenceStore, PreferenceStoreError, Preferences as Machine, PreferencesAction,
     PreferencesState, Settings, ThemeChoice,
 };
+use systemprompt_identifiers::PhoneFeatureId;
 
-use crate::app::{App, Feature};
+use crate::app::App;
 use crate::error::MobileError;
 use crate::features::{self, FeaturePhase, FeatureWatch};
 
@@ -65,7 +67,7 @@ pub struct SupportFacts {
     pub core_version: String,
     pub harness_version: String,
     pub instance: String,
-    pub admitted: Vec<Feature>,
+    pub admitted: Vec<PhoneFeatureId>,
 }
 
 /// The preferences' state.
@@ -117,7 +119,7 @@ impl App {
         &self,
         store: Arc<dyn SettingsStore>,
     ) -> Result<Arc<Preferences>, MobileError> {
-        let (signed_in, context) = features::admitted(self, Feature::Preferences)?;
+        let (signed_in, context) = features::admitted(self, PREFERENCES)?;
         let machine = Machine::new(
             &context,
             signed_in.session().clone(),
@@ -180,12 +182,7 @@ fn snapshot(state: &PreferencesState, build: &str) -> PreferencesSnapshot {
             core_version: env!("CARGO_PKG_VERSION").to_owned(),
             harness_version: diagnostics.harness_version.clone(),
             instance: diagnostics.instance.clone(),
-            admitted: diagnostics
-                .admitted
-                .iter()
-                .copied()
-                .filter_map(features::slice)
-                .collect(),
+            admitted: diagnostics.admitted.clone(),
         },
         save_failed: state.save_failed,
         signing_out: state.signing_out,

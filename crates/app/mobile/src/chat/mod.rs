@@ -29,9 +29,10 @@ pub use snapshot::{
     AttachmentProgress, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationSnapshot,
     TranscriptItem,
 };
+use systemprompt_harness::client::core::features::CHAT;
 
 use crate::agents::AgentDirectory;
-use crate::app::{App, Feature};
+use crate::app::App;
 use crate::error::MobileError;
 use crate::features;
 
@@ -44,7 +45,7 @@ pub struct Chat {
 #[uniffi::export]
 impl App {
     pub fn chat(&self) -> Result<Arc<Chat>, MobileError> {
-        let (_signed_in, context) = features::admitted(self, Feature::Chat)?;
+        let (_signed_in, context) = features::admitted(self, CHAT)?;
         Ok(Arc::new(Chat { context }))
     }
 }
