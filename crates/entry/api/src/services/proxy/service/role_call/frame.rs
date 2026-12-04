@@ -55,6 +55,7 @@ struct Params {
     meta: Option<serde_json::Value>,
 }
 
+// JSON: the request's `_meta` object, read for the held call key alone.
 fn held_call(meta: Option<&serde_json::Value>) -> Option<CallId> {
     meta?
         .get(HELD_CALL_META_KEY)?
