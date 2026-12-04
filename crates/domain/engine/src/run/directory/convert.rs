@@ -66,7 +66,10 @@ pub(crate) fn mcp_servers(loaded: &Loaded, managed: &[McpSpec]) -> BTreeMap<Stri
             url: spec.url.clone(),
             headers: RemoteHeaders::Source(Arc::clone(&spec.headers)),
         };
-        servers.insert(spec.name.clone(), ServerConfig::new(remote));
+        servers.insert(
+            spec.name.clone(),
+            ServerConfig::new(remote).with_id(spec.id.clone()),
+        );
     }
     servers
 }
@@ -90,6 +93,7 @@ fn user_server(loaded: &Loaded, server: &McpServer) -> ServerConfig {
             },
             enabled: *enabled,
             connect_timeout: timeout_ms.map(Duration::from_millis),
+            id: None,
         },
         McpServer::Local {
             command,
@@ -109,6 +113,7 @@ fn user_server(loaded: &Loaded, server: &McpServer) -> ServerConfig {
             },
             enabled: *enabled,
             connect_timeout: timeout_ms.map(Duration::from_millis),
+            id: None,
         },
     }
 }

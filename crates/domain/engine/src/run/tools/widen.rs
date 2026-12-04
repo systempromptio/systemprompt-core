@@ -231,6 +231,7 @@ async fn ask(invocation: &Invocation<'_>, request: &WidenPolicyRequest) -> bool 
         // request itself, so the ask carries it as its input too.
         input: metadata.clone(),
         metadata,
+        target: None,
     };
     let reply = ctx
         .inner

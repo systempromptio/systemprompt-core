@@ -48,6 +48,7 @@ fn spec(server: &ManagedMcp, instance: &Url, credentials: &Arc<dyn CredentialSou
         credentials: Arc::clone(credentials),
     };
     McpSpec {
+        id: server.id.clone(),
         name: server.name.clone(),
         url: server.url.clone(),
         headers: Arc::new(source),

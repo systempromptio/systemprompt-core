@@ -58,7 +58,8 @@ pub use remote::{
     StartRemoteSessionResponse, WorkspaceSource, is_role_purpose, role_context, role_purpose,
 };
 pub use role::{
-    HELD_CALL_META_KEY, RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
+    HELD_CALL_META_KEY, HeldTarget, RemoteReply, RemoteRoleControl, RemoteRoleLine,
+    RemoteRoleOutcome,
 };
 pub use schedule::{
     CreateScheduleRequest, ScheduleCadence, ScheduleDetail, ScheduleListQuery, SchedulePage,

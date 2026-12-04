@@ -1,4 +1,6 @@
-//! MCP server tools offered to the model under their qualified names.
+//! MCP server tools offered to the model under their qualified names. A tool
+//! of a managed server names that server and its own tool name when a call
+//! to it is held for the user.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,6 +12,8 @@ use crate::tools::{
 };
 use async_trait::async_trait;
 use serde_json::{Value, json};
+use systemprompt_identifiers::McpToolName;
+use systemprompt_models::sessions::HeldTarget;
 
 pub(crate) struct McpToolAdapter {
     manager: McpManager,
@@ -66,6 +70,13 @@ impl Tool for McpToolAdapter {
     // JSON: the server's own input schema for the tool, sent to the model as it is.
     fn schema(&self) -> Value {
         self.tool.input_schema.clone()
+    }
+
+    fn held_target(&self) -> Option<HeldTarget> {
+        Some(HeldTarget {
+            server: self.tool.server_id.clone()?,
+            tool: McpToolName::try_new(self.tool.name.as_str()).ok()?,
+        })
     }
 
     // JSON: the object the model wrote, passed to the server as the tool's

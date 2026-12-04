@@ -19,6 +19,7 @@ use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::permission::PermissionRequest;
 use systemprompt_models::session::rules::{Action, Rule};
 use systemprompt_models::session::run::{Question, QuestionAsk};
+use systemprompt_models::sessions::HeldTarget;
 use systemprompt_traits::CancellationToken;
 use tokio::sync::OnceCell;
 
@@ -38,6 +39,7 @@ pub(crate) struct Gate {
     rejection_feedback: Mutex<Option<String>>,
     rule_denied: AtomicBool,
     held: AtomicBool,
+    target: Option<HeldTarget>,
 }
 
 impl Gate {
@@ -60,7 +62,13 @@ impl Gate {
             rejection_feedback: Mutex::new(None),
             rule_denied: AtomicBool::new(false),
             held: AtomicBool::new(false),
+            target: None,
         }
+    }
+
+    pub(crate) fn targeting(mut self, target: Option<HeldTarget>) -> Self {
+        self.target = target;
+        self
     }
 
     pub(crate) fn policy_denial(&self) -> Option<String> {
@@ -91,6 +99,7 @@ impl Gate {
             title: request.title.clone(),
             metadata: request.metadata.clone(),
             input: self.governed.input.clone(),
+            target: self.target.clone(),
         };
         match self
             .inner

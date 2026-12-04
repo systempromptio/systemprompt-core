@@ -163,6 +163,7 @@ impl SessionProjection {
                 tool: ask.tool.clone(),
                 title: ask.title.clone(),
                 input: ask.input.clone(),
+                target: ask.target.clone(),
             }],
             RunEvent::Status {
                 status: RunStatus::Idle,

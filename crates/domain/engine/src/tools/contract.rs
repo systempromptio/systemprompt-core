@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
 use systemprompt_models::session::permission::PermissionRequest;
 use systemprompt_models::session::run::Question;
+use systemprompt_models::sessions::HeldTarget;
 use tokio_util::sync::CancellationToken;
 
 use crate::environment::SharedEnvironment;
@@ -28,13 +29,17 @@ use crate::tools::error::ToolError;
 /// Implementations are stateless per call; everything call-specific is in the
 /// [`ToolContext`]. `schema` is the JSON Schema of the input object; `run`
 /// receives input that has not been validated, and each tool validates it
-/// against its own schema.
+/// against its own schema. `held_target` names the managed MCP server and
+/// tool a call stands for (by default, none).
 #[async_trait]
 pub trait Tool: Send + Sync {
     fn name(&self) -> &str;
     fn description(&self) -> String;
     // JSON: a tool's input schema is JSON Schema, sent to the model as it is.
     fn schema(&self) -> Value;
+    fn held_target(&self) -> Option<HeldTarget> {
+        None
+    }
     // JSON: tool input is the object the model wrote, checked against the tool's
     // schema.
     async fn run(&self, input: Value, ctx: &ToolContext) -> Result<ToolOutput, ToolError>;

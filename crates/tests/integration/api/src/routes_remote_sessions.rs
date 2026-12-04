@@ -146,6 +146,7 @@ async fn script(
             tool: "bash".to_owned(),
             title: "ls".to_owned(),
             input: json!({ "command": "ls" }),
+            target: None,
         }],
     )
     .await;
