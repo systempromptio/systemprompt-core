@@ -9,6 +9,6 @@ mod headless;
 mod launcher;
 mod member;
 
-pub use headless::{HEADLESS, headless};
+pub use headless::{HEADLESS, HeadlessRole, headless};
 pub use launcher::HeadlessRoleLauncher;
 pub use member::RemoteRuntimeExtension;

@@ -16,9 +16,8 @@ use std::{fmt, io};
 use systemprompt_device::secure::Sealer;
 use systemprompt_engine::config::{Layout, Paths};
 use systemprompt_identifiers::HostId;
-use systemprompt_routines::RoutinesConfig;
 
-use crate::contract::SpExtensionRegistration;
+use crate::contract::{Dependencies, SpExtensionRegistration};
 use crate::extension::{HostInfo, SettingsAccess};
 
 const STORE_FILE: &str = "sessions.db";
@@ -89,19 +88,20 @@ impl DataRoot {
 ///
 /// `host` is the host id the composition presents to an instance; `info` is
 /// the brand's product, display name and version; `layout` names the
-/// per-project configuration directory and settings file; `routines` holds
-/// the routes and keys of the routines client; `device_name` names this
-/// computer in the user's token list; `data_root` is the default root, which
-/// a command's `--data-root` replaces; `sealer` keeps the personal access
-/// token for the next process; `registrations` is the composition's extension
-/// list; `verdicts_enabled` is the verdict preference the window keeps in its
-/// own settings.
+/// per-project configuration directory and settings file; `seeds` holds the
+/// values the registered members require of the composition (a
+/// `RoutinesConfig` when the routines member is registered); `device_name`
+/// names this computer in the user's token list; `data_root` is the default
+/// root, which a command's `--data-root` replaces; `sealer` keeps the personal
+/// access token for the next process; `registrations` is the composition's
+/// extension list; `verdicts_enabled` is the verdict preference the window
+/// keeps in its own settings.
 #[derive(Clone)]
 pub struct HeadlessHost {
     pub host: HostId,
     pub info: HostInfo,
     pub layout: Layout,
-    pub routines: RoutinesConfig,
+    pub seeds: Dependencies,
     pub device_name: String,
     pub data_root: PathBuf,
     pub home: PathBuf,

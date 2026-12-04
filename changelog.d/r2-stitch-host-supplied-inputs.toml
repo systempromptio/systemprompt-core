@@ -1,0 +1,39 @@
+[root]
+section = "Breaking"
+area = "Device composition"
+text = "Phone features are named by `PhoneFeatureId` end to end: the instance's phone member policy, the harness client's admission and the phone binding read the same keys, and a product's own features are admitted by the policy beside core's compiled slices. The headless role takes its host id, brand, layout, members and seeds from the binary that composes it."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`PhoneFeature` is removed: `PhoneMemberPolicy` is keyed by `PhoneFeatureId` (`try_new`, `rule`, `admits` and `required` take or yield it), and `phone_features` names the keys of core's slices."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`compiled_features`, `Admission`, `NotAdmitted`, `ClientContext::require`, `Features`, `SyncStop::BuildRefused`, `HomeState` and `Diagnostics::admitted` carry `PhoneFeatureId`; `client::core::features` holds the slice keys. `SignInSettings` gains `features`, the set the session admits from. `HeadlessHost::routines` is replaced by `seeds: Dependencies`."
+
+[[crate]]
+name = "systemprompt-screens"
+section = "Breaking"
+text = "`SignInFaultKind` and `SyncFailure` rename `HarnessHostWithheld`/`HarnessNotEnabledForUser` to `HostWithheld`/`HostNotEnabledForUser`; `NotAdmittedReason::HarnessWithheld` becomes `HostWithheld`."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`ProbeResult::HarnessHostWithheld` becomes `HostWithheld`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`AppFacts` gains `host`, the app product's host id the instance client is built for. `InstanceAccess` is the harness client's, whose `url` refuses a path that leaves the instance's origin."
+
+[[crate]]
+name = "systemprompt-client"
+section = "Added"
+text = "`PhoneClient::token`."
+
+[[crate]]
+name = "systemprompt"
+section = "Breaking"
+text = "`remote::headless` takes a `HeadlessRole` (host id, brand, layout, registrations, seeds) from the composing binary."

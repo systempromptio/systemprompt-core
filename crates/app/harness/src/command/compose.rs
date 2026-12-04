@@ -4,8 +4,8 @@
 //! Inside the tokio runtime, in this order: the directories, the session
 //! store, the instance HTTP client built for the host's id, the accounts,
 //! governance installed into the [`GovernorSlot`], the registered members
-//! assembled over a seed of the governance, the session store and the host's
-//! routines configuration (each member after the members it depends on), the
+//! assembled over the host's seeds, the governance and the session store
+//! (each member after the members it depends on), the
 //! engine built from their engine extensions, then the live sync with their
 //! manifest appliers. Shutdown runs in the reverse order of dependence: sync,
 //! governance cleared, engine, accounts.
@@ -154,10 +154,11 @@ fn assemble(
     governance: &Arc<Governance>,
     store: &Store,
 ) -> Result<Dependencies, StartupError> {
-    let seed = Dependencies::new()
+    let seed = host
+        .seeds
+        .clone()
         .with(Arc::clone(governance))
-        .with(store.clone())
-        .with(host.routines.clone());
+        .with(store.clone());
     SpExtensions::from_registrations(&host.registrations)
         .map_err(StartupError::Extensions)?
         .assemble(context, seed)
