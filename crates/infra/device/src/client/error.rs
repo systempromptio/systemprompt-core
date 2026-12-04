@@ -17,6 +17,7 @@ use crate::protocol::OriginError;
 use crate::view::{KeyFingerprint, SignInFailure, SyncErrorKind};
 
 use crate::client::credentials::CredentialError;
+use crate::client::manifest::SignatureRefusal;
 
 const EXCERPT_CHARS: usize = 160;
 
@@ -53,8 +54,12 @@ pub enum ClientError {
         #[source]
         cause: TransportFailure,
     },
-    #[error("{endpoint}: the manifest signature does not verify")]
-    SignatureInvalid { endpoint: &'static str },
+    #[error("{endpoint}: the manifest signatures are refused")]
+    SignatureInvalid {
+        endpoint: &'static str,
+        #[source]
+        reason: SignatureRefusal,
+    },
     #[error("the instance now signs its manifest with key {offered}, not the pinned {pinned}")]
     KeyChanged {
         pinned: KeyFingerprint,

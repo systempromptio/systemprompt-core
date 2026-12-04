@@ -7,6 +7,7 @@ mod error_tests;
 mod harness_tests;
 mod hooks_tests;
 mod loopback_tests;
+mod manifest_envelope_tests;
 mod manifest_tests;
 mod reads_tests;
 mod signin_tests;

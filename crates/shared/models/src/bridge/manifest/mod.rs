@@ -74,7 +74,10 @@ pub use external::{
 pub use managed_mcp::ManagedMcpServer;
 pub use members::{FeatureRule, MemberPolicyError, PhoneMemberPolicy, phone_features};
 pub use opencode::{ManifestOpenCode, OPENCODE_V2_MIN_BRIDGE, ThemeMode, ThemeRef};
-pub use signature::{EnvelopeSignature, ManifestSigAlg, key_id_for_pubkey};
+pub use signature::{
+    EnvelopeSignature, ManifestSigAlg, PinnedSignatureError, key_id_for_pubkey,
+    pinned_ed25519_signatures,
+};
 
 pub const MANIFEST_SCHEMA_VERSION: u32 = 2;
 

@@ -37,7 +37,7 @@ pub use hooks::{HookClient, HookGrant};
 pub use http::{HttpClient, HttpClientError};
 pub use instance::SpClient;
 pub use loopback::{CallbackOutcome, LoopbackCallback, LoopbackError};
-pub use manifest::{ManifestFetch, ManifestKey, open_manifest, verify};
+pub use manifest::{ManifestFetch, ManifestKey, SignatureRefusal, open_manifest, verify};
 pub use sessions::{SessionAnswer, SessionRefusal};
 pub use signin::{InstanceDiscovery, InstanceProbe, JwtSession};
 pub use ui_session::{ExchangedCode, PersonUiClient, UiSession};
