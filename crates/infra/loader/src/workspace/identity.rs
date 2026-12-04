@@ -8,7 +8,7 @@ use rand::distr::Alphanumeric;
 use rand::{RngExt, rng};
 use serde::Serialize;
 use systemprompt_config::{generate_master_key, generate_seed};
-use systemprompt_security::keys::{KeyError, RsaSigningKey};
+use systemprompt_security::keys::{KeyError, TokenSigningKey};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct IdentityBundle {
@@ -21,14 +21,14 @@ pub struct IdentityBundle {
 
 #[derive(Debug, thiserror::Error)]
 pub enum IdentityError {
-    #[error("RSA keypair generation failed")]
+    #[error("Ed25519 key generation failed")]
     KeyGeneration(#[source] KeyError),
     #[error("PKCS#8 PEM encoding failed")]
     PemEncoding(#[source] KeyError),
 }
 
 pub fn generate_identity() -> Result<IdentityBundle, IdentityError> {
-    let key = RsaSigningKey::generate().map_err(IdentityError::KeyGeneration)?;
+    let key = TokenSigningKey::generate_ed25519().map_err(IdentityError::KeyGeneration)?;
     let pem = key.to_pkcs8_pem().map_err(IdentityError::PemEncoding)?;
     let standard = base64::engine::general_purpose::STANDARD;
     Ok(IdentityBundle {

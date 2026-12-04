@@ -1,8 +1,8 @@
 //! `systemprompt-remote`: the remote-control wire protocol.
 //!
-//! The relay envelope and
-//! its presence and control messages, padded frames, device keys and the
-//! pairing QR, the Noise XX and IK channels on `snow` under a host-supplied
+//! The relay envelope and a desktop's reading of relay messages over the wire
+//! of `systemprompt-remote-wire`, padded frames, device keys and the pairing
+//! QR, the Noise XX and IK channels on `snow` under a host-supplied
 //! [`RemoteProtocol`], sessions with resume,
 //! replay protection and rekeying, stream multiplexing with credit-based flow
 //! control, and the channel bookkeeping of both ends. Everything here is a
@@ -32,6 +32,6 @@ pub mod socket;
 pub mod tokens;
 
 pub use error::{DecryptStage, MalformedPart, PairingRejection, RemoteError, RemoteResult};
-pub use ids::{PeerId, RemoteSessionId};
+pub use ids::RemoteSessionId;
 pub use keys::{KeyPair, PublicKey, SecretKey};
 pub use protocol::RemoteProtocol;

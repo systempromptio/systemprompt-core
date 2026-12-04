@@ -10,8 +10,9 @@ use systemprompt_loader::bundle::pack::{build_manifest, write_tarball};
 use systemprompt_manifest::services::bundle::{
     BUNDLE_SIGNATURE_ALG, BundleSignature, BundleSourceInfo, SignedBundleManifest,
 };
+use systemprompt_models::bridge::manifest::key_id_for_pubkey;
 use systemprompt_security::manifest_signing::{
-    canonical_manifest_bytes, key_id_for_pubkey, pubkey_b64_from_seed, sign_with_seed,
+    canonical_manifest_bytes, pubkey_b64_from_seed, sign_with_seed,
 };
 
 pub const SEED: [u8; 32] = [7u8; 32];

@@ -1,10 +1,14 @@
-//! ed25519 verification and decoding of signed gateway manifest envelopes.
+//! Verification and decoding of signed gateway manifest envelopes.
 //!
 //! The gateway serves a [`SignedManifestEnvelope`] whose `payload` is the
 //! exact canonical string it signed. Verification runs over those raw bytes
 //! before any deserialisation, so manifest fields this bridge does not know
 //! about can never break the signature — schema compatibility is negotiated
 //! separately via `min_schema_version`.
+//!
+//! Only the envelope's `signatures` list is read. Every Ed25519 entry under
+//! the pinned key's id must verify, at least one must exist, and entries under
+//! another algorithm or key id are ignored.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,10 +17,11 @@ use base64::Engine;
 use ed25519_dalek::{Signature, VerifyingKey};
 
 pub use systemprompt_models::bridge::manifest::{
-    AgentEntry, ArtifactEntry, HookEntry, MANIFEST_INLINE_SCHEMA_VERSION, MANIFEST_SCHEMA_HEADER,
-    MANIFEST_SCHEMA_VERSION, ManagedMcpServer, ManifestClaudeCode, ManifestMarketplace,
-    PluginEntry, PluginFile, RuleEntry, SignedManifest, SignedManifestEnvelope, SkillEntry,
-    SkillSource, UserInfo, bridge_version_is_supported,
+    AgentEntry, ArtifactEntry, EnvelopeSignature, HookEntry, MANIFEST_INLINE_SCHEMA_VERSION,
+    MANIFEST_SCHEMA_HEADER, MANIFEST_SCHEMA_VERSION, ManagedMcpServer, ManifestClaudeCode,
+    ManifestMarketplace, ManifestSigAlg, PluginEntry, PluginFile, RuleEntry, SignedManifest,
+    SignedManifestEnvelope, SkillEntry, SkillSource, UserInfo, bridge_version_is_supported,
+    key_id_for_pubkey,
 };
 pub use systemprompt_models::bridge::manifest_version::ManifestVersion;
 pub use systemprompt_models::bridge::update_policy::AutoUpdatePolicy;
@@ -51,6 +56,13 @@ pub enum ManifestError {
     SignatureLengthMismatch,
     #[error("signature verification failed: {0}")]
     Verify(ed25519_dalek::SignatureError),
+    #[error(
+        "manifest carries no signature list; the gateway predates multi-signature manifests and \
+         must be upgraded"
+    )]
+    NoSignatures,
+    #[error("manifest carries no ed25519 signature from the pinned key {key_id}")]
+    MissingPinnedSignature { key_id: String },
     #[error("manifest payload parse: {0}")]
     PayloadParse(serde_json::Error),
     #[error(
@@ -88,8 +100,27 @@ pub fn verify_envelope(
         .map_err(|_len| ManifestError::PubkeyLengthMismatch)?;
     let key = VerifyingKey::from_bytes(&arr).map_err(ManifestError::PubkeyParse)?;
 
+    if envelope.signatures.is_empty() {
+        return Err(ManifestError::NoSignatures);
+    }
+    let key_id = key_id_for_pubkey(pubkey_b64.trim());
+    let pinned: Vec<&EnvelopeSignature> = envelope
+        .signatures
+        .iter()
+        .filter(|entry| entry.alg == ManifestSigAlg::Ed25519 && entry.key_id == key_id)
+        .collect();
+    if pinned.is_empty() {
+        return Err(ManifestError::MissingPinnedSignature { key_id });
+    }
+    for entry in pinned {
+        verify_ed25519(&key, envelope.payload.as_bytes(), &entry.sig_b64)?;
+    }
+    Ok(())
+}
+
+fn verify_ed25519(key: &VerifyingKey, payload: &[u8], sig_b64: &str) -> Result<(), ManifestError> {
     let sig_bytes = base64::engine::general_purpose::STANDARD
-        .decode(envelope.signature.as_str().trim())
+        .decode(sig_b64.trim())
         .map_err(ManifestError::SignatureBase64)?;
     if sig_bytes.len() != 64 {
         return Err(ManifestError::SignatureLength(sig_bytes.len()));
@@ -100,7 +131,7 @@ pub fn verify_envelope(
         .map_err(|_len| ManifestError::SignatureLengthMismatch)?;
     let signature = Signature::from_bytes(&sig_arr);
 
-    key.verify_strict(envelope.payload.as_bytes(), &signature)
+    key.verify_strict(payload, &signature)
         .map_err(ManifestError::Verify)
 }
 

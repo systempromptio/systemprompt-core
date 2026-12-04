@@ -29,7 +29,8 @@ CRATES = {
     "systemprompt-relay": ("domain", "capability:relay"),
     "systemprompt-theme": ("shared", "device:theme"),
     "systemprompt-screens": ("shared", "device:screens"),
-    "systemprompt-remote": ("shared", "kernel"),
+    "systemprompt-remote-wire": ("shared", "kernel"),
+    "systemprompt-remote": ("shared", "device:remote"),
     "systemprompt-device": ("infra", "device:device"),
     "systemprompt-engine": ("domain", "device:engine"),
     "systemprompt-drive": ("domain", "device:drive"),
@@ -45,7 +46,8 @@ CLEAN = {
     "systemprompt-screens": ["systemprompt-models"],
     "systemprompt-harness": ["systemprompt-device", "systemprompt-screens", "systemprompt-remote"],
     "systemprompt-mobile": ["systemprompt-device", "systemprompt-harness", "systemprompt-client"],
-    "systemprompt-relay": ["systemprompt-relay-wire", "systemprompt-database"],
+    "systemprompt-remote": ["systemprompt-remote-wire"],
+    "systemprompt-relay": ["systemprompt-relay-wire", "systemprompt-remote-wire", "systemprompt-database"],
     "systemprompt-api": ["systemprompt-users"],
 }
 
@@ -132,8 +134,11 @@ class Taxonomy(unittest.TestCase):
             "systemprompt-relay -> systemprompt-harness: a capability:relay crate names no device crate",
         )
 
-    def test_rule_1_capability_naming_the_remote_wire_contract_passes(self):
-        self.assert_passes(graph({"systemprompt-relay": ["systemprompt-remote"]}))
+    def test_rule_1_capability_naming_the_remote_protocol_fails(self):
+        self.assert_fails(
+            graph({"systemprompt-relay": ["systemprompt-remote"]}),
+            "systemprompt-relay -> systemprompt-remote: a capability:relay crate names no device crate",
+        )
 
     def test_rule_1_tooling_naming_a_device_crate_fails(self):
         self.assert_fails(
@@ -179,6 +184,9 @@ class Taxonomy(unittest.TestCase):
             graph({"systemprompt-mobile": ["systemprompt-theme"]}),
             "systemprompt-mobile -> systemprompt-theme: the phone closure",
         )
+
+    def test_rule_4_phone_closure_takes_the_remote_protocol(self):
+        self.assert_passes(graph({"systemprompt-mobile": ["systemprompt-remote", "systemprompt-remote-wire"]}))
 
     def test_rule_4_counts_optional_edges_only_when_a_feature_enables_them(self):
         quiet = graph({"systemprompt-harness": [dep("systemprompt-engine", optional=True)]})

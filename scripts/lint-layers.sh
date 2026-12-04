@@ -42,6 +42,8 @@
 #      generator links it alone. `systemprompt-screens` depends only on
 #      `systemprompt-identifiers` and `systemprompt-models`, so the screen
 #      models build for a phone without the engine or the client.
+#      `systemprompt-remote-wire` (the relay wire) depends on no workspace
+#      crate, so the relay links it without the device protocol.
 #   Rules 1 to 3 judge the device crates like every other crate, so the
 #   device-domain crates are peers of each other and of the server's domain
 #   crates, under the same empty LEGACY_DOMAIN_EDGES. Their unit taxonomy (no
@@ -164,6 +166,7 @@ for name in sorted(local):
 SHARED_ONLY = {
     "systemprompt-wire": {"systemprompt-identifiers"},
     "systemprompt-theme": set(),
+    "systemprompt-remote-wire": set(),
     "systemprompt-screens": {"systemprompt-identifiers", "systemprompt-models"},
 }
 SHARED_NEVER = {"systemprompt-models": {"systemprompt-wire", "systemprompt-manifest"}}

@@ -162,17 +162,20 @@ async fn verify_id_jag_signature(
     };
 
     if declared_iss == global.jwt_issuer {
-        if header.alg != Algorithm::RS256 {
+        let (key, algorithm) =
+            keys.key_for_kid(&kid)
+                .ok_or_else(|| IssuanceError::InvalidGrant {
+                    reason: format!("unknown `kid` `{kid}`"),
+                })?;
+        if header.alg != algorithm.jwt() {
             return Err(IssuanceError::InvalidGrant {
-                reason: "ID-JAG must be RS256-signed".to_owned(),
+                reason: format!(
+                    "ID-JAG must be signed with {}, the algorithm of key `{kid}`",
+                    algorithm.as_str()
+                ),
             });
         }
-        let key = keys
-            .decoding_key_for_kid(&kid)
-            .ok_or_else(|| IssuanceError::InvalidGrant {
-                reason: format!("unknown `kid` `{kid}`"),
-            })?;
-        let data = decode::<IdJagClaims>(token, key, &validation(Algorithm::RS256))
+        let data = decode::<IdJagClaims>(token, key, &validation(algorithm.jwt()))
             .map_err(|e| IssuanceError::rejected_grant("ID-JAG rejected", e))?;
         let vouching = upstream_vouching(&data.claims, global)?;
         return Ok((data.claims, Vec::new(), vouching));

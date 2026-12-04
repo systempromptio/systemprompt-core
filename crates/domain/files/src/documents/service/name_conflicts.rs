@@ -9,6 +9,8 @@ use systemprompt_traits::{ConstraintKind, RepositoryError};
 
 use crate::documents::error::DocumentsError;
 
+const DOCUMENT_NAME_INDEXES: [&str; 2] = ["uq_documents_child_name", "uq_documents_root_name"];
+
 const FOLDER_NAME_INDEXES: [&str; 2] = [
     "uq_document_folders_child_name",
     "uq_document_folders_root_name",
@@ -51,12 +53,13 @@ pub(super) fn is_folder_name_taken(error: &RepositoryError) -> bool {
     )
 }
 
-pub(super) const fn is_name_taken(error: &RepositoryError) -> bool {
+pub(super) fn is_name_taken(error: &RepositoryError) -> bool {
     matches!(
         error,
         RepositoryError::Constraint {
             kind: ConstraintKind::Unique,
+            constraint,
             ..
-        }
+        } if DOCUMENT_NAME_INDEXES.contains(&constraint.as_str())
     )
 }

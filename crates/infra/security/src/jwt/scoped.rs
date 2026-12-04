@@ -1,6 +1,6 @@
-//! Decoding a member's scoped token: the RS256 `kid` lookup over the
-//! deployment's verification keys, the deployment issuer, exactly one
-//! audience, and `exp`/`nbf` with no leeway.
+//! Decoding a member's scoped token: a known `kid` over the deployment's
+//! verification keys whose key's algorithm the header names, the deployment
+//! issuer, exactly one audience, and `exp`/`nbf` with no leeway.
 //!
 //! The caller (the member's conferred minter) pins the audience to one its
 //! member declared, which admission keeps out of the core audiences, so this
@@ -9,11 +9,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use jsonwebtoken::{Algorithm, Validation, decode, decode_header};
+use jsonwebtoken::{Validation, decode, decode_header};
 use serde::Deserialize;
 use systemprompt_identifiers::AccessTokenId;
 
-use super::validate::reject_critical_header;
+use super::validate::{reject_critical_header, resolve_first_party_key};
 use crate::error::{AuthError, AuthResult};
 use crate::keys::VerificationKeyring;
 
@@ -40,23 +40,13 @@ pub fn decode_scoped_token(
 ) -> AuthResult<ScopedTokenClaims> {
     let header = decode_header(token).map_err(AuthError::InvalidToken)?;
     reject_critical_header(&header).map_err(AuthError::InvalidToken)?;
-    if header.alg != Algorithm::RS256 {
-        return Err(AuthError::UnsupportedAlgorithm {
-            got: format!("{:?}", header.alg),
-        });
-    }
+    let (key, algorithm) = resolve_first_party_key(keys, &header)?;
     if header.typ.as_deref() != Some(SCOPED_TOKEN_TYPE) {
         return Err(AuthError::InvalidToken(
             jsonwebtoken::errors::ErrorKind::InvalidToken.into(),
         ));
     }
-    let kid = header.kid.as_deref().ok_or(AuthError::MissingKid)?;
-    let key = keys
-        .decoding_key_for_kid(kid)
-        .ok_or_else(|| AuthError::UnknownKid {
-            kid: kid.to_owned(),
-        })?;
-    let mut validation = Validation::new(Algorithm::RS256);
+    let mut validation = Validation::new(algorithm.jwt());
     validation.validate_exp = true;
     validation.validate_nbf = true;
     validation.leeway = 0;

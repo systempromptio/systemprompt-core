@@ -11,13 +11,13 @@ Provides first-party JWT validation, authorization rules, governance policies, s
 
 ## What it does
 
-The crate owns the request-level security shared by the HTTP API and the runtime. Tokens are signed RS256 against an in-process signing-key authority that holds the deployment's RSA private key and caches federated JWKS documents under a bounded LRU with an HTTPS allowlist. HS256 is rejected on validation. Authorization runs the same deny-overrides resolver for the gateway `/v1/messages` proxy and the MCP RBAC middleware, so one audit shape covers both enforcement sites. There is no shared secret to plumb through API surfaces.
+The crate owns the request-level security shared by the HTTP API and the runtime. Tokens are signed with the deployment's token key — Ed25519 (`EdDSA`) on new installs and after any rotation, RSA (RS256) on an install that has not yet rotated — and the algorithm is bound to each key, so a token whose header names another algorithm, HS256 and `none` included, is rejected on validation. Federated JWKS documents are cached under a bounded LRU with an HTTPS allowlist. Authorization runs the same deny-overrides resolver for the gateway `/v1/messages` proxy and the MCP RBAC middleware, so one audit shape covers both enforcement sites. There is no shared secret to plumb through API surfaces.
 
 ## Modules
 
 | Module | Purpose |
 |--------|---------|
-| `keys` | The signing-key plane. `RsaSigningKey` (generate, load/persist PKCS#8 PEM, deterministic `kid`), the process-wide `authority` submodule (`init`, `signing_key`, `encoding_key`, `active_kid`, `decoding_key_for_kid`), the `jwks` document builder, and the `jwks_client` federated fetcher with cache. |
+| `keys` | The signing-key plane. `TokenSigningKey` (RSA or Ed25519: generate, load/persist PKCS#8 PEM, deterministic `kid`), `SigningKeys` and its `VerificationKeyring` (each `kid` bound to its key's algorithm), two-phase rotation, the `jwks` document builder, and the `jwks_client` federated fetcher with cache. |
 | `jwt` | Admin-token minting and validation (`decode`, `mint`, `validate` submodules); `JwtService`, `AdminTokenParams`. |
 | `session` | Session-scoped token generation and claim validation (`SessionGenerator`, `SessionParams`, `ValidatedSessionClaims`). |
 | `extraction` | Token extraction from `Authorization` headers, MCP proxy headers, and cookies, plus header injection for context propagation. |
@@ -61,7 +61,7 @@ JWT token generation for administrative access.
 
 | Export | Type | Purpose |
 |--------|------|---------|
-| `JwtService` | Struct | Generates admin JWT tokens with RS256, keyed off the active signing-key authority (`keys::authority`) |
+| `JwtService` | Struct | Generates admin JWT tokens with the active key of the `SigningKeys` it is given, in that key's algorithm |
 | `AdminTokenParams` | Struct | Configuration for admin token creation |
 
 ### `services`
@@ -84,12 +84,12 @@ Session token generation and claim validation.
 
 ### `keys`
 
-The asymmetric signing-key plane. `RsaSigningKey` holds the active keypair; the `authority` submodule exposes it process-wide.
+The asymmetric signing-key plane. `SigningKeys` holds the active `TokenSigningKey` and the verification keyring, built once at the composition root.
 
 | Export | Type | Purpose |
 |--------|------|---------|
-| `RsaSigningKey` | Struct | RSA keypair: generate, load/persist PKCS#8 PEM, deterministic `kid` |
-| `authority::{init, signing_key, encoding_key, active_kid, decoding_key_for_kid}` | Fn | Process-wide access to the active signing key and per-`kid` decoding keys |
+| `TokenSigningKey` | Enum | RSA (RS256) or Ed25519 (`EdDSA`) token key: generate, load/persist PKCS#8 PEM, deterministic `kid` |
+| `SigningKeys` | Struct | The active signing key, its encoding key and algorithm, and `key_for_kid` lookup of each verification key with its bound algorithm |
 | `Jwks` / `Jwk` | Struct | JWKS document served at `/.well-known/jwks.json` |
 | `JwksClient` | Struct | Federated JWKS fetcher with bounded LRU cache and HTTPS allowlist |
 

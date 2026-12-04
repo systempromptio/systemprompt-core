@@ -1,0 +1,26 @@
+[package]
+name = "systemprompt-remote-wire"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "The remote-control relay wire of systemprompt.io: the relay envelope's layout and size bound, the relay's presence and control messages, and peer ids, shared by the relay and its clients with no cryptography or device code."
+readme = "README.md"
+include = ["src/**/*", "Cargo.toml", "README.md", "CHANGELOG.md"]
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

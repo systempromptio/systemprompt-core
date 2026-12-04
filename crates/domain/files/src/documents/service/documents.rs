@@ -1,4 +1,4 @@
-//! Document creation, import and metadata changes.
+//! Document creation, import and reading one document.
 //!
 //! A document name always ends in its format's extension (one is appended
 //! when missing) so that a Drive path maps to a local file the right
@@ -16,14 +16,13 @@ use systemprompt_models::documents::{DocumentAction, DocumentFormat, EditOp};
 use super::content::{apply_content, apply_rich_on_new};
 use super::first_revision::NewContent;
 use super::lifecycle::name_taken;
-use super::support::{apply_with, blocking, document_name, format_of_name, join_path};
-use super::{AgentCapTarget, CreateRequest, DocumentService, DocumentView, ImportRequest};
-use crate::documents::access::{AccessTarget, MoveTarget};
+use super::support::{apply_with, blocking, document_name, format_of_name};
+use super::{CreateRequest, DocumentService, DocumentView, ImportRequest};
+use crate::documents::access::AccessTarget;
 #[cfg(feature = "office")]
 use crate::documents::codecs::inspect_package;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{Document, DocumentRevision, NewDocument};
-use crate::documents::repository::PathMove;
 
 impl DocumentService {
     pub async fn create_from_template(
@@ -234,66 +233,5 @@ impl DocumentService {
             my_access: granted.level,
             folder_path,
         })
-    }
-
-    pub async fn rename(
-        &self,
-        who: &AuthenticatedUser,
-        document: &DocumentId,
-        name: &str,
-        trace: &TraceId,
-    ) -> Result<Document, DocumentsError> {
-        let current = self
-            .authorized_document(who, document, DocumentAction::Edit, trace)
-            .await?;
-        let name = document_name(name, current.format)?;
-        let folder = self.folder_path(current.folder_id.as_ref()).await?;
-        let from = join_path(folder.as_deref(), &current.name);
-        let to = join_path(folder.as_deref(), &name);
-        let paths = PathMove {
-            from: &from,
-            to: &to,
-        };
-        if !self.repos.documents.rename(document, &name, paths).await? {
-            return Err(DocumentsError::not_found("document", document));
-        }
-        self.hinted(document, &who.id).await
-    }
-
-    pub async fn move_to(
-        &self,
-        who: &AuthenticatedUser,
-        document: &DocumentId,
-        folder: Option<&DocumentFolderId>,
-        trace: &TraceId,
-    ) -> Result<Document, DocumentsError> {
-        let current = self
-            .authorized_document(who, document, DocumentAction::Own, trace)
-            .await?;
-        self.authorize_create(who, folder, trace).await?;
-        let pin = self
-            .access
-            .check_move(who, MoveTarget::Document(&current), folder)
-            .await?;
-        let before = self.holders_before(&current, &who.id).await;
-        let from = self.document_path(&current).await?;
-        let to = join_path(self.folder_path(folder).await?.as_deref(), &current.name);
-        let paths = PathMove {
-            from: &from,
-            to: &to,
-        };
-        if !self
-            .repos
-            .documents
-            .move_to(document, folder, paths)
-            .await?
-        {
-            return Err(DocumentsError::not_found("document", document));
-        }
-        if let Some(cap) = pin {
-            self.pin_agent_cap(&AgentCapTarget::Document(document.clone()), cap)
-                .await?;
-        }
-        self.hinted_after(document, &who.id, before).await
     }
 }

@@ -80,7 +80,7 @@ async fn a_phone_drives_a_desktop_session_through_the_relay_and_answers_its_ques
     let desktop = Desktop::start(&instance, desktop_token("ada"), Arc::clone(&model)).await;
 
     let shown = desktop.handle.pair().await.expect("a pairing code");
-    let pairing = read_desktop_pairing(&shown.qr, protocol(), now_ms()).expect("the code reads");
+    let pairing = read_desktop_pairing(&shown.qr, &protocol(), now_ms()).expect("the code reads");
     assert!(pairing.claims_a_relay_device());
     let link = RelayDesktopLink::new(
         Arc::new(WebRelay),

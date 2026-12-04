@@ -8,7 +8,6 @@
 
 ### Added
 
-- `ApiPaths::MCP_SERVER_ENDPOINT_ROUTE`, the route template of an MCP server's endpoint.
 - `mcp::events`: `ToolsetEventType`, `ToolsetEvent`, `EventSubscription` and `EventAudience`.
 
 ## [0.87.0] - 2026-11-24

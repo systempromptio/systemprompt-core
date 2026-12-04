@@ -12,16 +12,17 @@
 //! authenticated peer id, and never parses, logs or keeps `ciphertext` beyond
 //! the ring buffer. Its own control frames carry version `0xFF`: presence,
 //! and the change hint that tells a desktop to pull a feed again. Every
-//! layout constant and both control encodings are the protocol crate's
-//! (`systemprompt-remote`), so the relay and its clients share one wire.
+//! layout constant and both control encodings are the relay wire crate's
+//! (`systemprompt-remote-wire`), so the relay and its clients share one wire.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_remote::envelope::{ENVELOPE_HEADER_LENGTH, ENVELOPE_VERSION};
-use systemprompt_remote::noise::MAX_MESSAGE;
-pub use systemprompt_remote::relay::PresenceEvent;
-use systemprompt_remote::relay::{
+use systemprompt_remote_wire::envelope::{
+    ENVELOPE_HEADER_LENGTH, ENVELOPE_MAX_LENGTH, ENVELOPE_VERSION, MAX_MESSAGE,
+};
+pub use systemprompt_remote_wire::relay::PresenceEvent;
+use systemprompt_remote_wire::relay::{
     ControlMessage, PRESENCE_LENGTH, Presence, RELAY_CONTROL_VERSION, RelayControl,
 };
 
@@ -30,7 +31,7 @@ use crate::ids::{PEER_ID_LEN, PeerId};
 pub const VERSION: u8 = ENVELOPE_VERSION;
 pub const HEADER_LEN: usize = ENVELOPE_HEADER_LENGTH;
 pub const MAX_CIPHERTEXT: usize = MAX_MESSAGE;
-pub const MAX_ENVELOPE: usize = HEADER_LEN + MAX_CIPHERTEXT;
+pub const MAX_ENVELOPE: usize = ENVELOPE_MAX_LENGTH;
 
 const TO_AT: usize = 1;
 pub const FROM_AT: usize = TO_AT + PEER_ID_LEN;

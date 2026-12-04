@@ -4,7 +4,6 @@
 
 ### Changed
 
-- A remote role's credential reaches an MCP server's endpoint (`POST`, `GET` and `DELETE` `/api/v1/mcp/{server}/mcp`), so an agent in a `Remote` session can call its tools. `ROLE_ROUTES` grows from 6 to 9 entries. The proxy judges the credential as any caller's (audience, required scopes, access rules) and signs the role's purpose into the hop token. The registry, the executions lookup and a server's OAuth discovery documents stay refused.
 - `GET /api/v1/core/oauth/clients` checks its `status` filter by hand; `validator` is no longer a dependency.
 
 ### Fixed

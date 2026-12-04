@@ -23,12 +23,13 @@ use systemprompt_harness::members::remote::{
 };
 use systemprompt_identifiers::HostId;
 use systemprompt_models::session::{NewSession, Session};
+use systemprompt_remote::RemoteProtocol;
 use systemprompt_remote::error::{RemoteError, RemoteResult};
 use systemprompt_remote::mux::{MuxEvent, StreamHeaders};
 use systemprompt_remote::peer::Peer;
 use systemprompt_remote::phone::PhoneChannel;
 use systemprompt_remote::socket::RelayLink;
-use systemprompt_remote::{PeerId, RemoteProtocol};
+use systemprompt_remote_wire::PeerId;
 use systemprompt_traits::{CancellationToken, OwnedTask};
 use tokio::sync::mpsc;
 

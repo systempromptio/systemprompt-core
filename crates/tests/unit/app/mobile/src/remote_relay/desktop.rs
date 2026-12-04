@@ -16,13 +16,13 @@ use systemprompt_remote::desktop::{
     DesktopLines, DesktopRouter, DesktopWire, LineId, LineTake, Routed, RouterLimits,
 };
 use systemprompt_remote::error::RemoteResult;
-use systemprompt_remote::ids::PeerId;
 use systemprompt_remote::keys::{KeyPair, PublicKey};
 use systemprompt_remote::mux::{MuxEvent, OpenRequest, StreamHeaders};
 use systemprompt_remote::pairing::{Pairing, PairingToken, ShownPairing};
 use systemprompt_remote::peer::Peer;
 use systemprompt_remote::session::{AcceptPolicy, Accepted, SessionOptions, Wire, accept};
 use systemprompt_remote::{RemoteProtocol, RemoteSessionId};
+use systemprompt_remote_wire::ids::PeerId;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::JoinHandle;
 

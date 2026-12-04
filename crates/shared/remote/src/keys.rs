@@ -8,10 +8,10 @@ use std::fmt;
 use sha2::{Digest, Sha256};
 use snow::params::DHChoice;
 use snow::resolvers::{CryptoResolver, DefaultResolver};
+use systemprompt_remote_wire::bytes::to_hex;
+use systemprompt_remote_wire::ids::{PEER_ID_LENGTH, PeerId};
 
-use crate::bytes::to_hex;
 use crate::error::{RemoteError, RemoteResult};
-use crate::ids::{PEER_ID_LENGTH, PeerId};
 
 pub const KEY_LENGTH: usize = 32;
 

@@ -1,6 +1,6 @@
 //! JWT minting service.
 //!
-//! Produces administrator-scoped RS256 tokens for the bridge management
+//! Produces administrator-scoped tokens for the bridge management
 //! plane and CLI bootstrap flows. Session-scoped tokens are minted by
 //! [`crate::session::SessionGenerator`] instead.
 //!
@@ -16,7 +16,7 @@ use systemprompt_models::auth::{
 };
 
 use crate::error::{JwtError, JwtResult};
-use crate::jwt::encode_rs256;
+use crate::jwt::encode_first_party;
 use crate::keys::SigningKeys;
 
 #[derive(Debug)]
@@ -76,7 +76,7 @@ impl JwtService {
             },
         };
 
-        let token = encode_rs256(keys, &claims).map_err(JwtError::from)?;
+        let token = encode_first_party(keys, &claims).map_err(JwtError::from)?;
 
         Ok(JwtToken::new(token))
     }

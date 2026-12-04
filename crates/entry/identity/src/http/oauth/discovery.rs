@@ -113,7 +113,13 @@ pub async fn handle_well_known(
         ],
         code_challenge_methods_supported: config.supported_code_challenge_methods,
         subject_types_supported: vec!["public".to_owned()],
-        id_token_signing_alg_values_supported: vec!["RS256".to_owned()],
+        id_token_signing_alg_values_supported: ctx
+            .signing_keys()
+            .keyring()
+            .signing_algorithms()
+            .into_iter()
+            .map(|algorithm| algorithm.as_str().to_owned())
+            .collect(),
         claims_supported: vec![
             "sub".to_owned(),
             "username".to_owned(),

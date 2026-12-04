@@ -13,7 +13,7 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-fn claim(peer: systemprompt_remote::ids::PeerId) -> RelayClaim {
+fn claim(peer: systemprompt_remote_wire::ids::PeerId) -> RelayClaim {
     RelayClaim {
         token: format!("sprp1_{}", "A".repeat(43)),
         peer_id: peer,

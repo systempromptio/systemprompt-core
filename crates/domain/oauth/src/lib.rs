@@ -12,7 +12,7 @@
 //! - **RFC 8693 token exchange** — `/oauth/token` accepts
 //!   `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, validates
 //!   the `subject_token` against `profile.security.trusted_issuers` (or the
-//!   deployment's own RS256 signing key for self-issued tokens), intersects the
+//!   deployment's own signing key for self-issued tokens), intersects the
 //!   requested `scope` with the subject's scope, the client's scope grant, and
 //!   the client owner's role set, and mints a delegated token whose the `act`
 //!   claim records the calling client. Pre-existing `act` chains on the subject
@@ -22,8 +22,9 @@
 //! - **`WebAuthn`** — passkey registration and authentication backed by
 //!   `webauthn-rs`.
 //! - **JWT** — admin and anonymous-session token generation; tokens are signed
-//!   RS256 by the in-process `TokenAuthority` and carry a `kid` header resolved
-//!   against the published JWKS.
+//!   by the in-process `TokenAuthority` with the algorithm of the active key
+//!   (RS256 for an RSA key, `EdDSA` for an Ed25519 key) and carry a `kid`
+//!   header resolved against the published JWKS.
 //! - **CIMD** — Client-Initiated Metadata Discovery validation for federated
 //!   OAuth clients.
 //! - **Repositories** — `sqlx`-backed Postgres persistence for clients,

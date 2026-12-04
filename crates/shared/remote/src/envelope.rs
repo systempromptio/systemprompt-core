@@ -1,19 +1,18 @@
 //! What the relay sees: one WebSocket binary message per envelope.
 //!
 //! `version (1) | to (16) | from (16) | seq (u32 BE) | ciphertext`, the layout
-//! of relay-protocol.md.
+//! of relay-protocol.md, with the constants of `systemprompt-remote-wire`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_remote_wire::envelope::{
+    ENVELOPE_HEADER_LENGTH, ENVELOPE_MAX_LENGTH, ENVELOPE_VERSION,
+};
+use systemprompt_remote_wire::ids::{PEER_ID_LENGTH, PeerId};
+
 use crate::bytes::{read_u32, write_u32};
 use crate::error::{MalformedPart, RemoteError, RemoteResult};
-use crate::ids::{PEER_ID_LENGTH, PeerId};
-use crate::noise::MAX_MESSAGE;
-
-pub const ENVELOPE_VERSION: u8 = 1;
-pub const ENVELOPE_HEADER_LENGTH: usize = 37;
-pub const ENVELOPE_MAX_LENGTH: usize = ENVELOPE_HEADER_LENGTH + MAX_MESSAGE;
 
 /// One relay envelope: the routing header and an opaque Noise message.
 #[derive(Debug, Clone, PartialEq, Eq)]

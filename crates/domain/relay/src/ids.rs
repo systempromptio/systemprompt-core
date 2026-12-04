@@ -1,7 +1,7 @@
 //! What the relay routes and stores by: peer ids, device ids, pairing ids,
 //! mobile sign-in grant ids and the kind of end a socket belongs to.
 //!
-//! A peer id is the protocol crate's: the first 16 bytes of SHA-256 of a
+//! A peer id is the relay wire crate's: the first 16 bytes of SHA-256 of a
 //! peer's static X25519 public key, sent as 32 lowercase hex digits outside
 //! the envelope. The relay never sees the key.
 //!
@@ -14,7 +14,7 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-pub use systemprompt_remote::ids::PEER_ID_LENGTH as PEER_ID_LEN;
+pub use systemprompt_remote_wire::ids::PEER_ID_LENGTH as PEER_ID_LEN;
 
 /// A relay identifier that does not parse.
 #[derive(Debug, Clone, Copy, thiserror::Error, PartialEq, Eq)]
@@ -31,9 +31,9 @@ pub enum RelayIdError {
     Kind,
 }
 
-pub use systemprompt_remote::ids::PeerId;
+pub use systemprompt_remote_wire::ids::PeerId;
 
-// Why: the protocol crate's parse answers no reason; the relay's callers map
+// Why: the relay wire crate's parse answers no reason; the relay's callers map
 // a refusal to its own error.
 pub fn parse_peer_id(text: &str) -> Result<PeerId, RelayIdError> {
     PeerId::parse_hex(text).ok_or(RelayIdError::PeerId)

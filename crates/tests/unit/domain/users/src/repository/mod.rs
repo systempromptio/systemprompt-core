@@ -21,6 +21,7 @@ mod federated_status_db;
 mod ip_session_counts_db;
 mod merge_excluded_tables_db;
 mod owner_reassignment_alias_db;
+mod owner_reassignment_document_names_db;
 mod owner_reassignment_folder_names_db;
 mod owner_reassignment_merge_db;
 mod rate_limit_bucket_db;

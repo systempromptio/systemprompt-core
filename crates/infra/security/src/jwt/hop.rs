@@ -4,17 +4,17 @@
 //! deployment's active key, `typ` [`MCP_HOP_TOKEN_TYPE`], audience
 //! [`mcp_hop_audience`] and a [`MCP_HOP_TTL`] expiry. [`decode_mcp_hop`]
 //! verifies one against a [`VerificationKeyring`] (active, staged and live
-//! retired keys), so a verifier needs only the public key set: RS256 with a
-//! known `kid`, the hop `typ`, this deployment's issuer, exactly the one
-//! server's audience, `exp`/`nbf` with [`MCP_HOP_LEEWAY_SECONDS`], a lifetime
-//! no longer than [`MCP_HOP_MAX_LIFETIME`], and a `sub` equal to the identity
-//! it carries.
+//! retired keys), so a verifier needs only the public key set: a known `kid`
+//! whose key's algorithm the header names, the hop `typ`, this deployment's
+//! issuer, exactly the one server's audience, `exp`/`nbf` with
+//! [`MCP_HOP_LEEWAY_SECONDS`], a lifetime no longer than
+//! [`MCP_HOP_MAX_LIFETIME`], and a `sub` equal to the identity it carries.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::Utc;
-use jsonwebtoken::{Algorithm, Header, Validation, decode, decode_header, encode};
+use jsonwebtoken::{Header, Validation, decode, decode_header, encode};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use systemprompt_identifiers::{AccessTokenId, McpServerId};
@@ -23,7 +23,7 @@ use systemprompt_models::auth::{
     RegisteredClaims, mcp_hop_audience,
 };
 
-use super::validate::reject_critical_header;
+use super::validate::{reject_critical_header, resolve_first_party_key};
 use crate::error::{AuthError, AuthResult};
 use crate::keys::{SigningKeys, VerificationKeyring};
 
@@ -106,22 +106,12 @@ pub(crate) fn decode_typed<C: DeserializeOwned>(
 ) -> AuthResult<C> {
     let header = decode_header(token).map_err(AuthError::InvalidToken)?;
     reject_critical_header(&header).map_err(AuthError::InvalidToken)?;
-    if header.alg != Algorithm::RS256 {
-        return Err(AuthError::UnsupportedAlgorithm {
-            got: format!("{:?}", header.alg),
-        });
-    }
+    let (key, algorithm) = resolve_first_party_key(keyring, &header)?;
     if header.typ.as_deref() != Some(policy.typ) {
         return Err(AuthError::UnexpectedTokenType { got: header.typ });
     }
-    let kid = header.kid.as_deref().ok_or(AuthError::MissingKid)?;
-    let key = keyring
-        .decoding_key_for_kid(kid)
-        .ok_or_else(|| AuthError::UnknownKid {
-            kid: kid.to_owned(),
-        })?;
 
-    let mut validation = Validation::new(Algorithm::RS256);
+    let mut validation = Validation::new(algorithm.jwt());
     validation.validate_exp = true;
     validation.validate_nbf = true;
     validation.leeway = MCP_HOP_LEEWAY_SECONDS;
@@ -139,7 +129,7 @@ pub(crate) fn encode_typed<C: Serialize>(
     typ: &str,
     claims: &C,
 ) -> Result<String, jsonwebtoken::errors::Error> {
-    let mut header = Header::new(Algorithm::RS256);
+    let mut header = Header::new(keys.algorithm().jwt());
     header.kid = Some(keys.active_kid().to_owned());
     header.typ = Some(typ.to_owned());
     encode(&header, claims, keys.encoding_key())

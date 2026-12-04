@@ -2365,7 +2365,9 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
+ "serde",
  "sha2 0.11.1",
+ "signature 3.0.0",
  "subtle",
  "zeroize",
 ]
@@ -7220,7 +7222,6 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -8562,6 +8563,7 @@ dependencies = [
  "systemprompt-relay",
  "systemprompt-relay-entry",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-routines",
  "systemprompt-runtime",
  "systemprompt-scheduler",
@@ -9734,9 +9736,12 @@ dependencies = [
 name = "systemprompt-bridge-manifest-tests"
 version = "0.0.11"
 dependencies = [
+ "base64 0.23.1",
  "chrono",
+ "ed25519-dalek",
  "reqwest",
  "semver",
+ "serde",
  "serde_json",
  "systemprompt-bridge",
  "systemprompt-identifiers",
@@ -11592,6 +11597,7 @@ dependencies = [
  "systemprompt-models",
  "systemprompt-provider-contracts",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-routines",
  "systemprompt-screens",
  "systemprompt-traits",
@@ -11621,6 +11627,7 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-traits",
  "tempfile",
  "tokio",
@@ -12233,11 +12240,9 @@ version = "0.0.11"
 dependencies = [
  "anyhow",
  "axum",
- "base64 0.23.1",
  "http-body-util",
  "jsonwebtoken",
  "reqwest",
- "rsa 0.9.10",
  "serde_json",
  "systemprompt",
  "systemprompt-agent-entry",
@@ -12351,6 +12356,7 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
@@ -12398,6 +12404,7 @@ dependencies = [
  "systemprompt-mobile",
  "systemprompt-models",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-screens",
  "systemprompt-scripted-instance",
  "systemprompt-test-hack",
@@ -12726,7 +12733,6 @@ dependencies = [
  "jsonwebtoken",
  "p256",
  "reqwest",
- "rsa 0.9.10",
  "serde_json",
  "sqlx",
  "systemprompt-database",
@@ -12865,7 +12871,7 @@ dependencies = [
  "sqlx",
  "systemprompt-extension",
  "systemprompt-identifiers",
- "systemprompt-remote",
+ "systemprompt-remote-wire",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
@@ -12920,6 +12926,7 @@ dependencies = [
  "systemprompt-relay",
  "systemprompt-relay-entry",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-security",
  "systemprompt-test-hack",
  "systemprompt-traits",
@@ -12956,6 +12963,7 @@ dependencies = [
  "sha2 0.11.1",
  "snow",
  "subtle",
+ "systemprompt-remote-wire",
  "thiserror 2.0.21",
 ]
 
@@ -12967,8 +12975,26 @@ dependencies = [
  "serde",
  "serde_json",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-test-hack",
  "tokio",
+]
+
+[[package]]
+name = "systemprompt-remote-wire"
+version = "0.88.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "systemprompt-remote-wire-tests"
+version = "0.0.11"
+dependencies = [
+ "serde_json",
+ "systemprompt-remote-wire",
+ "systemprompt-test-hack",
 ]
 
 [[package]]
@@ -13363,7 +13389,6 @@ dependencies = [
  "http",
  "jsonwebtoken",
  "reqwest",
- "rsa 0.9.10",
  "sqlx",
  "systemprompt-database",
  "systemprompt-governance",
@@ -13392,7 +13417,6 @@ dependencies = [
  "ipnet",
  "jsonwebtoken",
  "reqwest",
- "rsa 0.9.10",
  "serde",
  "serde_json",
  "serde_yaml_ng",
@@ -13762,6 +13786,7 @@ dependencies = [
  "digest 0.11.3",
  "displaydoc",
  "ecdsa",
+ "ed25519",
  "ed25519-dalek",
  "either",
  "elliptic-curve",
@@ -13772,7 +13797,6 @@ dependencies = [
  "futures-io",
  "futures-sink",
  "futures-util",
- "getrandom 0.2.17",
  "getrandom 0.3.4",
  "getrandom 0.4.3",
  "globset",

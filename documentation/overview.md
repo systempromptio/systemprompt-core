@@ -12,7 +12,7 @@ systemprompt-core provides five capabilities behind one HTTP surface:
 
 - **A2A (agent-to-agent) protocol.** A standalone agent server speaks the A2A JSON-RPC protocol with server-sent-event streaming and `.well-known` discovery. Agents are described as configuration and registered in a central registry.
 - **MCP (Model Context Protocol) servers.** MCP servers use streamable HTTP and can run as managed subprocesses behind the API proxy. Each server has its own scoped tool exposure, OAuth2, and access log, discoverable through a central registry.
-- **OAuth2 / OIDC authorization server.** A built-in authorization server issues and validates tokens for the system's own surfaces. It supports OIDC discovery, PKCE (S256), and WebAuthn. The JWT plane is RS256.
+- **OAuth2 / OIDC authorization server.** A built-in authorization server issues and validates tokens for the system's own surfaces. It supports OIDC discovery, PKCE (S256), and WebAuthn. First-party JWTs are signed EdDSA with an Ed25519 key on new installs, or RS256 on an install still holding an RSA key.
 - **Provider gateway.** A provider-facing proxy exposes a stable `/v1` surface (`POST /v1/messages`, `POST /v1/chat/completions`, `POST /v1/responses`, `GET /v1/models`) and routes each model pattern to a configured upstream provider. The upstream is selected in configuration, not in code.
 - **Compile-time extensions.** Functionality is extended in Rust through the `Extension` trait, composed into the binary in its `main` (`reference().with(MyExtension).run()`) and admitted against the profile before any of its code runs. There is no runtime plugin loader and no `dlopen`; extension code compiles into your binary.
 

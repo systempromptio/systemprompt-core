@@ -134,6 +134,15 @@ class LintLayers(unittest.TestCase):
             "systemprompt-drive (domain) -> systemprompt-harness (app)",
         )
 
+    def test_remote_wire_naming_a_workspace_crate_fails(self):
+        self.assert_fails(
+            [
+                package("systemprompt-remote-wire", "shared", [dep("systemprompt-identifiers")]),
+                package("systemprompt-identifiers", "shared"),
+            ],
+            "systemprompt-remote-wire -> systemprompt-identifiers: may depend only on []",
+        )
+
     def test_repository_passes(self):
         result = subprocess.run(["bash", str(SCRIPT)], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

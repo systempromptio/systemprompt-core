@@ -18,7 +18,7 @@ use systemprompt_models::auth::{
 };
 
 use super::hop::decode_mcp_hop;
-use super::validate::{ValidationPolicy, decode_rs256_claims, decode_session_claims};
+use super::validate::{ValidationPolicy, decode_first_party_claims, decode_session_claims};
 use crate::keys::VerificationKeyring;
 
 #[derive(Debug, Clone, Copy, thiserror::Error)]
@@ -53,12 +53,12 @@ impl TokenAuthority for VerifyingTokenAuthority {
 
     fn verify_bearer(&self, token: &str, audiences: &[JwtAudience]) -> TokenResult<JwtClaims> {
         let policy = ValidationPolicy::issuer_scoped(&self.issuer, audiences);
-        Ok(decode_rs256_claims(&self.keyring, token, &policy)?)
+        Ok(decode_first_party_claims(&self.keyring, token, &policy)?)
     }
 
     fn verify_hook_token(&self, token: &str) -> TokenResult<JwtClaims> {
         let policy = ValidationPolicy::issuer_scoped(&self.issuer, &[JwtAudience::Hook]);
-        Ok(decode_rs256_claims(&self.keyring, token, &policy)?)
+        Ok(decode_first_party_claims(&self.keyring, token, &policy)?)
     }
 
     // JSON: the trait signs extension-defined claim sets of no fixed schema

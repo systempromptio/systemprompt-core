@@ -27,3 +27,13 @@ text = "`McpAccessEvent` gains `caller_purpose`, the purpose the caller's creden
 name = "systemprompt-agent-runs"
 section = "Changed"
 text = "`RunCredentialService::issue` mints no MCP token for a remote role's purpose; the role reaches MCP with the bridge token it exchanges its PAT for."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "`ROLE_ROUTES` grows from 6 to 9 entries: `POST`, `GET` and `DELETE` on an MCP server's endpoint. The registry, the executions lookup and a server's OAuth discovery documents stay refused."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ApiPaths::MCP_SERVER_ENDPOINT_ROUTE`, the route template of an MCP server's endpoint."

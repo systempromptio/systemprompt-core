@@ -65,6 +65,7 @@ pub(crate) fn fetched(manifest: Manifest, etag: &str) -> ManifestFetch {
     let envelope = SignedManifestEnvelope {
         payload: String::new(),
         signature: ManifestSignature::new("sig"),
+        signatures: Vec::new(),
     };
     ManifestFetch::Fetched {
         envelope,

@@ -13,7 +13,7 @@ A2A is the agent-to-agent protocol; MCP is the Model Context Protocol. The gatew
 
 ### Authentication
 
-The token plane is JWT, RS256 only. Alg-confusion and `none` are rejected; `kid` is required; `exp`/`nbf` are validated with 30 s leeway; the `act` delegation chain is depth-capped (`crates/infra/security/src/auth/validation.rs`). There is no ES256/ES384/EdDSA verification path. Audience validation is required by the selected validation policy. First-party session decoding accepts the standard first-party audience set; it does not isolate each API surface by audience.
+The token plane is JWT, signed EdDSA by an Ed25519 key (new installs and every rotation) or RS256 by an RSA key (installs that have not rotated). `kid` is required, and the header `alg` must equal the algorithm bound to the key it resolves to, so alg-confusion, HMAC and `none` are rejected; `exp`/`nbf` are validated with 30 s leeway; the `act` delegation chain is depth-capped (`crates/infra/security/src/auth/validation.rs`). There is no first-party ES256/ES384 verification path. Audience validation is required by the selected validation policy. First-party session decoding accepts the standard first-party audience set; it does not isolate each API surface by audience.
 
 Authorization runs through a fail-closed authorization hook (default deny). Each route group is mounted with one of these policies:
 

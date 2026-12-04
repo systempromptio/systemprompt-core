@@ -6,6 +6,7 @@ use axum::Router;
 use axum::routing::get;
 use systemprompt_identity_entry::http::oauth;
 use systemprompt_manifest::profile::UiSessionConfig;
+use systemprompt_security::keys::SigningAlgorithm;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 use tower::ServiceExt;
 
@@ -62,6 +63,31 @@ async fn well_known_advertises_iss_parameter_support() -> anyhow::Result<()> {
     assert_eq!(
         json["authorization_response_iss_parameter_supported"],
         serde_json::Value::Bool(true)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn well_known_advertises_the_algorithm_of_the_deployment_key() -> anyhow::Result<()> {
+    let (_pool, ctx) = setup_ctx().await?;
+    let expected: Vec<&str> = ctx
+        .signing_keys()
+        .keyring()
+        .signing_algorithms()
+        .into_iter()
+        .map(SigningAlgorithm::as_str)
+        .collect();
+    assert_eq!(expected, [ctx.signing_keys().algorithm().as_str()]);
+
+    let resp = discovery_router_over(&ctx)
+        .oneshot(empty_get("/.well-known/openid-configuration"))
+        .await?;
+    let (status, body) = body_to_string(resp).await?;
+    assert!(status.is_success(), "{status}");
+    let json: serde_json::Value = serde_json::from_str(&body)?;
+    assert_eq!(
+        json["id_token_signing_alg_values_supported"],
+        serde_json::json!(expected)
     );
     Ok(())
 }

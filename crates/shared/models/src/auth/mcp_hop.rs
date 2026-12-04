@@ -1,8 +1,8 @@
 //! The proxy-to-MCP-server hop token.
 //!
 //! The API proxy authenticates every request at the edge, then forwards it to
-//! the managed MCP server process on loopback with a short-lived RS256 token
-//! it signs with the deployment key. The token's audience is
+//! the managed MCP server process on loopback with a short-lived token it
+//! signs with the deployment key. The token's audience is
 //! [`mcp_hop_audience`] for exactly one server, its JOSE `typ` is
 //! [`MCP_HOP_TOKEN_TYPE`] (no other signer in the deployment sets it), and its
 //! claims are the caller's verified identity and the execution it is

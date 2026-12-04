@@ -23,7 +23,7 @@ workspace = true
 [dependencies]
 systemprompt-extension = { workspace = true, features = ["sqlx"] }
 systemprompt-identifiers = { workspace = true, features = ["sqlx"] }
-systemprompt-remote = { workspace = true }
+systemprompt-remote-wire = { workspace = true }
 async-trait = { workspace = true }
 base64 = { workspace = true }
 bytes = { workspace = true }

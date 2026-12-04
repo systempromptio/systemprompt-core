@@ -2,7 +2,8 @@
 //!
 //! [`extract_user_context`] decodes via
 //! [`super::validate::decode_session_claims`] with
-//! [`ValidationPolicy::session_context`] (signature, RS256, `kid`, `exp`,
+//! [`ValidationPolicy::session_context`] (signature, `kid` and its key's
+//! algorithm, `exp`,
 //! `nbf` + leeway, the deployment issuer, first-party `aud`, act-chain depth,
 //! `user_type` re-derived from `scope`) and returns the subset of claims
 //! the request-context layer consumes ([`JwtUserContext`]). The caller then

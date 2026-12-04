@@ -3,15 +3,16 @@
 //! Two stateless surfaces, each a free function or unit-struct method that
 //! never holds JWT state of its own:
 //!
-//! - [`mint`] — issues administrator-scoped RS256 tokens via
+//! - [`mint`] — issues administrator-scoped tokens via
 //!   [`JwtService::generate_admin_token`]. Session-scoped tokens are minted by
 //!   [`crate::session::SessionGenerator`] instead.
 //! - [`decode`] — turns a raw `Bearer …` string into a typed
 //!   [`systemprompt_models::auth::JwtUserContext`] through
-//!   [`validate::decode_session_claims`]: kid + RS256, the deployment issuer, a
-//!   first-party `aud`, the act-chain depth limit, and `user_type` re-derived
-//!   from `scope` (defence-in-depth against a forged claim), surfacing every
-//!   failure as an [`crate::AuthError`] variant.
+//!   [`validate::decode_session_claims`]: a known kid whose key's algorithm the
+//!   header names, the deployment issuer, a first-party `aud`, the act-chain
+//!   depth limit, and `user_type` re-derived from `scope` (defence-in-depth
+//!   against a forged claim), surfacing every failure as an
+//!   [`crate::AuthError`] variant.
 //!
 //! [`decode::extract_user_context`] serves the request authenticator, which
 //! does the session, user and revocation lookups against the database after
@@ -33,7 +34,7 @@ pub mod validate;
 pub mod verifying;
 
 pub use audience::{validate_any_audience, validate_required_audience, validate_service_access};
-pub use authority::{DeploymentTokenAuthority, encode_rs256, user_claims};
+pub use authority::{DeploymentTokenAuthority, encode_first_party, user_claims};
 pub use authorization::AuthorizationService;
 pub use decode::{extract_user_context, extract_user_context_for};
 pub use hop::{
@@ -50,7 +51,7 @@ pub use owner_hop::{
 };
 pub use scoped::{SCOPED_TOKEN_TYPE, ScopedTokenClaims, decode_scoped_token};
 pub use validate::{
-    JWT_LEEWAY_SECONDS, ValidationPolicy, decode_rs256_claims, decode_session_claims,
-    reject_critical_header,
+    JWT_LEEWAY_SECONDS, ValidationPolicy, decode_first_party_claims, decode_session_claims,
+    reject_critical_header, resolve_first_party_key,
 };
 pub use verifying::{SigningUnavailable, VerifyingTokenAuthority};

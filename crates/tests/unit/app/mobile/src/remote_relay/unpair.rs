@@ -52,7 +52,7 @@ fn control(
 
 async fn pair_and_unpair(desktop: &ScriptedDesktop, remote: &RemoteControl) {
     let code = desktop.pairing.encode(&protocol());
-    let pairing = read_desktop_pairing(&code, protocol(), i64::try_from(now_ms()).expect("fits"))
+    let pairing = read_desktop_pairing(&code, &protocol(), i64::try_from(now_ms()).expect("fits"))
         .expect("reads");
     remote
         .pair(pairing, "Pixel".to_owned())

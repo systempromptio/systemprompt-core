@@ -200,3 +200,14 @@ fn keygen_refuses_to_replace_an_existing_seed_without_force() {
     .expect("--force replaces the seed");
     assert_ne!(std::fs::read_to_string(&seed_path).expect("seed"), original);
 }
+
+#[test]
+fn the_printed_key_id_is_the_manifest_key_id_rule() {
+    let key = BundleSigningKey::from_seed([5u8; 32]);
+    assert_eq!(
+        key.key_id,
+        systemprompt_models::bridge::manifest::key_id_for_pubkey(&key.public_key)
+    );
+    assert_eq!(key.key_id.len(), 16);
+    assert!(key.key_id.chars().all(|c| c.is_ascii_hexdigit()));
+}

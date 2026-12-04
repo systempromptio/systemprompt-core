@@ -7,9 +7,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_remote_wire::envelope::MAX_MESSAGE;
+
 use crate::bytes::{read_u32, write_u32};
 use crate::error::{MalformedPart, RemoteError, RemoteResult};
-use crate::noise::{MAX_MESSAGE, TAG_LENGTH};
+use crate::noise::TAG_LENGTH;
 
 pub const FRAME_VERSION: u8 = 1;
 pub const FRAME_HEADER_LENGTH: usize = 20;

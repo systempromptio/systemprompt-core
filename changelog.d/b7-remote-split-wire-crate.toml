@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Remote control"
+text = "`systemprompt-remote-wire`, a kernel shared crate with no workspace dependencies, holds what the relay and both device ends read: the relay envelope's layout constants and size bound, the relay's presence and control messages, and `PeerId`. The relay links it alone; `systemprompt-remote` is a device crate (`device:remote`) again and builds the Noise channel on top of it. The facade's `remote-wire` feature re-exports it as `systemprompt::remote_wire` and is implied by `relay` and `device-remote`."
+
+[[crate]]
+name = "systemprompt-remote-wire"
+section = "Added"
+text = "The crate: `envelope::{ENVELOPE_VERSION, ENVELOPE_HEADER_LENGTH, MAX_MESSAGE, ENVELOPE_MAX_LENGTH}`, `relay::{Presence, PresenceEvent, RelayControl, ControlMessage, RelayMessageKind, message_kind, RELAY_CONTROL_VERSION, PRESENCE_LENGTH}`, `ids::{PeerId, PEER_ID_LENGTH}` and `bytes::to_hex`."

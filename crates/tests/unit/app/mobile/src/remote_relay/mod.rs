@@ -58,7 +58,7 @@ fn rig() -> Rig {
 
 async fn paired(rig: &Rig) {
     let code = rig.desktop.pairing.encode(&protocol());
-    let pairing = read_desktop_pairing(&code, protocol(), i64::try_from(now_ms()).expect("fits"))
+    let pairing = read_desktop_pairing(&code, &protocol(), i64::try_from(now_ms()).expect("fits"))
         .expect("reads");
     rig.remote
         .pair(pairing, "Pixel".to_owned())
@@ -216,7 +216,7 @@ async fn a_used_pairing_token_is_named() {
         });
     });
     let code = rig.desktop.pairing.encode(&protocol());
-    let pairing = read_desktop_pairing(&code, protocol(), i64::try_from(now_ms()).expect("fits"))
+    let pairing = read_desktop_pairing(&code, &protocol(), i64::try_from(now_ms()).expect("fits"))
         .expect("reads");
     let fault = LinkFault::PairingRejected {
         rejection: PairingRejection::Used,
