@@ -67,10 +67,7 @@ impl FakeGovernance {
         self.requests.push(format!(
             "{} {} {revision}",
             request.method(),
-            request
-                .path()
-                .rsplit_once("/v1")
-                .map_or("", |(_, tail)| tail)
+            request.path()
         ));
         match request {
             SyncRequest::PutRoutine {
