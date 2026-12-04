@@ -22,14 +22,6 @@ pub enum ReleaseProduct {
 }
 
 impl ReleaseProduct {
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Bridge => "bridge",
-            Self::Harness => "harness",
-        }
-    }
-
     pub fn spec(
         self,
         services: &ServicesConfig,
