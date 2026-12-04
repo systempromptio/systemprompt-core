@@ -94,7 +94,13 @@ pub(super) async fn extract_request_context(
     let attribution = AttributionHeaders::capture(request.headers());
     let scope_headers = ScopeHeaders::capture(request.headers())?;
     let (body_bytes, mut gateway_request) = read_gateway_body(inbound, request, partial).await?;
-    let evidence = classify_client(&attribution, principal.is_bridge(), &body_bytes, partial)?;
+    let evidence = classify_client(
+        &attribution,
+        &rc.services.host_catalog(),
+        principal.is_bridge(),
+        &body_bytes,
+        partial,
+    )?;
     let attribution = attribute_scopes(rc, gateway_config, &principal, &scope_headers, partial)?;
 
     let (gateway_conversation_id, context_id, body_client_session) = derive_conversation(

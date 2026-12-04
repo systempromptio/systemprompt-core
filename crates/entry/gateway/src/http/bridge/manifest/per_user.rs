@@ -6,8 +6,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::bridge_catalog::ResolvedBridgeCatalog;
-use systemprompt_identifiers::{ApiKeyId, ManagedResourceId, UserId};
-use systemprompt_models::bridge::host::{HostKind, InstanceHosts};
+use systemprompt_identifiers::{ApiKeyId, HostId, ManagedResourceId, UserId};
+use systemprompt_models::bridge::host::InstanceHosts;
 use systemprompt_models::bridge::manifest::UserInfo;
 
 use super::super::error::BridgeError;
@@ -46,8 +46,8 @@ pub(super) async fn record_catalog_grants(
 pub(super) struct PerUserContext {
     pub user: Option<UserInfo>,
     pub revocations: Vec<ApiKeyId>,
-    pub enabled_hosts: Vec<HostKind>,
-    pub host_model_protocols: std::collections::BTreeMap<HostKind, Vec<String>>,
+    pub enabled_hosts: Vec<HostId>,
+    pub host_model_protocols: std::collections::BTreeMap<HostId, Vec<String>>,
 }
 
 // Why: `revocations` and `enabled_hosts` are the policy half of the signed

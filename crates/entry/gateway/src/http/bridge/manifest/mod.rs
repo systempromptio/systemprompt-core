@@ -72,10 +72,11 @@ pub async fn manifest(
         enabled_hosts,
         host_model_protocols,
     } = load_per_user_context(&state, &claims.user_id, instance_hosts.clone()).await?;
-    hosts::require_served(caller, &instance_hosts, &enabled_hosts)?;
-    let host_extensions = hosts::host_extensions_for(&services, &enabled_hosts);
+    hosts::require_served(caller.as_ref(), &instance_hosts, &enabled_hosts)?;
+    let host_extensions = hosts::host_extensions_for(&services, &instance_hosts, &enabled_hosts);
     let min_bridge_version = manifest_min_bridge_version(
         &entries.marketplaces,
+        &instance_hosts.catalog,
         hosts::named(&enabled_hosts, &host_model_protocols, &host_extensions),
     );
     let per_user_at = Instant::now();

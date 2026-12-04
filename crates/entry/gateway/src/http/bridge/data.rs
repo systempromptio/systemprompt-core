@@ -3,8 +3,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{ApiKeyId, UserId};
-use systemprompt_models::bridge::host::{HostKind, InstanceHosts};
+use systemprompt_identifiers::{ApiKeyId, HostId, UserId};
+use systemprompt_models::bridge::host::InstanceHosts;
 use systemprompt_models::bridge::manifest::UserInfo;
 use systemprompt_oauth::OauthResult;
 use systemprompt_oauth::repository::{EnabledHostPrefs, HostPrefWrite};
@@ -49,7 +49,7 @@ pub async fn load_enabled_hosts(
 pub async fn set_host_enabled(
     state: &BridgeRouteState,
     user_id: &UserId,
-    host: HostKind,
+    host: &HostId,
     enabled: bool,
     instance: &InstanceHosts,
 ) -> OauthResult<HostPrefWrite> {
@@ -60,7 +60,7 @@ pub async fn set_host_enabled(
 pub async fn load_host_model_protocols(
     state: &BridgeRouteState,
     user_id: &UserId,
-) -> OauthResult<Vec<(HostKind, Vec<String>)>> {
+) -> OauthResult<Vec<(HostId, Vec<String>)>> {
     let repo = &state.repos.host_prefs;
     repo.load_model_protocols(user_id).await
 }
@@ -68,7 +68,7 @@ pub async fn load_host_model_protocols(
 pub async fn set_host_model_protocols(
     state: &BridgeRouteState,
     user_id: &UserId,
-    host: HostKind,
+    host: &HostId,
     protocols: Option<&[String]>,
 ) -> OauthResult<()> {
     let repo = &state.repos.host_prefs;

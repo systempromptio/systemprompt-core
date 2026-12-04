@@ -5,11 +5,11 @@
 //! `clients` section to learn which app the instance offers, the oldest
 //! version it still supports and where to get it. It carries no trust
 //! material and is built from configuration alone. The bridge manages no host
-//! that configures itself, so `enabled_hosts` lists the
-//! [`ConfigOwner::Bridge`] hosts only: a bridge of any version parses the
-//! document whatever the instance enables. The harness configures itself, so
-//! it learns whether it is served, and which extensions are admitted for it,
-//! from the separate `harness` section an older bridge never reads.
+//! that configures itself, so `enabled_hosts` lists the hosts the bridge
+//! configures only: a bridge of any version parses the document whatever the
+//! instance enables. A host that configures itself learns whether it is
+//! served, and which extensions are admitted for it, from its entry in the
+//! separate `host_offers` section an older bridge never reads.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -18,11 +18,14 @@ use axum::extract::State;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
+use std::collections::BTreeMap;
 use systemprompt_loader::ServicesState;
 use systemprompt_manifest::services::ServicesConfig;
 use systemprompt_models::api::ApiError;
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
-use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, HarnessOffer};
+
+use systemprompt_identifiers::HostId;
+use systemprompt_models::bridge::host::HostKind;
+use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, HostOffer};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_runtime::AppContext;
 
@@ -62,25 +65,34 @@ pub fn discovery_document(services: &ServicesConfig) -> Option<BridgeDiscovery> 
         enabled_hosts: services
             .instance_enabled_hosts()
             .into_iter()
-            .filter(|host| host.config_owner() == ConfigOwner::Bridge)
+            .filter(|host| HostKind::from_id(host).is_some())
             .collect(),
         clients: instance.clients.to_clients(),
-        harness: Some(harness_offer(services)),
+        host_offers: host_offers(services),
     })
 }
 
 #[must_use]
-pub fn harness_offer(services: &ServicesConfig) -> HarnessOffer {
-    if !services
-        .instance_enabled_hosts()
-        .contains(&HostKind::Harness)
-    {
-        return HarnessOffer::Withheld;
+pub fn host_offers(services: &ServicesConfig) -> BTreeMap<HostId, HostOffer> {
+    services
+        .declared_host_owned()
+        .into_iter()
+        .map(|host| {
+            let offer = host_offer(services, &host);
+            (host, offer)
+        })
+        .collect()
+}
+
+#[must_use]
+pub fn host_offer(services: &ServicesConfig, host: &HostId) -> HostOffer {
+    if !services.instance_enabled_hosts().contains(host) {
+        return HostOffer::Withheld;
     }
-    HarnessOffer::Served {
+    HostOffer::Served {
         admitted_extensions: services
             .instance_host_extensions()
-            .remove(&HostKind::Harness)
+            .remove(host)
             .unwrap_or_default(),
     }
 }

@@ -15,8 +15,7 @@ pub use receipts::verify_readback;
 pub use sessions::ConsumerSessionBinding;
 
 use systemprompt_models::feedback::EvaluatorClient;
-use systemprompt_models::origin::ClientKind;
 
 pub fn host_key(host: EvaluatorClient) -> &'static str {
-    ClientKind::from(host).as_str()
+    host.as_str()
 }

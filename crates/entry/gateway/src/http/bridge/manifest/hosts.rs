@@ -7,10 +7,11 @@
 //! stored preferences say, so a stale preference row never names a host an
 //! older bridge cannot parse.
 //!
-//! A harness asks for its manifest with `x-systemprompt-client: harness`. When
-//! the manifest would not enable it, the request is refused with a typed error
-//! naming why (the instance serves no harness host, or this account is not
-//! enabled for it) instead of a manifest the harness could only read as empty.
+//! A host that configures itself asks for its manifest with
+//! `x-systemprompt-client: <host id>`. When the manifest would not enable it,
+//! the request is refused with a typed error naming the host and why (the
+//! instance does not serve it, or this account is not enabled for it) instead
+//! of a manifest the host could only read as empty.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -18,57 +19,55 @@
 use std::collections::BTreeMap;
 
 use axum::http::HeaderMap;
-use systemprompt_identifiers::headers;
+use systemprompt_identifiers::{HostId, headers};
 use systemprompt_manifest::services::ServicesConfig;
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind, InstanceHosts};
+use systemprompt_models::bridge::host::InstanceHosts;
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_oauth::repository::EnabledHostPrefs;
 
 use super::super::error::BridgeError;
 
 #[must_use]
-pub fn calling_host(request: &HeaderMap) -> Option<HostKind> {
-    request
-        .get(headers::CLIENT_KIND)?
-        .to_str()
-        .ok()?
-        .trim()
-        .parse()
-        .ok()
+pub fn calling_host(request: &HeaderMap) -> Option<HostId> {
+    let raw = request.get(headers::CLIENT_KIND)?.to_str().ok()?.trim();
+    HostId::try_new(raw).ok()
 }
 
 pub fn require_served(
-    caller: Option<HostKind>,
+    caller: Option<&HostId>,
     instance: &InstanceHosts,
-    enabled_hosts: &[HostKind],
+    enabled_hosts: &[HostId],
 ) -> Result<(), BridgeError> {
-    if caller != Some(HostKind::Harness) || enabled_hosts.contains(&HostKind::Harness) {
+    let Some(host) = caller.filter(|host| instance.configures_itself(host)) else {
+        return Ok(());
+    };
+    if enabled_hosts.contains(host) {
         return Ok(());
     }
-    if instance.enabled.contains(&HostKind::Harness) {
-        Err(BridgeError::HarnessNotEnabledForUser)
+    if instance.serves(host) {
+        Err(BridgeError::HostNotEnabledForUser(host.clone()))
     } else {
-        Err(BridgeError::HarnessHostWithheld)
+        Err(BridgeError::HostWithheld(host.clone()))
     }
 }
 
 #[must_use]
-pub fn user_enabled_hosts(prefs: &EnabledHostPrefs, instance: &InstanceHosts) -> Vec<HostKind> {
+pub fn user_enabled_hosts(prefs: &EnabledHostPrefs, instance: &InstanceHosts) -> Vec<HostId> {
     instance
         .enabled
         .iter()
-        .copied()
-        .filter(|host| prefs.admits(*host, instance))
+        .filter(|host| prefs.admits(host, instance))
+        .cloned()
         .collect()
 }
 
 #[must_use]
 pub fn host_model_protocols_for(
-    rows: Vec<(HostKind, Vec<String>)>,
+    rows: Vec<(HostId, Vec<String>)>,
     instance: &InstanceHosts,
-) -> BTreeMap<HostKind, Vec<String>> {
+) -> BTreeMap<HostId, Vec<String>> {
     rows.into_iter()
-        .filter(|(host, _)| instance.enabled.contains(host))
+        .filter(|(host, _)| instance.serves(host))
         .collect()
 }
 
@@ -80,25 +79,24 @@ pub fn host_model_protocols_for(
 // destination as disabled with its reason instead of hiding it.
 pub fn host_extensions_for(
     services: &ServicesConfig,
-    enabled_hosts: &[HostKind],
-) -> BTreeMap<HostKind, Vec<HostExtensionId>> {
+    instance: &InstanceHosts,
+    enabled_hosts: &[HostId],
+) -> BTreeMap<HostId, Vec<HostExtensionId>> {
     let mut declared = services.instance_host_extensions();
     enabled_hosts
         .iter()
-        .copied()
-        .filter(|host| host.config_owner() == ConfigOwner::Host)
-        .map(|host| (host, declared.remove(&host).unwrap_or_default()))
+        .filter(|host| instance.configures_itself(host))
+        .map(|host| (host.clone(), declared.remove(host).unwrap_or_default()))
         .collect()
 }
 
 pub fn named<'a>(
-    enabled_hosts: &'a [HostKind],
-    host_model_protocols: &'a BTreeMap<HostKind, Vec<String>>,
-    host_extensions: &'a BTreeMap<HostKind, Vec<HostExtensionId>>,
-) -> impl Iterator<Item = HostKind> + 'a {
+    enabled_hosts: &'a [HostId],
+    host_model_protocols: &'a BTreeMap<HostId, Vec<String>>,
+    host_extensions: &'a BTreeMap<HostId, Vec<HostExtensionId>>,
+) -> impl Iterator<Item = &'a HostId> + 'a {
     enabled_hosts
         .iter()
         .chain(host_model_protocols.keys())
         .chain(host_extensions.keys())
-        .copied()
 }

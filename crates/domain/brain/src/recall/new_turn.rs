@@ -78,7 +78,7 @@ impl BrainRecallService {
         .await;
         let now = Utc::now();
         let mut ctx = RecallCtx::new(principal.user_id.clone(), principal.actor.clone(), now)
-            .with_client(principal.client)
+            .with_client(principal.client.clone())
             .with_scopes(scopes)
             .with_as_of(request.as_of.unwrap_or(now))
             .with_held_keys(held.keys.clone());

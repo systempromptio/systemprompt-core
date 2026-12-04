@@ -103,7 +103,7 @@ fn validate_skill(id: &SkillId, files: &RevisionFiles) -> Result<()> {
     {
         return Err(invalid("Skill ID does not match its authoring directory"));
     }
-    if let Err(source) = config.host_kinds() {
+    if let Err(source) = config.validate_hosts() {
         return Err(ManagedError::SkillHosts { source });
     }
     if !config.enabled || !files.0.contains_key(config.content_file()) {

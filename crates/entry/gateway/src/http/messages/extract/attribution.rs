@@ -10,6 +10,7 @@
 
 use axum::http::{HeaderMap, StatusCode};
 use systemprompt_identifiers::headers::{CLIENT_ATTESTATION, CLIENT_KIND};
+use systemprompt_models::bridge::host::HostCatalog;
 use systemprompt_models::origin::{
     ClassificationInput, ClientAttestation, ClientEvidence, ClientKind, StainlessHeaders, classify,
 };
@@ -73,12 +74,14 @@ impl AttributionHeaders {
 // malformed value in the evidence — so the caller's mistake is auditable.
 pub fn classify_client(
     attribution: &AttributionHeaders,
+    hosts: &HostCatalog,
     principal_is_bridge: bool,
     body: &[u8],
     partial: &mut RejectionPartial,
 ) -> Result<ClientEvidence, RejectionError> {
     let input = ClassificationInput {
         principal_is_bridge,
+        hosts,
         declared_client: attribution.declared_client.as_deref(),
         declared_attestation: attribution.declared_attestation.as_deref(),
         user_agent: attribution.user_agent.as_deref(),
@@ -115,12 +118,13 @@ pub fn classify_client(
 // only evidence available is the User-Agent; the full ladder runs once the
 // principal and body are known.
 #[must_use]
-pub fn entry_origin(headers: &HeaderMap) -> (ClientKind, ClientAttestation) {
+pub fn entry_origin(headers: &HeaderMap, hosts: &HostCatalog) -> (ClientKind, ClientAttestation) {
     let user_agent = headers
         .get(http::header::USER_AGENT)
         .and_then(|value| value.to_str().ok());
     let input = ClassificationInput {
         principal_is_bridge: false,
+        hosts,
         declared_client: None,
         declared_attestation: None,
         user_agent,

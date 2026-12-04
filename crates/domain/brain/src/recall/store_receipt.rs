@@ -58,7 +58,7 @@ pub fn new_recall(receipt: &RecallReceipt) -> NewRecall {
     };
     let mut builder = NewRecall::builder(
         receipt.principal.user_id.clone(),
-        receipt.principal.client,
+        receipt.principal.client.clone(),
         audit,
     )
     .conversation(conversation);

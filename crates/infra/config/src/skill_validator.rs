@@ -127,12 +127,12 @@ fn validate_skill_entry(entry: &std::fs::DirEntry, report: &mut ValidationReport
         },
     };
 
-    if let Err(unknown) = config.host_kinds() {
+    if let Err(unknown) = config.validate_hosts() {
         report.add_error(
             ValidationIssue::new(format!("skills.{dir_name}.hosts"), unknown.to_string())
                 .with_path(&config_path)
                 .with_suggestion(
-                    "Use only claude-code, claude-desktop, codex-cli, hermes or opencode",
+                    "Use host ids: lowercase letters, digits and hyphens, starting with a letter",
                 ),
         );
     }
