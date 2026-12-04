@@ -15,7 +15,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
+use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId, UserId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::DocumentAction;
 
@@ -130,7 +130,12 @@ impl DocumentService {
             attempt += 1;
             let current = self.load_trashed(document).await?;
             let name = self
-                .free_name(folder.as_ref(), &trashed.name, RESTORED)
+                .free_name(
+                    folder.as_ref(),
+                    &trashed.owner_user_id,
+                    &trashed.name,
+                    RESTORED,
+                )
                 .await?;
             if name != current.name {
                 self.repos.documents.rename_any(document, &name).await?;
@@ -140,7 +145,7 @@ impl DocumentService {
                 Ok(true) => return self.hinted(document, &who.id).await,
                 Ok(false) => return Err(DocumentsError::not_found("trashed document", document)),
                 Err(error) if attempt == 1 && is_name_taken(&error) => {},
-                Err(error) => return Err(error.into()),
+                Err(error) => return Err(name_taken(error, &name)),
             }
         }
     }
@@ -172,7 +177,10 @@ impl DocumentService {
             attempt += 1;
             let name = match &explicit {
                 Some(name) => name.clone(),
-                None => self.free_name(folder.as_ref(), &source.name, COPY).await?,
+                None => {
+                    self.free_name(folder.as_ref(), &who.id, &source.name, COPY)
+                        .await?
+                },
             };
             let content = NewContent {
                 folder: folder.clone(),
@@ -206,6 +214,7 @@ impl DocumentService {
     async fn free_name(
         &self,
         folder: Option<&DocumentFolderId>,
+        owner: &UserId,
         name: &str,
         label: &str,
     ) -> Result<String, DocumentsError> {
@@ -213,7 +222,7 @@ impl DocumentService {
             && self
                 .repos
                 .documents
-                .find_in_folder(folder, name)
+                .find_in_folder(folder, owner, name)
                 .await?
                 .is_none()
         {
@@ -230,7 +239,7 @@ impl DocumentService {
             if self
                 .repos
                 .documents
-                .find_in_folder(folder, &candidate)
+                .find_in_folder(folder, owner, &candidate)
                 .await?
                 .is_none()
             {

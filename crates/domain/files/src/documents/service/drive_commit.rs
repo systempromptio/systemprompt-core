@@ -52,7 +52,7 @@ impl DocumentService {
             let existing = self
                 .repos
                 .documents
-                .find_in_folder(folder.as_ref(), &name)
+                .find_in_folder(folder.as_ref(), &who.id, &name)
                 .await?;
             if let Some(existing) = existing {
                 existing.id
