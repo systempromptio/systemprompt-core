@@ -8,7 +8,7 @@ use crate::documents_service_fixture::{
     GroupSource, Harness, allow, api_author, create, harness, person, trace, unique,
 };
 
-async fn create_named(
+pub(crate) async fn create_named(
     h: &Harness,
     who: &AuthenticatedUser,
     folder: Option<&DocumentFolderId>,
@@ -22,7 +22,7 @@ async fn create_named(
         .map(|(document, _)| document)
 }
 
-async fn root_folder(h: &Harness, who: &AuthenticatedUser) -> DocumentFolderId {
+pub(crate) async fn root_folder(h: &Harness, who: &AuthenticatedUser) -> DocumentFolderId {
     h.service
         .create_folder(
             who,

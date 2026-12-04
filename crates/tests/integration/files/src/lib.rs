@@ -142,6 +142,7 @@ mod documents_repository_any;
 #[cfg(test)]
 mod documents_revision_engine;
 #[cfg(test)]
+mod documents_root_name_moves;
 mod documents_root_names;
 #[cfg(test)]
 mod documents_search_visibility;
