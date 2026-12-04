@@ -19,7 +19,7 @@ section = "Breaking"
 text = "`HttpClient::new` takes the `HostId` the composition serves and every request claims it; `open_manifest` and `Manifest::parse` take the host whose `marketplaces[].<host-id>` settings are read; the targeting helpers and `plan_matches` take `&HostId`; `SignInFailure` and `SyncErrorKind` rename `HarnessHostWithheld`/`HarnessNotEnabledForUser` to `HostWithheld`/`HostNotEnabledForUser` (wire `host-withheld`, `host-not-enabled-for-user`); `InstanceDiscovery::harness` becomes `host_offer`."
 
 [[crate]]
-name = "systemprompt-gateway-http"
+name = "systemprompt-gateway-entry"
 section = "Breaking"
 text = "The manifest route refuses a host that configures itself with `host_withheld` or `host_not_enabled_for_user`, the host id in `details`; the harness-named keys are gone."
 

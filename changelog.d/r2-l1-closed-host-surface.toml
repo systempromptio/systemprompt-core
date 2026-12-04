@@ -1,0 +1,29 @@
+[root]
+section = "Removed"
+area = "Host identity"
+text = "Every host `HostKind` names is one the bridge configures, so the bridge no longer checks a host's configuration owner: it derives a loopback token for every `HostKind`, registers every host app and has no unmanaged-host reply. `admin bridge enable-harness --host` refuses a host the bridge configures."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`HostKind::config_owner` and `HostKind::parse_list` are removed; a host's configuration owner is `HostDescriptor::config_owner` in the `HostCatalog`."
+
+[[crate]]
+name = "systemprompt-mcp"
+section = "Breaking"
+text = "`ToolCallSubject::source` is `&ExecutionSource`."
+
+[[crate]]
+name = "systemprompt-gateway-entry"
+section = "Removed"
+text = "`ReleaseProduct::name` is removed."
+
+[[crate]]
+name = "systemprompt-update"
+section = "Removed"
+text = "`Product::name` is removed."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Changed"
+text = "`admin bridge enable-harness` and `disable-harness` refuse a `--host` the bridge configures."
