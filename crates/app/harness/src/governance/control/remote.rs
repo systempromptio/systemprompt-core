@@ -14,7 +14,7 @@ use systemprompt_identifiers::engine::{CallId, SessionId};
 use systemprompt_models::bridge::governance_decisions::{
     GovernanceDecisionQuery, GovernanceDecisionView,
 };
-use systemprompt_screens::governance::{DecisionRecord, Ruling};
+use systemprompt_models::session::governance::{DecisionRecord, Ruling};
 
 use super::Governance;
 use crate::governance::error::GovernanceError;

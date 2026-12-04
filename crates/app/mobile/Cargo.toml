@@ -34,7 +34,6 @@ systemprompt-harness = { workspace = true, features = ["client"] }
 systemprompt-models = { workspace = true }
 systemprompt-device = { workspace = true }
 serde = { workspace = true, optional = true }
-systemprompt-screens = { workspace = true, optional = true }
 systemprompt-remote = { workspace = true, optional = true }
 futures-util = { workspace = true, optional = true, features = ["sink"] }
 reqwest = { workspace = true, optional = true }
@@ -67,7 +66,7 @@ governance = ["systemprompt-harness/client-governance"]
 # channel to a desktop over the relay (its claim, device socket and TLS).
 remote = [
     "dep:serde",
-    "dep:systemprompt-screens",
+    "systemprompt-models/session",
     "dep:systemprompt-remote",
     "dep:futures-util",
     "dep:reqwest",

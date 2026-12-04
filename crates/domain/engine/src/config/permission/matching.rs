@@ -1,12 +1,12 @@
 //! Rule patterns for a directory. The wildcard match itself is
-//! `systemprompt_screens::config::wildcard`, re-exported here.
+//! `systemprompt_models::session::rules::wildcard`, re-exported here.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::path::Path;
 
-pub use systemprompt_screens::config::wildcard;
+pub use systemprompt_models::session::rules::wildcard;
 
 use crate::config::paths::display_slash;
 

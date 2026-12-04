@@ -7,7 +7,7 @@
 
 // JSON: a tool call's input and metadata are the tool's own JSON.
 use serde_json::Value;
-use systemprompt_screens::store::{CallId, SessionId, ToolState};
+use systemprompt_models::session::{CallId, SessionId, ToolState};
 
 use super::cards::{question, subagent, todos};
 use super::reports::{Reports, count};
@@ -211,7 +211,7 @@ fn tool(model: &PairedModel, session: &SessionId, call: Call<'_>) -> PairedTool 
 static EMPTY: Value = Value::Null;
 
 // JSON: a tool call's input and metadata are the engine store's free-form JSON
-// (`systemprompt_screens::store::ToolState`); each rule reads the keys it
+// (`systemprompt_models::session::ToolState`); each rule reads the keys it
 // knows.
 pub(crate) const fn input(state: &ToolState) -> &Value {
     match state {
@@ -221,10 +221,10 @@ pub(crate) const fn input(state: &ToolState) -> &Value {
 }
 
 // JSON: a tool call's input and metadata are the engine store's free-form JSON
-// (`systemprompt_screens::store::ToolState`); each rule reads the keys it
+// (`systemprompt_models::session::ToolState`); each rule reads the keys it
 // knows.
 pub(crate) fn metadata<'a>(state: &'a ToolState, key: &str) -> Option<&'a Value> {
-    systemprompt_screens::transcript::metadata(state).and_then(|map| map.get(key))
+    systemprompt_models::session::transcript::metadata(state).and_then(|map| map.get(key))
 }
 
 fn changed(files: &mut Vec<PairedDiffFile>, call: Call<'_>) {
@@ -249,7 +249,7 @@ fn changed(files: &mut Vec<PairedDiffFile>, call: Call<'_>) {
 }
 
 // JSON: a tool call's input and metadata are the engine store's free-form JSON
-// (`systemprompt_screens::store::ToolState`); each rule reads the keys it
+// (`systemprompt_models::session::ToolState`); each rule reads the keys it
 // knows.
 fn reported_file(item: &Value) -> Option<PairedDiffFile> {
     let number = |key: &str| item.get(key).and_then(Value::as_u64).unwrap_or(0);
@@ -267,7 +267,7 @@ fn reported_file(item: &Value) -> Option<PairedDiffFile> {
 }
 
 // JSON: a tool call's input and metadata are the engine store's free-form JSON
-// (`systemprompt_screens::store::ToolState`); each rule reads the keys it
+// (`systemprompt_models::session::ToolState`); each rule reads the keys it
 // knows.
 fn written(input: &Value, output: &str) -> Vec<PairedDiffFile> {
     let (Some(path), Some(content)) = (

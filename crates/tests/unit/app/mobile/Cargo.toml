@@ -21,7 +21,7 @@ tokio-tungstenite = { workspace = true }
 systemprompt-screens = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-client = { workspace = true }
-systemprompt-models = { workspace = true }
+systemprompt-models = { workspace = true, features = ["session"] }
 systemprompt-device = { workspace = true }
 systemprompt-harness = { workspace = true, features = ["client"] }
 tokio = { workspace = true }

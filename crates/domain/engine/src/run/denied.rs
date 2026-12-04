@@ -19,7 +19,7 @@
 use crate::store::JsonMap;
 use serde_json::Value;
 
-pub use systemprompt_screens::run::denied::{
+pub use systemprompt_models::session::run::denied::{
     ABORTED, FEEDBACK, KEY, POLICY, REASON, REJECTED, RULE,
 };
 

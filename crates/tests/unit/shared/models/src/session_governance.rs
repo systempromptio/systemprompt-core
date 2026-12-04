@@ -1,9 +1,10 @@
 use chrono::{DateTime, TimeDelta, Utc};
 use systemprompt_identifiers::engine::{CallId, IdClock, SessionId};
-use systemprompt_screens::config::{Action, Rule};
-use systemprompt_screens::governance::{
-    Ago, DecisionRecord, LastDecision, PolicySource, RuleLayer, Ruling, session_governance,
+use systemprompt_models::session::governance::{
+    DecisionRecord, LastDecision, PolicySource, RuleLayer, Ruling, session_governance,
 };
+use systemprompt_models::session::rules::{Action, Rule};
+use systemprompt_models::session::time::Ago;
 
 fn at(seconds: i64) -> DateTime<Utc> {
     DateTime::<Utc>::UNIX_EPOCH + TimeDelta::seconds(seconds)

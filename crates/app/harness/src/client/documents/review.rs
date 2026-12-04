@@ -13,7 +13,7 @@ use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_models::documents::client::{
     DriveProposal, DriveProposalChange, DriveProposalDetail, ProposalChangeKind,
 };
-use systemprompt_screens::diff::{DiffLine, LineKind, Stat};
+use systemprompt_models::session::diff::{DiffLine, LineKind, Stat};
 
 /// One block a proposal touches, as diff lines.
 #[derive(Debug, Clone, PartialEq, Eq)]

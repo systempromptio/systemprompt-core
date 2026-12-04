@@ -74,6 +74,9 @@ rmcp = { workspace = true, optional = true }
 default = []
 mcp = ["dep:rmcp"]
 sqlx = ["dep:sqlx", "systemprompt-traits/sqlx"]
+# The session read models (`session`): what the engine writes and a client or
+# view reads.
+session = []
 
 [package.metadata.docs.rs]
 all-features = true

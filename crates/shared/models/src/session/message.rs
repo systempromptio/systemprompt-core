@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::engine::{IdClock, MessageId, SessionId, now_ms};
 
-use crate::store::{FinishReason, Part, Usage};
+use crate::session::{FinishReason, Part, Usage};
 
 /// The class of failure an assistant message ended with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

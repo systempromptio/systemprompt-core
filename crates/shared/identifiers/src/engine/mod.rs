@@ -24,7 +24,9 @@ mod prefixed;
 
 pub use call::CallId;
 pub use clock::{IdClock, now_ms};
-pub use contract::{ClientCallId, DestinationKey, ModelProtocolId, RunExecutorKind, SettingsSectionId};
+pub use contract::{
+    ClientCallId, DestinationKey, ModelProtocolId, RunExecutorKind, SettingsSectionId,
+};
 pub use error::IdError;
 pub use extension::{ExtensionId, ExtensionLiteral};
 pub use prefixed::{JobId, MessageId, PartId, PermissionId, ProjectId, QuestionId, SessionId};

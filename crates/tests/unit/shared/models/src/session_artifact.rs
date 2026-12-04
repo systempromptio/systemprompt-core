@@ -1,5 +1,5 @@
 use serde_json::json;
-use systemprompt_screens::store::{
+use systemprompt_models::session::{
     ArtifactBody, ArtifactId, ArtifactKind, Cell, ChartKind, FieldKind, FormField, FormSubmission,
     FormValue, ListItem, PartBody, Point, Series, TableColumn,
 };

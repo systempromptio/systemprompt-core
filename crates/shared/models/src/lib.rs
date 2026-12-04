@@ -43,6 +43,9 @@
 //! - [`providers`] — the client families a catalog model is advertised to.
 //! - [`routing`] — request routing classification.
 //! - [`scope`] — per-request scoping identity for scoped DB transactions.
+//! - `session` (feature `session`) — the session read models the engine
+//!   writes and a client or view reads: messages, parts, permission rules, the
+//!   run phase, the diff and the transcript summaries.
 //! - [`subprocess`] — identity contract for supervised child processes.
 //! - [`text`] — display formatting helpers.
 //! - [`users`] — public user / session summaries.
@@ -59,6 +62,7 @@
 //! | _default_ | All public DTOs and traits, no axum integration. |
 //! | `web` | Adds `axum::IntoResponse` impls for the API envelopes. |
 //! | `mcp` | The `rmcp`-typed items: `ai::{AiProvider, AiResponse, CallToolResult, ToolResultFormatter}` and the MCP Apps, client-profile and tool-result metadata helpers in `mcp`. |
+//! | `session` | The session read models in `session`. |
 //! | `sqlx` | Derives `sqlx::Type` on DB-persisted enums (e.g. [`ContextKind`]). |
 //!
 //! Public functions return `thiserror`-derived enums from [`errors`];
@@ -110,6 +114,8 @@ pub mod plugin;
 pub mod providers;
 pub mod routing;
 pub mod scope;
+#[cfg(feature = "session")]
+pub mod session;
 pub mod sessions;
 pub mod subprocess;
 pub mod text;

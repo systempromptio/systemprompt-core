@@ -8,9 +8,10 @@
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::engine::CallId;
 
-use super::{Ago, ago};
-use crate::SessionId;
-use crate::config::{Action, Rule};
+use systemprompt_identifiers::engine::SessionId;
+
+use crate::session::rules::{Action, Rule};
+use crate::session::time::{Ago, ago};
 
 /// Where a rule, or the policy as a whole, comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use systemprompt_identifiers::engine::{MessageId, PartId, ProjectId, SessionId};
 
-use crate::store::JsonMap;
+use crate::session::JsonMap;
 
 /// A worktree the user works in; sessions belong to one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

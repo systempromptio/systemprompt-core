@@ -11,7 +11,7 @@ use parking_lot::Mutex;
 use serde_json::Value;
 use systemprompt_engine::run::{ToolCall, Verdict};
 use systemprompt_identifiers::engine::SessionId;
-use systemprompt_screens::governance::{DecisionRecord, Ruling};
+use systemprompt_models::session::governance::{DecisionRecord, Ruling};
 
 pub(crate) const KEPT_DECISIONS: usize = 256;
 

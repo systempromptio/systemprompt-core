@@ -1,6 +1,6 @@
 //! What the phone keeps of a paired desktop, and the events that change it.
 //!
-//! The desktop sends its engine's own records (`systemprompt_screens::store`
+//! The desktop sends its engine's own records (`systemprompt_models::session`
 //! sessions, messages and parts) plus what the store does not hold: whether a
 //! session runs, where a turn ended, a step waiting to retry, what finished
 //! background work reported, and the permission and question requests. The
@@ -11,7 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
-use systemprompt_screens::store::{
+use systemprompt_models::session::{
     CallId, Message, MessageError, MessageId, MessageWithParts, Part, PartId, Session, SessionId,
 };
 

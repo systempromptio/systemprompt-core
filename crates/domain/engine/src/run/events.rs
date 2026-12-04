@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use systemprompt_identifiers::engine::{CallId, PermissionId, QuestionId, SessionId};
-pub use systemprompt_screens::run::{Question, QuestionAsk, QuestionOption};
+pub use systemprompt_models::session::run::{Question, QuestionAsk, QuestionOption};
 use tokio::sync::broadcast;
 
 use crate::run::error::{EngineError, ErrorKind};

@@ -1,7 +1,8 @@
 //! Which failed syncs mean the instance will not work, so a client puts its
 //! sign-in gate over the window, and which leave the window as it is.
 
-use systemprompt_screens::governance::{Ago, SyncFailure, SyncLine, unusable};
+use systemprompt_models::session::time::Ago;
+use systemprompt_screens::governance::{SyncFailure, SyncLine, unusable};
 
 const fn failed(kind: SyncFailure) -> SyncLine {
     SyncLine::Failed {

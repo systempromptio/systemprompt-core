@@ -10,11 +10,11 @@
 // the engine as the model and the tool wrote them.
 use serde_json::Value;
 
-use crate::run::denied;
-use crate::store::{JsonMap, SessionId, TodoStatus, ToolState};
-use crate::transcript::tool::{
+use crate::session::run::denied;
+use crate::session::transcript::tool::{
     Outcome, Phase, TodoLine, TodoProgress, ToolKind, ToolSummary, truncate,
 };
+use crate::session::{JsonMap, SessionId, TodoStatus, ToolState};
 
 const SUBJECT_LIMIT: usize = 160;
 

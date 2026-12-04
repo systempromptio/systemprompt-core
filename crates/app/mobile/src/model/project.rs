@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 
-use systemprompt_screens::store::{Message, MessageWithParts, PartBody, SessionId, Usage};
+use systemprompt_models::session::{Message, MessageWithParts, PartBody, SessionId, Usage};
 
 use super::reports::{background, count, reports};
 use super::state::{PairedModel, PairedOutcome, SessionRecord};

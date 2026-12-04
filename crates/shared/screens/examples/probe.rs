@@ -4,17 +4,19 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_models::session::diff::Patch;
+use systemprompt_models::session::time::Ago;
+use systemprompt_models::session::transcript::{
+    HistoryWindow, Outcome, Phase, TodoLine, TodoProgress, ToolKind, ToolSummary,
+};
 use systemprompt_screens::SessionId;
 use systemprompt_screens::brain::{
     ActionOutcome, Availability, BrainFailure, Contents, Decision, DecisionOutcome, FactAction,
     FactDetail, FactFilter, FactListing, FilterError, LatestReplies, Load, ProposalInbox,
 };
-use systemprompt_screens::diff::Patch;
 use systemprompt_screens::file_search::{FileMatch, FileResults, FileSearch};
 use systemprompt_screens::frame::{FrameModel, MainArea, ProjectEntry, Route, TitleBarModel};
-use systemprompt_screens::governance::{
-    Ago, Fix, InstanceAction, InstanceName, SyncFailure, SyncLine,
-};
+use systemprompt_screens::governance::{Fix, InstanceAction, InstanceName, SyncFailure, SyncLine};
 use systemprompt_screens::modes::{ModeChoice, ModePicker};
 use systemprompt_screens::pickers::{PickerEntry, PickerList};
 use systemprompt_screens::session_header::{ChangeSummary, HeaderState, RunPhase, SessionHeader};
@@ -25,9 +27,6 @@ use systemprompt_screens::size_class::SizeClass;
 use systemprompt_screens::states::{ScreenState, ScreenStates};
 use systemprompt_screens::suggestions::{
     Suggestion, SuggestionAction, SuggestionSource, Suggestions,
-};
-use systemprompt_screens::transcript::{
-    HistoryWindow, Outcome, Phase, TodoLine, TodoProgress, ToolKind, ToolSummary,
 };
 use systemprompt_screens::window_restore::WindowRestore;
 

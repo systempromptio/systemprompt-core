@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-pub use systemprompt_screens::run::{
+pub use systemprompt_models::session::run::{
     EffortLevel, ModelCost, ModelProvider, ModelSpec, Protocol, Supports,
 };
 
