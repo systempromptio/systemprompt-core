@@ -49,6 +49,7 @@ members = [
     "unit/shared/template-provider",
     "unit/shared/theme",
     "unit/shared/screens",
+    "unit/shared/remote-wire",
     "unit/shared/remote",
     # Unit tests - infra layer
     "unit/infra/cloud",
@@ -330,6 +331,7 @@ systemprompt-mobile = { path = "../app/mobile" }
 systemprompt-template-provider = { path = "../shared/template-provider", features = ["tokio"] }
 systemprompt-theme = { path = "../shared/theme" }
 systemprompt-screens = { path = "../shared/screens" }
+systemprompt-remote-wire = { path = "../shared/remote-wire" }
 systemprompt-remote = { path = "../shared/remote" }
 systemprompt-database = { path = "../infra/database" }
 systemprompt-logging = { path = "../infra/logging" }
