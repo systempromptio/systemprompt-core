@@ -27,9 +27,11 @@ use tokio::sync::{Mutex, broadcast};
 
 pub use crate::sync::error::TargetError;
 
-/// Where accepted content goes: the applier, the extensions' manifest appliers
-/// and governance; implemented by the live target the engine builds from an
-/// `Applier`, the `ManifestAppliers` and `Governance`.
+/// Where accepted content goes.
+///
+/// The applier, the extensions' manifest appliers and governance; implemented
+/// by the live target the engine builds from an `Applier`, the
+/// `ManifestAppliers` and `Governance`.
 ///
 /// `govern` hands the applied instance, with the extensions its manifest
 /// enabled for this host, to every admitted extension; `clear` clears them.
