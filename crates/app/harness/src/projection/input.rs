@@ -1,5 +1,5 @@
-//! What [`crate::projection::plan`] reads: the verified manifest and what was
-//! fetched with it.
+//! What [`fn@crate::projection::plan`] reads: the verified manifest and what
+//! was fetched with it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

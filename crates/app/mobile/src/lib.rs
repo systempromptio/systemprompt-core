@@ -14,7 +14,7 @@
 //! registry to anyone signed in, with or without chat. [`App::instance_access`]
 //! gives a Rust host the address and bearer a member's declared client calls
 //! are made with. [`App::check_version`]
-//! compares the app's version with an instance's minimum. [`diagnostics`]
+//! compares the app's version with an instance's minimum. [`fn@diagnostics`]
 //! and [`compiled_features`] are free functions. Every exported `async fn`
 //! runs on the one runtime in [`runtime`]; its documentation states how a
 //! change callback reaches the app. Every failure crosses the boundary as a
