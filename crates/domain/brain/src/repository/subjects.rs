@@ -104,13 +104,20 @@ impl SubjectRepository {
     }
 
     pub async fn exists(&self, subject: &SubjectKey) -> Result<bool, RepositoryError> {
+        Self::exists_in(&*self.pools.read, subject).await
+    }
+
+    pub async fn exists_in(
+        executor: impl PgExecutor<'_>,
+        subject: &SubjectKey,
+    ) -> Result<bool, RepositoryError> {
         Ok(sqlx::query_scalar!(
             r#"SELECT EXISTS (SELECT 1 FROM brain_subjects
                               WHERE subject_kind = $1 AND subject_id = $2) AS "exists!""#,
             subject.kind,
             subject.id,
         )
-        .fetch_one(&*self.pools.read)
+        .fetch_one(executor)
         .await?)
     }
 }

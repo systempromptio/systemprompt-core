@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Documents"
+text = "A root folder's name is unique among its owner's root folders rather than across the installation, so creating a root folder no longer answers `409 name_taken` for a name only another user's unseen folder holds. Sibling names under one parent stay unique. Migration `049_folder_root_name_per_owner` replaces `uq_document_folders_parent_name` with `uq_document_folders_child_name` and `uq_document_folders_root_name`."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Fixed"
+text = "Root folder names are unique per owner (`uq_document_folders_root_name` on `(owner_user_id, name)`), child folder names per parent (`uq_document_folders_child_name`); both read back as `DocumentsError::FolderNameTaken`."

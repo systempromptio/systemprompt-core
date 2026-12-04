@@ -88,6 +88,8 @@ mod documents_feed_delivery;
 #[cfg(test)]
 mod documents_folder_reconcile;
 #[cfg(test)]
+mod documents_folder_root_names;
+#[cfg(test)]
 mod documents_folders;
 #[cfg(test)]
 mod documents_foreign_lock;
