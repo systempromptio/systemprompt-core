@@ -6,13 +6,8 @@
 
 use std::sync::Arc;
 
-use chrono::Utc;
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_identifiers::{ContextId, MessageId, UserId};
-use systemprompt_models::agui::{
-    AgUiEvent, MessageRole, TextMessageContentPayload, TextMessageEndPayload,
-    TextMessageStartPayload,
-};
+use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeAvailabilityReport, ModeUnavailable,
     ResourceRef, SessionProvenance, SessionState, StartRemoteSessionRequest,
@@ -24,9 +19,10 @@ use tokio::sync::mpsc;
 use super::availability::mode_report;
 use super::config::RemoteRuntimeConfig;
 use super::error::RemoteStartError;
+use super::grants::SessionGrants;
 use super::launcher::{DynRoleLauncher, RoleLaunch, RoleProcess};
 use super::owner::SessionOwner;
-use super::pump::{PROMPT_TURN, Pump};
+use super::pump::{PROMPT_TURN, Pump, prompt_events};
 use super::runtime::RemoteSessions;
 use super::workspace::{SessionDirs, discard, provision};
 use crate::approvals::ApprovalService;
@@ -64,31 +60,6 @@ impl std::fmt::Debug for RemoteRunHandler {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.parts.fmt(f)
     }
-}
-
-fn prompt_events(context_id: &ContextId, prompt: &str) -> Vec<AgUiEvent> {
-    let message_id = MessageId::new(format!("{context_id}-prompt"));
-    let now = Utc::now();
-    vec![
-        AgUiEvent::TextMessageStart {
-            timestamp: now,
-            payload: TextMessageStartPayload {
-                message_id: message_id.clone(),
-                role: MessageRole::User,
-            },
-        },
-        AgUiEvent::TextMessageContent {
-            timestamp: now,
-            payload: TextMessageContentPayload {
-                message_id: message_id.clone(),
-                delta: prompt.to_owned(),
-            },
-        },
-        AgUiEvent::TextMessageEnd {
-            timestamp: now,
-            payload: TextMessageEndPayload { message_id },
-        },
-    ]
 }
 
 impl RemoteRunHandler {
@@ -247,6 +218,7 @@ impl RemoteRunHandler {
         &self,
         owner: &UserId,
         request: StartRemoteSessionRequest,
+        grants: SessionGrants,
     ) -> Result<StartRemoteSessionResponse, RemoteStartError> {
         let launcher = self.admit()?;
         let parts = &self.parts;
@@ -277,6 +249,7 @@ impl RemoteRunHandler {
             owner: owner.clone(),
             sessions: parts.sessions.clone(),
             approvals: parts.approvals.clone(),
+            grants,
             store: parts.store.clone(),
             running: parts.running.clone(),
             control,

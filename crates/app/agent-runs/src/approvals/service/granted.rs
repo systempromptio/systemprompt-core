@@ -1,6 +1,7 @@
 //! Whether a held call may be allowed: the decision policy's refusal of an
-//! allow, and whether a session grant for the tool still stands. With no
-//! governance engine every allow is refused, since none can be checked.
+//! allow, and whether a session grant for the tool still stands. Both belong
+//! to the [`ApprovalDecider`], so nothing answers a held call from a grant
+//! without the governance chain to check it against.
 //!
 //! A request to widen the sandbox policy (its input is a
 //! [`WidenPolicyRequest`]) is never answered from a session grant: a grant
@@ -21,7 +22,7 @@ use systemprompt_governance::policy::ApprovalRequest;
 use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::sessions::{ExecutionMode, WidenPolicyRequest};
 
-use super::ApprovalService;
+use super::ApprovalDecider;
 use crate::sessions::service::summary_of;
 use crate::sessions::{PolicyRefusal, SessionRow, SessionsError, SessionsResult};
 
@@ -48,22 +49,14 @@ pub(super) fn allowed_once_only(
     Ok(summary_of(session)?.mode == ExecutionMode::Remote && is_widening(request))
 }
 
-impl ApprovalService {
+impl ApprovalDecider {
     pub(super) fn refusal(
         &self,
         request: &ApprovalRequest,
         owner: &UserId,
         roles: &[String],
     ) -> Option<PolicyRefusal> {
-        let Some(policy) = &self.policy else {
-            tracing::warn!(
-                call_id = %request.call_id,
-                tool = %request.tool_name,
-                "no governance engine is configured; an allow of the held call is refused"
-            );
-            return Some(PolicyRefusal::Unchecked);
-        };
-        policy
+        self.policy()
             .denial(request, owner, roles)
             .map(|reason| PolicyRefusal::Denied { reason })
     }
@@ -78,6 +71,7 @@ impl ApprovalService {
             return Ok(false);
         }
         if !self
+            .approvals()
             .sessions
             .tool_granted(context_id, request.tool_name.as_str())
             .await?
@@ -85,6 +79,7 @@ impl ApprovalService {
             return Ok(false);
         }
         let owner_roles = self
+            .approvals()
             .users
             .find_by_id(owner)
             .await

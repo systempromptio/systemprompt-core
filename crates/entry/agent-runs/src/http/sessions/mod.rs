@@ -9,7 +9,10 @@
 //! remote role's credential reaches none of these routes, and no agent
 //! credential decides, controls or starts (`caller`). The
 //! session service is the only source of what a client is served, and it
-//! serves only the redacted projection of the log.
+//! serves only the redacted projection of the log. The held calls are read
+//! and decided through the [`ApprovalDecider`] this member provides once the
+//! host has sealed its governance watch, so every allow is checked against
+//! governance and no route state exists without it.
 //!
 //! [`bridge_session_routes`] is the device's side at `/v1/bridge/sessions`,
 //! a gateway route set behind the bridge credential: the upload of a local
@@ -40,7 +43,7 @@ mod stream;
 
 use axum::http::Method;
 use systemprompt_agent_runs::sessions::SessionEventNotifier;
-use systemprompt_agent_runs::{ApprovalService, RemoteRunHandler, ScheduleService, SessionService};
+use systemprompt_agent_runs::{ApprovalDecider, RemoteRunHandler, ScheduleService, SessionService};
 use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::router::{
@@ -55,7 +58,7 @@ use super::USER;
 #[derive(Clone)]
 pub struct SessionsState {
     pub(crate) sessions: SessionService,
-    pub(crate) approvals: ApprovalService,
+    pub(crate) decider: ApprovalDecider,
     pub(crate) notifier: SessionEventNotifier,
     pub(crate) remote: Option<RemoteRunHandler>,
     pub(crate) schedules: ScheduleService,
@@ -72,7 +75,7 @@ impl FromState for SessionsState {
         let db = r.get::<DbPool>()?;
         Ok(Self {
             sessions: r.get::<SessionService>()?,
-            approvals: r.get::<ApprovalService>()?,
+            decider: r.get::<ApprovalDecider>()?,
             notifier: SessionEventNotifier::spawn(r.tasks(), db.notifications()),
             remote: r.optional::<RemoteRunHandler>(),
             schedules: r.get::<ScheduleService>()?,

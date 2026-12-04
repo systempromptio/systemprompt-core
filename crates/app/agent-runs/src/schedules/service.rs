@@ -2,9 +2,10 @@
 //!
 //! A schedule fires as its owner through [`RemoteRunHandler::start`], the
 //! one way a `Remote` session begins, so a fire is refused for the reasons
-//! any start is. [`ScheduleService::fire_due`] is the fire job's pass: it
-//! claims each due schedule by moving its next instant on before starting
-//! the session, records what the fire did, and pauses a schedule whose
+//! any start is; a job fire starts with [`SessionGrants::OwnerDecides`].
+//! [`ScheduleService::fire_due`] is the fire job's pass: it claims each due
+//! schedule by moving its next instant on before starting the session,
+//! records what the fire did, and pauses a schedule whose
 //! [`MAX_CONSECUTIVE_FAILURES`]th consecutive fire started nothing.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -22,7 +23,7 @@ use super::convert::{detail_of, next_fire, reason_str, start_request, summary_of
 use super::error::{ScheduleError, ScheduleResult};
 use super::repository::ScheduleRepository;
 use super::rows::{FireRecord, ScheduleDefinition, ScheduleRow};
-use crate::remote::{RemoteRunHandler, RemoteStartError};
+use crate::remote::{RemoteRunHandler, RemoteStartError, SessionGrants};
 
 const DEFAULT_LIST_LIMIT: u32 = 50;
 const MAX_LIST_LIMIT: u32 = 200;
@@ -211,9 +212,10 @@ impl ScheduleService {
         &self,
         owner: &UserId,
         id: &ScheduledJobId,
+        grants: SessionGrants,
     ) -> ScheduleResult<StartRemoteSessionResponse> {
         let row = self.owned(owner, id).await?;
-        let started = self.start(&row).await?;
+        let started = self.start(&row, grants).await?;
         self.repo
             .update_fired(
                 id,
@@ -227,12 +229,17 @@ impl ScheduleService {
         Ok(started)
     }
 
-    async fn start(&self, row: &ScheduleRow) -> ScheduleResult<StartRemoteSessionResponse> {
+    async fn start(
+        &self,
+        row: &ScheduleRow,
+        grants: SessionGrants,
+    ) -> ScheduleResult<StartRemoteSessionResponse> {
         let handler = self
             .remote
             .as_ref()
             .ok_or(RemoteStartError::RuntimeUnavailable)?;
-        Ok(handler.start(&row.user_id, start_request(row)?).await?)
+        let request = start_request(row)?;
+        Ok(handler.start(&row.user_id, request, grants).await?)
     }
 
     pub async fn fire_due(&self, now: DateTime<Utc>, limit: i64) -> ScheduleResult<FirePass> {
@@ -267,7 +274,7 @@ impl ScheduleService {
         now: DateTime<Utc>,
         pass: &mut FirePass,
     ) -> FireRecord<'static> {
-        match self.start(row).await {
+        match self.start(row, SessionGrants::OwnerDecides).await {
             Ok(started) => {
                 tracing::info!(schedule = %row.id, context_id = %started.context_id, "a schedule fired");
                 pass.fired += 1;

@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy};
 use systemprompt_agent_runs::schedules::{ScheduleRepository, ScheduleService};
 use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
-use systemprompt_agent_runs::{ApprovalService, SessionService};
+use systemprompt_agent_runs::{ApprovalDecider, ApprovalService, SessionService};
 use systemprompt_agent_runs_entry::http::sessions::{approval_routes, session_routes};
 use systemprompt_database::DbPool;
 use systemprompt_governance::policy::{
@@ -29,8 +29,9 @@ use systemprompt_models::agui::{
     ToolCallStartPayload,
 };
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, ExecutionMode, RemoteIsolation, ScheduleCadence, SessionCursor,
-    SessionEvent, SessionProvenance, SessionState, TurnIndex, WorkspaceSource,
+    ApprovalDecision, ApprovalOutcome, CreateScheduleRequest, ExecutionMode, RemoteIsolation,
+    ScheduleCadence, SessionCursor, SessionEvent, SessionProvenance, SessionState, TurnIndex,
+    WorkspaceSource,
 };
 use systemprompt_runtime::Kernel;
 use systemprompt_test_fixtures::{
@@ -68,20 +69,20 @@ impl Sessions {
     }
 }
 
-pub(crate) fn permitting() -> Result<DecisionPolicy> {
+pub(crate) fn permitting_watch() -> Result<ConfigWatch<GovernanceEngine>> {
     let engine = GovernanceEngine::from_config(
         &GovernanceConfig::parse("governance:\n  policies: []\n")?,
         &PolicyCatalog::builtin(),
         None,
     )?;
-    Ok(DecisionPolicy::new(ConfigWatch::new(engine)))
+    Ok(ConfigWatch::new(engine))
+}
+
+pub(crate) fn permitting() -> Result<DecisionPolicy> {
+    Ok(DecisionPolicy::new(permitting_watch()?))
 }
 
 pub(crate) fn mount(pool: &DbPool) -> Result<Sessions> {
-    mount_governed(pool, Some(permitting()?))
-}
-
-pub(crate) fn mount_governed(pool: &DbPool, policy: Option<DecisionPolicy>) -> Result<Sessions> {
     let sessions = SessionService::new(SessionRepository::new(pool), None);
     let store = ApprovalRepository::new(pool.write_pool().as_ref().clone());
     let approvals = ApprovalService::new(
@@ -91,15 +92,13 @@ pub(crate) fn mount_governed(pool: &DbPool, policy: Option<DecisionPolicy>) -> R
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
     );
-    let approvals = match policy {
-        Some(policy) => approvals.with_policy(policy),
-        None => approvals,
-    };
+    let decider = ApprovalDecider::new(approvals.clone(), permitting()?);
     let schedules = ScheduleService::new(ScheduleRepository::new(pool), None);
     let seed = Dependencies::default()
         .with(Arc::clone(pool))
         .with(sessions.clone())
         .with(approvals.clone())
+        .with(decider)
         .with(schedules.clone());
     let kernel = Arc::new(fixture_kernel(pool, seed));
     let merge = |set: systemprompt_extension::router::RouteSet| -> Result<Router> {
@@ -545,36 +544,49 @@ async fn an_approval_is_decided_once_and_only_by_its_owner() -> Result<()> {
 }
 
 #[tokio::test]
-async fn an_allow_with_no_governance_engine_is_refused() -> Result<()> {
+async fn with_no_governance_watch_there_is_no_decider_and_no_approval_routes() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
-    let owner = seed_admin_credential(&pool, "approvals-ungoverned")
+    let state = mount(&pool)?;
+    let seed = Dependencies::default()
+        .with(Arc::clone(&pool))
+        .with(state.sessions.clone())
+        .with(state.approvals.clone())
+        .with(state.schedules.clone());
+    let kernel = fixture_kernel(&pool, seed);
+    assert!(ApprovalDecider::provide(&kernel.resolved()).is_err());
+    assert!(approval_routes().materialize(&kernel.resolved()).is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_decider_provided_from_the_seeded_governance_watch_allows_a_held_call() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "approvals-seeded-policy")
         .await?
         .user_id;
-    let state = mount_governed(&pool, None)?;
+    let state = mount(&pool)?;
+    let seed = Dependencies::default()
+        .with(Arc::clone(&pool))
+        .with(state.approvals.clone())
+        .with(permitting_watch()?);
+    let kernel = fixture_kernel(&pool, seed);
+    let decider = ApprovalDecider::provide(&kernel.resolved())?;
     let context_id = remote_session(&state, &owner).await?;
     let call_id = hold_call(&state, &owner, &context_id, 900).await?;
-    for kind in ["allow", "allow_for_session"] {
-        let (status, refused) = send(
-            state.approvals_as(&owner),
-            json_post(
-                &format!("/{call_id}/decision"),
-                bound(&state, &call_id, kind).await?,
-            ),
+    let held = state
+        .store
+        .find(&call_id)
+        .await?
+        .expect("the held call is recorded");
+    let allowed = decider
+        .decide(
+            &owner,
+            &call_id,
+            &ApprovalDecision::Allow,
+            Some(&held.args_digest),
         )
         .await?;
-        assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
-        assert_eq!(refused["error_key"], json!("approval_policy_denied"));
-    }
-    let (status, denied) = send(
-        state.approvals_as(&owner),
-        json_post(
-            &format!("/{call_id}/decision"),
-            decision(json!({ "kind": "deny" })),
-        ),
-    )
-    .await?;
-    assert_eq!(status, StatusCode::OK, "{denied}");
-    assert_eq!(denied["outcome"]["kind"], "denied");
+    assert_eq!(allowed.outcome, ApprovalOutcome::Allowed);
     Ok(())
 }
 

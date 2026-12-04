@@ -42,7 +42,7 @@ pub mod service;
 pub mod sessions;
 
 pub use a2a::{TaskUpdate, task_events};
-pub use approvals::{ApprovalService, ApprovalTimeoutJob};
+pub use approvals::{ApprovalDecider, ApprovalService, ApprovalTimeoutJob};
 pub use contract::{
     AdmittedOrigin, AfterRun, BeforeRun, OriginRuntime, RunHookError, RunHooks, RunOriginDecl,
     RunOriginSlot, RunOrigins,

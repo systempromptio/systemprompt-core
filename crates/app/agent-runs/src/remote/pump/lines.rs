@@ -13,6 +13,7 @@ use systemprompt_models::sessions::{ApprovalDecision, RemoteRoleLine, RemoteRole
 use super::streams::Streams;
 use super::{PROMPT_TURN, Pump};
 use crate::remote::error::RemoteRunError;
+use crate::remote::grants::SessionGrants;
 use crate::sessions::instance_only;
 
 const ENGINE_SERVER: &str = "engine";
@@ -95,19 +96,22 @@ impl Pump {
         self.approvals
             .record_requested(&self.context_id, call_id, None)
             .await?;
-        if self
-            .approvals
+        let SessionGrants::Checked(decider) = &self.grants else {
+            return Ok(());
+        };
+        if decider
             .granted(&self.context_id, &self.owner, &opened)
             .await?
-        {
-            self.approvals
+            && let Err(error) = decider
                 .decide(
                     &self.owner,
                     call_id,
                     &ApprovalDecision::AllowForSession,
                     Some(&opened.args_digest),
                 )
-                .await?;
+                .await
+        {
+            tracing::warn!(context_id = %self.context_id, %call_id, %error, "the session grant did not answer the held call; it waits for the owner");
         }
         Ok(())
     }

@@ -10,7 +10,10 @@
 //! never taken over), linked to this session and announced by an
 //! `approval_requested` event with the owner's notification, all in one
 //! transaction. A tool the owner allowed for the session is answered from the
-//! live grant, re-checked against governance, as the owner's own decision. The
+//! live grant, re-checked against governance, as the owner's own decision,
+//! when the start carried a decider ([`SessionGrants`]); a grant the decision
+//! refuses leaves the call waiting for the owner, and so does every grant of
+//! a session started without one. The
 //! decision the approval store records comes back as `Decided` and is answered
 //! to the role's engine. Steering and cancel pass straight through. The role's
 //! `finished` line, the end of its output, the wall clock and shutdown each end
@@ -31,8 +34,13 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use chrono::Utc;
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_identifiers::{ContextId, UserId};
+use systemprompt_identifiers::{ContextId, MessageId, UserId};
+use systemprompt_models::agui::{
+    AgUiEvent, MessageRole, TextMessageContentPayload, TextMessageEndPayload,
+    TextMessageStartPayload,
+};
 use systemprompt_models::sessions::{
     DeviceControl, RemoteReply, RemoteRoleControl, RemoteRoleOutcome, ResourceRef, TurnIndex,
     WorkspaceSource,
@@ -49,6 +57,7 @@ use ending::{Ending, past_written_bound};
 use streams::Streams;
 
 use super::error::RemoteRunError;
+use super::grants::SessionGrants;
 use super::launcher::{RoleGuard, RoleProcess};
 use super::owner::SessionOwner;
 use super::runtime::RemoteSessions;
@@ -58,6 +67,31 @@ use crate::sessions::SessionService;
 
 const WRITTEN_POLL: Duration = Duration::from_secs(1);
 pub(crate) const PROMPT_TURN: TurnIndex = TurnIndex(1);
+
+pub(crate) fn prompt_events(context_id: &ContextId, prompt: &str) -> Vec<AgUiEvent> {
+    let message_id = MessageId::new(format!("{context_id}-prompt"));
+    let now = Utc::now();
+    vec![
+        AgUiEvent::TextMessageStart {
+            timestamp: now,
+            payload: TextMessageStartPayload {
+                message_id: message_id.clone(),
+                role: MessageRole::User,
+            },
+        },
+        AgUiEvent::TextMessageContent {
+            timestamp: now,
+            payload: TextMessageContentPayload {
+                message_id: message_id.clone(),
+                delta: prompt.to_owned(),
+            },
+        },
+        AgUiEvent::TextMessageEnd {
+            timestamp: now,
+            payload: TextMessageEndPayload { message_id },
+        },
+    ]
+}
 
 enum Next {
     Shutdown,
@@ -72,6 +106,7 @@ pub(crate) struct Pump {
     pub(crate) owner: UserId,
     pub(crate) sessions: SessionService,
     pub(crate) approvals: ApprovalService,
+    pub(crate) grants: SessionGrants,
     pub(crate) store: ApprovalRepository,
     pub(crate) running: RemoteSessions,
     pub(crate) control: mpsc::UnboundedReceiver<DeviceControl>,

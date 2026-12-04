@@ -10,7 +10,7 @@ use anyhow::Result;
 use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::ApprovalLinkRepository;
 use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
-use systemprompt_agent_runs::{ApprovalService, SessionService};
+use systemprompt_agent_runs::{ApprovalDecider, ApprovalService, SessionService};
 use systemprompt_database::DbPool;
 use systemprompt_governance::policy::{ApprovalRepository, ApprovalRequest, NewApprovalRequest};
 use systemprompt_identifiers::{
@@ -29,7 +29,7 @@ const TOOL: &str = "bash";
 
 struct Approvals {
     sessions: SessionService,
-    approvals: ApprovalService,
+    decider: ApprovalDecider,
     store: ApprovalRepository,
 }
 
@@ -42,11 +42,10 @@ fn mount(pool: &DbPool) -> Result<Approvals> {
         store.clone(),
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
-    )
-    .with_policy(super::routes_sessions::permitting()?);
+    );
     Ok(Approvals {
         sessions,
-        approvals,
+        decider: ApprovalDecider::new(approvals, super::routes_sessions::permitting()?),
         store,
     })
 }
@@ -116,7 +115,8 @@ async fn hold(
         })
         .await?;
     state
-        .approvals
+        .decider
+        .approvals()
         .record_requested(context_id, &call_id, None)
         .await?;
     Ok(opened)
@@ -128,7 +128,7 @@ async fn allow_for_session(
     held: &ApprovalRequest,
 ) -> Result<ApprovalOutcome> {
     Ok(state
-        .approvals
+        .decider
         .decide(
             owner,
             &held.call_id,
@@ -158,10 +158,7 @@ async fn a_remote_widening_allowed_for_the_session_is_recorded_as_one_allow() ->
     );
     let second = hold(&state, &owner, &context_id, true).await?;
     assert!(
-        !state
-            .approvals
-            .granted(&context_id, &owner, &second)
-            .await?,
+        !state.decider.granted(&context_id, &owner, &second).await?,
         "the next widening is asked"
     );
     Ok(())
@@ -183,15 +180,12 @@ async fn a_tool_grant_in_a_remote_session_never_answers_a_widening() -> Result<(
     assert!(state.sessions.tool_granted(&context_id, TOOL).await?);
     let again = hold(&state, &owner, &context_id, false).await?;
     assert!(
-        state.approvals.granted(&context_id, &owner, &again).await?,
+        state.decider.granted(&context_id, &owner, &again).await?,
         "an ordinary call of the granted tool is answered from the grant"
     );
     let widens = hold(&state, &owner, &context_id, true).await?;
     assert!(
-        !state
-            .approvals
-            .granted(&context_id, &owner, &widens)
-            .await?,
+        !state.decider.granted(&context_id, &owner, &widens).await?,
         "a widening the granted tool raises is still asked"
     );
     Ok(())
@@ -226,7 +220,7 @@ async fn an_allow_naming_other_input_is_refused_and_one_naming_its_input_is_reco
     let call = hold(&state, &owner, &context_id, false).await?;
     let other = systemprompt_models::sessions::input_hash(&json!({ "command": "rm -rf /" }));
     let refused = state
-        .approvals
+        .decider
         .decide(
             &owner,
             &call.call_id,
@@ -242,7 +236,7 @@ async fn an_allow_naming_other_input_is_refused_and_one_naming_its_input_is_reco
         "an allow of other input is refused: {refused:?}"
     );
     let recorded = state
-        .approvals
+        .decider
         .decide(
             &owner,
             &call.call_id,

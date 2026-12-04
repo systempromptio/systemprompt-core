@@ -1,5 +1,6 @@
-//! [`ApprovalService`]: the owner's view of held calls, the decision, the
-//! request notification and the timeout.
+//! [`ApprovalService`]: the owner's view of held calls, the request
+//! notification and the timeout; [`ApprovalDecider`] adds the decision,
+//! checked against governance.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -8,27 +9,25 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use systemprompt_extension::DynNotificationSink;
-use systemprompt_governance::policy::{
-    ApprovalRepository, ApprovalRequest, ApprovalStatus, ApprovalVerdict,
-};
+use systemprompt_governance::policy::{ApprovalRepository, ApprovalRequest, ApprovalStatus};
 use systemprompt_identifiers::{CallId, UserId};
 use systemprompt_models::sessions::{
-    ApprovalDecision, ApprovalDecisionResponse, ApprovalOutcome, ApprovalView, DecisionRecording,
-    PendingApprovals, PolicyWidening,
+    ApprovalDecisionResponse, ApprovalOutcome, ApprovalView, DecisionRecording, PendingApprovals,
+    PolicyWidening,
 };
 use systemprompt_users::UserRepository;
 
-use super::policy::DecisionPolicy;
 use super::repository::ApprovalLinkRepository;
-use crate::sessions::service::{Routed, summary_of};
+use crate::sessions::service::summary_of;
 use crate::sessions::{
     SessionRepository, SessionRow, SessionService, SessionsError, SessionsResult,
 };
 
+mod decider;
 mod granted;
 mod settle;
 
-use granted::{allowed_once_only, unseen_input};
+pub use decider::ApprovalDecider;
 
 pub const APPROVAL_REQUESTED_KIND: &str = "session.approval_requested";
 
@@ -39,14 +38,12 @@ pub struct ApprovalService {
     store: ApprovalRepository,
     users: Arc<UserRepository>,
     notifications: Option<DynNotificationSink>,
-    policy: Option<DecisionPolicy>,
 }
 
 impl std::fmt::Debug for ApprovalService {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ApprovalService")
             .field("notifications", &self.notifications.is_some())
-            .field("policy", &self.policy.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -111,14 +108,7 @@ impl ApprovalService {
             store,
             users,
             notifications,
-            policy: None,
         }
-    }
-
-    #[must_use]
-    pub fn with_policy(mut self, policy: DecisionPolicy) -> Self {
-        self.policy = Some(policy);
-        self
     }
 
     #[must_use]
@@ -207,86 +197,5 @@ impl ApprovalService {
     pub async fn view(&self, owner: &UserId, call_id: &CallId) -> SessionsResult<ApprovalView> {
         let (request, session) = self.owned(owner, call_id).await?;
         self.view_of(&request, &session, None).await
-    }
-
-    pub async fn decide(
-        &self,
-        owner: &UserId,
-        call_id: &CallId,
-        decision: &ApprovalDecision,
-        seen: Option<&str>,
-    ) -> SessionsResult<ApprovalDecisionResponse> {
-        let (request, session) = self.owned(owner, call_id).await?;
-        let decider = self
-            .users
-            .find_by_id(owner)
-            .await
-            .map_err(SessionsError::Decider)?;
-        if !matches!(decision, ApprovalDecision::Deny { .. }) {
-            let roles = decider
-                .as_ref()
-                .map_or(&[][..], |user| user.roles.as_slice());
-            unseen_input(&request, seen)?;
-            if let Some(refusal) = self.refusal(&request, owner, roles) {
-                return Err(SessionsError::ApprovalPolicyDenied {
-                    call_id: call_id.clone(),
-                    refusal,
-                });
-            }
-        }
-        let username = decider.map_or_else(|| owner.as_str().to_owned(), |user| user.name);
-        let (status, note) = match decision {
-            ApprovalDecision::Allow => (ApprovalStatus::Approved, None),
-            ApprovalDecision::AllowForSession if allowed_once_only(&session, &request)? => {
-                (ApprovalStatus::Approved, None)
-            },
-            ApprovalDecision::AllowForSession => (ApprovalStatus::AllowedForSession, None),
-            ApprovalDecision::Deny { feedback } => (ApprovalStatus::Denied, feedback.as_deref()),
-        };
-        let verdict = ApprovalVerdict {
-            status,
-            approver_id: owner,
-            approver_username: &username,
-            note,
-        };
-        let context_id = &session.context_id;
-        let mut tx = self.repo().pool().begin().await?;
-        let locked = SessionRepository::lock_record(&mut tx, context_id)
-            .await?
-            .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        if let Some(resolved) = ApprovalRepository::resolve_in(&mut tx, call_id, &verdict).await? {
-            let response = recorded_response(&resolved, DecisionRecording::Recorded)?;
-            let routed = self
-                .apply_recorded_in_tx(&mut tx, context_id, &locked, &request, &response, owner)
-                .await?;
-            tx.commit().await?;
-            if let Some(Routed::Handoff(handoff)) = routed {
-                self.sessions.hand_off(handoff, false).await?;
-            }
-            return Ok(response);
-        }
-        tx.rollback().await?;
-        let current = self
-            .store
-            .find(call_id)
-            .await?
-            .ok_or_else(|| SessionsError::ApprovalNotFound(call_id.clone()))?;
-        if current.status != ApprovalStatus::Pending {
-            return recorded_response(&current, DecisionRecording::AlreadyDecided);
-        }
-        if let Some(decided_at) = self.store.expire_one(call_id).await? {
-            self.apply_timed_out(&session.context_id, call_id, decided_at)
-                .await?;
-            return Ok(expired_response(call_id, decided_at));
-        }
-        let settled = self
-            .store
-            .find(call_id)
-            .await?
-            .ok_or_else(|| SessionsError::ApprovalNotFound(call_id.clone()))?;
-        if settled.status == ApprovalStatus::Pending {
-            return Err(SessionsError::UndecidedApproval(call_id.clone()));
-        }
-        recorded_response(&settled, DecisionRecording::AlreadyDecided)
     }
 }

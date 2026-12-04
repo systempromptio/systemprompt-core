@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A person's allow of a held call is recorded on an API host: the decision is made by an `ApprovalDecider` built from the host's governance watch once the host has sealed its seeds, where the approval service provided before them never saw the watch and refused every allow. A session grant that the governance re-check refuses no longer fails the `Remote` session; the call waits for its owner."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ApprovalDecider` (`new`, `provide`, `approvals`) carries `decide` and `granted`, which leave `ApprovalService`; `ApprovalService::with_policy` and `PolicyRefusal::Unchecked` are removed. `RemoteRunHandler::start` and `ScheduleService::run_now` take a `remote::SessionGrants`; a fire of the schedule job carries `SessionGrants::OwnerDecides`. Migrate by building an `ApprovalDecider` from the service and a `DecisionPolicy`."
+
+[[crate]]
+name = "systemprompt-agent-runs-entry"
+section = "Fixed"
+text = "The member provides the `ApprovalDecider` after the host seeds; the session and approval routes decide through it and start `Remote` sessions with `SessionGrants::Checked`."
