@@ -55,6 +55,8 @@ pub struct PrincipalSnapshot {
     pub agent_scope: AccessScope,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub client_id: Option<ClientId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caller_purpose: Option<String>,
 }
 
 #[derive(Debug, Serialize, Clone)]

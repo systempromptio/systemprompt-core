@@ -1,12 +1,13 @@
 //! [`RunCredentialService`]: issues and revokes one run's credentials.
 //!
 //! Issue order is PAT, gateway session bound to the PAT, MCP token, hook
-//! token; a failure after the PAT revokes what was already issued, so a failed
-//! issue leaves nothing live. The tokens are minted by the deployment's
-//! `TokenAuthority`, whose issuer the hook token validator checks. Revoke
-//! revokes the PAT, ends the session and revokes the MCP and hook tokens'
-//! `jti`s; every step runs even when an earlier one failed, and the first
-//! failure is returned.
+//! token; a remote role's purpose gets no MCP token, since the role reaches MCP
+//! only with the user-only bridge token it exchanges its PAT for; a failure
+//! after the PAT revokes what was already issued, so a failed issue leaves
+//! nothing live. The tokens are minted by the deployment's `TokenAuthority`,
+//! whose issuer the hook token validator checks. Revoke revokes the PAT, ends
+//! the session and revokes the MCP and hook tokens' `jti`s; every step runs
+//! even when an earlier one failed, and the first failure is returned.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,6 +17,7 @@ use std::sync::Arc;
 use systemprompt_identifiers::{ApiKeyId, SessionId};
 use systemprompt_manifest::Config;
 use systemprompt_models::auth::TokenAuthority;
+use systemprompt_models::sessions::is_role_purpose;
 use systemprompt_oauth::OAuthRepository;
 use systemprompt_oauth::services::SessionCreationService;
 use systemprompt_traits::{SessionProvider, UserProvider};
@@ -116,7 +118,11 @@ impl RunCredentialService {
             mcp_token_jti: None,
             mcp_token_expires_at: None,
         };
-        if let Some(purpose) = req.purpose.as_deref() {
+        if let Some(purpose) = req
+            .purpose
+            .as_deref()
+            .filter(|purpose| !is_role_purpose(purpose))
+        {
             let minted = mint_mcp_token(
                 self.user_provider.as_ref(),
                 McpTokenRequest {

@@ -124,6 +124,9 @@ pub enum ProxyError {
     #[error("No MCP backends are provided for '{service}'; the request is refused")]
     McpBackendsUnavailable { service: String },
 
+    #[error("A remote role's credential does not reach the external MCP server '{service}'")]
+    RoleRefusedExternal { service: String },
+
     #[error("The context named for '{service}' is not one the caller owns")]
     ContextNotOwned { service: String },
 
@@ -219,7 +222,9 @@ impl ProxyError {
                 StatusCode::UNAUTHORIZED
             },
             Self::AuthChallenge(challenge) => challenge.status,
-            Self::Forbidden { .. } | Self::ContextNotOwned { .. } => StatusCode::FORBIDDEN,
+            Self::Forbidden { .. }
+            | Self::ContextNotOwned { .. }
+            | Self::RoleRefusedExternal { .. } => StatusCode::FORBIDDEN,
             Self::ProviderNotConnected { .. } | Self::ProviderReauthRequired { .. } => {
                 StatusCode::CONFLICT
             },
@@ -257,6 +262,7 @@ impl ProxyError {
             Self::ProviderReauthRequired { .. } => "needs_reauth",
             Self::ExternalResolveFailed { .. } => "external_resolve_failed",
             Self::ContextNotOwned { .. } => "context_not_owned",
+            Self::RoleRefusedExternal { .. } => "role_refused_external_server",
             Self::McpBackendsUnavailable { .. } => "mcp_backends_unavailable",
             Self::ContextLookupFailed { .. } => "context_lookup_failed",
             Self::Missing(_) => "missing_dependency",

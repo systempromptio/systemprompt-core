@@ -5,11 +5,14 @@
 //! tests. The helpers exercised here are pure: SHA-256 hex hashing,
 //! struct construction, and Debug/Clone/Serialize impls.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-use systemprompt_identifiers::ClientId;
+use systemprompt_identifiers::{ClientId, ContextId, UserId};
+use systemprompt_models::auth::{AccountKind, AuthenticatedUser, Permission};
+use systemprompt_models::mcp::ToolAccess;
+use systemprompt_models::sessions::role_purpose;
 use systemprompt_oauth::services::bridge::{
-    BridgeAuthResult, BridgeExchangeCode, BridgeOAuthClient, hash_exchange_code,
+    BridgeAuthResult, BridgeExchangeCode, BridgeOAuthClient, bridge_holder, hash_exchange_code,
 };
 
 #[test]
@@ -178,5 +181,76 @@ mod stored_form {
             Some(user),
             "the hash of the issued code must be what the row is keyed on"
         );
+    }
+}
+
+fn admin_owner() -> AuthenticatedUser {
+    AuthenticatedUser {
+        id: UserId::new("owner-admin"),
+        username: "owner".to_owned(),
+        email: "owner@example.com".to_owned(),
+        permissions: vec![Permission::Admin, Permission::User],
+        roles: vec!["admin".to_owned(), "crm".to_owned()],
+        attributes: BTreeMap::from([("team".to_owned(), serde_json::json!("sales"))]),
+        account_kind: AccountKind::Person,
+    }
+}
+
+#[test]
+fn a_remote_role_token_holds_the_owner_without_administrative_reach() {
+    let purpose = role_purpose(&ContextId::new("ctx-role"));
+    let owner = admin_owner();
+
+    let holder = bridge_holder(&owner, Some(&purpose));
+
+    assert_eq!(holder.permissions, vec![Permission::User]);
+    assert!(!holder.roles.iter().any(|role| role == "admin"));
+    assert!(holder.roles.iter().any(|role| role == "user"));
+    assert!(holder.roles.iter().any(|role| role == "crm"));
+    assert_eq!(holder.attributes, owner.attributes);
+    assert_eq!(holder.id, owner.id);
+}
+
+#[test]
+fn a_remote_role_token_is_refused_an_admin_gated_tool_and_an_admin_scoped_server() {
+    let purpose = role_purpose(&ContextId::new("ctx-role"));
+    let holder = bridge_holder(&admin_owner(), Some(&purpose));
+    let by_role = ToolAccess {
+        scopes: Vec::new(),
+        roles: vec!["admin".to_owned()],
+        groups: Vec::new(),
+    };
+    let by_scope = ToolAccess {
+        scopes: vec![Permission::Admin],
+        roles: Vec::new(),
+        groups: Vec::new(),
+    };
+    let user_tool = ToolAccess {
+        scopes: vec![Permission::User],
+        roles: Vec::new(),
+        groups: Vec::new(),
+    };
+
+    assert!(!by_role.permits(Some(&holder), &[]));
+    assert!(!by_scope.permits(Some(&holder), &[]));
+    assert!(user_tool.permits(Some(&holder), &[]));
+    assert!(
+        !holder
+            .permissions
+            .iter()
+            .any(|held| held.grants(&Permission::Admin)),
+        "a server declaring the admin scope refuses the role"
+    );
+    assert!(by_role.permits(Some(&admin_owner()), &[]));
+}
+
+#[test]
+fn a_token_with_no_role_purpose_keeps_the_owner_as_loaded() {
+    let owner = admin_owner();
+
+    for purpose in [None, Some("device-link"), Some("farm:run-1")] {
+        let holder = bridge_holder(&owner, purpose);
+        assert_eq!(holder.permissions, owner.permissions);
+        assert_eq!(holder.roles, owner.roles);
     }
 }

@@ -10,6 +10,7 @@ mod process_ownership;
 mod process_rendezvous;
 mod proxy_oauth_challenge;
 mod proxy_resolver;
+mod proxy_role_call;
 mod server_health_stats;
 mod server_metrics;
 mod server_ops_metrics;

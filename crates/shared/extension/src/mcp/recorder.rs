@@ -47,12 +47,15 @@ impl McpAccessOutcome<'_> {
     }
 }
 
-/// One audited outcome. `user_id` is absent when no caller was identified.
+/// One audited outcome. `user_id` is absent when no caller was identified;
+/// `caller_purpose` names the purpose a credential is bound to (a remote
+/// role's `remote-session:<context id>`), absent for the owner's own calls.
 #[derive(Debug, Clone, Copy)]
 pub struct McpAccessEvent<'a> {
     pub server: &'a McpServerId,
     pub tool: &'a str,
     pub user_id: Option<&'a UserId>,
+    pub caller_purpose: Option<&'a str>,
     pub outcome: McpAccessOutcome<'a>,
 }
 

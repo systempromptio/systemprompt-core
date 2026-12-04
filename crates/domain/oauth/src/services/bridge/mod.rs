@@ -12,12 +12,14 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod exchange;
+mod holder;
 mod provisioning;
 
 pub use exchange::{
     BridgeExchangeCode, BridgeExchangeRequest, DeviceLinkUiRequest, exchange_bridge_session_code,
     hash_exchange_code, issue_bridge_exchange_code, issue_device_link_code,
 };
+pub use holder::bridge_holder;
 pub use provisioning::{BridgeOAuthClient, provision_bridge_oauth_client};
 
 use crate::error::OauthResult as Result;
@@ -153,7 +155,10 @@ pub async fn issue_bridge_access(
         session,
     } = request;
 
-    let auth_user = load_authenticated_user(users, user_id).await?;
+    let auth_user = bridge_holder(
+        &load_authenticated_user(users, user_id).await?,
+        purpose.as_deref(),
+    );
 
     let pinned = session.is_some();
     let session_id = match session {

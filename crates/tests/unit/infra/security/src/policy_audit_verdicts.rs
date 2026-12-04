@@ -31,6 +31,7 @@ fn audit(decision: Decision, chain: Vec<ChainEntryOutcome>) -> DecisionAudit {
             agent_id: None,
             agent_scope: AccessScope::User,
             client_id: None,
+            caller_purpose: None,
         },
         target: AuditTarget {
             tool_name: McpToolName::new("write_file"),

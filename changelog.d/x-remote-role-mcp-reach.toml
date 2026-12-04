@@ -1,0 +1,29 @@
+[root]
+section = "Changed"
+area = "Sessions"
+text = "A remote role reaches a managed MCP server's endpoint (`POST`, `GET` and `DELETE` on `/api/v1/mcp/{server}/mcp`) under tighter terms: its bridge token holds its owner without administrative reach (the `user` permission only, the owner's roles without `admin`), so a tool gated by `roles: [admin]` or `scopes: [admin]` and a server declaring the `admin` scope refuse it; each `tools/call` it sends to a managed server is evaluated by the instance's governance chain and recorded with the role's purpose before it is forwarded, and a deny is answered as a JSON-RPC error whose `data.reason` is `policy_denied`; a require-approval verdict is forwarded, the call being held in the session's approval flow before the role sends it. External MCP servers refuse a remote role (403, `role_refused_external_server`)."
+
+[[crate]]
+name = "systemprompt-oauth"
+section = "Breaking"
+text = "`services::bridge::bridge_holder` replaces `bridge_permissions`: it returns the identity a bridge token is signed for, which for a remote role's purpose is the owner with the `user` permission only and its roles without `admin`. Migrate by calling `bridge_holder(&owner, purpose).permissions`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "A remote role's request is refused on an external MCP server (`ProxyError::RoleRefusedExternal`, 403, `role_refused_external_server`) and governed per `tools/call` on a managed one (`services::proxy::service::role_call`); the external path's decision record carries the caller purpose."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Breaking"
+text = "`PrincipalSnapshot` gains `caller_purpose`, serialised into a decision's `evaluated_rules` when present. Migrate a struct literal by adding `caller_purpose: None`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`McpAccessEvent` gains `caller_purpose`, the purpose the caller's credential is bound to. Migrate a struct literal by adding `caller_purpose: None`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Changed"
+text = "`RunCredentialService::issue` mints no MCP token for a remote role's purpose; the role reaches MCP with the bridge token it exchanges its PAT for."

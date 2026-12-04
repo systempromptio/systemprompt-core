@@ -1,11 +1,14 @@
-//! Policy-chain enforcement before an external MCP tool call leaves the
+//! Policy-chain evaluation of a proxied MCP tool call before it leaves the
 //! gateway.
 //!
 //! [`KernelCallGovernor`] is the [`ProxiedCallGovernor`] the engine hands an
 //! external upstream: the upstream classifies the JSON-RPC frame, the kernel
 //! evaluates the named tool against the governance engine and records the
 //! decision; a call naming no valid tool is recorded as a policy violation
-//! and refused.
+//! and refused. The same evaluation and record (`decide`) govern a remote
+//! role's `tools/call` to a managed server (the sibling `role_call` module).
+//! The recorded principal carries the credential's caller purpose, so a
+//! role's calls are told apart from its owner's.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -45,7 +48,10 @@ impl ProxiedCallGovernor for KernelCallGovernor<'_> {
     ) -> Result<(), ProxyBackendError> {
         match call {
             GovernedToolCall::Valid { tool, arguments } => {
-                enforce(self.ctx, caller, service, tool, arguments).await
+                match decide(self.ctx, caller, service, tool, arguments).await {
+                    Some(decision) if decision.permits() => Ok(()),
+                    _ => Err(ProxyBackendError::Forbidden),
+                }
             },
             GovernedToolCall::InvalidName { raw_name } => {
                 record_invalid_name(self.ctx, caller, service, raw_name).await;
@@ -55,32 +61,25 @@ impl ProxiedCallGovernor for KernelCallGovernor<'_> {
     }
 }
 
-async fn enforce(
+pub(super) async fn decide(
     ctx: &AppContext,
     request: &RequestContext,
     service: &ServiceName,
     tool: &str,
-    // JSON: the tool's arguments, whose schema the external server owns.
+    // JSON: the tool's arguments, whose schema the MCP server owns.
     arguments: serde_json::Value,
-) -> Result<(), ProxyBackendError> {
-    let denied = || ProxyBackendError::Forbidden;
+) -> Option<Decision> {
     let call_id = CallId::generate();
     let scope = access_scope(request);
-    let target = McpToolName::try_new(format!("mcp__{service}__{tool}")).map_err(|error| {
-        tracing::warn!(%error, %service, "External MCP tool name rejected");
-        denied()
-    })?;
+    let target = McpToolName::try_new(format!("mcp__{service}__{tool}"))
+        .inspect_err(|error| tracing::warn!(%error, %service, "MCP tool name rejected"))
+        .ok()?;
     let input = GovernedInput::tool_arguments(McpToolInput::new(arguments));
     let evaluation = evaluate_tool(ctx, request, &target, &input, &call_id)
         .await
-        .map_err(|error| {
-            tracing::warn!(%error, %service, "External MCP governance failed");
-            denied()
-        })?;
-    let allowed = matches!(
-        evaluation.decision,
-        Decision::Allow { .. } | Decision::Warn { .. }
-    );
+        .inspect_err(|error| tracing::warn!(%error, %service, "MCP governance failed"))
+        .ok()?;
+    let decision = evaluation.decision.clone();
     let record = DecisionAudit {
         id: call_id.to_string(),
         call_id: call_id.clone(),
@@ -102,16 +101,14 @@ async fn enforce(
         .kernel()
         .state()
         .get::<DbPool>()
-        .map_err(|error| {
-            tracing::warn!(%error, %service, "External MCP governance failed");
-            denied()
-        })?
+        .inspect_err(|error| tracing::warn!(%error, %service, "MCP governance failed"))
+        .ok()?
         .write_pool();
-    record_decision(&pool, &record).await.map_err(|error| {
-        tracing::warn!(%error, %service, "External MCP governance failed");
-        denied()
-    })?;
-    if allowed { Ok(()) } else { Err(denied()) }
+    record_decision(&pool, &record)
+        .await
+        .inspect_err(|error| tracing::warn!(%error, %service, "MCP governance failed"))
+        .ok()?;
+    Some(decision)
 }
 
 async fn evaluate_tool(
@@ -158,7 +155,7 @@ fn access_scope(request: &RequestContext) -> AccessScope {
 
 const RAW_NAME_AUDIT_LIMIT: usize = 128;
 
-async fn record_invalid_name(
+pub(super) async fn record_invalid_name(
     ctx: &AppContext,
     request: &RequestContext,
     service: &ServiceName,
@@ -220,5 +217,6 @@ fn principal(request: &RequestContext, scope: AccessScope) -> PrincipalSnapshot 
         agent_id: None,
         agent_scope: scope,
         client_id: request.client_id().cloned(),
+        caller_purpose: request.caller_purpose().map(str::to_owned),
     }
 }
