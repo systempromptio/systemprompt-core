@@ -8,6 +8,7 @@ use crate::envelope::Envelope;
 use crate::error::RemoteResult;
 use crate::keys::{KeyPair, PublicKey};
 use crate::peer::Peer;
+use crate::protocol::RemoteProtocol;
 use crate::session::{
     PairInput, ReconnectInput, ResumeRequest, SessionOptions, Wire, pair, reconnect,
 };
@@ -128,6 +129,7 @@ pub async fn pair_phone<L: RelayLink>(
 /// What a phone reconnect needs besides the link and the peer it resumes.
 #[derive(Debug, Clone)]
 pub struct PhoneReconnect<'a> {
+    pub protocol: &'a RemoteProtocol,
     pub static_key: &'a KeyPair,
     pub desktop_key: PublicKey,
     pub versions: Option<Vec<u32>>,
@@ -148,6 +150,7 @@ pub async fn reconnect_phone<L: RelayLink>(
         received: peer.session().received(),
     });
     let input = ReconnectInput {
+        protocol: request.protocol,
         static_key: request.static_key,
         desktop_key: request.desktop_key,
         resume,

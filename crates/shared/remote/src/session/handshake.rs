@@ -9,10 +9,11 @@ use crate::ids::RemoteSessionId;
 use crate::keys::{KeyPair, PublicKey};
 use crate::noise::{HandshakeOptions, NoiseHandshake, NoisePattern, Transport};
 use crate::pairing::Pairing;
+use crate::protocol::RemoteProtocol;
 
 use super::payloads::{
-    Hello, PROLOGUE, PatternByte, Proof, Refusal, ResumeRequest, SUPPORTED_VERSIONS, Welcome,
-    decode_json, encode_json, join_versions, supported, with_pattern,
+    Hello, PatternByte, Proof, Refusal, ResumeRequest, SUPPORTED_VERSIONS, Welcome, decode_json,
+    encode_json, join_versions, supported, with_pattern,
 };
 use super::state::{Session, SessionOptions};
 use super::wire::{Wire, closed};
@@ -20,6 +21,7 @@ use super::wire::{Wire, closed};
 /// What a phone's first pairing starts from.
 #[derive(Debug, Clone)]
 pub struct PairInput<'a> {
+    pub protocol: &'a RemoteProtocol,
     pub static_key: &'a KeyPair,
     pub pairing: &'a Pairing,
     pub now: u64,
@@ -31,6 +33,7 @@ pub struct PairInput<'a> {
 /// session.
 #[derive(Debug, Clone)]
 pub struct ReconnectInput<'a> {
+    pub protocol: &'a RemoteProtocol,
     pub static_key: &'a KeyPair,
     pub desktop_key: PublicKey,
     pub resume: Option<ResumeRequest>,
@@ -115,7 +118,7 @@ pub async fn pair<W: Wire>(wire: &mut W, input: PairInput<'_>) -> RemoteResult<S
     let mut handshake = NoiseHandshake::new(&HandshakeOptions {
         pattern: NoisePattern::Xx,
         initiator: true,
-        prologue: PROLOGUE,
+        prologue: &input.protocol.prologue,
         static_key: input.static_key,
         remote_static: None,
         ephemeral: None,
@@ -160,7 +163,7 @@ pub async fn reconnect<W: Wire>(
     let mut handshake = NoiseHandshake::new(&HandshakeOptions {
         pattern: NoisePattern::Ik,
         initiator: true,
-        prologue: PROLOGUE,
+        prologue: &input.protocol.prologue,
         static_key: input.static_key,
         remote_static: Some(input.desktop_key),
         ephemeral: None,

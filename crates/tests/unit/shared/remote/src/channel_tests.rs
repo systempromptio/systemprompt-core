@@ -221,8 +221,8 @@ fn handshakes_and_queues_are_bounded() {
 #[test]
 fn relay_urls_close_codes_and_pacing_follow_the_protocol() {
     assert_eq!(
-        relay_url("https://ai.dynapps.es/", RelayEnd::Desktop),
-        "wss://ai.dynapps.es/api/v1/relay/desktop"
+        relay_url("https://ai.example.test/", RelayEnd::Desktop),
+        "wss://ai.example.test/api/v1/relay/desktop"
     );
     assert_eq!(
         relay_url("http://127.0.0.1:8080", RelayEnd::Device),

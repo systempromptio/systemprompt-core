@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use crate::bytes::{from_base64url, to_base64url};
 use crate::error::{MalformedPart, PairingRejection, RemoteError, RemoteResult};
 use crate::keys::{KEY_LENGTH, PublicKey, random_array};
+use crate::protocol::RemoteProtocol;
 
 pub const PROTOCOL_VERSION: u32 = 1;
-pub const PAIRING_SCHEME: &str = "dynwork://pair#";
 pub const RELAY_TOKEN_PREFIX: &str = "sprp1_";
 pub const TOKEN_LENGTH: usize = 32;
 
@@ -110,7 +110,7 @@ impl Pairing {
         }
     }
 
-    pub fn encode(&self) -> String {
+    pub fn encode(&self, protocol: &RemoteProtocol) -> String {
         let payload = PairingPayload {
             v: self.v,
             instance: self.instance.clone(),
@@ -121,14 +121,14 @@ impl Pairing {
         };
         // Why: discard-ok: a derived struct always serialises.
         let json = serde_json::to_vec(&payload).unwrap_or_default();
-        format!("{PAIRING_SCHEME}{}", to_base64url(&json))
+        format!("{}{}", protocol.pairing_scheme, to_base64url(&json))
     }
 
-    pub fn parse(text: &str, now: u64) -> RemoteResult<Self> {
+    pub fn parse(text: &str, protocol: &RemoteProtocol, now: u64) -> RemoteResult<Self> {
         let malformed = |message: &str| RemoteError::malformed(MalformedPart::Pairing, message);
         let encoded = text
-            .strip_prefix(PAIRING_SCHEME)
-            .ok_or_else(|| malformed("not a DynWork pairing code"))?;
+            .strip_prefix(protocol.pairing_scheme.as_str())
+            .ok_or_else(|| malformed("not a pairing code of this protocol"))?;
         let bytes = from_base64url(encoded).ok_or_else(|| malformed("not base64url"))?;
         let payload: PairingPayload = serde_json::from_slice(&bytes)
             .ok()

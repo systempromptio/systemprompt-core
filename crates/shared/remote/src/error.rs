@@ -90,7 +90,7 @@ impl fmt::Display for MalformedPart {
     }
 }
 
-/// Every failure of the remote channel, as `@dynwork/remote` reports them.
+/// Every failure of the remote channel, as the protocol reports them.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RemoteError {
     #[error("handshake: {message}")]
