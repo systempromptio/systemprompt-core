@@ -99,9 +99,12 @@ impl ChatConversation {
         &self,
         listener: Arc<dyn ConversationListener>,
     ) -> Result<Arc<FeatureWatch>, MobileError> {
-        features::watch(self.machine.cell().clone(), snapshot, move |state| {
-            listener.changed(state);
-        })
+        features::watch_coalesced(
+            self.machine.cell().clone(),
+            snapshot,
+            move |state| listener.changed(state),
+            features::COALESCE,
+        )
         .await
     }
 

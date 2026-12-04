@@ -113,7 +113,9 @@ pub use documents::{
     DocumentScope, DocumentSnapshot, DocumentView, Documents, RestoredRevision,
 };
 pub use error::{Limit, MobileError, SignInRefusal};
-pub use features::{FeatureAdmission, FeatureFault, FeaturePhase, FeatureWatch};
+pub use features::{
+    COALESCE, Coalescer, FeatureAdmission, FeatureFault, FeaturePhase, FeatureWatch,
+};
 #[cfg(feature = "documents")]
 pub use systemprompt_client::PageView;
 #[cfg(feature = "documents")]
