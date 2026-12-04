@@ -19,8 +19,8 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::{ApprovalDecision, HELD_CALL_META_KEY, role_purpose};
 use systemprompt_test_fixtures::{
     DisposableDb, TestBootstrap, fixture_admitted, fixture_admitted_without,
-    fixture_app_context_on_bootstrap, init_services_bootstrap, mint_admin_jwt,
-    seed_running_service, seed_user_row, test_app_context_on_with, test_config, test_db_pool,
+    fixture_app_context_reloaded_on, init_services_bootstrap, mint_admin_jwt, seed_running_service,
+    seed_user_row, test_app_context_on_with, test_config, test_db_pool,
 };
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -126,9 +126,8 @@ pub(super) async fn edge(names: &[&str], composition: Composition) -> Result<Edg
         ),
         Composition::OwnDatabase => {
             let database = DisposableDb::with_schema("rolecall").await;
-            let mut config = boot.boot_config().as_ref().clone();
-            database.url().clone_into(&mut config.database_url);
-            let ctx = fixture_app_context_on_bootstrap(&boot, config, fixture_admitted()).await?;
+            let ctx =
+                fixture_app_context_reloaded_on(&boot, database.url(), fixture_admitted()).await?;
             (ctx, database.test_pool().await, Some(database))
         },
     };
@@ -186,9 +185,21 @@ pub(super) async fn send_in(
     edge: &Edge,
     server: &str,
     who: &(UserId, String),
-    (session, token_session): (&ContextId, &SessionId),
+    sessions: (&ContextId, &SessionId),
     body: String,
 ) -> Result<Value> {
+    let (status, body) = post(edge, server, who, sessions, body).await?;
+    assert_eq!(status, http::StatusCode::OK, "{body}");
+    Ok(serde_json::from_str(&body)?)
+}
+
+pub(super) async fn post(
+    edge: &Edge,
+    server: &str,
+    who: &(UserId, String),
+    (session, token_session): (&ContextId, &SessionId),
+    body: String,
+) -> Result<(http::StatusCode, String)> {
     let mut request = Request::builder()
         .method("POST")
         .uri(format!("/{server}/mcp"))
@@ -209,9 +220,7 @@ pub(super) async fn send_in(
         super::common::with_config(super::common::mcp_proxy_router(&edge.ctx), &edge.ctx)
             .oneshot(request)
             .await?;
-    let (status, body) = body_to_string(response).await?;
-    assert_eq!(status, http::StatusCode::OK, "{body}");
-    Ok(serde_json::from_str(&body)?)
+    Ok(body_to_string(response).await?)
 }
 
 pub(super) fn reason(answer: &Value) -> &str {
