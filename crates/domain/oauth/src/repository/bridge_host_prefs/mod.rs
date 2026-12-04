@@ -10,9 +10,9 @@
 //!   disabling one for a user with no such rows first records the instance's
 //!   other bridge-configured default hosts as enabled, in one transaction. A
 //!   host that configures itself ([`ConfigOwner::Host`]) and an opt-in host
-//!   (see [`InstanceHosts`]) are each enabled only by their own row: writing
-//!   one never reads, counts towards or changes the first set, and
-//!   `default_enabled` does not reach a host that configures itself. The
+//!   (see [`InstanceHosts::enabled_by_own_row`]) are each enabled only by their
+//!   own row: writing one never reads, counts towards or changes the first set,
+//!   and `default_enabled` does not reach a host that configures itself. The
 //!   last-host guard counts the first set only, and a stored row this build
 //!   cannot parse is never the host that satisfies it.
 //! - `bridge_user_host_model_prefs`: an optional per-host wire-protocol filter.
@@ -21,9 +21,9 @@
 //!   a separate table precisely so a model-filter override never perturbs the
 //!   enable-state "no rows means all" heuristic above.
 //!
-//! Both tables constrain `host_id` to the [`HostKind`] vocabulary; a row that
-//! fails to parse is a schema and code version mismatch and is skipped with a
-//! warning rather than failing the read.
+//! Both tables constrain `host_id` to the host id format; a row that fails
+//! to parse as a [`HostId`] is skipped with a warning rather than failing the
+//! read.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -34,18 +34,18 @@ use std::sync::Arc;
 
 use sqlx::PgPool;
 use systemprompt_database::DbPool;
-use systemprompt_identifiers::UserId;
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind, InstanceHosts};
+use systemprompt_identifiers::{HostId, UserId};
+use systemprompt_models::bridge::host::InstanceHosts;
 
 use crate::error::OauthResult;
 
 /// A user's stored enable preferences.
 ///
 /// `unknown_enabled_row` is true when an enabled row names a host this build
-/// could not parse into a [`HostKind`]; it still counts as a choice.
+/// could not parse into a [`HostId`]; it still counts as a choice.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EnabledHostPrefs {
-    pub hosts: Vec<HostKind>,
+    pub hosts: Vec<HostId>,
     pub unknown_enabled_row: bool,
 }
 
@@ -56,15 +56,15 @@ impl EnabledHostPrefs {
             || self
                 .hosts
                 .iter()
-                .any(|host| !enabled_by_own_row(*host, instance))
+                .any(|host| !instance.enabled_by_own_row(host))
     }
 
     #[must_use]
-    pub fn admits(&self, host: HostKind, instance: &InstanceHosts) -> bool {
-        if enabled_by_own_row(host, instance) {
-            return self.hosts.contains(&host);
+    pub fn admits(&self, host: &HostId, instance: &InstanceHosts) -> bool {
+        if instance.enabled_by_own_row(host) {
+            return self.hosts.contains(host);
         }
-        !self.chose_default_hosts(instance) || self.hosts.contains(&host)
+        !self.chose_default_hosts(instance) || self.hosts.contains(host)
     }
 }
 
@@ -79,15 +79,8 @@ pub enum HostPrefWrite {
     WouldDisableAll,
 }
 
-fn enabled_by_own_row(host: HostKind, instance: &InstanceHosts) -> bool {
-    match host.config_owner() {
-        ConfigOwner::Host => true,
-        ConfigOwner::Bridge => instance.is_opt_in(host),
-    }
-}
-
 enum StoredRow {
-    BridgeDefault(HostKind),
+    BridgeDefault(HostId),
     OwnRow,
     Unreadable,
 }
@@ -96,15 +89,15 @@ enum StoredRow {
 // parse still counts as a choice, as `EnabledHostPrefs::unknown_enabled_row`
 // has it, but is never a host the last-host guard may count.
 fn stored_row(raw: &str, instance: &InstanceHosts) -> StoredRow {
-    match raw.parse::<HostKind>() {
-        Ok(host) if enabled_by_own_row(host, instance) => StoredRow::OwnRow,
+    match HostId::try_new(raw) {
+        Ok(host) if instance.enabled_by_own_row(&host) => StoredRow::OwnRow,
         Ok(host) => StoredRow::BridgeDefault(host),
         Err(_) => StoredRow::Unreadable,
     }
 }
 
-fn known_host(user_id: &UserId, table: &'static str, raw: &str) -> Option<HostKind> {
-    match raw.parse::<HostKind>() {
+fn known_host(user_id: &UserId, table: &'static str, raw: &str) -> Option<HostId> {
+    match HostId::try_new(raw) {
         Ok(host) => Some(host),
         Err(error) => {
             tracing::warn!(
@@ -143,7 +136,7 @@ impl BridgeHostPrefsRepository {
         )
         .fetch_all(self.pool.as_ref())
         .await?;
-        let hosts: Vec<HostKind> = rows
+        let hosts: Vec<HostId> = rows
             .iter()
             .filter_map(|r| known_host(user_id, "bridge_user_host_prefs", &r.host_id))
             .collect();
@@ -156,12 +149,12 @@ impl BridgeHostPrefsRepository {
     pub async fn set_enabled(
         &self,
         user_id: &UserId,
-        host: HostKind,
+        host: &HostId,
         enabled: bool,
         instance: &InstanceHosts,
     ) -> OauthResult<HostPrefWrite> {
         let mut tx = self.write_pool.as_ref().begin().await?;
-        if !enabled && !enabled_by_own_row(host, instance) {
+        if !enabled && !instance.enabled_by_own_row(host) {
             let stored: Vec<String> = sqlx::query_scalar!(
                 r#"
             SELECT host_id FROM bridge_user_host_prefs
@@ -174,10 +167,10 @@ impl BridgeHostPrefsRepository {
             .await?;
             let rows: Vec<StoredRow> = stored.iter().map(|raw| stored_row(raw, instance)).collect();
             let chose = rows.iter().any(|row| !matches!(row, StoredRow::OwnRow));
-            let remaining: Vec<HostKind> = if chose {
+            let remaining: Vec<HostId> = if chose {
                 rows.iter()
                     .filter_map(|row| match row {
-                        StoredRow::BridgeDefault(kept) if *kept != host => Some(*kept),
+                        StoredRow::BridgeDefault(kept) if kept != host => Some(kept.clone()),
                         StoredRow::BridgeDefault(_) | StoredRow::OwnRow | StoredRow::Unreadable => {
                             None
                         },
@@ -186,7 +179,8 @@ impl BridgeHostPrefsRepository {
             } else {
                 instance
                     .by_default()
-                    .filter(|kept| *kept != host && !enabled_by_own_row(*kept, instance))
+                    .filter(|kept| *kept != host)
+                    .cloned()
                     .collect()
             };
             if remaining.is_empty() {

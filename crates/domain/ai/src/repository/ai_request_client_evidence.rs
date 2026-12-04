@@ -134,7 +134,7 @@ where
             "#,
         ai_request_id as _,
         evidence.kind_source.as_str(),
-        evidence.attested_host.map(ClientKind::as_str),
+        evidence.attested_host.as_ref().map(ClientKind::as_str),
         evidence.declared_client.as_deref(),
         evidence.native_marker.map(NativeMarker::as_str),
         evidence.ua_product.as_deref(),

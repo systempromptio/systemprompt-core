@@ -98,7 +98,7 @@ impl McpArtifactRepository {
             keys.session_id as _,
             keys.trace_id as _,
             keys.ai_tool_call_id as _,
-            keys.last_seen_source.map(ExecutionSource::as_str),
+            keys.last_seen_source.as_ref().map(ExecutionSource::as_str),
         )
         .execute(&*self.write_pool)
         .await?;

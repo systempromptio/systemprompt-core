@@ -5,8 +5,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use async_trait::async_trait;
-use systemprompt_identifiers::UserId;
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::{HostId, UserId};
 use systemprompt_traits::{BridgeHostFilterMigration, RepositoryError};
 
 use super::{BridgeHostPrefsRepository, known_host};
@@ -37,7 +36,7 @@ impl BridgeHostPrefsRepository {
     pub async fn load_model_protocols(
         &self,
         user_id: &UserId,
-    ) -> OauthResult<Vec<(HostKind, Vec<String>)>> {
+    ) -> OauthResult<Vec<(HostId, Vec<String>)>> {
         let rows = sqlx::query!(
             r#"
             SELECT host_id, model_protocols FROM bridge_user_host_model_prefs
@@ -60,7 +59,7 @@ impl BridgeHostPrefsRepository {
     pub async fn set_model_protocols(
         &self,
         user_id: &UserId,
-        host: HostKind,
+        host: &HostId,
         protocols: Option<&[String]>,
     ) -> OauthResult<()> {
         match protocols {
