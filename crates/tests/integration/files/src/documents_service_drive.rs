@@ -112,7 +112,7 @@ async fn drive_commit_creates_by_path_then_conflicts_on_a_stale_base() {
     let document = h
         .repos
         .documents
-        .find_in_folder(None, &name)
+        .find_in_folder(None, &user.id, &name)
         .await
         .expect("find")
         .expect("created at the root");

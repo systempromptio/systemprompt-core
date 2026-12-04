@@ -142,6 +142,7 @@ impl DocumentRepository {
     pub async fn find_in_folder(
         &self,
         folder: Option<&DocumentFolderId>,
+        owner: &UserId,
         name: &str,
     ) -> RepoResult<Option<Document>> {
         sqlx::query_as!(
@@ -155,9 +156,11 @@ r#"SELECT d.id::text AS "id!: DocumentId",
                       d.created_by AS "created_by: UserId",
                       d.created_at, d.updated_at, d.deleted_at AS trashed_at,
                       d.trashed_by AS "trashed_by: UserId"
-               FROM documents d WHERE d.folder_id IS NOT DISTINCT FROM $1::text::uuid AND d.name = $2 AND d.deleted_at IS NULL"#,
+               FROM documents d WHERE d.folder_id IS NOT DISTINCT FROM $1::text::uuid AND d.name = $2 AND d.deleted_at IS NULL
+                 AND (d.folder_id IS NOT NULL OR d.owner_user_id = $3)"#,
             folder as _,
-            name
+            name,
+            owner as _
         )
         .fetch_optional(&*self.pools.read)
         .await?
