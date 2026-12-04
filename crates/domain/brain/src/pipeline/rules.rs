@@ -1,8 +1,9 @@
 //! The rules stage.
 //!
 //! Deterministic enrichment of a candidate before it is validated. A kind's
-//! declared topics are added, the subject is resolved through its aliases,
-//! and an interest matches a stored fact by its declared kinds, topics,
+//! declared topics are added, the subject is resolved through its aliases
+//! unless a subject with exactly that kind and id is already known, and an
+//! interest matches a stored fact by its declared kinds, topics,
 //! subjects, keywords and pathways.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -15,7 +16,7 @@ use systemprompt_models::brain::{
 };
 
 use crate::error::BrainResult;
-use crate::repository::AliasRepository;
+use crate::repository::{AliasRepository, SubjectRepository};
 
 pub const ALIAS_THRESHOLD: f32 = 0.9;
 
@@ -62,6 +63,9 @@ pub async fn resolve_alias(
     conn: &mut PgConnection,
     subject: &SubjectKey,
 ) -> BrainResult<SubjectKey> {
+    if SubjectRepository::exists_in(&mut *conn, subject).await? {
+        return Ok(subject.clone());
+    }
     let matches =
         AliasRepository::similar(conn, &subject.kind, &subject.id, ALIAS_THRESHOLD).await?;
     Ok(matches

@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Brain"
+text = "A fact written with an explicit subject `kind:id` stays on that subject when it is already known; alias resolution moves only an id that names no known subject."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Fixed"
+text = "`rules::resolve_alias` and the round preload keep a candidate's subject when `brain_subjects` holds that exact `(kind, id)`, instead of refiling it under another subject whose alias matches the id; `SubjectRepository::exists_in` takes any executor."

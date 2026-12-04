@@ -1,8 +1,9 @@
 //! [`RoundCache::load`]: the preload one consumer round runs before its
 //! per-event loop. One set claim of the result ledger for every decoded
 //! event, then, for the entered facts among them, one alias resolution of
-//! every distinct subject, one read of the dedupe rows and one of the
-//! tombstones: four statements for the round instead of seven per
+//! every distinct subject (plus an exact-subject probe for each subject an
+//! alias would move, since a known subject keeps its own id), one read of the
+//! dedupe rows and one of the tombstones instead of seven statements per
 //! candidate. A round without entered facts claims and reads nothing else.
 //!
 //! The identity hash is computed here the way the candidate stage will
@@ -25,7 +26,8 @@ use super::round::{RoundCache, RoundRows};
 use super::rules::{ALIAS_THRESHOLD, identity_of};
 use crate::error::BrainResult;
 use crate::repository::{
-    AliasRepository, DedupeSetRepository, EventResultRepository, TombstoneRepository,
+    AliasRepository, DedupeSetRepository, EventResultRepository, SubjectRepository,
+    TombstoneRepository,
 };
 
 impl RoundCache {
@@ -98,15 +100,20 @@ async fn resolve_subjects(
             subjects.push(fact.subject.clone());
         }
     }
-    let resolved = AliasRepository::resolve_many(conn, &subjects, ALIAS_THRESHOLD).await?;
-    Ok(resolved
-        .into_iter()
-        .map(|(subject, found)| {
-            let target = found.map_or_else(
-                || subject.clone(),
-                |id| SubjectKey::new(subject.kind.clone(), id),
-            );
-            (subject, target)
-        })
-        .collect())
+    let resolved = AliasRepository::resolve_many(&mut *conn, &subjects, ALIAS_THRESHOLD).await?;
+    let mut targets = HashMap::with_capacity(resolved.len());
+    for (subject, found) in resolved {
+        let target = match found {
+            Some(id) if id != subject.id => {
+                if SubjectRepository::exists_in(&mut *conn, &subject).await? {
+                    subject.clone()
+                } else {
+                    SubjectKey::new(subject.kind.clone(), id)
+                }
+            },
+            _ => subject.clone(),
+        };
+        targets.insert(subject, target);
+    }
+    Ok(targets)
 }
