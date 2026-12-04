@@ -9,7 +9,8 @@
 //! [`ApprovalDecider`](crate::ApprovalDecider) needs the host's governance
 //! watch and is provided by the routes' member once the host seeds it), the
 //! held-call ledger the MCP proxy consults for a remote role's `tools/call`
-//! ([`HeldCalls`]) and their timeout job,
+//! ([`HeldCalls`], sealed and conferred on the kernel under its reserved
+//! row, so no other member can provide it) and their timeout job,
 //! scheduled sessions ([`ScheduleService`]) and their fire job, and the
 //! `Remote` runtime ([`RemoteRunHandler`], [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
@@ -109,7 +110,7 @@ impl Extension for AgentRunsExtension {
                     ))
                 },
             )
-            .provide(HeldCalls::provide)
+            .provide_conferred(ConferralRow::HeldCallLedger, HeldCalls::provide)
             .provide(
                 |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {
                     let config = r.get::<Arc<Config>>()?;

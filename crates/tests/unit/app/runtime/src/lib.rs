@@ -177,6 +177,8 @@ mod ext_fixtures;
 #[cfg(test)]
 mod factory_scope;
 #[cfg(test)]
+mod held_call_ledger_conferral;
+#[cfg(test)]
 mod install_conferrals;
 #[cfg(test)]
 mod install_route_state;

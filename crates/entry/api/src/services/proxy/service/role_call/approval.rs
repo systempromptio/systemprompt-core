@@ -2,14 +2,19 @@
 //! the manifest's tool policy for the tool, and the held-call ledger's
 //! answer for a call that needs its owner's approval.
 //!
-//! The ledger is the agent-runs member's (`DynHeldCallLedger`); a host
-//! without it, a role credential naming no session, or a ledger that cannot
-//! be read has no answer, and the proxy refuses the call.
+//! The ledger is the agent-runs member's (`DynHeldCallLedger`), read only as
+//! the sealed value conferred under the reserved `held-call-ledger` row; a
+//! host without it, a ledger any other member provided, a role credential
+//! naming no session, or a ledger that cannot be read has no answer, and the
+//! proxy refuses the call.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{CallId, McpToolName, ServiceName};
+use std::sync::Arc;
+
+use systemprompt_extension::reserved::ConferralRow;
+use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
 use systemprompt_loader::ServicesState;
 use systemprompt_models::RequestContext;
 use systemprompt_models::bridge::ids::ToolPolicy;
@@ -42,6 +47,18 @@ pub(super) struct HeldCheck<'a> {
     pub arguments: &'a serde_json::Value,
 }
 
+fn ledger(ctx: &AppContext, service: &ServiceName) -> Option<DynHeldCallLedger> {
+    let state = ctx.kernel().state();
+    let conferred = state
+        .conferral_of::<DynHeldCallLedger>()
+        .is_some_and(|conferred| conferred.row == ConferralRow::HeldCallLedger.name());
+    if !conferred || !state.is_sealed::<DynHeldCallLedger>() {
+        tracing::warn!(%service, "no held-call ledger is conferred on the proxy");
+        return None;
+    }
+    state.find::<DynHeldCallLedger>().map(Arc::clone)
+}
+
 pub(super) async fn admit(
     ctx: &AppContext,
     caller: &RequestContext,
@@ -50,20 +67,16 @@ pub(super) async fn admit(
     let Some(context_id) = caller.caller_purpose().and_then(role_context) else {
         return Some(HeldCallAdmission::Refused(HeldCallRefusal::OtherSession));
     };
-    let ledger = ctx
-        .kernel()
-        .state()
-        .get::<DynHeldCallLedger>()
-        .inspect_err(
-            |error| tracing::warn!(%error, service = %check.service, "no held-call ledger"),
-        )
+    let server = McpServerId::try_new(check.service.as_str())
+        .inspect_err(|error| tracing::warn!(%error, service = %check.service, "no MCP server id"))
         .ok()?;
+    let ledger = ledger(ctx, check.service)?;
     ledger
         .admit(HeldCallClaim {
             context_id: &context_id,
             owner: caller.user_id(),
             call_id: check.held,
-            server: check.service,
+            server: &server,
             tool: check.tool,
             arguments: check.arguments,
         })

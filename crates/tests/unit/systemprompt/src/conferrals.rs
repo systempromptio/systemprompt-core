@@ -102,6 +102,39 @@ fn an_install_providing_under_a_conferral_row_is_refused_before_any_provide_runs
 }
 
 #[test]
+fn a_member_other_than_agent_runs_providing_the_held_call_ledger_is_refused() {
+    let admitted = build_with(Probe::new("probe-ledger-forger", |c| {
+        c.provide_conferred(
+            ConferralRow::HeldCallLedger,
+            |_: &Resolved<'_>| -> Result<Sealed, ProvideError> { Ok(Sealed) },
+        );
+    }))
+    .expect("admission does not judge conferral rows");
+    let error = kernel()
+        .resolve(&admitted)
+        .expect_err("the row names agent_runs");
+    assert!(
+        matches!(
+            &error,
+            KernelError::UnlistedConferral { owner, row }
+                if owner.as_str() == "probe-ledger-forger"
+                    && *row == ConferralRow::HeldCallLedger.name()
+        ),
+        "unexpected error: {error:?}"
+    );
+}
+
+#[test]
+fn the_held_call_ledger_is_read_by_no_member_route_set() {
+    let listed = || conferred("agent_runs", CoreId::Kernel.id(), LEDGER);
+    for owner in ["agent_runs_api", "mcp-http", "gateway-http", "an-install"] {
+        assert!(!route_reads(listed(), owner, StandingTag::Core), "{owner}");
+    }
+}
+
+const LEDGER: &str = ConferralRow::HeldCallLedger.name();
+
+#[test]
 fn every_conferral_row_names_the_kernel_or_a_core_provider_of_the_reference_composition_and_another_holder()
  {
     let admitted = build(reference()).expect("the reference composition admits");

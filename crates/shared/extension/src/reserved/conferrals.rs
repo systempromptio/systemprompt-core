@@ -11,7 +11,10 @@
 //! provide unless the provider has core standing and is the row's provider, and
 //! every read through a route set's resolution re-checks the row against the
 //! reading owner and its standing ([`conferral_admits`]), so a forged row, a
-//! forged provider or an install holder reads nothing.
+//! forged provider or an install holder reads nothing. A row whose holder is
+//! [`CoreId::Kernel`] names a member value only the kernel itself reads (the
+//! held-call ledger, read by the kernel's MCP proxy, which checks the row):
+//! no member's route state or command reads it.
 //!
 //! The second table, [`INSTALL_CONFERRALS`], names the capabilities core
 //! confers on any admitted member, install standing included, that declared
@@ -61,6 +64,7 @@ pub enum ConferralRow {
     IdentityOwnerReassignments,
     IdentityPluginTokens,
     AgentSecretPresence,
+    HeldCallLedger,
 }
 
 /// One sealed value its core provider confers on one core holder.
@@ -89,6 +93,7 @@ pub const SEALED_CONFERRALS: &[SealedConferral] = &[
     ConferralRow::IdentityOwnerReassignments.entry(),
     ConferralRow::IdentityPluginTokens.entry(),
     ConferralRow::AgentSecretPresence.entry(),
+    ConferralRow::HeldCallLedger.entry(),
 ];
 
 impl ConferralRow {
@@ -112,6 +117,7 @@ impl ConferralRow {
             Self::IdentityOwnerReassignments => "identity-owner-reassignments",
             Self::IdentityPluginTokens => "identity-plugin-tokens",
             Self::AgentSecretPresence => "agent-secret-presence",
+            Self::HeldCallLedger => "held-call-ledger",
         }
     }
 
@@ -135,6 +141,7 @@ impl ConferralRow {
             Self::IdentitySignInSessions => ("users", CoreId::IdentityHttp),
             Self::DocumentLinkTokens | Self::DriveTokens => ("documents", CoreId::FilesHttp),
             Self::AgentSecretPresence => ("agent", CoreId::AgentHttp),
+            Self::HeldCallLedger => ("agent_runs", CoreId::Kernel),
         };
         SealedConferral {
             row: self,

@@ -1,5 +1,6 @@
 //! [`HeldCalls`]: the approval service as the MCP proxy's
-//! [`HeldCallLedger`].
+//! [`HeldCallLedger`], provided sealed under the reserved `held-call-ledger`
+//! conferral row.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
