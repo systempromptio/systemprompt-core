@@ -21,9 +21,9 @@ fn discovery(clients: DiscoveryClients) -> BridgeDiscovery {
         device_link_path: "/bridge-auth/device-link".to_owned(),
         identity_path: "/v1/bridge/whoami".to_owned(),
         branding: InstanceBranding::default(),
-        enabled_hosts: vec![HostKind::ClaudeCode],
+        enabled_hosts: vec![HostKind::ClaudeCode.id()],
         clients,
-        harness: None,
+        host_offers: Default::default(),
     }
 }
 
@@ -195,22 +195,23 @@ fn attachment_limits_admit_by_size_and_type() {
 
 #[test]
 fn a_phone_member_policy_hides_disabled_features() {
-    use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
+    use systemprompt_identifiers::PhoneFeatureId;
+    use systemprompt_models::bridge::manifest::{FeatureRule, PhoneMemberPolicy};
     let policy: PhoneMemberPolicy = serde_json::from_value(serde_json::json!({
         "features": {"runs": "disabled", "documents": "required"}
     }))
     .expect("decodes");
-    assert!(!policy.admits(PhoneFeature::Approvals, true));
-    assert!(policy.admits(PhoneFeature::Chat, true));
-    assert!(!policy.admits(PhoneFeature::Chat, false));
+    assert!(!policy.admits(&PhoneFeatureId::new("approvals"), true));
+    assert!(policy.admits(&PhoneFeatureId::new("chat"), true));
+    assert!(!policy.admits(&PhoneFeatureId::new("chat"), false));
     assert_eq!(
-        policy.required().collect::<Vec<_>>(),
-        vec![PhoneFeature::Documents]
+        policy.required().cloned().collect::<Vec<_>>(),
+        vec![PhoneFeatureId::new("documents")]
     );
     assert!(
         PhoneMemberPolicy::try_new([
-            (PhoneFeature::Approvals, FeatureRule::Required),
-            (PhoneFeature::Runs, FeatureRule::Disabled),
+            (PhoneFeatureId::new("approvals"), FeatureRule::Required),
+            (PhoneFeatureId::new("runs"), FeatureRule::Disabled),
         ])
         .is_err()
     );

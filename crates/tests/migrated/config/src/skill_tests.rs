@@ -126,7 +126,7 @@ fn compatibility_skill_directories_are_skipped_when_turned_off() {
     tree.project(".claude/skills/a/SKILL.md", &skill("a", "compat", ""));
     let layout = Layout {
         compat_dirs: false,
-        ..Layout::default()
+        ..Layout::new(".harness", "harness.json")
     };
     assert!(tree.load_with(&layout).skills.is_empty());
 }

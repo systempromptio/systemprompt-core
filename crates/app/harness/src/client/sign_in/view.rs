@@ -66,7 +66,7 @@ pub fn fault_kind(fault: &SignInFault) -> SignInFaultKind {
         SignInFault::Vault(_) => SignInFaultKind::Vault,
         SignInFault::NothingKept => SignInFaultKind::NothingKept,
         SignInFault::Certificate(_) => SignInFaultKind::Certificate,
-        SignInFault::HostWithheld => SignInFaultKind::HarnessHostWithheld,
-        SignInFault::HostNotEnabledForUser => SignInFaultKind::HarnessNotEnabledForUser,
+        SignInFault::HostWithheld => SignInFaultKind::HostWithheld,
+        SignInFault::HostNotEnabledForUser => SignInFaultKind::HostNotEnabledForUser,
     }
 }

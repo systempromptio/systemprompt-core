@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use systemprompt_device::secure::MemorySealer;
 use systemprompt_engine::config::Layout;
 use systemprompt_harness::command::{HeadlessHost, MemorySettings};
+use systemprompt_harness::contract::Dependencies;
 use systemprompt_harness::extension::HostInfo;
 use systemprompt_harness::members::core_members;
 use systemprompt_identifiers::HostId;
@@ -32,7 +33,7 @@ pub(crate) fn host(dir: &Path) -> HeadlessHost {
             compat_dirs: true,
             instruction_limit: 64 * 1024,
         },
-        routines: crate::members::routines::context::config(),
+        seeds: Dependencies::new().with(crate::members::routines::context::config()),
         device_name: "Harness Tests on WS-1".to_owned(),
         data_root: dir.join("root"),
         home: dir.join("home"),

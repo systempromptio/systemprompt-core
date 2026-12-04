@@ -144,11 +144,11 @@ fn errors_carry_their_kind_and_a_fix() {
 fn harness_refusals_reach_the_page_and_ask_an_administrator() {
     assert_eq!(
         sync_failure(SyncErrorKind::HostWithheld),
-        SyncFailure::HarnessHostWithheld
+        SyncFailure::HostWithheld
     );
     assert_eq!(
         sync_failure(SyncErrorKind::HostNotEnabledForUser),
-        SyncFailure::HarnessNotEnabledForUser
+        SyncFailure::HostNotEnabledForUser
     );
     assert_eq!(
         fix(sync_failure(SyncErrorKind::HostWithheld)),

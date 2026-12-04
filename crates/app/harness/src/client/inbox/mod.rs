@@ -15,14 +15,13 @@
 
 mod model;
 
-use systemprompt_identifiers::NotificationId;
+use systemprompt_identifiers::{NotificationId, PhoneFeatureId};
 use systemprompt_models::api::KeysetCursor;
-use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::notifications::{
     FeedQuery, MarkRead, MarkSeen, PushToken, RegisterPushTokenRequest,
 };
 
-use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
 use model::destination_of;
 pub use model::{
     Destination, InboxAction, InboxState, MarkAction, MarkFault, Marking, PushRegistration,
@@ -37,7 +36,7 @@ pub struct Inbox {
 
 impl Inbox {
     pub fn new(context: &ClientContext) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Inbox)?;
+        context.require(&PhoneFeatureId::new(features::INBOX))?;
         Ok(Self {
             cell: StateCell::new(InboxState {
                 phase: Phase::Loading,

@@ -60,7 +60,13 @@ fn loads_a_project_end_to_end() {
         "---\nmode: sideways\n---\n",
     );
 
-    let loaded = Loaded::load(&paths, &Layout::default(), &cwd, builtins(&paths)).unwrap();
+    let loaded = Loaded::load(
+        &paths,
+        &Layout::new(".harness", "harness.json"),
+        &cwd,
+        builtins(&paths),
+    )
+    .unwrap();
     assert_eq!(loaded.worktree.root, repo);
     assert_eq!(loaded.settings_files.len(), 3);
     assert_eq!(loaded.agents["scout"].mode, AgentMode::Subagent);
@@ -82,7 +88,13 @@ fn loads_a_project_end_to_end() {
         "---\nname: new\ndescription: n\n---\n",
     );
     assert!(loaded.is_stale());
-    let reloaded = Loaded::load(&paths, &Layout::default(), &cwd, builtins(&paths)).unwrap();
+    let reloaded = Loaded::load(
+        &paths,
+        &Layout::new(".harness", "harness.json"),
+        &cwd,
+        builtins(&paths),
+    )
+    .unwrap();
     assert!(reloaded.skills.contains_key("new"));
     assert_ne!(reloaded.fingerprint(), loaded.fingerprint());
 }
@@ -127,7 +139,13 @@ fn a_broken_settings_file_fails_the_load() {
         &repo.join("harness.json"),
         "{\"permission\": {\"edit\": \"deny\"",
     );
-    let error = Loaded::load(&paths, &Layout::default(), &repo, Vec::new()).unwrap_err();
+    let error = Loaded::load(
+        &paths,
+        &Layout::new(".harness", "harness.json"),
+        &repo,
+        Vec::new(),
+    )
+    .unwrap_err();
     assert_eq!(error.path(), Some(repo.join("harness.json").as_path()));
 }
 
@@ -142,7 +160,7 @@ fn compat_dirs_can_be_turned_off() {
     write(&repo.join("CLAUDE.md"), "claude");
     let layout = Layout {
         compat_dirs: false,
-        ..Layout::default()
+        ..Layout::new(".harness", "harness.json")
     };
     let loaded = Loaded::load(&paths, &layout, &repo, Vec::new()).unwrap();
     assert!(loaded.skills.is_empty());

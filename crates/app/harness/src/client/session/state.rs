@@ -7,8 +7,7 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_device::view::KeyFingerprint;
-use systemprompt_identifiers::UserId;
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::{PhoneFeatureId, UserId};
 
 use crate::client::core::{Fault, Phase};
 use crate::client::sign_in::InstanceFacts;
@@ -49,7 +48,7 @@ pub enum SyncStop {
     KeyChanged,
     ManagedKeyMismatch,
     SignedOut,
-    BuildRefused { missing: Vec<PhoneFeature> },
+    BuildRefused { missing: Vec<PhoneFeatureId> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,8 +80,8 @@ pub enum SyncState {
 /// What the applied policy admits on this surface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Features {
-    pub admitted: Vec<PhoneFeature>,
-    pub disabled: Vec<PhoneFeature>,
+    pub admitted: Vec<PhoneFeatureId>,
+    pub disabled: Vec<PhoneFeatureId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

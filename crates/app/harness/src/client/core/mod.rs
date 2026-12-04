@@ -32,3 +32,4 @@ pub(crate) use follow::{Follower, follow};
 pub use lifecycle::{Lifecycle, Presence};
 pub use machine::{Phase, StateCell, Subscription};
 pub use observed::ObservedEvent;
+pub use systemprompt_models::bridge::manifest::phone_features as features;

@@ -405,7 +405,7 @@ fn dashboard_section_with_layout() {
 
 #[test]
 fn section_layout_default() {
-    let layout = SectionLayout::default();
+    let layout = SectionLayout::new(".harness", "harness.json");
     assert!(matches!(layout.width, LayoutWidth::Full));
     assert_eq!(layout.order, 0);
 }

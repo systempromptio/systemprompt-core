@@ -104,7 +104,7 @@ and inbox and follows them. `HomeAction::Refresh`.
 | Field | Type |
 |---|---|
 | `phase` | `Loading` while an admitted part has not loaded; `Empty` when none has anything; `Content` |
-| `admitted`, `disabled` | `Vec<PhoneFeature>` |
+| `admitted`, `disabled` | `Vec<PhoneFeatureId>` |
 | `active_runs` | `Option<Vec<SessionSummary>>`: runs not completed, failed or cancelled (`client-runs`) |
 | `pending_approvals` | `Option<Vec<ApprovalView>>` (`client-approvals`) |
 | `agents` | `Option<Vec<AgentCard>>` (`client-chat`) |

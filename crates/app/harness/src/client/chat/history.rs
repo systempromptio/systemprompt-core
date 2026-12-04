@@ -22,11 +22,10 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_client::PhoneError;
-use systemprompt_identifiers::{AgentName, ContextId};
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::{AgentName, ContextId, PhoneFeatureId};
 use systemprompt_models::sessions::{SessionListQuery, SessionSummary};
 
-use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
 
 const PAGE: u32 = 25;
 
@@ -85,7 +84,7 @@ pub struct History {
 
 impl History {
     pub fn new(context: &ClientContext) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Chat)?;
+        context.require(&PhoneFeatureId::new(features::CHAT))?;
         Ok(Self {
             cell: StateCell::new(HistoryState {
                 phase: Phase::Loading,

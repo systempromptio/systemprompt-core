@@ -11,9 +11,9 @@
 use std::fmt;
 use std::sync::Arc;
 
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::PhoneFeatureId;
 
-use crate::client::core::{ClientContext, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, NotAdmitted, Phase, StateCell, features};
 use crate::client::session::{Session, SessionAction};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -54,7 +54,7 @@ pub trait PreferenceStore: Send + Sync + fmt::Debug {
 pub struct Diagnostics {
     pub harness_version: String,
     pub instance: String,
-    pub admitted: Vec<PhoneFeature>,
+    pub admitted: Vec<PhoneFeatureId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,7 +86,7 @@ impl Preferences {
         session: Session,
         store: Arc<dyn PreferenceStore>,
     ) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Preferences)?;
+        context.require(&PhoneFeatureId::new(features::PREFERENCES))?;
         let settings = store.load().unwrap_or_default();
         Ok(Self {
             cell: StateCell::new(PreferencesState {

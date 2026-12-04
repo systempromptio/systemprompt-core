@@ -15,7 +15,7 @@ use systemprompt_traits::OwnedTask;
 
 use super::state::{Features, KeyTrust, SignOutReason, SignedOut, SyncFault, SyncState, SyncStop};
 use super::{Inner, Session};
-use crate::client::core::{ClientContext, Fault, Phase, admit, compiled_features};
+use crate::client::core::{ClientContext, Fault, Phase, admit};
 use crate::client::sign_in::{PinError, SignInStep, host_refusal};
 
 impl Session {
@@ -46,7 +46,7 @@ impl Session {
                     Ok(modes) => modes,
                     Err(error) => return self.modes_failed(&error).await,
                 };
-                let admission = admit(&compiled_features(), &policy, &modes);
+                let admission = admit(&parts.features, &policy, &modes);
                 let missing = admission.missing_required();
                 if !missing.is_empty() {
                     return self.inner.cell.update(|state| {

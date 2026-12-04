@@ -24,13 +24,12 @@
 mod listing;
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::{CallId, UserId};
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::{CallId, PhoneFeatureId, UserId};
 use systemprompt_models::sessions::{
     ApprovalDecision, ApprovalOutcome, ApprovalView, DecisionRecording,
 };
 
-use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
 
 /// How the shown outcome came to be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,7 +84,7 @@ pub struct Approvals {
 
 impl Approvals {
     pub fn new(context: &ClientContext) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Approvals)?;
+        context.require(&PhoneFeatureId::new(features::APPROVALS))?;
         Ok(Self {
             cell: StateCell::new(ApprovalsState {
                 phase: Phase::Loading,

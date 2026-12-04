@@ -8,12 +8,11 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_client::DocumentListing;
-use systemprompt_identifiers::DocumentFolderId;
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::{DocumentFolderId, PhoneFeatureId};
 use systemprompt_models::documents::client::{DriveDocument, DriveFolder, DrivePerson, DriveScope};
 
 use super::{name, record};
-use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
 
 const PAGE: u32 = 25;
 
@@ -48,7 +47,7 @@ pub struct DocumentList {
 
 impl DocumentList {
     pub fn new(context: &ClientContext) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Documents)?;
+        context.require(&PhoneFeatureId::new(features::DOCUMENTS))?;
         Ok(Self {
             cell: StateCell::new(DocumentListState {
                 phase: Phase::Loading,

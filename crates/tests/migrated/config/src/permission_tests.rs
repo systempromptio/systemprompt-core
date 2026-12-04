@@ -272,7 +272,7 @@ fn an_unknown_action_spelling_is_refused_at_load() {
     tree.project("harness.json", r#"{"permission": {"shell": "sometimes"}}"#);
     let refused = systemprompt_engine::config::Loaded::load(
         &tree.paths,
-        &systemprompt_engine::config::Layout::default(),
+        &systemprompt_engine::config::Layout::new(".harness", "harness.json"),
         &tree.repo,
         Vec::new(),
     );

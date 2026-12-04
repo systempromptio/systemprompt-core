@@ -45,8 +45,8 @@ pub enum SignInStepKind {
 
 /// Why the last sign-in action failed, as a view can state it.
 ///
-/// `HarnessHostWithheld`: the instance serves no harness host, so no account
-/// on it can sign one in. `HarnessNotEnabledForUser`: it serves the harness
+/// `HostWithheld`: the instance does not serve this app's host, so no
+/// account on it can sign one in. `HostNotEnabledForUser`: it serves the
 /// host, but not for this account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignInFaultKind {
@@ -65,8 +65,8 @@ pub enum SignInFaultKind {
     Vault,
     NothingKept,
     Certificate,
-    HarnessHostWithheld,
-    HarnessNotEnabledForUser,
+    HostWithheld,
+    HostNotEnabledForUser,
 }
 
 /// The instance discovery found: its address and the name it gives itself.

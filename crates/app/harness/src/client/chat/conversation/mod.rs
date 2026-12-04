@@ -16,13 +16,13 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 
 use parking_lot::Mutex;
-use systemprompt_identifiers::{AgentName, ContextId};
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::{AgentName, ContextId, PhoneFeatureId};
 use systemprompt_models::sessions::SessionCursor;
 
 use crate::client::chat::composer::{AttachmentFile, Composer};
 use crate::client::core::{
     ClientContext, Fault, Follower, NotAdmitted, ObservedEvent, Phase, StateCell, StreamPhase,
+    features,
 };
 
 mod control;
@@ -82,7 +82,7 @@ struct Inner {
 
 impl Conversation {
     pub fn start(context: &ClientContext, agent: AgentName) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Chat)?;
+        context.require(&PhoneFeatureId::new(features::CHAT))?;
         Ok(Self::build(context, agent, None, Phase::Empty))
     }
 
@@ -90,7 +90,7 @@ impl Conversation {
         context: &ClientContext,
         context_id: ContextId,
     ) -> Result<Result<Self, Fault>, NotAdmitted> {
-        context.require(PhoneFeature::Chat)?;
+        context.require(&PhoneFeatureId::new(features::CHAT))?;
         let detail = match context.phone().read_session(&context_id).await {
             Ok(detail) => detail,
             Err(error) => return Ok(Err(context.fault(&error))),

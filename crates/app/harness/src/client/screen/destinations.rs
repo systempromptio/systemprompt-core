@@ -37,7 +37,7 @@ pub fn destinations_model(
         match offer {
             None => DestinationAdmission::Unstated,
             Some(HostOffer::Withheld) => {
-                DestinationAdmission::NotAdmitted(NotAdmittedReason::HarnessWithheld)
+                DestinationAdmission::NotAdmitted(NotAdmittedReason::HostWithheld)
             },
             Some(served) => admission_of(served.admission(id)),
         }

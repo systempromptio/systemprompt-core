@@ -5,14 +5,13 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::{DocumentCommentId, DocumentId, DocumentRevisionId};
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::{DocumentCommentId, DocumentId, DocumentRevisionId, PhoneFeatureId};
 use systemprompt_models::documents::client::{
     CommentRequest, DriveComment, DriveDetail, DriveOutline, DrivePerson,
 };
 
 use super::{name, record};
-use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
 
 /// A document's body: the head revision's outline, one node per block, in
 /// order.
@@ -92,7 +91,7 @@ pub struct Document {
 
 impl Document {
     pub fn new(context: &ClientContext, id: DocumentId) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Documents)?;
+        context.require(&PhoneFeatureId::new(features::DOCUMENTS))?;
         Ok(Self {
             cell: StateCell::new(DocumentState {
                 phase: Phase::Loading,

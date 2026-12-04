@@ -143,7 +143,7 @@ pub(crate) fn applier(root: &Path) -> Applier {
         state: dir("state"),
         tmp: dir("tmp"),
     };
-    Applier::new(paths, Layout::default())
+    Applier::new(paths, Layout::new(".harness", "harness.json"))
 }
 
 pub(crate) fn tree(root: &Path) -> Vec<String> {

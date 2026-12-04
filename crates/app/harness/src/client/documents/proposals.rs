@@ -9,12 +9,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::{DocumentId, DocumentProposalId};
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::{DocumentId, DocumentProposalId, PhoneFeatureId};
 use systemprompt_models::documents::client::DriveProposal;
 
 use super::review::ProposalReview;
-use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
 
 /// A decision on one proposal.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,7 +53,7 @@ pub struct DocumentProposals {
 
 impl DocumentProposals {
     pub fn new(context: &ClientContext, document_id: DocumentId) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Documents)?;
+        context.require(&PhoneFeatureId::new(features::DOCUMENTS))?;
         Ok(Self {
             cell: StateCell::new(DocumentProposalsState {
                 phase: Phase::Loading,

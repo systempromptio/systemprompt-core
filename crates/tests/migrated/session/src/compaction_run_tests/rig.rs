@@ -165,7 +165,7 @@ impl Rig {
         let extensions = builtin_extensions(&store);
         let engine = Engine::new(EngineOptions {
             paths,
-            layout: Layout::default(),
+            layout: Layout::new(".harness", "harness.json"),
             store,
             governor: Arc::clone(&governor) as Arc<dyn Governor>,
             transport: Arc::new(HttpTransport::new().unwrap()),

@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use systemprompt_client::{PhoneClient, PhoneError, StreamPolicy};
+use systemprompt_identifiers::PhoneFeatureId;
 use systemprompt_models::bridge::clients::AttachmentLimits;
-use systemprompt_models::bridge::manifest::PhoneFeature;
 use tokio::sync::watch;
 
 use crate::client::core::admission::{Admission, NotAdmitted};
@@ -82,7 +82,7 @@ impl ClientContext {
         &self.inner.admission
     }
 
-    pub fn require(&self, feature: PhoneFeature) -> Result<(), NotAdmitted> {
+    pub fn require(&self, feature: &PhoneFeatureId) -> Result<(), NotAdmitted> {
         self.inner.admission.require(feature)
     }
 

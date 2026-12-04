@@ -45,8 +45,8 @@ pub const fn sync_failure(kind: SyncErrorKind) -> SyncFailure {
         SyncErrorKind::Invalid => SyncFailure::Invalid,
         SyncErrorKind::Insecure => SyncFailure::Insecure,
         SyncErrorKind::Service => SyncFailure::Service,
-        SyncErrorKind::HostWithheld => SyncFailure::HarnessHostWithheld,
-        SyncErrorKind::HostNotEnabledForUser => SyncFailure::HarnessNotEnabledForUser,
+        SyncErrorKind::HostWithheld => SyncFailure::HostWithheld,
+        SyncErrorKind::HostNotEnabledForUser => SyncFailure::HostNotEnabledForUser,
     }
 }
 

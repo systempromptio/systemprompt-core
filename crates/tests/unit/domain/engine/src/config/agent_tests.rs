@@ -86,7 +86,13 @@ fn an_output_limit_that_is_not_a_whole_number_fails_the_load() {
         &paths.config.join("harness.json"),
         r#"{"agent": {"x": {"maxOutput": "lots"}}}"#,
     );
-    let error = Loaded::load(&paths, &Layout::default(), &repo, Vec::new()).unwrap_err();
+    let error = Loaded::load(
+        &paths,
+        &Layout::new(".harness", "harness.json"),
+        &repo,
+        Vec::new(),
+    )
+    .unwrap_err();
     assert!(
         matches!(error, ConfigError::Field { ref key, .. } if key == "agent.x.maxOutput"),
         "{error:?}"
@@ -102,7 +108,13 @@ fn a_bad_override_fails_the_load() {
         &paths.config.join("harness.json"),
         r#"{"agent": {"x": {"mode": "boss"}}}"#,
     );
-    let error = Loaded::load(&paths, &Layout::default(), &repo, Vec::new()).unwrap_err();
+    let error = Loaded::load(
+        &paths,
+        &Layout::new(".harness", "harness.json"),
+        &repo,
+        Vec::new(),
+    )
+    .unwrap_err();
     assert!(
         matches!(error, ConfigError::Field { ref key, .. } if key == "agent.x.mode"),
         "{error:?}"

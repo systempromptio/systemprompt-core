@@ -7,10 +7,10 @@
 //! [`unusable`] (and [`SyncLine::unusable`]) says when a failed sync means
 //! the instance will not work at all, which puts a client's sign-in gate over
 //! its window until the instance answers again: out of reach, refusing the
-//! credential, insecure, serving no harness host or none for this account, or
-//! answering with a bad signature. A rate limit, a changed key (which has its
-//! own review), a stale or invalid answer and a failed apply leave the window
-//! as it is: the instance still answers.
+//! credential, insecure, not serving this app's host or not for this account,
+//! or answering with a bad signature. A rate limit, a changed key (which has
+//! its own review), a stale or invalid answer and a failed apply leave the
+//! window as it is: the instance still answers.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -60,8 +60,8 @@ impl SyncLine {
 ///
 /// The instance unreachable or rate limiting, the sign-in refused, the signing
 /// key changed, a bad signature, a stale or invalid answer, the secure store
-/// shut, the apply step failed, the instance serving no harness host, or
-/// serving one this account is not enabled for.
+/// shut, the apply step failed, the instance not serving this app's host, or
+/// serving it but not for this account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SyncFailure {
     Unreachable,
@@ -73,8 +73,8 @@ pub enum SyncFailure {
     Invalid,
     Insecure,
     Service,
-    HarnessHostWithheld,
-    HarnessNotEnabledForUser,
+    HostWithheld,
+    HostNotEnabledForUser,
 }
 
 /// How an instance is named: its label, or its host when it has none, or
@@ -116,8 +116,8 @@ pub const fn fix(kind: SyncFailure) -> Fix {
         SyncFailure::BadSignature
         | SyncFailure::Stale
         | SyncFailure::Invalid
-        | SyncFailure::HarnessHostWithheld
-        | SyncFailure::HarnessNotEnabledForUser => Fix::AskAdministrator,
+        | SyncFailure::HostWithheld
+        | SyncFailure::HostNotEnabledForUser => Fix::AskAdministrator,
         SyncFailure::Insecure | SyncFailure::Service => Fix::SyncNow,
     }
 }
@@ -130,8 +130,8 @@ pub const fn unusable(kind: SyncFailure) -> bool {
             | SyncFailure::Refused
             | SyncFailure::BadSignature
             | SyncFailure::Insecure
-            | SyncFailure::HarnessHostWithheld
-            | SyncFailure::HarnessNotEnabledForUser
+            | SyncFailure::HostWithheld
+            | SyncFailure::HostNotEnabledForUser
     )
 }
 
@@ -150,7 +150,7 @@ impl ScreenStates for SyncLine {
             Self::Waiting | Self::Syncing => ScreenState::Loading,
             Self::SignedOut
             | Self::Failed {
-                kind: SyncFailure::Refused | SyncFailure::HarnessNotEnabledForUser,
+                kind: SyncFailure::Refused | SyncFailure::HostNotEnabledForUser,
                 ..
             } => ScreenState::Denied,
             Self::Failed {

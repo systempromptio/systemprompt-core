@@ -8,15 +8,14 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_client::PhoneError;
-use systemprompt_identifiers::ScheduledJobId;
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::{PhoneFeatureId, ScheduledJobId};
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ScheduleDetail, ScheduleSummary, StartRemoteSessionResponse,
     UpdateScheduleRequest,
 };
 use systemprompt_screens::schedules::{ScheduleNote, SchedulesView};
 
-use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
 
 /// The outcome of the last change. A refusal names the schedule it was
 /// for: `None` is a create.
@@ -94,7 +93,7 @@ pub struct Schedules {
 
 impl Schedules {
     pub fn new(context: &ClientContext) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Runs)?;
+        context.require(&PhoneFeatureId::new(features::RUNS))?;
         Ok(Self {
             cell: StateCell::new(SchedulesState {
                 phase: Phase::Loading,

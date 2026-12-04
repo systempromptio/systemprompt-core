@@ -107,7 +107,7 @@ pub(crate) async fn markdown(html: &'static str) -> String {
     let base = serve(move |_| page("text/html", html)).await;
     let (result, _) = fetch_with(
         dir.path(),
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         json!({"url": format!("{base}/p")}),
         Gate::default(),
     )
@@ -122,7 +122,7 @@ pub(crate) async fn shown_within(limit: usize, html: String) -> String {
     let base = serve(move |_| page("text/html", html.clone())).await;
     let ctx = context(dir.path(), Arc::new(Gate::default()));
     let tool = FetchTool::new(
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         OutputLimits {
             max_lines: 1_000,
             max_bytes: limit,
@@ -144,7 +144,7 @@ async fn text(html: &'static str) -> String {
     let base = serve(move |_| page("text/html", html)).await;
     let (result, _) = fetch_with(
         dir.path(),
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         json!({"url": format!("{base}/p"), "format": "text"}),
         Gate::default(),
     )
@@ -271,7 +271,7 @@ async fn a_code_block_at_the_output_limit_is_closed_and_cut_on_a_character() {
     let gate = Arc::new(Gate::default());
     let ctx = context(dir.path(), gate);
     let tool = FetchTool::new(
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         OutputLimits {
             max_lines: 100,
             max_bytes: 101,
@@ -296,7 +296,7 @@ async fn a_non_http_address_is_refused_before_anything_is_asked() {
     for url in ["file:///etc/hosts", "ftp://a.b/c", "data:text/plain,hi"] {
         let (result, gate) = fetch_with(
             dir.path(),
-            FetchConfig::default(),
+            FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
             json!({"url": url}),
             Gate::default(),
         )
@@ -313,7 +313,7 @@ async fn permission_is_asked_for_the_address_as_written_and_credentials_are_refu
     let base = serve(|_| page("text/plain", "ok")).await;
     let (result, gate) = fetch_with(
         dir.path(),
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         json!({"url": format!("{base}/doc?q=1#part")}),
         Gate::default(),
     )
@@ -323,7 +323,7 @@ async fn permission_is_asked_for_the_address_as_written_and_credentials_are_refu
     let with_user = base.replace("http://", "http://user:secret@");
     let (refused, _) = fetch_with(
         dir.path(),
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         json!({"url": format!("{with_user}/doc")}),
         Gate::default(),
     )
@@ -343,7 +343,7 @@ async fn a_refused_fetch_never_reaches_the_server() {
     .await;
     let (result, _) = fetch_with(
         dir.path(),
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         json!({"url": format!("{base}/x")}),
         Gate::refusing("fetch"),
     )
@@ -360,7 +360,7 @@ async fn a_redirect_is_followed_only_to_a_permitted_target() {
     let base = serve(move |_| redirect(&to)).await;
     let (_, gate) = fetch_with(
         dir.path(),
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         json!({"url": format!("{base}/start")}),
         Gate::default(),
     )
@@ -382,7 +382,7 @@ async fn a_redirect_to_another_scheme_or_an_endless_chain_is_refused() {
     for path in ["/ftp", "/loop"] {
         let (result, _) = fetch_with(
             dir.path(),
-            FetchConfig::default(),
+            FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
             json!({"url": format!("{base}{path}")}),
             Gate::default(),
         )
@@ -402,7 +402,7 @@ async fn a_body_over_the_limit_is_refused_whether_declared_or_streamed() {
     .await;
     let config = FetchConfig {
         max_bytes: 100,
-        ..FetchConfig::default()
+        ..FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION))
     };
     for path in ["/declared", "/streamed"] {
         let (result, _) = fetch_with(
@@ -428,7 +428,7 @@ async fn a_stalled_request_times_out() {
     let started = std::time::Instant::now();
     let (result, _) = fetch_with(
         dir.path(),
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         json!({"url": format!("{base}/slow"), "timeout": 1}),
         Gate::default(),
     )
@@ -452,7 +452,7 @@ async fn an_ordinary_forbidden_answer_is_not_retried() {
     .await;
     let (result, _) = fetch_with(
         dir.path(),
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         json!({"url": format!("{base}/x")}),
         Gate::default(),
     )
@@ -482,7 +482,7 @@ async fn a_bot_challenge_is_retried_once_with_a_plain_user_agent() {
     .await;
     let (result, _) = fetch_with(
         dir.path(),
-        FetchConfig::default(),
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
         json!({"url": format!("{base}/x")}),
         Gate::default(),
     )

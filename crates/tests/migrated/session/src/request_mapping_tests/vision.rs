@@ -118,7 +118,7 @@ impl Vision {
         let extensions = builtin_extensions(&store);
         let engine = Engine::new(EngineOptions {
             paths,
-            layout: Layout::default(),
+            layout: Layout::new(".harness", "harness.json"),
             store,
             governor,
             transport: Arc::new(HttpTransport::new().unwrap()),

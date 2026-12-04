@@ -11,7 +11,7 @@ use systemprompt_client::StreamPolicy;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::secure::MemorySealer;
 use systemprompt_harness::client::core::{
-    ClientContext, Lifecycle, ManualClock, StateCell, Subscription,
+    ClientContext, Lifecycle, ManualClock, StateCell, Subscription, compiled_features,
 };
 use systemprompt_harness::client::session::{Session, SessionAction};
 use systemprompt_harness::client::sign_in::{
@@ -193,6 +193,7 @@ pub(crate) fn settings(version: semver::Version) -> SignInSettings {
         },
         redirect: Url::parse(REDIRECT).unwrap(),
         stream_policy: fast(),
+        features: compiled_features(),
     }
 }
 

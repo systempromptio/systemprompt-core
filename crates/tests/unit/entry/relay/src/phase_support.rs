@@ -30,6 +30,7 @@ use systemprompt_harness::members::remote::{
 };
 use systemprompt_models::session::run::{ModelProtocolId, ModelSpec, Supports};
 use systemprompt_models::session::{NewSession, Session};
+use systemprompt_remote::RemoteProtocol;
 use systemprompt_traits::{CancellationToken, OwnedTask};
 use url::Url;
 
@@ -166,7 +167,7 @@ fn engine(root: &Path, model: Arc<ScriptedModel>) -> Engine {
             state: root.join("state"),
             tmp: root.join("tmp"),
         },
-        layout: Layout::default(),
+        layout: Layout::new(".harness", "harness.json"),
         store,
         governor: Arc::new(OpenGovernor),
         transport: model,
@@ -221,6 +222,7 @@ impl Desktop {
             engine: engine.clone(),
             sealer: Arc::new(MemorySealer::for_tests()),
             name: "Studio".to_owned(),
+            protocol: protocol(),
         };
         handle.attach_host(&state, host).unwrap();
         let relay = InstanceRelay::new(
@@ -248,6 +250,10 @@ impl Desktop {
         until(|| desktop.handle.view().status == DeskStatus::Connected).await;
         desktop
     }
+}
+
+pub(crate) fn protocol() -> RemoteProtocol {
+    RemoteProtocol::new(b"fixture-relay".to_vec(), "fixture://pair#")
 }
 
 pub(crate) async fn until(done: impl Fn() -> bool) {

@@ -5,6 +5,8 @@
 //! `systemprompt headless remote ...` refuses with exit 77 unless the process
 //! was started confined. The secret store is this process's own: the token
 //! the instance writes on standard input is never kept for a later process.
+//! The role's host id, brand, project layout, members and their seeds are
+//! the binary's own: the caller hands them in as a [`HeadlessRole`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,31 +17,42 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use systemprompt_device::secure::platform_sealer;
+use systemprompt_engine::config::Layout;
 use systemprompt_harness::command::{ExitStatus, HeadlessHost, MemorySettings, Streams, execute};
+use systemprompt_harness::contract::{Dependencies, SpExtensionRegistration};
 use systemprompt_harness::extension::HostInfo;
-use systemprompt_harness::members::REGISTERED;
+use systemprompt_identifiers::HostId;
 use systemprompt_traits::CancellationToken;
 
 pub const HEADLESS: &str = "headless";
-const PRODUCT: &str = "systemprompt";
 const SEALER_APP: &str = "systemprompt-remote-role";
 
-fn host() -> HeadlessHost {
+/// What the composing binary supplies to its headless role: the host id it
+/// presents to the instance, its brand, the project layout, the members it
+/// registers and the seeds those members require.
+#[derive(Debug, Clone)]
+pub struct HeadlessRole {
+    pub host: HostId,
+    pub info: HostInfo,
+    pub layout: Layout,
+    pub registrations: Vec<SpExtensionRegistration>,
+    pub seeds: Dependencies,
+}
+
+fn host(role: HeadlessRole) -> HeadlessHost {
     let root = PathBuf::from(".");
     HeadlessHost {
-        info: HostInfo {
-            product: PRODUCT,
-            display_name: "systemprompt remote role",
-            version: env!("CARGO_PKG_VERSION"),
-        },
-        project_dir: ".systemprompt".to_owned(),
-        device_name: "systemprompt remote role".to_owned(),
+        host: role.host,
+        info: role.info,
+        layout: role.layout,
+        seeds: role.seeds,
+        device_name: role.info.display_name.to_owned(),
         data_root: root.clone(),
         home: root,
         documents: None,
         sealer: platform_sealer(SEALER_APP),
         settings: Arc::new(MemorySettings::default()),
-        registrations: REGISTERED.to_vec(),
+        registrations: role.registrations,
         verdicts_enabled: true,
         search_path: None,
         path_ext: None,
@@ -61,7 +74,7 @@ fn install_crypto_provider() {
 }
 
 #[must_use]
-pub fn headless(args: Vec<String>) -> ExitCode {
+pub fn headless(args: Vec<String>, role: HeadlessRole) -> ExitCode {
     install_crypto_provider();
     let Ok(runtime) = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -69,7 +82,7 @@ pub fn headless(args: Vec<String>) -> ExitCode {
     else {
         return ExitStatus::Internal.into();
     };
-    let host = host();
+    let host = host(role);
     let cancel = CancellationToken::new();
     let status = runtime.block_on(execute(
         &host,

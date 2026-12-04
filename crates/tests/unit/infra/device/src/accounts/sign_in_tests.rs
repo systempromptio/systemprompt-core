@@ -220,7 +220,7 @@ async fn probing_tells_instances_from_other_addresses() {
     );
     assert_eq!(
         accounts.probe(&format!("{}/", instance.url)).await,
-        ProbeResult::HarnessHostWithheld,
+        ProbeResult::HostWithheld,
         "an instance that answers sign-in without a discovery document does not serve the desktop app"
     );
     let closed = TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -9,9 +9,9 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use systemprompt_identifiers::PhoneFeatureId;
 #[cfg(feature = "client-chat")]
 use systemprompt_models::AgentCard;
-use systemprompt_models::bridge::manifest::PhoneFeature;
 #[cfg(feature = "client-approvals")]
 use systemprompt_models::sessions::ApprovalView;
 #[cfg(feature = "client-runs")]
@@ -30,8 +30,8 @@ use crate::client::runs::{RunList, RunListAction};
 #[derive(Debug, Clone, PartialEq)]
 pub struct HomeState {
     pub phase: Phase,
-    pub admitted: Vec<PhoneFeature>,
-    pub disabled: Vec<PhoneFeature>,
+    pub admitted: Vec<PhoneFeatureId>,
+    pub disabled: Vec<PhoneFeatureId>,
     #[cfg(feature = "client-runs")]
     pub active_runs: Option<Vec<SessionSummary>>,
     #[cfg(feature = "client-approvals")]
@@ -91,7 +91,7 @@ impl Home {
             #[cfg(feature = "client-chat")]
             agents: context
                 .admission()
-                .admits(PhoneFeature::Chat)
+                .admits(&PhoneFeatureId::new(crate::client::core::features::CHAT))
                 .then(|| Agents::new(context)),
             #[cfg(feature = "client-inbox")]
             inbox: Inbox::new(context).ok(),
@@ -221,11 +221,11 @@ fn subscribe(cell: &StateCell<HomeState>, parts: &Parts) -> Vec<Subscription> {
 }
 
 fn settle(state: &mut HomeState) {
-    let parts: Vec<(Option<bool>, PhoneFeature)> = Vec::from([
+    let parts: Vec<(Option<bool>, &str)> = Vec::from([
         #[cfg(feature = "client-runs")]
         (
             state.active_runs.as_ref().map(|runs| !runs.is_empty()),
-            PhoneFeature::Runs,
+            crate::client::core::features::RUNS,
         ),
         #[cfg(feature = "client-approvals")]
         (
@@ -233,19 +233,27 @@ fn settle(state: &mut HomeState) {
                 .pending_approvals
                 .as_ref()
                 .map(|pending| !pending.is_empty()),
-            PhoneFeature::Approvals,
+            crate::client::core::features::APPROVALS,
         ),
         #[cfg(feature = "client-chat")]
         (
             state.agents.as_ref().map(|agents| !agents.is_empty()),
-            PhoneFeature::Chat,
+            crate::client::core::features::CHAT,
         ),
         #[cfg(feature = "client-inbox")]
-        (state.unread.map(|unread| unread > 0), PhoneFeature::Inbox),
+        (
+            state.unread.map(|unread| unread > 0),
+            crate::client::core::features::INBOX,
+        ),
     ]);
     let admitted: Vec<Option<bool>> = parts
         .into_iter()
-        .filter(|(_, feature)| state.admitted.contains(feature))
+        .filter(|(_, key)| {
+            state
+                .admitted
+                .iter()
+                .any(|feature| feature.as_str() == *key)
+        })
         .map(|(shown, _)| shown)
         .collect();
     state.phase = if admitted.iter().any(Option::is_none) {

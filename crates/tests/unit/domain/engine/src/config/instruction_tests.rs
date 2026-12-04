@@ -25,7 +25,7 @@ fn order_fallback_cap_and_extras() {
 
     let layout = Layout {
         instruction_limit: 32,
-        ..Layout::default()
+        ..Layout::new(".harness", "harness.json")
     };
     let loaded = Loaded::load(&paths, &layout, &sub, Vec::new()).unwrap();
     let found = &loaded.instructions;
@@ -68,7 +68,7 @@ fn caps_on_a_char_boundary_and_reads_absolute_globs() {
 
     let layout = Layout {
         instruction_limit: 2,
-        ..Layout::default()
+        ..Layout::new(".harness", "harness.json")
     };
     let loaded = Loaded::load(&paths, &layout, &root, Vec::new()).unwrap();
     assert!(loaded.problems.is_empty(), "{:?}", loaded.problems);

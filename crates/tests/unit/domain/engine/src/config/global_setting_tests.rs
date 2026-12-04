@@ -33,7 +33,7 @@ fn edit_keeps_comments_and_creates_parents() {
     let tmp = tempfile::tempdir().unwrap();
     let paths = paths(tmp.path());
     let repo = repo(tmp.path());
-    let layout = Layout::default();
+    let layout = Layout::new(".harness", "harness.json");
     let file = layout.global_settings(&paths);
     write(&file, "{\n  // chosen model\n  \"model\": \"a\",\n}\n");
     assert!(update_global_setting(&paths, &layout, &["model"], Some(&json!("b"))).unwrap());
@@ -70,7 +70,7 @@ fn edit_of_a_missing_file_starts_an_object() {
     let tmp = tempfile::tempdir().unwrap();
     let paths = paths(tmp.path());
     let repo = repo(tmp.path());
-    let layout = Layout::default();
+    let layout = Layout::new(".harness", "harness.json");
     assert!(update_global_setting(&paths, &layout, &["shell"], Some(&json!("pwsh"))).unwrap());
     assert_eq!(load(&paths, &repo).settings.shell.as_deref(), Some("pwsh"));
 
@@ -85,7 +85,7 @@ fn global_update_validates_and_writes() {
     let tmp = tempfile::tempdir().unwrap();
     let paths = paths(tmp.path());
     let repo = repo(tmp.path());
-    let layout = Layout::default();
+    let layout = Layout::new(".harness", "harness.json");
     assert!(update_global_setting(&paths, &layout, &["model"], Some(&json!("m1"))).unwrap());
     assert!(!update_global_setting(&paths, &layout, &["model"], Some(&json!("m1"))).unwrap());
     let refused = update_global_setting(&paths, &layout, &["model"], Some(&json!(5)));
@@ -104,8 +104,12 @@ fn parse_errors_carry_a_line() {
         &paths.config.join("harness.json"),
         "{\n  \"a\": 1,\n  \"b\": ]\n}",
     );
-    let error =
-        systemprompt_engine::config::Loaded::load(&paths, &Layout::default(), &repo, Vec::new())
-            .unwrap_err();
+    let error = systemprompt_engine::config::Loaded::load(
+        &paths,
+        &Layout::new(".harness", "harness.json"),
+        &repo,
+        Vec::new(),
+    )
+    .unwrap_err();
     assert_eq!(error.line(), Some(3));
 }

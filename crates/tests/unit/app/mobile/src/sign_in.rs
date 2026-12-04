@@ -93,6 +93,7 @@ fn app_in(version: &str, data: &Path) -> Arc<App> {
             platform: MobilePlatform::Android,
             os_version: "14".to_owned(),
             product_features: Vec::new(),
+            host: systemprompt_identifiers::HostId::new("fixture-host"),
             cleartext: systemprompt_mobile::CleartextPolicy {
                 allowed_hosts: vec!["127.0.0.1".to_owned()],
             },
@@ -819,6 +820,7 @@ async fn sign_in_refuses_plain_http_the_policy_does_not_list() {
             platform: MobilePlatform::Android,
             os_version: "14".to_owned(),
             product_features: Vec::new(),
+            host: systemprompt_identifiers::HostId::new("fixture-host"),
             cleartext: systemprompt_mobile::CleartextPolicy::default(),
         },
         &data_dir(),

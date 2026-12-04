@@ -12,15 +12,14 @@
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::{ContextId, PhoneFeatureId};
 use systemprompt_models::agui::AgUiEvent;
-use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::{ClientControl, SessionCursor, SessionSummary};
 use systemprompt_traits::OwnedTask;
 
 use crate::client::core::{
     ClientContext, Fault, FollowUpdate, Follower, NotAdmitted, ObservedEvent, Phase, StateCell,
-    StreamEnd, StreamPhase, follow,
+    StreamEnd, StreamPhase, features, follow,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,7 +58,7 @@ struct Inner {
 
 impl Run {
     pub async fn open(context: &ClientContext, context_id: ContextId) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Runs)?;
+        context.require(&PhoneFeatureId::new(features::RUNS))?;
         let run = Self {
             inner: Arc::new(Inner {
                 cell: StateCell::new(RunState {

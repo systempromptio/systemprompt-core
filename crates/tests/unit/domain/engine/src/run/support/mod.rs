@@ -94,7 +94,7 @@ pub(crate) fn harness_extended<T: Transport + 'static>(
     let extensions = ExtensionSet::resolve(builtins(&store).into_iter().chain(extensions)).unwrap();
     let engine = Engine::new(EngineOptions {
         paths,
-        layout: Layout::default(),
+        layout: Layout::new(".harness", "harness.json"),
         store,
         governor,
         transport,

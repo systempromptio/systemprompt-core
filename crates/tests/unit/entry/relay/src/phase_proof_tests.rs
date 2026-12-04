@@ -17,7 +17,7 @@ use systemprompt_mobile::{
 };
 use systemprompt_relay::RelayLimits;
 
-use crate::phase_support::{Desktop, ScriptedModel, text_reply, tool_reply, until};
+use crate::phase_support::{Desktop, ScriptedModel, protocol, text_reply, tool_reply, until};
 use crate::socket_support::serve;
 use crate::support::desktop_token;
 
@@ -80,9 +80,13 @@ async fn a_phone_drives_a_desktop_session_through_the_relay_and_answers_its_ques
     let desktop = Desktop::start(&instance, desktop_token("ada"), Arc::clone(&model)).await;
 
     let shown = desktop.handle.pair().await.expect("a pairing code");
-    let pairing = read_desktop_pairing(&shown.qr, now_ms()).expect("the code reads");
+    let pairing = read_desktop_pairing(&shown.qr, protocol(), now_ms()).expect("the code reads");
     assert!(pairing.claims_a_relay_device());
-    let link = RelayDesktopLink::new(Arc::new(WebRelay), Arc::new(MemoryDesktopVault::default()));
+    let link = RelayDesktopLink::new(
+        Arc::new(WebRelay),
+        Arc::new(MemoryDesktopVault::default()),
+        protocol(),
+    );
     let control = RemoteControl::new(Arc::new(link), false);
     control
         .pair(pairing, "Pixel".to_owned())
