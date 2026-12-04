@@ -16,7 +16,7 @@ use systemprompt_device::client::{
 use systemprompt_device::protocol::ids::{AccountId, InstallId, InstanceKey};
 use systemprompt_device::protocol::wire::DeviceEnrolment;
 use systemprompt_device::protocol::{DeviceCredential, Jwt};
-use systemprompt_identifiers::{PluginId, UserId};
+use systemprompt_identifiers::{HostId, PluginId, UserId};
 use systemprompt_models::bridge::catalog::ModelCatalog;
 use systemprompt_models::bridge::consumer::SessionBinding;
 use systemprompt_models::bridge::gateway::SelfEnrollRequest as DeviceEnrolRequest;
@@ -33,6 +33,8 @@ use systemprompt_models::feedback::receipts::{
 /// `SpClient`.
 pub trait Instance: Clone + Send + Sync + 'static {
     fn base(&self) -> &str;
+
+    fn host(&self) -> &HostId;
 
     fn pubkey(&self) -> impl Future<Output = Result<ManifestKey, ClientError>> + Send;
 
@@ -89,6 +91,10 @@ pub trait Instance: Clone + Send + Sync + 'static {
 impl Instance for SpClient {
     fn base(&self) -> &str {
         Self::base(self)
+    }
+
+    fn host(&self) -> &HostId {
+        Self::host(self)
     }
 
     fn pubkey(&self) -> impl Future<Output = Result<ManifestKey, ClientError>> + Send {

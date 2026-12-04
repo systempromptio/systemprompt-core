@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_client::StreamPolicy;
+use systemprompt_identifiers::HostId;
 use systemprompt_models::bridge::clients::{AttachmentLimits, ClientVersionFloors};
 use systemprompt_models::bridge::instance::HostOffer;
 use systemprompt_models::devices::DevicePlatform;
@@ -21,9 +22,11 @@ use crate::client::core::{Clock, Lifecycle, Phase};
 use crate::client::session::SignOutReason;
 pub use systemprompt_screens::sign_in::{SignInPath, UpdateOffer};
 
-/// The app as the instance's version floor judges it.
+/// The app as the instance's version floor judges it, and the host id its
+/// composition presents (sent only by an app that is not a phone).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppIdentity {
+    pub host: HostId,
     pub platform: DevicePlatform,
     pub version: semver::Version,
     pub device_name: Option<String>,
@@ -59,7 +62,7 @@ pub struct InstanceFacts {
     pub sign_in_hint: Option<String>,
     pub attachments: Option<AttachmentLimits>,
     pub floors: ClientVersionFloors,
-    pub harness: Option<HostOffer>,
+    pub host_offer: Option<HostOffer>,
 }
 
 /// The step the sign-in is at.
@@ -108,8 +111,8 @@ pub enum SignInFault {
     Vault(VaultError),
     NothingKept,
     Certificate(systemprompt_client::CertificateRefusal),
-    HarnessHostWithheld,
-    HarnessNotEnabledForUser,
+    HostWithheld,
+    HostNotEnabledForUser,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

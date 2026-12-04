@@ -1,12 +1,20 @@
 //! The farm place: a run is a farm task, followed by polling it.
 //!
+//! [`FarmExecutor`] is the farm as a device run executor of kind `farm`: a
+//! started run is a farm task launched on the applied instance's farm with
+//! the request's prompt, its parameters as the origin context the farm
+//! echoes back.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::fmt;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use chrono::Utc;
 use serde_json::{Map, Value};
+use systemprompt_identifiers::engine::RunExecutorKind;
 use systemprompt_routines::farm::{
     FarmAgentId, FarmClient, FarmLaunch, FarmRunEventKind, FarmRunPhase, FarmRunWatch, FarmTask,
 };
@@ -18,9 +26,70 @@ use tokio::sync::broadcast;
 
 use super::exec_error::ExecError;
 use super::execution::{ExecOrigin, ExecRef, ExecStart, ExecUpdate};
+use super::handle::RoutinesHandle;
+use crate::contract::{RunExecutor, RunExecutorError, RunHandle, RunRequest};
 use crate::members::task_set::TaskSet;
 
 const QUESTION_PREFIX: &str = "q-";
+
+const FARM_KIND: &str = "farm";
+
+/// Starts runs on the applied instance's farm.
+pub struct FarmExecutor {
+    kind: RunExecutorKind,
+    handle: RoutinesHandle,
+}
+
+impl FarmExecutor {
+    #[must_use]
+    pub fn new(handle: RoutinesHandle) -> Self {
+        Self {
+            kind: RunExecutorKind::new(FARM_KIND),
+            handle,
+        }
+    }
+}
+
+impl fmt::Debug for FarmExecutor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FarmExecutor")
+            .field("kind", &self.kind)
+            .finish_non_exhaustive()
+    }
+}
+
+#[async_trait]
+impl RunExecutor for FarmExecutor {
+    fn kind(&self) -> &RunExecutorKind {
+        &self.kind
+    }
+
+    async fn start(&self, request: RunRequest) -> Result<RunHandle, RunExecutorError> {
+        let farm = self
+            .handle
+            .farm()
+            .map_err(|source| RunExecutorError::Failed {
+                kind: self.kind.clone(),
+                source: Box::new(source),
+            })?;
+        let launch = FarmLaunch {
+            prompt: Some(request.prompt),
+            origin_context: Some(request.parameters),
+            gateway_identity: Some("user".to_owned()),
+            ..FarmLaunch::default()
+        };
+        farm.launch(&launch)
+            .await
+            .map_err(|source| RunExecutorError::Failed {
+                kind: self.kind.clone(),
+                source: Box::new(source),
+            })?;
+        Ok(RunHandle {
+            context: request.context,
+            executor: self.kind.clone(),
+        })
+    }
+}
 
 pub(super) async fn start(
     farm: FarmClient,

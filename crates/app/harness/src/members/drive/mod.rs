@@ -23,9 +23,12 @@ mod tools;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::contract::{
+    BackgroundServicesSlot, DeviceContributions, EngineExtensionsSlot, ManifestAppliersSlot,
+};
 use crate::extension::{
-    AppliedInstance, ApplyError, BackgroundService, EngineExtension, ExtensionId,
-    ExtensionMetadata, ManifestApplier, SpContext, SpExtension, extension_id,
+    AppliedInstance, ApplyError, EngineExtension, ExtensionId, ExtensionMetadata, ManifestApplier,
+    SpContext, SpExtension, extension_id,
 };
 use crate::members::work::WorkBindings;
 use systemprompt_device::client::HttpClient;
@@ -43,7 +46,7 @@ use systemprompt_drive::sync::default_drive_root;
 
 /// The Drive as an instance-side extension.
 ///
-/// `provide` inserts its [`DriveHandle`] into `ctx.handles`; its applier
+/// It provides its [`DriveHandle`]; its applier
 /// follows the applied instance while that instance enables `drive` and
 /// withholds the handle otherwise; its engine half offers the Drive tools,
 /// completed from the [`WorkBindings`] the work extension provides; its
@@ -65,7 +68,7 @@ impl DriveExtension {
         ctx.paths
             .documents
             .as_deref()
-            .map(|documents| default_drive_root(documents, ctx.host.product))
+            .map(|documents| default_drive_root(documents, ctx.info.product))
     }
 
     pub(crate) const fn describe() -> ExtensionMetadata {
@@ -78,34 +81,32 @@ impl SpExtension for DriveExtension {
         Self::describe()
     }
 
-    fn provide(&self, ctx: &SpContext) {
-        ctx.handles.insert(Arc::new(self.handle.clone()));
-    }
-
-    fn engine(&self, ctx: &SpContext) -> Option<Arc<dyn EngineExtension>> {
-        let work = ctx
-            .handles
-            .get::<WorkBindings>()
-            .map(|work| WorkBindings::clone(&work))
-            .unwrap_or_default();
-        Some(Arc::new(DriveEngine::new(self.handle.clone(), work)))
-    }
-
-    fn appliers(&self, ctx: &SpContext) -> Vec<Arc<dyn ManifestApplier>> {
-        vec![Arc::new(FollowInstance {
-            handle: self.handle.clone(),
-            http: ctx.http.clone(),
-        })]
-    }
-
-    fn services(&self, ctx: &SpContext) -> Vec<Arc<dyn BackgroundService>> {
-        vec![Arc::new(DriveFollower::new(
-            self.handle.clone(),
-            ctx.accounts.clone(),
-            ctx.http.clone(),
-            ctx.settings_for(&Self::ID),
-            Self::default_folder(ctx),
-        ))]
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        let ctx = c.ctx();
+        let provided = self.handle.clone();
+        c.provide(move |_| Ok(Arc::new(provided)));
+        let handle = self.handle.clone();
+        c.slot::<EngineExtensionsSlot>().add_with(move |r| {
+            let work = r.get_arc::<WorkBindings>().map_or_else(
+                |_| WorkBindings::default(),
+                |work| WorkBindings::clone(&work),
+            );
+            let engine: Arc<dyn EngineExtension> = Arc::new(DriveEngine::new(handle, work));
+            Ok(engine)
+        });
+        c.slot::<ManifestAppliersSlot>()
+            .add(Arc::new(FollowInstance {
+                handle: self.handle.clone(),
+                http: ctx.http.clone(),
+            }));
+        c.slot::<BackgroundServicesSlot>()
+            .add(Arc::new(DriveFollower::new(
+                self.handle.clone(),
+                ctx.accounts.clone(),
+                ctx.http.clone(),
+                ctx.settings_for(&Self::ID),
+                Self::default_folder(ctx),
+            )));
     }
 }
 

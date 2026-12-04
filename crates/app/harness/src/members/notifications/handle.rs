@@ -19,7 +19,7 @@ use crate::members::notifications::error::NotificationsError;
 use crate::members::notifications::feed::FEED_PAGE;
 use crate::members::notifications::inbox::{FeedStatus, Inbox, UnreadCount};
 
-/// The reader's notifications, shared through `SpContext::handles`.
+/// The reader's notifications, provided by the notifications member.
 ///
 /// Cheap to clone; every clone sees one inbox. `follow` points it at an
 /// account's instance and `withhold` empties it and refuses every action

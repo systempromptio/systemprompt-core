@@ -95,9 +95,7 @@ impl RuntimeFiles {
         let Some(plan) = self
             .plans
             .get(&publication.publication.publication_id)
-            .filter(|plan| {
-                plan_matches(plan, &publication.publication, &crate::host::harness_host())
-            })
+            .filter(|plan| plan_matches(plan, &publication.publication, scope.instance.host()))
         else {
             return false;
         };

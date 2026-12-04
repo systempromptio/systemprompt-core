@@ -20,8 +20,6 @@ pub mod device_sessions;
 pub mod extension;
 #[cfg(feature = "composition")]
 pub mod governance;
-
-pub mod host;
 #[cfg(feature = "composition")]
 pub mod members;
 #[cfg(feature = "composition")]

@@ -8,8 +8,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::projection::{GatewayModel, Protocol as Route};
-use systemprompt_engine::llm::Protocol;
-use systemprompt_models::session::run::{ModelSpec, Supports};
+use systemprompt_engine::llm::{ChatCodec, MessagesCodec};
+use systemprompt_models::session::run::{ModelProtocolId, ModelSpec, Supports};
 
 const FALLBACK_CONTEXT: u32 = 128_000;
 
@@ -18,10 +18,10 @@ const FALLBACK_OUTPUT: u32 = 8_192;
 const CLAUDE_FAMILY: &str = "claude";
 
 pub(crate) fn spec(model: &GatewayModel) -> ModelSpec {
-    let protocol = match model.protocol {
-        Route::Messages => Protocol::Messages,
-        Route::ChatCompletions => Protocol::ChatCompletions,
-    };
+    let protocol = ModelProtocolId::new(match model.protocol {
+        Route::Messages => MessagesCodec::ID,
+        Route::ChatCompletions => ChatCodec::ID,
+    });
     let context_window = positive(model.context).unwrap_or(FALLBACK_CONTEXT);
     let max_output = positive(model.output)
         .unwrap_or(FALLBACK_OUTPUT)
@@ -31,13 +31,14 @@ pub(crate) fn spec(model: &GatewayModel) -> ModelSpec {
     } else {
         model.name.clone()
     };
+    let supports = supports(&model.id, &protocol, &model.families);
     ModelSpec {
         id: model.id.clone(),
         name,
         protocol,
         context_window,
         max_output,
-        supports: supports(&model.id, protocol, &model.families),
+        supports,
         cost: None,
         provider: model.provider.clone(),
         effort: model.effort.clone(),
@@ -50,19 +51,20 @@ fn positive(value: Option<u64>) -> Option<u32> {
         .map(|tokens| u32::try_from(tokens).unwrap_or(u32::MAX))
 }
 
-fn supports(id: &str, protocol: Protocol, families: &[String]) -> Supports {
+fn supports(id: &str, protocol: &ModelProtocolId, families: &[String]) -> Supports {
+    let messages = protocol.as_str() == MessagesCodec::ID;
     let lowered = id.to_ascii_lowercase();
     let base = lowered.rsplit('/').next().unwrap_or(lowered.as_str());
     let any = |needles: &[&str]| needles.iter().any(|needle| base.contains(needle));
     let claude_family = families.iter().any(|family| family == CLAUDE_FAMILY);
-    let claude = base.contains(CLAUDE_FAMILY) || (protocol == Protocol::Messages && claude_family);
+    let claude = base.contains(CLAUDE_FAMILY) || (messages && claude_family);
     if claude {
         let legacy = base.contains("claude-3") && !base.contains("claude-3-7");
         return Supports {
             images: true,
             reasoning: !legacy,
             tool_calls: true,
-            caching: protocol == Protocol::Messages,
+            caching: messages,
         };
     }
     Supports {

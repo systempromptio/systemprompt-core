@@ -2,13 +2,16 @@
 //!
 //! A feature that talks to an instance is an [`SpExtension`]: a
 //! `Default`-constructed type named in the composition's registration list and
-//! built at startup by [`SpExtensions::from_registrations`]. Each contribution
-//! method receives the [`SpContext`] the composition root built: the accounts,
-//! the instance HTTP client, the paths, the extension's own settings, the
-//! shared handles and the instance's enablement. An extension contributes its
-//! engine half, [`ManifestApplier`]s that follow the applied instance, and
-//! [`BackgroundService`]s the composition root runs as owned tasks;
-//! it never spawns work itself.
+//! built at startup by [`SpExtensions::from_registrations`]. Its
+//! `contribute` reads the [`SpContext`] the composition root built (the host
+//! id, the accounts, the instance HTTP client, the paths, the extension's own
+//! settings and the instance's enablement) and fills the device slots of
+//! [`crate::contract`]: the values it shares, its engine extensions,
+//! [`ManifestApplier`]s that follow the applied instance, and
+//! [`BackgroundService`]s the composition root runs as owned tasks; it never
+//! spawns work itself. [`SpExtensions::assemble`] turns every member's
+//! contributions into one
+//! [`Dependencies`](systemprompt_provider_contracts::Dependencies).
 //!
 //! Enablement fails closed: [`ExtensionPolicy`] reads the manifest's
 //! `host_extensions` entry for this host, and an extension the instance did
@@ -23,7 +26,6 @@ mod contract;
 mod discovery;
 mod enablement;
 mod error;
-mod handles;
 mod policy;
 mod register;
 mod service;
@@ -35,7 +37,6 @@ pub use contract::SpExtension;
 pub use discovery::SpExtensions;
 pub use enablement::Enablement;
 pub use error::ExtensionError;
-pub use handles::Handles;
 pub use policy::ExtensionPolicy;
 pub use register::SpExtensionRegistration;
 pub use service::BackgroundService;

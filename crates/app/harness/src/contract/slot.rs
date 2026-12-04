@@ -1,5 +1,8 @@
 //! The device slot trait and the entry a member's builder becomes.
 //!
+//! A builder's value is built when the member contributes it, or deferred to
+//! assembly, where it is built from the values provided by then.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -8,7 +11,7 @@ use std::fmt::Display;
 
 use systemprompt_identifiers::engine::ExtensionId;
 
-use super::error::DeviceSlotError;
+use super::error::{DeviceSlotError, ProvideError};
 use super::resolved::DeviceResolved;
 
 /// A contribution point owned by a capability of the device composition.
@@ -41,6 +44,45 @@ pub enum SlotOrder {
 pub struct DeviceSlotEntry<B> {
     pub owner: ExtensionId,
     pub builder: B,
+}
+
+type Later<T> = Box<dyn FnOnce(&DeviceResolved<'_>) -> Result<T, ProvideError> + Send>;
+
+pub(super) enum Deferred<T> {
+    Ready(T),
+    Later(Later<T>),
+}
+
+impl<T> Deferred<T> {
+    pub(super) fn later<F>(build: F) -> Self
+    where
+        F: FnOnce(&DeviceResolved<'_>) -> Result<T, ProvideError> + Send + 'static,
+    {
+        Self::Later(Box::new(build))
+    }
+
+    pub(super) fn resolve(self, r: &DeviceResolved<'_>) -> Result<T, ProvideError> {
+        match self {
+            Self::Ready(value) => Ok(value),
+            Self::Later(build) => build(r),
+        }
+    }
+}
+
+pub(super) fn resolved<T>(
+    owner: &ExtensionId,
+    items: Vec<Deferred<T>>,
+    r: &DeviceResolved<'_>,
+) -> Result<Vec<T>, DeviceSlotError> {
+    items
+        .into_iter()
+        .map(|item| {
+            item.resolve(r).map_err(|source| DeviceSlotError::Provide {
+                owner: owner.clone(),
+                source,
+            })
+        })
+        .collect()
 }
 
 pub(super) fn keyed<K, V>(

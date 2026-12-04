@@ -12,24 +12,30 @@
 //!
 //! The shape mirrors the server's `Slot` contract, which the device cannot
 //! use: its resolution reaches the server kernel's database and background
-//! tasks. The slots core owns are [`DestinationsSlot`],
-//! [`SettingsSectionsSlot`], [`RunExecutorsSlot`] and [`ClientCallsSlot`];
-//! a slot is defined in its owner's contract module and the composition
-//! never names one.
+//! tasks. The slots core owns are [`EngineExtensionsSlot`],
+//! [`ManifestAppliersSlot`], [`BackgroundServicesSlot`],
+//! [`DestinationsSlot`], [`SettingsSectionsSlot`], [`RunExecutorsSlot`] and
+//! [`ClientCallsSlot`]; a member reaches every one through
+//! [`SpExtension::contribute`](crate::extension::SpExtension::contribute).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod appliers;
 mod assemble;
 mod calls;
 mod contributions;
 mod destinations;
+mod engine;
 mod error;
 mod executors;
 mod resolved;
+mod services;
 mod settings;
 mod slot;
 
+pub(crate) use appliers::MemberRoster;
+pub use appliers::{ManifestAppliersBuilder, ManifestAppliersSlot};
 pub use assemble::assemble;
 pub use calls::{CallAudience, ClientCallDecl, ClientCalls, ClientCallsBuilder, ClientCallsSlot};
 pub use contributions::{DeviceContributions, DeviceStanding};
@@ -37,12 +43,14 @@ pub use destinations::{
     DestinationCatalog, DestinationDecl, DestinationResolver, DestinationTarget,
     DestinationsBuilder, DestinationsSlot,
 };
+pub use engine::{EngineExtensions, EngineExtensionsBuilder, EngineExtensionsSlot};
 pub use error::{DeviceSlotError, ProvideError};
 pub use executors::{
     RunExecutor, RunExecutorError, RunExecutors, RunExecutorsBuilder, RunExecutorsSlot, RunHandle,
     RunRequest,
 };
 pub use resolved::DeviceResolved;
+pub use services::{BackgroundServices, BackgroundServicesBuilder, BackgroundServicesSlot};
 pub use settings::{
     SettingsSection, SettingsSections, SettingsSectionsBuilder, SettingsSectionsSlot,
 };

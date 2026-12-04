@@ -2,7 +2,7 @@
 //!
 //! The account store (`systemprompt_device::accounts::Accounts`) holds the
 //! instances, their credentials, sign-in, trust and the active one; this
-//! module ports what `DynWork` arranges around it: the person's order and
+//! module arranges what a desktop host keeps around it: the person's order and
 //! names, the lapse that waits for a new sign-in, the per-instance status,
 //! the Instances page and its add-by-address field, the instance pill, the
 //! lapse and expiry notices, the device's name and each instance's project

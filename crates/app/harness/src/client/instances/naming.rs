@@ -1,9 +1,9 @@
 //! How this computer is named: to the instance (the device name a sign-in
 //! registers) and in the views (`This Mac`, `This PC`, `This computer`).
 //!
-//! The device name is the product and the computer's name, as `DynWork` names
-//! it (`Dynwork on studio`); the computer's name drops the `.local` a Mac's
-//! Bonjour name carries.
+//! The device name is the product and the computer's name (`<product> on
+//! studio`); the computer's name drops the `.local` a Mac's Bonjour name
+//! carries.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

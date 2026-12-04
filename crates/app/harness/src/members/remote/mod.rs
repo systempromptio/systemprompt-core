@@ -9,7 +9,7 @@
 //! sessions, reads and follows transcripts, prompts, answers questions,
 //! decides permissions and stops runs on the engine the window drives, and
 //! nothing else ([`access`], [`desk`]). [`RemoteDeskHandle`] is what the
-//! window reaches through `ctx.handles`.
+//! member provides to the window.
 //!
 //! This is not [`crate::device_sessions`]: that publishes a host's sessions
 //! to the instance for the web, and applies the owner's controls from the
@@ -44,9 +44,10 @@ pub mod wire;
 
 use std::sync::Arc;
 
+use crate::contract::{BackgroundServicesSlot, DeviceContributions, ManifestAppliersSlot};
 use crate::extension::{
-    AppliedInstance, ApplyError, BackgroundService, ExtensionId, ExtensionMetadata,
-    ManifestApplier, SpContext, SpExtension, extension_id,
+    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, SpExtension,
+    extension_id,
 };
 
 pub use error::RemoteDeskError;
@@ -78,25 +79,22 @@ impl SpExtension for RemoteDeskExtension {
         ExtensionMetadata::new(Self::ID, "Remote control")
     }
 
-    fn provide(&self, ctx: &SpContext) {
-        if let Err(error) = self
-            .handle
-            .attach_state(&ctx.paths.extension_state(&Self::ID))
-        {
-            tracing::warn!(%error, "the remote-control state could not be read; remote control stays off");
-        }
-        ctx.handles.insert(Arc::new(self.handle.clone()));
-    }
-
-    fn appliers(&self, ctx: &SpContext) -> Vec<Arc<dyn ManifestApplier>> {
-        vec![Arc::new(FollowRelay {
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        let ctx = c.ctx();
+        let state = ctx.paths.extension_state(&Self::ID);
+        let provided = self.handle.clone();
+        c.provide(move |_| {
+            if let Err(error) = provided.attach_state(&state) {
+                tracing::warn!(%error, "the remote-control state could not be read; remote control stays off");
+            }
+            Ok(Arc::new(provided))
+        });
+        c.slot::<ManifestAppliersSlot>().add(Arc::new(FollowRelay {
             handle: self.handle.clone(),
             http: ctx.http.reqwest().clone(),
-        })]
-    }
-
-    fn services(&self, _ctx: &SpContext) -> Vec<Arc<dyn BackgroundService>> {
-        vec![Arc::new(RemoteDeskService::new(self.handle.clone()))]
+        }));
+        c.slot::<BackgroundServicesSlot>()
+            .add(Arc::new(RemoteDeskService::new(self.handle.clone())));
     }
 }
 

@@ -61,7 +61,6 @@ impl ExecRef {
 /// What a run belongs to, echoed back by the farm on its task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecOrigin {
-    #[serde(rename = "dynwork_plan")]
     pub plan: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<String>,

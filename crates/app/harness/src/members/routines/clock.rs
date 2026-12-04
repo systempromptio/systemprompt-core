@@ -28,7 +28,7 @@ impl RoutinesClock {
     }
 
     fn device(&self) -> Option<SyncDevice> {
-        let id = DeviceId::try_new(self.accounts.install_id().into_inner()).ok()?;
+        let id = DeviceId::try_new(String::from(self.accounts.install_id())).ok()?;
         Some(SyncDevice {
             id,
             name: self.accounts.device_name().to_owned(),

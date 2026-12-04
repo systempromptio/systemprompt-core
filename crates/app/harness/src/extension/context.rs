@@ -10,10 +10,10 @@ use std::sync::Arc;
 use systemprompt_device::accounts::Accounts;
 use systemprompt_device::client::HttpClient;
 use systemprompt_engine::config::{Layout, Paths};
+use systemprompt_identifiers::HostId;
 use systemprompt_identifiers::engine::ExtensionId;
 
 use crate::extension::enablement::Enablement;
-use crate::extension::handles::Handles;
 use crate::extension::settings::{ExtensionSettings, SettingsAccess};
 
 /// The product this build presents, as the brand names it.
@@ -49,17 +49,20 @@ impl SpPaths {
 /// Everything an instance-side extension works with, built once by the
 /// composition root and cheap to clone.
 ///
-/// `accounts` follows sign-in and hands out each account's instance client and
-/// credentials; `http` is the one instance HTTP client; `handles` carries what
-/// extensions share; `enablement` is the applied instance's enablement.
+/// `host` is the host id this composition presents to an instance, injected by
+/// the composition root; `info` is the brand's product, display name and
+/// version; `accounts` follows sign-in and hands out each account's instance
+/// client and credentials; `http` is the one instance HTTP client, built for
+/// `host`; `enablement` is the applied instance's enablement. What members
+/// share is provided through their contributions, not carried here.
 #[derive(Clone)]
 pub struct SpContext {
-    pub host: HostInfo,
+    pub host: HostId,
+    pub info: HostInfo,
     pub paths: SpPaths,
     pub accounts: Accounts,
     pub http: HttpClient,
     pub settings: Arc<dyn SettingsAccess>,
-    pub handles: Handles,
     pub enablement: Enablement,
 }
 
@@ -73,8 +76,8 @@ impl fmt::Debug for SpContext {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SpContext")
             .field("host", &self.host)
+            .field("info", &self.info)
             .field("paths", &self.paths)
-            .field("handles", &self.handles)
             .field("enablement", &self.enablement)
             .finish_non_exhaustive()
     }

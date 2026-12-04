@@ -5,10 +5,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_remote::RemoteSessionId;
 use systemprompt_remote::keys::PublicKey;
 use systemprompt_remote::pairing::{PairingToken, ShownPairing};
 use systemprompt_remote::session::AcceptPolicy;
+use systemprompt_remote::{RemoteProtocol, RemoteSessionId};
 
 use super::shared::now_ms;
 use super::tunnel::LineCtx;
@@ -18,6 +18,10 @@ pub(super) struct TunnelPolicy<'a> {
 }
 
 impl AcceptPolicy for TunnelPolicy<'_> {
+    fn protocol(&self) -> &RemoteProtocol {
+        &self.ctx.protocol
+    }
+
     fn pairing(&self) -> Option<ShownPairing> {
         self.ctx.shared.shown().map(|pairing| pairing.shown())
     }

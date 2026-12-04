@@ -1,8 +1,8 @@
 //! The governance extension: required whatever the instance enables. Its engine
 //! half observes governed calls for telemetry, its instance half follows the
 //! applied instance. The [`Governance`] both serve is the one the composition
-//! root built and installed as the engine's Governor, found in the shared
-//! handles; the tool verdict stays with the Governor.
+//! root built, installed as the engine's Governor and seeded as an
+//! `Arc<Governance>`; the tool verdict stays with the Governor.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,9 +10,10 @@
 use std::fmt;
 use std::sync::Arc;
 
+use crate::contract::{DeviceContributions, EngineExtensionsSlot, ManifestAppliersSlot};
 use crate::extension::{
     AppliedInstance, ApplyError, EngineExtension, ExtensionId, ExtensionMetadata, ManifestApplier,
-    SpContext, SpExtension,
+    SpExtension,
 };
 use systemprompt_engine::run::extension::GovernorObserver;
 use systemprompt_identifiers::extension_id;
@@ -21,9 +22,8 @@ use crate::governance::control::{Governance, GovernanceTelemetry};
 
 /// The governance extension, id `governance`, required.
 ///
-/// It reads the [`Governance`] the composition root inserted into
-/// `SpContext::handles` before `provide`; without one it contributes
-/// nothing and says so.
+/// It reads the `Arc<Governance>` the composition root seeds; assembly fails
+/// without one.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GovernanceExtension;
 
@@ -40,32 +40,21 @@ impl SpExtension for GovernanceExtension {
         metadata()
     }
 
-    fn engine(&self, ctx: &SpContext) -> Option<Arc<dyn EngineExtension>> {
-        let governance = shared(ctx)?;
-        Some(Arc::new(GovernanceEngine {
-            telemetry: Arc::new(GovernanceTelemetry::new(governance)),
-        }))
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        c.requires::<Arc<Governance>>();
+        c.slot::<EngineExtensionsSlot>().add_with(|r| {
+            let governance = r.get::<Arc<Governance>>()?;
+            let engine: Arc<dyn EngineExtension> = Arc::new(GovernanceEngine {
+                telemetry: Arc::new(GovernanceTelemetry::new(governance)),
+            });
+            Ok(engine)
+        });
+        c.slot::<ManifestAppliersSlot>().add_with(|r| {
+            let governance = r.get::<Arc<Governance>>()?;
+            let applier: Arc<dyn ManifestApplier> = Arc::new(GovernanceApplier::new(governance));
+            Ok(applier)
+        });
     }
-
-    fn appliers(&self, ctx: &SpContext) -> Vec<Arc<dyn ManifestApplier>> {
-        shared(ctx)
-            .map(|governance| -> Arc<dyn ManifestApplier> {
-                Arc::new(GovernanceApplier::new(governance))
-            })
-            .into_iter()
-            .collect()
-    }
-}
-
-fn shared(ctx: &SpContext) -> Option<Arc<Governance>> {
-    let governance = ctx.handles.get::<Governance>();
-    if governance.is_none() {
-        tracing::error!(
-            extension = %GovernanceExtension::ID,
-            "no governance among the shared handles; the governance extension contributes nothing"
-        );
-    }
-    governance
 }
 
 struct GovernanceEngine {

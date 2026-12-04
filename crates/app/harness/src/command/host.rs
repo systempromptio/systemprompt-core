@@ -14,7 +14,9 @@ use std::sync::Arc;
 use std::{fmt, io};
 
 use systemprompt_device::secure::Sealer;
-use systemprompt_engine::config::Paths;
+use systemprompt_engine::config::{Layout, Paths};
+use systemprompt_identifiers::HostId;
+use systemprompt_routines::RoutinesConfig;
 
 use crate::extension::{HostInfo, SettingsAccess, SpExtensionRegistration};
 
@@ -84,8 +86,10 @@ impl DataRoot {
 
 /// The build a headless command runs as.
 ///
-/// `info` is the brand's product, display name and version; `project_dir` is
-/// the per-project configuration directory name; `device_name` names this
+/// `host` is the host id the composition presents to an instance; `info` is
+/// the brand's product, display name and version; `layout` names the
+/// per-project configuration directory and settings file; `routines` holds
+/// the routes and keys of the routines client; `device_name` names this
 /// computer in the user's token list; `data_root` is the default root, which
 /// a command's `--data-root` replaces; `sealer` keeps the personal access
 /// token for the next process; `registrations` is the composition's extension
@@ -93,8 +97,10 @@ impl DataRoot {
 /// own settings.
 #[derive(Clone)]
 pub struct HeadlessHost {
+    pub host: HostId,
     pub info: HostInfo,
-    pub project_dir: String,
+    pub layout: Layout,
+    pub routines: RoutinesConfig,
     pub device_name: String,
     pub data_root: PathBuf,
     pub home: PathBuf,
@@ -117,8 +123,9 @@ impl HeadlessHost {
 impl fmt::Debug for HeadlessHost {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("HeadlessHost")
+            .field("host", &self.host)
             .field("info", &self.info)
-            .field("project_dir", &self.project_dir)
+            .field("layout", &self.layout)
             .field("device_name", &self.device_name)
             .field("data_root", &self.data_root)
             .field("registrations", &self.registrations)

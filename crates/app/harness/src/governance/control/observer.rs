@@ -32,21 +32,25 @@ impl GovernorObserver for GovernanceTelemetry {
     async fn user_prompt(&self, prompt: &UserPrompt) {
         let governance = &self.governance;
         governance.remember_directory(prompt.session_id.as_str(), &prompt.directory);
-        governance.report(&prompt.session_id, |_| hooks::prompt(prompt));
+        let host = governance.host();
+        governance.report(&prompt.session_id, |_| hooks::prompt(prompt, host));
     }
 
     async fn tool_after(&self, call: &ToolCall, outcome: &ToolOutcome) {
+        let host = self.governance.host();
         self.governance.report(&call.session_id, |instance| {
             Some(hooks::post_tool(
                 call,
                 outcome,
                 &instance.applied.skill_owners,
+                host,
             ))
         });
     }
 
     fn session_event(&self, event: &SessionEvent) {
         let governance = &self.governance;
+        let host = governance.host();
         match event {
             SessionEvent::Created {
                 session_id,
@@ -55,18 +59,20 @@ impl GovernorObserver for GovernanceTelemetry {
             } => {
                 governance.remember_directory(session_id.as_str(), directory);
                 governance.report(session_id, |_| {
-                    Some(hooks::session_start(session_id, directory))
+                    Some(hooks::session_start(session_id, directory, host))
                 });
             },
             SessionEvent::Deleted { session_id } => {
                 let directory = governance.forget_directory(session_id.as_str());
                 governance.report(session_id, |_| {
-                    Some(hooks::session_end(session_id, &directory))
+                    Some(hooks::session_end(session_id, &directory, host))
                 });
             },
             SessionEvent::Idle { session_id } => {
                 let directory = governance.directory(session_id.as_str());
-                governance.report(session_id, |_| Some(hooks::stop(session_id, &directory)));
+                governance.report(session_id, |_| {
+                    Some(hooks::stop(session_id, &directory, host))
+                });
             },
         }
     }

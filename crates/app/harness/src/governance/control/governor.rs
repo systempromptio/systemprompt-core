@@ -15,7 +15,7 @@ use systemprompt_engine::run::{
     Answer, Endpoint, GovernError, Governor, McpSpec, ModelCall, Purpose, ResponseAction, ToolCall,
     Usage, Verdict,
 };
-use systemprompt_identifiers::headers;
+use systemprompt_identifiers::{HostId, headers};
 use systemprompt_models::bridge::hook_events::session_metadata_user_id;
 use systemprompt_models::session::run::ModelSpec;
 
@@ -36,15 +36,14 @@ fn unavailable(error: GovernanceError) -> GovernError {
     }
 }
 
-fn signed_endpoint(instance: &Instance, call: &ModelCall, bearer: &str) -> Endpoint {
+fn signed_endpoint(instance: &Instance, call: &ModelCall, bearer: &str, host: &HostId) -> Endpoint {
     let mut endpoint = Endpoint::new(instance.base_url.clone());
     endpoint
         .headers
         .push(("authorization".to_owned(), format!("Bearer {bearer}")));
-    endpoint.headers.push((
-        headers::CLIENT_KIND.to_owned(),
-        crate::host::HARNESS_HOST.to_owned(),
-    ));
+    endpoint
+        .headers
+        .push((headers::CLIENT_KIND.to_owned(), host.as_str().to_owned()));
     if let Some(protocols) = &instance.protocols {
         endpoint
             .headers
@@ -102,7 +101,12 @@ impl Governor for Governance {
         if self.current().is_none() {
             return Err(GovernError::NotSignedIn);
         }
-        Ok(signed_endpoint(&instance, call, jwt.expose()))
+        Ok(signed_endpoint(
+            &instance,
+            call,
+            jwt.expose(),
+            &self.shared.host,
+        ))
     }
 
     async fn response(&self, call: &ModelCall, answer: Answer, attempt: u32) -> ResponseAction {
@@ -161,7 +165,12 @@ impl Governor for Governance {
         let Some(plugin) = instance.governance_plugin().cloned() else {
             return Verdict::Allow;
         };
-        let verdict = telemetry::verdict(&instance, &plugin, &hooks::pre_tool(call)).await;
+        let verdict = telemetry::verdict(
+            &instance,
+            &plugin,
+            &hooks::pre_tool(call, &self.shared.host),
+        )
+        .await;
         self.shared
             .decisions
             .push(decisions::record(call, &verdict, Utc::now()));

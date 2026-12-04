@@ -11,8 +11,8 @@
 //! [`DriveClient`] and a generic [`PersonClient`] built on the person's
 //! token for the active account. It is taken once from the [`Accounts`]
 //! (`Accounts::take_person_sessions`), so the composition root takes it before
-//! it builds the extension context; it is never inserted into
-//! `SpContext::handles`, never handed to an engine half, a tool or the MCP
+//! it builds the extension context; it is never provided to the members,
+//! never handed to an engine half, a tool or the MCP
 //! projection, and a later attempt to take it from the same accounts gets
 //! `None`. Whether a Drive act is offered at all stays the instance's
 //! enablement (`DriveHandle::is_withheld`).

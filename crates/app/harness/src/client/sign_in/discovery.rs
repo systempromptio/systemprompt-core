@@ -1,14 +1,17 @@
 //! Discovering an instance from its address, the update it offers a build
 //! below its floor, and the fault a refused exchange reads as.
 //!
-//! `harness_refusal` reads the sign-in fault a manifest refusal names from
-//! its `error_key`, and `None` for any other refusal.
+//! `host_refusal` reads the sign-in fault a manifest refusal names from its
+//! `error_key`, and `None` for any other refusal. Discovery reads the
+//! instance's offer for the app's host id; only an app that claims its host
+//! (not a phone) sends it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_client::SystempromptClient;
 use systemprompt_device::client::{ClientError, HttpClient, Incompatibility, SpClient};
+use systemprompt_identifiers::HostId;
 use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::gateway::EXCHANGE_CODE_EXPIRED;
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
@@ -28,7 +31,11 @@ pub(super) fn normalized(address: &str) -> Result<Url, SignInFault> {
     Ok(url)
 }
 
-pub(super) async fn discover(base: &Url, harness: bool) -> Result<Discovered, SignInFault> {
+pub(super) async fn discover(
+    base: &Url,
+    host: &HostId,
+    claims: bool,
+) -> Result<Discovered, SignInFault> {
     let address = base.as_str().trim_end_matches('/').to_owned();
     let document: BridgeDiscovery = SystempromptClient::new(&address)
         .map_err(|_unusable| SignInFault::UnusableAddress)?
@@ -52,11 +59,11 @@ pub(super) async fn discover(base: &Url, harness: bool) -> Result<Discovered, Si
     if device_link.origin() != base.origin() {
         return Err(SignInFault::NotAnInstance);
     }
-    let http = HttpClient::new(USER_AGENT, crate::host::harness_host())
-        .map_err(|_no_client| SignInFault::Unreachable)?;
+    let http =
+        HttpClient::new(USER_AGENT, host.clone()).map_err(|_no_client| SignInFault::Unreachable)?;
     let instance =
         SpClient::new(&address, http).map_err(|_refused| SignInFault::UnusableAddress)?;
-    let instance = if harness {
+    let instance = if claims {
         instance
     } else {
         instance.without_host_claim()
@@ -69,10 +76,7 @@ pub(super) async fn discover(base: &Url, harness: bool) -> Result<Discovered, Si
             sign_in_hint: document.branding.sign_in_hint,
             attachments: document.clients.attachments.clone(),
             floors,
-            harness: document
-                .host_offers
-                .get(&crate::host::harness_host())
-                .cloned(),
+            host_offer: document.host_offers.get(host).cloned(),
         },
         clients: document.clients,
         base: base.clone(),
@@ -84,10 +88,11 @@ pub(super) async fn discover(base: &Url, harness: bool) -> Result<Discovered, Si
 #[cfg(feature = "client-screens")]
 pub(crate) async fn discover_facts(
     address: &str,
-    harness: bool,
+    host: &HostId,
+    claims: bool,
 ) -> Result<InstanceFacts, SignInFault> {
     let base = normalized(address)?;
-    discover(&base, harness)
+    discover(&base, host, claims)
         .await
         .map(|discovered| discovered.facts)
 }
@@ -130,7 +135,7 @@ pub(super) fn exchange_fault(error: &ClientError) -> SignInFault {
 }
 
 #[must_use]
-pub fn harness_refusal(error: &ClientError) -> Option<SignInFault> {
+pub fn host_refusal(error: &ClientError) -> Option<SignInFault> {
     let ClientError::Forbidden {
         error_key: Some(key),
         ..
@@ -139,14 +144,14 @@ pub fn harness_refusal(error: &ClientError) -> Option<SignInFault> {
         return None;
     };
     match key.as_str() {
-        HOST_WITHHELD => Some(SignInFault::HarnessHostWithheld),
-        HOST_NOT_ENABLED_FOR_USER => Some(SignInFault::HarnessNotEnabledForUser),
+        HOST_WITHHELD => Some(SignInFault::HostWithheld),
+        HOST_NOT_ENABLED_FOR_USER => Some(SignInFault::HostNotEnabledForUser),
         _ => None,
     }
 }
 
 pub(super) fn fault_of(error: &ClientError) -> SignInFault {
-    if let Some(fault) = harness_refusal(error) {
+    if let Some(fault) = host_refusal(error) {
         return fault;
     }
     match error {
@@ -168,7 +173,7 @@ pub(super) fn fault_of(error: &ClientError) -> SignInFault {
         ClientError::Incompatible {
             what: Incompatibility::NoBridgeDiscovery,
             ..
-        } => SignInFault::HarnessHostWithheld,
+        } => SignInFault::HostWithheld,
         ClientError::Incompatible { .. } => SignInFault::Incompatible,
         ClientError::Origin(_) | ClientError::InvalidInput { .. } => SignInFault::UnusableAddress,
     }

@@ -1,4 +1,4 @@
-//! The handle routines share through `SpContext::handles`: the desk, the store,
+//! The handle the routines member provides: the desk, the store,
 //! the settings and the instance's clients.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

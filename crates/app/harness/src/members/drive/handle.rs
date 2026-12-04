@@ -1,4 +1,4 @@
-//! The handle the Drive shares through `SpContext::handles`: the applied
+//! The handle the Drive member provides: the applied
 //! instance's Drive client, withheld while no instance that enables the Drive
 //! is applied, and the local folder sync.
 //!

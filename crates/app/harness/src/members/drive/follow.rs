@@ -97,7 +97,7 @@ impl DriveFollower {
     }
 
     fn sync_account(&self, wanted: Wanted) -> Option<SyncAccount> {
-        let device_id = match DriveDeviceId::try_new(self.accounts.install_id().into_inner()) {
+        let device_id = match DriveDeviceId::try_new(String::from(self.accounts.install_id())) {
             Ok(device_id) => device_id,
             Err(error) => {
                 tracing::warn!(error = %error, "the install id is not a Drive device id");

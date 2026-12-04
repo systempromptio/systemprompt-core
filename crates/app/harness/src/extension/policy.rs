@@ -19,10 +19,6 @@ use systemprompt_identifiers::engine::ExtensionId;
 pub struct ExtensionPolicy;
 
 impl ExtensionPolicy {
-    pub fn enabled(manifest: &Manifest) -> Option<EnabledExtensions> {
-        Self::enabled_for(manifest, &crate::host::harness_host())
-    }
-
     pub fn enabled_for(manifest: &Manifest, host: &HostId) -> Option<EnabledExtensions> {
         if !enables_host(&manifest.enabled_hosts, host) {
             return None;

@@ -7,9 +7,10 @@
 use std::fmt;
 use std::sync::Arc;
 
+use crate::contract::{DeviceContributions, ManifestAppliersSlot};
 use crate::extension::{
-    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, SpContext,
-    SpExtension, extension_id,
+    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, SpExtension,
+    extension_id,
 };
 use crate::members::notifications::{NotificationsExtension, NotificationsHandle};
 
@@ -17,11 +18,10 @@ use crate::members::slack::handle::{Shared, SlackHandle};
 
 /// Slack as an instance-side extension, depending on `notifications`.
 ///
-/// `provide` inserts its [`SlackHandle`] into `ctx.handles`; the handle
-/// reads the notifications handle found there (looked up again when the
-/// appliers are built, after every extension provided). Its applier admits
-/// the handle while the applied instance enables `slack` and withholds it
-/// otherwise. It contributes no service: it never calls Slack or the instance.
+/// It provides its [`SlackHandle`], which reads the notifications handle the
+/// `notifications` member provided before it. Its applier admits the handle
+/// while the applied instance enables `slack` and withholds it otherwise. It
+/// contributes no service: it never calls Slack or the instance.
 pub struct SlackExtension {
     shared: Arc<Shared>,
 }
@@ -31,16 +31,6 @@ impl SlackExtension {
 
     pub fn handle(&self) -> SlackHandle {
         SlackHandle::new(Arc::clone(&self.shared))
-    }
-
-    fn attach(&self, ctx: &SpContext) {
-        if self.shared.is_attached() {
-            return;
-        }
-        if let Some(notifications) = ctx.handles.get::<NotificationsHandle>() {
-            self.shared
-                .attach(NotificationsHandle::clone(&notifications));
-        }
     }
 }
 
@@ -65,22 +55,25 @@ impl SpExtension for SlackExtension {
         ExtensionMetadata::new(Self::ID, "Slack").depends_on(NotificationsExtension::ID)
     }
 
-    fn provide(&self, ctx: &SpContext) {
-        self.attach(ctx);
-        ctx.handles.insert(Arc::new(self.handle()));
-    }
-
-    fn appliers(&self, ctx: &SpContext) -> Vec<Arc<dyn ManifestApplier>> {
-        self.attach(ctx);
-        if !self.shared.is_attached() {
-            tracing::warn!(
-                extension = %Self::ID,
-                "no notifications handle was provided; slack stays withheld"
-            );
-        }
-        vec![Arc::new(Admission {
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        let shared = Arc::clone(&self.shared);
+        c.provide(move |r| {
+            match r.get_arc::<NotificationsHandle>() {
+                Ok(notifications) if !shared.is_attached() => {
+                    shared.attach(NotificationsHandle::clone(&notifications));
+                },
+                Ok(_) => {},
+                Err(error) => tracing::warn!(
+                    extension = %Self::ID,
+                    %error,
+                    "no notifications handle was provided; slack stays withheld"
+                ),
+            }
+            Ok(Arc::new(SlackHandle::new(shared)))
+        });
+        c.slot::<ManifestAppliersSlot>().add(Arc::new(Admission {
             shared: Arc::clone(&self.shared),
-        })]
+        }));
     }
 }
 

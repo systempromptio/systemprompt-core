@@ -177,7 +177,7 @@ impl NotificationsClient {
     }
 
     async fn exchange<T: DeserializeOwned>(&self, call: &Call) -> Result<T, NotificationsError> {
-        let http = self.inner.http.reqwest();
+        let http = &self.inner.http;
         let answer = with_jwt(&*self.inner.credentials, |jwt| send_once(http, call, jwt)).await?;
         let answer = classify(call.endpoint, answer)?;
         serde_json::from_slice(&answer.body).map_err(|source| NotificationsError::Decode {

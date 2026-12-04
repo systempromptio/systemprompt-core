@@ -15,9 +15,9 @@ use std::sync::Arc;
 
 use systemprompt_device::secure::Sealer;
 use systemprompt_engine::run::Engine;
-use systemprompt_remote::PeerId;
 use systemprompt_remote::keys::PublicKey;
 use systemprompt_remote::pairing::{Pairing, PairingRequest};
+use systemprompt_remote::{PeerId, RemoteProtocol};
 use tokio::sync::watch;
 
 use super::desk::DeskOps;
@@ -30,12 +30,14 @@ use super::shared::{Attached, DeskShared, lock, now_ms};
 use super::view::{DeskFailure, DeskPhone, DeskStatus, RemoteDeskView, ShownQr};
 
 /// What the host hands remote control once: its engine, the device's sealer
-/// for the desktop key, and the name phones see.
+/// for the desktop key, the name phones see and the remote-control protocol
+/// its phones speak.
 #[derive(Clone)]
 pub struct RemoteDeskHost {
     pub engine: Engine,
     pub sealer: Arc<dyn Sealer>,
     pub name: String,
+    pub protocol: RemoteProtocol,
 }
 
 impl std::fmt::Debug for RemoteDeskHost {
@@ -82,6 +84,7 @@ impl RemoteDeskHandle {
                 name: host.name,
             },
             key,
+            protocol: host.protocol,
         });
         self.shared.reconfigure();
         Ok(())
@@ -131,7 +134,7 @@ impl RemoteDeskHandle {
             relay: Some(minted.token),
         })?;
         let shown = ShownQr {
-            qr: pairing.encode(),
+            qr: pairing.encode(&attached.protocol),
             expires_ms: pairing.expires,
         };
         *lock(&self.shared.shown) = Some(pairing);
@@ -219,10 +222,13 @@ impl RemoteDeskHandle {
             fingerprint: shared
                 .attached()
                 .map(|attached| attached.key.public.fingerprint()),
-            pairing: shared.shown().map(|pairing| ShownQr {
-                qr: pairing.encode(),
-                expires_ms: pairing.expires,
-            }),
+            pairing: shared
+                .shown()
+                .zip(shared.attached())
+                .map(|(pairing, attached)| ShownQr {
+                    qr: pairing.encode(&attached.protocol),
+                    expires_ms: pairing.expires,
+                }),
             phones,
             audit: ledger.map(PhoneLedger::log).unwrap_or_default(),
             driving: self.driving(),

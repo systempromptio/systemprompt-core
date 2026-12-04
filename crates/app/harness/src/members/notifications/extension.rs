@@ -7,9 +7,10 @@
 
 use std::sync::Arc;
 
+use crate::contract::{BackgroundServicesSlot, DeviceContributions, ManifestAppliersSlot};
 use crate::extension::{
-    AppliedInstance, ApplyError, BackgroundService, ExtensionId, ExtensionMetadata,
-    ManifestApplier, SpContext, SpExtension, extension_id,
+    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, SpExtension,
+    extension_id,
 };
 use systemprompt_device::client::HttpClient;
 
@@ -19,7 +20,7 @@ use crate::members::notifications::service::{NotificationsService, PollCadence};
 
 /// The reader's notifications as an instance-side extension.
 ///
-/// `provide` inserts its [`NotificationsHandle`] into `ctx.handles`; its
+/// It provides its [`NotificationsHandle`]; its
 /// applier follows the applied instance only while that instance enables
 /// `notifications` and withholds the handle otherwise; its service polls the
 /// feed with the default [`PollCadence`].
@@ -41,22 +42,20 @@ impl SpExtension for NotificationsExtension {
         ExtensionMetadata::new(Self::ID, "Notifications")
     }
 
-    fn provide(&self, ctx: &SpContext) {
-        ctx.handles.insert(Arc::new(self.handle.clone()));
-    }
-
-    fn appliers(&self, ctx: &SpContext) -> Vec<Arc<dyn ManifestApplier>> {
-        vec![Arc::new(FollowInstance {
-            handle: self.handle.clone(),
-            http: ctx.http.clone(),
-        })]
-    }
-
-    fn services(&self, _ctx: &SpContext) -> Vec<Arc<dyn BackgroundService>> {
-        vec![Arc::new(NotificationsService::new(
-            self.handle.clone(),
-            PollCadence::default(),
-        ))]
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        let http = c.ctx().http.clone();
+        let provided = self.handle.clone();
+        c.provide(move |_| Ok(Arc::new(provided)));
+        c.slot::<ManifestAppliersSlot>()
+            .add(Arc::new(FollowInstance {
+                handle: self.handle.clone(),
+                http,
+            }));
+        c.slot::<BackgroundServicesSlot>()
+            .add(Arc::new(NotificationsService::new(
+                self.handle.clone(),
+                PollCadence::default(),
+            )));
     }
 }
 

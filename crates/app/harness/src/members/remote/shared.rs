@@ -6,9 +6,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use systemprompt_remote::PeerId;
 use systemprompt_remote::keys::{KeyPair, PublicKey};
 use systemprompt_remote::pairing::Pairing;
+use systemprompt_remote::{PeerId, RemoteProtocol};
 use tokio::sync::watch;
 
 use super::desk::DeskOps;
@@ -23,6 +23,7 @@ use super::view::{DeskFailure, DeskStatus};
 pub(super) struct Attached {
     pub(super) ops: DeskOps,
     pub(super) key: KeyPair,
+    pub(super) protocol: RemoteProtocol,
 }
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

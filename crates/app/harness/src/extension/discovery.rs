@@ -1,5 +1,5 @@
-//! Building every registered instance-side extension and reading its
-//! contributions in resolved order.
+//! Building every registered instance-side extension and assembling its
+//! contributions, each member after the members it depends on.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,27 +7,28 @@
 use std::fmt;
 use std::sync::Arc;
 
-use systemprompt_engine::run::extension::{
-    Contributed, EnabledExtensions, EngineExtension, ExtensionSet, Resolved, admitted, resolve,
-};
+use systemprompt_engine::run::extension::{EnabledExtensions, Resolved, admitted, resolve};
+use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_provider_contracts::Dependencies;
 
-use crate::extension::applier::ManifestAppliers;
+use crate::contract::{DeviceContributions, DeviceStanding, MemberRoster, assemble};
 use crate::extension::context::SpContext;
 use crate::extension::contract::SpExtension;
 use crate::extension::error::ExtensionError;
 use crate::extension::register::SpExtensionRegistration;
-use crate::extension::service::BackgroundService;
 
 type Entry = Resolved<Arc<dyn SpExtension>>;
 
 /// The resolved instance-side extensions, highest priority first.
 ///
 /// One per id, the highest priority shadowing the rest, dependencies present
-/// and acyclic. `provide` runs each extension after the extensions it depends
-/// on, so a handle an extension looks up there is already inserted.
+/// and acyclic. [`SpExtensions::assemble`] collects every member's
+/// contributions, each after the members it depends on, so a value a member
+/// reads in a provide fn is already provided.
 #[derive(Clone, Default)]
 pub struct SpExtensions {
     entries: Vec<Entry>,
+    standings: Vec<(ExtensionId, DeviceStanding)>,
 }
 
 impl SpExtensions {
@@ -37,7 +38,11 @@ impl SpExtensions {
         let built = registrations
             .iter()
             .map(|registration| (registration.factory)());
-        let extensions = Self::from_extensions(built)?;
+        let mut extensions = Self::from_extensions(built)?;
+        extensions.standings = registrations
+            .iter()
+            .map(|registration| (registration.id.clone(), registration.standing))
+            .collect();
         tracing::info!(
             count = extensions.entries.len(),
             "instance-side extensions registered"
@@ -54,6 +59,7 @@ impl SpExtensions {
         });
         Ok(Self {
             entries: resolve(candidates)?,
+            standings: Vec::new(),
         })
     }
 
@@ -65,60 +71,40 @@ impl SpExtensions {
         admitted(&self.entries, enabled)
     }
 
-    pub fn provide(&self, ctx: &SpContext) {
-        for entry in self.dependencies_first() {
-            entry.value.provide(ctx);
-        }
-    }
-
-    pub fn engine_set(&self, ctx: &SpContext) -> Result<ExtensionSet, ExtensionError> {
-        let mut halves: Vec<Arc<dyn EngineExtension>> = Vec::new();
-        for entry in &self.entries {
-            let Some(half) = entry.value.engine(ctx) else {
-                continue;
-            };
-            let engine = half.metadata().id;
-            if engine != entry.metadata.id {
-                return Err(ExtensionError::MismatchedHalf {
-                    extension: entry.metadata.id.clone(),
-                    engine,
-                });
-            }
-            halves.push(half);
-        }
-        Ok(ExtensionSet::resolve(halves)?)
-    }
-
-    pub fn appliers(&self, ctx: &SpContext) -> ManifestAppliers {
-        let entries = self
-            .entries
-            .iter()
-            .map(|entry| Resolved {
-                metadata: entry.metadata.clone(),
-                value: entry.value.appliers(ctx),
+    pub fn assemble(
+        &self,
+        ctx: &SpContext,
+        mut seed: Dependencies,
+    ) -> Result<Dependencies, ExtensionError> {
+        seed.insert(MemberRoster::new(
+            self.entries
+                .iter()
+                .map(|entry| entry.metadata.clone())
+                .collect(),
+        ));
+        let members = self
+            .dependencies_first()
+            .into_iter()
+            .map(|entry| {
+                let id = entry.metadata.id.clone();
+                let standing = self.standing(&id);
+                let mut contributions = DeviceContributions::new(ctx, id, standing);
+                entry.value.contribute(&mut contributions);
+                contributions
             })
             .collect();
-        ManifestAppliers::new(entries, ctx.enablement.clone())
-    }
-
-    pub fn services(&self, ctx: &SpContext) -> Vec<Contributed<Arc<dyn BackgroundService>>> {
-        self.entries
-            .iter()
-            .flat_map(|entry| {
-                entry
-                    .value
-                    .services(ctx)
-                    .into_iter()
-                    .map(|item| Contributed {
-                        extension: entry.metadata.id.clone(),
-                        item,
-                    })
-            })
-            .collect()
+        Ok(assemble(ctx, seed, members)?)
     }
 }
 
 impl SpExtensions {
+    fn standing(&self, id: &ExtensionId) -> DeviceStanding {
+        self.standings
+            .iter()
+            .find(|(registered, _)| registered == id)
+            .map_or(DeviceStanding::Composition, |(_, standing)| *standing)
+    }
+
     fn dependencies_first(&self) -> Vec<&Entry> {
         let mut ordered = Vec::with_capacity(self.entries.len());
         for entry in &self.entries {

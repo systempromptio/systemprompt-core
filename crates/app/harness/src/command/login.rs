@@ -68,8 +68,8 @@ pub enum LoginFailure {
     Incompatible,
     Insecure,
     Failed,
-    HarnessHostWithheld,
-    HarnessNotEnabledForUser,
+    HostWithheld,
+    HostNotEnabledForUser,
     KeyMismatch,
     KeyChanged,
     Storage,
@@ -84,8 +84,8 @@ impl LoginFailure {
             SignInFailure::Incompatible => Self::Incompatible,
             SignInFailure::Insecure => Self::Insecure,
             SignInFailure::Failed => Self::Failed,
-            SignInFailure::HostWithheld => Self::HarnessHostWithheld,
-            SignInFailure::HostNotEnabledForUser => Self::HarnessNotEnabledForUser,
+            SignInFailure::HostWithheld => Self::HostWithheld,
+            SignInFailure::HostNotEnabledForUser => Self::HostNotEnabledForUser,
         }
     }
 
@@ -97,9 +97,9 @@ impl LoginFailure {
             Self::Incompatible => "the address is not a supported instance",
             Self::Insecure => "no secure storage is available to keep the token",
             Self::Failed => "the sign-in failed",
-            Self::HarnessHostWithheld => "the instance serves no harness",
-            Self::HarnessNotEnabledForUser => {
-                "the harness is not enabled for this account; ask an administrator"
+            Self::HostWithheld => "the instance does not serve this host",
+            Self::HostNotEnabledForUser => {
+                "this host is not enabled for this account; ask an administrator"
             },
             Self::KeyMismatch => "the instance does not serve the manifest key that was named",
             Self::KeyChanged => {
@@ -114,8 +114,8 @@ impl LoginFailure {
         match self {
             Self::Unreachable | Self::RateLimited => ExitStatus::Unavailable,
             Self::Refused
-            | Self::HarnessHostWithheld
-            | Self::HarnessNotEnabledForUser
+            | Self::HostWithheld
+            | Self::HostNotEnabledForUser
             | Self::KeyMismatch
             | Self::KeyChanged => ExitStatus::Refused,
             Self::Incompatible | Self::Insecure | Self::Failed => ExitStatus::Failed,
