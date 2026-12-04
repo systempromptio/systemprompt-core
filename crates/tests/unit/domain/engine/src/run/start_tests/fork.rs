@@ -106,7 +106,7 @@ async fn a_fork_has_a_new_sandbox_context_and_none_of_the_grants() {
             AbsolutePath::try_new(root.clone()).unwrap(),
             instance(),
         ),
-        "ceiling": ceiling(vec![std::path::PathBuf::from("/")]),
+        "ceiling": ceiling(vec![root.ancestors().last().unwrap().to_path_buf()]),
         "granted": [grant],
     });
     new.metadata.insert("mode".to_owned(), json!("sandboxed"));

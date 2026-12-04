@@ -198,6 +198,7 @@ fn git(dir: &Path, args: &[&str]) -> String {
             "init.defaultBranch=main",
         ])
         .args(args)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
         .current_dir(dir)
         .output()
         .unwrap();

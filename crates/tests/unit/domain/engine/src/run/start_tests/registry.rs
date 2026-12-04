@@ -22,7 +22,7 @@ fn idle() -> Arc<Scripted> {
 #[tokio::test]
 async fn an_unconfined_start_beside_a_live_sandboxed_writer_is_isolated_or_refused() {
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
     let launcher = Launcher::open(&data.path().join("launcher")).unwrap();
     let _held = launcher.take_writer(&root).unwrap();
@@ -51,7 +51,7 @@ async fn an_unconfined_start_beside_a_live_sandboxed_writer_is_isolated_or_refus
 #[tokio::test]
 async fn an_unconfined_start_beside_a_live_sandboxed_writer_outside_a_repository_is_refused() {
     let dir = tempfile::tempdir().unwrap();
-    let root = std::fs::canonicalize(dir.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(dir.path());
     let data = tempfile::tempdir().unwrap();
     let launcher = Launcher::open(&data.path().join("launcher")).unwrap();
     let _held = launcher.take_writer(&root).unwrap();
@@ -75,7 +75,7 @@ async fn an_unconfined_start_beside_a_live_sandboxed_writer_outside_a_repository
 #[tokio::test]
 async fn a_sandboxed_run_beside_a_live_unconfined_writer_is_refused() {
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
     let engine = engine_over(&Store::open_in_memory().unwrap(), data.path(), idle());
     let policies = policies();
