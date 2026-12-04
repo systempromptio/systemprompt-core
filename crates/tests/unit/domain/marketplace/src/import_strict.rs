@@ -42,8 +42,7 @@ fn inline_mcp_servers_warn_by_default_and_fail_under_strict() {
         strict_dest.path(),
         &ImportOptions {
             strict: true,
-            dry_run: false,
-            scratch_root: std::env::temp_dir(),
+            ..ImportOptions::new(std::env::temp_dir())
         },
     )
     .expect_err("strict import must refuse inline mcp servers");
@@ -73,9 +72,8 @@ fn a_dry_run_reports_everything_and_writes_nothing() {
         &fixture("anthropic"),
         dest.path(),
         &ImportOptions {
-            strict: false,
             dry_run: true,
-            scratch_root: std::env::temp_dir(),
+            ..ImportOptions::new(std::env::temp_dir())
         },
     )
     .expect("dry run ignores a non-empty destination");
@@ -102,8 +100,7 @@ fn a_missing_marketplace_manifest_is_a_strict_error() {
         dest.path(),
         &ImportOptions {
             strict: true,
-            dry_run: false,
-            scratch_root: std::env::temp_dir(),
+            ..ImportOptions::new(std::env::temp_dir())
         },
     )
     .expect_err("strict import needs a marketplace manifest");
