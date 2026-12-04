@@ -13200,9 +13200,7 @@ name = "systemprompt-screens"
 version = "0.88.0"
 dependencies = [
  "chrono",
- "schemars 1.2.3",
  "serde",
- "serde_json",
  "systemprompt-identifiers",
  "systemprompt-models",
  "thiserror 2.0.21",

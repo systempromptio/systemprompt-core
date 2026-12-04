@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use systemprompt_identifiers::UserId;
+use systemprompt_identifiers::{InstallId, UserId};
 
 use super::credentials::Enrollment;
 use super::{FeedbackError, Result};
@@ -25,7 +25,7 @@ const DEFAULT_LABEL: &str = "bridge";
 /// stored credential is rotated rather than reused.
 #[derive(Debug, Clone)]
 pub struct SelfEnrolment<'a> {
-    pub install_id: &'a str,
+    pub install_id: &'a InstallId,
     pub user_id: &'a UserId,
     pub label: Option<String>,
     pub force_rotate: bool,
@@ -33,8 +33,12 @@ pub struct SelfEnrolment<'a> {
 
 // Why: `user_device_certs.fingerprint` is globally unique, so the user is
 // folded in to keep one install's fingerprint distinct per signed-in user.
-pub fn device_fingerprint(install_id: &str, user_id: &UserId) -> String {
-    let material = format!("{FINGERPRINT_DOMAIN}\n{install_id}\n{}", user_id.as_str());
+pub fn device_fingerprint(install_id: &InstallId, user_id: &UserId) -> String {
+    let material = format!(
+        "{FINGERPRINT_DOMAIN}\n{}\n{}",
+        install_id.as_str(),
+        user_id.as_str()
+    );
     crate::hash::sha256_hex(material.as_bytes())
 }
 

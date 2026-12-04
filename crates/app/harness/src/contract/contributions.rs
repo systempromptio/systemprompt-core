@@ -175,8 +175,8 @@ fn insert_erased<S: DeviceSlot>(
     owner: &ExtensionId,
     built: ErasedBuilt,
 ) -> Result<(), DuplicateDependency> {
-    match built.downcast::<S::Built>() {
-        Ok(value) => dependencies.provide::<Arc<S::Built>>(&kernel_id(owner), Arc::new(value)),
-        Err(_) => unreachable!("a slot's build function returns its own built type"),
-    }
+    built.downcast::<S::Built>().map_or_else(
+        |_| unreachable!("a slot's build function returns its own built type"),
+        |value| dependencies.provide::<Arc<S::Built>>(&kernel_id(owner), Arc::new(value)),
+    )
 }

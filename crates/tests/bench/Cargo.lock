@@ -7695,7 +7695,6 @@ dependencies = [
  "similar",
  "systemprompt-identifiers",
  "systemprompt-models",
- "systemprompt-screens",
  "systemprompt-traits",
  "thiserror 2.0.21",
  "tokio",
@@ -8016,6 +8015,7 @@ dependencies = [
  "systemprompt-engine",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-provider-contracts",
  "systemprompt-remote",
  "systemprompt-routines",
  "systemprompt-screens",
@@ -8672,9 +8672,7 @@ name = "systemprompt-screens"
 version = "0.88.0"
 dependencies = [
  "chrono",
- "schemars 1.2.3",
  "serde",
- "serde_json",
  "systemprompt-identifiers",
  "systemprompt-models",
  "thiserror 2.0.21",

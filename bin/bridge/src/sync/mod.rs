@@ -73,8 +73,12 @@ async fn ensure_device_enrolled(
         );
         return;
     };
+    let Ok(install_id) = systemprompt_identifiers::InstallId::try_new(install_id.as_str()) else {
+        tracing::warn!("install identity is empty; device self-enrolment skipped");
+        return;
+    };
     let enrolment = crate::feedback::enrol::SelfEnrolment {
-        install_id: install_id.as_str(),
+        install_id: &install_id,
         user_id,
         label: crate::sysproc::host_name(),
         force_rotate: false,

@@ -6,7 +6,7 @@
 
 Holds the screen models: the plain structs a view reads before it draws, and the states each screen can be drawn in. A model carries ids, enums, counts and instance data, never a sentence and never a toolkit handle. No async runtime, no HTTP client, no SQLite and no engine, so the same views build for the desktop and for Android and iOS.
 
-**Layer**: Shared. Depends only on `chrono`, `serde`, `serde_json`, `thiserror`, `systemprompt-identifiers` and `systemprompt-models`. Part of the [systemprompt-core](https://github.com/systempromptio/systemprompt-core) workspace.
+**Layer**: Shared. Depends only on `chrono`, `serde`, `thiserror`, `systemprompt-identifiers` and `systemprompt-models`. Part of the [systemprompt-core](https://github.com/systempromptio/systemprompt-core) workspace.
 
 ## Where the models come from
 

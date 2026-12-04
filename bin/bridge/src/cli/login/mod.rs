@@ -194,7 +194,7 @@ fn enroll_device_after_login(ctx: &BridgeContext, gateway: Option<&str>) {
         let http = ctx.http.clone();
         let install_id = ctx
             .durable_install_id()
-            .cloned()
+            .and_then(|id| systemprompt_identifiers::InstallId::try_new(id.as_str()).ok())
             .ok_or(LoginError::InstallIdUnreadable)?;
         ctx.block_on(async move {
             let live = crate::auth::obtain_live_token(&cfg, &SessionId::generate(), &http)
@@ -206,7 +206,7 @@ fn enroll_device_after_login(ctx: &BridgeContext, gateway: Option<&str>) {
                 .map_err(|e| LoginError::Gateway(Box::new(e)))?;
             let user_id = whoami.user_id.ok_or(LoginError::NoUserId)?;
             let enrolment = crate::feedback::enrol::SelfEnrolment {
-                install_id: install_id.as_str(),
+                install_id: &install_id,
                 user_id: &user_id,
                 label: default_device_name(),
                 force_rotate: true,
