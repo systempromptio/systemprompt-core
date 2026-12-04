@@ -10,9 +10,9 @@ use systemprompt_engine::run::{Engine, PromptInput, Reply, RunStatus};
 use systemprompt_engine::store::{MessageId, SessionId};
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::{Message, MessageWithParts};
 use systemprompt_models::sessions::DeskDecision;
 use systemprompt_routines::model::{ChatAnswer, ChatRequestId};
-use systemprompt_models::session::{Message, MessageWithParts};
 
 use super::{ControlCommand, ControlError, ControlFeed, Idle};
 use crate::command::event::RunEvent;
@@ -96,7 +96,11 @@ impl<W: Write + Send> Pump<'_, W> {
         }
     }
 
-    fn answer_question(&mut self, id: &QuestionId, answers: Vec<Vec<String>>) -> Result<(), PumpError> {
+    fn answer_question(
+        &mut self,
+        id: &QuestionId,
+        answers: Vec<Vec<String>>,
+    ) -> Result<(), PumpError> {
         let held = self
             .waiting
             .as_mut()

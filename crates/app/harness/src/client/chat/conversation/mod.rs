@@ -78,7 +78,9 @@ pub enum ConversationAction {
     Edit(String),
     Dictated(String),
     Attach(AttachmentFile),
-    Detach { index: usize },
+    Detach {
+        index: usize,
+    },
     Send,
     Stop,
     Retry,

@@ -11,9 +11,9 @@ use crate::error::MobileError;
 use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId};
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
-    RepositoryCheckout, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
-    ScheduleSummary, SessionProvenance, SessionState, SessionSummary, StartRemoteSessionRequest,
-    ResourceRef, StartRemoteSessionResponse, WorkspaceSource,
+    RepositoryCheckout, ResourceRef, ScheduleCadence, ScheduleDetail, SchedulePauseReason,
+    ScheduleState, ScheduleSummary, SessionProvenance, SessionState, SessionSummary,
+    StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
 };
 
 #[uniffi::remote(Record)]

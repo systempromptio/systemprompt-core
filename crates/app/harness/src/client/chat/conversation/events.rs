@@ -13,8 +13,8 @@ use systemprompt_models::sessions::SessionCustomEvent;
 
 use super::snapshot::apply_snapshot;
 use super::{
-    ArtifactRef, ChatMessage, ConversationState, DeskRequest, HeldCall, PendingQuestion,
-    Reasoning, ToolActivity, ToolOutput, TranscriptEntry,
+    ArtifactRef, ChatMessage, ConversationState, DeskRequest, HeldCall, PendingQuestion, Reasoning,
+    ToolActivity, ToolOutput, TranscriptEntry,
 };
 use crate::client::core::{ObservedEvent, Phase};
 

@@ -20,9 +20,7 @@ use std::sync::Arc;
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_identifiers::{AgentName, ContextId};
 
-pub use conversation::{
-    ChatConversation, ChatDeskDecision, ChatPermitReply, ConversationListener,
-};
+pub use conversation::{ChatConversation, ChatDeskDecision, ChatPermitReply, ConversationListener};
 pub use history::{
     ChatHistory, ChatHistoryListener, ChatHistorySnapshot, ConversationChange, ConversationStatus,
     PastConversation,

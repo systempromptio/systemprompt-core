@@ -74,7 +74,9 @@ impl Conversation {
         self.inner.cell.update(|state| {
             if fault.is_none() {
                 match &answered {
-                    Answered::Question(id) => state.questions.retain(|asked| asked.question_id != *id),
+                    Answered::Question(id) => {
+                        state.questions.retain(|asked| asked.question_id != *id)
+                    },
                     Answered::Desk(id) => state.desk.retain(|request| request.request_id != *id),
                     Answered::Nothing => {},
                 }

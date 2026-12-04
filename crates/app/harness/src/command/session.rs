@@ -22,9 +22,9 @@ use systemprompt_engine::run::{Reply, RunStatus};
 use systemprompt_engine::store::{CallId as EngineCallId, PartId};
 use systemprompt_identifiers::{AiToolCallId, CallId, MessageId};
 use systemprompt_models::agui::{
-    AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, RunErrorPayload, TextMessageContentPayload, TextMessageEndPayload,
-    TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload, ToolCallResultPayload,
-    ToolCallStartPayload,
+    AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, RunErrorPayload,
+    TextMessageContentPayload, TextMessageEndPayload, TextMessageStartPayload, ToolCallArgsPayload,
+    ToolCallEndPayload, ToolCallResultPayload, ToolCallStartPayload,
 };
 use systemprompt_models::session::{Part, PartBody, Role, ToolState};
 use systemprompt_models::sessions::{
@@ -67,8 +67,8 @@ const fn event(event: AgUiEvent) -> RemoteRoleLine {
 }
 
 fn custom(custom: &SessionCustomEvent) -> Vec<RemoteRoleLine> {
-    let payload = serde_json::to_value(custom)
-        .and_then(serde_json::from_value::<GenericCustomPayload>);
+    let payload =
+        serde_json::to_value(custom).and_then(serde_json::from_value::<GenericCustomPayload>);
     match payload {
         Ok(payload) => vec![event(AgUiEvent::Custom {
             timestamp: Utc::now(),
@@ -139,17 +139,17 @@ impl SessionProjection {
                 });
                 lines
             },
-            RunEvent::Todos { todos, .. } => custom(&SessionCustomEvent::TodosUpdated(
-                TodosUpdatedPayload {
+            RunEvent::Todos { todos, .. } => {
+                custom(&SessionCustomEvent::TodosUpdated(TodosUpdatedPayload {
                     todos: serde_json::to_value(todos).unwrap_or_default(),
-                },
-            )),
-            RunEvent::QuestionAsked { ask } => custom(&SessionCustomEvent::QuestionAsked(
-                QuestionAskedPayload {
+                }))
+            },
+            RunEvent::QuestionAsked { ask } => {
+                custom(&SessionCustomEvent::QuestionAsked(QuestionAskedPayload {
                     question_id: ask.id.clone(),
                     questions: serde_json::to_value(&ask.questions).unwrap_or_default(),
-                },
-            )),
+                }))
+            },
             RunEvent::QuestionAnswered { id, answers, .. } => custom(
                 &SessionCustomEvent::QuestionAnswered(QuestionAnsweredPayload {
                     question_id: id.clone(),
@@ -172,11 +172,11 @@ impl SessionProjection {
                     Vec::new()
                 },
             },
-            RunEvent::DeskWithdrawn { id } => custom(&SessionCustomEvent::DeskWithdrawn(
-                DeskWithdrawnPayload {
+            RunEvent::DeskWithdrawn { id } => {
+                custom(&SessionCustomEvent::DeskWithdrawn(DeskWithdrawnPayload {
                     request_id: id.as_str().to_owned(),
-                },
-            )),
+                }))
+            },
             RunEvent::Started { .. }
             | RunEvent::Session { .. }
             | RunEvent::Status { .. }
@@ -214,15 +214,17 @@ impl SessionProjection {
                 {
                     return Vec::new();
                 }
-                custom(&SessionCustomEvent::ArtifactUpdated(ArtifactUpdatedPayload {
-                    artifact_id: artifact_id.clone(),
-                    kind: serde_json::to_value(kind)
-                        .ok()
-                        .and_then(|kind| kind.as_str().map(str::to_owned))
-                        .unwrap_or_default(),
-                    title: title.clone(),
-                    version: *version,
-                }))
+                custom(&SessionCustomEvent::ArtifactUpdated(
+                    ArtifactUpdatedPayload {
+                        artifact_id: artifact_id.clone(),
+                        kind: serde_json::to_value(kind)
+                            .ok()
+                            .and_then(|kind| kind.as_str().map(str::to_owned))
+                            .unwrap_or_default(),
+                        title: title.clone(),
+                        version: *version,
+                    },
+                ))
             },
             _ => Vec::new(),
         }

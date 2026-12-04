@@ -154,7 +154,8 @@ impl ChatConversation {
         question_id: String,
         answers: Vec<Vec<String>>,
     ) -> Result<(), MobileError> {
-        let question_id = QuestionId::parse(&question_id).map_err(|_unknown| MobileError::NotFound)?;
+        let question_id =
+            QuestionId::parse(&question_id).map_err(|_unknown| MobileError::NotFound)?;
         self.act(ConversationAction::Answer {
             question_id,
             answers,
