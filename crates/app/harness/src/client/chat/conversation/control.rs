@@ -10,6 +10,10 @@
 //! ends as the session does), or `control_fault` when it refused. Nothing is
 //! sent before the session exists.
 //!
+//! A steer or an answer the instance accepted reopens the stream after the
+//! last event the conversation holds when it had ended (a finished reply or a
+//! failure), so the reply it asks for is followed.
+//!
 //! `Retry` reopens a stream that ended with a failure, after the last event
 //! the conversation holds, so the reply continues with no duplicate and no
 //! gap. It does nothing while the stream is connected, paused or finished.
@@ -70,6 +74,7 @@ impl Conversation {
         let context = &self.inner.context;
         let result = context.phone().control_session(&context_id, command).await;
         let fault = result.err().map(|error| context.fault(&error));
+        let accepted = fault.is_none();
         self.inner.cell.update(|state| {
             if fault.is_none() {
                 match &answered {
@@ -82,6 +87,9 @@ impl Conversation {
             }
             state.control_fault = fault;
         });
+        if accepted {
+            self.ensure_following();
+        }
     }
 
     pub(super) fn retry(&self) {

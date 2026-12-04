@@ -100,6 +100,43 @@ pub enum ConversationAction {
     },
 }
 
+impl ConversationState {
+    #[must_use]
+    pub fn new(agent: AgentName, context_id: Option<ContextId>, phase: Phase) -> Self {
+        Self {
+            phase,
+            agent,
+            context_id,
+            events: Vec::new(),
+            cursor: None,
+            messages: Vec::new(),
+            tools: Vec::new(),
+            transcript: Vec::new(),
+            held: Vec::new(),
+            questions: Vec::new(),
+            desk: Vec::new(),
+            widening: Vec::new(),
+            todos: Vec::new(),
+            reasoning: Vec::new(),
+            outputs: Vec::new(),
+            artifacts: Vec::new(),
+            context: Vec::new(),
+            stream: StreamPhase::Idle,
+            composer: Composer::default(),
+            sent: Vec::new(),
+            sending: false,
+            send_fault: None,
+            stopping: false,
+            stopped: false,
+            control_fault: None,
+        }
+    }
+
+    pub fn absorb(&mut self, event: &ObservedEvent) {
+        events::absorb(self, event);
+    }
+}
+
 /// One conversation. Dropping the last clone closes its stream.
 #[derive(Debug, Clone)]
 pub struct Conversation {
@@ -147,33 +184,7 @@ impl Conversation {
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
-                cell: StateCell::new(ConversationState {
-                    phase,
-                    agent,
-                    context_id,
-                    events: Vec::new(),
-                    cursor: None,
-                    messages: Vec::new(),
-                    tools: Vec::new(),
-                    transcript: Vec::new(),
-                    held: Vec::new(),
-                    questions: Vec::new(),
-                    desk: Vec::new(),
-                    widening: Vec::new(),
-                    todos: Vec::new(),
-                    reasoning: Vec::new(),
-                    outputs: Vec::new(),
-                    artifacts: Vec::new(),
-                    context: Vec::new(),
-                    stream: StreamPhase::Idle,
-                    composer: Composer::default(),
-                    sent: Vec::new(),
-                    sending: false,
-                    send_fault: None,
-                    stopping: false,
-                    stopped: false,
-                    control_fault: None,
-                }),
+                cell: StateCell::new(ConversationState::new(agent, context_id, phase)),
                 context: context.clone(),
                 follower: Mutex::new(None),
                 attachments: AtomicU64::new(0),

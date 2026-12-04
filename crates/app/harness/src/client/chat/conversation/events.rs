@@ -8,7 +8,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_identifiers::{AiToolCallId, MessageId};
-use systemprompt_models::agui::{AgUiEvent, CustomPayload};
+use systemprompt_models::agui::{AgUiEvent, CustomPayload, MessageRole, TextMessageContentPayload};
 use systemprompt_models::sessions::{
     DeskRequestedPayload, QuestionAskedPayload, ReasoningPayload, SessionCustomEvent,
 };
@@ -37,11 +37,7 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
                 complete: false,
             },
         ),
-        AgUiEvent::TextMessageContent { payload, .. } => {
-            if let Some(message) = message(state, &payload.message_id) {
-                message.text.push_str(&payload.delta);
-            }
-        },
+        AgUiEvent::TextMessageContent { payload, .. } => extend_message(state, payload),
         AgUiEvent::TextMessageEnd { payload, .. } => {
             if let Some(message) = message(state, &payload.message_id) {
                 message.complete = true;
@@ -75,6 +71,21 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
         AgUiEvent::MessagesSnapshot { payload, .. } => apply_snapshot(state, &payload.messages),
         AgUiEvent::Custom { payload, .. } => hold(state, payload),
         _ => {},
+    }
+}
+
+fn extend_message(state: &mut ConversationState, payload: &TextMessageContentPayload) {
+    match message(state, &payload.message_id) {
+        Some(message) => message.text.push_str(&payload.delta),
+        None => push_message(
+            state,
+            ChatMessage {
+                message_id: payload.message_id.clone(),
+                role: MessageRole::Assistant,
+                text: payload.delta.clone(),
+                complete: false,
+            },
+        ),
     }
 }
 
