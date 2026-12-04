@@ -7,6 +7,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
+use systemprompt_client::PhoneError;
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::bridge::manifest::PhoneFeature;
 use systemprompt_models::sessions::{
@@ -177,6 +178,10 @@ impl Schedules {
                 (Some(id.clone()), fired.map(|run| Changed::Fired(id, run)))
             },
         };
+        self.settle(target, change).await;
+    }
+
+    async fn settle(&self, target: Option<ScheduledJobId>, change: Result<Changed, PhoneError>) {
         let outcome = match change {
             Ok(Changed::Saved(summary)) => ScheduleChange::Saved(summary.id),
             Ok(Changed::Deleted(schedule)) => ScheduleChange::Deleted(schedule),
