@@ -13,6 +13,7 @@
 
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_engine::run::{Admitted, PromptInput};
@@ -31,6 +32,7 @@ use crate::command::opening::Opening;
 use crate::command::permission::{Answers, Decider, PermissionMode, WaitingAsks};
 use crate::command::pump::{Feeds, Limits, Pump, PumpError};
 use crate::command::stop::{Stop, describe, ready};
+use crate::members::routines::RoutinesHandle;
 
 pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -157,10 +159,20 @@ async fn drive<W: Write + Send>(
         return stop.report(None);
     }
     let engine = &parts.composition.engine;
+    let desk = parts
+        .asks_wait
+        .then(|| parts.composition.resolved.find::<Arc<RoutinesHandle>>())
+        .flatten()
+        .map(|handle| {
+            let desk = handle.desk().clone();
+            let events = desk.subscribe();
+            (desk, events)
+        });
     let feeds = Feeds {
         changes: engine.store().subscribe(),
         events: engine.subscribe(),
         controls,
+        desk,
     };
     let session = match parts.opening.open(engine, &parts.request.workspace).await {
         Ok(session) => session,
@@ -221,6 +233,7 @@ async fn converse<W: Write + Send>(
         version: parts.host.info.version.to_owned(),
     })
     .map_err(Stop::of_pump)?;
+    pump.desk_pending().map_err(Stop::of_pump)?;
     for (index, text) in request.prompts.iter().enumerate() {
         turn(&mut pump, text.clone(), index == 0, &limits).await?;
     }

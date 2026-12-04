@@ -43,6 +43,13 @@ pub(super) async fn apply(engine: &Engine, target: &Target, command: ControlComm
             Some(hash) => engine.reply_bound_permission(&id, reply, &hash),
             None => engine.reply_permission(&id, reply),
         },
+        ControlCommand::Answer { id, answers } => {
+            engine.answer_question(&id, (!answers.is_empty()).then_some(answers))
+        },
+        ControlCommand::Desk { .. } => {
+            tracing::warn!(session = %target.session, "a device session answers its desk in its own window");
+            false
+        },
         ControlCommand::Revert { .. } | ControlCommand::End {} => {
             tracing::warn!(session = %target.session, "a device control cannot revert or end a session");
             false

@@ -8,7 +8,11 @@
 //! only on [`ChatConversation::send`]; an attachment is checked against the
 //! instance's limits before any upload starts, then uploaded part by part.
 //! A stream that failed resumes from its last event on
-//! [`ChatConversation::retry`].
+//! [`ChatConversation::retry`]. What the person has open goes beside the
+//! next message ([`ChatConversation::set_context`]); the agent's questions,
+//! permission requests and desk requests are answered with
+//! [`ChatConversation::answer`], [`ChatConversation::permit`] and
+//! [`ChatConversation::desk`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,12 +21,30 @@ use std::sync::Arc;
 
 use systemprompt_harness::client::chat::{AttachmentFile, Conversation, ConversationAction};
 use systemprompt_harness::client::core::ClientContext;
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_identifiers::{AgentName, ContextId};
+use systemprompt_models::sessions::{DeskDecision, RemoteReply};
 
-use super::snapshot::{ConversationSnapshot, snapshot};
+use super::snapshot::{ChatContextRef, ConversationSnapshot, snapshot};
 use crate::error::MobileError;
 use crate::features::{self, FeatureWatch};
 use crate::runtime;
+
+/// How the person answers a permission request.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum ChatPermitReply {
+    Once,
+    Always,
+    Reject { feedback: Option<String> },
+}
+
+/// How the person answers a desk request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ChatDeskDecision {
+    Accept,
+    Reject,
+    Decline,
+}
 
 /// Told every state the conversation reports, on a runtime worker thread.
 #[uniffi::export(with_foreign)]
@@ -120,5 +142,61 @@ impl ChatConversation {
 
     pub async fn retry(&self) -> Result<(), MobileError> {
         self.act(ConversationAction::Retry).await
+    }
+
+    pub async fn set_context(&self, context: Vec<ChatContextRef>) -> Result<(), MobileError> {
+        let context = context.into_iter().map(Into::into).collect();
+        self.act(ConversationAction::Context(context)).await
+    }
+
+    pub async fn answer(
+        &self,
+        question_id: String,
+        answers: Vec<Vec<String>>,
+    ) -> Result<(), MobileError> {
+        let question_id = QuestionId::parse(&question_id).map_err(|_unknown| MobileError::NotFound)?;
+        self.act(ConversationAction::Answer {
+            question_id,
+            answers,
+        })
+        .await
+    }
+
+    pub async fn permit(
+        &self,
+        permission_id: String,
+        reply: ChatPermitReply,
+    ) -> Result<(), MobileError> {
+        let permission_id =
+            PermissionId::parse(&permission_id).map_err(|_unknown| MobileError::NotFound)?;
+        let reply = match reply {
+            ChatPermitReply::Once => RemoteReply::Once,
+            ChatPermitReply::Always => RemoteReply::Always,
+            ChatPermitReply::Reject { feedback } => RemoteReply::Reject { feedback },
+        };
+        self.act(ConversationAction::Permit {
+            permission_id,
+            reply,
+        })
+        .await
+    }
+
+    pub async fn desk(
+        &self,
+        request_id: String,
+        decision: ChatDeskDecision,
+        text: String,
+    ) -> Result<(), MobileError> {
+        let decision = match decision {
+            ChatDeskDecision::Accept => DeskDecision::Accept,
+            ChatDeskDecision::Reject => DeskDecision::Reject,
+            ChatDeskDecision::Decline => DeskDecision::Decline,
+        };
+        self.act(ConversationAction::Desk {
+            request_id,
+            decision,
+            text,
+        })
+        .await
     }
 }

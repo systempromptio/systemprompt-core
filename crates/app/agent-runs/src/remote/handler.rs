@@ -15,7 +15,8 @@ use systemprompt_models::agui::{
 };
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeAvailabilityReport, ModeUnavailable,
-    SessionProvenance, SessionState, StartRemoteSessionRequest, StartRemoteSessionResponse,
+    ResourceRef, SessionProvenance, SessionState, StartRemoteSessionRequest,
+    StartRemoteSessionResponse,
 };
 use systemprompt_traits::BackgroundTasks;
 use tokio::sync::mpsc;
@@ -251,6 +252,7 @@ impl RemoteRunHandler {
         let parts = &self.parts;
         let slot = parts.running.take_slot()?;
         let (context_id, dirs, held) = self.record(owner, &request).await?;
+        let prompt = ResourceRef::fold_into(&request.prompt, &request.context);
         let process = self
             .launch(
                 launcher,
@@ -258,7 +260,7 @@ impl RemoteRunHandler {
                     context_id: &context_id,
                     owner,
                     agent: &request.agent,
-                    prompt: &request.prompt,
+                    prompt: &prompt,
                     root: &dirs.root,
                     workspace: &dirs.workspace,
                     data_root: &dirs.data,

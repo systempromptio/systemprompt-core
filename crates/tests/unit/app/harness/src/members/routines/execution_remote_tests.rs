@@ -106,7 +106,8 @@ async fn a_remote_start_follows_its_session_to_its_end() {
         *remote.controls.lock().unwrap(),
         vec![
             ClientControl::Steer {
-                text: "go on".to_owned()
+                text: "go on".to_owned(),
+                context: Vec::new(),
             },
             ClientControl::Cancel
         ]

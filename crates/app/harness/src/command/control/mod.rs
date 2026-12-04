@@ -8,6 +8,8 @@
 //! session is idle; `reply` answers the permission request with that id, and
 //! every request waits for one, and an allow that names the hash of the input
 //! it was given for is refused when the held call's input hashes otherwise;
+//! `answer` answers the held question request with that id (an empty list
+//! dismisses it); `desk` answers the request a chat tool put on the desk;
 //! `end` says nothing more is coming. A run
 //! given a control feed stays open after its prompts until the feed ends, and
 //! then finishes once the session is idle. Requests still waiting when the
@@ -26,7 +28,8 @@ use std::io::{self, BufRead};
 
 use serde::{Deserialize, Serialize};
 use systemprompt_engine::run::Reply;
-use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_models::sessions::DeskDecision;
 use systemprompt_traits::OwnedTask;
 use tokio::sync::mpsc;
 
@@ -67,6 +70,16 @@ pub enum ControlCommand {
         reply: Reply,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         input_hash: Option<String>,
+    },
+    Answer {
+        id: QuestionId,
+        answers: Vec<Vec<String>>,
+    },
+    Desk {
+        id: String,
+        decision: DeskDecision,
+        #[serde(default)]
+        text: String,
     },
     End {},
 }

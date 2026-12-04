@@ -7,7 +7,10 @@
 //! A tool part is projected once, when it has completed or failed: start,
 //! arguments, end and result together. A permission request becomes a held
 //! call the instance asks the owner about; the run's end becomes the
-//! `finished` line. Nothing else a run writes reaches the session record.
+//! `finished` line. Questions and their answers, permission replies, the
+//! todo list, reasoning, each tool's output or error, artifacts and the
+//! requests a chat tool puts on the desk are projected as typed
+//! [`SessionCustomEvent`]s, so a phone sees what the window sees.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,16 +18,20 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::Utc;
-use systemprompt_engine::run::RunStatus;
+use systemprompt_engine::run::{Reply, RunStatus};
 use systemprompt_engine::store::{CallId as EngineCallId, PartId};
 use systemprompt_identifiers::{AiToolCallId, CallId, MessageId};
 use systemprompt_models::agui::{
-    AgUiEvent, MessageRole, RunErrorPayload, TextMessageContentPayload, TextMessageEndPayload,
+    AgUiEvent, CustomPayload, GenericCustomPayload, MessageRole, RunErrorPayload, TextMessageContentPayload, TextMessageEndPayload,
     TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload, ToolCallResultPayload,
     ToolCallStartPayload,
 };
 use systemprompt_models::session::{Part, PartBody, Role, ToolState};
-use systemprompt_models::sessions::{RemoteRoleLine, RemoteRoleOutcome};
+use systemprompt_models::sessions::{
+    ArtifactUpdatedPayload, DeskRequestedPayload, DeskWithdrawnPayload, PermissionRepliedPayload,
+    QuestionAnsweredPayload, QuestionAskedPayload, ReasoningPayload, RemoteReply, RemoteRoleLine,
+    RemoteRoleOutcome, SessionCustomEvent, TodosUpdatedPayload, ToolOutputPayload,
+};
 
 use crate::command::event::RunEvent;
 use crate::command::exit::ExitStatus;
@@ -37,6 +44,8 @@ pub struct SessionProjection {
     roles: HashMap<systemprompt_identifiers::engine::MessageId, Role>,
     open: HashMap<PartId, usize>,
     tools: HashSet<PartId>,
+    reasoning: HashMap<PartId, usize>,
+    artifacts: HashSet<(String, u32)>,
 }
 
 const fn outcome_of(status: ExitStatus) -> RemoteRoleOutcome {
@@ -55,6 +64,31 @@ const fn outcome_of(status: ExitStatus) -> RemoteRoleOutcome {
 
 const fn event(event: AgUiEvent) -> RemoteRoleLine {
     RemoteRoleLine::Event { event }
+}
+
+fn custom(custom: &SessionCustomEvent) -> Vec<RemoteRoleLine> {
+    let payload = serde_json::to_value(custom)
+        .and_then(serde_json::from_value::<GenericCustomPayload>);
+    match payload {
+        Ok(payload) => vec![event(AgUiEvent::Custom {
+            timestamp: Utc::now(),
+            payload: Box::new(CustomPayload::Generic(payload)),
+        })],
+        Err(error) => {
+            tracing::warn!(%error, "a session custom event could not be encoded");
+            Vec::new()
+        },
+    }
+}
+
+fn remote_reply(reply: &Reply) -> RemoteReply {
+    match reply {
+        Reply::Once => RemoteReply::Once,
+        Reply::Always => RemoteReply::Always,
+        Reply::Reject { feedback } => RemoteReply::Reject {
+            feedback: feedback.clone(),
+        },
+    }
 }
 
 fn message_id(part: &PartId) -> MessageId {
@@ -105,15 +139,49 @@ impl SessionProjection {
                 });
                 lines
             },
+            RunEvent::Todos { todos, .. } => custom(&SessionCustomEvent::TodosUpdated(
+                TodosUpdatedPayload {
+                    todos: serde_json::to_value(todos).unwrap_or_default(),
+                },
+            )),
+            RunEvent::QuestionAsked { ask } => custom(&SessionCustomEvent::QuestionAsked(
+                QuestionAskedPayload {
+                    question_id: ask.id.clone(),
+                    questions: serde_json::to_value(&ask.questions).unwrap_or_default(),
+                },
+            )),
+            RunEvent::QuestionAnswered { id, answers, .. } => custom(
+                &SessionCustomEvent::QuestionAnswered(QuestionAnsweredPayload {
+                    question_id: id.clone(),
+                    answers: answers.clone(),
+                }),
+            ),
+            RunEvent::PermissionReplied { id, reply, .. } => custom(
+                &SessionCustomEvent::PermissionReplied(PermissionRepliedPayload {
+                    permission_id: id.clone(),
+                    reply: remote_reply(reply),
+                }),
+            ),
+            RunEvent::DeskRequested { request } => match serde_json::to_value(request) {
+                Ok(value) => custom(&SessionCustomEvent::DeskRequested(DeskRequestedPayload {
+                    request_id: request.id.as_str().to_owned(),
+                    request: value,
+                })),
+                Err(error) => {
+                    tracing::warn!(%error, "a desk request could not be encoded");
+                    Vec::new()
+                },
+            },
+            RunEvent::DeskWithdrawn { id } => custom(&SessionCustomEvent::DeskWithdrawn(
+                DeskWithdrawnPayload {
+                    request_id: id.as_str().to_owned(),
+                },
+            )),
             RunEvent::Started { .. }
             | RunEvent::Session { .. }
             | RunEvent::Status { .. }
             | RunEvent::MessageRemoved { .. }
             | RunEvent::PartRemoved { .. }
-            | RunEvent::Todos { .. }
-            | RunEvent::PermissionReplied { .. }
-            | RunEvent::QuestionAsked { .. }
-            | RunEvent::QuestionAnswered { .. }
             | RunEvent::Lagged { .. }
             | RunEvent::Relaunched { .. } => Vec::new(),
         }
@@ -133,6 +201,29 @@ impl SessionProjection {
                 state,
             } => self.tool(&part.id, call_id, tool, state),
             PartBody::StepFinish { .. } => self.close(),
+            PartBody::Reasoning { text, .. } => self.reasoning(&part.id, text),
+            PartBody::Artifact {
+                artifact_id,
+                kind,
+                title,
+                version,
+            } => {
+                if !self
+                    .artifacts
+                    .insert((artifact_id.as_str().to_owned(), *version))
+                {
+                    return Vec::new();
+                }
+                custom(&SessionCustomEvent::ArtifactUpdated(ArtifactUpdatedPayload {
+                    artifact_id: artifact_id.clone(),
+                    kind: serde_json::to_value(kind)
+                        .ok()
+                        .and_then(|kind| kind.as_str().map(str::to_owned))
+                        .unwrap_or_default(),
+                    title: title.clone(),
+                    version: *version,
+                }))
+            },
             _ => Vec::new(),
         }
     }
@@ -162,6 +253,18 @@ impl SessionProjection {
         lines
     }
 
+    fn reasoning(&mut self, part: &PartId, text: &str) -> Vec<RemoteRoleLine> {
+        let sent = self.reasoning.get(part).copied().unwrap_or(0);
+        if text.is_empty() || text.len() <= sent {
+            return Vec::new();
+        }
+        self.reasoning.insert(part.clone(), text.len());
+        custom(&SessionCustomEvent::Reasoning(ReasoningPayload {
+            part_id: part.as_str().to_owned(),
+            text: text.to_owned(),
+        }))
+    }
+
     fn close(&mut self) -> Vec<RemoteRoleLine> {
         let mut parts: Vec<PartId> = self.open.drain().map(|(part, _)| part).collect();
         parts.sort();
@@ -185,9 +288,9 @@ impl SessionProjection {
         tool: &str,
         state: &ToolState,
     ) -> Vec<RemoteRoleLine> {
-        let (input, result) = match state {
-            ToolState::Completed { input, output, .. } => (input, output),
-            ToolState::Error { input, error, .. } => (input, error),
+        let (input, result, failed) = match state {
+            ToolState::Completed { input, output, .. } => (input, output, false),
+            ToolState::Error { input, error, .. } => (input, error, true),
             ToolState::Pending { .. } | ToolState::Running { .. } => return Vec::new(),
         };
         if !self.tools.insert(part.clone()) {
@@ -195,7 +298,13 @@ impl SessionProjection {
         }
         let tool_call_id = AiToolCallId::new(call_id.as_str());
         let now = Utc::now();
-        vec![
+        let output = custom(&SessionCustomEvent::ToolOutput(ToolOutputPayload {
+            tool_call_id: tool_call_id.clone(),
+            tool: tool.to_owned(),
+            output: result.clone(),
+            failed,
+        }));
+        let mut lines = vec![
             event(AgUiEvent::ToolCallStart {
                 timestamp: now,
                 payload: ToolCallStartPayload {
@@ -226,6 +335,8 @@ impl SessionProjection {
                     role: MessageRole::Tool,
                 },
             }),
-        ]
+        ];
+        lines.extend(output);
+        lines
     }
 }

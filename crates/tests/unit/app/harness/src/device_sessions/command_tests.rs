@@ -52,7 +52,8 @@ fn a_steer_and_a_cancel_pass_through() {
     assert_eq!(
         control_command(
             &DeviceControl::Steer {
-                text: "also".to_owned()
+                text: "also".to_owned(),
+                context: Vec::new(),
             },
             &session(),
             &[]

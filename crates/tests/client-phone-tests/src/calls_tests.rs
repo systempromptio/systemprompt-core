@@ -122,6 +122,7 @@ async fn a_remote_session_starts_and_a_phone_is_offered_only_remote() {
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,
+            context: Vec::new(),
         })
         .await
         .unwrap();
@@ -160,6 +161,7 @@ async fn an_instance_that_forbids_remote_sessions_is_a_forbidden_error() {
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,
+            context: Vec::new(),
         })
         .await
         .unwrap_err();

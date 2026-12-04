@@ -20,14 +20,17 @@ use std::sync::Arc;
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_identifiers::{AgentName, ContextId};
 
-pub use conversation::{ChatConversation, ConversationListener};
+pub use conversation::{
+    ChatConversation, ChatDeskDecision, ChatPermitReply, ConversationListener,
+};
 pub use history::{
     ChatHistory, ChatHistoryListener, ChatHistorySnapshot, ConversationChange, ConversationStatus,
     PastConversation,
 };
 pub use snapshot::{
-    AttachmentProgress, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationSnapshot,
-    TranscriptItem,
+    AttachmentProgress, ChatArtifact, ChatContextRef, ChatDeskRequest, ChatQuestion,
+    ChatQuestionItem, ChatQuestionOption, ChatReasoning, ChatSendFault, ChatTodo, ChatToolOutput,
+    ChatWidening, ComposerAttachment, ComposerSnapshot, ConversationSnapshot, TranscriptItem,
 };
 use systemprompt_harness::client::core::features::CHAT;
 

@@ -12,7 +12,8 @@ mod history;
 pub use crate::client::agents::{Agents, AgentsAction, AgentsState};
 pub use composer::{Attachment, AttachmentFile, AttachmentSpec, AttachmentState, Composer};
 pub use conversation::{
-    ChatMessage, Conversation, ConversationAction, ConversationState, HeldCall, SendFault,
-    SentMessage, ToolActivity, TranscriptEntry,
+    ArtifactRef, ChatMessage, Conversation, ConversationAction, ConversationState, DeskRequest,
+    HeldCall, PendingQuestion, Reasoning, SendFault, SentMessage, ToolActivity, ToolOutput,
+    TranscriptEntry,
 };
 pub use history::{History, HistoryAction, HistoryChange, HistoryState};

@@ -7,7 +7,8 @@
 //! is reported, and after a lag on the engine's feed the requests still
 //! waiting are answered and the run status is read directly, so a dropped
 //! event cannot leave the run waiting. Under a control feed a permission
-//! request is written and held until the feed replies to it.
+//! request or a question is written and held until the feed answers it, and
+//! a request a chat tool puts on the desk is written as it arrives.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,9 +20,10 @@ use systemprompt_engine::run::{
     Engine, EngineError, EngineEvent, PermissionAsk, PromptInput, RunStatus, SessionFailure,
 };
 use systemprompt_engine::store::{Change, SessionId};
-use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::QuestionAsk;
 use systemprompt_models::session::{Message, MessageWithParts};
+use systemprompt_routines::proposals::{DeskEvent, ProposalDesk};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::broadcast::{self};
@@ -55,6 +57,16 @@ pub(crate) struct Feeds {
     pub(crate) changes: broadcast::Receiver<Change>,
     pub(crate) events: broadcast::Receiver<EngineEvent>,
     pub(crate) controls: Option<ControlFeed>,
+    pub(crate) desk: Option<(ProposalDesk, broadcast::Receiver<DeskEvent>)>,
+}
+
+pub(crate) async fn desk_next(
+    desk: &mut Option<(ProposalDesk, broadcast::Receiver<DeskEvent>)>,
+) -> Result<DeskEvent, RecvError> {
+    match desk {
+        Some((_, events)) => events.recv().await,
+        None => std::future::pending().await,
+    }
 }
 
 pub(crate) struct Pump<'a, W: Write + Send> {
@@ -93,6 +105,7 @@ impl<W: Write + Send> Pump<'_, W> {
                     }
                 },
                 command = control::next(&mut self.feeds.controls) => self.carry_out(command?).await?,
+                desk = desk_next(&mut self.feeds.desk) => self.on_desk(desk)?,
                 () = limits.cancel.cancelled(), if self.interrupted.is_none() => {
                     self.interrupt(ExitStatus::Aborted);
                 },
@@ -262,15 +275,62 @@ impl<W: Write + Send> Pump<'_, W> {
         })
     }
 
+    pub(crate) fn on_desk(&mut self, event: Result<DeskEvent, RecvError>) -> Result<(), PumpError> {
+        match event {
+            Ok(DeskEvent::Request(request)) => self.emit(&RunEvent::DeskRequested { request }),
+            Ok(DeskEvent::Withdraw(withdraw)) => {
+                self.emit(&RunEvent::DeskWithdrawn { id: withdraw.id })
+            },
+            Err(RecvError::Lagged(_)) => self.desk_pending(),
+            Err(RecvError::Closed) => {
+                self.feeds.desk = None;
+                Ok(())
+            },
+        }
+    }
+
+    pub(crate) fn desk_pending(&mut self) -> Result<(), PumpError> {
+        let pending = self
+            .feeds
+            .desk
+            .as_ref()
+            .map(|(desk, _)| desk.pending().requests)
+            .unwrap_or_default();
+        for request in pending {
+            self.emit(&RunEvent::DeskRequested {
+                request: Box::new(request),
+            })?;
+        }
+        Ok(())
+    }
+
     fn question(&mut self, ask: &QuestionAsk) -> Result<(), PumpError> {
+        let held = self
+            .waiting
+            .as_mut()
+            .map(|waiting| waiting.hold_question(&ask.id, &ask.session));
+        if held == Some(false) {
+            return Ok(());
+        }
         self.emit(&RunEvent::QuestionAsked { ask: ask.clone() })?;
+        if held.is_some() {
+            return Ok(());
+        }
+        self.settle_question(&ask.id, &ask.session)
+    }
+
+    pub(crate) fn settle_question(
+        &mut self,
+        id: &QuestionId,
+        session: &SessionId,
+    ) -> Result<(), PumpError> {
         let (answers, source) = self.decider.question();
-        if !self.engine.answer_question(&ask.id, answers.clone()) {
+        if !self.engine.answer_question(id, answers.clone()) {
             return Ok(());
         }
         self.emit(&RunEvent::QuestionAnswered {
-            id: ask.id.clone(),
-            session_id: ask.session.clone(),
+            id: id.clone(),
+            session_id: session.clone(),
             answers,
             source,
         })

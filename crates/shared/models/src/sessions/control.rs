@@ -6,9 +6,54 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_identifiers::{CallId, ContextId, DeviceId, UserId};
 
 use super::approval::{ApprovalDecisionResponse, ApprovalOutcome, DecisionRecording};
+use super::role::RemoteReply;
+
+/// Something the person was looking at when they wrote a message: a page,
+/// a document, a schedule, a run. Sent beside the text, never inside it; the
+/// runtime that runs the session adds it to the turn as context.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceRef {
+    pub kind: String,
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+impl ResourceRef {
+    /// The text the engine is given for one turn: the person's own text,
+    /// then one line per resource they had open.
+    #[must_use]
+    pub fn fold_into(text: &str, context: &[Self]) -> String {
+        if context.is_empty() {
+            return text.to_owned();
+        }
+        let lines: Vec<String> = context
+            .iter()
+            .map(|resource| match &resource.title {
+                Some(title) => format!("- {} \"{}\" ({})", resource.kind, title, resource.id),
+                None => format!("- {} ({})", resource.kind, resource.id),
+            })
+            .collect();
+        format!(
+            "{text}\n\n<context>\nThe person had this open while writing:\n{}\n</context>",
+            lines.join("\n")
+        )
+    }
+}
+
+/// How the person answered a request a chat tool put on the desk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeskDecision {
+    Accept,
+    Reject,
+    Decline,
+}
 
 /// What a client may send a running session: low-volume control, never tool
 /// execution and never a decision.
@@ -19,8 +64,26 @@ use super::approval::{ApprovalDecisionResponse, ApprovalOutcome, DecisionRecordi
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ClientControl {
-    Steer { text: String },
+    Steer {
+        text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        context: Vec<ResourceRef>,
+    },
     Cancel,
+    Answer {
+        question_id: QuestionId,
+        answers: Vec<Vec<String>>,
+    },
+    Permit {
+        permission_id: PermissionId,
+        reply: RemoteReply,
+    },
+    Desk {
+        request_id: String,
+        decision: DeskDecision,
+        #[serde(default)]
+        text: String,
+    },
 }
 
 /// A decision the instance recorded, as the device that holds the call is
@@ -94,16 +157,72 @@ impl RecordedDecision {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DeviceControl {
-    Steer { text: String },
+    Steer {
+        text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        context: Vec<ResourceRef>,
+    },
     Cancel,
     Decided(RecordedDecision),
+    Answer {
+        question_id: QuestionId,
+        answers: Vec<Vec<String>>,
+    },
+    Permit {
+        permission_id: PermissionId,
+        reply: RemoteReply,
+    },
+    Desk {
+        request_id: String,
+        decision: DeskDecision,
+        #[serde(default)]
+        text: String,
+    },
+}
+
+impl DeviceControl {
+    /// The queue's `command_kind` for this command.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Steer { .. } => "steer",
+            Self::Cancel => "cancel",
+            Self::Decided(_) => "decided",
+            Self::Answer { .. } => "answer",
+            Self::Permit { .. } => "permit",
+            Self::Desk { .. } => "desk",
+        }
+    }
 }
 
 impl From<ClientControl> for DeviceControl {
     fn from(control: ClientControl) -> Self {
         match control {
-            ClientControl::Steer { text } => Self::Steer { text },
+            ClientControl::Steer { text, context } => Self::Steer { text, context },
             ClientControl::Cancel => Self::Cancel,
+            ClientControl::Answer {
+                question_id,
+                answers,
+            } => Self::Answer {
+                question_id,
+                answers,
+            },
+            ClientControl::Permit {
+                permission_id,
+                reply,
+            } => Self::Permit {
+                permission_id,
+                reply,
+            },
+            ClientControl::Desk {
+                request_id,
+                decision,
+                text,
+            } => Self::Desk {
+                request_id,
+                decision,
+                text,
+            },
         }
     }
 }

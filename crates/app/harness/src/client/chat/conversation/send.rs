@@ -60,6 +60,7 @@ impl Conversation {
                     context_id,
                     ClientControl::Steer {
                         text: composer.text.clone(),
+                        context: state.context.clone(),
                     },
                 )
                 .await
@@ -78,6 +79,7 @@ impl Conversation {
                 agent: state.agent.clone(),
                 prompt: composer.text.clone(),
                 workspace,
+                context: state.context.clone(),
             })
             .await
             .map(|started| Some(started.context_id))
@@ -104,6 +106,7 @@ impl Conversation {
                         at: now,
                     });
                     state.composer = Composer::default();
+                    state.context.clear();
                     if let Some(context_id) = &started {
                         state.context_id = Some(context_id.clone());
                     }

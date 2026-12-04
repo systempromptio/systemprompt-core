@@ -3,7 +3,8 @@
 -- (context_id, device_id) on session_records, so no row can address another
 -- device. `seq` rises per device so a device that reconnects reads everything
 -- after the last seq it acknowledged, and nothing twice. A command past
--- `expires_at` is never delivered. A client sends only 'steer' and 'cancel';
+-- `expires_at` is never delivered. A client sends 'steer', 'cancel', 'answer',
+-- 'permit' and 'desk';
 -- 'decided' is written by the instance after the approval store recorded the
 -- decision, and is the only kind with no sender when the decision was a
 -- timeout.
@@ -12,7 +13,7 @@ CREATE TABLE IF NOT EXISTS session_control_queue (
     seq BIGINT NOT NULL CHECK (seq >= 0),
     context_id TEXT NOT NULL,
     command_kind TEXT NOT NULL
-        CHECK (command_kind IN ('steer', 'cancel', 'decided')),
+        CHECK (command_kind IN ('steer', 'cancel', 'decided', 'answer', 'permit', 'desk')),
     command JSONB NOT NULL,
     sent_by TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

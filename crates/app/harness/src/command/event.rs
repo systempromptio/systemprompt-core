@@ -6,7 +6,8 @@
 //! engine's run status, every permission request and question with the answer
 //! the run gave, session errors, `lagged` when a feed dropped events, and
 //! `relaunched` when a sandboxed run's launcher started its runtime again
-//! with a wider policy.
+//! with a wider policy, and `desk_requested` / `desk_withdrawn` when a chat
+//! tool put a request on the desk or took it back.
 //! Streaming text deltas are not written: a `part` line carries the part as
 //! committed.
 //!
@@ -23,6 +24,7 @@ use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::QuestionAsk;
 use systemprompt_models::session::{Message, Part, Session, Todo};
 use systemprompt_models::sessions::RemoteRoleLine;
+use systemprompt_routines::model::{ChatRequest, ChatRequestId};
 
 use crate::command::exit::ExitStatus;
 use crate::command::permission::{AnswerSource, PermissionMode, QuestionAnswers, UnusedAnswers};
@@ -103,6 +105,12 @@ pub enum RunEvent {
     Relaunched {
         session_id: Option<SessionId>,
         granted: usize,
+    },
+    DeskRequested {
+        request: Box<ChatRequest>,
+    },
+    DeskWithdrawn {
+        id: ChatRequestId,
     },
     Finished {
         session_id: Option<SessionId>,

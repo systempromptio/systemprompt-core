@@ -116,7 +116,13 @@ impl Run {
         match action {
             RunAction::Refresh => self.refresh().await,
             RunAction::Cancel => self.control(ClientControl::Cancel).await,
-            RunAction::Steer(text) => self.control(ClientControl::Steer { text }).await,
+            RunAction::Steer(text) => {
+                self.control(ClientControl::Steer {
+                    text,
+                    context: Vec::new(),
+                })
+                .await
+            },
         }
     }
 

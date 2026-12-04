@@ -7,7 +7,10 @@
 //!
 //! A new conversation starts a `Remote` session with the first message and
 //! the uploaded attachments as its workspace; each later message steers the
-//! running session, and [`ConversationAction::Stop`] cancels it.
+//! running session, and [`ConversationAction::Stop`] cancels it. The context
+//! set with [`ConversationAction::Context`] goes beside the next message;
+//! a question, a permission request and a desk request are each answered
+//! with their own action.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,8 +19,12 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 
 use parking_lot::Mutex;
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_identifiers::{AgentName, ContextId, PhoneFeatureId};
-use systemprompt_models::sessions::SessionCursor;
+use systemprompt_models::session::Todo;
+use systemprompt_models::sessions::{
+    ClientControl, DeskDecision, RemoteReply, ResourceRef, SessionCursor, WidenPolicyRequest,
+};
 
 use crate::client::chat::composer::{AttachmentFile, Composer};
 use crate::client::core::{
@@ -32,7 +39,10 @@ mod send;
 mod snapshot;
 mod upload;
 
-pub use model::{ChatMessage, HeldCall, SendFault, SentMessage, ToolActivity, TranscriptEntry};
+pub use model::{
+    ArtifactRef, ChatMessage, DeskRequest, HeldCall, PendingQuestion, Reasoning, SendFault,
+    SentMessage, ToolActivity, ToolOutput, TranscriptEntry,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConversationState {
@@ -45,6 +55,14 @@ pub struct ConversationState {
     pub tools: Vec<ToolActivity>,
     pub transcript: Vec<TranscriptEntry>,
     pub held: Vec<HeldCall>,
+    pub questions: Vec<PendingQuestion>,
+    pub desk: Vec<DeskRequest>,
+    pub widening: Vec<WidenPolicyRequest>,
+    pub todos: Vec<Todo>,
+    pub reasoning: Vec<Reasoning>,
+    pub outputs: Vec<ToolOutput>,
+    pub artifacts: Vec<ArtifactRef>,
+    pub context: Vec<ResourceRef>,
     pub stream: StreamPhase,
     pub composer: Composer,
     pub sent: Vec<SentMessage>,
@@ -64,6 +82,20 @@ pub enum ConversationAction {
     Send,
     Stop,
     Retry,
+    Context(Vec<ResourceRef>),
+    Answer {
+        question_id: QuestionId,
+        answers: Vec<Vec<String>>,
+    },
+    Permit {
+        permission_id: PermissionId,
+        reply: RemoteReply,
+    },
+    Desk {
+        request_id: String,
+        decision: DeskDecision,
+        text: String,
+    },
 }
 
 /// One conversation. Dropping the last clone closes its stream.
@@ -123,6 +155,14 @@ impl Conversation {
                     tools: Vec::new(),
                     transcript: Vec::new(),
                     held: Vec::new(),
+                    questions: Vec::new(),
+                    desk: Vec::new(),
+                    widening: Vec::new(),
+                    todos: Vec::new(),
+                    reasoning: Vec::new(),
+                    outputs: Vec::new(),
+                    artifacts: Vec::new(),
+                    context: Vec::new(),
                     stream: StreamPhase::Idle,
                     composer: Composer::default(),
                     sent: Vec::new(),
@@ -177,6 +217,41 @@ impl Conversation {
             ConversationAction::Send => self.send().await,
             ConversationAction::Stop => self.stop().await,
             ConversationAction::Retry => self.retry(),
+            ConversationAction::Context(context) => {
+                self.inner.cell.update(|state| state.context = context);
+            },
+            ConversationAction::Answer {
+                question_id,
+                answers,
+            } => {
+                self.respond(ClientControl::Answer {
+                    question_id,
+                    answers,
+                })
+                .await;
+            },
+            ConversationAction::Permit {
+                permission_id,
+                reply,
+            } => {
+                self.respond(ClientControl::Permit {
+                    permission_id,
+                    reply,
+                })
+                .await;
+            },
+            ConversationAction::Desk {
+                request_id,
+                decision,
+                text,
+            } => {
+                self.respond(ClientControl::Desk {
+                    request_id,
+                    decision,
+                    text,
+                })
+                .await;
+            },
         }
     }
 }
