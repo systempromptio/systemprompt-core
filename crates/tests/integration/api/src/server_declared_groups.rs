@@ -27,7 +27,7 @@ use systemprompt_identifiers::{DocumentUploadId, JwtToken};
 use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_test_fixtures::{
-    ensure_test_bootstrap, fixture_app_context_with_config, fixture_config, test_db_pool,
+    ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config, test_db_pool,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tower::ServiceExt;
@@ -39,7 +39,8 @@ async fn all_role() -> Result<(DbPool, Router)> {
     config.role = NodeRole::All;
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, super::common::reference_admitted(&[])?)
+        .await?;
     let router = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {

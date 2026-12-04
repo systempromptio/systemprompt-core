@@ -22,16 +22,20 @@
 mod negatives;
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
+use systemprompt::database::Database;
 use systemprompt::{CompositionError, reference};
 use systemprompt_cli::kernel::{CommandRegistry, kernel_commands};
 use systemprompt_extension::Admitted;
 use systemprompt_extension::artifact_ui::HostRole;
+use systemprompt_extension::contribute::KernelAccess;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::DisabledExtension;
 use systemprompt_mcp_host::{HostBootError, HostContext};
+use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{ensure_test_bootstrap, host_child_env};
-use systemprompt_traits::BoxedSource;
+use systemprompt_traits::{BackgroundTasks, BoxedSource};
 
 use super::reference_boot::{admit, context_over, serve_over, with_dependants};
 
@@ -62,17 +66,46 @@ fn with_disabled(
     profile
 }
 
+const RELEASE_TIMEOUT: Duration = Duration::from_secs(5);
+
+async fn release(tasks: &BackgroundTasks, database: &Database) {
+    let _outcome = tasks.shutdown_or_abort(RELEASE_TIMEOUT).await;
+    for pool in [
+        database.pool(),
+        database.write_pool(),
+        database.session_pool(),
+    ] {
+        pool.close().await;
+    }
+}
+
 async fn resolve_every_context(disabled: &[ExtensionId]) -> Result<(), String> {
     let admitted = admit(disabled).map_err(|e| format!("admission: {e}"))?;
     let ctx = context_over(admitted)
         .await
         .map_err(|e| format!("api and cli context: {e:#}"))?;
-    serve_over(&ctx).map_err(|e| format!("api mount: {e:#}"))?;
+    let resolved = resolve_over_context(&ctx, disabled).await;
+    let kernel = ctx.kernel();
+    let database = kernel.database();
+    release(
+        kernel.tasks(),
+        database
+            .as_any()
+            .downcast_ref::<Database>()
+            .expect("the AppContext kernel holds a Database"),
+    )
+    .await;
+    resolved
+}
+
+async fn resolve_over_context(ctx: &AppContext, disabled: &[ExtensionId]) -> Result<(), String> {
+    serve_over(ctx).map_err(|e| format!("api mount: {e:#}"))?;
     let held = disabled.to_vec();
-    boot_mcp_host(move |profile| reference().build(&with_disabled(profile, &held)))
+    let host = boot_mcp_host(move |profile| reference().build(&with_disabled(profile, &held)))
         .await
-        .map(|_| ())
-        .map_err(|e| format!("mcp host: {e:#}"))
+        .map_err(|e| format!("mcp host: {e:#}"))?;
+    release(host.background_tasks(), host.db_pool()).await;
+    Ok(())
 }
 
 #[test]
