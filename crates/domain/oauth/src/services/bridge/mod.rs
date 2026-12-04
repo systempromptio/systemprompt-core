@@ -14,6 +14,7 @@
 mod exchange;
 mod holder;
 mod provisioning;
+mod tokens;
 
 pub use exchange::{
     BridgeExchangeCode, BridgeExchangeRequest, DeviceLinkUiRequest, exchange_bridge_session_code,
@@ -29,17 +30,16 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::net::IpAddr;
 use systemprompt_identifiers::{
-    AccessTokenId, ClientId, PolicyVersion, SessionId, SessionSource, TraceId, UserId, headers,
+    ClientId, PolicyVersion, SessionId, SessionSource, TraceId, UserId, headers,
 };
-use systemprompt_models::auth::{AuthenticatedUser, JwtAudience, TokenInteraction};
-use systemprompt_models::documents::BRIDGE_DEVICE_AUDIENCE;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{
     AnalyticsProvider, CreateSessionInput, ExtractSignals, SessionProvider, UserProvider,
 };
 
 use crate::services::authenticated_user::load_authenticated_user;
-use crate::services::generation::{JwtConfig, JwtSigningParams, generate_jwt};
+use crate::services::generation::JwtSigningParams;
+use tokens::{MintedTokens, TokenGrant, mint_bridge_tokens};
 
 const DEFAULT_ACCESS_TTL_SECONDS: u64 = 3600;
 
@@ -165,55 +165,44 @@ pub async fn issue_bridge_access(
         Some(own) => own,
         None => adopt_or_mint_session(sessions, request_headers, user_id).await,
     };
-    let trace_id = TraceId::generate();
-    let policy_version = PolicyVersion::unversioned();
 
-    let ttl = ChronoDuration::seconds(i64::try_from(ttl_seconds).unwrap_or(i64::MAX));
-    let interaction = (interactive && purpose.is_none()).then_some(TokenInteraction::Interactive);
-    let device_config = (client_id == ClientId::bridge() && purpose.is_none())
-        .then(|| device_jwt_config(&auth_user, ttl, interaction));
-    let config = build_bridge_jwt_config(&auth_user, ttl, purpose, interaction);
     let signing = JwtSigningParams { issuer, keys };
-    let mint = |config: JwtConfig| {
-        generate_jwt(
-            &auth_user,
-            config,
-            AccessTokenId::generate(),
-            &session_id,
-            &signing,
-        )
-    };
-    let token = mint(config)?;
-    let device_token = device_config.map(mint).transpose()?;
-
-    let session_analytics = analytics.extract_analytics(
-        request_headers,
-        ExtractSignals {
-            caller_ip,
-            ..Default::default()
+    let MintedTokens {
+        token,
+        device_token,
+    } = mint_bridge_tokens(
+        &auth_user,
+        &session_id,
+        &signing,
+        TokenGrant {
+            client_id: &client_id,
+            ttl_seconds,
+            purpose,
+            interactive,
         },
-    );
-    let expires_at = Utc::now() + ChronoDuration::seconds(i64::try_from(ttl_seconds).unwrap_or(0));
-    if !pinned || sessions.find_session_by_id(&session_id).await?.is_none() {
-        sessions
-            .create_session(CreateSessionInput {
-                session_id: &session_id,
-                user_id: Some(user_id),
-                analytics: &session_analytics,
-                session_source,
-                is_bot: false,
-                is_ai_crawler: false,
-                expires_at,
-            })
-            .await?;
-    }
+    )?;
+
+    record_bridge_session(
+        sessions,
+        analytics,
+        SessionRecord {
+            session_id: &session_id,
+            user_id,
+            request_headers,
+            caller_ip,
+            session_source,
+            ttl_seconds,
+            pinned,
+        },
+    )
+    .await?;
 
     let hdrs = build_bridge_headers(&BridgeHeaderParams {
         user_id,
         session_id: &session_id,
-        trace_id: &trace_id,
+        trace_id: &TraceId::generate(),
         client_id: &client_id,
-        policy_version: &policy_version,
+        policy_version: &PolicyVersion::unversioned(),
         session_source,
     });
 
@@ -225,36 +214,49 @@ pub async fn issue_bridge_access(
     })
 }
 
-fn device_jwt_config(
-    auth_user: &AuthenticatedUser,
-    ttl: ChronoDuration,
-    interaction: Option<TokenInteraction>,
-) -> JwtConfig {
-    JwtConfig {
-        audience: vec![JwtAudience::Resource(BRIDGE_DEVICE_AUDIENCE.to_owned())],
-        ..build_bridge_jwt_config(auth_user, ttl, None, interaction)
-    }
+struct SessionRecord<'a> {
+    session_id: &'a SessionId,
+    user_id: &'a UserId,
+    request_headers: &'a HeaderMap,
+    caller_ip: Option<IpAddr>,
+    session_source: SessionSource,
+    ttl_seconds: u64,
+    pinned: bool,
 }
 
-fn build_bridge_jwt_config(
-    auth_user: &AuthenticatedUser,
-    ttl: ChronoDuration,
-    purpose: Option<String>,
-    interaction: Option<TokenInteraction>,
-) -> JwtConfig {
-    JwtConfig {
-        permissions: auth_user.permissions().to_vec(),
-        audience: vec![JwtAudience::Bridge, JwtAudience::Mcp],
-        expires_in: ttl,
-        resource: None,
-        plugin_id: None,
-        client_id: Some(ClientId::bridge()),
-        purpose,
-        interaction,
-        browser_session: false,
-        ui_session: false,
-        auth_time: None,
+async fn record_bridge_session(
+    sessions: &dyn SessionProvider,
+    analytics: &dyn AnalyticsProvider,
+    record: SessionRecord<'_>,
+) -> Result<()> {
+    let session_analytics = analytics.extract_analytics(
+        record.request_headers,
+        ExtractSignals {
+            caller_ip: record.caller_ip,
+            ..Default::default()
+        },
+    );
+    let expires_at =
+        Utc::now() + ChronoDuration::seconds(i64::try_from(record.ttl_seconds).unwrap_or(0));
+    if !record.pinned
+        || sessions
+            .find_session_by_id(record.session_id)
+            .await?
+            .is_none()
+    {
+        sessions
+            .create_session(CreateSessionInput {
+                session_id: record.session_id,
+                user_id: Some(record.user_id),
+                analytics: &session_analytics,
+                session_source: record.session_source,
+                is_bot: false,
+                is_ai_crawler: false,
+                expires_at,
+            })
+            .await?;
     }
+    Ok(())
 }
 
 struct BridgeHeaderParams<'a> {
