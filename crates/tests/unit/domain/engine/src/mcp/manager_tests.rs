@@ -18,7 +18,7 @@ async fn disabled_servers_report_disabled_and_unknown_tools_fail() {
         Vec::<systemprompt_engine::mcp::McpTool>::new()
     );
     let error = manager
-        .call("off_tool", Value::Null, CancellationToken::new())
+        .call("off_tool", Value::Null, None, CancellationToken::new())
         .await
         .unwrap_err();
     assert!(matches!(error, McpError::UnknownTool { .. }));
@@ -72,7 +72,7 @@ async fn a_remote_server_connects_and_serves_calls() {
         "fake"
     );
     let result = manager
-        .call("r_echo", Value::Null, CancellationToken::new())
+        .call("r_echo", Value::Null, None, CancellationToken::new())
         .await
         .unwrap();
     assert_eq!(result.text, "called echo");

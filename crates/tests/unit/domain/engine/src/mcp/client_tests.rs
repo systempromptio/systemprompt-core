@@ -69,13 +69,13 @@ async fn call_tool_returns_text_and_rpc_errors() {
     let (client, _seen) = connected(Box::new(standard)).await;
     let options = RequestOptions::default();
     let result = client
-        .call_tool("echo", json!({"text": "hi"}), options)
+        .call_tool("echo", json!({"text": "hi"}), None, options)
         .await
         .unwrap();
     assert_eq!(result.text, "hi");
     assert!(!result.is_error);
     let error = client
-        .call_tool("fail", Value::Null, RequestOptions::default())
+        .call_tool("fail", Value::Null, None, RequestOptions::default())
         .await
         .unwrap_err();
     assert!(
@@ -87,7 +87,7 @@ async fn call_tool_returns_text_and_rpc_errors() {
 async fn null_arguments_are_sent_as_an_empty_object() {
     let (client, mut seen) = connected(Box::new(standard)).await;
     let error = client
-        .call_tool("fail", Value::Null, RequestOptions::default())
+        .call_tool("fail", Value::Null, None, RequestOptions::default())
         .await
         .unwrap_err();
     assert!(matches!(error, McpError::Rpc { .. }));
@@ -120,7 +120,7 @@ async fn cancelling_a_call_notifies_the_server() {
     });
     let options = RequestOptions::default().cancel_on(cancel);
     let error = client
-        .call_tool("slow", json!({}), options)
+        .call_tool("slow", json!({}), None, options)
         .await
         .unwrap_err();
     assert!(matches!(error, McpError::Cancelled));
@@ -137,6 +137,7 @@ async fn an_unanswered_request_times_out() {
         .call_tool(
             "slow",
             json!({}),
+            None,
             RequestOptions::with_timeout(Duration::from_millis(50)),
         )
         .await
@@ -224,7 +225,7 @@ async fn shutdown_fails_waiting_requests_and_closes() {
         let client = client.clone();
         tokio::spawn(async move {
             client
-                .call_tool("slow", json!({}), RequestOptions::default())
+                .call_tool("slow", json!({}), None, RequestOptions::default())
                 .await
         })
     };

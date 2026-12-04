@@ -20,6 +20,7 @@ pub use config::{ManagerConfig, ServerConfig, ServerSpec, ServerStatus, StatusMa
 use parking_lot::Mutex;
 use serde_json::Value;
 use state::{ConnectSettings, Shared, Slot, State};
+use systemprompt_identifiers::engine::CallId;
 use systemprompt_traits::BackgroundTasks;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -165,6 +166,7 @@ impl McpManager {
         &self,
         qualified_name: &str,
         arguments: Value,
+        held: Option<&CallId>,
         cancel: CancellationToken,
     ) -> Result<CallResult, McpError> {
         let (client, server, tool) = {
@@ -195,7 +197,7 @@ impl McpManager {
             timeout: Some(self.shared.call_timeout),
             cancel: Some(cancel),
         };
-        client.call_tool(&tool, arguments, options).await
+        client.call_tool(&tool, arguments, held, options).await
     }
 
     pub async fn shutdown(&self) {

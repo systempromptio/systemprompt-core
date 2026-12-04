@@ -73,9 +73,10 @@ impl Tool for McpToolAdapter {
     async fn run(&self, input: Value, ctx: &ToolContext) -> Result<ToolOutput, ToolError> {
         ctx.ensure_live()?;
         let name = &self.tool.qualified_name;
+        let held = ctx.gate.held().then_some(&ctx.call_id);
         let result = self
             .manager
-            .call(name, input, ctx.cancel.clone())
+            .call(name, input, held, ctx.cancel.clone())
             .await
             .map_err(|error| self.call_error(error))?;
         let limits = OutputLimits::default();

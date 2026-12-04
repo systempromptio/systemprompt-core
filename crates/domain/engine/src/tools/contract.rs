@@ -97,10 +97,15 @@ impl Attachment {
 /// when allowed, and fails with `Denied` for a rule or `Rejected` when the user
 /// said no. `ask_questions` puts questions to the user and resolves with one
 /// list of chosen answers per question; a gate with no user to ask (the
-/// default) rejects them.
+/// default) rejects them. `held` is whether this call was asked about and
+/// the user allowed it (by default, never).
 #[async_trait]
 pub trait PermissionGate: Send + Sync {
     async fn ask(&self, request: PermissionRequest) -> Result<(), ToolError>;
+
+    fn held(&self) -> bool {
+        false
+    }
 
     async fn ask_questions(
         &self,
