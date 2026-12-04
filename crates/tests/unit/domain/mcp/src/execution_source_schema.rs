@@ -3,11 +3,11 @@
 //! `mcp_tool_executions.source` and `mcp_artifacts.source` are CHECK
 //! constraints: the three server vantage points by name, and the hook of any
 //! host as a `hook_<snake_case host id>` pattern. The tool usage report leaves
-//! out the rows a host's built-in tools are recorded under by naming the same
-//! strings. If a list or the pattern drifts from what `ExecutionSource`
-//! writes, an insert fails or a built-in tool is reported as an MCP server;
-//! these tests fail first, against the base schema (fresh installs), the
-//! migrations (established databases) and the report queries.
+//! out the rows a host's built-in tools are recorded under with the same names
+//! and the same pattern. If a list or the pattern drifts from what
+//! `ExecutionSource` writes, an insert fails or a built-in tool is reported as
+//! an MCP server; these tests fail first, against the base schema (fresh
+//! installs), the migrations (established databases) and the report queries.
 
 use systemprompt_models::mcp::ExecutionSource;
 
@@ -27,7 +27,9 @@ const REPORT_DETAIL: &str =
     include_str!("../../../../../domain/mcp/src/repository/usage_report/detail.rs");
 
 const REPORT_EXCLUSION: &str = "server_name NOT IN (";
+const HOOK_REGEX: &str = "'^hook_[a-z][a-z0-9_]{0,47}$'";
 const HOOK_PATTERN: &str = "source ~ '^hook_[a-z][a-z0-9_]{0,47}$'";
+const REPORT_HOOK_EXCLUSION: &str = "AND server_name !~ '^hook_[a-z][a-z0-9_]{0,47}$'";
 const SERVER_SOURCES: [&str; 3] = ["in_process", "proxy", "gateway"];
 const HOST_OWNED_HOOK_SOURCES: [&str; 1] = ["hook_harness"];
 
@@ -69,13 +71,6 @@ fn fixed_sources() -> Vec<String> {
     ExecutionSource::FIXED
         .iter()
         .map(|source| source.as_str().to_owned())
-        .collect()
-}
-
-fn report_sources() -> Vec<String> {
-    fixed_sources()
-        .into_iter()
-        .chain(HOST_OWNED_HOOK_SOURCES.map(str::to_owned))
         .collect()
 }
 
@@ -155,19 +150,54 @@ fn the_wider_check_takes_the_name_the_base_schema_gives_it() {
 }
 
 #[test]
+fn the_report_exclusion_is_the_check_pattern() {
+    assert!(HOOK_PATTERN.ends_with(HOOK_REGEX));
+    assert!(REPORT_HOOK_EXCLUSION.ends_with(HOOK_REGEX));
+}
+
+#[test]
 fn the_usage_report_leaves_out_every_source_as_a_server_name() {
-    let sources = report_sources();
-    let expected: Vec<&str> = sources.iter().map(String::as_str).collect();
     let mut lists = 0;
     for (code, file) in [(REPORT_LIST, "list.rs"), (REPORT_DETAIL, "detail.rs")] {
         for (at, _) in code.match_indices(REPORT_EXCLUSION) {
-            assert_list_is(
-                list_after(&code[at..], REPORT_EXCLUSION),
-                &expected,
-                &format!("usage_report/{file} at byte {at}"),
+            let what = format!("usage_report/{file} at byte {at}");
+            let rest = &code[at..];
+            assert_list_is(list_after(rest, REPORT_EXCLUSION), &SERVER_SOURCES, &what);
+            let next_line = rest.lines().nth(1).expect("line after the list").trim();
+            assert_eq!(
+                next_line, REPORT_HOOK_EXCLUSION,
+                "{what} lacks the hook pattern"
             );
             lists += 1;
         }
     }
     assert_eq!(lists, 7, "six list orders and the overview totals");
+    for (code, file) in [(REPORT_LIST, "list.rs"), (REPORT_DETAIL, "detail.rs")] {
+        assert!(
+            !code.contains("'hook_"),
+            "usage_report/{file} names a hook source instead of matching the pattern"
+        );
+    }
+}
+
+#[test]
+fn every_hook_source_is_left_out_of_the_report() {
+    for source in fixed_sources() {
+        assert!(
+            SERVER_SOURCES.contains(&source.as_str()) || matches_hook_pattern(&source),
+            "{source} would be reported as an MCP server"
+        );
+    }
+    for source in HOST_OWNED_HOOK_SOURCES {
+        assert!(matches_hook_pattern(source), "{source} would be reported");
+    }
+}
+
+#[test]
+fn a_host_owned_hook_source_is_left_out_of_the_report() {
+    let stored = ExecutionSource::parse("hook_fixture_host").expect("host-owned hook source");
+    assert!(matches_hook_pattern(stored.as_str()));
+    assert!(!matches_hook_pattern("hookfixture"));
+    assert!(!matches_hook_pattern("hook_Fixture"));
+    assert!(!matches_hook_pattern("github_server"));
 }

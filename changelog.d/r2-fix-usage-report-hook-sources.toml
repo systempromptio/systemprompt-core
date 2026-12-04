@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "MCP"
+text = "The tool and server usage reports leave out every host's hook rows by the `hook_<host id>` pattern the execution-source check admits, so a host-owned host's built-in tools no longer appear as an MCP server and no host is named in the report queries."
