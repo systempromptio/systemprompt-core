@@ -96,7 +96,7 @@ async fn a_mention_flows_from_the_outbox_to_the_feed_and_read_state() {
     assert_eq!(rest.next_cursor, None, "a short page carries no cursor");
     assert_eq!(
         h.service
-            .seen(&reader, std::slice::from_ref(&row.id))
+            .seen(&reader, std::slice::from_ref(&row.id), SURFACE_API)
             .await
             .expect("seen"),
         1

@@ -98,9 +98,10 @@ pub async fn seen(
     service: &NotificationsService,
     user: &UserId,
     request: MarkSeen,
+    surface: &str,
 ) -> Result<SeenResponse, NotificationsHttpError> {
     Ok(SeenResponse {
-        seen: service.seen(user, &request.ids).await?,
+        seen: service.seen(user, &request.ids, surface).await?,
     })
 }
 

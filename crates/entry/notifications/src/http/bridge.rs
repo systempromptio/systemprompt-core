@@ -49,7 +49,9 @@ pub(super) async fn mark_seen(
     Json(body): Json<MarkSeen>,
 ) -> Result<Json<SeenResponse>, NotificationsHttpError> {
     let user = principal.user_id();
-    Ok(Json(ops::seen(&state.service, user, body).await?))
+    Ok(Json(
+        ops::seen(&state.service, user, body, SURFACE_BRIDGE).await?,
+    ))
 }
 
 pub(super) async fn escalate(

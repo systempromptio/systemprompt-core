@@ -28,6 +28,6 @@ pub(super) async fn mark_seen(
     Json(body): Json<MarkSeen>,
 ) -> Result<Json<SeenResponse>, NotificationsHttpError> {
     Ok(Json(
-        ops::seen(&state.service, req_ctx.user_id(), body).await?,
+        ops::seen(&state.service, req_ctx.user_id(), body, surface(&req_ctx)).await?,
     ))
 }

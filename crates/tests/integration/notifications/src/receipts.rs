@@ -1,6 +1,8 @@
 use chrono::Utc;
 use systemprompt_identifiers::{DocumentId, NotificationId, UserId};
-use systemprompt_models::notifications::{ActionPrompt, FeedQuery, NotificationKind};
+use systemprompt_models::notifications::{
+    ActionPrompt, FeedQuery, NotificationKind, SURFACE_API, SURFACE_BRIDGE,
+};
 use systemprompt_notifications::repository::UNREAD_CAP;
 
 use crate::harness::{Harness, mention};
@@ -16,16 +18,45 @@ async fn seen_twice_writes_one_receipt_and_only_for_the_readers_own_rows() {
     let row = h.rows_for(&reader).await.remove(0);
     let ids = vec![row.id.clone(), NotificationId::generate()];
 
-    assert_eq!(h.service.seen(&reader, &ids).await.expect("seen"), 1);
-    assert_eq!(h.service.seen(&reader, &ids).await.expect("seen"), 0);
+    assert_eq!(h.service.seen(&reader, &ids, SURFACE_API).await.expect("seen"), 1);
+    assert_eq!(h.service.seen(&reader, &ids, SURFACE_API).await.expect("seen"), 0);
     assert_eq!(h.receipts("seen").await, 1, "a receipt is recorded once");
 
     assert_eq!(
-        h.service.seen(&author, &ids).await.expect("seen"),
+        h.service.seen(&author, &ids, SURFACE_API).await.expect("seen"),
         0,
         "another user's row is never marked seen"
     );
     assert_eq!(h.receipts("seen").await, 1);
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn seen_records_the_surface_it_was_marked_on() {
+    let h = Harness::new("notif_seen_surface").await;
+    let author = h.user("author", &[]).await;
+    let reader = h.user("reader", &[]).await;
+    let (event, _) = mention(&author, &reader, &DocumentId::generate(), Utc::now());
+    h.emit(&event).await;
+    h.drain().await;
+    let row = h.rows_for(&reader).await.remove(0);
+
+    assert_eq!(
+        h.service
+            .seen(&reader, std::slice::from_ref(&row.id), SURFACE_BRIDGE)
+            .await
+            .expect("seen"),
+        1
+    );
+    assert_eq!(
+        h.count(
+            "SELECT COUNT(*) FROM notification_receipts WHERE state = 'seen' AND surface = $1",
+            SURFACE_BRIDGE,
+        )
+        .await,
+        1,
+        "a bridge seen is recorded as a bridge receipt"
+    );
     h.finish().await;
 }
 
