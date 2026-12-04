@@ -1,6 +1,9 @@
-//! The Governor contract: the only source of models, the signer of every model
-//! call, the voice asked before every tool and the source of the extensions an
-//! instance enabled. The engine cannot reach a model without one.
+//! The Governor contract.
+//!
+//! The only source of models, the signer of every model call, the voice asked
+//! before every tool and the source of the extensions an instance enabled.
+//!
+//! The engine cannot reach a model without one.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -95,9 +98,10 @@ pub struct ModelCall {
     pub directory: PathBuf,
 }
 
-/// How the instance answered a model call: its own refusal of the session
-/// token, or any other HTTP status, a provider's refusal of the instance's
-/// credential included.
+/// How the instance answered a model call.
+///
+/// Its own refusal of the session token, or any other HTTP status, a provider's
+/// refusal of the instance's credential included.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
     Status(u16),

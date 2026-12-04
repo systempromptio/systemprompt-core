@@ -1,7 +1,8 @@
-//! The set of configured servers: connects them concurrently, tracks each one's
-//! status, keeps the tool catalogue current (including on
-//! `notifications/tools/list_changed`) and routes tool calls to the right
-//! session.
+//! The set of configured servers.
+//!
+//! Connects them concurrently, tracks each one's status, keeps the tool
+//! catalogue current (including on `notifications/tools/list_changed`) and
+//! routes tool calls to the right session.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

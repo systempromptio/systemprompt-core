@@ -1,9 +1,10 @@
 //! The cloud path syncs the signing key as a base64 PEM secret and the
-//! bootstrap materializes it back into the authority. This verifies that
-//! transform is lossless: the reloaded key keeps the same `kid`, so the JWKS a
-//! restarted/secret-sourced machine publishes matches the tokens it mints.
-//! Both key types round-trip, and a PKCS#8 key of any other type is refused by
-//! its algorithm identifier rather than misread.
+//! bootstrap materializes it back into the authority.
+//!
+//! This verifies that transform is lossless: the reloaded key keeps the same
+//! `kid`, so the JWKS a restarted/secret-sourced machine publishes matches the
+//! tokens it mints. Both key types round-trip, and a PKCS#8 key of any other
+//! type is refused by its algorithm identifier rather than misread.
 
 use std::path::PathBuf;
 

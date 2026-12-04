@@ -1,12 +1,13 @@
-//! The issuers of the capabilities the kernel confers on a member that
-//! declared them (`systemprompt_extension::reserved::INSTALL_CONFERRALS`),
-//! built from the sealed seeds they use: the member cipher over the
-//! `encryption_master_key`, the share-token signer over the
-//! `manifest_signing_secret_seed`, the broker-call verifier over a digest of
-//! the `mcp_credential_broker_secret`, and (on the API) the scoped token minter
-//! over the token authority. Only the API seeds them; a child host confers
-//! nothing. An API whose secret store lacks a key seeds no issuer for it, so a
-//! member that declared the row is refused at its read.
+//! The issuers of the capabilities the kernel confers on a member that declared
+//! them (`systemprompt_extension::reserved::INSTALL_CONFERRALS`), built from
+//! the sealed seeds they use.
+//!
+//! The member cipher over the `encryption_master_key`, the share-token signer
+//! over the `manifest_signing_secret_seed`, the broker-call verifier over a
+//! digest of the `mcp_credential_broker_secret`, and (on the API) the scoped
+//! token minter over the token authority. Only the API seeds them; a child host
+//! confers nothing. An API whose secret store lacks a key seeds no issuer for
+//! it, so a member that declared the row is refused at its read.
 //!
 //! [`KernelTokenMinters`] mints a member's tokens: a JWT signed with the
 //! deployment key under the deployment's issuer whose `aud` is exactly one

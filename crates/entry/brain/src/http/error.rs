@@ -1,9 +1,10 @@
-//! [`BrainHttpError`]: the one mapping of brain failures onto the HTTP
-//! error envelope. An unknown fact is 404, a refused action 403, an
-//! erased identity or an action the fact's state refuses 409, an undeclared
-//! kind or an invalid subject, statement, fields or filter 422, each with its
-//! `error_key`. A storage, outbox or notification failure is a fixed 503 body
-//! and any other failure the fixed 500 body, with the cause logged once by
+//! [`BrainHttpError`]: the one mapping of brain failures onto the HTTP error envelope.
+//!
+//! An unknown fact is 404, a refused action 403, an erased identity or an
+//! action the fact's state refuses 409, an undeclared kind or an invalid
+//! subject, statement, fields or filter 422, each with its `error_key`. A
+//! storage, outbox or notification failure is a fixed 503 body and any
+//! other failure the fixed 500 body, with the cause logged once by
 //! [`ApiHttpError`]. A failed role or subject-attribute lookup is the fixed 500
 //! body. The response is built by the shared `capability_error_response!`.
 //!

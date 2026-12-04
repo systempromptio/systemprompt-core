@@ -1,7 +1,8 @@
 //! Whether a held call may be allowed: the decision policy's refusal of an
-//! allow, and whether a session grant for the call still stands. Both belong
-//! to the [`ApprovalDecider`], so nothing answers a held call from a grant
-//! without the governance chain to check it against.
+//! allow, and whether a session grant for the call still stands.
+//!
+//! Both belong to the [`ApprovalDecider`], so nothing answers a held call from
+//! a grant without the governance chain to check it against.
 //!
 //! A held call for a managed MCP server's tool ([`HeldTarget`]) is answered
 //! only by a grant for that exact server and tool, matched as two fields

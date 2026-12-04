@@ -21,7 +21,7 @@ fn the_first_offer_of_a_burst_schedules_one_flush_and_later_ones_replace_it() {
 
 #[test]
 fn the_interval_is_about_thirty_a_second() {
-    assert!(COALESCE.as_millis() >= 30 && COALESCE.as_millis() <= 40);
+    assert!((30..=40).contains(&COALESCE.as_millis()));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

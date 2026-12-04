@@ -1,7 +1,8 @@
-//! The one strict read of a remote role's posted body: a single JSON value
-//! with no duplicate object key anywhere and every number written as the
-//! proxy writes it back, so the frame the proxy judges, digests and forwards
-//! is the frame the server reads.
+//! The one strict read of a remote role's posted body.
+//!
+//! A single JSON value with no duplicate object key anywhere and every number
+//! written as the proxy writes it back, so the frame the proxy judges, digests
+//! and forwards is the frame the server reads.
 //!
 //! A JSON reader that keeps the first of two equal keys, or reads a number
 //! the proxy rounds at its full precision, would otherwise act on input the

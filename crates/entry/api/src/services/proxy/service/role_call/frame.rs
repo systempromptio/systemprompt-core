@@ -38,20 +38,20 @@ pub enum RoleFrame {
     Pass,
     Call {
         // JSON: the JSON-RPC `id`, a string or a number per JSON-RPC 2.0.
-        id: serde_json::Value,
+        id: Value,
         tool: McpToolName,
         // JSON: the tool's arguments, whose schema the MCP server owns.
-        arguments: serde_json::Value,
+        arguments: Value,
         held: Option<CallId>,
     },
     InvalidName {
         // JSON: the JSON-RPC `id`, a string or a number per JSON-RPC 2.0.
-        id: serde_json::Value,
+        id: Value,
         raw_name: Option<String>,
     },
     NotAllowed {
         // JSON: the JSON-RPC `id`, a string or a number per JSON-RPC 2.0.
-        id: serde_json::Value,
+        id: Value,
         sent: String,
     },
     Unreadable,
@@ -63,7 +63,7 @@ struct Frame {
     method: Option<String>,
     // JSON: the JSON-RPC `id`, a string or a number per JSON-RPC 2.0.
     #[serde(default)]
-    id: Option<serde_json::Value>,
+    id: Option<Value>,
     #[serde(default)]
     params: Option<Params>,
 }
@@ -72,17 +72,17 @@ struct Frame {
 struct Params {
     // JSON: the tool name as sent; anything but a valid name is refused.
     #[serde(default)]
-    name: Option<serde_json::Value>,
+    name: Option<Value>,
     // JSON: the tool's arguments, whose schema the MCP server owns.
     #[serde(default)]
-    arguments: Option<serde_json::Value>,
+    arguments: Option<Value>,
     // JSON: MCP request metadata; only the held call key is read.
     #[serde(default, rename = "_meta")]
-    meta: Option<serde_json::Value>,
+    meta: Option<Value>,
 }
 
 // JSON: the request's `_meta` object, read for the held call key alone.
-fn held_call(meta: Option<&serde_json::Value>) -> Option<CallId> {
+fn held_call(meta: Option<&Value>) -> Option<CallId> {
     meta?
         .get(HELD_CALL_META_KEY)?
         .as_str()

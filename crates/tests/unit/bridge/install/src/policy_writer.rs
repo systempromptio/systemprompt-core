@@ -1,7 +1,8 @@
-//! The elevated policy writer's trust and derivation, run without Windows:
-//! what it refuses, what it derives, and what the task it registers looks
-//! like. The Windows-only spool, task and child are exercised on a Windows
-//! machine; everything they decide with is here.
+//! The elevated policy writer's trust and derivation, run without Windows: what
+//! it refuses, what it derives, and what the task it registers looks like.
+//!
+//! The Windows-only spool, task and child are exercised on a Windows machine;
+//! everything they decide with is here.
 
 use std::collections::BTreeMap;
 use std::path::Path;

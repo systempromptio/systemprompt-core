@@ -1,7 +1,8 @@
-//! [`ApprovalLinkRepository`]: which session a held call belongs to, the
-//! owner's pending held calls, a held call with its session's owner as a
-//! remote role's `tools/call` is checked against it, and the session's
-//! standing grant for it.
+//! [`ApprovalLinkRepository`] reads the session links of held calls.
+//!
+//! It answers which session a held call belongs to, the owner's pending held
+//! calls, a held call with its session's owner as a remote role's `tools/call`
+//! is checked against it, and the session's standing grant for it.
 //!
 //! A held allow is spent through governance's approval store
 //! (`ApprovalRepository::update_spent`) only after `find_held` has read the
@@ -32,10 +33,11 @@ use systemprompt_identifiers::{CallId, ContextId, McpServerId, McpToolName, User
 
 use crate::sessions::{SessionsError, SessionsResult};
 
-/// A held call as a role's `tools/call` is checked against it: the session
-/// that holds it and that session's owner, the managed MCP server and tool
-/// it was held for (none for any other engine tool), the digest of the input
-/// the owner was shown, its decision (`approval_requests.status`, read as
+/// A held call as a role's `tools/call` is checked against it.
+///
+/// The session that holds it and that session's owner, the managed MCP server
+/// and tool it was held for (none for any other engine tool), the digest of the
+/// input the owner was shown, its decision (`approval_requests.status`, read as
 /// an [`ApprovalStatus`]; a spelling outside it is refused as corrupt) and
 /// whether a call spent it.
 #[derive(Debug, Clone)]

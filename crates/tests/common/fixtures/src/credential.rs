@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use anyhow::Result;
 use chrono::{Duration, Utc};
-use jsonwebtoken::{encode, Header};
+use jsonwebtoken::{Header, encode};
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{JwtToken, SessionId, UserId};
 use systemprompt_models::auth::{
@@ -68,6 +68,7 @@ pub async fn seed_user_row_with_roles(
 
 /// The profile's `system_admin_username` row: the fixture profile names
 /// `testadmin`, so every context build needs this one shared row by contract.
+///
 /// Owner-scoped tests mint their own owners with [`seed_fixture_owners`].
 pub const FIXTURE_SYSTEM_ADMIN_USERNAME: &str = "testadmin";
 pub const FIXTURE_SYSTEM_ADMIN_EMAIL: &str = "testadmin@localhost.localdomain";

@@ -27,9 +27,10 @@ use systemprompt_traits::CancellationToken;
 pub const HEADLESS: &str = "headless";
 const SEALER_APP: &str = "systemprompt-remote-role";
 
-/// What the composing binary supplies to its headless role: the host id it
-/// presents to the instance, its brand, the project layout, the members it
-/// registers and the seeds those members require.
+/// What the composing binary supplies to its headless role.
+///
+/// The host id it presents to the instance, its brand, the project layout, the
+/// members it registers and the seeds those members require.
 #[derive(Debug, Clone)]
 pub struct HeadlessRole {
     pub host: HostId,

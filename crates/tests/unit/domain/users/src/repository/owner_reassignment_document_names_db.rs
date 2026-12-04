@@ -1,7 +1,8 @@
-//! An account merge hands the source's root documents to the target. A root
-//! document whose name the target's own root already holds is renamed in the
-//! merge's transaction, so the merge, and the source user's deletion with it,
-//! completes.
+//! An account merge hands the source's root documents to the target.
+//!
+//! A root document whose name the target's own root already holds is renamed in
+//! the merge's transaction, so the merge, and the source user's deletion with
+//! it, completes.
 
 use systemprompt_identifiers::UserId;
 use systemprompt_test_fixtures::{DisposableDb, merging_user_service, seed_user_row};

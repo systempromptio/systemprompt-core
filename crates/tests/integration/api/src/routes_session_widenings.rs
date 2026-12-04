@@ -1,8 +1,10 @@
-//! An allow for the session given to a sandbox widening. In a `Remote`
-//! session a widening is asked every time: an allow for the session given to
-//! one is recorded as a single allow and grants nothing, and no grant of the
-//! tool it names, however it was given, answers a later widening. A
-//! `Sandboxed` session on a device keeps the grant it always recorded.
+//! An allow for the session given to a sandbox widening.
+//!
+//! In a `Remote` session a widening is asked every time: an allow for the
+//! session given to one is recorded as a single allow and grants nothing, and
+//! no grant of the tool it names, however it was given, answers a later
+//! widening. A `Sandboxed` session on a device keeps the grant it always
+//! recorded.
 
 use std::sync::Arc;
 

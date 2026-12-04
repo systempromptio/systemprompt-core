@@ -1,10 +1,11 @@
-//! What the pump does with one line the role wrote: an AG-UI event is
-//! appended unless only the instance writes it, a held call is opened as a
-//! pending approval for the session's owner (with the managed MCP server and
-//! tool it would run, when the role named them: the held call is then named
-//! by its governed name, the one the MCP proxy evaluates, and the owner is
-//! shown the server and the tool as two fields), and a refusal or the
-//! `finished` line ends the pump.
+//! What the pump does with one line the role wrote.
+//!
+//! An AG-UI event is appended unless only the instance writes it, a held call
+//! is opened as a pending approval for the session's owner (with the managed
+//! MCP server and tool it would run, when the role named them: the held call is
+//! then named by its governed name, the one the MCP proxy evaluates, and the
+//! owner is shown the server and the tool as two fields), and a refusal or
+//! the `finished` line ends the pump.
 //!
 //! A held call naming a target the instance does not admit (`HeldTargets`:
 //! a malformed name, or a server that is not one of its enabled internal MCP

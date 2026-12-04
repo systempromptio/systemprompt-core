@@ -1,7 +1,8 @@
-//! The operator's `remote:` profile switch over the real launcher: `Remote`
-//! is off unless the profile switches it on; on with a delegated cgroup
-//! parent the mode report carries exactly the node's sandbox answer, so a
-//! node that passes every check is offered `Remote`; on with no parent every
+//! The operator's `remote:` profile switch over the real launcher.
+//!
+//! `Remote` is off unless the profile switches it on; on with a delegated
+//! cgroup parent the mode report carries exactly the node's sandbox answer, so
+//! a node that passes every check is offered `Remote`; on with no parent every
 //! start is refused `IsolationUnavailable` before anything is recorded.
 
 use std::path::PathBuf;

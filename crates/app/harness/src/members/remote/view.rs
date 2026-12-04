@@ -12,9 +12,10 @@ use systemprompt_remote_wire::PeerId;
 use super::history::{DeskConnection, DeskKeyChange};
 use super::ledger::DeskAudit;
 
-/// Where the desktop's relay connection stands: `Off` (the toggle is off),
-/// `Idle` (on, but no signed-in instance or no engine yet), `Connecting`,
-/// `Connected` and `Error` with its [`DeskFailure`].
+/// Where the desktop's relay connection stands.
+///
+/// `Off` (the toggle is off), `Idle` (on, but no signed-in instance or no
+/// engine yet), `Connecting`, `Connected` and `Error` with its [`DeskFailure`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DeskStatus {

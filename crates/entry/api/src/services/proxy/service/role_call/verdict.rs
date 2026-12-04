@@ -1,7 +1,8 @@
-//! What the proxy does with a remote role's governed `tools/call`: the
-//! governance decision and the manifest's tool policy say forward, refuse or
-//! check the held call; the held-call ledger's answer says forward or refuse,
-//! and an admission is forwarded only once its record is written.
+//! What the proxy does with a remote role's governed `tools/call`.
+//!
+//! The governance decision and the manifest's tool policy say forward, refuse
+//! or check the held call; the held-call ledger's answer says forward or
+//! refuse, and an admission is forwarded only once its record is written.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

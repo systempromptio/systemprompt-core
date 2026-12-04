@@ -29,9 +29,11 @@ pub enum RunStatus {
     },
 }
 
-/// A tool call waiting for the user's approval. An "always" answer remembers
-/// the `always` patterns for the rest of the session. `target` names the
-/// managed MCP server and tool a call to a managed server's tool runs.
+/// A tool call waiting for the user's approval.
+///
+/// An "always" answer remembers the `always` patterns for the rest of the
+/// session. `target` names the managed MCP server and tool a call to a managed
+/// server's tool runs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PermissionAsk {
     pub id: PermissionId,

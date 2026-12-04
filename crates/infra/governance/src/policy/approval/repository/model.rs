@@ -162,9 +162,11 @@ pub struct ApprovalVerdict<'a> {
     pub note: Option<&'a str>,
 }
 
-/// The single spend of an allowed held call: the session it is recorded
-/// for, its requester (the session's owner), the managed MCP server and tool
-/// it was held for and the digest of the input the owner was shown.
+/// The single spend of an allowed held call.
+///
+/// The session it is recorded for, its requester (the session's owner), the
+/// managed MCP server and tool it was held for and the digest of the input the
+/// owner was shown.
 #[derive(Debug, Clone, Copy)]
 pub struct HeldSpend<'a> {
     pub call_id: &'a CallId,

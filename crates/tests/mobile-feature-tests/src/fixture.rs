@@ -49,8 +49,9 @@ impl BrowserLauncher for Sheet {
 }
 
 /// An app signed in through the exported browser flow with its first key
-/// trusted and first manifest applied, in the foreground. The member policy
-/// is the one the instance signs into its manifest.
+/// trusted and first manifest applied, in the foreground.
+///
+/// The member policy is the one the instance signs into its manifest.
 pub(crate) struct Phone {
     pub(crate) app: Arc<App>,
     pub(crate) session: Arc<Session>,

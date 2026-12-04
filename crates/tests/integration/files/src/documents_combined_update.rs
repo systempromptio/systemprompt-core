@@ -6,6 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use systemprompt_events::Broadcaster;
 use systemprompt_files::DocumentsConfig;
 use systemprompt_files::documents::DocumentsError;
 use systemprompt_files::documents::agents::{AgentAccessPolicy, AgentRefusal};

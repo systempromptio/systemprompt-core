@@ -109,9 +109,11 @@ async fn an_allow_is_spent_once() {
 #[tokio::test]
 async fn concurrent_spends_of_one_allow_spend_it_once() {
     let held = held(Some(ApprovalStatus::Approved)).await;
+    let first = held.spend();
+    let second = held.spend();
     let (a, b) = tokio::join!(
-        held.repo.update_spent(&held.spend()),
-        held.repo.update_spent(&held.spend()),
+        held.repo.update_spent(&first),
+        held.repo.update_spent(&second),
     );
     let spent = [a.expect("spend"), b.expect("spend")]
         .iter()

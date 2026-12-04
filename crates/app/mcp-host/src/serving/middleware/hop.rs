@@ -114,8 +114,9 @@ impl HopVerifier {
     }
 }
 
-/// The claims of a hop token this server verified, with the token itself:
-/// the server presents it back to the API when it asks for work only the API
+/// The claims of a hop token this server verified, with the token itself.
+///
+/// The server presents it back to the API when it asks for work only the API
 /// may do (signing links).
 #[derive(Debug, Clone)]
 pub struct VerifiedHop {

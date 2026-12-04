@@ -39,6 +39,6 @@ impl HeldCallLedger for HeldCalls {
         self.approvals
             .admit_held(&claim)
             .await
-            .map_err(|error| Box::new(error) as BoxedSource)
+            .map_err(|error| -> BoxedSource { Box::new(error) })
     }
 }

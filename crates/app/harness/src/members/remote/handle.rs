@@ -30,9 +30,10 @@ use super::relay::{RelayAccount, RelayPeerKind};
 use super::shared::{Attached, DeskShared, lock, now_ms};
 use super::view::{DeskFailure, DeskPhone, DeskStatus, RemoteDeskView, ShownQr};
 
-/// What the host hands remote control once: its engine, the device's sealer
-/// for the desktop key, the name phones see and the remote-control protocol
-/// its phones speak.
+/// What the host hands remote control once.
+///
+/// Its engine, the device's sealer for the desktop key, the name phones see and
+/// the remote-control protocol its phones speak.
 #[derive(Clone)]
 pub struct RemoteDeskHost {
     pub engine: Engine,

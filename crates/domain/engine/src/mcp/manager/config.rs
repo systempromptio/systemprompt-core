@@ -96,10 +96,11 @@ impl ServerSpec {
     }
 }
 
-/// One named server in the manager's configuration. A `connect_timeout`
-/// overrides [`ManagerConfig::connect_timeout`] for this server; `id` is
-/// the instance's id of a managed server, which its tools report when a call
-/// to one of them is held for the user.
+/// One named server in the manager's configuration.
+///
+/// A `connect_timeout` overrides [`ManagerConfig::connect_timeout`] for this
+/// server; `id` is the instance's id of a managed server, which its tools
+/// report when a call to one of them is held for the user.
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
     pub spec: ServerSpec,

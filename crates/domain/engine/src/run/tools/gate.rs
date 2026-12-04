@@ -1,8 +1,9 @@
-//! The permission gate one tool call asks before anything with side effects:
-//! the configured rules decide allow, deny or ask; an ask goes to the user; the
+//! The permission gate one tool call asks before anything with side effects.
+//!
+//! The configured rules decide allow, deny or ask; an ask goes to the user; the
 //! first allowed request then goes to the Governor for its verdict, and to the
-//! admitted extensions' reviewers once the Governor allowed it. A call the
-//! user allowed when asked is held: its MCP `tools/call` names the held call.
+//! admitted extensions' reviewers once the Governor allowed it. A call the user
+//! allowed when asked is held: its MCP `tools/call` names the held call.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

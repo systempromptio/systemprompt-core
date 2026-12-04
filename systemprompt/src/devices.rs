@@ -1,9 +1,10 @@
 //! The device crates, composed into a binary on a user's machine or phone and
 //! never into an instance: one `device-*` feature each, so a desktop or phone
-//! shell names one dependency. None of them is part of `full` or `runtime`.
-//! The remote-control protocol is `remote_protocol`, over the relay wire at
-//! the facade root's `remote_wire`, beside the `remote` runtime of the
-//! `remote-runtime` feature.
+//! shell names one dependency.
+//!
+//! None of them is part of `full` or `runtime`. The remote-control protocol is
+//! `remote_protocol`, over the relay wire at the facade root's `remote_wire`,
+//! beside the `remote` runtime of the `remote-runtime` feature.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
