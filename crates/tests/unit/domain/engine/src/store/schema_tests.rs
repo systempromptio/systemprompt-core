@@ -1,4 +1,5 @@
-use systemprompt_engine::store::{MessagePage, Store, StoreError};
+use systemprompt_engine::store::{Store, StoreError};
+use systemprompt_models::session::MessagePage;
 
 use crate::store::support::{TestResult, session, text_of, user};
 

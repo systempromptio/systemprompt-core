@@ -1,6 +1,6 @@
-//! What tools call back into: the todo and artifact stores, file write
-//! notifications (format, then diagnostics) and the end of background shell
-//! jobs.
+//! What tools call back into: the todo and artifact stores a composition hands
+//! the todo and artifact extensions, file write notifications (format, then
+//! diagnostics) and the end of background shell jobs.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,13 +10,15 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use crate::lsp::{DiagnosticFormat, DiagnosticScope, LspManager, Severity, format_diagnostics};
-use crate::store::{Artifact, ArtifactEdit, SessionId, StoreError, Todo, TodoPriority, TodoStatus};
-use crate::tools::{
-    ArtifactRevision, ArtifactSink, FileObserver, JobListener, JobReport, NewArtifact,
-    RevisionOutcome, TodoItem, TodoSink, ToolError,
+use crate::store::{ArtifactEdit, SessionId, Store, StoreError};
+use crate::tools::artifact::{ArtifactRevision, ArtifactSink, NewArtifact, RevisionOutcome};
+use crate::tools::todo::{
+    TodoItem, TodoPriority as ItemPriority, TodoSink, TodoStatus as ItemStatus,
 };
+use crate::tools::{FileObserver, JobListener, JobReport, ToolError};
 use crate::workspace::Workspace;
 use async_trait::async_trait;
+use systemprompt_models::session::{Artifact, Todo, TodoPriority, TodoStatus};
 
 use crate::run::db::Db;
 use crate::run::error::EngineError;
@@ -25,13 +27,16 @@ use crate::run::session::job_notice;
 
 const DIAGNOSTICS_WAIT: Duration = Duration::from_secs(5);
 
-pub(crate) struct StoreTodos {
+/// The engine store's todo lists, as the [`TodoSink`] the todo extension
+/// writes through.
+#[derive(Debug, Clone)]
+pub struct StoreTodos {
     db: Db,
 }
 
 impl StoreTodos {
-    pub(crate) const fn new(db: Db) -> Self {
-        Self { db }
+    pub const fn new(store: Store) -> Self {
+        Self { db: Db::new(store) }
     }
 }
 
@@ -47,13 +52,16 @@ impl TodoSink for StoreTodos {
     }
 }
 
-pub(crate) struct StoreArtifacts {
+/// The engine store's artifacts, as the [`ArtifactSink`] the artifact
+/// extension writes through.
+#[derive(Debug, Clone)]
+pub struct StoreArtifacts {
     db: Db,
 }
 
 impl StoreArtifacts {
-    pub(crate) const fn new(db: Db) -> Self {
-        Self { db }
+    pub const fn new(store: Store) -> Self {
+        Self { db: Db::new(store) }
     }
 }
 
@@ -96,15 +104,15 @@ impl ArtifactSink for StoreArtifacts {
 
 fn stored_todo(todo: TodoItem) -> Todo {
     let status = match todo.status {
-        crate::tools::TodoStatus::Pending => TodoStatus::Pending,
-        crate::tools::TodoStatus::InProgress => TodoStatus::InProgress,
-        crate::tools::TodoStatus::Completed => TodoStatus::Completed,
-        crate::tools::TodoStatus::Cancelled => TodoStatus::Cancelled,
+        ItemStatus::Pending => TodoStatus::Pending,
+        ItemStatus::InProgress => TodoStatus::InProgress,
+        ItemStatus::Completed => TodoStatus::Completed,
+        ItemStatus::Cancelled => TodoStatus::Cancelled,
     };
     let priority = match todo.priority {
-        Some(crate::tools::TodoPriority::High) => TodoPriority::High,
-        Some(crate::tools::TodoPriority::Low) => TodoPriority::Low,
-        Some(crate::tools::TodoPriority::Medium) | None => TodoPriority::Medium,
+        Some(ItemPriority::High) => TodoPriority::High,
+        Some(ItemPriority::Low) => TodoPriority::Low,
+        Some(ItemPriority::Medium) | None => TodoPriority::Medium,
     };
     Todo {
         content: todo.content,

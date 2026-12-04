@@ -6,11 +6,13 @@
 
 use std::sync::Arc;
 
-use crate::store::{MessageId, MessagePage, SessionId};
+use crate::store::{MessageId, SessionId};
+use systemprompt_models::session::MessagePage;
 
-use super::{CommandInfo, CommandInput, CommandOutcome, PromptInput, admit, revert};
+use super::{CommandInput, CommandOutcome, PromptInput, admit, revert};
 use crate::run::error::EngineError;
 use crate::run::inner::Inner;
+use systemprompt_models::session::run::CommandInfo;
 
 const COMPACT: &str = "compact";
 const UNDO: &str = "undo";

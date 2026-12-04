@@ -6,8 +6,9 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use systemprompt_engine::run::{Answer, Delivery};
-use systemprompt_engine::store::{MessageError, MessageErrorKind, MessageWithParts};
+use systemprompt_engine::run::Answer;
+use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::{MessageError, MessageErrorKind, MessageWithParts};
 
 use crate::run::support::{
     Scripted, TestGovernor, harness, prompt, text_reply, titled_session, wait_idle,

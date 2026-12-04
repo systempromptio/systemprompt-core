@@ -2,10 +2,12 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use serde_json::json;
-use systemprompt_engine::run::{Admitted, Answer, Delivery, ErrorKind};
-use systemprompt_engine::store::{
-    AssistantMessage, CallId, FinishReason, JsonMap, MessageError, MessageErrorKind, Part,
-    PartBody, ToolState, UserMessage, now_ms,
+use systemprompt_engine::run::{Admitted, Answer, ErrorKind};
+use systemprompt_engine::store::{CallId, now_ms};
+use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::{
+    AssistantMessage, FinishReason, JsonMap, MessageError, MessageErrorKind, Part, PartBody,
+    ToolState, UserMessage,
 };
 
 use crate::run::support::{
@@ -171,12 +173,12 @@ async fn without_models_a_prompt_is_refused_before_anything_is_stored() {
     assert_eq!(error.kind(), ErrorKind::NotSignedIn);
     assert_eq!(
         harness.engine.messages(&id).await.unwrap(),
-        Vec::<systemprompt_engine::store::MessageWithParts>::new()
+        Vec::<systemprompt_models::session::MessageWithParts>::new()
     );
     assert_eq!(transport.requests(), Vec::<serde_json::Value>::new());
     assert_eq!(
         harness.engine.models(),
-        Vec::<systemprompt_engine::run::ModelSpec>::new()
+        Vec::<systemprompt_models::session::run::ModelSpec>::new()
     );
     harness.engine.shutdown().await;
 }

@@ -12,8 +12,8 @@ use crate::store::change::Change;
 use crate::store::error::{Result, not_found};
 use crate::store::handle::Store;
 use crate::store::id::{MessageId, SessionId, column, now_ms, optional_param, param};
-use crate::store::model::{Message, MessagePage, MessageWithParts, Part};
 use crate::store::rows::{load_message, load_session, query_messages, query_parts, write_message};
+use systemprompt_models::session::{Message, MessagePage, MessageWithParts, Part};
 
 const PAGE_TAIL: &str =
     "WHERE session_id = ?1 AND (?2 IS NULL OR id < ?2) ORDER BY id DESC LIMIT ?3";

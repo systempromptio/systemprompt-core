@@ -6,10 +6,14 @@
 //! tool runs; without models on offer a prompt fails with
 //! [`ErrorKind::NotSignedIn`]. An [`extension`] adds tools, prompt sections,
 //! agents, commands and MCP servers and takes part in governed calls, only
-//! while the Governor's enablement admits it. The engine meets every other
-//! engine crate here: configuration (agents, rules, skills, commands,
-//! instructions), the session store, the model clients, the tools, MCP servers,
-//! workspace snapshots, language servers and the prompt texts.
+//! while the Governor's enablement admits it; the `question` tool is one
+//! ([`question::extension`]), as are the todo and artifact tools
+//! ([`todo::extension`], [`artifact::extension`]), which write through
+//! [`StoreTodos`] and [`StoreArtifacts`] over the engine's store. The
+//! engine meets every other engine crate here: configuration (agents, rules,
+//! skills, commands, instructions), the session store, the model clients, the
+//! tools, MCP servers, workspace snapshots, language servers and the prompt
+//! texts.
 //!
 //! [`Engine::start`] starts a session in an execution mode: refused with its
 //! reason where the mode is unavailable; `Sandboxed` only in a process its
@@ -28,9 +32,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+pub mod artifact;
 mod db;
-/// The marker a refused tool call carries in its stored part's metadata.
-pub mod denied;
+mod denied;
 mod directory;
 mod engine;
 mod error;
@@ -46,17 +50,16 @@ mod options;
 /// Publishing a local session's log to the instance: the journal that buffers
 /// it and the uploader that drains it.
 pub mod publish;
+pub mod question;
 mod session;
 mod start;
+pub mod todo;
 mod tools;
 
-pub use crate::llm::{Endpoint, ModelSpec, Protocol, Usage};
+pub use crate::llm::{Endpoint, Usage};
 pub use engine::Engine;
 pub use error::{EngineError, ErrorKind};
-pub use events::{
-    EngineEvent, PermissionAsk, Question, QuestionAsk, QuestionOption, Reply, RunStatus,
-    SessionFailure,
-};
+pub use events::{EngineEvent, PermissionAsk, Reply, RunStatus, SessionFailure};
 pub use extension::{
     CallAugmenter, EnabledExtensions, EngineExtension, ExtensionMetadata, ExtensionSet,
     ExtensionTool, GovernorObserver, ResolveError, ResponseHead, Review, ToolReviewer,
@@ -67,12 +70,11 @@ pub use governor::{
 };
 pub use options::EngineOptions;
 pub use session::meta::effort as session_effort;
-pub use session::{
-    Admitted, AttachmentInput, CommandInfo, CommandInput, CommandOutcome, Delivery, PromptInput,
-};
+pub use session::{Admitted, CommandInput, CommandOutcome, PromptInput};
 pub use start::{
     ConfinementRefused, ProcessConfinement, RecordError, SandboxSettings, SessionStart,
 };
 pub use systemprompt_identifiers::engine::{CallId, ExtensionId, PermissionId, QuestionId};
 pub use systemprompt_models::sessions::SessionIsolation;
+pub use tools::hooks::{StoreArtifacts, StoreTodos};
 pub use tools::widen::SANDBOX_WIDEN;

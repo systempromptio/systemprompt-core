@@ -5,9 +5,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
-
-use systemprompt_engine::run::Delivery;
-use systemprompt_engine::store::{ArtifactId, Cell, FormSubmission, FormValue, PartBody};
+use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::{ArtifactId, Cell, FormSubmission, FormValue, PartBody};
 
 use crate::run::support::{
     Scripted, TestGovernor, harness, prompt, text_reply, titled_session, wait_idle,

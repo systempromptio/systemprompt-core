@@ -2,6 +2,7 @@
 
 mod chat_body_tests;
 mod chat_stream_tests;
+mod codec_tests;
 mod error_tests;
 mod messages_body_tests;
 mod messages_stream_tests;

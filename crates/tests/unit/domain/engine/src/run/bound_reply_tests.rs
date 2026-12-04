@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use serde_json::json;
-use systemprompt_engine::run::{Delivery, Reply};
+use systemprompt_engine::run::Reply;
+use systemprompt_models::session::run::Delivery;
 use systemprompt_models::sessions::input_hash;
 
 use crate::run::support::{

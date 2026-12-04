@@ -1,14 +1,15 @@
 use serde_json::{Value, json};
 use systemprompt_engine::llm::{
-    Attachment, Content, EffortLevel, Message, ModelSpec, Params, Protocol, Reasoning, Request,
-    Supports, ToolChoice, ToolDef, request_body,
+    Attachment, ChatCodec, Content, Message, Params, Reasoning, Request, ToolChoice, ToolDef,
+    request_body,
 };
+use systemprompt_models::session::run::{EffortLevel, ModelProtocolId, ModelSpec, Supports};
 
 fn spec() -> ModelSpec {
     ModelSpec {
         id: "gpt-test".into(),
         name: "GPT Test".into(),
-        protocol: Protocol::ChatCompletions,
+        protocol: ModelProtocolId::new(ChatCodec::ID),
         context_window: 128_000,
         max_output: 16_000,
         supports: Supports {
@@ -24,7 +25,7 @@ fn spec() -> ModelSpec {
 }
 
 fn body(request: &Request) -> Value {
-    request_body(request, None)
+    request_body(&ChatCodec::default(), request, None)
 }
 
 #[test]
@@ -103,7 +104,7 @@ fn endpoint_metadata_merges_into_the_body() {
     let mut request = Request::new(spec());
     request.metadata.insert("trace".into(), json!("t"));
     let extra = json!({"metadata": {"user_id": "u"}, "service_tier": "flex"});
-    let body = request_body(&request, Some(&extra));
+    let body = request_body(&ChatCodec::default(), &request, Some(&extra));
     assert_eq!(body["metadata"], json!({"trace": "t", "user_id": "u"}));
     assert_eq!(body["service_tier"], json!("flex"));
 }

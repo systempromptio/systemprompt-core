@@ -10,8 +10,8 @@ use crate::prompt::system::{
     self, Environment, ExtensionSection, InstructionFile, NamedEntry, ShellInUse, SystemInput,
 };
 use crate::prompt::{agents, notices, tool_names};
-use crate::store::MessageWithParts;
 use systemprompt_identifiers::ModelId;
+use systemprompt_models::session::MessageWithParts;
 
 use super::attachments::slash;
 use super::run::StepContext;

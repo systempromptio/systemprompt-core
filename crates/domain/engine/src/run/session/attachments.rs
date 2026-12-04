@@ -4,14 +4,12 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::path::Path;
-
-use crate::store::PartBody;
+use crate::run::error::EngineError;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-
-use super::AttachmentInput;
-use crate::run::error::EngineError;
+use std::path::Path;
+use systemprompt_models::session::PartBody;
+use systemprompt_models::session::run::AttachmentInput;
 
 const OCTET_STREAM: &str = "application/octet-stream";
 

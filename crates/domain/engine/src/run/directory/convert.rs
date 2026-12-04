@@ -17,9 +17,8 @@ use crate::lsp::{LspConfig, ServerId, ServerSpec as LspServerSpec};
 use crate::mcp::{RemoteHeaders, ServerConfig, ServerSpec};
 use crate::prompt::agents::{AgentMode as PromptMode, BUILTIN_AGENTS};
 use crate::tools::{
-    ArtifactCreateTool, ArtifactSink, ArtifactUpdateTool, BackgroundJobs, EditTool, FetchTool,
-    GlobTool, GrepTool, PatchTool, ReadTool, ShellKind, ShellSpec, ShellTool, TodoSink, TodoTool,
-    Tool, ToolsConfig, WriteTool,
+    BackgroundJobs, EditTool, FetchTool, GlobTool, GrepTool, PatchTool, ReadTool, ShellKind,
+    ShellSpec, ShellTool, Tool, ToolsConfig, WriteTool,
 };
 use crate::workspace::{FormatterConfig, FormatterSpec};
 
@@ -179,12 +178,7 @@ pub(crate) fn lsp_config(settings: &Settings, inner: &Inner) -> LspConfig {
     config
 }
 
-pub(crate) fn builtin_tools(
-    shell: &ShellSpec,
-    jobs: &BackgroundJobs,
-    todos: &Arc<dyn TodoSink>,
-    artifacts: &Arc<dyn ArtifactSink>,
-) -> Vec<Arc<dyn Tool>> {
+pub(crate) fn builtin_tools(shell: &ShellSpec, jobs: &BackgroundJobs) -> Vec<Arc<dyn Tool>> {
     let config = ToolsConfig::default();
     vec![
         Arc::new(ShellTool::with_spec(
@@ -200,9 +194,6 @@ pub(crate) fn builtin_tools(
         Arc::new(GlobTool::new(config.search)),
         Arc::new(GrepTool::new(config.search)),
         Arc::new(FetchTool::new(config.fetch.clone(), config.output)),
-        Arc::new(TodoTool::new(Arc::clone(todos))),
-        Arc::new(ArtifactCreateTool::new(Arc::clone(artifacts))),
-        Arc::new(ArtifactUpdateTool::new(Arc::clone(artifacts))),
     ]
 }
 

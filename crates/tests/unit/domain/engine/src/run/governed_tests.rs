@@ -4,11 +4,10 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use systemprompt_engine::run::{
-    Delivery, EnabledExtensions, EngineEvent, ExtensionSet, Review, denied,
-};
-use systemprompt_engine::store::{MessageWithParts, ToolState};
+use systemprompt_engine::run::{EnabledExtensions, EngineEvent, EngineExtension, Review};
 use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_models::session::run::{Delivery, denied};
+use systemprompt_models::session::{MessageWithParts, ToolState};
 use tokio::sync::broadcast;
 
 use crate::run::support::{
@@ -36,7 +35,7 @@ fn chatting() -> Arc<Scripted> {
 async fn run_turn(
     governor: Arc<TestGovernor>,
     transport: &Arc<Scripted>,
-    extensions: ExtensionSet,
+    extensions: Vec<Arc<dyn EngineExtension>>,
     text: &str,
 ) -> Vec<MessageWithParts> {
     let harness = harness_extended(governor, Arc::clone(transport), None, extensions);

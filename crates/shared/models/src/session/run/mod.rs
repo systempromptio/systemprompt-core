@@ -2,8 +2,7 @@
 //!
 //! The questions the model asks, how a prompt is delivered and what it carries,
 //! the slash commands and the models on offer, and how a refused call is
-//! marked. The engine (`systemprompt_engine::run`) re-exports each at its old
-//! path.
+//! marked.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,7 +15,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::engine::{CallId, QuestionId, SessionId};
 
-pub use model::{EffortLevel, ModelCost, ModelProvider, ModelSpec, Protocol, Supports};
+pub use model::{EffortLevel, ModelCost, ModelProtocolId, ModelProvider, ModelSpec, Supports};
 
 /// One option of a question.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

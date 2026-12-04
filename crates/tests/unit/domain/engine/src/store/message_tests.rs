@@ -1,6 +1,7 @@
-use systemprompt_engine::store::{
-    AssistantMessage, Change, FinishReason, Message, MessageError, MessageErrorKind, MessagePage,
-    PartBody, SessionId, Store, StoreError, Usage, now_ms,
+use systemprompt_engine::store::{Change, SessionId, Store, StoreError, now_ms};
+use systemprompt_models::session::{
+    AssistantMessage, FinishReason, Message, MessageError, MessageErrorKind, MessagePage, PartBody,
+    Usage,
 };
 
 use crate::store::support::{TestResult, assistant, session, text_of, user};

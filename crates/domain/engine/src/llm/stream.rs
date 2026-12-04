@@ -1,10 +1,12 @@
 //! Sending a call and resolving its response head.
 //!
-//! [`stream`] resolves at the response head: a non-2xx answer becomes
-//! `LlmError::Status`, `LlmError::ContextOverflow`, or one of the instance's
-//! typed refusals (`SessionRefused`, `ProviderCredentialRefused`); otherwise
-//! it hands back the head and a stream that yields events until `Finish`, an
-//! error, or cancellation, which yields `LlmError::Aborted` once.
+//! [`stream`] picks the codec of the model's protocol (a protocol no codec
+//! serves is `LlmError::UnknownProtocol`) and resolves at the response head: a
+//! non-2xx answer becomes `LlmError::Status`, `LlmError::ContextOverflow`, or
+//! one of the instance's typed refusals (`SessionRefused`,
+//! `ProviderCredentialRefused`); otherwise it hands back the head and a stream
+//! that yields events until `Finish`, an error, or cancellation, which yields
+//! `LlmError::Aborted` once.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,6 +18,7 @@ use futures_util::{Stream, StreamExt};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+use crate::llm::codec::ProtocolCodecs;
 use crate::llm::endpoint::Endpoint;
 use crate::llm::error::{LlmError, excerpt};
 use crate::llm::event::Event;
@@ -36,13 +39,15 @@ const ERROR_BODY_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub async fn stream(
     transport: &dyn Transport,
+    codecs: &ProtocolCodecs,
     endpoint: &Endpoint,
     request: &Request,
     cancel: CancellationToken,
 ) -> Result<ModelResponse, LlmError> {
-    let prepared = prepare(endpoint, request)?;
-    let protocol = request.model.protocol;
-    tracing::debug!(model = %request.model.id, ?protocol, "sending model request");
+    let codec = codecs.get(&request.model.protocol)?;
+    let prepared = prepare(codec, endpoint, request)?;
+    let protocol = codec.id();
+    tracing::debug!(model = %request.model.id, %protocol, "sending model request");
     let response = tokio::select! {
         biased;
         () = cancel.cancelled() => return Err(LlmError::Aborted),
@@ -59,7 +64,7 @@ pub async fn stream(
     } = response;
     Ok(ModelResponse {
         head: ResponseHead { status, headers },
-        events: driver::events(body, protocol, cancel),
+        events: driver::events(body, codec.decoder(), cancel),
     })
 }
 

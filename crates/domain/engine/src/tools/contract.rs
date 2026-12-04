@@ -15,7 +15,8 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
-pub use systemprompt_models::session::permission::PermissionRequest;
+use systemprompt_models::session::permission::PermissionRequest;
+use systemprompt_models::session::run::Question;
 use tokio_util::sync::CancellationToken;
 
 use crate::environment::SharedEnvironment;
@@ -94,10 +95,19 @@ impl Attachment {
 ///
 /// Implemented by the engine on top of its rules and the user: `ask` resolves
 /// when allowed, and fails with `Denied` for a rule or `Rejected` when the user
-/// said no.
+/// said no. `ask_questions` puts questions to the user and resolves with one
+/// list of chosen answers per question; a gate with no user to ask (the
+/// default) rejects them.
 #[async_trait]
 pub trait PermissionGate: Send + Sync {
     async fn ask(&self, request: PermissionRequest) -> Result<(), ToolError>;
+
+    async fn ask_questions(
+        &self,
+        _questions: Vec<Question>,
+    ) -> Result<Vec<Vec<String>>, ToolError> {
+        Err(ToolError::Rejected)
+    }
 }
 
 /// Told about every file a tool writes, held as `dyn FileObserver`.
@@ -162,6 +172,13 @@ impl fmt::Debug for ToolContext {
 impl ToolContext {
     pub async fn ask(&self, request: PermissionRequest) -> Result<(), ToolError> {
         self.gate.ask(request).await
+    }
+
+    pub async fn ask_questions(
+        &self,
+        questions: Vec<Question>,
+    ) -> Result<Vec<Vec<String>>, ToolError> {
+        self.gate.ask_questions(questions).await
     }
 
     // JSON: live metadata of a running call, rendered by the shell as it arrives.

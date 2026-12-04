@@ -6,11 +6,11 @@
 
 use crate::llm::retry::{self, Retry};
 use crate::llm::{LlmError, Request};
-use crate::store::{
-    AssistantMessage, FinishReason, Message, MessageError, MessageErrorKind, MessageId, Part,
-    PartBody, Usage, now_ms,
-};
+use crate::store::{MessageId, now_ms};
 use crate::workspace::SnapshotId;
+use systemprompt_models::session::{
+    AssistantMessage, FinishReason, Message, MessageError, MessageErrorKind, Part, PartBody, Usage,
+};
 
 use super::attachments::slash;
 use super::run::StepContext;

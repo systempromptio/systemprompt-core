@@ -18,10 +18,11 @@ use self::download::{Fetched, Reply, Request, download};
 use crate::environment::NetworkDestination;
 use crate::tools::builtin::html::{Flavor, convert};
 use crate::tools::config::FetchConfig;
-use crate::tools::contract::{Attachment, PermissionRequest, Tool, ToolContext, ToolOutput};
+use crate::tools::contract::{Attachment, Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 use crate::tools::repair::parse_input;
 use crate::tools::truncate::{Keep, OutputLimits, Spill, truncate_output};
+use systemprompt_models::session::permission::PermissionRequest;
 
 /// Fetches web pages.
 #[derive(Debug, Clone)]

@@ -8,9 +8,10 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::json;
 
-use crate::tools::contract::{PermissionRequest, ToolContext};
+use crate::tools::contract::ToolContext;
 use crate::tools::error::ToolError;
 use crate::tools::platform;
+use systemprompt_models::session::permission::PermissionRequest;
 
 pub fn resolve(cwd: &Path, input: &str) -> PathBuf {
     let trimmed = input.trim();

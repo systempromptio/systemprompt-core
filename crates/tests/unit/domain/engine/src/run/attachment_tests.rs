@@ -1,14 +1,15 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use systemprompt_engine::run::{AttachmentInput, Delivery, ErrorKind};
-use systemprompt_engine::store::PartBody;
+use systemprompt_engine::run::ErrorKind;
+use systemprompt_models::session::PartBody;
+use systemprompt_models::session::run::{AttachmentInput, Delivery};
 
 use crate::run::support::{
     Scripted, TestGovernor, harness, prompt, text_reply, titled_session, wait_idle,
 };
 
-fn files(parts: &[systemprompt_engine::store::Part]) -> Vec<(String, Option<String>, String)> {
+fn files(parts: &[systemprompt_models::session::Part]) -> Vec<(String, Option<String>, String)> {
     parts
         .iter()
         .filter_map(|part| match &part.body {
@@ -88,7 +89,7 @@ async fn an_attachment_that_is_not_a_base64_data_url_is_refused() {
     }
     assert_eq!(
         harness.engine.messages(&id).await.unwrap(),
-        Vec::<systemprompt_engine::store::MessageWithParts>::new()
+        Vec::<systemprompt_models::session::MessageWithParts>::new()
     );
     assert_eq!(transport.requests(), Vec::<serde_json::Value>::new());
     harness.engine.shutdown().await;

@@ -7,7 +7,7 @@
 
 use crate::llm::Content;
 use crate::prompt::notices;
-use crate::store::{ArtifactId, Cell, FormValue, MessageWithParts, PartBody};
+use systemprompt_models::session::{ArtifactId, Cell, FormValue, MessageWithParts, PartBody};
 
 use super::attachments::{decode, parse_data_url};
 

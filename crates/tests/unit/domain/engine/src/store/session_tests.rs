@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
-use systemprompt_engine::store::{
-    Change, MessageId, MessagePage, NewSession, RevertMarker, Store, StoreError, Todo,
-    TodoPriority, TodoStatus,
+use systemprompt_engine::store::{Change, MessageId, Store, StoreError};
+use systemprompt_models::session::{
+    MessagePage, NewSession, RevertMarker, Todo, TodoPriority, TodoStatus,
 };
 
 use crate::store::support::{TestResult, assistant, empty_reply, session, text_of, user};
@@ -167,7 +167,7 @@ fn sessions_are_found_by_title() -> TestResult {
     assert_eq!(percent[0].id, alpha.id);
     assert_eq!(
         store.search_sessions(None, "1_0", 10)?,
-        Vec::<systemprompt_engine::store::Session>::new()
+        Vec::<systemprompt_models::session::Session>::new()
     );
 
     store.set_archived(&beta.id, true)?;

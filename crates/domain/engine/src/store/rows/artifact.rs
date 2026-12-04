@@ -7,7 +7,7 @@ use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 
 use crate::store::error::{Result, StoreError};
 use crate::store::id::{MessageId, SessionId, column, optional_column, optional_param, param};
-use crate::store::model::{Artifact, ArtifactId};
+use systemprompt_models::session::{Artifact, ArtifactId};
 
 const ARTIFACT_COLUMNS: &str =
     "id, session_id, message_id, title, version, body, created_at, updated_at";

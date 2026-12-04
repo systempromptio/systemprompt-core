@@ -3,6 +3,7 @@
 mod artifact_tests;
 mod attachment_tests;
 mod bound_reply_tests;
+mod builtin_extension_tests;
 mod compaction_tests;
 mod credential_refusal_tests;
 mod delivery_tests;

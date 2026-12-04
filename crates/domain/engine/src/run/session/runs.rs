@@ -11,9 +11,10 @@ use parking_lot::Mutex;
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast;
 
+use super::Admission;
 use super::inbox::Inbox;
-use super::{Admission, Delivery};
 use crate::run::events::{EngineEvent, RunStatus, publish};
+use systemprompt_models::session::run::Delivery;
 
 #[expect(
     variant_size_differences,

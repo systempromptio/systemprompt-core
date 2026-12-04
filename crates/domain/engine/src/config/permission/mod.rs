@@ -12,9 +12,8 @@
 mod matching;
 mod ruleset;
 
-pub use matching::{inside, wildcard};
+pub use matching::inside;
 pub use ruleset::Ruleset;
-pub use systemprompt_models::session::rules::{Action, Rule};
 
 pub const READ: &str = "read";
 pub const EDIT: &str = "edit";

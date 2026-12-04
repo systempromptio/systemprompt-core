@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::config::Loaded;
+use crate::config::{Loaded, Origin};
 use crate::lsp::LspManager;
 use crate::mcp::{ManagerConfig, McpManager, StatusMap};
 use crate::tools::{ShellSpec, Tool};
@@ -58,7 +58,7 @@ impl DirState {
         let mcp = McpManager::new(ManagerConfig::new(inner.client_info.clone()))?;
         mcp.reconcile(mcp_servers(&loaded, &contributions.mcp_servers));
         let shell = ShellSpec::detect(loaded.settings.shell.as_deref().map(Path::new));
-        let builtin = builtin_tools(&shell, &inner.jobs, &inner.todos, &inner.artifacts);
+        let builtin = builtin_tools(&shell, &inner.jobs);
         let feed = mcp.subscribe();
         let events = inner.events.clone();
         let watched = directory.to_path_buf();
@@ -155,7 +155,9 @@ async fn load(
             tracing::warn!(extension = %contributed.extension, agent = %name, "an extension agent shares a built-in agent's name; not offered");
             continue;
         }
-        builtins.push(contributed.item.clone());
+        let mut agent = contributed.item.clone();
+        agent.origin = Origin::Extension(contributed.extension.clone());
+        builtins.push(agent);
     }
     let mut loaded = tokio::task::spawn_blocking(move || {
         Loaded::load(&paths, &layout, &dir, builtins).map_err(|source| EngineError::Config {

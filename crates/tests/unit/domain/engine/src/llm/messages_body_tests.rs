@@ -1,14 +1,15 @@
 use serde_json::{Value, json};
 use systemprompt_engine::llm::{
-    Content, EffortLevel, Message, ModelSpec, Params, Protocol, Reasoning, ReasoningEffort,
-    Request, Supports, ToolDef, request_body,
+    Content, Message, MessagesCodec, Params, Reasoning, ReasoningEffort, Request, ToolDef,
+    request_body,
 };
+use systemprompt_models::session::run::{EffortLevel, ModelProtocolId, ModelSpec, Supports};
 
 fn spec() -> ModelSpec {
     ModelSpec {
         id: "claude-test".into(),
         name: "Claude Test".into(),
-        protocol: Protocol::Messages,
+        protocol: ModelProtocolId::new(MessagesCodec::ID),
         context_window: 200_000,
         max_output: 32_000,
         supports: Supports {
@@ -24,7 +25,7 @@ fn spec() -> ModelSpec {
 }
 
 fn body(request: &Request) -> Value {
-    request_body(request, None)
+    request_body(&MessagesCodec::default(), request, None)
 }
 
 fn sample_request() -> Request {

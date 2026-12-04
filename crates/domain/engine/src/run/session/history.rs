@@ -11,9 +11,9 @@ use std::collections::HashSet;
 
 use crate::llm::{Attachment, Content, Message};
 use crate::prompt::compaction;
-use crate::store::{MessageErrorKind, MessageWithParts, Part, PartBody, ToolState};
 use serde_json::Value;
 use systemprompt_identifiers::engine::{CallId, MessageId};
+use systemprompt_models::session::{MessageErrorKind, MessageWithParts, Part, PartBody, ToolState};
 
 use super::attachments::parse_data_url;
 use super::meta::CompactionMark;
@@ -103,7 +103,7 @@ pub(crate) fn map_messages(
     let mut out = Vec::with_capacity(messages.len());
     for message in messages {
         match &message.message {
-            crate::store::Message::User(user) => {
+            systemprompt_models::session::Message::User(user) => {
                 if is_compaction_request(message) {
                     continue;
                 }
@@ -112,7 +112,7 @@ pub(crate) fn map_messages(
                     out.push(Message::user(content));
                 }
             },
-            crate::store::Message::Assistant(assistant) => {
+            systemprompt_models::session::Message::Assistant(assistant) => {
                 if assistant.system {
                     continue;
                 }

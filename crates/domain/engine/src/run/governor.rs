@@ -10,11 +10,12 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::llm::{Endpoint, ModelSpec, Usage};
+use crate::llm::{Endpoint, Usage};
 use crate::mcp::HeaderSource;
 use serde_json::Value;
 use systemprompt_identifiers::ModelId;
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
+use systemprompt_models::session::run::ModelSpec;
 
 use crate::run::extension::EnabledExtensions;
 

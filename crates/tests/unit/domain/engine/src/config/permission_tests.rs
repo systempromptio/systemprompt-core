@@ -1,10 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
-use systemprompt_engine::config::permission::{
-    EDIT, EXTERNAL_DIRECTORY, FETCH, GREP, READ, SHELL, wildcard,
-};
-use systemprompt_engine::config::{Action, InvalidRule, Paths, Rule, Ruleset};
+use systemprompt_engine::config::permission::{EDIT, EXTERNAL_DIRECTORY, FETCH, GREP, READ, SHELL};
+use systemprompt_engine::config::{InvalidRule, Paths, Ruleset};
+use systemprompt_models::session::rules::{Action, Rule, wildcard};
 
 fn paths() -> Paths {
     let dir = |name: &str| PathBuf::from("/root").join(name);

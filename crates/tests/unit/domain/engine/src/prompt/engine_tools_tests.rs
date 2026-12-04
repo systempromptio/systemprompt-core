@@ -2,7 +2,7 @@ use serde_json::json;
 use systemprompt_engine::prompt::engine_tools::{
     QuestionCallError, check_questions, question_schema, skill_content, skill_schema, task_schema,
 };
-use systemprompt_engine::run::{Question, QuestionOption};
+use systemprompt_models::session::run::{Question, QuestionOption};
 
 #[test]
 fn task_schema_lists_agents_when_known() {

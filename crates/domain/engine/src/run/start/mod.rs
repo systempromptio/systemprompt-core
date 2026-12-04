@@ -41,9 +41,10 @@ use crate::environment::{
     AbsolutePath, ExecutionMode, InstanceSandboxCeiling, NetworkDestination, SandboxPolicy,
     SandboxPreset, sandbox,
 };
-use crate::store::{Session, SessionId, StoreError};
+use crate::store::{SessionId, StoreError};
 use crate::workspace::isolation::{Cleanup, WorkspaceIsolation};
 use serde::{Deserialize, Serialize};
+use systemprompt_models::session::Session;
 use systemprompt_models::sessions::SessionIsolation;
 
 pub(crate) use confined::Confined;

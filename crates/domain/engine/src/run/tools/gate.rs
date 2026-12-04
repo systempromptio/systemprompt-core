@@ -9,12 +9,15 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::config::{Action, AgentDef, Loaded, Rule, Ruleset};
+use crate::config::{AgentDef, Loaded, Ruleset};
 use crate::store::SessionId;
-use crate::tools::{PermissionGate, PermissionRequest, ToolError};
+use crate::tools::{PermissionGate, ToolError};
 use async_trait::async_trait;
 use parking_lot::Mutex;
-use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_models::session::permission::PermissionRequest;
+use systemprompt_models::session::rules::{Action, Rule};
+use systemprompt_models::session::run::{Question, QuestionAsk};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::OnceCell;
 
@@ -158,5 +161,24 @@ impl PermissionGate for Gate {
             Action::Allow => {},
         }
         self.review().await
+    }
+
+    async fn ask_questions(&self, questions: Vec<Question>) -> Result<Vec<Vec<String>>, ToolError> {
+        let ask = QuestionAsk {
+            id: QuestionId::mint(self.inner.store.ids()),
+            session: self.session.clone(),
+            call_id: self.governed.call_id.clone(),
+            questions,
+        };
+        match self
+            .inner
+            .asks
+            .question(&self.inner, ask, &self.cancel)
+            .await
+        {
+            None => Err(ToolError::Aborted),
+            Some(None) => Err(ToolError::Rejected),
+            Some(Some(answers)) => Ok(answers),
+        }
     }
 }

@@ -41,7 +41,8 @@ pub(crate) async fn open(
             },
         };
         let transport = inner.transport.as_ref();
-        let opened = crate::llm::stream(transport, &endpoint, request, cancel.clone()).await;
+        let opened =
+            crate::llm::stream(transport, &inner.codecs, &endpoint, request, cancel.clone()).await;
         if let Some(answer) = answer(&opened) {
             let status = answer.status();
             match inner.governed.response(call, answer, attempts.count).await {

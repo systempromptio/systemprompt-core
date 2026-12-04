@@ -8,10 +8,11 @@ use std::sync::Arc;
 
 use crate::prompt::engine_tools::{TASK_DESCRIPTION, task_schema};
 use crate::prompt::tool_names::TASK;
-use crate::tools::{PermissionRequest, Tool, ToolContext, ToolError, ToolOutput};
+use crate::tools::{Tool, ToolContext, ToolError, ToolOutput};
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use systemprompt_models::session::permission::PermissionRequest;
 
 use crate::run::inner::Inner;
 use crate::run::session::subtask::{self, SubtaskRequest};

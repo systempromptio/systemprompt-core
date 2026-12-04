@@ -1,7 +1,6 @@
 use serde_json::json;
-use systemprompt_engine::store::{
-    CallId, Change, JsonMap, Part, PartBody, PartId, Store, StoreError, ToolState,
-};
+use systemprompt_engine::store::{CallId, Change, PartId, Store, StoreError};
+use systemprompt_models::session::{JsonMap, Part, PartBody, ToolState};
 
 use crate::store::support::{TestResult, empty_reply, session};
 

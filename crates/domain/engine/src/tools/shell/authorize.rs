@@ -12,10 +12,11 @@ use serde_json::json;
 
 use super::ShellTool;
 use super::tokenize::{Dialect, Segment, split_commands};
-use crate::tools::contract::{PermissionRequest, ToolContext};
+use crate::tools::contract::ToolContext;
 use crate::tools::error::ToolError;
 use crate::tools::path::{dir_pattern, is_within, resolve, slash};
 use crate::tools::text::title_line;
+use systemprompt_models::session::permission::PermissionRequest;
 
 impl ShellTool {
     pub(super) async fn authorize(

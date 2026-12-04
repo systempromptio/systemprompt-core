@@ -7,9 +7,10 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use systemprompt_engine::llm::{HttpRequest, HttpResponse, Transport, TransportError};
 use systemprompt_engine::run::{
-    Answer, EnabledExtensions, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec,
-    Purpose, ResponseAction, ToolCall, Usage, Verdict,
+    Answer, EnabledExtensions, Endpoint, GovernError, Governor, McpSpec, ModelCall, Purpose,
+    ResponseAction, ToolCall, Usage, Verdict,
 };
+use systemprompt_models::session::run::ModelSpec;
 use tokio::sync::Notify;
 use url::Url;
 

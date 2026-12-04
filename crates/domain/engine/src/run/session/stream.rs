@@ -6,10 +6,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::llm::{Event, FinishReason, Request, Usage};
-use crate::store::{MessageId, Part, PartBody, PartId, StoreError, ToolState};
+use crate::store::{MessageId, PartId, StoreError};
 use futures_util::StreamExt;
 use serde_json::{Map, Value, json};
 use systemprompt_identifiers::engine::CallId;
+use systemprompt_models::session::{Part, PartBody, ToolState};
 
 use super::model_call::{self, Attempts};
 use super::run::StepContext;

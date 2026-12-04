@@ -7,16 +7,18 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 
-use crate::config::{Action, Rule, Ruleset};
+use crate::config::Ruleset;
 use crate::store::SessionId;
 use parking_lot::Mutex;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_models::session::rules::{Action, Rule};
 use systemprompt_models::sessions::input_hash;
 use systemprompt_traits::CancellationToken;
 use tokio::sync::oneshot;
 
-use crate::run::events::{EngineEvent, PermissionAsk, QuestionAsk, Reply};
+use crate::run::events::{EngineEvent, PermissionAsk, Reply};
 use crate::run::inner::Inner;
+use systemprompt_models::session::run::QuestionAsk;
 
 pub(crate) type Answers = Vec<Vec<String>>;
 

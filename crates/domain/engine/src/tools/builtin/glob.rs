@@ -14,11 +14,12 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::tools::config::SearchLimits;
-use crate::tools::contract::{PermissionRequest, Tool, ToolContext, ToolOutput};
+use crate::tools::contract::{Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 use crate::tools::files::is_dir;
 use crate::tools::path::{display_path, guard_external, resolve, slash};
 use crate::tools::repair::parse_input;
+use systemprompt_models::session::permission::PermissionRequest;
 
 /// Finds files by glob pattern.
 #[derive(Debug, Clone, Copy)]

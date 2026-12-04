@@ -4,7 +4,8 @@
 //!
 //! Both tools write through an [`ArtifactSink`], implemented by the engine on
 //! top of its store, which also keeps the `artifact` part on the calling
-//! assistant message.
+//! assistant message. `crate::run::artifact::extension` contributes the
+//! pair as an engine extension over a sink.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

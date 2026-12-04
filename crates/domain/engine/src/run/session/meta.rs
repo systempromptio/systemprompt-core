@@ -5,12 +5,12 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::HashSet;
-
-use crate::llm::EffortLevel;
-use crate::store::{MessageId, Session, SessionId, StoreError};
+use crate::store::{MessageId, SessionId, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashSet;
+use systemprompt_models::session::Session;
+use systemprompt_models::session::run::EffortLevel;
 
 use crate::run::db::Db;
 use crate::run::error::EngineError;

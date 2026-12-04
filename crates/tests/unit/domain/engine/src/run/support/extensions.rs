@@ -6,9 +6,8 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use systemprompt_engine::run::extension::{PromptContext, PromptSection};
 use systemprompt_engine::run::{
-    CallAugmenter, EngineExtension, ExtensionMetadata, ExtensionSet, ExtensionTool,
-    GovernorObserver, ModelCall, ResponseHead, Review, SessionEvent, ToolCall, ToolOutcome,
-    ToolReviewer, UserPrompt,
+    CallAugmenter, EngineExtension, ExtensionMetadata, ExtensionTool, GovernorObserver, ModelCall,
+    ResponseHead, Review, SessionEvent, ToolCall, ToolOutcome, ToolReviewer, UserPrompt,
 };
 use systemprompt_engine::tools::{Tool, ToolContext, ToolError, ToolOutput};
 use systemprompt_identifiers::engine::ExtensionId;
@@ -83,13 +82,11 @@ impl Probe {
         self
     }
 
-    pub(crate) fn set(probes: Vec<Self>) -> ExtensionSet {
-        ExtensionSet::resolve(
-            probes
-                .into_iter()
-                .map(|probe| -> Arc<dyn EngineExtension> { Arc::new(probe) }),
-        )
-        .unwrap()
+    pub(crate) fn set(probes: Vec<Self>) -> Vec<Arc<dyn EngineExtension>> {
+        probes
+            .into_iter()
+            .map(|probe| -> Arc<dyn EngineExtension> { Arc::new(probe) })
+            .collect()
     }
 }
 

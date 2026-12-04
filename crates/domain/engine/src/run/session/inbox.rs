@@ -5,7 +5,8 @@
 
 use std::collections::VecDeque;
 
-use super::{Admission, Delivery};
+use super::Admission;
+use systemprompt_models::session::run::Delivery;
 
 #[derive(Debug, Default)]
 pub(crate) struct Inbox {

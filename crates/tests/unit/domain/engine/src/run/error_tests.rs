@@ -2,7 +2,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use systemprompt_engine::run::{EngineError, ErrorKind};
-use systemprompt_engine::store::{NewSession, SessionId, StoreError};
+use systemprompt_engine::store::{SessionId, StoreError};
+use systemprompt_models::session::NewSession;
 
 use crate::run::support::{Scripted, TestGovernor, harness};
 

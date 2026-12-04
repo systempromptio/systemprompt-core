@@ -4,7 +4,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::store::id::{MessageId, PartId, ProjectId, SessionId};
-use crate::store::model::{Artifact, ArtifactId, Message, Part, Project, Session, Todo};
+use systemprompt_models::session::{Artifact, ArtifactId, Message, Part, Project, Session, Todo};
 
 /// A committed write, published on [`crate::store::Store::subscribe`] after its
 /// transaction commits.

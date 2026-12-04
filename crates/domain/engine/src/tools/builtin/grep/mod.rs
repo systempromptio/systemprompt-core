@@ -14,11 +14,12 @@ use serde_json::{Value, json};
 
 use self::search::{Found, Include, Query, search};
 use crate::tools::config::SearchLimits;
-use crate::tools::contract::{PermissionRequest, Tool, ToolContext, ToolOutput};
+use crate::tools::contract::{Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 use crate::tools::files::exists;
 use crate::tools::path::{display_path, guard_external, resolve, slash};
 use crate::tools::repair::parse_input;
+use systemprompt_models::session::permission::PermissionRequest;
 
 /// Searches file contents with a regular expression.
 #[derive(Debug, Clone, Copy)]

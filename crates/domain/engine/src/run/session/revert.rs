@@ -10,11 +10,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::store::{
-    DiffSummary, MessageId, MessagePage, MessageWithParts, PartBody, RevertMarker, Session,
-    SessionId,
-};
+use crate::store::{MessageId, SessionId};
 use crate::workspace::{DiffTarget, FileDiff, SnapshotId};
+use systemprompt_models::session::{
+    DiffSummary, MessagePage, MessageWithParts, PartBody, RevertMarker, Session,
+};
 
 use super::attachments::slash;
 use crate::run::directory::DirState;

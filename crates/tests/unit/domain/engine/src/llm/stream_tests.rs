@@ -2,10 +2,12 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use systemprompt_engine::llm::retry::{Retry, classify};
-use systemprompt_engine::llm::{Event, FinishReason, LlmError, Protocol, Request, Usage, stream};
+use systemprompt_engine::llm::{
+    Event, FinishReason, LlmError, ProtocolCodecs, Request, Usage, stream,
+};
 use tokio_util::sync::CancellationToken;
 
-use crate::llm::support::{BASE, Canned, endpoint, model, open, run};
+use crate::llm::support::{BASE, Canned, chat, endpoint, messages, model, open, run};
 
 #[tokio::test]
 async fn chat_stream_end_to_end() {
@@ -17,7 +19,7 @@ async fn chat_stream_end_to_end() {
             "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":1}}\n\ndata: [DONE]\n\n",
         ],
     );
-    let events: Vec<Event> = run(&transport, Protocol::ChatCompletions)
+    let events: Vec<Event> = run(&transport, chat())
         .await
         .into_iter()
         .collect::<Result<_, _>>()
@@ -42,7 +44,7 @@ async fn chat_stream_end_to_end() {
 async fn non_success_status_is_typed() {
     let mut transport = Canned::new(429, &["{\"error\":{\"message\":\"slow down\"}}"]);
     transport.headers = vec![("retry-after".into(), "4".into())];
-    let result = open(&transport, Protocol::Messages).await;
+    let result = open(&transport, messages()).await;
     assert!(matches!(
         result,
         Err(LlmError::Status { status: 429, retry_after: Some(wait), ref body_excerpt })
@@ -58,7 +60,7 @@ async fn overflow_status_is_detected() {
             "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 300000 tokens\"}}",
         ],
     );
-    let result = open(&transport, Protocol::Messages).await;
+    let result = open(&transport, messages()).await;
     assert!(matches!(
         result,
         Err(LlmError::ContextOverflow {
@@ -76,11 +78,17 @@ async fn cancellation_aborts_an_open_stream() {
     );
     transport.hang = true;
     let cancel = CancellationToken::new();
-    let request = Request::new(model(Protocol::ChatCompletions));
-    let mut events = stream(&transport, &endpoint(BASE), &request, cancel.clone())
-        .await
-        .unwrap()
-        .events;
+    let request = Request::new(model(chat()));
+    let mut events = stream(
+        &transport,
+        &ProtocolCodecs::core(),
+        &endpoint(BASE),
+        &request,
+        cancel.clone(),
+    )
+    .await
+    .unwrap()
+    .events;
     assert_eq!(
         events.next().await.and_then(Result::ok),
         Some(Event::TextDelta("a".into()))
@@ -95,8 +103,15 @@ async fn cancelled_before_send_is_aborted() {
     let transport = Canned::new(200, &[]);
     let cancel = CancellationToken::new();
     cancel.cancel();
-    let request = Request::new(model(Protocol::ChatCompletions));
-    let result = stream(&transport, &endpoint(BASE), &request, cancel).await;
+    let request = Request::new(model(chat()));
+    let result = stream(
+        &transport,
+        &ProtocolCodecs::core(),
+        &endpoint(BASE),
+        &request,
+        cancel,
+    )
+    .await;
     assert!(matches!(result, Err(LlmError::Aborted)));
 }
 
@@ -106,7 +121,7 @@ async fn early_eof_is_truncated() {
         200,
         &["data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"a\"}}]}\n\n"],
     );
-    let events = run(&transport, Protocol::ChatCompletions).await;
+    let events = run(&transport, chat()).await;
     assert!(matches!(events.first(), Some(Ok(Event::TextDelta(_)))));
     assert!(matches!(events.last(), Some(Err(LlmError::Truncated))));
 }
@@ -118,9 +133,10 @@ async fn an_opened_response_hands_back_its_head() {
         ("X-Memory-Ids".to_owned(), "fact-1,fact-2".to_owned()),
         ("content-type".to_owned(), "text/event-stream".to_owned()),
     ];
-    let request = Request::new(model(Protocol::ChatCompletions));
+    let request = Request::new(model(chat()));
     let response = stream(
         &transport,
+        &ProtocolCodecs::core(),
         &endpoint(BASE),
         &request,
         CancellationToken::new(),
@@ -143,7 +159,7 @@ async fn the_gateways_own_auth_refusal_is_a_session_refusal() {
             r#"{"type":"error","error":{"type":"authentication_error","error_key":"gateway_authentication_refused","message":"Invalid or revoked API key"}}"#,
         ],
     );
-    let Err(error) = open(&transport, Protocol::Messages).await else {
+    let Err(error) = open(&transport, messages()).await else {
         panic!("a refused call must not open a stream");
     };
     assert!(matches!(error, LlmError::SessionRefused), "{error:?}");
@@ -158,7 +174,7 @@ async fn a_typed_provider_credential_refusal_names_provider_and_model() {
             r#"{"type":"error","error":{"type":"upstream_credential_refused","error_key":"upstream_credential_refused","message":"refused","provider":"anthropic","model":"claude-x","upstream_status":401}}"#,
         ],
     );
-    let Err(error) = open(&transport, Protocol::Messages).await else {
+    let Err(error) = open(&transport, messages()).await else {
         panic!("a refused call must not open a stream");
     };
     let LlmError::ProviderCredentialRefused {
@@ -187,7 +203,7 @@ async fn a_401_without_the_gateways_key_is_a_provider_credential_refusal() {
             r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#,
         ],
     );
-    let Err(error) = open(&transport, Protocol::Messages).await else {
+    let Err(error) = open(&transport, messages()).await else {
         panic!("a refused call must not open a stream");
     };
     assert!(
@@ -207,7 +223,7 @@ async fn a_401_without_the_gateways_key_is_a_provider_credential_refusal() {
 #[tokio::test]
 async fn a_plain_502_stays_a_retryable_status() {
     let transport = Canned::new(502, &[r#"{"error":{"message":"bad gateway"}}"#]);
-    let Err(error) = open(&transport, Protocol::Messages).await else {
+    let Err(error) = open(&transport, messages()).await else {
         panic!("a refused call must not open a stream");
     };
     assert!(

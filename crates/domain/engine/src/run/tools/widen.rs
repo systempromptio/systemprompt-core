@@ -26,9 +26,9 @@ use crate::environment::{
     ExecutionMode, PathAccess, PolicyWidening, SandboxEnvironment, SharedEnvironment,
     WidenPolicyRequest, widening_request,
 };
-use crate::store::Session;
 use crate::tools::ToolError;
 use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_models::session::Session;
 
 use super::exec::Invocation;
 use crate::run::error::EngineError;

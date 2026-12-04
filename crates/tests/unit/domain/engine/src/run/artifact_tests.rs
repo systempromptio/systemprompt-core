@@ -9,9 +9,9 @@ use std::sync::{Arc, OnceLock};
 use async_trait::async_trait;
 use serde_json::json;
 use systemprompt_engine::llm::{HttpRequest, HttpResponse, Transport, TransportError};
-use systemprompt_engine::run::Delivery;
-use systemprompt_engine::store::{ArtifactBody, MessageWithParts, PartBody, ToolState};
 use systemprompt_engine::tools::names;
+use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::{ArtifactBody, MessageWithParts, PartBody, ToolState};
 
 use crate::run::support::{
     Scripted, TestGovernor, harness, harness_on, prompt, text_reply, titled_session,

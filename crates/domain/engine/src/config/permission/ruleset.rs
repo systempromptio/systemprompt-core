@@ -9,9 +9,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::matching::{inside, wildcard};
-use super::{Action, EDIT, EXTERNAL_DIRECTORY, InvalidRule, READ, REPEATED_CALL, Rule, SHELL};
+use super::matching::inside;
+use super::{EDIT, EXTERNAL_DIRECTORY, InvalidRule, READ, REPEATED_CALL, SHELL};
 use crate::config::paths::{Paths, display_slash, expand_home};
+use systemprompt_models::session::rules::{Action, Rule, wildcard};
 
 const PLAN_SHELL_ALLOWED: [&str; 10] = [
     "git status *",

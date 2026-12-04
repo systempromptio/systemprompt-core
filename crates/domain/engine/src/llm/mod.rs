@@ -1,6 +1,8 @@
-//! Streaming model clients for the two wire protocols a systemprompt gateway
-//! serves: Anthropic Messages (`POST {base}/messages`) and `OpenAI` Chat
-//! Completions (`POST {base}/chat/completions`), both over SSE.
+//! Streaming model clients over SSE, one [`ProtocolCodec`] per wire protocol.
+//! Core ships the two a systemprompt gateway serves: Anthropic Messages
+//! ([`MessagesCodec`], `POST {base}/messages`) and `OpenAI` Chat Completions
+//! ([`ChatCodec`], `POST {base}/chat/completions`); an engine extension may
+//! contribute more to the [`ProtocolCodecs`] a composition offers.
 //!
 //! The caller supplies everything that identifies or authorises a call: the
 //! [`Endpoint`] (base URL, headers, body metadata) and the [`Transport`] that
@@ -13,6 +15,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod chat;
+mod codec;
 mod driver;
 mod endpoint;
 mod error;
@@ -33,12 +36,14 @@ mod stream;
 pub mod tokens;
 mod transport;
 
+pub use codec::{ChatCodec, MessagesCodec, ProtocolCodec, ProtocolCodecs, StreamDecoder};
+pub use driver::events;
 pub use endpoint::Endpoint;
 pub use error::{LlmError, TransportError};
 pub use event::{Event, FinishReason, Usage};
 pub use model::{
-    Attachment, Content, EffortLevel, Message, ModelCost, ModelProvider, ModelSpec, Params,
-    Protocol, Reasoning, ReasoningEffort, Request, Role, Supports, ToolChoice, ToolDef,
+    Attachment, Content, Message, Params, Reasoning, ReasoningEffort, Request, Role, ToolChoice,
+    ToolDef,
 };
 pub use overflow::is_context_overflow;
 pub use prepare::{prepare, request_body};

@@ -14,10 +14,11 @@ use crate::config::error::ConfigError;
 use crate::config::fsio::{Fingerprint, Probe};
 use crate::config::instruction::{self, Instruction};
 use crate::config::paths::{Layout, Paths};
-use crate::config::permission::{Action, EXTERNAL_DIRECTORY, Rule, Ruleset, inside};
+use crate::config::permission::{EXTERNAL_DIRECTORY, Ruleset, inside};
 use crate::config::settings::{self, Settings};
 use crate::config::skill::{self, Skill};
 use crate::config::worktree::Worktree;
+use systemprompt_models::session::rules::{Action, Rule};
 
 /// Settings, agents, skills, commands and instructions for one working
 /// directory.

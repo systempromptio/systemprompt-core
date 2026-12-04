@@ -5,13 +5,15 @@ use std::time::Duration;
 
 use serde_json::Value;
 use systemprompt_engine::config::{Layout, Paths};
-use systemprompt_engine::llm::{Supports, Transport};
+use systemprompt_engine::llm::{ChatCodec, Transport};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{
-    Delivery, Engine, EngineEvent, EngineOptions, ExtensionSet, Governor, ModelSpec, PermissionAsk,
-    PromptInput, Protocol, RunStatus,
+    Engine, EngineEvent, EngineExtension, EngineOptions, ExtensionSet, Governor, PermissionAsk,
+    PromptInput, RunStatus, StoreArtifacts, StoreTodos, artifact, question, todo,
 };
-use systemprompt_engine::store::{MessageWithParts, PartBody, SessionId, Store, ToolState};
+use systemprompt_engine::store::{SessionId, Store};
+use systemprompt_models::session::run::{Delivery, ModelProtocolId, ModelSpec, Supports};
+use systemprompt_models::session::{MessageWithParts, PartBody, ToolState};
 use tokio::sync::broadcast;
 
 mod extensions;
@@ -30,7 +32,7 @@ pub(crate) fn model() -> ModelSpec {
         provider: None,
         id: "test-model".to_owned(),
         name: "Test model".to_owned(),
-        protocol: Protocol::ChatCompletions,
+        protocol: ModelProtocolId::new(ChatCodec::ID),
         context_window: 200_000,
         max_output: 4_096,
         supports: Supports {
@@ -55,7 +57,7 @@ pub(crate) fn harness_on<T: Transport + 'static>(
     governor: Arc<dyn Governor>,
     transport: Arc<T>,
 ) -> Harness {
-    harness_extended(governor, transport, None, ExtensionSet::default())
+    harness_extended(governor, transport, None, Vec::new())
 }
 
 pub(crate) fn harness_with(
@@ -63,14 +65,14 @@ pub(crate) fn harness_with(
     transport: Arc<Scripted>,
     settings: Option<&str>,
 ) -> Harness {
-    harness_extended(governor, transport, settings, ExtensionSet::default())
+    harness_extended(governor, transport, settings, Vec::new())
 }
 
 pub(crate) fn harness_extended<T: Transport + 'static>(
     governor: Arc<dyn Governor>,
     transport: Arc<T>,
     settings: Option<&str>,
-    extensions: ExtensionSet,
+    extensions: Vec<Arc<dyn EngineExtension>>,
 ) -> Harness {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().to_path_buf();
@@ -88,10 +90,12 @@ pub(crate) fn harness_extended<T: Transport + 'static>(
     if let Some(settings) = settings {
         std::fs::write(project.join("harness.json"), settings).unwrap();
     }
+    let store = Store::open_in_memory().unwrap();
+    let extensions = ExtensionSet::resolve(builtins(&store).into_iter().chain(extensions)).unwrap();
     let engine = Engine::new(EngineOptions {
         paths,
         layout: Layout::default(),
-        store: Store::open_in_memory().unwrap(),
+        store,
         governor,
         transport,
         client_info: ClientInfo::new("harness-test", "0"),
@@ -106,6 +110,14 @@ pub(crate) fn harness_extended<T: Transport + 'static>(
         engine,
         project,
     }
+}
+
+pub(crate) fn builtins(store: &Store) -> Vec<Arc<dyn EngineExtension>> {
+    vec![
+        todo::extension(Arc::new(StoreTodos::new(store.clone()))),
+        artifact::extension(Arc::new(StoreArtifacts::new(store.clone()))),
+        question::extension(),
+    ]
 }
 
 pub(crate) async fn titled_session(harness: &Harness) -> SessionId {
