@@ -8561,6 +8561,8 @@ dependencies = [
  "systemprompt-oauth-issuance",
  "systemprompt-relay",
  "systemprompt-relay-entry",
+ "systemprompt-remote",
+ "systemprompt-routines",
  "systemprompt-runtime",
  "systemprompt-scheduler",
  "systemprompt-security",
@@ -10968,6 +10970,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "systemprompt-extension-seams-tests"
+version = "0.0.11"
+dependencies = [
+ "async-trait",
+ "axum",
+ "reqwest",
+ "semver",
+ "serde_json",
+ "systemprompt",
+ "systemprompt-identifiers",
+ "systemprompt-models",
+ "systemprompt-scripted-instance",
+ "systemprompt-test-hack",
+ "tempfile",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "systemprompt-extension-tests"
 version = "0.0.11"
 dependencies = [
@@ -12247,6 +12268,7 @@ version = "0.0.11"
 dependencies = [
  "serde_json",
  "systemprompt-engine",
+ "systemprompt-models",
  "tempfile",
 ]
 
@@ -12260,6 +12282,7 @@ dependencies = [
  "reqwest",
  "serde_json",
  "systemprompt-engine",
+ "systemprompt-models",
  "systemprompt-scripted-instance",
  "tokio",
  "tokio-util",
@@ -12283,6 +12306,7 @@ dependencies = [
  "reqwest",
  "serde_json",
  "systemprompt-engine",
+ "systemprompt-models",
  "systemprompt-scripted-instance",
  "tempfile",
  "tokio",
@@ -12298,6 +12322,7 @@ dependencies = [
  "serde_json",
  "systemprompt-engine",
  "systemprompt-identifiers",
+ "systemprompt-models",
  "systemprompt-traits",
  "tempfile",
  "tokio",
@@ -12958,6 +12983,7 @@ dependencies = [
  "serde_json",
  "systemprompt-device",
  "systemprompt-engine",
+ "systemprompt-identifiers",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
