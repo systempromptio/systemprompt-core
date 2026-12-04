@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Engine sandbox"
+text = "The sandbox operations that only forward to the platform backend (`enforcement`, `cgroup_leaf`, `remove_cgroup_leaf`, `launch_tool`, `tool_confinement_available`, `forbid_inspection`) are the backend's own functions, re-exported at the same paths, so builds without a backend carry no forwarding wrappers."

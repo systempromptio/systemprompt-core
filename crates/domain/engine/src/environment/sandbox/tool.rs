@@ -7,7 +7,7 @@
 //! no unix-domain socket, reads the system's library and data directories
 //! and the named roots, and writes only the named writable roots. Where the
 //! backend is missing ([`tool_confinement_available`] is false) the launch
-//! is refused with [`ModeUnavailable::NoSandboxBackend`]; the caller decides
+//! is refused with `ModeUnavailable::NoSandboxBackend`; the caller decides
 //! whether it may run the tool unconfined instead, and nothing here does.
 //!
 //! [`forbid_inspection`] makes this process non-dumpable, so no other
@@ -19,12 +19,9 @@
 
 use std::path::PathBuf;
 
-use systemprompt_models::sessions::ModeUnavailable;
-use tokio::process::Child;
-
-use super::platform;
-use crate::environment::contract::ProcessSpec;
-use crate::environment::error::EnvironmentError;
+pub use super::platform::{
+    forbid_inspection, launch_tool, tool_available as tool_confinement_available,
+};
 
 /// What a confined host-side tool may reach.
 ///
@@ -38,25 +35,4 @@ pub struct ToolConfinement {
     pub readable: Vec<PathBuf>,
     pub writable: Vec<PathBuf>,
     pub removable: Vec<PathBuf>,
-}
-
-#[must_use]
-pub fn tool_confinement_available() -> bool {
-    platform::tool_available()
-}
-
-pub fn launch_tool(
-    confinement: &ToolConfinement,
-    spec: &ProcessSpec,
-) -> Result<Child, EnvironmentError> {
-    if !platform::tool_available() {
-        return Err(EnvironmentError::Unavailable(
-            ModeUnavailable::NoSandboxBackend,
-        ));
-    }
-    platform::launch_tool(confinement, spec)
-}
-
-pub fn forbid_inspection() -> std::io::Result<()> {
-    platform::forbid_inspection()
 }

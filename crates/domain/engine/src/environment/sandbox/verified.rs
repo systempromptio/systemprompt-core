@@ -73,7 +73,9 @@ pub fn verify(policy: &SandboxPolicy) -> Result<(), Unverified> {
 // Why: Whether the kernel confirms this process is confined by some policy.
 #[must_use]
 pub fn is_confined() -> bool {
-    platform::verify(&[]).is_ok()
+    platform::verify(&[])
+        .inspect_err(|reason| tracing::debug!(%reason, "the kernel does not confirm a confinement"))
+        .is_ok()
 }
 
 // Why: The variable a launcher adds to a confined process so it can verify

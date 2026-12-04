@@ -26,6 +26,7 @@ use std::io;
 use std::os::fd::RawFd;
 use std::path::Path;
 
+use systemprompt_models::sessions::ModeUnavailable;
 use tokio::process::Child;
 
 use super::landlock::{self, Ruleset};
@@ -48,7 +49,8 @@ const SYSTEM_READ: [&str; 8] = [
 
 const DEVICES: [&str; 3] = ["/dev/null", "/dev/zero", "/dev/urandom"];
 
-pub(in crate::environment::sandbox) fn available() -> bool {
+#[must_use]
+pub fn available() -> bool {
     landlock::abi().is_some() && seccomp::supported()
 }
 
@@ -81,10 +83,15 @@ fn ruleset(confinement: &ToolConfinement) -> io::Result<Ruleset> {
     Ok(rules)
 }
 
-pub(in crate::environment::sandbox) fn launch(
+pub fn launch(
     confinement: &ToolConfinement,
     spec: &ProcessSpec,
 ) -> Result<Child, EnvironmentError> {
+    if !available() {
+        return Err(EnvironmentError::Unavailable(
+            ModeUnavailable::NoSandboxBackend,
+        ));
+    }
     let rules = ruleset(confinement)?;
     let mut filter = seccomp::program(seccomp::Sockets::None)?
         .ok_or_else(|| io::Error::from(io::ErrorKind::Unsupported))?;
@@ -129,7 +136,7 @@ fn confine(ruleset: RawFd, filter: &mut [libc::sock_filter]) -> io::Result<()> {
     landlock::restrict_self(ruleset)
 }
 
-pub(in crate::environment::sandbox) fn forbid_inspection() -> io::Result<()> {
+pub fn forbid_inspection() -> io::Result<()> {
     // SAFETY: prctl with integer arguments only.
     check(unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) })
 }

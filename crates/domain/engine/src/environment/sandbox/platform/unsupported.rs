@@ -16,7 +16,7 @@ use crate::environment::contract::ProcessSpec;
 use crate::environment::error::EnvironmentError;
 use crate::environment::policy::{ProcessLimits, SandboxPolicy};
 use crate::environment::sandbox::verified::Unverified;
-use crate::environment::sandbox::{Guarantee, ToolConfinement};
+use crate::environment::sandbox::{Enforcement, ToolConfinement};
 
 /// No cgroup leaf exists off Linux; none is ever made.
 #[derive(Debug, Clone, Copy)]
@@ -33,13 +33,14 @@ pub(in crate::environment::sandbox) const fn probe() -> Result<(), ModeUnavailab
     Err(ModeUnavailable::NoSandboxBackend)
 }
 
-pub(in crate::environment::sandbox) const fn guarantees(
-    _cgroup_parent: Option<&Path>,
-) -> Vec<Guarantee> {
-    Vec::new()
+#[must_use]
+pub const fn enforcement(_cgroup_parent: Option<&Path>) -> Enforcement {
+    Enforcement {
+        enforced: Vec::new(),
+    }
 }
 
-pub(in crate::environment::sandbox) const fn cgroup_leaf(
+pub const fn cgroup_leaf(
     _parent: &Path,
     _name: &str,
     _limits: ProcessLimits,
@@ -49,10 +50,7 @@ pub(in crate::environment::sandbox) const fn cgroup_leaf(
     ))
 }
 
-pub(in crate::environment::sandbox) const fn remove_cgroup_leaf(
-    _parent: &Path,
-    _name: &str,
-) -> io::Result<bool> {
+pub const fn remove_cgroup_leaf(_parent: &Path, _name: &str) -> io::Result<bool> {
     Ok(false)
 }
 
@@ -76,11 +74,12 @@ pub(in crate::environment::sandbox) const fn launch(
     ))
 }
 
-pub(in crate::environment::sandbox) const fn tool_available() -> bool {
+#[must_use]
+pub const fn tool_available() -> bool {
     false
 }
 
-pub(in crate::environment::sandbox) const fn launch_tool(
+pub const fn launch_tool(
     _confinement: &ToolConfinement,
     _spec: &ProcessSpec,
 ) -> Result<Child, EnvironmentError> {
@@ -91,6 +90,6 @@ pub(in crate::environment::sandbox) const fn launch_tool(
 
 // Why: No system here offers a non-dumpable flag through this backend; no
 // confined tool runs here either, so there is no tool to keep out.
-pub(in crate::environment::sandbox) const fn forbid_inspection() -> io::Result<()> {
+pub const fn forbid_inspection() -> io::Result<()> {
     Ok(())
 }
