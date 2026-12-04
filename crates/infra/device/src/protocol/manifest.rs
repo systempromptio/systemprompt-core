@@ -3,8 +3,9 @@
 //! The body is `systemprompt-models`'
 //! [`SignedManifest`](systemprompt_models::bridge::manifest::SignedManifest),
 //! the type the instance signs. `Manifest` holds it beside the one block that
-//! type does not carry: a marketplace's `harness` settings (`HostSettings`),
-//! read from the same verified payload. Hosts and ids this build cannot read
+//! type does not carry: each marketplace's settings for the host the device
+//! serves (`marketplaces[].<host-id>`, a `HostSettings`), read from the same
+//! verified payload. Hosts and ids this build cannot read
 //! are dropped before decoding (`protocol::lenient`), so a newer instance does
 //! not stop an older device syncing.
 //!
@@ -14,7 +15,7 @@
 use std::ops::Deref;
 
 use serde::{Deserialize, Serialize};
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::HostId;
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::{PluginEntry, SignedManifest, ThemeMode, ThemeRef};
 
@@ -43,28 +44,25 @@ pub struct Manifest {
 }
 
 impl Manifest {
-    pub fn parse(payload: &str) -> Result<Self, serde_json::Error> {
+    pub fn parse(payload: &str, host: &HostId) -> Result<Self, serde_json::Error> {
         #[derive(Deserialize)]
         struct Settings {
             #[serde(default)]
-            marketplaces: Vec<MarketplaceSettings>,
-        }
-        #[derive(Deserialize)]
-        struct MarketplaceSettings {
-            #[serde(default)]
-            harness: Option<HostSettings>,
+            marketplaces: Vec<serde_json::Map<String, serde_json::Value>>,
         }
         let mut body: serde_json::Value = serde_json::from_str(payload)?;
         lenient::drop_unreadable(&mut body);
         let settings = Settings::deserialize(&body)?;
         let signed: SignedManifest = serde_json::from_value(body)?;
+        let host_settings = settings
+            .marketplaces
+            .into_iter()
+            .filter_map(|mut marketplace| marketplace.remove(host.as_str()))
+            .map(HostSettings::deserialize)
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             signed,
-            host_settings: settings
-                .marketplaces
-                .into_iter()
-                .filter_map(|marketplace| marketplace.harness)
-                .collect(),
+            host_settings,
         })
     }
 
@@ -87,16 +85,16 @@ impl Manifest {
     }
 
     #[must_use]
-    pub fn model_families(&self, host: HostKind) -> Option<&[String]> {
+    pub fn model_families(&self, host: &HostId) -> Option<&[String]> {
         self.signed
             .host_model_protocols
-            .get(&host)
+            .get(host)
             .map(Vec::as_slice)
     }
 
     #[must_use]
-    pub fn extensions_for(&self, host: HostKind) -> Option<&[HostExtensionId]> {
-        self.signed.host_extensions.get(&host).map(Vec::as_slice)
+    pub fn extensions_for(&self, host: &HostId) -> Option<&[HostExtensionId]> {
+        self.signed.host_extensions.get(host).map(Vec::as_slice)
     }
 
     #[must_use]
@@ -127,11 +125,13 @@ impl From<SignedManifest> for Manifest {
     }
 }
 
-/// A marketplace's settings for the harness: client defaults set only where the
-/// user has not chosen, the themes the bundles ship, and the default theme.
+/// A marketplace's settings for one host.
+///
+/// Client defaults set only where the user has not chosen, the themes the
+/// bundles ship, and the default theme.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostSettings {
-    // JSON: client defaults are free-form settings keys the harness applies where the user has not
+    // JSON: client defaults are free-form settings keys the host applies where the user has not
     // set them.
     #[serde(default)]
     pub defaults: serde_json::Map<String, serde_json::Value>,

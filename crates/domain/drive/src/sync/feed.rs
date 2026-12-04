@@ -190,7 +190,7 @@ impl FeedClient {
     }
 
     async fn send(&self, call: &Call, bearer: &Jwt) -> Result<Answer, SyncError> {
-        let answer = exchange(self.http.reqwest(), call, bearer.expose()).await?;
+        let answer = exchange(&self.http, call, bearer.expose()).await?;
         if answer.status == 401 {
             return Err(SyncError::Client(refusal(call.endpoint, &answer.body)));
         }

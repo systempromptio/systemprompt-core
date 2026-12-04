@@ -26,7 +26,6 @@ use systemprompt_models::bridge::governance_decisions::{
 use systemprompt_models::bridge::hook_events::{
     GovernAnswer, HOOK_TIMEOUT_MS, HOOK_TOKEN_REFRESH_SECS, HookEvent, VERDICT_TIMEOUT_MS,
 };
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::session::HookTokenRequest;
 use url::Url;
 use uuid::Uuid;
@@ -146,7 +145,7 @@ impl SpClient {
         let mut request = self
             .post(self.hook_url(ApiPaths::PUBLIC_HOOKS_TRACK, plugin_id)?)
             .bearer_auth(token.expose())
-            .header(headers::HOST, HostKind::Harness.as_str())
+            .header(headers::HOST, self.host().as_str())
             .header(headers::INGESTION_EVENT_ID, ingestion)
             .json(event);
         if let Some(device) = device {
@@ -168,7 +167,7 @@ impl SpClient {
         let request = self
             .post(self.hook_url(paths::HOOKS_GOVERN, plugin_id)?)
             .bearer_auth(token.expose())
-            .header(headers::HOST, HostKind::Harness.as_str())
+            .header(headers::HOST, self.host().as_str())
             .json(event);
         let answer = exchange(GOVERN_ENDPOINT, request, VERDICT_TIMEOUT, SMALL_BODY).await?;
         if answer.status.as_u16() != 200 {

@@ -8,8 +8,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::ConsumerInstallationId;
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::{ConsumerInstallationId, HostId};
 use systemprompt_models::bridge::manifest::ManagedPublicationRef;
 use systemprompt_models::feedback::receipts::{
     ConsumerInstallationPlan, ConsumerReceiptRequest, FileReadback, ReadbackStatus,
@@ -22,7 +21,7 @@ use crate::protocol::names::sha256_hex;
 pub fn plan_matches(
     plan: &ConsumerInstallationPlan,
     publication: &ManagedPublicationRef,
-    host: HostKind,
+    host: &HostId,
 ) -> bool {
     plan.host.accepts(host)
         && plan.publication_id == publication.publication_id

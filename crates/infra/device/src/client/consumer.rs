@@ -21,7 +21,6 @@ use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::consumer::SessionBinding;
 use systemprompt_models::bridge::gateway::SelfEnrollRequest as DeviceEnrolRequest;
 use systemprompt_models::bridge::heartbeat::{HeartbeatRequest, HeartbeatResponse};
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::ManagedPublicationRef;
 use systemprompt_models::feedback::receipts::{
     ConsumerInstallationPlan, ConsumerReceiptRequest, ConsumerReceiptResponse,
@@ -179,14 +178,14 @@ impl SpClient {
             ],
         )?;
         url.query_pairs_mut()
-            .append_pair("host", HostKind::Harness.as_str());
+            .append_pair("host", self.host().as_str());
         let request = self.get(url).bearer_auth(device.expose());
         let answer = exchange(PLAN_ENDPOINT, request, CONSUMER_TIMEOUT, PLAN_BODY).await?;
         if answer.status.as_u16() != 200 {
             return Err(failure(PLAN_ENDPOINT, &answer));
         }
         let plan: ConsumerInstallationPlan = decode(PLAN_ENDPOINT, &answer)?;
-        if !plan_matches(&plan, publication, HostKind::Harness) {
+        if !plan_matches(&plan, publication, self.host()) {
             return Err(protocol(
                 PLAN_ENDPOINT,
                 Some(200),
