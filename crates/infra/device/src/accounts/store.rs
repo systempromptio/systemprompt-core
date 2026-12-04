@@ -27,6 +27,7 @@ use systemprompt_models::bridge::manifest_version::ManifestVersion;
 use crate::accounts::backing::AccountStore;
 use crate::accounts::error::AccountsError;
 use crate::accounts::slug::unique_slug;
+use crate::accounts::stored;
 
 pub(crate) const STORE_VERSION: u32 = 1;
 
@@ -37,7 +38,11 @@ type Extra = serde_json::Map<String, serde_json::Value>;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct StoreFile {
     pub(crate) version: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "stored::install_id",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub(crate) install_id: Option<InstallId>,
     #[serde(default)]
     pub(crate) accounts: Vec<AccountRecord>,
@@ -87,7 +92,11 @@ pub(crate) struct AccountRecord {
     pub(crate) id: AccountId,
     pub(crate) label: String,
     pub(crate) url: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "stored::instance_key",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub(crate) instance_key: Option<InstanceKey>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) user: Option<String>,
