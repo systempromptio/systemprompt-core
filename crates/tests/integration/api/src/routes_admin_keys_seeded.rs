@@ -25,6 +25,7 @@ fn app(ctx: &AppContext, user: &UserId) -> Router {
                 ctx.config().api_key_max_lifetime_days,
             ),
         )),
+        users: systemprompt_test_fixtures::user_repository(&ctx),
         subjects: ctx
             .kernel()
             .state()

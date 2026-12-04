@@ -1,15 +1,11 @@
 //! Admin API-key issuance and listing endpoints, mounted by the API at
 //! `/api/v1/admin/api-keys` behind the admin gate.
 //!
-//! `POST /` may bind a caller `purpose` to a service account's key when
-//! `security.api_keys.issuable_purposes` lists it. The key records the
-//! administrator who issued it, and issuing a purpose-bound key is logged under
-//! the `api_key_issuance` target without the secret.
-//!
-//! `POST /` may bind a caller `purpose` to a service account's key when
-//! `security.api_keys.issuable_purposes` lists it. The key records the
-//! administrator who issued it, and issuing a purpose-bound key is logged under
-//! the `api_key_issuance` target without the secret.
+//! Issuance records the calling user as the key's issuer when that user
+//! exists. An optional `purpose` binds a caller purpose to a service
+//! account's key: only an administrator may ask for one, and only a purpose
+//! `security.api_keys.issuable_purposes` lists is admitted. A refused request
+//! creates no key.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -30,12 +26,13 @@ use systemprompt_models::api::ApiError;
 use systemprompt_models::attribution::ScopeBinding;
 use systemprompt_models::auth::IssuablePurposes;
 use systemprompt_users::{
-    AdminIssuance, ApiKeyLimits, ApiKeyService, IssueApiKeyParams, UserApiKey,
+    AdminIssuance, ApiKeyLimits, ApiKeyService, IssueApiKeyParams, UserApiKey, UserRepository,
 };
 
 #[derive(Clone)]
 pub struct ApiKeysState {
     pub keys: Arc<ApiKeyService>,
+    pub users: Arc<UserRepository>,
     pub subjects: Arc<SubjectProviderSet>,
     pub issuable: IssuablePurposes,
 }
@@ -134,6 +131,24 @@ async fn issue_key(
             .map_err(ApiError::from)?;
     }
 
+    let caller = req_ctx.user_id();
+    let caller_record = state
+        .users
+        .find_by_id(caller)
+        .await
+        .map_err(ApiError::from)?;
+    let purpose = body.purpose.as_deref().filter(|p| !p.is_empty());
+    if purpose.is_some()
+        && !caller_record
+            .as_ref()
+            .is_some_and(systemprompt_users::User::is_admin)
+    {
+        return Err(ApiHttpError::forbidden(
+            "only an administrator may bind a purpose to an API key",
+        ));
+    }
+    let issued_by = caller_record.as_ref().map(|_| caller);
+
     let issued = state
         .keys
         .issue_for_admin(
@@ -147,35 +162,13 @@ async fn issue_key(
                 kind: systemprompt_users::ApiKeyKind::User,
             },
             AdminIssuance {
-                issued_by: Some(req_ctx.user_id()),
-                purpose: body.purpose.as_deref(),
+                issued_by,
+                purpose,
                 issuable: &state.issuable,
             },
         )
         .await
         .map_err(ApiError::from)?;
-
-    if let Some(purpose) = issued.record.purpose.as_deref() {
-        tracing::info!(
-            target: "api_key_issuance",
-            key_id = %issued.record.id,
-            target_user = %target_user,
-            issued_by = %req_ctx.user_id(),
-            purpose,
-            "api key issued with a caller purpose"
-        );
-    }
-
-    if let Some(purpose) = issued.record.purpose.as_deref() {
-        tracing::info!(
-            target: "api_key_issuance",
-            key_id = %issued.record.id,
-            target_user = %target_user,
-            issued_by = %req_ctx.user_id(),
-            purpose,
-            "api key issued with a caller purpose"
-        );
-    }
 
     Ok((
         StatusCode::CREATED,

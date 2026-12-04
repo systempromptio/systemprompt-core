@@ -505,6 +505,9 @@ mod routes_admin_cli_subprocess;
 mod routes_admin_keys_seeded;
 
 #[cfg(test)]
+mod routes_admin_keys_bound_purpose;
+
+#[cfg(test)]
 mod routes_mcp_discovery_populated;
 
 #[cfg(test)]
@@ -608,6 +611,3 @@ mod ownership_sweep;
 
 #[cfg(test)]
 mod content_link_analytics_admin;
-
-#[cfg(test)]
-mod routes_admin_keys_purpose;

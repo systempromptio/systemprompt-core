@@ -114,6 +114,7 @@ impl IdentitySurface for IdentityHttpSurface {
         });
         let api_keys = ApiKeysState {
             keys,
+            users: Arc::clone(&own.users),
             subjects: r.get::<Arc<SubjectProviderSet>>()?,
             issuable: host.config.api_key_issuable_purposes.clone(),
         };
