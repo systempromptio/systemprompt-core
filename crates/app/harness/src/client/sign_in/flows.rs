@@ -199,6 +199,7 @@ impl SignIn {
             phone,
             platform: self.platform.clone(),
             stream_policy: self.settings.stream_policy,
+            features: self.settings.features.clone(),
             sign_in: self.cell.clone(),
             paths: self.paths(),
         })

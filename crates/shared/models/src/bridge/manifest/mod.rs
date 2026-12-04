@@ -70,7 +70,7 @@ pub use external::{
     ManifestExternalPlugin, ManifestExternalPluginSource,
 };
 pub use managed_mcp::ManagedMcpServer;
-pub use members::{FeatureRule, MemberPolicyError, PhoneFeature, PhoneMemberPolicy};
+pub use members::{FeatureRule, MemberPolicyError, PhoneMemberPolicy, phone_features};
 pub use opencode::{ManifestOpenCode, OPENCODE_V2_MIN_BRIDGE, ThemeMode, ThemeRef};
 
 pub const MANIFEST_SCHEMA_VERSION: u32 = 2;

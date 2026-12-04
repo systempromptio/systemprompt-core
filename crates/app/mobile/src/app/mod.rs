@@ -28,7 +28,7 @@ use systemprompt_harness::client::core::{Lifecycle as Presence, Presence as Pres
 use systemprompt_harness::client::sign_in::{
     self as machine, AppIdentity, CredentialVault, KeyPins,
 };
-use systemprompt_identifiers::PhoneFeatureId;
+use systemprompt_identifiers::{HostId, PhoneFeatureId};
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 
@@ -54,7 +54,8 @@ pub enum MobilePlatform {
 /// an empty policy, and every `http://` address is then refused.
 /// `product_features` are the features the app implements beyond the
 /// compiled slices; the instance's policy admits or refuses them by the same
-/// keys.
+/// keys. `host` is the host id of the app's product: the instance HTTP
+/// client is built for it, and a phone never claims it on a request.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct AppFacts {
     pub app_id: String,
@@ -63,6 +64,7 @@ pub struct AppFacts {
     pub os_version: String,
     pub cleartext: CleartextPolicy,
     pub product_features: Vec<PhoneFeatureId>,
+    pub host: HostId,
 }
 
 /// How this app's version stands against an instance's minimum.
@@ -151,6 +153,7 @@ impl App {
         };
         let settings = machine::SignInSettings {
             app: AppIdentity {
+                host: self.facts.host.clone(),
                 platform: match self.facts.platform {
                     MobilePlatform::Ios => DevicePlatform::Ios,
                     MobilePlatform::Android => DevicePlatform::Android,

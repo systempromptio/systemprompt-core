@@ -12,13 +12,13 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::PhoneFeatureId;
 use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeUnavailable, SessionListQuery,
     SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
 };
 
-use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell};
+use crate::client::core::{ClientContext, Fault, NotAdmitted, Phase, StateCell, features};
 
 const PAGE: u32 = 25;
 
@@ -63,7 +63,7 @@ pub struct RunList {
 
 impl RunList {
     pub fn new(context: &ClientContext) -> Result<Self, NotAdmitted> {
-        context.require(PhoneFeature::Runs)?;
+        context.require(&PhoneFeatureId::new(features::RUNS))?;
         Ok(Self {
             cell: StateCell::new(RunListState {
                 phase: Phase::Loading,

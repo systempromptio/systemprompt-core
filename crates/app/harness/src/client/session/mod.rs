@@ -18,6 +18,7 @@ use parking_lot::Mutex;
 use systemprompt_client::{PhoneClient, StreamPolicy};
 use systemprompt_device::client::{ManifestKey, SpClient};
 use systemprompt_device::protocol::Jwt;
+use systemprompt_identifiers::PhoneFeatureId;
 use systemprompt_traits::OwnedTask;
 
 use crate::client::core::{ClientContext, Phase, StateCell};
@@ -38,6 +39,7 @@ pub(crate) struct SessionParts {
     pub(crate) phone: PhoneClient,
     pub(crate) platform: SignInPlatform,
     pub(crate) stream_policy: StreamPolicy,
+    pub(crate) features: Vec<PhoneFeatureId>,
     pub(crate) sign_in: StateCell<SignInState>,
     pub(crate) paths: Vec<SignInPath>,
 }

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_client::StreamPolicy;
-use systemprompt_identifiers::HostId;
+use systemprompt_identifiers::{HostId, PhoneFeatureId};
 use systemprompt_models::bridge::clients::{AttachmentLimits, ClientVersionFloors};
 use systemprompt_models::bridge::instance::HostOffer;
 use systemprompt_models::devices::DevicePlatform;
@@ -46,12 +46,15 @@ pub struct SignInPlatform {
 }
 
 /// How this app signs in: who it is, the redirect a browser sign-in returns
-/// to, and the reconnect policy every session stream is followed with.
+/// to, the reconnect policy every session stream is followed with, and the
+/// features the app offers (its compiled slices and its own product
+/// features), which the instance's policy admits or refuses.
 #[derive(Debug, Clone)]
 pub struct SignInSettings {
     pub app: AppIdentity,
     pub redirect: Url,
     pub stream_policy: StreamPolicy,
+    pub features: Vec<PhoneFeatureId>,
 }
 
 /// What discovery learned about the instance. No credential.

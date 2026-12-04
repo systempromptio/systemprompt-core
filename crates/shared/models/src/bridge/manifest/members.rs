@@ -1,6 +1,6 @@
 //! The member policy an instance signs into the manifest for its phone
-//! apps: which feature slices it disables or requires, and the two inputs
-//! (attachments, dictation) it may turn off.
+//! apps: which features it disables or requires, each named by its
+//! [`PhoneFeatureId`] key, core's slices and a product's own features alike.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -8,20 +8,18 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::PhoneFeatureId;
 
-/// An opt-in feature slice of a phone build. `device` is always present
-/// and is not a slice an instance can name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PhoneFeature {
-    Chat,
-    Runs,
-    Approvals,
-    Inbox,
-    Documents,
-    Preferences,
-    Attachments,
-    Dictation,
+/// The policy keys of the feature slices core's phone client compiles. A
+/// product names its own features by their own keys; `device` is always
+/// present and is not a slice an instance can name.
+pub mod phone_features {
+    pub const CHAT: &str = "chat";
+    pub const RUNS: &str = "runs";
+    pub const APPROVALS: &str = "approvals";
+    pub const INBOX: &str = "inbox";
+    pub const DOCUMENTS: &str = "documents";
+    pub const PREFERENCES: &str = "preferences";
 }
 
 /// What the instance says of one feature. A feature the policy does not
@@ -46,16 +44,17 @@ pub enum MemberPolicyError {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "PhoneMemberPolicyWire", into = "PhoneMemberPolicyWire")]
 pub struct PhoneMemberPolicy {
-    features: BTreeMap<PhoneFeature, FeatureRule>,
+    features: BTreeMap<PhoneFeatureId, FeatureRule>,
 }
 
 impl PhoneMemberPolicy {
     pub fn try_new(
-        features: impl IntoIterator<Item = (PhoneFeature, FeatureRule)>,
+        features: impl IntoIterator<Item = (PhoneFeatureId, FeatureRule)>,
     ) -> Result<Self, MemberPolicyError> {
         let features: BTreeMap<_, _> = features.into_iter().collect();
-        if features.get(&PhoneFeature::Approvals) == Some(&FeatureRule::Required)
-            && features.get(&PhoneFeature::Runs) == Some(&FeatureRule::Disabled)
+        let rule = |key: &str| features.get(&PhoneFeatureId::new(key)).copied();
+        if rule(phone_features::APPROVALS) == Some(FeatureRule::Required)
+            && rule(phone_features::RUNS) == Some(FeatureRule::Disabled)
         {
             return Err(MemberPolicyError::ApprovalsWithoutRuns);
         }
@@ -63,25 +62,27 @@ impl PhoneMemberPolicy {
     }
 
     #[must_use]
-    pub fn rule(&self, feature: PhoneFeature) -> Option<FeatureRule> {
-        self.features.get(&feature).copied()
+    pub fn rule(&self, feature: &PhoneFeatureId) -> Option<FeatureRule> {
+        self.features.get(feature).copied()
     }
 
     #[must_use]
-    pub fn admits(&self, feature: PhoneFeature, built: bool) -> bool {
+    pub fn admits(&self, feature: &PhoneFeatureId, built: bool) -> bool {
         let shown = built && self.rule(feature) != Some(FeatureRule::Disabled);
-        if feature == PhoneFeature::Approvals {
-            shown && self.rule(PhoneFeature::Runs) != Some(FeatureRule::Disabled)
+        if feature.as_str() == phone_features::APPROVALS {
+            shown
+                && self.rule(&PhoneFeatureId::new(phone_features::RUNS))
+                    != Some(FeatureRule::Disabled)
         } else {
             shown
         }
     }
 
-    pub fn required(&self) -> impl Iterator<Item = PhoneFeature> + '_ {
+    pub fn required(&self) -> impl Iterator<Item = &PhoneFeatureId> + '_ {
         self.features
             .iter()
             .filter(|(_, rule)| **rule == FeatureRule::Required)
-            .map(|(feature, _)| *feature)
+            .map(|(feature, _)| feature)
     }
 }
 
@@ -89,7 +90,7 @@ impl PhoneMemberPolicy {
 #[serde(deny_unknown_fields)]
 struct PhoneMemberPolicyWire {
     #[serde(default)]
-    features: BTreeMap<PhoneFeature, FeatureRule>,
+    features: BTreeMap<PhoneFeatureId, FeatureRule>,
 }
 
 impl TryFrom<PhoneMemberPolicyWire> for PhoneMemberPolicy {
