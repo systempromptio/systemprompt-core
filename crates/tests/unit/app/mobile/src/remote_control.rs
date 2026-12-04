@@ -64,7 +64,7 @@ fn a_desktop_code_is_read_with_its_secrets_kept_in_rust() {
             "  {}\n",
             code("https://demo.example", NOW + 60_000, Some(&relay_token()))
         ),
-        protocol(),
+        &protocol(),
         NOW,
     )
     .expect("reads");
@@ -98,7 +98,7 @@ fn a_bad_desktop_code_is_refused_before_dialing() {
     ));
     let loopback = read_desktop_pairing(
         &code("http://127.0.0.1:8080", NOW + 1, None),
-        protocol(),
+        &protocol(),
         NOW,
     )
     .expect("loopback");
@@ -221,7 +221,7 @@ async fn pairing_connects_syncs_and_every_action_reaches_the_desktop() {
     assert_eq!(remote.open(session_id()).await, Err(RemoteFault::NotPaired));
     let pairing = read_desktop_pairing(
         &code("https://demo.example", NOW + 60_000, Some(&relay_token())),
-        protocol(),
+        &protocol(),
         NOW,
     )
     .expect("reads");
