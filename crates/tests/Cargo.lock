@@ -12240,11 +12240,9 @@ version = "0.0.11"
 dependencies = [
  "anyhow",
  "axum",
- "base64 0.23.1",
  "http-body-util",
  "jsonwebtoken",
  "reqwest",
- "rsa 0.9.10",
  "serde_json",
  "systemprompt",
  "systemprompt-agent-entry",
