@@ -198,7 +198,7 @@ fn admin_owner() -> AuthenticatedUser {
 
 #[test]
 fn a_remote_role_token_holds_the_owner_without_administrative_reach() {
-    let purpose = role_purpose(&ContextId::new("ctx-role"));
+    let purpose = role_purpose(&ContextId::generate());
     let owner = admin_owner();
 
     let holder = bridge_holder(&owner, Some(&purpose));
@@ -213,7 +213,7 @@ fn a_remote_role_token_holds_the_owner_without_administrative_reach() {
 
 #[test]
 fn a_remote_role_token_is_refused_an_admin_gated_tool_and_an_admin_scoped_server() {
-    let purpose = role_purpose(&ContextId::new("ctx-role"));
+    let purpose = role_purpose(&ContextId::generate());
     let holder = bridge_holder(&admin_owner(), Some(&purpose));
     let by_role = ToolAccess {
         scopes: Vec::new(),
