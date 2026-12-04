@@ -4,8 +4,9 @@
 //! the policy's roots, the program file, the devices it may use, `/proc` and
 //! the name file, each bound at its own path (a system path that is a symlink
 //! on the node is recreated as the same symlink). It then pivots into that
-//! root, detaches the node's whole mount tree and remounts the new root read
-//! only, so `/proc/self/mountinfo` lists those mounts and nothing else of the
+//! root and, once pid 1 has mounted its fresh `/proc`, detaches the node's
+//! whole mount tree and remounts the new root read only, so
+//! `/proc/self/mountinfo` lists those mounts and nothing else of the
 //! node. Landlock still decides every access: its rules hold the node's
 //! inodes, which the bound paths are.
 //!
@@ -181,7 +182,13 @@ impl Root {
             return Err(io::Error::last_os_error());
         }
         // SAFETY: chdir on a NUL-terminated path built before the fork.
-        check(unsafe { libc::chdir(self.slash.as_ptr()) })?;
+        check(unsafe { libc::chdir(self.slash.as_ptr()) })
+    }
+
+    // Why: the kernel refuses a fresh `/proc` in a user namespace whose mount
+    // tree shows no proc mount already, so the node's tree stays attached
+    // until pid 1 has mounted its own.
+    pub(super) fn detach_node(&self) -> io::Result<()> {
         // SAFETY: umount2 on a NUL-terminated path built before the fork.
         check(unsafe { libc::umount2(self.old_inside.as_ptr(), libc::MNT_DETACH) })?;
         // SAFETY: rmdir on a NUL-terminated path built before the fork.

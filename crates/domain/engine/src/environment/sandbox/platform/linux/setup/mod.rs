@@ -190,6 +190,9 @@ impl Setup {
         if let Some(pid) = &self.pid {
             pid.enter()?;
         }
+        if let Some(own_root) = &self.own_root {
+            own_root.detach_node()?;
+        }
         // SAFETY: prctl with integer arguments only.
         check(unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) })?;
         self.install_filter()?;
