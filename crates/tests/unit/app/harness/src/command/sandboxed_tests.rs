@@ -12,7 +12,6 @@ use systemprompt_harness::command::{
     Answers, Command, EventWriter, ExitStatus, PermissionMode, RunRequest, RuntimeProgram,
     SandboxedArgs, SandboxedRequest, UsageError, ceiling, parse, run_sandboxed,
 };
-use systemprompt_identifiers::engine::{IdClock, PermissionId, SessionId};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::mpsc;
 
@@ -223,6 +222,8 @@ async fn a_second_sandboxed_run_over_one_repository_starts_nothing() {
 #[cfg(unix)]
 #[test]
 fn a_widening_ask_is_shown_as_the_launcher_will_record_it() {
+    use systemprompt_identifiers::engine::{IdClock, PermissionId, SessionId};
+
     let dir = tempfile::tempdir().unwrap();
     let base = systemprompt_engine::environment::host::settle(dir.path());
     let (real, link) = (base.join("real"), base.join("link"));
