@@ -120,7 +120,11 @@ async fn issue_key(
     let caller = req_ctx.user_id();
     let caller_record = ctx.user_repository().find_by_id(caller).await?;
     let purpose = body.purpose.as_deref().filter(|p| !p.is_empty());
-    if purpose.is_some() && !caller_record.as_ref().is_some_and(|u| u.is_admin()) {
+    if purpose.is_some()
+        && !caller_record
+            .as_ref()
+            .is_some_and(systemprompt_users::User::is_admin)
+    {
         return Err(ApiHttpError::forbidden(
             "only an administrator may bind a purpose to an API key",
         ));

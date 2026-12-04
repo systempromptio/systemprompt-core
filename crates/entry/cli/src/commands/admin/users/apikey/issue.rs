@@ -143,8 +143,8 @@ pub(super) async fn execute(
     };
     match ensured {
         EnsuredApiKey::Existing(record) => Ok(existing_output(record)),
-        EnsuredApiKey::Issued(issued) => {
-            issued_output(service, issued, args.secret_file.as_deref()).await
+        EnsuredApiKey::Issued(key) => {
+            issued_output(service, key, args.secret_file.as_deref()).await
         },
     }
 }
