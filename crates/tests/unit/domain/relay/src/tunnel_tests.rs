@@ -2,7 +2,7 @@
 //! sockets, sends a prompt that reaches the desktop decrypted, and reads the
 //! reply.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Instant;
 
 use bytes::Bytes;
@@ -12,7 +12,6 @@ use systemprompt_relay::config::RingLimits;
 use systemprompt_relay::envelope::{MAX_ENVELOPE, recipient, stamp_sender};
 use systemprompt_relay::hub::{RelayEndpoint, Routed as HubRouted};
 use systemprompt_relay::ids::{PeerKind, RelayDeviceId};
-use systemprompt_remote::RemoteSessionId;
 use systemprompt_remote::desktop::{
     DesktopLines, DesktopRouter, DesktopWire, LineId, LineTake, Routed, RouterLimits,
 };
@@ -26,6 +25,7 @@ use systemprompt_remote::session::{
     AcceptPolicy, Accepted, PairInput, SessionOptions, Wire, accept,
 };
 use systemprompt_remote::socket::RelayLink;
+use systemprompt_remote::{RemoteProtocol, RemoteSessionId};
 use tokio::sync::mpsc::{Receiver, UnboundedReceiver, unbounded_channel};
 
 const NOW: u64 = 1_800_000_000_000;
@@ -98,11 +98,20 @@ impl DesktopLines for DesktopHost {
     }
 }
 
+fn fixture_protocol() -> &'static RemoteProtocol {
+    static PROTOCOL: LazyLock<RemoteProtocol> =
+        LazyLock::new(|| RemoteProtocol::new(b"fixture-relay".to_vec(), "fixture://pair#"));
+    &PROTOCOL
+}
+
 struct FirstPairing {
     shown: ShownPairing,
 }
 
 impl AcceptPolicy for FirstPairing {
+    fn protocol(&self) -> &RemoteProtocol {
+        fixture_protocol()
+    }
     fn pairing(&self) -> Option<ShownPairing> {
         Some(self.shown.clone())
     }
@@ -239,6 +248,7 @@ async fn a_prompt_from_the_phone_reaches_the_desktop_through_the_hub_and_a_reply
         rx: at_phone.rx,
     };
     let input = PairInput {
+        protocol: fixture_protocol(),
         static_key: &phone_key,
         pairing: &pairing,
         now: NOW,

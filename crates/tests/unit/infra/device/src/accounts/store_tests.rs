@@ -170,17 +170,12 @@ fn opening_keeps_one_active_signed_in_account_and_unique_keys() {
         .list()
         .into_iter()
         .filter(|shown| shown.active)
-        .map(|shown| shown.id.into_inner())
+        .map(|shown| String::from(shown.id))
         .collect();
     assert_eq!(active, ["a2"]);
     let keys: Vec<String> = ["a1", "a2", "a3"]
         .iter()
-        .map(|id| {
-            accounts
-                .instance_key(&AccountId::new(*id))
-                .unwrap()
-                .into_inner()
-        })
+        .map(|id| String::from(accounts.instance_key(&AccountId::new(*id)).unwrap()))
         .collect();
     assert_eq!(keys, ["alpha", "alpha-2", "beta"]);
     drop(accounts);

@@ -2,9 +2,11 @@
 //! keepalive payloads, size and decode failures.
 
 use serde_json::json;
-use systemprompt_engine::llm::{LlmError, Protocol, SseParser};
+use systemprompt_engine::llm::{LlmError, SseParser};
 
-use crate::support::{chat_delta, chat_finish, chat_sse, decode, decode_ok, errors, texts};
+use crate::support::{
+    Protocol, chat_delta, chat_finish, chat_sse, decode, decode_ok, errors, texts,
+};
 
 #[test]
 fn a_retry_line_neither_ends_the_stream_nor_loses_neighbouring_data() {

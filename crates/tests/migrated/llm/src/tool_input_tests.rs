@@ -2,10 +2,10 @@
 //! incomplete input, and reading final arguments.
 
 use serde_json::json;
-use systemprompt_engine::llm::{Event, Protocol, repair_tool_input};
+use systemprompt_engine::llm::{Event, repair_tool_input};
 
 use crate::support::{
-    chat_delta, chat_finish, chat_sse, decode_ok, messages_answer, tool_block, tool_ends,
+    Protocol, chat_delta, chat_finish, chat_sse, decode_ok, messages_answer, tool_block, tool_ends,
 };
 
 #[test]

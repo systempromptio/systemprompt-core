@@ -4,9 +4,9 @@
 use std::time::Duration;
 
 use systemprompt_engine::llm::retry::{Retry, classify};
-use systemprompt_engine::llm::{LlmError, Protocol, TransportError, is_context_overflow};
+use systemprompt_engine::llm::{LlmError, TransportError, is_context_overflow};
 
-use crate::support::{Canned, collect, status_error, status_error_with};
+use crate::support::{Canned, Protocol, collect, status_error, status_error_with};
 
 fn excerpt(error: &LlmError) -> &str {
     match error {

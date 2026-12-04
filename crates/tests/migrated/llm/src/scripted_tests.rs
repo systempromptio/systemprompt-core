@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use systemprompt_engine::llm::retry::{Retry, classify};
 use systemprompt_engine::llm::{
     Attachment, Content, Endpoint, Event, FinishReason, HttpTransport, LlmError, Message,
-    ModelResponse, Protocol, Request, Timeouts, TransportError, stream,
+    ModelResponse, ProtocolCodecs, Request, Timeouts, TransportError, stream,
 };
 use systemprompt_scripted_instance::{
     Expect, ModelFixture, ModelScript, RecordedBody, Respond, Route, ScriptedInstance, ToolCall,
@@ -18,7 +18,7 @@ use systemprompt_scripted_instance::{
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
-use crate::support::{all_supports, finish, model, texts, tool_ends};
+use crate::support::{Protocol, all_supports, finish, model, texts, tool_ends};
 
 const MODEL: &str = "scripted-model";
 const PROTOCOLS: [Protocol; 2] = [Protocol::Messages, Protocol::ChatCompletions];
@@ -67,6 +67,7 @@ impl Scripted {
         let transport = HttpTransport::with_timeouts(timeouts).unwrap();
         stream(
             &transport,
+            &ProtocolCodecs::core(),
             &self.endpoint,
             request,
             CancellationToken::new(),

@@ -10,16 +10,15 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use systemprompt_engine::config::{Layout, Paths};
-use systemprompt_engine::llm::HttpTransport;
+use systemprompt_engine::llm::{HttpTransport, MessagesCodec};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{
-    Answer, EnabledExtensions, Endpoint, Engine, EngineOptions, ExtensionSet, GovernError,
-    Governor, McpSpec, ModelCall, PromptInput, Protocol, Purpose, ResponseAction, ToolCall, Usage,
-    Verdict,
+    Answer, EnabledExtensions, Endpoint, Engine, EngineOptions, GovernError, Governor, McpSpec,
+    ModelCall, PromptInput, Purpose, ResponseAction, ToolCall, Usage, Verdict,
 };
 use systemprompt_engine::store::{SessionId, Store};
 use systemprompt_models::session::MessageWithParts;
-use systemprompt_models::session::run::{Delivery, ModelSpec, Supports};
+use systemprompt_models::session::run::{Delivery, ModelProtocolId, ModelSpec, Supports};
 use systemprompt_scripted_instance::{
     ModelFixture, ModelScript, RecordedBody, Route, ScriptedInstance, Turn,
 };
@@ -28,7 +27,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use url::Url;
 
-use crate::support::MODEL;
+use crate::support::{MODEL, builtin_extensions};
 
 /// The limits and abilities the one model on offer states.
 #[derive(Debug, Clone, Copy)]
@@ -63,7 +62,7 @@ impl Governor for RigGovernor {
             provider: None,
             id: MODEL.to_owned(),
             name: "Sized model".to_owned(),
-            protocol: Protocol::Messages,
+            protocol: ModelProtocolId::new(MessagesCodec::ID),
             context_window: self.model.window,
             max_output: self.model.max_output,
             supports: Supports {
@@ -162,16 +161,18 @@ impl Rig {
             model,
             purposes: Mutex::new(Vec::new()),
         });
+        let store = Store::open_in_memory().unwrap();
+        let extensions = builtin_extensions(&store);
         let engine = Engine::new(EngineOptions {
             paths,
             layout: Layout::default(),
-            store: Store::open_in_memory().unwrap(),
+            store,
             governor: Arc::clone(&governor) as Arc<dyn Governor>,
             transport: Arc::new(HttpTransport::new().unwrap()),
             client_info: ClientInfo::new("migrated-session-tests", "0"),
             search_path: Some(OsString::new()),
             path_ext: None,
-            extensions: ExtensionSet::default(),
+            extensions,
             lsp_client_name: None,
         })
         .unwrap();

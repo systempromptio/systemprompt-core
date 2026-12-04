@@ -152,14 +152,31 @@ async fn manifest_enabled_hosts_scope_to_stored_prefs() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn set_enabled_host_rejects_unknown_host() -> anyhow::Result<()> {
+async fn set_enabled_host_rejects_a_host_the_instance_does_not_serve() -> anyhow::Result<()> {
+    let (app, pool) = bundle_router_and_pool().await?;
+    let cred = seed_admin_credential(&pool, "manifest-unserved@example.invalid").await?;
+    let resp = app
+        .oneshot(authed_post(
+            "/bridge/profile/enabled_hosts",
+            cred.jwt.as_str(),
+            serde_json::json!({"host_id": "not-a-host", "enabled": true}),
+        ))
+        .await?;
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = read_json(resp).await?;
+    assert_eq!(body["error_key"].as_str(), Some("host_disabled"), "{body}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn set_enabled_host_rejects_a_malformed_host_id() -> anyhow::Result<()> {
     let (app, pool) = bundle_router_and_pool().await?;
     let cred = seed_admin_credential(&pool, "manifest-badhost@example.invalid").await?;
     let resp = app
         .oneshot(authed_post(
             "/bridge/profile/enabled_hosts",
             cred.jwt.as_str(),
-            serde_json::json!({"host_id": "not-a-host", "enabled": true}),
+            serde_json::json!({"host_id": "Not A Host", "enabled": true}),
         ))
         .await?;
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST);

@@ -210,7 +210,6 @@ fn sign_bytes_round_trips_through_verifier() {
 
 #[test]
 fn a_manifest_with_host_extensions_round_trips_through_seal_and_verify() {
-    use systemprompt_models::bridge::host::HostKind;
     use systemprompt_models::bridge::ids::HostExtensionId;
 
     let pubkey = manifest_keys().manifest_pubkey_b64();

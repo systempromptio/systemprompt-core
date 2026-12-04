@@ -2,7 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use systemprompt_device::accounts::{Accounts, AccountsConfig, Browser, BrowserError};
+use systemprompt_device::accounts::{
+    Accounts, AccountsConfig, Browser, BrowserError, FileAccountStore,
+};
 use systemprompt_device::client::HttpClient;
 use systemprompt_device::protocol::ids::InstallId;
 use systemprompt_device::secure::{MemorySealer, Sealer};
@@ -246,7 +248,7 @@ pub(crate) fn config(
         )
         .unwrap(),
         sealer,
-        state_file: path.to_owned(),
+        store: Arc::new(FileAccountStore::new(path)),
         product: "Harness Tests".to_owned(),
         install_id: InstallId::new("install-1"),
         browser,

@@ -8,16 +8,31 @@ use bytes::Bytes;
 use futures_util::StreamExt;
 use serde_json::{Value, json};
 use systemprompt_engine::llm::{
-    ByteStream, Endpoint, Event, HttpRequest, HttpResponse, LlmError, Protocol, Request, Transport,
-    TransportError, request_body, stream,
+    ByteStream, ChatCodec, Endpoint, Event, HttpRequest, HttpResponse, LlmError, MessagesCodec,
+    ProtocolCodecs, Request, Transport, TransportError, request_body, stream,
 };
-use systemprompt_models::session::run::{ModelSpec, Supports};
+use systemprompt_models::session::run::{ModelProtocolId, ModelSpec, Supports};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
 pub(crate) const BASE: &str = "https://gateway.test/v1";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Protocol {
+    Messages,
+    ChatCompletions,
+}
+
+impl Protocol {
+    pub(crate) fn id(self) -> ModelProtocolId {
+        ModelProtocolId::new(match self {
+            Self::Messages => MessagesCodec::ID,
+            Self::ChatCompletions => ChatCodec::ID,
+        })
+    }
+}
 
 /// One canned answer: a status, headers and body chunks, optionally followed by
 /// a failure or by silence.
@@ -91,7 +106,7 @@ pub(crate) fn model(protocol: Protocol, supports: Supports) -> ModelSpec {
     ModelSpec {
         id: "model-under-test".into(),
         name: "Model under test".into(),
-        protocol,
+        protocol: protocol.id(),
         context_window: 200_000,
         max_output: 8_000,
         supports,
@@ -115,7 +130,9 @@ pub(crate) fn request(protocol: Protocol, supports: Supports) -> Request {
 }
 
 pub(crate) fn body(request: &Request) -> Value {
-    request_body(request, None)
+    let codecs = ProtocolCodecs::core();
+    let codec = codecs.get(&request.model.protocol).unwrap();
+    request_body(codec, request, None)
 }
 
 pub(crate) fn endpoint() -> Endpoint {
@@ -128,7 +145,14 @@ pub(crate) async fn collect(
     protocol: Protocol,
 ) -> Result<Vec<Result<Event, LlmError>>, LlmError> {
     let request = request(protocol, Supports::default());
-    let response = stream(transport, &endpoint(), &request, CancellationToken::new()).await?;
+    let response = stream(
+        transport,
+        &ProtocolCodecs::core(),
+        &endpoint(),
+        &request,
+        CancellationToken::new(),
+    )
+    .await?;
     Ok(response.events.collect().await)
 }
 

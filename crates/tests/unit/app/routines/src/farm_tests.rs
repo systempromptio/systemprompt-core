@@ -9,10 +9,12 @@ use serde_json::json;
 use systemprompt_routines::farm::{
     FakeFarm, FarmClient, FarmError, FarmFault, FarmLaunch, FarmRefusalKind, FarmResultLink,
     FarmRunEventKind, FarmRunPhase, FarmRunWatch, FarmTask, FarmTaskState, FarmToolUse,
-    FarmTranscriptMessage, FarmTranscriptPage, ROUTINE_CONTEXT, TaskListQuery, UnreachableCause,
-    run_of, transcript_of,
+    FarmTranscriptMessage, FarmTranscriptPage, TaskListQuery, UnreachableCause, run_of,
+    transcript_of,
 };
 use systemprompt_routines::model::{BackendId, RoutineRunState, RoutineRunTrigger};
+
+const ROUTINE_CONTEXT: &str = "fixture_routine";
 
 fn start() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, 1, 9, 0, 0)
@@ -57,7 +59,13 @@ async fn a_launched_task_is_listed_and_read_as_a_queued_run_of_its_routine() {
     let task = client.task(&launched.task_id).await.expect("read");
     assert_eq!(task.phase(), FarmRunPhase::Queued);
     let backend = BackendId::try_new("farm").expect("backend");
-    let run = run_of(&task, &backend, None, RoutineRunTrigger::Manual);
+    let run = run_of(
+        &task,
+        &backend,
+        None,
+        RoutineRunTrigger::Manual,
+        ROUTINE_CONTEXT,
+    );
     assert_eq!(run.state, RoutineRunState::Queued);
     assert_eq!(run.title, "Check the cluster");
     assert_eq!(
@@ -87,6 +95,7 @@ async fn a_question_is_answered_only_at_its_own_sequence() {
         &BackendId::try_new("farm").expect("backend"),
         None,
         RoutineRunTrigger::Manual,
+        ROUTINE_CONTEXT,
     );
     assert_eq!(run.reason.as_deref(), Some("question"));
     assert_eq!(
