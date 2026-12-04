@@ -39,7 +39,7 @@ pub enum HistoryChange {
     Deleted(ContextId),
     Refused {
         conversation: ContextId,
-        fault: Fault,
+        fault: Box<Fault>,
     },
 }
 
@@ -188,7 +188,7 @@ impl History {
     fn refused(&self, conversation: ContextId, error: &PhoneError) -> HistoryChange {
         HistoryChange::Refused {
             conversation,
-            fault: self.context.fault(error),
+            fault: Box::new(self.context.fault(error)),
         }
     }
 
