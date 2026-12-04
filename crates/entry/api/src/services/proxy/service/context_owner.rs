@@ -7,8 +7,11 @@
 //! a server that requires no OAuth the presented bearer is verified for this
 //! check alone. With a directory admitted, a request with no verified caller,
 //! one naming another user's context, or one whose lookup fails is refused
-//! before anything is forwarded. A request that names no context keeps the
-//! context of its session.
+//! before anything is forwarded. A remote role (caller purpose
+//! `remote-session:<context id>`) may name only its own session's context,
+//! the one its credential carries; any other context its owner owns is
+//! refused the same way. A request that names no context keeps the context
+//! of its session.
 //!
 //! A composition in which no member provides a context directory has no
 //! contexts to own: a named context is discarded and the request runs under
@@ -28,6 +31,7 @@ use axum::http::HeaderMap;
 use systemprompt_identifiers::{ContextId, ServiceName, headers};
 use systemprompt_models::RequestContext;
 use systemprompt_models::auth::AuthenticatedUser;
+use systemprompt_models::sessions::{is_role_purpose, role_context};
 use systemprompt_provider_contracts::{Dependencies, MissingDependency};
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::DynContextDirectory;
@@ -75,6 +79,13 @@ pub(super) async fn ensure_owned(
         .ok()
         .and_then(|value| ContextId::try_new(value.to_owned()).ok())
         .ok_or_else(not_owned)?;
+    if let Some(purpose) = req_context
+        .and_then(RequestContext::caller_purpose)
+        .filter(|purpose| is_role_purpose(purpose))
+        && role_context(purpose).as_ref() != Some(&context)
+    {
+        return Err(not_owned());
+    }
     let verified = match user {
         Some(user) => Some(user.clone()),
         None => AccessValidator::verified_caller(request_headers, service_name, ctx, req_context)?,

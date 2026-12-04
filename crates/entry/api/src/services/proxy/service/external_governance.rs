@@ -6,7 +6,10 @@
 //! evaluates the named tool against the governance engine and records the
 //! decision; a call naming no valid tool is recorded as a policy violation
 //! and refused. The same evaluation and record (`decide`) govern a remote
-//! role's `tools/call` to a managed server (the sibling `role_call` module).
+//! role's `tools/call` to a managed server (the sibling `role_call` module),
+//! which also records each call it refuses before the server
+//! (`record_refusal`). That evaluation is the one place a role's call is
+//! charged against the rate rules.
 //! The recorded principal carries the credential's caller purpose, so a
 //! role's calls are told apart from its owner's.
 //!
@@ -166,8 +169,39 @@ pub(super) async fn record_invalid_name(
         .chars()
         .take(RAW_NAME_AUDIT_LIMIT)
         .collect();
-    let Ok(target) = McpToolName::try_new(format!("mcp__{service}__")) else {
-        tracing::warn!(%service, "External MCP tools/call refused without an audit target");
+    record_refusal(
+        ctx,
+        request,
+        Refused {
+            service,
+            tool: "",
+            policy: INVALID_TOOL_NAME_POLICY,
+            detail: format!("tools/call names no valid tool (received {shown:?})"),
+        },
+    )
+    .await;
+}
+
+pub(super) struct Refused<'a> {
+    pub service: &'a ServiceName,
+    pub tool: &'a str,
+    pub policy: &'a str,
+    pub detail: String,
+}
+
+pub(super) async fn record_refusal(
+    ctx: &AppContext,
+    request: &RequestContext,
+    refused: Refused<'_>,
+) {
+    let Refused {
+        service,
+        tool,
+        policy,
+        detail,
+    } = refused;
+    let Ok(target) = McpToolName::try_new(format!("mcp__{service}__{tool}")) else {
+        tracing::warn!(%service, "MCP tools/call refused without an audit target");
         return;
     };
     let call_id = CallId::generate();
@@ -177,10 +211,8 @@ pub(super) async fn record_invalid_name(
         origin: AuditOrigin::Governed,
         decision: Decision::Deny {
             reason: DenyReason::PolicyViolation {
-                policy: INVALID_TOOL_NAME_POLICY.to_owned(),
-                detail: Cow::Owned(format!(
-                    "tools/call names no valid tool (received {shown:?})"
-                )),
+                policy: policy.to_owned(),
+                detail: Cow::Owned(detail),
             },
         },
         principal: principal(request, access_scope(request)),
@@ -198,12 +230,12 @@ pub(super) async fn record_invalid_name(
     let pool = match ctx.kernel().state().get::<DbPool>() {
         Ok(pool) => pool.write_pool(),
         Err(error) => {
-            tracing::warn!(%error, %service, "Refused external MCP tools/call could not be audited");
+            tracing::warn!(%error, %service, "Refused MCP tools/call could not be audited");
             return;
         },
     };
     if let Err(error) = record_decision(&pool, &record).await {
-        tracing::warn!(%error, %service, "Refused external MCP tools/call could not be audited");
+        tracing::warn!(%error, %service, "Refused MCP tools/call could not be audited");
     }
 }
 

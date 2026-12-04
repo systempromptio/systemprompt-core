@@ -21,9 +21,12 @@
 //! token, the ownership of a context it names and the MCP session's
 //! principal, and evaluates each `tools/call` against the instance's
 //! governance chain (deny rules, require-approval, rate rules), recording the
-//! decision with the role's purpose: a deny is answered before the server, a
-//! require-approval verdict is forwarded because the role's call is held in
-//! its session's approval flow before it is sent. The server then applies its
+//! decision with the role's purpose: a deny is answered before the server,
+//! and a call that needs its owner's approval (a require-approval verdict, or
+//! a tool the server's tool policy marks `prompt`) is forwarded only when it
+//! names the held call its owner allowed, which is spent once, or its session
+//! holds a standing grant for the tool. A role names only its own session's
+//! context. The server then applies its
 //! scope check, its authorization hook and each tool's declared access to the
 //! hop identity, which carries the role's purpose. Nothing else under the MCP
 //! base is reached: not the registry, not the executions lookup, not a

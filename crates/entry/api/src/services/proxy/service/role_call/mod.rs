@@ -5,39 +5,49 @@
 //! server it is refused ([`ProxyError::RoleRefusedExternal`]): there it would
 //! act with its owner's per-user third-party credentials. On a managed server
 //! each `tools/call` it sends is evaluated by the instance's governance chain
-//! (deny rules, require-approval, rate rules) and the decision is recorded
-//! with the role's purpose, before the frame is forwarded:
+//! (deny rules, require-approval, rate rules; the one evaluation that charges
+//! the role's call) and the decision is recorded with the role's purpose,
+//! before the frame is forwarded:
 //!
-//! - an allow or a warn is forwarded;
-//! - a deny, a frame naming no valid tool, a batch carrying a `tools/call`, an
-//!   unreadable frame, or an evaluation that could not run or be recorded is
-//!   answered with a JSON-RPC error whose `data.reason` names why, and never
-//!   reaches the server;
-//! - a pending verdict (require-approval) is forwarded: the hold for a role's
-//!   call is its session's held-call flow, in which the role asks before it
-//!   calls and its owner's allow is checked against the same chain, and the
-//!   proxy has no key that ties a `tools/call` to that held call.
+//! - an allow or a warn on a tool the server's tool policy allows is forwarded;
+//! - a pending verdict (require-approval), or a tool the tool policy marks
+//!   `prompt` (or names no policy for), needs its owner's approval: the
+//!   held-call ledger must spend the allow of the held call the frame names
+//!   (`_meta` key `HELD_CALL_META_KEY`), for this role's session and owner,
+//!   this tool and these arguments, or find the session's standing grant for
+//!   the tool; otherwise it is refused;
+//! - a deny, a tool the tool policy denies, a frame naming no valid tool, a
+//!   batch carrying a `tools/call`, an unreadable frame, or an evaluation or
+//!   approval check that could not run is answered with a JSON-RPC error whose
+//!   `data.reason` names why, and never reaches the server. A refusal after the
+//!   evaluation is recorded as its own decision with the role's purpose.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
+
+mod approval;
+mod frame;
+mod verdict;
 
 use axum::Json;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::Method;
 use axum::response::{IntoResponse, Response};
-use serde::Deserialize;
-use systemprompt_governance::authz::Decision;
-use systemprompt_identifiers::{McpToolName, ServiceName};
+use systemprompt_identifiers::{CallId, McpToolName, ServiceName};
 use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::is_role_purpose;
 use systemprompt_runtime::AppContext;
 
-use super::super::backend::{MCP_REQUEST_BODY_LIMIT, ProxyError, RequestBuilder};
-use super::external_governance::{decide, record_invalid_name};
+pub use frame::{RoleFrame, classify};
+pub use verdict::{ROLE_CALL_REFUSED, RoleVerdict, admitted, refusal, verdict};
 
-pub const ROLE_CALL_REFUSED: i64 = -32001;
-const TOOLS_CALL: &str = "tools/call";
+use super::super::backend::{MCP_REQUEST_BODY_LIMIT, ProxyError, RequestBuilder};
+use super::external_governance::{Refused, decide, record_invalid_name, record_refusal};
+use approval::HeldCheck;
+
+const HELD_CALL_POLICY: &str = "held_call_approval";
+const TOOL_POLICY: &str = "tool_policy";
 
 #[must_use]
 pub fn is_role_caller(caller: Option<&RequestContext>) -> bool {
@@ -57,136 +67,6 @@ pub fn refuse_on_external(
         });
     }
     Ok(())
-}
-
-/// One frame a remote role sent, as the proxy governs it.
-#[derive(Debug, Clone, PartialEq)]
-pub enum RoleFrame {
-    Pass,
-    Call {
-        // JSON: the JSON-RPC `id`, a string or a number per JSON-RPC 2.0.
-        id: serde_json::Value,
-        tool: McpToolName,
-        // JSON: the tool's arguments, whose schema the MCP server owns.
-        arguments: serde_json::Value,
-    },
-    InvalidName {
-        // JSON: the JSON-RPC `id`, a string or a number per JSON-RPC 2.0.
-        id: serde_json::Value,
-        raw_name: Option<String>,
-    },
-    Unreadable,
-}
-
-#[derive(Deserialize)]
-struct Frame {
-    #[serde(default)]
-    method: Option<String>,
-    // JSON: the JSON-RPC `id`, a string or a number per JSON-RPC 2.0.
-    #[serde(default)]
-    id: Option<serde_json::Value>,
-    #[serde(default)]
-    params: Option<Params>,
-}
-
-#[derive(Deserialize)]
-struct Params {
-    // JSON: the tool name as sent; anything but a valid name is refused.
-    #[serde(default)]
-    name: Option<serde_json::Value>,
-    // JSON: the tool's arguments, whose schema the MCP server owns.
-    #[serde(default)]
-    arguments: Option<serde_json::Value>,
-}
-
-#[must_use]
-pub fn classify(body: &[u8]) -> RoleFrame {
-    if body.iter().all(u8::is_ascii_whitespace) {
-        return RoleFrame::Pass;
-    }
-    let Ok(value) = serde_json::from_slice::<serde_json::Value>(body) else {
-        return RoleFrame::Unreadable;
-    };
-    if let Some(batch) = value.as_array() {
-        let calls = batch.iter().any(|frame| {
-            frame.get("method").and_then(serde_json::Value::as_str) == Some(TOOLS_CALL)
-        });
-        return if calls {
-            RoleFrame::Unreadable
-        } else {
-            RoleFrame::Pass
-        };
-    }
-    let Ok(frame) = serde_json::from_value::<Frame>(value) else {
-        return RoleFrame::Unreadable;
-    };
-    if frame.method.as_deref() != Some(TOOLS_CALL) {
-        return RoleFrame::Pass;
-    }
-    let id = frame.id.unwrap_or(serde_json::Value::Null);
-    let params = frame.params.unwrap_or(Params {
-        name: None,
-        arguments: None,
-    });
-    match params.name {
-        Some(serde_json::Value::String(raw)) => match McpToolName::try_new(raw.as_str()) {
-            Ok(tool) => RoleFrame::Call {
-                id,
-                tool,
-                arguments: params.arguments.unwrap_or_else(|| serde_json::json!({})),
-            },
-            Err(_) => RoleFrame::InvalidName {
-                id,
-                raw_name: Some(raw),
-            },
-        },
-        Some(other) => RoleFrame::InvalidName {
-            id,
-            raw_name: Some(other.to_string()),
-        },
-        None => RoleFrame::InvalidName { id, raw_name: None },
-    }
-}
-
-/// What the proxy does with a governed call: forward it, or answer it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RoleVerdict {
-    Forward,
-    Refuse {
-        reason: &'static str,
-        message: String,
-    },
-}
-
-#[must_use]
-pub fn verdict(decision: Option<&Decision>) -> RoleVerdict {
-    match decision {
-        Some(Decision::Allow { .. } | Decision::Warn { .. } | Decision::Pending { .. }) => {
-            RoleVerdict::Forward
-        },
-        Some(Decision::Deny { reason }) => RoleVerdict::Refuse {
-            reason: "policy_denied",
-            message: format!("the governance policy refused this call: {reason}"),
-        },
-        None => RoleVerdict::Refuse {
-            reason: "governance_unavailable",
-            message: "the call could not be checked against the governance policy".to_owned(),
-        },
-    }
-}
-
-#[must_use]
-// JSON: a JSON-RPC 2.0 error response for the refused frame.
-pub fn refusal(id: &serde_json::Value, reason: &str, message: &str) -> serde_json::Value {
-    serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "error": {
-            "code": ROLE_CALL_REFUSED,
-            "message": message,
-            "data": { "reason": reason },
-        },
-    })
 }
 
 /// A role's request after governance: forwarded on, or answered here.
@@ -251,14 +131,80 @@ async fn govern(
             id,
             tool,
             arguments,
-        } => match verdict(
-            decide(ctx, caller, service, tool.as_str(), arguments)
+            held,
+        } => {
+            let call = Call {
+                service,
+                tool: &tool,
+                held: held.as_ref(),
+            };
+            govern_call(ctx, caller, call, arguments)
                 .await
-                .as_ref(),
-        ) {
-            RoleVerdict::Forward => None,
-            RoleVerdict::Refuse { reason, message } => Some(answer(&id, reason, &message)),
+                .map(|(reason, message)| answer(&id, reason, &message))
         },
     };
     Ok(gate.unwrap_or_else(|| RoleGate::Forward(Request::from_parts(parts, Body::from(bytes)))))
+}
+
+struct Call<'a> {
+    service: &'a ServiceName,
+    tool: &'a McpToolName,
+    held: Option<&'a CallId>,
+}
+
+async fn govern_call(
+    ctx: &AppContext,
+    caller: &RequestContext,
+    call: Call<'_>,
+    // JSON: the tool's arguments, whose schema the MCP server owns.
+    arguments: serde_json::Value,
+) -> Option<(&'static str, String)> {
+    let policy = approval::tool_policy(ctx, call.service, call.tool)
+        .inspect_err(|error| tracing::warn!(%error, service = %call.service, "no tool policy"));
+    let decision = decide(
+        ctx,
+        caller,
+        call.service,
+        call.tool.as_str(),
+        arguments.clone(),
+    )
+    .await;
+    let judged = match policy {
+        Ok(policy) => verdict(decision.as_ref(), policy),
+        Err(_) => verdict(None, None),
+    };
+    let settled = match judged {
+        RoleVerdict::NeedsApproval => {
+            let check = HeldCheck {
+                service: call.service,
+                tool: call.tool,
+                held: call.held,
+                arguments: &arguments,
+            };
+            admitted(approval::admit(ctx, caller, check).await)
+        },
+        other => other,
+    };
+    let (reason, message) = match settled {
+        RoleVerdict::Forward => return None,
+        RoleVerdict::NeedsApproval => (
+            "approval_missing",
+            "this call needs its owner's approval".to_owned(),
+        ),
+        RoleVerdict::Refuse { reason, message } => (reason, message),
+    };
+    if !matches!(reason, "policy_denied" | "governance_unavailable") {
+        let refused = Refused {
+            service: call.service,
+            tool: call.tool.as_str(),
+            policy: if reason.starts_with("approval_") {
+                HELD_CALL_POLICY
+            } else {
+                TOOL_POLICY
+            },
+            detail: reason.to_owned(),
+        };
+        record_refusal(ctx, caller, refused).await;
+    }
+    Some((reason, message))
 }

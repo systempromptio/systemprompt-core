@@ -1,7 +1,11 @@
 //! A remote role's MCP request at the proxy: refused on an external server,
-//! and on a managed server each `tools/call` read for governance, forwarded on
-//! an allow, a warn or a pending verdict, and answered as a JSON-RPC error on
-//! a deny, an unreadable frame or an evaluation that could not run.
+//! and on a managed server each `tools/call` read for governance with the
+//! held call it names, forwarded on an allow or a warn of a tool its policy
+//! allows, checked against the held-call ledger when it needs its owner's
+//! approval (a pending verdict, a `prompt` tool or a tool with no policy),
+//! and answered as a JSON-RPC error on a deny, a denied tool, a refused or
+//! unchecked approval, an unreadable frame or an evaluation that could not
+//! run.
 
 use std::borrow::Cow;
 
@@ -9,15 +13,17 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use systemprompt_api::services::proxy::ProxyError;
 use systemprompt_api::services::proxy::service::role_call::{
-    ROLE_CALL_REFUSED, RoleFrame, RoleVerdict, classify, is_role_caller, refusal,
+    ROLE_CALL_REFUSED, RoleFrame, RoleVerdict, admitted, classify, is_role_caller, refusal,
     refuse_on_external, verdict,
 };
 use systemprompt_governance::authz::{Decision, DenyReason, MatchedBy, PendingReason};
 use systemprompt_identifiers::{
-    Actor, AgentName, ContextId, McpToolName, ServiceName, SessionId, TraceId, UserId,
+    Actor, AgentName, CallId, ContextId, McpToolName, ServiceName, SessionId, TraceId, UserId,
 };
 use systemprompt_models::RequestContext;
-use systemprompt_models::sessions::role_purpose;
+use systemprompt_models::bridge::ids::ToolPolicy;
+use systemprompt_models::sessions::{role_context, role_purpose};
+use systemprompt_traits::{HeldCallAdmission, HeldCallRefusal};
 
 fn caller(purpose: Option<String>) -> RequestContext {
     let context = RequestContext::new(
@@ -69,8 +75,31 @@ fn a_tools_call_is_read_with_its_id_tool_and_arguments() {
             id: serde_json::json!(7),
             tool: McpToolName::new("send_message"),
             arguments: serde_json::json!({"to": "a"}),
+            held: None,
         }
     );
+}
+
+#[test]
+fn a_tools_call_names_its_held_call_in_meta() {
+    let body = br#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"send_message","arguments":{},"_meta":{"io.systemprompt/held-call":"call-1"}}}"#;
+    assert!(matches!(
+        classify(body),
+        RoleFrame::Call { held: Some(held), .. } if held == CallId::new("call-1")
+    ));
+    let unnamed = br#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"send_message","_meta":{"io.systemprompt/held-call":5}}}"#;
+    assert!(matches!(
+        classify(unnamed),
+        RoleFrame::Call { held: None, .. }
+    ));
+}
+
+#[test]
+fn a_role_purpose_names_its_session_context() {
+    let session = ContextId::generate();
+    assert_eq!(role_context(&role_purpose(&session)), Some(session));
+    assert_eq!(role_context("farm:run-1"), None);
+    assert_eq!(role_context("remote-session:not-a-uuid"), None);
 }
 
 #[test]
@@ -112,48 +141,95 @@ fn a_frame_the_proxy_cannot_govern_is_refused() {
     ));
 }
 
+fn allow() -> Decision {
+    Decision::Allow {
+        matched_by: MatchedBy::DefaultIncluded,
+    }
+}
+
+fn reason_of(verdict: &RoleVerdict) -> Option<&'static str> {
+    match verdict {
+        RoleVerdict::Refuse { reason, .. } => Some(*reason),
+        RoleVerdict::Forward | RoleVerdict::NeedsApproval => None,
+    }
+}
+
 #[test]
-fn an_allow_a_warn_and_a_pending_verdict_forward_and_a_deny_refuses() {
+fn an_allowed_tool_forwards_and_a_deny_refuses() {
     let deny = DenyReason::PolicyViolation {
         policy: "deny_rules".to_owned(),
         detail: Cow::Borrowed("blocked"),
     };
     assert_eq!(
-        verdict(Some(&Decision::Allow {
-            matched_by: MatchedBy::DefaultIncluded,
-        })),
+        verdict(Some(&allow()), Some(ToolPolicy::Allow)),
         RoleVerdict::Forward
     );
     assert_eq!(
-        verdict(Some(&Decision::Warn {
-            reason: deny.clone(),
-        })),
+        verdict(
+            Some(&Decision::Warn {
+                reason: deny.clone(),
+            }),
+            Some(ToolPolicy::Allow)
+        ),
+        RoleVerdict::Forward
+    );
+    let denied = verdict(
+        Some(&Decision::Deny { reason: deny }),
+        Some(ToolPolicy::Allow),
+    );
+    assert_eq!(reason_of(&denied), Some("policy_denied"));
+    let tool_denied = verdict(Some(&allow()), Some(ToolPolicy::Deny));
+    assert_eq!(reason_of(&tool_denied), Some("tool_policy_denied"));
+    assert_eq!(
+        reason_of(&verdict(None, Some(ToolPolicy::Allow))),
+        Some("governance_unavailable")
+    );
+}
+
+#[test]
+fn a_pending_verdict_a_prompt_tool_and_a_tool_with_no_policy_need_approval() {
+    let pending = Decision::Pending {
+        reason: PendingReason::ApprovalRequired {
+            tool: McpToolName::new("mcp__systemprompt__send_message"),
+            rule: "prompt".to_owned(),
+        },
+    };
+    assert_eq!(
+        verdict(Some(&pending), Some(ToolPolicy::Allow)),
+        RoleVerdict::NeedsApproval,
+        "a held call is checked at the proxy, not forwarded on trust"
+    );
+    assert_eq!(
+        verdict(Some(&allow()), Some(ToolPolicy::Prompt)),
+        RoleVerdict::NeedsApproval
+    );
+    assert_eq!(verdict(Some(&allow()), None), RoleVerdict::NeedsApproval);
+}
+
+#[test]
+fn only_a_spent_allow_or_a_standing_grant_forwards_a_call_needing_approval() {
+    assert_eq!(
+        admitted(Some(HeldCallAdmission::Spent)),
         RoleVerdict::Forward
     );
     assert_eq!(
-        verdict(Some(&Decision::Pending {
-            reason: PendingReason::ApprovalRequired {
-                tool: McpToolName::new("mcp__systemprompt__send_message"),
-                rule: "prompt".to_owned(),
-            },
-        })),
-        RoleVerdict::Forward,
-        "a held call waits in the role session's approval flow, not at the proxy"
+        admitted(Some(HeldCallAdmission::Standing)),
+        RoleVerdict::Forward
     );
-    assert!(matches!(
-        verdict(Some(&Decision::Deny { reason: deny })),
-        RoleVerdict::Refuse {
-            reason: "policy_denied",
-            ..
-        }
-    ));
-    assert!(matches!(
-        verdict(None),
-        RoleVerdict::Refuse {
-            reason: "governance_unavailable",
-            ..
-        }
-    ));
+    for (refusal, reason) in [
+        (HeldCallRefusal::Missing, "approval_missing"),
+        (HeldCallRefusal::Unknown, "approval_unknown"),
+        (HeldCallRefusal::OtherSession, "approval_other_session"),
+        (HeldCallRefusal::OtherTool, "approval_other_tool"),
+        (HeldCallRefusal::OtherArguments, "approval_other_arguments"),
+        (HeldCallRefusal::NotAllowed, "approval_not_allowed"),
+        (HeldCallRefusal::Denied, "approval_denied"),
+        (HeldCallRefusal::Spent, "approval_spent"),
+    ] {
+        let verdict = admitted(Some(HeldCallAdmission::Refused(refusal)));
+        assert_eq!(reason_of(&verdict), Some(reason));
+    }
+    assert_eq!(reason_of(&admitted(None)), Some("approval_unavailable"));
 }
 
 #[test]
