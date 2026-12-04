@@ -132,6 +132,7 @@ fn routines() -> RoutinesConfig {
         chats_path: "/api/fixture/chats/v1".to_owned(),
         plans_dir: ".fixture/plans".into(),
         routine_context: "fixture_routine".to_owned(),
+        plan_context: "fixture_plan".to_owned(),
         farm: FarmConfig {
             server: McpServerId::new("fixture-farm"),
             policy: FarmRetryPolicy::default(),

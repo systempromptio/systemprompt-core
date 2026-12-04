@@ -1,4 +1,4 @@
-use systemprompt::harness::client::core::admit;
+use systemprompt::harness::client::core::{ProductFeature, admit};
 use systemprompt_identifiers::PhoneFeatureId;
 use systemprompt_models::bridge::manifest::{FeatureRule, PhoneMemberPolicy};
 use systemprompt_models::sessions::{
@@ -7,6 +7,13 @@ use systemprompt_models::sessions::{
 
 fn fixture() -> PhoneFeatureId {
     PhoneFeatureId::try_new("fixture").expect("feature id")
+}
+
+fn offered() -> ProductFeature {
+    ProductFeature {
+        id: fixture(),
+        requires: None,
+    }
 }
 
 fn remote_offered() -> ModeAvailabilityReport {
@@ -26,7 +33,8 @@ fn policy(rule: Option<FeatureRule>) -> PhoneMemberPolicy {
 #[test]
 fn a_product_feature_the_instance_requires_is_admitted_when_the_app_offers_it() {
     let admission = admit(
-        &[fixture()],
+        &[],
+        &[offered()],
         &policy(Some(FeatureRule::Required)),
         &remote_offered(),
     );
@@ -38,7 +46,8 @@ fn a_product_feature_the_instance_requires_is_admitted_when_the_app_offers_it() 
 #[test]
 fn a_product_feature_the_instance_disables_is_refused() {
     let admission = admit(
-        &[fixture()],
+        &[],
+        &[offered()],
         &policy(Some(FeatureRule::Disabled)),
         &remote_offered(),
     );
@@ -49,7 +58,12 @@ fn a_product_feature_the_instance_disables_is_refused() {
 
 #[test]
 fn a_required_product_feature_the_app_does_not_offer_is_reported_missing() {
-    let admission = admit(&[], &policy(Some(FeatureRule::Required)), &remote_offered());
+    let admission = admit(
+        &[],
+        &[],
+        &policy(Some(FeatureRule::Required)),
+        &remote_offered(),
+    );
     assert!(!admission.admits(&fixture()));
     assert_eq!(admission.missing_required(), vec![fixture()]);
 }
