@@ -48,7 +48,11 @@ async fn mounted() -> Result<(
 )> {
     let bootstrap = ensure_test_bootstrap();
     let pool = test_db_pool().await;
-    let ctx = fixture_app_context_admitting_device_sessions(&bootstrap.database_url).await?;
+    let ctx = fixture_app_context_admitting_device_sessions(
+        &bootstrap.database_url,
+        super::common::reference_admitted(&[])?,
+    )
+    .await?;
     let gateway =
         gateway_router(&ctx, ctx.admitted(), ctx.kernel())?.layer(axum::Extension(edge_view(&ctx)));
     Ok((
@@ -159,13 +163,14 @@ async fn a_device_publishes_its_own_session_and_reads_its_queue() -> Result<()> 
     let device = enrol(&app, user.jwt.as_str(), "laptop").await?;
     let context_id = ContextId::generate();
     let headers = as_device(user.jwt.as_str(), &device);
+    let batch = opening(&device.device_id);
 
     let (status, ack) = send(
         &app,
         Method::POST,
         &events_path(&context_id),
         &headers,
-        opening(&device.device_id),
+        batch.clone(),
     )
     .await?;
     assert_eq!(status, StatusCode::OK, "{ack}");
@@ -176,7 +181,7 @@ async fn a_device_publishes_its_own_session_and_reads_its_queue() -> Result<()> 
         Method::POST,
         &events_path(&context_id),
         &headers,
-        opening(&device.device_id),
+        batch,
     )
     .await?;
     assert_eq!(status, StatusCode::OK, "a resend is skipped: {resent}");
