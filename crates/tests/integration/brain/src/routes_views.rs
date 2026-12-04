@@ -382,6 +382,11 @@ async fn a_project_fact_listed_under_its_project_opens_under_it_too() -> Result<
     Ok(())
 }
 
+// Why: one scan reads ten rows at limit 1. Another test's dispute on a shared
+// fact is visible to this reader and may land among the hidden ones, which
+// splits them in two; with twenty-four, one side still holds ten in a row.
+const HIDDEN_DISPUTES: usize = 24;
+
 #[tokio::test]
 async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() -> Result<()> {
     let fx = brain_fixture().await?;
@@ -403,7 +408,7 @@ async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() ->
         .context("dispute id")?
         .to_owned();
 
-    for n in 0..12 {
+    for n in 0..HIDDEN_DISPUTES {
         let hidden = seed_personal_fact(&fx.pool, &stranger.user_id, FactStatus::Confirmed).await?;
         let (status, body) = call(
             &fx.kernel,
@@ -427,7 +432,7 @@ async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() ->
         if disputes.iter().any(|d| d["id"] == json!(my_dispute)) {
             assert!(
                 short_with_cursor,
-                "twelve hidden disputes newer than mine take more than one bounded scan"
+                "the hidden disputes newer than mine take more than one bounded scan"
             );
             reached = true;
             break;
