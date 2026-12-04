@@ -156,7 +156,7 @@ File records hold the path relative to `paths.storage` (for example `files/uploa
 
 ## `security`
 
-`crates/shared/manifest/src/profile/security.rs`. The JWT plane is RS256-only; these keys do not select an algorithm.
+`crates/shared/manifest/src/profile/security.rs`. These keys do not select an algorithm: a first-party token's algorithm is fixed by the type of the key that signs it (EdDSA for an Ed25519 key, RS256 for an RSA key).
 
 | Key | YAML key | Type | Required | Default | Meaning |
 |-----|----------|------|----------|---------|---------|
@@ -172,7 +172,7 @@ File records hold the path relative to `paths.storage` (for example `files/uploa
 | `login_page_url` | `login_page_url` | absolute `http(s)` URL | no | unset | The deployment's sign-in page. When set, `/authorize` sends a person who must sign in there instead of rendering the built-in passkey page. See [`security.login_page_url`](#securitylogin_page_url). |
 | `ui_session` | `ui_session` | object | no | see below | Lifetimes of a person's UI session. See [`security.ui_session`](#securityui_session). |
 | `authorize` | `authorize` | object | no | see below | Policy of the authorization endpoint for a signed-in person. See [`security.authorize`](#securityauthorize). |
-| `signing_key_path` | `signing_key_path` | path | no | `signing_key.pem` | Path to the RS256 signing key (PEM). |
+| `signing_key_path` | `signing_key_path` | path | no | `signing_key.pem` | Path to the token signing key (PKCS#8 PEM, Ed25519 or RSA). |
 | `trusted_issuers` | `trusted_issuers` | list of object | no | `[]` | Federated issuers accepted in addition to `jwt_issuer`. |
 
 Audience validation requires a nonempty policy. The first-party session policy accepts the standard first-party audience set; use resource-specific policies where narrower audience isolation is required.
@@ -615,8 +615,8 @@ Secret values are never stored in `profile.yaml`. They live in a separate JSON d
 | `oauth_at_rest_pepper` | `oauth_at_rest_pepper` | string | yes | Minimum 32 characters (`secrets.rs:13`); shorter values fail validation. |
 | `database_url` | `database_url` | string | yes | Primary connection string. |
 | `manifest_signing_secret_seed` | `manifest_signing_secret_seed` | string | yes | Standard base64 of exactly 32 random bytes; the Ed25519 manifest signing seed. Never generated at boot: every replica must carry the same value. Mint it with `systemprompt admin identity generate --json`. |
-| `signing_key_pem` | `signing_key_pem` | string | yes on `cloud` and deployment hosts | Standard base64 of the full PKCS#8 PEM text (`-----BEGIN PRIVATE KEY-----` …) of the RSA JWT signing key. Local profiles may point `security.signing_key_path` at a file instead. Mint it with `systemprompt admin identity generate --json`. |
-| `signing_key_staged_pem` | `signing_key_staged_pem` | string | no | A staged RSA key in the same encoding, written by `admin keys stage`: accepted for verification and published in the JWKS, not yet used for signing. `admin keys promote` makes it the signer. |
+| `signing_key_pem` | `signing_key_pem` | string | yes on `cloud` and deployment hosts | Standard base64 of the full PKCS#8 PEM text (`-----BEGIN PRIVATE KEY-----` …) of the JWT signing key (Ed25519 when minted by the CLI; an RSA key is still accepted). Local profiles may point `security.signing_key_path` at a file instead. Mint it with `systemprompt admin identity generate --json`. |
+| `signing_key_staged_pem` | `signing_key_staged_pem` | string | no | A staged Ed25519 key in the same encoding, written by `admin keys stage`: accepted for verification and published in the JWKS, not yet used for signing. `admin keys promote` makes it the signer. |
 | `signing_key_previous_keys` | `signing_key_previous_keys` | string | no | Retired verification keys (public halves only, each with its own expiry), written by `admin keys promote` and `rotate`. A retired key verifies and is published until its expiry; `--revoke` empties the list. Managed by the CLI. |
 | `database_write_url` | `database_write_url` | string | no | Separate write endpoint. |
 | `database_session_url` | `database_session_url` | string | no | Direct (unpooled) primary connection for `LISTEN`, session advisory locks and migrations; set it when `database_url` goes through a transaction-mode pooler. See [guides/database-connections.md](../guides/database-connections.md). |

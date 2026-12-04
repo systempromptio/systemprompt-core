@@ -26,7 +26,7 @@ A request names the target server in the path; the platform resolves it through 
 
 ### Identity on the hop to the server process
 
-The platform proxy authenticates each request at the edge, then forwards it to the server process over loopback with a short-lived signed hop token in the `x-systemprompt-mcp-hop` header. The token is RS256, signed with the deployment key, valid for one minute and for that one server, and it carries the verified caller and the MCP session the edge bound to them. The server process verifies it against the deployment's verification keys and takes the caller's identity from it alone. No request header such as `x-user-id` or `x-proxy-verified` conveys identity, and the platform no longer sends them.
+The platform proxy authenticates each request at the edge, then forwards it to the server process over loopback with a short-lived signed hop token in the `x-systemprompt-mcp-hop` header. The token is signed with the deployment key in that key's algorithm (EdDSA or RS256), valid for one minute and for that one server, and it carries the verified caller and the MCP session the edge bound to them. The server process verifies it against the deployment's verification keys and takes the caller's identity from it alone. No request header such as `x-user-id` or `x-proxy-verified` conveys identity, and the platform no longer sends them.
 
 A server process built into an extension must therefore:
 
