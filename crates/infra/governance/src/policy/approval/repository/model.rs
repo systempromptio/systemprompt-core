@@ -5,6 +5,7 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
+use systemprompt_models::sessions::HeldTarget;
 
 /// A held call a timeout sweep marked `expired`, and when.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,12 +119,14 @@ pub struct ApprovalStats {
     pub oldest_pending_at: Option<DateTime<Utc>>,
 }
 
-/// What the enforcement point knows when it parks a call.
+/// What the enforcement point knows when it parks a call. `target` is the
+/// managed MCP server and tool a remote role's held call would run.
 #[derive(Debug, Clone)]
 pub struct NewApprovalRequest<'a> {
     pub call_id: &'a CallId,
     pub tool_name: &'a McpToolName,
     pub server_name: &'a McpServerId,
+    pub target: Option<&'a HeldTarget>,
     // JSON: MCP tool-call arguments are the tool's own JSON object.
     pub arguments: &'a serde_json::Value,
     pub requested_by: &'a UserId,

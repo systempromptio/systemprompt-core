@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT a.context_id AS \"context_id: ContextId\",\n                   a.requested_by AS \"requested_by: UserId\",\n                   r.user_id AS \"owner?: UserId\",\n                   a.tool_name AS \"tool_name: McpToolName\", a.args_digest,\n                   a.status,\n                   a.consumed_at IS NOT NULL AS \"consumed!\"\n            FROM approval_requests a\n            LEFT JOIN session_records r ON r.context_id = a.context_id\n            WHERE a.call_id = $1\n            ",
+  "query": "\n            SELECT a.context_id AS \"context_id: ContextId\",\n                   a.requested_by AS \"requested_by: UserId\",\n                   r.user_id AS \"owner?: UserId\",\n                   a.mcp_server AS \"mcp_server: McpServerId\",\n                   a.mcp_tool AS \"mcp_tool: McpToolName\",\n                   a.args_digest,\n                   a.status,\n                   a.consumed_at IS NOT NULL AS \"consumed!\"\n            FROM approval_requests a\n            LEFT JOIN session_records r ON r.context_id = a.context_id\n            WHERE a.call_id = $1\n            ",
   "describe": {
     "columns": [
       {
@@ -38,17 +38,28 @@
       },
       {
         "ordinal": 3,
-        "name": "tool_name: McpToolName",
+        "name": "mcp_server: McpServerId",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "approval_requests",
-            "name": "tool_name"
+            "name": "mcp_server"
           }
         }
       },
       {
         "ordinal": 4,
+        "name": "mcp_tool: McpToolName",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "mcp_tool"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "args_digest",
         "type_info": "Text",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "status",
         "type_info": "Text",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "consumed!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -85,11 +96,12 @@
       true,
       false,
       true,
-      false,
+      true,
+      true,
       false,
       false,
       null
     ]
   },
-  "hash": "019b20fa966e2990f5c26a969e3201c8df7101d5cae78b02c42cbdc6d3f8d707"
+  "hash": "8eadad4265c3aba8bd4035df7db57e92e32193a24bdca16ba4b9884decd5daf5"
 }

@@ -266,6 +266,7 @@ pub(crate) async fn hold_call(
             call_id: &call_id,
             tool_name: &McpToolName::try_new("fetch_page")?,
             server_name: &McpServerId::try_new("web")?,
+            target: None,
             arguments: &json!({ "url": "https://example.test/a", "api_key": SECRET }),
             requested_by: owner,
             session_id: None,

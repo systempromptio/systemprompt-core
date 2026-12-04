@@ -106,6 +106,7 @@ async fn hold(
             call_id: &call_id,
             tool_name: &McpToolName::try_new(TOOL)?,
             server_name: &McpServerId::try_new("engine")?,
+            target: None,
             arguments: &arguments,
             requested_by: owner,
             session_id: None,

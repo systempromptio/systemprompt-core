@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT EXISTS (\n                SELECT 1 FROM session_tool_grants g\n                JOIN session_records r ON r.context_id = g.context_id\n                JOIN approval_requests a ON a.context_id = g.context_id AND a.tool_name = g.tool\n                WHERE g.context_id = $1 AND r.user_id = $2 AND a.requested_by = $2\n                  AND r.state IN ('running', 'awaiting_approval')\n                  AND a.status = 'allowed_for_session'\n                  AND a.mcp_server = $3 AND a.mcp_tool = $4\n                  AND (g.expires_at IS NULL OR g.expires_at > NOW())\n            ) AS \"granted!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "granted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9151147c3970ff1f6e97c508c54eaf76b015b1047f752bf644b86c32092d4045"
+}

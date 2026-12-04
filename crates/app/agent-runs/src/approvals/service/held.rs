@@ -2,46 +2,43 @@
 //! single spend of an allow, or the session's standing grant.
 //!
 //! The claim's session is the one named by the role's credential, so it must
-//! exist and belong to the claim's owner. A held call names the tool as the
-//! role's engine offered it (`server_tool`, see [`engine_tool_name`]) and
-//! the digest of the input the owner was shown ([`args_digest`], the digest
-//! the decision is bound to). A call that names a held call spends its allow
-//! once; one whose held call is still pending, or that names none, is
-//! admitted only by a standing grant for the tool in that session. A
-//! standing grant is not spent: it admits the tool until the session ends
-//! (its `expires_at`), each call still evaluated by the governance chain.
+//! exist and belong to the claim's owner. A held call names the managed MCP
+//! server and the tool it was held for, each compared exactly with the
+//! server the proxy resolved and the tool the frame names, and the digest of
+//! the input the owner was shown ([`args_digest`], the digest the decision
+//! is bound to); a held call with no server and tool (asked for any other
+//! engine tool) never admits a call. A call that names a held call is
+//! decided by that held call alone: its allow is spent once, and one still
+//! pending, denied, expired or spent is refused even when the session holds
+//! a standing grant. A call that names none is admitted only by a standing
+//! grant for its exact server and tool in that session, honoured while the
+//! session is running or awaiting approval; a standing grant is not spent,
+//! and each call it admits is still evaluated by the governance chain.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_device::protocol::names::mcp_server_slug;
-use systemprompt_engine::mcp::qualify;
 use systemprompt_governance::policy::{ApprovalStatus, args_digest};
-use systemprompt_identifiers::{ContextId, McpToolName, ServiceName};
 use systemprompt_traits::{HeldCallAdmission, HeldCallClaim, HeldCallRefusal};
 
 use super::ApprovalService;
-use crate::approvals::repository::{HeldCallRow, HeldCallSpend};
+use crate::approvals::repository::{HeldCallRow, HeldCallScope};
 use crate::sessions::SessionsResult;
-
-#[must_use]
-pub fn engine_tool_name(server: &ServiceName, tool: &McpToolName) -> McpToolName {
-    McpToolName::new(qualify(&mcp_server_slug(server.as_str()), tool.as_str()))
-}
 
 fn mismatch(
     held: &HeldCallRow,
-    claim: &HeldCallClaim<'_>,
-    tool: &McpToolName,
+    scope: &HeldCallScope<'_>,
     digest: &str,
 ) -> Option<HeldCallRefusal> {
-    let same_session = held.context_id.as_ref() == Some(claim.context_id)
-        && held.owner.as_ref() == Some(claim.owner)
-        && held.requested_by == *claim.owner;
+    let same_session = held.context_id.as_ref() == Some(scope.context_id)
+        && held.owner.as_ref() == Some(scope.owner)
+        && held.requested_by == *scope.owner;
     if !same_session {
         return Some(HeldCallRefusal::OtherSession);
     }
-    if held.tool_name != *tool {
+    let same_target = held.mcp_server.as_ref() == Some(scope.server)
+        && held.mcp_tool.as_ref() == Some(scope.tool);
+    if !same_target {
         return Some(HeldCallRefusal::OtherTool);
     }
     if held.args_digest != digest {
@@ -72,57 +69,31 @@ impl ApprovalService {
         if !owned {
             return Ok(HeldCallAdmission::Refused(HeldCallRefusal::OtherSession));
         }
-        let tool = engine_tool_name(claim.server, claim.tool);
+        let scope = HeldCallScope {
+            context_id: claim.context_id,
+            owner: claim.owner,
+            server: claim.server,
+            tool: claim.tool,
+        };
         let Some(call_id) = claim.call_id else {
-            return self
-                .standing(claim.context_id, &tool, HeldCallRefusal::Missing)
-                .await;
+            return Ok(if self.links.find_standing(&scope).await? {
+                HeldCallAdmission::Standing
+            } else {
+                HeldCallAdmission::Refused(HeldCallRefusal::Missing)
+            });
         };
         let Some(held) = self.links.find_held(call_id).await? else {
             return Ok(HeldCallAdmission::Refused(HeldCallRefusal::Unknown));
         };
         let digest = args_digest(claim.arguments);
-        match mismatch(&held, claim, &tool, &digest) {
-            Some(HeldCallRefusal::NotAllowed) => {
-                self.standing(claim.context_id, &tool, HeldCallRefusal::NotAllowed)
-                    .await
-            },
-            Some(refusal) => Ok(HeldCallAdmission::Refused(refusal)),
-            None => {
-                let spent = self
-                    .links
-                    .update_spent(&HeldCallSpend {
-                        call_id,
-                        context_id: claim.context_id,
-                        owner: claim.owner,
-                        tool_name: &tool,
-                        args_digest: &digest,
-                    })
-                    .await?;
-                Ok(if spent {
-                    HeldCallAdmission::Spent
-                } else {
-                    HeldCallAdmission::Refused(HeldCallRefusal::Spent)
-                })
-            },
+        if let Some(refusal) = mismatch(&held, &scope, &digest) {
+            return Ok(HeldCallAdmission::Refused(refusal));
         }
-    }
-
-    async fn standing(
-        &self,
-        context_id: &ContextId,
-        tool: &McpToolName,
-        otherwise: HeldCallRefusal,
-    ) -> SessionsResult<HeldCallAdmission> {
         Ok(
-            if self
-                .sessions
-                .tool_granted(context_id, tool.as_str())
-                .await?
-            {
-                HeldCallAdmission::Standing
+            if self.links.update_spent(call_id, &scope, &digest).await? {
+                HeldCallAdmission::Spent
             } else {
-                HeldCallAdmission::Refused(otherwise)
+                HeldCallAdmission::Refused(HeldCallRefusal::Spent)
             },
         )
     }

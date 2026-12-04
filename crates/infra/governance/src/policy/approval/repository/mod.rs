@@ -42,8 +42,9 @@ impl ApprovalRepository {
         sqlx::query!(
             "INSERT INTO approval_requests (
                  call_id, tool_name, server_name, arguments, args_digest,
-                 requested_by, session_id, trace_id, rule, expires_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                 requested_by, session_id, trace_id, rule, expires_at,
+                 mcp_server, mcp_tool
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              ON CONFLICT (call_id) DO NOTHING",
             req.call_id as _,
             req.tool_name as _,
@@ -55,6 +56,8 @@ impl ApprovalRepository {
             req.trace_id as _,
             req.rule,
             expires_at,
+            req.target.map(|target| &target.server) as _,
+            req.target.map(|target| &target.tool) as _,
         )
         .execute(&self.pool)
         .await?;
@@ -75,8 +78,9 @@ impl ApprovalRepository {
         let opened = sqlx::query_scalar!(
             "INSERT INTO approval_requests (
                  call_id, tool_name, server_name, arguments, args_digest,
-                 requested_by, session_id, trace_id, rule, expires_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                 requested_by, session_id, trace_id, rule, expires_at,
+                 mcp_server, mcp_tool
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              ON CONFLICT (call_id) DO NOTHING
              RETURNING call_id",
             req.call_id as _,
@@ -89,6 +93,8 @@ impl ApprovalRepository {
             req.trace_id as _,
             req.rule,
             expires_at,
+            req.target.map(|target| &target.server) as _,
+            req.target.map(|target| &target.tool) as _,
         )
         .fetch_optional(&self.pool)
         .await?;
