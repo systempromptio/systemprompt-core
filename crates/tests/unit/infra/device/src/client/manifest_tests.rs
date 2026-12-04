@@ -6,8 +6,8 @@ use systemprompt_device::client::{
     ClientError, Incompatibility, ManifestFetch, ManifestKey, open_manifest, verify,
 };
 use systemprompt_device::view::{KeyFingerprint, SyncErrorKind};
+use systemprompt_identifiers::HostId;
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::SignedManifestEnvelope;
 
@@ -15,6 +15,10 @@ use crate::client::support::{FakeInstance, FakeResponse, jwt};
 
 const USER: &str = "1ecce4e3-bc87-441d-b374-ea29bab88da8";
 const ETAG: &str = "\"3322c4ddc2a08588fa10168039bf874590bf50cb59d7b03575ac042cc70ead90\"";
+
+fn harness() -> HostId {
+    HostId::new("harness")
+}
 
 fn payload(user: &str, schema: u32) -> String {
     format!(
@@ -77,14 +81,10 @@ async fn manifests_verify_and_revalidate() {
     );
     assert_eq!(sent.header("cache-control"), Some("no-cache"));
     assert_eq!(
-        open_manifest(
-            &envelope,
-            &key,
-            &systemprompt_identifiers::HostId::new("harness")
-        )
-        .unwrap()
-        .user_id
-        .as_str(),
+        open_manifest(&envelope, &key, &harness())
+            .unwrap()
+            .user_id
+            .as_str(),
         USER
     );
 
@@ -152,7 +152,7 @@ fn a_newer_schema_is_incompatible_after_verification() {
     let payload_text = payload(USER, 2);
     let envelope: SignedManifestEnvelope =
         serde_json::from_value(envelope_json(&signer, &payload_text, &payload_text)).unwrap();
-    let error = open_manifest(&envelope, &manifest_key(7)).unwrap_err();
+    let error = open_manifest(&envelope, &manifest_key(7), &harness()).unwrap_err();
     assert!(matches!(
         error,
         ClientError::Incompatible {
@@ -164,7 +164,7 @@ fn a_newer_schema_is_incompatible_after_verification() {
         serde_json::from_value(json!({ "payload": payload_text, "signature": "not base64!" }))
             .unwrap();
     assert!(matches!(
-        open_manifest(&forged, &manifest_key(7)),
+        open_manifest(&forged, &manifest_key(7), &harness()),
         Err(ClientError::SignatureInvalid { .. })
     ));
 }
@@ -204,30 +204,27 @@ fn verification_is_over_the_exact_signed_bytes() {
 
 fn forward_payload() -> String {
     format!(
-        r#"{{"enabled_hosts":["harness","some-future-host"],"host_extensions":{{"harness":["drive","Not An Id"],"some-future-host":["brain"]}},"host_model_protocols":{{"harness":["openai"],"some-future-host":["x"]}},"issued_at":"2026-11-01T09:12:31Z","managed_mcp_servers":[{{"name":"","url":"https://sp.example.com/a"}},{{"name":"docs","url":"not a url"}},{{"id":"","name":"notes","url":"https://sp.example.com/n"}},{{"name":"kept","url":"https://sp.example.com/k"}}],"manifest_version":"2026-11-01T09:12:31Z-000001a19661c117","min_schema_version":1,"not_before":"2026-11-01T09:11:31Z","plugins":[{{"files":[],"id":"../escape","sha256":"{DIGEST}","version":"1.0.0"}},{{"files":[],"id":"commons","sha256":"{DIGEST}","version":"1.0.0"}}],"revocations":[],"user_id":"{USER}"}}"#
+        r#"{{"enabled_hosts":["harness","Some Future Host"],"host_extensions":{{"harness":["drive","Not An Id"],"Some Future Host":["brain"]}},"host_model_protocols":{{"harness":["openai"],"Some Future Host":["x"]}},"issued_at":"2026-11-01T09:12:31Z","managed_mcp_servers":[{{"name":"","url":"https://sp.example.com/a"}},{{"name":"docs","url":"not a url"}},{{"id":"","name":"notes","url":"https://sp.example.com/n"}},{{"name":"kept","url":"https://sp.example.com/k"}}],"manifest_version":"2026-11-01T09:12:31Z-000001a19661c117","min_schema_version":1,"not_before":"2026-11-01T09:11:31Z","plugins":[{{"files":[],"id":"../escape","sha256":"{DIGEST}","version":"1.0.0"}},{{"files":[],"id":"commons","sha256":"{DIGEST}","version":"1.0.0"}}],"revocations":[],"user_id":"{USER}"}}"#
     )
 }
 
 const DIGEST: &str = "3322c4ddc2a08588fa10168039bf874590bf50cb59d7b03575ac042cc70ead90";
 
 #[test]
-fn unknown_hosts_and_malformed_ids_are_skipped_after_verification() {
+fn malformed_host_and_entry_ids_are_skipped_after_verification() {
     let signer = signing_key(7);
     let payload_text = forward_payload();
     let envelope: SignedManifestEnvelope =
         serde_json::from_value(envelope_json(&signer, &payload_text, &payload_text)).unwrap();
-    let manifest = open_manifest(&envelope, &manifest_key(7)).unwrap();
+    let manifest = open_manifest(&envelope, &manifest_key(7), &harness()).unwrap();
     assert_eq!(envelope.payload, payload_text);
-    assert_eq!(
-        manifest.enabled_hosts,
-        [systemprompt_identifiers::HostId::new("harness")]
-    );
+    assert_eq!(manifest.enabled_hosts, [harness()]);
     assert_eq!(
         manifest.host_extensions.keys().collect::<Vec<_>>(),
-        [&systemprompt_identifiers::HostId::new("harness")]
+        [&harness()]
     );
     let extensions: Vec<&str> = manifest
-        .extensions_for(&systemprompt_identifiers::HostId::new("harness"))
+        .extensions_for(&harness())
         .unwrap()
         .iter()
         .map(HostExtensionId::as_str)
@@ -235,7 +232,7 @@ fn unknown_hosts_and_malformed_ids_are_skipped_after_verification() {
     assert_eq!(extensions, ["drive"]);
     assert_eq!(
         manifest.host_model_protocols.keys().collect::<Vec<_>>(),
-        [&systemprompt_identifiers::HostId::new("harness")]
+        [&harness()]
     );
     let plugins: Vec<&str> = manifest.plugins.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(plugins, ["commons"]);
@@ -252,13 +249,13 @@ fn a_payload_with_the_unreadable_entries_removed_does_not_verify() {
     let signer = signing_key(7);
     let payload_text = forward_payload();
     let pruned = payload_text
-        .replace(r#""harness","some-future-host""#, r#""harness""#)
+        .replace(r#""harness","Some Future Host""#, r#""harness""#)
         .replace(r#""drive","Not An Id""#, r#""drive""#);
     assert_ne!(pruned, payload_text);
     let altered: SignedManifestEnvelope =
         serde_json::from_value(envelope_json(&signer, &payload_text, &pruned)).unwrap();
     assert!(matches!(
-        open_manifest(&altered, &manifest_key(7)),
+        open_manifest(&altered, &manifest_key(7), &harness()),
         Err(ClientError::SignatureInvalid { .. })
     ));
 }
@@ -286,7 +283,7 @@ fn a_malformed_field_outside_the_tolerated_ones_still_fails_the_manifest() {
             serde_json::from_value(envelope_json(&signer, &payload_text, &payload_text)).unwrap();
         assert!(
             matches!(
-                open_manifest(&envelope, &manifest_key(7)),
+                open_manifest(&envelope, &manifest_key(7), &harness()),
                 Err(ClientError::Protocol { .. })
             ),
             "{to}"

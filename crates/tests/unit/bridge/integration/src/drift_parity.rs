@@ -251,13 +251,7 @@ fn another_profiles_models_reach_claude_desktops_rendered_policy_only() {
         .find(|e| e.key == "inferenceModels")
         .expect("policy lists models");
     assert_eq!(models.value, r#"["claude-sonnet-5[1m]"]"#);
-    assert!(
-        facts
-            .inputs_for(HostKind::ClaudeCode)
-            .expect("the bridge owns this host's configuration")
-            .models
-            .is_empty()
-    );
+    assert!(facts.inputs_for(HostKind::ClaudeCode).models.is_empty());
 }
 
 #[test]

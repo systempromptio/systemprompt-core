@@ -221,7 +221,7 @@ fn with_enabled_hosts_populates_field() {
         .with_enabled_hosts(vec![HostKind::ClaudeDesktop])
         .build();
 
-    assert_eq!(manifest.enabled_hosts, vec![HostKind::ClaudeDesktop]);
+    assert_eq!(manifest.enabled_hosts, vec![HostKind::ClaudeDesktop.id()]);
 }
 
 #[test]

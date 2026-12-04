@@ -89,7 +89,7 @@ pub(crate) fn manifest_with(skills: Vec<SkillEntry>, mcp: Vec<ManagedMcpServer>)
         managed_mcp_servers: mcp,
         revocations: vec![],
         members: None,
-        enabled_hosts: vec![HostKind::OpenCode],
+        enabled_hosts: vec![HostKind::OpenCode.id()],
         host_model_protocols: Default::default(),
         host_extensions: Default::default(),
         artifacts: vec![],

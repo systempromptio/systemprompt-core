@@ -148,7 +148,7 @@ fn cowork_capture_keeps_failed_generation_pending_when_its_required_plugin_root_
 
 fn manifest_for(host: &str, publication: ManagedPublicationRef) -> SignedManifest {
     let mut manifest = manifest();
-    manifest.enabled_hosts = vec![host.parse::<HostKind>().expect("a bridge host id")];
+    manifest.enabled_hosts = vec![host.parse::<HostKind>().expect("a bridge host id").id()];
     manifest.skills[0].hosts = vec![host.to_owned()];
     manifest.skills[0].publication = Some(publication);
     manifest
@@ -556,7 +556,7 @@ fn manifest() -> SignedManifest {
         managed_mcp_servers: vec![],
         revocations: vec![],
         members: None,
-        enabled_hosts: vec![HostKind::OpenCode],
+        enabled_hosts: vec![HostKind::OpenCode.id()],
         host_model_protocols: Default::default(),
         host_extensions: Default::default(),
         artifacts: vec![],
@@ -726,7 +726,7 @@ fn hermes_missing_native_skill_is_rejected_before_reservation_or_networking() {
             .unwrap()
             .block_on(async {
                 let mut m = manifest();
-                m.enabled_hosts = vec![HostKind::Hermes];
+                m.enabled_hosts = vec![HostKind::Hermes.id()];
                 m.skills[0].hosts = vec!["hermes".into()];
                 let hermes_skill = root.join(".hermes/skills/capture_skill");
                 assert!(

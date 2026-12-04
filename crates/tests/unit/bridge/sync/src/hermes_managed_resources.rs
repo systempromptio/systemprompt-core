@@ -60,7 +60,7 @@ fn manifest_with(
         managed_mcp_servers: mcp,
         revocations: vec![],
         members: None,
-        enabled_hosts,
+        enabled_hosts: enabled_hosts.into_iter().map(HostKind::id).collect(),
         host_model_protocols: Default::default(),
         host_extensions: Default::default(),
         artifacts: vec![],

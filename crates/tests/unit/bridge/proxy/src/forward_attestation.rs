@@ -49,7 +49,8 @@ fn every_known_host_maps_onto_the_canonical_wire_vocabulary() {
         let mut headers = HeaderMap::new();
         let credential = LoopbackCredential::Host(host);
         stamp_attestation(&mut headers, Some(&credential));
-        let expected = ClientKind::from(host).as_str();
+        let kind = ClientKind::from(host);
+        let expected = kind.as_str();
         assert_eq!(value(&headers, CLIENT_KIND), Some(expected), "{host}");
         assert_eq!(value(&headers, CLIENT_ATTESTATION), Some("host-token"));
     }

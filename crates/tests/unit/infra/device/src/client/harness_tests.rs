@@ -67,7 +67,7 @@ async fn a_harness_refusal_names_itself_at_sign_in_and_sync() {
 }
 
 #[tokio::test]
-async fn discovery_carries_the_harness_offer() {
+async fn discovery_carries_the_offer_for_the_clients_host() {
     let fake = FakeInstance::start(|request| match request.path() {
         ApiPaths::WELLKNOWN_BRIDGE => FakeResponse::json(
             200,
@@ -76,7 +76,9 @@ async fn discovery_carries_the_harness_offer() {
                 "device_link_path": "/bridge-auth/device-link",
                 "identity_path": "/api/public/bridge/whoami",
                 "enabled_hosts": [],
-                "harness": { "state": "served", "admitted_extensions": ["drive"] }
+                "host_offers": {
+                    "harness": { "state": "served", "admitted_extensions": ["drive"] }
+                }
             }),
         ),
         _ => FakeResponse::status(404),
@@ -84,14 +86,14 @@ async fn discovery_carries_the_harness_offer() {
     .await;
     let discovery = fake.client().discover().await.unwrap();
     assert_eq!(
-        discovery.harness,
+        discovery.host_offer,
         Some(HostOffer::Served {
             admitted_extensions: vec![HostExtensionId::try_new("drive").unwrap()],
         })
     );
 
     let older = FakeInstance::start(|_| FakeResponse::status(404)).await;
-    assert_eq!(older.client().discover().await.unwrap().harness, None);
+    assert_eq!(older.client().discover().await.unwrap().host_offer, None);
 }
 
 #[tokio::test]

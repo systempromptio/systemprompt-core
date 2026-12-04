@@ -2,9 +2,8 @@ use chrono::{DateTime, Utc};
 use systemprompt_device::protocol::names::{session_uuid_string, sha256_hex};
 use systemprompt_device::protocol::receipts::{build_receipt, plan_matches};
 use systemprompt_device::protocol::wire::DeviceEnrolment;
-use systemprompt_identifiers::{ConsumerInstallationId, NativeSessionId};
+use systemprompt_identifiers::{ConsumerInstallationId, HostId, NativeSessionId};
 use systemprompt_models::bridge::consumer::SessionBinding;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::ManagedPublicationRef;
 use systemprompt_models::feedback::receipts::{
     ConsumerInstallationPlan, ConsumerReceiptResponse, ReadbackStatus, ReceiptAcknowledgement,
@@ -86,19 +85,16 @@ fn decodes_enrolment_and_refuses_a_bad_credential() {
 #[test]
 fn a_plan_must_be_the_one_the_manifest_named() {
     let plan = plan();
-    assert!(plan_matches(
-        &plan,
-        &publication(),
-        &systemprompt_identifiers::HostId::new("harness")
-    ));
-    assert!(!plan_matches(&plan, &publication(), HostKind::ClaudeCode));
-    let mut other = publication();
-    other.generation = 2;
+    let harness = HostId::new("harness");
+    assert!(plan_matches(&plan, &publication(), &harness));
     assert!(!plan_matches(
         &plan,
-        &other,
-        &systemprompt_identifiers::HostId::new("harness")
+        &publication(),
+        &HostId::new("claude-code")
     ));
+    let mut other = publication();
+    other.generation = 2;
+    assert!(!plan_matches(&plan, &other, &harness));
 }
 
 #[test]

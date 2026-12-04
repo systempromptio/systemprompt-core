@@ -6,7 +6,7 @@ use systemprompt_bridge::gateway::model_view::{
     HostClients, HostModelView, catalog_models, claude_models, host_clients, host_model_view,
 };
 use systemprompt_bridge::gateway::types::ProviderHealth;
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
+use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::providers::ClientFamily;
 
 fn ph(name: &str, clients: &[ClientFamily], configured: bool, models: &[&str]) -> ProviderHealth {
@@ -60,15 +60,10 @@ fn each_host_maps_to_its_client_family() {
 }
 
 #[test]
-fn the_bridge_lists_no_models_for_a_host_that_configures_itself() {
+fn every_bridge_configured_host_has_a_client_family() {
     for host in HostKind::ALL {
-        match host.config_owner() {
-            ConfigOwner::Bridge => assert!(!host_clients(host).is_empty(), "{host}"),
-            ConfigOwner::Host => {
-                assert!(host_clients(host).is_empty(), "{host}");
-                assert!(models_for(host).is_empty(), "{host}");
-            },
-        }
+        assert!(!host_clients(host).is_empty(), "{host}");
+        assert!(!models_for(host).is_empty(), "{host}");
     }
 }
 

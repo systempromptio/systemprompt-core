@@ -95,7 +95,7 @@ fn the_inference_facts_come_from_the_binding_and_the_signed_manifest() {
         wildcard(systemprompt_bridge::ids::ToolPolicy::Allow),
     )]);
     signed.host_model_protocols.insert(
-        HostKind::ClaudeDesktop,
+        HostKind::ClaudeDesktop.id(),
         vec!["claude".to_owned(), "openai".to_owned()],
     );
     let req = request(&key, &signed, &[("atlassian", &["getJiraIssue"])]);

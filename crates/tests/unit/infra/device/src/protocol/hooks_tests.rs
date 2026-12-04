@@ -4,7 +4,6 @@ use systemprompt_models::bridge::hook_events::{
     DEFAULT_REFUSAL, GovernAnswer, HookContext, HookEvent, ToolResponse, skill_ref,
     stamp_session_metadata,
 };
-use systemprompt_models::bridge::host::HostKind;
 
 fn context() -> HookContext {
     HookContext {
