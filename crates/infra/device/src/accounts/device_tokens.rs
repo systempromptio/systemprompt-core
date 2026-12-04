@@ -15,8 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::client::{CredentialError, DeviceTokenSource, Freshness};
 use crate::protocol::Jwt;
-use crate::protocol::ids::AccountId;
 use async_trait::async_trait;
+use systemprompt_identifiers::AccountId;
 
 use crate::accounts::handle::Accounts;
 

@@ -14,10 +14,10 @@ use std::sync::Arc;
 
 use crate::client::{CredentialError, CredentialSource, Freshness, JwtSession};
 use crate::protocol::Jwt;
-use crate::protocol::ids::AccountId;
 use crate::secure::SealedString;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use systemprompt_identifiers::AccountId;
 use tokio::sync::broadcast;
 
 use crate::accounts::handle::Accounts;

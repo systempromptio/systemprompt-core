@@ -11,9 +11,8 @@
 
 use crate::client::{ClientError, CredentialError, JwtSession, SpClient};
 use crate::protocol::Pat;
-use crate::protocol::ids::AccountId;
 use crate::secure::SealedString;
-use systemprompt_identifiers::SessionId;
+use systemprompt_identifiers::{AccountId, SessionId};
 
 use crate::accounts::handle::Accounts;
 use crate::accounts::state::State;

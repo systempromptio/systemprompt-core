@@ -12,11 +12,10 @@
 
 use crate::client::{JwtSession, ManifestFetch, ManifestKey, SpClient};
 use crate::protocol::Pat;
-use crate::protocol::ids::{AccountId, InstanceKey};
 use crate::secure::SealedString;
 use crate::view::{InstanceSummary, SignInFailure, SignInOutcome};
 use chrono::Utc;
-use systemprompt_identifiers::UserId;
+use systemprompt_identifiers::{AccountId, InstanceKey, UserId};
 use systemprompt_models::bridge::gateway::WhoamiResponse;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

@@ -47,7 +47,8 @@ mod windows;
 
 #[cfg(target_os = "android")]
 pub(crate) use android::Android as Native;
-pub(crate) use contract::{CredentialStore, Platform};
+pub(crate) use contract::Platform;
+pub use contract::SecretStore;
 pub use dirs::{
     DataRoot, DirsError, Environment, RootName, home_dir, local_data_dir, machine_data_dir,
 };

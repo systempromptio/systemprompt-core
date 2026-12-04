@@ -33,7 +33,7 @@ use async_trait::async_trait;
 
 use crate::client::{CredentialError, CredentialSource, Freshness, PersonUiClient};
 use crate::protocol::Jwt;
-use crate::protocol::ids::AccountId;
+use systemprompt_identifiers::AccountId;
 
 use crate::accounts::handle::Accounts;
 

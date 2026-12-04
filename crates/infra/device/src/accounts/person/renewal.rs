@@ -19,7 +19,7 @@ use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 
 use crate::client::CredentialError;
-use crate::protocol::ids::AccountId;
+use systemprompt_identifiers::AccountId;
 
 use crate::accounts::handle::{Accounts, Inner};
 use crate::accounts::person::slot::PersonState;

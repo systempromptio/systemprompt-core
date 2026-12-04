@@ -11,7 +11,7 @@ use aws_lc_rs::aead::{AES_256_GCM, LessSafeKey, UnboundKey};
 use aws_lc_rs::rand;
 use zeroize::Zeroizing;
 
-use crate::platform::CredentialStore as _;
+use crate::platform::SecretStore as _;
 use crate::platform::keyring::KeyringStore;
 use crate::secure::SecureError;
 

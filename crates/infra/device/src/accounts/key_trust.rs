@@ -8,8 +8,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::client::ManifestKey;
-use crate::protocol::ids::AccountId;
 use crate::view::{KeyFingerprint, KeyOffer};
+use systemprompt_identifiers::AccountId;
 
 use crate::accounts::error::AccountsError;
 use crate::accounts::handle::Accounts;

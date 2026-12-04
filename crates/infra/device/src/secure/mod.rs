@@ -25,6 +25,7 @@ mod keystore;
 mod sealed;
 mod sealer;
 
+pub use crate::platform::SecretStore;
 pub use compare::constant_time_eq;
 pub use error::SecureError;
 pub(crate) use files::check_segment;

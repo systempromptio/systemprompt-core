@@ -16,8 +16,8 @@ use chrono::{DateTime, Utc};
 
 use crate::client::{CredentialError, PersonUiClient, SpClient, UiSession};
 use crate::protocol::Jwt;
-use crate::protocol::ids::AccountId;
 use crate::secure::SealedString;
+use systemprompt_identifiers::AccountId;
 
 use crate::accounts::handle::Accounts;
 use crate::accounts::person::pkce::{PersonGrant, PersonPkce};

@@ -10,8 +10,8 @@ use chrono::{DateTime, Utc};
 
 use crate::accounts::error::AccountsError;
 use crate::client::{CredentialError, Freshness};
-use crate::protocol::ids::AccountId;
 use crate::protocol::{Jwt, RefreshToken};
+use systemprompt_identifiers::AccountId;
 
 use crate::accounts::handle::Accounts;
 use crate::accounts::person::slot::{HeldUi, Origin};

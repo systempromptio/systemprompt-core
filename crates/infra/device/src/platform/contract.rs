@@ -1,5 +1,5 @@
-//! The contract each target system implements, and the credential store it
-//! hands out.
+//! The contract each target system implements, and the secret store it hands
+//! out.
 //!
 //! Every function of the platform trait is associated, not a method: the
 //! implementation is chosen when the crate is compiled, never at run time. A
@@ -20,7 +20,11 @@ use zeroize::Zeroizing;
 use crate::platform::dirs::{DirsError, Environment};
 use crate::secure::{Sealer, SecureError};
 
-pub(crate) trait CredentialStore: Send + Sync + fmt::Debug {
+/// An OS credential store addressed by `(service, account)`.
+///
+/// Each platform supplies one; a composing host may pass its own to
+/// [`crate::secure::Keystore::new`].
+pub trait SecretStore: Send + Sync + fmt::Debug {
     fn name(&self) -> &'static str;
 
     fn store(&self, service: &str, account: &str, secret: &[u8]) -> Result<(), SecureError>;
@@ -34,7 +38,7 @@ pub(crate) trait CredentialStore: Send + Sync + fmt::Debug {
 pub(crate) trait Platform {
     fn sealer(app_id: &str) -> Arc<dyn Sealer>;
 
-    fn credential_store() -> Result<Arc<dyn CredentialStore>, SecureError>;
+    fn credential_store() -> Result<Arc<dyn SecretStore>, SecureError>;
 
     fn is_link(metadata: &Metadata) -> bool;
 

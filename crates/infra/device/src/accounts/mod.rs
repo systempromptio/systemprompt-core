@@ -16,6 +16,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod backing;
 mod browser;
 mod browser_sign_in;
 mod completion;
@@ -39,6 +40,7 @@ mod store;
 mod summary;
 mod sync_state;
 
+pub use backing::{AccountStore, FileAccountStore};
 pub use browser::{Browser, BrowserError};
 pub use browser_sign_in::{BrowserSignIn, SignInCancel};
 pub use error::AccountsError;

@@ -8,7 +8,7 @@
 use std::io;
 use std::sync::Arc;
 
-use crate::platform::CredentialStore;
+use crate::platform::SecretStore;
 use crate::platform::keyring::{KeyringStore, map_keyring};
 use crate::secure::SecureError;
 
@@ -68,7 +68,7 @@ fn absent(error: keyring_core::Error) -> SecureError {
 // Why: the kernel keyring store opens without touching the kernel, and a
 // container's seccomp profile can refuse its system calls; one read of a key
 // that is not there shows whether the session keyring answers at all.
-pub(super) fn first_usable() -> Result<Arc<dyn CredentialStore>, SecureError> {
+pub(super) fn first_usable() -> Result<Arc<dyn SecretStore>, SecureError> {
     let secret_service = match Keyring::SecretService.open() {
         Ok(store) => return Ok(Arc::new(store)),
         Err(error) => error,

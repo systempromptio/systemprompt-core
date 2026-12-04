@@ -16,11 +16,11 @@ use std::sync::Arc;
 use zeroize::Zeroizing;
 
 use super::app_dirs::AppDirs;
-use crate::platform::CredentialStore;
-use crate::protocol::ids::InstallId;
+use crate::platform::SecretStore;
 use crate::secure::{
     Sealer, SecureError, ensure_private_dir, read_optional, remove_if_exists, write_private,
 };
+use systemprompt_identifiers::InstallId;
 
 /// Secrets addressed by `(service, account)`, sealed and kept as owner-only
 /// files in the container.
@@ -65,7 +65,7 @@ impl SealedFileStore {
     }
 }
 
-impl CredentialStore for SealedFileStore {
+impl SecretStore for SealedFileStore {
     fn name(&self) -> &'static str {
         "android-keystore-sealed-files"
     }

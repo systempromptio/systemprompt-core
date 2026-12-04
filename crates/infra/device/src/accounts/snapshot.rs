@@ -5,8 +5,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::protocol::ids::AccountId;
 use crate::view::{AccountStatus, AccountView, KeyOffer};
+use systemprompt_identifiers::AccountId;
 
 use crate::accounts::keys;
 use crate::accounts::store::AccountRecord;

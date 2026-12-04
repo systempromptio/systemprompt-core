@@ -25,7 +25,7 @@ use zeroize::Zeroizing;
 pub use sealer::KeychainSealer;
 
 use crate::platform::dirs::{DirsError, Environment};
-use crate::platform::{CredentialStore, Platform, unix};
+use crate::platform::{Platform, SecretStore, unix};
 use crate::secure::{Sealer, SecureError};
 
 const MACHINE_DATA: &str = "/Library/Application Support";
@@ -33,7 +33,7 @@ const MACHINE_DATA: &str = "/Library/Application Support";
 #[derive(Debug)]
 struct LoginKeychain;
 
-impl CredentialStore for LoginKeychain {
+impl SecretStore for LoginKeychain {
     fn name(&self) -> &'static str {
         "login-keychain"
     }
@@ -62,7 +62,7 @@ impl Platform for MacOs {
         Arc::new(KeychainSealer::new(app_id))
     }
 
-    fn credential_store() -> Result<Arc<dyn CredentialStore>, SecureError> {
+    fn credential_store() -> Result<Arc<dyn SecretStore>, SecureError> {
         passwords::default_keychain()?;
         Ok(Arc::new(LoginKeychain))
     }

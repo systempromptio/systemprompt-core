@@ -1,5 +1,5 @@
-//! The [`Accounts`] handle: the store, the in-memory state beside it and the
-//! change feed.
+//! The [`Accounts`] handle: the persisted store, the in-memory state beside it
+//! and the change feed.
 //!
 //! Every store change goes through one writer: the next store is computed on a
 //! copy, written owner-only, and only then becomes the state, so a failed write
@@ -15,18 +15,18 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::client::HttpClient;
-use crate::protocol::ids::{AccountId, InstallId};
 use crate::secure::Sealer;
 use crate::view::AccountView;
 use parking_lot::Mutex;
+use systemprompt_identifiers::{AccountId, InstallId};
 use tokio::runtime::Handle;
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
+use crate::accounts::backing::AccountStore;
 use crate::accounts::browser::Browser;
 use crate::accounts::error::AccountsError;
 use crate::accounts::session::Renewed;
@@ -40,15 +40,16 @@ const UNNAMED_COMPUTER: &str = "this computer";
 
 /// What [`Accounts::open`] is built from.
 ///
-/// `device_name` is the name a minted PAT gets in the
-/// user's token list, the build's device label for this computer (see
-/// [`computer_name`]); the caller names it, since the product's identity lives
-/// above this crate.
+/// `store` holds the persisted accounts (a
+/// [`crate::accounts::FileAccountStore`] on a desktop). `device_name` is the
+/// name a minted PAT gets in the user's token list, the build's device label
+/// for this computer (see [`computer_name`]); the caller names it, since the
+/// product's identity lives above this crate.
 #[derive(Debug)]
 pub struct AccountsConfig {
     pub http: HttpClient,
     pub sealer: Arc<dyn Sealer>,
-    pub state_file: PathBuf,
+    pub store: Arc<dyn AccountStore>,
     pub product: String,
     pub install_id: InstallId,
     pub browser: Arc<dyn Browser>,
@@ -65,7 +66,7 @@ pub struct Accounts {
 pub(crate) struct Inner {
     pub(crate) http: HttpClient,
     pub(crate) sealer: Arc<dyn Sealer>,
-    pub(crate) path: PathBuf,
+    pub(crate) store: Arc<dyn AccountStore>,
     pub(crate) product: String,
     pub(crate) device_name: String,
     pub(crate) install_id: InstallId,
@@ -90,7 +91,7 @@ impl fmt::Debug for Accounts {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let state = self.inner.state.lock();
         f.debug_struct("Accounts")
-            .field("path", &self.inner.path)
+            .field("store", &self.inner.store.location())
             .field("accounts", &state.store.accounts.len())
             .field("sessions", &state.sessions.len())
             .finish_non_exhaustive()
@@ -109,7 +110,7 @@ pub fn computer_name() -> String {
 
 impl Accounts {
     pub fn open(config: AccountsConfig) -> Result<Self, AccountsError> {
-        let (file, install_id) = prepare_store(&config.state_file, config.install_id)?;
+        let (file, install_id) = prepare_store(&*config.store, config.install_id)?;
         let secure_storage = config.sealer.available();
         if !secure_storage {
             tracing::warn!("the OS secure store is unavailable; no sign-in will start");
@@ -120,7 +121,7 @@ impl Accounts {
         let inner = Inner {
             http: config.http,
             sealer: config.sealer,
-            path: config.state_file,
+            store: config.store,
             product: config.product,
             device_name: config.device_name,
             install_id,
@@ -231,7 +232,7 @@ impl Accounts {
         };
         let value = change(&mut next, &volatile)?;
         let bytes = store::encode(&next)?;
-        store::save(&self.inner.path, &bytes)?;
+        self.inner.store.save(&bytes)?;
         self.inner.state.lock().store = next;
         Ok(value)
     }
@@ -243,10 +244,10 @@ impl Accounts {
 }
 
 fn prepare_store(
-    path: &Path,
+    backing: &dyn AccountStore,
     install_id: InstallId,
 ) -> Result<(StoreFile, InstallId), AccountsError> {
-    let mut file = store::load(path)?.unwrap_or_default();
+    let mut file = store::load(backing)?.unwrap_or_default();
     let normalized = store::normalize(&mut file);
     let minted = file.install_id.is_none();
     if minted {
@@ -257,7 +258,7 @@ fn prepare_store(
     }
     let install_id = file.install_id.clone().unwrap_or(install_id);
     if normalized || minted {
-        store::save(path, &store::encode(&file)?)?;
+        backing.save(&store::encode(&file)?)?;
     }
     Ok((file, install_id))
 }
