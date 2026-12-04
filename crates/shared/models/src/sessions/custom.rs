@@ -7,7 +7,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_identifiers::engine::{PartId, PermissionId, QuestionId};
 use systemprompt_identifiers::{AgentName, AiToolCallId, ArtifactId, CallId, DeviceId};
 
 use super::approval::{ApprovalDecidedPayload, ApprovalRequestedPayload};
@@ -121,7 +121,7 @@ pub struct TodosUpdatedPayload {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReasoningPayload {
-    pub part_id: String,
+    pub part_id: PartId,
     pub text: String,
 }
 

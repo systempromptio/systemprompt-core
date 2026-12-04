@@ -1,0 +1,140 @@
+//! The conversation of one headless run: its prompts in turn, then the
+//! control feed's commands while the session is idle, each turn followed
+//! until the session is idle again and its outcome read.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::io::Write;
+
+use systemprompt_engine::run::{Admitted, PromptInput};
+use systemprompt_models::session::Session;
+use systemprompt_models::session::run::Delivery;
+use tokio::time::Instant;
+
+use super::Parts;
+use crate::command::control::{ControlCommand, Idle};
+use crate::command::event::{EventWriter, RunEvent};
+use crate::command::exit::ExitStatus;
+use crate::command::permission::{Decider, WaitingAsks};
+use crate::command::pump::{Feeds, Limits, Pump, PumpError};
+use crate::command::stop::Stop;
+
+pub(super) async fn converse<W: Write + Send>(
+    parts: &Parts<'_>,
+    feeds: Feeds,
+    session: &Session,
+    decider: &mut Decider,
+    out: &mut EventWriter<W>,
+) -> Result<(), Stop> {
+    let request = parts.request;
+    let limits = Limits {
+        cancel: parts.cancel,
+        deadline: request.timeout.map(|limit| Instant::now() + limit),
+    };
+    let mut pump = Pump {
+        engine: &parts.composition.engine,
+        root: session.id.clone(),
+        decider,
+        waiting: parts.asks_wait.then(WaitingAsks::default),
+        out,
+        feeds,
+        template: PromptInput {
+            session_id: session.id.clone(),
+            directory: session.directory.clone(),
+            text: String::new(),
+            attachments: Vec::new(),
+            agent: request.agent.clone(),
+            model: request.model.clone(),
+            delivery: Delivery::Queue,
+            form: None,
+            effort: None,
+        },
+        failure: None,
+        interrupted: None,
+        titled: !session.title.is_empty(),
+    };
+    pump.emit(&RunEvent::Started {
+        session_id: session.id.clone(),
+        directory: session.directory.clone(),
+        permission_mode: request.permission_mode,
+        product: parts.host.info.product.to_owned(),
+        version: parts.host.info.version.to_owned(),
+    })
+    .map_err(Stop::of_pump)?;
+    pump.desk_pending().map_err(Stop::of_pump)?;
+    for (index, text) in request.prompts.iter().enumerate() {
+        turn(&mut pump, text.clone(), index == 0, &limits).await?;
+    }
+    loop {
+        match pump.while_idle(&limits).await.map_err(Stop::of_pump)? {
+            Idle::Closed => break,
+            Idle::Running => follow(&mut pump, false, &limits).await?,
+            Idle::Command(ControlCommand::Prompt { text } | ControlCommand::Steer { text }) => {
+                turn(&mut pump, text, false, &limits).await?;
+            },
+            Idle::Command(command) => pump.carry_out(command).await.map_err(Stop::of_pump)?,
+        }
+        if pump.interrupted.is_some() {
+            break;
+        }
+    }
+    pump.interrupted.map_or(Ok(()), |status| {
+        Err(Stop {
+            status,
+            message: None,
+        })
+    })
+}
+
+async fn turn<W: Write + Send>(
+    pump: &mut Pump<'_, W>,
+    text: String,
+    first: bool,
+    limits: &Limits<'_>,
+) -> Result<(), Stop> {
+    let engine = pump.engine;
+    pump.failure = None;
+    let input = PromptInput {
+        text,
+        ..pump.template.clone()
+    };
+    let admitted = engine
+        .prompt(input)
+        .await
+        .map_err(|error| Stop::of_engine(&error))?;
+    if !matches!(admitted, Admitted::Started { .. }) {
+        return Err(Stop::new(
+            ExitStatus::Internal,
+            "the session was busy when a prompt was admitted",
+        ));
+    }
+    follow(pump, first, limits).await
+}
+
+async fn follow<W: Write + Send>(
+    pump: &mut Pump<'_, W>,
+    first: bool,
+    limits: &Limits<'_>,
+) -> Result<(), Stop> {
+    let engine = pump.engine;
+    let pumped = async {
+        pump.until_idle(limits).await?;
+        if first {
+            pump.settle_title().await?;
+        }
+        Ok::<(), PumpError>(())
+    }
+    .await;
+    if let Err(error) = pumped {
+        engine.abort(&pump.root);
+        return Err(Stop::of_pump(error));
+    }
+    let messages = engine.messages(&pump.root).await;
+    let (status, message) = pump.outcome(messages);
+    if status.is_success() {
+        Ok(())
+    } else {
+        Err(Stop { status, message })
+    }
+}

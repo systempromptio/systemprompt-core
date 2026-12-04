@@ -135,10 +135,15 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
                 .iter()
                 .any(|held| held.question_id == asked.question_id)
             {
-                state.questions.push(PendingQuestion {
-                    question_id: asked.question_id,
-                    questions: serde_json::from_value(asked.questions).unwrap_or_default(),
-                });
+                match serde_json::from_value(asked.questions) {
+                    Ok(questions) => state.questions.push(PendingQuestion {
+                        question_id: asked.question_id,
+                        questions,
+                    }),
+                    Err(error) => {
+                        tracing::warn!(question = %asked.question_id, %error, "a question request could not be read");
+                    },
+                }
             }
         },
         SessionCustomEvent::QuestionAnswered(answered) => {
@@ -146,8 +151,9 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
                 .questions
                 .retain(|held| held.question_id != answered.question_id);
         },
-        SessionCustomEvent::TodosUpdated(todos) => {
-            state.todos = serde_json::from_value(todos.todos).unwrap_or_default();
+        SessionCustomEvent::TodosUpdated(todos) => match serde_json::from_value(todos.todos) {
+            Ok(read) => state.todos = read,
+            Err(error) => tracing::warn!(%error, "a todo list could not be read"),
         },
         SessionCustomEvent::Reasoning(reasoning) => {
             match state

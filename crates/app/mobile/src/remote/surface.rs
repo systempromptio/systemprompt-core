@@ -4,7 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::engine::{PermissionId, QuestionId, SessionId};
+use systemprompt_identifiers::engine::{PartId, PermissionId, QuestionId, SessionId};
 
 use super::connection::RemotePhase;
 use super::link::{LinkFault, RemoteRefusal};
@@ -24,7 +24,7 @@ macro_rules! engine_identifier {
     };
 }
 
-engine_identifier!(PermissionId, QuestionId, SessionId);
+engine_identifier!(PartId, PermissionId, QuestionId, SessionId);
 
 /// What the phone shows of its paired desktop.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

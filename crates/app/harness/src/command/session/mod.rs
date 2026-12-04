@@ -1,0 +1,195 @@
+//! The session projection of a headless run: the event stream of the
+//! `remote` role, written as [`RemoteRoleLine`]s the instance records.
+//!
+//! The store writes a part each time it grows, so text is projected as a
+//! start the first time an assistant text part is seen, one content delta
+//! per growth, and an end when its step finishes or the session goes idle.
+//! A tool part is projected once, when it has completed or failed: start,
+//! arguments, end and result together. A permission request becomes a held
+//! call the instance asks the owner about; the run's end becomes the
+//! `finished` line. Questions and their answers, permission replies, the
+//! todo list, reasoning, each tool's output or error, artifacts and the
+//! requests a chat tool puts on the desk are projected as typed
+//! [`SessionCustomEvent`]s, so a phone sees what the window sees.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+mod parts;
+
+use std::collections::{HashMap, HashSet};
+
+use chrono::Utc;
+use systemprompt_engine::run::{Reply, RunStatus};
+use systemprompt_engine::store::PartId;
+use systemprompt_identifiers::{ArtifactId, CallId, MessageId};
+use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload, RunErrorPayload};
+use systemprompt_models::session::Role;
+use systemprompt_models::sessions::{
+    DeskRequestedPayload, DeskWithdrawnPayload, PermissionRepliedPayload, QuestionAnsweredPayload,
+    QuestionAskedPayload, RemoteReply, RemoteRoleLine, RemoteRoleOutcome, SessionCustomEvent,
+    TodosUpdatedPayload,
+};
+
+use crate::command::event::RunEvent;
+use crate::command::exit::ExitStatus;
+
+/// What the projection remembers between lines: each message's role, each
+/// open text part and how much of it was sent, and the tool parts already
+/// projected.
+#[derive(Debug, Default)]
+pub struct SessionProjection {
+    roles: HashMap<systemprompt_identifiers::engine::MessageId, Role>,
+    open: HashMap<PartId, usize>,
+    tools: HashSet<PartId>,
+    reasoning: HashMap<PartId, usize>,
+    artifacts: HashSet<(ArtifactId, u32)>,
+}
+
+const fn outcome_of(status: ExitStatus) -> RemoteRoleOutcome {
+    match status {
+        ExitStatus::Completed => RemoteRoleOutcome::Completed,
+        ExitStatus::Refused => RemoteRoleOutcome::Refused,
+        ExitStatus::TimedOut => RemoteRoleOutcome::TimedOut,
+        ExitStatus::Aborted => RemoteRoleOutcome::Aborted,
+        ExitStatus::Failed
+        | ExitStatus::NotSignedIn
+        | ExitStatus::Unavailable
+        | ExitStatus::Usage
+        | ExitStatus::Internal => RemoteRoleOutcome::Failed,
+    }
+}
+
+const fn event(event: AgUiEvent) -> RemoteRoleLine {
+    RemoteRoleLine::Event { event }
+}
+
+fn custom(custom: &SessionCustomEvent) -> Vec<RemoteRoleLine> {
+    let payload =
+        serde_json::to_value(custom).and_then(serde_json::from_value::<GenericCustomPayload>);
+    match payload {
+        Ok(payload) => vec![event(AgUiEvent::Custom {
+            timestamp: Utc::now(),
+            payload: Box::new(CustomPayload::Generic(payload)),
+        })],
+        Err(error) => {
+            tracing::warn!(%error, "a session custom event could not be encoded");
+            Vec::new()
+        },
+    }
+}
+
+fn remote_reply(reply: &Reply) -> RemoteReply {
+    match reply {
+        Reply::Once => RemoteReply::Once,
+        Reply::Always => RemoteReply::Always,
+        Reply::Reject { feedback } => RemoteReply::Reject {
+            feedback: feedback.clone(),
+        },
+    }
+}
+
+fn message_id(part: &PartId) -> MessageId {
+    MessageId::new(part.as_str())
+}
+
+impl SessionProjection {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn project(&mut self, run: &RunEvent) -> Vec<RemoteRoleLine> {
+        match run {
+            RunEvent::Message { message } => {
+                self.roles.insert(message.id().clone(), message.role());
+                Vec::new()
+            },
+            RunEvent::Part { part } => self.part(part),
+            RunEvent::PermissionAsked { ask } => vec![RemoteRoleLine::ApprovalAsked {
+                call_id: CallId::new(ask.call_id.as_str()),
+                permission_id: ask.id.clone(),
+                tool: ask.tool.clone(),
+                title: ask.title.clone(),
+                input: ask.input.clone(),
+            }],
+            RunEvent::Status {
+                status: RunStatus::Idle,
+                ..
+            } => self.close(),
+            RunEvent::Error { message, .. } => {
+                let mut lines = self.close();
+                lines.push(event(AgUiEvent::RunError {
+                    timestamp: Utc::now(),
+                    payload: RunErrorPayload {
+                        message: message.clone(),
+                        code: None,
+                    },
+                }));
+                lines
+            },
+            RunEvent::Finished {
+                outcome, message, ..
+            } => {
+                let mut lines = self.close();
+                lines.push(RemoteRoleLine::Finished {
+                    outcome: outcome_of(*outcome),
+                    message: message.clone(),
+                });
+                lines
+            },
+            RunEvent::Todos { todos, .. } => match serde_json::to_value(todos) {
+                Ok(todos) => custom(&SessionCustomEvent::TodosUpdated(TodosUpdatedPayload {
+                    todos,
+                })),
+                Err(error) => {
+                    tracing::warn!(%error, "a todo list could not be encoded");
+                    Vec::new()
+                },
+            },
+            RunEvent::QuestionAsked { ask } => match serde_json::to_value(&ask.questions) {
+                Ok(questions) => custom(&SessionCustomEvent::QuestionAsked(QuestionAskedPayload {
+                    question_id: ask.id.clone(),
+                    questions,
+                })),
+                Err(error) => {
+                    tracing::warn!(question = %ask.id, %error, "a question request could not be encoded");
+                    Vec::new()
+                },
+            },
+            RunEvent::QuestionAnswered { id, answers, .. } => custom(
+                &SessionCustomEvent::QuestionAnswered(QuestionAnsweredPayload {
+                    question_id: id.clone(),
+                    answers: answers.clone(),
+                }),
+            ),
+            RunEvent::PermissionReplied { id, reply, .. } => custom(
+                &SessionCustomEvent::PermissionReplied(PermissionRepliedPayload {
+                    permission_id: id.clone(),
+                    reply: remote_reply(reply),
+                }),
+            ),
+            RunEvent::DeskRequested { request } => match serde_json::to_value(request) {
+                Ok(value) => custom(&SessionCustomEvent::DeskRequested(DeskRequestedPayload {
+                    request_id: request.id.as_str().to_owned(),
+                    request: value,
+                })),
+                Err(error) => {
+                    tracing::warn!(%error, "a desk request could not be encoded");
+                    Vec::new()
+                },
+            },
+            RunEvent::DeskWithdrawn { id } => {
+                custom(&SessionCustomEvent::DeskWithdrawn(DeskWithdrawnPayload {
+                    request_id: id.as_str().to_owned(),
+                }))
+            },
+            RunEvent::Started { .. }
+            | RunEvent::Session { .. }
+            | RunEvent::Status { .. }
+            | RunEvent::MessageRemoved { .. }
+            | RunEvent::PartRemoved { .. }
+            | RunEvent::Lagged { .. }
+            | RunEvent::Relaunched { .. } => Vec::new(),
+        }
+    }
+}

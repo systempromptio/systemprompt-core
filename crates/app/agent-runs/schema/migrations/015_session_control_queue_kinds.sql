@@ -5,4 +5,6 @@ ALTER TABLE session_control_queue
     DROP CONSTRAINT IF EXISTS session_control_queue_command_kind_check;
 ALTER TABLE session_control_queue
     ADD CONSTRAINT session_control_queue_command_kind_check
-    CHECK (command_kind IN ('steer', 'cancel', 'decided', 'answer', 'permit', 'desk'));
+    CHECK (command_kind IN ('steer', 'cancel', 'decided', 'answer', 'permit', 'desk')) NOT VALID;
+ALTER TABLE session_control_queue
+    VALIDATE CONSTRAINT session_control_queue_command_kind_check;

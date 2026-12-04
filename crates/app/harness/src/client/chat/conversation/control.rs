@@ -17,18 +17,17 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_identifiers::engine::QuestionId;
 use systemprompt_models::sessions::ClientControl;
 
-use systemprompt_identifiers::engine::QuestionId;
-
 use super::Conversation;
+use crate::client::core::{StreamEnd, StreamPhase};
 
 enum Answered {
     Question(QuestionId),
     Desk(String),
     Nothing,
 }
-use crate::client::core::{StreamEnd, StreamPhase};
 
 impl Conversation {
     pub(super) async fn stop(&self) {

@@ -6,7 +6,7 @@ text = "A phone session is a full window onto the engine: the remote role projec
 [[crate]]
 name = "systemprompt-models"
 section = "Breaking"
-text = "`ClientControl` and `DeviceControl` gain `Answer { question_id, answers }`, `Permit { permission_id, reply }` and `Desk { request_id, decision, text }`; `Steer` gains `context: Vec<ResourceRef>`. `StartRemoteSessionRequest` gains `context`. `RemoteRoleControl` gains `Answer` and `Desk`. `SessionCustomEvent` gains `QuestionAsked`, `QuestionAnswered`, `PermissionReplied`, `TodosUpdated`, `Reasoning`, `ToolOutput`, `ArtifactUpdated`, `DeskRequested` and `DeskWithdrawn`. New `ResourceRef`, `DeskDecision`, `DeviceControl::kind`."
+text = "`ClientControl` and `DeviceControl` gain `Answer { question_id, answers }`, `Permit { permission_id, reply }` and `Desk { request_id, decision, text }`; `Steer` gains `context: Vec<ResourceRef>`. `StartRemoteSessionRequest` gains `context`. `RemoteRoleControl` gains `Answer` and `Desk`. `SessionCustomEvent` gains `QuestionAsked`, `QuestionAnswered`, `PermissionReplied`, `TodosUpdated`, `Reasoning`, `ToolOutput`, `ArtifactUpdated`, `DeskRequested` and `DeskWithdrawn`. New `ResourceRef`, `DeskDecision`, `DeviceControl::kind`. `ReasoningPayload::part_id` is an engine `PartId` and `ArtifactUpdatedPayload::artifact_id` an `ArtifactId`, each a plain string on the wire."
 
 [[crate]]
 name = "systemprompt-harness"
@@ -16,4 +16,4 @@ text = "The control stream takes `answer` and `desk`; under a control feed quest
 [[crate]]
 name = "systemprompt-mobile"
 section = "Added"
-text = "`ChatConversation::{set_context, answer, permit, desk}`; `ConversationSnapshot` gains `questions`, `desk`, `widening`, `todos`, `reasoning`, `outputs`, `artifacts` and `context`."
+text = "`ChatConversation::{set_context, answer, permit, desk}`; `ConversationSnapshot` gains `questions`, `desk`, `widening`, `todos`, `reasoning`, `outputs`, `artifacts` and `context`. `answer` and `permit` take a `QuestionId` and a `PermissionId`, and `ChatQuestion`, `ChatReasoning` and `ChatArtifact` carry `QuestionId`, `PartId` and `ArtifactId`, each crossing the binding as a named string validated when the app hands it back."
