@@ -44,12 +44,12 @@ pub(super) fn take(dir: &Path, key: &str, exclusive: bool) -> io::Result<Option<
             Err(TryLockError::WouldBlock) => return Ok(None),
             Err(TryLockError::Error(error)) => return Err(error),
         }
-        let named = match std::fs::metadata(&path) {
-            Ok(meta) => Some(platform::identity(&meta)),
+        let named = match platform::identity(&path) {
+            Ok(identity) => Some(identity),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
-        if named == Some(platform::identity(&file.metadata()?)) {
+        if named == Some(platform::file_identity(&file)?) {
             return Ok(Some(Held { path, file }));
         }
     }

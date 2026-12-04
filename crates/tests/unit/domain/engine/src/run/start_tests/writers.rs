@@ -45,7 +45,7 @@ fn refused_as_second_writer(error: &EngineError) -> bool {
 async fn two_engines_over_one_store_never_both_take_the_checkout() {
     for _ in 0..5 {
         let repo = repository();
-        let root = std::fs::canonicalize(repo.path()).unwrap();
+        let root = systemprompt_engine::environment::host::settle(repo.path());
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("sessions.db");
         let (a, b) = (Store::open(&file).unwrap(), Store::open(&file).unwrap());
@@ -70,7 +70,7 @@ async fn two_engines_over_one_store_never_both_take_the_checkout() {
 #[tokio::test]
 async fn a_slot_whose_holder_stopped_is_released_at_start_up() {
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
     let store = Store::open_in_memory().unwrap();
     let engine = engine_over(&store, data.path(), replying(0));
@@ -101,7 +101,7 @@ async fn a_slot_whose_holder_stopped_is_released_at_start_up() {
 #[tokio::test]
 async fn a_released_or_unarchived_writer_takes_its_slot_again_only_through_the_rule() {
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
     let store = Store::open_in_memory().unwrap();
     let engine = engine_over(&store, data.path(), replying(0));
@@ -126,8 +126,8 @@ async fn a_released_or_unarchived_writer_takes_its_slot_again_only_through_the_r
 #[tokio::test]
 async fn a_prompt_that_moves_a_writer_moves_its_slot() {
     let (one, two) = (repository(), repository());
-    let first_repo = std::fs::canonicalize(one.path()).unwrap();
-    let second_repo = std::fs::canonicalize(two.path()).unwrap();
+    let first_repo = systemprompt_engine::environment::host::settle(one.path());
+    let second_repo = systemprompt_engine::environment::host::settle(two.path());
     let data = tempfile::tempdir().unwrap();
     let store = Store::open_in_memory().unwrap();
     let engine: Engine = engine_over(&store, data.path(), replying(1));
@@ -147,7 +147,9 @@ async fn a_prompt_that_moves_a_writer_moves_its_slot() {
     );
     assert_eq!(
         moved.metadata.get("writes_in"),
-        Some(&json!(std::fs::canonicalize(common).unwrap()))
+        Some(&json!(systemprompt_engine::environment::host::settle(
+            std::path::Path::new(&common)
+        )))
     );
     let into_first = engine.start(writing(&first_repo, linux)).await.unwrap();
     assert_eq!(isolation(&into_first), SessionIsolation::None);
@@ -161,7 +163,7 @@ async fn a_prompt_that_moves_a_writer_moves_its_slot() {
 #[tokio::test]
 async fn a_placement_a_stopped_process_left_unfinished_is_refused_and_its_copy_removed() {
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
     let store = Store::open_in_memory().unwrap();
     let project = store.ensure_project(&root, "repo").unwrap();
@@ -209,7 +211,7 @@ async fn a_placement_a_stopped_process_left_unfinished_is_refused_and_its_copy_r
 async fn an_unreadable_placement_runs_no_turn() {
     let data = tempfile::tempdir().unwrap();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let store = Store::open_in_memory().unwrap();
     let engine = engine_over(&store, data.path(), replying(1));
     let session = engine.create(&root).await.unwrap();

@@ -18,7 +18,7 @@ use crate::run::support::{Scripted, TestGovernor, harness, prompt, text_reply};
 async fn a_second_writer_gets_its_own_working_copy_and_neither_sees_the_other() {
     let harness = idle();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let policies = policies();
     let linux = on(HostPlatform::Linux, &policies);
 
@@ -52,7 +52,7 @@ async fn a_second_writer_gets_its_own_working_copy_and_neither_sees_the_other() 
 async fn a_first_session_may_opt_into_a_working_copy() {
     let harness = idle();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let policies = policies();
     let mut opted = writing(&root, on(HostPlatform::Linux, &policies));
     opted.isolation = Some(WorkspaceIsolation::Worktree);
@@ -69,7 +69,7 @@ async fn a_first_session_may_opt_into_a_working_copy() {
 #[tokio::test]
 async fn writers_survive_a_restart() {
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
     let store = Store::open_in_memory().unwrap();
     let policies = policies();
@@ -92,11 +92,10 @@ async fn writers_survive_a_restart() {
 async fn a_linked_working_copy_is_the_same_repository() {
     let harness = idle();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let linked_parent = tempfile::tempdir().unwrap();
-    let linked = std::fs::canonicalize(linked_parent.path())
-        .unwrap()
-        .join("linked");
+    let linked =
+        systemprompt_engine::environment::host::settle(linked_parent.path()).join("linked");
     git(
         &root,
         &[
@@ -124,7 +123,7 @@ async fn a_linked_working_copy_is_the_same_repository() {
 async fn a_deleted_writer_gives_up_its_slot() {
     let harness = idle();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let policies = policies();
     let linux = on(HostPlatform::Linux, &policies);
     let first = harness.engine.start(writing(&root, linux)).await.unwrap();
@@ -139,7 +138,7 @@ async fn a_deleted_writer_gives_up_its_slot() {
 async fn a_base_starting_with_a_dash_is_refused_and_makes_no_session() {
     let harness = idle();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let policies = policies();
     let mut opted = writing(&root, on(HostPlatform::Linux, &policies));
     opted.isolation = Some(WorkspaceIsolation::Worktree);
@@ -162,7 +161,7 @@ async fn a_base_starting_with_a_dash_is_refused_and_makes_no_session() {
 async fn cleanup_is_refused_while_the_branch_holds_unpushed_work() {
     let harness = idle();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let policies = policies();
     let mut opted = writing(&root, on(HostPlatform::Linux, &policies));
     opted.isolation = Some(WorkspaceIsolation::Worktree);
@@ -197,7 +196,7 @@ async fn cleanup_is_refused_while_the_branch_holds_unpushed_work() {
 async fn cleanup_refuses_a_recorded_path_or_branch_that_is_not_the_sessions_own() {
     let harness = idle();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let policies = policies();
     let mut opted = writing(&root, on(HostPlatform::Linux, &policies));
     opted.isolation = Some(WorkspaceIsolation::Worktree);
@@ -240,7 +239,7 @@ async fn cleanup_is_refused_while_the_session_runs() {
     let transport = Arc::new(Scripted::held(vec![(200, text_reply("done"))]));
     let harness = harness(Arc::new(TestGovernor::default()), Arc::clone(&transport));
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let policies = policies();
     let mut opted = writing(&root, on(HostPlatform::Linux, &policies));
     opted.isolation = Some(WorkspaceIsolation::Worktree);

@@ -42,7 +42,7 @@ pub(super) async fn repository(config: &Loaded) -> PathBuf {
     } else {
         root
     };
-    std::fs::canonicalize(&key).unwrap_or(key)
+    dunce::canonicalize(&key).unwrap_or(key)
 }
 
 pub(super) async fn working_copy(

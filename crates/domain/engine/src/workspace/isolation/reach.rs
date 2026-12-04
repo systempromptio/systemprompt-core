@@ -51,7 +51,7 @@ impl Reach {
             reason,
         };
         let settled =
-            std::fs::canonicalize(dir).map_err(|_missing| refuse(NotARepository::Missing))?;
+            dunce::canonicalize(dir).map_err(|_missing| refuse(NotARepository::Missing))?;
         let Some(top) = settled
             .ancestors()
             .find(|candidate| candidate.join(DOT_GIT).symlink_metadata().is_ok())
@@ -105,12 +105,11 @@ impl Reach {
     // Why: Writing the repository's own `.git` directory and the working copy
     // at `copy`, which must exist; its parent may have it removed.
     pub(super) fn writing(repository: &Path, copy: &Path) -> Result<Self, IsolationError> {
-        let top = std::fs::canonicalize(repository).map_err(|_missing| {
-            IsolationError::NotARepository {
+        let top =
+            dunce::canonicalize(repository).map_err(|_missing| IsolationError::NotARepository {
                 path: repository.to_path_buf(),
                 reason: NotARepository::Missing,
-            }
-        })?;
+            })?;
         let dot = top.join(DOT_GIT);
         let git = if dot.symlink_metadata().is_ok_and(|meta| meta.is_dir()) {
             dot
@@ -122,7 +121,7 @@ impl Reach {
             })?
         };
         let copy =
-            std::fs::canonicalize(copy).map_err(|_missing| IsolationError::NotARepository {
+            dunce::canonicalize(copy).map_err(|_missing| IsolationError::NotARepository {
                 path: copy.to_path_buf(),
                 reason: NotARepository::Missing,
             })?;
@@ -164,12 +163,12 @@ fn linked(dot: &Path) -> Vec<PathBuf> {
     }) else {
         return Vec::new();
     };
-    let Ok(named) = std::fs::canonicalize(named) else {
+    let Ok(named) = dunce::canonicalize(named) else {
         return Vec::new();
     };
     let common = std::fs::read_to_string(named.join(COMMONDIR))
         .ok()
-        .and_then(|common| std::fs::canonicalize(named.join(common.trim())).ok());
+        .and_then(|common| dunce::canonicalize(named.join(common.trim())).ok());
     std::iter::once(named).chain(common).collect()
 }
 
@@ -188,6 +187,6 @@ fn recorded_common(top: &Path) -> Option<PathBuf> {
         return None;
     }
     let back = std::fs::read_to_string(gitdir.join("gitdir")).ok()?;
-    let back = std::fs::canonicalize(back.trim()).ok()?;
+    let back = dunce::canonicalize(back.trim()).ok()?;
     (back == dot).then(|| common.clone())
 }

@@ -12,7 +12,7 @@ use systemprompt_identifiers::{CallId, ContextId};
 use super::{ceiling, settings};
 
 fn canonical(dir: &tempfile::TempDir) -> PathBuf {
-    std::fs::canonicalize(dir.path()).unwrap()
+    systemprompt_engine::environment::host::settle(dir.path())
 }
 
 fn widening(context: &ContextId, path: &Path) -> WidenPolicyRequest {

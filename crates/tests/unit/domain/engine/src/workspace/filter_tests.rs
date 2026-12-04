@@ -61,7 +61,8 @@ fn repository() -> Planted {
 }
 
 fn driver_file(planted: &Planted) -> PathBuf {
-    let command = format!("sh -c 'touch {}; cat'", planted.marker.display());
+    let marker = planted.marker.display().to_string().replace('\\', "/");
+    let command = format!("sh -c 'touch {marker}; cat'");
     let extra = planted.dir.path().join("extra.config");
     let text = format!(
         "[filter \"planted\"]\n\tsmudge = \"{command}\"\n\tclean = \"{command}\"\n\trequired = true\n"
@@ -120,7 +121,8 @@ async fn refused(planted: &Planted, key: &str) {
 #[tokio::test]
 async fn a_filter_driver_in_the_repositorys_config_never_runs() {
     let planted = repository();
-    let command = format!("sh -c 'touch {}; cat'", planted.marker.display());
+    let marker = planted.marker.display().to_string().replace('\\', "/");
+    let command = format!("sh -c 'touch {marker}; cat'");
     for key in ["smudge", "clean"] {
         git(
             &planted.repo,

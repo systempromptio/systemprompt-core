@@ -112,7 +112,7 @@ impl WriterRegistry {
         platform::private_dir(&dir.join(LOCKS))?;
         platform::private_dir(&dir.join(CONFINED))?;
         Ok(Self {
-            dir: std::fs::canonicalize(dir)?,
+            dir: dunce::canonicalize(dir)?,
         })
     }
 
@@ -125,7 +125,7 @@ impl WriterRegistry {
     // that blocks it when a live writer holds it, an ancestor of it, or a
     // directory inside it. A `confined` writer also marks the root.
     pub fn take(&self, root: &Path, confined: bool) -> Result<RegistrySlot, RegistryError> {
-        let root = std::fs::canonicalize(root)?;
+        let root = dunce::canonicalize(root)?;
         let own = key(&root)?;
         let locks = self.dir.join(LOCKS);
         let mut held = Vec::new();
@@ -156,7 +156,7 @@ impl WriterRegistry {
     // removed instead.
     #[must_use]
     pub fn marked(&self, repository: &Path) -> Option<PathBuf> {
-        let repository = std::fs::canonicalize(repository).ok()?;
+        let repository = dunce::canonicalize(repository).ok()?;
         let entries = std::fs::read_dir(self.dir.join(CONFINED)).ok()?;
         for entry in entries.flatten() {
             let Ok(text) = std::fs::read_to_string(entry.path()) else {
@@ -185,7 +185,7 @@ impl WriterRegistry {
 // shares all three.
 fn key(dir: &Path) -> io::Result<String> {
     let meta = std::fs::metadata(dir)?;
-    let (device, inode) = platform::identity(&meta);
+    let (device, inode) = platform::identity(dir)?;
     // Why: discard-ok: without a birth time the key is device and inode alone
     let born = meta
         .created()

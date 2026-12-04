@@ -49,7 +49,7 @@ struct Planted {
 // linked working copy's own git process reads.
 fn planted() -> Planted {
     let dir = tempfile::tempdir().unwrap();
-    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let base = systemprompt_engine::environment::host::settle(dir.path());
     let repo = base.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q"]);

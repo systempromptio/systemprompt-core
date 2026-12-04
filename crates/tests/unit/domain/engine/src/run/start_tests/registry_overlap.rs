@@ -22,7 +22,7 @@ fn quiet() -> Arc<Scripted> {
 
 fn tree() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
-    let w = std::fs::canonicalize(dir.path()).unwrap();
+    let w = systemprompt_engine::environment::host::settle(dir.path());
     for name in ["x", "y"] {
         std::fs::create_dir(w.join(name)).unwrap();
     }
@@ -84,7 +84,7 @@ async fn an_ancestor_or_a_descendant_held_by_another_refuses_the_start() {
 #[tokio::test]
 async fn the_same_root_held_by_this_process_is_left_to_the_store_rule() {
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let data = tempfile::tempdir().unwrap();
     let engine = engine_over(&Store::open_in_memory().unwrap(), data.path(), quiet());
     let policies = policies();

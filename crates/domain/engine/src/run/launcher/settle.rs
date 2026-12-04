@@ -16,7 +16,7 @@ pub(super) fn workspace(path: &Path) -> Result<AbsolutePath, LaunchRefused> {
     if !path.is_absolute() {
         return Err(LaunchRefused::RelativeWorkspace);
     }
-    let settled = std::fs::canonicalize(path).map_err(|source| LaunchRefused::Workspace {
+    let settled = dunce::canonicalize(path).map_err(|source| LaunchRefused::Workspace {
         path: path.to_path_buf(),
         source,
     })?;

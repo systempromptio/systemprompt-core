@@ -48,7 +48,7 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let root = std::fs::canonicalize(dir.path()).unwrap();
+        let root = systemprompt_engine::environment::host::settle(dir.path());
         let registry = root.join("registry");
         Self {
             _dir: dir,

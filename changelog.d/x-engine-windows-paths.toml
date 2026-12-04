@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Engine"
+text = "Isolated working copies and the sandboxed-writer registry work on Windows. The launcher and the workspace isolation settled paths with the standard canonical form, which on Windows carries the verbatim `\\\\?\\` prefix: git refused every path it was handed, and a root settled one way never equalled the same root settled the other, so each launch read as moved. Every settle point now yields the plain form where one exists. The registry keyed a directory by a constant and its creation time on Windows, so a directory and one created inside it in the same clock tick shared a key and a first writer was refused as a second; the key is now the volume serial number and file index."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Fixed"
+text = "The launcher, the start path and `workspace::isolation` settle paths with the verbatim prefix removed where the path allows it, and the writer registry's Windows identity is the volume serial number and file index."

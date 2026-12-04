@@ -38,8 +38,7 @@ impl Holder {
             .write(true)
             .create_new(true)
             .open(&path)?;
-        let token = path
-            .canonicalize()?
+        let token = dunce::canonicalize(&path)?
             .into_os_string()
             .into_string()
             .map_err(|_unicode| io::Error::from(io::ErrorKind::InvalidData))?;

@@ -128,7 +128,7 @@ fn the_runtime_command_takes_no_argument() {
 #[test]
 fn a_ceiling_root_must_be_absolute() {
     assert!(ceiling(&[PathBuf::from("relative")]).is_none());
-    assert!(ceiling(&[PathBuf::from("/absolute")]).is_some());
+    assert!(ceiling(&[std::env::temp_dir().join("absolute")]).is_some());
 }
 
 fn sandboxed(workspace: &std::path::Path, data_root: PathBuf) -> SandboxedRequest {
@@ -182,7 +182,7 @@ async fn refusal(workspace: &std::path::Path, request: SandboxedRequest) -> (Exi
 #[tokio::test]
 async fn a_launcher_whose_store_the_workspace_could_reach_starts_nothing() {
     let dir = tempfile::tempdir().unwrap();
-    let workspace = std::fs::canonicalize(dir.path()).unwrap();
+    let workspace = systemprompt_engine::environment::host::settle(dir.path());
 
     let (status, line) = refusal(&workspace, sandboxed(&workspace, workspace.join("data"))).await;
 
@@ -199,7 +199,7 @@ async fn a_launcher_whose_store_the_workspace_could_reach_starts_nothing() {
 #[tokio::test]
 async fn a_second_sandboxed_run_over_one_repository_starts_nothing() {
     let dir = tempfile::tempdir().unwrap();
-    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let base = systemprompt_engine::environment::host::settle(dir.path());
     let (workspace, root) = (base.join("workspace"), base.join("root"));
     std::fs::create_dir_all(workspace.join(".git")).unwrap();
     let first = Launcher::open(&root)
@@ -224,7 +224,7 @@ async fn a_second_sandboxed_run_over_one_repository_starts_nothing() {
 #[test]
 fn a_widening_ask_is_shown_as_the_launcher_will_record_it() {
     let dir = tempfile::tempdir().unwrap();
-    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let base = systemprompt_engine::environment::host::settle(dir.path());
     let (real, link) = (base.join("real"), base.join("link"));
     std::fs::create_dir_all(&real).unwrap();
     std::os::unix::fs::symlink(&real, &link).unwrap();

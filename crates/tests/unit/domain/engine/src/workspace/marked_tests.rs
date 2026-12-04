@@ -36,7 +36,7 @@ fn git(dir: &Path, args: &[&str]) {
 #[test]
 fn a_linked_copy_whose_common_git_is_in_a_marked_root_is_marked() {
     let dir = tempfile::tempdir().unwrap();
-    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let base = systemprompt_engine::environment::host::settle(dir.path());
     let registry = WriterRegistry::at(&base.join("registry")).unwrap();
     let root = base.join("marked");
     let main = root.join("main");
@@ -75,7 +75,7 @@ fn a_linked_copy_whose_common_git_is_in_a_marked_root_is_marked() {
 #[test]
 fn a_gitdir_file_naming_an_unrelated_directory_is_refused() {
     let dir = tempfile::tempdir().unwrap();
-    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let base = systemprompt_engine::environment::host::settle(dir.path());
     let registry = WriterRegistry::at(&base.join("registry")).unwrap();
     let secret = base.join("secret");
     let tree = base.join("tree");
@@ -95,7 +95,7 @@ fn a_gitdir_file_naming_an_unrelated_directory_is_refused() {
 #[cfg(unix)]
 fn a_symlinked_git_directory_is_refused() {
     let dir = tempfile::tempdir().unwrap();
-    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let base = systemprompt_engine::environment::host::settle(dir.path());
     let registry = WriterRegistry::at(&base.join("registry")).unwrap();
     let real = base.join("real");
     std::fs::create_dir(&real).unwrap();

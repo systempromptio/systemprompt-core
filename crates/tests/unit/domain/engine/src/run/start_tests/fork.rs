@@ -24,7 +24,7 @@ fn scripted() -> std::sync::Arc<Scripted> {
 async fn a_fork_of_a_writer_gets_its_own_copy_and_no_slot() {
     let harness = idle();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let policies = policies();
     let source = harness
         .engine
@@ -46,7 +46,7 @@ async fn a_fork_of_a_writer_gets_its_own_copy_and_no_slot() {
 async fn a_fork_of_a_session_in_its_own_copy_starts_from_the_repository() {
     let harness = idle();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let policies = policies();
     let linux = on(HostPlatform::Linux, &policies);
     harness.engine.start(writing(&root, linux)).await.unwrap();
@@ -85,7 +85,7 @@ async fn a_fork_of_a_session_in_its_own_copy_starts_from_the_repository() {
 async fn a_fork_has_a_new_sandbox_context_and_none_of_the_grants() {
     let data = tempfile::tempdir().unwrap();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let store = Store::open_in_memory().unwrap();
     let engine = engine_over(&store, data.path(), scripted());
     let project = store.ensure_project(&root, "repo").unwrap();
@@ -95,7 +95,7 @@ async fn a_fork_has_a_new_sandbox_context_and_none_of_the_grants() {
         context_id: context.clone(),
         call_id: CallId::new("call_1"),
         widening: PolicyWidening::Path {
-            path: AbsolutePath::try_new(std::path::PathBuf::from("/")).unwrap(),
+            path: AbsolutePath::try_new(root.ancestors().last().unwrap().to_path_buf()).unwrap(),
             access: PathAccess::Write,
         },
     };
@@ -125,7 +125,7 @@ async fn a_fork_has_a_new_sandbox_context_and_none_of_the_grants() {
 async fn a_confined_fork_that_needs_its_own_copy_is_refused_and_makes_no_session() {
     let data = tempfile::tempdir().unwrap();
     let repo = repository();
-    let root = std::fs::canonicalize(repo.path()).unwrap();
+    let root = systemprompt_engine::environment::host::settle(repo.path());
     let store = Store::open_in_memory().unwrap();
     let engine = engine_over(&store, data.path(), scripted());
     let policies = policies();
