@@ -74,6 +74,7 @@ mod cloud;
 mod connection;
 mod content;
 mod context;
+mod device;
 mod documents;
 mod email;
 mod engagement;
@@ -83,6 +84,7 @@ mod extension;
 mod gateway_boot;
 mod gateway_conversation;
 mod hook;
+mod host;
 mod instance;
 mod jobs;
 mod links;
@@ -141,6 +143,7 @@ pub use cloud::{CloudAppId, CloudPlanId, CloudUserId, EnterpriseLicenseId, Price
 pub use connection::ConnectionId;
 pub use content::{CategoryId, ContentId, FileId, SkillId, SkillName, SourceId, TagId};
 pub use context::ContextId;
+pub use device::{AccountId, InstallId, InstanceKey, PhoneFeatureId};
 pub use documents::{
     ContentHash, DocumentAccessRequestId, DocumentCommentId, DocumentEditSessionId,
     DocumentFolderId, DocumentId, DocumentInviteId, DocumentNodeId, DocumentOpId,
@@ -158,6 +161,7 @@ pub use gateway_boot::{
 };
 pub use gateway_conversation::GatewayConversationId;
 pub use hook::HookId;
+pub use host::{HostId, HostProductId};
 pub use instance::{AdvisoryLockKey, InstanceId, LeaseKey, SpawnNonce};
 pub use jobs::{JobName, ScheduledJobId};
 pub use links::{CampaignId, LinkClickId, LinkId};

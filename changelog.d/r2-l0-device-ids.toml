@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Identifiers"
+text = "Typed identifiers for the device composition's open seams: `HostId` and `HostProductId` (kebab slugs), `PhoneFeatureId` (snake slug), `AccountId`, `InstanceKey` and `InstallId`, and under `engine` the contribution keys `DestinationKey`, `SettingsSectionId`, `RunExecutorKind`, `ClientCallId` and `ModelProtocolId`."
+
+[[crate]]
+name = "systemprompt-identifiers"
+section = "Added"
+text = "`HostId`, `HostProductId`, `PhoneFeatureId`, `AccountId`, `InstanceKey`, `InstallId`; `engine::{DestinationKey, SettingsSectionId, RunExecutorKind, ClientCallId, ModelProtocolId}`. Each validates on `try_new`, `FromStr` and `Deserialize` and serialises as the bare string."
