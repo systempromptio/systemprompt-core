@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use systemprompt_client::StreamPolicy;
 use systemprompt_models::bridge::clients::{AttachmentLimits, ClientVersionFloors};
-use systemprompt_models::bridge::instance::HarnessOffer;
+use systemprompt_models::bridge::instance::HostOffer;
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 
@@ -59,7 +59,7 @@ pub struct InstanceFacts {
     pub sign_in_hint: Option<String>,
     pub attachments: Option<AttachmentLimits>,
     pub floors: ClientVersionFloors,
-    pub harness: Option<HarnessOffer>,
+    pub harness: Option<HostOffer>,
 }
 
 /// The step the sign-in is at.

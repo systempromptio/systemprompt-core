@@ -14,8 +14,7 @@ use std::collections::BTreeMap;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::names::{is_plain_id, skill_dir_name};
 use systemprompt_device::protocol::targets::{enables_host, entry_targets_host};
-use systemprompt_identifiers::{PluginId, SkillId};
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::{HostId, PluginId, SkillId};
 use systemprompt_models::bridge::ids::Sha256Digest;
 use systemprompt_models::bridge::manifest::SkillEntry;
 
@@ -81,7 +80,7 @@ pub fn plan(input: &ProjectionInput<'_>) -> Projection {
 #[must_use]
 pub fn wanted_bundle_files(
     manifest: &Manifest,
-    host: HostKind,
+    host: &HostId,
 ) -> Vec<(PluginId, String, Sha256Digest)> {
     if !enables_host(&manifest.enabled_hosts, host) {
         return Vec::new();
@@ -113,7 +112,7 @@ pub(crate) fn unique_plain<'m, T>(
 
 fn select_skills<'m>(
     manifest: &'m Manifest,
-    host: HostKind,
+    host: &HostId,
     warnings: &mut Vec<String>,
 ) -> Vec<&'m SkillEntry> {
     unique_plain(

@@ -12,7 +12,7 @@ use systemprompt_device::client::{ClientError, HttpClient, Incompatibility, SpCl
 use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::gateway::EXCHANGE_CODE_EXPIRED;
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
-use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
+use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 
@@ -52,7 +52,8 @@ pub(super) async fn discover(base: &Url, harness: bool) -> Result<Discovered, Si
     if device_link.origin() != base.origin() {
         return Err(SignInFault::NotAnInstance);
     }
-    let http = HttpClient::new(USER_AGENT).map_err(|_no_client| SignInFault::Unreachable)?;
+    let http = HttpClient::new(USER_AGENT, crate::host::harness_host())
+        .map_err(|_no_client| SignInFault::Unreachable)?;
     let instance =
         SpClient::new(&address, http).map_err(|_refused| SignInFault::UnusableAddress)?;
     let instance = if harness {
@@ -68,7 +69,7 @@ pub(super) async fn discover(base: &Url, harness: bool) -> Result<Discovered, Si
             sign_in_hint: document.branding.sign_in_hint,
             attachments: document.clients.attachments.clone(),
             floors,
-            harness: document.harness,
+            harness: document.host_offer,
         },
         clients: document.clients,
         base: base.clone(),
@@ -135,8 +136,8 @@ pub fn harness_refusal(error: &ClientError) -> Option<SignInFault> {
         return None;
     };
     match key.as_str() {
-        HARNESS_HOST_WITHHELD => Some(SignInFault::HarnessHostWithheld),
-        HARNESS_NOT_ENABLED_FOR_USER => Some(SignInFault::HarnessNotEnabledForUser),
+        HOST_WITHHELD => Some(SignInFault::HarnessHostWithheld),
+        HOST_NOT_ENABLED_FOR_USER => Some(SignInFault::HarnessNotEnabledForUser),
         _ => None,
     }
 }

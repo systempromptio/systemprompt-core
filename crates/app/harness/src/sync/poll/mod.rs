@@ -21,9 +21,8 @@ use systemprompt_device::client::{
 use systemprompt_device::protocol::ids::AccountId;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::view::{SyncCounts, SyncStatus};
-use systemprompt_identifiers::UserId;
+use systemprompt_identifiers::{HostId, UserId};
 use systemprompt_models::bridge::catalog::ModelCatalog;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest_version::ManifestVersion;
 use systemprompt_models::bridge::profile::BridgeProfileResponse as Profile;
 use tokio::sync::watch;
@@ -227,7 +226,7 @@ impl<S: Store, T: Target> Poller<S, T> {
         source: &dyn CredentialSource,
         manifest: &Manifest,
     ) -> Result<(), PollError> {
-        let wanted = wanted_bundle_files(manifest, HostKind::Harness);
+        let wanted = wanted_bundle_files(manifest, &crate::host::harness_host());
         let total = u32::try_from(wanted.len())
             .unwrap_or(u32::MAX)
             .saturating_add(1);
@@ -240,13 +239,14 @@ impl<S: Store, T: Target> Poller<S, T> {
             .await
             .map_err(PollError::Client)?;
         let instance_key = self.scope.store.instance_key(&self.scope.account)?;
+        let harness = crate::host::harness_host();
         let input = ProjectionInput {
             manifest,
             profile: self.profile.as_ref(),
             catalog: self.catalog.as_ref(),
             instance_url: self.scope.instance.base(),
             instance_key: &instance_key,
-            host: HostKind::Harness,
+            host: &harness,
             bundle_files: &files,
         };
         let content = digest(&input);

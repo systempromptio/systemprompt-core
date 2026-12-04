@@ -35,7 +35,7 @@ use std::sync::Arc;
 
 use systemprompt_device::client::SpClient;
 use systemprompt_models::bridge::clients::DiscoveryClients;
-use systemprompt_models::bridge::instance::{HarnessOffer, WindowStatus};
+use systemprompt_models::bridge::instance::{HostOffer, WindowStatus};
 use systemprompt_models::devices::DevicePlatform;
 use tokio::sync::Mutex;
 use url::Url;
@@ -206,7 +206,7 @@ impl SignIn {
         });
         let discovered = discover(&base, self.signs_in_a_harness()).await?;
         let facts = discovered.facts.clone();
-        if self.signs_in_a_harness() && facts.harness == Some(HarnessOffer::Withheld) {
+        if self.signs_in_a_harness() && facts.harness == Some(HostOffer::Withheld) {
             // Why: an instance that serves no harness host is named here,
             // before any credential is asked for, not after a sign-in the
             // manifest would refuse anyway.

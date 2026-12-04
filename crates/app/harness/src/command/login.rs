@@ -84,8 +84,8 @@ impl LoginFailure {
             SignInFailure::Incompatible => Self::Incompatible,
             SignInFailure::Insecure => Self::Insecure,
             SignInFailure::Failed => Self::Failed,
-            SignInFailure::HarnessHostWithheld => Self::HarnessHostWithheld,
-            SignInFailure::HarnessNotEnabledForUser => Self::HarnessNotEnabledForUser,
+            SignInFailure::HostWithheld => Self::HarnessHostWithheld,
+            SignInFailure::HostNotEnabledForUser => Self::HarnessNotEnabledForUser,
         }
     }
 

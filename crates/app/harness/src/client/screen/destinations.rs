@@ -14,7 +14,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_models::bridge::ids::HostExtensionId;
-use systemprompt_models::bridge::instance::{ExtensionAdmission, HarnessOffer};
+use systemprompt_models::bridge::instance::{ExtensionAdmission, HostOffer};
 pub use systemprompt_screens::destinations::{
     DestinationAdmission, DestinationEntry, DestinationsModel, ExtensionDestination,
     NotAdmittedReason,
@@ -22,7 +22,7 @@ pub use systemprompt_screens::destinations::{
 
 #[must_use]
 pub fn destinations_model(
-    offer: Option<&HarnessOffer>,
+    offer: Option<&HostOffer>,
     manifest: Option<&[HostExtensionId]>,
 ) -> DestinationsModel {
     DestinationsModel::from_fn(|destination| {
@@ -36,7 +36,7 @@ pub fn destinations_model(
         }
         match offer {
             None => DestinationAdmission::Unstated,
-            Some(HarnessOffer::Withheld) => {
+            Some(HostOffer::Withheld) => {
                 DestinationAdmission::NotAdmitted(NotAdmittedReason::HarnessWithheld)
             },
             Some(served) => admission_of(served.admission(id)),

@@ -15,9 +15,8 @@ use systemprompt_engine::run::{
     Answer, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec, Purpose,
     ResponseAction, ToolCall, Usage, Verdict,
 };
-use systemprompt_identifiers::headers;
+use systemprompt_identifiers::{HostId, headers};
 use systemprompt_models::bridge::hook_events::session_metadata_user_id;
-use systemprompt_models::bridge::host::HostKind;
 
 use super::{Governance, decisions};
 use crate::governance::error::GovernanceError;
@@ -43,7 +42,7 @@ fn signed_endpoint(instance: &Instance, call: &ModelCall, bearer: &str) -> Endpo
         .push(("authorization".to_owned(), format!("Bearer {bearer}")));
     endpoint.headers.push((
         headers::CLIENT_KIND.to_owned(),
-        HostKind::Harness.as_str().to_owned(),
+        crate::host::HARNESS_HOST.to_owned(),
     ));
     if let Some(protocols) = &instance.protocols {
         endpoint

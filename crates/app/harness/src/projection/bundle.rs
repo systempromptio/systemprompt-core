@@ -16,8 +16,7 @@ use std::collections::BTreeMap;
 
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::names::{is_safe_plugin_segment, sha256_hex};
-use systemprompt_identifiers::PluginId;
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::{HostId, PluginId};
 use systemprompt_models::bridge::ids::Sha256Digest;
 use systemprompt_models::bridge::manifest::PluginEntry;
 
@@ -41,7 +40,7 @@ pub(crate) fn is_agent(path: &str) -> bool {
     path.starts_with(AGENTS_DIR)
 }
 
-pub(crate) fn wanted(manifest: &Manifest, host: HostKind) -> Vec<(PluginId, String, Sha256Digest)> {
+pub(crate) fn wanted(manifest: &Manifest, host: &HostId) -> Vec<(PluginId, String, Sha256Digest)> {
     let pins = pins(manifest);
     let mut out = Vec::new();
     for plugin in plugins(manifest) {
@@ -56,7 +55,7 @@ pub(crate) fn wanted(manifest: &Manifest, host: HostKind) -> Vec<(PluginId, Stri
 
 pub(crate) fn project(
     manifest: &Manifest,
-    host: HostKind,
+    host: &HostId,
     delivered: &BundleFiles,
     warnings: &mut Vec<String>,
 ) -> Vec<BundleFile> {
@@ -139,7 +138,7 @@ fn pins(manifest: &Manifest) -> BTreeMap<String, Sha256Digest> {
 }
 
 fn target(
-    host: HostKind,
+    host: &HostId,
     path: &str,
     sha: &Sha256Digest,
     pins: &BTreeMap<String, Sha256Digest>,
