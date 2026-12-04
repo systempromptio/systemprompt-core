@@ -102,7 +102,7 @@ device-engine = ["device", "dep:systemprompt-engine"]
 device-drive = ["device", "dep:systemprompt-drive"]
 device-harness = ["device", "dep:systemprompt-harness", "systemprompt-harness?/composition"]
 device-routines = ["device", "dep:systemprompt-routines"]
-device-remote = ["dep:systemprompt-remote"]
+device-remote = ["remote-wire", "dep:systemprompt-remote"]
 device-screens = ["dep:systemprompt-screens"]
 device-mobile = ["device", "dep:systemprompt-mobile"]
 security = ["dep:systemprompt-security", "dep:systemprompt-governance"]
@@ -227,7 +227,12 @@ brain = ["dep:systemprompt-brain", "dep:systemprompt-brain-entry", "notification
 # The remote-control relay: paired devices, pairing tokens, the hub that
 # forwards end-to-end-encrypted envelopes between a person's desktops and
 # phones, and the phone's device-bound sign-in. `reference` implies it.
-relay = ["dep:systemprompt-relay", "dep:systemprompt-relay-entry"]
+relay = ["remote-wire", "dep:systemprompt-relay", "dep:systemprompt-relay-entry"]
+
+# The remote-control relay wire (envelope layout and bound, presence and
+# control messages, peer ids), re-exported as `remote_wire`: the relay and
+# both device ends read it.
+remote-wire = ["dep:systemprompt-remote-wire"]
 
 # The AI capability: provider dispatch, model routing and tool execution, and
 # the AI gateway (the `gateway` and `gateway-http` members: the inference
@@ -298,6 +303,7 @@ systemprompt-device = { workspace = true, optional = true }
 systemprompt-drive = { workspace = true, optional = true }
 systemprompt-routines = { workspace = true, optional = true }
 systemprompt-remote = { workspace = true, optional = true }
+systemprompt-remote-wire = { workspace = true, optional = true }
 systemprompt-screens = { workspace = true, optional = true }
 systemprompt-mobile = { workspace = true, optional = true }
 url = { workspace = true, optional = true }

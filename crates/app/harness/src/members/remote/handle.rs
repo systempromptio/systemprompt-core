@@ -15,9 +15,10 @@ use std::sync::Arc;
 
 use systemprompt_device::secure::Sealer;
 use systemprompt_engine::run::Engine;
+use systemprompt_remote::RemoteProtocol;
 use systemprompt_remote::keys::PublicKey;
 use systemprompt_remote::pairing::{Pairing, PairingRequest};
-use systemprompt_remote::{PeerId, RemoteProtocol};
+use systemprompt_remote_wire::PeerId;
 use tokio::sync::watch;
 
 use super::desk::DeskOps;

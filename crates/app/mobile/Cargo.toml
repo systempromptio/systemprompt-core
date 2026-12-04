@@ -35,6 +35,7 @@ systemprompt-models = { workspace = true }
 systemprompt-device = { workspace = true }
 serde = { workspace = true, optional = true }
 systemprompt-remote = { workspace = true, optional = true }
+systemprompt-remote-wire = { workspace = true, optional = true }
 futures-util = { workspace = true, optional = true, features = ["sink"] }
 reqwest = { workspace = true, optional = true }
 rustls-platform-verifier = { workspace = true, optional = true }
@@ -68,6 +69,7 @@ remote = [
     "dep:serde",
     "systemprompt-models/session",
     "dep:systemprompt-remote",
+    "dep:systemprompt-remote-wire",
     "dep:futures-util",
     "dep:reqwest",
     "dep:rustls-platform-verifier",

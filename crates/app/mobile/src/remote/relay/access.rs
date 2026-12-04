@@ -15,8 +15,8 @@ use std::fmt::Debug;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::DeviceId;
 use systemprompt_remote::error::{RemoteError, RemoteResult};
-use systemprompt_remote::ids::PeerId;
 use systemprompt_remote::socket::RelayLink;
+use systemprompt_remote_wire::ids::PeerId;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
 
 use crate::remote::link::LinkFuture;
