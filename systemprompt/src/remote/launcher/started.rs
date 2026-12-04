@@ -32,7 +32,7 @@ pub(super) struct HeadlessGuard {
 impl RoleGuard for HeadlessGuard {
     async fn finish(mut self: Box<Self>, end: RoleEnd) -> Result<(), RoleNotRevoked> {
         if end == RoleEnd::Kill {
-            drop(self.leaf.take());
+            self.leaf = None;
         }
         if let Some(mut process) = self.process.take() {
             match tokio::time::timeout(FINISH_GRACE, process.wait()).await {
@@ -41,7 +41,7 @@ impl RoleGuard for HeadlessGuard {
                 Err(_elapsed) => tracing::warn!("remote role outlived its grace; killed"),
             }
         }
-        drop(self.leaf.take());
+        self.leaf = None;
         self.issuer
             .revoke(&self.credentials)
             .await
