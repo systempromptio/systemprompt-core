@@ -220,7 +220,7 @@ pub(super) async fn post(
         super::common::with_config(super::common::mcp_proxy_router(&edge.ctx), &edge.ctx)
             .oneshot(request)
             .await?;
-    Ok(body_to_string(response).await?)
+    body_to_string(response).await
 }
 
 pub(super) fn reason(answer: &Value) -> &str {

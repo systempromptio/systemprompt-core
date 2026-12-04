@@ -44,10 +44,10 @@ pub(super) async fn govern_call(
         arguments.clone(),
     )
     .await;
-    let judged = match policy {
-        Ok(policy) => verdict(decision.as_ref(), policy),
-        Err(_) => verdict(None, None),
-    };
+    let judged = policy.map_or_else(
+        |_| verdict(None, None),
+        |policy| verdict(decision.as_ref(), policy),
+    );
     let settled = match judged {
         RoleVerdict::NeedsApproval => approve(ctx, caller, &call, &arguments).await,
         other => other,

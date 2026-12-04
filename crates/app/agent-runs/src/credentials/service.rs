@@ -96,6 +96,44 @@ impl RunCredentialService {
         Ok(session)
     }
 
+    async fn add_mcp_token(
+        &self,
+        req: &IssueRunCredentials,
+        ttl: chrono::Duration,
+        credentials: &mut RunCredentials,
+    ) -> AgentRunsResult<()> {
+        let Some(purpose) = req
+            .purpose
+            .as_deref()
+            .filter(|purpose| !is_role_purpose(purpose))
+        else {
+            return Ok(());
+        };
+        let minted = mint_mcp_token(
+            self.user_provider.as_ref(),
+            McpTokenRequest {
+                authority: self.authority.as_ref(),
+                user_id: &req.user_id,
+                session_id: &credentials.gateway_session_id,
+                ttl,
+                purpose,
+            },
+        )
+        .await;
+        match minted {
+            Ok(minted) => {
+                credentials.mcp_token = Some(minted.token);
+                credentials.mcp_token_jti = Some(minted.jti);
+                credentials.mcp_token_expires_at = Some(minted.expires_at);
+                Ok(())
+            },
+            Err(error) => {
+                self.revoke(credentials).await?;
+                Err(error)
+            },
+        }
+    }
+
     pub async fn issue(&self, req: IssueRunCredentials) -> AgentRunsResult<RunCredentials> {
         let ttl = chrono_ttl(req.ttl)?;
         let (api_key_id, pat) = issue_pat(&self.keys, &req).await?;
@@ -118,34 +156,7 @@ impl RunCredentialService {
             mcp_token_jti: None,
             mcp_token_expires_at: None,
         };
-        if let Some(purpose) = req
-            .purpose
-            .as_deref()
-            .filter(|purpose| !is_role_purpose(purpose))
-        {
-            let minted = mint_mcp_token(
-                self.user_provider.as_ref(),
-                McpTokenRequest {
-                    authority: self.authority.as_ref(),
-                    user_id: &req.user_id,
-                    session_id: &credentials.gateway_session_id,
-                    ttl,
-                    purpose,
-                },
-            )
-            .await;
-            match minted {
-                Ok(minted) => {
-                    credentials.mcp_token = Some(minted.token);
-                    credentials.mcp_token_jti = Some(minted.jti);
-                    credentials.mcp_token_expires_at = Some(minted.expires_at);
-                },
-                Err(error) => {
-                    self.revoke(&credentials).await?;
-                    return Err(error);
-                },
-            }
-        }
+        self.add_mcp_token(&req, ttl, &mut credentials).await?;
         let Some(plugin_id) = req.plugin_id.as_ref() else {
             return Ok(credentials);
         };
