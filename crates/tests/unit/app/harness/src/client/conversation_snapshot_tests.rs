@@ -7,7 +7,7 @@ use systemprompt_harness::client::core::{ObservedEvent, Phase};
 use systemprompt_identifiers::{AgentName, AiToolCallId, MessageId};
 use systemprompt_models::agui::{
     AgUiEvent, MessageRole, MessagesSnapshotPayload, TextMessageContentPayload,
-    TextMessageStartPayload, ToolCallStartPayload,
+    TextMessageEndPayload, TextMessageStartPayload, ToolCallStartPayload,
 };
 use systemprompt_models::sessions::{ClientSessionEvent, SessionCursor, TurnIndex};
 
@@ -121,6 +121,80 @@ fn a_delta_for_an_unseen_message_opens_it_instead_of_being_dropped() {
     assert_eq!(state.messages.len(), 1);
     assert_eq!(state.messages[0].text, "late");
     assert!(!state.messages[0].complete);
+}
+
+#[test]
+fn a_snapshot_after_an_empty_start_replaces_it_and_the_live_reply_follows() {
+    let mut state = state();
+    state.absorb(&observed(1, start("m-0")));
+    state.absorb(&observed(
+        2,
+        snapshot(vec![
+            serde_json::json!({"id": "u-1", "role": "user", "content": "Tidy the docs"}),
+            serde_json::json!({"id": "a-1", "role": "assistant", "content": "Done"}),
+        ]),
+    ));
+    state.absorb(&observed(3, start("m-1")));
+
+    let texts: Vec<(&str, bool)> = state
+        .messages
+        .iter()
+        .map(|message| (message.text.as_str(), message.complete))
+        .collect();
+    assert_eq!(
+        texts,
+        [("Tidy the docs", true), ("Done", true), ("", false)]
+    );
+    assert_eq!(state.messages[2].message_id, MessageId::new("m-1"));
+    assert_eq!(state.transcript.len(), 3);
+}
+
+#[test]
+fn a_delta_after_a_snapshot_reopens_the_message_the_snapshot_covered() {
+    let mut state = state();
+    state.absorb(&observed(1, start("m-1")));
+    state.absorb(&observed(
+        2,
+        snapshot(vec![serde_json::json!({
+            "id": "u-1", "role": "user", "content": "hi"
+        })]),
+    ));
+    state.absorb(&observed(3, delta("m-1", "late")));
+
+    assert_eq!(state.messages.len(), 2);
+    assert_eq!(state.messages[1].message_id, MessageId::new("m-1"));
+    assert_eq!(state.messages[1].text, "late");
+    assert!(!state.messages[1].complete);
+    assert_eq!(state.transcript.len(), 2);
+}
+
+#[test]
+fn a_snapshot_of_an_ended_stream_holds_each_message_once() {
+    let mut state = state();
+    state.absorb(&observed(1, start("m-1")));
+    state.absorb(&observed(2, delta("m-1", "Hello")));
+    state.absorb(&observed(
+        3,
+        AgUiEvent::TextMessageEnd {
+            timestamp: Utc::now(),
+            payload: TextMessageEndPayload {
+                message_id: MessageId::new("m-1"),
+            },
+        },
+    ));
+    state.absorb(&observed(
+        4,
+        snapshot(vec![serde_json::json!({
+            "id": "m-1", "role": "assistant", "content": "Hello"
+        })]),
+    ));
+    state.absorb(&observed(4, delta("m-1", " again")));
+
+    assert_eq!(state.messages.len(), 1);
+    assert_eq!(state.messages[0].text, "Hello");
+    assert!(state.messages[0].complete);
+    assert_eq!(state.transcript.len(), 1);
+    assert_eq!(state.events.len(), 4);
 }
 
 #[test]
