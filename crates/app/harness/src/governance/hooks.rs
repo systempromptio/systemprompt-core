@@ -23,9 +23,7 @@ use systemprompt_device::protocol::names::{native_session_id, skill_dir_name};
 use systemprompt_device::protocol::{DeviceCredential, HookToken, Jwt};
 use systemprompt_engine::run::{ToolCall, ToolOutcome, UserPrompt};
 use systemprompt_identifiers::engine::SessionId;
-use systemprompt_identifiers::{
-    HostId, McpToolName, NativeSessionId, PluginId, SkillId, ToolUseId,
-};
+use systemprompt_identifiers::{McpToolName, NativeSessionId, PluginId, SkillId, ToolUseId};
 use systemprompt_models::bridge::governance_decisions::{
     GovernanceDecisionList, GovernanceDecisionQuery,
 };

@@ -9,7 +9,6 @@
 
 use systemprompt_device::client::ConsumerOutcome;
 use systemprompt_device::protocol::DeviceCredential;
-use systemprompt_identifiers::HostId;
 use systemprompt_models::feedback::receipts::SessionBindingRequest;
 use tokio::time::{Duration, Instant, timeout};
 

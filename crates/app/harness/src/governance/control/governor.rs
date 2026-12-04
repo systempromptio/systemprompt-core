@@ -15,7 +15,7 @@ use systemprompt_engine::run::{
     Answer, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec, Purpose,
     ResponseAction, ToolCall, Usage, Verdict,
 };
-use systemprompt_identifiers::{HostId, headers};
+use systemprompt_identifiers::headers;
 use systemprompt_models::bridge::hook_events::session_metadata_user_id;
 
 use super::{Governance, decisions};

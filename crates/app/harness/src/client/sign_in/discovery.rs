@@ -69,7 +69,10 @@ pub(super) async fn discover(base: &Url, harness: bool) -> Result<Discovered, Si
             sign_in_hint: document.branding.sign_in_hint,
             attachments: document.clients.attachments.clone(),
             floors,
-            harness: document.host_offer,
+            harness: document
+                .host_offers
+                .get(&crate::host::harness_host())
+                .cloned(),
         },
         clients: document.clients,
         base: base.clone(),

@@ -25,7 +25,6 @@ use systemprompt_engine::llm::{HttpTransport, TransportError};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{Engine, EngineError, EngineOptions, Governor};
 use systemprompt_engine::store::{Store, StoreError};
-use systemprompt_identifiers::HostId;
 use systemprompt_traits::CancellationToken;
 use url::Url;
 

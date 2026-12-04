@@ -11,7 +11,6 @@
 use crate::projection::SkillPublication;
 use systemprompt_device::client::ConsumerOutcome;
 use systemprompt_device::protocol::receipts::{build_receipt, plan_matches};
-use systemprompt_identifiers::HostId;
 use systemprompt_models::feedback::receipts::{ConsumerInstallationPlan, ConsumerReceiptRequest};
 use tokio::time::Instant;
 

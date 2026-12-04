@@ -17,7 +17,7 @@ use reqwest::header::{ACCEPT, CONTENT_TYPE, RETRY_AFTER};
 use serde::Deserialize;
 use systemprompt_device::client::{ClientError, TransportFailure};
 use systemprompt_device::protocol::Jwt;
-use systemprompt_identifiers::{HostId, headers};
+use systemprompt_identifiers::headers;
 use url::Url;
 
 const TIMEOUT: Duration = Duration::from_secs(30);

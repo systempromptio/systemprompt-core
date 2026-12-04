@@ -21,7 +21,7 @@ use systemprompt_device::client::{
 use systemprompt_device::protocol::ids::AccountId;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::view::{SyncCounts, SyncStatus};
-use systemprompt_identifiers::{HostId, UserId};
+use systemprompt_identifiers::UserId;
 use systemprompt_models::bridge::catalog::ModelCatalog;
 use systemprompt_models::bridge::manifest_version::ManifestVersion;
 use systemprompt_models::bridge::profile::BridgeProfileResponse as Profile;

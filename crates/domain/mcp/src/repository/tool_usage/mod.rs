@@ -239,7 +239,7 @@ impl ToolUsageRepository {
                 tool_name: &request.tool_name,
                 server_name: &request.server_name,
                 context: &request.context,
-                source: request.source.clone(),
+                source: &request.source,
             };
             span::emit(sink.as_ref(), mcp_execution_id, subject, result);
         }

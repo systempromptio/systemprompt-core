@@ -14,7 +14,7 @@ use clap::Args;
 use std::sync::Arc;
 use systemprompt_extension::cli::{CommandHost, CommandOutput};
 use systemprompt_identifiers::HostId;
-use systemprompt_models::bridge::host::InstanceHosts;
+use systemprompt_models::bridge::host::{HostKind, InstanceHosts};
 use systemprompt_oauth::repository::{HostPrefWrite, OAuthRepositories};
 
 use super::types::HarnessHostOutput;
@@ -41,6 +41,11 @@ pub(super) async fn execute(
     host: &dyn CommandHost,
 ) -> Result<CommandOutput> {
     let host_id = HostId::try_new(args.host.as_str())?;
+    if HostKind::from_id(&host_id).is_some() {
+        return Err(anyhow!(
+            "{host_id} is a host the bridge configures; its users follow the instance's host selection"
+        ));
+    }
     let pool = systemprompt_database::pool_from_handle(host.db().await?)?;
     let oauth = host.resolved().await?.get::<Arc<OAuthRepositories>>()?;
     let user_id = super::resolve_user_id(&pool, &args.user_ref).await?;

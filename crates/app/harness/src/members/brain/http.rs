@@ -18,7 +18,7 @@ use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap};
 use systemprompt_device::client::{ClientError, TransportFailure};
 use systemprompt_device::protocol::Jwt;
 use systemprompt_device::protocol::origin::resolve_instance_path;
-use systemprompt_identifiers::{HostId, headers};
+use systemprompt_identifiers::headers;
 use systemprompt_models::bridge::envelope::ErrorEnvelope;
 use url::Url;
 

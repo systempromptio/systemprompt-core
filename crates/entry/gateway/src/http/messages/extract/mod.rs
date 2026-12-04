@@ -139,7 +139,7 @@ pub(super) async fn extract_request_context(
     enforce_authz_pre_dispatch(&principal, target, &context_id, &rc.state.host.authz_hook).await?;
 
     Ok(PreparedRequest {
-        origin: partial.origin,
+        origin: partial.origin.clone(),
         evidence,
         attribution,
         principal,
