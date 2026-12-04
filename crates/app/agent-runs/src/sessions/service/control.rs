@@ -70,11 +70,7 @@ impl SessionService {
                 sent_by: sent_by.cloned(),
             }));
         };
-        let kind = match &command {
-            DeviceControl::Steer { .. } => "steer",
-            DeviceControl::Cancel => "cancel",
-            DeviceControl::Decided(_) => "decided",
-        };
+        let kind = command.kind();
         let value = serde_json::to_value(&command)?;
         let expires_at = Utc::now() + CONTROL_TTL;
         let queued = SessionRepository::insert_control(

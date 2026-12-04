@@ -1,0 +1,19 @@
+[root]
+section = "Added"
+area = "Remote sessions"
+text = "A phone session is a full window onto the engine: the remote role projects questions and their answers, permission replies, the todo list, reasoning, each tool's output or error, artifacts and the requests a chat tool puts on the desk (routine proposals) as typed session events; a client answers them with `ClientControl::Answer`, `Permit` and `Desk`, and sends what the person had open as `context` beside a message."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ClientControl` and `DeviceControl` gain `Answer { question_id, answers }`, `Permit { permission_id, reply }` and `Desk { request_id, decision, text }`; `Steer` gains `context: Vec<ResourceRef>`. `StartRemoteSessionRequest` gains `context`. `RemoteRoleControl` gains `Answer` and `Desk`. `SessionCustomEvent` gains `QuestionAsked`, `QuestionAnswered`, `PermissionReplied`, `TodosUpdated`, `Reasoning`, `ToolOutput`, `ArtifactUpdated`, `DeskRequested` and `DeskWithdrawn`. New `ResourceRef`, `DeskDecision`, `DeviceControl::kind`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "The control stream takes `answer` and `desk`; under a control feed questions wait for an `answer`, and the remote role answers the routines `ProposalDesk` from the session. The chat `Conversation` folds the new events (`questions`, `desk`, `widening`, `todos`, `reasoning`, `outputs`, `artifacts`) and takes `ConversationAction::{Context, Answer, Permit, Desk}`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`ChatConversation::{set_context, answer, permit, desk}`; `ConversationSnapshot` gains `questions`, `desk`, `widening`, `todos`, `reasoning`, `outputs`, `artifacts` and `context`."

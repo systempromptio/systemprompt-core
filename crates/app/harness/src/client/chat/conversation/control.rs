@@ -1,4 +1,9 @@
-//! Stopping the conversation's session and resuming a stream that failed.
+//! Stopping the conversation's session, answering what it waits on, and
+//! resuming a stream that failed.
+//!
+//! An answer to a question or a desk request takes it off the list once the
+//! instance accepted it (the matching event later confirms it); a refusal is
+//! the `control_fault`.
 //!
 //! `Stop` sends the session `Cancel` once: `stopping` while it is in
 //! flight, then `stopped` once the instance accepted it (the stream then
@@ -14,7 +19,15 @@
 
 use systemprompt_models::sessions::ClientControl;
 
+use systemprompt_identifiers::engine::QuestionId;
+
 use super::Conversation;
+
+enum Answered {
+    Question(QuestionId),
+    Desk(String),
+    Nothing,
+}
 use crate::client::core::{StreamEnd, StreamPhase};
 
 impl Conversation {
@@ -42,6 +55,30 @@ impl Conversation {
         self.inner.cell.update(|state| {
             state.stopping = false;
             state.stopped = fault.is_none();
+            state.control_fault = fault;
+        });
+    }
+
+    pub(super) async fn respond(&self, command: ClientControl) {
+        let Some(context_id) = self.state().context_id else {
+            return;
+        };
+        let answered = match &command {
+            ClientControl::Answer { question_id, .. } => Answered::Question(question_id.clone()),
+            ClientControl::Desk { request_id, .. } => Answered::Desk(request_id.clone()),
+            _ => Answered::Nothing,
+        };
+        let context = &self.inner.context;
+        let result = context.phone().control_session(&context_id, command).await;
+        let fault = result.err().map(|error| context.fault(&error));
+        self.inner.cell.update(|state| {
+            if fault.is_none() {
+                match &answered {
+                    Answered::Question(id) => state.questions.retain(|asked| asked.question_id != *id),
+                    Answered::Desk(id) => state.desk.retain(|request| request.request_id != *id),
+                    Answered::Nothing => {},
+                }
+            }
             state.control_fault = fault;
         });
     }

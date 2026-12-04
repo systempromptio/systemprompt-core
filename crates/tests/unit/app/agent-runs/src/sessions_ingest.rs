@@ -295,6 +295,7 @@ async fn control_is_listed_after_the_cursor_and_acknowledged_once() {
             &d.context_id,
             ClientControl::Steer {
                 text: "look at the tests".into(),
+                context: Vec::new(),
             },
         )
         .await

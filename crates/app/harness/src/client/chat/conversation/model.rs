@@ -6,8 +6,10 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::{AiToolCallId, CallId, MessageId};
+use systemprompt_identifiers::engine::QuestionId;
+use systemprompt_identifiers::{AiToolCallId, ArtifactId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
+use systemprompt_models::session::run::Question;
 
 use crate::client::chat::composer::AttachmentSpec;
 use crate::client::core::Fault;
@@ -50,6 +52,50 @@ pub struct HeldCall {
     pub summary: String,
     pub requested_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
+}
+
+/// Questions the session's engine asked, waiting for an `Answer`. They leave
+/// the list on the matching `question_answered`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingQuestion {
+    pub question_id: QuestionId,
+    pub questions: Vec<Question>,
+}
+
+/// A request a chat tool put on the session's desk (a routine proposal, a
+/// change to confirm), waiting for a `Desk` answer. `request` is the
+/// routines `ChatRequest` as JSON; `summary` its kind, for a card head.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeskRequest {
+    pub request_id: String,
+    pub summary: String,
+    // JSON: the routines ChatRequest, rendered by the card that shows it.
+    pub request: serde_json::Value,
+}
+
+/// What a finished tool call returned, or the error it failed with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolOutput {
+    pub tool_call_id: AiToolCallId,
+    pub tool: String,
+    pub output: String,
+    pub failed: bool,
+}
+
+/// The model's reasoning for one part, whole as it now stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reasoning {
+    pub part_id: String,
+    pub text: String,
+}
+
+/// An artifact the agent built or changed, at its latest version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArtifactRef {
+    pub artifact_id: ArtifactId,
+    pub kind: String,
+    pub title: String,
+    pub version: u32,
 }
 
 /// One item of the conversation in the order it happened: an index into

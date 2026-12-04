@@ -1,7 +1,8 @@
 //! Folding the observed session events into the conversation: text deltas
 //! into messages and tool activity, each new one placed in the transcript,
-//! the calls held for approval, and a messages snapshot, in log order, each
-//! event once.
+//! the calls held for approval and widening, the questions and desk requests
+//! waiting for an answer, the todo list, reasoning, tool output and artifacts,
+//! and a messages snapshot, in log order, each event once.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,7 +12,10 @@ use systemprompt_models::agui::{AgUiEvent, CustomPayload};
 use systemprompt_models::sessions::SessionCustomEvent;
 
 use super::snapshot::apply_snapshot;
-use super::{ChatMessage, ConversationState, HeldCall, ToolActivity, TranscriptEntry};
+use super::{
+    ArtifactRef, ChatMessage, ConversationState, DeskRequest, HeldCall, PendingQuestion,
+    Reasoning, ToolActivity, ToolOutput, TranscriptEntry,
+};
 use crate::client::core::{ObservedEvent, Phase};
 
 pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
@@ -105,8 +109,113 @@ fn hold(state: &mut ConversationState, payload: &CustomPayload) {
         },
         Some(SessionCustomEvent::ApprovalDecided(decided)) => {
             state.held.retain(|held| held.call_id != decided.call_id);
+            state
+                .widening
+                .retain(|request| request.call_id != decided.call_id);
         },
-        Some(_) | None => {},
+        Some(SessionCustomEvent::WideningRequested(request)) => {
+            if !state
+                .widening
+                .iter()
+                .any(|held| held.call_id == request.call_id)
+            {
+                state.widening.push(request);
+            }
+        },
+        Some(event) => fold(state, event),
+        None => {},
+    }
+}
+
+fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
+    match event {
+        SessionCustomEvent::QuestionAsked(asked) => {
+            if !state
+                .questions
+                .iter()
+                .any(|held| held.question_id == asked.question_id)
+            {
+                state.questions.push(PendingQuestion {
+                    question_id: asked.question_id,
+                    questions: serde_json::from_value(asked.questions).unwrap_or_default(),
+                });
+            }
+        },
+        SessionCustomEvent::QuestionAnswered(answered) => {
+            state
+                .questions
+                .retain(|held| held.question_id != answered.question_id);
+        },
+        SessionCustomEvent::TodosUpdated(todos) => {
+            state.todos = serde_json::from_value(todos.todos).unwrap_or_default();
+        },
+        SessionCustomEvent::Reasoning(reasoning) => {
+            match state
+                .reasoning
+                .iter_mut()
+                .find(|held| held.part_id == reasoning.part_id)
+            {
+                Some(held) => held.text = reasoning.text,
+                None => state.reasoning.push(Reasoning {
+                    part_id: reasoning.part_id,
+                    text: reasoning.text,
+                }),
+            }
+        },
+        SessionCustomEvent::ToolOutput(output) => {
+            state
+                .outputs
+                .retain(|held| held.tool_call_id != output.tool_call_id);
+            state.outputs.push(ToolOutput {
+                tool_call_id: output.tool_call_id,
+                tool: output.tool,
+                output: output.output,
+                failed: output.failed,
+            });
+        },
+        SessionCustomEvent::ArtifactUpdated(artifact) => {
+            state
+                .artifacts
+                .retain(|held| held.artifact_id != artifact.artifact_id);
+            state.artifacts.push(ArtifactRef {
+                artifact_id: artifact.artifact_id,
+                kind: artifact.kind,
+                title: artifact.title,
+                version: artifact.version,
+            });
+        },
+        SessionCustomEvent::DeskRequested(requested) => {
+            if !state
+                .desk
+                .iter()
+                .any(|held| held.request_id == requested.request_id)
+            {
+                let summary = requested
+                    .request
+                    .get("kind")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                state.desk.push(DeskRequest {
+                    request_id: requested.request_id,
+                    summary,
+                    request: requested.request,
+                });
+            }
+        },
+        SessionCustomEvent::DeskWithdrawn(withdrawn) => {
+            state
+                .desk
+                .retain(|held| held.request_id != withdrawn.request_id);
+        },
+        SessionCustomEvent::SessionOpened(_)
+        | SessionCustomEvent::ApprovalRequested(_)
+        | SessionCustomEvent::ApprovalDecided(_)
+        | SessionCustomEvent::WideningRequested(_)
+        | SessionCustomEvent::ControlApplied(_)
+        | SessionCustomEvent::DeviceOffline(_)
+        | SessionCustomEvent::DeviceOnline(_)
+        | SessionCustomEvent::PermissionReplied(_) => {},
     }
 }
 

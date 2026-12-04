@@ -12,7 +12,9 @@
 
 use systemprompt_engine::run::{PermissionAsk, Reply};
 use systemprompt_engine::store::SessionId;
-use systemprompt_models::sessions::{ApprovalOutcome, DeviceControl, RecordedDecision};
+use systemprompt_models::sessions::{
+    ApprovalOutcome, DeviceControl, RecordedDecision, RemoteReply, ResourceRef,
+};
 
 use crate::command::ControlCommand;
 
@@ -23,9 +25,41 @@ pub fn control_command(
     pending: &[PermissionAsk],
 ) -> Option<ControlCommand> {
     match control {
-        DeviceControl::Steer { text } => Some(ControlCommand::Steer { text: text.clone() }),
+        DeviceControl::Steer { text, context } => Some(ControlCommand::Steer {
+            text: ResourceRef::fold_into(text, context),
+        }),
         DeviceControl::Cancel => Some(ControlCommand::Abort {}),
         DeviceControl::Decided(decision) => decided(decision, session, pending),
+        DeviceControl::Answer {
+            question_id,
+            answers,
+        } => Some(ControlCommand::Answer {
+            id: question_id.clone(),
+            answers: answers.clone(),
+        }),
+        DeviceControl::Desk {
+            request_id,
+            decision,
+            text,
+        } => Some(ControlCommand::Desk {
+            id: request_id.clone(),
+            decision: *decision,
+            text: text.clone(),
+        }),
+        DeviceControl::Permit {
+            permission_id,
+            reply: RemoteReply::Reject { feedback },
+        } => Some(ControlCommand::Reply {
+            id: permission_id.clone(),
+            reply: Reply::Reject {
+                feedback: feedback.clone(),
+            },
+            input_hash: None,
+        }),
+        DeviceControl::Permit { permission_id, .. } => {
+            tracing::warn!(permission = %permission_id, "an allow is recorded only through the approval route; refused");
+            None
+        },
     }
 }
 

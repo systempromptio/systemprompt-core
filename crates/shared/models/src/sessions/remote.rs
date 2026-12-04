@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{AgentName, ContextId};
 
+use super::control::ResourceRef;
 use super::mode::ExecutionMode;
 
 /// How strongly one `Remote` session is separated from another: a typed
@@ -48,6 +49,8 @@ pub struct StartRemoteSessionRequest {
     pub agent: AgentName,
     pub prompt: String,
     pub workspace: WorkspaceSource,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub context: Vec<ResourceRef>,
 }
 
 /// The started session. `mode` is always `Remote`; it is returned so the

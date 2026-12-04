@@ -6,10 +6,13 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{AgentName, CallId, DeviceId};
+use serde_json::Value;
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_identifiers::{AgentName, AiToolCallId, ArtifactId, CallId, DeviceId};
 
 use super::approval::{ApprovalDecidedPayload, ApprovalRequestedPayload};
 use super::control::DeviceControl;
+use super::role::RemoteReply;
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
 use super::widen::WidenPolicyRequest;
@@ -32,6 +35,15 @@ pub enum SessionEventName {
     ControlApplied,
     DeviceOffline,
     DeviceOnline,
+    QuestionAsked,
+    QuestionAnswered,
+    PermissionReplied,
+    TodosUpdated,
+    Reasoning,
+    ToolOutput,
+    ArtifactUpdated,
+    DeskRequested,
+    DeskWithdrawn,
 }
 
 const RESERVED_PREFIXES: [&str; 5] = ["session_", "approval_", "widening_", "control_", "device_"];
@@ -54,8 +66,102 @@ impl SessionEventName {
             Self::ControlApplied => "control_applied",
             Self::DeviceOffline => "device_offline",
             Self::DeviceOnline => "device_online",
+            Self::QuestionAsked => "question_asked",
+            Self::QuestionAnswered => "question_answered",
+            Self::PermissionReplied => "permission_replied",
+            Self::TodosUpdated => "todos_updated",
+            Self::Reasoning => "reasoning",
+            Self::ToolOutput => "tool_output",
+            Self::ArtifactUpdated => "artifact_updated",
+            Self::DeskRequested => "desk_requested",
+            Self::DeskWithdrawn => "desk_withdrawn",
         }
     }
+}
+
+/// The engine asked the person one or more questions; the session waits for
+/// a `ClientControl::Answer` naming `question_id`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuestionAskedPayload {
+    pub question_id: QuestionId,
+    // JSON: the engine's `session::run::Question` list; `session` is a
+    // feature this module does not require.
+    pub questions: Value,
+}
+
+/// A question request was answered (one list per question) or dismissed
+/// (`answers` absent).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuestionAnsweredPayload {
+    pub question_id: QuestionId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answers: Option<Vec<Vec<String>>>,
+}
+
+/// The engine took a reply to a permission request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PermissionRepliedPayload {
+    pub permission_id: PermissionId,
+    pub reply: RemoteReply,
+}
+
+/// The session's todo list as it now stands, whole.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TodosUpdatedPayload {
+    // JSON: the engine's `session::Todo` list.
+    pub todos: Value,
+}
+
+/// The model's reasoning for one part, whole as it now stands: a client
+/// replaces what it holds under `part_id`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReasoningPayload {
+    pub part_id: String,
+    pub text: String,
+}
+
+/// What a finished tool call returned, or the error it failed with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolOutputPayload {
+    pub tool_call_id: AiToolCallId,
+    pub tool: String,
+    pub output: String,
+    pub failed: bool,
+}
+
+/// An artifact the agent built or changed in the session's working pane.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArtifactUpdatedPayload {
+    pub artifact_id: ArtifactId,
+    pub kind: String,
+    pub title: String,
+    pub version: u32,
+}
+
+/// A chat tool put a request on the session's desk (a routine proposal, a
+/// change to confirm) and waits for a `ClientControl::Desk` naming
+/// `request_id`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeskRequestedPayload {
+    pub request_id: String,
+    // JSON: the routines `ChatRequest` as the desk holds it; the models crate
+    // does not depend on the routines crate.
+    pub request: Value,
+}
+
+/// A desk request was taken back before the person answered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeskWithdrawnPayload {
+    pub request_id: String,
 }
 
 /// The first event of every session: its mode and who keeps its record. A
@@ -105,6 +211,15 @@ pub enum SessionCustomEvent {
     ControlApplied(ControlAppliedPayload),
     DeviceOffline(DevicePresencePayload),
     DeviceOnline(DevicePresencePayload),
+    QuestionAsked(QuestionAskedPayload),
+    QuestionAnswered(QuestionAnsweredPayload),
+    PermissionReplied(PermissionRepliedPayload),
+    TodosUpdated(TodosUpdatedPayload),
+    Reasoning(ReasoningPayload),
+    ToolOutput(ToolOutputPayload),
+    ArtifactUpdated(ArtifactUpdatedPayload),
+    DeskRequested(DeskRequestedPayload),
+    DeskWithdrawn(DeskWithdrawnPayload),
 }
 
 impl SessionCustomEvent {
@@ -117,7 +232,16 @@ impl SessionCustomEvent {
             Self::SessionOpened(_)
             | Self::ControlApplied(_)
             | Self::DeviceOffline(_)
-            | Self::DeviceOnline(_) => None,
+            | Self::DeviceOnline(_)
+            | Self::QuestionAsked(_)
+            | Self::QuestionAnswered(_)
+            | Self::PermissionReplied(_)
+            | Self::TodosUpdated(_)
+            | Self::Reasoning(_)
+            | Self::ToolOutput(_)
+            | Self::ArtifactUpdated(_)
+            | Self::DeskRequested(_)
+            | Self::DeskWithdrawn(_) => None,
         }
     }
 
@@ -131,6 +255,15 @@ impl SessionCustomEvent {
             Self::ControlApplied(_) => SessionEventName::ControlApplied,
             Self::DeviceOffline(_) => SessionEventName::DeviceOffline,
             Self::DeviceOnline(_) => SessionEventName::DeviceOnline,
+            Self::QuestionAsked(_) => SessionEventName::QuestionAsked,
+            Self::QuestionAnswered(_) => SessionEventName::QuestionAnswered,
+            Self::PermissionReplied(_) => SessionEventName::PermissionReplied,
+            Self::TodosUpdated(_) => SessionEventName::TodosUpdated,
+            Self::Reasoning(_) => SessionEventName::Reasoning,
+            Self::ToolOutput(_) => SessionEventName::ToolOutput,
+            Self::ArtifactUpdated(_) => SessionEventName::ArtifactUpdated,
+            Self::DeskRequested(_) => SessionEventName::DeskRequested,
+            Self::DeskWithdrawn(_) => SessionEventName::DeskWithdrawn,
         }
     }
 }

@@ -14,8 +14,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use systemprompt_identifiers::CallId;
-use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 
+use super::control::DeskDecision;
 use super::mode::ModeUnavailable;
 use crate::agui::AgUiEvent;
 
@@ -88,6 +89,16 @@ pub enum RemoteRoleControl {
         reply: RemoteReply,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         input_hash: Option<String>,
+    },
+    Answer {
+        id: QuestionId,
+        answers: Vec<Vec<String>>,
+    },
+    Desk {
+        id: String,
+        decision: DeskDecision,
+        #[serde(default)]
+        text: String,
     },
     End {},
 }

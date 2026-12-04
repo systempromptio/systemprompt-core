@@ -24,6 +24,7 @@ fn start(upload_ids: Vec<String>) -> StartRemoteSessionRequest {
         agent: agent(),
         prompt: "Summarise this".to_owned(),
         workspace: WorkspaceSource::UploadedBundle { upload_ids },
+        context: Vec::new(),
     }
 }
 

@@ -34,7 +34,8 @@ use std::time::Duration;
 use systemprompt_governance::policy::{ApprovalRepository, NewApprovalRequest};
 use systemprompt_identifiers::{CallId, ContextId, McpServerId, McpToolName, UserId};
 use systemprompt_models::sessions::{
-    DeviceControl, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome, TurnIndex,
+    DeviceControl, RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome, ResourceRef,
+    TurnIndex,
 };
 use tokio::sync::{OwnedSemaphorePermit, mpsc};
 use tokio_util::sync::CancellationToken;
@@ -188,8 +189,40 @@ impl Pump {
         command: DeviceControl,
     ) -> Result<(), RemoteRunError> {
         let control = match command {
-            DeviceControl::Steer { text } => RemoteRoleControl::Steer { text },
+            DeviceControl::Steer { text, context } => RemoteRoleControl::Steer {
+                text: ResourceRef::fold_into(&text, &context),
+            },
             DeviceControl::Cancel => RemoteRoleControl::Abort {},
+            DeviceControl::Answer {
+                question_id,
+                answers,
+            } => RemoteRoleControl::Answer {
+                id: question_id,
+                answers,
+            },
+            DeviceControl::Desk {
+                request_id,
+                decision,
+                text,
+            } => RemoteRoleControl::Desk {
+                id: request_id,
+                decision,
+                text,
+            },
+            DeviceControl::Permit {
+                permission_id,
+                reply,
+            } => {
+                if !matches!(reply, RemoteReply::Reject { .. }) {
+                    tracing::warn!(context_id = %self.context_id, permission = %permission_id, "an allow is recorded only through the approval route; refused");
+                    return Ok(());
+                }
+                RemoteRoleControl::Reply {
+                    id: permission_id,
+                    reply,
+                    input_hash: None,
+                }
+            },
             DeviceControl::Decided(decision) => {
                 let Some(id) = streams.held.remove(decision.call_id()) else {
                     tracing::debug!(call_id = %decision.call_id(), "decision for a call the role no longer holds");

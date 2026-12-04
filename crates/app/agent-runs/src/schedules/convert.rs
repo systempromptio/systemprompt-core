@@ -96,5 +96,6 @@ pub(super) fn start_request(row: &ScheduleRow) -> ScheduleResult<StartRemoteSess
         agent: row.agent_name.clone(),
         prompt: row.prompt.clone(),
         workspace: serde_json::from_value(row.workspace.clone())?,
+        context: Vec::new(),
     })
 }

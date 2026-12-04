@@ -31,12 +31,14 @@ pub use approval::{
     DecisionRecording, PendingApprovals, input_hash,
 };
 pub use control::{
-    ClientControl, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest, DeviceControl,
-    RecordedDecision,
+    ClientControl, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest, DeskDecision,
+    DeviceControl, RecordedDecision, ResourceRef,
 };
 pub use custom::{
-    ControlAppliedPayload, DevicePresencePayload, SessionCustomEvent, SessionEventName,
-    SessionOpenedPayload,
+    ArtifactUpdatedPayload, ControlAppliedPayload, DeskRequestedPayload, DeskWithdrawnPayload,
+    DevicePresencePayload, PermissionRepliedPayload, QuestionAnsweredPayload,
+    QuestionAskedPayload, ReasoningPayload, SessionCustomEvent, SessionEventName,
+    SessionOpenedPayload, TodosUpdatedPayload, ToolOutputPayload,
 };
 pub use event::{
     ArgumentRedaction, ClientEvent, ClientSessionEvent, SessionCursor, SessionEvent, TurnIndex,

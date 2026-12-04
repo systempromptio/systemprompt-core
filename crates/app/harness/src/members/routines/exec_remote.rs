@@ -95,6 +95,7 @@ pub(super) async fn start(
                 agent,
                 prompt: start.text.clone(),
                 workspace: WorkspaceSource::None,
+                context: Vec::new(),
             };
             remote.start(&request).await?.context_id
         },
@@ -152,6 +153,7 @@ pub(super) async fn steer(
 ) -> Result<(), ExecError> {
     let command = ClientControl::Steer {
         text: text.to_owned(),
+        context: Vec::new(),
     };
     Ok(remote.control(context, command).await?)
 }

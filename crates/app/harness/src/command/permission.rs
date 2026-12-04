@@ -6,7 +6,8 @@
 //! each request once, `deny` rejects each one. Questions take the next
 //! scripted answer in every mode and are dismissed without one. Under a
 //! control feed the requests the rules leave to the user are held in
-//! [`WaitingAsks`] until a `reply` names each.
+//! [`WaitingAsks`] until a `reply` names each, and so are questions, until
+//! an `answer` names each.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,7 +17,7 @@ use std::collections::VecDeque;
 use serde::{Deserialize, Serialize};
 use systemprompt_engine::run::Reply;
 use systemprompt_engine::store::SessionId;
-use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 
 /// One question request's answers, one list per question; `None` dismisses
 /// the request.
@@ -97,6 +98,7 @@ pub struct UnusedAnswers {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WaitingAsks {
     asks: Vec<(PermissionId, SessionId)>,
+    questions: Vec<(QuestionId, SessionId)>,
 }
 
 impl WaitingAsks {
@@ -115,6 +117,23 @@ impl WaitingAsks {
 
     pub fn drain(&mut self) -> Vec<(PermissionId, SessionId)> {
         std::mem::take(&mut self.asks)
+    }
+
+    pub fn hold_question(&mut self, id: &QuestionId, session: &SessionId) -> bool {
+        if self.questions.iter().any(|(held, _)| held == id) {
+            return false;
+        }
+        self.questions.push((id.clone(), session.clone()));
+        true
+    }
+
+    pub fn release_question(&mut self, id: &QuestionId) -> Option<SessionId> {
+        let at = self.questions.iter().position(|(held, _)| held == id)?;
+        Some(self.questions.remove(at).1)
+    }
+
+    pub fn drain_questions(&mut self) -> Vec<(QuestionId, SessionId)> {
+        std::mem::take(&mut self.questions)
     }
 
     pub const fn len(&self) -> usize {

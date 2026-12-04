@@ -99,8 +99,10 @@ pub use brain::Brain;
 pub use calls::InstanceAccess;
 #[cfg(feature = "chat")]
 pub use chat::{
-    AttachmentProgress, Chat, ChatConversation, ChatHistory, ChatHistoryListener,
-    ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationChange,
+    AttachmentProgress, Chat, ChatArtifact, ChatContextRef, ChatConversation, ChatDeskDecision,
+    ChatDeskRequest, ChatHistory, ChatHistoryListener, ChatHistorySnapshot, ChatPermitReply,
+    ChatQuestion, ChatQuestionItem, ChatQuestionOption, ChatReasoning, ChatSendFault, ChatTodo,
+    ChatToolOutput, ChatWidening, ComposerAttachment, ComposerSnapshot, ConversationChange,
     ConversationListener, ConversationSnapshot, ConversationStatus, PastConversation,
     TranscriptItem,
 };

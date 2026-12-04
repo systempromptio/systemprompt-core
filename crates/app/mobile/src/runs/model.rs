@@ -13,8 +13,15 @@ use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
     RepositoryCheckout, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
     ScheduleSummary, SessionProvenance, SessionState, SessionSummary, StartRemoteSessionRequest,
-    StartRemoteSessionResponse, WorkspaceSource,
+    ResourceRef, StartRemoteSessionResponse, WorkspaceSource,
 };
+
+#[uniffi::remote(Record)]
+pub struct ResourceRef {
+    pub kind: String,
+    pub id: String,
+    pub title: Option<String>,
+}
 
 #[uniffi::remote(Enum)]
 pub enum SessionState {
@@ -65,6 +72,7 @@ pub struct StartRemoteSessionRequest {
     pub agent: AgentName,
     pub prompt: String,
     pub workspace: WorkspaceSource,
+    pub context: Vec<ResourceRef>,
 }
 
 #[uniffi::remote(Enum)]

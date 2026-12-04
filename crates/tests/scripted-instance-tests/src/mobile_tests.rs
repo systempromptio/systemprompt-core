@@ -174,6 +174,7 @@ async fn a_phone_starts_remote_sessions_only_and_control_takes_no_decision() {
             agent: agent(),
             prompt: "Tidy the docs".to_owned(),
             workspace: WorkspaceSource::None,
+            context: Vec::new(),
         })
         .send()
         .await
@@ -188,6 +189,7 @@ async fn a_phone_starts_remote_sessions_only_and_control_takes_no_decision() {
     let steer = ControlSendRequest {
         command: ClientControl::Steer {
             text: "Only the README".to_owned(),
+            context: Vec::new(),
         },
     };
     let sent = phone
@@ -255,6 +257,7 @@ async fn an_instance_policy_reports_remote_disabled_and_refuses_it() {
             agent: agent(),
             prompt: "x".to_owned(),
             workspace: WorkspaceSource::None,
+            context: Vec::new(),
         })
         .send()
         .await

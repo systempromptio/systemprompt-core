@@ -200,6 +200,7 @@ async fn a_start_is_sent_once_and_reported() {
         agent: agent(),
         prompt: "Tidy the docs".to_owned(),
         workspace: WorkspaceSource::None,
+        context: Vec::new(),
     };
 
     let (first, second) = tokio::join!(list.start(request.clone()), list.start(request));
@@ -225,6 +226,7 @@ async fn a_repository_address_with_credentials_is_refused() {
                 repository: "https://user:token@git.example.test/repo.git".to_owned(),
                 git_ref: "main".to_owned(),
             }),
+            context: Vec::new(),
         })
         .await;
 

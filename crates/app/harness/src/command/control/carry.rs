@@ -8,15 +8,19 @@ use std::io::Write;
 
 use systemprompt_engine::run::{Engine, PromptInput, Reply, RunStatus};
 use systemprompt_engine::store::{MessageId, SessionId};
-use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::run::Delivery;
+use systemprompt_models::sessions::DeskDecision;
+use systemprompt_routines::model::{ChatAnswer, ChatRequestId};
 use systemprompt_models::session::{Message, MessageWithParts};
 
 use super::{ControlCommand, ControlError, ControlFeed, Idle};
 use crate::command::event::RunEvent;
 use crate::command::exit::ExitStatus;
 use crate::command::permission::AnswerSource;
-use crate::command::pump::{Limits, Pump, PumpError, expired};
+use crate::command::pump::{Limits, Pump, PumpError, desk_next, expired};
+
+const DECLINED: &str = "the person declined";
 
 fn nth_prompt(messages: &[MessageWithParts], prompt: usize) -> Option<MessageId> {
     let index = prompt.checked_sub(1)?;
@@ -83,7 +87,69 @@ impl<W: Write + Send> Pump<'_, W> {
                 reply,
                 input_hash,
             } => self.reply(&id, reply, input_hash.as_deref()),
+            ControlCommand::Answer { id, answers } => self.answer_question(&id, answers),
+            ControlCommand::Desk { id, decision, text } => {
+                self.answer_desk(&id, decision, text);
+                Ok(())
+            },
             ControlCommand::End {} => self.close(),
+        }
+    }
+
+    fn answer_question(&mut self, id: &QuestionId, answers: Vec<Vec<String>>) -> Result<(), PumpError> {
+        let held = self
+            .waiting
+            .as_mut()
+            .and_then(|waiting| waiting.release_question(id));
+        let Some(session_id) = held else {
+            tracing::warn!(question = %id, "no question request waits under that id");
+            return Ok(());
+        };
+        let answers = (!answers.is_empty()).then_some(answers);
+        if !self.engine.answer_question(id, answers.clone()) {
+            tracing::warn!(question = %id, "the answer was not applied");
+            return Ok(());
+        }
+        self.emit(&RunEvent::QuestionAnswered {
+            id: id.clone(),
+            session_id,
+            answers,
+            source: AnswerSource::Control,
+        })
+    }
+
+    fn answer_desk(&self, id: &str, decision: DeskDecision, text: String) {
+        let Some((desk, _)) = self.feeds.desk.as_ref() else {
+            tracing::warn!(request = id, "this run has no desk");
+            return;
+        };
+        let Ok(id) = ChatRequestId::try_new(id) else {
+            tracing::warn!("a desk answer names no request");
+            return;
+        };
+        let answer = match decision {
+            DeskDecision::Accept => ChatAnswer {
+                id,
+                text,
+                error: false,
+            },
+            DeskDecision::Reject => ChatAnswer {
+                id,
+                text,
+                error: true,
+            },
+            DeskDecision::Decline => ChatAnswer {
+                id,
+                text: if text.is_empty() {
+                    DECLINED.to_owned()
+                } else {
+                    text
+                },
+                error: true,
+            },
+        };
+        if !desk.answer(answer).accepted {
+            tracing::warn!("no desk request waits under that id");
         }
     }
 
@@ -105,6 +171,7 @@ impl<W: Write + Send> Pump<'_, W> {
                     ControlCommand::End {} => self.close()?,
                     command => return Ok(Idle::Command(command)),
                 },
+                desk = desk_next(&mut self.feeds.desk) => self.on_desk(desk)?,
                 () = limits.cancel.cancelled() => {
                     self.interrupted = Some(ExitStatus::Aborted);
                     return Ok(Idle::Closed);
@@ -158,8 +225,12 @@ impl<W: Write + Send> Pump<'_, W> {
         let Some(mut waiting) = self.waiting.take() else {
             return Ok(());
         };
+        let questions = waiting.drain_questions();
         for (id, session_id) in waiting.drain() {
             self.answer(&id, &session_id)?;
+        }
+        for (id, session_id) in questions {
+            self.settle_question(&id, &session_id)?;
         }
         Ok(())
     }
