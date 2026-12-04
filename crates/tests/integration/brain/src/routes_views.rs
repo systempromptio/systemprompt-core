@@ -382,6 +382,11 @@ async fn a_project_fact_listed_under_its_project_opens_under_it_too() -> Result<
     Ok(())
 }
 
+// Why: one scan reads ten rows at limit 1. Another test's dispute on a shared
+// fact is visible to this reader and may land among the hidden ones, which
+// splits them in two; with twenty-four, one side still holds ten in a row.
+const HIDDEN_DISPUTES: usize = 24;
+
 #[tokio::test]
 async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() -> Result<()> {
     let fx = brain_fixture().await?;
@@ -403,7 +408,7 @@ async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() ->
         .context("dispute id")?
         .to_owned();
 
-    for n in 0..12 {
+    for n in 0..HIDDEN_DISPUTES {
         let hidden = seed_personal_fact(&fx.pool, &stranger.user_id, FactStatus::Confirmed).await?;
         let (status, body) = call(
             &fx.kernel,
@@ -427,7 +432,7 @@ async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() ->
         if disputes.iter().any(|d| d["id"] == json!(my_dispute)) {
             assert!(
                 short_with_cursor,
-                "twelve hidden disputes newer than mine take more than one bounded scan"
+                "the hidden disputes newer than mine take more than one bounded scan"
             );
             reached = true;
             break;
@@ -442,5 +447,106 @@ async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() ->
         reached,
         "the caller's own dispute was never reached by following the cursor"
     );
+    Ok(())
+}
+
+async fn open_dispute(
+    fx_kernel: &systemprompt_runtime::Kernel,
+    user: &UserId,
+    fact: &BrainFactId,
+) -> Result<String> {
+    let (status, created) = call(
+        fx_kernel,
+        user,
+        Method::POST,
+        &format!("/facts/{fact}/dispute"),
+        Some(json!({"reason": "out of date"})),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    Ok(created["dispute_id"]
+        .as_str()
+        .context("dispute id")?
+        .to_owned())
+}
+
+async fn dispute_flags(
+    kernel: &systemprompt_runtime::Kernel,
+    user: &UserId,
+    ids: &[&str],
+) -> Result<Vec<Value>> {
+    let mut found: Vec<Option<Value>> = vec![None; ids.len()];
+    let mut uri = "/disputes?limit=500".to_owned();
+    for _ in 0..50 {
+        let (status, page) = call(kernel, user, Method::GET, &uri, None).await?;
+        assert_eq!(status, StatusCode::OK, "{page}");
+        for dispute in page["disputes"].as_array().context("disputes")? {
+            if let Some(i) = ids.iter().position(|id| dispute["id"] == json!(id)) {
+                found[i] = Some(dispute["can_govern"].clone());
+            }
+        }
+        if found.iter().all(Option::is_some) {
+            break;
+        }
+        let Some(next) = page["next"].as_str() else {
+            break;
+        };
+        uri = format!("/disputes?limit=500&after={next}");
+    }
+    found
+        .into_iter()
+        .map(|flag| flag.context("every dispute is listed for its reader"))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_dispute_says_whether_its_reader_may_resolve_it() -> Result<()> {
+    let fx = brain_fixture().await?;
+    let author = owner(&fx.pool, "brain-dispute-flag-author").await?;
+    let me = owner(&fx.pool, "brain-dispute-flag-me").await?;
+    let user = &me.user_id;
+    let mine = seed_personal_fact(&fx.pool, user, FactStatus::Confirmed).await?;
+    let (shared, _) = seed_shared_fact(&fx.pool, &author.user_id, FactScope::Org).await?;
+    let on_mine = open_dispute(&fx.kernel, user, &mine).await?;
+    let on_shared = open_dispute(&fx.kernel, user, &shared).await?;
+
+    let flags = dispute_flags(&fx.kernel, user, &[&on_mine, &on_shared]).await?;
+    assert_eq!(
+        flags[0],
+        json!(true),
+        "the owner may resolve a dispute on their fact"
+    );
+    assert_eq!(
+        flags[1],
+        json!(false),
+        "a shared fact is not the reader's to resolve"
+    );
+
+    let resolve = json!({"fact_id": shared.as_str(), "outcome": "dismissed", "note": "no"});
+    let (status, body) = call(
+        &fx.kernel,
+        user,
+        Method::POST,
+        &format!("/disputes/{on_shared}/resolve"),
+        Some(resolve),
+    )
+    .await?;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "can_govern false means refused: {body}"
+    );
+    assert_eq!(body["error_key"], json!("brain_forbidden"), "{body}");
+
+    let resolve = json!({"fact_id": mine.as_str(), "outcome": "dismissed", "note": "still true"});
+    let (status, body) = call(
+        &fx.kernel,
+        user,
+        Method::POST,
+        &format!("/disputes/{on_mine}/resolve"),
+        Some(resolve),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::NO_CONTENT, "negative control: {body}");
     Ok(())
 }

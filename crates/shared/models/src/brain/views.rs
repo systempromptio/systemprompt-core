@@ -234,6 +234,8 @@ pub struct DisputeView {
     pub resolved_by: Option<UserId>,
     #[serde(default)]
     pub resolved_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub can_govern: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
