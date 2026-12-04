@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                COALESCE(SUM(execution_count), 0)::bigint as \"total!\",\n                COALESCE(SUM(execution_count) FILTER (WHERE status = 'success'), 0)::bigint as \"successful!\"\n            FROM report_tool_usage_hourly\n            WHERE bucket >= date_trunc('hour', $1::timestamptz, 'UTC') AND bucket < $2\n              AND server_name NOT IN ('in_process', 'proxy', 'gateway')\n              AND server_name !~ '^hook_[a-z][a-z0-9_]{0,47}$'\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "successful!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "9ca026ad3011417768454ae5614fe23b60073efd9fe1ba1d61549eb37e721c89"
+}
