@@ -223,12 +223,19 @@ fn a_bridge_below_the_floor_is_told_to_upgrade_before_it_reads_a_host_it_cannot_
 
     value["min_bridge_version"] = serde_json::Value::Null;
     envelope.payload = value.to_string();
-    assert!(
-        matches!(
-            decode_payload(&envelope),
-            Err(ManifestError::PayloadParse(_))
-        ),
-        "without the floor the same manifest is a bare parse error"
+    let manifest = decode_payload(&envelope)
+        .expect("without the floor this bridge reads a host id it does not configure");
+    assert_eq!(
+        manifest.enabled_hosts,
+        vec![
+            HostId::new("claude-code"),
+            HostId::new("a-host-of-a-later-release")
+        ]
+    );
+    assert_eq!(
+        manifest.bridge_enabled_hosts(),
+        vec![HostKind::ClaudeCode],
+        "a host outside the bridge host set is skipped, never configured"
     );
 }
 
