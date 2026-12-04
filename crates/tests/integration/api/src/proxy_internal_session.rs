@@ -515,7 +515,7 @@ async fn a_role_tool_call_the_proxy_cannot_govern_is_answered_without_the_backen
 
     for (frame, reason) in [
         (NAMELESS_CALL, "invalid_tool_name"),
-        (BATCHED_CALL, "unreadable_frame"),
+        (BATCHED_CALL, "frame_not_allowed"),
     ] {
         let (status, body) = send(
             &edge,

@@ -5,11 +5,12 @@
 //! call and is recorded as `governance_unavailable`; a governance deny beats
 //! an allowed held call that names itself and leaves it unspent; an
 //! admission whose record cannot be written is refused and its allow stays
-//! spent; a held allow for a server no longer enabled is refused and stays
-//! unspent; frames a role may not send (a reply, a frame carrying a key
-//! outside the JSON-RPC request's own) never reach the server; and each call
-//! is charged against the rate rules exactly once, whether a held allow
-//! admits it, a standing grant admits it or it is refused.
+//! spent; a held allow for a server no longer enabled is refused as an
+//! unknown service before it is judged and stays unspent; frames a role may not
+//! send (a reply, a frame carrying a key outside the JSON-RPC request's own)
+//! never reach the server; and each call is charged against the rate rules
+//! exactly once, whether a held allow admits it, a standing grant admits it or
+//! it is refused.
 
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -17,7 +18,7 @@ use systemprompt_identifiers::{ContextId, SessionId};
 use systemprompt_models::sessions::{ApprovalDecision, HELD_CALL_META_KEY};
 
 use super::role_call_proxy::{
-    Composition, DISABLED, ENFORCED_SECRET_SCAN, Edge, alice, arguments, call, edge, reason,
+    Composition, DISABLED, ENFORCED_SECRET_SCAN, Edge, alice, arguments, call, edge, post, reason,
     received, records, send, send_in,
 };
 use super::role_held_calls::{decide, decide_with, hold, hold_with, session, target};
@@ -200,26 +201,19 @@ async fn a_held_allow_for_a_server_no_longer_enabled_is_refused_and_stays_unspen
     )
     .await?;
     decide(&edge.ledger, &who.0, &held, ApprovalDecision::Allow).await?;
-    let answer = send(
+    let (status, body) = post(
         &edge,
         &server.name,
         &who,
-        &context,
+        (&context, &SessionId::generate()),
         call(1, "create_event", &arguments(), Some(&held)),
     )
     .await?;
-    assert_eq!(reason(&answer), "approval_server_disabled");
+    assert_eq!(status, http::StatusCode::NOT_FOUND, "{body}");
+    let answer: Value = serde_json::from_str(&body)?;
+    assert_eq!(answer["error_key"], "service_not_found", "{body}");
     assert!(received(server).await.is_empty());
     assert!(!consumed(&edge, &held).await?, "the allow is never spent");
-    let recorded = records(&edge, &who.0).await?;
-    assert!(
-        recorded
-            .iter()
-            .any(|(decision, policy, why, _)| decision == "deny"
-                && policy == "held_call_approval"
-                && why == "approval_server_disabled"),
-        "{recorded:?}"
-    );
     Ok(())
 }
 
