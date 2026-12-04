@@ -1,0 +1,34 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A remote role's `tools/call` to a managed MCP server that needs its owner's approval (a require-approval verdict, or a tool the server's `tool_policy` marks `prompt` or leaves without a policy) is forwarded only when it names, in `_meta` under `io.systemprompt/held-call`, a held call its owner allowed for that role's session, that tool and those arguments; the allow is spent by that one call, atomically, and a standing allow for the session admits its tool until the session ends. Anything else is answered as a JSON-RPC error (`approval_missing`, `approval_unknown`, `approval_other_session`, `approval_other_tool`, `approval_other_arguments`, `approval_not_allowed`, `approval_denied`, `approval_spent`, `approval_unavailable`, `tool_policy_denied`) and recorded with the caller purpose. A remote role may name only its own session's context. A person's allow is re-checked against the governance chain without charging the rate rules, so an enforced `rate_limit` no longer refuses every allow and the role's call is counted once, by the proxy."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "Migration `016_approval_requests_consumed` adds `approval_requests.consumed_at` and the `approval_consumed_when_allowed` check. `approvals::HeldCalls` provides the `DynHeldCallLedger`; `ApprovalService::admit_held`, `ApprovalLinkRepository::{find_held, update_spent}` and `approvals::engine_tool_name` are new. The crate now depends on `systemprompt-engine` and `systemprompt-device`."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Added"
+text = "`HeldCallLedger` (`DynHeldCallLedger`), with `HeldCallClaim`, `HeldCallAdmission` and `HeldCallRefusal`: the seam through which the MCP proxy admits a remote role's call that needs approval."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Added"
+text = "`GovernanceEngine::uncharged`: every enabled rate window at position zero, for an evaluation that is not another call."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`McpClient::call_tool` and `McpManager::call` take the held call id (`Option<&CallId>`) sent in the request's `_meta`; `PermissionGate` gains `held` (defaulted to `false`). Migrate by passing `None`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`services::proxy::service::role_call`: `RoleFrame::Call` gains `held`, `verdict` takes the tool policy and returns `RoleVerdict::NeedsApproval` for a pending verdict or a `prompt` tool, and `admitted` maps the ledger's answer."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::HELD_CALL_META_KEY`, `sessions::role_context` and `Deployment::policy_for_tool`."

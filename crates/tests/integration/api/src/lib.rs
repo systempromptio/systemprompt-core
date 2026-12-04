@@ -90,6 +90,8 @@ mod routes_agent_tasks;
 mod routes_sessions;
 
 #[cfg(test)]
+mod role_held_calls;
+#[cfg(test)]
 mod routes_bridge_sessions_device;
 #[cfg(test)]
 mod routes_remote_opt_in;
