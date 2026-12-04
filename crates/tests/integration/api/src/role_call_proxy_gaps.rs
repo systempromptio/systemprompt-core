@@ -32,11 +32,11 @@ const RATE_TWO: &str = "governance:
 
 async fn fail_decision_records_except(edge: &Edge, kept: &str) -> Result<()> {
     let pool = edge.pool.write_pool();
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "CREATE OR REPLACE FUNCTION refuse_decision_record() RETURNS trigger AS $$ \
          BEGIN IF NEW.policy <> '{kept}' THEN RAISE EXCEPTION 'decision record refused'; END IF; \
          RETURN NEW; END $$ LANGUAGE plpgsql"
-    ))
+    )))
     .execute(pool.as_ref())
     .await?;
     sqlx::query(
