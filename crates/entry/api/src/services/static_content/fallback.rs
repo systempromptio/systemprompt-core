@@ -1,5 +1,7 @@
 //! Fallback handler returning JSON 404s for unmatched API paths and static
-//! content otherwise. A file the web dist holds under `/.well-known/` is
+//! content otherwise.
+//!
+//! A file the web dist holds under `/.well-known/` is
 //! static content: routes the kernel mounts there match before the fallback,
 //! so they keep precedence, and a well-known path with no dist file keeps the
 //! JSON 404.

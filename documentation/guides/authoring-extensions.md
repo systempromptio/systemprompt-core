@@ -820,27 +820,26 @@ A classifier never queries `user_sessions` itself, and the table-ownership gate 
 
 - `by_user_agent(&[needles], window)` returns sessions whose user agent contains any needle. The match is a literal, case-sensitive substring, so `%` and `_` in a needle are not wildcards.
 - `with_templated_user_agent(window)` returns sessions whose user agent is empty or starts with `{`, which is what an unrendered template sends.
-- `by_fingerprint_rotation(FingerprintRotation::new(min_sessions, min_distinct_ip_percent), window)` returns the sessions of every fingerprint seen on at least `min_sessions` sessions in the window, where at least that percentage of them came from distinct IPs.
 
 ```rust
 use systemprompt::users::contract::{
-    CandidateWindow, FingerprintRotation, SessionBotVerdict, SessionCandidates,
+    CandidateWindow, SessionBotVerdict, SessionCandidates,
     SessionClassifier, SessionClassifierError,
 };
 
-struct ProxyRotation;
+struct TemplatedUserAgent;
 
 #[async_trait::async_trait]
-impl SessionClassifier for ProxyRotation {
-    fn name(&self) -> &'static str { "residential_proxy_rotation" }
+impl SessionClassifier for TemplatedUserAgent {
+    fn name(&self) -> &'static str { "templated_user_agent" }
 
     async fn classify(&self, ctx: &JobContext)
         -> Result<Vec<SessionBotVerdict>, SessionClassifierError>
     {
-        let reason = BotReasonSlug::parse("residential_proxy_rotation")
+        let reason = BotReasonSlug::parse("templated_user_agent")
             .map_err(|e| SessionClassifierError::Unavailable(Box::new(e)))?;
         let candidates = SessionCandidates::from_context(ctx)?
-            .by_fingerprint_rotation(FingerprintRotation::new(10, 95), CandidateWindow::new(30, 5_000))
+            .with_templated_user_agent(CandidateWindow::new(30, 5_000))
             .await?;
         Ok(candidates.into_iter()
             .map(|c| SessionBotVerdict { session_id: c.session_id, reason: reason.clone(), score: 50 })
@@ -850,7 +849,7 @@ impl SessionClassifier for ProxyRotation {
 
 // in contribute: no pool needed
 c.slot::<SessionClassifierSlot>().classifier(|_: &Resolved<'_>| {
-    let classifier: Arc<dyn SessionClassifier> = Arc::new(ProxyRotation);
+    let classifier: Arc<dyn SessionClassifier> = Arc::new(TemplatedUserAgent);
     Ok(classifier)
 });
 ```

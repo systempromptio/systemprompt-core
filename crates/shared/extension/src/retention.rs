@@ -49,7 +49,9 @@ use chrono::{DateTime, Utc};
 use systemprompt_traits::{RetentionPurge, RetentionSweep};
 
 /// The operational tables the retention job prunes, each by one timestamp
-/// column compared with `<` against the target's cutoff. A target is pruned
+/// column compared with `<` against the target's cutoff.
+///
+/// A target is pruned
 /// only through the `RetentionDecl::Purge` its table's owner contributes:
 /// `UserSessions` by the users member, `SecretAuditLog` by the member that
 /// owns `secret_audit_log` (core ships no such table).

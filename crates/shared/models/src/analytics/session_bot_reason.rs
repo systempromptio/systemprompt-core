@@ -100,8 +100,9 @@ impl MemberBotReason {
         let Some((member, slug)) = value.split_once(SEPARATOR) else {
             return Err(MemberBotReasonError::NotNamespaced(value.to_owned()));
         };
-        let member = ExtensionId::parse(member)
-            .map_err(|_| MemberBotReasonError::MalformedMember(member.to_owned()))?;
+        let Ok(member) = ExtensionId::try_new(member) else {
+            return Err(MemberBotReasonError::MalformedMember(member.to_owned()));
+        };
         Self::new(member, BotReasonSlug::parse(slug)?, score)
     }
 

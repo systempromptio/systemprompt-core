@@ -17,8 +17,8 @@ use systemprompt_test_fixtures::{
 use systemprompt_traits::{Dependencies, Job, JobContext};
 use systemprompt_users::SessionRepository;
 use systemprompt_users::contract::{
-    ContributedClassifier, SessionBotVerdict, SessionClassifier, SessionClassifierError,
-    SessionClassifierSlot, SessionClassifiers,
+    ContributedClassifier, SessionBotVerdict, SessionCandidates, SessionClassifier,
+    SessionClassifierError, SessionClassifierSlot, SessionClassifiers,
 };
 use systemprompt_users::jobs::SessionClassifierJob;
 use uuid::Uuid;
@@ -38,6 +38,7 @@ impl SessionClassifier for FixedVerdicts {
     async fn classify(
         &self,
         _ctx: &JobContext,
+        _candidates: &SessionCandidates,
     ) -> Result<Vec<SessionBotVerdict>, SessionClassifierError> {
         Ok(self.verdicts.clone())
     }
@@ -120,7 +121,7 @@ async fn the_job_stamps_member_verdicts_and_keeps_classified_sessions() {
         ],
     });
     let classifiers = SessionClassifiers::new(vec![ContributedClassifier {
-        owner: ExtensionId::parse("site-ops").expect("member id"),
+        owner: ExtensionId::try_new("site-ops").expect("member id"),
         classifier,
     }])
     .expect("one classifier");
@@ -151,7 +152,7 @@ async fn the_job_stamps_member_verdicts_and_keeps_classified_sessions() {
 
 #[test]
 fn one_member_naming_two_classifiers_alike_is_refused() {
-    let owner = ExtensionId::parse("site-ops").expect("member id");
+    let owner = ExtensionId::try_new("site-ops").expect("member id");
     let entry = || ContributedClassifier {
         owner: owner.clone(),
         classifier: Arc::new(FixedVerdicts {

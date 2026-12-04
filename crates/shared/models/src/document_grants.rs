@@ -1,6 +1,8 @@
-//! The document-grant capability core confers on a member: share, revoke
-//! and list the grants on a document or folder as a named user, in process,
-//! under the authorisation the document sharing routes apply to that user.
+//! The document-grant capability core confers on a member.
+//!
+//! A member shares, revokes and lists the grants on a document or folder as
+//! a named user, in process, under the authorisation the document sharing
+//! routes apply to that user.
 //!
 //! A [`GrantCaller`] is who the call acts as. Built from a request
 //! ([`GrantCaller::from_request`]) it carries the request's user, trace, actor

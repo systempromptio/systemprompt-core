@@ -38,11 +38,13 @@ pub fn check_assignable_roles(
     catalog: &CatalogRoleNames,
 ) -> Result<(), UnknownRoleError> {
     let names = assignable_role_names(catalog);
-    match roles.iter().find(|role| !names.contains(role)) {
-        Some(role) => Err(UnknownRoleError {
-            role: role.clone(),
-            valid: names.join(", "),
-        }),
-        None => Ok(()),
-    }
+    roles
+        .iter()
+        .find(|role| !names.contains(role))
+        .map_or(Ok(()), |role| {
+            Err(UnknownRoleError {
+                role: role.clone(),
+                valid: names.join(", "),
+            })
+        })
 }

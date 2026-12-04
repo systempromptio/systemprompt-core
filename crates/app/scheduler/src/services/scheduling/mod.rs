@@ -22,6 +22,7 @@
 
 mod bootstrap;
 mod claim;
+mod debug;
 mod dispatch;
 mod instants;
 mod job_context;
@@ -29,6 +30,7 @@ mod missed;
 mod owner_waits;
 mod owners;
 mod registration;
+mod unknown;
 mod unlisted;
 
 use crate::error::{SchedulerError, SchedulerResult};
@@ -57,13 +59,9 @@ pub(crate) use job_context::{
     make_job_context,
 };
 pub use owner_waits::OwnerWaits;
-pub use unlisted::unlisted_job_names;
-
-mod unknown;
 use unknown::collect_unknown_job_names;
 pub use unknown::unknown_job_names;
-
-mod debug;
+pub use unlisted::unlisted_job_names;
 
 pub(crate) type RunningJobs = Arc<Mutex<HashSet<JobName>>>;
 

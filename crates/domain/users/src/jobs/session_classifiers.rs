@@ -1,4 +1,5 @@
-//! The job that runs every contributed [`SessionClassifier`] and stamps
+//! The job that runs every contributed
+//! [`SessionClassifier`](crate::contract::SessionClassifier) and stamps
 //! each verdict as the contributing member's namespaced reason.
 //!
 //! A classifier that fails, or a verdict whose score is out of range, is
@@ -20,7 +21,7 @@ use systemprompt_traits::{Job, JobContext, JobResult, ProviderResult};
 use tracing::{debug, warn};
 
 use crate::SessionRepository;
-use crate::contract::{ContributedClassifier, SessionClassifiers};
+use crate::contract::{ContributedClassifier, SessionCandidates, SessionClassifiers};
 
 #[derive(Debug, Clone, Copy)]
 pub struct SessionClassifierJob;
@@ -34,10 +35,11 @@ struct Tally {
 async fn apply(
     ctx: &JobContext,
     repo: &SessionRepository,
+    candidates: &SessionCandidates,
     entry: &ContributedClassifier,
     tally: &mut Tally,
 ) -> ProviderResult<()> {
-    let verdicts = match entry.classifier.classify(ctx).await {
+    let verdicts = match entry.classifier.classify(ctx, candidates).await {
         Ok(verdicts) => verdicts,
         Err(error) => {
             tally.failed += 1;
@@ -98,9 +100,10 @@ impl Job for SessionClassifierJob {
         };
         let db = Arc::clone(ctx.get::<DbPool>()?);
         let repo = SessionRepository::new(&db);
+        let candidates = SessionCandidates::new(repo.clone());
         let mut tally = Tally::default();
         for entry in classifiers.iter() {
-            apply(ctx, &repo, entry, &mut tally).await?;
+            apply(ctx, &repo, &candidates, entry, &mut tally).await?;
         }
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         debug!(

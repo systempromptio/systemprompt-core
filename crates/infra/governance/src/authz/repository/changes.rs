@@ -29,8 +29,9 @@ pub struct EntityUpsert<'a> {
     pub source: &'a str,
 }
 
-/// An `access_control_rules` row keyed by entity, rule type and value. An
-/// existing row takes `access`, `justification` (including `None`) and
+/// An `access_control_rules` row keyed by entity, rule type and value.
+///
+/// An existing row takes `access`, `justification` (including `None`) and
 /// `source` exactly as given, and `valid_until` too: `None` makes the row
 /// open-ended again.
 #[derive(Debug, Clone)]

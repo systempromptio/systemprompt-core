@@ -7,7 +7,7 @@ use systemprompt_models::analytics::{
 };
 
 fn member(id: &str) -> ExtensionId {
-    ExtensionId::parse(id).expect("a well-formed member id")
+    ExtensionId::try_new(id).expect("a well-formed member id")
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn malformed_slugs_scores_and_namespaces_are_refused() {
         Err(MemberBotReasonError::NotNamespaced(_))
     ));
     assert!(matches!(
-        MemberBotReason::parse_stored("Bad_Member:ok", 10),
+        MemberBotReason::parse_stored(":ok", 10),
         Err(MemberBotReasonError::MalformedMember(_))
     ));
     assert_eq!(

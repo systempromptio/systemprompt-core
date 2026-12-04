@@ -14054,6 +14054,7 @@ dependencies = [
 name = "systemprompt-users-tests"
 version = "0.0.11"
 dependencies = [
+ "async-trait",
  "chrono",
  "reqwest",
  "serde_json",

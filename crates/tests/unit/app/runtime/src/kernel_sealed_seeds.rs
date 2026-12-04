@@ -460,6 +460,11 @@ async fn no_open_value_carries_a_member_sealed_capability() {
             >(),
         ),
         (
+            type_name::<DynConferralIssuer<dyn systemprompt_models::document_grants::DocumentGrants>>(
+            ),
+            carrier::<systemprompt_documents::grants_conferral::DocumentGrantsIssuer>(),
+        ),
+        (
             type_name::<systemprompt_extension::router::DynDeviceCredentials>(),
             carrier::<systemprompt_marketplace::managed::consumer::ConsumerDeviceCredentials>(),
         ),

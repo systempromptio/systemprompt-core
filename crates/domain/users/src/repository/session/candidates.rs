@@ -1,7 +1,5 @@
 //! Candidate reads for member session classifiers: unclassified sessions
-//! by user-agent substring, by an empty or templated user agent, and by a
-//! rotating fingerprint. The fingerprint read is a raw-window distinct-IP
-//! ratio no additive rollup answers.
+//! by user-agent substring and by an empty or templated user agent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,7 +8,7 @@ use systemprompt_identifiers::SessionId;
 
 use super::SessionRepository;
 use crate::Result;
-use crate::contract::{CandidateWindow, FingerprintRotation, SessionCandidate};
+use crate::contract::{CandidateWindow, SessionCandidate};
 
 fn like_pattern(needle: &str) -> String {
     let mut pattern = String::with_capacity(needle.len() + 2);
@@ -75,33 +73,6 @@ impl SessionRepository {
             started_at >= NOW() - make_interval(days => $1) AND (user_agent = '' OR \
             user_agent LIKE '{%') ORDER BY started_at DESC LIMIT $2",
             i32::from(window.days()),
-            i64::from(window.limit())
-        )
-        .fetch_all(&*self.pool)
-        .await?;
-        Ok(rows.into_iter().map(|r| candidate!(r)).collect())
-    }
-
-    pub async fn list_candidates_by_fingerprint_rotation(
-        &self,
-        rotation: FingerprintRotation,
-        window: CandidateWindow,
-    ) -> Result<Vec<SessionCandidate>> {
-        let rows = sqlx::query!(
-            "WITH rotating AS (SELECT fingerprint_hash FROM user_sessions WHERE \
-            fingerprint_hash IS NOT NULL AND started_at >= NOW() - make_interval(days => \
-            $1) GROUP BY fingerprint_hash HAVING COUNT(*) >= $2 AND COUNT(DISTINCT \
-            ip_address) * 100 >= $3 * COUNT(*)) SELECT us.session_id AS \"session_id!: \
-            SessionId\", us.user_agent AS \"user_agent?\", us.fingerprint_hash AS \
-            \"fingerprint_hash?\", us.ip_address AS \"ip_address?\", us.started_at AS \
-            \"started_at!\" FROM user_sessions us JOIN rotating ON \
-            rotating.fingerprint_hash = us.fingerprint_hash WHERE \
-            is_human_traffic(us.is_bot, us.is_ai_crawler, us.is_scanner, \
-            us.is_behavioral_bot) AND us.started_at >= NOW() - make_interval(days => $1) \
-            ORDER BY us.started_at DESC LIMIT $4",
-            i32::from(window.days()),
-            i64::from(rotation.min_sessions()),
-            i64::from(rotation.min_distinct_ip_percent()),
             i64::from(window.limit())
         )
         .fetch_all(&*self.pool)

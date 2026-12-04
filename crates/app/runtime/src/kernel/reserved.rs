@@ -70,7 +70,7 @@ pub(super) fn refuse_kernel_types(built: &BuiltState) -> Result<(), KernelError>
     Ok(())
 }
 
-const fn core_only_provides() -> [(TypeId, &'static str); 5] {
+const fn core_only_provides() -> [(TypeId, &'static str); 6] {
     [
         (TypeId::of::<DynTokenRevocations>(), "oauth"),
         (TypeId::of::<DynGatewayOperations>(), "gateway"),

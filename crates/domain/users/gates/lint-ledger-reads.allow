@@ -26,5 +26,3 @@ src/repository/user/purge.rs#d0762297f3
 src/repository/user/updates.rs#f5c289cc80
 # owner: domain/users; reason: documented raw-window analytics query: distinct users logging in per day (COUNT DISTINCT), which no additive rollup answers
 src/repository/user/activity.rs#21af92ef9d
-# owner: domain/users; reason: documented raw-window analytics query: fingerprints whose sessions in a window rotate across distinct IPs (COUNT DISTINCT ratio), which no additive rollup answers; read by member session classifiers through contract::SessionCandidates
-src/repository/session/candidates.rs#5a5d6479bb

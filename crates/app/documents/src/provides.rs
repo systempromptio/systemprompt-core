@@ -33,9 +33,13 @@ use systemprompt_manifest::services::ServicesView;
 use systemprompt_manifest::services::root::ActiveServicesRoot;
 use systemprompt_models::auth::{DynRequestAuthenticator, TokenAuthority};
 use systemprompt_models::authz::{CatalogRoleNames, SubjectAttributeSource};
-use systemprompt_traits::{BackgroundTasks, DynContextDirectory, DynDriveTokens, FileStorage};
+use systemprompt_models::document_grants::DocumentGrants;
+use systemprompt_traits::{
+    BackgroundTasks, DynConferralIssuer, DynContextDirectory, DynDriveTokens, FileStorage,
+};
 use systemprompt_users::UserRepository;
 
+use crate::grants_conferral::DocumentGrantsIssuer;
 use crate::live_pages::{LivePages, load_live_pages};
 use crate::tokens::{DocumentDriveTokens, DocumentLinkTokens};
 use crate::{
@@ -113,6 +117,13 @@ pub(crate) fn mcp_users(
     Ok(Arc::new(crate::mcp::DocumentsMcpUsers(Arc::new(
         UserRepository::new(&db),
     ))))
+}
+
+pub(crate) fn document_grants(
+    r: &Resolved<'_>,
+) -> Result<DynConferralIssuer<dyn DocumentGrants>, ProvideError> {
+    let db = r.get::<DbPool>()?;
+    DocumentGrantsIssuer::provide(r, Arc::new(UserRepository::new(&db)))
 }
 
 pub(crate) fn link_tokens(r: &Resolved<'_>) -> Arc<DocumentLinkTokens> {

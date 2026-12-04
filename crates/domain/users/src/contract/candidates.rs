@@ -9,9 +9,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_database::DbPool;
 use systemprompt_identifiers::SessionId;
-use systemprompt_traits::JobContext;
 
 use super::SessionClassifierError;
 use crate::SessionRepository;
@@ -41,39 +39,6 @@ impl CandidateWindow {
     }
 }
 
-/// A fingerprint seen on at least `min_sessions` sessions in the window, of
-/// which at least `min_distinct_ip_percent` percent came from distinct IPs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FingerprintRotation {
-    min_sessions: u32,
-    min_distinct_ip_percent: u8,
-}
-
-impl FingerprintRotation {
-    #[must_use]
-    pub const fn new(min_sessions: u32, min_distinct_ip_percent: u8) -> Self {
-        let percent = if min_distinct_ip_percent > 100 {
-            100
-        } else {
-            min_distinct_ip_percent
-        };
-        Self {
-            min_sessions,
-            min_distinct_ip_percent: percent,
-        }
-    }
-
-    #[must_use]
-    pub const fn min_sessions(self) -> u32 {
-        self.min_sessions
-    }
-
-    #[must_use]
-    pub const fn min_distinct_ip_percent(self) -> u8 {
-        self.min_distinct_ip_percent
-    }
-}
-
 /// One unclassified session and the fields a classifier judges it by.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionCandidate {
@@ -96,15 +61,8 @@ fn unavailable<E: std::error::Error + Send + Sync + 'static>(e: E) -> SessionCla
 
 impl SessionCandidates {
     #[must_use]
-    pub fn new(db: &DbPool) -> Self {
-        Self {
-            repo: SessionRepository::new(db),
-        }
-    }
-
-    pub fn from_context(ctx: &JobContext) -> Result<Self, SessionClassifierError> {
-        let db = ctx.get::<DbPool>().map_err(unavailable)?;
-        Ok(Self::new(db))
+    pub const fn new(repo: SessionRepository) -> Self {
+        Self { repo }
     }
 
     pub async fn by_user_agent(
@@ -124,17 +82,6 @@ impl SessionCandidates {
     ) -> Result<Vec<SessionCandidate>, SessionClassifierError> {
         self.repo
             .list_candidates_with_templated_user_agent(window)
-            .await
-            .map_err(unavailable)
-    }
-
-    pub async fn by_fingerprint_rotation(
-        &self,
-        rotation: FingerprintRotation,
-        window: CandidateWindow,
-    ) -> Result<Vec<SessionCandidate>, SessionClassifierError> {
-        self.repo
-            .list_candidates_by_fingerprint_rotation(rotation, window)
             .await
             .map_err(unavailable)
     }

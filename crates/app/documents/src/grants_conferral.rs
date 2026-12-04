@@ -1,7 +1,8 @@
 //! [`DocumentGrantsIssuer`]: the issuer of the conferred document-grant
-//! capability, which the `documents` member provides sealed under the
-//! `document-grants` row of
-//! `systemprompt_extension::reserved::INSTALL_CONFERRALS`.
+//! capability.
+//!
+//! The `documents` member provides it sealed under the `document-grants` row
+//! of `systemprompt_extension::reserved::INSTALL_CONFERRALS`.
 //!
 //! A member's handle runs `DocumentService::share`, `revoke` and `grants`
 //! as the [`GrantCaller`]'s user, the way the document sharing routes do:
@@ -20,7 +21,6 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use systemprompt_database::DbPool;
 use systemprompt_extension::ConferralsWithheld;
 use systemprompt_extension::prelude::{ProvideError, Resolved};
 use systemprompt_files::documents::agents::{DocumentActor, act_as};
@@ -61,6 +61,7 @@ impl std::fmt::Debug for DocumentGrantsIssuer {
 impl DocumentGrantsIssuer {
     pub(crate) fn provide(
         r: &Resolved<'_>,
+        users: Arc<UserRepository>,
     ) -> Result<DynConferralIssuer<dyn DocumentGrants>, ProvideError> {
         if r.optional::<ConferralsWithheld>().is_some() {
             return Err(ProvideError::Withheld);
@@ -68,11 +69,10 @@ impl DocumentGrantsIssuer {
         let slot = r
             .optional::<DocumentsHandlesSlot>()
             .ok_or(ProvideError::Withheld)?;
-        let db = r.get::<DbPool>()?;
         let config = r.get::<Arc<Config>>()?;
         Ok(Arc::new(Self {
             slot,
-            users: Arc::new(UserRepository::new(&db)),
+            users,
             ui_session: config.ui_session,
         }))
     }

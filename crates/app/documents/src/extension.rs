@@ -128,7 +128,7 @@ impl Extension for DocumentsExtension {
         c.provide(crate::provides::live_pages);
         c.provide_sealed_after_governance(documents_handles)
             .provide_sealed(crate::provides::mcp_users)
-            .provide_sealed(crate::grants_conferral::DocumentGrantsIssuer::provide)
+            .provide_sealed(crate::provides::document_grants)
             .provide_conferred(
                 ConferralRow::DocumentLinkTokens,
                 |r: &Resolved<'_>| -> Result<Arc<DocumentLinkTokens>, ProvideError> {

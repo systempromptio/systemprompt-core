@@ -1,19 +1,16 @@
 //! A member's classifier reads its candidates through `SessionCandidates`:
-//! user agents containing a needle, empty or templated user agents, and
-//! fingerprints rotating across distinct IPs. Each read returns only
-//! sessions no other signal has classified, inside the window and limit.
+//! user agents containing a needle and empty or templated user agents.
+//! Each read returns only sessions no other signal has classified, inside
+//! the window and limit.
 
 use chrono::{Duration, Utc};
 use systemprompt_database::DbPool;
-use systemprompt_identifiers::{Actor, SessionId, UserId};
+use systemprompt_identifiers::SessionId;
 use systemprompt_models::analytics::BehavioralBotReason;
 use systemprompt_test_fixtures::{ensure_test_bootstrap, test_db_pool};
 use systemprompt_traits::session_store::SessionNetwork;
-use systemprompt_traits::{Dependencies, JobContext};
 use systemprompt_users::SessionRepository;
-use systemprompt_users::contract::{
-    CandidateWindow, FingerprintRotation, SessionCandidate, SessionCandidates,
-};
+use systemprompt_users::contract::{CandidateWindow, SessionCandidate, SessionCandidates};
 use uuid::Uuid;
 
 use super::session_support::{base_params, delete_session, unique_session_id};
@@ -73,7 +70,7 @@ async fn user_agent_needles_match_unclassified_sessions_literally() {
         .await
         .expect("core reason");
 
-    let candidates = SessionCandidates::new(&pool);
+    let candidates = SessionCandidates::new(repo.clone());
     let needle = format!("NotebookLM-{tag}");
     let found = candidates
         .by_user_agent(&[needle.as_str(), "_never_"], WINDOW)
@@ -106,68 +103,13 @@ async fn empty_and_templated_user_agents_are_candidates() {
     let empty = seed(&repo, &format!("fp-{tag}-b"), "10.0.1.2", "").await;
     let browser = seed(&repo, &format!("fp-{tag}-c"), "10.0.1.3", "Mozilla/5.0").await;
 
-    let actor = Actor::job(UserId::new("session-candidates-test"), "test".to_owned());
-    let ctx = JobContext::new(
-        actor,
-        Dependencies::new().with(std::sync::Arc::clone(&pool)),
-    );
-    let candidates = SessionCandidates::from_context(&ctx).expect("pool in context");
+    let candidates = SessionCandidates::new(repo.clone());
     let found = candidates
         .with_templated_user_agent(WINDOW)
         .await
         .expect("read");
     let seeded = [templated.clone(), empty.clone(), browser.clone()];
     assert_eq!(ids_in(&found, &seeded), sorted(vec![templated, empty]));
-
-    cleanup(&pool, &seeded).await;
-}
-
-#[tokio::test]
-async fn fingerprints_rotating_across_distinct_ips_are_candidates() {
-    ensure_test_bootstrap();
-    let pool = test_db_pool().await;
-    let repo = SessionRepository::new(&pool);
-    let tag = Uuid::new_v4().simple().to_string();
-    let rotating_fp = format!("fp-{tag}-rotating");
-    let pinned_fp = format!("fp-{tag}-pinned");
-    let mut rotating = Vec::new();
-    let mut pinned = Vec::new();
-    for i in 0..10 {
-        rotating.push(seed(&repo, &rotating_fp, &format!("10.2.0.{i}"), "Mozilla/5.0").await);
-        pinned.push(seed(&repo, &pinned_fp, "10.3.0.1", "Mozilla/5.0").await);
-    }
-    repo.mark_as_behavioral_bot(&rotating[0], BehavioralBotReason::GhostSession)
-        .await
-        .expect("core reason");
-
-    let candidates = SessionCandidates::new(&pool);
-    let seeded: Vec<SessionId> = rotating.iter().chain(pinned.iter()).cloned().collect();
-    let found = candidates
-        .by_fingerprint_rotation(FingerprintRotation::new(10, 95), WINDOW)
-        .await
-        .expect("read");
-    assert_eq!(ids_in(&found, &seeded), sorted(rotating[1..].to_vec()));
-    assert!(
-        found
-            .iter()
-            .filter(|c| seeded.contains(&c.session_id))
-            .all(|c| c.fingerprint_hash.as_deref() == Some(rotating_fp.as_str()))
-    );
-
-    let too_many = candidates
-        .by_fingerprint_rotation(FingerprintRotation::new(11, 95), WINDOW)
-        .await
-        .expect("read");
-    assert!(ids_in(&too_many, &seeded).is_empty());
-
-    let limited = candidates
-        .by_fingerprint_rotation(
-            FingerprintRotation::new(10, 95),
-            CandidateWindow::new(30, 2),
-        )
-        .await
-        .expect("read");
-    assert!(limited.len() <= 2);
 
     cleanup(&pool, &seeded).await;
 }
