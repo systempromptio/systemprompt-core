@@ -14,12 +14,12 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
-use systemprompt_identifiers::SkillId;
 use systemprompt_identifiers::error::IdValidationError;
+use systemprompt_identifiers::{HostId, SkillId};
 
 use super::IncludableString;
 use systemprompt_models::ai::ToolModelConfig;
-use systemprompt_models::bridge::host::{HostKind, UnknownHostKind};
+use systemprompt_models::bridge::host::UnknownHostKind;
 use systemprompt_models::plugin::PluginComponentRef;
 
 const fn default_true() -> bool {
@@ -106,8 +106,14 @@ impl DiskSkillConfig {
             .map_or_else(|| SkillId::try_new(dir_name), |id| Ok(id.clone()))
     }
 
-    pub fn host_kinds(&self) -> Result<Vec<HostKind>, UnknownHostKind> {
-        HostKind::parse_list(&self.hosts)
+    pub fn validate_hosts(&self) -> Result<(), UnknownHostKind> {
+        self.hosts.iter().try_for_each(|host| {
+            if HostId::try_new(host.as_str()).is_ok() {
+                Ok(())
+            } else {
+                Err(UnknownHostKind(host.clone()))
+            }
+        })
     }
 
     pub fn content_file(&self) -> &str {

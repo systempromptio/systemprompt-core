@@ -24,8 +24,8 @@
 //!   and the per-platform minimum versions.
 //! - [`gateway`] — the whoami, device self-enrolment, session PAT and release
 //!   feed bodies.
-//! - [`host`] — [`host::HostKind`], the closed set of host applications the
-//!   bridge integrates with.
+//! - [`host`] — [`host::HostKind`], the hosts the bridge configures, and
+//!   [`host::HostCatalog`], the descriptors of every host a composition serves.
 //! - [`instance`] — the public discovery document, instance branding and the
 //!   per-instance release window.
 //! - [`ids`] — typed newtypes for manifest-scoped identifiers (plugin id,

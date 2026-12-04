@@ -4,10 +4,11 @@
 //! plugins (and the agents they select) contribute, and which hosts the
 //! instance serves.
 //!
-//! A host the bridge configures ([`ConfigOwner::Bridge`]) is served unless
-//! its `external_agents` entry says `enabled: false`. A host that configures
-//! itself ([`ConfigOwner::Host`]) is served only when the instance declares it
-//! with `enabled: true`; with no entry it is withheld.
+//! A host the bridge configures is served unless its `external_agents` entry
+//! says `enabled: false`. A host that configures itself exists only through
+//! an entry carrying `host_owned`, and is served only while that entry says
+//! `enabled: true`. [`ServicesConfig::host_catalog`] is the bridge hosts plus
+//! every declared host that configures itself.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,29 +17,67 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::external_agent::external_agent_host;
 use super::{ExternalAgentConfig, MarketplaceConfig, PluginConfig, ServicesConfig};
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind, InstanceHosts};
+use systemprompt_identifiers::HostId;
+use systemprompt_models::bridge::host::{HostCatalog, HostKind, InstanceHosts};
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::plugin::ComponentSource;
 
 impl ServicesConfig {
-    fn external_agent(&self, host: HostKind) -> Option<&ExternalAgentConfig> {
+    fn external_agent(&self, host: &HostId) -> Option<&ExternalAgentConfig> {
         self.external_agents
             .iter()
-            .find(|(key, _)| external_agent_host(key) == Some(host))
+            .find(|(key, _)| external_agent_host(key).as_ref() == Some(host))
             .map(|(_, agent)| agent)
     }
 
+    fn host_owned_agents(&self) -> Vec<(HostId, &ExternalAgentConfig)> {
+        let mut declared: Vec<(HostId, &ExternalAgentConfig)> = self
+            .external_agents
+            .iter()
+            .filter(|(_, agent)| agent.host_owned.is_some())
+            .filter_map(|(key, agent)| external_agent_host(key).map(|host| (host, agent)))
+            .collect();
+        declared.sort_by(|a, b| a.0.cmp(&b.0));
+        declared
+    }
+
     #[must_use]
-    pub fn instance_enabled_hosts(&self) -> Vec<HostKind> {
-        HostKind::ALL
+    pub fn host_catalog(&self) -> HostCatalog {
+        let mut catalog = HostCatalog::bridge_hosts();
+        for (host, agent) in self.host_owned_agents() {
+            let Some(descriptor) = agent.host_descriptor(&host) else {
+                continue;
+            };
+            catalog = match catalog.clone().with(descriptor) {
+                Ok(next) => next,
+                Err(error) => {
+                    tracing::warn!(%error, "external agent declares a host already in the catalog; skipped");
+                    catalog
+                },
+            };
+        }
+        catalog
+    }
+
+    #[must_use]
+    pub fn instance_enabled_hosts(&self) -> Vec<HostId> {
+        let bridge = HostKind::ALL
             .into_iter()
-            .filter(|host| {
-                let declared = self.external_agent(*host).map(|agent| agent.enabled);
-                match host.config_owner() {
-                    ConfigOwner::Bridge => declared.unwrap_or(true),
-                    ConfigOwner::Host => declared.unwrap_or(false),
-                }
-            })
+            .map(HostKind::id)
+            .filter(|host| self.external_agent(host).is_none_or(|agent| agent.enabled));
+        let host_owned = self
+            .host_owned_agents()
+            .into_iter()
+            .filter(|(_, agent)| agent.enabled)
+            .map(|(host, _)| host);
+        bridge.chain(host_owned).collect()
+    }
+
+    #[must_use]
+    pub fn declared_host_owned(&self) -> Vec<HostId> {
+        self.host_owned_agents()
+            .into_iter()
+            .map(|(host, _)| host)
             .collect()
     }
 
@@ -47,25 +86,25 @@ impl ServicesConfig {
         let enabled = self.instance_enabled_hosts();
         let opt_in = enabled
             .iter()
-            .copied()
             .filter(|host| {
-                self.external_agent(*host)
+                self.external_agent(host)
                     .is_some_and(|agent| !agent.default_enabled)
             })
+            .cloned()
             .collect();
-        InstanceHosts { enabled, opt_in }
+        InstanceHosts {
+            enabled,
+            opt_in,
+            catalog: self.host_catalog(),
+        }
     }
 
     #[must_use]
-    pub fn instance_host_extensions(&self) -> BTreeMap<HostKind, Vec<HostExtensionId>> {
-        self.instance_enabled_hosts()
+    pub fn instance_host_extensions(&self) -> BTreeMap<HostId, Vec<HostExtensionId>> {
+        self.host_owned_agents()
             .into_iter()
-            .filter(|host| host.config_owner() == ConfigOwner::Host)
-            .filter_map(|host| {
-                self.external_agent(host)
-                    .filter(|agent| !agent.extensions.is_empty())
-                    .map(|agent| (host, agent.extensions.clone()))
-            })
+            .filter(|(_, agent)| agent.enabled && !agent.extensions.is_empty())
+            .map(|(host, agent)| (host, agent.extensions.clone()))
             .collect()
     }
 

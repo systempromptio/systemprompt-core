@@ -11,12 +11,13 @@
 //! [`MANIFEST_SCHEMA_VERSION`] of the consuming bridge, which then refuses
 //! with an upgrade message instead of a signature error.
 //!
-//! A bridge parses every host id a manifest names against the closed
-//! [`HostKind`] vocabulary of its own release, so a manifest naming a host
-//! added later fails its parse. [`manifest_min_bridge_version`] therefore
-//! requires, for each named host, the first bridge able to parse it
-//! ([`HostKind::min_bridge_version`]), which turns that parse failure into the
-//! same upgrade-required refusal.
+//! Every host field is keyed by [`HostId`]. A bridge released before host
+//! ids were open parses them against a closed vocabulary, so a manifest
+//! naming a host that bridge does not know fails its parse.
+//! [`manifest_min_bridge_version`] therefore requires, for each named host,
+//! the first bridge able to parse it (the descriptor's
+//! [`HostDescriptor::min_bridge_version`]), which turns that parse failure
+//! into the same upgrade-required refusal.
 //!
 //! `host_extensions` maps a host id to the extension ids the instance
 //! enables for that host (a client compiled with optional feature extensions
@@ -54,11 +55,11 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::bridge::host::HostKind;
+use crate::bridge::host::{HostCatalog, HostDescriptor, HostKind};
 pub use crate::bridge::ids::{HostExtensionId, ManifestSignature};
 use crate::bridge::manifest_version::ManifestVersion;
 use crate::bridge::update_policy::AutoUpdatePolicy;
-use systemprompt_identifiers::{ApiKeyId, MarketplaceId, PluginId, TenantId, UserId};
+use systemprompt_identifiers::{ApiKeyId, HostId, MarketplaceId, PluginId, TenantId, UserId};
 
 pub use entries::{
     AgentEntry, ArtifactEntry, HookEntry, ManagedPublicationRef, PluginEntry, PluginFile,
@@ -89,9 +90,10 @@ pub const fn min_bridge_version() -> semver::Version {
 pub const EXTERNAL_MARKETPLACE_REF_MIN_BRIDGE: semver::Version = semver::Version::new(0, 63, 0);
 
 #[must_use]
-pub fn manifest_min_bridge_version(
+pub fn manifest_min_bridge_version<'a>(
     marketplaces: &[ManifestMarketplace],
-    named_hosts: impl IntoIterator<Item = HostKind>,
+    catalog: &HostCatalog,
+    named_hosts: impl IntoIterator<Item = &'a HostId>,
 ) -> semver::Version {
     let floor = min_bridge_version();
     let carries_ref = marketplaces
@@ -110,7 +112,8 @@ pub fn manifest_min_bridge_version(
     }
     named_hosts
         .into_iter()
-        .filter_map(HostKind::min_bridge_version)
+        .filter_map(|host| catalog.get(host))
+        .filter_map(|descriptor: &HostDescriptor| descriptor.min_bridge_version.clone())
         .fold(required, Ord::max)
 }
 
@@ -152,11 +155,11 @@ pub struct SignedManifest {
     pub managed_mcp_servers: Vec<ManagedMcpServer>,
     pub revocations: Vec<ApiKeyId>,
     #[serde(default)]
-    pub enabled_hosts: Vec<HostKind>,
+    pub enabled_hosts: Vec<HostId>,
     #[serde(default)]
-    pub host_model_protocols: BTreeMap<HostKind, Vec<String>>,
+    pub host_model_protocols: BTreeMap<HostId, Vec<String>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub host_extensions: BTreeMap<HostKind, Vec<HostExtensionId>>,
+    pub host_extensions: BTreeMap<HostId, Vec<HostExtensionId>>,
     #[serde(default)]
     pub artifacts: Vec<ArtifactEntry>,
     #[serde(default)]
@@ -180,6 +183,26 @@ pub struct SignedManifest {
     pub marketplaces: Vec<ManifestMarketplace>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub members: Option<PhoneMemberPolicy>,
+}
+
+impl SignedManifest {
+    #[must_use]
+    pub fn bridge_enabled_hosts(&self) -> Vec<HostKind> {
+        self.enabled_hosts
+            .iter()
+            .filter_map(HostKind::from_id)
+            .collect()
+    }
+
+    #[must_use]
+    pub fn bridge_host_model_protocols(&self) -> BTreeMap<HostKind, Vec<String>> {
+        self.host_model_protocols
+            .iter()
+            .filter_map(|(host, protocols)| {
+                HostKind::from_id(host).map(|kind| (kind, protocols.clone()))
+            })
+            .collect()
+    }
 }
 
 /// An enabled marketplace and the manifest plugins it carries, after the

@@ -1,12 +1,14 @@
-//! The closed set of host applications the bridge integrates with.
+//! Host identity: the bridge-owned hosts core writes configuration for, and
+//! the catalog an instance or a device composition serves.
 //!
-//! [`HostKind`] is the one definition of host identity shared by the gateway
-//! (which advertises the hosts it serves and attests their traffic) and the
-//! bridge (which enrols, syncs and mints loopback credentials for every host
-//! whose [`HostKind::config_owner`] is [`ConfigOwner::Bridge`]). Its
-//! wire form is the kebab-case host id (`claude-code`, `codex-cli`, …), the
-//! same string every bridge config file and loopback token scope already
-//! carries. This module is the only place those ids are spelled.
+//! A host is named by a [`HostId`] (the kebab id every config file, header
+//! and loopback token scope carries) and described by a [`HostDescriptor`].
+//! [`HostKind`] is the closed set of the seven hosts the bridge enrols and
+//! configures, because the bridge writes those products' config files;
+//! [`HostCatalog::bridge_hosts`] holds their descriptors. A host that reads
+//! and verifies the signed manifest itself ([`ConfigOwner::Host`]) is never
+//! named in code: whoever composes it adds its descriptor with
+//! [`HostCatalog::with`].
 //!
 //! A host is one packaging of one product: Codex ships as a desktop app
 //! (`codex`) and a CLI (`codex-cli`), `OpenCode` likewise (`opencode`,
@@ -17,11 +19,15 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::BTreeSet;
+mod catalog;
+
+pub use catalog::{HookFamily, HostCatalog, HostCatalogError, HostDescriptor, InstanceHosts};
+
 use std::fmt;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::{HostId, HostProductId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -35,11 +41,12 @@ pub enum HostKind {
     #[serde(rename = "opencode-cli")]
     OpenCodeCli,
     Hermes,
-    Harness,
 }
 
-/// How a host is packaged: a desktop application with a bundle or installer
-/// the bridge can locate and launch, or a command-line tool found on `PATH`.
+/// How a host is packaged.
+///
+/// A desktop application has a bundle or installer the bridge can locate and
+/// launch; a command-line tool is found on `PATH`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum HostAppKind {
@@ -59,19 +66,19 @@ pub enum ConfigOwner {
     Host,
 }
 
-/// The product behind one or more [`HostKind`] packagings. Every packaging of
-/// a product reads the same configuration tree.
+/// The product behind one or more [`HostKind`] packagings.
+///
+/// Every packaging of a product reads the same configuration tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum HostProduct {
     Claude,
     Codex,
     OpenCode,
     Hermes,
-    Harness,
 }
 
 impl HostKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 7] = [
         Self::ClaudeCode,
         Self::ClaudeDesktop,
         Self::Codex,
@@ -79,7 +86,6 @@ impl HostKind {
         Self::OpenCode,
         Self::OpenCodeCli,
         Self::Hermes,
-        Self::Harness,
     ];
 
     #[must_use]
@@ -92,16 +98,23 @@ impl HostKind {
             Self::OpenCode => "opencode",
             Self::OpenCodeCli => "opencode-cli",
             Self::Hermes => "hermes",
-            Self::Harness => "harness",
         }
+    }
+
+    #[must_use]
+    pub fn id(self) -> HostId {
+        HostId::new(self.as_str())
+    }
+
+    #[must_use]
+    pub fn from_id(id: &HostId) -> Option<Self> {
+        id.as_str().parse().ok()
     }
 
     #[must_use]
     pub const fn kind(self) -> HostAppKind {
         match self {
-            Self::ClaudeDesktop | Self::Codex | Self::OpenCode | Self::Harness => {
-                HostAppKind::DesktopApp
-            },
+            Self::ClaudeDesktop | Self::Codex | Self::OpenCode => HostAppKind::DesktopApp,
             Self::ClaudeCode | Self::CodexCli | Self::OpenCodeCli | Self::Hermes => {
                 HostAppKind::CliTool
             },
@@ -115,38 +128,33 @@ impl HostKind {
             Self::Codex | Self::CodexCli => HostProduct::Codex,
             Self::OpenCode | Self::OpenCodeCli => HostProduct::OpenCode,
             Self::Hermes => HostProduct::Hermes,
-            Self::Harness => HostProduct::Harness,
         }
     }
 
     #[must_use]
     pub const fn config_owner(self) -> ConfigOwner {
-        match self {
-            Self::ClaudeCode
-            | Self::ClaudeDesktop
-            | Self::Codex
-            | Self::CodexCli
-            | Self::OpenCode
-            | Self::OpenCodeCli
-            | Self::Hermes => ConfigOwner::Bridge,
-            Self::Harness => ConfigOwner::Host,
+        ConfigOwner::Bridge
+    }
+
+    #[must_use]
+    pub const fn hook_family(self) -> HookFamily {
+        match self.product() {
+            HostProduct::OpenCode => HookFamily::OpenCodePlugin,
+            HostProduct::Claude | HostProduct::Codex | HostProduct::Hermes => {
+                HookFamily::ClaudeHooks
+            },
         }
     }
 
-    // Why: a bridge released before a host joined this vocabulary parses every
-    // host id in the manifest strictly, so it fails a manifest naming that
-    // host. `None` is a host every supported bridge already parses.
     #[must_use]
-    pub const fn min_bridge_version(self) -> Option<semver::Version> {
-        match self {
-            Self::ClaudeCode
-            | Self::ClaudeDesktop
-            | Self::Codex
-            | Self::CodexCli
-            | Self::OpenCode
-            | Self::OpenCodeCli
-            | Self::Hermes => None,
-            Self::Harness => Some(semver::Version::new(0, 88, 0)),
+    pub fn descriptor(self) -> HostDescriptor {
+        HostDescriptor {
+            id: self.id(),
+            product: HostProductId::new(self.product().as_str()),
+            app_kind: self.kind(),
+            config_owner: self.config_owner(),
+            min_bridge_version: None,
+            hook_family: self.hook_family(),
         }
     }
 
@@ -160,7 +168,7 @@ impl HostKind {
             Self::CodexCli => Some(Self::Codex),
             Self::OpenCode => Some(Self::OpenCodeCli),
             Self::OpenCodeCli => Some(Self::OpenCode),
-            Self::ClaudeCode | Self::ClaudeDesktop | Self::Hermes | Self::Harness => None,
+            Self::ClaudeCode | Self::ClaudeDesktop | Self::Hermes => None,
         }
     }
 
@@ -173,42 +181,31 @@ impl HostKind {
             .iter()
             .map(S::as_ref)
             .filter(|host| *host != COWORK_TARGET)
-            .try_for_each(|host| host.parse::<Self>().map(drop))
+            .try_for_each(|host| {
+                if HostId::try_new(host).is_ok() {
+                    Ok(())
+                } else {
+                    Err(UnknownHostKind(host.to_owned()))
+                }
+            })
     }
 }
 
-/// The hosts an instance serves, and the opt-in subset that reaches only the
-/// users who turn it on.
-///
-/// A served host whose [`HostKind::config_owner`] is [`ConfigOwner::Host`]
-/// also reaches only the users who turn it on, whether or not `opt_in` names
-/// it: the "served to every user by default" rule is about the hosts the
-/// bridge configures.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct InstanceHosts {
-    pub enabled: Vec<HostKind>,
-    pub opt_in: BTreeSet<HostKind>,
-}
-
-impl InstanceHosts {
-    #[must_use]
-    pub fn is_opt_in(&self, host: HostKind) -> bool {
-        self.opt_in.contains(&host)
-    }
-
-    pub fn by_default(&self) -> impl Iterator<Item = HostKind> + '_ {
-        self.enabled
-            .iter()
-            .copied()
-            .filter(|host| !self.is_opt_in(*host))
-    }
-}
-
-// Why: Cowork is not a HostKind; it receives the Claude Desktop plugin bundle,
+// Why: Cowork is not a host; it receives the Claude Desktop plugin bundle,
 // so a `hosts:` list may name it beside the host ids.
 pub const COWORK_TARGET: &str = "cowork";
 
 impl HostProduct {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+            Self::OpenCode => "opencode",
+            Self::Hermes => "hermes",
+        }
+    }
+
     #[must_use]
     pub fn targeted_by<S: AsRef<str>>(self, hosts: &[S]) -> bool {
         hosts.iter().any(|host| {

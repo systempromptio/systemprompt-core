@@ -10,6 +10,8 @@ pub mod receipts;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use systemprompt_identifiers::HostId;
+
 use crate::bridge::host::{HostAppKind, HostKind, HostProduct};
 
 #[derive(
@@ -26,9 +28,43 @@ pub enum EvaluatorClient {
 }
 
 impl EvaluatorClient {
+    pub const ALL: [Self; 6] = [
+        Self::ClaudeCode,
+        Self::OpenCode,
+        Self::Codex,
+        Self::Hermes,
+        Self::ClaudeDesktop,
+        Self::Harness,
+    ];
+
     #[must_use]
-    pub fn accepts(self, host: HostKind) -> bool {
-        Self::from(host) == self
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ClaudeCode => "claude-code",
+            Self::OpenCode => "opencode",
+            Self::Codex => "codex",
+            Self::Hermes => "hermes",
+            Self::ClaudeDesktop => "claude-desktop",
+            Self::Harness => "harness",
+        }
+    }
+
+    #[must_use]
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|client| client.as_str() == value)
+    }
+
+    #[must_use]
+    pub fn for_host(host: &HostId) -> Option<Self> {
+        HostKind::from_id(host)
+            .map_or_else(|| Self::parse(host.as_str()), |kind| Some(Self::from(kind)))
+    }
+
+    #[must_use]
+    pub fn accepts(self, host: &HostId) -> bool {
+        Self::for_host(host) == Some(self)
     }
 }
 
@@ -42,7 +78,6 @@ impl From<HostKind> for EvaluatorClient {
             HostProduct::Codex => Self::Codex,
             HostProduct::OpenCode => Self::OpenCode,
             HostProduct::Hermes => Self::Hermes,
-            HostProduct::Harness => Self::Harness,
         }
     }
 }
