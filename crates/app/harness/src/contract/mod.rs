@@ -5,13 +5,14 @@
 //! `assemble` collects every member's contributions. A member fills
 //! capability-owned [`DeviceSlot`]s and provides shared values
 //! through [`DeviceContributions`]; nothing it contributes runs until the
-//! composition calls [`assemble`] over the admitted members, so a disabled
+//! composition calls [`fn@assemble`] over the admitted members, so a disabled
 //! member's contributions are dropped before any provide fn or slot build
-//! runs. [`assemble`] runs every provide fn in member order, builds each slot
-//! once from its entries (core members first for a [`SlotOrder::CoreFirst`]
-//! slot, then composition order) and inserts the built value into the
-//! [`Dependencies`] as `Arc<S::Built>` through the duplicate-checked
-//! `provide`; a consumer reads it with [`DeviceResolved::get`].
+//! runs. [`fn@assemble`] runs every provide fn in member order, builds each
+//! slot once from its entries (core members first for a
+//! [`SlotOrder::CoreFirst`] slot, then composition order) and inserts the built
+//! value into the [`Dependencies`] as `Arc<S::Built>` through the
+//! duplicate-checked `provide`; a consumer reads it with
+//! [`DeviceResolved::get`].
 //!
 //! The shape mirrors the server's `Slot` contract, which the device cannot
 //! use: its resolution reaches the server kernel's database and background

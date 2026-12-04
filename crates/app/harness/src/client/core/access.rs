@@ -30,7 +30,7 @@ pub struct InstanceAccess {
 }
 
 /// Why no access, or no call URL, could be handed out.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, Copy, thiserror::Error)]
 pub enum InstanceAccessError {
     #[error("the signed-in session has ended")]
     Revoked,

@@ -76,3 +76,41 @@ fn a_duplicate_or_empty_stored_key_is_replaced() {
     ];
     assert_eq!(keys_for(&stored), ["alpha", "alpha-2", "beta"]);
 }
+
+#[test]
+fn a_stored_key_that_is_not_text_is_replaced() {
+    let mut odd = account("n1", "Gamma");
+    odd["instance_key"] = serde_json::json!(42);
+    let mut absent = account("n2", "Gamma");
+    absent["instance_key"] = serde_json::Value::Null;
+    assert_eq!(keys_for(&[odd, absent]), ["gamma", "gamma-2"]);
+}
+
+fn opened_install_id(stored: serde_json::Value) -> (String, serde_json::Value) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = store_path(&dir);
+    write_store(
+        &path,
+        &serde_json::json!({ "version": 1, "install_id": stored, "accounts": [] }),
+    );
+    let opened = open_plain(&path).install_id().as_str().to_owned();
+    let rewritten: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    (opened, rewritten["install_id"].clone())
+}
+
+#[test]
+fn an_empty_or_malformed_stored_install_id_is_replaced_by_the_running_one() {
+    for stored in [serde_json::json!(""), serde_json::json!(7)] {
+        let (opened, rewritten) = opened_install_id(stored);
+        assert_eq!(opened, "install-1");
+        assert_eq!(rewritten, serde_json::json!("install-1"));
+    }
+}
+
+#[test]
+fn a_stored_install_id_is_kept() {
+    let (opened, rewritten) = opened_install_id(serde_json::json!("install-0"));
+    assert_eq!(opened, "install-0");
+    assert_eq!(rewritten, serde_json::json!("install-0"));
+}

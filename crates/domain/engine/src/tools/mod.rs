@@ -6,10 +6,10 @@
 //! [`FileObserver`] told about every write, and an optional [`Progress`] sink
 //! for live output. The engine implements those traits.
 //!
-//! [`builtin`] builds the protocol-free set: `shell`, `read`, `write`, `edit`,
-//! `patch`, `glob`, `grep` and `fetch`. It detects the shell once, so the set
-//! is built at startup and reused. The `todo` tool ([`todo`]) and the
-//! `artifact_create` and `artifact_update` tools ([`artifact`]) reach a
+//! [`fn@builtin`] builds the protocol-free set: `shell`, `read`, `write`,
+//! `edit`, `patch`, `glob`, `grep` and `fetch`. It detects the shell once, so
+//! the set is built at startup and reused. The `todo` tool ([`mod@todo`]) and
+//! the `artifact_create` and `artifact_update` tools ([`artifact`]) reach a
 //! session only as engine extensions (`crate::run::todo`,
 //! `crate::run::artifact`) a composition contributes over its own sink.
 //!

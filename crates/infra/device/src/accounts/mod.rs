@@ -37,6 +37,7 @@ mod slug;
 mod snapshot;
 mod state;
 mod store;
+mod stored;
 mod summary;
 mod sync_state;
 

@@ -94,7 +94,7 @@ impl Default for SearchLimits {
     }
 }
 
-/// Everything [`crate::tools::builtin`] needs to build the tool set.
+/// Everything [`fn@crate::tools::builtin`] needs to build the tool set.
 ///
 /// `output` caps what any tool returns before the rest is spilled to a file;
 /// `jobs` is the registry background shell commands join, one per engine.
