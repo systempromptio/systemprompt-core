@@ -13,13 +13,21 @@
 //! calls, the read of its own recorded decisions, the plain health probe
 //! (never the health detail, which reports the node), and an MCP server's
 //! endpoint by the three methods its transport uses. The gate only lets the
-//! role arrive at that endpoint: the proxy behind it judges the credential as
-//! it judges any caller's (the server's audience, its required scopes against
-//! the owner's permissions, the access rules), signs the role's purpose into
-//! the hop token so the server and a credential broker can refuse by it, and
-//! audits the call under the session. Nothing else under the MCP base is
-//! reached: not the registry, not the executions lookup, not a server's
-//! OAuth discovery documents. The gateway surface
+//! role arrive at that endpoint. Its bridge token holds its owner without
+//! administrative reach (the `user` permission, the owner's roles without
+//! `admin`). An external server refuses it at the proxy, since there it would
+//! act with its owner's third-party credentials. On a managed server the
+//! proxy checks the server's audience and required scopes against that
+//! token, the ownership of a context it names and the MCP session's
+//! principal, and evaluates each `tools/call` against the instance's
+//! governance chain (deny rules, require-approval, rate rules), recording the
+//! decision with the role's purpose: a deny is answered before the server, a
+//! require-approval verdict is forwarded because the role's call is held in
+//! its session's approval flow before it is sent. The server then applies its
+//! scope check, its authorization hook and each tool's declared access to the
+//! hop identity, which carries the role's purpose. Nothing else under the MCP
+//! base is reached: not the registry, not the executions lookup, not a
+//! server's OAuth discovery documents. The gateway surface
 //! (`/v1` and the public gateway base) authenticates inside its handlers,
 //! outside that gate, so the mount places [`role_gateway_gate`] over all of it:
 //! the role reaches exactly [`ROLE_GATEWAY_ROUTES`], each by method and route

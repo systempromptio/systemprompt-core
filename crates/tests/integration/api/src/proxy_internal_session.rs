@@ -1,7 +1,10 @@
 //! Managed-MCP proxy edge: every request is authenticated on its own
 //! credential, a session id is bound to its server and principal, the proxy
 //! owns the identity headers the backend sees, the request body is capped, and
-//! a named context id is honoured only for the caller who owns it.
+//! a named context id is honoured only for the caller who owns it. A remote
+//! role's request is held to the same edge, and a `tools/call` frame it sends
+//! that the proxy cannot govern is answered as a JSON-RPC error without
+//! reaching the backend, while the same frame from its owner is forwarded.
 
 use axum::body::Body;
 use axum::http::Request;
@@ -12,6 +15,7 @@ use systemprompt_identifiers::{
 use systemprompt_mcp::repository::McpProxySessionRepository;
 use systemprompt_models::RequestContext;
 use systemprompt_models::api::contexts::ContextKind;
+use systemprompt_models::sessions::role_purpose;
 use systemprompt_test_fixtures::{
     AppContextSeeds as _, TestBootstrap, init_services_bootstrap, mint_admin_jwt,
     seed_running_service, seed_user_row, test_app_context_on, test_config, test_db_pool,
@@ -373,6 +377,95 @@ async fn a_context_id_the_caller_owns_reaches_the_backend() -> anyhow::Result<()
     let owned = context_of(&edge, &alice.user).await?;
 
     let (status, body) = send(&edge, naming_context(&edge, &alice, owned.as_str())?).await?;
+
+    assert_eq!(status, http::StatusCode::OK, "{body}");
+    assert_eq!(upstream_count(&edge).await, 1);
+    Ok(())
+}
+
+fn as_role(mut request: Request<Body>) -> Request<Body> {
+    if let Some(context) = request.extensions_mut().remove::<RequestContext>() {
+        let purpose = role_purpose(&ContextId::generate());
+        request
+            .extensions_mut()
+            .insert(context.with_caller_purpose(purpose));
+    }
+    request
+}
+
+const NAMELESS_CALL: &str = r#"{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{}}"#;
+const BATCHED_CALL: &str =
+    r#"[{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"anything"}}]"#;
+
+#[tokio::test]
+async fn a_role_naming_a_context_its_owner_does_not_own_is_refused_before_the_backend()
+-> anyhow::Result<()> {
+    let edge = edge(&issued()).await?;
+    let alice = caller(&edge.pool).await;
+    let bob = caller(&edge.pool).await;
+    let foreign = context_of(&edge, &bob.user).await?;
+
+    let (status, body) = send(
+        &edge,
+        as_role(naming_context(&edge, &alice, foreign.as_str())?),
+    )
+    .await?;
+
+    assert_eq!(status, http::StatusCode::FORBIDDEN, "{body}");
+    assert!(body.contains("context_not_owned"), "{body}");
+    assert_eq!(upstream_count(&edge).await, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_role_frame_that_is_not_a_tool_call_reaches_the_backend() -> anyhow::Result<()> {
+    let edge = edge(&issued()).await?;
+    let alice = caller(&edge.pool).await;
+
+    let (status, body) = send(
+        &edge,
+        as_role(request(&edge, Some(&alice), None, Body::from(INIT))?),
+    )
+    .await?;
+
+    assert_eq!(status, http::StatusCode::OK, "{body}");
+    assert_eq!(upstream_count(&edge).await, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_role_tool_call_the_proxy_cannot_govern_is_answered_without_the_backend()
+-> anyhow::Result<()> {
+    let edge = edge(&issued()).await?;
+    let alice = caller(&edge.pool).await;
+
+    for (frame, reason) in [
+        (NAMELESS_CALL, "invalid_tool_name"),
+        (BATCHED_CALL, "unreadable_frame"),
+    ] {
+        let (status, body) = send(
+            &edge,
+            as_role(request(&edge, Some(&alice), None, Body::from(frame))?),
+        )
+        .await?;
+        assert_eq!(status, http::StatusCode::OK, "{body}");
+        let answer: serde_json::Value = serde_json::from_str(&body)?;
+        assert_eq!(answer["error"]["data"]["reason"], reason, "{body}");
+    }
+    assert_eq!(upstream_count(&edge).await, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_owners_own_tool_call_frame_is_not_held_by_the_role_check() -> anyhow::Result<()> {
+    let edge = edge(&issued()).await?;
+    let alice = caller(&edge.pool).await;
+
+    let (status, body) = send(
+        &edge,
+        request(&edge, Some(&alice), None, Body::from(NAMELESS_CALL))?,
+    )
+    .await?;
 
     assert_eq!(status, http::StatusCode::OK, "{body}");
     assert_eq!(upstream_count(&edge).await, 1);

@@ -6,8 +6,12 @@
 //! authorization gate itself refuses the role's credential on the API-key
 //! route even when its owner is an administrator, while the same owner
 //! without the purpose passes. An MCP server's endpoint is reached by the
-//! transport's three methods and nothing else under the MCP base is. On the
-//! real discovery mounts the role reads
+//! transport's three methods and nothing else under the MCP base is, which
+//! the gate itself enforces over a router shaped like the MCP mount: every
+//! other path and method under the base is refused to the role and passed for
+//! its owner, and an encoded or dot segment in the server's place is one
+//! segment, admitted only to the endpoint's shape (the proxy then looks the
+//! name up exactly). On the real discovery mounts the role reads
 //! `/health` and `/api/v1/health` and is refused `/api/v1/health/detail`,
 //! which its owner still reads.
 
@@ -15,7 +19,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Body;
-use axum::routing::post;
+use axum::routing::{any, post};
 use http::{Method, Request, StatusCode};
 use systemprompt_api::services::middleware::{ROLE_ROUTES, authz_gate, role_may_reach};
 use systemprompt_api::services::server::{
@@ -118,6 +122,108 @@ fn a_role_route_is_matched_by_method_and_template() {
         &Method::GET,
         "/.well-known/systemprompt-bridge/x"
     ));
+}
+
+async fn mcp_call(method: Method, path: &str, purpose: Option<String>) -> StatusCode {
+    let mut context = request_context("role-owner").with_user_type(UserType::User);
+    if let Some(purpose) = purpose {
+        context = context.with_caller_purpose(purpose);
+    }
+    let app = Router::new()
+        .route(ApiPaths::MCP_REGISTRY, any(|| async { StatusCode::OK }))
+        .route(
+            "/api/v1/mcp/{service_name}/{*path}",
+            any(|| async { StatusCode::OK }),
+        )
+        .route(
+            "/api/v1/mcp/{service_name}",
+            any(|| async { StatusCode::OK }),
+        )
+        .fallback(|| async { StatusCode::NOT_FOUND })
+        .layer(axum::middleware::from_fn(|req, next| async move {
+            authz_gate(AuthzPolicy::deferred_to_handler(), req, next).await
+        }))
+        .layer(axum::Extension(context));
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .body(Body::empty())
+        .expect("request");
+    app.oneshot(request).await.expect("response").status()
+}
+
+const MCP_OTHER_PATHS: [&str; 9] = [
+    "/api/v1/mcp/registry",
+    "/api/v1/mcp/docs",
+    "/api/v1/mcp/docs/",
+    "/api/v1/mcp/docs/sse",
+    "/api/v1/mcp/docs/mcp/",
+    "/api/v1/mcp/docs/mcp/messages",
+    "/api/v1/mcp/docs/executions",
+    "/api/v1/mcp/docs/mcp/.well-known/oauth-protected-resource",
+    "/api/v1/mcp/docs/../registry",
+];
+
+#[tokio::test]
+async fn the_gate_refuses_a_role_every_other_path_and_method_under_the_mcp_base() {
+    let purpose = || Some(role_purpose(&ContextId::generate()));
+    for path in MCP_OTHER_PATHS {
+        for method in [Method::GET, Method::POST, Method::DELETE, Method::PUT] {
+            assert_eq!(
+                mcp_call(method.clone(), path, purpose()).await,
+                StatusCode::FORBIDDEN,
+                "{method} {path} refuses a remote role"
+            );
+            assert_ne!(
+                mcp_call(method.clone(), path, None).await,
+                StatusCode::FORBIDDEN,
+                "{method} {path} is unaffected for its owner"
+            );
+        }
+    }
+    let endpoint = ApiPaths::mcp_server_endpoint("docs");
+    for method in [Method::PUT, Method::PATCH, Method::OPTIONS] {
+        assert_eq!(
+            mcp_call(method.clone(), &endpoint, purpose()).await,
+            StatusCode::FORBIDDEN,
+            "{method} is not a method of the MCP transport"
+        );
+    }
+    for method in [Method::POST, Method::GET, Method::DELETE] {
+        assert_eq!(
+            mcp_call(method.clone(), &endpoint, purpose()).await,
+            StatusCode::OK,
+            "{method} reaches the endpoint"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_encoded_or_dot_segment_is_one_server_segment_at_the_gate() {
+    let purpose = || Some(role_purpose(&ContextId::generate()));
+    for admitted in [
+        "/api/v1/mcp/a%2Fb/mcp",
+        "/api/v1/mcp/../mcp",
+        "/api/v1/mcp/%2E%2E/mcp",
+    ] {
+        assert_eq!(
+            mcp_call(Method::POST, admitted, purpose()).await,
+            StatusCode::OK,
+            "{admitted} has the endpoint's shape; the proxy looks the name up exactly"
+        );
+    }
+    for refused in [
+        "/api/v1/mcp/a/b/mcp",
+        "/api/v1/mcp/docs/mcp/%2E%2E",
+        "/api/v1/mcp/docs/%2E%2E/mcp/x",
+        "/api/v1/mcp//mcp",
+    ] {
+        assert_eq!(
+            mcp_call(Method::POST, refused, purpose()).await,
+            StatusCode::FORBIDDEN,
+            "{refused} refuses a remote role"
+        );
+    }
 }
 
 async fn issue_key_as(purpose: Option<String>) -> StatusCode {
