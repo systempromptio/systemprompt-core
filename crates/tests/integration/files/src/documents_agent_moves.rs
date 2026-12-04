@@ -119,8 +119,8 @@ async fn moving_into_a_looser_folder_pins_the_cap_it_had() {
 
 /// Refuses every move into a folder named in `blocked`, and counts copies.
 #[derive(Default)]
-struct Hooks {
-    blocked: std::sync::Mutex<Vec<String>>,
+pub(crate) struct Hooks {
+    pub(crate) blocked: std::sync::Mutex<Vec<String>>,
     copies: std::sync::atomic::AtomicUsize,
 }
 

@@ -326,17 +326,10 @@ async fn a_refused_rename_and_move_leaves_the_name_unchanged() {
     .await;
     let before = h
         .service
-        .update(
-            &owner,
-            &id,
-            UpdateRequest {
-                name: None,
-                folder: FolderMove::Keep,
-            },
-            &trace(),
-        )
+        .get(&owner, &id, &trace())
         .await
-        .expect("read");
+        .expect("the owner reads")
+        .document;
 
     let refused = h
         .service
@@ -354,17 +347,10 @@ async fn a_refused_rename_and_move_leaves_the_name_unchanged() {
 
     let after = h
         .service
-        .update(
-            &owner,
-            &id,
-            UpdateRequest {
-                name: None,
-                folder: FolderMove::Keep,
-            },
-            &trace(),
-        )
+        .get(&owner, &id, &trace())
         .await
-        .expect("read");
+        .expect("the owner reads")
+        .document;
     assert_eq!(
         after.name, before.name,
         "the refused request renamed nothing"
