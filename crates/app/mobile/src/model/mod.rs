@@ -1,13 +1,13 @@
 //! The phone's model of a paired desktop's sessions: the grouping rules that
 //! turn an engine transcript into what a phone shows.
 //!
-//! A port of the `DynWork` phone model (`packages/mobile-model`) over core's
-//! transcript types instead of `OpenCode`'s. [`PairedModel`] holds what the
+//! The rules follow an earlier phone model built over another engine's
+//! transcript types, restated over core's. [`PairedModel`] holds what the
 //! desktop sent ([`PairedEvent`]); [`PairedModel::sessions`] and
 //! [`PairedModel::session`] project it into the list and one session's
 //! turns, tool groups, collapsed runs, pending questions and approvals.
 //!
-//! | `DynWork` (`OpenCode`) | here (`systemprompt_models::session`) |
+//! | earlier phone model | here (`systemprompt_models::session`) |
 //! | --- | --- |
 //! | session info | `Session`; cost and tokens summed from its replies' `Usage` |
 //! | user message | non-system `UserMessage` with `Text` and `File` parts |
