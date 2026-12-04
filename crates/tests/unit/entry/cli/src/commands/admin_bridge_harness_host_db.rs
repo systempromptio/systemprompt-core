@@ -1,10 +1,12 @@
 //! `admin bridge enable-harness` and `disable-harness`: the command writes
 //! the user's own `bridge_user_host_prefs` row for the harness, bound to the
-//! resolved user, and refuses a reference that names nobody.
+//! resolved user, and refuses a reference that names nobody. `--host` names
+//! the host and is required.
 
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo)]
 
 use clap::Parser;
+use clap::error::ErrorKind;
 use systemprompt_cli::{CommandContext, EnvOverrides};
 use systemprompt_database::DbPool;
 use systemprompt_extension::cli::{CliConfig, OutputFormat};
@@ -60,7 +62,7 @@ async fn harness_row(pool: &DbPool, user: &str) -> Option<bool> {
 
 async fn run(command: &str, reference: &str) -> anyhow::Result<()> {
     bridge::execute(
-        parse(&[command, "--user-id", reference]),
+        parse(&[command, "--user-id", reference, "--host", "harness"]),
         &crate::boot_ctx::identity(&ctx().await),
     )
     .await
@@ -70,17 +72,27 @@ async fn run(command: &str, reference: &str) -> anyhow::Result<()> {
 #[test]
 fn both_commands_parse_with_a_user_reference() {
     assert!(matches!(
-        parse(&["enable-harness", "--user-id", "u1"]),
+        parse(&["enable-harness", "--user-id", "u1", "--host", "harness"]),
         BridgeCommands::EnableHarness(_)
     ));
     assert!(matches!(
-        parse(&["disable-harness", "--user-id", "u1"]),
+        parse(&["disable-harness", "--user-id", "u1", "--host", "harness"]),
         BridgeCommands::DisableHarness(_)
     ));
     assert!(
-        Harness::try_parse_from(["bridge", "enable-harness"]).is_err(),
+        Harness::try_parse_from(["bridge", "enable-harness", "--host", "harness"]).is_err(),
         "the user is required"
     );
+}
+
+#[test]
+fn omitting_the_host_is_refused_as_a_usage_error() {
+    for command in ["enable-harness", "disable-harness"] {
+        let err = Harness::try_parse_from(["bridge", command, "--user-id", "u1"])
+            .expect_err("the host is required");
+        assert_eq!(err.kind(), ErrorKind::MissingRequiredArgument, "{err}");
+        assert!(err.to_string().contains("--host"), "{err}");
+    }
 }
 
 #[tokio::test]
