@@ -1,0 +1,14 @@
+[root]
+section = "Changed"
+area = "Sessions"
+text = "A remote role reaches the streamable HTTP endpoint of a managed MCP server: `POST`, `GET` and `DELETE` on `/api/v1/mcp/{service_name}/mcp`, and nothing else under `/api/v1/mcp`. The bridge token a role-purpose exchange issues carries only the `user` permission (audiences `bridge` and `mcp`), whatever the owner holds."
+
+[[crate]]
+name = "systemprompt-oauth"
+section = "Changed"
+text = "`services::bridge::bridge_permissions`: a token whose purpose is a remote role's carries only `Permission::User`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "`ROLE_ROUTES` admits `POST`, `GET` and `DELETE` on `ROLE_MCP_SERVER` (`/api/v1/mcp/{service_name}/mcp`)."

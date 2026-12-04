@@ -7,9 +7,11 @@
 
 use std::collections::HashMap;
 
-use systemprompt_identifiers::ClientId;
+use systemprompt_identifiers::{ClientId, ContextId};
+use systemprompt_models::auth::Permission;
+use systemprompt_models::sessions::role_purpose;
 use systemprompt_oauth::services::bridge::{
-    BridgeAuthResult, BridgeExchangeCode, BridgeOAuthClient, hash_exchange_code,
+    BridgeAuthResult, BridgeExchangeCode, BridgeOAuthClient, bridge_permissions, hash_exchange_code,
 };
 
 #[test]
@@ -179,4 +181,26 @@ mod stored_form {
             "the hash of the issued code must be what the row is keyed on"
         );
     }
+}
+
+#[test]
+fn a_remote_role_token_carries_only_the_user_permission() {
+    let purpose = role_purpose(&ContextId::new("ctx-role"));
+    let owner = [Permission::Admin, Permission::User];
+
+    assert_eq!(
+        bridge_permissions(&owner, Some(&purpose)),
+        vec![Permission::User]
+    );
+}
+
+#[test]
+fn a_token_with_no_role_purpose_keeps_the_owners_permissions() {
+    let owner = [Permission::Admin, Permission::User];
+
+    assert_eq!(bridge_permissions(&owner, None), owner.to_vec());
+    assert_eq!(
+        bridge_permissions(&owner, Some("device-link")),
+        owner.to_vec()
+    );
 }

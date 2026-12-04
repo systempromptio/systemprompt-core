@@ -10,8 +10,12 @@
 //! On the routes behind the authorization gate the role reaches exactly
 //! [`ROLE_ROUTES`], each by method and route template: the bridge discovery
 //! document, the two governance hooks that check and record its own tool
-//! calls, the read of its own recorded decisions, and the plain health probe
-//! (never the health detail, which reports the node). The gateway surface
+//! calls, the read of its own recorded decisions, the plain health probe
+//! (never the health detail, which reports the node), and the streamable HTTP
+//! endpoint of a managed MCP server (`/api/v1/mcp/{service_name}/mcp`, never
+//! the registry or the executions lookup), where every tool call is still
+//! governed per call by the proxy and the server as for any other caller, and
+//! the role's token carries only the `user` permission. The gateway surface
 //! (`/v1` and the public gateway base) authenticates inside its handlers,
 //! outside that gate, so the mount places [`role_gateway_gate`] over all of it:
 //! the role reaches exactly [`ROLE_GATEWAY_ROUTES`], each by method and route
@@ -49,6 +53,7 @@ use systemprompt_security::extraction::presented_credentials;
 use crate::error::ApiHttpError;
 
 pub const GATEWAY_COUNT_TOKENS: &str = "/v1/messages/count_tokens";
+pub const ROLE_MCP_SERVER: &str = "/api/v1/mcp/{service_name}/mcp";
 
 /// One gateway route a role reaches: its method and its route template.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,13 +76,23 @@ const fn post(path: &'static str) -> RoleGatewayRoute {
     }
 }
 
-pub const ROLE_ROUTES: [RoleGatewayRoute; 6] = [
+const fn delete(path: &'static str) -> RoleGatewayRoute {
+    RoleGatewayRoute {
+        method: Method::DELETE,
+        path,
+    }
+}
+
+pub const ROLE_ROUTES: [RoleGatewayRoute; 9] = [
     get(ApiPaths::WELLKNOWN_BRIDGE),
     post(ApiPaths::PUBLIC_HOOKS_GOVERN),
     get(ApiPaths::PUBLIC_HOOKS_DECISIONS),
     post(ApiPaths::PUBLIC_HOOKS_TRACK),
     get(ApiPaths::HEALTH),
     get(ApiPaths::HEALTH_ROOT),
+    post(ROLE_MCP_SERVER),
+    get(ROLE_MCP_SERVER),
+    delete(ROLE_MCP_SERVER),
 ];
 
 pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 11] = [

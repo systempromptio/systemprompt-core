@@ -93,6 +93,29 @@ fn a_role_route_is_matched_by_method_and_template() {
     ));
 }
 
+#[test]
+fn a_role_reaches_a_managed_mcp_servers_endpoint_and_nothing_else_under_mcp() {
+    for method in [Method::POST, Method::GET, Method::DELETE] {
+        assert!(role_may_reach(&method, "/api/v1/mcp/systemprompt/mcp"));
+    }
+    assert!(!role_may_reach(
+        &Method::PUT,
+        "/api/v1/mcp/systemprompt/mcp"
+    ));
+    for refused in [
+        ApiPaths::MCP_REGISTRY,
+        ApiPaths::MCP_BASE,
+        "/api/v1/mcp//mcp",
+        "/api/v1/mcp/systemprompt/mcp/.well-known/oauth-protected-resource",
+        "/api/v1/mcp/systemprompt/executions",
+    ] {
+        assert!(
+            !role_may_reach(&Method::GET, refused) && !role_may_reach(&Method::POST, refused),
+            "{refused} refuses a remote role"
+        );
+    }
+}
+
 async fn issue_key_as(purpose: Option<String>) -> StatusCode {
     let mut context = request_context("role-owner").with_user_type(UserType::Admin);
     if let Some(purpose) = purpose {
