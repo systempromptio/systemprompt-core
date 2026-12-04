@@ -6,9 +6,9 @@
 //! pages, and keeps reading until the page is full of visible facts or
 //! the listing ends, or until it has read `MAX_PASSES` batches, when it
 //! answers the visible facts found so far, perhaps fewer than the page size,
-//! with the cursor of the last row read. A fact view adds whether the caller may govern the
-//! fact, decided by the rule the governance actions enforce over the facts
-//! already read, with no further query per fact.
+//! with the cursor of the last row read. A fact view adds whether the caller
+//! may govern the fact, decided by the rule the governance actions enforce over
+//! the facts already read, with no further query per fact.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
