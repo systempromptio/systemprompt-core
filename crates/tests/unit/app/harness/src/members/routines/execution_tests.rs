@@ -123,8 +123,9 @@ async fn a_farm_start_carries_its_origin_and_ends_with_the_result() {
     let client = FarmClient::new(fake.clone());
     let launched = client.task(&task).await.unwrap();
     let origin = launched.origin_context.unwrap();
-    assert_eq!(origin["plan"], "plan-1");
+    assert_eq!(origin["fixture_plan"], "plan-1");
     assert_eq!(origin["phase"], "02");
+    assert_eq!(origin.len(), 2);
     fake.advance(&task, FarmTaskState::Running);
     fake.ask(&task, "Ship it?", Some(vec!["yes".to_owned()]));
     let ExecUpdate::Asked { question, .. } = next(&mut updates).await else {

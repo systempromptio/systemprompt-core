@@ -6,7 +6,7 @@ text = "Device members take their branded values from the composition. The routi
 [[crate]]
 name = "systemprompt-harness"
 section = "Breaking"
-text = "`RemoteDeskHost` gains `protocol: RemoteProtocol`. `ExecOrigin::plan` is written to the farm's origin context as `plan`; it was `dynwork_plan`. The headless composition seeds `Arc<Governance>`, `Store` and `RoutinesConfig`."
+text = "`RemoteDeskHost` gains `protocol: RemoteProtocol`. The headless composition seeds `Arc<Governance>`, `Store` and `RoutinesConfig`."
 
 [[crate]]
 name = "systemprompt-harness"

@@ -87,8 +87,9 @@ impl SpExtension for RoutinesExtension {
         let storage = FileStorage::in_dir(&ctx.paths.extension_state(&Self::ID));
         let settings = ctx.settings_for(&Self::ID);
         let provided = self.handle.clone();
-        c.provide(move |_| {
-            provided.attach(storage, settings);
+        c.provide(move |r| {
+            let config = r.get::<RoutinesConfig>()?;
+            provided.attach(storage, settings, config.plan_context);
             Ok(Arc::new(provided))
         });
         c.requires::<RoutinesConfig>();

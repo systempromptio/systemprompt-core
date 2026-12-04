@@ -58,11 +58,11 @@ impl ExecRef {
     }
 }
 
-/// What a run belongs to, echoed back by the farm on its task.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// What a run belongs to, echoed back by the farm on its task under the
+/// host's plan origin key.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecOrigin {
     pub plan: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<String>,
 }
 
@@ -225,7 +225,10 @@ impl RunExecutor for RoutinesExecutor {
             },
             RunPlace::Farm => {
                 exec_farm::start(
-                    self.farm()?,
+                    exec_farm::Launcher {
+                        farm: self.farm()?,
+                        plan_context: self.handle.plan_context(),
+                    },
                     &start,
                     self.sender(),
                     self.followers(),
