@@ -18,12 +18,27 @@ async fn seen_twice_writes_one_receipt_and_only_for_the_readers_own_rows() {
     let row = h.rows_for(&reader).await.remove(0);
     let ids = vec![row.id.clone(), NotificationId::generate()];
 
-    assert_eq!(h.service.seen(&reader, &ids, SURFACE_API).await.expect("seen"), 1);
-    assert_eq!(h.service.seen(&reader, &ids, SURFACE_API).await.expect("seen"), 0);
+    assert_eq!(
+        h.service
+            .seen(&reader, &ids, SURFACE_API)
+            .await
+            .expect("seen"),
+        1
+    );
+    assert_eq!(
+        h.service
+            .seen(&reader, &ids, SURFACE_API)
+            .await
+            .expect("seen"),
+        0
+    );
     assert_eq!(h.receipts("seen").await, 1, "a receipt is recorded once");
 
     assert_eq!(
-        h.service.seen(&author, &ids, SURFACE_API).await.expect("seen"),
+        h.service
+            .seen(&author, &ids, SURFACE_API)
+            .await
+            .expect("seen"),
         0,
         "another user's row is never marked seen"
     );

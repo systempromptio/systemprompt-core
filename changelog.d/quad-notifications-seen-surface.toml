@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Notifications"
+text = "Marking notifications seen records the surface it was marked on: a seen from the bridge is a `bridge` receipt and one from the dashboard a `dashboard` receipt, instead of every seen being recorded as `api`."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Breaking"
+text = "`NotificationsService::seen` takes the surface (`&str`, one of the `SURFACE_*` constants) the receipt is recorded under."
+
+[[crate]]
+name = "systemprompt-notifications-entry"
+section = "Breaking"
+text = "`http::ops::seen` takes the surface the receipt is recorded under."
