@@ -2,18 +2,19 @@
 //! passes the per-fact visibility check for, newest first, in keyset pages
 //! that keep reading until full, the listing ends, or `MAX_PASSES` batches
 //! were read, when the page may be short and carries the cursor of the last
-//! row read.
+//! row read. Each dispute says whether the caller may resolve it, by the
+//! rule resolving enforces on the fact it is raised against.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::HashMap;
 
-use systemprompt_models::brain::BrainFact;
 use systemprompt_models::brain::views::{DisputePage, DisputeState, DisputeView};
+use systemprompt_models::brain::{BrainFact, WorkflowProfileDecl};
 
 use super::reads::MAX_PASSES;
-use super::{BrainCaller, BrainService};
+use super::{BrainCaller, BrainService, authority};
 use crate::error::BrainResult;
 use crate::models::{DisputeStatus, RowCursor};
 use crate::recall::held;
@@ -26,8 +27,14 @@ const fn ledger_status(state: DisputeState) -> DisputeStatus {
     }
 }
 
-fn view(row: DisputeRow, fact: &BrainFact) -> DisputeView {
+fn view(
+    row: DisputeRow,
+    fact: &BrainFact,
+    caller: &BrainCaller,
+    workflows: &[WorkflowProfileDecl],
+) -> DisputeView {
     DisputeView {
+        can_govern: authority::can_govern(caller, &fact.scope, &fact.kind, workflows),
         id: row.id,
         fact_statement: fact.statement.clone(),
         fact_kind: fact.kind.clone(),
@@ -68,6 +75,7 @@ impl BrainService {
             .transpose()?;
         let held = held::build(&caller.user_id, caller.project.as_deref(), &self.audiences).await;
         let status = status.map(ledger_status);
+        let declared = self.declared.load().await?;
         let mut passes = 0;
         loop {
             passes += 1;
@@ -99,7 +107,7 @@ impl BrainService {
                     continue;
                 };
                 let at = RowCursor::new(row.opened_at, row.id.as_str());
-                disputes.push(view(row, fact));
+                disputes.push(view(row, fact, caller, &declared.workflows));
                 if disputes.len() == want {
                     let next = (!(exhausted && at == last)).then(|| at.encode(&caller.user_id));
                     return Ok(DisputePage { disputes, next });
