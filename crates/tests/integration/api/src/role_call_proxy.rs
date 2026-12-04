@@ -68,13 +68,16 @@ async fn backend() -> MockServer {
     backend
 }
 
+pub(super) const DISABLED: &str = "disabled";
+
 fn services_yaml(servers: &[Server]) -> String {
     let mut yaml = String::from("mcp_servers:\n");
     for server in servers {
         yaml.push_str(&format!(
-            "  {}:\n    server_type: internal\n    binary: fixture\n    package: fixture\n    port: {}\n    enabled: true\n    tool_policy: prompt\n    display_in_web: false\n    oauth:\n      required: true\n      scopes: [admin]\n      audience: mcp\n      client_id: null\n",
+            "  {}:\n    server_type: internal\n    binary: fixture\n    package: fixture\n    port: {}\n    enabled: {}\n    tool_policy: prompt\n    display_in_web: false\n    oauth:\n      required: true\n      scopes: [admin]\n      audience: mcp\n      client_id: null\n",
             server.name,
-            server.backend.address().port()
+            server.backend.address().port(),
+            !server.name.ends_with(DISABLED)
         ));
     }
     yaml.push_str("settings:\n  agent_port_range: [4000, 4999]\n  mcp_port_range: [5000, 5999]\n");
@@ -275,8 +278,8 @@ async fn a_spent_allow_reaches_the_server_exactly_once_as_the_judged_frame() -> 
     assert!(
         recorded
             .iter()
-            .any(|(decision, _, _, rules)| decision == "allow"
-                && rules.contains("held_call_approval")
+            .any(|(decision, policy, _, rules)| decision == "allow"
+                && policy == "held_call_approval"
                 && rules.contains(held.as_str())
                 && rules.contains(&purpose)),
         "the admission names the held call and the role: {recorded:?}"

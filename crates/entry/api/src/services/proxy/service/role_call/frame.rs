@@ -4,10 +4,11 @@
 //!
 //! A role may send only a single JSON-RPC object whose method is one of
 //! [`ROLE_METHODS`]: the session's setup and liveness, the tool list, a
-//! cancellation, and `tools/call` (which is governed). Any other method, a
-//! frame with no method (a reply to a request the server sent, such as an
-//! elicitation or a sampling request, which is the owner's to answer) and
-//! any batch are refused.
+//! cancellation, and `tools/call` (which is governed), carrying no top-level
+//! key but [`FRAME_KEYS`]. Any other method, a frame with no method or with
+//! any other key (a reply to a request the server sent, such as an
+//! elicitation or a sampling request, which is the owner's to answer, carries
+//! `result` or `error`) and any batch are refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +20,8 @@ use systemprompt_models::sessions::HELD_CALL_META_KEY;
 
 const TOOLS_CALL: &str = "tools/call";
 const SHOWN_METHOD_LIMIT: usize = 64;
+
+pub const FRAME_KEYS: &[&str] = &["jsonrpc", "id", "method", "params"];
 
 pub const ROLE_METHODS: &[&str] = &[
     "initialize",
@@ -93,6 +96,17 @@ pub fn classify(frame: &Value) -> RoleFrame {
         return RoleFrame::NotAllowed {
             id: Value::Null,
             sent: "a batch".to_owned(),
+        };
+    }
+    if let Some(object) = frame.as_object()
+        && let Some(key) = object
+            .keys()
+            .find(|key| !FRAME_KEYS.contains(&key.as_str()))
+    {
+        let shown: String = key.chars().take(SHOWN_METHOD_LIMIT).collect();
+        return RoleFrame::NotAllowed {
+            id: object.get("id").cloned().unwrap_or(Value::Null),
+            sent: format!("a frame carrying {shown:?}"),
         };
     }
     let Ok(frame) = Frame::deserialize(frame) else {

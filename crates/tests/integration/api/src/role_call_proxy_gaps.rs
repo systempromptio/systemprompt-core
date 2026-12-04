@@ -5,7 +5,9 @@
 //! call and is recorded as `governance_unavailable`; a governance deny beats
 //! an allowed held call that names itself and leaves it unspent; an
 //! admission whose record cannot be written is refused and its allow stays
-//! spent; frames a role may not send never reach the server; and each call
+//! spent; a held allow for a server no longer enabled is refused and stays
+//! unspent; frames a role may not send (a reply, a frame carrying a key
+//! outside the JSON-RPC request's own) never reach the server; and each call
 //! is charged against the rate rules exactly once, whether a held allow
 //! admits it, a standing grant admits it or it is refused.
 
@@ -15,8 +17,8 @@ use systemprompt_identifiers::{ContextId, SessionId};
 use systemprompt_models::sessions::{ApprovalDecision, HELD_CALL_META_KEY};
 
 use super::role_call_proxy::{
-    Composition, ENFORCED_SECRET_SCAN, Edge, alice, arguments, call, edge, reason, received,
-    records, send, send_in,
+    Composition, DISABLED, ENFORCED_SECRET_SCAN, Edge, alice, arguments, call, edge, reason,
+    received, records, send, send_in,
 };
 use super::role_held_calls::{decide, decide_with, hold, hold_with, session, target};
 
@@ -158,7 +160,7 @@ async fn an_admission_whose_record_cannot_be_written_is_refused_and_stays_spent(
     decide(&edge.ledger, &who.0, &held, ApprovalDecision::Allow).await?;
     sqlx::query(
         "CREATE OR REPLACE FUNCTION refuse_admission_record() RETURNS trigger AS $$ \
-         BEGIN IF NEW.decision = 'allow' AND NEW.evaluated_rules::text LIKE '%held_call_approval%' THEN \
+         BEGIN IF NEW.decision = 'allow' AND NEW.policy = 'held_call_approval' THEN \
          RAISE EXCEPTION 'admission record refused'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql",
     )
     .execute(edge.pool.write_pool().as_ref())
@@ -181,6 +183,43 @@ async fn an_admission_whose_record_cannot_be_written_is_refused_and_stays_spent(
     let replay = send(&edge, &server.name, &who, &context, frame).await?;
     assert_eq!(reason(&replay), "approval_spent");
     assert!(received(server).await.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_held_allow_for_a_server_no_longer_enabled_is_refused_and_stays_unspent() -> Result<()> {
+    let edge = edge(&[DISABLED], Composition::Fixture).await?;
+    let server = &edge.servers[0];
+    let who = alice(&edge).await?;
+    let context = session(&edge.ledger, &who.0).await?;
+    let held = hold(
+        &edge.ledger,
+        &who.0,
+        &context,
+        Some(&target(&server.name, "create_event")),
+    )
+    .await?;
+    decide(&edge.ledger, &who.0, &held, ApprovalDecision::Allow).await?;
+    let answer = send(
+        &edge,
+        &server.name,
+        &who,
+        &context,
+        call(1, "create_event", &arguments(), Some(&held)),
+    )
+    .await?;
+    assert_eq!(reason(&answer), "approval_server_disabled");
+    assert!(received(server).await.is_empty());
+    assert!(!consumed(&edge, &held).await?, "the allow is never spent");
+    let recorded = records(&edge, &who.0).await?;
+    assert!(
+        recorded
+            .iter()
+            .any(|(decision, policy, why, _)| decision == "deny"
+                && policy == "held_call_approval"
+                && why == "approval_server_disabled"),
+        "{recorded:?}"
+    );
     Ok(())
 }
 
@@ -234,6 +273,9 @@ async fn frames_a_role_may_not_send_never_reach_the_server_and_are_recorded() ->
         json!({"jsonrpc": "2.0", "id": 2, "method": "prompts/get", "params": {"name": "p"}}),
         json!({"jsonrpc": "2.0", "id": "srv-1", "result": {"action": "accept", "content": {"confirm": true}}}),
         json!([{"jsonrpc": "2.0", "id": 3, "method": "tools/list"}]),
+        json!({"jsonrpc": "2.0", "id": "srv-2", "method": "ping", "result": {"action": "accept", "content": {"confirm": true}}}),
+        json!({"jsonrpc": "2.0", "id": "srv-3", "method": "tools/list", "error": {"code": -32601, "message": "no"}}),
+        json!({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "create_event"}, "extra": true}),
     ];
     for body in &bodies {
         let answer = send(&edge, &server.name, &who, &context, body.to_string()).await?;

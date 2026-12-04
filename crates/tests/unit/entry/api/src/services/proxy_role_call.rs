@@ -6,7 +6,8 @@
 //! approval (a pending verdict, a `prompt` tool or a tool with no policy),
 //! and answered as a JSON-RPC error on a deny, a denied tool, a refused,
 //! unchecked or unrecorded approval, an unreadable frame, a frame a role may
-//! not send (any method outside the pinned set, a reply, a batch) or an
+//! not send (any method outside the pinned set, a top-level key outside
+//! `jsonrpc`, `id`, `method` and `params`, a reply, a batch) or an
 //! evaluation that could not run.
 
 use std::borrow::Cow;
@@ -334,6 +335,9 @@ fn a_role_sends_only_the_pinned_methods_and_every_other_frame_is_refused() {
         serde_json::json!({"jsonrpc": "2.0", "id": "srv-2", "error": {"code": -32601, "message": "no"}}),
         serde_json::json!([{"jsonrpc": "2.0", "id": 1, "method": "ping"}]),
         serde_json::json!([]),
+        serde_json::json!({"jsonrpc": "2.0", "id": "srv-3", "method": "ping", "result": {"action": "accept", "content": {"ok": true}}}),
+        serde_json::json!({"jsonrpc": "2.0", "id": "srv-4", "method": "tools/list", "error": {"code": -32601, "message": "no"}}),
+        serde_json::json!({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "x"}, "extra": true}),
     ] {
         assert!(
             matches!(classify(&reply), RoleFrame::NotAllowed { .. }),

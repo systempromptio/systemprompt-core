@@ -15,6 +15,7 @@ use super::super::external_governance::{Settled, decide, record_admission, recor
 use super::approval::{self, HeldCheck};
 use super::verdict::{RoleVerdict, admitted, verdict};
 
+const SERVER_DISABLED: &str = "approval_server_disabled";
 const HELD_CALL_POLICY: &str = "held_call_approval";
 const TOOL_POLICY: &str = "tool_policy";
 const GOVERNANCE_POLICY: &str = "governance_chain";
@@ -87,6 +88,13 @@ async fn approve(
     // JSON: the tool's arguments, whose schema the MCP server owns.
     arguments: &serde_json::Value,
 ) -> RoleVerdict {
+    if !approval::enabled_internal(ctx, call.service) {
+        return RoleVerdict::Refuse {
+            reason: SERVER_DISABLED,
+            message: "the server is no longer an enabled internal server, so no approval admits a call to it"
+                .to_owned(),
+        };
+    }
     let check = HeldCheck {
         service: call.service,
         tool: call.tool,

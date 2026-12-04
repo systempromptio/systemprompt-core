@@ -1,6 +1,8 @@
-//! The two inputs a remote role's governed call needs besides the decision:
-//! the manifest's tool policy for the tool, and the held-call ledger's
-//! answer for a call that needs its owner's approval.
+//! The inputs a remote role's governed call needs besides the decision: the
+//! manifest's tool policy for the tool, whether the server is still an
+//! enabled internal server of the manifest (a held allow or a standing grant
+//! admits nothing on any other), and the held-call ledger's answer for a call
+//! that needs its owner's approval.
 //!
 //! The ledger is the agent-runs member's (`DynHeldCallLedger`), read only as
 //! the sealed value conferred under the reserved `held-call-ledger` row; a
@@ -18,6 +20,7 @@ use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
 use systemprompt_loader::ServicesState;
 use systemprompt_models::RequestContext;
 use systemprompt_models::bridge::ids::ToolPolicy;
+use systemprompt_models::mcp::McpServerType;
 use systemprompt_models::sessions::role_context;
 use systemprompt_provider_contracts::MissingDependency;
 use systemprompt_runtime::AppContext;
@@ -37,6 +40,23 @@ pub(super) fn tool_policy(
         .mcp_servers
         .get(service.as_str())
         .and_then(|deployment| deployment.policy_for_tool(tool.as_str())))
+}
+
+pub(super) fn enabled_internal(ctx: &AppContext, service: &ServiceName) -> bool {
+    ctx.kernel()
+        .state()
+        .get::<ServicesState>()
+        .inspect_err(|error| tracing::warn!(%error, %service, "no services view"))
+        .is_ok_and(|services| {
+            services
+                .view()
+                .config()
+                .mcp_servers
+                .get(service.as_str())
+                .is_some_and(|server| {
+                    server.enabled && matches!(server.server_type, McpServerType::Internal)
+                })
+        })
 }
 
 pub(super) struct HeldCheck<'a> {

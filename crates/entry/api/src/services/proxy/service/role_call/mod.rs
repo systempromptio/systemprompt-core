@@ -6,9 +6,10 @@
 //! act with its owner's per-user third-party credentials. On a managed server
 //! a `GET` (the server's event stream) and a `DELETE` (the end of the role's
 //! MCP session) pass, and a `POST` is forwarded only when its body is one
-//! JSON-RPC object whose method is one of [`ROLE_METHODS`]; any other method,
-//! a frame with no method (a reply to a request the server sent) or a batch
-//! is refused and recorded. Each `tools/call` it sends is evaluated by the
+//! JSON-RPC object whose method is one of [`ROLE_METHODS`] and whose keys are
+//! among [`FRAME_KEYS`]; any other method, a frame with no method or with any
+//! other key (a reply to a request the server sent) or a batch is refused and
+//! recorded. Each `tools/call` it sends is evaluated by the
 //! instance's governance chain (deny rules, require-approval, rate rules; the
 //! one evaluation that charges the role's call) and the decision is recorded
 //! with the role's purpose, before the frame is forwarded. The body is read
@@ -53,7 +54,7 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::is_role_purpose;
 use systemprompt_runtime::AppContext;
 
-pub use frame::{ROLE_METHODS, RoleFrame, classify};
+pub use frame::{FRAME_KEYS, ROLE_METHODS, RoleFrame, classify};
 pub use strict::read_strict;
 pub use verdict::{ROLE_CALL_REFUSED, RoleVerdict, admitted, refusal, verdict};
 
