@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Documents"
+text = "An account merge no longer stops on a root folder whose name the target user's own root folder already holds: the handed-over folder is renamed `<name> (from <previous owner>)`, with a ` (2)`, ` (3)`, ... suffix while that is also taken, in the merge's own transaction, so the merge and the source user's deletion complete."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Fixed"
+text = "Trigger `document_folder_root_handover_name` (migration `049_folder_root_name_per_owner`) renames a root folder whose owner changes onto a name the new owner's root folders already hold, keeping `uq_document_folders_root_name` satisfied on owner reassignment."
