@@ -250,7 +250,9 @@ async fn host_model_filter_rejects_unknown_host_and_surface() -> anyhow::Result<
             serde_json::json!({"host_id": "not-a-host", "model_protocols": []}),
         ))
         .await?;
-    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = read_json(resp).await?;
+    assert_eq!(body["error_key"].as_str(), Some("host_disabled"), "{body}");
 
     let resp = app
         .oneshot(authed_post(
