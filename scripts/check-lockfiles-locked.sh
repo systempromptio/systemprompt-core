@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 workspaces=$(sed -nE 's/^workspaces[[:space:]]*:=[[:space:]]*"([^"]*)".*/\1/p' justfile)
-[ -n "$workspaces" ] || { echo "check-lockfiles-locked: no `workspaces` variable in the justfile" >&2; exit 2; }
+[ -n "$workspaces" ] || { echo 'check-lockfiles-locked: no `workspaces` variable in the justfile' >&2; exit 2; }
 
 fail=0
 for ws in $workspaces; do
@@ -21,7 +21,7 @@ for ws in $workspaces; do
 done
 
 if [ "$fail" -ne 0 ]; then
-    echo "check-lockfiles-locked: run `just regen` (or `cargo metadata` in the named workspace) and commit the lockfile" >&2
+    echo 'check-lockfiles-locked: run `just regen` (or `cargo metadata` in the named workspace) and commit the lockfile' >&2
     exit 1
 fi
 
