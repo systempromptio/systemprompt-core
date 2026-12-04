@@ -220,7 +220,7 @@ fn a_remote_role_token_is_refused_an_admin_gated_tool_and_an_admin_scoped_server
         roles: vec!["admin".to_owned()],
         groups: Vec::new(),
     };
-    let by_scope = ToolAccess {
+    let scoped = ToolAccess {
         scopes: vec![Permission::Admin],
         roles: Vec::new(),
         groups: Vec::new(),
@@ -232,7 +232,7 @@ fn a_remote_role_token_is_refused_an_admin_gated_tool_and_an_admin_scoped_server
     };
 
     assert!(!by_role.permits(Some(&holder), &[]));
-    assert!(!by_scope.permits(Some(&holder), &[]));
+    assert!(!scoped.permits(Some(&holder), &[]));
     assert!(user_tool.permits(Some(&holder), &[]));
     assert!(
         !holder
