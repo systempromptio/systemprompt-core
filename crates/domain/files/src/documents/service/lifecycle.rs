@@ -145,7 +145,7 @@ impl DocumentService {
                 Ok(true) => return self.hinted(document, &who.id).await,
                 Ok(false) => return Err(DocumentsError::not_found("trashed document", document)),
                 Err(error) if attempt == 1 && is_name_taken(&error) => {},
-                Err(error) => return Err(error.into()),
+                Err(error) => return Err(name_taken(error, &name)),
             }
         }
     }

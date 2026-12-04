@@ -36,6 +36,7 @@ mod comments_resolve;
 mod commit;
 mod commit_build;
 mod content;
+mod document_moves;
 mod documents;
 mod drive;
 mod drive_audience;
