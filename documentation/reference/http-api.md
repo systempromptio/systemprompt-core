@@ -392,9 +392,8 @@ Policies may also declare `rate_windows`, request-rate throttles counted across 
 | `max_requests` | integer | Request ceiling for the key over `request_window_seconds`. |
 | `request_window_seconds` | integer | Required (positive) when either ceiling is set. |
 | `scopes` | `[{dimension, value}]` | One bound value per scope dimension; each must be a value the key's owner holds (`403` otherwise, `400` for an unregistered dimension). |
-| `purpose` | string | The caller purpose bound to the key and carried to the credential broker of an external MCP server. Admitted only when `security.api_keys.issuable_purposes` lists it and `target_user_id` is a service account: `400` for an unlisted purpose or a person's key, `404` for an unknown user. No key is created on a refusal. Omit for a key without a purpose. |
 
-The ceilings run as a quota window with `subject: api_key`, so they reserve, settle and answer `429` exactly as policy windows do. `GET /api/v1/admin/api-keys` returns the same fields, with `issued_by`: the administrator who issued the key, or `null` for a key its own user or the platform created.
+The ceilings run as a quota window with `subject: api_key`, so they reserve, settle and answer `429` exactly as policy windows do. `GET /api/v1/admin/api-keys` returns the same fields.
 
 ## Webhooks
 

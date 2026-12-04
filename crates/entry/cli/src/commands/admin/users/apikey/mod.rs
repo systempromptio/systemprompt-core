@@ -3,8 +3,7 @@
 //! Mints, lists, and revokes `sp-live-` personal access tokens directly
 //! against the database — the same `ApiKeyService` path the gateway's
 //! browser-consent exchange lands on, usable before any admin HTTP session
-//! or external identity provider exists. A key issued here records the system
-//! admin as its issuer when that user exists.
+//! or external identity provider exists.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -97,19 +96,13 @@ struct KeyRow {
     #[serde(flatten)]
     limits: ApiKeyLimits,
     scopes: Vec<ScopeBinding>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    purpose: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    issued_by: Option<UserId>,
 }
 
 pub(super) async fn execute(cmd: ApiKeyCommands, ctx: &CommandContext) -> Result<CommandOutput> {
     let pool = ctx.db_pool().await?;
-    let app = ctx.app_context().await?;
-    let config = app.config();
-    let lifetime = ApiKeyLifetime::from_max_days(config.api_key_max_lifetime_days);
-    let repository = Arc::new(UserRepository::new(&pool));
-    let service = ApiKeyService::new(Arc::clone(&repository), lifetime);
+    let lifetime =
+        ApiKeyLifetime::from_max_days(ctx.app_context().await?.config().api_key_max_lifetime_days);
+    let service = ApiKeyService::new(Arc::new(UserRepository::new(&pool)), lifetime);
     match cmd {
         ApiKeyCommands::Issue(args) => {
             if !args.scopes.is_empty() {
@@ -119,19 +112,7 @@ pub(super) async fn execute(cmd: ApiKeyCommands, ctx: &CommandContext) -> Result
                     .verify_scope_bindings(&args.user, &args.scopes)
                     .await?;
             }
-            let system_admin = repository
-                .find_by_name(&config.system_admin_username)
-                .await?
-                .map(|user| user.id);
-            issue::execute(
-                &service,
-                args,
-                issue::Issuer {
-                    issued_by: system_admin.as_ref(),
-                    issuable: &config.api_key_issuable_purposes,
-                },
-            )
-            .await
+            issue::execute(&service, args).await
         },
         ApiKeyCommands::List(args) => list(&service, &args).await,
         ApiKeyCommands::Revoke(args) => revoke(&service, &args).await,
@@ -153,8 +134,6 @@ async fn list(service: &ApiKeyService, args: &ListArgs) -> Result<CommandOutput>
             revoked_at: k.revoked_at,
             limits: k.limits,
             scopes: k.scopes,
-            purpose: k.purpose,
-            issued_by: k.issued_by,
         })
         .collect();
     Ok(CommandOutput::card_value("API Keys", &rows))

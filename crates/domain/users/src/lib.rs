@@ -55,10 +55,10 @@ pub use repository::{
     SsoLoginEventRepository, UserRateLimitBucketRepository, UserRepository, UsersRoleDirectory,
 };
 pub use services::{
-    API_KEY_PREFIX, AdminIssuance, ApiKeyLifetime, ApiKeyService, DEVICE_FINGERPRINT_FOREIGN_USER,
-    DemoteResult, DeviceCertService, EnrollDeviceCertServiceParams, EnsuredApiKey,
-    IssueApiKeyParams, OUTCOME_REFUSED, OUTCOME_SUCCESS, PostgresAuthEventSink, PromoteResult,
-    UpdateUserParams, UserAdminService, UserService,
+    API_KEY_PREFIX, ApiKeyLifetime, ApiKeyService, DEVICE_FINGERPRINT_FOREIGN_USER, DemoteResult,
+    DeviceCertService, EnrollDeviceCertServiceParams, EnsuredApiKey, IssueApiKeyParams,
+    OUTCOME_REFUSED, OUTCOME_SUCCESS, PostgresAuthEventSink, PromoteResult, UpdateUserParams,
+    UserAdminService, UserService,
 };
 
 pub use systemprompt_traits::auth::{RoleProvider, UserProvider};

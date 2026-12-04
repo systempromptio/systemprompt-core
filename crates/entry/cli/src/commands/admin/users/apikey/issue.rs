@@ -7,12 +7,6 @@
 //! secret file cannot be written is revoked, so a rerun with `--if-absent`
 //! issues a fresh one instead of reporting a key nobody holds.
 //!
-//! `--purpose` binds a caller purpose to a service account's key under the
-//! rule `POST /admin/api-keys` applies: the profile's
-//! `security.api_keys.issuable_purposes` lists it. `--if-absent` reuses a key
-//! only when it is bound to the same purpose. The key records the system
-//! admin as its issuer.
-//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -25,10 +19,8 @@ use clap::Args;
 use serde::Serialize;
 use systemprompt_identifiers::{ApiKeyId, UserId};
 use systemprompt_models::attribution::ScopeBinding;
-use systemprompt_models::auth::IssuablePurposes;
 use systemprompt_users::{
-    AdminIssuance, ApiKeyLimits, ApiKeyService, EnsuredApiKey, IssueApiKeyParams, NewApiKey,
-    UserApiKey,
+    ApiKeyLimits, ApiKeyService, EnsuredApiKey, IssueApiKeyParams, NewApiKey, UserApiKey,
 };
 
 use super::{parse_rfc3339, parse_scope_binding};
@@ -59,14 +51,6 @@ pub struct IssueArgs {
 
     #[arg(long = "scope", value_name = "DIMENSION=VALUE", value_parser = parse_scope_binding)]
     pub scopes: Vec<ScopeBinding>,
-
-    #[arg(
-        long,
-        value_name = "PURPOSE",
-        help = "Caller purpose bound to a service account's key; \
-                security.api_keys.issuable_purposes must list it"
-    )]
-    pub purpose: Option<String>,
 
     #[arg(long)]
     pub if_absent: bool,
@@ -100,10 +84,6 @@ struct IssuedKeyOutput {
     #[serde(flatten)]
     limits: ApiKeyLimits,
     scopes: Vec<ScopeBinding>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    purpose: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    issued_by: Option<UserId>,
     issued: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     secret: Option<String>,
@@ -112,16 +92,7 @@ struct IssuedKeyOutput {
     message: String,
 }
 
-pub(super) struct Issuer<'a> {
-    pub issued_by: Option<&'a UserId>,
-    pub issuable: &'a IssuablePurposes,
-}
-
-pub(super) async fn execute(
-    service: &ApiKeyService,
-    args: IssueArgs,
-    authority: Issuer<'_>,
-) -> Result<CommandOutput> {
+pub(super) async fn execute(service: &ApiKeyService, args: IssueArgs) -> Result<CommandOutput> {
     if args.name.trim().is_empty() {
         return Err(anyhow!("Key name cannot be empty"));
     }
@@ -135,18 +106,11 @@ pub(super) async fn execute(
         purpose: None,
         kind: systemprompt_users::ApiKeyKind::User,
     };
-    let admin = AdminIssuance {
-        issued_by: authority.issued_by,
-        purpose: args.purpose.as_deref(),
-        issuable: authority.issuable,
-    };
     let ensured = if args.if_absent {
         let renew_before = TimeDelta::days(i64::from(args.renew_before_days));
-        service
-            .ensure_for_admin(params, admin, renew_before)
-            .await?
+        service.ensure(params, renew_before).await?
     } else {
-        EnsuredApiKey::Issued(service.issue_for_admin(params, admin).await?)
+        EnsuredApiKey::Issued(service.issue(params).await?)
     };
     match ensured {
         EnsuredApiKey::Existing(record) => Ok(existing_output(record)),
@@ -165,8 +129,6 @@ fn existing_output(record: UserApiKey) -> CommandOutput {
         expires_at: record.expires_at,
         limits: record.limits,
         scopes: record.scopes,
-        purpose: record.purpose,
-        issued_by: record.issued_by,
         issued: false,
         secret: None,
         secret_file: None,
@@ -210,8 +172,6 @@ async fn issued_output(
         expires_at: record.expires_at,
         limits: record.limits,
         scopes: record.scopes,
-        purpose: record.purpose,
-        issued_by: record.issued_by,
         issued: true,
         secret,
         secret_file,

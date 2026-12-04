@@ -1,19 +1,5 @@
 # Changelog
 
-## [Unreleased]
-
-### Breaking
-
-- **Breaking:** **Users:** `UserApiKey` and `CreateApiKeyParams` gain `issued_by`. Migrate a struct literal by adding `issued_by: None`. `ApiKeyService::ensure` reuses a live key only when its purpose equals the requested one; a same-named key bound to another purpose is no longer reported as existing.
-- **Breaking:** **Manifest:** `ApiKeyPolicyConfig` gains `issuable_purposes` and is no longer `Copy`, and `Config` gains `api_key_issuable_purposes`. Migrate a struct literal by adding the field (`Vec::new()`, `IssuablePurposes::default()`). A profile file needs no change.
-- **Breaking:** **Config:** `ConfigError` gains `IssuablePurposes`; migrate an exhaustive `match` by adding the arm.
-
-### Added
-
-- **Users:** an administrator can bind a caller purpose to a service account's API key, so an unattended process outside core's own runs presents a purpose to the credential broker. `POST /api/v1/admin/api-keys` takes an optional `purpose`, and `admin users api-key issue` takes `--purpose`. The purpose is admitted only when `security.api_keys.issuable_purposes` lists it and the target is a service account; a person's key or an unlisted purpose answers `400`, an unknown user `404`, and no key is created. `ApiKeyService::issue_for_admin` and `ensure_for_admin` carry the rule; `issue` and `ensure` are unchanged for in-process issuers.
-- **Manifest:** `security.api_keys.issuable_purposes` lists the purposes an administrator may bind, as patterns of `:`-separated segments where `*` stands for one non-empty segment (`farm:*`, `workflow:*:write`). It is empty by default, which admits none. A pattern that names a purpose family core issues itself (`document_upload`, `document_upload_download`, `document_download`) fails profile validation. `PurposePattern` and `IssuablePurposes` are in `systemprompt_models::auth`.
-- **Users:** an API key records who issued it. `user_api_keys.issued_by` (migration `036`) holds the administrator of `POST /api/v1/admin/api-keys`, or the system admin for `admin users api-key issue`, and is returned on issue and list. It is empty for a key its own user or an in-process issuer created. A key bound to a purpose is refused when its issuer is not known. Merging an account moves the keys it issued to the surviving account. Issuing a purpose-bound key over HTTP is logged under the `api_key_issuance` target with the key, the target, the administrator and the purpose.
-
 ## [0.88.0] - 2026-11-30
 
 ### Breaking
@@ -199,7 +185,7 @@
 
 ### Fixed
 
-- **Documents:** people search (`documents_people`, `GET /api/v1/documents/people` and user search in `GET /api/v1/documents/subjects`) accepts several words: each of up to four whitespace-separated words must start a word of the display name, name, full name, email or id, in any order, so `andres molina` finds «Andrés Molina Gálvez». Matching ignores case and the common Latin accents on both sides, and `.`, `-`, `_` and `@` separate words. A user id prefix now matches too, as the documentation already said.
+- **Documents:** people search (`documents_people`, `GET /api/v1/documents/people` and user search in `GET /api/v1/documents/subjects`) accepts several words: each of up to four whitespace-separated words must start a word of the display name, name, full name, email or id, in any order, so `jesus vargas` finds «Jesús Vargas Sánchez». Matching ignores case and the common Latin accents on both sides, and `.`, `-`, `_` and `@` separate words. A user id prefix now matches too, as the documentation already said.
 - **Documents:** `documentation/documents.md` now says plainly that a rendered page with scripts on can send its own content out by navigating its own frame, with or without remote origins, so a client embedding `/rendered` must block that frame's navigation.
 - **Documents:** `documentation/documents.md` no longer says that `document.revision.created` reaches the owner's and present users' AG-UI streams; since 0.77 it is published on the document's live channel only.
 - **Documents:** `str_replace` and `set_html` on an HTML document no longer run the sanitiser over the whole body, silently removing every script, style, class, event handler and pending block; an edit whose resulting body the sanitiser would alter is refused as `unsupported_op`, naming `content_blob_ref`. The sanitiser now keeps `class` attributes and the `data-pending` placeholders and link `rel` attributes the codec itself writes, so a classed page stays editable by ops; `id`, inline `style`, `<style>`, scripts and event handlers are still refused.
