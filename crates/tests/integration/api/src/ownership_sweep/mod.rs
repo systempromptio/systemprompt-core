@@ -26,6 +26,7 @@ mod gateway_prefixes;
 mod gateway_role_reach;
 mod inventory;
 mod issues;
+mod live_pages;
 mod notifications;
 mod oauth_clients;
 mod provider_credentials;

@@ -311,9 +311,10 @@ fn device_sessions_profile(bootstrap: &TestBootstrap) -> Result<Arc<LoadedProfil
 }
 
 // The fixture context over a profile whose `device_sessions:` block admits
-// a device's published local sessions.
+// a device's published local sessions, composed of the members given.
 pub async fn fixture_app_context_admitting_device_sessions(
     database_url: &str,
+    admitted: Arc<Admitted>,
 ) -> Result<Arc<AppContext>> {
     let bootstrap = ensure_test_bootstrap();
     build(
@@ -321,7 +322,7 @@ pub async fn fixture_app_context_admitting_device_sessions(
             bootstrap,
             device_sessions_profile(bootstrap)?,
             fixture_config(database_url),
-            fixture_admitted(),
+            admitted,
         )?,
         database_url,
     )
