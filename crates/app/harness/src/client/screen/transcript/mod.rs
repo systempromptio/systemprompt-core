@@ -2,8 +2,9 @@
 //!
 //! Edits to a session's messages and their parts keep order and carry the
 //! effect each edit had. What a tool call shows in its row is
-//! `systemprompt_models::session::transcript`, re-exported here at its old path. The
-//! edits work on the engine store's messages and need `client-screens`.
+//! `systemprompt_models::session::transcript`, re-exported here at its old
+//! path. The edits work on the engine store's messages and need
+//! `client-screens`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

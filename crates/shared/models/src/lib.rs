@@ -43,9 +43,9 @@
 //! - [`providers`] — the client families a catalog model is advertised to.
 //! - [`routing`] — request routing classification.
 //! - [`scope`] — per-request scoping identity for scoped DB transactions.
-//! - `session` (feature `session`) — the session read models the engine
-//!   writes and a client or view reads: messages, parts, permission rules, the
-//!   run phase, the diff and the transcript summaries.
+//! - `session` (feature `session`) — the session read models the engine writes
+//!   and a client or view reads: messages, parts, permission rules, the run
+//!   phase, the diff and the transcript summaries.
 //! - [`subprocess`] — identity contract for supervised child processes.
 //! - [`text`] — display formatting helpers.
 //! - [`users`] — public user / session summaries.

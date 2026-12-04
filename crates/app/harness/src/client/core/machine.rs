@@ -13,8 +13,8 @@ use tokio::sync::watch;
 use crate::client::core::fault::Fault;
 
 /// The domain phase of a machine or of one of its parts: the plain
-/// `systemprompt_models::session::phase::Phase`, whose fault is a [`Fault`] unless a
-/// machine names its own.
+/// `systemprompt_models::session::phase::Phase`, whose fault is a [`Fault`]
+/// unless a machine names its own.
 pub type Phase<E = Fault> = systemprompt_models::session::phase::Phase<E>;
 
 /// A machine's state, readable at any time, watched for changes, and

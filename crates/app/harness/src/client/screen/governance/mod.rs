@@ -4,7 +4,8 @@
 //! Each signed-in instance's sync line, the key it offers, what it holds and
 //! the actions it offers, and a session's rules in force with the governor's
 //! recent decisions (`session_governance`). The plain models are
-//! `systemprompt_screens::governance` and `systemprompt_models::session::governance`.
+//! `systemprompt_screens::governance` and
+//! `systemprompt_models::session::governance`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

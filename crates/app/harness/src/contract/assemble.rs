@@ -25,12 +25,6 @@ struct SlotGroup {
     entries: Vec<(DeviceStanding, DeviceSlotEntry<ErasedBuilder>)>,
 }
 
-/// Runs every admitted member's provide fns in member order over `seed`,
-/// builds each slot once from its entries, inserts each built value as
-/// `Arc<S::Built>` owned by its first core contributor (else its first
-/// contributor), and checks every member's requirements. `members` holds
-/// only admitted members: a withheld member's contributions never reach
-/// here.
 pub fn assemble(
     ctx: &SpContext,
     seed: Dependencies,
