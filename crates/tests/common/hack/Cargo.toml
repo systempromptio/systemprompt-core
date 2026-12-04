@@ -129,7 +129,7 @@ systemprompt-identity-entry = { path = "../../../entry/identity", features = ["c
 systemprompt-logging = { path = "../../../infra/logging", features = ["cli", "otel"] }
 systemprompt-marketplace-entry = { path = "../../../entry/marketplace", features = ["cli", "http"] }
 systemprompt-mcp-entry = { path = "../../../entry/mcp", features = ["cli", "http"] }
-systemprompt-models = { path = "../../../shared/models", features = ["mcp", "sqlx"] }
+systemprompt-models = { path = "../../../shared/models", features = ["mcp", "session", "sqlx"] }
 systemprompt-provider-contracts = { path = "../../../shared/provider-contracts", default-features = false, features = ["sqlx"] }
 systemprompt-teams-entry = { path = "../../../entry/teams", features = ["http"] }
 systemprompt-traits = { path = "../../../shared/traits", features = ["sqlx"] }
@@ -236,7 +236,7 @@ syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-trai
 sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
 systemprompt-extension = { path = "../../../shared/extension", default-features = false, features = ["cli", "mcp", "router", "slack", "sqlx", "teams"] }
 systemprompt-identifiers = { path = "../../../shared/identifiers", features = ["sqlx"] }
-systemprompt-models = { path = "../../../shared/models", features = ["mcp", "sqlx"] }
+systemprompt-models = { path = "../../../shared/models", features = ["mcp", "session", "sqlx"] }
 systemprompt-provider-contracts = { path = "../../../shared/provider-contracts", default-features = false, features = ["sqlx"] }
 systemprompt-traits = { path = "../../../shared/traits", features = ["sqlx"] }
 thiserror = { version = "2" }
