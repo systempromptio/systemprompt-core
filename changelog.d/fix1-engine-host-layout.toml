@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Engine"
+text = "The engine holds no host naming of its own: the configuration layout and the fetch tool's `User-Agent` are required input from the composing host."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`Layout` no longer implements `Default`; build it with `Layout::new(project_dir, settings_file)`. `FetchConfig` and `ToolsConfig` no longer implement `Default`; build them with `FetchConfig::new(user_agent)` and `ToolsConfig::new(user_agent)`. The built-in fetch tool sends `<client_info.name>/<client_info.version>` from `EngineOptions::client_info`."

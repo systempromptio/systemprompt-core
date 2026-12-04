@@ -20,6 +20,9 @@ pub struct Paths {
 /// Names and limits used when looking for configuration: the project directory,
 /// the settings file name, whether `.claude` and `.agents` directories are
 /// honoured, and the per-file cap on instruction text.
+///
+/// The project directory and settings file name belong to the composing host,
+/// so [`Layout::new`] takes them; core holds no default for either.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
     pub project_dir: String,
@@ -28,18 +31,16 @@ pub struct Layout {
     pub instruction_limit: usize,
 }
 
-impl Default for Layout {
-    fn default() -> Self {
+impl Layout {
+    pub fn new(project_dir: impl Into<String>, settings_file: impl Into<String>) -> Self {
         Self {
-            project_dir: ".harness".to_owned(),
-            settings_file: "harness.json".to_owned(),
+            project_dir: project_dir.into(),
+            settings_file: settings_file.into(),
             compat_dirs: true,
             instruction_limit: 64 * 1024,
         }
     }
-}
 
-impl Layout {
     pub fn global_settings(&self, paths: &Paths) -> PathBuf {
         paths.config.join(&self.settings_file)
     }

@@ -51,7 +51,10 @@ impl Default for ReadLimits {
     }
 }
 
-/// Limits of the fetch tool.
+/// Limits of the fetch tool, and the `User-Agent` it sends.
+///
+/// The user agent names the composing application, so [`FetchConfig::new`]
+/// takes it; core holds no default.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FetchConfig {
     pub default_timeout: Duration,
@@ -60,13 +63,13 @@ pub struct FetchConfig {
     pub user_agent: String,
 }
 
-impl Default for FetchConfig {
-    fn default() -> Self {
+impl FetchConfig {
+    pub fn new(user_agent: impl Into<String>) -> Self {
         Self {
             default_timeout: Duration::from_secs(30),
             max_timeout: Duration::from_secs(120),
             max_bytes: 5 * 1024 * 1024,
-            user_agent: format!("harness/{}", crate::VERSION),
+            user_agent: user_agent.into(),
         }
     }
 }
@@ -95,7 +98,7 @@ impl Default for SearchLimits {
 ///
 /// `output` caps what any tool returns before the rest is spilled to a file;
 /// `jobs` is the registry background shell commands join, one per engine.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct ToolsConfig {
     pub shell: ShellConfig,
     pub read: ReadLimits,
@@ -103,4 +106,17 @@ pub struct ToolsConfig {
     pub search: SearchLimits,
     pub output: OutputLimits,
     pub jobs: BackgroundJobs,
+}
+
+impl ToolsConfig {
+    pub fn new(user_agent: impl Into<String>) -> Self {
+        Self {
+            shell: ShellConfig::default(),
+            read: ReadLimits::default(),
+            fetch: FetchConfig::new(user_agent),
+            search: SearchLimits::default(),
+            output: OutputLimits::default(),
+            jobs: BackgroundJobs::default(),
+        }
+    }
 }
