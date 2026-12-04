@@ -74,7 +74,7 @@ pub(crate) fn config() -> RoutinesConfig {
 }
 
 pub(crate) fn provide(extension: &Arc<RoutinesExtension>, ctx: &SpContext) -> Dependencies {
-    let member: Arc<dyn SpExtension> = Arc::clone(extension);
+    let member: Arc<dyn SpExtension> = Arc::<RoutinesExtension>::clone(extension);
     SpExtensions::from_extensions([member])
         .unwrap()
         .assemble(ctx, Dependencies::new().with(config()))
