@@ -7971,6 +7971,7 @@ dependencies = [
  "systemprompt-engine",
  "systemprompt-identifiers",
  "systemprompt-models",
+ "systemprompt-provider-contracts",
  "systemprompt-remote",
  "systemprompt-routines",
  "systemprompt-screens",

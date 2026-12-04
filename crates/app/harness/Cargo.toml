@@ -34,6 +34,7 @@ systemprompt-drive = { workspace = true, optional = true }
 systemprompt-engine = { workspace = true, optional = true }
 systemprompt-identifiers.workspace = true
 systemprompt-models = { workspace = true, features = ["session"] }
+systemprompt-provider-contracts.workspace = true
 systemprompt-remote = { workspace = true, optional = true }
 systemprompt-routines = { workspace = true, optional = true }
 systemprompt-screens = { workspace = true, optional = true }

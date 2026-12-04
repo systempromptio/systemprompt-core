@@ -12,6 +12,10 @@
 pub mod client;
 #[cfg(feature = "composition")]
 pub mod command;
+/// The device composition's contribution contract: device slots, the
+/// contributions a member fills and their assembly.
+#[cfg(feature = "composition")]
+pub mod contract;
 #[cfg(feature = "composition")]
 pub mod device_sessions;
 #[cfg(feature = "composition")]

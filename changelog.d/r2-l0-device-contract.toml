@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Device composition"
+text = "The device composition gains a contribution contract mirroring the server's slots: a member provides shared values and fills capability-owned device slots, and assembly runs only over admitted members, builds each slot once and refuses a duplicate key or provided type."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "Module `contract` (feature `composition`): `DeviceSlot`, `SlotOrder`, `DeviceSlotEntry`, `DeviceContributions` (`provide`, `slot`, `requires`), `DeviceStanding`, `DeviceResolved`, `assemble`, `DeviceSlotError` and `ProvideError`; the slots `DestinationsSlot` (`DestinationCatalog`, `DestinationDecl`, `DestinationTarget`, `DestinationResolver`), `SettingsSectionsSlot` (`SettingsSection`, `SettingsSections`), `RunExecutorsSlot` (`RunExecutor`, `RunExecutors`, `RunRequest`, `RunHandle`, `RunExecutorError`) and `ClientCallsSlot` (`ClientCallDecl`, `ClientCalls`, `CallAudience`). The crate depends on `systemprompt-provider-contracts` for `Dependencies`."
