@@ -165,6 +165,7 @@ fn security_auth_error_maps_algorithm_and_kid_variants() {
 
     let err: OauthError = AuthError::UnsupportedAlgorithm {
         got: "HS256".to_string(),
+        expected: "RS256".to_string(),
     }
     .into();
     assert!(

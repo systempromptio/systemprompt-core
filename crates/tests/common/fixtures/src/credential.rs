@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use anyhow::Result;
 use chrono::{Duration, Utc};
-use jsonwebtoken::{encode, Algorithm, Header};
+use jsonwebtoken::{encode, Header};
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{JwtToken, SessionId, UserId};
 use systemprompt_models::auth::{
@@ -122,7 +122,7 @@ fn mint_edited(fixture: &AuthedFixture, edit: impl FnOnce(&mut JwtClaims)) -> Jw
 fn mint_claims(mut claims: JwtClaims, edit: impl FnOnce(&mut JwtClaims)) -> JwtToken {
     edit(&mut claims);
     let keys = test_signing_keys();
-    let mut header = Header::new(Algorithm::RS256);
+    let mut header = Header::new(keys.algorithm().jwt());
     header.kid = Some(keys.active_kid().to_owned());
     JwtToken::new(encode(&header, &claims, keys.encoding_key()).expect("encode jwt"))
 }

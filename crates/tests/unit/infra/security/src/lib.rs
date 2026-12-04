@@ -77,8 +77,6 @@ mod policy_types;
 #[cfg(test)]
 mod policy_warn_mode;
 #[cfg(test)]
-mod rs256_cutover;
-#[cfg(test)]
 mod services;
 #[cfg(test)]
 mod session_generator;
@@ -92,6 +90,8 @@ mod signing_key_pem_roundtrip;
 mod signing_key_rotation;
 #[cfg(test)]
 mod signing_key_staging;
+#[cfg(test)]
+mod token_alg_follows_key;
 #[cfg(test)]
 mod token_authority;
 #[cfg(test)]

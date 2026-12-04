@@ -267,8 +267,8 @@ fn wrong_audience_is_rejected() {
 
 #[test]
 fn hs256_token_is_rejected_as_unsupported_algorithm() {
-    let _ = ensure_authority();
-    let header = Header::new(Algorithm::HS256);
+    let mut header = Header::new(Algorithm::HS256);
+    header.kid = Some(ensure_authority().kid().to_owned());
     let token = encode(
         &header,
         &base_claims(),

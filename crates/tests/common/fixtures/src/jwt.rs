@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{Duration, Utc};
-use jsonwebtoken::{encode, Algorithm, Header};
+use jsonwebtoken::{encode, Header};
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{AccessTokenId, JwtToken, SessionId, UserId};
 use systemprompt_models::auth::{
@@ -27,6 +27,11 @@ pub fn test_signing_keys() -> SigningKeys {
         &TEST_MANIFEST_SEED,
     )
     .expect("build the fixture signing keys")
+}
+
+pub fn test_ed25519_signing_keys() -> SigningKeys {
+    SigningKeys::new(crate::keys::ed25519_test_key(), &TEST_MANIFEST_SEED)
+        .expect("build Ed25519 signing keys")
 }
 
 pub fn mint_admin_jwt(user_id: &UserId, email: &str, issuer: &str) -> JwtToken {
@@ -79,7 +84,7 @@ pub fn mint_bridge_jwt(user_id: &UserId, email: &str, issuer: &str) -> JwtToken 
     };
 
     let keys = test_signing_keys();
-    let mut header = Header::new(Algorithm::RS256);
+    let mut header = Header::new(keys.algorithm().jwt());
     header.kid = Some(keys.active_kid().to_owned());
     let token = encode(&header, &claims, keys.encoding_key()).expect("encode bridge jwt");
     JwtToken::new(token)

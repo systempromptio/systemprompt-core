@@ -1,9 +1,9 @@
 //! Signing-key rotation with an overlap window.
 //!
 //! After a rotation the replaced key stays a verify-only member of the set
-//! until its expiry: tokens it signed keep validating through the full RS256
-//! path, the JWKS keeps publishing it, and from the expiry on both stop. The
-//! verify-only key set serialises without private material.
+//! until its expiry: tokens it signed keep validating through the full
+//! first-party decode path, the JWKS keeps publishing it, and from the expiry
+//! on both stop. The verify-only key set serialises without private material.
 
 use chrono::{Duration, Utc};
 use jsonwebtoken::{Header, encode};
@@ -14,7 +14,7 @@ use systemprompt_models::auth::{
     UserType,
 };
 use systemprompt_security::AuthError;
-use systemprompt_security::jwt::{ValidationPolicy, decode_rs256_claims};
+use systemprompt_security::jwt::{ValidationPolicy, decode_first_party_claims};
 use systemprompt_security::keys::{
     RetiredJwk, RotationMode, SigningKeys, SigningKeysError, TokenSigningKey,
     TokenVerificationKeys, VerificationKeyring, promote, retired_jwk, stage,
@@ -76,7 +76,7 @@ pub(crate) fn verify_with(
     keyring: &VerificationKeyring,
     token: &str,
 ) -> Result<JwtClaims, AuthError> {
-    decode_rs256_claims(keyring, token, &ValidationPolicy::session_context(ISSUER))
+    decode_first_party_claims(keyring, token, &ValidationPolicy::session_context(ISSUER))
 }
 
 pub(crate) fn keys_after(next: TokenSigningKey, state: &SigningKeyState) -> SigningKeys {
@@ -210,9 +210,9 @@ fn the_verification_key_set_round_trips_without_private_material() {
     assert_eq!(&parsed, keys.verification_keys());
 
     let ring = VerificationKeyring::new(parsed).expect("ring");
-    assert!(ring.decoding_key_for_kid(old.kid()).is_some());
-    assert!(ring.decoding_key_for_kid(keys.active_kid()).is_some());
-    assert!(ring.decoding_key_for_kid("unknown").is_none());
+    assert!(ring.key_for_kid(old.kid()).is_some());
+    assert!(ring.key_for_kid(keys.active_kid()).is_some());
+    assert!(ring.key_for_kid("unknown").is_none());
 }
 
 #[test]
@@ -230,12 +230,12 @@ fn the_keyring_honours_the_retired_expiry_at_the_given_instant() {
     })
     .expect("ring");
     assert!(
-        ring.decoding_key_for_kid_at(old.kid(), until - Duration::seconds(1))
+        ring.key_for_kid_at(old.kid(), until - Duration::seconds(1))
             .is_some()
     );
-    assert!(ring.decoding_key_for_kid_at(old.kid(), until).is_none());
+    assert!(ring.key_for_kid_at(old.kid(), until).is_none());
     assert!(
-        ring.decoding_key_for_kid_at(active.kid(), until + Duration::days(1))
+        ring.key_for_kid_at(active.kid(), until + Duration::days(1))
             .is_some()
     );
 }

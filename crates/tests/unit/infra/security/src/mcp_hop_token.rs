@@ -170,7 +170,7 @@ fn a_hop_token_is_not_an_owner_hop_marker() {
 }
 
 #[test]
-fn a_hop_token_with_a_non_rs256_algorithm_is_refused() {
+fn a_hop_token_whose_algorithm_is_not_its_keys_is_refused() {
     let claims = mcp_hop_claims(ISSUER, &server(), &identity());
     let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     header.kid = Some(test_signing_keys().active_kid().to_owned());

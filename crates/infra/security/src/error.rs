@@ -43,8 +43,8 @@ pub enum AuthError {
         actual: PluginId,
     },
 
-    #[error("token has unsupported algorithm `{got}`; only RS256 is accepted")]
-    UnsupportedAlgorithm { got: String },
+    #[error("token is signed with `{got}`, but its key signs `{expected}`")]
+    UnsupportedAlgorithm { got: String, expected: String },
 
     #[error("audience policy is empty; token decoding requires at least one expected audience")]
     EmptyAudiencePolicy,

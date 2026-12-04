@@ -6,6 +6,8 @@ use systemprompt_models::auth::{
     CustomClaims, JwtAudience, JwtClaims, Permission, RateLimitTier, RegisteredClaims, TokenType,
     UserType,
 };
+use systemprompt_security::jwt::encode_first_party;
+use systemprompt_security::keys::SigningKeys;
 use systemprompt_security::{AuthError, AuthValidationService};
 
 fn sample_claims(iss: &str) -> JwtClaims {
@@ -54,7 +56,11 @@ fn auth_header(token: &str) -> HeaderMap {
 #[tokio::test]
 async fn hs256_token_is_rejected_with_unsupported_algorithm_error() {
     let mut header = Header::new(Algorithm::HS256);
-    header.kid = Some("any".to_string());
+    header.kid = Some(
+        systemprompt_test_fixtures::test_signing_keys()
+            .active_kid()
+            .to_string(),
+    );
     let token = encode(
         &header,
         &sample_claims("integration-issuer"),
@@ -123,5 +129,100 @@ async fn rs256_token_with_unknown_kid_is_rejected_with_unknown_kid_error() {
         matches!(err, AuthError::UnknownKid(ref k) if k == foreign.kid()),
         "expected UnknownKid({}), got {err:?}",
         foreign.kid(),
+    );
+}
+
+fn service_over(keys: &SigningKeys) -> AuthValidationService {
+    AuthValidationService::new(
+        "integration-issuer".to_string(),
+        vec![JwtAudience::Api],
+        keys.keyring().clone(),
+    )
+}
+
+fn forged(alg: Algorithm, kid: &str, key: &EncodingKey) -> String {
+    let mut header = Header::new(alg);
+    header.kid = Some(kid.to_string());
+    encode(&header, &sample_claims("integration-issuer"), key).expect("encode")
+}
+
+#[tokio::test]
+async fn eddsa_token_from_an_ed25519_deployment_is_accepted() {
+    let keys = systemprompt_test_fixtures::test_ed25519_signing_keys();
+    let token = encode_first_party(&keys, &sample_claims("integration-issuer")).expect("sign");
+    service_over(&keys)
+        .validate_request(&auth_header(&token))
+        .expect("an EdDSA token signed by the active Ed25519 key verifies");
+}
+
+#[tokio::test]
+async fn eddsa_token_naming_an_rsa_kid_is_rejected_with_unsupported_algorithm_error() {
+    let keys = systemprompt_test_fixtures::test_signing_keys();
+    let attacker = systemprompt_test_fixtures::ed25519_test_key();
+    let token = forged(
+        Algorithm::EdDSA,
+        keys.active_kid(),
+        &attacker.encoding_key().expect("encoding key"),
+    );
+    let err = service_over(&keys)
+        .validate_request(&auth_header(&token))
+        .expect_err("EdDSA must not verify against an RSA kid");
+    assert!(
+        matches!(err, AuthError::UnsupportedAlgorithm { ref expected, .. } if expected == "RS256"),
+        "expected UnsupportedAlgorithm, got {err:?}",
+    );
+}
+
+#[tokio::test]
+async fn rs256_token_naming_an_ed25519_kid_is_rejected_with_unsupported_algorithm_error() {
+    let keys = systemprompt_test_fixtures::test_ed25519_signing_keys();
+    let attacker = systemprompt_test_fixtures::next_test_key();
+    let token = forged(
+        Algorithm::RS256,
+        keys.active_kid(),
+        &attacker.encoding_key().expect("encoding key"),
+    );
+    let err = service_over(&keys)
+        .validate_request(&auth_header(&token))
+        .expect_err("RS256 must not verify against an Ed25519 kid");
+    assert!(
+        matches!(err, AuthError::UnsupportedAlgorithm { ref expected, .. } if expected == "EdDSA"),
+        "expected UnsupportedAlgorithm, got {err:?}",
+    );
+}
+
+#[tokio::test]
+async fn hs256_keyed_with_the_ed25519_public_key_is_rejected_with_unsupported_algorithm_error() {
+    let keys = systemprompt_test_fixtures::test_ed25519_signing_keys();
+    let public_pem = keys.signing_key().public_key_pem().expect("public pem");
+    let token = forged(
+        Algorithm::HS256,
+        keys.active_kid(),
+        &EncodingKey::from_secret(public_pem.as_bytes()).expect("hmac key"),
+    );
+    let err = service_over(&keys)
+        .validate_request(&auth_header(&token))
+        .expect_err("HS256 keyed with the public key must be rejected");
+    assert!(
+        matches!(err, AuthError::UnsupportedAlgorithm { .. }),
+        "expected UnsupportedAlgorithm, got {err:?}",
+    );
+}
+
+#[tokio::test]
+async fn eddsa_token_with_unknown_kid_is_rejected_with_unknown_kid_error() {
+    let keys = systemprompt_test_fixtures::test_ed25519_signing_keys();
+    let foreign = systemprompt_test_fixtures::ed25519_test_key();
+    let token = forged(
+        Algorithm::EdDSA,
+        foreign.kid(),
+        &foreign.encoding_key().expect("encoding key"),
+    );
+    let err = service_over(&keys)
+        .validate_request(&auth_header(&token))
+        .expect_err("a foreign Ed25519 kid must be rejected");
+    assert!(
+        matches!(err, AuthError::UnknownKid(ref k) if k == foreign.kid()),
+        "expected UnknownKid, got {err:?}",
     );
 }

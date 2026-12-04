@@ -17,6 +17,9 @@
 //! fixture's own key as the "foreign" one, or the rejection it asserts on would
 //! silently become a success.
 //!
+//! [`ed25519_test_key`] hands out a fresh Ed25519 key instead: generating one
+//! costs microseconds, so there is nothing to commit.
+//!
 //! These keys are test fixtures. They are committed deliberately, are reachable
 //! only from the test workspace, and must never be used by production code.
 
@@ -46,6 +49,10 @@ pub(crate) const fn authority_key_pem() -> &'static str {
 pub fn test_key(index: usize) -> TokenSigningKey {
     TokenSigningKey::from_pkcs8_pem(TEST_KEY_PEMS[index % TEST_KEY_PEMS.len()])
         .expect("committed test signing key is valid PKCS#8")
+}
+
+pub fn ed25519_test_key() -> TokenSigningKey {
+    TokenSigningKey::generate_ed25519().expect("generate an Ed25519 test key")
 }
 
 pub fn next_test_key() -> TokenSigningKey {

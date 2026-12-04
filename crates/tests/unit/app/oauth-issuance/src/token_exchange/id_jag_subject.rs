@@ -103,7 +103,7 @@ async fn rejects_a_token_without_the_id_jag_typ() {
 }
 
 #[tokio::test]
-async fn rejects_a_token_that_is_not_rs256() {
+async fn rejects_a_token_whose_algorithm_is_not_its_keys() {
     let config = config();
     let pool = test_db_pool().await;
     let keys = test_signing_keys();

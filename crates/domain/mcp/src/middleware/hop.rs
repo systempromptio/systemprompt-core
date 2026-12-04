@@ -2,7 +2,8 @@
 //! server receives.
 //!
 //! The API proxy is the only caller that can produce a token this layer
-//! accepts: RS256 with a key of the deployment's verification key set (the
+//! accepts: a token signed with the algorithm of a key of the deployment's
+//! verification key set (the
 //! server holds only the public half, staged key included, so promoting the
 //! staged key needs no restart), `typ` `mcp-hop+jwt`, audience
 //! `mcp:<this server>`, a one-minute expiry. A request that presents one has

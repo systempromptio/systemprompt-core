@@ -1,10 +1,17 @@
-//! The single RS256 decode primitive shared by every JWT validation path.
+//! The single first-party decode primitive shared by every JWT validation path.
 //!
 //! Request-context middleware, session validation, hook-token validation, and
-//! the OAuth/MCP/agent domains all route through [`decode_rs256_claims`]. The
-//! `kid` lookup, RS256 enforcement, and the `exp`/`nbf`/issuer/audience policy
-//! live here and nowhere else, so the validators cannot drift apart. The only
-//! per-call knob is [`ValidationPolicy`], and every policy pins an issuer.
+//! the OAuth/MCP/agent domains all route through [`decode_first_party_claims`].
+//! The `kid` lookup, the algorithm check, and the `exp`/`nbf`/issuer/audience
+//! policy live here and nowhere else, so the validators cannot drift apart. The
+//! only per-call knob is [`ValidationPolicy`], and every policy pins an issuer.
+//!
+//! The header never selects the key or the algorithm:
+//! [`resolve_first_party_key`] resolves the `kid` in the
+//! [`VerificationKeyring`], which bound each key to the one algorithm its type
+//! signs (RS256 for an RSA key, `EdDSA` for an Ed25519 key) when it was built,
+//! and refuses a header whose `alg` differs. `none`, HMAC and any cross-type
+//! confusion therefore cannot verify.
 //!
 //! Session tokens — the main API middleware and the A2A server alike — go
 //! through [`decode_session_claims`], which adds the act-chain depth limit and
@@ -31,11 +38,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use jsonwebtoken::errors::{Error as JwtError, ErrorKind};
-use jsonwebtoken::{Algorithm, Header, Validation, decode, decode_header};
+use jsonwebtoken::{DecodingKey, Header, Validation, decode, decode_header};
 use systemprompt_models::auth::{JwtAudience, JwtClaims, MAX_ACT_CHAIN_DEPTH, UserType};
 
 use crate::error::{AuthError, AuthResult};
-use crate::keys::VerificationKeyring;
+use crate::keys::{SigningAlgorithm, VerificationKeyring};
 
 pub const JWT_LEEWAY_SECONDS: u64 = 30;
 
@@ -72,7 +79,24 @@ pub fn reject_critical_header(header: &Header) -> Result<(), JwtError> {
     Ok(())
 }
 
-pub fn decode_rs256_claims(
+pub fn resolve_first_party_key<'k>(
+    keys: &'k VerificationKeyring,
+    header: &Header,
+) -> AuthResult<(&'k DecodingKey, SigningAlgorithm)> {
+    let kid = header.kid.as_deref().ok_or(AuthError::MissingKid)?;
+    let (key, algorithm) = keys
+        .key_for_kid(kid)
+        .ok_or_else(|| AuthError::UnknownKid(kid.to_owned()))?;
+    if header.alg != algorithm.jwt() {
+        return Err(AuthError::UnsupportedAlgorithm {
+            got: format!("{:?}", header.alg),
+            expected: algorithm.as_str().to_owned(),
+        });
+    }
+    Ok((key, algorithm))
+}
+
+pub fn decode_first_party_claims(
     keys: &VerificationKeyring,
     token: &str,
     policy: &ValidationPolicy<'_>,
@@ -83,17 +107,9 @@ pub fn decode_rs256_claims(
 
     let header = decode_header(token).map_err(AuthError::InvalidToken)?;
     reject_critical_header(&header).map_err(AuthError::InvalidToken)?;
-    if header.alg != Algorithm::RS256 {
-        return Err(AuthError::UnsupportedAlgorithm {
-            got: format!("{:?}", header.alg),
-        });
-    }
-    let kid = header.kid.as_deref().ok_or(AuthError::MissingKid)?;
-    let key = keys
-        .decoding_key_for_kid(kid)
-        .ok_or_else(|| AuthError::UnknownKid(kid.to_owned()))?;
+    let (key, algorithm) = resolve_first_party_key(keys, &header)?;
 
-    let mut validation = Validation::new(Algorithm::RS256);
+    let mut validation = Validation::new(algorithm.jwt());
     validation.validate_exp = true;
     validation.validate_nbf = true;
     validation.leeway = policy.leeway_seconds;
@@ -116,7 +132,7 @@ pub fn decode_session_claims(
     token: &str,
     policy: &ValidationPolicy<'_>,
 ) -> AuthResult<JwtClaims> {
-    let claims = decode_rs256_claims(keys, token, policy)?;
+    let claims = decode_first_party_claims(keys, token, policy)?;
 
     if let Some(act) = claims.custom.act.as_ref() {
         let depth = act.depth();

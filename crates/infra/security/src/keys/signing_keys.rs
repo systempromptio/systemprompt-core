@@ -197,12 +197,6 @@ impl SigningKeys {
     pub fn key_for_kid(&self, kid: &str) -> Option<(&DecodingKey, SigningAlgorithm)> {
         self.inner.keyring.key_for_kid(kid)
     }
-
-    #[must_use]
-    pub fn decoding_key_for_kid(&self, kid: &str) -> Option<&DecodingKey> {
-        self.inner.keyring.decoding_key_for_kid(kid)
-    }
-
     #[must_use]
     pub fn sign_manifest_bytes(&self, payload: &[u8]) -> String {
         base64::engine::general_purpose::STANDARD

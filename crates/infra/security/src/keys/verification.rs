@@ -150,16 +150,6 @@ impl VerificationKeyring {
     }
 
     #[must_use]
-    pub fn decoding_key_for_kid_at(&self, kid: &str, now: DateTime<Utc>) -> Option<&DecodingKey> {
-        self.key_for_kid_at(kid, now).map(|(key, _)| key)
-    }
-
-    #[must_use]
-    pub fn decoding_key_for_kid(&self, kid: &str) -> Option<&DecodingKey> {
-        self.decoding_key_for_kid_at(kid, Utc::now())
-    }
-
-    #[must_use]
     pub fn signing_algorithms(&self) -> Vec<SigningAlgorithm> {
         let mut algorithms: Vec<SigningAlgorithm> = std::iter::once(&self.active)
             .chain(&self.staged)
