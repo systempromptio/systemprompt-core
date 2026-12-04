@@ -48,6 +48,8 @@ impl Manifest {
         #[derive(Deserialize)]
         struct Settings {
             #[serde(default)]
+            // JSON: each marketplace's per-host settings blocks, keyed by host id and decoded as
+            // `HostSettings` once this device's host is picked.
             marketplaces: Vec<serde_json::Map<String, serde_json::Value>>,
         }
         let mut body: serde_json::Value = serde_json::from_str(payload)?;

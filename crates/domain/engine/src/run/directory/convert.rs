@@ -14,7 +14,7 @@ use crate::config::{
     AgentDef, AgentMode as ConfigMode, Loaded, McpServer, Paths, Ruleset, Settings, ToolFilter,
 };
 use crate::lsp::{LspConfig, ServerId, ServerSpec as LspServerSpec};
-use crate::mcp::{RemoteHeaders, ServerConfig, ServerSpec};
+use crate::mcp::{ClientInfo, RemoteHeaders, ServerConfig, ServerSpec};
 use crate::prompt::agents::{AgentMode as PromptMode, BUILTIN_AGENTS};
 use crate::tools::{
     BackgroundJobs, EditTool, FetchTool, GlobTool, GrepTool, PatchTool, ReadTool, ShellKind,
@@ -178,8 +178,12 @@ pub(crate) fn lsp_config(settings: &Settings, inner: &Inner) -> LspConfig {
     config
 }
 
-pub(crate) fn builtin_tools(shell: &ShellSpec, jobs: &BackgroundJobs) -> Vec<Arc<dyn Tool>> {
-    let config = ToolsConfig::default();
+pub(crate) fn builtin_tools(
+    shell: &ShellSpec,
+    jobs: &BackgroundJobs,
+    client: &ClientInfo,
+) -> Vec<Arc<dyn Tool>> {
+    let config = ToolsConfig::new(format!("{}/{}", client.name, client.version));
     vec![
         Arc::new(ShellTool::with_spec(
             shell.clone(),

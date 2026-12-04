@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "MCP"
+text = "A hook source for a host id longer than 26 characters is stored instead of failing the insert: migration 025 widens `mcp_tool_executions.source`, `mcp_artifacts.source` and `mcp_artifacts.last_seen_source` to `VARCHAR(53)`, the width the source `CHECK` admits (`hook_` and a host id of up to 48 characters)."

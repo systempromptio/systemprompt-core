@@ -18,7 +18,8 @@ use crate::run::governor::Governor;
 /// Everything an [`Engine`](crate::run::Engine) is built from.
 ///
 /// Nothing is read from the environment by the engine itself. `client_info` is
-/// how the app introduces itself to MCP servers, `search_path` is the program
+/// how the app introduces itself to MCP servers and, as `name/version`, the
+/// fetch tool's `User-Agent`; `search_path` is the program
 /// search path for formatters and language servers, and `path_ext` lists the
 /// executable extensions tried on Windows when looking programs up.
 /// `extensions` is every linked engine extension, resolved; what each one

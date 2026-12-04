@@ -19,9 +19,9 @@ CREATE TABLE IF NOT EXISTS mcp_artifacts (
     tool_name VARCHAR(255),
     artifact_type VARCHAR(100) NOT NULL,
     title VARCHAR(500),
-    source VARCHAR(32) NOT NULL DEFAULT 'in_process'
+    source VARCHAR(53) NOT NULL DEFAULT 'in_process'
         CHECK (source IN ('in_process', 'proxy', 'gateway') OR source ~ '^hook_[a-z][a-z0-9_]{0,47}$'),
-    last_seen_source VARCHAR(32),
+    last_seen_source VARCHAR(53),
     data JSONB NOT NULL,
     metadata JSONB,
     payload_sha256 CHAR(64),

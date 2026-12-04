@@ -40,11 +40,11 @@ impl EvaluatorClient {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::ClaudeCode => "claude-code",
-            Self::OpenCode => "opencode",
-            Self::Codex => "codex",
-            Self::Hermes => "hermes",
-            Self::ClaudeDesktop => "claude-desktop",
+            Self::ClaudeCode => HostKind::ClaudeCode.as_str(),
+            Self::OpenCode => HostKind::OpenCode.as_str(),
+            Self::Codex => HostKind::Codex.as_str(),
+            Self::Hermes => HostKind::Hermes.as_str(),
+            Self::ClaudeDesktop => HostKind::ClaudeDesktop.as_str(),
             Self::Harness => "harness",
         }
     }
