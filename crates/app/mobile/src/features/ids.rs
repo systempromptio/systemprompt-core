@@ -10,6 +10,7 @@
 use std::time::SystemTime;
 
 use chrono::{DateTime, Utc};
+use systemprompt_identifiers::engine::{PartId, PermissionId, QuestionId, SessionId};
 use systemprompt_identifiers::{
     AgentName, AiToolCallId, ArtifactId, CallId, ContextId, DeviceId, DocumentCommentId,
     DocumentFolderId, DocumentId, DocumentInviteId, DocumentRevisionId, DocumentUploadId, HostId,
@@ -53,6 +54,23 @@ identifier!(
     SkillId,
     UserId,
 );
+
+// Why: the engine's ids cross the binding as named strings, validated again
+// when the app hands one back. Chat names them with or without remote
+// control, so they are declared here beside the server's.
+macro_rules! engine_identifier {
+    ($($id:ident),+ $(,)?) => {
+        $(
+            uniffi::custom_type!($id, String, {
+                remote,
+                try_lift: |value| Ok($id::parse(&value)?),
+                lower: |id| id.as_str().to_owned(),
+            });
+        )+
+    };
+}
+
+engine_identifier!(PartId, PermissionId, QuestionId, SessionId);
 
 type Instant = DateTime<Utc>;
 
