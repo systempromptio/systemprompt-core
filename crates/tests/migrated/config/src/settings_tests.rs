@@ -100,8 +100,13 @@ fn a_non_object_root_is_refused_with_a_single_error_naming_the_file() {
     for body in ["[]", "3", "\"text\"", "true"] {
         let tree = Tree::new();
         let file = tree.project("harness.json", body);
-        let error =
-            Loaded::load(&tree.paths, &Layout::new(".harness", "harness.json"), &tree.repo, Vec::new()).unwrap_err();
+        let error = Loaded::load(
+            &tree.paths,
+            &Layout::new(".harness", "harness.json"),
+            &tree.repo,
+            Vec::new(),
+        )
+        .unwrap_err();
         assert!(
             matches!(&error, ConfigError::NotAnObject { path } if *path == file),
             "{body}: {error}"
@@ -250,7 +255,15 @@ fn a_model_selection_is_kept_as_written_in_short_and_explicit_forms() {
 fn a_model_selection_that_is_not_text_fails_the_load() {
     let tree = Tree::new();
     tree.project("harness.json", r#"{"model": {"id": 3}}"#);
-    assert!(Loaded::load(&tree.paths, &Layout::new(".harness", "harness.json"), &tree.repo, Vec::new()).is_err());
+    assert!(
+        Loaded::load(
+            &tree.paths,
+            &Layout::new(".harness", "harness.json"),
+            &tree.repo,
+            Vec::new()
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -259,7 +272,12 @@ fn an_invalid_file_is_skipped_while_valid_files_still_load() {
     let tree = Tree::new();
     tree.global("harness.json", r#"{"model": "global"}"#);
     tree.project("harness.json", "{ not json");
-    let loaded = Loaded::load(&tree.paths, &Layout::new(".harness", "harness.json"), &tree.repo, Vec::new());
+    let loaded = Loaded::load(
+        &tree.paths,
+        &Layout::new(".harness", "harness.json"),
+        &tree.repo,
+        Vec::new(),
+    );
     assert_eq!(loaded.unwrap().settings.model.as_deref(), Some("global"));
 }
 
@@ -294,7 +312,15 @@ fn a_settings_file_nested_beyond_reason_is_reported_instead_of_crashing() {
         .spawn({
             let paths = tree.paths.clone();
             let repo = tree.repo.clone();
-            move || Loaded::load(&paths, &Layout::new(".harness", "harness.json"), &repo, Vec::new()).map(|_| ())
+            move || {
+                Loaded::load(
+                    &paths,
+                    &Layout::new(".harness", "harness.json"),
+                    &repo,
+                    Vec::new(),
+                )
+                .map(|_| ())
+            }
         })
         .unwrap()
         .join();

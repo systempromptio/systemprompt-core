@@ -294,8 +294,9 @@ fn a_member_policy_is_part_of_what_is_signed() {
     let pubkey = manifest_keys().manifest_pubkey_b64();
     let mut manifest = sample_manifest();
     let bare = sealed_envelope(&manifest);
-    let policy = PhoneMemberPolicy::try_new([(PhoneFeatureId::new("approvals"), FeatureRule::Required)])
-        .expect("a valid policy");
+    let policy =
+        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("approvals"), FeatureRule::Required)])
+            .expect("a valid policy");
     manifest.members = Some(policy.clone());
     let envelope = sealed_envelope(&manifest);
     assert!(envelope.payload.contains("\"members\""));

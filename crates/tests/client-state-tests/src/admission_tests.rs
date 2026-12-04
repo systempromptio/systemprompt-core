@@ -34,7 +34,8 @@ fn modes(remote: bool) -> ModeAvailabilityReport {
 #[tokio::test]
 async fn scenario_20_a_feature_the_instance_disables_is_gone() {
     let policy =
-        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("documents"), FeatureRule::Disabled)]).unwrap();
+        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("documents"), FeatureRule::Disabled)])
+            .unwrap();
     let instance = ScriptedInstance::builder()
         .member_policy(policy.clone())
         .start()
@@ -44,7 +45,11 @@ async fn scenario_20_a_feature_the_instance_disables_is_gone() {
 
     let features = phone.session.state().features.unwrap();
 
-    assert!(!features.admitted.contains(&PhoneFeatureId::new("documents")));
+    assert!(
+        !features
+            .admitted
+            .contains(&PhoneFeatureId::new("documents"))
+    );
     assert_eq!(features.disabled, vec![PhoneFeatureId::new("documents")]);
     assert!(features.admitted.contains(&PhoneFeatureId::new("runs")));
     assert_eq!(
@@ -55,7 +60,8 @@ async fn scenario_20_a_feature_the_instance_disables_is_gone() {
 
 #[test]
 fn a_disabled_runs_hides_approvals_and_an_unavailable_remote_mode_hides_chat() {
-    let policy = PhoneMemberPolicy::try_new([(PhoneFeatureId::new("runs"), FeatureRule::Disabled)]).unwrap();
+    let policy =
+        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("runs"), FeatureRule::Disabled)]).unwrap();
 
     let admission = admit(&compiled_features(), &policy, &modes(false));
 
@@ -80,16 +86,21 @@ fn a_composition_with_one_feature_admits_only_that_feature() {
 #[test]
 fn a_required_feature_the_build_lacks_is_reported() {
     let policy =
-        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("inbox"), FeatureRule::Required)]).unwrap();
+        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("inbox"), FeatureRule::Required)])
+            .unwrap();
 
     let admission = admit(&[PhoneFeatureId::new("runs")], &policy, &modes(true));
 
-    assert_eq!(admission.missing_required(), vec![PhoneFeatureId::new("inbox")]);
+    assert_eq!(
+        admission.missing_required(),
+        vec![PhoneFeatureId::new("inbox")]
+    );
 }
 
 #[tokio::test]
 async fn approvals_cannot_be_built_where_runs_is_disabled() {
-    let policy = PhoneMemberPolicy::try_new([(PhoneFeatureId::new("runs"), FeatureRule::Disabled)]).unwrap();
+    let policy =
+        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("runs"), FeatureRule::Disabled)]).unwrap();
     let instance = ScriptedInstance::builder().start().await.unwrap();
     let phone = signed_in_with(&instance, policy).await;
 

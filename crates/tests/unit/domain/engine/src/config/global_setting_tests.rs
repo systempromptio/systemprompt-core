@@ -104,8 +104,12 @@ fn parse_errors_carry_a_line() {
         &paths.config.join("harness.json"),
         "{\n  \"a\": 1,\n  \"b\": ]\n}",
     );
-    let error =
-        systemprompt_engine::config::Loaded::load(&paths, &Layout::new(".harness", "harness.json"), &repo, Vec::new())
-            .unwrap_err();
+    let error = systemprompt_engine::config::Loaded::load(
+        &paths,
+        &Layout::new(".harness", "harness.json"),
+        &repo,
+        Vec::new(),
+    )
+    .unwrap_err();
     assert_eq!(error.line(), Some(3));
 }

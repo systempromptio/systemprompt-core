@@ -53,7 +53,13 @@ impl Tree {
     }
 
     pub(crate) fn load_at(&self, cwd: &Path) -> Loaded {
-        Loaded::load(&self.paths, &Layout::new(".harness", "harness.json"), cwd, builtins(&self.paths)).unwrap()
+        Loaded::load(
+            &self.paths,
+            &Layout::new(".harness", "harness.json"),
+            cwd,
+            builtins(&self.paths),
+        )
+        .unwrap()
     }
 
     pub(crate) fn load_with(&self, layout: &Layout) -> Loaded {

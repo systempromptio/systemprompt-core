@@ -13,7 +13,10 @@ fn leak(html: String) -> &'static str {
 #[tokio::test]
 async fn the_format_defaults_to_markdown_and_a_zero_timeout_is_refused() {
     let project = Project::new();
-    let tool = FetchTool::new(FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)), OutputLimits::default());
+    let tool = FetchTool::new(
+        FetchConfig::new(format!("harness/{}", systemprompt_engine::VERSION)),
+        OutputLimits::default(),
+    );
     let err = project
         .call(&tool, json!({"url": "http://127.0.0.1:9/x", "timeout": 0}))
         .await
