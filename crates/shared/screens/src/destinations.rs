@@ -39,12 +39,12 @@ impl ExtensionDestination {
 
 /// Why the instance does not admit a destination.
 ///
-/// `HarnessWithheld`: the instance serves no harness host at all.
-/// `ExtensionNotAdmitted`: it serves the harness but does not admit this
+/// `HostWithheld`: the instance does not serve this app's host at all.
+/// `ExtensionNotAdmitted`: it serves the host but does not admit this
 /// extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NotAdmittedReason {
-    HarnessWithheld,
+    HostWithheld,
     ExtensionNotAdmitted,
 }
 

@@ -120,10 +120,11 @@ impl From<machine::SignInFault> for SignInFault {
             machine::SignInFault::NothingKept => Self::NothingKept,
             machine::SignInFault::Certificate(refusal) => Self::CertificateRefused { refusal },
             // Why: a phone names no host, so the instance never refuses it
-            // as a harness; were it to, the phone reads a plain refusal.
+            // as a host it withholds; were it to, the phone reads a plain
+            // refusal.
             machine::SignInFault::Refused
-            | machine::SignInFault::HarnessHostWithheld
-            | machine::SignInFault::HarnessNotEnabledForUser => Self::Refused,
+            | machine::SignInFault::HostWithheld
+            | machine::SignInFault::HostNotEnabledForUser => Self::Refused,
         }
     }
 }

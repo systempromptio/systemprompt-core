@@ -15,7 +15,7 @@ pub enum ProbeResult {
     Malformed,
     Unreachable,
     Unsupported,
-    HarnessHostWithheld,
+    HostWithheld,
     Instance(ProbedInstance),
 }
 
@@ -50,7 +50,7 @@ impl Accounts {
             },
             Err(error) if error.sign_in_failure() == SignInFailure::HostWithheld => {
                 tracing::debug!(error = %error, "probe: the instance does not serve the desktop app");
-                ProbeResult::HarnessHostWithheld
+                ProbeResult::HostWithheld
             },
             Err(error) => {
                 tracing::debug!(error = %error, "probe: not a supported instance");
