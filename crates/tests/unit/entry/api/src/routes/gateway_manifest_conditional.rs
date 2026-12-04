@@ -9,7 +9,9 @@ use axum::body::to_bytes;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use systemprompt_marketplace::{AllowAllFilter, MarketplaceFilter};
-use systemprompt_models::bridge::manifest::{MANIFEST_SCHEMA_HEADER, SignedManifestEnvelope};
+use systemprompt_models::bridge::manifest::{
+    MANIFEST_SCHEMA_HEADER, ManifestSigAlg, SignedManifestEnvelope, key_id_for_pubkey,
+};
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
     TestBootstrap, fixture_config, init_isolated_bootstrap, seed_bridge_credential, seed_user_row,
@@ -89,6 +91,15 @@ async fn a_matching_entity_tag_answers_not_modified_with_no_body() {
     let body = to_bytes(first.into_body(), usize::MAX).await.expect("body");
     let envelope: SignedManifestEnvelope = serde_json::from_slice(&body).expect("envelope");
     assert!(!envelope.payload.is_empty());
+    let manifest_key_id = key_id_for_pubkey(&harness.ctx.signing_keys().manifest_pubkey_b64());
+    assert_eq!(envelope.signatures.len(), 1, "{:?}", envelope.signatures);
+    assert_eq!(envelope.signatures[0].alg, ManifestSigAlg::Ed25519);
+    assert_eq!(envelope.signatures[0].key_id, manifest_key_id);
+    assert_eq!(
+        envelope.signatures[0].sig_b64,
+        envelope.signature.as_str(),
+        "the compatibility signature carries the listed ed25519 signature"
+    );
 
     let revalidated = fetch(&harness, &[("if-none-match", tag.as_str())]).await;
     assert_eq!(revalidated.status(), StatusCode::NOT_MODIFIED);

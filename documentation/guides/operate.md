@@ -167,9 +167,9 @@ A slow or briefly disconnected SSE client silently misses events. SSE alone is n
 
 ### Authentication failures (401 / 403)
 
-The JWT plane is RS256-only. Tokens signed with any other algorithm, or presenting `alg: none`, are rejected (`crates/infra/security/src/auth/validation.rs`). Common causes:
+A first-party token must be signed with the algorithm of the key its `kid` names — EdDSA for an Ed25519 key, RS256 for an RSA key. A token whose header names any other algorithm, or presents `alg: none`, is rejected (`crates/infra/security/src/jwt/validate.rs`). Common causes:
 
-- **Wrong or missing `kid`.** The verifier requires a `kid` header and matches it against the published JWKS at `/.well-known/jwks.json`. The in-process authority accepts one active signing key. Tokens with the previous `kid` require reauthentication after key replacement.
+- **Wrong or missing `kid`.** The verifier requires a `kid` header and matches it against the published JWKS at `/.well-known/jwks.json`. The verifier accepts the active key, a staged key and every retired key until its overlap ends; a token whose `kid` names none of them requires reauthentication.
 - **Clock skew.** `exp`/`nbf` are checked with a 30-second leeway. A client clock more than 30 seconds off produces spurious 401s; sync NTP.
 - **Authorization denied (403).** Authorization is fail-closed. If the `governance.authz` hook is in `webhook` mode and the policy endpoint returns a transport error, a non-2xx, or an undecodable body, the request is denied. Check the authz hook's reachability and the audit log for the decision.
 - **Open registration disabled.** If `security.allow_registration` is `false`, registration attempts are rejected by design.

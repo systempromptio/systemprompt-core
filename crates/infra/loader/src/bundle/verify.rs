@@ -20,9 +20,8 @@ use systemprompt_manifest::services::bundle::{
     BUNDLE_ALLOWED_DIRS, BUNDLE_FORMAT_VERSION, BUNDLE_MANIFEST_FILE, BUNDLE_SIGNATURE_ALG,
     ServicesBundleManifest, SignedBundleManifest,
 };
-use systemprompt_security::manifest_signing::{
-    canonical_manifest_bytes, key_id_for_pubkey, verify_with_pubkey,
-};
+use systemprompt_models::bridge::manifest::key_id_for_pubkey;
+use systemprompt_security::manifest_signing::{canonical_manifest_bytes, verify_with_pubkey};
 use tar::Archive;
 
 use super::error::{BundleError, BundleResult, VerifyFailure};

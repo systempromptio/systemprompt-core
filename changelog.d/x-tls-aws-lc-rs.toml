@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "TLS (security)"
+text = "outbound TLS (HTTP clients, the Postgres connection and the bridge) runs on the `aws-lc-rs` provider in place of `ring` and prefers the hybrid post-quantum key exchange `X25519MLKEM768` wherever the peer offers it, so a recorded session is not opened by a later break of X25519 alone. TLS 1.2 and the classical groups stay enabled for peers that offer nothing newer. Building from source now compiles `aws-lc-sys`, which needs a C compiler; the Windows MSVC build uses its prebuilt assembly and needs no NASM."

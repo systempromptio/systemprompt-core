@@ -1,6 +1,7 @@
 //! JWKS document types per RFC 7517 / RFC 7518.
 //!
-//! A [`Jwks`] is the set systemprompt.io publishes: RS256 [`Jwk`]s only. A
+//! A [`Jwks`] is the set systemprompt.io publishes: an RSA [`Jwk`] for an
+//! RS256 key and an `OKP` [`Jwk`] (curve `Ed25519`) for an `EdDSA` key. A
 //! [`VerificationKeySet`] is a set read from an issuer, leniently: members a
 //! key does not need (`use`, `key_ops`, `x5c`, `x5t`, and any provider
 //! extension such as Entra ID's `issuer` / `cloud_instance_name`) are optional
@@ -15,6 +16,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use ed25519_dalek::VerifyingKey;
 use jsonwebtoken::{Algorithm, DecodingKey};
 use rsa::RsaPublicKey;
 use rsa::traits::PublicKeyParts;
@@ -22,6 +24,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 pub const RS256: &str = "RS256";
 pub const ES256: &str = "ES256";
+pub const EDDSA: &str = "EdDSA";
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Jwks {
@@ -31,12 +34,18 @@ pub struct Jwks {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Jwk {
     pub kty: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crv: Option<String>,
     pub alg: String,
     #[serde(rename = "use")]
     pub use_: String,
     pub kid: String,
-    pub n: String,
-    pub e: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub n: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub e: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<String>,
 }
 
 impl Jwk {
@@ -45,12 +54,39 @@ impl Jwk {
         let e = URL_SAFE_NO_PAD.encode(public_key.e().to_bytes_be());
         Self {
             kty: "RSA".to_owned(),
+            crv: None,
             alg: RS256.to_owned(),
             use_: "sig".to_owned(),
             kid,
-            n,
-            e,
+            n: Some(n),
+            e: Some(e),
+            x: None,
         }
+    }
+
+    pub fn from_ed25519_public_key(public_key: &VerifyingKey, kid: String) -> Self {
+        Self {
+            kty: "OKP".to_owned(),
+            crv: Some("Ed25519".to_owned()),
+            alg: EDDSA.to_owned(),
+            use_: "sig".to_owned(),
+            kid,
+            n: None,
+            e: None,
+            x: Some(URL_SAFE_NO_PAD.encode(public_key.as_bytes())),
+        }
+    }
+
+    #[must_use]
+    pub fn verification_key(&self) -> Option<VerificationKey> {
+        if self.kty != "RSA" {
+            return None;
+        }
+        Some(VerificationKey::Rsa {
+            kid: self.kid.clone(),
+            n: self.n.clone()?,
+            e: self.e.clone()?,
+        })
     }
 }
 
@@ -83,16 +119,6 @@ impl VerificationKey {
     }
 }
 
-impl From<&Jwk> for VerificationKey {
-    fn from(jwk: &Jwk) -> Self {
-        Self::Rsa {
-            kid: jwk.kid.clone(),
-            n: jwk.n.clone(),
-            e: jwk.e.clone(),
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerificationKeySet {
     pub keys: Vec<VerificationKey>,
@@ -101,7 +127,7 @@ pub struct VerificationKeySet {
 impl From<&Jwks> for VerificationKeySet {
     fn from(jwks: &Jwks) -> Self {
         Self {
-            keys: jwks.keys.iter().map(VerificationKey::from).collect(),
+            keys: jwks.keys.iter().filter_map(Jwk::verification_key).collect(),
         }
     }
 }

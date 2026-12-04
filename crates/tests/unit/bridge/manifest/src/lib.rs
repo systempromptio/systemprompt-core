@@ -7,6 +7,8 @@ mod builder;
 #[cfg(test)]
 mod envelope;
 #[cfg(test)]
+mod envelope_skew;
+#[cfg(test)]
 mod marketplace_claude_code;
 #[cfg(test)]
 mod marketplace_opencode;

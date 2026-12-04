@@ -1,5 +1,5 @@
 //! The deployment's token authority: verification and signing of its own
-//! RS256 JWTs behind one object-safe trait.
+//! JWTs behind one object-safe trait.
 //!
 //! Extension code holds no signing key; it reaches the
 //! deployment's keys and issuer through [`TokenAuthority`] and never through
@@ -27,8 +27,8 @@ pub enum TokenError {
     #[error("token `kid` `{kid}` does not match any known signing key")]
     UnknownKid { kid: String },
 
-    #[error("token signed with `{got}`; only RS256 is accepted")]
-    UnsupportedAlgorithm { got: String },
+    #[error("token is signed with `{got}`, but its key signs `{expected}`")]
+    UnsupportedAlgorithm { got: String, expected: String },
 
     #[error("token carries no `kid` naming the active signing key")]
     KidMismatch,

@@ -1,8 +1,9 @@
 use base64::Engine;
 use systemprompt_bridge::gateway::manifest::{
-    AgentEntry, AgentId, AgentName, ArtifactEntry, MANIFEST_SCHEMA_VERSION, ManagedMcpServer,
-    PluginEntry, PluginFile, RuleEntry, SignedManifest, SignedManifestEnvelope, SkillEntry,
-    TenantId, UserInfo, ValidatedUrl, verify_envelope,
+    AgentEntry, AgentId, AgentName, ArtifactEntry, EnvelopeSignature, MANIFEST_SCHEMA_VERSION,
+    ManagedMcpServer, ManifestSigAlg, PluginEntry, PluginFile, RuleEntry, SignedManifest,
+    SignedManifestEnvelope, SkillEntry, TenantId, UserInfo, ValidatedUrl, key_id_for_pubkey,
+    verify_envelope,
 };
 use systemprompt_bridge::gateway::manifest_version::ManifestVersion;
 use systemprompt_bridge::ids::{ManifestSignature, Sha256Digest};
@@ -156,9 +157,15 @@ fn manifest_keys() -> SigningKeys {
 
 fn sealed_envelope(manifest: &SignedManifest) -> SignedManifestEnvelope {
     let payload = manifest_signing::canonicalize(manifest).expect("canonicalize manifest");
-    let signature = manifest_keys().sign_manifest_bytes(payload.as_bytes());
+    let keys = manifest_keys();
+    let signature = keys.sign_manifest_bytes(payload.as_bytes());
     SignedManifestEnvelope {
         payload,
+        signatures: vec![EnvelopeSignature {
+            alg: ManifestSigAlg::Ed25519,
+            key_id: key_id_for_pubkey(&keys.manifest_pubkey_b64()),
+            sig_b64: signature.clone(),
+        }],
         signature: ManifestSignature::new(signature),
     }
 }
@@ -279,6 +286,7 @@ fn an_absent_member_policy_leaves_the_signed_bytes_unchanged() {
     let earlier = SignedManifestEnvelope {
         payload: earlier_payload,
         signature: envelope.signature.clone(),
+        signatures: envelope.signatures.clone(),
     };
     verify_envelope(&earlier, &pubkey).expect("an earlier signature still verifies");
     let read: SignedManifest =

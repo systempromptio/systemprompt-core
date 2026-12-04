@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "Bridge"
+text = "`verify_envelope` reads only the envelope's `signatures` and never the single `signature`. It requires at least one Ed25519 entry under the pinned key's id, every such entry must verify, and entries under another algorithm or key id are ignored. `ManifestError` gains `NoSignatures` and `MissingPinnedSignature`; migrate an exhaustive `match` by adding the arms. A bridge from this release refuses a manifest from a gateway that does not emit `signatures`: upgrade the gateway before the bridges."

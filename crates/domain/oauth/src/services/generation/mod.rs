@@ -8,7 +8,7 @@
 
 use crate::error::OauthResult as Result;
 use chrono::Duration;
-use jsonwebtoken::{Algorithm, Header, encode};
+use jsonwebtoken::{Header, encode};
 use serde::{Deserialize, Serialize};
 
 use crate::models::JwtClaims;
@@ -17,7 +17,7 @@ use systemprompt_models::auth::{
     AccountKind, ActClaim, AuthenticatedUser, JwtAudience, Permission, TokenAuthority,
     TokenInteraction, UserJwtRequest,
 };
-use systemprompt_security::jwt::{encode_rs256, user_claims};
+use systemprompt_security::jwt::{encode_first_party, user_claims};
 use systemprompt_security::keys::SigningKeys;
 
 pub mod id_jag;
@@ -159,14 +159,14 @@ fn build_claims(
 }
 
 fn encode_with_keys(keys: &SigningKeys, claims: &JwtClaims) -> Result<String> {
-    Ok(encode_rs256(keys, claims)?)
+    Ok(encode_first_party(keys, claims)?)
 }
 
 fn encode_id_jag_with_keys(
     keys: &SigningKeys,
     claims: &crate::services::validation::id_jag::IdJagClaims,
 ) -> Result<String> {
-    let mut header = Header::new(Algorithm::RS256);
+    let mut header = Header::new(keys.algorithm().jwt());
     header.kid = Some(keys.active_kid().to_owned());
     header.typ = Some(crate::services::validation::id_jag::ID_JAG_TYP.to_owned());
     Ok(encode(&header, claims, keys.encoding_key())?)

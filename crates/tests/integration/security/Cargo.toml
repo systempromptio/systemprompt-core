@@ -23,7 +23,6 @@ systemprompt-test-fixtures = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 jsonwebtoken = { workspace = true }
-rsa = { workspace = true }
 sqlx = { workspace = true }
 uuid = { workspace = true }
 url = { workspace = true }

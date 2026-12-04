@@ -150,23 +150,21 @@ async fn rejects_a_trusted_issuer_token_with_no_kid() {
 }
 
 #[tokio::test]
-async fn rejects_a_self_issued_token_that_is_not_rs256() {
+async fn rejects_a_self_issued_token_whose_algorithm_is_not_its_keys() {
     let config = config();
+    let keys = systemprompt_test_fixtures::test_signing_keys();
     let token = unsigned_jwt(
-        r#"{"alg":"HS256","kid":"k1"}"#,
+        &format!(r#"{{"alg":"HS256","kid":"{}"}}"#, keys.active_kid()),
         &format!(r#"{{"iss":"{}"}}"#, config.jwt_issuer),
     );
 
-    let message = err(validate_subject_token(
-        &systemprompt_test_fixtures::test_signing_keys(),
-        &token,
-        ACCESS_TOKEN_TYPE,
-        &config,
-        &JwksCache::new(),
-    )
-    .await);
+    let message =
+        err(
+            validate_subject_token(&keys, &token, ACCESS_TOKEN_TYPE, &config, &JwksCache::new())
+                .await,
+        );
 
-    assert!(message.contains("must be RS256-signed"), "{message}");
+    assert!(message.contains("must be signed with RS256"), "{message}");
 }
 
 #[tokio::test]

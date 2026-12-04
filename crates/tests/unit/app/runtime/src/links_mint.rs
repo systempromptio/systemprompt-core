@@ -12,7 +12,7 @@ use systemprompt_identifiers::{JwtToken, McpServerId, TraceId, UserId};
 use systemprompt_models::auth::{AuthenticatedUser, McpHopIdentity, UserType};
 use systemprompt_models::documents::content_hash;
 use systemprompt_security::jwt::{encode_mcp_hop, mcp_hop_claims};
-use systemprompt_security::keys::{RsaSigningKey, SigningKeys};
+use systemprompt_security::keys::{SigningKeys, TokenSigningKey};
 use systemprompt_test_fixtures::services_hosting;
 
 use crate::documents_mcp_rig::{Rig, rig};
@@ -153,8 +153,8 @@ async fn a_hop_token_signed_by_a_foreign_key_or_forged_is_refused() {
     let r = rig(true).await;
     let owner = registered("mint-foreign-key").await;
     let target = open_upload(&r, &owner.id).await;
-    let foreign =
-        SigningKeys::new(RsaSigningKey::generate().expect("key"), &[9; 32]).expect("keys");
+    let foreign = SigningKeys::new(TokenSigningKey::generate_ed25519().expect("key"), &[9; 32])
+        .expect("keys");
     let claims = mcp_hop_claims(
         LINKS_ISSUER,
         &McpServerId::new(SERVER),

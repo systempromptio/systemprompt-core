@@ -17,7 +17,7 @@ use systemprompt_relay::ids::PeerId;
 use systemprompt_relay_entry::paths::RELAY_BASE;
 use systemprompt_relay_entry::{RelayHttpState, relay_router};
 use systemprompt_security::jwt::DeploymentTokenAuthority;
-use systemprompt_security::keys::{RsaSigningKey, SigningKeys};
+use systemprompt_security::keys::{SigningKeys, TokenSigningKey};
 use systemprompt_traits::BackgroundTasks;
 use tower::ServiceExt;
 
@@ -26,7 +26,7 @@ use crate::memory_store::MemoryStore;
 pub(crate) const ISSUER: &str = "https://relay.test";
 
 static AUTHORITY: LazyLock<Arc<DeploymentTokenAuthority>> = LazyLock::new(|| {
-    let key = RsaSigningKey::generate().expect("generate an RSA key");
+    let key = TokenSigningKey::generate_ed25519().expect("generate an Ed25519 key");
     let keys = SigningKeys::new(key, &[7; 32]).expect("build signing keys");
     Arc::new(DeploymentTokenAuthority::new(keys, ISSUER))
 });

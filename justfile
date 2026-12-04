@@ -371,14 +371,17 @@ lint-bridge:
     fi
 
 # Lint the bridge code the host target configures out. On Linux this is the
-# Windows cfg set via a cross-target check (clippy does not link, so no mingw
-# toolchain is needed); macOS cannot be linted from Linux at all, because ring
-# and objc2-exception-helper build scripts need a real cc — CI's `bridge-native`
-# job covers that on a mac runner.
+# Windows cfg set via a cross-target check (clippy does not link, but the
+# aws-lc-sys build script compiles C, so the mingw compiler
+# `x86_64-w64-mingw32-gcc` must be installed); macOS cannot be linted from Linux
+# at all, because the aws-lc-sys and objc2-exception-helper build scripts need a
+# real cc — CI's `bridge-native` job covers that on a mac runner.
 lint-bridge-native: lint-bridge-native-tests
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "$(uname -s)" = "Linux" ]; then
+        command -v x86_64-w64-mingw32-gcc >/dev/null \
+            || { echo "error: x86_64-w64-mingw32-gcc not found (apt install gcc-mingw-w64-x86-64)" >&2; exit 1; }
         rustup target add x86_64-pc-windows-gnu
         cargo clippy --manifest-path bin/bridge/Cargo.toml -p systemprompt-bridge \
             --all-targets --all-features --keep-going --target x86_64-pc-windows-gnu -- -D warnings

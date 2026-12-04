@@ -2,8 +2,9 @@
 //!
 //! Generating an RSA-2048 key costs ~2.2s in an unoptimised test build, and
 //! nextest runs every test in its own process, so a `OnceLock` around
-//! `RsaSigningKey::generate()` caches nothing across a run — each test pays the
-//! full cost. Loading a committed PKCS#8 PEM instead costs under a millisecond.
+//! `TokenSigningKey::generate_rsa()` caches nothing across a run — each test
+//! pays the full cost. Loading a committed PKCS#8 PEM instead costs under a
+//! millisecond.
 //!
 //! Several distinct keys are provided because some suites (JWKS kid rotation,
 //! LRU eviction, RS256 cutover, foreign-issuer rejection) assert on behaviour
@@ -16,12 +17,15 @@
 //! fixture's own key as the "foreign" one, or the rejection it asserts on would
 //! silently become a success.
 //!
+//! [`ed25519_test_key`] hands out a fresh Ed25519 key instead: generating one
+//! costs microseconds, so there is nothing to commit.
+//!
 //! These keys are test fixtures. They are committed deliberately, are reachable
 //! only from the test workspace, and must never be used by production code.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use systemprompt_security::keys::RsaSigningKey;
+use systemprompt_security::keys::TokenSigningKey;
 
 const TEST_KEY_PEMS: [&str; 6] = [
     include_str!("../keys/test_signing_key_0.pem"),
@@ -42,12 +46,16 @@ pub(crate) const fn authority_key_pem() -> &'static str {
     TEST_KEY_PEMS[AUTHORITY_KEY_INDEX]
 }
 
-pub fn test_key(index: usize) -> RsaSigningKey {
-    RsaSigningKey::from_pkcs8_pem(TEST_KEY_PEMS[index % TEST_KEY_PEMS.len()])
+pub fn test_key(index: usize) -> TokenSigningKey {
+    TokenSigningKey::from_pkcs8_pem(TEST_KEY_PEMS[index % TEST_KEY_PEMS.len()])
         .expect("committed test signing key is valid PKCS#8")
 }
 
-pub fn next_test_key() -> RsaSigningKey {
+pub fn ed25519_test_key() -> TokenSigningKey {
+    TokenSigningKey::generate_ed25519().expect("generate an Ed25519 test key")
+}
+
+pub fn next_test_key() -> TokenSigningKey {
     let n = NEXT_KEY.fetch_add(1, Ordering::Relaxed);
     test_key(AUTHORITY_KEY_INDEX + 1 + (n % ROTATING_KEY_COUNT))
 }

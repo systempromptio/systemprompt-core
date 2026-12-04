@@ -24,8 +24,8 @@ use std::sync::atomic::Ordering;
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_json::json;
 use systemprompt_models::bridge::manifest::{
-    HostExtensionId, ManifestSignature, PhoneMemberPolicy, PluginEntry, SignedManifest,
-    SignedManifestEnvelope,
+    EnvelopeSignature, HostExtensionId, ManifestSigAlg, ManifestSignature, PhoneMemberPolicy,
+    PluginEntry, SignedManifest, SignedManifestEnvelope, key_id_for_pubkey,
 };
 
 use crate::plugin::{FixtureError, PluginFixture};
@@ -251,6 +251,11 @@ pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureErro
         },
         envelope: SignedManifestEnvelope {
             payload,
+            signatures: vec![EnvelopeSignature {
+                alg: ManifestSigAlg::Ed25519,
+                key_id: key_id_for_pubkey(&token::public_key(key)),
+                sig_b64: signature.clone(),
+            }],
             signature: ManifestSignature::new(signature),
         },
     })

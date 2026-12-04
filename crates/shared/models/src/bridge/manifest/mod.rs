@@ -2,8 +2,9 @@
 //!
 //! `GET /v1/bridge/manifest` returns a [`SignedManifestEnvelope`]: the
 //! JCS-canonical serialization of a [`SignedManifest`] carried verbatim as
-//! `payload`, plus a detached ed25519 signature over those exact bytes. The
-//! bridge verifies the signature against the raw `payload` string *before*
+//! `payload`, plus detached signatures over those exact bytes, each naming
+//! its algorithm and key id ([`EnvelopeSignature`]). The bridge verifies the
+//! signature of its pinned key against the raw `payload` string *before*
 //! deserialising it, so fields added to [`SignedManifest`] in newer gateways
 //! never invalidate the signature on older bridges — unknown fields are
 //! simply ignored at parse time. Semantic breaks that an older bridge cannot
@@ -33,11 +34,11 @@
 //! It is skipped when absent, so a manifest without one serialises, and is
 //! signed, byte for byte as before the field existed.
 //!
-//! Signing, signature verification, and manifest construction live in
-//! the bridge crate (`bin/bridge/src/gateway/manifest.rs`) alongside
-//! the gateway client. Those layers pull in `ed25519-dalek` and
-//! `serde_jcs` which are not appropriate dependencies for this
-//! foundation crate.
+//! Signature verification lives in the bridge crate
+//! (`bin/bridge/src/gateway/manifest/mod.rs`) and signing in the gateway;
+//! both pull in `ed25519-dalek`, which is not an appropriate dependency for
+//! this foundation crate. The key id rule both sides share,
+//! [`key_id_for_pubkey`], lives here.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -47,6 +48,7 @@ mod external;
 mod managed_mcp;
 mod members;
 mod opencode;
+mod signature;
 /// Platform-owned `SKILL.md` frontmatter keys and the passthrough renderer.
 pub mod skill_frontmatter;
 
@@ -72,6 +74,7 @@ pub use external::{
 pub use managed_mcp::ManagedMcpServer;
 pub use members::{FeatureRule, MemberPolicyError, PhoneMemberPolicy, phone_features};
 pub use opencode::{ManifestOpenCode, OPENCODE_V2_MIN_BRIDGE, ThemeMode, ThemeRef};
+pub use signature::{EnvelopeSignature, ManifestSigAlg, key_id_for_pubkey};
 
 pub const MANIFEST_SCHEMA_VERSION: u32 = 2;
 
@@ -124,10 +127,21 @@ pub fn bridge_version_is_supported(reported: &str, floor: &semver::Version) -> b
     semver::Version::parse(reported).is_ok_and(|reported| reported >= *floor)
 }
 
+/// The signed manifest as served: the canonical `payload` and the
+/// signatures over its bytes.
+///
+/// `signatures` is the list a verifier reads; every entry names its
+/// algorithm and key id, and the gateway emits an Ed25519 entry under its
+/// manifest key. `signature` carries the same Ed25519 signature bytes as that
+/// entry, as a compatibility carrier for installed bridges that read only
+/// `signature`. It is deleted once the gateway's minimum supported bridge
+/// version is at or above the first bridge release that reads `signatures`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SignedManifestEnvelope {
     pub payload: String,
     pub signature: ManifestSignature,
+    #[serde(default)]
+    pub signatures: Vec<EnvelopeSignature>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

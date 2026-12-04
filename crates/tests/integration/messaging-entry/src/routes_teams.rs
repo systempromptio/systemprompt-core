@@ -12,11 +12,8 @@ use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use base64::Engine;
-use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use rsa::pkcs1::EncodeRsaPrivateKey;
-use rsa::traits::PublicKeyParts;
-use systemprompt_security::keys::RsaSigningKey;
+use jsonwebtoken::{Algorithm, Header, encode};
+use systemprompt_security::keys::TokenSigningKey;
 use systemprompt_test_fixtures::{
     TEST_TEAMS_APP_ID, TEST_TEAMS_TENANT_ID, TEST_TEAMS_UNRESOLVABLE_APP_ID,
     TEST_TEAMS_UNRESOLVABLE_TENANT_ID, agent_reply_response_json, ensure_messaging_bootstrap,
@@ -114,11 +111,11 @@ async fn malformed_bearer_is_unauthorized() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn mint(signing: &RsaSigningKey, service_url: &str) -> String {
+fn mint(signing: &TokenSigningKey, service_url: &str) -> String {
     mint_for_app(signing, service_url, TEST_TEAMS_APP_ID)
 }
 
-pub(crate) fn mint_for_app(signing: &RsaSigningKey, service_url: &str, app_id: &str) -> String {
+pub(crate) fn mint_for_app(signing: &TokenSigningKey, service_url: &str, app_id: &str) -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
@@ -131,16 +128,13 @@ pub(crate) fn mint_for_app(signing: &RsaSigningKey, service_url: &str, app_id: &
     });
     let mut header = Header::new(Algorithm::RS256);
     header.kid = Some(signing.kid().to_owned());
-    let der = signing.private_key().to_pkcs1_der().expect("der");
-    let key = EncodingKey::from_rsa_der(der.as_bytes());
+    let key = signing.encoding_key().expect("encoding key");
     encode(&header, &claims, &key).expect("mint")
 }
 
-fn jwk(signing: &RsaSigningKey) -> serde_json::Value {
-    let pubkey = signing.public_key();
-    let n = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pubkey.n().to_bytes_be());
-    let e = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pubkey.e().to_bytes_be());
-    serde_json::json!({ "kty": "RSA", "use": "sig", "alg": "RS256", "kid": signing.kid(), "n": n, "e": e })
+fn jwk(signing: &TokenSigningKey) -> serde_json::Value {
+    let published = signing.jwk();
+    serde_json::json!({ "kty": "RSA", "use": "sig", "alg": "RS256", "kid": signing.kid(), "n": published.n, "e": published.e })
 }
 
 #[tokio::test]
@@ -221,7 +215,7 @@ async fn signed_activity_dispatches_and_posts_the_card() -> anyhow::Result<()> {
     Ok(())
 }
 
-pub(crate) async fn mount_connector_jwks(connector: &MockServer, signing: &RsaSigningKey) {
+pub(crate) async fn mount_connector_jwks(connector: &MockServer, signing: &TokenSigningKey) {
     Mock::given(method("GET"))
         .and(path("/openid"))
         .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
