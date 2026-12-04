@@ -6,8 +6,9 @@
 //! geo operations the analytics member and the request-analytics middleware
 //! use, with no create, revoke or end), the user-role audience resolver the
 //! notifications and brain slots append as a core default (`CoreSeam<dyn
-//! NotificationAudienceResolver, RoleAudience>`), its three maintenance jobs,
-//! the drainer of its `user_session_activity` projection,
+//! NotificationAudienceResolver, RoleAudience>`), its four maintenance jobs
+//! (one runs the `SessionClassifierSlot` entries), the drainer of its
+//! `user_session_activity` projection, the `user_sessions` purge,
 //! the role directory governance's `RoleDirectorySlot` holds, the `role`
 //! subject-attribute provider, and the purge of its own user-keyed tables a
 //! user delete clears. It also provides the AI session provider
@@ -80,6 +81,7 @@ impl Extension for UsersExtension {
             c.schema(schema);
         }
         user_purges(c);
+        crate::jobs::retention::contribute(c);
         c.migrations(extension_migrations!())
             .admin_bootstrap(crate::provides::admin_bootstrap)
             .late_cell::<crate::TokenRevocationsCell>()
@@ -141,7 +143,8 @@ impl Extension for UsersExtension {
             .provide_sealed_after_governance(crate::provides::user_provider)
             .job(CleanupAnonymousUsersJob)
             .job(CleanupInactiveSessionsJob)
-            .job(UserSessionActivityRollupJob);
+            .job(UserSessionActivityRollupJob)
+            .job(crate::jobs::SessionClassifierJob);
         c.slot::<RoleDirectorySlot>().directory(|r: &Resolved<'_>| {
             let db = r.get::<DbPool>()?;
             let directory: SharedRoleDirectory = UsersRoleDirectory::shared(db.write_pool());

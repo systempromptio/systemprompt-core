@@ -7,8 +7,10 @@ use anyhow::{Result, anyhow};
 use clap::Args;
 use std::sync::Arc;
 use systemprompt_extension::cli::CommandHost;
-use systemprompt_users::{UserAdminService, UserRepository, UserRole, UserService};
+use systemprompt_models::authz::CatalogRoleNames;
+use systemprompt_users::{UserAdminService, UserRepository, UserService};
 
+use super::assignable::check_assignable_roles;
 use crate::cli::users::types::RoleAssignOutput;
 use systemprompt_extension::cli::{CommandOutput, ConfirmArgs};
 
@@ -32,15 +34,8 @@ pub(super) async fn execute(args: AssignArgs, host: &dyn CommandHost) -> Result<
     if args.roles.is_empty() {
         return Err(anyhow!("At least one role must be specified"));
     }
-    for role in &args.roles {
-        if role.parse::<UserRole>().is_err() {
-            return Err(anyhow!(
-                "Unknown role '{role}'. Valid roles: admin, user, anonymous. \
-                 (\"Platform admin\" is not a role — it is the admin role plus membership in \
-                 the platform organization, managed by the deployment, not by this command.)"
-            ));
-        }
-    }
+    let catalog = host.resolved().await?.get::<Arc<CatalogRoleNames>>()?;
+    check_assignable_roles(&args.roles, &catalog)?;
 
     let existing = admin_service.find_user(&args.user).await?;
     let Some(existing_user) = existing else {

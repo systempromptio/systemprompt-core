@@ -83,6 +83,10 @@ const fn core_only_provides() -> [(TypeId, &'static str); 5] {
             InstallConferral::AgentInvocations.issuer_type_id(),
             InstallConferral::AgentInvocations.provider(),
         ),
+        (
+            InstallConferral::DocumentGrants.issuer_type_id(),
+            InstallConferral::DocumentGrants.provider(),
+        ),
     ]
 }
 

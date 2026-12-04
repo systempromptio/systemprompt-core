@@ -31,6 +31,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+pub mod contract;
 pub mod error;
 pub(crate) mod extension;
 mod ip_ban_store;

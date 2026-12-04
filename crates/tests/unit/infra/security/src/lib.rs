@@ -18,6 +18,7 @@ mod authz_entity_ref;
 mod authz_repository;
 #[cfg(test)]
 mod authz_subject_ref;
+mod authz_validity;
 #[cfg(test)]
 mod credential;
 #[cfg(test)]

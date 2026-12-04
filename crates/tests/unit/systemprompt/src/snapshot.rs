@@ -45,6 +45,8 @@ const TARGET_ADDED: &str = "a notification opened from a push resolves what it o
      held call or document its subjects name (the mobile surface)";
 const BRAIN_VIEWS_ADDED: &str = "the brain's read views: the overview, the declared kinds and topics, \
      ranked search, recall receipts, the subject graph and disputes (the desktop brain views)";
+const CLASSIFIERS_ADDED: &str = "the users member runs every member-contributed session classifier \
+     (SessionClassifierSlot)";
 const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is denied by the approval \
      timeout job (the mobile surface)";
 
@@ -321,6 +323,7 @@ const JOB_DELTA: &[(&str, Side, &str)] = &[
         Side::OnlyAdmitted,
         ROLLUPS_ADDED,
     ),
+    ("session_classifiers", Side::OnlyAdmitted, CLASSIFIERS_ADDED),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

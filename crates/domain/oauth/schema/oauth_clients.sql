@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS oauth_clients (
     registration_token_hash TEXT,
     declared_source TEXT,
     declared_secret_key TEXT,
-    person_ui BOOLEAN NOT NULL DEFAULT false
+    person_ui BOOLEAN NOT NULL DEFAULT false,
+    first_party_web BOOLEAN NOT NULL DEFAULT false
 );
 CREATE INDEX IF NOT EXISTS idx_oauth_clients_active ON oauth_clients(is_active);
 CREATE INDEX IF NOT EXISTS idx_oauth_clients_owner_user_id ON oauth_clients(owner_user_id);

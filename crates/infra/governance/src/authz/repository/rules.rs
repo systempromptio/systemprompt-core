@@ -58,7 +58,7 @@ impl AccessControlRepository {
         let rows = sqlx::query!(
             r#"
             SELECT id, entity_type AS "kind: EntityKind", entity_id, rule_type, rule_value,
-                   access, justification, source, created_at, updated_at
+                   access, justification, source, valid_until, created_at, updated_at
             FROM access_control_rules
             WHERE ($1::text IS NULL OR entity_type = $1)
               AND ($2::text IS NULL OR entity_id = $2)
@@ -83,6 +83,7 @@ impl AccessControlRepository {
                     justification: row.justification,
                 },
                 source: row.source,
+                valid_until: row.valid_until,
                 created_at: row.created_at,
                 updated_at: row.updated_at,
             });
@@ -174,6 +175,7 @@ impl AccessControlRepository {
             SELECT id, rule_type, rule_value, access, justification
             FROM access_control_rules
             WHERE entity_type = $1 AND entity_id = $2
+              AND (valid_until IS NULL OR valid_until > NOW())
             ORDER BY rule_type, rule_value
             "#,
             entity_type.as_str(),
@@ -181,7 +183,6 @@ impl AccessControlRepository {
         )
         .fetch_all(&*self.pool)
         .await?;
-
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
             out.push(AccessRule {
@@ -207,12 +208,12 @@ impl AccessControlRepository {
         if entity_ids.is_empty() {
             return Ok(out);
         }
-
         let rows = sqlx::query!(
             r#"
             SELECT entity_id, id, rule_type, rule_value, access, justification
             FROM access_control_rules
             WHERE entity_type = $1 AND entity_id = ANY($2)
+              AND (valid_until IS NULL OR valid_until > NOW())
             ORDER BY entity_id, rule_type, rule_value
             "#,
             entity_type.as_str(),

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE oauth_clients\n            SET first_party_web = $2\n            WHERE client_id = $1 AND declared_source IS NOT NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "01d4b7f0fe64c655e1843ff5a828b43747c37a8e314d87b36428b767b792c796"
+}

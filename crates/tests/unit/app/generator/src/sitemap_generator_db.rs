@@ -212,6 +212,7 @@ async fn generate_sitemap_emits_per_slug_urls_with_hreflang_alternates() {
         content_repo(&db),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &boot.app_paths,
+        &systemprompt_content::ContentHooks::default(),
     )
     .await
     .expect("generate_sitemap");
@@ -268,6 +269,7 @@ async fn generate_sitemap_emits_parent_route_urls_for_each_locale() {
         content_repo(&db),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &boot.app_paths,
+        &systemprompt_content::ContentHooks::default(),
     )
     .await
     .expect("generate_sitemap");
@@ -327,6 +329,7 @@ async fn generate_sitemap_excludes_non_public_rows() {
         content_repo(&db),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &boot.app_paths,
+        &systemprompt_content::ContentHooks::default(),
     )
     .await
     .expect("generate_sitemap");

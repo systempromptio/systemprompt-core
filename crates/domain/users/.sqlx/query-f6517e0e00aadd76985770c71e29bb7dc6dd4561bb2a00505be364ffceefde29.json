@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM user_sessions WHERE ctid = ANY(ARRAY(SELECT ctid FROM user_sessions WHERE last_activity_at < $1 AND (expires_at IS NULL OR expires_at < $1) LIMIT $2))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f6517e0e00aadd76985770c71e29bb7dc6dd4561bb2a00505be364ffceefde29"
+}

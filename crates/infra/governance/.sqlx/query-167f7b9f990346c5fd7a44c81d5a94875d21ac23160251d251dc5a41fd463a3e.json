@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO access_control_rules\n            (id, entity_type, entity_id, rule_type, rule_value, access, justification, source,\n             valid_until)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n        ON CONFLICT (entity_type, entity_id, rule_type, rule_value) DO UPDATE\n        SET access = EXCLUDED.access,\n            justification = EXCLUDED.justification,\n            source = EXCLUDED.source,\n            valid_until = EXCLUDED.valid_until,\n            updated_at = NOW()\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "access_control_rules",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "167f7b9f990346c5fd7a44c81d5a94875d21ac23160251d251dc5a41fd463a3e"
+}

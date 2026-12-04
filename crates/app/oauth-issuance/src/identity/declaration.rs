@@ -11,7 +11,9 @@
 //! session (see [`systemprompt_manifest::profile::UiSessionConfig`]). Only this
 //! file can set it, and only on a public client limited to the
 //! `authorization_code` and `refresh_token` grants whose redirects are loopback
-//! or private-use-scheme (RFC 8252), never on a platform client.
+//! or private-use-scheme (RFC 8252), never on a platform client. `kind:
+//! first_party_web` marks the operator's own web UI (see
+//! [`DeclaredClientKind`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,6 +24,8 @@ use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ClientId;
 use systemprompt_models::auth::{AccountKind, UserStatus};
 use systemprompt_users::normalise_email;
+
+pub use super::first_party_web::DeclaredClientKind;
 
 pub const USER_PREFIX: &str = "user:";
 pub const CLIENT_PREFIX: &str = "oauth_client:";
@@ -84,6 +88,8 @@ pub struct DeclaredClient {
     pub active: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub person_ui: bool,
+    #[serde(default, skip_serializing_if = "DeclaredClientKind::is_standard")]
+    pub kind: DeclaredClientKind,
 }
 
 fn default_roles() -> Vec<String> {
@@ -121,6 +127,8 @@ pub struct ClientValue {
     pub active: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub person_ui: bool,
+    #[serde(default, skip_serializing_if = "DeclaredClientKind::is_standard")]
+    pub kind: DeclaredClientKind,
 }
 
 #[must_use]
@@ -234,6 +242,9 @@ impl DeclaredClient {
         if self.person_ui {
             super::person_ui::validate(self, id)?;
         }
+        if self.kind.is_first_party_web() {
+            super::first_party_web::validate(self, id)?;
+        }
         Ok(())
     }
 
@@ -248,6 +259,7 @@ impl DeclaredClient {
             secret_key: self.secret_key.as_deref().map(|k| k.trim().to_owned()),
             active: self.active,
             person_ui: self.person_ui,
+            kind: self.kind,
         }
     }
 }
@@ -278,6 +290,7 @@ impl ClientValue {
             secret_key: self.secret_key,
             active: self.active,
             person_ui: self.person_ui,
+            kind: self.kind,
         }
     }
 }

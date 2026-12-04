@@ -63,7 +63,10 @@ impl AgentRunHandler {
         };
         if let Err(error) = hooks::after_run(run_hooks, after, self.origin.decl.hook_timeout).await
         {
-            tracing::warn!(run_id = %id, origin = %self.origin.decl.name, %error, "after_run hook failed; the row is unchanged");
+            tracing::warn!(run_id = %id, origin = %self.origin.decl.name, %error, "after_run hook failed; only after_hook_at is recorded");
+        }
+        if let Err(error) = claimed.repo.update_after_hook_settled(id).await {
+            tracing::warn!(run_id = %id, %error, "after_hook_at not recorded");
         }
     }
 }

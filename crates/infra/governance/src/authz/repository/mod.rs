@@ -20,6 +20,7 @@ mod entities;
 pub(crate) mod ingestion;
 mod route_ids;
 mod rules;
+mod validity;
 
 pub use changes::{
     EntityChanges, EntityChangesOutcome, EntityRetirement, EntityUpsert, RuleCorrection, RuleUpsert,

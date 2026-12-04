@@ -46,10 +46,18 @@ pub(in crate::services::server) async fn initialize_scheduler(
     if !startup.degraded.is_empty() {
         tracing::error!(
             count = startup.degraded.len(),
-            "scheduler started degraded: jobs skipped due to unresolved owners"
+            "scheduler started degraded: jobs skipped because they could not be registered"
+        );
+    }
+    let waiting = startup.owner_waits.waiting();
+    if !waiting.is_empty() {
+        tracing::warn!(
+            count = waiting.len(),
+            "scheduled jobs are waiting for their configured owner to exist"
         );
     }
     scheduler_health.record(startup.degraded);
+    scheduler_health.track_owner_waits(startup.owner_waits);
 
     events.scheduler_ready(startup.scheduled, available_jobs);
     Ok(startup.handle)

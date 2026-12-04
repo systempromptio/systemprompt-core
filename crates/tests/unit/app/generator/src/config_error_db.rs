@@ -161,6 +161,7 @@ async fn generate_sitemap_malformed_content_config_is_parse_error() {
         content_repo(&db),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &boot.app_paths,
+        &systemprompt_content::ContentHooks::default(),
     )
     .await
     .expect_err("malformed content config");

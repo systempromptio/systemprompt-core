@@ -2,10 +2,11 @@
 //!
 //! [`SchedulerHealth::record`] is called after
 //! [`systemprompt_scheduler::SchedulerService::start`] returns, with the jobs
-//! whose explicit owner did not resolve. [`handle_health`] reads
-//! [`SchedulerHealth::degraded`] to report the scheduler as `degraded` so a
-//! partially disabled scheduler surfaces in monitoring instead of failing
-//! silently.
+//! that could not be registered, and [`SchedulerHealth::track_owner_waits`]
+//! with the live set of jobs waiting for their configured owner.
+//! [`handle_health`] reads both to report the scheduler as `degraded` so a
+//! partially idle scheduler surfaces in monitoring instead of failing
+//! silently; a waiting job leaves the report on the tick its owner resolves.
 //!
 //! [`handle_health`]: super::health::handle_health
 //!
@@ -14,7 +15,7 @@
 
 use std::sync::{PoisonError, RwLock};
 
-use systemprompt_scheduler::SkippedJob;
+use systemprompt_scheduler::{OwnerWaits, SkippedJob, WaitingJob};
 
 /// The scheduler's startup degradation for one API server.
 ///
@@ -23,6 +24,7 @@ use systemprompt_scheduler::SkippedJob;
 #[derive(Debug, Default)]
 pub struct SchedulerHealth {
     degraded: RwLock<Vec<SkippedJob>>,
+    owner_waits: RwLock<OwnerWaits>,
 }
 
 impl SchedulerHealth {
@@ -36,6 +38,21 @@ impl SchedulerHealth {
             .degraded
             .write()
             .unwrap_or_else(PoisonError::into_inner) = jobs;
+    }
+
+    pub fn track_owner_waits(&self, waits: OwnerWaits) {
+        *self
+            .owner_waits
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = waits;
+    }
+
+    #[must_use]
+    pub fn waiting_for_owner(&self) -> Vec<WaitingJob> {
+        self.owner_waits
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .waiting()
     }
 
     #[must_use]

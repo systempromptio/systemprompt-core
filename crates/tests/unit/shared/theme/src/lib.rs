@@ -11,6 +11,8 @@ mod extras_tests;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
+mod layout_tests;
+#[cfg(test)]
 mod motion_css_tests;
 #[cfg(test)]
 mod motion_tokens_tests;

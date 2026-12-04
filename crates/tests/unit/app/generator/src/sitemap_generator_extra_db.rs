@@ -111,6 +111,7 @@ async fn generate_sitemap_skips_disabled_sources_and_disabled_sitemaps() {
         content_repo(&db),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &boot.app_paths,
+        &systemprompt_content::ContentHooks::default(),
     )
     .await
     .expect("generate_sitemap");
@@ -149,6 +150,7 @@ async fn generate_sitemap_excludes_unsupported_locales_from_alternates() {
         content_repo(&db),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &boot.app_paths,
+        &systemprompt_content::ContentHooks::default(),
     )
     .await
     .expect("generate_sitemap");
@@ -182,6 +184,7 @@ async fn generate_sitemap_with_closed_pool_is_fetch_error() {
         content_repo(&closed),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &boot.app_paths,
+        &systemprompt_content::ContentHooks::default(),
     )
     .await
     .expect_err("closed pool must fail sitemap fetch");

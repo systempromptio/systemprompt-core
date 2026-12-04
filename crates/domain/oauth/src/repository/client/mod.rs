@@ -5,6 +5,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod declared;
+mod first_party_web;
 mod inserts;
 mod last_used;
 mod mutations;

@@ -38,6 +38,7 @@ mod admin_users_merge_atomic_db;
 mod admin_users_provisioning_db;
 mod admin_users_purge_outcome;
 mod admin_users_restore_db;
+mod admin_users_role_catalog_db;
 mod admin_users_role_session_db;
 mod admin_users_session_end_db;
 mod admin_users_show_db;

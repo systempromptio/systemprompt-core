@@ -1,0 +1,9 @@
+[root]
+section = "Changed"
+area = "CLI"
+text = "`admin users role assign` accepts every role an admitted member declares with `Contributions::role`, as well as `admin`, `user` and `anonymous`; any other name is refused and the error lists the valid names."
+
+[[crate]]
+name = "systemprompt-identity-entry"
+section = "Added"
+text = "`cli::users::{check_assignable_roles, assignable_role_names, UnknownRoleError}`: the built-in roles plus the kernel's `CatalogRoleNames`; `role assign` validates against them."

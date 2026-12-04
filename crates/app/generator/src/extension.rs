@@ -6,8 +6,10 @@
 //! builds its template registry each run from the content hooks the
 //! `content::contract::ContentSlot` builds, which the member requires, so a
 //! profile that disables `content` refuses `generator`. It contributes the
-//! `content_prerender` and `page_prerender` jobs, so a profile that disables
-//! `generator` admits neither, and `infra jobs list` names the owner. The
+//! `content_prerender`, `page_prerender` and `copy_extension_assets` jobs, so
+//! a profile that disables `generator` admits none of them, and
+//! `infra jobs list` names the owner. The asset job copies every admitted
+//! member's declared assets into the web dist. The
 //! content prerender orders its popular lists by the content popularity the
 //! analytics member provides, when the host holds one.
 //!
@@ -20,7 +22,7 @@ use systemprompt_content::ContentHooks;
 use systemprompt_extension::prelude::*;
 use systemprompt_manifest::Config;
 
-use crate::jobs::{ContentPrerenderJob, PagePrerenderJob};
+use crate::jobs::{ContentPrerenderJob, CopyExtensionAssetsJob, PagePrerenderJob};
 use crate::prerender::PrerenderSettings;
 
 pub const GENERATOR_EXTENSION: &str = "generator";
@@ -47,7 +49,8 @@ impl Extension for GeneratorExtension {
                 },
             )
             .job(ContentPrerenderJob)
-            .job(PagePrerenderJob);
+            .job(PagePrerenderJob)
+            .job(CopyExtensionAssetsJob);
         Ok(())
     }
 }

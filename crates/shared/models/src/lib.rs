@@ -91,6 +91,7 @@ pub mod content;
 pub mod content_config;
 pub mod defaults;
 pub mod devices;
+pub mod document_grants;
 pub mod documents;
 pub mod errors;
 pub mod events;

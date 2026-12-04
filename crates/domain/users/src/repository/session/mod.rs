@@ -5,11 +5,13 @@
 
 mod behavioral;
 mod behavioral_queries;
+mod candidates;
 mod fingerprint;
 mod geo;
 mod ip_counts;
 mod mutations;
 mod queries;
+mod retention;
 mod snapshot_row;
 
 use crate::Result;
@@ -18,7 +20,7 @@ use sqlx::PgPool;
 use std::sync::Arc;
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{SessionId, UserId};
-use systemprompt_models::analytics::BehavioralBotReason;
+use systemprompt_models::analytics::{BehavioralBotReason, SessionBotReason};
 use systemprompt_traits::session_store::{
     ActiveSessionLookup, CreateSessionParams, SessionBehavioralData, SessionRecord,
     SessionSnapshot as AnalyticsSession,
@@ -84,6 +86,16 @@ impl SessionRepository {
         reason: BehavioralBotReason,
     ) -> Result<()> {
         behavioral::mark_as_behavioral_bot(&self.write_pool, session_id, reason).await
+    }
+    pub async fn mark_behavioral_bot(
+        &self,
+        session_id: &SessionId,
+        reason: &SessionBotReason,
+    ) -> Result<bool> {
+        behavioral::mark_behavioral_bot(&self.write_pool, session_id, reason).await
+    }
+    pub async fn purge_before(&self, cutoff: DateTime<Utc>, batch: i64) -> Result<u64> {
+        retention::purge_before(&self.write_pool, cutoff, batch).await
     }
     pub async fn mark_ghost_sessions_as_bots(&self) -> Result<u64> {
         behavioral::mark_ghost_sessions_as_bots(&self.write_pool).await

@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "API"
+text = "A file in the web dist under `/.well-known/` (such as `security.txt`) is served as static content instead of the JSON 404; routes the kernel mounts under `/.well-known/` keep precedence, and a well-known path with no dist file still answers the JSON 404."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Fixed"
+text = "The static fallback serves a regular file under `web/dist/.well-known/` (`well_known_dist_file`); kernel well-known routes still match first and other well-known misses keep the JSON 404."

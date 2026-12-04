@@ -12,7 +12,7 @@
 use crate::Result;
 use sqlx::PgPool;
 use systemprompt_identifiers::{SessionId, SessionSource};
-use systemprompt_models::analytics::BehavioralBotReason;
+use systemprompt_models::analytics::{BehavioralBotReason, SessionBotReason};
 
 pub(super) async fn mark_as_behavioral_bot(
     pool: &PgPool,
@@ -34,6 +34,26 @@ pub(super) async fn mark_as_behavioral_bot(
     .execute(pool)
     .await?;
     Ok(())
+}
+
+pub(super) async fn mark_behavioral_bot(
+    pool: &PgPool,
+    session_id: &SessionId,
+    reason: &SessionBotReason,
+) -> Result<bool> {
+    let stored = reason.stored();
+    let marked = sqlx::query_scalar!(
+        "UPDATE user_sessions SET is_behavioral_bot = true, behavioral_bot_reason = $1, \
+         behavioral_bot_score = GREATEST(behavioral_bot_score, $2) WHERE session_id = $3 AND \
+         is_human_traffic(is_bot, is_ai_crawler, is_scanner, is_behavioral_bot) RETURNING \
+         session_id",
+        stored.as_ref(),
+        reason.score(),
+        session_id as _
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(marked.is_some())
 }
 
 pub(super) async fn check_and_mark_behavioral_bot(

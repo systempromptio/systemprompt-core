@@ -27,6 +27,8 @@ pub struct RuleRecord {
     pub entity_id: String,
     pub rule: AccessRule,
     pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valid_until: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

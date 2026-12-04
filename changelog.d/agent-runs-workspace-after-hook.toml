@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Agent runs"
+text = "`AgentRunRow` carries `workspace_path`, the workspace a prepared run ran in, and `after_hook_at`, when its origin's `after_run` hook settled (success or failure); migration `agent-runs` 012 adds both columns."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`AgentRunRow::workspace_path` and `AgentRunRow::after_hook_at`, written by the runner through `AgentRunRepository::record_workspace` (fenced by the lease) and `AgentRunRepository::update_after_hook_settled`; migration 012 adds the columns."

@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Generator"
+text = "The generator member contributes the node-scoped `copy_extension_assets` job, which copies every admitted member's `asset_with` declarations (`AdmittedAssets`) into the web dist; `copy_admitted_assets(paths, assets)` runs the same step from a publish pipeline. A member no longer copies another member's assets."
+
+[[crate]]
+name = "systemprompt-generator"
+section = "Added"
+text = "`CopyExtensionAssetsJob` (`copy_extension_assets`, node scope, requires `Arc<AppPaths>` and `AdmittedAssets`), `COPY_EXTENSION_ASSETS_JOB`, and `copy_admitted_assets(&AppPaths, &AdmittedAssets) -> GeneratorResult<JobResult>`; the generator member contributes the job."

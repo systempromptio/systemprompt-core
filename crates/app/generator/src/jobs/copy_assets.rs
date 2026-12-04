@@ -1,15 +1,16 @@
 //! Implementation of the `copy_extension_assets` step: [`declared_assets`]
 //! evaluates every admitted member's asset declarations against the
-//! application paths, and [`execute_copy_extension_assets`] copies them into
-//! the build output directory. A missing required asset fails the step; a
-//! missing optional one is counted and logged.
+//! application paths, [`execute_copy_extension_assets`] copies them into
+//! the build output directory, and [`copy_admitted_assets`] does both over the
+//! kernel's `AdmittedAssets`, for a publish step or the job. A missing required
+//! asset fails the step; a missing optional one is counted and logged.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::path::Path;
 use systemprompt_config::paths::AppPaths;
-use systemprompt_extension::{AssetDefinition, AssetPaths, BuiltState};
+use systemprompt_extension::{AdmittedAssets, AssetDefinition, AssetPaths, BuiltState};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_traits::JobResult;
 
@@ -31,6 +32,10 @@ pub fn declared_assets(
                 .map(move |asset| (member.owner.clone(), asset))
         })
         .collect()
+}
+
+pub async fn copy_admitted_assets(paths: &AppPaths, assets: &AdmittedAssets) -> Result<JobResult> {
+    execute_copy_extension_assets(paths, &assets.required(paths)).await
 }
 
 pub async fn execute_copy_extension_assets(

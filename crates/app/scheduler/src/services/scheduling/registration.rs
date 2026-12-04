@@ -16,11 +16,12 @@
 
 use super::dispatch::Trigger;
 use super::instants::{CronInstants, DynSchedulerClock};
+use super::owners::JobOwner;
 use super::{RegistrationCtx, SchedulerService, dispatch};
 use crate::error::{SchedulerError, SchedulerResult};
 use crate::models::{JobConfig, SkippedJob};
 use std::sync::Arc;
-use systemprompt_identifiers::{Actor, SessionId, TraceId};
+use systemprompt_identifiers::{SessionId, TraceId};
 use systemprompt_logging::{LogActor, LogEntry, LogLevel, SystemSpan};
 use systemprompt_traits::Job as JobTrait;
 use tokio_cron_scheduler::Job;
@@ -118,11 +119,7 @@ impl SchedulerService {
             return Ok(Registered::No);
         }
 
-        let Some(owner_id) = ctx.owners.get(&job_config.name).cloned() else {
-            warn!(job = %job_config.name, "no resolved owner for job, skipping");
-            return Ok(Registered::No);
-        };
-        let actor = Actor::job(owner_id, job_config.name.as_str());
+        let owner = self.job_owner(job_config.owner.as_deref(), ctx.owner_waits);
 
         let schedule = job_config
             .schedule
@@ -142,8 +139,15 @@ impl SchedulerService {
             .upsert_job(&job_config.name, &schedule, job_config.enabled)
             .await?;
 
-        let (job, ticker) = self.create_job_from_trait(ctx, job_config, &schedule, actor)?;
+        let (job, ticker) = self.create_job_from_trait(ctx, job_config, &schedule, owner)?;
         ctx.scheduler.add(job).await?;
+        if let Some(owner) = job_config
+            .owner
+            .as_deref()
+            .filter(|_| ctx.pending_owners.contains(&job_config.name))
+        {
+            ctx.owner_waits.wait(&job_config.name, owner);
+        }
         Ok(Registered::Yes(Box::new(ticker)))
     }
 
@@ -152,7 +156,7 @@ impl SchedulerService {
         ctx: &RegistrationCtx<'_>,
         job_config: &JobConfig,
         schedule: &str,
-        actor: Actor,
+        owner: JobOwner,
     ) -> SchedulerResult<(Job, Ticker)> {
         let registered_job: Arc<dyn JobTrait> = Arc::clone(
             ctx.registered_jobs
@@ -169,7 +173,7 @@ impl SchedulerService {
             dispatch: dispatch::JobDispatch {
                 job: registered_job,
                 job_name: job_config.name.clone(),
-                actor,
+                owner,
                 repository: self.repository.clone(),
                 app_context: Arc::clone(&self.app_context),
                 db_pool: Arc::clone(&self.db_pool),

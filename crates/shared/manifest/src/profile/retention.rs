@@ -29,6 +29,10 @@ use serde::{Deserialize, Serialize};
 /// - `fingerprint_reputation_days` deletes a fingerprint's reputation row (with
 ///   its last IP address and user agent) once the fingerprint has not been seen
 ///   for the window.
+/// - `user_sessions_days` deletes a session once both its last activity and its
+///   expiry are older than the window.
+/// - `secret_audit_log_days` bounds `secret_audit_log`, a table core does not
+///   ship: it is pruned only when the member owning it contributes the purge.
 /// - `agent_run_dirs_days` is how long a finished agent run keeps its run
 ///   directory (logs and `outputs/`) on disk; the `agent_run_dirs_cleanup` job
 ///   removes it and clears `agent_runs.run_dir`, the row stays.
@@ -61,6 +65,10 @@ pub struct RetentionConfig {
     pub archived_users_days: u32,
     #[serde(default = "default_agent_run_dirs_days")]
     pub agent_run_dirs_days: u32,
+    #[serde(default = "default_user_sessions_days")]
+    pub user_sessions_days: u32,
+    #[serde(default = "default_secret_audit_log_days")]
+    pub secret_audit_log_days: u32,
 }
 
 impl Default for RetentionConfig {
@@ -77,12 +85,22 @@ impl Default for RetentionConfig {
             fingerprint_reputation_days: default_fingerprint_reputation_days(),
             archived_users_days: default_archived_users_days(),
             agent_run_dirs_days: default_agent_run_dirs_days(),
+            user_sessions_days: default_user_sessions_days(),
+            secret_audit_log_days: default_secret_audit_log_days(),
         }
     }
 }
 
 const fn default_agent_run_dirs_days() -> u32 {
     7
+}
+
+const fn default_user_sessions_days() -> u32 {
+    90
+}
+
+const fn default_secret_audit_log_days() -> u32 {
+    365
 }
 
 const fn default_logs_days() -> u32 {

@@ -99,6 +99,8 @@ fn the_schema_names_every_top_level_key() {
         "space_extra",
         "radius_extra",
         "corners",
+        "layout",
+        "z",
         "waivers",
     ] {
         assert!(properties.contains_key(key), "{key}");

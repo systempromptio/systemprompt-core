@@ -17,8 +17,9 @@
 //!   for every file written into `dist/`.
 //! - [`PublishError`] / [`GeneratorResult`] — the typed error and `Result`
 //!   alias returned by every public function in this crate.
-//! - [`ContentPrerenderJob`], [`PagePrerenderJob`] — scheduled jobs contributed
-//!   by [`GeneratorExtension`] (id `generator`).
+//! - [`ContentPrerenderJob`], [`PagePrerenderJob`], [`CopyExtensionAssetsJob`]
+//!   — scheduled jobs contributed by [`GeneratorExtension`] (id `generator`);
+//!   [`copy_admitted_assets`] runs the asset copy from a publish step.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -58,6 +59,6 @@ pub use systemprompt_templates::TemplateRegistry;
 pub use templates::{get_templates_path, load_web_config};
 
 pub use jobs::{
-    ContentPrerenderJob, PagePrerenderJob, copy_asset, declared_assets,
-    execute_copy_extension_assets,
+    COPY_EXTENSION_ASSETS_JOB, ContentPrerenderJob, CopyExtensionAssetsJob, PagePrerenderJob,
+    copy_admitted_assets, copy_asset, declared_assets, execute_copy_extension_assets,
 };

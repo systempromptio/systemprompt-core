@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE agent_runs SET workspace_path = $4\n            WHERE id = $1 AND claimed_by = $2 AND attempt = $3 AND claimed_at = $5\n              AND status IN ('preparing', 'running')\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b574ef764b408e8fd5f18a5e6fd22e76517a0facdc87edf75eb0377953605e9"
+}
