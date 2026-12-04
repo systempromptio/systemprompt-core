@@ -90,6 +90,8 @@ mod routes_agent_tasks;
 mod routes_sessions;
 
 #[cfg(test)]
+mod role_call_proxy;
+#[cfg(test)]
 mod role_held_calls;
 #[cfg(test)]
 mod routes_bridge_sessions_device;

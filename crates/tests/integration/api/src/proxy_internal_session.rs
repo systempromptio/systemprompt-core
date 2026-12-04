@@ -465,25 +465,26 @@ async fn a_role_call_to_a_prompt_tool_naming_no_allowed_held_call_is_refused() -
 {
     let edge = edge_with_policy(&issued(), "prompt").await?;
     let alice = caller(&edge.pool).await;
+    let ledger = super::role_held_calls::mount(
+        &edge.pool,
+        std::sync::Arc::clone(&edge.ctx),
+        super::routes_sessions::permitting()?,
+    );
+    let its_session = super::role_held_calls::session(&ledger, &alice.user).await?;
 
     let (status, body) = send(
         &edge,
-        as_role(request(
-            &edge,
-            Some(&alice),
-            None,
-            Body::from(PROMPTED_CALL),
-        )?),
+        as_role_of(
+            request(&edge, Some(&alice), None, Body::from(PROMPTED_CALL))?,
+            &its_session,
+        ),
     )
     .await?;
 
     assert_eq!(status, http::StatusCode::OK, "{body}");
     let answer: serde_json::Value = serde_json::from_str(&body)?;
-    let reason = answer["error"]["data"]["reason"]
-        .as_str()
-        .unwrap_or_default();
-    assert!(
-        reason.starts_with("approval_") || reason == "governance_unavailable",
+    assert_eq!(
+        answer["error"]["data"]["reason"], "approval_missing",
         "{body}"
     );
     assert_eq!(upstream_count(&edge).await, 0);

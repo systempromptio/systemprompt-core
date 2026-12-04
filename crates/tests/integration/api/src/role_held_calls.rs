@@ -1,18 +1,17 @@
 //! The held-call ledger the MCP proxy asks for a remote role's `tools/call`
 //! that needs its owner's approval: an allowed held call is spent once by
-//! the call naming it, for its own session and owner, tool and arguments; a
-//! standing grant admits its tool for the session without being spent; every
-//! other claim is refused with its reason. The allow's governance re-check
-//! does not charge the rate rules, so the role's call is counted once, at the
-//! proxy.
+//! the call naming it, for its own session and owner, its exact server and
+//! tool and its arguments; a call naming a held call is decided by it alone;
+//! a standing grant admits a call naming none, for its exact server and tool,
+//! while the session is live, without being spent; every other claim is
+//! refused with its reason. The allow's governance re-check does not charge
+//! the rate rules, so the role's call is counted once, at the proxy.
 
 use std::sync::Arc;
 
 use anyhow::Result;
 use serde_json::{Value, json};
-use systemprompt_agent_runs::approvals::{
-    ApprovalLinkRepository, DecisionPolicy, HeldCalls, engine_tool_name,
-};
+use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy, HeldCalls};
 use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
 use systemprompt_agent_runs::{ApprovalDecider, ApprovalService, SessionService};
 use systemprompt_database::DbPool;
@@ -20,11 +19,11 @@ use systemprompt_governance::policy::{
     ApprovalRepository, GovernanceConfig, GovernanceEngine, NewApprovalRequest, PolicyCatalog,
 };
 use systemprompt_identifiers::{
-    AgentName, CallId, ContextId, McpServerId, McpToolName, PolicyId, ServiceName, UserId,
+    AgentName, CallId, ContextId, McpServerId, McpToolName, PolicyId, UserId,
 };
 use systemprompt_models::sessions::{
-    ApprovalDecision, ApprovalOutcome, ExecutionMode, RemoteIsolation, SessionProvenance,
-    WorkspaceSource,
+    ApprovalDecision, ApprovalOutcome, ExecutionMode, HeldTarget, RemoteIsolation,
+    SessionProvenance, WorkspaceSource,
 };
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{fixture_notification_sink, seed_admin_credential};
@@ -38,15 +37,16 @@ use super::common::setup_ctx;
 const SERVER: &str = "calendar";
 const TOOL: &str = "create_event";
 
-struct Ledger {
+pub(super) struct Ledger {
     _ctx: Arc<AppContext>,
+    pool: DbPool,
     sessions: SessionService,
     decider: ApprovalDecider,
     store: ApprovalRepository,
     held: HeldCalls,
 }
 
-fn mount(pool: &DbPool, ctx: Arc<AppContext>, policy: DecisionPolicy) -> Ledger {
+pub(super) fn mount(pool: &DbPool, ctx: Arc<AppContext>, policy: DecisionPolicy) -> Ledger {
     let sessions = SessionService::new(SessionRepository::new(pool), None);
     let store = ApprovalRepository::new(pool.write_pool().as_ref().clone());
     let approvals = ApprovalService::new(
@@ -58,6 +58,7 @@ fn mount(pool: &DbPool, ctx: Arc<AppContext>, policy: DecisionPolicy) -> Ledger 
     );
     Ledger {
         _ctx: ctx,
+        pool: pool.clone(),
         sessions,
         decider: ApprovalDecider::new(approvals.clone(), policy),
         store,
@@ -74,7 +75,7 @@ async fn ledger(label: &str) -> Result<(Ledger, UserId)> {
     ))
 }
 
-async fn session(state: &Ledger, owner: &UserId) -> Result<ContextId> {
+pub(super) async fn session(state: &Ledger, owner: &UserId) -> Result<ContextId> {
     let context_id = ContextId::generate();
     state
         .sessions
@@ -91,24 +92,32 @@ async fn session(state: &Ledger, owner: &UserId) -> Result<ContextId> {
     Ok(context_id)
 }
 
-fn arguments() -> Value {
+pub(super) fn arguments() -> Value {
     json!({ "title": "standup" })
 }
 
-async fn hold(
+pub(super) fn target(server: &str, tool: &str) -> HeldTarget {
+    HeldTarget {
+        server: McpServerId::new(server),
+        tool: McpToolName::new(tool),
+    }
+}
+
+pub(super) async fn hold(
     state: &Ledger,
     owner: &UserId,
     context_id: &ContextId,
-    tool: &str,
+    target: Option<&HeldTarget>,
 ) -> Result<CallId> {
     let call_id = CallId::new(format!("call-{}", uuid::Uuid::new_v4()));
-    let engine_tool = engine_tool_name(&ServiceName::new(SERVER), &McpToolName::new(tool));
+    let tool_name = target.map_or_else(|| McpToolName::new("bash"), HeldTarget::governed_name);
     state
         .store
         .open_unique(&NewApprovalRequest {
             call_id: &call_id,
-            tool_name: &engine_tool,
+            tool_name: &tool_name,
             server_name: &McpServerId::try_new("engine")?,
+            target,
             arguments: &arguments(),
             requested_by: owner,
             session_id: None,
@@ -125,7 +134,11 @@ async fn hold(
     Ok(call_id)
 }
 
-async fn decide(
+async fn held(state: &Ledger, owner: &UserId, context_id: &ContextId) -> Result<CallId> {
+    hold(state, owner, context_id, Some(&target(SERVER, TOOL))).await
+}
+
+pub(super) async fn decide(
     state: &Ledger,
     owner: &UserId,
     call_id: &CallId,
@@ -143,13 +156,14 @@ struct Sent<'a> {
     context_id: &'a ContextId,
     owner: &'a UserId,
     call_id: Option<&'a CallId>,
+    server: &'a str,
     tool: &'a str,
     arguments: Value,
 }
 
 async fn send(state: &Ledger, claim: Sent<'_>) -> Result<HeldCallAdmission> {
     let tool = McpToolName::new(claim.tool);
-    let server = ServiceName::new(SERVER);
+    let server = McpServerId::new(claim.server);
     state
         .held
         .admit(HeldCallClaim {
@@ -169,9 +183,19 @@ fn named<'a>(context_id: &'a ContextId, owner: &'a UserId, call_id: &'a CallId) 
         context_id,
         owner,
         call_id: Some(call_id),
+        server: SERVER,
         tool: TOOL,
         arguments: arguments(),
     }
+}
+
+async fn set_state(state: &Ledger, context_id: &ContextId, to: &str) -> Result<()> {
+    sqlx::query("UPDATE session_records SET state = $2 WHERE context_id = $1")
+        .bind(context_id.as_str())
+        .bind(to)
+        .execute(state.pool.write_pool().as_ref())
+        .await?;
+    Ok(())
 }
 
 const fn refused(refusal: HeldCallRefusal) -> HeldCallAdmission {
@@ -182,7 +206,7 @@ const fn refused(refusal: HeldCallRefusal) -> HeldCallAdmission {
 async fn an_allowed_held_call_is_spent_once_by_the_call_naming_it() -> Result<()> {
     let (state, owner) = ledger("held-spent-once").await?;
     let context_id = session(&state, &owner).await?;
-    let call = hold(&state, &owner, &context_id, TOOL).await?;
+    let call = held(&state, &owner, &context_id).await?;
     assert_eq!(
         decide(&state, &owner, &call, ApprovalDecision::Allow).await?,
         ApprovalOutcome::Allowed
@@ -192,7 +216,7 @@ async fn an_allowed_held_call_is_spent_once_by_the_call_naming_it() -> Result<()
     let second = send(&state, named(&context_id, &owner, &call)).await?;
     assert_eq!(second, refused(HeldCallRefusal::Spent));
 
-    let raced = hold(&state, &owner, &context_id, TOOL).await?;
+    let raced = held(&state, &owner, &context_id).await?;
     decide(&state, &owner, &raced, ApprovalDecision::Allow).await?;
     let (a, b) = tokio::join!(
         send(&state, named(&context_id, &owner, &raced)),
@@ -211,7 +235,7 @@ async fn a_call_that_does_not_match_its_held_call_is_refused_with_its_reason() -
     let (state, owner) = ledger("held-mismatch").await?;
     let context_id = session(&state, &owner).await?;
     let other_session = session(&state, &owner).await?;
-    let call = hold(&state, &owner, &context_id, TOOL).await?;
+    let call = held(&state, &owner, &context_id).await?;
     decide(&state, &owner, &call, ApprovalDecision::Allow).await?;
 
     let missing = Sent {
@@ -260,12 +284,12 @@ async fn a_call_that_does_not_match_its_held_call_is_refused_with_its_reason() -
 async fn a_held_call_not_yet_allowed_or_denied_is_refused() -> Result<()> {
     let (state, owner) = ledger("held-undecided").await?;
     let context_id = session(&state, &owner).await?;
-    let pending = hold(&state, &owner, &context_id, TOOL).await?;
+    let pending = held(&state, &owner, &context_id).await?;
     assert_eq!(
         send(&state, named(&context_id, &owner, &pending)).await?,
         refused(HeldCallRefusal::NotAllowed)
     );
-    let denied = hold(&state, &owner, &context_id, TOOL).await?;
+    let denied = held(&state, &owner, &context_id).await?;
     decide(
         &state,
         &owner,
@@ -284,7 +308,7 @@ async fn a_held_call_not_yet_allowed_or_denied_is_refused() -> Result<()> {
 async fn a_standing_grant_admits_its_tool_for_the_session_without_being_spent() -> Result<()> {
     let (state, owner) = ledger("held-standing").await?;
     let context_id = session(&state, &owner).await?;
-    let call = hold(&state, &owner, &context_id, TOOL).await?;
+    let call = held(&state, &owner, &context_id).await?;
     assert_eq!(
         decide(&state, &owner, &call, ApprovalDecision::AllowForSession).await?,
         ApprovalOutcome::AllowedForSession
@@ -343,11 +367,136 @@ async fn the_allow_recheck_is_not_charged_as_another_call() -> Result<()> {
     let state = mount(&pool, ctx, DecisionPolicy::new(ConfigWatch::new(engine)));
     let context_id = session(&state, &owner).await?;
     for _ in 0..2 {
-        let call = hold(&state, &owner, &context_id, TOOL).await?;
+        let call = held(&state, &owner, &context_id).await?;
         assert_eq!(
             decide(&state, &owner, &call, ApprovalDecision::Allow).await?,
             ApprovalOutcome::Allowed,
             "a person's allow neither counts against nor reads an uncharged rate window"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_allow_binds_its_server_and_tool_as_two_exact_fields() -> Result<()> {
+    let (state, owner) = ledger("held-collision").await?;
+    let context_id = session(&state, &owner).await?;
+    let call = hold(&state, &owner, &context_id, Some(&target("a", "b_c"))).await?;
+    decide(&state, &owner, &call, ApprovalDecision::Allow).await?;
+    let claim = |server, tool| Sent {
+        server,
+        tool,
+        ..named(&context_id, &owner, &call)
+    };
+    for (server, tool) in [("a_b", "c"), ("A", "b_c"), ("a", "b-c"), ("a", "b_c ")] {
+        assert_eq!(
+            send(&state, claim(server, tool)).await?,
+            refused(HeldCallRefusal::OtherTool),
+            "{server}/{tool} does not spend an allow held for a/b_c"
+        );
+    }
+    assert_eq!(
+        send(&state, claim("a", "b_c")).await?,
+        HeldCallAdmission::Spent
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_held_call_naming_no_managed_server_never_admits_a_call() -> Result<()> {
+    let (state, owner) = ledger("held-untargeted").await?;
+    let context_id = session(&state, &owner).await?;
+    let call = hold(&state, &owner, &context_id, None).await?;
+    decide(&state, &owner, &call, ApprovalDecision::Allow).await?;
+    assert_eq!(
+        send(&state, named(&context_id, &owner, &call)).await?,
+        refused(HeldCallRefusal::OtherTool)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn another_owner_naming_the_session_is_refused() -> Result<()> {
+    let (state, owner) = ledger("held-owner").await?;
+    let intruder = seed_admin_credential(&state.pool, "held-intruder")
+        .await?
+        .user_id;
+    let context_id = session(&state, &owner).await?;
+    let call = held(&state, &owner, &context_id).await?;
+    decide(&state, &owner, &call, ApprovalDecision::AllowForSession).await?;
+    assert_eq!(
+        send(&state, named(&context_id, &intruder, &call)).await?,
+        refused(HeldCallRefusal::OtherSession)
+    );
+    let unasked = Sent {
+        call_id: None,
+        ..named(&context_id, &intruder, &call)
+    };
+    assert_eq!(
+        send(&state, unasked).await?,
+        refused(HeldCallRefusal::OtherSession)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_named_held_call_still_pending_denied_or_expired_is_refused_despite_a_grant() -> Result<()>
+{
+    let (state, owner) = ledger("held-grant-loses").await?;
+    let context_id = session(&state, &owner).await?;
+    let granted = held(&state, &owner, &context_id).await?;
+    decide(&state, &owner, &granted, ApprovalDecision::AllowForSession).await?;
+
+    let pending = held(&state, &owner, &context_id).await?;
+    assert_eq!(
+        send(&state, named(&context_id, &owner, &pending)).await?,
+        refused(HeldCallRefusal::NotAllowed),
+        "the call's own pending decision wins over the session's grant"
+    );
+    let denied = held(&state, &owner, &context_id).await?;
+    decide(
+        &state,
+        &owner,
+        &denied,
+        ApprovalDecision::Deny { feedback: None },
+    )
+    .await?;
+    assert_eq!(
+        send(&state, named(&context_id, &owner, &denied)).await?,
+        refused(HeldCallRefusal::Denied)
+    );
+    let expired = held(&state, &owner, &context_id).await?;
+    sqlx::query(
+        "UPDATE approval_requests SET status = 'expired', decided_at = NOW() WHERE call_id = $1",
+    )
+    .bind(expired.as_str())
+    .execute(state.pool.write_pool().as_ref())
+    .await?;
+    assert_eq!(
+        send(&state, named(&context_id, &owner, &expired)).await?,
+        refused(HeldCallRefusal::Denied)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_standing_grant_is_honoured_only_while_its_session_is_live() -> Result<()> {
+    let (state, owner) = ledger("held-live").await?;
+    let context_id = session(&state, &owner).await?;
+    let call = held(&state, &owner, &context_id).await?;
+    decide(&state, &owner, &call, ApprovalDecision::AllowForSession).await?;
+    let unasked = || Sent {
+        call_id: None,
+        ..named(&context_id, &owner, &call)
+    };
+    set_state(&state, &context_id, "running").await?;
+    assert_eq!(send(&state, unasked()).await?, HeldCallAdmission::Standing);
+    for ended in ["idle", "offline", "completed", "failed", "cancelled"] {
+        set_state(&state, &context_id, ended).await?;
+        assert_eq!(
+            send(&state, unasked()).await?,
+            refused(HeldCallRefusal::Missing),
+            "a session {ended} honours no standing grant"
         );
     }
     Ok(())
