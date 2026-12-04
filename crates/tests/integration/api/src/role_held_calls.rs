@@ -22,6 +22,7 @@ use systemprompt_agent_runs::{ApprovalDecider, ApprovalService, SessionService};
 use systemprompt_database::DbPool;
 use systemprompt_governance::policy::{
     ApprovalRepository, GovernanceConfig, GovernanceEngine, NewApprovalRequest, PolicyCatalog,
+    RateWindowRepository,
 };
 use systemprompt_identifiers::{
     AgentName, CallId, ContextId, McpServerId, McpToolName, PolicyId, UserId,
@@ -386,7 +387,9 @@ async fn the_allow_recheck_is_not_charged_as_another_call() -> Result<()> {
             "governance:\n  policies:\n    - id: rate_limit\n      requests_per_window: 1\n      window_secs: 60\n",
         )?,
         &PolicyCatalog::builtin(),
-        None,
+        Some(RateWindowRepository::new(
+            pool.write_pool().as_ref().clone(),
+        )),
     )?;
     assert_eq!(
         engine.uncharged().position(&PolicyId::new("rate_limit")),
