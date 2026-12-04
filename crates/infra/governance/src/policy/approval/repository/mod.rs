@@ -16,7 +16,7 @@ use systemprompt_models::errors::RepositoryError;
 
 pub use model::{
     ApprovalListFilter, ApprovalRequest, ApprovalStats, ApprovalStatus, ApprovalVerdict,
-    ExpiredApproval, NewApprovalRequest, args_digest,
+    ExpiredApproval, HeldSpend, NewApprovalRequest, args_digest,
 };
 
 #[derive(Debug, Clone)]

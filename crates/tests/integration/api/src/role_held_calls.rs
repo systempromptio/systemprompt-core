@@ -468,6 +468,28 @@ async fn another_owner_naming_the_session_is_refused() -> Result<()> {
 }
 
 #[tokio::test]
+async fn a_held_call_of_another_owners_session_is_refused_unspent() -> Result<()> {
+    let (state, owner) = ledger("held-foreign").await?;
+    let intruder = seed_admin_credential(&state.pool, "held-foreign-intruder")
+        .await?
+        .user_id;
+    let context_id = session(&state, &owner).await?;
+    let own_context = session(&state, &intruder).await?;
+    let call = held(&state, &owner, &context_id).await?;
+    decide(&state, &owner, &call, ApprovalDecision::Allow).await?;
+    assert_eq!(
+        send(&state, named(&own_context, &intruder, &call)).await?,
+        refused(HeldCallRefusal::OtherSession)
+    );
+    assert_eq!(
+        send(&state, named(&context_id, &owner, &call)).await?,
+        HeldCallAdmission::Spent,
+        "the refused claim left the allow unspent"
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_named_held_call_still_pending_denied_or_expired_is_refused_despite_a_grant() -> Result<()>
 {
     let (state, owner) = ledger("held-grant-loses").await?;

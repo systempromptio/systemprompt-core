@@ -1,5 +1,11 @@
-//! Settling `approval_requests` rows: a decision on a pending call, and the
-//! expiry of calls whose deadline passed.
+//! Settling `approval_requests` rows: a decision on a pending call, the
+//! expiry of calls whose deadline passed, and the single spend of an allow.
+//!
+//! An allow is spent by one `UPDATE ... WHERE consumed_at IS NULL ...
+//! RETURNING` that also compares the session, the requester, the managed MCP
+//! server, the tool and the argument digest exactly, so two concurrent spends
+//! of one allow cannot both succeed. Whether the session belongs to the
+//! requester is the session store's to check before it asks for the spend.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,7 +15,9 @@ use sqlx::PgConnection;
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
 use systemprompt_models::errors::RepositoryError;
 
-use super::{ApprovalRepository, ApprovalRequest, ApprovalVerdict, ExpiredApproval, parse_status};
+use super::{
+    ApprovalRepository, ApprovalRequest, ApprovalVerdict, ExpiredApproval, HeldSpend, parse_status,
+};
 
 impl ApprovalRepository {
     pub async fn resolve(
@@ -72,6 +80,28 @@ impl ApprovalRepository {
             expires_at: r.expires_at,
             created_at: r.created_at,
         }))
+    }
+
+    pub async fn update_spent(&self, spend: &HeldSpend<'_>) -> Result<bool, RepositoryError> {
+        let spent = sqlx::query_scalar!(
+            r#"
+            UPDATE approval_requests SET consumed_at = NOW()
+            WHERE call_id = $1 AND context_id = $2 AND requested_by = $3
+              AND mcp_server = $4 AND mcp_tool = $5 AND args_digest = $6
+              AND status IN ('approved', 'allowed_for_session')
+              AND consumed_at IS NULL
+            RETURNING call_id AS "call_id!: CallId"
+            "#,
+            spend.call_id as _,
+            spend.context_id as _,
+            spend.requested_by as _,
+            spend.server as _,
+            spend.tool as _,
+            spend.args_digest,
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(spent.is_some())
     }
 
     pub async fn expire_due(&self, limit: i64) -> Result<Vec<ExpiredApproval>, RepositoryError> {

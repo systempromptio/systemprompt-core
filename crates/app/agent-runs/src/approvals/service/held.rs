@@ -15,10 +15,15 @@
 //! session is running or awaiting approval; a standing grant is not spent,
 //! and each call it admits is still evaluated by the governance chain.
 //!
+//! The spend is governance's single `UPDATE` on `approval_requests`; it is
+//! asked for only after the claim's session was read as the owner's and the
+//! held call was read with its session's owner equal to the claim's, so a
+//! held call whose session belongs to anyone else is refused unspent.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_governance::policy::{ApprovalStatus, args_digest};
+use systemprompt_governance::policy::{ApprovalStatus, HeldSpend, args_digest};
 use systemprompt_traits::{HeldCallAdmission, HeldCallClaim, HeldCallRefusal};
 
 use super::ApprovalService;
@@ -89,12 +94,18 @@ impl ApprovalService {
         if let Some(refusal) = mismatch(&held, &scope, &digest) {
             return Ok(HeldCallAdmission::Refused(refusal));
         }
-        Ok(
-            if self.links.update_spent(call_id, &scope, &digest).await? {
-                HeldCallAdmission::Spent
-            } else {
-                HeldCallAdmission::Refused(HeldCallRefusal::Spent)
-            },
-        )
+        let spend = HeldSpend {
+            call_id,
+            context_id: scope.context_id,
+            requested_by: scope.owner,
+            server: scope.server,
+            tool: scope.tool,
+            args_digest: &digest,
+        };
+        Ok(if self.store.update_spent(&spend).await? {
+            HeldCallAdmission::Spent
+        } else {
+            HeldCallAdmission::Refused(HeldCallRefusal::Spent)
+        })
     }
 }

@@ -1,23 +1,24 @@
 //! [`ApprovalLinkRepository`]: which session a held call belongs to, the
-//! owner's pending held calls, the single spend of a held allow by the
-//! remote role's `tools/call` and the session's standing grant for it.
+//! owner's pending held calls, a held call with its session's owner as a
+//! remote role's `tools/call` is checked against it, and the session's
+//! standing grant for it.
 //!
-//! A held allow is spent with one `UPDATE ... WHERE consumed_at IS NULL ...
-//! RETURNING` that also names the session, its owner, the managed MCP server
-//! and the tool (each compared exactly) and the argument digest, so two
-//! concurrent sends cannot both spend it. A standing grant for a managed MCP
-//! server's tool is the held call the owner allowed for the session: it is
-//! found by the session, its owner and the server and tool as two exact
-//! columns (`mcp_server`, `mcp_tool`), never by the governed name, and only
-//! while that session is running or awaiting approval.
+//! A held allow is spent through governance's approval store
+//! (`ApprovalRepository::update_spent`) only after `find_held` has read the
+//! held call with its session's owner from `session_records`. A standing
+//! grant for a managed MCP server's tool is the held call the owner allowed for
+//! the session: it is found by the session, its owner and the server and tool
+//! as two exact columns (`mcp_server`, `mcp_tool`), never by the governed name,
+//! and only while that session is running or awaiting approval.
 //!
 //! A held call belongs to the session recorded on its approval row
 //! (`approval_requests.context_id`), which only the instance sets: when it
 //! opens the call for a session it runs, or records a device's call for the
 //! session that device reported. A session's event log is never consulted
 //! for the link, since a remote role or a device writes that log. Recording
-//! a decision and marking held calls past their time are the governance
-//! approval store's (`ApprovalRepository`), the one implementation of both.
+//! a decision, spending an allow and marking held calls past their time are
+//! the governance approval store's (`ApprovalRepository`), the one
+//! implementation of each.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -154,35 +155,6 @@ impl ApprovalLinkRepository {
             status: r.status,
             consumed: r.consumed,
         }))
-    }
-
-    pub async fn update_spent(
-        &self,
-        call_id: &CallId,
-        scope: &HeldCallScope<'_>,
-        args_digest: &str,
-    ) -> SessionsResult<bool> {
-        let spent = sqlx::query_scalar!(
-            r#"
-            UPDATE approval_requests a SET consumed_at = NOW()
-            FROM session_records r
-            WHERE a.call_id = $1 AND a.context_id = $2 AND r.context_id = a.context_id
-              AND r.user_id = $3 AND a.requested_by = $3
-              AND a.mcp_server = $4 AND a.mcp_tool = $5 AND a.args_digest = $6
-              AND a.status IN ('approved', 'allowed_for_session')
-              AND a.consumed_at IS NULL
-            RETURNING a.call_id AS "call_id!: CallId"
-            "#,
-            call_id as _,
-            scope.context_id as _,
-            scope.owner as _,
-            scope.server as _,
-            scope.tool as _,
-            args_digest,
-        )
-        .fetch_optional(&*self.pool)
-        .await?;
-        Ok(spent.is_some())
     }
 
     pub async fn find_standing(&self, scope: &HeldCallScope<'_>) -> SessionsResult<bool> {

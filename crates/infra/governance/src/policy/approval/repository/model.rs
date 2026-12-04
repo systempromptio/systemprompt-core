@@ -4,7 +4,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
+use systemprompt_identifiers::{
+    CallId, ContextId, McpServerId, McpToolName, SessionId, TraceId, UserId,
+};
 use systemprompt_models::sessions::HeldTarget;
 
 /// A held call a timeout sweep marked `expired`, and when.
@@ -146,6 +148,19 @@ pub struct ApprovalVerdict<'a> {
     pub approver_id: &'a UserId,
     pub approver_username: &'a str,
     pub note: Option<&'a str>,
+}
+
+/// The single spend of an allowed held call: the session it is recorded
+/// for, its requester (the session's owner), the managed MCP server and tool
+/// it was held for and the digest of the input the owner was shown.
+#[derive(Debug, Clone, Copy)]
+pub struct HeldSpend<'a> {
+    pub call_id: &'a CallId,
+    pub context_id: &'a ContextId,
+    pub requested_by: &'a UserId,
+    pub server: &'a McpServerId,
+    pub tool: &'a McpToolName,
+    pub args_digest: &'a str,
 }
 
 #[must_use]
