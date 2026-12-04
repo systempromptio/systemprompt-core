@@ -13111,6 +13111,7 @@ dependencies = [
  "sqlx",
  "systemprompt-agent",
  "systemprompt-agent-entry",
+ "systemprompt-agent-runs",
  "systemprompt-ai",
  "systemprompt-analytics",
  "systemprompt-api",
