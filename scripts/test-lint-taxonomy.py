@@ -19,6 +19,10 @@ CRATES = {
     "systemprompt-identifiers": ("shared", "kernel"),
     "systemprompt-models": ("shared", "kernel"),
     "systemprompt-client": ("shared", "kernel"),
+    "systemprompt-extension": ("shared", "kernel"),
+    "systemprompt-manifest": ("shared", "kernel"),
+    "systemprompt-relay-wire": ("shared", "capability:relay"),
+    "systemprompt-generator": ("app", "tooling"),
     "systemprompt-database": ("infra", "kernel"),
     "systemprompt-users": ("domain", "kernel"),
     "systemprompt-api": ("entry", "kernel"),
@@ -41,7 +45,7 @@ CLEAN = {
     "systemprompt-screens": ["systemprompt-models"],
     "systemprompt-harness": ["systemprompt-device", "systemprompt-screens", "systemprompt-remote"],
     "systemprompt-mobile": ["systemprompt-device", "systemprompt-harness", "systemprompt-client"],
-    "systemprompt-relay": ["systemprompt-remote", "systemprompt-database"],
+    "systemprompt-relay": ["systemprompt-relay-wire", "systemprompt-database"],
     "systemprompt-api": ["systemprompt-users"],
 }
 
@@ -122,10 +126,35 @@ class Taxonomy(unittest.TestCase):
         result = self.run_gate(graph())
         self.assertNotIn("systemprompt -> systemprompt-harness", result.stdout)
 
+    def test_rule_1_capability_naming_a_device_crate_fails(self):
+        self.assert_fails(
+            graph({"systemprompt-relay": ["systemprompt-remote"]}),
+            "systemprompt-relay -> systemprompt-remote: a capability:relay crate names no device crate",
+        )
+
+    def test_rule_1_tooling_naming_a_device_crate_fails(self):
+        self.assert_fails(
+            graph({"systemprompt-generator": ["systemprompt-screens"]}),
+            "systemprompt-generator -> systemprompt-screens: a tooling crate names no device crate",
+        )
+
     def test_rule_2_device_crate_naming_a_server_crate_fails(self):
         self.assert_fails(
             graph({"systemprompt-engine": ["systemprompt-database"]}),
-            "systemprompt-engine -> systemprompt-database: a device crate names no infra crate outside the device crates",
+            "systemprompt-engine -> systemprompt-database: a device crate names no infra kernel crate outside the device crates",
+        )
+
+    def test_rule_2_device_crate_naming_a_server_only_shared_crate_fails(self):
+        for server in ("systemprompt-extension", "systemprompt-manifest"):
+            self.assert_fails(
+                graph({"systemprompt-device": [server]}),
+                f"systemprompt-device -> {server}: a device crate names no shared kernel crate",
+            )
+
+    def test_rule_2_device_crate_naming_a_non_kernel_shared_crate_fails(self):
+        self.assert_fails(
+            graph({"systemprompt-remote": ["systemprompt-relay-wire"]}),
+            "systemprompt-remote -> systemprompt-relay-wire: a device crate names no shared capability:relay crate",
         )
 
     def test_rule_3_domain_crate_naming_a_view_crate_fails(self):
@@ -182,10 +211,38 @@ class Taxonomy(unittest.TestCase):
             sources={"crates/shared/remote/src/lib.rs": "//! the dynapps farm\n"},
         )
 
-    def test_rule_6_ignores_the_test_workspace_and_files_outside_src(self):
+    def test_rule_6_scans_schema_manifests_facade_and_bin(self):
+        cases = {
+            "crates/app/routines/schema/routines.sql": "COMMENT ON TABLE t IS 'DYNWORK runs';\n",
+            "crates/app/routines/Cargo.toml": "description = \"Dynapps routines\"\n",
+            "crates/app/routines/build.rs": "fn main() { let _ = \"dynwork\"; }\n",
+            "systemprompt/src/lib.rs": "pub const P: &str = \"dynwork\";\n",
+            "bin/bridge/src/main.rs": "const P: &str = \"dynapps\";\n",
+        }
+        for rel, text in cases.items():
+            self.assert_fails(graph(), f"{rel}:1: core names no product brand", sources={rel: text})
+
+    def test_rule_6_catches_split_and_escaped_literals(self):
+        cases = {
+            "concat.rs": "const P: &str = concat!(\"dyn\", \"work\");\n",
+            "escape.rs": "const P: &[u8] = b\"dynw\\x6frk\";\n",
+            "unicode.rs": "const P: &str = \"dyn\\u{61}pps\";\n",
+            "joined.rs": "let p = format!(\"{}{}\", \"Dyn\", \"Apps\");\n",
+        }
+        for name, text in cases.items():
+            rel = f"crates/app/routines/src/{name}"
+            self.assert_fails(graph(), f"{rel}:1: core names no product brand", sources={rel: text})
+
+    def test_rule_6_passes_dyn_trait_objects(self):
+        self.assert_passes(graph(), sources={
+            "crates/app/routines/src/lib.rs": "pub type W = Box<dyn Work>;\npub type A = Arc<dyn Apps>;\n",
+        })
+
+    def test_rule_6_ignores_the_test_workspace_and_files_outside_source(self):
         self.assert_passes(graph(), sources={
             "crates/tests/unit/app/routines/src/fixture.rs": "const P: &str = \"dynwork\";\n",
             "crates/shared/remote/README.md": "dynwork\n",
+            "crates/app/routines/target/debug/out.rs": "dynwork\n",
         })
 
     def test_repository_passes(self):
