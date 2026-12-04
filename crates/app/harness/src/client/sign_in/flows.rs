@@ -78,8 +78,11 @@ impl SignIn {
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.into_owned())
         };
-        let same_target = redirect.origin() == self.settings.redirect.origin()
-            && redirect.path() == self.settings.redirect.path();
+        let registered = &self.settings.redirect;
+        let same_target = redirect.scheme() == registered.scheme()
+            && redirect.host_str() == registered.host_str()
+            && redirect.port_or_known_default() == registered.port_or_known_default()
+            && redirect.path() == registered.path();
         let state_matches = returned("state").is_none_or(|state| state == expected.state);
         let code = returned("code")
             .filter(|_| same_target && state_matches)

@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "harness"
+text = "Browser sign-in accepts a redirect on a custom scheme: the returned redirect is matched against the registered one by scheme, host, port and path, so a phone redirect such as `io.example.app://sign-in` completes the code exchange."
