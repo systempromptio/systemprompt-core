@@ -1,6 +1,13 @@
 //! Classifying the one JSON-RPC frame a remote role posts, as the strict
 //! read gave it: a `tools/call` with its id, tool, arguments and the held
-//! call it names, or a frame the proxy passes or cannot govern.
+//! call it names, a frame the proxy passes, or one it refuses.
+//!
+//! A role may send only a single JSON-RPC object whose method is one of
+//! [`ROLE_METHODS`]: the session's setup and liveness, the tool list, a
+//! cancellation, and `tools/call` (which is governed). Any other method, a
+//! frame with no method (a reply to a request the server sent, such as an
+//! elicitation or a sampling request, which is the owner's to answer) and
+//! any batch are refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,6 +18,16 @@ use systemprompt_identifiers::{CallId, McpToolName};
 use systemprompt_models::sessions::HELD_CALL_META_KEY;
 
 const TOOLS_CALL: &str = "tools/call";
+const SHOWN_METHOD_LIMIT: usize = 64;
+
+pub const ROLE_METHODS: &[&str] = &[
+    "initialize",
+    "notifications/initialized",
+    "ping",
+    "tools/list",
+    "notifications/cancelled",
+    TOOLS_CALL,
+];
 
 /// One frame a remote role sent, as the proxy governs it.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +45,11 @@ pub enum RoleFrame {
         // JSON: the JSON-RPC `id`, a string or a number per JSON-RPC 2.0.
         id: serde_json::Value,
         raw_name: Option<String>,
+    },
+    NotAllowed {
+        // JSON: the JSON-RPC `id`, a string or a number per JSON-RPC 2.0.
+        id: serde_json::Value,
+        sent: String,
     },
     Unreadable,
 }
@@ -67,23 +89,32 @@ fn held_call(meta: Option<&serde_json::Value>) -> Option<CallId> {
 #[must_use]
 // JSON: the frame as the strict read gave it.
 pub fn classify(frame: &Value) -> RoleFrame {
-    if let Some(batch) = frame.as_array() {
-        let calls = batch
-            .iter()
-            .any(|frame| frame.get("method").and_then(Value::as_str) == Some(TOOLS_CALL));
-        return if calls {
-            RoleFrame::Unreadable
-        } else {
-            RoleFrame::Pass
+    if frame.is_array() {
+        return RoleFrame::NotAllowed {
+            id: Value::Null,
+            sent: "a batch".to_owned(),
         };
     }
     let Ok(frame) = Frame::deserialize(frame) else {
         return RoleFrame::Unreadable;
     };
-    if frame.method.as_deref() != Some(TOOLS_CALL) {
+    let id = frame.id.unwrap_or(Value::Null);
+    let Some(method) = frame.method else {
+        return RoleFrame::NotAllowed {
+            id,
+            sent: "a frame with no method".to_owned(),
+        };
+    };
+    if !ROLE_METHODS.contains(&method.as_str()) {
+        let shown: String = method.chars().take(SHOWN_METHOD_LIMIT).collect();
+        return RoleFrame::NotAllowed {
+            id,
+            sent: format!("method {shown:?}"),
+        };
+    }
+    if method != TOOLS_CALL {
         return RoleFrame::Pass;
     }
-    let id = frame.id.unwrap_or(Value::Null);
     let params = frame.params.unwrap_or(Params {
         name: None,
         arguments: None,

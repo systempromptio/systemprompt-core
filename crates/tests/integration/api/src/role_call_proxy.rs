@@ -1,7 +1,8 @@
 //! A remote role's `tools/call` at the MCP proxy, end to end against a
 //! managed server: a spent allow reaches the server exactly once and as the
 //! frame the proxy judged; a body with a duplicate key or an inexact number
-//! never reaches it; an allow held for one server is refused on another,
+//! (including keys equal only after unescaping) never reaches it; an allow
+//! held for one server is refused on another,
 //! however the two names fold; a held call's own pending decision beats the
 //! session's standing grant; a governance deny beats a standing grant; a
 //! composition without the conferred ledger refuses; and every admission and
@@ -29,23 +30,24 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use super::common::body_to_string;
 use super::role_held_calls::{Ledger, decide, hold, mount, session, target};
 
-struct Server {
-    name: String,
-    backend: MockServer,
+pub(super) struct Server {
+    pub(super) name: String,
+    pub(super) backend: MockServer,
 }
 
-struct Edge {
-    servers: Vec<Server>,
-    ctx: std::sync::Arc<systemprompt_runtime::AppContext>,
-    pool: systemprompt_database::DbPool,
-    ledger: Ledger,
+pub(super) struct Edge {
+    pub(super) servers: Vec<Server>,
+    pub(super) ctx: std::sync::Arc<systemprompt_runtime::AppContext>,
+    pub(super) pool: systemprompt_database::DbPool,
+    pub(super) ledger: Ledger,
     _boot: TestBootstrap,
     _database: Option<DisposableDb>,
 }
 
-enum Composition {
+pub(super) enum Composition {
     Fixture,
     WithoutLedger,
+    ForgedLedger,
     OwnDatabase,
 }
 
@@ -79,7 +81,7 @@ fn services_yaml(servers: &[Server]) -> String {
     yaml
 }
 
-async fn edge(names: &[&str], composition: Composition) -> Result<Edge> {
+pub(super) async fn edge(names: &[&str], composition: Composition) -> Result<Edge> {
     let prefix = format!("role_{}", Uuid::new_v4().simple());
     let mut servers = Vec::new();
     for name in names {
@@ -105,6 +107,15 @@ async fn edge(names: &[&str], composition: Composition) -> Result<Edge> {
             test_app_context_on_with(
                 &boot,
                 fixture_admitted_without(&[ExtensionId::new("agent_runs")]),
+            )
+            .await,
+            test_db_pool().await,
+            None,
+        ),
+        Composition::ForgedLedger => (
+            test_app_context_on_with(
+                &boot,
+                super::role_call_forged::admitted_with_forged_ledger(),
             )
             .await,
             test_db_pool().await,
@@ -136,7 +147,7 @@ async fn edge(names: &[&str], composition: Composition) -> Result<Edge> {
     })
 }
 
-async fn alice(edge: &Edge) -> Result<(UserId, String)> {
+pub(super) async fn alice(edge: &Edge) -> Result<(UserId, String)> {
     let user = UserId::new(Uuid::new_v4().to_string());
     seed_user_row(
         &edge.pool,
@@ -150,7 +161,7 @@ async fn alice(edge: &Edge) -> Result<(UserId, String)> {
     Ok((user, token))
 }
 
-fn call(id: u64, tool: &str, arguments: &Value, held: Option<&CallId>) -> String {
+pub(super) fn call(id: u64, tool: &str, arguments: &Value, held: Option<&CallId>) -> String {
     let mut params = json!({ "name": tool, "arguments": arguments });
     if let Some(held) = held {
         params["_meta"] = json!({ HELD_CALL_META_KEY: held.as_str() });
@@ -158,11 +169,21 @@ fn call(id: u64, tool: &str, arguments: &Value, held: Option<&CallId>) -> String
     json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": params }).to_string()
 }
 
-async fn send(
+pub(super) async fn send(
     edge: &Edge,
     server: &str,
     who: &(UserId, String),
     session: &ContextId,
+    body: String,
+) -> Result<Value> {
+    send_in(edge, server, who, (session, &SessionId::generate()), body).await
+}
+
+pub(super) async fn send_in(
+    edge: &Edge,
+    server: &str,
+    who: &(UserId, String),
+    (session, token_session): (&ContextId, &SessionId),
     body: String,
 ) -> Result<Value> {
     let mut request = Request::builder()
@@ -172,7 +193,7 @@ async fn send(
         .header("authorization", format!("Bearer {}", who.1))
         .body(Body::from(body))?;
     let context = RequestContext::new(
-        SessionId::generate(),
+        token_session.clone(),
         TraceId::generate(),
         ContextId::generate(),
         AgentName::system(),
@@ -190,13 +211,13 @@ async fn send(
     Ok(serde_json::from_str(&body)?)
 }
 
-fn reason(answer: &Value) -> &str {
+pub(super) fn reason(answer: &Value) -> &str {
     answer["error"]["data"]["reason"]
         .as_str()
         .unwrap_or_default()
 }
 
-async fn received(server: &Server) -> Vec<Value> {
+pub(super) async fn received(server: &Server) -> Vec<Value> {
     server
         .backend
         .received_requests()
@@ -207,7 +228,10 @@ async fn received(server: &Server) -> Vec<Value> {
         .collect()
 }
 
-async fn records(edge: &Edge, user: &UserId) -> Result<Vec<(String, String, String, String)>> {
+pub(super) async fn records(
+    edge: &Edge,
+    user: &UserId,
+) -> Result<Vec<(String, String, String, String)>> {
     Ok(sqlx::query_as(
         "SELECT decision, policy, reason, evaluated_rules::text FROM governance_decisions \
          WHERE user_id = $1 ORDER BY created_at",
@@ -217,7 +241,7 @@ async fn records(edge: &Edge, user: &UserId) -> Result<Vec<(String, String, Stri
     .await?)
 }
 
-fn arguments() -> Value {
+pub(super) fn arguments() -> Value {
     super::role_held_calls::arguments()
 }
 
@@ -285,7 +309,7 @@ async fn a_body_the_server_could_read_differently_never_reaches_it() -> Result<(
         r#"{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call","params":{"name":"x"}}"#,
         r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"path":"/etc/passwd","path":"/tmp/x"}}}"#,
         r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"n":18446744073709551617}}}"#,
-        r#"[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x"}}]"#,
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"a":1,"\u0061":2}}}"#,
     ] {
         let answer = send(&edge, &server.name, &who, &context, body.to_owned()).await?;
         assert_eq!(reason(&answer), "unreadable_frame", "{body}");
@@ -392,7 +416,7 @@ async fn a_held_calls_own_pending_decision_beats_the_sessions_grant() -> Result<
     Ok(())
 }
 
-const ENFORCED_SECRET_SCAN: &str = "governance:
+pub(super) const ENFORCED_SECRET_SCAN: &str = "governance:
   mode: enforce
   policies:
     - id: secret_scan

@@ -1,0 +1,115 @@
+//! A remote role's governed `tools/call`: the governance decision (the one
+//! evaluation that charges the call), the manifest's tool policy, the
+//! held-call ledger for a call that needs its owner's approval, and the
+//! record of every refusal and admission.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use systemprompt_identifiers::{CallId, McpToolName, ServiceName};
+use systemprompt_models::RequestContext;
+use systemprompt_runtime::AppContext;
+use systemprompt_traits::HeldCallAdmission;
+
+use super::super::external_governance::{Settled, decide, record_admission, record_refusal};
+use super::approval::{self, HeldCheck};
+use super::verdict::{RoleVerdict, admitted, verdict};
+
+const HELD_CALL_POLICY: &str = "held_call_approval";
+const TOOL_POLICY: &str = "tool_policy";
+const GOVERNANCE_POLICY: &str = "governance_chain";
+
+pub(super) struct Call<'a> {
+    pub service: &'a ServiceName,
+    pub tool: &'a McpToolName,
+    pub held: Option<&'a CallId>,
+}
+
+pub(super) async fn govern_call(
+    ctx: &AppContext,
+    caller: &RequestContext,
+    call: Call<'_>,
+    // JSON: the tool's arguments, whose schema the MCP server owns.
+    arguments: serde_json::Value,
+) -> Option<(&'static str, String)> {
+    let policy = approval::tool_policy(ctx, call.service, call.tool)
+        .inspect_err(|error| tracing::warn!(%error, service = %call.service, "no tool policy"));
+    let decision = decide(
+        ctx,
+        caller,
+        call.service,
+        call.tool.as_str(),
+        arguments.clone(),
+    )
+    .await;
+    let judged = match policy {
+        Ok(policy) => verdict(decision.as_ref(), policy),
+        Err(_) => verdict(None, None),
+    };
+    let settled = match judged {
+        RoleVerdict::NeedsApproval => approve(ctx, caller, &call, &arguments).await,
+        other => other,
+    };
+    let (reason, message) = match settled {
+        RoleVerdict::Forward => return None,
+        RoleVerdict::NeedsApproval => (
+            "approval_missing",
+            "this call needs its owner's approval".to_owned(),
+        ),
+        RoleVerdict::Refuse { reason, message } => (reason, message),
+    };
+    if reason != "policy_denied" {
+        let refused = Settled {
+            service: call.service,
+            tool: call.tool.as_str(),
+            policy: refusing_policy(reason),
+            detail: reason.to_owned(),
+        };
+        record_refusal(ctx, caller, &refused).await;
+    }
+    Some((reason, message))
+}
+
+fn refusing_policy(reason: &str) -> &'static str {
+    if reason.starts_with("approval_") {
+        HELD_CALL_POLICY
+    } else if reason == "governance_unavailable" {
+        GOVERNANCE_POLICY
+    } else {
+        TOOL_POLICY
+    }
+}
+
+async fn approve(
+    ctx: &AppContext,
+    caller: &RequestContext,
+    call: &Call<'_>,
+    // JSON: the tool's arguments, whose schema the MCP server owns.
+    arguments: &serde_json::Value,
+) -> RoleVerdict {
+    let check = HeldCheck {
+        service: call.service,
+        tool: call.tool,
+        held: call.held,
+        arguments,
+    };
+    let admission = approval::admit(ctx, caller, check).await;
+    let admitted_by = match (admission, call.held) {
+        (Some(HeldCallAdmission::Spent), Some(held)) => Some(format!("held call {held}")),
+        (Some(HeldCallAdmission::Standing), _) => Some("the session's standing grant".to_owned()),
+        _ => None,
+    };
+    let recorded = match admitted_by {
+        Some(detail) => {
+            let record = Settled {
+                service: call.service,
+                tool: call.tool.as_str(),
+                policy: HELD_CALL_POLICY,
+                detail,
+            };
+            record_admission(ctx, caller, &record).await
+        },
+        None => false,
+    };
+    admitted(admission, recorded)
+}

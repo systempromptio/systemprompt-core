@@ -1,6 +1,7 @@
 //! What the proxy does with a remote role's governed `tools/call`: the
 //! governance decision and the manifest's tool policy say forward, refuse or
-//! check the held call; the held-call ledger's answer says forward or refuse.
+//! check the held call; the held-call ledger's answer says forward or refuse,
+//! and an admission is forwarded only once its record is written.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -57,9 +58,15 @@ pub fn verdict(decision: Option<&Decision>, policy: Option<ToolPolicy>) -> RoleV
 }
 
 #[must_use]
-pub fn admitted(admission: Option<HeldCallAdmission>) -> RoleVerdict {
+pub fn admitted(admission: Option<HeldCallAdmission>, recorded: bool) -> RoleVerdict {
     match admission {
-        Some(HeldCallAdmission::Spent | HeldCallAdmission::Standing) => RoleVerdict::Forward,
+        Some(HeldCallAdmission::Spent | HeldCallAdmission::Standing) if recorded => {
+            RoleVerdict::Forward
+        },
+        Some(HeldCallAdmission::Spent | HeldCallAdmission::Standing) => RoleVerdict::refuse(
+            "approval_unrecorded",
+            "the call's admission could not be recorded",
+        ),
         Some(HeldCallAdmission::Refused(refusal)) => RoleVerdict::refuse(
             refusal.reason(),
             "this call needs its owner's approval, and it names no allowed held call for it",

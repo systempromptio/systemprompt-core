@@ -90,7 +90,11 @@ mod routes_agent_tasks;
 mod routes_sessions;
 
 #[cfg(test)]
+mod role_call_forged;
+#[cfg(test)]
 mod role_call_proxy;
+#[cfg(test)]
+mod role_call_proxy_gaps;
 #[cfg(test)]
 mod role_held_calls;
 #[cfg(test)]

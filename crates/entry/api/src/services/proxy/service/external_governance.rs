@@ -9,9 +9,10 @@
 //! role's `tools/call` to a managed server (the sibling `role_call` module),
 //! which also records each call it refuses before the server
 //! (`record_refusal`) and each call a held allow or a standing grant admits
-//! (`record_admission`), naming the policy that settled it in the recorded
-//! chain. That evaluation is the one place a role's call is charged against
-//! the rate rules.
+//! (`record_admission`, which reports whether the record was written, so an
+//! admission without its record is refused), naming the policy that settled
+//! it in the recorded chain. That evaluation is the one place a role's call is
+//! charged against the rate rules.
 //! The recorded principal carries the credential's caller purpose, so a
 //! role's calls are told apart from its owner's.
 //!
@@ -203,21 +204,26 @@ pub(super) async fn record_refusal(
             detail: Cow::Owned(refused.detail.clone()),
         },
     };
-    record_settled(ctx, request, refused, decision, ChainEntryResult::Fail).await;
+    if !record_settled(ctx, request, refused, decision, ChainEntryResult::Fail).await {
+        tracing::debug!(
+            policy = refused.policy,
+            "the refusal stands without its record"
+        );
+    }
 }
 
 pub(super) async fn record_admission(
     ctx: &AppContext,
     request: &RequestContext,
     admitted: &Settled<'_>,
-) {
+) -> bool {
     let decision = Decision::Allow {
         matched_by: MatchedBy::PolicyAllow {
             policy_id: PolicyId::new(admitted.policy),
             detail: Cow::Owned(admitted.detail.clone()),
         },
     };
-    record_settled(ctx, request, admitted, decision, ChainEntryResult::Pass).await;
+    record_settled(ctx, request, admitted, decision, ChainEntryResult::Pass).await
 }
 
 async fn record_settled(
@@ -226,11 +232,11 @@ async fn record_settled(
     settled: &Settled<'_>,
     decision: Decision,
     result: ChainEntryResult,
-) {
+) -> bool {
     let service = settled.service;
     let Ok(target) = McpToolName::try_new(format!("mcp__{service}__{}", settled.tool)) else {
         tracing::warn!(%service, "MCP tools/call settled without an audit target");
-        return;
+        return false;
     };
     let call_id = CallId::generate();
     let record = DecisionAudit {
@@ -259,11 +265,15 @@ async fn record_settled(
         Ok(pool) => pool.write_pool(),
         Err(error) => {
             tracing::warn!(%error, %service, "Settled MCP tools/call could not be audited");
-            return;
+            return false;
         },
     };
-    if let Err(error) = record_decision(&pool, &record).await {
-        tracing::warn!(%error, %service, "Settled MCP tools/call could not be audited");
+    match record_decision(&pool, &record).await {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::warn!(%error, %service, "Settled MCP tools/call could not be audited");
+            false
+        },
     }
 }
 

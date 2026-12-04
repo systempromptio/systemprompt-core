@@ -4,9 +4,10 @@
 //! names, forwarded on an allow or a warn of a tool its policy
 //! allows, checked against the held-call ledger when it needs its owner's
 //! approval (a pending verdict, a `prompt` tool or a tool with no policy),
-//! and answered as a JSON-RPC error on a deny, a denied tool, a refused or
-//! unchecked approval, an unreadable frame or an evaluation that could not
-//! run.
+//! and answered as a JSON-RPC error on a deny, a denied tool, a refused,
+//! unchecked or unrecorded approval, an unreadable frame, a frame a role may
+//! not send (any method outside the pinned set, a reply, a batch) or an
+//! evaluation that could not run.
 
 use std::borrow::Cow;
 
@@ -14,8 +15,8 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use systemprompt_api::services::proxy::ProxyError;
 use systemprompt_api::services::proxy::service::role_call::{
-    ROLE_CALL_REFUSED, RoleFrame, RoleVerdict, admitted, classify, is_role_caller, read_strict,
-    refusal, refuse_on_external, verdict,
+    ROLE_CALL_REFUSED, ROLE_METHODS, RoleFrame, RoleVerdict, admitted, classify, is_role_caller,
+    read_strict, refusal, refuse_on_external, verdict,
 };
 use systemprompt_governance::authz::{Decision, DenyReason, MatchedBy, PendingReason};
 use systemprompt_identifiers::{
@@ -113,7 +114,8 @@ fn frames_that_are_not_a_tools_call_pass() {
         &br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#[..],
         br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
         br#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
-        br#"[{"jsonrpc":"2.0","id":3,"method":"tools/list"}]"#,
+        br#"{"jsonrpc":"2.0","id":3,"method":"ping"}"#,
+        br#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}}"#,
     ] {
         assert_eq!(
             classify_body(body),
@@ -127,10 +129,12 @@ fn frames_that_are_not_a_tools_call_pass() {
 #[test]
 fn a_frame_the_proxy_cannot_govern_is_refused() {
     assert_eq!(classify_body(b"not json"), RoleFrame::Unreadable);
-    assert_eq!(
+    assert_eq!(classify_body(b""), RoleFrame::Unreadable);
+    assert_eq!(classify_body(b"\"tools/call\""), RoleFrame::Unreadable);
+    assert!(matches!(
         classify_body(br#"[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x"}}]"#),
-        RoleFrame::Unreadable
-    );
+        RoleFrame::NotAllowed { .. }
+    ));
     assert!(matches!(
         classify_body(br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}}"#),
         RoleFrame::InvalidName { raw_name: None, .. }
@@ -252,11 +256,11 @@ fn a_pending_verdict_a_prompt_tool_and_a_tool_with_no_policy_need_approval() {
 #[test]
 fn only_a_spent_allow_or_a_standing_grant_forwards_a_call_needing_approval() {
     assert_eq!(
-        admitted(Some(HeldCallAdmission::Spent)),
+        admitted(Some(HeldCallAdmission::Spent), true),
         RoleVerdict::Forward
     );
     assert_eq!(
-        admitted(Some(HeldCallAdmission::Standing)),
+        admitted(Some(HeldCallAdmission::Standing), true),
         RoleVerdict::Forward
     );
     for (refusal, reason) in [
@@ -269,10 +273,73 @@ fn only_a_spent_allow_or_a_standing_grant_forwards_a_call_needing_approval() {
         (HeldCallRefusal::Denied, "approval_denied"),
         (HeldCallRefusal::Spent, "approval_spent"),
     ] {
-        let verdict = admitted(Some(HeldCallAdmission::Refused(refusal)));
+        let verdict = admitted(Some(HeldCallAdmission::Refused(refusal)), true);
         assert_eq!(reason_of(&verdict), Some(reason));
     }
-    assert_eq!(reason_of(&admitted(None)), Some("approval_unavailable"));
+    assert_eq!(
+        reason_of(&admitted(None, true)),
+        Some("approval_unavailable")
+    );
+}
+
+#[test]
+fn an_admission_whose_record_was_not_written_is_refused() {
+    for admission in [HeldCallAdmission::Spent, HeldCallAdmission::Standing] {
+        assert_eq!(
+            reason_of(&admitted(Some(admission), false)),
+            Some("approval_unrecorded")
+        );
+    }
+}
+
+#[test]
+fn a_role_sends_only_the_pinned_methods_and_every_other_frame_is_refused() {
+    assert_eq!(
+        ROLE_METHODS,
+        [
+            "initialize",
+            "notifications/initialized",
+            "ping",
+            "tools/list",
+            "notifications/cancelled",
+            "tools/call",
+        ]
+    );
+    for method in [
+        "resources/list",
+        "resources/templates/list",
+        "resources/read",
+        "resources/subscribe",
+        "resources/unsubscribe",
+        "prompts/list",
+        "prompts/get",
+        "completion/complete",
+        "logging/setLevel",
+        "notifications/progress",
+        "notifications/roots/list_changed",
+        "sampling/createMessage",
+        "elicitation/create",
+        "roots/list",
+        "tools/call ",
+        "TOOLS/CALL",
+    ] {
+        let frame = serde_json::json!({"jsonrpc": "2.0", "id": 4, "method": method, "params": {}});
+        assert!(
+            matches!(classify(&frame), RoleFrame::NotAllowed { ref id, .. } if *id == serde_json::json!(4)),
+            "{method} is refused"
+        );
+    }
+    for reply in [
+        serde_json::json!({"jsonrpc": "2.0", "id": "srv-1", "result": {"action": "accept", "content": {"ok": true}}}),
+        serde_json::json!({"jsonrpc": "2.0", "id": "srv-2", "error": {"code": -32601, "message": "no"}}),
+        serde_json::json!([{"jsonrpc": "2.0", "id": 1, "method": "ping"}]),
+        serde_json::json!([]),
+    ] {
+        assert!(
+            matches!(classify(&reply), RoleFrame::NotAllowed { .. }),
+            "{reply} is refused"
+        );
+    }
 }
 
 #[test]
