@@ -193,7 +193,7 @@ fn new_execution(
         request_method: Some("mcp".to_owned()),
         request_source: Some(request.source.to_string()),
         ai_tool_call_id: request.ai_tool_call_id.clone(),
-        source: request.source,
+        source: request.source.clone(),
     };
     let result = ToolExecutionResult {
         output: None,
@@ -223,7 +223,7 @@ pub(super) async fn enrich_existing(
         session_id: Some(request.ctx.session_id().clone()),
         trace_id: Some(request.ctx.trace_id().clone()),
         ai_tool_call_id: request.ai_tool_call_id.clone(),
-        last_seen_source: Some(request.source),
+        last_seen_source: Some(request.source.clone()),
     };
     ingest
         .artifacts

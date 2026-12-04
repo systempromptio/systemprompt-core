@@ -9,7 +9,8 @@ use super::evidence::{
 };
 use super::signals::{native_marker, ua_product};
 use super::{ClientAttestation, ClientEvidence, ClientKind, NativeMarker};
-use crate::bridge::host::ConfigOwner;
+use crate::bridge::host::{ConfigOwner, HostCatalog};
+use systemprompt_identifiers::HostId;
 
 /// The `x-stainless-*` headers every Stainless-generated SDK sends.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -22,11 +23,15 @@ pub struct StainlessHeaders<'a> {
     pub arch: Option<&'a str>,
 }
 
-/// Raw inputs to [`classify`]. `principal_is_bridge` is the only fact that
-/// comes from authentication rather than the request itself.
+/// Raw inputs to [`classify`].
+///
+/// `principal_is_bridge` is the only fact that comes from authentication
+/// rather than the request itself; `hosts` is the instance's host catalog,
+/// which admits a declared or User-Agent-named host that configures itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClassificationInput<'a> {
     pub principal_is_bridge: bool,
+    pub hosts: &'a HostCatalog,
     pub declared_client: Option<&'a str>,
     pub declared_attestation: Option<&'a str>,
     pub user_agent: Option<&'a str>,
@@ -119,27 +124,38 @@ fn attest_host(
             evidence: Box::new(evidence),
         });
     };
-    let mut packagings = host.hosts().peekable();
-    if packagings.peek().is_none() {
-        return Err(ClassificationRejection::HostTokenForClientWithoutHost {
-            evidence: Box::new(evidence),
-        });
-    }
-    if packagings.any(|packaging| packaging.config_owner() == ConfigOwner::Host) {
+    if matches!(host, ClientKind::Host(_)) {
         return Err(ClassificationRejection::HostTokenForHostOwnedClient {
             evidence: Box::new(evidence),
         });
     }
-    evidence.attested_host = Some(host);
+    if host.hosts().next().is_none() {
+        return Err(ClassificationRejection::HostTokenForClientWithoutHost {
+            evidence: Box::new(evidence),
+        });
+    }
+    evidence.attested_host = Some(host.clone());
     Ok((host, evidence))
+}
+
+fn host_owned(hosts: &HostCatalog, value: &str) -> Option<ClientKind> {
+    let id = HostId::try_new(value).ok()?;
+    (hosts.config_owner(&id) == Some(ConfigOwner::Host)).then_some(ClientKind::Host(id))
+}
+
+fn declared_client(input: &ClassificationInput<'_>, value: &str) -> Option<ClientKind> {
+    ClientKind::DECLARABLE
+        .into_iter()
+        .find(|kind| kind.as_str() == value)
+        .or_else(|| host_owned(input.hosts, value))
 }
 
 pub fn classify(input: &ClassificationInput<'_>) -> Result<Classified, ClassificationRejection> {
     let marker = native_marker(input.body);
     let ua = ua_product(input.user_agent);
-    let ua_client = ua
-        .as_ref()
-        .and_then(|(product, _)| ClientKind::from_ua_product(product));
+    let ua_client = ua.as_ref().and_then(|(product, _)| {
+        ClientKind::from_ua_product(product).or_else(|| host_owned(input.hosts, product))
+    });
     let mut evidence = initial_evidence(input, marker, ua.as_ref());
 
     let channel = match (input.principal_is_bridge, input.declared_attestation) {
@@ -162,10 +178,7 @@ pub fn classify(input: &ClassificationInput<'_>) -> Result<Classified, Classific
 
     let declared = match input.declared_client {
         None => None,
-        Some(value) => match ClientKind::DECLARABLE
-            .into_iter()
-            .find(|kind| kind.as_str() == value)
-        {
+        Some(value) => match declared_client(input, value) {
             Some(kind) => Some(kind),
             None => {
                 return Err(ClassificationRejection::MalformedDeclaredClient {
@@ -177,14 +190,19 @@ pub fn classify(input: &ClassificationInput<'_>) -> Result<Classified, Classific
 
     let (client, source) = match channel {
         Some(Channel::HostToken) => {
-            let (host, attested) = attest_host(declared, evidence)?;
+            let (host, attested) = attest_host(declared.clone(), evidence)?;
             evidence = attested;
             (host, ClientAttestation::HostToken)
         },
         _ => declared
+            .clone()
             .map(|kind| (kind, ClientAttestation::Declared))
             .or_else(|| marker.map(|m| (m.client(), ClientAttestation::NativeMarker)))
-            .or_else(|| ua_client.map(|kind| (kind, ClientAttestation::UserAgent)))
+            .or_else(|| {
+                ua_client
+                    .clone()
+                    .map(|kind| (kind, ClientAttestation::UserAgent))
+            })
             .unwrap_or((ClientKind::Other, ClientAttestation::None)),
     };
     evidence.kind_source = source;
@@ -195,7 +213,7 @@ pub fn classify(input: &ClassificationInput<'_>) -> Result<Classified, Classific
     let conflicting = [declared, marker.map(NativeMarker::client), ua_client]
         .into_iter()
         .flatten()
-        .any(|named| !named.same_runtime(client));
+        .any(|named| !named.same_runtime(&client));
 
     Ok(Classified {
         client,

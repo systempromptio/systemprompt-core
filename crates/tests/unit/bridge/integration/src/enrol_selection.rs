@@ -50,16 +50,15 @@ fn an_unknown_id_fails_the_whole_request() {
 }
 
 #[test]
-fn naming_harness_is_refused_as_unmanaged_not_unknown() {
-    let err = named(&["harness"]).expect_err("the bridge has nothing to enrol for harness");
+fn naming_harness_is_refused_as_unknown() {
+    let err = named(&["harness"]).expect_err("the bridge enrols no host named harness");
     assert!(
-        matches!(&err, SelectionError::Unmanaged { id } if id.as_str() == "harness"),
+        matches!(&err, SelectionError::Unknown { id, .. } if id == "harness"),
         "{err:?}"
     );
     assert!(
-        err.to_string()
-            .contains("reads the instance manifest itself"),
-        "{err}"
+        err.to_string().contains("known ids"),
+        "the error has to say what is valid: {err}"
     );
 }
 

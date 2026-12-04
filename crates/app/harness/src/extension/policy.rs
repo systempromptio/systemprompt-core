@@ -7,8 +7,8 @@
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::targets::enables_host;
 use systemprompt_engine::run::extension::EnabledExtensions;
+use systemprompt_identifiers::HostId;
 use systemprompt_identifiers::engine::ExtensionId;
-use systemprompt_models::bridge::host::HostKind;
 
 /// The enablement policy: the manifest's `host_extensions` entry for a host.
 ///
@@ -20,10 +20,10 @@ pub struct ExtensionPolicy;
 
 impl ExtensionPolicy {
     pub fn enabled(manifest: &Manifest) -> Option<EnabledExtensions> {
-        Self::enabled_for(manifest, HostKind::Harness)
+        Self::enabled_for(manifest, &crate::host::harness_host())
     }
 
-    pub fn enabled_for(manifest: &Manifest, host: HostKind) -> Option<EnabledExtensions> {
+    pub fn enabled_for(manifest: &Manifest, host: &HostId) -> Option<EnabledExtensions> {
         if !enables_host(&manifest.enabled_hosts, host) {
             return None;
         }

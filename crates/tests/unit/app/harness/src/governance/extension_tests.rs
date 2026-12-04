@@ -43,7 +43,11 @@ fn enabling(ids: &[ExtensionId]) -> EnabledExtensions {
 }
 
 fn instance(url: &str, extensions: Option<EnabledExtensions>) -> AppliedInstance {
-    let http = HttpClient::new("harness-tests/0").unwrap();
+    let http = HttpClient::new(
+        "harness-tests/0",
+        systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap();
     let credentials: Arc<dyn CredentialSource> = Arc::new(FakeCredentials::default());
     let mut snapshot = applied(true);
     snapshot.instance_url = url.to_owned();

@@ -16,7 +16,6 @@ use systemprompt_device::client::{
 use systemprompt_device::protocol::Jwt;
 use systemprompt_device::protocol::names::sha256_hex;
 use systemprompt_models::bridge::heartbeat::{HeartbeatRequest, HeartbeatResponse};
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::SignedManifestEnvelope;
 use systemprompt_models::feedback::receipts::SessionBindingRequest;
 
@@ -34,7 +33,11 @@ pub(crate) fn version(seconds: i64, suffix: &str) -> String {
 }
 
 pub(crate) fn manifest(patch: Value) -> Manifest {
-    Manifest::parse(&manifest_body(patch).to_string()).unwrap()
+    Manifest::parse(
+        &manifest_body(patch).to_string(),
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 pub(crate) fn manifest_body(patch: Value) -> Value {
@@ -44,7 +47,7 @@ pub(crate) fn manifest_body(patch: Value) -> Value {
         "issued_at": at(0).to_rfc3339(),
         "not_before": at(0).to_rfc3339(),
         "revocations": [],
-        "enabled_hosts": [HostKind::Harness.as_str()],
+        "enabled_hosts": ["harness"],
         "managed_mcp_servers": [],
         "plugins": [],
         "skills": [{
@@ -116,7 +119,7 @@ pub(crate) fn plan_for(publication: &ManagedPublicationRef) -> ConsumerInstallat
         "revision_id": publication.revision_id,
         "generation": publication.generation,
         "bundle_digest": publication.bundle_digest,
-        "host": HostKind::Harness.as_str(),
+        "host": "harness",
         "canonical_files": [{
             "revision_id": revision, "path": "SKILL.md", "digest": sha256_hex(&skill), "bytes": skill.len(),
             "executable": false, "content_check": "unavailable", "mode_check": "unavailable"

@@ -131,7 +131,7 @@ impl DriveClient {
     }
 
     async fn answer(&self, call: Call, expect: &[u16]) -> Result<Answer, DriveError> {
-        let http = self.inner.http.reqwest();
+        let http = &self.inner.http;
         let call = &call;
         let answer = with_jwt(&*self.inner.credentials, |jwt| send_once(http, call, jwt)).await?;
         if !expect.contains(&answer.status) {

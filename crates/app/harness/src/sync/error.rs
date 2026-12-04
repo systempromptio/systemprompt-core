@@ -98,8 +98,8 @@ pub(crate) const fn is_refusal(status: &SyncStatus) -> bool {
                 | SyncErrorKind::BadSignature
                 | SyncErrorKind::Stale
                 | SyncErrorKind::Invalid
-                | SyncErrorKind::HarnessHostWithheld
-                | SyncErrorKind::HarnessNotEnabledForUser,
+                | SyncErrorKind::HostWithheld
+                | SyncErrorKind::HostNotEnabledForUser,
             ..
         }
     )

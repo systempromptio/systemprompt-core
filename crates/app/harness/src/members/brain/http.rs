@@ -20,7 +20,6 @@ use systemprompt_device::protocol::Jwt;
 use systemprompt_device::protocol::origin::resolve_instance_path;
 use systemprompt_identifiers::headers;
 use systemprompt_models::bridge::envelope::ErrorEnvelope;
-use systemprompt_models::bridge::host::HostKind;
 use url::Url;
 
 use crate::members::brain::error::{plain_key, protocol, refusal};
@@ -113,7 +112,7 @@ async fn exchange(http: &reqwest::Client, call: &Call, jwt: &Jwt) -> Result<Answ
         .request(call.method.clone(), call.url.clone())
         .bearer_auth(jwt.expose())
         .header(ACCEPT, "application/json")
-        .header(headers::CLIENT_KIND, HostKind::Harness.as_str())
+        .header(headers::CLIENT_KIND, crate::host::HARNESS_HOST)
         .timeout(TIMEOUT);
     if let Some(body) = &call.body {
         request = request

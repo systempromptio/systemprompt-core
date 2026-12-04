@@ -31,7 +31,11 @@ pub(crate) fn jwt() -> Jwt {
 }
 
 pub(crate) fn http() -> HttpClient {
-    HttpClient::new("sp-drive-tests/0.0.0").unwrap()
+    HttpClient::new(
+        "sp-drive-tests/0.0.0",
+        systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 pub(crate) fn sha256(bytes: &[u8]) -> String {

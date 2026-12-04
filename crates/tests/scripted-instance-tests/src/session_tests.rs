@@ -1,11 +1,10 @@
 use chrono::{TimeDelta, Utc};
 use systemprompt_device::client::SpClient;
 use systemprompt_device::protocol::Pat;
-use systemprompt_device::protocol::targets::rule_targets_host;
 use systemprompt_harness::governance::UsageTotals;
 use systemprompt_harness::sync::HeartbeatState;
 use systemprompt_harness::sync::heartbeat::{Beat, Reporter, Tracker};
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_models::bridge::instance::HostOffer;
 use systemprompt_scripted_instance::{Event, ModelScript};
 
 use crate::fixture::{Signed, http};
@@ -20,9 +19,9 @@ async fn the_instance_is_discovered_and_a_pat_becomes_a_session() {
         "the instance serves no discovery document"
     );
     assert!(
-        rule_targets_host(&probe.discovery.enabled_hosts, HostKind::Harness),
-        "discovery does not enable the harness: {:?}",
-        probe.discovery.enabled_hosts
+        matches!(probe.discovery.host_offer, Some(HostOffer::Served { .. })),
+        "discovery does not offer the harness: {:?}",
+        probe.discovery.host_offer
     );
 
     let pat = Pat::new(signed.instance.pat().as_str()).unwrap();

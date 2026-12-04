@@ -31,17 +31,17 @@ use super::{BridgeRouteState, data};
 use systemprompt_extension::router::{ApiHttpError, GatewayPrincipal};
 use systemprompt_gateway::surface::views::GatewayManifestSigner;
 
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::HostId;
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct EnabledHostsRequest {
-    pub host_id: HostKind,
+    pub host_id: HostId,
     pub enabled: bool,
 }
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct SetHostPrefResponse {
-    pub host_id: HostKind,
+    pub host_id: HostId,
     pub enabled: bool,
 }
 
@@ -55,14 +55,14 @@ pub async fn set_enabled_host(
 
     let services = state.host.services.view();
     let instance = services.config().instance_hosts();
-    if !instance.enabled.contains(&body.host_id) {
+    if !instance.serves(&body.host_id) {
         return Err(BridgeError::HostDisabled(body.host_id).into());
     }
 
     let written = data::set_host_enabled(
         &state,
         &claims.user_id,
-        body.host_id,
+        &body.host_id,
         body.enabled,
         &instance,
     )
@@ -80,14 +80,14 @@ pub async fn set_enabled_host(
 
 #[derive(Debug, Deserialize)]
 pub struct HostModelFilterRequest {
-    pub host_id: HostKind,
+    pub host_id: HostId,
     #[serde(default)]
     pub model_protocols: Option<Vec<String>>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct HostModelFilterResponse {
-    pub host_id: HostKind,
+    pub host_id: HostId,
     pub model_protocols: Option<Vec<String>>,
 }
 
@@ -100,7 +100,7 @@ pub async fn set_host_model_filter(
     let Json(body) = body.map_err(BridgeError::InvalidBody)?;
 
     let instance = state.host.services.view().config().instance_hosts();
-    if !instance.enabled.contains(&body.host_id) {
+    if !instance.serves(&body.host_id) {
         return Err(BridgeError::HostDisabled(body.host_id).into());
     }
 
@@ -118,9 +118,14 @@ pub async fn set_host_model_filter(
         })
         .transpose()?;
 
-    data::set_host_model_protocols(&state, &claims.user_id, body.host_id, normalized.as_deref())
-        .await
-        .map_err(BridgeError::from)?;
+    data::set_host_model_protocols(
+        &state,
+        &claims.user_id,
+        &body.host_id,
+        normalized.as_deref(),
+    )
+    .await
+    .map_err(BridgeError::from)?;
 
     Ok(Json(HostModelFilterResponse {
         host_id: body.host_id,

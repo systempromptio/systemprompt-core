@@ -17,6 +17,7 @@ use reqwest::header::{HeaderMap, RETRY_AFTER};
 use reqwest::{RequestBuilder, StatusCode};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use systemprompt_identifiers::HostId;
 
 use crate::client::error::{ClientError, TransportFailure, error_key, excerpt};
 
@@ -28,10 +29,14 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 const SESSION_MISMATCH_KEY: &str = "session_mismatch";
 
-/// A reqwest client built for instance calls: it never follows a redirect.
+/// A reqwest client built for instance calls, carrying the host it presents.
+///
+/// It never follows a redirect. `host` is the host id the composition serves;
+/// every request that claims a host names this one.
 #[derive(Debug, Clone)]
 pub struct HttpClient {
     inner: reqwest::Client,
+    host: HostId,
 }
 
 /// The HTTP client could not be built (a User-Agent that is not a header value,
@@ -41,19 +46,24 @@ pub struct HttpClient {
 pub struct HttpClientError(#[source] reqwest::Error);
 
 impl HttpClient {
-    pub fn new(user_agent: &str) -> Result<Self, HttpClientError> {
+    pub fn new(user_agent: &str, host: HostId) -> Result<Self, HttpClientError> {
         let inner = reqwest::Client::builder()
             .user_agent(user_agent)
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(CONNECT_TIMEOUT)
             .build()
             .map_err(HttpClientError)?;
-        Ok(Self { inner })
+        Ok(Self { inner, host })
     }
 
     #[must_use]
     pub const fn reqwest(&self) -> &reqwest::Client {
         &self.inner
+    }
+
+    #[must_use]
+    pub const fn host(&self) -> &HostId {
+        &self.host
     }
 }
 

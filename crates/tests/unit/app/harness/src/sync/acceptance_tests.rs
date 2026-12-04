@@ -70,7 +70,10 @@ fn a_manifest_without_version_or_not_before_is_refused() {
         let mut absent = manifest_body(json!({}));
         absent.as_object_mut().unwrap().remove(field);
         for body in [manifest_body(json!({ field: null })), absent] {
-            let refused = Manifest::parse(&body.to_string());
+            let refused = Manifest::parse(
+                &body.to_string(),
+                &systemprompt_identifiers::HostId::new("harness"),
+            );
             assert!(refused.is_err(), "{field}: {refused:?}");
         }
     }

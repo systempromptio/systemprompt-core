@@ -156,7 +156,7 @@ fn declared_skills(
             id,
             DeclaredSkill {
                 enabled: config.enabled,
-                unknown_host: config.host_kinds().err(),
+                unknown_host: config.validate_hosts().err(),
             },
         );
     }

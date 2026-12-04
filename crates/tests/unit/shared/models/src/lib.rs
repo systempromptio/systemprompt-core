@@ -68,7 +68,7 @@ mod association_documents;
 #[cfg(test)]
 mod bridge_discovery_clients;
 #[cfg(test)]
-mod bridge_harness_offer;
+mod bridge_host_offer;
 #[cfg(test)]
 mod device_contract;
 #[cfg(test)]

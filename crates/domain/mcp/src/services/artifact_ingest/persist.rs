@@ -62,7 +62,7 @@ pub(super) fn create_record(new: &NewArtifact<'_>) -> McpDomainResult<CreateMcpA
     create.ai_tool_call_id.clone_from(&request.ai_tool_call_id);
     create.tool_name = Some(request.tool_name.clone());
     create.title.clone_from(&classified.title);
-    create.source = request.source;
+    create.source.clone_from(&request.source);
     create.metadata = Some(JsonValue::Object(metadata.to_object().map_err(|e| {
         McpDomainError::operation("serialise artifact execution metadata", e)
     })?));

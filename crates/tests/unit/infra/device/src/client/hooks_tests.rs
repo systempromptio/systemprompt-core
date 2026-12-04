@@ -16,9 +16,7 @@ fn context() -> HookContext {
         session_id: NativeSessionId::new("6f1b4c1e-0000-5000-8000-000000000000"),
         native_session_id: NativeSessionId::new("ses_1"),
         cwd: "C:\\work".to_owned(),
-        native_host: systemprompt_models::bridge::host::HostKind::Harness
-            .as_str()
-            .to_owned(),
+        native_host: "harness".to_owned(),
     }
 }
 

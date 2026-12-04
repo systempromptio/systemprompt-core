@@ -127,7 +127,7 @@ impl RecallCtx {
     }
 
     #[must_use]
-    pub const fn with_client(mut self, client: ClientKind) -> Self {
+    pub fn with_client(mut self, client: ClientKind) -> Self {
         self.client = client;
         self
     }

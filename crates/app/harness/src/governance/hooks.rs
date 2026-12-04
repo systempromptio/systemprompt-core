@@ -30,7 +30,6 @@ use systemprompt_models::bridge::governance_decisions::{
 use systemprompt_models::bridge::hook_events::{
     GovernAnswer, HookContext, HookEvent, ToolResponse, skill_ref,
 };
-use systemprompt_models::bridge::host::HostKind;
 use uuid::Uuid;
 
 use crate::governance::error::GovernanceError;
@@ -170,7 +169,7 @@ fn context(native_session: &SessionId, cwd: &Path) -> HookContext {
         session_id: native_session_id(native_session.as_str()),
         native_session_id: NativeSessionId::new(native_session.as_str()),
         cwd: cwd.to_string_lossy().into_owned(),
-        native_host: HostKind::Harness.as_str().to_owned(),
+        native_host: crate::host::HARNESS_HOST.to_owned(),
     }
 }
 
@@ -235,7 +234,7 @@ pub(crate) fn post_tool(
                 json!({ "name": name }),
                 Some(skill_ref(
                     owner.map(PluginId::as_str),
-                    HostKind::Harness.as_str(),
+                    crate::host::HARNESS_HOST,
                     name,
                 )),
             )

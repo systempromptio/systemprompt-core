@@ -4,6 +4,11 @@ use systemprompt_bridge::gateway::manifest::{
 };
 use systemprompt_bridge::gateway::manifest_version::ManifestVersion;
 use systemprompt_bridge::ids::ManifestSignature;
+use systemprompt_identifiers::{HostId, HostProductId};
+use systemprompt_models::bridge::host::{
+    ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor, HostKind,
+};
+use systemprompt_models::bridge::manifest::{manifest_min_bridge_version, min_bridge_version};
 use systemprompt_test_fixtures::unique_user_id;
 
 fn envelope_requiring(floor: Option<&str>) -> SignedManifestEnvelope {
@@ -105,14 +110,13 @@ fn marketplace_with_source_ref(
 
 #[test]
 fn an_external_marketplace_ref_raises_the_manifest_floor() {
-    use systemprompt_models::bridge::manifest::{
-        EXTERNAL_MARKETPLACE_REF_MIN_BRIDGE, manifest_min_bridge_version,
-    };
+    use systemprompt_models::bridge::manifest::EXTERNAL_MARKETPLACE_REF_MIN_BRIDGE;
     let floor = manifest_min_bridge_version(
         &[
             marketplace_with_source_ref(None),
             marketplace_with_source_ref(Some("b2c-agent-plugins@1.10.0")),
         ],
+        &HostCatalog::bridge_hosts(),
         std::iter::empty(),
     );
 
@@ -122,71 +126,85 @@ fn an_external_marketplace_ref_raises_the_manifest_floor() {
 
 #[test]
 fn a_manifest_without_a_ref_keeps_the_default_floor() {
-    use systemprompt_models::bridge::manifest::{manifest_min_bridge_version, min_bridge_version};
+    let catalog = HostCatalog::bridge_hosts();
+    assert_eq!(
+        manifest_min_bridge_version(
+            &[marketplace_with_source_ref(None)],
+            &catalog,
+            std::iter::empty()
+        ),
+        min_bridge_version()
+    );
+    assert_eq!(
+        manifest_min_bridge_version(&[], &catalog, std::iter::empty()),
+        min_bridge_version()
+    );
+}
 
-    assert_eq!(
-        manifest_min_bridge_version(&[marketplace_with_source_ref(None)], std::iter::empty()),
-        min_bridge_version()
-    );
-    assert_eq!(
-        manifest_min_bridge_version(&[], std::iter::empty()),
-        min_bridge_version()
-    );
+fn host_owned_descriptor(id: &str, floor: Option<semver::Version>) -> HostDescriptor {
+    HostDescriptor {
+        id: HostId::new(id),
+        product: HostProductId::new(id),
+        app_kind: HostAppKind::CliTool,
+        config_owner: ConfigOwner::Host,
+        min_bridge_version: floor,
+        hook_family: HookFamily::HostOwned,
+    }
 }
 
 #[test]
 fn a_host_that_configures_itself_raises_the_manifest_floor() {
-    use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
-    use systemprompt_models::bridge::manifest::{manifest_min_bridge_version, min_bridge_version};
+    let catalog = HostCatalog::bridge_hosts()
+        .with(host_owned_descriptor(
+            "harness",
+            Some(semver::Version::new(0, 88, 0)),
+        ))
+        .expect("harness is not a bridge host");
 
     for host in HostKind::ALL {
-        let floor = manifest_min_bridge_version(&[], [host]);
-        match host.config_owner() {
-            ConfigOwner::Bridge => assert_eq!(floor, min_bridge_version(), "{host}"),
-            ConfigOwner::Host => assert_eq!(
-                Some(floor),
-                host.min_bridge_version(),
-                "{host}: the floor is the first bridge that parses this host"
-            ),
-        }
+        let floor = manifest_min_bridge_version(&[], &catalog, [&host.id()]);
+        assert_eq!(floor, min_bridge_version(), "{host}");
     }
-    let harness = HostKind::Harness
-        .min_bridge_version()
-        .expect("harness joined the vocabulary in a known release");
+    let harness = HostId::new("harness");
+    let floor = manifest_min_bridge_version(&[], &catalog, [&harness]);
+    assert_eq!(
+        floor,
+        semver::Version::new(0, 88, 0),
+        "the floor is the first bridge that parses this host"
+    );
     assert!(
-        !bridge_version_is_supported("0.87.0", &harness),
+        !bridge_version_is_supported("0.87.0", &floor),
         "a 0.87 bridge has no such host id and must be told to upgrade"
     );
-    assert!(bridge_version_is_supported("0.88.0", &harness));
+    assert!(bridge_version_is_supported("0.88.0", &floor));
+
+    let unfloored = HostCatalog::bridge_hosts()
+        .with(host_owned_descriptor("harness", None))
+        .expect("harness is not a bridge host");
+    assert_eq!(
+        manifest_min_bridge_version(&[], &unfloored, [&harness]),
+        min_bridge_version(),
+        "a host that declares no floor leaves the default"
+    );
+    assert_eq!(
+        manifest_min_bridge_version(&[], &catalog, [&HostId::new("not-in-the-catalog")]),
+        min_bridge_version(),
+        "a host absent from the catalog raises nothing"
+    );
 }
 
-// Why: a release cut from this tree parses every host in `HostKind::ALL`, so
-// its own version must meet each host's floor; a host whose floor is ahead of
-// the workspace version is one this build parses but would refuse a manifest
-// for, and is listed here until the version bump lands.
-const FLOORS_AHEAD_OF_THIS_BUILD: [systemprompt_models::bridge::host::HostKind; 1] =
-    [systemprompt_models::bridge::host::HostKind::Harness];
-
 #[test]
-fn this_bridge_meets_the_floor_of_every_host_it_can_parse() {
+fn this_bridge_meets_the_floor_of_every_bridge_host() {
     use systemprompt_bridge::brand::COMPAT_VERSION;
-    use systemprompt_models::bridge::host::HostKind;
 
-    let unmet: Vec<HostKind> = HostKind::ALL
-        .into_iter()
-        .filter(|host| {
-            host.min_bridge_version()
-                .is_some_and(|floor| !bridge_version_is_supported(COMPAT_VERSION, &floor))
-        })
-        .collect();
-    for host in &unmet {
-        assert!(
-            FLOORS_AHEAD_OF_THIS_BUILD.contains(host),
-            "bridge {COMPAT_VERSION} parses {host} but is below its floor {:?}: it would refuse \
-             every manifest naming the host, or a released bridge at the floor would fail to \
-             parse it",
-            host.min_bridge_version()
-        );
+    for descriptor in HostCatalog::bridge_hosts().iter() {
+        if let Some(floor) = &descriptor.min_bridge_version {
+            assert!(
+                bridge_version_is_supported(COMPAT_VERSION, floor),
+                "bridge {COMPAT_VERSION} configures {} but is below its floor {floor}",
+                descriptor.id
+            );
+        }
     }
 }
 

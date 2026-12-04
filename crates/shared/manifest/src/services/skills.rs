@@ -106,8 +106,8 @@ impl DiskSkillConfig {
             .map_or_else(|| SkillId::try_new(dir_name), |id| Ok(id.clone()))
     }
 
-    pub fn host_kinds(&self) -> Result<Vec<HostKind>, UnknownHostKind> {
-        HostKind::parse_list(&self.hosts)
+    pub fn validate_hosts(&self) -> Result<(), UnknownHostKind> {
+        HostKind::validate_targets(&self.hosts)
     }
 
     pub fn content_file(&self) -> &str {

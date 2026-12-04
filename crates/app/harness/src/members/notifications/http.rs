@@ -18,7 +18,6 @@ use serde::Deserialize;
 use systemprompt_device::client::{ClientError, TransportFailure};
 use systemprompt_device::protocol::Jwt;
 use systemprompt_identifiers::headers;
-use systemprompt_models::bridge::host::HostKind;
 use url::Url;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -53,7 +52,7 @@ pub(crate) async fn send_once(
         .request(call.method.clone(), call.url.clone())
         .bearer_auth(jwt.expose())
         .header(ACCEPT, "application/json")
-        .header(headers::CLIENT_KIND, HostKind::Harness.as_str())
+        .header(headers::CLIENT_KIND, crate::host::HARNESS_HOST)
         .timeout(TIMEOUT);
     if let Some(body) = &call.body {
         request = request

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use systemprompt_identifiers::{
-    ConnectionId, ContextId, McpExecutionId, MessageId, SkillId, SkillName, TaskId,
+    ConnectionId, ContextId, HostId, McpExecutionId, MessageId, SkillId, SkillName, TaskId,
 };
 use systemprompt_models::RequestScope;
 use systemprompt_models::agui::AgUiEventBuilder;
@@ -136,8 +136,8 @@ fn client_attestation_strings_labels_and_parse() {
 
 #[test]
 fn client_kind_labels_hosts_and_products() {
-    for kind in ClientKind::ALL {
-        assert_eq!(ClientKind::parse(kind.as_str()), Ok(kind));
+    for kind in ClientKind::FIXED {
+        assert_eq!(ClientKind::parse(kind.as_str()), Ok(kind.clone()));
         assert!(!kind.label().is_empty());
         for host in kind.hosts() {
             assert_eq!(ClientKind::from(host), kind);
@@ -153,9 +153,13 @@ fn client_kind_labels_hosts_and_products() {
             .any(|h| ClientKind::from(*h) != ClientKind::Unknown)
     );
     assert_eq!(
-        ClientKind::parse("nope"),
+        ClientKind::parse("a-host-id"),
+        Ok(ClientKind::Host(HostId::new("a-host-id")))
+    );
+    assert_eq!(
+        ClientKind::parse("Not A Host"),
         Err(OriginParseError::ClientKind {
-            value: "nope".to_owned()
+            value: "Not A Host".to_owned()
         })
     );
 }

@@ -6,7 +6,6 @@ use systemprompt_device::protocol::Pat;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::version::is_newer;
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::HostExtensionId;
 use systemprompt_models::documents::client::{ChangeKind, FeedChanges};
 use systemprompt_models::documents::content_hash;
@@ -181,12 +180,15 @@ async fn a_host_extension_is_listed_for_the_harness_host() {
     let key = client(&instance).pubkey().await.unwrap();
     let manifest = fetched(&instance, &key).await.unwrap();
     assert_eq!(
-        manifest.extensions_for(HostKind::Harness),
+        manifest.extensions_for(&systemprompt_identifiers::HostId::new("harness")),
         Some([drive].as_slice())
     );
 
     let plain = ScriptedInstance::builder().start().await.unwrap();
     let key = client(&plain).pubkey().await.unwrap();
     let manifest = fetched(&plain, &key).await.unwrap();
-    assert_eq!(manifest.extensions_for(HostKind::Harness), None);
+    assert_eq!(
+        manifest.extensions_for(&systemprompt_identifiers::HostId::new("harness")),
+        None
+    );
 }

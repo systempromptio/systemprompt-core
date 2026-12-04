@@ -5,12 +5,14 @@ use rmcp::model::{CallToolResult, ContentBlock, MetaObject, ResourceContents};
 use serde_json::json;
 use systemprompt_extension::mcp::artifacts::IngestRequest;
 use systemprompt_identifiers::{
-    Actor, AgentName, ContextId, McpToolName, SessionId, TraceId, UserId,
+    Actor, AgentName, ContextId, HostId, HostProductId, McpToolName, SessionId, TraceId, UserId,
 };
 use systemprompt_mcp::{from_hook_failure, from_hook_response, from_wire_value};
 use systemprompt_models::RequestContext;
 use systemprompt_models::artifacts::{EXECUTION_META_KEY, ToolResultArtifact};
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_models::bridge::host::{
+    ConfigOwner, HookFamily, HostAppKind, HostDescriptor, HostKind,
+};
 use systemprompt_models::mcp::ExecutionSource;
 
 fn ctx() -> RequestContext {
@@ -120,23 +122,47 @@ fn ingest_request_carries_a_ui_resource_result() {
     assert!(request.result.meta.is_some());
 }
 
+fn host_owned(id: &str) -> HostDescriptor {
+    HostDescriptor {
+        id: HostId::new(id),
+        product: HostProductId::new(id),
+        app_kind: HostAppKind::CliTool,
+        config_owner: ConfigOwner::Host,
+        min_bridge_version: None,
+        hook_family: HookFamily::HostOwned,
+    }
+}
+
 #[test]
 fn execution_source_round_trips_and_maps_hosts() {
-    for source in ExecutionSource::ALL {
+    for source in ExecutionSource::FIXED {
         assert_eq!(ExecutionSource::parse(source.as_str()), Some(source));
     }
     assert_eq!(
-        ExecutionSource::from_hook_host(HostKind::OpenCode),
+        ExecutionSource::from_hook_host(&HostKind::OpenCode.descriptor()),
         ExecutionSource::HookOpenCode
     );
     assert_eq!(
-        ExecutionSource::from_hook_host(HostKind::ClaudeCode),
+        ExecutionSource::from_hook_host(&HostKind::ClaudeCode.descriptor()),
         ExecutionSource::HookClaudeCode
     );
-    assert_eq!(
-        ExecutionSource::from_hook_host(HostKind::Harness),
-        ExecutionSource::HookHarness
-    );
+    let harness = ExecutionSource::from_hook_host(&host_owned("harness"));
+    assert_eq!(harness.as_str(), "hook_harness");
+    assert_eq!(ExecutionSource::parse("hook_harness"), Some(harness));
     assert!(ExecutionSource::Proxy.is_server_observed());
     assert!(!ExecutionSource::Gateway.is_server_observed());
+}
+
+#[test]
+fn a_host_owned_hook_source_is_stored_as_its_snake_case_id() {
+    let source = ExecutionSource::from_hook_host(&host_owned("acme-agent"));
+    assert_eq!(source.as_str(), "hook_acme_agent");
+    assert_eq!(
+        ExecutionSource::parse("hook_acme_agent"),
+        Some(source),
+        "the stored form reads back as the same host"
+    );
+    for refused in ["hook_", "hook_Bad", "hook_9lives", "tool", ""] {
+        assert_eq!(ExecutionSource::parse(refused), None, "{refused:?}");
+    }
 }

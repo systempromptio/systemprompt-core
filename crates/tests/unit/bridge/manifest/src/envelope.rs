@@ -45,7 +45,7 @@ fn decode_payload_round_trips_builder_manifest() {
     let manifest = decode_payload(&envelope(&payload_value_for(&user_id))).expect("decodes");
     assert_eq!(manifest.user_id, user_id);
     assert_eq!(manifest.min_schema_version, MANIFEST_INLINE_SCHEMA_VERSION);
-    assert_eq!(manifest.enabled_hosts, vec![HostKind::ClaudeDesktop]);
+    assert_eq!(manifest.enabled_hosts, vec![HostKind::ClaudeDesktop.id()]);
 }
 
 #[test]

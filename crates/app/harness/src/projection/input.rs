@@ -9,9 +9,8 @@ use std::fmt;
 
 use systemprompt_device::protocol::ids::InstanceKey;
 use systemprompt_device::protocol::manifest::Manifest;
-use systemprompt_identifiers::PluginId;
+use systemprompt_identifiers::{HostId, PluginId};
 use systemprompt_models::bridge::catalog::ModelCatalog;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::profile::BridgeProfileResponse as Profile;
 
 /// Plugin bundle file bytes as delivered, keyed by plugin id and the file's
@@ -70,7 +69,7 @@ impl fmt::Debug for BundleFiles {
 /// Everything a projection is computed from.
 ///
 /// `manifest` must already be verified and accepted;
-/// `host` is the host id the harness presents (`HostKind::Harness`);
+/// `host` is the host id the harness presents ([`crate::host::harness_host`]);
 /// `instance_key` is the slug of the account label.
 #[derive(Debug, Clone, Copy)]
 pub struct ProjectionInput<'a> {
@@ -79,6 +78,6 @@ pub struct ProjectionInput<'a> {
     pub catalog: Option<&'a ModelCatalog>,
     pub instance_url: &'a str,
     pub instance_key: &'a InstanceKey,
-    pub host: HostKind,
+    pub host: &'a HostId,
     pub bundle_files: &'a BundleFiles,
 }

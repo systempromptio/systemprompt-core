@@ -13,10 +13,8 @@ use systemprompt_bridge::proxy::credential::{
     LoopbackCredential, Rejection, RouteClass, authenticate, classify_route, credentialed_hosts,
 };
 use systemprompt_bridge::proxy::forward::path::ProxyPath;
-use systemprompt_bridge::proxy::scoped_token::{
-    HostOwnsConfig, TokenScope, hook_token, host_token, verify,
-};
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
+use systemprompt_bridge::proxy::scoped_token::{hook_token, host_token};
+use systemprompt_models::bridge::host::HostKind;
 
 const SECRET: &str = "loopback-secret-0123456789abcdef0123456789abcdef";
 
@@ -36,20 +34,19 @@ fn hook(id: &str) -> String {
 
 fn host(id: HostKind) -> String {
     host_token(&LoopbackSecret::new(SECRET), id)
-        .expect("the bridge owns this host's configuration")
         .as_str()
         .to_owned()
 }
 
-// Why: the bridge refuses to derive a token for a host that configures
-// itself, so the test computes the HMAC the bridge would have computed —
-// SHA-256 of the secret as the key, the scope label as the message — to hold
-// a credential the bridge never issues.
-fn derived_outside_the_bridge(secret: &str, host: HostKind) -> String {
+// Why: the bridge derives tokens only for the hosts it configures, so the test
+// computes the HMAC the bridge would have computed — SHA-256 of the secret as
+// the key, the scope label as the message — to hold a credential for a host
+// the bridge never issues one to.
+fn derived_outside_the_bridge(secret: &str, host: &str) -> String {
     let mut key = hmac::digest::Key::<Hmac<Sha256>>::default();
     key[..32].copy_from_slice(&Sha256::digest(secret.as_bytes()));
     let mut mac = Hmac::<Sha256>::new(&key);
-    mac.update(format!("host:{}", host.as_str()).as_bytes());
+    mac.update(format!("host:{host}").as_bytes());
     URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes())
 }
 
@@ -148,7 +145,6 @@ fn a_host_token_opens_inference_mcp_and_otel_but_not_hooks_or_other_routes() {
 #[test]
 fn a_host_token_minted_under_another_secret_is_no_credential_at_all() {
     let token = host_token(&LoopbackSecret::new("another-secret"), HostKind::Hermes)
-        .expect("the bridge owns this host's configuration")
         .as_str()
         .to_owned();
     for route in [
@@ -245,7 +241,6 @@ fn derived_tokens_are_stable_per_scope_and_distinct_across_scopes_and_secrets() 
             &LoopbackSecret::new("another-secret"),
             HostKind::ClaudeDesktop
         )
-        .expect("the bridge owns this host's configuration")
         .as_str(),
         "rotating the secret invalidates every derived token"
     );
@@ -256,43 +251,9 @@ fn derived_tokens_are_stable_per_scope_and_distinct_across_scopes_and_secrets() 
 }
 
 #[test]
-fn no_host_token_is_derived_for_a_host_that_owns_its_configuration() {
-    let secret = LoopbackSecret::new(SECRET);
-    for kind in HostKind::ALL {
-        match kind.config_owner() {
-            ConfigOwner::Bridge => assert!(host_token(&secret, kind).is_ok(), "{kind}"),
-            ConfigOwner::Host => {
-                assert_eq!(
-                    host_token(&secret, kind),
-                    Err(HostOwnsConfig(kind)),
-                    "{kind}"
-                );
-            },
-        }
-    }
-    assert_eq!(
-        host_token(&secret, HostKind::Harness),
-        Err(HostOwnsConfig(HostKind::Harness))
-    );
-    assert!(
-        HostOwnsConfig(HostKind::Harness)
-            .to_string()
-            .contains("harness")
-    );
-}
-
-#[test]
-fn the_proxy_recognises_a_host_token_only_for_bridge_configured_hosts() {
+fn the_proxy_recognises_a_host_token_for_every_bridge_configured_host() {
     let recognised: Vec<HostKind> = credentialed_hosts().collect();
-    let expected: Vec<HostKind> = HostKind::ALL
-        .into_iter()
-        .filter(|kind| kind.config_owner() == ConfigOwner::Bridge)
-        .collect();
-    assert_eq!(recognised, expected);
-    assert!(
-        !recognised.contains(&HostKind::Harness),
-        "harness presents no loopback credential"
-    );
+    assert_eq!(recognised, HostKind::ALL.to_vec());
     for kind in recognised {
         let token = host(kind);
         for route in [RouteClass::Inference, RouteClass::Mcp, RouteClass::Otel] {
@@ -306,47 +267,16 @@ fn the_proxy_recognises_a_host_token_only_for_bridge_configured_hosts() {
 }
 
 #[test]
-fn no_credential_authenticates_as_a_host_that_owns_its_configuration() {
-    let harness = TokenScope::Host(HostKind::Harness);
-    let mut presented: Vec<String> = credentialed_hosts().map(host).collect();
-    presented.push(SECRET.to_owned());
-    presented.push(hook("harness"));
-    for token in &presented {
-        assert!(
-            !verify(token, &secret(), &harness),
-            "no token verifies under a scope the bridge never issues"
-        );
-        for route in [
-            RouteClass::Hook(Some(plugin("harness"))),
-            RouteClass::Inference,
-            RouteClass::Mcp,
-            RouteClass::Otel,
-            RouteClass::Other,
-        ] {
-            assert_ne!(
-                authenticate(token, &secret(), &route),
-                Ok(LoopbackCredential::Host(HostKind::Harness)),
-                "{route:?}"
-            );
-        }
-    }
-}
-
-#[test]
-fn a_correctly_derived_harness_token_is_rejected_on_every_route_class() {
+fn a_token_derived_for_a_host_the_bridge_does_not_configure_is_rejected_on_every_route_class() {
     for kind in credentialed_hosts() {
         assert_eq!(
-            derived_outside_the_bridge(SECRET, kind),
+            derived_outside_the_bridge(SECRET, kind.as_str()),
             host(kind),
             "the outside derivation is the bridge's own, so the token below is a real one: {kind}"
         );
     }
 
-    let token = derived_outside_the_bridge(SECRET, HostKind::Harness);
-    assert!(
-        !verify(&token, &secret(), &TokenScope::Host(HostKind::Harness)),
-        "the right HMAC under the right secret is still no credential"
-    );
+    let token = derived_outside_the_bridge(SECRET, "harness");
     for route in [RouteClass::Inference, RouteClass::Mcp, RouteClass::Otel] {
         assert_eq!(
             authenticate(&token, &secret(), &route),

@@ -132,8 +132,8 @@ impl Planner {
                     | SyncErrorKind::Stale
                     | SyncErrorKind::Invalid
                     | SyncErrorKind::Insecure
-                    | SyncErrorKind::HarnessHostWithheld
-                    | SyncErrorKind::HarnessNotEnabledForUser => interval,
+                    | SyncErrorKind::HostWithheld
+                    | SyncErrorKind::HostNotEnabledForUser => interval,
                 })
             },
         }

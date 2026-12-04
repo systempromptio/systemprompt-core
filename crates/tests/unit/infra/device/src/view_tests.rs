@@ -35,12 +35,12 @@ fn kinds_are_kebab_case() {
         "rate-limited"
     );
     assert_eq!(
-        serde_json::to_value(SignInFailure::HarnessNotEnabledForUser).unwrap(),
-        "harness-not-enabled-for-user"
+        serde_json::to_value(SignInFailure::HostNotEnabledForUser).unwrap(),
+        "host-not-enabled-for-user"
     );
     assert_eq!(
-        serde_json::to_value(SignInFailure::HarnessHostWithheld).unwrap(),
-        "harness-host-withheld"
+        serde_json::to_value(SignInFailure::HostWithheld).unwrap(),
+        "host-withheld"
     );
     assert_eq!(
         serde_json::to_value(AccountStatus::SignedIn).unwrap(),
@@ -61,10 +61,10 @@ fn rejected_manifest_kinds_serialize_in_kebab_case() {
         (SyncErrorKind::BadSignature, "bad-signature"),
         (SyncErrorKind::Stale, "stale"),
         (SyncErrorKind::Invalid, "invalid"),
-        (SyncErrorKind::HarnessHostWithheld, "harness-host-withheld"),
+        (SyncErrorKind::HostWithheld, "host-withheld"),
         (
-            SyncErrorKind::HarnessNotEnabledForUser,
-            "harness-not-enabled-for-user",
+            SyncErrorKind::HostNotEnabledForUser,
+            "host-not-enabled-for-user",
         ),
     ] {
         assert_eq!(serde_json::to_value(kind).unwrap(), serde_json::json!(name));

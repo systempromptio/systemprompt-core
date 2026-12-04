@@ -1,15 +1,14 @@
 //! Whether the instance serves the harness host: the discovery document's
-//! `harness` offer, and the manifest route's refusal of a caller that names
+//! `host_offers` entry for it, and the manifest route's refusal of a caller that names
 //! itself a harness, as core's gateway refuses one (a 403 whose `error_key`
 //! says why).
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use systemprompt_identifiers::headers;
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::{HostId, headers};
 use systemprompt_models::bridge::ids::HostExtensionId;
-use systemprompt_models::bridge::instance::HarnessOffer;
-use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
+use systemprompt_models::bridge::instance::HostOffer;
+use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
 
 use crate::routes::refuse_as;
 
@@ -18,7 +17,7 @@ use crate::routes::refuse_as;
 /// destination.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HarnessScript {
-    offer: HarnessOffer,
+    offer: HostOffer,
     enabled_for_user: bool,
 }
 
@@ -33,7 +32,7 @@ impl HarnessScript {
     /// kebab-case extension id is left out.
     pub fn served<'a>(extensions: impl IntoIterator<Item = &'a str>) -> Self {
         Self {
-            offer: HarnessOffer::Served {
+            offer: HostOffer::Served {
                 admitted_extensions: extensions
                     .into_iter()
                     .filter_map(|id| HostExtensionId::try_new(id).ok())
@@ -44,24 +43,24 @@ impl HarnessScript {
     }
 
     /// No harness host on this instance: discovery says so and the manifest
-    /// refuses a harness with `harness_host_withheld`.
+    /// refuses a harness with `host_withheld`.
     #[must_use]
     pub const fn withheld() -> Self {
         Self {
-            offer: HarnessOffer::Withheld,
+            offer: HostOffer::Withheld,
             enabled_for_user: false,
         }
     }
 
     /// Served, but not for the signed-in user: the manifest refuses a
-    /// harness with `harness_not_enabled_for_user`.
+    /// harness with `host_not_enabled_for_user`.
     #[must_use]
     pub fn not_enabled_for_user(mut self) -> Self {
         self.enabled_for_user = false;
         self
     }
 
-    pub(crate) fn offer(&self) -> HarnessOffer {
+    pub(crate) fn offer(&self) -> HostOffer {
         self.offer.clone()
     }
 
@@ -69,13 +68,13 @@ impl HarnessScript {
         let caller = request
             .get(headers::CLIENT_KIND)
             .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.trim().parse::<HostKind>().ok());
-        if caller != Some(HostKind::Harness) || self.enabled_for_user {
+            .and_then(|value| HostId::try_new(value.trim()).ok());
+        if caller != Some(HostId::new("harness")) || self.enabled_for_user {
             return None;
         }
         let key = match self.offer {
-            HarnessOffer::Withheld => HARNESS_HOST_WITHHELD,
-            HarnessOffer::Served { .. } => HARNESS_NOT_ENABLED_FOR_USER,
+            HostOffer::Withheld => HOST_WITHHELD,
+            HostOffer::Served { .. } => HOST_NOT_ENABLED_FOR_USER,
         };
         Some(refuse_as(
             StatusCode::FORBIDDEN,

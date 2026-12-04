@@ -4,7 +4,7 @@ use systemprompt_device::accounts::{AccountsError, ProbeResult};
 use systemprompt_device::client::{Freshness, ManifestKey};
 use systemprompt_device::secure::MemorySealer;
 use systemprompt_device::view::{AccountStatus, SignInFailure, SignInOutcome};
-use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
+use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
 use tokio::net::TcpListener;
 
 use crate::accounts::support::{
@@ -235,10 +235,10 @@ async fn probing_tells_instances_from_other_addresses() {
 #[tokio::test]
 async fn a_manifest_refused_for_the_harness_fails_the_sign_in_by_name() {
     for (key, failure) in [
-        (HARNESS_HOST_WITHHELD, SignInFailure::HarnessHostWithheld),
+        (HOST_WITHHELD, SignInFailure::HostWithheld),
         (
-            HARNESS_NOT_ENABLED_FOR_USER,
-            SignInFailure::HarnessNotEnabledForUser,
+            HOST_NOT_ENABLED_FOR_USER,
+            SignInFailure::HostNotEnabledForUser,
         ),
     ] {
         let instance = FakeInstance::start().await;

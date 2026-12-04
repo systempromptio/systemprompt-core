@@ -240,7 +240,11 @@ pub(crate) fn config(
     browser: Arc<FakeBrowser>,
 ) -> AccountsConfig {
     AccountsConfig {
-        http: HttpClient::new("harness-tests/0").unwrap(),
+        http: HttpClient::new(
+            "harness-tests/0",
+            systemprompt_identifiers::HostId::new("harness"),
+        )
+        .unwrap(),
         sealer,
         state_file: path.to_owned(),
         product: "Harness Tests".to_owned(),

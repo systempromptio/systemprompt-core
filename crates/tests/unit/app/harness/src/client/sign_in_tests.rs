@@ -5,7 +5,7 @@ use systemprompt_device::client::ClientError;
 use systemprompt_harness::client::sign_in::{
     SignInFault, SignInFaultKind, fault_kind, harness_refusal,
 };
-use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
+use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
 
 fn forbidden(key: Option<&str>) -> ClientError {
     ClientError::Forbidden {
@@ -17,11 +17,11 @@ fn forbidden(key: Option<&str>) -> ClientError {
 #[test]
 fn each_refusal_key_names_its_fault() {
     assert_eq!(
-        harness_refusal(&forbidden(Some(HARNESS_HOST_WITHHELD))),
+        harness_refusal(&forbidden(Some(HOST_WITHHELD))),
         Some(SignInFault::HarnessHostWithheld)
     );
     assert_eq!(
-        harness_refusal(&forbidden(Some(HARNESS_NOT_ENABLED_FOR_USER))),
+        harness_refusal(&forbidden(Some(HOST_NOT_ENABLED_FOR_USER))),
         Some(SignInFault::HarnessNotEnabledForUser)
     );
 }
@@ -33,7 +33,7 @@ fn any_other_refusal_names_no_harness_fault() {
     assert_eq!(
         harness_refusal(&ClientError::Unauthorized {
             endpoint: "GET /v1/bridge/manifest",
-            error_key: Some(HARNESS_HOST_WITHHELD.to_owned()),
+            error_key: Some(HOST_WITHHELD.to_owned()),
         }),
         None,
         "only a 403 is a harness refusal"

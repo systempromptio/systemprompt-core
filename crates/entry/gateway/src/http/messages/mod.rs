@@ -54,7 +54,10 @@ pub async fn handle(
     let repos = Arc::clone(&state.repos);
     let engines = Arc::clone(&state.engines);
     let ai_request_id = AiRequestId::generate();
-    let (client, attestation) = extract::attribution::entry_origin(request.headers());
+    let (client, attestation) = extract::attribution::entry_origin(
+        request.headers(),
+        &state.host.services.config().host_catalog(),
+    );
     let mut partial =
         RejectionPartial::new(RequestOrigin::gateway(client, inbound.wire(), attestation));
     let inner = HandleInner {

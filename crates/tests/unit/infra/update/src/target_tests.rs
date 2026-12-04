@@ -60,8 +60,6 @@ fn the_bridge_feed_keeps_the_bridge_paths() {
         t.download_url(),
         "https://instance.example/v1/bridge/download/windows"
     );
-    assert_eq!(Product::Bridge.name(), "bridge");
-    assert_eq!(Product::Harness.name(), "harness");
 }
 
 #[test]

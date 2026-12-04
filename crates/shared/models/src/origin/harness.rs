@@ -5,6 +5,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_identifiers::HostId;
+
 use super::{ClientKind, OriginParseError};
 use crate::bridge::host::{HostAppKind, HostKind, HostProduct};
 use crate::feedback::EvaluatorClient;
@@ -19,7 +21,6 @@ impl From<HostKind> for ClientKind {
             HostProduct::Codex => Self::Codex,
             HostProduct::OpenCode => Self::OpenCode,
             HostProduct::Hermes => Self::Hermes,
-            HostProduct::Harness => Self::Harness,
         }
     }
 }
@@ -32,7 +33,7 @@ impl From<EvaluatorClient> for ClientKind {
             EvaluatorClient::Codex => Self::Codex,
             EvaluatorClient::OpenCode => Self::OpenCode,
             EvaluatorClient::Hermes => Self::Hermes,
-            EvaluatorClient::Harness => Self::Harness,
+            EvaluatorClient::Harness => Self::Host(HostId::new(client.as_str())),
         }
     }
 }
@@ -47,9 +48,10 @@ impl TryFrom<ClientKind> for EvaluatorClient {
             ClientKind::Codex => Ok(Self::Codex),
             ClientKind::OpenCode => Ok(Self::OpenCode),
             ClientKind::Hermes => Ok(Self::Hermes),
-            ClientKind::Harness => Ok(Self::Harness),
+            ClientKind::Host(id) => Self::parse(id.as_str())
+                .ok_or_else(|| OriginParseError::NotAHarness(id.as_str().to_owned())),
             ClientKind::Pi | ClientKind::Other | ClientKind::Internal | ClientKind::Unknown => {
-                Err(OriginParseError::NotAHarness(kind.as_str()))
+                Err(OriginParseError::NotAHarness(kind.as_str().to_owned()))
             },
         }
     }

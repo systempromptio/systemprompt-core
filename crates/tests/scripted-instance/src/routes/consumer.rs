@@ -23,7 +23,6 @@ use systemprompt_identifiers::{
 };
 use systemprompt_models::bridge::consumer::SessionBinding;
 use systemprompt_models::bridge::gateway::{SelfEnrollRequest, SelfEnrollResponse};
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::feedback::receipts::{
     ConsumerReceiptRequest, ConsumerReceiptResponse, ReceiptAcknowledgement, SessionBindingRequest,
 };
@@ -115,7 +114,7 @@ pub(crate) async fn plan(
     if let Err(refused) = enrolled(&state, &headers) {
         return refused;
     }
-    if query.get(HOST_QUERY).map(String::as_str) != Some(HostKind::Harness.as_str()) {
+    if query.get(HOST_QUERY).map(String::as_str) != Some("harness") {
         return refuse(
             StatusCode::NOT_FOUND,
             "the scripted instance serves plans for the harness host only",

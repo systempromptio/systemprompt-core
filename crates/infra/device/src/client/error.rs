@@ -11,7 +11,7 @@
 
 use std::time::Duration;
 
-use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
+use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
 
 use crate::protocol::OriginError;
 use crate::view::{KeyFingerprint, SignInFailure, SyncErrorKind};
@@ -129,11 +129,11 @@ impl ClientError {
             Self::Forbidden {
                 error_key: Some(key),
                 ..
-            } if key == HARNESS_HOST_WITHHELD => SignInFailure::HarnessHostWithheld,
+            } if key == HOST_WITHHELD => SignInFailure::HostWithheld,
             Self::Forbidden {
                 error_key: Some(key),
                 ..
-            } if key == HARNESS_NOT_ENABLED_FOR_USER => SignInFailure::HarnessNotEnabledForUser,
+            } if key == HOST_NOT_ENABLED_FOR_USER => SignInFailure::HostNotEnabledForUser,
             Self::Unauthorized { .. } | Self::SessionMismatch { .. } | Self::Forbidden { .. } => {
                 SignInFailure::Refused
             },
@@ -142,7 +142,7 @@ impl ClientError {
             Self::Incompatible {
                 what: Incompatibility::NoBridgeDiscovery,
                 ..
-            } => SignInFailure::HarnessHostWithheld,
+            } => SignInFailure::HostWithheld,
             Self::Incompatible { .. } => SignInFailure::Incompatible,
             Self::SignatureInvalid { .. }
             | Self::KeyChanged { .. }
@@ -163,11 +163,11 @@ impl ClientError {
             Self::Forbidden {
                 error_key: Some(key),
                 ..
-            } if key == HARNESS_HOST_WITHHELD => SyncErrorKind::HarnessHostWithheld,
+            } if key == HOST_WITHHELD => SyncErrorKind::HostWithheld,
             Self::Forbidden {
                 error_key: Some(key),
                 ..
-            } if key == HARNESS_NOT_ENABLED_FOR_USER => SyncErrorKind::HarnessNotEnabledForUser,
+            } if key == HOST_NOT_ENABLED_FOR_USER => SyncErrorKind::HostNotEnabledForUser,
             Self::Unauthorized { .. } | Self::SessionMismatch { .. } => SyncErrorKind::Refused,
             Self::RateLimited { .. } => SyncErrorKind::RateLimited,
             Self::Unreachable { .. } => SyncErrorKind::Unreachable,

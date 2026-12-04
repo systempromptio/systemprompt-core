@@ -8,17 +8,21 @@
 //! managed policy or an operator pin. Branding from discovery is presentation
 //! only and yields to the branding inside the signed manifest once one exists.
 //! Its `clients` section lists the native apps the instance offers; it is
-//! absent when none is configured, and a bridge ignores it. Its `harness`
-//! section says whether the instance serves the harness host and which of its
-//! extensions it admits, so a harness can name a refused sign-in and show a
-//! destination the instance does not admit as disabled rather than hide it.
-//! A document without a `harness` section (an instance older than the
-//! section) says nothing about any extension: `ExtensionAdmission::Unstated`.
+//! absent when none is configured, and a bridge ignores it. Its
+//! `host_offers` section says, for each host that configures itself and
+//! that the instance declares, whether it is served and which of its
+//! extensions the instance admits, so such a host can name a refused sign-in
+//! and show a destination the instance does not admit as disabled rather than
+//! hide it. A host the section does not name is told nothing about any
+//! extension: `ExtensionAdmission::Unstated`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+use systemprompt_identifiers::HostId;
 
 use crate::bridge::clients::DiscoveryClients;
 use crate::bridge::host::HostKind;
@@ -35,33 +39,41 @@ pub struct BridgeDiscovery {
     #[serde(default)]
     pub branding: InstanceBranding,
     #[serde(default)]
-    pub enabled_hosts: Vec<HostKind>,
+    pub enabled_hosts: Vec<HostId>,
     #[serde(default, skip_serializing_if = "DiscoveryClients::is_empty")]
     pub clients: DiscoveryClients,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub harness: Option<HarnessOffer>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub host_offers: BTreeMap<HostId, HostOffer>,
 }
 
 impl BridgeDiscovery {
     #[must_use]
-    pub fn harness_extension(&self, extension: &str) -> ExtensionAdmission {
-        self.harness
-            .as_ref()
+    pub fn bridge_enabled_hosts(&self) -> Vec<HostKind> {
+        self.enabled_hosts
+            .iter()
+            .filter_map(HostKind::from_id)
+            .collect()
+    }
+
+    #[must_use]
+    pub fn host_extension(&self, host: &HostId, extension: &str) -> ExtensionAdmission {
+        self.host_offers
+            .get(host)
             .map_or(ExtensionAdmission::Unstated, |offer| {
                 offer.admission(extension)
             })
     }
 }
 
-/// Whether an instance serves the harness host.
+/// Whether an instance serves one host that configures itself.
 ///
-/// `Withheld` is an instance whose services tree has no enabled `harness`
-/// external agent: no account on it can sign a harness in. `Served` lists
-/// every extension the instance admits for the harness; an extension the
-/// harness was built with and the list does not name is not admitted.
+/// `Withheld` is an instance that declares the host but does not enable it:
+/// no account on it can sign that host in. `Served` lists every extension
+/// the instance admits for the host; an extension the host was built with
+/// and the list does not name is not admitted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
-pub enum HarnessOffer {
+pub enum HostOffer {
     Served {
         #[serde(default)]
         admitted_extensions: Vec<HostExtensionId>,
@@ -69,7 +81,7 @@ pub enum HarnessOffer {
     Withheld,
 }
 
-impl HarnessOffer {
+impl HostOffer {
     #[must_use]
     pub fn admission(&self, extension: &str) -> ExtensionAdmission {
         match self {

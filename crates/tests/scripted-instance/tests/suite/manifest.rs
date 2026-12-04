@@ -2,7 +2,6 @@ use chrono::Utc;
 use systemprompt_device::client::{ClientError, ManifestFetch};
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::version::{dated_beyond_skew, is_newer};
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_scripted_instance::{
     ManifestFault, ManifestFixture, ModelFixture, ScriptedInstance,
 };
@@ -37,8 +36,13 @@ async fn the_minimal_manifest_is_acceptable_as_a_first_manifest() {
     assert_eq!(manifest.user_id, instance.user().user_id);
     assert!(!dated_beyond_skew(manifest.not_before, Utc::now(), false));
     assert!(is_newer(&manifest.manifest_version, None));
-    assert_eq!(manifest.enabled_hosts, vec![HostKind::Harness]);
-    let families = manifest.model_families(HostKind::Harness).unwrap();
+    assert_eq!(
+        manifest.enabled_hosts,
+        vec![systemprompt_identifiers::HostId::new("harness")]
+    );
+    let families = manifest
+        .model_families(&systemprompt_identifiers::HostId::new("harness"))
+        .unwrap();
     assert_eq!(families, ["claude", "openai"]);
 }
 

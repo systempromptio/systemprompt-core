@@ -105,10 +105,13 @@ pub fn stamp_attestation(headers: &mut HeaderMap, attest: Option<&LoopbackCreden
             return;
         },
         Some(LoopbackCredential::Host(host)) => {
-            headers.insert(
-                client_kind,
-                reqwest::header::HeaderValue::from_static(ClientKind::from(*host).as_str()),
-            );
+            let Ok(value) =
+                reqwest::header::HeaderValue::from_str(ClientKind::from(*host).as_str())
+            else {
+                headers.remove(&client_kind);
+                return;
+            };
+            headers.insert(client_kind, value);
             ClientAttestation::HostToken
         },
         Some(LoopbackCredential::Secret) => ClientAttestation::BridgeSecret,

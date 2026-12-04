@@ -24,7 +24,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use reqwest::header::CONTENT_TYPE;
 use systemprompt_identifiers::{SessionId, headers};
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, HarnessOffer};
+use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT, HostOffer};
 use systemprompt_models::bridge::session::{Capabilities, Health, SessionPatRequest};
 use url::Url;
 
@@ -43,9 +43,9 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Where an instance's device-link page is and how it presents itself.
 ///
-/// `harness` is whether the instance serves the harness host, as discovery
-/// states it; `None` from an instance older than the statement or with no
-/// document.
+/// `host_offer` is whether the instance serves this device's host, as
+/// discovery states it; `None` when discovery does not name the host or
+/// there is no document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstanceDiscovery {
     pub discovered: bool,
@@ -53,7 +53,7 @@ pub struct InstanceDiscovery {
     pub display_name: Option<String>,
     pub sign_in_hint: Option<String>,
     pub enabled_hosts: Vec<String>,
-    pub harness: Option<HarnessOffer>,
+    pub host_offer: Option<HostOffer>,
 }
 
 impl InstanceDiscovery {
@@ -267,7 +267,7 @@ impl SpClient {
                 .into_iter()
                 .map(|host| host.as_str().to_owned())
                 .collect(),
-            harness: document.harness,
+            host_offer: document.host_offers.get(self.host()).cloned(),
         })
     }
 
@@ -278,7 +278,7 @@ impl SpClient {
             display_name: None,
             sign_in_hint: None,
             enabled_hosts: Vec::new(),
-            harness: None,
+            host_offer: None,
         })
     }
 }

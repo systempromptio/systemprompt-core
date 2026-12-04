@@ -152,7 +152,7 @@ async fn start_and_complete_execution_roundtrip() {
         tool_name: &request.tool_name,
         server_name: &request.server_name,
         context: &request.context,
-        source: request.source,
+        source: &request.source,
     };
     repo.complete_execution(&exec_id, subject, &result)
         .await

@@ -74,7 +74,7 @@ pub struct BrainRecallProfile {
 
 impl BrainRecallProfile {
     #[must_use]
-    pub fn client_enabled(&self, client: ClientKind) -> bool {
+    pub fn client_enabled(&self, client: &ClientKind) -> bool {
         self.clients.get(client.as_str()).copied().unwrap_or(false)
     }
 }

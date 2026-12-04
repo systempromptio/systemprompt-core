@@ -7,7 +7,12 @@
 //! that every variant round-trips through its column string, and that the
 //! bridge host ids map onto the wire vocabulary.
 
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
+use std::sync::LazyLock;
+
+use systemprompt_identifiers::{HostId, HostProductId};
+use systemprompt_models::bridge::host::{
+    ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor, HostKind,
+};
 use systemprompt_models::feedback::EvaluatorClient;
 use systemprompt_models::origin::{
     ClassificationInput, ClassificationRejection, ClientAttestation, ClientKind,
@@ -23,9 +28,27 @@ const COWORK_BODY: &[u8] = br#"{"system":[{"type":"text","text":"x-anthropic-bil
 const DESKTOP_BODY: &[u8] = br#"{"system":"x-anthropic-billing-header: cc_version=2.1.270.0e5; cc_entrypoint=claude-desktop-3p;","messages":[]}"#;
 const CLI_BODY: &[u8] = br#"{"system":[{"type":"text","text":"x-anthropic-billing-header: cc_version=2.1.274.1a2; cc_entrypoint=cli;"}],"messages":[]}"#;
 
+fn harness_id() -> HostId {
+    HostId::new("harness")
+}
+
+static HOSTS: LazyLock<HostCatalog> = LazyLock::new(|| {
+    HostCatalog::bridge_hosts()
+        .with(HostDescriptor {
+            id: harness_id(),
+            product: HostProductId::new("harness"),
+            app_kind: HostAppKind::CliTool,
+            config_owner: ConfigOwner::Host,
+            min_bridge_version: None,
+            hook_family: HookFamily::HostOwned,
+        })
+        .expect("the harness is not a bridge host")
+});
+
 fn input<'a>(body: &'a [u8]) -> ClassificationInput<'a> {
     ClassificationInput {
         principal_is_bridge: false,
+        hosts: &HOSTS,
         declared_client: None,
         declared_attestation: None,
         user_agent: None,
@@ -278,30 +301,23 @@ fn a_host_token_never_attests_a_client_whose_host_configures_itself() {
 
     for host in HostKind::ALL {
         let client = ClientKind::from(host);
+        let mut i = input(b"{}");
+        i.principal_is_bridge = true;
+        i.declared_attestation = Some("host-token");
         i.declared_client = Some(client.as_str());
-        match host.config_owner() {
-            ConfigOwner::Bridge => {
-                let classified = classify(&i).expect("a bridge-configured host is attested");
-                assert_eq!(classified.attestation, ClientAttestation::HostToken);
-                assert_eq!(classified.evidence.attested_host, Some(client));
-            },
-            ConfigOwner::Host => assert!(
-                matches!(
-                    classify(&i),
-                    Err(ClassificationRejection::HostTokenForHostOwnedClient { .. })
-                ),
-                "{host}"
-            ),
-        }
+        let classified = classify(&i).expect("a bridge-configured host is attested");
+        assert_eq!(classified.attestation, ClientAttestation::HostToken);
+        assert_eq!(classified.evidence.attested_host, Some(client.clone()));
+        assert_eq!(classified.client, client);
     }
 }
 
 #[test]
 fn a_host_token_never_attests_a_client_the_bridge_configures_no_host_for() {
-    let mut i = input(b"{}");
-    i.principal_is_bridge = true;
-    i.declared_attestation = Some("host-token");
     for client in ClientKind::DECLARABLE {
+        let mut i = input(b"{}");
+        i.principal_is_bridge = true;
+        i.declared_attestation = Some("host-token");
         i.declared_client = Some(client.as_str());
         let outcome = classify(&i);
         if client.hosts().next().is_none() {
@@ -318,22 +334,16 @@ fn a_host_token_never_attests_a_client_the_bridge_configures_no_host_for() {
                 rejection.evidence().declared_client.as_deref(),
                 Some(client.as_str())
             );
-        } else if client
-            .hosts()
-            .all(|host| host.config_owner() == ConfigOwner::Bridge)
-        {
+        } else {
             assert_eq!(
                 outcome.expect("attested").evidence.attested_host,
-                Some(client)
+                Some(client.clone())
             );
-        } else {
-            assert!(matches!(
-                outcome,
-                Err(ClassificationRejection::HostTokenForHostOwnedClient { .. })
-            ));
         }
     }
 
+    let mut i = input(b"{}");
+    i.principal_is_bridge = true;
     i.declared_client = Some("pi");
     i.declared_attestation = Some("bridge-secret");
     let classified = classify(&i).expect("the secret channel attests no host");
@@ -342,20 +352,44 @@ fn a_host_token_never_attests_a_client_the_bridge_configures_no_host_for() {
 }
 
 #[test]
-fn harness_is_still_declared_and_passed_through_on_the_secret_channel() {
+fn a_declared_host_is_attributed_and_passed_through_on_the_secret_channel() {
     let mut i = input(b"{}");
     i.declared_client = Some("harness");
-    let classified = classify(&i).expect("a self-declared harness is attributed");
-    assert_eq!(classified.client, ClientKind::Harness);
+    let classified = classify(&i).expect("a self-declared catalog host is attributed");
+    assert_eq!(classified.client, ClientKind::Host(harness_id()));
     assert_eq!(classified.attestation, ClientAttestation::Declared);
     assert_eq!(classified.evidence.attested_host, None);
 
     i.principal_is_bridge = true;
     i.declared_attestation = Some("bridge-secret");
     let classified = classify(&i).expect("the secret channel names no host");
-    assert_eq!(classified.client, ClientKind::Harness);
+    assert_eq!(classified.client, ClientKind::Host(harness_id()));
     assert_eq!(classified.attestation, ClientAttestation::BridgeSecret);
     assert_eq!(classified.evidence.attested_host, None);
+}
+
+#[test]
+fn a_host_the_catalog_does_not_name_is_not_declarable() {
+    let bridge_only = HostCatalog::bridge_hosts();
+    let mut i = input(b"{}");
+    i.hosts = &bridge_only;
+    i.declared_client = Some("harness");
+    assert!(matches!(
+        classify(&i),
+        Err(ClassificationRejection::MalformedDeclaredClient { .. })
+    ));
+
+    i.declared_client = None;
+    i.user_agent = Some("harness/1.0");
+    let classified = classify(&i).expect("an unknown product token is not a rejection");
+    assert_eq!(classified.client, ClientKind::Other);
+    assert_eq!(classified.attestation, ClientAttestation::None);
+
+    let mut named = input(b"{}");
+    named.user_agent = Some("harness/1.0");
+    let classified = classify(&named).expect("a catalog host is named by its product token");
+    assert_eq!(classified.client, ClientKind::Host(harness_id()));
+    assert_eq!(classified.attestation, ClientAttestation::UserAgent);
 }
 
 #[test]
@@ -445,22 +479,23 @@ fn classifier_is_total_and_never_server_only() {
 
 #[test]
 fn every_enum_round_trips_through_its_column_string() {
-    for kind in ClientKind::ALL {
+    for kind in ClientKind::FIXED {
         assert_eq!(ClientKind::parse(kind.as_str()), Ok(kind));
     }
     assert_eq!(
-        ClientKind::parse("gpt"),
+        ClientKind::parse("a-host-id"),
+        Ok(ClientKind::Host(HostId::new("a-host-id")))
+    );
+    assert_eq!(
+        ClientKind::parse("GPT 4"),
         Err(OriginParseError::ClientKind {
-            value: "gpt".to_owned()
+            value: "GPT 4".to_owned()
         })
     );
+    let fixed = ClientKind::FIXED;
     let strings: std::collections::BTreeSet<&str> =
-        ClientKind::ALL.iter().map(|kind| kind.as_str()).collect();
-    assert_eq!(
-        strings.len(),
-        ClientKind::ALL.len(),
-        "column strings collide"
-    );
+        fixed.iter().map(|kind| kind.as_str()).collect();
+    assert_eq!(strings.len(), fixed.len(), "column strings collide");
 
     for wire in InboundWireProtocol::ALL {
         assert_eq!(InboundWireProtocol::parse(wire.as_str()), Ok(wire));
@@ -492,7 +527,7 @@ fn serde_uses_the_column_strings() {
         InboundWireProtocol::OpenAiChat,
         ClientAttestation::HostToken,
     );
-    let json = serde_json::to_value(origin).expect("serialize");
+    let json = serde_json::to_value(&origin).expect("serialize");
     assert_eq!(
         json,
         serde_json::json!({"client": "opencode", "wire": "openai.chat", "attestation": "host-token"})
@@ -538,15 +573,25 @@ fn evaluator_client_maps_exactly_the_harnesses() {
         let kind = ClientKind::from(harness);
         assert_eq!(EvaluatorClient::try_from(kind), Ok(harness));
     }
+    assert_eq!(
+        ClientKind::from(EvaluatorClient::Harness),
+        ClientKind::Host(harness_id())
+    );
+    assert_eq!(
+        EvaluatorClient::try_from(ClientKind::Host(harness_id())),
+        Ok(EvaluatorClient::Harness)
+    );
     for kind in [
         ClientKind::Pi,
         ClientKind::Other,
         ClientKind::Internal,
         ClientKind::Unknown,
+        ClientKind::Host(HostId::new("some-host")),
     ] {
+        let name = kind.as_str().to_owned();
         assert_eq!(
             EvaluatorClient::try_from(kind),
-            Err(OriginParseError::NotAHarness(kind.as_str()))
+            Err(OriginParseError::NotAHarness(name))
         );
     }
 }

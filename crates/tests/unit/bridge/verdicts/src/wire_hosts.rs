@@ -22,7 +22,7 @@ use systemprompt_bridge::wire::first_run::{
 use systemprompt_bridge::wire::hosts::{
     HostEntryPayload, HostHealthPayload, HostsPayload, ProxyPayload,
 };
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
+use systemprompt_models::bridge::host::HostKind;
 
 fn json_of<T: serde::Serialize>(v: &T) -> Value {
     serde_json::to_value(v).expect("payload serialises")
@@ -471,11 +471,7 @@ fn every_fixture_host_entry_carries_exactly_the_wire_key_set() {
 // `no-models.json` and `proxy-down.json` had quietly dropped `codex-cli`.
 #[test]
 fn every_fixture_lists_exactly_the_known_hosts() {
-    let mut expected: Vec<&str> = HostKind::ALL
-        .into_iter()
-        .filter(|kind| kind.config_owner() == ConfigOwner::Bridge)
-        .map(HostKind::as_str)
-        .collect();
+    let mut expected: Vec<&str> = HostKind::ALL.into_iter().map(HostKind::as_str).collect();
     expected.sort_unstable();
     let mut checked = 0_usize;
 

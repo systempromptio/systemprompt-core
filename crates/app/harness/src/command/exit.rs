@@ -102,8 +102,8 @@ impl ExitStatus {
             | SyncErrorKind::BadSignature
             | SyncErrorKind::Stale
             | SyncErrorKind::Invalid
-            | SyncErrorKind::HarnessHostWithheld
-            | SyncErrorKind::HarnessNotEnabledForUser => Self::Refused,
+            | SyncErrorKind::HostWithheld
+            | SyncErrorKind::HostNotEnabledForUser => Self::Refused,
             SyncErrorKind::Insecure => Self::NotSignedIn,
             SyncErrorKind::Service => Self::Internal,
         }
@@ -113,8 +113,8 @@ impl ExitStatus {
         match failure {
             SignInFailure::Unreachable | SignInFailure::RateLimited => Self::Unavailable,
             SignInFailure::Refused
-            | SignInFailure::HarnessHostWithheld
-            | SignInFailure::HarnessNotEnabledForUser => Self::Refused,
+            | SignInFailure::HostWithheld
+            | SignInFailure::HostNotEnabledForUser => Self::Refused,
             SignInFailure::Incompatible | SignInFailure::Insecure | SignInFailure::Failed => {
                 Self::Failed
             },

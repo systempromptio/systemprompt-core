@@ -18,7 +18,6 @@ use std::time::Duration;
 use reqwest::header::ACCEPT;
 use systemprompt_device::client::{ClientError, TransportFailure, with_jwt};
 use systemprompt_identifiers::{DocumentId, headers};
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::documents::DocumentLiveClosedEvent;
 use systemprompt_models::documents::client::DocumentLiveEvent;
 use systemprompt_traits::OwnedTask;
@@ -110,7 +109,7 @@ impl DriveClient {
                 .get(url.clone())
                 .bearer_auth(jwt.expose())
                 .header(ACCEPT, "text/event-stream")
-                .header(headers::CLIENT_KIND, HostKind::Harness.as_str());
+                .header(headers::CLIENT_KIND, self.inner.http.host().as_str());
             if let Some(id) = last_event_id {
                 request = request.header(LAST_EVENT_ID, id);
             }

@@ -69,7 +69,11 @@ fn engine_paths(root: &Path) -> Paths {
 }
 
 pub(crate) fn context(root: &Path) -> SpContext {
-    let http = HttpClient::new("harness-tests/0").unwrap();
+    let http = HttpClient::new(
+        "harness-tests/0",
+        systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap();
     let accounts = Accounts::open(AccountsConfig {
         http: http.clone(),
         sealer: Arc::new(systemprompt_device::secure::MemorySealer::for_tests()),

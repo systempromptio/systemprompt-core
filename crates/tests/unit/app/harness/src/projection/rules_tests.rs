@@ -2,12 +2,11 @@ use std::fs;
 
 use serde_json::{Value, json};
 use systemprompt_harness::projection::{AGENTS_FILE, BundleFiles, RULES_BEGIN, RULES_END};
-use systemprompt_models::bridge::host::HostKind;
 
 use crate::projection::fixtures;
 
 fn rule(id: &str, name: &str, instructions: &str) -> Value {
-    json!({ "id": id, "name": name, "instructions": instructions, "hosts": [HostKind::Harness.as_str()] })
+    json!({ "id": id, "name": name, "instructions": instructions, "hosts": ["harness"] })
 }
 
 fn block_of(rules: &[Value]) -> String {

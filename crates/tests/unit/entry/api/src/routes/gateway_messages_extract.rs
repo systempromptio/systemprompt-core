@@ -12,7 +12,7 @@
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use systemprompt_gateway::protocol::canonical::{
     CanonicalContent, CanonicalMessage, CanonicalReasoning, CanonicalRequest, CanonicalSampling,
     CanonicalTooling, Role,
@@ -31,11 +31,29 @@ use systemprompt_gateway_entry::http::messages::extract::{RejectionPartial, deri
 use systemprompt_identifiers::headers::{
     CLIENT_ATTESTATION, CLIENT_KIND, GATEWAY_CONVERSATION_ID, SESSION_ID,
 };
-use systemprompt_identifiers::{ClientSessionId, ContextId, GatewayConversationId, ModelId};
+use systemprompt_identifiers::{
+    ClientSessionId, ContextId, GatewayConversationId, HostId, HostProductId, ModelId,
+};
 
+use systemprompt_models::bridge::host::{
+    ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor,
+};
 use systemprompt_models::origin::{
     ClientAttestation, ClientKind, InboundWireProtocol, RequestOrigin,
 };
+
+static HOSTS: LazyLock<HostCatalog> = LazyLock::new(|| {
+    HostCatalog::bridge_hosts()
+        .with(HostDescriptor {
+            id: HostId::new("harness"),
+            product: HostProductId::new("harness"),
+            app_kind: HostAppKind::CliTool,
+            config_owner: ConfigOwner::Host,
+            min_bridge_version: None,
+            hook_family: HookFamily::HostOwned,
+        })
+        .expect("the harness is not a bridge host")
+});
 
 fn test_partial() -> RejectionPartial {
     RejectionPartial::new(RequestOrigin::gateway(
@@ -511,7 +529,7 @@ fn a_malformed_client_declaration_is_a_400_that_keeps_the_value_as_evidence() {
     let mut partial = test_partial();
     let RejectionError {
         status, message, ..
-    } = classify_client(&attribution, false, b"{}", &mut partial).expect_err("rejected");
+    } = classify_client(&attribution, &HOSTS, false, b"{}", &mut partial).expect_err("rejected");
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(message.contains("pi"), "{message}");
     assert_eq!(partial.origin.client, ClientKind::Other);
@@ -529,12 +547,12 @@ fn an_attestation_header_from_a_non_bridge_principal_is_a_400() {
     let mut partial = test_partial();
     let RejectionError {
         status, message, ..
-    } = classify_client(&attribution, false, b"{}", &mut partial).expect_err("rejected");
+    } = classify_client(&attribution, &HOSTS, false, b"{}", &mut partial).expect_err("rejected");
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(message.contains("bridge only"), "{message}");
 
     let mut bridge_partial = test_partial();
-    let evidence = classify_client(&attribution, true, b"{}", &mut bridge_partial)
+    let evidence = classify_client(&attribution, &HOSTS, true, b"{}", &mut bridge_partial)
         .expect("the bridge may attest");
     assert_eq!(bridge_partial.origin.client, ClientKind::OpenCode);
     assert_eq!(
@@ -563,7 +581,7 @@ fn a_host_token_for_a_client_the_bridge_holds_no_credential_for_is_a_400() {
         let mut partial = test_partial();
         let RejectionError {
             status, message, ..
-        } = classify_client(&attribution, true, b"{}", &mut partial)
+        } = classify_client(&attribution, &HOSTS, true, b"{}", &mut partial)
             .expect_err("the bridge principal itself is refused");
         assert_eq!(status, StatusCode::BAD_REQUEST, "{client}");
         assert!(message.contains(reason), "{client}: {message}");
@@ -586,7 +604,8 @@ fn a_well_formed_declaration_sets_the_declared_tier() {
     let headers = headers_with(CLIENT_KIND, "pi");
     let attribution = AttributionHeaders::capture(&headers);
     let mut partial = test_partial();
-    let evidence = classify_client(&attribution, false, b"{}", &mut partial).expect("declared");
+    let evidence =
+        classify_client(&attribution, &HOSTS, false, b"{}", &mut partial).expect("declared");
     assert_eq!(partial.origin.client, ClientKind::Pi);
     assert_eq!(partial.origin.attestation, ClientAttestation::Declared);
     assert_eq!(evidence.kind_source, ClientAttestation::Declared);
@@ -598,21 +617,24 @@ fn a_non_utf8_declaration_is_rejected_rather_than_dropped() {
     let attribution = AttributionHeaders::capture(&headers);
     assert!(attribution.declared_client.is_some());
     let mut partial = test_partial();
-    assert!(classify_client(&attribution, false, b"{}", &mut partial).is_err());
+    assert!(classify_client(&attribution, &HOSTS, false, b"{}", &mut partial).is_err());
 }
 
 #[test]
 fn the_entry_origin_is_never_unknown() {
     assert_eq!(
-        entry_origin(&HeaderMap::new()),
+        entry_origin(&HeaderMap::new(), &HOSTS),
         (ClientKind::Other, ClientAttestation::None)
     );
     assert_eq!(
-        entry_origin(&headers_with("user-agent", "opencode/1.0")),
+        entry_origin(&headers_with("user-agent", "opencode/1.0"), &HOSTS),
         (ClientKind::OpenCode, ClientAttestation::UserAgent)
     );
     assert_eq!(
-        entry_origin(&headers_with("user-agent", "anthropic-sdk-python/0.40")),
+        entry_origin(
+            &headers_with("user-agent", "anthropic-sdk-python/0.40"),
+            &HOSTS
+        ),
         (ClientKind::Other, ClientAttestation::None)
     );
 }

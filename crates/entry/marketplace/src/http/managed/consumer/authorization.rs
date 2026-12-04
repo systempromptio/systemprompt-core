@@ -7,10 +7,9 @@
 use super::super::ManagedConsumerState;
 use super::error::ConsumerHttpError;
 use axum::http::{HeaderMap, StatusCode, header};
-use systemprompt_identifiers::ManagedResourceId;
+use systemprompt_identifiers::{HostId, ManagedResourceId};
 use systemprompt_manifest::services::ServicesConfig;
 use systemprompt_marketplace::managed::ManagedError;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::feedback::EvaluatorClient;
 use systemprompt_models::feedback::receipts::AuthenticatedConsumerDevice;
 
@@ -45,7 +44,7 @@ pub fn instance_serves(services: &ServicesConfig, host: EvaluatorClient) -> bool
     services
         .instance_enabled_hosts()
         .iter()
-        .any(|served| host.accepts(*served))
+        .any(|served| host.accepts(served))
 }
 
 pub(super) async fn resource(
@@ -73,9 +72,7 @@ pub(super) async fn resource(
             .is_some_and(|publication| &publication.resource_id == resource)
             && (skill.hosts.is_empty()
                 || skill.hosts.iter().any(|value| {
-                    value
-                        .parse::<HostKind>()
-                        .is_ok_and(|value| host.accepts(value))
+                    HostId::try_new(value.as_str()).is_ok_and(|value| host.accepts(&value))
                 }))
     }) {
         return Err(ConsumerHttpError(StatusCode::FORBIDDEN));

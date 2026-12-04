@@ -1,10 +1,10 @@
 //! Forward-compatible reading of a verified manifest payload.
 //!
-//! A newer instance may name a host this build does not know, and an entry may
-//! carry an id this build's validators refuse. Neither stops the device
-//! syncing: before the payload is decoded into
+//! An instance may name a host id this build's validator refuses, and an
+//! entry may carry an id this build's validators refuse. Neither stops the
+//! device syncing: before the payload is decoded into
 //! [`SignedManifest`](systemprompt_models::bridge::manifest::SignedManifest),
-//! an unknown host id (in `enabled_hosts`, and as a key of
+//! a malformed host id (in `enabled_hosts`, and as a key of
 //! `host_model_protocols` and `host_extensions`), a malformed extension id, a
 //! plugin with a malformed id, and a managed MCP server with a malformed id,
 //! name or URL are dropped and logged at warn. Everything else is decoded as
@@ -15,8 +15,7 @@
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use systemprompt_identifiers::{McpServerId, PluginId, ValidatedUrl};
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::{HostId, McpServerId, PluginId, ValidatedUrl};
 use systemprompt_models::bridge::ids::HostExtensionId;
 
 const ENABLED_HOSTS: &str = "enabled_hosts";
@@ -32,7 +31,7 @@ pub(super) fn drop_unreadable(body: &mut Value) {
         return;
     };
     if let Some(Value::Array(hosts)) = body.get_mut(ENABLED_HOSTS) {
-        keep_readable::<HostKind>(hosts, ENABLED_HOSTS);
+        keep_readable::<HostId>(hosts, ENABLED_HOSTS);
     }
     for field in [HOST_MODEL_PROTOCOLS, HOST_EXTENSIONS] {
         if let Some(Value::Object(by_host)) = body.get_mut(field) {
@@ -86,11 +85,11 @@ fn keep_readable<T: DeserializeOwned>(values: &mut Vec<Value>, field: &'static s
 // type decodes it.
 fn keep_known_hosts(by_host: &mut Map<String, Value>, field: &'static str) {
     by_host.retain(|host, _| {
-        let known = host.parse::<HostKind>().is_ok();
-        if !known {
-            tracing::warn!(field, host = %host, "manifest names a host unknown to this build; skipped");
+        let readable = HostId::try_new(host.as_str()).is_ok();
+        if !readable {
+            tracing::warn!(field, host = %host, "manifest names a malformed host id; skipped");
         }
-        known
+        readable
     });
 }
 

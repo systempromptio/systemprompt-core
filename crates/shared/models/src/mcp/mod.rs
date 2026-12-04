@@ -49,7 +49,7 @@ pub use events::{
     EVENT_HEADER_ANNOTATION, EVENTS_EXTENSION_ID, EventAudience, EventSubscription,
     MAX_EVENT_DATA_BYTES, ToolsetEvent, ToolsetEventType,
 };
-pub use execution_source::{Correlation, ExecutionSource};
+pub use execution_source::{Correlation, ExecutionSource, HookHostSource};
 pub use execution_status::{McpToolExecutionStatus, UnknownMcpToolExecutionStatus};
 pub use registry::RegistryConfig;
 pub use registry_trait::{McpRegistry, McpServerState};

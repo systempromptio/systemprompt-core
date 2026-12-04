@@ -14,7 +14,7 @@ pub(crate) fn jwt() -> Jwt {
 }
 
 pub(crate) fn http() -> HttpClient {
-    HttpClient::new(USER_AGENT).unwrap()
+    HttpClient::new(USER_AGENT, systemprompt_identifiers::HostId::new("harness")).unwrap()
 }
 
 pub(crate) async fn raw_request(port: u16, method: &str, target: &str) -> String {

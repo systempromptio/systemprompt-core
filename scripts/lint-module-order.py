@@ -7,8 +7,9 @@ is now the order of the modules:
 
   systemprompt-engine   environment, config, store, llm, tools, mcp, workspace,
                         lsp, prompt, run
-  systemprompt-harness  client, projection, extension, contract, governance,
-                        members, person, sync, command, device_sessions
+  systemprompt-harness  host, client, projection, extension, contract,
+                        governance, members, person, sync, command,
+                        device_sessions
 
 A module names only the modules before it. The four members of
 `systemprompt-harness` (`members/*`) share one place in its order.
@@ -54,6 +55,7 @@ ORDERS = {
     "crates/app/harness/src": (
         "systemprompt_harness",
         (
+            "host",
             "client",
             "projection",
             "extension",

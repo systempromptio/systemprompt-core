@@ -92,7 +92,9 @@ async fn a_harness_reported_mcp_tool_call_is_counted() {
         &pool,
         &tool,
         &server,
-        ExecutionSource::HookHarness.as_str(),
+        ExecutionSource::parse("hook_harness")
+            .expect("hook source")
+            .as_str(),
         at,
     )
     .await;
@@ -100,7 +102,9 @@ async fn a_harness_reported_mcp_tool_call_is_counted() {
         &pool,
         &tool,
         &server,
-        ExecutionSource::HookHarness.as_str(),
+        ExecutionSource::parse("hook_harness")
+            .expect("hook source")
+            .as_str(),
         at,
     )
     .await;
@@ -142,12 +146,17 @@ async fn a_built_in_tool_of_any_source_is_left_out_of_the_tool_list() {
     let repo = ToolUsageReportRepository::new(&pool);
 
     let prefix = format!("tool-{}", Uuid::new_v4());
-    for source in ExecutionSource::ALL {
+    let sources: Vec<String> = ExecutionSource::FIXED
+        .iter()
+        .map(|source| source.as_str().to_owned())
+        .chain(["hook_harness".to_owned()])
+        .collect();
+    for source in &sources {
         insert_execution(
             &pool,
             &format!("{prefix}-{source}"),
-            source.as_str(),
-            source.as_str(),
+            source,
+            source,
             Utc::now(),
         )
         .await;
@@ -160,11 +169,11 @@ async fn a_built_in_tool_of_any_source_is_left_out_of_the_tool_list() {
         .expect("recorded count");
     assert_eq!(
         usize::try_from(recorded).expect("count"),
-        ExecutionSource::ALL.len(),
+        sources.len(),
         "every built-in call reached the rollup the list reads"
     );
 
-    for source in ExecutionSource::ALL {
+    for source in &sources {
         for sort in [
             ToolListSort::ExecutionCount,
             ToolListSort::SuccessRate,

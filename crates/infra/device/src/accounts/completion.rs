@@ -243,8 +243,8 @@ async fn first_summary(
         Err(error) => {
             // Why: a manifest refused for the harness means this account can
             // never sync here, so the sign-in names that instead of succeeding.
-            if let refusal @ (SignInFailure::HarnessHostWithheld
-            | SignInFailure::HarnessNotEnabledForUser) = error.sign_in_failure()
+            if let refusal @ (SignInFailure::HostWithheld | SignInFailure::HostNotEnabledForUser) =
+                error.sign_in_failure()
             {
                 return Err(refusal);
             }

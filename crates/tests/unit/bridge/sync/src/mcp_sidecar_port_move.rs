@@ -77,7 +77,7 @@ fn manifest() -> SignedManifest {
         }],
         revocations: vec![],
         members: None,
-        enabled_hosts: vec![HostKind::Hermes],
+        enabled_hosts: vec![HostKind::Hermes.id()],
         host_model_protocols: Default::default(),
         host_extensions: Default::default(),
         artifacts: vec![],

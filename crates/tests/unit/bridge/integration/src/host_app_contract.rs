@@ -219,7 +219,6 @@ fn every_registered_host_has_a_client_family() {
             | HostKind::OpenCode
             | HostKind::OpenCodeCli
             | HostKind::Hermes => vec![ClientFamily::OpenAi],
-            HostKind::Harness => vec![ClientFamily::Claude, ClientFamily::OpenAi],
         };
         assert_eq!(host_clients(host.id()), expected, "{:?}", host.id());
     }

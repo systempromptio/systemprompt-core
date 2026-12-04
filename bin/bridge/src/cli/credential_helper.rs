@@ -3,18 +3,16 @@
 //!
 //! The credential is the only line on stdout; diagnostics are a JSON object
 //! on stderr. A CLI host receives the token derived for it from the loopback
-//! secret, never the secret itself. A host that owns its configuration
-//! receives nothing: naming it is a usage error, like an unknown id.
+//! secret, never the secret itself.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::process::ExitCode;
 
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind, UnknownHostKind};
+use systemprompt_models::bridge::host::{HostKind, UnknownHostKind};
 
 use crate::context::BridgeContext;
-use crate::proxy::scoped_token::HostOwnsConfig;
 use crate::{auth, config, stdio};
 
 /// The credential the helper prints for a host.
@@ -29,15 +27,10 @@ pub enum HelperCredential {
 pub enum HelperHostError {
     #[error(transparent)]
     Unknown(#[from] UnknownHostKind),
-    #[error(transparent)]
-    HostOwned(#[from] HostOwnsConfig),
 }
 
 pub fn credential_for(host: &str) -> Result<HelperCredential, HelperHostError> {
     let kind = host.parse::<HostKind>()?;
-    if kind.config_owner() != ConfigOwner::Bridge {
-        return Err(HostOwnsConfig(kind).into());
-    }
     Ok(if kind == HostKind::ClaudeDesktop {
         HelperCredential::GatewayChain
     } else {
@@ -97,16 +90,8 @@ fn emit_host_token(ctx: &BridgeContext, host: HostKind) -> ExitCode {
     };
     // Why: CLI clients forward helper stdout as the bearer credential, so it must
     // be a bare token.
-    match crate::proxy::scoped_token::host_token(&secret, host) {
-        Ok(token) => {
-            stdio::print_line(token.as_str());
-            ExitCode::SUCCESS
-        },
-        Err(e) => {
-            stdio::eprint_line(&error_json(&e.to_string()));
-            ExitCode::from(64)
-        },
-    }
+    stdio::print_line(crate::proxy::scoped_token::host_token(&secret, host).as_str());
+    ExitCode::SUCCESS
 }
 
 fn emit_claude(out: &crate::gateway::types::HelperOutput) -> ExitCode {

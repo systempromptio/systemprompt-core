@@ -20,7 +20,7 @@ pub struct ToolCallSubject<'a> {
     pub tool_name: &'a McpToolName,
     pub server_name: &'a McpServerId,
     pub context: &'a RequestContext,
-    pub source: ExecutionSource,
+    pub source: &'a ExecutionSource,
 }
 
 pub(super) fn emit(

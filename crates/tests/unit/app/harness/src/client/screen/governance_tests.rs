@@ -143,19 +143,19 @@ fn errors_carry_their_kind_and_a_fix() {
 #[test]
 fn harness_refusals_reach_the_page_and_ask_an_administrator() {
     assert_eq!(
-        sync_failure(SyncErrorKind::HarnessHostWithheld),
+        sync_failure(SyncErrorKind::HostWithheld),
         SyncFailure::HarnessHostWithheld
     );
     assert_eq!(
-        sync_failure(SyncErrorKind::HarnessNotEnabledForUser),
+        sync_failure(SyncErrorKind::HostNotEnabledForUser),
         SyncFailure::HarnessNotEnabledForUser
     );
     assert_eq!(
-        fix(sync_failure(SyncErrorKind::HarnessHostWithheld)),
+        fix(sync_failure(SyncErrorKind::HostWithheld)),
         Fix::AskAdministrator
     );
     assert_eq!(
-        fix(sync_failure(SyncErrorKind::HarnessNotEnabledForUser)),
+        fix(sync_failure(SyncErrorKind::HostNotEnabledForUser)),
         Fix::AskAdministrator
     );
 }

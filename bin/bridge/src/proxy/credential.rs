@@ -6,8 +6,7 @@
 //! only the token derived for that surface. Each class is fail-closed: a
 //! credential that does not fit the route is refused, never downgraded to a
 //! raw-secret check. A host token is recognised only for the hosts
-//! [`credentialed_hosts`] lists, the ones whose configuration the bridge
-//! owns; a token scoped to any other host is no credential on any route.
+//! [`credentialed_hosts`] lists, the hosts the bridge configures.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,7 +16,7 @@ use crate::proxy::forward::path::ProxyPath;
 use crate::proxy::scoped_token::{self, TokenScope};
 use crate::proxy::secret;
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
+use systemprompt_models::bridge::host::HostKind;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LoopbackCredential {
@@ -148,9 +147,7 @@ pub fn authenticate(
 }
 
 pub fn credentialed_hosts() -> impl Iterator<Item = HostKind> {
-    HostKind::ALL
-        .into_iter()
-        .filter(|host| host.config_owner() == ConfigOwner::Bridge)
+    HostKind::ALL.into_iter()
 }
 
 fn presenting_host(presented: &str, secret: &ProxySecret) -> Option<HostKind> {

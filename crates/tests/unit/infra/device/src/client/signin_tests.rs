@@ -62,10 +62,7 @@ async fn a_probe_of_an_instance_without_a_discovery_document_names_the_withheld_
             ..
         }
     ));
-    assert_eq!(
-        refused.sign_in_failure(),
-        SignInFailure::HarnessHostWithheld
-    );
+    assert_eq!(refused.sign_in_failure(), SignInFailure::HostWithheld);
 }
 
 #[tokio::test]

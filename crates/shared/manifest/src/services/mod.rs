@@ -79,7 +79,9 @@ pub use catalog::{
     ModelRegistry, ModelRequest, ProviderRegistry, ResolvedCatalog,
 };
 pub use enforcement::{EnforcementMode, UnknownEnforcementMode};
-pub use external_agent::{ExternalAgentConfig, ExternalAgentKind, external_agent_host};
+pub use external_agent::{
+    ExternalAgentConfig, ExternalAgentKind, HostOwnedDeclaration, external_agent_host,
+};
 pub use frontmatter::{Frontmatter, split_frontmatter, strip_frontmatter};
 pub use gateway::{
     AndroidClientSpec, BridgeBrandingSpec, BridgeClientsError, BridgeClientsSpec,

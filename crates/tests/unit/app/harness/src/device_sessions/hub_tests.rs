@@ -70,7 +70,11 @@ impl ControlSource for EmptyQueue {
 }
 
 fn parts(root: &Path, cancel: &CancellationToken) -> DeviceSessionsParts {
-    let http = HttpClient::new("harness-tests/0").unwrap();
+    let http = HttpClient::new(
+        "harness-tests/0",
+        systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap();
     let accounts = Accounts::open(AccountsConfig {
         http,
         sealer: Arc::new(systemprompt_device::secure::MemorySealer::for_tests()),

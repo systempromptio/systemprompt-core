@@ -19,7 +19,11 @@ pub(crate) async fn instance(script: ModelScript) -> ScriptedInstance {
 }
 
 pub(crate) fn client(instance: &ScriptedInstance) -> SpClient {
-    SpClient::new(instance.base_url(), HttpClient::new(USER_AGENT).unwrap()).unwrap()
+    SpClient::new(
+        instance.base_url(),
+        HttpClient::new(USER_AGENT, systemprompt_identifiers::HostId::new("harness")).unwrap(),
+    )
+    .unwrap()
 }
 
 pub(crate) async fn signed_in(instance: &ScriptedInstance) -> (SpClient, JwtSession) {

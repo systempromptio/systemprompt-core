@@ -36,14 +36,6 @@ pub enum Product {
 
 impl Product {
     #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Bridge => "bridge",
-            Self::Harness => systemprompt_models::bridge::host::HostKind::Harness.as_str(),
-        }
-    }
-
-    #[must_use]
     pub const fn latest_path(self) -> &'static str {
         match self {
             Self::Bridge => ApiPaths::BRIDGE_LATEST,

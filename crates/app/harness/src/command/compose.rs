@@ -25,7 +25,6 @@ use systemprompt_engine::llm::{HttpTransport, TransportError};
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{Engine, EngineError, EngineOptions, Governor};
 use systemprompt_engine::store::{Store, StoreError};
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_traits::CancellationToken;
 use url::Url;
 
@@ -92,8 +91,8 @@ fn layout(host: &HeadlessHost) -> Layout {
 }
 
 fn instance_client(host: &HeadlessHost) -> Result<HttpClient, StartupError> {
-    let user_agent = format!("{}/{}", HostKind::Harness.as_str(), host.info.version);
-    HttpClient::new(&user_agent).map_err(StartupError::InstanceClient)
+    let user_agent = format!("{}/{}", crate::host::HARNESS_HOST, host.info.version);
+    HttpClient::new(&user_agent, crate::host::harness_host()).map_err(StartupError::InstanceClient)
 }
 
 fn ensure(root: &DataRoot) -> Result<(), StartupError> {
@@ -121,7 +120,7 @@ fn accounts(
 }
 
 fn client_info(host: &HeadlessHost) -> ClientInfo {
-    let mut info = ClientInfo::new(HostKind::Harness.as_str(), host.info.version);
+    let mut info = ClientInfo::new(crate::host::HARNESS_HOST, host.info.version);
     info.title = Some(host.info.display_name.to_owned());
     info
 }
@@ -182,7 +181,7 @@ impl Composition {
             extensions: extensions
                 .engine_set(&context)
                 .map_err(StartupError::Extensions)?,
-            lsp_client_name: Some(HostKind::Harness.as_str().to_owned()),
+            lsp_client_name: Some(crate::host::HARNESS_HOST.to_owned()),
         })
         .map_err(StartupError::Engine)?;
 

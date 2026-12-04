@@ -10,7 +10,7 @@ use systemprompt_harness::client::session::{SessionAction, SignOutReason, SyncSt
 use systemprompt_harness::client::sign_in::{
     SignIn, SignInAction, SignInFault, SignInPath, SignInSettings, SignInStep, Unmanaged,
 };
-use systemprompt_models::bridge::instance::HarnessOffer;
+use systemprompt_models::bridge::instance::HostOffer;
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use systemprompt_models::devices::DevicePlatform;
 use systemprompt_scripted_instance::{HarnessScript, Route, ScriptedInstance};
@@ -48,7 +48,7 @@ async fn a_withheld_harness_is_named_at_discovery() {
         "no sign-in path is offered"
     );
     let facts = state.instance.expect("the instance is named");
-    assert_eq!(facts.harness, Some(HarnessOffer::Withheld));
+    assert_eq!(facts.harness, Some(HostOffer::Withheld));
     assert!(fakes.store.is_empty(), "no credential was asked for");
 }
 

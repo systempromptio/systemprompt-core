@@ -63,7 +63,7 @@ pub(super) async fn apply_team_memory(
     if ctx.memory.is_off() {
         return skipped(SkipReason::HeaderOff, audit).await;
     }
-    if ctx.origin.client == ClientKind::Internal || !profile.client_enabled(ctx.origin.client) {
+    if ctx.origin.client == ClientKind::Internal || !profile.client_enabled(&ctx.origin.client) {
         return skipped(SkipReason::ClientNotEnabled, audit).await;
     }
 
@@ -162,7 +162,7 @@ async fn skipped(reason: SkipReason, audit: &GatewayAudit) -> RecallApplied {
 pub fn recall_principal(ctx: &GatewayRequestContext) -> RecallPrincipal {
     RecallPrincipal {
         user_id: ctx.user_id.clone(),
-        client: ctx.origin.client,
+        client: ctx.origin.client.clone(),
         actor: ctx.actor.clone(),
         project: ctx.attribution.value_for("project").map(str::to_owned),
         client_id: ctx.client_id.clone(),

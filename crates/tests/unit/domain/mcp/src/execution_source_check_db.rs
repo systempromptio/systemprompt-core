@@ -1,6 +1,7 @@
 //! The `source` CHECK of `mcp_tool_executions` and `mcp_artifacts` against a
-//! migrated database: every `ExecutionSource` is stored, `hook_harness`
-//! included, and a string outside the vocabulary is refused.
+//! migrated database: every `ExecutionSource` is stored, the hook of any host
+//! (`hook_<snake_case host id>`) is stored, and a string outside the hook
+//! pattern is refused.
 
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::UserId;
@@ -96,7 +97,7 @@ async fn both_tables_store_every_execution_source() {
     let pool = test_db_pool().await;
     let user = seed_user(&pool).await;
 
-    for source in ExecutionSource::ALL {
+    for source in ExecutionSource::FIXED {
         let execution_id = Uuid::new_v4().to_string();
         insert_execution(&pool, &execution_id, &user, source.as_str())
             .await
@@ -105,7 +106,7 @@ async fn both_tables_store_every_execution_source() {
             .await
             .unwrap_or_else(|e| panic!("mcp_artifacts refuses {source}: {e}"));
         for stored in stored_sources(&pool, &execution_id).await {
-            assert_eq!(ExecutionSource::parse(&stored), Some(source));
+            assert_eq!(ExecutionSource::parse(&stored), Some(source.clone()));
         }
     }
 
@@ -113,31 +114,38 @@ async fn both_tables_store_every_execution_source() {
 }
 
 #[tokio::test]
-async fn a_harness_hook_row_is_stored_and_an_unlisted_source_is_refused() {
+async fn the_hook_of_any_host_is_stored_and_a_string_outside_the_pattern_is_refused() {
     let pool = test_db_pool().await;
     let user = seed_user(&pool).await;
 
-    let execution_id = Uuid::new_v4().to_string();
-    insert_execution(&pool, &execution_id, &user, "hook_harness")
-        .await
-        .expect("mcp_tool_executions admits hook_harness");
-    insert_artifact(&pool, &execution_id, "hook_harness")
-        .await
-        .expect("mcp_artifacts admits hook_harness");
-
-    let refused = insert_execution(&pool, &Uuid::new_v4().to_string(), &user, "hook_unlisted")
-        .await
-        .expect_err("an unlisted source is refused");
-    assert!(is_check_violation(&refused), "{refused}");
+    for hook in ["hook_harness", "hook_acme_agent"] {
+        let execution_id = Uuid::new_v4().to_string();
+        insert_execution(&pool, &execution_id, &user, hook)
+            .await
+            .unwrap_or_else(|e| panic!("mcp_tool_executions refuses {hook}: {e}"));
+        insert_artifact(&pool, &execution_id, hook)
+            .await
+            .unwrap_or_else(|e| panic!("mcp_artifacts refuses {hook}: {e}"));
+        for stored in stored_sources(&pool, &execution_id).await {
+            assert_eq!(stored, hook);
+            assert!(ExecutionSource::parse(&stored).is_some(), "{stored}");
+        }
+    }
 
     let second = Uuid::new_v4().to_string();
     insert_execution(&pool, &second, &user, "hook_harness")
         .await
         .expect("second execution");
-    let refused = insert_artifact(&pool, &second, "hook_unlisted")
-        .await
-        .expect_err("an unlisted artifact source is refused");
-    assert!(is_check_violation(&refused), "{refused}");
+    for outside in ["hook_", "hook_Bad", "hook_9lives", "tool", "Hook_harness"] {
+        let refused = insert_execution(&pool, &Uuid::new_v4().to_string(), &user, outside)
+            .await
+            .expect_err("a source outside the pattern is refused");
+        assert!(is_check_violation(&refused), "{outside}: {refused}");
+        let refused = insert_artifact(&pool, &second, outside)
+            .await
+            .expect_err("an artifact source outside the pattern is refused");
+        assert!(is_check_violation(&refused), "{outside}: {refused}");
+    }
 
     cleanup(&pool, &user).await;
 }

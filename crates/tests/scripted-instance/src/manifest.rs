@@ -23,7 +23,6 @@ use std::sync::atomic::Ordering;
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_json::json;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::manifest::{
     HostExtensionId, ManifestSignature, PhoneMemberPolicy, PluginEntry, SignedManifest,
     SignedManifestEnvelope,
@@ -194,17 +193,18 @@ pub(crate) fn serve(state: &InstanceState) -> Result<ServedManifest, FixtureErro
         "plugins": plugins,
         "managed_mcp_servers": [],
         "revocations": [],
-        "enabled_hosts": [HostKind::Harness],
-        "host_model_protocols": { HostKind::Harness.as_str(): protocols },
+        "enabled_hosts": [systemprompt_identifiers::HostId::new("harness")],
+        "host_model_protocols": { "harness": protocols },
     }))?;
     manifest.members.clone_from(&state.manifest.member_policy);
     if let Some(appearance) = &state.appearance {
         manifest.branding = Some(appearance.branding.clone());
     }
     if !state.manifest.extensions.is_empty() {
-        manifest
-            .host_extensions
-            .insert(HostKind::Harness, state.manifest.extensions.clone());
+        manifest.host_extensions.insert(
+            systemprompt_identifiers::HostId::new("harness"),
+            state.manifest.extensions.clone(),
+        );
     }
     let payload = match state
         .appearance

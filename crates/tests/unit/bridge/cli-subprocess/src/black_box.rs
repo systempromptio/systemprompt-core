@@ -648,8 +648,7 @@ fn credential_helper_emits_only_the_host_scoped_token_on_stdout() {
     let expected = systemprompt_bridge::proxy::scoped_token::host_token(
         &secret,
         systemprompt_models::bridge::host::HostKind::CodexCli,
-    )
-    .expect("the bridge owns this host's configuration");
+    );
 
     let output = require_bin!(run_bridge(
         &sb,
@@ -675,7 +674,7 @@ fn credential_helper_emits_only_the_host_scoped_token_on_stdout() {
 }
 
 #[test]
-fn credential_helper_refuses_a_host_that_owns_its_configuration() {
+fn credential_helper_refuses_a_host_the_bridge_does_not_configure() {
     let sb = sandbox(None);
     with_sandbox_env(&sb, || {
         systemprompt_bridge::proxy::secret::proxy_init().expect("sandbox mints a loopback secret")
@@ -685,17 +684,14 @@ fn credential_helper_refuses_a_host_that_owns_its_configuration() {
     assert_eq!(
         output.status.code(),
         Some(64),
-        "a host the bridge issues no credential to is a usage error, like an unknown id"
+        "a host the bridge does not configure is a usage error, like an unknown id"
     );
     assert!(
         output.stdout.is_empty(),
-        "no token reaches stdout for a host that owns its configuration"
+        "no token reaches stdout for a host the bridge does not configure"
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("harness") && stderr.contains("no loopback credential"),
-        "stderr: {stderr}"
-    );
+    assert!(stderr.contains("harness"), "stderr: {stderr}");
 }
 
 #[test]

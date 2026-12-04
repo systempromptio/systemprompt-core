@@ -168,11 +168,12 @@ impl McpToolExecutor {
         context: &RequestContext,
         result: &ToolExecutionResult,
     ) {
+        let source = systemprompt_models::mcp::ExecutionSource::InProcess;
         let subject = crate::repository::ToolCallSubject {
             tool_name,
             server_name: &self.server_name,
             context,
-            source: systemprompt_models::mcp::ExecutionSource::InProcess,
+            source: &source,
         };
         match self
             .tool_usage_repo

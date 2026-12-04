@@ -3,7 +3,6 @@ use systemprompt_device::client::{ConsumerOutcome, ManifestFetch};
 use systemprompt_device::protocol::DeviceCredential;
 use systemprompt_device::protocol::receipts::{build_receipt, plan_matches};
 use systemprompt_identifiers::ConsumerInstallationId;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::feedback::ContentDigest;
 use systemprompt_models::feedback::receipts::{
     ReadbackStatus, ReceiptAcknowledgement, RuntimeFileReadback,
@@ -48,7 +47,11 @@ async fn a_published_plugin_is_planned_and_its_receipt_accepted() {
     else {
         panic!("the plan is served");
     };
-    assert!(plan_matches(&plan, &publication, HostKind::Harness));
+    assert!(plan_matches(
+        &plan,
+        &publication,
+        &systemprompt_identifiers::HostId::new("harness")
+    ));
     assert!(
         plan.runtime_files
             .iter()

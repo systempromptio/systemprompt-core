@@ -2,7 +2,6 @@ use systemprompt_bridge::cli::credential_helper::{
     HelperCredential, HelperHostError, credential_for, error_json, parse_host,
 };
 use systemprompt_bridge::integration::HostKind;
-use systemprompt_bridge::proxy::scoped_token::HostOwnsConfig;
 
 fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_owned()).collect()
@@ -68,24 +67,16 @@ fn a_bridge_configured_host_is_served_its_own_credential() {
         match credential_for(kind.as_str()) {
             Ok(HelperCredential::GatewayChain) => assert_eq!(kind, HostKind::ClaudeDesktop),
             Ok(HelperCredential::HostToken(served)) => assert_eq!(served, kind),
-            Err(HelperHostError::HostOwned(HostOwnsConfig(refused))) => assert_eq!(refused, kind),
             Err(HelperHostError::Unknown(err)) => panic!("{kind} is a known host id: {err}"),
         }
     }
 }
 
 #[test]
-fn a_host_that_owns_its_configuration_is_refused_a_credential() {
-    let err = credential_for("harness").expect_err("harness is issued no loopback credential");
-    assert_eq!(
-        err,
-        HelperHostError::HostOwned(HostOwnsConfig(HostKind::Harness))
-    );
+fn a_host_the_bridge_does_not_configure_is_refused_as_unknown() {
+    let err = credential_for("harness").expect_err("harness is no bridge-configured host");
+    assert!(matches!(err, HelperHostError::Unknown(_)), "{err:?}");
     assert!(err.to_string().contains("harness"), "{err}");
-    assert!(
-        err.to_string().contains("no loopback credential"),
-        "the refusal says why: {err}"
-    );
 }
 
 #[test]

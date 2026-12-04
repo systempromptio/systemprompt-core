@@ -9,7 +9,6 @@
 
 use systemprompt_device::client::ConsumerOutcome;
 use systemprompt_device::protocol::DeviceCredential;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::feedback::receipts::SessionBindingRequest;
 use tokio::time::{Duration, Instant, timeout};
 
@@ -75,7 +74,7 @@ async fn deliver_bindings<I: Instance>(
             };
             let request = SessionBindingRequest {
                 receipt_id: receipt_id.clone(),
-                host: HostKind::Harness.into(),
+                host: systemprompt_models::feedback::EvaluatorClient::Harness,
                 session_id: session.clone(),
             };
             let answer = match timeout(left, instance.post_session_binding(device, &request)).await

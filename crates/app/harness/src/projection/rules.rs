@@ -12,7 +12,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_device::protocol::targets::rule_targets_host;
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::HostId;
 use systemprompt_models::bridge::manifest::RuleEntry;
 
 use crate::projection::plan::unique_plain;
@@ -26,7 +26,7 @@ const BUDGET_BYTES: usize = 64 * 1024;
 
 pub(crate) fn select<'m>(
     rules: &'m [RuleEntry],
-    host: HostKind,
+    host: &HostId,
     warnings: &mut Vec<String>,
 ) -> Vec<&'m RuleEntry> {
     let mut selected: Vec<&RuleEntry> =

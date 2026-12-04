@@ -48,7 +48,7 @@ impl Accounts {
                 tracing::debug!(error = %error, "probe: no answer");
                 ProbeResult::Unreachable
             },
-            Err(error) if error.sign_in_failure() == SignInFailure::HarnessHostWithheld => {
+            Err(error) if error.sign_in_failure() == SignInFailure::HostWithheld => {
                 tracing::debug!(error = %error, "probe: the instance does not serve the desktop app");
                 ProbeResult::HarnessHostWithheld
             },

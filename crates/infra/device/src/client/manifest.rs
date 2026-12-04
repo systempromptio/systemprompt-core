@@ -21,6 +21,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use ed25519_dalek::{Signature, VerifyingKey};
 use reqwest::header::{CACHE_CONTROL, ETAG, HeaderValue, IF_NONE_MATCH};
+use systemprompt_identifiers::HostId;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::manifest::SignedManifestEnvelope;
 use systemprompt_models::bridge::session::PubkeyResponse;
@@ -111,12 +112,13 @@ pub fn verify(envelope: &SignedManifestEnvelope, key: &ManifestKey) -> Result<()
 pub fn open_manifest(
     envelope: &SignedManifestEnvelope,
     key: &ManifestKey,
+    host: &HostId,
 ) -> Result<Manifest, ClientError> {
     verify(envelope, key)?;
-    parse_verified(&envelope.payload)
+    parse_verified(&envelope.payload, host)
 }
 
-fn parse_verified(payload: &str) -> Result<Manifest, ClientError> {
+fn parse_verified(payload: &str, host: &HostId) -> Result<Manifest, ClientError> {
     let too_new = |found: u32| ClientError::Incompatible {
         endpoint: MANIFEST_ENDPOINT,
         what: Incompatibility::ManifestSchema { found },
@@ -126,7 +128,7 @@ fn parse_verified(payload: &str) -> Result<Manifest, ClientError> {
     {
         return Err(too_new(found));
     }
-    let manifest = Manifest::parse(payload)
+    let manifest = Manifest::parse(payload, host)
         .map_err(|error| decode_error(MANIFEST_ENDPOINT, Some(200), &error))?;
     if manifest.schema_too_new() {
         return Err(too_new(manifest.min_schema_version));
@@ -190,7 +192,7 @@ impl SpClient {
             }
             return Err(refused);
         }
-        let manifest = parse_verified(&envelope.payload)?;
+        let manifest = parse_verified(&envelope.payload, self.host())?;
         Ok(ManifestFetch::Fetched {
             envelope,
             manifest: Box::new(manifest),

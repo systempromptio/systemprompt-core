@@ -3,15 +3,19 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::LazyLock;
 
 use serde_json::{Value, json};
 use systemprompt_device::protocol::ids::InstanceKey;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_engine::config::{Layout, Paths};
+use systemprompt_harness::host::harness_host;
 use systemprompt_harness::projection::{Applier, BundleFiles, Projection, ProjectionInput, plan};
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::HostId;
 
 pub(crate) const INSTANCE_URL: &str = "https://sp.example.com";
+
+pub(crate) static HARNESS: LazyLock<HostId> = LazyLock::new(harness_host);
 
 pub(crate) fn merge(base: &mut Value, patch: Value) {
     if let (Value::Object(base), Value::Object(patch)) = (base, patch) {
@@ -22,7 +26,11 @@ pub(crate) fn merge(base: &mut Value, patch: Value) {
 }
 
 pub(crate) fn manifest(patch: Value) -> Manifest {
-    Manifest::parse(&manifest_body(patch).to_string()).unwrap()
+    Manifest::parse(
+        &manifest_body(patch).to_string(),
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 pub(crate) fn manifest_body(patch: Value) -> Value {
@@ -32,7 +40,7 @@ pub(crate) fn manifest_body(patch: Value) -> Value {
         "issued_at": "2026-11-01T09:12:31Z",
         "not_before": "2026-11-01T09:11:31Z",
         "revocations": [],
-        "enabled_hosts": [HostKind::Harness.as_str()],
+        "enabled_hosts": ["harness"],
         "managed_mcp_servers": [],
         "plugins": [],
         "marketplaces": [
@@ -116,7 +124,7 @@ pub(crate) fn input<'a>(
         catalog: None,
         instance_url: INSTANCE_URL,
         instance_key: key,
-        host: HostKind::Harness,
+        host: &HARNESS,
         bundle_files: files,
     }
 }

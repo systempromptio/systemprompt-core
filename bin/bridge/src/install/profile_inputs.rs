@@ -19,7 +19,6 @@ use systemprompt_models::bridge::host::HostKind;
 use crate::gateway::types::BridgeProfile;
 use crate::ids::{HostToken, LoopbackSecret};
 use crate::install::mdm::policy::McpServerEntry;
-use crate::proxy::scoped_token::HostOwnsConfig;
 
 /// Inputs a host renders its profile from.
 ///
@@ -140,12 +139,18 @@ impl ProfileFacts {
         if !crate::mcp_registry::same_origin(&fragment.gateway, &gateway) {
             return Ok(ModelProtocolOverrides::new());
         }
-        Ok(crate::gateway::manifest::decode_payload(&fragment.envelope)?.host_model_protocols)
+        Ok(
+            crate::gateway::manifest::decode_payload(&fragment.envelope)?
+                .bridge_host_model_protocols(),
+        )
     }
 
-    pub fn inputs_for(&self, host: HostKind) -> Result<ProfileGenInputs, HostOwnsConfig> {
-        let host_token = crate::proxy::scoped_token::host_token(&self.secret, host)?;
-        Ok(self.render(host, host_token))
+    #[must_use]
+    pub fn inputs_for(&self, host: HostKind) -> ProfileGenInputs {
+        self.render(
+            host,
+            crate::proxy::scoped_token::host_token(&self.secret, host),
+        )
     }
 
     #[must_use]

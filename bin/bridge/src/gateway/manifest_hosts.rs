@@ -11,7 +11,7 @@ use systemprompt_models::bridge::manifest::{SignedManifest, SkillEntry};
 
 #[must_use]
 pub fn enables_host(manifest: &SignedManifest, host: HostKind) -> bool {
-    manifest.enabled_hosts.contains(&host)
+    manifest.enabled_hosts.contains(&host.id())
 }
 
 #[must_use]

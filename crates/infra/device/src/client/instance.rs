@@ -1,8 +1,9 @@
 //! [`SpClient`]: one instance's base URL and the shared HTTP client.
 //!
+//! Every request names the host the [`HttpClient`] was built for.
 //! `without_host_claim` gives the same instance with requests that name no
-//! host. A phone signs in through the harness client but is not a harness,
-//! and the manifest route refuses a harness the instance does not serve.
+//! host: a phone signs in through a host's client without being that host,
+//! and the manifest route refuses a host the instance does not serve.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,8 +14,7 @@ use crate::protocol::OriginError;
 use crate::protocol::origin::{instance_origin, normalize_instance_url, resolve_instance_path};
 use reqwest::RequestBuilder;
 use reqwest::header::ACCEPT;
-use systemprompt_identifiers::headers;
-use systemprompt_models::bridge::host::HostKind;
+use systemprompt_identifiers::{HostId, headers};
 use url::Url;
 
 use crate::client::error::ClientError;
@@ -25,7 +25,7 @@ use crate::client::http::HttpClient;
 #[derive(Debug, Clone)]
 pub struct SpClient {
     inner: Arc<Inner>,
-    client_kind: Option<HostKind>,
+    client_kind: Option<HostId>,
 }
 
 #[derive(Debug)]
@@ -45,6 +45,7 @@ impl SpClient {
             Url::parse(&base).map_err(|error| ClientError::Origin(OriginError::Parse(error)))?;
         let origin_url =
             Url::parse(&origin).map_err(|error| ClientError::Origin(OriginError::Parse(error)))?;
+        let host = http.host().clone();
         Ok(Self {
             inner: Arc::new(Inner {
                 base,
@@ -53,14 +54,19 @@ impl SpClient {
                 origin_url,
                 http,
             }),
-            client_kind: Some(HostKind::Harness),
+            client_kind: Some(host),
         })
     }
 
     #[must_use]
-    pub const fn without_host_claim(mut self) -> Self {
+    pub fn without_host_claim(mut self) -> Self {
         self.client_kind = None;
         self
+    }
+
+    #[must_use]
+    pub fn host(&self) -> &HostId {
+        self.inner.http.host()
     }
 
     #[must_use]
@@ -111,7 +117,7 @@ impl SpClient {
     }
 
     fn claim(&self, request: RequestBuilder) -> RequestBuilder {
-        match self.client_kind {
+        match &self.client_kind {
             Some(host) => request.header(headers::CLIENT_KIND, host.as_str()),
             None => request,
         }

@@ -2,7 +2,6 @@ use chrono::Utc;
 use systemprompt_device::client::{ManifestFetch, open_manifest, verify};
 use systemprompt_harness::extension::ExtensionPolicy;
 use systemprompt_harness::sync::acceptance::accept;
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_scripted_instance::ModelScript;
 
 use crate::fixture::{MODEL, Signed};
@@ -30,7 +29,12 @@ async fn the_signed_manifest_verifies_is_accepted_and_applies_its_extensions() {
         panic!("an unconditional manifest fetch answered 304");
     };
     verify(&envelope, &key).unwrap();
-    let reopened = open_manifest(&envelope, &key).unwrap();
+    let reopened = open_manifest(
+        &envelope,
+        &key,
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap();
     assert_eq!(reopened.manifest_version, manifest.manifest_version);
     let user = signed.accounts.user_id(&signed.account).unwrap();
     accept(&manifest, user.as_ref(), None, Utc::now()).unwrap();
@@ -46,7 +50,7 @@ async fn the_signed_manifest_verifies_is_accepted_and_applies_its_extensions() {
     );
     assert_eq!(
         ExtensionPolicy::enabled(&manifest),
-        ExtensionPolicy::enabled_for(&manifest, HostKind::Harness)
+        ExtensionPolicy::enabled_for(&manifest, &systemprompt_identifiers::HostId::new("harness"))
     );
     composition.shutdown().await;
     signed.accounts.shutdown();
