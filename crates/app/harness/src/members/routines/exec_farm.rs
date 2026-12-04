@@ -105,7 +105,7 @@ pub(super) async fn start(
     poll: Duration,
 ) -> Result<ExecRef, ExecError> {
     let Launcher { farm, plan_context } = launcher;
-    let launched = match &start.resume {
+    let created = match &start.resume {
         Some(ExecRef::Farm(task)) => {
             let parent = farm.task(task).await?;
             farm.reply(&parent, &start.text).await?
@@ -116,7 +116,7 @@ pub(super) async fn start(
                 .await?
         },
     };
-    let task = launched.task_id;
+    let task = created.task_id;
     followers.spawn(
         "routines-farm-follow",
         follow(farm, task.clone(), updates, poll),

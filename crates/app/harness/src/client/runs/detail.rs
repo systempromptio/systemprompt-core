@@ -121,7 +121,7 @@ impl Run {
                     text,
                     context: Vec::new(),
                 })
-                .await
+                .await;
             },
         }
     }

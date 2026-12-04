@@ -93,6 +93,58 @@ fn message_id(part: &PartId) -> MessageId {
     MessageId::new(part.as_str())
 }
 
+fn typed(run: &RunEvent) -> Vec<RemoteRoleLine> {
+    match run {
+        RunEvent::Todos { todos, .. } => match serde_json::to_value(todos) {
+            Ok(todos) => custom(&SessionCustomEvent::TodosUpdated(TodosUpdatedPayload {
+                todos,
+            })),
+            Err(error) => {
+                tracing::warn!(%error, "a todo list could not be encoded");
+                Vec::new()
+            },
+        },
+        RunEvent::QuestionAsked { ask } => match serde_json::to_value(&ask.questions) {
+            Ok(questions) => custom(&SessionCustomEvent::QuestionAsked(QuestionAskedPayload {
+                question_id: ask.id.clone(),
+                questions,
+            })),
+            Err(error) => {
+                tracing::warn!(question = %ask.id, %error, "a question request could not be encoded");
+                Vec::new()
+            },
+        },
+        RunEvent::QuestionAnswered { id, answers, .. } => custom(
+            &SessionCustomEvent::QuestionAnswered(QuestionAnsweredPayload {
+                question_id: id.clone(),
+                answers: answers.clone(),
+            }),
+        ),
+        RunEvent::PermissionReplied { id, reply, .. } => custom(
+            &SessionCustomEvent::PermissionReplied(PermissionRepliedPayload {
+                permission_id: id.clone(),
+                reply: remote_reply(reply),
+            }),
+        ),
+        RunEvent::DeskRequested { request } => match serde_json::to_value(request) {
+            Ok(value) => custom(&SessionCustomEvent::DeskRequested(DeskRequestedPayload {
+                request_id: request.id.as_str().to_owned(),
+                request: value,
+            })),
+            Err(error) => {
+                tracing::warn!(%error, "a desk request could not be encoded");
+                Vec::new()
+            },
+        },
+        RunEvent::DeskWithdrawn { id } => {
+            custom(&SessionCustomEvent::DeskWithdrawn(DeskWithdrawnPayload {
+                request_id: id.as_str().to_owned(),
+            }))
+        },
+        _ => Vec::new(),
+    }
+}
+
 impl SessionProjection {
     pub fn new() -> Self {
         Self::default()
@@ -137,52 +189,12 @@ impl SessionProjection {
                 });
                 lines
             },
-            RunEvent::Todos { todos, .. } => match serde_json::to_value(todos) {
-                Ok(todos) => custom(&SessionCustomEvent::TodosUpdated(TodosUpdatedPayload {
-                    todos,
-                })),
-                Err(error) => {
-                    tracing::warn!(%error, "a todo list could not be encoded");
-                    Vec::new()
-                },
-            },
-            RunEvent::QuestionAsked { ask } => match serde_json::to_value(&ask.questions) {
-                Ok(questions) => custom(&SessionCustomEvent::QuestionAsked(QuestionAskedPayload {
-                    question_id: ask.id.clone(),
-                    questions,
-                })),
-                Err(error) => {
-                    tracing::warn!(question = %ask.id, %error, "a question request could not be encoded");
-                    Vec::new()
-                },
-            },
-            RunEvent::QuestionAnswered { id, answers, .. } => custom(
-                &SessionCustomEvent::QuestionAnswered(QuestionAnsweredPayload {
-                    question_id: id.clone(),
-                    answers: answers.clone(),
-                }),
-            ),
-            RunEvent::PermissionReplied { id, reply, .. } => custom(
-                &SessionCustomEvent::PermissionReplied(PermissionRepliedPayload {
-                    permission_id: id.clone(),
-                    reply: remote_reply(reply),
-                }),
-            ),
-            RunEvent::DeskRequested { request } => match serde_json::to_value(request) {
-                Ok(value) => custom(&SessionCustomEvent::DeskRequested(DeskRequestedPayload {
-                    request_id: request.id.as_str().to_owned(),
-                    request: value,
-                })),
-                Err(error) => {
-                    tracing::warn!(%error, "a desk request could not be encoded");
-                    Vec::new()
-                },
-            },
-            RunEvent::DeskWithdrawn { id } => {
-                custom(&SessionCustomEvent::DeskWithdrawn(DeskWithdrawnPayload {
-                    request_id: id.as_str().to_owned(),
-                }))
-            },
+            RunEvent::Todos { .. }
+            | RunEvent::QuestionAsked { .. }
+            | RunEvent::QuestionAnswered { .. }
+            | RunEvent::PermissionReplied { .. }
+            | RunEvent::DeskRequested { .. }
+            | RunEvent::DeskWithdrawn { .. } => typed(run),
             RunEvent::Started { .. }
             | RunEvent::Session { .. }
             | RunEvent::Status { .. }
