@@ -2,7 +2,7 @@
 # `kernel`, `capability:<name>`, `tooling` or `device:<name>`; test-workspace
 # crates belong to no unit. Format: <package> <unit>
 #
-# Kernel: shared (the wire contracts systemprompt-wire and systemprompt-remote
+# Kernel: shared (the wire contracts systemprompt-wire and systemprompt-remote-wire
 # included: both ends of their protocols link them), the infra foundations, users and oauth, the issuance,
 # runtime, scheduler and MCP-host apps, the api and cli entry crates and the
 # facade. scripts/lint-kernel-deps.py holds the floor: the transitive closure
@@ -13,7 +13,7 @@ systemprompt-provider-contracts    kernel
 systemprompt-traits                kernel
 systemprompt-models                kernel
 systemprompt-wire                  kernel
-systemprompt-remote                kernel
+systemprompt-remote-wire           kernel
 systemprompt-manifest              kernel
 systemprompt-client                kernel
 systemprompt-extension             kernel
@@ -88,3 +88,4 @@ systemprompt-routines              device:routines
 systemprompt-mobile                device:mobile
 systemprompt-screens               device:screens
 systemprompt-theme                 device:theme
+systemprompt-remote                device:remote

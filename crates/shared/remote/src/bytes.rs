@@ -57,15 +57,3 @@ pub fn write_u32(bytes: &mut [u8], at: usize, value: u32) {
         slice.copy_from_slice(&value.to_be_bytes());
     }
 }
-
-pub fn to_hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .fold(String::with_capacity(bytes.len() * 2), |mut text, byte| {
-            text.push(char::from(HEX[usize::from(byte >> 4)]));
-            text.push(char::from(HEX[usize::from(byte & 15)]));
-            text
-        })
-}
-
-const HEX: &[u8; 16] = b"0123456789abcdef";

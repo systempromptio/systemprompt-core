@@ -4,9 +4,9 @@ use systemprompt_remote::RemoteError;
 use systemprompt_remote::channel::{ChannelLine, LineEnd, LineVerdict};
 use systemprompt_remote::desktop::{DesktopRouter, LineTake, Routed, RouterLimits};
 use systemprompt_remote::envelope::Envelope;
-use systemprompt_remote::ids::PeerId;
-use systemprompt_remote::relay::{ControlMessage, Presence, PresenceEvent, RelayControl};
 use systemprompt_remote::socket::{DEFAULT_PACE, Pace, Pacer, RelayClose, RelayEnd, relay_url};
+use systemprompt_remote_wire::ids::PeerId;
+use systemprompt_remote_wire::relay::{ControlMessage, Presence, PresenceEvent, RelayControl};
 
 const DESKTOP: PeerId = PeerId::from_bytes([1; 16]);
 const PHONE: PeerId = PeerId::from_bytes([2; 16]);

@@ -31,6 +31,7 @@
 //! | `brain` | the `systemprompt::brain` module, and the brain composition, capture consumer and gateway recall in the runtime and API (implies `notifications`) | Revisioned organisational memory: facts captured from documents and comments, recalled into gateway requests. In `reference`, not in `core`. Without it the document store records no brain event and the gateway injects no team memory; with it, `brain.enabled: false` in the profile composes nothing. |
 //! | `otel` | the gateway's OTLP/HTTP ingest routes and the scheduler's `otlp_export` job | OpenTelemetry ingest from clients and export of the audit trail to a collector. In `reference`. |
 //! | `bridge` | the device-credential consumer routes | The surface the bridge reports installation evidence through. In `reference`. |
+//! | `remote-wire` | `systemprompt-remote-wire`, as `systemprompt::remote_wire` | The remote-control relay wire: envelope layout and size bound, presence and control messages, peer ids. Implied by `relay` and `device-remote`. |
 //! | `files-office` | the `systemprompt::files` module with `systemprompt-files/office` | The `.docx` document codec. In `reference`. |
 //! | `files-pdf` | the `systemprompt::files` module with `systemprompt-files/pdf`, forwarded to the API and CLI | PDF export of documents and its embedded fonts. In `reference`. Without it a PDF export is refused with `unsupported_op`. |
 //! | `ai` | the `systemprompt::ai` module and the `ai` member | Provider dispatch, model routing and tool execution. In `reference`. |
@@ -65,11 +66,9 @@ pub mod models {
     pub use systemprompt_models::*;
 }
 
-#[cfg(feature = "core")]
-#[cfg_attr(docsrs, doc(cfg(feature = "core")))]
-pub mod wire {
-    pub use systemprompt_wire::*;
-}
+mod wires;
+#[cfg(any(feature = "core", feature = "remote-wire"))]
+pub use wires::*;
 
 #[cfg(feature = "core")]
 #[cfg_attr(docsrs, doc(cfg(feature = "core")))]

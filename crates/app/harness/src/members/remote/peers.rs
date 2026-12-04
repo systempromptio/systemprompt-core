@@ -12,11 +12,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use systemprompt_engine::store::SessionId;
+use systemprompt_remote::RemoteSessionId;
 use systemprompt_remote::desktop::LineId;
 use systemprompt_remote::error::RemoteResult;
 use systemprompt_remote::keys::PublicKey;
 use systemprompt_remote::peer::Peer;
-use systemprompt_remote::{PeerId, RemoteSessionId};
+use systemprompt_remote_wire::PeerId;
 use systemprompt_traits::OwnedTask;
 
 use super::lines::TunnelLines;

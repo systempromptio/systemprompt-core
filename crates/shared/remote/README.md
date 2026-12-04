@@ -5,14 +5,15 @@ instance's relay; everything they say to each other is end-to-end encrypted
 with Noise, and the relay routes opaque bytes.
 
 The crate is client-linkable: no server, no sqlx, no network and no async
-runtime. Everything is a pure state machine, or a future over a trait the host
+runtime. The relay links only `systemprompt-remote-wire`, the wire both sides
+read. Everything is a pure state machine, or a future over a trait the host
 implements (`session::Wire`, `socket::RelayLink`, `desktop::DesktopLines`).
 
 | Module | What it holds |
 | ------ | ------------- |
-| `envelope`, `relay` | The 37-byte relay envelope; the relay's presence and control messages |
+| `envelope`, `relay` | The 37-byte relay envelope; a desktop's classification of relay messages (the layouts, presence, control messages and `PeerId` are `systemprompt-remote-wire`'s) |
 | `frame` | The padded 20-byte-header frame, five ciphertext buckets |
-| `keys`, `pairing` | X25519 keys, peer ids, fingerprints, the pairing QR under the host's `RemoteProtocol` scheme |
+| `keys`, `pairing` | X25519 keys, the peer id of a key, fingerprints, the pairing QR under the host's `RemoteProtocol` scheme |
 | `noise` | `Noise_XX` and `Noise_IK` (`25519_ChaChaPoly_SHA256`) on `snow` |
 | `session` | Sequencing, the replay window, resume, rekeying; the pair, reconnect and accept handshakes |
 | `mux` | HTTP and WebSocket streams with credit-based flow control |

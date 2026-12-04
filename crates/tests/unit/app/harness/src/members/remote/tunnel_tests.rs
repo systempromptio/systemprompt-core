@@ -7,8 +7,8 @@ use systemprompt_harness::members::remote::ledger::DeskAuditEvent;
 use systemprompt_remote::keys::KeyPair;
 use systemprompt_remote::pairing::Pairing;
 use systemprompt_remote::phone::{PhoneReconnect, pair_phone, reconnect_phone};
-use systemprompt_remote::relay::{Presence, PresenceEvent};
 use systemprompt_remote::session::{PairInput, SessionOptions};
+use systemprompt_remote_wire::relay::{Presence, PresenceEvent};
 
 use super::support::{Desk, PhoneEnd, RELAY_TOKEN, now, protocol};
 

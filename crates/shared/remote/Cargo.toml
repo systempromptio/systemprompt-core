@@ -10,7 +10,7 @@ homepage.workspace = true
 documentation.workspace = true
 keywords.workspace = true
 categories.workspace = true
-description = "The remote-control wire protocol for systemprompt.io: relay envelopes, padded frames, Noise channels, sessions with resume, and stream multiplexing, with no server, network or async runtime."
+description = "The remote-control protocol for systemprompt.io on the relay wire of systemprompt-remote-wire: relay envelopes, padded frames, Noise channels, sessions with resume, and stream multiplexing, with no server, network or async runtime."
 readme = "README.md"
 include = ["src/**/*", "Cargo.toml", "README.md", "CHANGELOG.md"]
 
@@ -18,6 +18,7 @@ include = ["src/**/*", "Cargo.toml", "README.md", "CHANGELOG.md"]
 workspace = true
 
 [dependencies]
+systemprompt-remote-wire = { workspace = true }
 indexmap = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

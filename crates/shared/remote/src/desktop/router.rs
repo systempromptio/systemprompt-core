@@ -11,11 +11,13 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use systemprompt_remote_wire::ids::PeerId;
+use systemprompt_remote_wire::relay::{ControlMessage, PresenceEvent};
+
 use crate::channel::{ChannelLine, LineEnd, LineVerdict};
 use crate::envelope::Envelope;
 use crate::error::RemoteError;
-use crate::ids::PeerId;
-use crate::relay::{ControlMessage, RelayInbound, classify};
+use crate::relay::{RelayInbound, classify};
 
 pub type LineId = u64;
 
@@ -124,7 +126,7 @@ impl DesktopRouter {
         match classify(bytes) {
             RelayInbound::Presence(presence) if presence.to == self.id => Routed::Presence {
                 phone: presence.phone,
-                online: presence.event == crate::relay::PresenceEvent::Connected,
+                online: presence.event == PresenceEvent::Connected,
             },
             RelayInbound::Control(control) if control.to == self.id => {
                 Routed::Control(control.message)

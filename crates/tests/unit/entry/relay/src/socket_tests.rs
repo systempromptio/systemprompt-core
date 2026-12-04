@@ -13,7 +13,7 @@ use systemprompt_relay::config::RelayRate;
 use systemprompt_relay::envelope::HEADER_LEN;
 use systemprompt_relay::hub::RelayCloseReason;
 use systemprompt_relay::sweeper::RelaySweeper;
-use systemprompt_remote::relay::{Presence, PresenceEvent};
+use systemprompt_remote_wire::relay::{Presence, PresenceEvent};
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 
 use crate::socket_support::{

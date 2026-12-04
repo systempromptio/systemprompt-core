@@ -29,6 +29,7 @@ tower = { workspace = true }
 futures-util = { workspace = true }
 systemprompt-extension = { workspace = true, features = ["router"] }
 systemprompt-remote = { workspace = true }
+systemprompt-remote-wire = { workspace = true }
 tokio-tungstenite = { workspace = true }
 systemprompt-harness = { workspace = true, features = ["composition"] }
 systemprompt-mobile = { workspace = true, features = ["remote"] }
