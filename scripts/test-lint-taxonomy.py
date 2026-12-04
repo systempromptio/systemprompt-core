@@ -188,6 +188,21 @@ class Taxonomy(unittest.TestCase):
     def test_rule_4_phone_closure_takes_the_remote_protocol(self):
         self.assert_passes(graph({"systemprompt-mobile": ["systemprompt-remote", "systemprompt-remote-wire"]}))
 
+    def test_rule_4_phone_closure_naming_a_non_shared_remote_unit_fails(self):
+        planted = graph(
+            {
+                "systemprompt-remote-runtime": ["systemprompt-database"],
+                "systemprompt-mobile": [dep("systemprompt-remote-runtime", optional=True)],
+            },
+            features={"systemprompt-mobile": {"remote": ["dep:systemprompt-remote-runtime"]}},
+            extra={"systemprompt-remote-runtime": ("domain", "device:remote")},
+        )
+        self.assert_fails(
+            planted,
+            "systemprompt-mobile -> systemprompt-remote-runtime: the phone closure names no crate outside",
+            table=units() + "systemprompt-remote-runtime device:remote\n",
+        )
+
     def test_rule_4_counts_optional_edges_only_when_a_feature_enables_them(self):
         quiet = graph({"systemprompt-harness": [dep("systemprompt-engine", optional=True)]})
         self.assert_passes(quiet)
