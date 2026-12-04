@@ -84,8 +84,8 @@ pub use agents::{
     AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile, AgentSkillProfile,
 };
 pub use app::{
-    App, AppFacts, ManagedConfig, ManagedConfigFault, MobilePlatform, SignInOptions, VersionCheck,
-    compiled_features,
+    App, AppFacts, ManagedConfig, ManagedConfigFault, MobilePlatform, ProductFeature,
+    SignInOptions, VersionCheck, compiled_features,
 };
 pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
 #[cfg(feature = "approvals")]

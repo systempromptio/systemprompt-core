@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Phone"
+text = "A product phone feature names the feature it stands on and is admitted only while that feature is: an app that offers dictation or attachments on `chat` no longer shows them when the instance disables chat or does not offer the `Remote` mode. A product feature whose feature is absent or refused is listed as disabled."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`client::core::admit` takes the app's `ProductFeature`s (`id`, `requires`) after the compiled slices; `SignInSettings` gains `product_features: Vec<ProductFeature>`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`AppFacts::product_features` is a list of `ProductFeature { id, requires }` records; a product feature no longer stands on its own."

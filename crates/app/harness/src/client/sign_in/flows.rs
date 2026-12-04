@@ -200,6 +200,7 @@ impl SignIn {
             platform: self.platform.clone(),
             stream_policy: self.settings.stream_policy,
             features: self.settings.features.clone(),
+            product_features: self.settings.product_features.clone(),
             sign_in: self.cell.clone(),
             paths: self.paths(),
         })

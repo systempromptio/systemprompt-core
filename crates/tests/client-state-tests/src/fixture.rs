@@ -194,6 +194,7 @@ pub(crate) fn settings(version: semver::Version) -> SignInSettings {
         redirect: Url::parse(REDIRECT).unwrap(),
         stream_policy: fast(),
         features: compiled_features(),
+        product_features: Vec::new(),
     }
 }
 

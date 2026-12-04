@@ -18,7 +18,7 @@ use super::platform::{
     CredentialVault, KeyPins, ManagedConfiguration, MemberPolicySource, PasskeyAuthority,
     PasskeyFailure, PasskeyRequest, PasskeyResponse, VaultError,
 };
-use crate::client::core::{Clock, Lifecycle, Phase};
+use crate::client::core::{Clock, Lifecycle, Phase, ProductFeature};
 use crate::client::session::SignOutReason;
 pub use systemprompt_screens::sign_in::{SignInPath, UpdateOffer};
 
@@ -47,14 +47,16 @@ pub struct SignInPlatform {
 
 /// How this app signs in: who it is, the redirect a browser sign-in returns
 /// to, the reconnect policy every session stream is followed with, and the
-/// features the app offers (its compiled slices and its own product
-/// features), which the instance's policy admits or refuses.
+/// features the app offers (its compiled slices, and its own product
+/// features with the feature each stands on), which the instance's policy
+/// admits or refuses.
 #[derive(Debug, Clone)]
 pub struct SignInSettings {
     pub app: AppIdentity,
     pub redirect: Url,
     pub stream_policy: StreamPolicy,
     pub features: Vec<PhoneFeatureId>,
+    pub product_features: Vec<ProductFeature>,
 }
 
 /// What discovery learned about the instance. No credential.

@@ -21,7 +21,7 @@ use systemprompt_device::protocol::Jwt;
 use systemprompt_identifiers::PhoneFeatureId;
 use systemprompt_traits::OwnedTask;
 
-use crate::client::core::{ClientContext, Phase, StateCell};
+use crate::client::core::{ClientContext, Phase, ProductFeature, StateCell};
 use crate::client::sign_in::{InstanceFacts, SignInPath, SignInPlatform, SignInState};
 
 mod state;
@@ -40,6 +40,7 @@ pub(crate) struct SessionParts {
     pub(crate) platform: SignInPlatform,
     pub(crate) stream_policy: StreamPolicy,
     pub(crate) features: Vec<PhoneFeatureId>,
+    pub(crate) product_features: Vec<ProductFeature>,
     pub(crate) sign_in: StateCell<SignInState>,
     pub(crate) paths: Vec<SignInPath>,
 }
