@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Hosts"
+text = "A host-owned host can no longer be declared under a reserved word: `pi`, `other`, `internal`, `unknown` (the non-host client kinds), `in_process`, `proxy`, `gateway` (execution sources) or `cowork`. Such a host's requests would otherwise be recorded as server-internal or as an unnamed client. `external_agents` validation refuses the key and the host catalog refuses the descriptor."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`HostCatalogError` gains `Reserved(HostId)`, returned by `HostCatalog::with`; new `HostCatalog::is_reserved`."

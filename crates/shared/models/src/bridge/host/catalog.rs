@@ -8,7 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use systemprompt_identifiers::{HostId, HostProductId};
 
-use super::{ConfigOwner, HostAppKind, HostKind};
+use super::{COWORK_TARGET, ConfigOwner, HostAppKind, HostKind, UnknownHostKind};
+use crate::mcp::ExecutionSource;
+use crate::origin::ClientKind;
 
 /// The hook wire protocol a host's tool-completion hook speaks.
 ///
@@ -41,7 +43,15 @@ pub struct HostCatalog(BTreeMap<HostId, HostDescriptor>);
 pub enum HostCatalogError {
     #[error("host {0} declared twice")]
     Duplicate(HostId),
+    #[error("host id {0} is reserved: it names a non-host client or execution source")]
+    Reserved(HostId),
 }
+
+const RESERVED_SOURCES: [ExecutionSource; 3] = [
+    ExecutionSource::InProcess,
+    ExecutionSource::Proxy,
+    ExecutionSource::Gateway,
+];
 
 impl HostCatalog {
     #[must_use]
@@ -54,7 +64,22 @@ impl HostCatalog {
         )
     }
 
+    #[must_use]
+    pub fn is_reserved(id: &HostId) -> bool {
+        let word = id.as_str();
+        word == COWORK_TARGET
+            || ClientKind::FIXED
+                .iter()
+                .any(|kind| kind.product().is_none() && kind.as_str() == word)
+            || RESERVED_SOURCES
+                .iter()
+                .any(|source| source.as_str() == word)
+    }
+
     pub fn with(mut self, descriptor: HostDescriptor) -> Result<Self, HostCatalogError> {
+        if Self::is_reserved(&descriptor.id) {
+            return Err(HostCatalogError::Reserved(descriptor.id));
+        }
         if self.0.contains_key(&descriptor.id) {
             return Err(HostCatalogError::Duplicate(descriptor.id));
         }
@@ -85,6 +110,17 @@ impl HostCatalog {
 
     pub fn iter(&self) -> impl Iterator<Item = &HostDescriptor> {
         self.0.values()
+    }
+
+    pub fn validate_targets<S: AsRef<str>>(&self, hosts: &[S]) -> Result<(), UnknownHostKind> {
+        hosts
+            .iter()
+            .map(S::as_ref)
+            .filter(|host| *host != COWORK_TARGET)
+            .try_for_each(|host| match HostId::try_new(host) {
+                Ok(id) if self.contains(&id) => Ok(()),
+                _ => Err(UnknownHostKind(host.to_owned())),
+            })
     }
 }
 

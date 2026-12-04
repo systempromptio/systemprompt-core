@@ -84,6 +84,54 @@ fn a_composition_adds_a_host_owned_host_once() {
 }
 
 #[test]
+fn a_non_host_client_or_source_word_is_refused_as_a_host_owned_id() {
+    for word in [
+        "pi", "other", "internal", "unknown", "proxy", "gateway", "cowork",
+    ] {
+        let descriptor = HostDescriptor {
+            id: host(word),
+            ..fixture_host()
+        };
+        assert!(HostCatalog::is_reserved(&host(word)), "{word}");
+        assert_eq!(
+            HostCatalog::bridge_hosts().with(descriptor),
+            Err(HostCatalogError::Reserved(host(word)))
+        );
+    }
+    assert!(!HostCatalog::is_reserved(&host("fixture-host")));
+    assert!(!HostCatalog::is_reserved(&HostKind::Hermes.id()));
+}
+
+#[test]
+fn host_targets_must_name_a_host_the_catalog_declares() {
+    let bridge = HostCatalog::bridge_hosts();
+    let declared = HostCatalog::bridge_hosts()
+        .with(fixture_host())
+        .expect("a new host is admitted");
+
+    assert_eq!(bridge.validate_targets(&["claude-code", "cowork"]), Ok(()));
+    assert_eq!(
+        bridge
+            .validate_targets(&["claude-code", "claud-code"])
+            .map_err(|unknown| unknown.0),
+        Err("claud-code".to_owned())
+    );
+    assert_eq!(
+        bridge
+            .validate_targets(&["fixture-host"])
+            .map_err(|unknown| unknown.0),
+        Err("fixture-host".to_owned())
+    );
+    assert_eq!(declared.validate_targets(&["fixture-host"]), Ok(()));
+    assert_eq!(
+        declared
+            .validate_targets(&["Not A Host"])
+            .map_err(|unknown| unknown.0),
+        Err("Not A Host".to_owned())
+    );
+}
+
+#[test]
 fn both_packagings_of_a_product_wear_one_client_kind() {
     assert_eq!(ClientKind::from(HostKind::Codex), ClientKind::Codex);
     assert_eq!(ClientKind::from(HostKind::CodexCli), ClientKind::Codex);

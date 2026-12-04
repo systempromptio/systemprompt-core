@@ -1,5 +1,7 @@
 //! `DomainConfig` implementation that validates the on-disk skill
-//! catalog referenced by `skills_path`.
+//! catalog referenced by `skills_path`. A skill's `hosts` must name hosts
+//! the instance's host catalog declares, read from the pre-loaded services
+//! configuration.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,13 +9,17 @@
 use std::path::Path;
 
 use systemprompt_manifest::validators::validation_report::{ValidationIssue, ValidationReport};
-use systemprompt_manifest::validators::{DomainConfig, DomainConfigError};
+use systemprompt_manifest::validators::{
+    DomainConfig, DomainConfigError, ValidationConfigProvider,
+};
 use systemprompt_manifest::{DiskSkillConfig, SKILL_CONFIG_FILENAME};
+use systemprompt_models::bridge::host::HostCatalog;
 use systemprompt_traits::ConfigProvider;
 
 #[derive(Debug, Default)]
 pub struct SkillConfigValidator {
     skills_path: Option<String>,
+    hosts: Option<HostCatalog>,
 }
 
 impl SkillConfigValidator {
@@ -37,7 +43,15 @@ impl DomainConfig for SkillConfigValidator {
             .get("skills_path")
             .ok_or(DomainConfigError::SkillsPathNotConfigured)?;
 
+        let provider = config
+            .as_any()
+            .downcast_ref::<ValidationConfigProvider>()
+            .ok_or_else(|| DomainConfigError::LoadError {
+                message: "Expected ValidationConfigProvider with pre-loaded configs".into(),
+            })?;
+
         self.skills_path = Some(skills_path);
+        self.hosts = Some(provider.services_config().host_catalog());
         Ok(())
     }
 
@@ -50,6 +64,12 @@ impl DomainConfig for SkillConfigValidator {
                 .ok_or_else(|| DomainConfigError::ValidationError {
                     message: "Skills path not set".into(),
                 })?;
+        let hosts = self
+            .hosts
+            .as_ref()
+            .ok_or_else(|| DomainConfigError::ValidationError {
+                message: "Host catalog not loaded".into(),
+            })?;
 
         let skills_dir = Path::new(skills_path);
         if !skills_dir.exists() {
@@ -71,14 +91,18 @@ impl DomainConfig for SkillConfigValidator {
                 context: "Cannot read directory entry".to_owned(),
                 source,
             })?;
-            validate_skill_entry(&entry, &mut report);
+            validate_skill_entry(&entry, hosts, &mut report);
         }
 
         Ok(report)
     }
 }
 
-fn validate_skill_entry(entry: &std::fs::DirEntry, report: &mut ValidationReport) {
+fn validate_skill_entry(
+    entry: &std::fs::DirEntry,
+    hosts: &HostCatalog,
+    report: &mut ValidationReport,
+) {
     if !entry.path().is_dir() {
         return;
     }
@@ -127,12 +151,12 @@ fn validate_skill_entry(entry: &std::fs::DirEntry, report: &mut ValidationReport
         },
     };
 
-    if let Err(unknown) = config.validate_hosts() {
+    if let Err(unknown) = config.validate_hosts(hosts) {
         report.add_error(
             ValidationIssue::new(format!("skills.{dir_name}.hosts"), unknown.to_string())
                 .with_path(&config_path)
                 .with_suggestion(
-                    "Use host ids: lowercase letters, digits and hyphens, starting with a letter",
+                    "Name a host the instance declares: a bridge host or a host_owned external agent",
                 ),
         );
     }
