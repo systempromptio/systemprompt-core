@@ -1,101 +1,28 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use serde_json::{Map, Value, json};
-use systemprompt::device::accounts::{
-    Accounts, AccountsConfig, Browser, BrowserError, FileAccountStore,
-};
-use systemprompt::device::secure::MemorySealer;
-use systemprompt::engine::config::Paths;
+use serde_json::{Map, json};
+use systemprompt::engine::store::Store;
 use systemprompt::harness::contract::{
     Dependencies, DestinationCatalog, DestinationDecl, DestinationTarget, DestinationsSlot,
-    DeviceContributions, DeviceSlotError, DeviceStanding, RunExecutor, RunExecutorError,
-    RunExecutors, RunExecutorsSlot, RunHandle, RunRequest, SettingsSection, SettingsSections,
-    SettingsSectionsSlot, SpExtension, assemble,
+    DeviceContributions, DeviceSlotError, RunExecutor, RunExecutorError, RunExecutors,
+    RunExecutorsSlot, RunHandle, RunRequest, SettingsSection, SettingsSections,
+    SettingsSectionsSlot, SpExtension, SpExtensionRegistration, SpExtensions,
 };
 use systemprompt::harness::extension::{
-    Enablement, ExtensionMetadata, HostInfo, SettingsAccess, SpContext, SpPaths,
+    CancellationToken, EnabledExtensions, ExtensionMetadata, ExtensionSettings, SpContext,
 };
+use systemprompt::harness::governance::{Governance, GovernanceExtension};
+use systemprompt::harness::members::core_members;
+use systemprompt::routines::RoutinesConfig;
+use systemprompt::routines::farm::{FarmConfig, FarmRetryPolicy};
 use systemprompt_identifiers::engine::{
     DestinationKey, ExtensionId, RunExecutorKind, SettingsSectionId,
 };
-use systemprompt_identifiers::{ContextId, InstallId, PhoneFeatureId};
-use tokio::sync::watch;
-use url::Url;
+use systemprompt_identifiers::{ContextId, McpServerId};
 
-use crate::support::{host, http};
-
-#[derive(Debug)]
-struct NoBrowser;
-
-impl Browser for NoBrowser {
-    fn open(&self, _url: &Url) -> Result<(), BrowserError> {
-        Ok(())
-    }
-}
-
-struct NoSettings(watch::Sender<u64>);
-
-impl SettingsAccess for NoSettings {
-    fn read(&self, _extension: &ExtensionId) -> Option<Map<String, Value>> {
-        None
-    }
-
-    fn write(&self, _extension: &ExtensionId, _values: Map<String, Value>) {}
-
-    fn changes(&self) -> watch::Receiver<u64> {
-        self.0.subscribe()
-    }
-}
-
-fn context(root: &Path) -> SpContext {
-    let accounts = Accounts::open(AccountsConfig {
-        http: http(),
-        sealer: Arc::new(MemorySealer::for_tests()),
-        store: Arc::new(FileAccountStore::new(root.join("accounts.json"))),
-        product: "Fixture".to_owned(),
-        install_id: InstallId::new("install-1"),
-        browser: Arc::new(NoBrowser),
-        device_name: "Fixture on WS-1".to_owned(),
-    })
-    .expect("accounts");
-    SpContext {
-        host: host(),
-        info: HostInfo {
-            product: "Fixture",
-            display_name: "Fixture",
-            version: "0.0.0",
-        },
-        paths: SpPaths {
-            engine: Paths {
-                home: root.join("home"),
-                data: root.join("data"),
-                config: root.join("config"),
-                cache: root.join("cache"),
-                state: root.join("state"),
-                tmp: root.join("tmp"),
-            },
-            layout: layout(),
-            state: root.join("state"),
-            cache: root.join("cache"),
-            documents: None,
-        },
-        accounts,
-        http: http(),
-        settings: Arc::new(NoSettings(watch::channel(0).0)),
-        enablement: Enablement::new(),
-    }
-}
-
-fn layout() -> systemprompt::engine::config::Layout {
-    systemprompt::engine::config::Layout {
-        project_dir: ".fixture".to_owned(),
-        settings_file: "fixture.json".to_owned(),
-        compat_dirs: false,
-        instruction_limit: 64 * 1024,
-    }
-}
+use crate::support::{MemorySettings, context, host};
 
 fn owner() -> ExtensionId {
     ExtensionId::try_new("fixture").expect("extension id")
@@ -105,22 +32,47 @@ fn kind() -> RunExecutorKind {
     RunExecutorKind::try_new("fixture-exec").expect("executor kind")
 }
 
-struct FixtureExecutor(RunExecutorKind);
+fn key() -> DestinationKey {
+    DestinationKey::try_new("fixture").expect("destination key")
+}
+
+fn section() -> SettingsSectionId {
+    SettingsSectionId::try_new("fixture").expect("section id")
+}
+
+struct FixtureSeed;
+
+struct FixtureExecutor {
+    kind: RunExecutorKind,
+    settings: ExtensionSettings,
+    state: PathBuf,
+}
 
 #[async_trait]
 impl RunExecutor for FixtureExecutor {
     fn kind(&self) -> &RunExecutorKind {
-        &self.0
+        &self.kind
     }
 
     async fn start(&self, request: RunRequest) -> Result<RunHandle, RunExecutorError> {
+        let failed = |source: Box<dyn std::error::Error + Send + Sync>| RunExecutorError::Failed {
+            kind: kind(),
+            source,
+        };
+        self.settings
+            .set(&json!({ "last_prompt": request.prompt }))
+            .map_err(|error| failed(Box::new(error)))?;
+        std::fs::create_dir_all(&self.state).map_err(|error| failed(Box::new(error)))?;
+        std::fs::write(self.state.join("last-run"), request.context.as_str())
+            .map_err(|error| failed(Box::new(error)))?;
         Ok(RunHandle {
             context: request.context,
-            executor: self.0.clone(),
+            executor: kind(),
         })
     }
 }
 
+#[derive(Default)]
 struct FixtureMember;
 
 impl SpExtension for FixtureMember {
@@ -129,126 +81,181 @@ impl SpExtension for FixtureMember {
     }
 
     fn contribute(&self, c: &mut DeviceContributions<'_>) {
-        let key = DestinationKey::try_new("fixture").expect("destination key");
+        let ctx = c.ctx();
+        let executor = FixtureExecutor {
+            kind: kind(),
+            settings: ctx.settings_for(&owner()),
+            state: ctx.paths.extension_state(&owner()),
+        };
+        c.requires::<FixtureSeed>();
         c.slot::<DestinationsSlot>()
-            .destination(DestinationDecl::member(key, owner()));
+            .destination(DestinationDecl::member(key(), owner()));
         c.slot::<SettingsSectionsSlot>().section(SettingsSection {
-            id: SettingsSectionId::try_new("fixture").expect("section id"),
+            id: section(),
             owner: owner(),
-            schema: json!({ "type": "object" })
-                .as_object()
-                .cloned()
-                .unwrap_or_default(),
+            schema: Map::from_iter([("type".to_owned(), json!("object"))]),
         });
         c.slot::<RunExecutorsSlot>()
-            .executor(kind(), Arc::new(FixtureExecutor(kind())));
+            .executor(kind(), Arc::new(executor));
     }
 }
 
-fn assembled(ctx: &SpContext, members: usize) -> Result<Dependencies, DeviceSlotError> {
-    let contributions = (0..members)
-        .map(|_| {
-            let mut c = DeviceContributions::new(ctx, owner(), DeviceStanding::Composition);
-            FixtureMember.contribute(&mut c);
-            c
-        })
-        .collect();
-    assemble(ctx, Dependencies::default(), contributions)
+#[derive(Default)]
+struct TwinMember;
+
+impl SpExtension for TwinMember {
+    fn metadata(&self) -> ExtensionMetadata {
+        ExtensionMetadata::new(ExtensionId::try_new("fixture-twin").expect("id"), "twin")
+    }
+
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        let executor = FixtureExecutor {
+            kind: kind(),
+            settings: c.ctx().settings_for(&owner()),
+            state: c.ctx().paths.extension_state(&owner()),
+        };
+        c.slot::<RunExecutorsSlot>()
+            .executor(kind(), Arc::new(executor));
+    }
+}
+
+fn registrations(extra: &[SpExtensionRegistration]) -> Vec<SpExtensionRegistration> {
+    let mut all = core_members();
+    all.push(SpExtensionRegistration::of::<FixtureMember>(owner()));
+    all.extend_from_slice(extra);
+    all
+}
+
+fn routines() -> RoutinesConfig {
+    RoutinesConfig {
+        routines_path: "/api/fixture/routines/v1".to_owned(),
+        chats_path: "/api/fixture/chats/v1".to_owned(),
+        plans_dir: ".fixture/plans".into(),
+        routine_context: "fixture_routine".to_owned(),
+        farm: FarmConfig {
+            server: McpServerId::new("fixture-farm"),
+            policy: FarmRetryPolicy::default(),
+        },
+    }
+}
+
+fn core_seeds(cancel: &CancellationToken) -> Dependencies {
+    Dependencies::new()
+        .with(Governance::new(cancel, host()))
+        .with(Store::open_in_memory().expect("store"))
+        .with(routines())
+}
+
+fn assembled(
+    ctx: &SpContext,
+    extra: &[SpExtensionRegistration],
+    seed: Dependencies,
+) -> Result<Dependencies, DeviceSlotError> {
+    SpExtensions::from_registrations(&registrations(extra))
+        .expect("registrations resolve")
+        .assemble(ctx, seed)
+}
+
+fn open(root: &Path) -> (SpContext, Arc<MemorySettings>) {
+    let settings = MemorySettings::new();
+    (context(root, Arc::clone(&settings) as _), settings)
 }
 
 #[tokio::test]
-async fn a_member_contributes_a_destination_a_settings_section_and_an_executor() {
+async fn a_registered_member_beside_core_members_contributes_and_runs_its_executor() {
     let root = tempfile::tempdir().expect("root");
-    let ctx = context(root.path());
-    let dependencies = assembled(&ctx, 1).expect("assembled");
-    let key = DestinationKey::try_new("fixture").expect("destination key");
-    let destinations = dependencies
+    let (ctx, settings) = open(root.path());
+    let cancel = CancellationToken::new();
+    let resolved = assembled(&ctx, &[], core_seeds(&cancel).with(FixtureSeed)).expect("assembled");
+
+    let destinations = resolved
         .get::<Arc<DestinationCatalog>>()
         .expect("destinations");
     assert_eq!(
-        destinations.resolve(&key, "row-1"),
+        destinations.resolve(&key(), "row-1"),
         Some(DestinationTarget::Member {
-            key: key.clone(),
+            key: key(),
             subject: "row-1".to_owned()
         })
     );
-    let sections = dependencies
-        .get::<Arc<SettingsSections>>()
-        .expect("sections");
-    assert!(
-        sections
-            .get(&SettingsSectionId::try_new("fixture").expect("section id"))
-            .is_some()
+    let sections = resolved.get::<Arc<SettingsSections>>().expect("sections");
+    assert_eq!(
+        sections.get(&section()).map(|found| found.owner.clone()),
+        Some(owner())
     );
-    let executors = dependencies.get::<Arc<RunExecutors>>().expect("executors");
-    let context = ContextId::generate();
+
+    let executors = resolved.get::<Arc<RunExecutors>>().expect("executors");
+    assert!(executors.kinds().count() >= 2, "{executors:?}");
+    let context_id = ContextId::generate();
     let handle = executors
         .get(&kind())
         .expect("fixture executor")
         .start(RunRequest {
-            context: context.clone(),
-            prompt: "run".to_owned(),
+            context: context_id.clone(),
+            prompt: "run the fixture".to_owned(),
             parameters: Map::new(),
         })
         .await
         .expect("started");
+    assert_eq!(handle.executor, kind());
     assert_eq!(
-        handle,
-        RunHandle {
-            context,
-            executor: kind()
-        }
+        settings
+            .stored(&owner())
+            .and_then(|values| values.get("last_prompt").cloned()),
+        Some(json!("run the fixture"))
     );
+    let marker = ctx.paths.extension_state(&owner()).join("last-run");
+    assert_eq!(
+        std::fs::read_to_string(marker).expect("state written"),
+        context_id.as_str()
+    );
+    cancel.cancel();
 }
 
 #[tokio::test]
-async fn an_executor_kind_contributed_twice_is_refused() {
+async fn assembly_refuses_a_member_whose_required_value_is_not_seeded() {
     let root = tempfile::tempdir().expect("root");
-    let ctx = context(root.path());
+    let (ctx, _) = open(root.path());
+    let cancel = CancellationToken::new();
+    match assembled(&ctx, &[], core_seeds(&cancel)) {
+        Err(DeviceSlotError::Unmet { owner: refused, .. }) => assert_eq!(refused, owner()),
+        Err(other) => panic!("refused for another reason: {other}"),
+        Ok(_) => panic!("assembly was not refused"),
+    }
+    cancel.cancel();
+}
+
+#[tokio::test]
+async fn an_executor_kind_two_members_contribute_is_refused() {
+    let root = tempfile::tempdir().expect("root");
+    let (ctx, _) = open(root.path());
+    let cancel = CancellationToken::new();
+    let twin = SpExtensionRegistration::of::<TwinMember>(
+        ExtensionId::try_new("fixture-twin").expect("id"),
+    );
     assert!(matches!(
-        assembled(&ctx, 2),
+        assembled(&ctx, &[twin], core_seeds(&cancel).with(FixtureSeed)),
         Err(DeviceSlotError::Duplicate { .. })
     ));
+    cancel.cancel();
 }
 
-struct Seed;
-
-struct Needy;
-
-impl SpExtension for Needy {
-    fn metadata(&self) -> ExtensionMetadata {
-        ExtensionMetadata::new(owner(), "fixture")
-    }
-
-    fn contribute(&self, c: &mut DeviceContributions<'_>) {
-        c.requires::<Seed>();
-    }
-}
-
-fn needing(ctx: &SpContext, seed: Dependencies) -> Result<Dependencies, DeviceSlotError> {
-    let mut contributions = DeviceContributions::new(ctx, owner(), DeviceStanding::Composition);
-    Needy.contribute(&mut contributions);
-    assemble(ctx, seed, vec![contributions])
-}
-
-#[tokio::test]
-async fn a_value_a_member_requires_must_be_seeded_by_the_composition() {
-    let root = tempfile::tempdir().expect("root");
-    let ctx = context(root.path());
-    assert!(matches!(
-        needing(&ctx, Dependencies::default()),
-        Err(DeviceSlotError::Unmet { .. })
-    ));
-    assert!(needing(&ctx, Dependencies::default().with(Seed)).is_ok());
+fn admitted_ids(enabled: Option<&EnabledExtensions>) -> Vec<ExtensionId> {
+    let extensions =
+        SpExtensions::from_registrations(&registrations(&[])).expect("registrations resolve");
+    extensions
+        .admitted(enabled)
+        .into_iter()
+        .map(|entry| entry.metadata.id.clone())
+        .collect()
 }
 
 #[test]
-fn a_phone_feature_is_named_without_a_core_edit() {
-    assert_eq!(
-        PhoneFeatureId::try_new("fixture")
-            .expect("feature id")
-            .as_str(),
-        "fixture"
-    );
-    assert!(PhoneFeatureId::try_new("Fixture Feature").is_err());
+fn the_instance_enablement_admits_the_member_only_when_it_names_it() {
+    let other = EnabledExtensions::from_iter([ExtensionId::try_new("drive").expect("id")]);
+    let fixture = EnabledExtensions::from_iter([owner()]);
+    assert!(!admitted_ids(None).contains(&owner()));
+    assert!(admitted_ids(None).contains(&GovernanceExtension::ID));
+    assert!(!admitted_ids(Some(&other)).contains(&owner()));
+    assert!(admitted_ids(Some(&fixture)).contains(&owner()));
 }
