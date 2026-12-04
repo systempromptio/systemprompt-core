@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use crate::config::{AgentDef, Command, Paths};
+use crate::llm::ProtocolCodec;
 
 use super::contribution::{ExtensionTool, PromptContext, PromptSection};
 use super::hooks::{CallAugmenter, GovernorObserver, ToolReviewer};
@@ -24,9 +25,12 @@ use crate::run::governor::McpSpec;
 /// `generation` changes: an extension whose contributions follow state of
 /// its own (a probe that settles later) returns a value that changes with
 /// that state. `generation` is compared for equality only, is called on every
-/// governed moment, and must be cheap and free of IO. The Governor stays the
-/// sole authority: an observer only hears, a reviewer only denies what the
-/// Governor allowed, an augmenter only adds headers the Governor did not set.
+/// governed moment, and must be cheap and free of IO. Protocol codecs are
+/// read once, from every linked extension, when the engine is built: a codec
+/// only shapes calls to a model the Governor offers on its protocol. The
+/// Governor stays the sole authority: an observer only hears, a reviewer only
+/// denies what the Governor allowed, an augmenter only adds headers the
+/// Governor did not set.
 pub trait EngineExtension: Send + Sync {
     fn metadata(&self) -> ExtensionMetadata;
 
@@ -64,5 +68,9 @@ pub trait EngineExtension: Send + Sync {
 
     fn augmenter(&self) -> Option<Arc<dyn CallAugmenter>> {
         None
+    }
+
+    fn codecs(&self) -> Vec<Arc<dyn ProtocolCodec>> {
+        Vec::new()
     }
 }

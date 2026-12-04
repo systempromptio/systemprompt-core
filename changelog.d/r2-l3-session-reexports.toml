@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Engine session types"
+text = "The engine no longer re-exports the session read models. Import them from `systemprompt_models::session` (`store` types), `session::run` (questions, `Delivery`, `AttachmentInput`, `CommandInfo`, `ModelSpec` and its parts, `denied`), `session::rules` (`Action`, `Rule`, `wildcard`) and `session::permission` (`PermissionRequest`)."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "Removes the re-exports of the session read models from `store`, `run`, `run::denied`, `llm`, `config`, `config::permission` and `tools`; `run::denied` is no longer public."

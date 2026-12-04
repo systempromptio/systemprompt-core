@@ -58,7 +58,8 @@ pub fn classify(error: &LlmError) -> Retry {
         | LlmError::Aborted
         | LlmError::Decode(_)
         | LlmError::Encode(_)
-        | LlmError::InvalidEndpoint => Retry::No,
+        | LlmError::InvalidEndpoint
+        | LlmError::UnknownProtocol { .. } => Retry::No,
         LlmError::Transport(_) | LlmError::Truncated => Retry::Backoff,
     }
 }

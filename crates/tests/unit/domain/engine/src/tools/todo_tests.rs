@@ -2,7 +2,8 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use serde_json::json;
-use systemprompt_engine::tools::{TodoItem, TodoSink, TodoStatus, TodoTool, Tool, ToolError};
+use systemprompt_engine::tools::todo::{TodoItem, TodoSink, TodoStatus, TodoTool};
+use systemprompt_engine::tools::{Tool, ToolError};
 use systemprompt_identifiers::engine::SessionId;
 
 use crate::tools::support::{invalid_message, recorded};

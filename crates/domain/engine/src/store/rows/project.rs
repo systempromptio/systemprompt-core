@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 
 use crate::store::error::Result;
 use crate::store::id::{ProjectId, column, param};
-use crate::store::model::Project;
+use systemprompt_models::session::Project;
 
 const PROJECT_COLUMNS: &str = "id, worktree, name, created_at, updated_at";
 

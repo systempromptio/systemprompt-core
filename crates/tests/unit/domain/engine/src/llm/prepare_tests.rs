@@ -1,14 +1,19 @@
 use serde_json::{Value, json};
-use systemprompt_engine::llm::{Message, Protocol, Request, prepare};
+use systemprompt_engine::llm::{ChatCodec, Message, MessagesCodec, Request, prepare};
 
-use crate::llm::support::{endpoint, model};
+use crate::llm::support::{chat, endpoint, messages, model};
 
 #[test]
 fn messages_request_gets_its_path_headers_and_merged_body() {
-    let mut request = Request::new(model(Protocol::Messages));
+    let mut request = Request::new(model(messages()));
     request.messages = vec![Message::user_text("hi")];
     request.metadata.insert("trace".into(), json!("t"));
-    let prepared = prepare(&endpoint("https://gw.example/v1/"), &request).unwrap();
+    let prepared = prepare(
+        &MessagesCodec::default(),
+        &endpoint("https://gw.example/v1/"),
+        &request,
+    )
+    .unwrap();
     assert_eq!(prepared.url.as_str(), "https://gw.example/v1/messages");
     let has = |name: &str, value: &str| {
         prepared
@@ -30,8 +35,13 @@ fn messages_request_gets_its_path_headers_and_merged_body() {
 
 #[test]
 fn chat_request_gets_its_path_and_no_messages_version() {
-    let request = Request::new(model(Protocol::ChatCompletions));
-    let prepared = prepare(&endpoint("https://gw.example/v1"), &request).unwrap();
+    let request = Request::new(model(chat()));
+    let prepared = prepare(
+        &ChatCodec::default(),
+        &endpoint("https://gw.example/v1"),
+        &request,
+    )
+    .unwrap();
     assert_eq!(
         prepared.url.as_str(),
         "https://gw.example/v1/chat/completions"
@@ -50,8 +60,8 @@ fn endpoint_headers_replace_protocol_defaults() {
     endpoint
         .headers
         .push(("Accept".into(), "application/json".into()));
-    let request = Request::new(model(Protocol::Messages));
-    let prepared = prepare(&endpoint, &request).unwrap();
+    let request = Request::new(model(messages()));
+    let prepared = prepare(&MessagesCodec::default(), &endpoint, &request).unwrap();
     let accepts: Vec<&str> = prepared
         .headers
         .iter()

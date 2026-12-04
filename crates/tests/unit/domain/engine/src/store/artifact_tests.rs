@@ -1,7 +1,5 @@
-use systemprompt_engine::store::{
-    ArtifactBody, ArtifactEdit, ArtifactKind, Change, MessageId, PartBody, SessionId, Store,
-    StoreError,
-};
+use systemprompt_engine::store::{ArtifactEdit, Change, MessageId, SessionId, Store, StoreError};
+use systemprompt_models::session::{ArtifactBody, ArtifactKind, PartBody};
 
 use crate::store::support::{TestResult, empty_reply, session};
 

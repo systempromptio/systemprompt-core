@@ -7,7 +7,7 @@ use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 
 use crate::store::error::{Result, corrupt};
 use crate::store::id::{MessageId, PartId, SessionId, column, param};
-use crate::store::model::{Part, Todo, TodoPriority, TodoStatus};
+use systemprompt_models::session::{Part, Todo, TodoPriority, TodoStatus};
 
 const PART_COLUMNS: &str = "id, session_id, message_id, payload, created_at, updated_at";
 

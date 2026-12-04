@@ -8,8 +8,10 @@
 use std::sync::Arc;
 
 use crate::config::AgentDef;
-use crate::llm::{ModelSpec, Request};
-use crate::store::{MessageId, MessageWithParts, PartBody, SessionId};
+use crate::llm::Request;
+use crate::store::{MessageId, SessionId};
+use systemprompt_models::session::run::ModelSpec;
+use systemprompt_models::session::{MessageWithParts, PartBody};
 use systemprompt_traits::CancellationToken;
 
 use super::run::{StepContext, context};

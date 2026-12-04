@@ -1,11 +1,11 @@
-use systemprompt_engine::llm::{LlmError, Protocol};
+use systemprompt_engine::llm::LlmError;
 
-use crate::llm::support::{Canned, decode, open};
+use crate::llm::support::{Canned, chat, decode, messages, open};
 
 #[tokio::test]
 async fn status_excerpt_is_bounded() {
     let long = "x".repeat(2_000);
-    let result = open(&Canned::new(400, &[long.as_str()]), Protocol::Messages).await;
+    let result = open(&Canned::new(400, &[long.as_str()]), messages()).await;
     let Err(LlmError::Status {
         status,
         body_excerpt,
@@ -21,7 +21,7 @@ async fn status_excerpt_is_bounded() {
 
 #[tokio::test]
 async fn status_excerpt_is_trimmed() {
-    let result = open(&Canned::new(500, &["  short  "]), Protocol::ChatCompletions).await;
+    let result = open(&Canned::new(500, &["  short  "]), chat()).await;
     assert!(matches!(
         result,
         Err(LlmError::Status { status: 500, ref body_excerpt, .. }) if body_excerpt == "short"
@@ -35,7 +35,7 @@ async fn in_stream_overflow_is_typed() {
         "data: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",",
         "\"message\":\"prompt is too long: 250000 tokens\"}}\n\n",
     );
-    let result = decode(Protocol::Messages, body, 7).await;
+    let result = decode(messages(), body, 7).await;
     assert!(matches!(
         result,
         Err(LlmError::ContextOverflow { status: None, .. })
@@ -49,7 +49,7 @@ async fn in_stream_provider_error_keeps_its_kind() {
         "data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",",
         "\"message\":\"Overloaded\"}}\n\n",
     );
-    let result = decode(Protocol::Messages, body, 5).await;
+    let result = decode(messages(), body, 5).await;
     assert!(matches!(
         result,
         Err(LlmError::Provider { kind: Some(ref kind), .. }) if kind == "overloaded_error"

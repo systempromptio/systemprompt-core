@@ -1,8 +1,9 @@
 use async_trait::async_trait;
 use systemprompt_engine::run::{
-    Answer, EnabledExtensions, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec,
-    ResponseAction, ToolCall, Usage, Verdict,
+    Answer, EnabledExtensions, Endpoint, GovernError, Governor, McpSpec, ModelCall, ResponseAction,
+    ToolCall, Usage, Verdict,
 };
+use systemprompt_models::session::run::ModelSpec;
 
 /// A Governor that offers no models, enables no extension and allows every
 /// tool: an engine built with it refuses every prompt with

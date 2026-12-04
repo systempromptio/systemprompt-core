@@ -1,8 +1,9 @@
 use serde_json::json;
 use systemprompt_engine::config::permission::{EDIT, SHELL};
 use systemprompt_engine::config::{
-    Action, AgentDef, AgentMode, ConfigError, Layout, Loaded, Origin, Ruleset, ToolFilter,
+    AgentDef, AgentMode, ConfigError, Layout, Loaded, Origin, Ruleset, ToolFilter,
 };
+use systemprompt_models::session::rules::Action;
 
 use crate::config::support::{load, load_with, paths, repo, write};
 

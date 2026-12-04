@@ -13,12 +13,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use crate::config::{Layout, Loaded, Paths, Ruleset, Settings};
-use crate::llm::{ModelSpec, Transport};
+use crate::llm::{ProtocolCodecs, Transport};
 use crate::mcp::ClientInfo;
-use crate::store::{Session, SessionId, Store, StoreError};
-use crate::tools::{ArtifactSink, BackgroundJobs, FileLocks, TodoSink};
+use crate::store::{SessionId, Store, StoreError};
+use crate::tools::{BackgroundJobs, FileLocks};
 use crate::workspace::{PrunePolicy, PruneSchedule, Workspace, WorkspaceOptions};
 use parking_lot::{Mutex, RwLock};
+use systemprompt_models::session::Session;
+use systemprompt_models::session::run::ModelSpec;
 use systemprompt_traits::{BackgroundTasks, CancellationToken};
 use tokio::sync::broadcast;
 
@@ -32,7 +34,7 @@ use crate::run::options::EngineOptions;
 use crate::run::session::Runs;
 use crate::run::start::{Confined, Holder};
 use crate::run::tools::asks::Asks;
-use crate::run::tools::hooks::{JobNotices, StoreArtifacts, StoreTodos};
+use crate::run::tools::hooks::JobNotices;
 
 const EVENT_CAPACITY: usize = 512;
 const SNAPSHOT_PRUNE_EVERY: Duration = Duration::from_hours(1);
@@ -49,6 +51,7 @@ pub(crate) struct Inner {
     pub(crate) db: Db,
     pub(crate) governed: Governed,
     pub(crate) transport: Arc<dyn Transport>,
+    pub(crate) codecs: ProtocolCodecs,
     pub(crate) client_info: ClientInfo,
     pub(crate) search_path: Option<OsString>,
     pub(crate) path_ext: Option<OsString>,
@@ -57,8 +60,6 @@ pub(crate) struct Inner {
     pub(crate) runs: Runs,
     pub(crate) asks: Asks,
     pub(crate) jobs: BackgroundJobs,
-    pub(crate) todos: Arc<dyn TodoSink>,
-    pub(crate) artifacts: Arc<dyn ArtifactSink>,
     pub(crate) tasks: BackgroundTasks,
     pub(crate) closing: CancellationToken,
     pub(crate) files: FileLocks,
@@ -77,9 +78,13 @@ impl Inner {
     pub(crate) fn new(options: EngineOptions) -> Arc<Self> {
         let (events, _) = broadcast::channel(EVENT_CAPACITY);
         let db = Db::new(options.store.clone());
-        let todos: Arc<dyn TodoSink> = Arc::new(StoreTodos::new(db.clone()));
-        let artifacts: Arc<dyn ArtifactSink> = Arc::new(StoreArtifacts::new(db.clone()));
         let tasks = BackgroundTasks::new();
+        let codecs = options
+            .extensions
+            .entries()
+            .iter()
+            .flat_map(|entry| entry.value.codecs())
+            .fold(ProtocolCodecs::core(), ProtocolCodecs::with);
         let governed = Governed::new(options.governor, options.extensions, options.paths.clone());
         let generation = governed.generation();
         let models = governed.models();
@@ -91,6 +96,7 @@ impl Inner {
             db,
             governed,
             transport: options.transport,
+            codecs,
             client_info: options.client_info,
             search_path: options.search_path,
             path_ext: options.path_ext,
@@ -99,8 +105,6 @@ impl Inner {
             runs: Runs::default(),
             asks: Asks::default(),
             jobs: BackgroundJobs::with_tasks(tasks.clone()),
-            todos,
-            artifacts,
             tasks,
             closing: CancellationToken::new(),
             files: FileLocks::default(),

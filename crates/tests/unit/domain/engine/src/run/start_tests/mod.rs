@@ -35,7 +35,8 @@ use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{
     Engine, EngineOptions, ExtensionSet, SandboxSettings, SessionIsolation, SessionStart,
 };
-use systemprompt_engine::store::{MessageWithParts, PartBody, Session, Store, ToolState};
+use systemprompt_engine::store::Store;
+use systemprompt_models::session::{MessageWithParts, PartBody, Session, ToolState};
 
 use crate::run::support::{Harness, Scripted, TestGovernor, harness};
 

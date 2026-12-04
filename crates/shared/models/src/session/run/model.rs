@@ -1,5 +1,5 @@
 //! A model on offer, as the governing instance describes it, and the wire
-//! protocol it is served on.
+//! protocol it is served on, named by a [`ModelProtocolId`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,14 +7,7 @@
 pub use crate::ai::EffortLevel;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ProviderId;
-
-/// The wire protocol a model is served on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Protocol {
-    Messages,
-    ChatCompletions,
-}
+pub use systemprompt_identifiers::engine::ModelProtocolId;
 
 /// What a model accepts beyond plain text.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,7 +28,7 @@ pub struct Supports {
 pub struct ModelSpec {
     pub id: String,
     pub name: String,
-    pub protocol: Protocol,
+    pub protocol: ModelProtocolId,
     #[serde(default)]
     pub context_window: u32,
     #[serde(default)]

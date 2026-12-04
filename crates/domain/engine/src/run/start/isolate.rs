@@ -17,10 +17,11 @@ use std::path::{Path, PathBuf};
 
 use crate::config::Loaded;
 use crate::environment::HostEnvironment;
-use crate::store::{Session, SessionId};
+use crate::store::SessionId;
 use crate::workspace::isolation::{
     BaseRef, BranchName, Cleanup, IsolatedCopy, WorktreeRequest, common_dir,
 };
+use systemprompt_models::session::Session;
 use systemprompt_models::sessions::SessionIsolation;
 
 use super::{persist, record};

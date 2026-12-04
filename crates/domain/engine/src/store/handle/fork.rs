@@ -24,10 +24,10 @@ use crate::store::handle::Store;
 use crate::store::id::{
     IdClock, MessageId, PartId, SessionId, column, now_ms, optional_param, param,
 };
-use crate::store::model::{DiffSummary, JsonMap, Message, NewSession, Session};
 use crate::store::rows::{
     insert_session, load_session, query_messages, query_sessions, update_session_row, write_message,
 };
+use systemprompt_models::session::{DiffSummary, JsonMap, Message, NewSession, Session};
 
 const PART_COPIES: &str = "SELECT ordinal, kind, payload, created_at, updated_at FROM part \
      WHERE message_id = ?1 ORDER BY ordinal, id";

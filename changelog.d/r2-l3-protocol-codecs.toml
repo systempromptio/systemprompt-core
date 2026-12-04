@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Engine model protocols"
+text = "The engine's model protocols are a `ProtocolCodec` registry keyed by `ModelProtocolId`. `ModelSpec.protocol` is a `ModelProtocolId` whose stored values stay `messages` and `chat_completions`; the closed `Protocol` enum is removed. Migrate by building ids with `ModelProtocolId::new(MessagesCodec::ID)` or `ChatCodec::ID`, and by passing a `&ProtocolCodecs` to `llm::stream` and a codec to `llm::prepare` and `llm::request_body`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "Adds `llm::{ProtocolCodec, StreamDecoder, ProtocolCodecs, MessagesCodec, ChatCodec, events}`, `EngineExtension::codecs` and `LlmError::UnknownProtocol`; `llm::stream` takes `&ProtocolCodecs`, `llm::prepare` and `llm::request_body` take a `&dyn ProtocolCodec`; `llm::Protocol` and `run::Protocol` are removed."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`session::run::Protocol` is replaced by `session::run::ModelProtocolId`; serialised values are unchanged."

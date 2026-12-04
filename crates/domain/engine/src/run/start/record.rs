@@ -24,9 +24,10 @@ use std::path::PathBuf;
 use crate::environment::{
     ExecutionMode, InstanceSandboxCeiling, SandboxPolicy, WidenPolicyRequest,
 };
-use crate::store::{JsonMap, Session, StoreError};
+use crate::store::StoreError;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ContextId;
+use systemprompt_models::session::{JsonMap, Session};
 use systemprompt_models::sessions::SessionIsolation;
 
 use super::confined::ProcessConfinement;

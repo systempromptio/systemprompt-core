@@ -13,9 +13,11 @@
 use std::sync::Arc;
 
 use crate::config::{AgentDef, Loaded, Ruleset};
-use crate::llm::{LlmError, Message, ModelSpec};
+use crate::llm::{LlmError, Message};
 use crate::prompt::notices;
-use crate::store::{MessagePage, MessageWithParts, PartBody, Session, SessionId};
+use crate::store::SessionId;
+use systemprompt_models::session::run::ModelSpec;
+use systemprompt_models::session::{MessagePage, MessageWithParts, PartBody, Session};
 use systemprompt_traits::CancellationToken;
 
 use super::prepare::{Prepared, prepare};

@@ -11,9 +11,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::environment::{Exceeds, ExecutionMode, InstanceSandboxCeiling, WidenPolicyRequest};
-use crate::store::{Session, SessionId, StoreError};
+use crate::store::{SessionId, StoreError};
 use crate::workspace::isolation::{IsolationRefused, WorkspaceIsolation, required_isolation};
 use serde_json::Value;
+use systemprompt_models::session::Session;
 use systemprompt_models::sessions::SessionIsolation;
 
 use super::confined::ConfinementRefused;

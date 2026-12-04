@@ -20,9 +20,10 @@ use std::sync::Arc;
 
 use crate::environment::ExecutionMode;
 use crate::run::governor::SessionEvent;
-use crate::store::{MessageId, Session, SessionId};
+use crate::store::{MessageId, SessionId};
 use serde_json::Value;
 use systemprompt_identifiers::ContextId;
+use systemprompt_models::session::Session;
 use systemprompt_models::sessions::SessionIsolation;
 
 use super::record::{self, HOLDER, ISOLATION, SANDBOX, WRITER};

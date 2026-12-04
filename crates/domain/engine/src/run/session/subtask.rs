@@ -9,14 +9,16 @@ use std::sync::Arc;
 
 use crate::config::{AgentDef, Loaded, Ruleset, permission};
 use crate::prompt::tool_names::FILE_WRITERS;
-use crate::store::{MessagePage, MessageWithParts, PartBody, SessionId};
+use crate::store::SessionId;
 use crate::tools::ToolError;
+use systemprompt_models::session::{MessagePage, MessageWithParts, PartBody};
 use systemprompt_traits::CancellationToken;
 
 use super::history::text_of;
 use super::run::{self, TurnMode};
-use super::{Admission, Admit, Delivery, admit, create};
+use super::{Admission, Admit, admit, create};
 use crate::run::inner::Inner;
+use systemprompt_models::session::run::Delivery;
 
 #[derive(Debug, Clone)]
 pub(crate) struct SubtaskRequest {

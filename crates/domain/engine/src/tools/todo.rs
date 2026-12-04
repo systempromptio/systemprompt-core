@@ -1,5 +1,8 @@
 //! The todo tool: the model keeps a session's task list by replacing it whole.
 //!
+//! `crate::run::todo::extension` contributes it as an engine extension over a
+//! [`TodoSink`].
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 

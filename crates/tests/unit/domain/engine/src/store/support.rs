@@ -1,9 +1,9 @@
 use std::error::Error;
 use std::path::Path;
 
-use systemprompt_engine::store::{
-    AssistantMessage, MessageId, NewSession, Part, PartBody, Session, SessionId, Store,
-    UserMessage, now_ms,
+use systemprompt_engine::store::{MessageId, SessionId, Store, now_ms};
+use systemprompt_models::session::{
+    AssistantMessage, NewSession, Part, PartBody, Session, UserMessage,
 };
 
 pub(crate) type TestResult<T = ()> = Result<T, Box<dyn Error>>;

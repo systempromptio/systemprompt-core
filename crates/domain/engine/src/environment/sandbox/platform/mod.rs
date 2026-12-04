@@ -4,8 +4,9 @@
 //! refusal at run time and never an unconfined start. A host-side tool
 //! confined to its own programs (`launch_tool`) has the same rule: where
 //! `tool_available` is false it is refused, never run unconfined in its
-//! place. Conditions on the
-//! target system appear in this module and nowhere else in the sandbox.
+//! place. The operations with nothing to add above the backend are the
+//! backend's own functions, re-exported. Conditions on the target system
+//! appear in this module and nowhere else in the sandbox.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,19 +23,19 @@ mod linux;
 mod unsupported;
 
 #[cfg(target_os = "linux")]
-pub use linux::CgroupLeaf;
+pub use linux::{
+    CgroupLeaf, cgroup_leaf, enforcement, forbid_inspection, launch_tool, remove_cgroup_leaf,
+    tool_available,
+};
 #[cfg(target_os = "linux")]
-pub(super) use linux::{
-    cgroup_leaf, forbid_inspection, guarantees, is_confined, launch, launch_tool, probe,
-    remove_cgroup_leaf, tool_available, verify,
+pub(super) use linux::{is_confined, launch, probe, verify};
+#[cfg(not(target_os = "linux"))]
+pub use unsupported::{
+    CgroupLeaf, cgroup_leaf, enforcement, forbid_inspection, launch_tool, remove_cgroup_leaf,
+    tool_available,
 };
 #[cfg(not(target_os = "linux"))]
-pub use unsupported::CgroupLeaf;
-#[cfg(not(target_os = "linux"))]
-pub(super) use unsupported::{
-    cgroup_leaf, forbid_inspection, guarantees, is_confined, launch, launch_tool, probe,
-    remove_cgroup_leaf, tool_available, verify,
-};
+pub(super) use unsupported::{is_confined, launch, probe, verify};
 
 /// A process started inside the sandbox, with the relays that carry its
 /// allowed connections out of its network namespace.

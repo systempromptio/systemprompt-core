@@ -7,8 +7,9 @@ use systemprompt_engine::environment::{
     AbsolutePath, PathAccess, PolicyWidening, SandboxPolicy, SandboxPreset, WidenPolicyRequest,
 };
 use systemprompt_engine::run::{ConfinementRefused, EngineError, SessionIsolation};
-use systemprompt_engine::store::{NewSession, Store};
+use systemprompt_engine::store::Store;
 use systemprompt_identifiers::{CallId, ContextId};
+use systemprompt_models::session::NewSession;
 
 use super::{
     ceiling, engine_over, every_session, idle, instance, isolation, on, policies, repository,

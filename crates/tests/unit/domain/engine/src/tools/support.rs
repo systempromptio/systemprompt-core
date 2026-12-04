@@ -4,8 +4,9 @@ use systemprompt_identifiers::engine::IdClock;
 
 use async_trait::async_trait;
 use systemprompt_engine::environment::SharedEnvironment;
-use systemprompt_engine::tools::{PermissionGate, PermissionRequest, ToolContext, ToolError};
+use systemprompt_engine::tools::{PermissionGate, ToolContext, ToolError};
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
+use systemprompt_models::session::permission::PermissionRequest;
 use systemprompt_traits::CancellationToken;
 
 #[derive(Debug, Default)]

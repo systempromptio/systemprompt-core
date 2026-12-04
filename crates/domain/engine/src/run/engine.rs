@@ -11,21 +11,23 @@ use std::time::Duration;
 
 use crate::config::{AgentDef, Command, Skill};
 use crate::environment::ExecutionMode;
-use crate::llm::ModelSpec;
 use crate::mcp::StatusMap;
-use crate::store::{MessageId, MessagePage, MessageWithParts, Session, SessionId, Store};
+use crate::store::{MessageId, SessionId, Store};
 use crate::workspace::FileDiff;
 use crate::workspace::isolation::Cleanup;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_models::session::run::ModelSpec;
+use systemprompt_models::session::{MessagePage, MessageWithParts, Session};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast;
 
 use crate::run::error::EngineError;
-use crate::run::events::{EngineEvent, PermissionAsk, QuestionAsk, Reply, RunStatus};
+use crate::run::events::{EngineEvent, PermissionAsk, Reply, RunStatus};
 use crate::run::inner::{Inner, project_name};
 use crate::run::options::EngineOptions;
-use crate::run::session::{self, Admitted, CommandInfo, CommandInput, CommandOutcome, PromptInput};
+use crate::run::session::{self, Admitted, CommandInput, CommandOutcome, PromptInput};
 use crate::run::start::{self, ProcessConfinement, SessionStart};
+use systemprompt_models::session::run::{CommandInfo, QuestionAsk};
 
 const GENERATION_POLL: Duration = Duration::from_secs(2);
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);

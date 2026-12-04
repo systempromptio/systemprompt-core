@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use crate::llm::codec::StreamDecoder;
 use crate::llm::error::{LlmError, stream_error};
 use crate::llm::event::{Event, FinishReason, Usage};
 use crate::llm::repair::{ToolInput, repair_tool_input};
@@ -30,6 +31,20 @@ pub(crate) struct ChatDecoder {
     usage: Option<Usage>,
     done: bool,
     finished: bool,
+}
+
+impl StreamDecoder for ChatDecoder {
+    fn push(&mut self, frame: &SseFrame) -> Result<Vec<Event>, LlmError> {
+        Self::push(self, frame)
+    }
+
+    fn finish(&mut self) -> Result<Vec<Event>, LlmError> {
+        Self::finish(self)
+    }
+
+    fn is_complete(&self) -> bool {
+        Self::is_complete(self)
+    }
 }
 
 impl ChatDecoder {

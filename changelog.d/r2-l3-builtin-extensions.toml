@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Engine built-in tools"
+text = "The todo, artifact and question tools are engine extensions a composition contributes: `run::todo::extension`, `run::artifact::extension` and `run::question::extension`, the first two over `run::StoreTodos` and `run::StoreArtifacts`. `tools::builtin` builds only the file, shell and fetch tools, and `ToolsConfig` loses `todos` and `artifacts`. Migrate by adding the three extensions to the engine's extension set."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`ToolsConfig.todos` and `ToolsConfig.artifacts` are removed; the todo and artifact types move to `tools::todo` and `tools::artifact`; `PermissionGate` gains a defaulted `ask_questions`; `config::Origin` gains `Extension(ExtensionId)` for contributed agents."

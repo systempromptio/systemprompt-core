@@ -1,7 +1,7 @@
 use serde_json::json;
-use systemprompt_engine::llm::{Event, FinishReason, LlmError, Protocol, Usage};
+use systemprompt_engine::llm::{Event, FinishReason, LlmError, Usage};
 
-use crate::llm::support::decode;
+use crate::llm::support::{decode, messages};
 
 const TOOL_STREAM: &str = concat!(
     "event: message_start\n",
@@ -80,7 +80,7 @@ async fn tool_stream_decodes_to_unified_events() {
         },
     ];
     for size in [1, 7, 64, TOOL_STREAM.len()] {
-        let events = decode(Protocol::Messages, TOOL_STREAM, size).await.unwrap();
+        let events = decode(messages(), TOOL_STREAM, size).await.unwrap();
         assert_eq!(events, expected, "chunk size {size}");
     }
 }
@@ -89,7 +89,7 @@ async fn tool_stream_decodes_to_unified_events() {
 async fn stream_without_terminal_event_is_truncated() {
     let cut = TOOL_STREAM.split("event: message_delta").next().unwrap();
     assert!(matches!(
-        decode(Protocol::Messages, cut, 13).await,
+        decode(messages(), cut, 13).await,
         Err(LlmError::Truncated)
     ));
 }
@@ -97,7 +97,7 @@ async fn stream_without_terminal_event_is_truncated() {
 #[tokio::test]
 async fn missing_message_stop_still_finishes_after_stop_reason() {
     let cut = TOOL_STREAM.split("event: message_stop").next().unwrap();
-    let events = decode(Protocol::Messages, cut, 9).await.unwrap();
+    let events = decode(messages(), cut, 9).await.unwrap();
     assert_eq!(
         events.last(),
         Some(&Event::Finish {
@@ -110,7 +110,7 @@ async fn missing_message_stop_still_finishes_after_stop_reason() {
 async fn in_stream_errors_surface() {
     let stream = "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n";
     assert!(matches!(
-        decode(Protocol::Messages, stream, 5).await,
+        decode(messages(), stream, 5).await,
         Err(LlmError::Provider { kind: Some(ref kind), ref message })
             if kind == "overloaded_error" && message == "Overloaded"
     ));
@@ -124,7 +124,7 @@ async fn redacted_reasoning_and_unknown_stop_reason_pass_through() {
         "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"something_new\"}}\n\n",
         "data: {\"type\":\"message_stop\"}\n\n",
     );
-    let events = decode(Protocol::Messages, stream, 11).await.unwrap();
+    let events = decode(messages(), stream, 11).await.unwrap();
     assert_eq!(
         events,
         vec![

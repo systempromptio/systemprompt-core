@@ -1,9 +1,8 @@
 use std::path::Path;
 
 use systemprompt_engine::config::permission::{EDIT, EXTERNAL_DIRECTORY, SHELL};
-use systemprompt_engine::config::{
-    Action, AgentDef, AgentMode, Layout, Loaded, Paths, Rule, Ruleset,
-};
+use systemprompt_engine::config::{AgentDef, AgentMode, Layout, Loaded, Paths, Ruleset};
+use systemprompt_models::session::rules::{Action, Rule};
 
 use crate::config::support::{paths, repo, write};
 

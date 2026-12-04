@@ -7,9 +7,11 @@ use std::sync::Arc;
 
 use serde_json::json;
 use systemprompt_engine::environment::availability::HostPlatform;
-use systemprompt_engine::run::{Delivery, Engine, EngineError, PromptInput, SessionIsolation};
-use systemprompt_engine::store::{NewSession, Store};
+use systemprompt_engine::run::{Engine, EngineError, PromptInput, SessionIsolation};
+use systemprompt_engine::store::Store;
 use systemprompt_engine::workspace::isolation::IsolationRefused;
+use systemprompt_models::session::NewSession;
+use systemprompt_models::session::run::Delivery;
 
 use super::{engine_over, git, isolation, on, policies, repository, writing};
 use crate::run::support::{Scripted, text_reply, wait_idle};

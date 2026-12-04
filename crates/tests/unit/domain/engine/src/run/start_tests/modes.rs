@@ -8,11 +8,10 @@ use systemprompt_engine::environment::availability::{AdministratorModePolicy, Ho
 use systemprompt_engine::environment::{
     AbsolutePath, ExecutionMode, ModeUnavailable, SandboxPolicy, SandboxPreset,
 };
-use systemprompt_engine::run::{
-    ConfinementRefused, Delivery, EngineError, ErrorKind, ProcessConfinement,
-};
+use systemprompt_engine::run::{ConfinementRefused, EngineError, ErrorKind, ProcessConfinement};
 use systemprompt_engine::store::Change;
 use systemprompt_identifiers::ContextId;
+use systemprompt_models::session::run::Delivery;
 
 use super::{Policies, ceiling, every_session, idle, instance, on, policies, request, settings};
 use crate::run::support::{Scripted, TestGovernor, harness, prompt, text_reply, titled_session};

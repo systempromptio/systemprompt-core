@@ -2,11 +2,13 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use serde_json::json;
-use systemprompt_engine::store::{Artifact, ArtifactId, now_ms};
-use systemprompt_engine::tools::{
+use systemprompt_engine::store::now_ms;
+use systemprompt_engine::tools::artifact::{
     ArtifactCreateTool, ArtifactRevision, ArtifactSink, ArtifactUpdateTool, NewArtifact,
-    RevisionOutcome, Tool, ToolError,
+    RevisionOutcome,
 };
+use systemprompt_engine::tools::{Tool, ToolError};
+use systemprompt_models::session::{Artifact, ArtifactId};
 
 use crate::tools::support::{invalid_message, recorded};
 

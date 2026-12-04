@@ -8,8 +8,9 @@ use std::sync::Arc;
 
 use systemprompt_engine::environment::availability::HostPlatform;
 use systemprompt_engine::run::launcher::Launcher;
-use systemprompt_engine::run::{Delivery, PromptInput, SessionIsolation};
+use systemprompt_engine::run::{PromptInput, SessionIsolation};
 use systemprompt_engine::store::{SessionId, Store};
+use systemprompt_models::session::run::Delivery;
 
 use super::{engine_over, isolation, on, policies, repository, writing};
 use crate::run::support::{Scripted, text_reply, wait_idle};

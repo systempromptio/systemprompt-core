@@ -1,20 +1,22 @@
 //! How a tool call ends on its part: completed with the tool's output, or
-//! failed, with the marker [`crate::run::denied`] defines when a policy, a
+//! failed, with the marker `crate::run::denied` writes when a policy, a
 //! rule, the user or an abort stopped it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::prompt::notices;
-use crate::store::{Attachment, JsonMap, ToolState, now_ms};
+use crate::store::now_ms;
 use crate::tools::{ToolError, ToolOutput};
 use serde_json::Value;
+use systemprompt_models::session::{Attachment, JsonMap, ToolState};
 
 use super::exec::Invocation;
 use super::gate::Gate;
 use super::progress::object;
-use crate::run::denied;
+use crate::run::denied::marker;
 use crate::run::governor::{ToolCall, ToolOutcome};
+use systemprompt_models::session::run::denied;
 
 pub(crate) struct Finished {
     pub(crate) state: ToolState,
@@ -96,7 +98,7 @@ pub(super) async fn failure(
     let started = invocation.started;
     if let Some(reason) = gate.policy_denial() {
         let text = notices::tool_denied_by_policy(name, &reason);
-        let metadata = denied::marker(denied::POLICY, Some((denied::REASON, reason.as_str())));
+        let metadata = marker(denied::POLICY, Some((denied::REASON, reason.as_str())));
         return Finished::refused(input, text, started, metadata);
     }
     let text = error.to_string();
@@ -105,7 +107,7 @@ pub(super) async fn failure(
             let feedback = gate.rejection_feedback();
             let text = notices::tool_rejected_by_user(name, feedback.as_deref());
             let detail = feedback.as_deref().map(|words| (denied::FEEDBACK, words));
-            let metadata = denied::marker(denied::REJECTED, detail);
+            let metadata = marker(denied::REJECTED, detail);
             let stop = feedback.is_none();
             Finished {
                 stop,
@@ -113,11 +115,11 @@ pub(super) async fn failure(
             }
         },
         ToolError::Denied { reason } if gate.rule_denial() => {
-            let metadata = denied::marker(denied::RULE, Some((denied::REASON, reason.as_str())));
+            let metadata = marker(denied::RULE, Some((denied::REASON, reason.as_str())));
             Finished::refused(input, text, started, metadata)
         },
         ToolError::Aborted => {
-            let metadata = denied::marker(denied::ABORTED, None);
+            let metadata = marker(denied::ABORTED, None);
             Finished::refused(input, text, started, metadata)
         },
         _ => {

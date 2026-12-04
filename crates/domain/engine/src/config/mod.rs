@@ -30,7 +30,7 @@ pub use fsio::Fingerprint;
 pub use instruction::Instruction;
 pub use jsonc::update_global_setting;
 pub use paths::{Layout, Paths};
-pub use permission::{Action, InvalidRule, Rule, Ruleset};
+pub use permission::{InvalidRule, Ruleset};
 pub use settings::{Compaction, Formatter, LspServer, McpServer, Settings};
 pub use skill::Skill;
 pub use snapshot::Loaded;

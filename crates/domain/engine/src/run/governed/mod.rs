@@ -17,8 +17,9 @@ mod contributions;
 use std::sync::Arc;
 
 use crate::config::Paths;
-use crate::llm::{Endpoint, ModelSpec, ResponseHead, Usage};
+use crate::llm::{Endpoint, ResponseHead, Usage};
 use parking_lot::RwLock;
+use systemprompt_models::session::run::ModelSpec;
 
 pub(crate) use contributions::Contributions;
 use contributions::Reading;

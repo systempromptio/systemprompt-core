@@ -2,9 +2,10 @@ use bytes::Bytes;
 use futures_util::StreamExt;
 use serde_json::json;
 use systemprompt_engine::llm::{
-    ByteStream, Endpoint, Event, EventStream, HttpRequest, HttpResponse, LlmError, ModelSpec,
-    Protocol, Request, Supports, Transport, TransportError, stream,
+    ByteStream, ChatCodec, Endpoint, Event, EventStream, HttpRequest, HttpResponse, LlmError,
+    MessagesCodec, Request, Transport, TransportError, stream,
 };
+use systemprompt_models::session::run::{ModelProtocolId, ModelSpec, Supports};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
@@ -64,7 +65,15 @@ impl Transport for Canned {
     }
 }
 
-pub(crate) fn model(protocol: Protocol) -> ModelSpec {
+pub(crate) fn messages() -> ModelProtocolId {
+    ModelProtocolId::new(MessagesCodec::ID)
+}
+
+pub(crate) fn chat() -> ModelProtocolId {
+    ModelProtocolId::new(ChatCodec::ID)
+}
+
+pub(crate) fn model(protocol: ModelProtocolId) -> ModelSpec {
     ModelSpec {
         id: "m".into(),
         name: "M".into(),
@@ -86,10 +95,14 @@ pub(crate) fn endpoint(base: &str) -> Endpoint {
     }
 }
 
-pub(crate) async fn open(transport: &Canned, protocol: Protocol) -> Result<EventStream, LlmError> {
+pub(crate) async fn open(
+    transport: &Canned,
+    protocol: ModelProtocolId,
+) -> Result<EventStream, LlmError> {
     let request = Request::new(model(protocol));
     stream(
         transport,
+        &ProtocolCodecs::core(),
         &endpoint(BASE),
         &request,
         CancellationToken::new(),
@@ -98,7 +111,10 @@ pub(crate) async fn open(transport: &Canned, protocol: Protocol) -> Result<Event
     .map(|response| response.events)
 }
 
-pub(crate) async fn run(transport: &Canned, protocol: Protocol) -> Vec<Result<Event, LlmError>> {
+pub(crate) async fn run(
+    transport: &Canned,
+    protocol: ModelProtocolId,
+) -> Vec<Result<Event, LlmError>> {
     let Ok(events) = open(transport, protocol).await else {
         panic!("the canned response did not open a stream");
     };
@@ -106,7 +122,7 @@ pub(crate) async fn run(transport: &Canned, protocol: Protocol) -> Vec<Result<Ev
 }
 
 pub(crate) async fn decode(
-    protocol: Protocol,
+    protocol: ModelProtocolId,
     body: &str,
     size: usize,
 ) -> Result<Vec<Event>, LlmError> {

@@ -6,14 +6,17 @@
 //! [`FileObserver`] told about every write, and an optional [`Progress`] sink
 //! for live output. The engine implements those traits.
 //!
-//! [`builtin`] builds the standard set: `shell`, `read`, `write`, `edit`,
-//! `patch`, `glob`, `grep`, `fetch`, `todo` when a [`TodoSink`] is configured,
-//! and `artifact_create` with `artifact_update` when an [`ArtifactSink`] is. It
-//! detects the shell once, so the set is built at startup and reused.
+//! [`builtin`] builds the protocol-free set: `shell`, `read`, `write`, `edit`,
+//! `patch`, `glob`, `grep` and `fetch`. It detects the shell once, so the set
+//! is built at startup and reused. The `todo` tool ([`todo`]) and the
+//! `artifact_create` and `artifact_update` tools ([`artifact`]) reach a
+//! session only as engine extensions (`crate::run::todo`,
+//! `crate::run::artifact`) a composition contributes over its own sink.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+pub mod artifact;
 mod builtin;
 mod config;
 mod contract;
@@ -26,19 +29,17 @@ mod platform;
 mod repair;
 mod shell;
 mod text;
+pub mod todo;
 mod truncate;
 
 use std::sync::Arc;
 
 pub use builtin::{
-    ArtifactCreateTool, ArtifactRevision, ArtifactSink, ArtifactUpdateTool, EditTool, FetchTool,
-    FileLocks, GlobTool, GrepTool, NewArtifact, PatchTool, ReadTool, RevisionOutcome, TodoItem,
-    TodoPriority, TodoSink, TodoStatus, TodoTool, WriteTool,
+    EditTool, FetchTool, FileLocks, GlobTool, GrepTool, PatchTool, ReadTool, WriteTool,
 };
 pub use config::{FetchConfig, ReadLimits, SearchLimits, ShellConfig, ToolsConfig};
 pub use contract::{
-    Attachment, FileObserver, PermissionGate, PermissionRequest, Progress, Tool, ToolContext,
-    ToolOutput,
+    Attachment, FileObserver, PermissionGate, Progress, Tool, ToolContext, ToolOutput,
 };
 pub use error::{BoxError, ToolError};
 pub use path::{display_path, guard_external, is_within, normalize, resolve};
@@ -65,7 +66,7 @@ pub mod names {
 }
 
 pub fn builtin(config: &ToolsConfig) -> Vec<Arc<dyn Tool>> {
-    let mut tools: Vec<Arc<dyn Tool>> = vec![
+    vec![
         Arc::new(ShellTool::new(
             config.shell.clone(),
             config.output,
@@ -78,13 +79,5 @@ pub fn builtin(config: &ToolsConfig) -> Vec<Arc<dyn Tool>> {
         Arc::new(GlobTool::new(config.search)),
         Arc::new(GrepTool::new(config.search)),
         Arc::new(FetchTool::new(config.fetch.clone(), config.output)),
-    ];
-    if let Some(sink) = &config.todos {
-        tools.push(Arc::new(TodoTool::new(Arc::clone(sink))));
-    }
-    if let Some(sink) = &config.artifacts {
-        tools.push(Arc::new(ArtifactCreateTool::new(Arc::clone(sink))));
-        tools.push(Arc::new(ArtifactUpdateTool::new(Arc::clone(sink))));
-    }
-    tools
+    ]
 }

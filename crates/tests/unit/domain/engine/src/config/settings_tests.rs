@@ -1,9 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use systemprompt_engine::config::permission::{EDIT, SHELL};
-use systemprompt_engine::config::{
-    Action, ConfigError, Layout, Loaded, McpServer, Paths, Settings,
-};
+use systemprompt_engine::config::{ConfigError, Layout, Loaded, McpServer, Paths, Settings};
+use systemprompt_models::session::rules::Action;
 
 use crate::config::support::{paths, repo, write};
 

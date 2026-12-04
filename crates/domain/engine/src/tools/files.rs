@@ -10,8 +10,9 @@ use std::path::Path;
 use serde_json::json;
 
 use crate::environment::EnvironmentError;
-use crate::tools::contract::{PermissionRequest, ToolContext};
+use crate::tools::contract::ToolContext;
 use crate::tools::error::ToolError;
+use systemprompt_models::session::permission::PermissionRequest;
 
 pub(crate) async fn read_existing(
     ctx: &ToolContext,

@@ -6,6 +6,8 @@
 
 use std::time::Duration;
 
+use systemprompt_identifiers::engine::ModelProtocolId;
+
 const MAX_EXCERPT_CHARS: usize = 512;
 
 /// A failure below HTTP semantics: connecting, timing out, or reading the body.
@@ -71,6 +73,8 @@ pub enum LlmError {
     InvalidEndpoint,
     #[error("the model stream ended before it finished")]
     Truncated,
+    #[error("no codec serves the model protocol `{protocol}`")]
+    UnknownProtocol { protocol: ModelProtocolId },
 }
 
 fn provider_suffix(provider: Option<&str>, model: Option<&str>) -> String {

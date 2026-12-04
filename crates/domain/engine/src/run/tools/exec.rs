@@ -11,10 +11,12 @@ use std::sync::Arc;
 use crate::environment::SharedEnvironment;
 use crate::prompt::{notices, tool_names};
 use crate::run::tools::widen::Confinement;
-use crate::store::{JsonMap, MessageId, ToolState, now_ms};
-use crate::tools::{PermissionGate, PermissionRequest, ToolContext, ToolError};
+use crate::store::{MessageId, now_ms};
+use crate::tools::{PermissionGate, ToolContext, ToolError};
 use futures_util::future::join_all;
 use serde_json::Value;
+use systemprompt_models::session::permission::PermissionRequest;
+use systemprompt_models::session::{JsonMap, ToolState};
 use systemprompt_traits::CancellationToken;
 
 use super::gate::Gate;

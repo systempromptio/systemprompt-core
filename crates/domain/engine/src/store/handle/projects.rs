@@ -11,8 +11,8 @@ use crate::store::change::Change;
 use crate::store::error::{Result, not_found};
 use crate::store::handle::Store;
 use crate::store::id::{ProjectId, SessionId, column, now_ms, optional_column, param};
-use crate::store::model::Project;
 use crate::store::rows::{insert_project, load_project, query_projects};
+use systemprompt_models::session::Project;
 
 impl Store {
     pub fn ensure_project(&self, worktree: &Path, name: &str) -> Result<Project> {

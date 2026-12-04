@@ -12,10 +12,10 @@ use crate::store::change::Change;
 use crate::store::error::{Result, StoreError, not_found};
 use crate::store::handle::Store;
 use crate::store::id::{MessageId, PartId, SessionId, column, now_ms, param};
-use crate::store::model::{Artifact, ArtifactBody, ArtifactId, Part, PartBody};
 use crate::store::rows::{
     load_artifact, load_part, load_session, query_artifacts, write_artifact, write_part,
 };
+use systemprompt_models::session::{Artifact, ArtifactBody, ArtifactId, Part, PartBody};
 
 const ARTIFACT_PART: &str = "SELECT id FROM part WHERE message_id = ?1 AND kind = ?2 \
      AND json_extract(payload, '$.artifact_id') = ?3 ORDER BY ordinal LIMIT 1";

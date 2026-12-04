@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
-use systemprompt_engine::run::{Delivery, EngineEvent, ErrorKind, RunStatus};
-use systemprompt_engine::store::PartBody;
+use systemprompt_engine::run::{EngineEvent, ErrorKind, RunStatus};
+use systemprompt_models::session::PartBody;
+use systemprompt_models::session::run::Delivery;
 
 use crate::run::support::{
     Scripted, TestGovernor, harness, prompt, text_reply, titled_session, wait_idle,

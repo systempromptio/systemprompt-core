@@ -43,15 +43,13 @@ pub(in crate::environment::sandbox) use self::kernel::verify;
 use self::landlock::Ruleset;
 use self::routes::plan_routes;
 use self::setup::{Confinement, Root, Setup, Staging};
-pub(in crate::environment::sandbox) use self::tool::{
-    available as tool_available, forbid_inspection, launch as launch_tool,
-};
+pub use self::tool::{available as tool_available, forbid_inspection, launch as launch_tool};
 use super::ConfinedProcess;
 use crate::environment::contract::ProcessSpec;
 use crate::environment::error::{EnvironmentError, SandboxDenial};
 use crate::environment::host;
 use crate::environment::policy::{ReadScope, SandboxPolicy};
-use crate::environment::sandbox::Guarantee;
+use crate::environment::sandbox::{Enforcement, Guarantee};
 
 const MARKER: &str = "SYSTEMPROMPT_SANDBOXED";
 
@@ -99,9 +97,12 @@ pub(in crate::environment::sandbox) fn probe() -> Result<(), ModeUnavailable> {
     Ok(())
 }
 
-pub(in crate::environment::sandbox) fn guarantees(cgroup_parent: Option<&Path>) -> Vec<Guarantee> {
+#[must_use]
+pub fn enforcement(cgroup_parent: Option<&Path>) -> Enforcement {
     let Some(abi) = landlock::abi().filter(|_| probe().is_ok()) else {
-        return Vec::new();
+        return Enforcement {
+            enforced: Vec::new(),
+        };
     };
     let mut enforced = vec![
         Guarantee::FileScope,
@@ -117,10 +118,10 @@ pub(in crate::environment::sandbox) fn guarantees(cgroup_parent: Option<&Path>) 
     if cgroup_parent.is_some_and(cgroup::delegated) {
         enforced.push(Guarantee::ProcessTree);
     }
-    enforced
+    Enforcement { enforced }
 }
 
-pub(in crate::environment::sandbox) fn cgroup_leaf(
+pub fn cgroup_leaf(
     parent: &Path,
     name: &str,
     limits: crate::environment::policy::ProcessLimits,
@@ -128,10 +129,9 @@ pub(in crate::environment::sandbox) fn cgroup_leaf(
     CgroupLeaf::create(parent, name, limits).map_err(EnvironmentError::Io)
 }
 
-pub(in crate::environment::sandbox) fn remove_cgroup_leaf(
-    parent: &Path,
-    name: &str,
-) -> io::Result<bool> {
+// Why: a leaf a stopped server left behind is found by name, its processes
+// killed and the leaf removed; `Ok(false)` when there is none.
+pub fn remove_cgroup_leaf(parent: &Path, name: &str) -> io::Result<bool> {
     cgroup::remove_leftover(parent, name)
 }
 

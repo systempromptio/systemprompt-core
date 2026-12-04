@@ -1,7 +1,7 @@
 use serde_json::json;
-use systemprompt_engine::llm::{Event, FinishReason, LlmError, Protocol, Usage};
+use systemprompt_engine::llm::{Event, FinishReason, LlmError, Usage};
 
-use crate::llm::support::decode;
+use crate::llm::support::{chat, decode};
 
 const TOOL_STREAM: &str = concat!(
     "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\r\n\r\n",
@@ -69,9 +69,7 @@ async fn tool_stream_decodes_to_unified_events() {
         },
     ];
     for size in [1, 5, 33, TOOL_STREAM.len()] {
-        let events = decode(Protocol::ChatCompletions, TOOL_STREAM, size)
-            .await
-            .unwrap();
+        let events = decode(chat(), TOOL_STREAM, size).await.unwrap();
         assert_eq!(events, expected, "chunk size {size}");
     }
 }
@@ -81,7 +79,7 @@ async fn stream_without_finish_or_done_is_truncated() {
     let marker = "data: {\"id\":\"c1\",\"choices\":[{\"index\":0,\"delta\":{},";
     let cut = TOOL_STREAM.split(marker).next().unwrap();
     assert!(matches!(
-        decode(Protocol::ChatCompletions, cut, 11).await,
+        decode(chat(), cut, 11).await,
         Err(LlmError::Truncated)
     ));
 }
@@ -89,7 +87,7 @@ async fn stream_without_finish_or_done_is_truncated() {
 #[tokio::test]
 async fn missing_done_still_finishes_after_finish_reason() {
     let stream = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":\"stop\"}]}\n\n";
-    let events = decode(Protocol::ChatCompletions, stream, 3).await.unwrap();
+    let events = decode(chat(), stream, 3).await.unwrap();
     assert_eq!(
         events,
         vec![
@@ -107,7 +105,7 @@ async fn malformed_arguments_keep_raw_text() {
         "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"x\",\"function\":{\"name\":\"bash\",\"arguments\":\"{\\\"cmd\\\": \"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n",
         "data: [DONE]\n\n",
     );
-    let events = decode(Protocol::ChatCompletions, stream, 4).await.unwrap();
+    let events = decode(chat(), stream, 4).await.unwrap();
     assert!(events.iter().any(|e| matches!(
         e,
         Event::ToolCallEnd { malformed: Some(raw), .. } if raw == "{\"cmd\": "
@@ -117,7 +115,7 @@ async fn malformed_arguments_keep_raw_text() {
 #[tokio::test]
 async fn in_stream_error_surfaces() {
     let stream = "data: {\"error\":{\"message\":\"maximum context length is 8192 tokens\",\"code\":\"context_length_exceeded\"}}\n\n";
-    let result = decode(Protocol::ChatCompletions, stream, 6).await;
+    let result = decode(chat(), stream, 6).await;
     assert!(matches!(
         result,
         Err(LlmError::ContextOverflow { status: None, .. })
@@ -131,7 +129,7 @@ async fn unindexed_tool_calls_get_their_own_slots() {
         "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"id\":\"b\",\"function\":{\"name\":\"pwd\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n",
         "data: [DONE]\n\n",
     );
-    let events = decode(Protocol::ChatCompletions, stream, 8).await.unwrap();
+    let events = decode(chat(), stream, 8).await.unwrap();
     let ends: Vec<(&str, &str)> = events
         .iter()
         .filter_map(|e| match e {

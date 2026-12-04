@@ -9,8 +9,8 @@ use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 
 use crate::store::error::Result;
 use crate::store::id::{ProjectId, SessionId, column, optional_column, optional_param, param};
-use crate::store::model::{DiffSummary, Session};
 use crate::store::rows::{to_i64, to_u64};
+use systemprompt_models::session::{DiffSummary, Session};
 
 const SESSION_COLUMNS: &str = "id, project_id, parent_id, directory, title, agent, model, \
      permission, revert, additions, deletions, files, metadata, created_at, updated_at, \

@@ -1,6 +1,10 @@
 //! The question tool: asks the user one to four questions, multiple-choice or
 //! free-text, through the shell and waits.
 //!
+//! [`extension`] contributes it as an engine extension. The questions reach the
+//! user through the calling tool's permission gate, so the tool holds no engine
+//! state, and the engine never offers it to a subagent's session.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -8,24 +12,35 @@ use std::sync::Arc;
 
 use crate::prompt::engine_tools::{QUESTION_DESCRIPTION, check_questions, question_schema};
 use crate::prompt::tool_names::QUESTION;
-use crate::tools::{PermissionRequest, Tool, ToolContext, ToolError, ToolOutput};
+use crate::run::extension::{EngineExtension, ExtensionMetadata, ExtensionTool};
+use crate::tools::{Tool, ToolContext, ToolError, ToolOutput};
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use systemprompt_identifiers::engine::QuestionId;
+use systemprompt_identifiers::extension_id;
+use systemprompt_models::session::permission::PermissionRequest;
+use systemprompt_models::session::run::Question;
 
-use crate::run::events::{Question, QuestionAsk};
-use crate::run::inner::Inner;
-
-pub(crate) struct QuestionTool {
-    inner: Arc<Inner>,
+pub fn extension() -> Arc<dyn EngineExtension> {
+    Arc::new(QuestionExtension)
 }
 
-impl QuestionTool {
-    pub(crate) const fn new(inner: Arc<Inner>) -> Self {
-        Self { inner }
+struct QuestionExtension;
+
+impl EngineExtension for QuestionExtension {
+    fn metadata(&self) -> ExtensionMetadata {
+        ExtensionMetadata::new(extension_id!("question"), "Questions").mark_required()
+    }
+
+    fn tools(&self) -> Vec<ExtensionTool> {
+        vec![ExtensionTool::asking_itself(
+            Arc::new(QuestionTool),
+            QUESTION,
+        )]
     }
 }
+
+struct QuestionTool;
 
 #[derive(Debug, Deserialize)]
 struct Input {
@@ -60,22 +75,7 @@ impl Tool for QuestionTool {
             metadata: json!({ "questions": input.questions.len() }),
         })
         .await?;
-        let ask = QuestionAsk {
-            id: QuestionId::mint(self.inner.store.ids()),
-            session: ctx.session_id.clone(),
-            call_id: ctx.call_id.clone(),
-            questions: input.questions.clone(),
-        };
-        let answers = match self
-            .inner
-            .asks
-            .question(&self.inner, ask, &ctx.cancel)
-            .await
-        {
-            None => return Err(ToolError::Aborted),
-            Some(None) => return Err(ToolError::Rejected),
-            Some(Some(answers)) => answers,
-        };
+        let answers = ctx.ask_questions(input.questions.clone()).await?;
         let text = render(&input.questions, &answers);
         Ok(ToolOutput::new("Asked the user", text).with_metadata(json!({ "answers": answers })))
     }
@@ -91,8 +91,16 @@ fn render(questions: &[Question], answers: &[Vec<String>]) -> String {
                 .filter(|chosen| !chosen.is_empty())
                 .map(|chosen| chosen.join(", "));
             let shown = answer.as_deref().unwrap_or("(no answer)");
-            format!("{}\nAnswer: {shown}", question.question)
+            format!(
+                "{}
+Answer: {shown}",
+                question.question
+            )
         })
         .collect::<Vec<_>>()
-        .join("\n\n")
+        .join(
+            "
+
+",
+        )
 }

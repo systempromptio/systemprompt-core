@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use systemprompt_identifiers::engine::ExtensionId;
 
 use crate::config::permission::Ruleset;
 
@@ -48,12 +49,14 @@ impl AgentMode {
     }
 }
 
-/// Where the last word on an agent came from.
+/// Where the last word on an agent came from: `Extension` names the engine
+/// extension that contributed it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Origin {
     Builtin,
     File(PathBuf),
     Settings,
+    Extension(ExtensionId),
 }
 
 /// One agent the engine can run.

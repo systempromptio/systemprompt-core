@@ -5,8 +5,9 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use serde_json::{Value, json};
 use systemprompt_engine::llm::{HttpRequest, HttpResponse, Transport, TransportError};
-use systemprompt_engine::run::{Delivery, Purpose};
+use systemprompt_engine::run::Purpose;
 use systemprompt_engine::store::{Change, SessionId};
+use systemprompt_models::session::run::Delivery;
 use tokio::sync::{Notify, broadcast};
 
 use crate::run::support::{

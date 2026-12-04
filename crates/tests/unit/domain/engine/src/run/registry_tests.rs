@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use systemprompt_engine::config::permission;
 use systemprompt_engine::prompt::tool_names;
-use systemprompt_engine::run::Delivery;
 use systemprompt_engine::tools::names;
+use systemprompt_models::session::run::Delivery;
 
 use crate::run::support::{
     Scripted, TestGovernor, harness_with, prompt, text_reply, titled_session,

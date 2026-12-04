@@ -1,6 +1,6 @@
-//! Drives one open response body: bytes through the SSE parser and the protocol
-//! decoder, out as unified events, until the decoder completes, the body fails
-//! or ends, or the call is cancelled.
+//! Drives one open response body: bytes through the SSE parser and a protocol
+//! codec's decoder, out as unified events, until the decoder completes, the
+//! body fails or ends, or the call is cancelled.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,24 +10,18 @@ use std::collections::VecDeque;
 use futures_util::StreamExt;
 use tokio_util::sync::CancellationToken;
 
-use crate::llm::chat::ChatDecoder;
+use crate::llm::codec::StreamDecoder;
 use crate::llm::error::LlmError;
 use crate::llm::event::Event;
-use crate::llm::messages::MessagesDecoder;
-use crate::llm::model::Protocol;
 use crate::llm::sse::{SseFrame, SseParser};
 use crate::llm::stream::EventStream;
 use crate::llm::transport::ByteStream;
 
-pub(crate) fn events(
+pub fn events(
     body: ByteStream,
-    protocol: Protocol,
+    decoder: Box<dyn StreamDecoder>,
     cancel: CancellationToken,
 ) -> EventStream {
-    let decoder = match protocol {
-        Protocol::Messages => Decoder::Messages(MessagesDecoder::default()),
-        Protocol::ChatCompletions => Decoder::Chat(ChatDecoder::default()),
-    };
     let driver = Driver {
         body,
         parser: SseParser::default(),
@@ -50,38 +44,10 @@ pub(crate) fn events(
     Box::pin(events)
 }
 
-enum Decoder {
-    Messages(MessagesDecoder),
-    Chat(ChatDecoder),
-}
-
-impl Decoder {
-    fn push(&mut self, frame: &SseFrame) -> Result<Vec<Event>, LlmError> {
-        match self {
-            Self::Messages(decoder) => decoder.push(frame),
-            Self::Chat(decoder) => decoder.push(frame),
-        }
-    }
-
-    fn finish(&mut self) -> Result<Vec<Event>, LlmError> {
-        match self {
-            Self::Messages(decoder) => decoder.finish(),
-            Self::Chat(decoder) => decoder.finish(),
-        }
-    }
-
-    const fn is_complete(&self) -> bool {
-        match self {
-            Self::Messages(decoder) => decoder.is_complete(),
-            Self::Chat(decoder) => decoder.is_complete(),
-        }
-    }
-}
-
 struct Driver {
     body: ByteStream,
     parser: SseParser,
-    decoder: Decoder,
+    decoder: Box<dyn StreamDecoder>,
     pending: VecDeque<Result<Event, LlmError>>,
     cancel: CancellationToken,
     done: bool,

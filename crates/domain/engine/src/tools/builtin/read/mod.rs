@@ -18,11 +18,12 @@ use self::listing::{list_dir, media_type, missing_message};
 use self::window::window;
 use crate::environment::{EnvironmentError, FileKind};
 use crate::tools::config::ReadLimits;
-use crate::tools::contract::{Attachment, PermissionRequest, Tool, ToolContext, ToolOutput};
+use crate::tools::contract::{Attachment, Tool, ToolContext, ToolOutput};
 use crate::tools::error::ToolError;
 use crate::tools::path::{display_path, guard_external, resolve};
 use crate::tools::repair::parse_input;
 use crate::tools::text::{decode_utf16, looks_binary};
+use systemprompt_models::session::permission::PermissionRequest;
 
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 

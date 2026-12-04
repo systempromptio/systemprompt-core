@@ -1,6 +1,5 @@
-use systemprompt_engine::store::{
-    Change, SessionId, Store, StoreError, Todo, TodoPriority, TodoStatus,
-};
+use systemprompt_engine::store::{Change, SessionId, Store, StoreError};
+use systemprompt_models::session::{Todo, TodoPriority, TodoStatus};
 
 use crate::store::support::{TestResult, session};
 

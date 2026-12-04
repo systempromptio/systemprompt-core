@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::config::error::FieldError;
-use crate::config::permission::wildcard;
+use systemprompt_models::session::rules::wildcard;
 
 /// Which tools an agent may see.
 ///

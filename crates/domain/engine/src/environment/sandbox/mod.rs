@@ -40,7 +40,9 @@ use systemprompt_models::sessions::{
 };
 use tokio::process::Child;
 
-pub use self::platform::{CgroupLeaf, ConfinedProcess};
+pub use self::platform::{
+    CgroupLeaf, ConfinedProcess, cgroup_leaf, enforcement, remove_cgroup_leaf,
+};
 pub use self::tool::{ToolConfinement, forbid_inspection, launch_tool, tool_confinement_available};
 pub use self::verified::{
     PROBE, Unverified, is_confined, probe_variable, spawn_environment, verify,
@@ -52,10 +54,11 @@ use super::policy::{NetworkPolicy, ReadScope, SandboxPolicy};
 
 #[must_use]
 pub fn availability() -> ModeAvailability {
-    match platform::probe() {
-        Ok(()) => ModeAvailability::Available,
-        Err(reason) => ModeAvailability::Unavailable { reason },
-    }
+    platform::probe()
+        .err()
+        .map_or(ModeAvailability::Available, |reason| {
+            ModeAvailability::Unavailable { reason }
+        })
 }
 
 /// One property the backend enforces on a confined process.
@@ -104,27 +107,6 @@ pub const REMOTE_GUARANTEES: [Guarantee; 5] = [
     Guarantee::SignalScope,
     Guarantee::ProcessTree,
 ];
-
-#[must_use]
-pub fn enforcement(cgroup_parent: Option<&Path>) -> Enforcement {
-    Enforcement {
-        enforced: platform::guarantees(cgroup_parent),
-    }
-}
-
-pub fn cgroup_leaf(
-    parent: &Path,
-    name: &str,
-    limits: super::policy::ProcessLimits,
-) -> Result<CgroupLeaf, EnvironmentError> {
-    platform::cgroup_leaf(parent, name, limits)
-}
-
-// Why: a leaf a stopped server left behind is found by name, its processes
-// killed and the leaf removed; `Ok(false)` when there is none.
-pub fn remove_cgroup_leaf(parent: &Path, name: &str) -> std::io::Result<bool> {
-    platform::remove_cgroup_leaf(parent, name)
-}
 
 pub fn launch(
     policy: &SandboxPolicy,

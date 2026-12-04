@@ -7,17 +7,17 @@
 use std::sync::Arc;
 
 use crate::config::{AgentDef, Loaded};
-use crate::store::{
-    Message, MessageId, MessagePage, Part, PartBody, Session, SessionId, UserMessage,
-};
+use crate::store::{MessageId, SessionId};
+use systemprompt_models::session::{Message, MessagePage, Part, PartBody, Session, UserMessage};
 
 use super::run::{self, TurnMode};
-use super::{Admission, Admit, Admitted, Delivery, PromptInput, attachments, meta, revert, title};
+use super::{Admission, Admit, Admitted, PromptInput, attachments, meta, revert, title};
 use crate::run::error::EngineError;
 use crate::run::governor::UserPrompt;
 use crate::run::inner::Inner;
 use crate::run::start;
 use systemprompt_identifiers::ModelId;
+use systemprompt_models::session::run::Delivery;
 
 pub(crate) async fn prompt(
     inner: &Arc<Inner>,

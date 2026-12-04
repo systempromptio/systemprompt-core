@@ -12,8 +12,8 @@ use crate::store::handle::Store;
 use crate::store::id::{
     ProjectId, SessionId, column, now_ms, optional_column, optional_param, param,
 };
-use crate::store::model::{DiffSummary, NewSession, RevertMarker, Session};
 use crate::store::rows::{insert_session, load_session, query_sessions, update_session_row};
+use systemprompt_models::session::{DiffSummary, NewSession, RevertMarker, Session};
 
 const SESSION_TREE: &str = "WITH RECURSIVE tree(id, depth) AS ( \
        SELECT id, 0 FROM session WHERE id = ?1 \

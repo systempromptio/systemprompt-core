@@ -14,9 +14,9 @@ use crate::prompt::agents::COMPACTION;
 use crate::prompt::compaction::{
     COMPACTION_PROMPT, CONTINUE_AFTER_COMPACTION, request as compaction_request,
 };
-use crate::store::{
-    AssistantMessage, FinishReason, MessageId, MessagePage, MessageWithParts, Part, PartBody,
-    UserMessage, now_ms,
+use crate::store::{MessageId, now_ms};
+use systemprompt_models::session::{
+    AssistantMessage, FinishReason, MessagePage, MessageWithParts, Part, PartBody, UserMessage,
 };
 
 use super::history;
@@ -123,7 +123,7 @@ async fn write_boundary(ctx: &StepContext, auto: bool) -> Result<MessageId, Engi
     );
     boundary.system = true;
     let boundary_id = boundary.id.clone();
-    let stored = crate::store::Message::User(boundary);
+    let stored = systemprompt_models::session::Message::User(boundary);
     ctx.inner
         .db
         .run(move |store| store.upsert_message(&stored))
@@ -228,7 +228,7 @@ async fn write_resume(ctx: &StepContext) -> Result<(), EngineError> {
     );
     resume.system = true;
     let resume_id = resume.id.clone();
-    let stored = crate::store::Message::User(resume);
+    let stored = systemprompt_models::session::Message::User(resume);
     ctx.inner
         .db
         .run(move |store| store.upsert_message(&stored))

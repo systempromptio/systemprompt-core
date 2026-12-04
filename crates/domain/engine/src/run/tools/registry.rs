@@ -1,6 +1,7 @@
 //! The tools one step offers: built-ins, the admitted extensions' tools, the
 //! engine's own tools and MCP tools, filtered by the agent's tool filter and by
-//! rules that deny a tool outright. The file writers share the `edit`
+//! rules that deny a tool outright. The `question` tool is never offered to a
+//! subagent's session. The file writers share the `edit`
 //! permission; every other tool is governed by its own name. The built-in file
 //! tools and the engine's own tools ask the gate themselves; any other tool is
 //! asked about by the engine before it runs.
@@ -10,13 +11,13 @@
 
 use std::sync::Arc;
 
-use crate::config::{Action, permission};
+use crate::config::permission;
 use crate::llm::ToolDef;
 use crate::prompt::tool_names;
 use crate::tools::{Tool, names};
+use systemprompt_models::session::rules::Action;
 
 use super::mcp::McpToolAdapter;
-use super::question::QuestionTool;
 use super::skill::SkillTool;
 use super::task::TaskTool;
 use crate::run::extension::ExtensionTool;
@@ -94,15 +95,11 @@ pub(crate) fn asks_itself(tool: &str) -> bool {
             | names::FETCH
             | tool_names::TASK
             | tool_names::SKILL
-            | tool_names::QUESTION
     )
 }
 
 fn is_engine_tool(name: &str) -> bool {
-    matches!(
-        name,
-        tool_names::TASK | tool_names::SKILL | tool_names::QUESTION
-    )
+    matches!(name, tool_names::TASK | tool_names::SKILL)
 }
 
 pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
@@ -120,6 +117,9 @@ pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
     for contributed in &contributions.tools {
         let offered = &contributed.item;
         let name = offered.tool.name();
+        if name == tool_names::QUESTION && ctx.session.parent_id.is_some() {
+            continue;
+        }
         if is_engine_tool(name) || tools.iter().any(|tool| tool.name() == name) {
             tracing::warn!(
                 extension = %contributed.extension,
@@ -158,9 +158,6 @@ pub(crate) fn assemble(ctx: &StepContext) -> ToolBox {
     if !skills.is_empty() {
         let tool = SkillTool::new(Arc::clone(&ctx.config), skills.clone());
         tools.push(Arc::new(tool));
-    }
-    if ctx.session.parent_id.is_none() && visible(tool_names::QUESTION) {
-        tools.push(Arc::new(QuestionTool::new(Arc::clone(&ctx.inner))));
     }
     for tool in ctx.dir.mcp.tools() {
         if visible(&tool.qualified_name) {

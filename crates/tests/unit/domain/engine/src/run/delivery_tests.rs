@@ -2,7 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::json;
-use systemprompt_engine::run::{Admitted, Delivery};
+use systemprompt_engine::run::Admitted;
+use systemprompt_models::session::run::Delivery;
 
 use crate::run::support::{
     Scripted, TestGovernor, harness, prompt, text_reply, texts, titled_session, tool_reply,
