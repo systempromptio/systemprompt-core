@@ -4,9 +4,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+pub use crate::ai::EffortLevel;
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::ProviderId;
-pub use systemprompt_models::ai::EffortLevel;
 
 /// The wire protocol a model is served on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

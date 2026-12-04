@@ -39,7 +39,7 @@ use crate::governance::instance::Instance;
 use crate::governance::telemetry::EventQueue;
 use crate::governance::usage::{Counters, UsageTotals};
 use decisions::DecisionLog;
-use systemprompt_screens::governance::DecisionRecord;
+use systemprompt_models::session::governance::DecisionRecord;
 
 const BINDINGS_CAPACITY: usize = 64;
 

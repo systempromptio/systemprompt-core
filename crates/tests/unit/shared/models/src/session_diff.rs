@@ -1,4 +1,6 @@
-use systemprompt_screens::diff::{FileStatus, LineKind, Patch, Segment, Stat, fold_unchanged};
+use systemprompt_models::session::diff::{
+    FileStatus, LineKind, Patch, Segment, Stat, fold_unchanged,
+};
 
 const MODIFIED: &str = "diff --git a/src/lib.rs b/src/lib.rs
 index 1111111..2222222 100644

@@ -1,12 +1,13 @@
 //! The screen state each model is in, always one it declares.
 
 use systemprompt_models::brain::BrainFact;
+use systemprompt_models::session::time::Ago;
+use systemprompt_models::session::transcript::{Outcome, Phase, ToolKind, ToolSummary};
 use systemprompt_screens::brain::{BrainFailure, Load};
-use systemprompt_screens::governance::{Ago, SyncFailure, SyncLine};
+use systemprompt_screens::governance::{SyncFailure, SyncLine};
 use systemprompt_screens::session_header::{ChangeSummary, HeaderState, RunPhase, SessionHeader};
 use systemprompt_screens::sidebar::{EmptyList, SessionEntry, SidebarModel, SidebarRow};
 use systemprompt_screens::states::{ScreenState, ScreenStates};
-use systemprompt_screens::transcript::{Outcome, Phase, ToolKind, ToolSummary};
 
 use super::support::id;
 

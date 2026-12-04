@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use systemprompt_identifiers::ArtifactId;
-use systemprompt_screens::store::ArtifactBody;
+use systemprompt_models::session::ArtifactBody;
 
 use super::{ArtifactRevision, ArtifactSink, BODY_SHAPES, RevisionOutcome, check_body, metadata};
 use crate::tools::contract::{Tool, ToolContext, ToolOutput};

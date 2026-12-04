@@ -1,0 +1,29 @@
+[root]
+section = "Changed"
+area = "Session read models"
+text = "The session read models leave the view crate: `systemprompt_models::session` (feature `session`) holds the messages, parts, sessions, todos, usage and artifacts, with `run`, `permission`, `rules`, `governance`, `time`, `diff`, `phase`, `optimistic` and `transcript` beside them. `systemprompt-engine` no longer depends on `systemprompt-screens`, and `systemprompt-mobile` links neither. Serialised forms are unchanged."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "Feature `session` and module `session`: the store records (`Session`, `Message`, `Part`, `ToolState`, `Artifact`, `Todo`, `Usage`, `FinishReason`, …) at its root, and `session::{run, permission, rules, governance, time, diff, phase, optimistic, transcript}`."
+
+[[crate]]
+name = "systemprompt-screens"
+section = "Breaking"
+text = "`store`, `run`, `tools`, `config`, `diff`, `phase`, `optimistic` and `transcript` are removed, as are `governance::{Ago, ago}` and the session governance types (`SessionGovernance`, `DecisionRecord`, `Ruling`, …); use `systemprompt_models::session` (`store` → the module root, `tools` → `permission`, `config` → `rules`, `governance::{Ago, ago}` → `time`). The `ScreenStates` impls of `HistoryWindow` and `ToolSummary` stay in this crate."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Changed"
+text = "Re-exports the session read models from `systemprompt_models::session` at the same engine paths; the `systemprompt-screens` dependency is removed."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Changed"
+text = "`client::screen::diff`, `client::screen::governance::{Ago, ago, SessionGovernance, DecisionRecord, Ruling, …}`, `client::screen::transcript`, `client::core::Phase` and `client::optimistic` re-export from `systemprompt_models::session`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Changed"
+text = "The `remote` feature reads the session records from `systemprompt_models::session` and no longer links `systemprompt-screens`."

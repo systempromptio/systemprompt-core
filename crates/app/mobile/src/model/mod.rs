@@ -7,7 +7,7 @@
 //! [`PairedModel::session`] project it into the list and one session's
 //! turns, tool groups, collapsed runs, pending questions and approvals.
 //!
-//! | `DynWork` (`OpenCode`) | here (`systemprompt_screens::store`) |
+//! | `DynWork` (`OpenCode`) | here (`systemprompt_models::session`) |
 //! | --- | --- |
 //! | session info | `Session`; cost and tokens summed from its replies' `Usage` |
 //! | user message | non-system `UserMessage` with `Text` and `File` parts |

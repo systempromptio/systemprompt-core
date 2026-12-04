@@ -9,7 +9,7 @@ use serde_json::Value;
 use systemprompt_identifiers::ArtifactId;
 use systemprompt_identifiers::engine::{CallId, IdClock, MessageId, PartId, SessionId, now_ms};
 
-use crate::store::{ArtifactKind, FinishReason, FormValue, JsonMap, Usage};
+use crate::session::{ArtifactKind, FinishReason, FormValue, JsonMap, Usage};
 
 /// A file a tool produced alongside its output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

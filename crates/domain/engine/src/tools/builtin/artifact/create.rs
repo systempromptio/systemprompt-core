@@ -10,7 +10,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use systemprompt_screens::store::ArtifactBody;
+use systemprompt_models::session::ArtifactBody;
 
 use super::{ArtifactSink, BODY_SHAPES, NewArtifact, check_body, metadata};
 use crate::tools::contract::{Tool, ToolContext, ToolOutput};

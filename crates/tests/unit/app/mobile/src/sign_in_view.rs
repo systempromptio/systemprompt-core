@@ -7,7 +7,7 @@ use systemprompt_mobile::{
     InstanceFacts, PasskeyRequest, SignInFault, SignInPath, SignInPhase, SignInSnapshot,
     SignInStep, VersionFloors,
 };
-use systemprompt_screens::phase::Phase;
+use systemprompt_models::session::phase::Phase;
 use systemprompt_screens::sign_in::{
     InstanceLabel, SignInFaultKind, SignInPath as ViewPath, SignInStepKind, SignInView,
 };

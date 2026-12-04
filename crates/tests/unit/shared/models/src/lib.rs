@@ -489,3 +489,12 @@ mod stored_vocabularies;
 
 #[cfg(test)]
 mod keyset_page;
+
+#[cfg(test)]
+mod session_artifact;
+
+#[cfg(test)]
+mod session_diff;
+
+#[cfg(test)]
+mod session_governance;

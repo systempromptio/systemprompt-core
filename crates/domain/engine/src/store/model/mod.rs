@@ -6,7 +6,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-pub use systemprompt_screens::store::{
+pub use systemprompt_models::session::{
     Artifact, ArtifactBody, ArtifactId, ArtifactKind, AssistantMessage, Attachment, Cell,
     ChartKind, DiffSummary, FieldKind, FinishReason, FormField, FormSubmission, FormValue, JsonMap,
     ListItem, Message, MessageError, MessageErrorKind, MessagePage, MessageWithParts, NewSession,

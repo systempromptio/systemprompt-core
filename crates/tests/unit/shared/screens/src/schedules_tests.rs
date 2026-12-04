@@ -3,10 +3,10 @@
 
 use chrono::{TimeZone, Utc};
 use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId};
+use systemprompt_models::session::phase::Phase;
 use systemprompt_models::sessions::{
     ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary, WorkspaceSource,
 };
-use systemprompt_screens::phase::Phase;
 use systemprompt_screens::schedules::{ScheduleLine, ScheduleNote, SchedulesView};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

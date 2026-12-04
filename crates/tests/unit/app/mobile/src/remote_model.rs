@@ -14,7 +14,7 @@ use systemprompt_mobile::{
     PairedApproval, PairedBlock, PairedEvent, PairedModel, PairedReply, PairedRoute, PairedStatus,
     paired_label as label, paired_route as route,
 };
-use systemprompt_screens::store::SessionId;
+use systemprompt_models::session::SessionId;
 
 const SCENARIOS: [(&str, &str, &str); 14] = [
     (

@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use crate::phase::Phase;
+use systemprompt_models::session::phase::Phase;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SignInPath {

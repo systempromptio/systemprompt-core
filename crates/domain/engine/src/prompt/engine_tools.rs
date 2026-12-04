@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 
-use systemprompt_screens::run::Question;
+use systemprompt_models::session::run::Question;
 
 pub const TASK_DESCRIPTION: &str = r"Start a subagent that carries out a task on its own and returns a report. The available subagents are listed in the system prompt under Subagents; choose one by name in agent.
 Good uses: a broad search of unfamiliar code, research that would fill your context with material you will not need afterwards, and independent parts of a larger job. Independent tasks run in parallel when you start them in the same turn.

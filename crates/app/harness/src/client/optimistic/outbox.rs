@@ -27,7 +27,7 @@ use chrono::{DateTime, Utc};
 use crate::client::core::{Clock, Fault};
 use crate::client::optimistic::action::{Action, ActionEffect, ActionEvent, RollbackReason};
 use crate::client::optimistic::kind::ActionKind;
-pub use systemprompt_screens::optimistic::{ActionId, QueueView, QueuedItem, Target};
+pub use systemprompt_models::session::optimistic::{ActionId, QueueView, QueuedItem, Target};
 
 /// What befalls the outbox.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -35,7 +35,7 @@ use crate::llm::EffortLevel;
 use crate::store::{
     FormSubmission, JsonMap, MessageId, NewSession, PartBody, Session, SessionId, StoreError,
 };
-pub use systemprompt_screens::run::{AttachmentInput, CommandInfo, Delivery};
+pub use systemprompt_models::session::run::{AttachmentInput, CommandInfo, Delivery};
 
 pub(crate) use runs::{Admit, Runs};
 

@@ -1,6 +1,7 @@
 //! The models the views read beside the session: modes, suggestions, file
 //! search, history and pickers.
 
+use systemprompt_models::session::transcript::HistoryWindow;
 use systemprompt_models::sessions::{ExecutionMode, ModeAvailability, ModeOffer, ModeUnavailable};
 use systemprompt_screens::file_search::{FileMatch, FileResults, FileSearch};
 use systemprompt_screens::modes::ModePicker;
@@ -9,7 +10,6 @@ use systemprompt_screens::states::{ScreenState, ScreenStates};
 use systemprompt_screens::suggestions::{
     Suggestion, SuggestionAction, SuggestionSource, Suggestions,
 };
-use systemprompt_screens::transcript::HistoryWindow;
 
 const SANDBOX_MISSING: ModeAvailability = ModeAvailability::Unavailable {
     reason: ModeUnavailable::NoSandboxBackend,

@@ -4,7 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_screens::store::{
+use systemprompt_models::session::{
     AssistantMessage, Message, MessageError, MessageErrorKind, MessageWithParts, Part, PartBody,
 };
 

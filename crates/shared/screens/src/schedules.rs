@@ -15,7 +15,7 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId};
 use systemprompt_models::sessions::{SchedulePauseReason, ScheduleState, ScheduleSummary};
 
-use crate::phase::Phase;
+use systemprompt_models::session::phase::Phase;
 
 /// One schedule: `paused` is why it does not fire, `None` while active.
 #[derive(Debug, Clone, PartialEq, Eq)]

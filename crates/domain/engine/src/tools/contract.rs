@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
-pub use systemprompt_screens::tools::PermissionRequest;
+pub use systemprompt_models::session::permission::PermissionRequest;
 use tokio_util::sync::CancellationToken;
 
 use crate::environment::SharedEnvironment;

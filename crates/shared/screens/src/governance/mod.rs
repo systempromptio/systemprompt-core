@@ -1,6 +1,7 @@
 //! The Governance page's models: an instance's name and sync line, the
-//! actions its row offers, the fix for a failed sync, and a session's rules
-//! in force with the governor's recent decisions.
+//! actions its row offers and the fix for a failed sync. A session's rules in
+//! force and the governor's decisions are
+//! `systemprompt_models::session::governance`.
 //!
 //! [`unusable`] (and [`SyncLine::unusable`]) says when a failed sync means
 //! the instance will not work at all, which puts a client's sign-in gate over
@@ -13,37 +14,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-mod session;
-
-use chrono::{DateTime, Utc};
+use systemprompt_models::session::time::Ago;
 
 use crate::states::{ScreenState, ScreenStates};
-
-pub use session::{
-    AppliedRule, DecisionRecord, GovernorDecision, LastDecision, PolicySource, RuleLayer, Ruling,
-    SessionGovernance, session_governance,
-};
-
-/// How long ago something happened, to the unit the page shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Ago {
-    JustNow,
-    Minutes(u32),
-    Hours(u32),
-    Days(u32),
-}
-
-#[must_use]
-pub fn ago(at: DateTime<Utc>, now: DateTime<Utc>) -> Ago {
-    let seconds = (now - at).num_seconds().max(0);
-    let whole = |value: i64| u32::try_from(value).unwrap_or(u32::MAX);
-    match seconds {
-        0..60 => Ago::JustNow,
-        60..3_600 => Ago::Minutes(whole(seconds / 60)),
-        3_600..86_400 => Ago::Hours(whole(seconds / 3_600)),
-        _ => Ago::Days(whole(seconds / 86_400)),
-    }
-}
 
 /// An instance's sync as its row shows it.
 ///

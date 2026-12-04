@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use systemprompt_identifiers::ArtifactId;
 use systemprompt_identifiers::engine::{MessageId, SessionId};
-use systemprompt_screens::store::{Artifact, ArtifactBody};
+use systemprompt_models::session::{Artifact, ArtifactBody};
 
 use crate::tools::error::ToolError;
 

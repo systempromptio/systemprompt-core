@@ -6,7 +6,7 @@
 
 // JSON: a tool call's input and metadata are the tool's own JSON.
 use serde_json::Value;
-use systemprompt_screens::store::{MessageWithParts, PartBody, SessionId, ToolState};
+use systemprompt_models::session::{MessageWithParts, PartBody, SessionId, ToolState};
 
 use super::blocks::{Call, input, metadata};
 use super::reports::{Reports, count, unwrap_report};
@@ -49,7 +49,7 @@ pub(crate) fn todos(call: Call<'_>) -> PairedBlock {
 }
 
 // JSON: a tool call's input and metadata are the engine store's free-form JSON
-// (`systemprompt_screens::store::ToolState`); each rule reads the keys it
+// (`systemprompt_models::session::ToolState`); each rule reads the keys it
 // knows.
 fn text_of(value: &Value, key: &str) -> String {
     value

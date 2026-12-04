@@ -4,7 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_screens::store::{Message, PartBody, SessionId, ToolState};
+use systemprompt_models::session::{Message, PartBody, SessionId, ToolState};
 
 use super::state::{MarkKind, PairedReportSource, PairedReportState, SessionRecord};
 use super::view::{PairedBackground, PairedBackgroundItem, PairedBackgroundKind};
