@@ -11522,6 +11522,7 @@ dependencies = [
  "systemprompt-device",
  "systemprompt-engine",
  "systemprompt-harness",
+ "systemprompt-identifiers",
  "systemprompt-parity-compare",
  "systemprompt-scripted-instance",
  "systemprompt-traits",
