@@ -1,4 +1,5 @@
-//! [`CloudChats`]: the cloud chats routes over HTTP with the account's JWT.
+//! [`CloudChats`]: the cloud chats routes, at the root the host configures, over
+//! HTTP with the account's JWT.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,8 +22,7 @@ use super::error::ChatsError;
 use super::ids::ChatThreadId;
 use super::log::ChatLogStream;
 
-pub const CHATS_BASE: &str = "/api/dynwork/chats/v1";
-const ENDPOINT: &str = "dynwork chats";
+const ENDPOINT: &str = "chats API";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// One account's cloud chats over HTTP. Cheap to clone.
@@ -51,10 +51,11 @@ pub(super) struct Exchange {
 impl CloudChats {
     pub fn new(
         instance: &SpClient,
+        chats_path: &str,
         http: HttpClient,
         credentials: Arc<dyn CredentialSource>,
     ) -> Result<Self, ChatsError> {
-        let base = resolve_instance_path(instance.base(), CHATS_BASE)
+        let base = resolve_instance_path(instance.base(), chats_path)
             .map_err(|error| ChatsError::Instance(ClientError::Origin(error)))?;
         Ok(Self {
             base,

@@ -13,10 +13,11 @@ use reqwest::header::{ACCEPT, CONTENT_TYPE, RETRY_AFTER};
 use systemprompt_device::client::{ClientError, CredentialSource, HttpClient, SpClient, with_jwt};
 use systemprompt_device::protocol::Jwt;
 use systemprompt_device::protocol::origin::resolve_instance_path;
+use systemprompt_identifiers::McpServerId;
 use url::Url;
 
 use super::error::{FarmError, FarmRefusalKind, UnreachableCause};
-use super::rpc::{FARM_SERVER, MCP_PROTOCOL, read_answer, request_body};
+use super::rpc::{MCP_PROTOCOL, read_answer, request_body};
 
 // JSON: a tool's arguments, built from a typed request by `FarmClient`.
 pub type FarmArguments = serde_json::Map<String, serde_json::Value>;
@@ -57,6 +58,13 @@ impl Default for FarmRetryPolicy {
     }
 }
 
+/// Which MCP server is the farm, and how its calls are retried.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FarmConfig {
+    pub server: McpServerId,
+    pub policy: FarmRetryPolicy,
+}
+
 /// The farm behind the instance's Governance MCP proxy, with the account's JWT.
 #[derive(Clone)]
 pub struct GovernedFarm {
@@ -87,16 +95,16 @@ impl GovernedFarm {
         instance: &SpClient,
         http: HttpClient,
         credentials: Arc<dyn CredentialSource>,
-        policy: FarmRetryPolicy,
+        config: &FarmConfig,
     ) -> Result<Self, FarmError> {
-        let path = format!("/api/v1/mcp/{FARM_SERVER}/mcp");
+        let path = format!("/api/v1/mcp/{}/mcp", config.server);
         let url = resolve_instance_path(instance.base(), &path)
             .map_err(|error| FarmError::Instance(ClientError::Origin(error)))?;
         Ok(Self {
             url,
             http,
             credentials,
-            policy,
+            policy: config.policy,
             counter: Arc::new(AtomicU64::new(0)),
         })
     }

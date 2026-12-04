@@ -1,11 +1,11 @@
 //! Cloud chats: conversations that live in the account's instance.
 //!
-//! The instance's chats routes (`/api/dynwork/chats/v1`) hold every thread,
-//! its messages and the live events of a running reply, so every device reads
-//! the same chats. [`ChatsApi`] is what a view calls: [`CloudChats`] over
-//! HTTP with the account's JWT, [`FakeChats`] in memory. A reply is followed
-//! live with [`CloudChats::follow`] ([`ChatLogStream`]) or read back with
-//! [`ChatsApi::replay`].
+//! The instance's chats routes (at the path the host configures) hold every
+//! thread, its messages and the live events of a running reply, so every
+//! device reads the same chats. [`ChatsApi`] is what a view calls:
+//! [`CloudChats`] over HTTP with the account's JWT, [`FakeChats`] in memory. A
+//! reply is followed live with [`CloudChats::follow`] ([`ChatLogStream`]) or
+//! read back with [`ChatsApi::replay`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -24,7 +24,7 @@ mod sse;
 mod wire;
 
 pub use api::ChatsApi;
-pub use client::{CHATS_BASE, CloudChats};
+pub use client::CloudChats;
 pub use error::ChatsError;
 pub use events::{ChatEventBody, ChatEventDurable, ChatEventLocation, ChatLogEvent};
 pub use fake::FakeChats;

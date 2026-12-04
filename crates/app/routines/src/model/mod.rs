@@ -1,7 +1,7 @@
 //! The routines contract: what every backend speaks and every client reads.
 //!
-//! Ported field for field from the `dynwork.routines` and
-//! `dynwork.routines-chat` schemas of the desktop app. Their objects are open
+//! Field for field the routines and routines-chat schemas of the desktop app.
+//! Their objects are open
 //! (`additionalProperties: true`), so the persisted ones keep unknown keys in
 //! `extra` and every value round-trips.
 //!

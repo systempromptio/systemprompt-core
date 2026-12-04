@@ -1,9 +1,7 @@
-//! Where plans live and how a plan file's frontmatter is split from its body.
+//! How a plan file's frontmatter is split from its body.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
-
-pub const PLANS_DIR: &str = ".dynwork/plans";
 
 const FENCE: &str = "---";
 

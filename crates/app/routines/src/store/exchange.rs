@@ -9,13 +9,13 @@
 
 use async_trait::async_trait;
 
-use super::{ChangesPage, PAGE, ROUTINES_PATH, SyncAnswer, SyncPass, SyncRequest, SyncSent};
+use super::{ChangesPage, PAGE, SyncAnswer, SyncPass, SyncRequest, SyncSent};
 use crate::model::RoutineId;
 
 const ROUNDS: usize = 1_000;
 
-/// One request to the routines API: method, path, query, `If-Match` and JSON
-/// body.
+/// One request to the routines API: method, path below the API's root,
+/// query, `If-Match` and JSON body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncCall {
     pub method: &'static str,
@@ -33,7 +33,7 @@ impl SyncCall {
         }
         Self {
             method: "GET",
-            path: format!("{ROUTINES_PATH}/changes"),
+            path: "/changes".to_owned(),
             query,
             if_match: None,
             body: None,
