@@ -220,6 +220,7 @@ async fn a_second_sandboxed_run_over_one_repository_starts_nothing() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn a_widening_ask_is_shown_as_the_launcher_will_record_it() {
     let dir = tempfile::tempdir().unwrap();
