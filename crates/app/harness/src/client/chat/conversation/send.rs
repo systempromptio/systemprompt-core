@@ -112,8 +112,9 @@ impl Conversation {
                     }
                     state.phase = Phase::Content;
                 });
-                if let Some(context_id) = started {
-                    self.follow(context_id, None);
+                match started {
+                    Some(context_id) => self.follow(context_id, None),
+                    None => self.ensure_following(),
                 }
             },
             Err(error) => {
@@ -124,6 +125,14 @@ impl Conversation {
                     state.phase = Phase::loaded(!state.events.is_empty() || !state.sent.is_empty());
                 });
             },
+        }
+    }
+
+    pub(super) fn ensure_following(&self) {
+        let state = self.state();
+        let stopped = matches!(state.stream, StreamPhase::Idle | StreamPhase::Ended(_));
+        if let (true, Some(context_id)) = (stopped, state.context_id) {
+            self.follow(context_id, state.cursor);
         }
     }
 

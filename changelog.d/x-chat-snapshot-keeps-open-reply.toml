@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Chat"
+text = "A chat reply survives a messages snapshot that lands mid-stream: open messages and tool calls keep their place and an open message keeps its longer streamed text; a delta for a message not yet seen opens it; an accepted steer or answer follows the stream again when it had ended."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Fixed"
+text = "`ConversationState::new` and `ConversationState::absorb`; the snapshot merge keeps open messages and tool calls, an unseen delta opens its message, and an accepted control re-follows an ended stream."

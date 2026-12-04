@@ -3,7 +3,11 @@
 //!
 //! The snapshot replaces the messages and tool activity and the transcript
 //! becomes its order: a text message is complete, a tool call is finished,
-//! and a tool result marks its call as answered. The messages this device
+//! and a tool result marks its call as answered. A snapshot can arrive in the
+//! middle of a reply: a message or tool call still open keeps its place after
+//! the snapshot's record, a message the snapshot holds shorter than the open
+//! one keeps the open text and stays open, so the deltas after the snapshot
+//! keep extending it and nothing streamed is lost. The messages this device
 //! sent stay in `sent` but leave the transcript, because the snapshot holds
 //! them as the session's own user messages. Live events after it extend the
 //! transcript as usual. A message whose shape is not one of the three is
@@ -49,8 +53,16 @@ struct SnapshottedFunction {
 
 // JSON: AG-UI snapshot messages are free-form in the contract.
 pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) {
-    state.messages.clear();
-    state.tools.clear();
+    let open_messages: Vec<ChatMessage> = state
+        .messages
+        .drain(..)
+        .filter(|message| !message.complete)
+        .collect();
+    let open_tools: Vec<ToolActivity> = state
+        .tools
+        .drain(..)
+        .filter(|tool| !tool.finished)
+        .collect();
     state.transcript.clear();
     for raw in messages {
         let Ok(message) = serde_json::from_value::<Snapshotted>(raw.clone()) else {
@@ -75,15 +87,58 @@ pub(super) fn apply_snapshot(state: &mut ConversationState, messages: &[Value]) 
             );
         }
         if let Some(Value::String(text)) = message.content {
-            push_message(
-                state,
-                ChatMessage {
-                    message_id: MessageId::new(message.id),
-                    role: message.role,
-                    text,
-                    complete: true,
-                },
+            let snapshotted = recorded(
+                &open_messages,
+                MessageId::new(message.id),
+                message.role,
+                text,
             );
+            push_message(state, snapshotted);
+        }
+    }
+    reopen(state, open_messages, open_tools);
+}
+
+fn recorded(
+    open_messages: &[ChatMessage],
+    message_id: MessageId,
+    role: MessageRole,
+    text: String,
+) -> ChatMessage {
+    let streaming = open_messages.iter().find(|open| {
+        open.message_id == message_id
+            && open.text.len() > text.len()
+            && open.text.starts_with(&text)
+    });
+    streaming.cloned().unwrap_or(ChatMessage {
+        message_id,
+        role,
+        text,
+        complete: true,
+    })
+}
+
+fn reopen(
+    state: &mut ConversationState,
+    open_messages: Vec<ChatMessage>,
+    open_tools: Vec<ToolActivity>,
+) {
+    for open in open_messages {
+        if !state
+            .messages
+            .iter()
+            .any(|held| held.message_id == open.message_id)
+        {
+            push_message(state, open);
+        }
+    }
+    for open in open_tools {
+        if !state
+            .tools
+            .iter()
+            .any(|held| held.tool_call_id == open.tool_call_id)
+        {
+            push_tool(state, open);
         }
     }
 }
