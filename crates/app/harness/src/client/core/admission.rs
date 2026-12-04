@@ -37,7 +37,8 @@ pub fn compiled_features() -> Vec<PhoneFeatureId> {
         ),
     ]
     .into_iter()
-    .filter_map(|(built, key)| built.then(|| PhoneFeatureId::new(key)))
+    .filter(|&(built, _)| built)
+    .map(|(_, key)| PhoneFeatureId::new(key))
     .collect()
 }
 

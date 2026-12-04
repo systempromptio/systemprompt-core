@@ -9,7 +9,9 @@
 
 use systemprompt_identifiers::{AiToolCallId, MessageId};
 use systemprompt_models::agui::{AgUiEvent, CustomPayload};
-use systemprompt_models::sessions::SessionCustomEvent;
+use systemprompt_models::sessions::{
+    DeskRequestedPayload, QuestionAskedPayload, ReasoningPayload, SessionCustomEvent,
+};
 
 use super::snapshot::apply_snapshot;
 use super::{
@@ -129,23 +131,7 @@ fn hold(state: &mut ConversationState, payload: &CustomPayload) {
 
 fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
     match event {
-        SessionCustomEvent::QuestionAsked(asked) => {
-            if !state
-                .questions
-                .iter()
-                .any(|held| held.question_id == asked.question_id)
-            {
-                match serde_json::from_value(asked.questions) {
-                    Ok(questions) => state.questions.push(PendingQuestion {
-                        question_id: asked.question_id,
-                        questions,
-                    }),
-                    Err(error) => {
-                        tracing::warn!(question = %asked.question_id, %error, "a question request could not be read");
-                    },
-                }
-            }
-        },
+        SessionCustomEvent::QuestionAsked(asked) => ask(state, asked),
         SessionCustomEvent::QuestionAnswered(answered) => {
             state
                 .questions
@@ -155,19 +141,7 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
             Ok(read) => state.todos = read,
             Err(error) => tracing::warn!(%error, "a todo list could not be read"),
         },
-        SessionCustomEvent::Reasoning(reasoning) => {
-            match state
-                .reasoning
-                .iter_mut()
-                .find(|held| held.part_id == reasoning.part_id)
-            {
-                Some(held) => held.text = reasoning.text,
-                None => state.reasoning.push(Reasoning {
-                    part_id: reasoning.part_id,
-                    text: reasoning.text,
-                }),
-            }
-        },
+        SessionCustomEvent::Reasoning(reasoning) => reason(state, reasoning),
         SessionCustomEvent::ToolOutput(output) => {
             state
                 .outputs
@@ -190,25 +164,7 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
                 version: artifact.version,
             });
         },
-        SessionCustomEvent::DeskRequested(requested) => {
-            if !state
-                .desk
-                .iter()
-                .any(|held| held.request_id == requested.request_id)
-            {
-                let summary = requested
-                    .request
-                    .get("kind")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or_default()
-                    .to_owned();
-                state.desk.push(DeskRequest {
-                    request_id: requested.request_id,
-                    summary,
-                    request: requested.request,
-                });
-            }
-        },
+        SessionCustomEvent::DeskRequested(requested) => request_desk(state, requested),
         SessionCustomEvent::DeskWithdrawn(withdrawn) => {
             state
                 .desk
@@ -223,6 +179,60 @@ fn fold(state: &mut ConversationState, event: SessionCustomEvent) {
         | SessionCustomEvent::DeviceOnline(_)
         | SessionCustomEvent::PermissionReplied(_) => {},
     }
+}
+
+fn ask(state: &mut ConversationState, asked: QuestionAskedPayload) {
+    if state
+        .questions
+        .iter()
+        .any(|held| held.question_id == asked.question_id)
+    {
+        return;
+    }
+    match serde_json::from_value(asked.questions) {
+        Ok(questions) => state.questions.push(PendingQuestion {
+            question_id: asked.question_id,
+            questions,
+        }),
+        Err(error) => {
+            tracing::warn!(question = %asked.question_id, %error, "a question request could not be read");
+        },
+    }
+}
+
+fn reason(state: &mut ConversationState, reasoning: ReasoningPayload) {
+    match state
+        .reasoning
+        .iter_mut()
+        .find(|held| held.part_id == reasoning.part_id)
+    {
+        Some(held) => held.text = reasoning.text,
+        None => state.reasoning.push(Reasoning {
+            part_id: reasoning.part_id,
+            text: reasoning.text,
+        }),
+    }
+}
+
+fn request_desk(state: &mut ConversationState, requested: DeskRequestedPayload) {
+    if state
+        .desk
+        .iter()
+        .any(|held| held.request_id == requested.request_id)
+    {
+        return;
+    }
+    let summary = requested
+        .request
+        .get("kind")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    state.desk.push(DeskRequest {
+        request_id: requested.request_id,
+        summary,
+        request: requested.request,
+    });
 }
 
 pub(super) fn message<'a>(

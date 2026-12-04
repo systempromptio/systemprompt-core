@@ -45,11 +45,12 @@ pub struct SignInPlatform {
     pub lifecycle: Lifecycle,
 }
 
-/// How this app signs in: who it is, the redirect a browser sign-in returns
-/// to, the reconnect policy every session stream is followed with, and the
-/// features the app offers (its compiled slices, and its own product
-/// features with the feature each stands on), which the instance's policy
-/// admits or refuses.
+/// How this app signs in.
+///
+/// Who it is, the redirect a browser sign-in returns to, the reconnect policy
+/// every session stream is followed with, and the features the app offers (its
+/// compiled slices, and its own product features with the feature each stands
+/// on), which the instance's policy admits or refuses.
 #[derive(Debug, Clone)]
 pub struct SignInSettings {
     pub app: AppIdentity,
