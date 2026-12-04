@@ -8343,6 +8343,7 @@ dependencies = [
  "systemprompt-models",
  "systemprompt-remote",
  "systemprompt-remote-wire",
+ "systemprompt-traits",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
