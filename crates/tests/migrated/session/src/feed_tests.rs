@@ -3,7 +3,8 @@
 
 use std::path::Path;
 
-use systemprompt_engine::store::{Change, NewSession, SessionId, Store};
+use systemprompt_engine::store::{Change, SessionId, Store};
+use systemprompt_models::session::NewSession;
 use tokio::sync::broadcast::error::TryRecvError;
 
 fn drain(feed: &mut tokio::sync::broadcast::Receiver<Change>) -> Vec<Change> {

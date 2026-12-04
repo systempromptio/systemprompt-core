@@ -14,7 +14,8 @@ use async_trait::async_trait;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use systemprompt_engine::run::extension::ExtensionTool;
-use systemprompt_engine::tools::{PermissionRequest, Tool, ToolContext, ToolError, ToolOutput};
+use systemprompt_engine::tools::{Tool, ToolContext, ToolError, ToolOutput};
+use systemprompt_models::session::permission::PermissionRequest;
 
 use super::operations::{Dispute, Lookup, Propose, Why};
 use super::render::failure_text;

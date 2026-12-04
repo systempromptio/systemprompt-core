@@ -2,10 +2,8 @@
 //! results, media, reasoning settings, output limits and cache markers.
 
 use serde_json::{Value, json};
-use systemprompt_engine::llm::{
-    Attachment, Content, Message, Protocol, Reasoning, ReasoningEffort, Supports, ToolChoice,
-    ToolDef,
-};
+use systemprompt_engine::llm::{Attachment, Content, Message, Protocol, Reasoning, ReasoningEffort, ToolChoice, ToolDef};
+use systemprompt_models::session::run::Supports;
 
 use crate::support::{all_supports, body, model, request};
 
@@ -597,7 +595,7 @@ fn the_same_spelling_is_used_whatever_the_model_is_named() {
     let mut one = request(Protocol::Messages, all_supports());
     one.params.reasoning = Some(Reasoning::Budget(4_000));
     let mut two = one.clone();
-    two.model = systemprompt_engine::llm::ModelSpec {
+    two.model = systemprompt_models::session::run::ModelSpec {
         id: "another-vendor-model".into(),
         ..base
     };

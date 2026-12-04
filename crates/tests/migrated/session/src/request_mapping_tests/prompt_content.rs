@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use systemprompt_engine::run::AttachmentInput;
+use systemprompt_models::session::run::AttachmentInput;
 
 use super::vision::Vision;
 use super::{PDF, PIXELS, ask, block_types, data_url, image_block, text_block, user_turn};

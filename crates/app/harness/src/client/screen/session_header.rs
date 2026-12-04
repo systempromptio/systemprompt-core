@@ -5,7 +5,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_engine::run::RunStatus;
-use systemprompt_engine::store::{DiffSummary, Session};
+use systemprompt_models::session::{DiffSummary, Session};
 pub use systemprompt_screens::session_header::{
     ChangeSummary, HeaderState, RunPhase, SessionHeader,
 };

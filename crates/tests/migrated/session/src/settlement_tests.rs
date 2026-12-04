@@ -3,8 +3,8 @@
 //! off runs none of the calls it was cut off in.
 
 use serde_json::json;
-use systemprompt_engine::run::Delivery;
-use systemprompt_engine::store::{FinishReason, Message, ToolState};
+use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::{FinishReason, Message, ToolState};
 use systemprompt_scripted_instance::{Respond, StopReason, ToolCall as Call, Turn};
 
 use crate::support::{Scripted, read_turn, settle, text_turn, tool_states};

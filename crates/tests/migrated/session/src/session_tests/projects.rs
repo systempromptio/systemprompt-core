@@ -4,7 +4,8 @@
 use std::path::Path;
 
 use systemprompt_engine::run::ErrorKind;
-use systemprompt_engine::store::{Change, NewSession, Session, Store, now_ms};
+use systemprompt_engine::store::{Change, Store, now_ms};
+use systemprompt_models::session::{NewSession, Session};
 
 use super::helpers::{drain, ids, outside};
 use crate::support::Scripted;

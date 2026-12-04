@@ -47,7 +47,7 @@ async fn usage_counts_answers_and_step_tokens_only() {
     rig.governance.clear();
     assert_eq!(
         rig.governance.models(),
-        Vec::<systemprompt_engine::run::ModelSpec>::new()
+        Vec::<systemprompt_models::session::run::ModelSpec>::new()
     );
     assert_eq!(
         rig.governance.response(&step, Answer::Status(200), 1).await,

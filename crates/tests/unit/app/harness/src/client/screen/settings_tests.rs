@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use systemprompt_engine::config::{Action, Rule};
+use systemprompt_models::session::rules::{Action, Rule};
 use systemprompt_harness::client::screen::settings::{
     EditValue, Entry, RulesError, ShownRule, add_edit, group, parse_file, remove_edit, to_json,
 };

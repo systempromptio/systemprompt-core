@@ -3,8 +3,10 @@
 //! what an interrupt of the caller does to them.
 
 use serde_json::json;
-use systemprompt_engine::run::{Delivery, Purpose, RunStatus};
-use systemprompt_engine::store::{Change, Message, MessageErrorKind, ToolState};
+use systemprompt_engine::run::{Purpose, RunStatus};
+use systemprompt_models::session::run::Delivery;
+use systemprompt_engine::store::Change;
+use systemprompt_models::session::{Message, MessageErrorKind, ToolState};
 
 use super::helpers::{next_change, run, run_in, task_turn, undo};
 use crate::support::{Scripted, purposes, settle, stalled, text_turn, tool_states, tool_turn};

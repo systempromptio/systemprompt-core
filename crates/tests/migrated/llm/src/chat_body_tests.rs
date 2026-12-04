@@ -2,10 +2,8 @@
 //! media, tool choice and output limits.
 
 use serde_json::json;
-use systemprompt_engine::llm::{
-    Attachment, Content, Message, Protocol, Reasoning, ReasoningEffort, Supports, ToolChoice,
-    ToolDef,
-};
+use systemprompt_engine::llm::{Attachment, Content, Message, Protocol, Reasoning, ReasoningEffort, ToolChoice, ToolDef};
+use systemprompt_models::session::run::Supports;
 
 use url::Url;
 

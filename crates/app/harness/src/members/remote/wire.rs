@@ -10,9 +10,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
-use systemprompt_engine::store::{
-    CallId, Message, MessageError, MessageId, MessageWithParts, Part, PartId, Session, SessionId,
-};
+use systemprompt_engine::store::{CallId, MessageId, PartId, SessionId};
+use systemprompt_models::session::{Message, MessageError, MessageWithParts, Part, Session};
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 
 pub const ASK_PATH: &str = "/v1/remote";

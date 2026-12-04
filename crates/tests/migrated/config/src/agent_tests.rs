@@ -2,7 +2,8 @@
 //! the default agent, and what built-in subagents may do.
 
 use systemprompt_engine::config::permission::{EDIT, READ, SHELL, TASK};
-use systemprompt_engine::config::{Action, AgentMode, Origin, Ruleset};
+use systemprompt_engine::config::{AgentMode, Origin, Ruleset};
+use systemprompt_models::session::rules::Action;
 use systemprompt_engine::prompt::builtin;
 
 use crate::support::Tree;
@@ -254,7 +255,7 @@ fn a_session_rule_decides_what_the_agent_rules_do_not_deny() {
         "---\npermission:\n  shell: deny\n---\nDenies.\n",
     );
     let loaded = tree.load();
-    let session = Ruleset::from(vec![systemprompt_engine::config::Rule::new(
+    let session = Ruleset::from(vec![systemprompt_models::session::rules::Rule::new(
         SHELL,
         "ls",
         Action::Allow,

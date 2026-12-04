@@ -2,8 +2,10 @@
 //! layers, deny checks, and how settings spell rules.
 
 use serde_json::json;
-use systemprompt_engine::config::permission::{EDIT, EXTERNAL_DIRECTORY, READ, SHELL, wildcard};
-use systemprompt_engine::config::{Action, AgentDef, AgentMode, Rule, Ruleset};
+use systemprompt_engine::config::permission::{EDIT, EXTERNAL_DIRECTORY, READ, SHELL};
+use systemprompt_models::session::rules::wildcard;
+use systemprompt_engine::config::{AgentDef, AgentMode, Ruleset};
+use systemprompt_models::session::rules::{Action, Rule};
 
 use crate::support::Tree;
 

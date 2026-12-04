@@ -22,7 +22,8 @@ use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use systemprompt_engine::tools::{PermissionRequest, Tool, ToolContext, ToolError, ToolOutput};
+use systemprompt_engine::tools::{Tool, ToolContext, ToolError, ToolOutput};
+use systemprompt_models::session::permission::PermissionRequest;
 use systemprompt_models::work::WorkContext;
 
 use self::lifecycle::{Move, Rename, Trash};

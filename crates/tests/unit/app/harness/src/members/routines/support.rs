@@ -1,9 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use systemprompt_engine::run::{
-    EngineEvent, ErrorKind, Question, QuestionAsk, QuestionOption, RunStatus, SessionFailure,
-};
+use systemprompt_engine::run::{EngineEvent, ErrorKind, RunStatus, SessionFailure};
+use systemprompt_models::session::run::{Question, QuestionAsk, QuestionOption};
 use systemprompt_harness::extension::SpExtension;
 use systemprompt_harness::members::routines::contract::model::{
     DeviceId, RoutineDefinition, RoutineId, RunId,

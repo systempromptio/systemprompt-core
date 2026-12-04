@@ -11,7 +11,7 @@ pub(crate) mod seed;
 mod vision;
 
 use serde_json::{Value, json};
-use systemprompt_engine::run::{AttachmentInput, Delivery};
+use systemprompt_models::session::run::{AttachmentInput, Delivery};
 use systemprompt_engine::store::SessionId;
 
 use crate::support::{Scripted, settle};

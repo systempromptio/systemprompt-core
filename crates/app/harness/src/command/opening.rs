@@ -20,7 +20,8 @@ use systemprompt_engine::environment::{ExecutionMode, ModeAvailability, sandbox}
 use systemprompt_engine::run::{
     Engine, EngineError, ProcessConfinement, SandboxSettings, SessionStart,
 };
-use systemprompt_engine::store::{Session, SessionId};
+use systemprompt_engine::store::SessionId;
+use systemprompt_models::session::Session;
 use systemprompt_models::sessions::InstanceModePolicy;
 
 pub(crate) enum Opening {

@@ -5,10 +5,8 @@
 
 use serde_json::json;
 use systemprompt_engine::run::Engine;
-use systemprompt_engine::store::{
-    AssistantMessage, CallId, FinishReason, Message, MessageId, Part, PartBody, SessionId, Store,
-    ToolState, UserMessage, now_ms,
-};
+use systemprompt_engine::store::{CallId, MessageId, SessionId, Store, now_ms};
+use systemprompt_models::session::{AssistantMessage, FinishReason, Message, Part, PartBody, ToolState, UserMessage};
 
 use crate::support::MODEL;
 

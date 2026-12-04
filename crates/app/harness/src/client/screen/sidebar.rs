@@ -14,7 +14,8 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::NaiveDate;
 use systemprompt_engine::run::RunStatus;
-use systemprompt_engine::store::{Session, SessionId};
+use systemprompt_engine::store::SessionId;
+use systemprompt_models::session::Session;
 pub use systemprompt_screens::sidebar::{
     DayBucket, EmptyList, RowNotice, SessionEntry, SessionRow, SidebarModel, SidebarRow, bucket,
     empty_list,

@@ -2,8 +2,9 @@
 //! by the content filter, a reply cut off at the output limit, and an
 //! interruption while a retry waits for its backoff.
 
-use systemprompt_engine::run::{Delivery, EngineEvent, RunStatus};
-use systemprompt_engine::store::{FinishReason, Message};
+use systemprompt_engine::run::{EngineEvent, RunStatus};
+use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::{FinishReason, Message};
 use systemprompt_scripted_instance::{StopReason, Turn, TurnFault};
 
 use crate::support::{Scripted, fault, settle, text_turn, texts, until};
@@ -15,7 +16,7 @@ fn stopping(text: &str, stop: StopReason) -> Turn {
     }
 }
 
-fn last_finish(messages: &[systemprompt_engine::store::MessageWithParts]) -> Option<FinishReason> {
+fn last_finish(messages: &[systemprompt_models::session::MessageWithParts]) -> Option<FinishReason> {
     messages
         .iter()
         .rev()

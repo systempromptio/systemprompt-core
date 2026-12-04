@@ -2,8 +2,9 @@
 //! summary and a fork see it, and how media in it reaches the model.
 
 use serde_json::json;
-use systemprompt_engine::run::{Delivery, Purpose};
-use systemprompt_engine::store::{MessageWithParts, PartBody, ToolState};
+use systemprompt_engine::run::Purpose;
+use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::{MessageWithParts, PartBody, ToolState};
 
 use super::rig::{Model, Rig};
 use super::{ask, compact, seed_exchange, seed_tool_step, seed_user, summaries};

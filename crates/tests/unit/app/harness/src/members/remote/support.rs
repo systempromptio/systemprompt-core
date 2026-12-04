@@ -14,7 +14,8 @@ use systemprompt_engine::config::{Layout, Paths};
 use systemprompt_engine::llm::HttpTransport;
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{Engine, EngineOptions, ExtensionSet, Governor};
-use systemprompt_engine::store::{NewSession, Session, Store};
+use systemprompt_engine::store::Store;
+use systemprompt_models::session::{NewSession, Session};
 use systemprompt_harness::extension::BackgroundService;
 use systemprompt_harness::governance::Governance;
 use systemprompt_harness::members::remote::{

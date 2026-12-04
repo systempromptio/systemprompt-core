@@ -6,8 +6,10 @@
 
 use std::io::Write;
 
-use systemprompt_engine::run::{Delivery, Engine, PromptInput, Reply, RunStatus};
-use systemprompt_engine::store::{Message, MessageId, MessageWithParts, SessionId};
+use systemprompt_engine::run::{Engine, PromptInput, Reply, RunStatus};
+use systemprompt_models::session::run::Delivery;
+use systemprompt_engine::store::{MessageId, SessionId};
+use systemprompt_models::session::{Message, MessageWithParts};
 use systemprompt_identifiers::engine::PermissionId;
 
 use super::{ControlCommand, ControlError, ControlFeed, Idle};

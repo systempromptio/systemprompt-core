@@ -20,7 +20,7 @@ use std::collections::HashSet;
 
 use systemprompt_device::protocol::names::is_plain_id;
 use systemprompt_device::protocol::origin::normalize_instance_url;
-use systemprompt_engine::llm::ModelProvider;
+use systemprompt_models::session::run::ModelProvider;
 use systemprompt_identifiers::ProviderId;
 use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::bridge::catalog::{ModelCatalog, base_model_id};

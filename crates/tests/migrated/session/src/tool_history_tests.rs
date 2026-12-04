@@ -4,7 +4,8 @@
 //! carries.
 
 use serde_json::{Value, json};
-use systemprompt_engine::store::{FinishReason, JsonMap, ToolState, now_ms};
+use systemprompt_engine::store::now_ms;
+use systemprompt_models::session::{FinishReason, JsonMap, ToolState};
 
 use crate::request_mapping_tests::seed::{Seed, text, tool};
 use crate::request_mapping_tests::{ask, text_block, user_turn};

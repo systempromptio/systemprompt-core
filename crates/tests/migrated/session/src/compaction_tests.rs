@@ -2,8 +2,9 @@
 //! the context ceiling, a pending revert committed first, concurrent
 //! requests, and failures that leave the conversation intact.
 
-use systemprompt_engine::run::{Delivery, Purpose};
-use systemprompt_engine::store::PartBody;
+use systemprompt_engine::run::Purpose;
+use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::PartBody;
 use systemprompt_scripted_instance::TurnFault;
 
 use crate::support::{Scripted, Setup, fault, purposes, settle, text_turn, user_texts, with_usage};

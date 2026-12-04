@@ -2,9 +2,8 @@
 //! outcome, a retry naming its message, and a subagent's report to its parent.
 
 use systemprompt_engine::run::{EngineEvent, ErrorKind, RunStatus, SessionFailure};
-use systemprompt_engine::store::{
-    AssistantMessage, Change, DiffSummary, JsonMap, Message, Session, UserMessage,
-};
+use systemprompt_engine::store::Change;
+use systemprompt_models::session::{AssistantMessage, DiffSummary, JsonMap, Message, Session, UserMessage};
 use systemprompt_harness::members::remote::turns::TurnTracker;
 use systemprompt_harness::members::remote::wire::{
     DeskEvent, DeskOutcome, DeskReportSource, DeskReportState,

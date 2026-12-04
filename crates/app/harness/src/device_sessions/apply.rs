@@ -13,7 +13,8 @@
 
 use std::path::PathBuf;
 
-use systemprompt_engine::run::{Delivery, Engine, PromptInput};
+use systemprompt_engine::run::{Engine, PromptInput};
+use systemprompt_models::session::run::Delivery;
 use systemprompt_engine::store::SessionId;
 
 use crate::command::ControlCommand;

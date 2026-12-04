@@ -17,10 +17,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use systemprompt_engine::run::{Engine, PromptInput};
-use systemprompt_engine::store::{
-    AssistantMessage, CallId, Change, FinishReason, JsonMap, Message, MessageId, MessageWithParts,
-    Part, PartBody, SessionId, Store, ToolState, Usage, UserMessage, now_ms,
-};
+use systemprompt_engine::store::{CallId, Change, MessageId, SessionId, Store, now_ms};
+use systemprompt_models::session::{AssistantMessage, FinishReason, JsonMap, Message, MessageWithParts, Part, PartBody, ToolState, Usage, UserMessage};
 use tokio::sync::broadcast;
 
 use crate::support::{MODEL, Settled, settle, texts};

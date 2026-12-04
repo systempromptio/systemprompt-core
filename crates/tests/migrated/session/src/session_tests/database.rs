@@ -7,10 +7,8 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use systemprompt_engine::run::{EngineError, ErrorKind};
-use systemprompt_engine::store::{
-    AssistantMessage, Change, FinishReason, Message, MessageId, NewSession, Part, PartBody,
-    SessionId, Store, StoreError, Usage, UserMessage, now_ms,
-};
+use systemprompt_engine::store::{Change, MessageId, SessionId, Store, StoreError, now_ms};
+use systemprompt_models::session::{AssistantMessage, FinishReason, Message, NewSession, Part, PartBody, Usage, UserMessage};
 
 use super::helpers::drain;
 use crate::support::Scripted;

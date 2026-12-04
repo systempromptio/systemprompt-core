@@ -2,7 +2,7 @@
 //! tool: a file it recognises comes back as an attachment of that type.
 
 use serde_json::json;
-use systemprompt_engine::store::ToolState;
+use systemprompt_models::session::ToolState;
 use systemprompt_scripted_instance::{Respond, StopReason, ToolCall, Turn};
 
 use super::ask;

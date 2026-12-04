@@ -4,10 +4,8 @@
 
 use serde_json::json;
 use systemprompt_engine::prompt::compaction::summary_message;
-use systemprompt_engine::store::{
-    Attachment, FinishReason, JsonMap, MessageError, MessageErrorKind, PartBody, ToolState, Usage,
-    now_ms,
-};
+use systemprompt_engine::store::now_ms;
+use systemprompt_models::session::{Attachment, FinishReason, JsonMap, MessageError, MessageErrorKind, PartBody, ToolState, Usage};
 
 use super::seed::{Seed, reasoning, text, tool};
 use super::vision::Vision;
@@ -197,7 +195,7 @@ async fn a_failed_reply_is_replayed_only_up_to_its_last_tool_call_that_ran() {
     let scripted = Scripted::start(vec![text_turn("ok")]).await;
     let id = scripted.session().await;
     let mut seed = Seed::new(&scripted.engine, &id);
-    let dropped = |reply: &mut systemprompt_engine::store::AssistantMessage| {
+    let dropped = |reply: &mut systemprompt_models::session::AssistantMessage| {
         reply.finish = Some(FinishReason::Error);
         reply.error = Some(failure(MessageErrorKind::Api, "the stream dropped"));
     };
@@ -255,7 +253,7 @@ async fn an_aborted_reply_keeps_its_signed_reasoning_and_visible_text_in_the_nex
     let scripted = Scripted::start(vec![text_turn("ok")]).await;
     let id = scripted.session().await;
     let mut seed = Seed::new(&scripted.engine, &id);
-    let aborted = |reply: &mut systemprompt_engine::store::AssistantMessage| {
+    let aborted = |reply: &mut systemprompt_models::session::AssistantMessage| {
         reply.finish = Some(FinishReason::Aborted);
         reply.error = Some(failure(MessageErrorKind::Aborted, "the run was aborted"));
     };

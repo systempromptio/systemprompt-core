@@ -1,14 +1,10 @@
 use std::path::PathBuf;
 
 use serde_json::json;
-use systemprompt_engine::run::{
-    EngineEvent, ErrorKind, PermissionAsk, Question, QuestionAsk, QuestionOption, Reply, RunStatus,
-    SessionFailure,
-};
-use systemprompt_engine::store::{
-    CallId, Change, DiffSummary, JsonMap, Message, MessageId, Part, PartBody, PartId, ProjectId,
-    Session, SessionId, Todo, TodoPriority, TodoStatus, ToolState, UserMessage,
-};
+use systemprompt_engine::run::{EngineEvent, ErrorKind, PermissionAsk, Reply, RunStatus, SessionFailure};
+use systemprompt_models::session::run::{Question, QuestionAsk, QuestionOption};
+use systemprompt_engine::store::{CallId, Change, MessageId, PartId, ProjectId, SessionId};
+use systemprompt_models::session::{DiffSummary, JsonMap, Message, Part, PartBody, Session, Todo, TodoPriority, TodoStatus, ToolState, UserMessage};
 use systemprompt_harness::command::{
     AnswerSource, EventWriter, ExitStatus, Feed, PermissionMode, RunEvent, UnusedAnswers,
 };

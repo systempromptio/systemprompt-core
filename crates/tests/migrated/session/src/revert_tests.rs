@@ -1,7 +1,8 @@
 //! Reverting to a prompt and bringing it back: what the next request sees,
 //! step-by-step undo, redo of everything at once, and child sessions.
 
-use systemprompt_engine::run::{CommandInput, CommandOutcome, Delivery};
+use systemprompt_engine::run::{CommandInput, CommandOutcome};
+use systemprompt_models::session::run::Delivery;
 use systemprompt_engine::store::SessionId;
 
 use crate::support::{Scripted, settle, text_turn};

@@ -8,7 +8,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::projection::{GatewayModel, Protocol as Route};
-use systemprompt_engine::llm::{ModelSpec, Protocol, Supports};
+use systemprompt_engine::llm::Protocol;
+use systemprompt_models::session::run::{ModelSpec, Supports};
 
 const FALLBACK_CONTEXT: u32 = 128_000;
 

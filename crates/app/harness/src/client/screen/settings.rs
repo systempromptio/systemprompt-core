@@ -11,7 +11,8 @@
 use std::path::Path;
 
 use serde_json::{Map, Value};
-use systemprompt_engine::config::{Action, InvalidRule, Rule, Ruleset};
+use systemprompt_engine::config::{InvalidRule, Ruleset};
+use systemprompt_models::session::rules::{Action, Rule};
 
 const PERMISSION_KEY: &str = "permission";
 const ANY: &str = "*";

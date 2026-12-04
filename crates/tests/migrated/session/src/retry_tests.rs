@@ -2,8 +2,9 @@
 //! a finite allowance, clean retries of cut streams, and visible failures for
 //! errors that are not retried.
 
-use systemprompt_engine::run::{Delivery, ErrorKind};
-use systemprompt_engine::store::MessageErrorKind;
+use systemprompt_engine::run::ErrorKind;
+use systemprompt_models::session::run::Delivery;
+use systemprompt_models::session::MessageErrorKind;
 use systemprompt_scripted_instance::TurnFault;
 
 use crate::support::{Scripted, Setup, fault, read_turn, settle, text_turn, texts};

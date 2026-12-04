@@ -1,7 +1,8 @@
 //! Session titles generated from the first prompt: while the first step runs,
 //! never over an existing or manual title, and what a failed attempt leaves.
 
-use systemprompt_engine::run::{Delivery, Purpose};
+use systemprompt_engine::run::Purpose;
+use systemprompt_models::session::run::Delivery;
 use systemprompt_scripted_instance::TurnFault;
 
 use crate::support::{Scripted, Setup, fault, purposes, settle, stalled, text_turn};

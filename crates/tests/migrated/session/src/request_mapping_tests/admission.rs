@@ -5,8 +5,10 @@
 use std::path::PathBuf;
 
 use serde_json::json;
-use systemprompt_engine::run::{Admitted, AttachmentInput, Delivery, EngineError, ErrorKind};
-use systemprompt_engine::store::{MessageWithParts, PartBody, SessionId};
+use systemprompt_engine::run::{Admitted, EngineError, ErrorKind};
+use systemprompt_models::session::run::{AttachmentInput, Delivery};
+use systemprompt_engine::store::SessionId;
+use systemprompt_models::session::{MessageWithParts, PartBody};
 
 use super::vision::Vision;
 use super::{HEIC, PNG, data_url, image_block, text_block};

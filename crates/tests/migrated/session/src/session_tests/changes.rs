@@ -5,7 +5,8 @@
 use std::path::Path;
 
 use serde_json::json;
-use systemprompt_engine::run::{Admitted, CommandOutcome, Delivery, ErrorKind};
+use systemprompt_engine::run::{Admitted, CommandOutcome, ErrorKind};
+use systemprompt_models::session::run::Delivery;
 use systemprompt_engine::store::SessionId;
 use systemprompt_engine::workspace::FileStatus;
 use systemprompt_scripted_instance::{Event, Turn};

@@ -10,7 +10,7 @@ use std::fmt;
 use serde_json::{Map, Value};
 use systemprompt_device::protocol::ids::InstanceKey;
 use systemprompt_device::view::SyncCounts;
-use systemprompt_engine::llm::ModelProvider;
+use systemprompt_models::session::run::ModelProvider;
 use systemprompt_identifiers::{McpServerId, PluginId, SkillId};
 use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::bridge::ids::ToolPolicy;

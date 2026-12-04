@@ -4,7 +4,7 @@
 
 use serde_json::json;
 use systemprompt_engine::run::PermissionAsk;
-use systemprompt_engine::store::{PartBody, Role, ToolState};
+use systemprompt_models::session::{PartBody, Role, ToolState};
 
 use super::helpers::{add_skill, asking_before_reads, outside, run, run_approving};
 use crate::support::{Scripted, Setup, read_turn, text_turn, tool_states, tool_turn};

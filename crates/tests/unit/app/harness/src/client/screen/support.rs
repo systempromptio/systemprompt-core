@@ -2,7 +2,8 @@
 
 use std::path::PathBuf;
 
-use systemprompt_engine::store::{DiffSummary, JsonMap, ProjectId, Session, SessionId};
+use systemprompt_engine::store::{ProjectId, SessionId};
+use systemprompt_models::session::{DiffSummary, JsonMap, Session};
 
 const PROJECT: &str = "prj_00000000000010000000000002";
 

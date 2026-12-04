@@ -4,8 +4,10 @@
 
 use std::path::Path;
 
-use systemprompt_engine::run::{Delivery, EngineError, ErrorKind, PromptInput, Purpose};
-use systemprompt_engine::store::{Change, MessageId, MessagePage, NewSession, SessionId, Store};
+use systemprompt_engine::run::{EngineError, ErrorKind, PromptInput, Purpose};
+use systemprompt_models::session::run::Delivery;
+use systemprompt_engine::store::{Change, MessageId, SessionId, Store};
+use systemprompt_models::session::{MessagePage, NewSession};
 
 use super::helpers::{drain, outside, run, run_in};
 use crate::support::{MODEL, Scripted, purposes, settle, text_turn};

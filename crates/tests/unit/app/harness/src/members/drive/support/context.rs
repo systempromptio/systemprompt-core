@@ -9,7 +9,8 @@ use systemprompt_device::accounts::{Accounts, AccountsConfig, Browser, BrowserEr
 use systemprompt_device::client::SpClient;
 use systemprompt_device::protocol::ids::{AccountId, InstallId, InstanceKey};
 use systemprompt_engine::config::{Layout, Paths};
-use systemprompt_engine::tools::{PermissionGate, PermissionRequest, ToolContext, ToolError};
+use systemprompt_engine::tools::{PermissionGate, ToolContext, ToolError};
+use systemprompt_models::session::permission::PermissionRequest;
 use systemprompt_harness::extension::{
     AppliedInstance, Enablement, ExtensionId, Handles, HostInfo, SettingsAccess, SpContext, SpPaths,
 };

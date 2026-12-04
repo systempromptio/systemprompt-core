@@ -11,10 +11,8 @@ use serde_json::json;
 use systemprompt_device::client::Freshness;
 use systemprompt_device::protocol::names::session_uuid;
 use systemprompt_engine::run::extension::EnabledExtensions;
-use systemprompt_engine::run::{
-    Answer, Endpoint, GovernError, Governor, McpSpec, ModelCall, ModelSpec, Purpose,
-    ResponseAction, ToolCall, Usage, Verdict,
-};
+use systemprompt_engine::run::{Answer, Endpoint, GovernError, Governor, McpSpec, ModelCall, Purpose, ResponseAction, ToolCall, Usage, Verdict};
+use systemprompt_models::session::run::ModelSpec;
 use systemprompt_identifiers::headers;
 use systemprompt_models::bridge::hook_events::session_metadata_user_id;
 

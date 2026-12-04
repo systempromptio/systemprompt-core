@@ -5,7 +5,8 @@
 
 use std::sync::Arc;
 
-use systemprompt_engine::run::{EngineEvent, ErrorKind, QuestionAsk, RunStatus};
+use systemprompt_engine::run::{EngineEvent, ErrorKind, RunStatus};
+use systemprompt_models::session::run::QuestionAsk;
 use systemprompt_identifiers::engine::SessionId;
 use systemprompt_routines::model::{
     QuestionId as RunQuestionId, RoutineFailure, RoutineFailureCode, RoutineQuestion,

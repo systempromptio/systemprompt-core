@@ -21,7 +21,7 @@ async fn nothing_applied_fails_closed() {
     let governance = Governance::new(&CancellationToken::new());
     assert_eq!(
         governance.models(),
-        Vec::<systemprompt_engine::run::ModelSpec>::new()
+        Vec::<systemprompt_models::session::run::ModelSpec>::new()
     );
     assert!(governance.mcp_servers().is_empty());
     assert!(governance.applied().is_none());
