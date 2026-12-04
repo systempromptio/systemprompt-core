@@ -15,7 +15,7 @@ use systemprompt_harness::members::remote::{
 use systemprompt_remote::keys::KeyPair;
 use systemprompt_traits::CancellationToken;
 
-use super::support::{Desk, engine};
+use super::support::{Desk, engine, protocol};
 use super::tunnel_tests::{ask, paired_phone};
 
 #[tokio::test]
@@ -108,6 +108,7 @@ fn restarted(dir: &std::path::Path, sealer: &Arc<MemorySealer>) -> RemoteDeskHan
                 engine: engine(dir, &cancel),
                 sealer: Arc::<MemorySealer>::clone(sealer),
                 name: "Studio".to_owned(),
+                protocol: protocol(),
             },
         )
         .unwrap();

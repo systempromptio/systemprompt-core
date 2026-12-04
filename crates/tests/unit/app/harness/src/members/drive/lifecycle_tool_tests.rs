@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use systemprompt_engine::tools::ToolError;
-use systemprompt_harness::extension::SpExtension;
 use systemprompt_harness::members::drive::DriveExtension;
 
+use crate::members::assembly::{assemble, member};
 use crate::members::drive::fixtures::{FOLDER, document};
 use crate::members::drive::support::{
     DOC, FakeInstance, FakeResponse, Gate, applied, context, tool_context,
@@ -24,11 +24,12 @@ async fn run(name: &str, reply: FakeResponse, input: Value) -> Ran {
     let fake = FakeInstance::start(move |_| reply.clone()).await;
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let drive = DriveExtension::default();
-    drive.appliers(&ctx)[0]
-        .apply(&applied(&fake.url, "account-1"))
+    let drive = Arc::new(DriveExtension::default());
+    let assembled = assemble(&ctx, [member(&drive)]);
+    assembled
+        .follow(&applied(&fake.url, "account-1"), &DriveExtension::ID)
         .unwrap();
-    let tools = drive.engine(&ctx).unwrap().tools();
+    let tools = assembled.engine(&DriveExtension::ID).tools();
     let tool = tools.iter().find(|tool| tool.tool.name() == name).unwrap();
     let gate = Arc::new(Gate::default());
     let result = tool

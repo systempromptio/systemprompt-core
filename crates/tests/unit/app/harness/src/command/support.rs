@@ -2,9 +2,11 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use systemprompt_device::secure::MemorySealer;
+use systemprompt_engine::config::Layout;
 use systemprompt_harness::command::{HeadlessHost, MemorySettings};
 use systemprompt_harness::extension::HostInfo;
-use systemprompt_harness::members::REGISTERED;
+use systemprompt_harness::members::core_members;
+use systemprompt_identifiers::HostId;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
@@ -18,19 +20,26 @@ const SECOND_KEY_BASE64: &str = "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=";
 
 pub(crate) fn host(dir: &Path) -> HeadlessHost {
     HeadlessHost {
+        host: HostId::new("harness"),
         info: HostInfo {
             product: "harness-tests",
             display_name: "Harness Tests",
             version: "0.0.0",
         },
-        project_dir: ".harness".to_owned(),
+        layout: Layout {
+            project_dir: ".harness".to_owned(),
+            settings_file: "harness.json".to_owned(),
+            compat_dirs: true,
+            instruction_limit: 64 * 1024,
+        },
+        routines: crate::members::routines::context::config(),
         device_name: "Harness Tests on WS-1".to_owned(),
         data_root: dir.join("root"),
         home: dir.join("home"),
         documents: None,
         sealer: Arc::new(MemorySealer::for_tests()),
         settings: Arc::new(MemorySettings::default()),
-        registrations: REGISTERED.to_vec(),
+        registrations: core_members(),
         verdicts_enabled: true,
         search_path: None,
         path_ext: None,

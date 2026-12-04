@@ -9,7 +9,9 @@ use systemprompt_identifiers::engine::IdClock;
 
 use async_trait::async_trait;
 use serde_json::{Map, Value, json};
-use systemprompt_device::accounts::{Accounts, AccountsConfig, Browser, BrowserError};
+use systemprompt_device::accounts::{
+    Accounts, AccountsConfig, Browser, BrowserError, FileAccountStore,
+};
 use systemprompt_device::client::{
     CredentialError, CredentialSource, Freshness, HttpClient, SpClient,
 };
@@ -18,10 +20,11 @@ use systemprompt_device::protocol::ids::{AccountId, InstallId, InstanceKey};
 use systemprompt_engine::config::{Layout, Paths};
 use systemprompt_engine::tools::{PermissionGate, ToolContext, ToolError};
 use systemprompt_harness::extension::{
-    AppliedInstance, CancellationToken, EnabledExtensions, Enablement, ExtensionId, Handles,
-    HostInfo, SettingsAccess, SpContext, SpPaths,
+    AppliedInstance, CancellationToken, EnabledExtensions, Enablement, ExtensionId, HostInfo,
+    SettingsAccess, SpContext, SpPaths,
 };
 use systemprompt_harness::projection::{Applied, Counts, Gateway};
+use systemprompt_identifiers::HostId;
 use systemprompt_models::session::permission::PermissionRequest;
 use tokio::sync::watch;
 use url::Url;
@@ -154,7 +157,7 @@ pub(crate) fn context(root: &Path) -> SpContext {
     let accounts = Accounts::open(AccountsConfig {
         http: http.clone(),
         sealer: Arc::new(systemprompt_device::secure::MemorySealer::for_tests()),
-        state_file: root.join("accounts.json"),
+        store: Arc::new(FileAccountStore::new(root.join("accounts.json"))),
         product: "Brain Tests".to_owned(),
         install_id: InstallId::new("install-1"),
         browser: Arc::new(NoBrowser),
@@ -162,7 +165,8 @@ pub(crate) fn context(root: &Path) -> SpContext {
     })
     .unwrap();
     SpContext {
-        host: HostInfo {
+        host: HostId::new("harness"),
+        info: HostInfo {
             product: "Brain Tests",
             display_name: "Brain Tests",
             version: "0.0.0",
@@ -187,7 +191,6 @@ pub(crate) fn context(root: &Path) -> SpContext {
             values: Mutex::new(std::collections::BTreeMap::new()),
             changes: watch::channel(0).0,
         }),
-        handles: Handles::default(),
         enablement: Enablement::new(),
     }
 }

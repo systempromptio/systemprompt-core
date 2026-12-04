@@ -2,13 +2,20 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Map, Value};
-use systemprompt_device::accounts::{Accounts, AccountsConfig, Browser, BrowserError};
+use systemprompt_device::accounts::{
+    Accounts, AccountsConfig, Browser, BrowserError, FileAccountStore,
+};
 use systemprompt_device::client::HttpClient;
 use systemprompt_device::protocol::ids::InstallId;
 use systemprompt_engine::config::{Layout, Paths};
+use systemprompt_harness::contract::{Dependencies, SpExtension, SpExtensions};
 use systemprompt_harness::extension::{
-    Enablement, ExtensionId, Handles, HostInfo, SettingsAccess, SpContext, SpPaths,
+    Enablement, ExtensionId, HostInfo, SettingsAccess, SpContext, SpPaths,
 };
+use systemprompt_harness::members::routines::RoutinesExtension;
+use systemprompt_harness::members::routines::contract::RoutinesConfig;
+use systemprompt_harness::members::routines::contract::farm::{FarmConfig, FarmRetryPolicy};
+use systemprompt_identifiers::{HostId, McpServerId};
 use tokio::sync::watch;
 use url::Url;
 
@@ -52,11 +59,32 @@ impl SettingsAccess for MemorySettings {
     }
 }
 
+pub(crate) fn config() -> RoutinesConfig {
+    RoutinesConfig {
+        routines_path: "/api/fixture/routines/v1".to_owned(),
+        chats_path: "/api/fixture/chats/v1".to_owned(),
+        plans_dir: ".fixture/plans".into(),
+        routine_context: "fixture_routine".to_owned(),
+        farm: FarmConfig {
+            server: McpServerId::new("fixture-farm"),
+            policy: FarmRetryPolicy::default(),
+        },
+    }
+}
+
+pub(crate) fn provide(extension: &Arc<RoutinesExtension>, ctx: &SpContext) -> Dependencies {
+    let member: Arc<dyn SpExtension> = Arc::clone(extension);
+    SpExtensions::from_extensions([member])
+        .unwrap()
+        .assemble(ctx, Dependencies::new().with(config()))
+        .unwrap()
+}
+
 pub(crate) fn context(root: &Path) -> SpContext {
     let accounts = Accounts::open(AccountsConfig {
         http: http(),
         sealer: Arc::new(systemprompt_device::secure::MemorySealer::for_tests()),
-        state_file: root.join("accounts.json"),
+        store: Arc::new(FileAccountStore::new(root.join("accounts.json"))),
         product: "Harness Tests".to_owned(),
         install_id: InstallId::new("install-1"),
         browser: Arc::new(NoBrowser),
@@ -64,7 +92,8 @@ pub(crate) fn context(root: &Path) -> SpContext {
     })
     .unwrap();
     SpContext {
-        host: HostInfo {
+        host: HostId::new("harness"),
+        info: HostInfo {
             product: "Harness Tests",
             display_name: "Harness Tests",
             version: "0.0.0",
@@ -89,7 +118,6 @@ pub(crate) fn context(root: &Path) -> SpContext {
             values: Mutex::new(std::collections::BTreeMap::new()),
             changes: watch::channel(0).0,
         }),
-        handles: Handles::default(),
         enablement: Enablement::new(),
     }
 }

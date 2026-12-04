@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{TimeZone, Utc};
-use systemprompt_harness::extension::SpExtension;
 use systemprompt_harness::members::routines::contract::farm::{
     FakeFarm, FarmClient, FarmTaskState,
 };
@@ -19,7 +18,7 @@ use systemprompt_harness::members::routines::{
 };
 use tokio::sync::broadcast;
 
-use super::context::context;
+use super::context::{context, provide};
 use super::support::Rig;
 
 const POLL: Duration = Duration::from_millis(10);
@@ -124,7 +123,7 @@ async fn a_farm_start_carries_its_origin_and_ends_with_the_result() {
     let client = FarmClient::new(fake.clone());
     let launched = client.task(&task).await.unwrap();
     let origin = launched.origin_context.unwrap();
-    assert_eq!(origin["dynwork_plan"], "plan-1");
+    assert_eq!(origin["plan"], "plan-1");
     assert_eq!(origin["phase"], "02");
     fake.advance(&task, FarmTaskState::Running);
     fake.ask(&task, "Ship it?", Some(vec!["yes".to_owned()]));
@@ -170,8 +169,8 @@ async fn a_finished_farm_task_resumes_and_a_stop_cancels() {
 #[tokio::test]
 async fn each_place_without_its_means_refuses_with_its_reason() {
     let root = tempfile::tempdir().unwrap();
-    let extension = RoutinesExtension::default();
-    extension.provide(&context(root.path()));
+    let extension = Arc::new(RoutinesExtension::default());
+    provide(&extension, &context(root.path()));
     let executor = extension.handle().executor();
     assert!(matches!(
         executor.available(RunPlace::Local).await,

@@ -2,15 +2,18 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Map, Value};
-use systemprompt_device::accounts::{Accounts, AccountsConfig, Browser, BrowserError};
+use systemprompt_device::accounts::{
+    Accounts, AccountsConfig, Browser, BrowserError, FileAccountStore,
+};
 use systemprompt_device::client::SpClient;
 use systemprompt_device::protocol::ids::{AccountId, InstallId, InstanceKey};
 use systemprompt_engine::config::{Layout, Paths};
 use systemprompt_harness::extension::{
-    AppliedInstance, EnabledExtensions, Enablement, ExtensionId, Handles, HostInfo, SettingsAccess,
+    AppliedInstance, EnabledExtensions, Enablement, ExtensionId, HostInfo, SettingsAccess,
     SpContext, SpPaths,
 };
 use systemprompt_harness::projection::{Applied, Counts, Gateway};
+use systemprompt_identifiers::HostId;
 use tokio::sync::watch;
 use url::Url;
 
@@ -52,7 +55,7 @@ pub(crate) fn context(root: &Path) -> SpContext {
     let accounts = Accounts::open(AccountsConfig {
         http: http(),
         sealer: Arc::new(systemprompt_device::secure::MemorySealer::for_tests()),
-        state_file: root.join("accounts.json"),
+        store: Arc::new(FileAccountStore::new(root.join("accounts.json"))),
         product: "Harness Tests".to_owned(),
         install_id: InstallId::new("install-1"),
         browser: Arc::new(NoBrowser),
@@ -60,7 +63,8 @@ pub(crate) fn context(root: &Path) -> SpContext {
     })
     .unwrap();
     SpContext {
-        host: HostInfo {
+        host: HostId::new("harness"),
+        info: HostInfo {
             product: "Harness Tests",
             display_name: "Harness Tests",
             version: "0.0.0",
@@ -85,7 +89,6 @@ pub(crate) fn context(root: &Path) -> SpContext {
             values: Mutex::new(std::collections::BTreeMap::new()),
             changes: watch::channel(0).0,
         }),
-        handles: Handles::default(),
         enablement: Enablement::new(),
     }
 }

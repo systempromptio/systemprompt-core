@@ -20,7 +20,7 @@ use systemprompt_harness::client::sign_in::{
     SignInSettings, SignInStep, Unmanaged,
 };
 use systemprompt_identifiers::{
-    AgentName, CallId, ContextId, DocumentId, DocumentRevisionId, NotificationId, UserId,
+    AgentName, CallId, ContextId, DocumentId, DocumentRevisionId, HostId, NotificationId, UserId,
 };
 use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use systemprompt_models::devices::DevicePlatform;
@@ -185,6 +185,7 @@ pub(crate) fn fakes(
 pub(crate) fn settings(version: semver::Version) -> SignInSettings {
     SignInSettings {
         app: AppIdentity {
+            host: HostId::new("harness"),
             platform: DevicePlatform::Android,
             version,
             device_name: Some("phone-1".to_owned()),

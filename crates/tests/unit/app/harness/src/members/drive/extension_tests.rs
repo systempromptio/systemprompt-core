@@ -2,11 +2,13 @@ use std::sync::Arc;
 
 use serde_json::json;
 use systemprompt_engine::tools::ToolError;
-use systemprompt_harness::extension::{ExtensionId, SpExtension};
+use systemprompt_harness::contract::SpExtension;
+use systemprompt_harness::extension::ExtensionId;
 use systemprompt_harness::members::drive::{
     DocumentKind, DriveExtension, DriveHandle, DriveSettings, DriveWithheld, PERMISSION, TOOL_NAMES,
 };
 
+use crate::members::assembly::{assemble, member};
 use crate::members::drive::support::{
     FakeInstance, FakeResponse, Gate, REV, USER, applied, context, tool_context,
 };
@@ -15,13 +17,14 @@ use crate::members::drive::support::{
 fn the_extension_is_drive_and_offers_its_nine_tools() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let extension = DriveExtension::default();
+    let extension = Arc::new(DriveExtension::default());
     assert_eq!(
         extension.metadata().id,
         ExtensionId::parse("drive").unwrap()
     );
     assert!(!extension.metadata().required);
-    let engine = extension.engine(&ctx).unwrap();
+    let assembled = assemble(&ctx, [member(&extension)]);
+    let engine = assembled.engine(&DriveExtension::ID);
     assert_eq!(engine.metadata().id, DriveExtension::ID);
     let tools = engine.tools();
     let names: Vec<&str> = tools.iter().map(|tool| tool.tool.name()).collect();
@@ -46,17 +49,18 @@ fn the_extension_is_drive_and_offers_its_nine_tools() {
             .all(|tool| tool.asks_itself && tool.permission == PERMISSION)
     );
     assert_eq!(PERMISSION, "drive");
-    assert_eq!(extension.services(&ctx).len(), 1);
-    assert_eq!(extension.services(&ctx)[0].name(), "drive-follow");
+    let services = assembled.services();
+    assert_eq!(services.len(), 1);
+    assert_eq!(services.iter().next().unwrap().item.name(), "drive-follow");
 }
 
 #[test]
 fn provide_publishes_the_withheld_handle() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let extension = DriveExtension::default();
-    extension.provide(&ctx);
-    let handle = ctx.handles.get::<DriveHandle>().unwrap();
+    let extension = Arc::new(DriveExtension::default());
+    let assembled = assemble(&ctx, [member(&extension)]);
+    let handle = assembled.provided::<DriveHandle>();
     assert!(handle.is_withheld());
     assert_eq!(handle.client().unwrap_err(), DriveWithheld);
     assert!(handle.sync().root().is_none());
@@ -66,20 +70,25 @@ fn provide_publishes_the_withheld_handle() {
 fn the_applier_follows_the_applied_instance_and_clears_it() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let extension = DriveExtension::default();
-    let appliers = extension.appliers(&ctx);
-    assert_eq!(appliers.len(), 1);
-    appliers[0]
-        .apply(&applied("https://one.example.test", "account-1"))
+    let extension = Arc::new(DriveExtension::default());
+    let assembled = assemble(&ctx, [member(&extension)]);
+    assembled
+        .follow(
+            &applied("https://one.example.test", "account-1"),
+            &DriveExtension::ID,
+        )
         .unwrap();
     let client = extension.handle().client().unwrap();
     assert_eq!(client.origin().as_str(), "https://one.example.test/");
-    appliers[0]
-        .apply(&applied("https://two.example.test", "account-2"))
+    assembled
+        .follow(
+            &applied("https://two.example.test", "account-2"),
+            &DriveExtension::ID,
+        )
         .unwrap();
     let client = extension.handle().client().unwrap();
     assert_eq!(client.origin().as_str(), "https://two.example.test/");
-    appliers[0].clear();
+    assembled.appliers().clear();
     assert!(extension.handle().is_withheld());
     assert_eq!(extension.handle().client().unwrap_err(), DriveWithheld);
 }
@@ -88,8 +97,10 @@ fn the_applier_follows_the_applied_instance_and_clears_it() {
 async fn a_withheld_tool_fails_closed_after_asking() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let extension = DriveExtension::default();
-    let tools = extension.engine(&ctx).unwrap().tools();
+    let extension = Arc::new(DriveExtension::default());
+    let tools = assemble(&ctx, [member(&extension)])
+        .engine(&DriveExtension::ID)
+        .tools();
     let gate = Arc::new(Gate::default());
     let error = tools[0]
         .tool
@@ -123,11 +134,12 @@ async fn an_applied_tool_asks_the_gate_and_answers_the_instance() {
     .await;
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let extension = DriveExtension::default();
-    extension.appliers(&ctx)[0]
-        .apply(&applied(&fake.url, "account-1"))
+    let extension = Arc::new(DriveExtension::default());
+    let assembled = assemble(&ctx, [member(&extension)]);
+    assembled
+        .follow(&applied(&fake.url, "account-1"), &DriveExtension::ID)
         .unwrap();
-    let tools = extension.engine(&ctx).unwrap().tools();
+    let tools = assembled.engine(&DriveExtension::ID).tools();
     let gate = Arc::new(Gate::default());
     let output = tools[0]
         .tool
@@ -146,8 +158,10 @@ async fn an_applied_tool_asks_the_gate_and_answers_the_instance() {
 async fn an_input_without_its_id_is_refused_before_asking() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let extension = DriveExtension::default();
-    let tools = extension.engine(&ctx).unwrap().tools();
+    let extension = Arc::new(DriveExtension::default());
+    let tools = assemble(&ctx, [member(&extension)])
+        .engine(&DriveExtension::ID)
+        .tools();
     let read = tools
         .iter()
         .find(|tool| tool.tool.name() == "drive_read")

@@ -8,7 +8,9 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use systemprompt_device::accounts::{Accounts, AccountsConfig, Browser, BrowserError};
+use systemprompt_device::accounts::{
+    Accounts, AccountsConfig, Browser, BrowserError, FileAccountStore,
+};
 use systemprompt_device::client::HttpClient;
 use systemprompt_device::control::{ControlLinkError, ControlSource};
 use systemprompt_device::protocol::ids::InstallId;
@@ -20,7 +22,7 @@ use systemprompt_engine::run::{Engine, EngineOptions, ExtensionSet, Governor};
 use systemprompt_engine::store::Store;
 use systemprompt_harness::device_sessions::{DeviceSessions, DeviceSessionsParts, LocalSession};
 use systemprompt_harness::governance::Governance;
-use systemprompt_identifiers::{AgentName, ContextId, DeviceId};
+use systemprompt_identifiers::{AgentName, ContextId, DeviceId, HostId};
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{
     ControlBatch, ExecutionMode, PublishAck, PublishBatch, SessionCursor,
@@ -78,14 +80,14 @@ fn parts(root: &Path, cancel: &CancellationToken) -> DeviceSessionsParts {
     let accounts = Accounts::open(AccountsConfig {
         http,
         sealer: Arc::new(systemprompt_device::secure::MemorySealer::for_tests()),
-        state_file: root.join("accounts.json"),
+        store: Arc::new(FileAccountStore::new(root.join("accounts.json"))),
         product: "Harness Tests".to_owned(),
         install_id: InstallId::new("install-1"),
         browser: Arc::new(NoBrowser),
         device_name: "Harness Tests on WS-1".to_owned(),
     })
     .unwrap();
-    let governor: Arc<dyn Governor> = Governance::new(cancel);
+    let governor: Arc<dyn Governor> = Governance::new(cancel, HostId::new("harness"));
     let engine = Engine::new(EngineOptions {
         paths: Paths {
             home: root.join("home"),

@@ -9,13 +9,12 @@ use serde_json::{Value, json};
 use systemprompt_device::protocol::ids::InstanceKey;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_engine::config::{Layout, Paths};
-use systemprompt_harness::host::harness_host;
 use systemprompt_harness::projection::{Applier, BundleFiles, Projection, ProjectionInput, plan};
 use systemprompt_identifiers::HostId;
 
 pub(crate) const INSTANCE_URL: &str = "https://sp.example.com";
 
-pub(crate) static HARNESS: LazyLock<HostId> = LazyLock::new(harness_host);
+pub(crate) static HARNESS: LazyLock<HostId> = LazyLock::new(|| HostId::new("harness"));
 
 pub(crate) fn merge(base: &mut Value, patch: Value) {
     if let (Value::Object(base), Value::Object(patch)) = (base, patch) {

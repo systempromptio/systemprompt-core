@@ -11,6 +11,7 @@ use systemprompt_engine::run::{
     Answer, GovernError, Governor, ResponseAction, SessionEvent, Verdict,
 };
 use systemprompt_harness::governance::Governance;
+use systemprompt_identifiers::HostId;
 use systemprompt_identifiers::engine::SessionId;
 use systemprompt_traits::CancellationToken;
 
@@ -18,7 +19,7 @@ use crate::governance::support::{HEADER, VALID, call, header, rig, tool};
 
 #[tokio::test]
 async fn nothing_applied_fails_closed() {
-    let governance = Governance::new(&CancellationToken::new());
+    let governance = Governance::new(&CancellationToken::new(), HostId::new("harness"));
     assert_eq!(
         governance.models(),
         Vec::<systemprompt_models::session::run::ModelSpec>::new()

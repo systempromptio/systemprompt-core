@@ -5,33 +5,45 @@ use std::time::Duration;
 use serde_json::json;
 use systemprompt_device::client::SpClient;
 use systemprompt_drive::account_root;
-use systemprompt_harness::extension::{ManifestApplier, SpContext, SpExtension};
+use systemprompt_harness::extension::{ExtensionError, SpContext};
 use systemprompt_harness::members::drive::{DriveExtension, DriveSettings};
 use systemprompt_traits::{CancellationToken, OwnedTask};
 
+use crate::members::assembly::{Assembly, assemble, member};
 use crate::members::drive::support::{
     FakeInstance, FakeResponse, applied, context, eventually, http,
 };
 
 struct Running {
-    extension: DriveExtension,
-    applier: Arc<dyn ManifestApplier>,
+    extension: Arc<DriveExtension>,
+    assembled: Assembly,
     cancel: CancellationToken,
     task: OwnedTask<()>,
 }
 
 fn start(ctx: &SpContext) -> Running {
-    let extension = DriveExtension::default();
-    let applier = extension.appliers(ctx).remove(0);
-    let service = extension.services(ctx).remove(0);
+    let extension = Arc::new(DriveExtension::default());
+    let assembled = assemble(ctx, [member(&extension)]);
+    let service = Arc::clone(&assembled.services().iter().next().unwrap().item);
     let cancel = CancellationToken::new();
     let token = cancel.clone();
     let task = OwnedTask::spawn("drive-follow-test", async move { service.run(token).await });
     Running {
         extension,
-        applier,
+        assembled,
         cancel,
         task,
+    }
+}
+
+impl Running {
+    fn apply(&self, url: &str) -> Result<(), ExtensionError> {
+        self.assembled
+            .follow(&applied(url, "account-1"), &DriveExtension::ID)
+    }
+
+    fn clear(&self) {
+        self.assembled.appliers().clear();
     }
 }
 
@@ -56,10 +68,7 @@ async fn the_sync_follows_the_applied_account_into_the_picked_folder() {
     pick(&ctx, &picked);
     let running = start(&ctx);
     let sync = Arc::clone(running.extension.handle().sync());
-    running
-        .applier
-        .apply(&applied(&fake.url, "account-1"))
-        .unwrap();
+    running.apply(&fake.url).unwrap();
     let want = expected_root(&picked, &fake.url);
     eventually("the sync starts in the picked folder", || {
         sync.root().as_deref() == Some(want.as_path())
@@ -74,16 +83,13 @@ async fn the_sync_follows_the_applied_account_into_the_picked_folder() {
     })
     .await;
 
-    running.applier.clear();
+    running.clear();
     eventually("the sync stops once the Drive is withheld", || {
         sync.root().is_none()
     })
     .await;
 
-    running
-        .applier
-        .apply(&applied(&fake.url, "account-1"))
-        .unwrap();
+    running.apply(&fake.url).unwrap();
     eventually("the sync starts again", || sync.root().is_some()).await;
     running.cancel.cancel();
     running.task.join().await.unwrap();
@@ -98,10 +104,7 @@ async fn the_default_folder_is_used_without_a_preference() {
     let ctx = context(dir.path(), Some(documents.clone()));
     let running = start(&ctx);
     let sync = Arc::clone(running.extension.handle().sync());
-    running
-        .applier
-        .apply(&applied(&fake.url, "account-1"))
-        .unwrap();
+    running.apply(&fake.url).unwrap();
     let base = DriveExtension::default_folder(&ctx).unwrap();
     assert!(base.starts_with(&documents));
     let want = expected_root(&base, &fake.url);
@@ -120,10 +123,7 @@ async fn without_any_folder_or_with_an_unreadable_preference_the_sync_stays_off(
     let ctx = context(dir.path(), None);
     let running = start(&ctx);
     let sync = Arc::clone(running.extension.handle().sync());
-    running
-        .applier
-        .apply(&applied(&fake.url, "account-1"))
-        .unwrap();
+    running.apply(&fake.url).unwrap();
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert!(sync.root().is_none());
 
