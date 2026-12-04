@@ -15,7 +15,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use serde_json::{Map, Value, json};
-use systemprompt_identifiers::{HostId, SessionId, headers as names};
+use systemprompt_identifiers::{SessionId, headers as names};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::gateway::{
     DevicePatResponse, EXCHANGE_CODE_EXPIRED, EXCHANGE_CODE_UNKNOWN, WhoamiResponse,
@@ -55,7 +55,7 @@ pub(crate) async fn discovery(State(state): State<Arc<InstanceState>>) -> Json<B
         branding,
         enabled_hosts: Vec::new(),
         clients: state.clients.clone(),
-        host_offers: BTreeMap::from([(HostId::new("harness"), state.harness.offer())]),
+        host_offers: BTreeMap::from([(state.harness.host().clone(), state.harness.offer())]),
     })
 }
 

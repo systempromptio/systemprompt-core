@@ -1,7 +1,7 @@
-//! Whether the instance serves the harness host: the discovery document's
-//! `host_offers` entry for it, and the manifest route's refusal of a caller
-//! that names itself a harness, as core's gateway refuses one (a 403 whose
-//! `error_key` says why).
+//! Whether the instance serves a host-owned host (the harness unless a test
+//! names another): the discovery document's `host_offers` entry for it, and
+//! the manifest route's refusal of a caller that names itself that host, as
+//! core's gateway refuses one (a 403 whose `error_key` says why).
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
@@ -17,6 +17,7 @@ use crate::routes::refuse_as;
 /// destination.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HarnessScript {
+    host: HostId,
     offer: HostOffer,
     enabled_for_user: bool,
 }
@@ -32,6 +33,7 @@ impl HarnessScript {
     /// kebab-case extension id is left out.
     pub fn served<'a>(extensions: impl IntoIterator<Item = &'a str>) -> Self {
         Self {
+            host: HostId::new("harness"),
             offer: HostOffer::Served {
                 admitted_extensions: extensions
                     .into_iter()
@@ -45,8 +47,9 @@ impl HarnessScript {
     /// No harness host on this instance: discovery says so and the manifest
     /// refuses a harness with `host_withheld`.
     #[must_use]
-    pub const fn withheld() -> Self {
+    pub fn withheld() -> Self {
         Self {
+            host: HostId::new("harness"),
             offer: HostOffer::Withheld,
             enabled_for_user: false,
         }
@@ -60,6 +63,17 @@ impl HarnessScript {
         self
     }
 
+    /// The host-owned host this script stands for, in place of the harness.
+    #[must_use]
+    pub fn for_host(mut self, host: HostId) -> Self {
+        self.host = host;
+        self
+    }
+
+    pub(crate) const fn host(&self) -> &HostId {
+        &self.host
+    }
+
     pub(crate) fn offer(&self) -> HostOffer {
         self.offer.clone()
     }
@@ -69,7 +83,7 @@ impl HarnessScript {
             .get(headers::CLIENT_KIND)
             .and_then(|value| value.to_str().ok())
             .and_then(|value| HostId::try_new(value.trim()).ok());
-        if caller != Some(HostId::new("harness")) || self.enabled_for_user {
+        if caller.as_ref() != Some(&self.host) || self.enabled_for_user {
             return None;
         }
         let key = match self.offer {
@@ -79,7 +93,7 @@ impl HarnessScript {
         Some(refuse_as(
             StatusCode::FORBIDDEN,
             Some(key),
-            "the instance does not serve the harness to this caller",
+            "the instance does not serve this host to this caller",
         ))
     }
 }

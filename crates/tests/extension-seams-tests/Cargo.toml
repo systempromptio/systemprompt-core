@@ -19,9 +19,9 @@ axum = { workspace = true }
 reqwest = { workspace = true }
 semver = { workspace = true }
 serde_json = { workspace = true }
-systemprompt = { workspace = true, features = ["device-engine", "device-harness", "device-remote", "device-routines"] }
+systemprompt = { workspace = true, features = ["device-engine", "device-harness", "device-remote", "device-routines", "harness-client"] }
 systemprompt-identifiers = { workspace = true }
-systemprompt-models = { workspace = true }
+systemprompt-models = { workspace = true, features = ["session"] }
 systemprompt-scripted-instance = { path = "../scripted-instance" }
 tempfile = { workspace = true }
 tokio = { workspace = true }
