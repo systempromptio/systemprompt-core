@@ -1,0 +1,29 @@
+[root]
+section = "Breaking"
+area = "Host identity"
+text = "Host identity is open. A host is named by a `HostId` and described by a `HostDescriptor` in a `HostCatalog`; `HostKind` is the closed set of the seven hosts the bridge configures and no longer names the harness. A host that configures itself is declared by the instance as an `external_agents` entry carrying `host_owned: { product, min_bridge_version }`, and an entry whose key names no bridge host without that declaration is refused at load."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`HostKind::Harness`, `HostProduct::Harness` and `HostKind::min_bridge_version` are removed; `InstanceHosts` holds `HostId`s and the instance's `HostCatalog`; `SignedManifest::{enabled_hosts, host_model_protocols, host_extensions}` and `BridgeDiscovery::enabled_hosts` are keyed by `HostId`; `manifest_min_bridge_version` takes the catalog; `BridgeDiscovery::harness` is replaced by `host_offers` and `HarnessOffer` is renamed `HostOffer`; `ClientKind::Harness` is replaced by `ClientKind::Host(HostId)` (not `Copy`; `ALL` becomes `FIXED`); `ExecutionSource::HookHarness` is replaced by `ExecutionSource::HookHost(HookHostSource)` (not `Copy`; `ALL` becomes `FIXED`; `from_hook_host` takes a `HostDescriptor`); `ClassificationInput` carries the host catalog; `HARNESS_HOST_WITHHELD` and `HARNESS_NOT_ENABLED_FOR_USER` are replaced by `HOST_WITHHELD` and `HOST_NOT_ENABLED_FOR_USER`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`bridge::host::{HostCatalog, HostDescriptor, HookFamily, HostCatalogError}`, `HostKind::{id, from_id, descriptor, hook_family}`, `ClientKind::for_host`, `EvaluatorClient::{as_str, parse, for_host}`, `SignedManifest::{bridge_enabled_hosts, bridge_host_model_protocols}` and `BridgeDiscovery::{bridge_enabled_hosts, host_extension}`."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`HttpClient::new` takes the `HostId` the composition serves and every request claims it; `open_manifest` and `Manifest::parse` take the host whose `marketplaces[].<host-id>` settings are read; the targeting helpers and `plan_matches` take `&HostId`; `SignInFailure` and `SyncErrorKind` rename `HarnessHostWithheld`/`HarnessNotEnabledForUser` to `HostWithheld`/`HostNotEnabledForUser` (wire `host-withheld`, `host-not-enabled-for-user`); `InstanceDiscovery::harness` becomes `host_offer`."
+
+[[crate]]
+name = "systemprompt-gateway-http"
+section = "Breaking"
+text = "The manifest route refuses a host that configures itself with `host_withheld` or `host_not_enabled_for_user`, the host id in `details`; the harness-named keys are gone."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`ExternalAgentConfig` gains `host_owned`; `external_agent_host` returns a `HostId`; `ServicesConfig` gains `host_catalog` and `declared_host_owned`; `DiskSkillConfig::host_kinds` is replaced by `validate_hosts`."

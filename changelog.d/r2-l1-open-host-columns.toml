@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Schema"
+text = "`ai_requests.client_kind`, `ai_request_client_evidence.attested_host`, `mcp_tool_executions.source`, `mcp_artifacts.source` and the bridge host preference tables check a host id format instead of a named list (migrations ai 063, mcp 024, oauth 032)."
