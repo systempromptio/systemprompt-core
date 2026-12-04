@@ -29,7 +29,6 @@ pub const fn host_clients(host: HostKind) -> &'static [ClientFamily] {
         | HostKind::OpenCode
         | HostKind::OpenCodeCli
         | HostKind::Hermes => &[ClientFamily::OpenAi],
-        HostKind::Harness => &[],
     }
 }
 

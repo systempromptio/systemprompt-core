@@ -24,7 +24,7 @@ pub fn derive_policy(
     let loopback = crate::proxy::LoopbackEndpoint::new(binding.loopback_port, None);
     let headers = crate::install::profile_inputs::inference_headers(
         HostKind::ClaudeDesktop,
-        &manifest.host_model_protocols,
+        &manifest.bridge_host_model_protocols(),
     );
     let registry = crate::mcp_registry::from_servers(&manifest.managed_mcp_servers);
     let servers = crate::install::mdm::policy_mcp::mcp_entries_with(

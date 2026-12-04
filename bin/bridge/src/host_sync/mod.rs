@@ -212,10 +212,9 @@ pub fn writes_for(emitter: &dyn HostSync) -> bool {
 pub fn enabled_for(emitter: &dyn HostSync, manifest: &SignedManifest) -> bool {
     writes_for(emitter)
         && manifest
-            .enabled_hosts
-            .iter()
-            .filter(|host| host.config_owner() == ConfigOwner::Bridge)
-            .any(|host| emitter.serves(*host))
+            .bridge_enabled_hosts()
+            .into_iter()
+            .any(|host| emitter.serves(host))
 }
 
 pub fn registry() -> &'static [&'static dyn HostSync] {

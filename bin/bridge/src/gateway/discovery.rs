@@ -212,5 +212,5 @@ pub fn whoami_path() -> String {
 
 #[must_use]
 pub fn enabled_hosts() -> Option<Vec<HostKind>> {
-    cached().map(|d| d.enabled_hosts)
+    cached().map(|d| d.bridge_enabled_hosts())
 }

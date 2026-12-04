@@ -140,7 +140,10 @@ impl ProfileFacts {
         if !crate::mcp_registry::same_origin(&fragment.gateway, &gateway) {
             return Ok(ModelProtocolOverrides::new());
         }
-        Ok(crate::gateway::manifest::decode_payload(&fragment.envelope)?.host_model_protocols)
+        Ok(
+            crate::gateway::manifest::decode_payload(&fragment.envelope)?
+                .bridge_host_model_protocols(),
+        )
     }
 
     pub fn inputs_for(&self, host: HostKind) -> Result<ProfileGenInputs, HostOwnsConfig> {

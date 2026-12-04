@@ -205,7 +205,7 @@ fn current_installation(
     manifest
         .enabled_hosts
         .iter()
-        .any(|host| systemprompt_models::feedback::EvaluatorClient::from(*host) == pending.host)
+        .any(|host| pending.host.accepts(host))
         && manifest.skills.iter().any(|skill| {
             (skill.hosts.is_empty()
                 || skill

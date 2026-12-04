@@ -153,7 +153,7 @@ impl crate::host_sync::HostSync for ClaudeDesktopMdmSync {
             loopback: ctx.loopback,
             registry: ctx.mcp_registry,
             egress_allowed_hosts: None,
-            overrides: &ctx.manifest.host_model_protocols,
+            overrides: &ctx.manifest.bridge_host_model_protocols(),
             elevation_gate: ctx.elevation_gate,
         };
         #[cfg(target_os = "windows")]
@@ -207,7 +207,7 @@ impl crate::host_sync::HostSync for ClaudeDesktopMdmSync {
             loopback: ctx.loopback,
             registry: &empty,
             egress_allowed_hosts: None,
-            overrides: &ctx.manifest.host_model_protocols,
+            overrides: &ctx.manifest.bridge_host_model_protocols(),
             elevation_gate: ctx.elevation_gate,
         })?;
         for line in &lines {
