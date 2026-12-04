@@ -12,12 +12,14 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod exchange;
+mod holder;
 mod provisioning;
 
 pub use exchange::{
     BridgeExchangeCode, BridgeExchangeRequest, DeviceLinkUiRequest, exchange_bridge_session_code,
     hash_exchange_code, issue_bridge_exchange_code, issue_device_link_code,
 };
+pub use holder::bridge_holder;
 pub use provisioning::{BridgeOAuthClient, provision_bridge_oauth_client};
 
 use crate::error::OauthResult as Result;
@@ -29,9 +31,8 @@ use std::net::IpAddr;
 use systemprompt_identifiers::{
     AccessTokenId, ClientId, PolicyVersion, SessionId, SessionSource, TraceId, UserId, headers,
 };
-use systemprompt_models::auth::{AuthenticatedUser, JwtAudience, Permission, TokenInteraction};
+use systemprompt_models::auth::{AuthenticatedUser, JwtAudience, TokenInteraction};
 use systemprompt_models::documents::BRIDGE_DEVICE_AUDIENCE;
-use systemprompt_models::sessions::is_role_purpose;
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{
     AnalyticsProvider, CreateSessionInput, ExtractSignals, SessionProvider, UserProvider,
@@ -154,7 +155,10 @@ pub async fn issue_bridge_access(
         session,
     } = request;
 
-    let auth_user = load_authenticated_user(users, user_id).await?;
+    let auth_user = bridge_holder(
+        &load_authenticated_user(users, user_id).await?,
+        purpose.as_deref(),
+    );
 
     let pinned = session.is_some();
     let session_id = match session {
@@ -221,15 +225,6 @@ pub async fn issue_bridge_access(
     })
 }
 
-#[must_use]
-pub fn bridge_permissions(owner: &[Permission], purpose: Option<&str>) -> Vec<Permission> {
-    if purpose.is_some_and(is_role_purpose) {
-        vec![Permission::User]
-    } else {
-        owner.to_vec()
-    }
-}
-
 fn device_jwt_config(
     auth_user: &AuthenticatedUser,
     ttl: ChronoDuration,
@@ -248,7 +243,7 @@ fn build_bridge_jwt_config(
     interaction: Option<TokenInteraction>,
 ) -> JwtConfig {
     JwtConfig {
-        permissions: bridge_permissions(auth_user.permissions(), purpose.as_deref()),
+        permissions: auth_user.permissions().to_vec(),
         audience: vec![JwtAudience::Bridge, JwtAudience::Mcp],
         expires_in: ttl,
         resource: None,
