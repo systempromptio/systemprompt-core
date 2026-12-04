@@ -4,7 +4,9 @@
 //! surface. A slice's machine is constructed only through a context whose
 //! admission names it. Chat stands on the `Remote` mode being offered: a
 //! phone starts every session in `Remote` and a chat's first message starts
-//! one.
+//! one. A product feature names the feature it stands on and is shown only
+//! while that feature is admitted; one whose feature is absent or refused is
+//! disabled with it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -47,6 +49,14 @@ pub struct Admission {
     missing_required: BTreeSet<PhoneFeatureId>,
 }
 
+/// A feature the app implements beyond the compiled slices, and the feature
+/// it stands on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProductFeature {
+    pub id: PhoneFeatureId,
+    pub requires: Option<PhoneFeatureId>,
+}
+
 /// A machine was asked for on a context whose admission does not name its
 /// feature.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -55,7 +65,8 @@ pub struct NotAdmitted(pub PhoneFeatureId);
 
 #[must_use]
 pub fn admit(
-    offered: &[PhoneFeatureId],
+    compiled: &[PhoneFeatureId],
+    product: &[ProductFeature],
     policy: &PhoneMemberPolicy,
     modes: &ModeAvailabilityReport,
 ) -> Admission {
@@ -63,23 +74,39 @@ pub fn admit(
         offer.mode == ExecutionMode::Remote && offer.availability == ModeAvailability::Available
     });
     let mut admission = Admission::default();
-    for feature in offered {
+    for feature in compiled {
         let gated = feature.as_str() != phone_features::CHAT || remote;
-        if gated && policy.admits(feature, true) {
-            admission.admitted.insert(feature.clone());
-        } else {
-            admission.disabled.insert(feature.clone());
-        }
+        admission.decide(feature, gated && policy.admits(feature, true));
+    }
+    for feature in product
+        .iter()
+        .filter(|feature| !compiled.contains(&feature.id))
+    {
+        let stands = feature
+            .requires
+            .as_ref()
+            .is_none_or(|required| admission.admitted.contains(required));
+        admission.decide(&feature.id, stands && policy.admits(&feature.id, true));
     }
     admission.missing_required = policy
         .required()
-        .filter(|feature| !offered.contains(feature))
+        .filter(|feature| {
+            !compiled.contains(feature) && !product.iter().any(|offered| &offered.id == *feature)
+        })
         .cloned()
         .collect();
     admission
 }
 
 impl Admission {
+    fn decide(&mut self, feature: &PhoneFeatureId, shown: bool) {
+        if shown {
+            self.admitted.insert(feature.clone());
+        } else {
+            self.disabled.insert(feature.clone());
+        }
+    }
+
     #[must_use]
     pub fn features(&self) -> Vec<PhoneFeatureId> {
         self.admitted.iter().cloned().collect()

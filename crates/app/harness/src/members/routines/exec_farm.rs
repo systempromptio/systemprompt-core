@@ -9,6 +9,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::fmt;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -91,20 +92,29 @@ impl RunExecutor for FarmExecutor {
     }
 }
 
+pub(super) struct Launcher<'a> {
+    pub(super) farm: FarmClient,
+    pub(super) plan_context: &'a OnceLock<String>,
+}
+
 pub(super) async fn start(
-    farm: FarmClient,
+    launcher: Launcher<'_>,
     start: &ExecStart,
     updates: broadcast::Sender<ExecUpdate>,
     followers: &TaskSet,
     poll: Duration,
 ) -> Result<ExecRef, ExecError> {
+    let Launcher { farm, plan_context } = launcher;
     let launched = match &start.resume {
         Some(ExecRef::Farm(task)) => {
             let parent = farm.task(task).await?;
             farm.reply(&parent, &start.text).await?
         },
         Some(_) => return Err(ExecError::WrongPlace),
-        None => farm.launch(&launch_of(start)).await?,
+        None => {
+            farm.launch(&launch_of(start, plan_context.get().map(String::as_str))?)
+                .await?
+        },
     };
     let task = launched.task_id;
     followers.spawn(
@@ -114,30 +124,38 @@ pub(super) async fn start(
     Ok(ExecRef::Farm(task))
 }
 
-fn launch_of(start: &ExecStart) -> FarmLaunch {
+fn launch_of(start: &ExecStart, plan_context: Option<&str>) -> Result<FarmLaunch, ExecError> {
     let agent = start.agent.as_deref().map(FarmAgentId::new);
     let (prompt, input) = match agent {
         Some(_) => (None, Some(start.text.clone())),
         None => (Some(start.text.clone()), None),
     };
-    FarmLaunch {
+    let origin_context = match (&start.origin, plan_context) {
+        (None, _) => None,
+        (Some(origin), Some(key)) => Some(origin_context(origin, key)),
+        (Some(_), None) => return Err(ExecError::Withheld),
+    };
+    Ok(FarmLaunch {
         prompt,
         agent_id: agent,
         input,
         model: start.model.clone(),
         gateway_identity: Some("user".to_owned()),
-        origin_context: start.origin.as_ref().and_then(origin_context),
+        origin_context,
         ..FarmLaunch::default()
-    }
+    })
 }
 
-// JSON: the farm's origin context is an object it echoes back; the typed
-// origin is encoded into it.
-fn origin_context(origin: &ExecOrigin) -> Option<Map<String, Value>> {
-    match serde_json::to_value(origin) {
-        Ok(Value::Object(map)) => Some(map),
-        _ => None,
+// JSON: the farm's origin context is an object it echoes back; the plan is
+// written under the host's key so a task launched by an earlier build reads
+// back the same way.
+fn origin_context(origin: &ExecOrigin, plan_context: &str) -> Map<String, Value> {
+    let mut map = Map::new();
+    map.insert(plan_context.to_owned(), Value::String(origin.plan.clone()));
+    if let Some(phase) = &origin.phase {
+        map.insert("phase".to_owned(), Value::String(phase.clone()));
     }
+    map
 }
 
 async fn follow(

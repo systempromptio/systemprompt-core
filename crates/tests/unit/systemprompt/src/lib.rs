@@ -90,6 +90,8 @@ mod probe;
 #[cfg(test)]
 mod providers;
 #[cfg(test)]
+mod remote_role;
+#[cfg(test)]
 mod reserved_grants;
 #[cfg(test)]
 mod reserved_ids;

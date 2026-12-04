@@ -27,10 +27,12 @@ Cargo features of `systemprompt-harness`: `client` (core, sign-in, session),
 `client-documents`, `client-preferences`, `client-all`. Home exists when
 at least one of chat, runs, approvals or inbox is compiled.
 
-`admit(compiled, policy, modes) -> Admission`: a feature is admitted when it
-is compiled in, the phone member policy does not disable it (approvals is
-hidden whenever runs is) and, for chat with its attachments and dictation, the
-instance offers this surface the `Remote` mode. `Admission::features()`
+`admit(compiled, product, policy, modes) -> Admission`: a feature is admitted
+when it is compiled in or offered as a `ProductFeature`, the phone member
+policy does not disable it (approvals is hidden whenever runs is), for chat
+the instance offers this surface the `Remote` mode, and for a product feature
+the feature it names in `requires` (chat, for attachments or dictation) is
+admitted. `Admission::features()`
 (admitted), `disabled()` (compiled but hidden: draw `shell.feature_disabled`),
 `missing_required()` (the instance refuses this build).
 

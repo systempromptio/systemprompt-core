@@ -14,7 +14,7 @@ mod managed;
 mod platform;
 mod signed_in;
 
-pub use features::compiled_features;
+pub use features::{ProductFeature, compiled_features};
 pub use managed::{ManagedConfig, ManagedConfigFault};
 
 pub(crate) use signed_in::{SignedIn, SignedInSlot};
@@ -28,7 +28,7 @@ use systemprompt_harness::client::core::{Lifecycle as Presence, Presence as Pres
 use systemprompt_harness::client::sign_in::{
     self as machine, AppIdentity, CredentialVault, KeyPins,
 };
-use systemprompt_identifiers::{HostId, PhoneFeatureId};
+use systemprompt_identifiers::HostId;
 use systemprompt_models::devices::DevicePlatform;
 use url::Url;
 
@@ -53,9 +53,11 @@ pub enum MobilePlatform {
 /// `cleartext` names the hosts plain HTTP may reach; a release build passes
 /// an empty policy, and every `http://` address is then refused.
 /// `product_features` are the features the app implements beyond the
-/// compiled slices; the instance's policy admits or refuses them by the same
-/// keys. `host` is the host id of the app's product: the instance HTTP
-/// client is built for it, and a phone never claims it on a request.
+/// compiled slices, each naming the feature it stands on; the instance's
+/// policy admits or refuses them by the same keys, and one whose feature is
+/// not admitted is disabled with it. `host` is the host id of the app's
+/// product: the instance HTTP client is built for it, and a phone never claims
+/// it on a request.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct AppFacts {
     pub app_id: String,
@@ -63,7 +65,7 @@ pub struct AppFacts {
     pub platform: MobilePlatform,
     pub os_version: String,
     pub cleartext: CleartextPolicy,
-    pub product_features: Vec<PhoneFeatureId>,
+    pub product_features: Vec<ProductFeature>,
     pub host: HostId,
 }
 
@@ -164,7 +166,8 @@ impl App {
             },
             redirect,
             stream_policy: StreamPolicy::default(),
-            features: features::admissible(&self.facts.product_features),
+            features: compiled_features(),
+            product_features: features::product(&self.facts.product_features),
         };
         let passkey_offered = platform.passkeys.is_some();
         let slot = Arc::clone(&self.signed);

@@ -32,8 +32,11 @@
 //! entry that names no bridge-configured host and carries no `host_owned`
 //! declaration: such an entry would be read by nothing, so an
 //! `enabled: false` under a mistyped key would leave its host served. It
-//! refuses `host_owned` on a bridge-configured host, an entry whose key
-//! differs from its `id`, and
+//! refuses `host_owned` on a bridge-configured host, a `host_owned` key that
+//! is a reserved word (a non-host client kind such as `internal` or `other`,
+//! an execution source, or `cowork`), which would let the host's requests be
+//! recorded as something other than a host, an entry whose key differs from
+//! its `id`, and
 //! two entries whose keys name one host (`codex_cli` beside `codex-cli`):
 //! which of the two would supply `enabled` and the signed extension list is
 //! otherwise an accident of map order.
@@ -46,7 +49,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{ExternalAgentId, HostId, HostProductId};
 use systemprompt_models::bridge::host::{
-    ConfigOwner, HookFamily, HostAppKind, HostDescriptor, HostKind,
+    ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor, HostKind,
 };
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::errors::{ServicesValidationError, ValidationSubject};
@@ -107,6 +110,12 @@ fn named_host(
         ));
     };
     match (HostKind::from_id(&host), &agent.host_owned) {
+        (None, Some(_)) if HostCatalog::is_reserved(&host) => {
+            Err(ServicesValidationError::invalid_field(
+                subject(),
+                format!("'{host}' is a reserved word and cannot name a host_owned host"),
+            ))
+        },
         (Some(_), None) | (None, Some(_)) => Ok(host),
         (Some(_), Some(_)) => Err(ServicesValidationError::invalid_field(
             subject(),

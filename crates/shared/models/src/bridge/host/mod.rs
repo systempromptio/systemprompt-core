@@ -166,20 +166,6 @@ impl HostKind {
             Self::ClaudeCode | Self::ClaudeDesktop | Self::Hermes => None,
         }
     }
-
-    pub fn validate_targets<S: AsRef<str>>(hosts: &[S]) -> Result<(), UnknownHostKind> {
-        hosts
-            .iter()
-            .map(S::as_ref)
-            .filter(|host| *host != COWORK_TARGET)
-            .try_for_each(|host| {
-                if HostId::try_new(host).is_ok() {
-                    Ok(())
-                } else {
-                    Err(UnknownHostKind(host.to_owned()))
-                }
-            })
-    }
 }
 
 // Why: Cowork is not a host; it receives the Claude Desktop plugin bundle,

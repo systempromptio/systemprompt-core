@@ -1,7 +1,11 @@
 #![allow(clippy::all)]
 
 use systemprompt_config::SkillConfigValidator;
-use systemprompt_manifest::validators::{DomainConfig, DomainConfigError};
+use systemprompt_manifest::validators::{
+    DomainConfig, DomainConfigError, ValidationConfigProvider,
+};
+use systemprompt_manifest::{Config, ServicesConfig};
+use systemprompt_test_fixtures::fixture_config;
 use systemprompt_traits::ConfigProvider;
 
 struct StubConfig {
@@ -34,10 +38,12 @@ impl ConfigProvider for StubConfig {
     }
 }
 
-fn config_with_path(path: &str) -> StubConfig {
-    StubConfig {
-        skills_path: Some(path.to_owned()),
-    }
+fn config_with_path(path: &str) -> ValidationConfigProvider {
+    let config = Config {
+        skills_path: path.to_owned(),
+        ..fixture_config("postgres://u:p@localhost/db")
+    };
+    ValidationConfigProvider::new(config, ServicesConfig::default())
 }
 
 fn config_without_path() -> StubConfig {
@@ -75,6 +81,21 @@ fn load_succeeds_with_skills_path() {
     let cfg = config_with_path(&tmp.path().to_string_lossy());
 
     v.load(&cfg).unwrap();
+}
+
+#[test]
+fn load_errors_without_the_pre_loaded_services() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut v = SkillConfigValidator::new();
+    let cfg = StubConfig {
+        skills_path: Some(tmp.path().to_string_lossy().into_owned()),
+    };
+
+    let err = v.load(&cfg).unwrap_err();
+    assert!(
+        matches!(err, DomainConfigError::LoadError { .. }),
+        "got: {err:?}"
+    );
 }
 
 #[test]
@@ -309,4 +330,50 @@ fn validate_skill_with_unknown_host_is_an_error() {
         .filter(|e| e.message.contains("unknown host id `codex-desktop-x`"))
         .collect();
     assert_eq!(host_errors.len(), 1, "got: {:?}", report.errors);
+}
+
+#[test]
+fn validate_skill_naming_a_host_the_instance_does_not_declare_is_an_error() {
+    let tmp = tempfile::tempdir().unwrap();
+    let skill_dir = tmp.path().join("my-skill");
+    std::fs::create_dir(&skill_dir).unwrap();
+    std::fs::write(
+        skill_dir.join("config.yaml"),
+        "id: my-skill\nname: My Skill\ndescription: A test skill\nhosts: [claud-code, cowork]\n",
+    )
+    .unwrap();
+    std::fs::write(skill_dir.join("index.md"), "# body").unwrap();
+
+    let mut v = SkillConfigValidator::new();
+    v.load(&config_with_path(&tmp.path().to_string_lossy()))
+        .unwrap();
+    let report = v.validate().unwrap();
+
+    assert_eq!(report.errors.len(), 1, "got: {:?}", report.errors);
+    assert_eq!(report.errors[0].field, "skills.my-skill.hosts");
+    assert!(
+        report.errors[0].message.contains("claud-code"),
+        "{}",
+        report.errors[0].message
+    );
+}
+
+#[test]
+fn validate_skill_naming_declared_hosts_and_cowork_is_clean() {
+    let tmp = tempfile::tempdir().unwrap();
+    let skill_dir = tmp.path().join("my-skill");
+    std::fs::create_dir(&skill_dir).unwrap();
+    std::fs::write(
+        skill_dir.join("config.yaml"),
+        "id: my-skill\nname: My Skill\ndescription: A test skill\nhosts: [claude-code, codex-cli, cowork]\n",
+    )
+    .unwrap();
+    std::fs::write(skill_dir.join("index.md"), "# body").unwrap();
+
+    let mut v = SkillConfigValidator::new();
+    v.load(&config_with_path(&tmp.path().to_string_lossy()))
+        .unwrap();
+    let report = v.validate().unwrap();
+
+    assert!(!report.has_errors(), "got: {:?}", report.errors);
 }

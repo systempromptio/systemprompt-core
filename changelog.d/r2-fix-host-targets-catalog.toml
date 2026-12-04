@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Skills"
+text = "A skill's `hosts:` list must name hosts the instance's host catalog declares (a bridge host or a `host_owned` external agent; `cowork` stays accepted). A mistyped target such as `claud-code` is refused at startup validation with the id it names, instead of loading and reaching no host."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`HostKind::validate_targets` is removed; `HostCatalog::validate_targets(&self, hosts)` refuses any target the catalog does not name with `UnknownHostKind`."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`DiskSkillConfig::validate_hosts` takes the `HostCatalog` to validate against."
+
+[[crate]]
+name = "systemprompt-config"
+section = "Breaking"
+text = "`SkillConfigValidator::load` reads the host catalog from the pre-loaded services configuration and refuses a provider that is not a `ValidationConfigProvider`."

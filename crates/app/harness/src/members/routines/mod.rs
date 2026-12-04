@@ -87,7 +87,10 @@ impl SpExtension for RoutinesExtension {
         let storage = FileStorage::in_dir(&ctx.paths.extension_state(&Self::ID));
         let settings = ctx.settings_for(&Self::ID);
         let provided = self.handle.clone();
-        c.provide(move |_| {
+        c.provide(move |r| {
+            let config = r.get::<RoutinesConfig>()?;
+            // Why: discard-ok: a second assembly keeps the first, the config is the same.
+            let _kept = provided.execution().plan_context.set(config.plan_context);
             provided.attach(storage, settings);
             Ok(Arc::new(provided))
         });

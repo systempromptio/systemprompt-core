@@ -46,7 +46,7 @@ impl Session {
                     Ok(modes) => modes,
                     Err(error) => return self.modes_failed(&error).await,
                 };
-                let admission = admit(&parts.features, &policy, &modes);
+                let admission = admit(&parts.features, &parts.product_features, &policy, &modes);
                 let missing = admission.missing_required();
                 if !missing.is_empty() {
                     return self.inner.cell.update(|state| {

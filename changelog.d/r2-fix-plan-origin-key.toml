@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Routines"
+text = "A farm run's plan link is written into the farm's origin context under the host-supplied `RoutinesConfig::plan_context` key, so a host that passes the key its tasks already carry keeps reading tasks launched by an earlier build. A run started with an origin before the routines member is assembled is refused as withheld."
+
+[[crate]]
+name = "systemprompt-routines"
+section = "Breaking"
+text = "`RoutinesConfig` gains the required `plan_context: String`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`members::routines::ExecOrigin` no longer derives `Serialize`/`Deserialize`; the farm executor encodes it under `RoutinesConfig::plan_context`."

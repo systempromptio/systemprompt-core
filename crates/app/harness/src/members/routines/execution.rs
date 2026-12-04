@@ -9,7 +9,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -58,11 +58,11 @@ impl ExecRef {
     }
 }
 
-/// What a run belongs to, echoed back by the farm on its task.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// What a run belongs to, echoed back by the farm on its task under the
+/// host's plan origin key.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecOrigin {
     pub plan: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<String>,
 }
 
@@ -112,6 +112,7 @@ pub trait RunExecutor: Send + Sync {
 }
 
 pub(crate) struct ExecutionState {
+    pub(super) plan_context: OnceLock<String>,
     updates: broadcast::Sender<ExecUpdate>,
     remote: watch::Sender<Option<Arc<dyn RemoteSessions>>>,
     followers: TaskSet,
@@ -120,6 +121,7 @@ pub(crate) struct ExecutionState {
 impl Default for ExecutionState {
     fn default() -> Self {
         Self {
+            plan_context: OnceLock::new(),
             updates: broadcast::channel(UPDATES).0,
             remote: watch::channel(None).0,
             followers: TaskSet::default(),
@@ -225,7 +227,10 @@ impl RunExecutor for RoutinesExecutor {
             },
             RunPlace::Farm => {
                 exec_farm::start(
-                    self.farm()?,
+                    exec_farm::Launcher {
+                        farm: self.farm()?,
+                        plan_context: &self.handle.execution().plan_context,
+                    },
                     &start,
                     self.sender(),
                     self.followers(),

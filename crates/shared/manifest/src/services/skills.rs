@@ -19,7 +19,7 @@ use systemprompt_identifiers::error::IdValidationError;
 
 use super::IncludableString;
 use systemprompt_models::ai::ToolModelConfig;
-use systemprompt_models::bridge::host::{HostKind, UnknownHostKind};
+use systemprompt_models::bridge::host::{HostCatalog, UnknownHostKind};
 use systemprompt_models::plugin::PluginComponentRef;
 
 const fn default_true() -> bool {
@@ -106,8 +106,8 @@ impl DiskSkillConfig {
             .map_or_else(|| SkillId::try_new(dir_name), |id| Ok(id.clone()))
     }
 
-    pub fn validate_hosts(&self) -> Result<(), UnknownHostKind> {
-        HostKind::validate_targets(&self.hosts)
+    pub fn validate_hosts(&self, catalog: &HostCatalog) -> Result<(), UnknownHostKind> {
+        catalog.validate_targets(&self.hosts)
     }
 
     pub fn content_file(&self) -> &str {

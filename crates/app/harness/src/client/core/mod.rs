@@ -21,7 +21,7 @@ mod machine;
 mod observed;
 
 pub use access::{InstanceAccess, InstanceAccessError};
-pub use admission::{Admission, NotAdmitted, admit, compiled_features};
+pub use admission::{Admission, NotAdmitted, ProductFeature, admit, compiled_features};
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use context::ClientContext;
 pub use fault::Fault;

@@ -8,7 +8,9 @@
 mod headless;
 mod launcher;
 mod member;
+mod role;
 
 pub use headless::{HEADLESS, HeadlessRole, headless};
 pub use launcher::HeadlessRoleLauncher;
 pub use member::RemoteRuntimeExtension;
+pub use role::reference_role;
