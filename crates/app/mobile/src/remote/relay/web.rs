@@ -20,8 +20,10 @@ use systemprompt_identifiers::DeviceId;
 use systemprompt_models::net::HTTP_DEFAULT_TIMEOUT;
 use systemprompt_remote::socket::{PEER_HEADER, RELAY_BASE_PATH, RelayEnd, relay_url};
 use systemprompt_remote_wire::ids::PeerId;
+use systemprompt_traits::OwnedTask;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
+use tokio::runtime::Runtime;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::header::AUTHORIZATION;
@@ -159,21 +161,20 @@ async fn dial(request: Request<()>) -> Result<PhoneRelaySocket, LinkFault> {
         LinkFault::Network
     })?;
     let (socket, end) = PhoneRelaySocket::open(QUEUE);
-    match url.scheme() {
+    let carried = match url.scheme() {
         "wss" => {
             let tls = secure(&host, tcp).await?;
-            let socket = upgrade(request, tls).await?;
-            // Why: discard-ok: the pump ends when the link drops its side of the socket.
-            drop(runtime.spawn(pump(socket, end)));
+            spawn_pump(runtime, pump(upgrade(request, tls).await?, end))
         },
-        "ws" => {
-            let socket = upgrade(request, tcp).await?;
-            // Why: discard-ok: the pump ends when the link drops its side of the socket.
-            drop(runtime.spawn(pump(socket, end)));
-        },
+        "ws" => spawn_pump(runtime, pump(upgrade(request, tcp).await?, end)),
         _ => return Err(LinkFault::Network),
-    }
-    Ok(socket)
+    };
+    Ok(socket.pumped_by(carried))
+}
+
+fn spawn_pump(runtime: &Runtime, work: impl Future<Output = ()> + Send + 'static) -> OwnedTask<()> {
+    let _entered = runtime.enter();
+    OwnedTask::spawn("mobile-relay-pump", work)
 }
 
 async fn secure(

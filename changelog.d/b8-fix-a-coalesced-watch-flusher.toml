@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Mobile watches"
+text = "A coalesced phone watch delivers through one owned flusher task: bursts reach the listener one at a time, newest state last, and releasing the watch stops the flusher. The relay socket's pump is owned by the socket and stops when the socket is released. `lint-owned-tasks` now also refuses `Handle::spawn(`, `Handle::current().spawn(` and a `drop(…spawn(…))` that discards the task."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Fixed"
+text = "`Coalescer::flusher` runs one serial, latest-wins flusher per coalesced watch as an `OwnedTask`; `FeatureWatch` stops it on release. `PhoneRelaySocket` owns its transport pump."

@@ -6,7 +6,11 @@
 #
 #   detached-spawn    `tokio::spawn(`, `tokio::task::spawn(`, `task::spawn(`,
 #                     `spawn_local(`, `std::thread::spawn(` or
-#                     `thread::spawn(` outside an owner module. Spawn through
+#                     `thread::spawn(` outside an owner module, a spawn on a
+#                     runtime handle spelled `Handle::spawn(` or
+#                     `Handle::current().spawn(` (also `try_current`), and any
+#                     `drop(… .spawn(…))` that discards the handle it returns.
+#                     Spawn through
 #                     `systemprompt_traits::BackgroundTasks` (one-shot or
 #                     cancellable work drained at shutdown) or
 #                     `systemprompt_traits::OwnedTask` (a single task whose
@@ -82,6 +86,9 @@ owner_filter() {
 spawn_hits=$(rg -n --no-heading --color=never "${GLOBS[@]}" \
     -e '(^|[^A-Za-z0-9_:])(tokio::spawn|tokio::task::spawn|task::spawn|std::thread::spawn|thread::spawn)[[:space:]]*\(' \
     -e '(^|[^A-Za-z0-9_])spawn_local[[:space:]]*\(' \
+    -e '(^|[^A-Za-z0-9_])Handle::spawn[[:space:]]*\(' \
+    -e '(^|[^A-Za-z0-9_])Handle::(current|try_current)\(\)[^;]*\.spawn[[:space:]]*\(' \
+    -e '(^|[^A-Za-z0-9_])drop\([^;]*\.spawn[[:space:]]*\(' \
     "${ROOTS[@]}" \
     | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' \
     | owner_filter)
