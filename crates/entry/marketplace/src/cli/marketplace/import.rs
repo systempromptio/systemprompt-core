@@ -10,6 +10,7 @@ use anyhow::{Context, Result};
 use clap::Args;
 use serde::Serialize;
 use systemprompt_marketplace::{ImportOptions, ImportReport, import_anthropic_tree};
+use systemprompt_models::bridge::host::HostCatalog;
 
 use systemprompt_extension::cli::CommandOutput;
 
@@ -35,11 +36,12 @@ struct ImportRow {
     entries: String,
 }
 
-pub fn execute(args: &ImportArgs) -> Result<CommandOutput> {
+pub fn execute(args: &ImportArgs, hosts: HostCatalog) -> Result<CommandOutput> {
     let opts = ImportOptions {
         strict: args.strict,
         dry_run: args.dry_run,
         scratch_root: std::env::temp_dir(),
+        hosts,
     };
     let report = import_anthropic_tree(&args.from, &args.into, &opts).with_context(|| {
         format!(

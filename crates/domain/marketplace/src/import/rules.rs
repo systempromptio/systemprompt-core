@@ -17,7 +17,7 @@ use serde::Deserialize;
 use systemprompt_identifiers::MarketplaceRuleId;
 use systemprompt_manifest::services::frontmatter::split_frontmatter;
 use systemprompt_manifest::services::{DEFAULT_RULE_CONTENT_FILE, DiskRuleConfig};
-use systemprompt_models::bridge::host::{HostKind, HostProduct};
+use systemprompt_models::bridge::host::HostProduct;
 use systemprompt_models::path_confine::entries_within;
 
 use crate::error::MarketplaceError;
@@ -90,7 +90,7 @@ fn import_rule(
         None => RuleFrontmatter::default(),
     };
 
-    if let Err(unknown) = HostKind::validate_targets(&front.hosts) {
+    if let Err(unknown) = sink.hosts().validate_targets(&front.hosts) {
         return Err(MarketplaceError::import(
             path,
             "rule frontmatter `hosts`",

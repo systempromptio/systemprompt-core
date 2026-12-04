@@ -12,13 +12,13 @@ use std::fs;
 use std::io::Read;
 use std::path::Path;
 
-use serde::Serialize;
-use systemprompt_identifiers::SkillId;
-use systemprompt_manifest::DiskSkillConfig;
-
 use super::error::invalid;
 use super::{AssetDigest, AssetFile, FileEntry, ManagedError, Result, RevisionFiles};
 use crate::dev_files::DevFileFilter;
+use serde::Serialize;
+use systemprompt_identifiers::SkillId;
+use systemprompt_manifest::DiskSkillConfig;
+use systemprompt_models::bridge::host::HostCatalog;
 use systemprompt_models::managed::validate_key;
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
@@ -36,9 +36,13 @@ impl CapturedSkills {
     }
 }
 
-pub fn capture_skills(services_root: &Path, skill_ids: &[SkillId]) -> Result<CapturedSkills> {
-    let captured = capture_once(services_root, skill_ids)?;
-    if capture_once(services_root, skill_ids)?.tree_digest != captured.tree_digest {
+pub fn capture_skills(
+    services_root: &Path,
+    skill_ids: &[SkillId],
+    hosts: &HostCatalog,
+) -> Result<CapturedSkills> {
+    let captured = capture_once(services_root, skill_ids, hosts)?;
+    if capture_once(services_root, skill_ids, hosts)?.tree_digest != captured.tree_digest {
         return Err(invalid(
             "Authoring tree changed during capture; retry from a stable tree",
         ));
@@ -52,7 +56,11 @@ struct CaptureBudget {
     files: usize,
 }
 
-fn capture_once(services_root: &Path, skill_ids: &[SkillId]) -> Result<CapturedSkills> {
+fn capture_once(
+    services_root: &Path,
+    skill_ids: &[SkillId],
+    hosts: &HostCatalog,
+) -> Result<CapturedSkills> {
     if skill_ids.is_empty() || skill_ids.len() > 100 {
         return Err(invalid("Expected 1–100 skill IDs"));
     }
@@ -78,7 +86,7 @@ fn capture_once(services_root: &Path, skill_ids: &[SkillId]) -> Result<CapturedS
             dev_files: Some(&dev_files),
         };
         capture_directory(&path, &path, &mut walk)?;
-        validate_skill(id, &files)?;
+        validate_skill(id, &files, hosts)?;
         manifests.insert(id.clone(), file_manifest(&files));
         skills.insert(id.clone(), files);
     }
@@ -88,7 +96,7 @@ fn capture_once(services_root: &Path, skill_ids: &[SkillId]) -> Result<CapturedS
     })
 }
 
-fn validate_skill(id: &SkillId, files: &RevisionFiles) -> Result<()> {
+fn validate_skill(id: &SkillId, files: &RevisionFiles, hosts: &HostCatalog) -> Result<()> {
     files.validate()?;
     let config = files
         .0
@@ -103,7 +111,7 @@ fn validate_skill(id: &SkillId, files: &RevisionFiles) -> Result<()> {
     {
         return Err(invalid("Skill ID does not match its authoring directory"));
     }
-    if let Err(source) = config.validate_hosts() {
+    if let Err(source) = config.validate_hosts(hosts) {
         return Err(ManagedError::SkillHosts { source });
     }
     if !config.enabled || !files.0.contains_key(config.content_file()) {

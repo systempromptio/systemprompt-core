@@ -7,6 +7,7 @@
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo)]
 
 use std::path::{Path, PathBuf};
+use systemprompt_models::bridge::host::HostCatalog;
 
 use systemprompt_marketplace_entry::cli::marketplace::import::{ImportArgs, execute};
 
@@ -29,8 +30,11 @@ fn args(from: PathBuf, into: PathBuf, dry_run: bool) -> ImportArgs {
 #[test]
 fn import_reports_every_imported_kind() {
     let dest = tempfile::tempdir().expect("tempdir");
-    let output = execute(&args(fixture_root(), dest.path().join("services"), false))
-        .expect("import succeeds against the fixture tree");
+    let output = execute(
+        &args(fixture_root(), dest.path().join("services"), false),
+        HostCatalog::bridge_hosts(),
+    )
+    .expect("import succeeds against the fixture tree");
 
     let rendered = serde_json::to_string(output.artifact()).expect("artifact serialises");
     for kind in ["marketplaces", "plugins", "skills", "rules", "base_dirs"] {
@@ -46,18 +50,25 @@ fn import_reports_every_imported_kind() {
 fn dry_run_writes_nothing() {
     let dest = tempfile::tempdir().expect("tempdir");
     let into = dest.path().join("services");
-    execute(&args(fixture_root(), into.clone(), true)).expect("dry run succeeds");
+    execute(
+        &args(fixture_root(), into.clone(), true),
+        HostCatalog::bridge_hosts(),
+    )
+    .expect("dry run succeeds");
     assert!(!into.exists(), "dry run created {}", into.display());
 }
 
 #[test]
 fn a_missing_source_tree_is_an_error() {
     let dest = tempfile::tempdir().expect("tempdir");
-    let err = execute(&args(
-        dest.path().join("nowhere"),
-        dest.path().join("services"),
-        false,
-    ))
+    let err = execute(
+        &args(
+            dest.path().join("nowhere"),
+            dest.path().join("services"),
+            false,
+        ),
+        HostCatalog::bridge_hosts(),
+    )
     .expect_err("a missing source tree must fail");
     assert!(
         err.to_string().contains("Failed to import"),

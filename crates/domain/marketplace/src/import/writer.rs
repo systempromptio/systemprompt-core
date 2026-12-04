@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use systemprompt_models::bridge::host::HostCatalog;
 use systemprompt_models::path_confine::{confine_within, entries_within, read_within};
 
 use crate::dev_files::DevFileFilter;
@@ -43,17 +44,28 @@ pub(super) struct Sink {
     root: PathBuf,
     dry_run: bool,
     dev_files: DevFileFilter,
+    hosts: HostCatalog,
     written: RefCell<BTreeSet<PathBuf>>,
 }
 
 impl Sink {
-    pub(super) fn new(root: &Path, dry_run: bool, dev_files: DevFileFilter) -> Self {
+    pub(super) fn new(
+        root: &Path,
+        dry_run: bool,
+        dev_files: DevFileFilter,
+        hosts: HostCatalog,
+    ) -> Self {
         Self {
             root: root.to_path_buf(),
             dry_run,
             dev_files,
+            hosts,
             written: RefCell::new(BTreeSet::new()),
         }
+    }
+
+    pub(super) const fn hosts(&self) -> &HostCatalog {
+        &self.hosts
     }
 
     pub(super) fn write_bytes(&self, rel: &Path, bytes: &[u8]) -> Result<(), MarketplaceError> {

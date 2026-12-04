@@ -64,6 +64,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use systemprompt_identifiers::{MarketplaceId, PluginId};
+use systemprompt_models::bridge::host::HostCatalog;
 
 use crate::dev_files::DevFileFilter;
 use crate::error::MarketplaceError;
@@ -84,15 +85,17 @@ pub struct ImportOptions {
     pub strict: bool,
     pub dry_run: bool,
     pub scratch_root: PathBuf,
+    pub hosts: HostCatalog,
 }
 
 impl ImportOptions {
     #[must_use]
-    pub const fn new(scratch_root: PathBuf) -> Self {
+    pub fn new(scratch_root: PathBuf) -> Self {
         Self {
             strict: false,
             dry_run: false,
             scratch_root,
+            hosts: HostCatalog::default(),
         }
     }
 }
@@ -140,7 +143,7 @@ pub fn import_anthropic_tree_with(
 
     let dev_files = DevFileFilter::load(from)
         .map_err(|e| MarketplaceError::import(from, "load dev-file filter", e))?;
-    let sink = writer::Sink::new(into, opts.dry_run, dev_files);
+    let sink = writer::Sink::new(into, opts.dry_run, dev_files, opts.hosts.clone());
     let mut report = ImportReport {
         copied_base_dirs: base::copy_base_tree(from, &sink)?,
         ..ImportReport::default()

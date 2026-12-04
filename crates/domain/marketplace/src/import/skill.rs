@@ -37,7 +37,6 @@ use systemprompt_manifest::services::skill_frontmatter::{
     SplitSkillFrontmatter, authored_skill_frontmatter, check_json_compatible,
     split_skill_frontmatter,
 };
-use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::path_confine::entries_within;
 
 use crate::error::MarketplaceError;
@@ -152,7 +151,7 @@ pub(super) fn import_skill(
         });
     }
 
-    if let Err(unknown) = HostKind::validate_targets(&front.hosts) {
+    if let Err(unknown) = sink.hosts().validate_targets(&front.hosts) {
         return Err(MarketplaceError::import(
             &skill_md,
             "SKILL.md frontmatter `hosts`",

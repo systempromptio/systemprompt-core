@@ -2,6 +2,7 @@ use systemprompt_identifiers::{SkillId, UserId};
 use systemprompt_marketplace::managed::{
     ManagedRepository, ResourceKind, SourceSpec, capture_skills,
 };
+use systemprompt_models::bridge::host::HostCatalog;
 use systemprompt_test_fixtures::{ensure_test_bootstrap, seed_user_row, test_db_pool};
 
 fn write_skill(root: &std::path::Path, id: &str, instructions: &str) {
@@ -33,8 +34,12 @@ async fn importing_captured_skills_retains_one_snapshot_and_immutable_files_per_
     let root = tempfile::tempdir().unwrap();
     write_skill(root.path(), "alpha", "# Alpha\n");
     write_skill(root.path(), "beta", "# Beta\n");
-    let captured =
-        capture_skills(root.path(), &[SkillId::new("beta"), SkillId::new("alpha")]).unwrap();
+    let captured = capture_skills(
+        root.path(),
+        &[SkillId::new("beta"), SkillId::new("alpha")],
+        &HostCatalog::bridge_hosts(),
+    )
+    .unwrap();
 
     let imported = repository
         .import_skills(&owner, &source, &captured, None)
@@ -84,7 +89,12 @@ async fn importing_captured_skills_retains_one_snapshot_and_immutable_files_per_
     }
 
     write_skill(root.path(), "alpha", "# Alpha revised\n");
-    let revised = capture_skills(root.path(), &[SkillId::new("alpha")]).unwrap();
+    let revised = capture_skills(
+        root.path(),
+        &[SkillId::new("alpha")],
+        &HostCatalog::bridge_hosts(),
+    )
+    .unwrap();
     let reimported = repository
         .import_skills(&owner, &source, &revised, None)
         .await

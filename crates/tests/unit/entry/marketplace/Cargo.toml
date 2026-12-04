@@ -18,6 +18,7 @@ systemprompt-loader = { workspace = true }
 systemprompt-manifest = { workspace = true }
 systemprompt-marketplace = { workspace = true }
 systemprompt-marketplace-entry = { workspace = true, features = ["cli", "http"] }
+systemprompt-models = { workspace = true }
 systemprompt-runtime = { workspace = true }
 systemprompt-test-fixtures = { workspace = true }
 systemprompt-traits = { workspace = true }

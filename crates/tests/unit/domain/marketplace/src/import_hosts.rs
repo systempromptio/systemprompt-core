@@ -3,6 +3,7 @@
 //! marketplace pins.
 
 use std::path::Path;
+use systemprompt_models::bridge::host::HostCatalog;
 
 use systemprompt_manifest::services::DiskRuleConfig;
 use systemprompt_marketplace::{ImportOptions, import_anthropic_tree};
@@ -43,7 +44,10 @@ fn import(source: &Path) -> Result<TempDir, String> {
     import_anthropic_tree(
         source,
         dest.path(),
-        &ImportOptions::new(std::env::temp_dir()),
+        &ImportOptions {
+            hosts: HostCatalog::bridge_hosts(),
+            ..ImportOptions::new(std::env::temp_dir())
+        },
     )
     .map(|_| dest)
     .map_err(|e| e.to_string())
@@ -78,6 +82,21 @@ fn a_rule_without_hosts_targets_every_host() {
 fn an_unknown_rule_host_is_refused() {
     let source = tree("hosts: [not-a-host]\n");
     let err = import(source.path()).expect_err("unknown host refused");
+
+    assert!(err.contains("rule frontmatter `hosts`"), "{err}");
+}
+
+#[test]
+fn a_rule_host_is_refused_when_the_import_has_no_host_catalog() {
+    let source = tree("hosts: [opencode]\n");
+    let dest = TempDir::new().expect("tempdir");
+    let err = import_anthropic_tree(
+        source.path(),
+        dest.path(),
+        &ImportOptions::new(std::env::temp_dir()),
+    )
+    .expect_err("a target no catalog names is refused")
+    .to_string();
 
     assert!(err.contains("rule frontmatter `hosts`"), "{err}");
 }
@@ -127,7 +146,10 @@ fn import_report(source: &Path) -> Result<systemprompt_marketplace::ImportReport
     import_anthropic_tree(
         source,
         dest.path(),
-        &ImportOptions::new(std::env::temp_dir()),
+        &ImportOptions {
+            hosts: HostCatalog::bridge_hosts(),
+            ..ImportOptions::new(std::env::temp_dir())
+        },
     )
     .map_err(|e| e.to_string())
 }

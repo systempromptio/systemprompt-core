@@ -66,7 +66,12 @@ pub async fn execute(
         MarketplaceCommands::Explain(args) => explain(&args, host)
             .await
             .context("Failed to explain manifest"),
-        MarketplaceCommands::Import(args) => import::execute(&args),
+        MarketplaceCommands::Import(args) => {
+            let services = super::services_config(host)
+                .await
+                .context("Failed to load services config")?;
+            import::execute(&args, services.host_catalog())
+        },
     }
 }
 

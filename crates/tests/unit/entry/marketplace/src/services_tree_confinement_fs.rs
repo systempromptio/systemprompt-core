@@ -8,6 +8,7 @@
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo)]
 
 use std::fs;
+use systemprompt_models::bridge::host::HostCatalog;
 
 use systemprompt_identifiers::{PluginId, SkillId};
 use systemprompt_manifest::PluginConfigFile;
@@ -239,7 +240,12 @@ fn validate_reports_a_skill_linked_outside_the_tree() {
         .unwrap()
         .plugin;
 
-    let report = validate_plugin(&plugin, plugins.path(), skills.path());
+    let report = validate_plugin(
+        &plugin,
+        plugins.path(),
+        skills.path(),
+        &HostCatalog::bridge_hosts(),
+    );
     assert!(!report.valid);
     assert!(
         report.errors.iter().any(|e| e.contains("outside")),

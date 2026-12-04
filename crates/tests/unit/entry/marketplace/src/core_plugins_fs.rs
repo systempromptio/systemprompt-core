@@ -4,6 +4,7 @@
 
 use std::fs;
 use std::path::Path;
+use systemprompt_models::bridge::host::HostCatalog;
 
 use systemprompt_identifiers::PluginId;
 use systemprompt_manifest::services::ServicesConfig;
@@ -52,7 +53,12 @@ fn validate_plugin_flags_missing_refs() {
     let tmp = tempfile::tempdir().unwrap();
     let skills = tempfile::tempdir().unwrap();
 
-    let out = validate::validate_plugin(&parse_plugin(PLUGIN_YAML), tmp.path(), skills.path());
+    let out = validate::validate_plugin(
+        &parse_plugin(PLUGIN_YAML),
+        tmp.path(),
+        skills.path(),
+        &HostCatalog::bridge_hosts(),
+    );
     assert!(!out.valid);
     assert!(
         out.errors
@@ -76,7 +82,12 @@ fn validate_plugin_checks_scripts_and_passes_when_complete() {
     )
     .unwrap();
 
-    let out = validate::validate_plugin(&parse_plugin(&yaml), tmp.path(), skills.path());
+    let out = validate::validate_plugin(
+        &parse_plugin(&yaml),
+        tmp.path(),
+        skills.path(),
+        &HostCatalog::bridge_hosts(),
+    );
     assert!(!out.valid);
     assert!(
         out.errors
@@ -86,7 +97,12 @@ fn validate_plugin_checks_scripts_and_passes_when_complete() {
 
     fs::create_dir_all(tmp.path().join("demo/scripts")).unwrap();
     fs::write(tmp.path().join("demo/scripts/run.sh"), "#!/bin/sh\n").unwrap();
-    let out = validate::validate_plugin(&parse_plugin(&yaml), tmp.path(), skills.path());
+    let out = validate::validate_plugin(
+        &parse_plugin(&yaml),
+        tmp.path(),
+        skills.path(),
+        &HostCatalog::bridge_hosts(),
+    );
     assert!(out.valid, "errors: {:?}", out.errors);
 }
 
@@ -491,7 +507,12 @@ fn validate_plugin_resolves_declared_skill_id_not_directory_name() {
     )
     .unwrap();
 
-    let out = validate::validate_plugin(&parse_plugin(&yaml), tmp.path(), skills.path());
+    let out = validate::validate_plugin(
+        &parse_plugin(&yaml),
+        tmp.path(),
+        skills.path(),
+        &HostCatalog::bridge_hosts(),
+    );
     assert!(
         !out.errors.iter().any(|e| e.contains("alpha_skill")),
         "the declared id resolves even though the directory is named differently: {:?}",
@@ -508,7 +529,12 @@ fn validate_plugin_resolves_declared_skill_id_not_directory_name() {
     let yaml = PLUGIN_YAML
         .replace("[alpha_skill]", "[beta_skill]")
         .replace("id: demo", "id: demo2");
-    let out = validate::validate_plugin(&parse_plugin(&yaml), tmp.path(), skills.path());
+    let out = validate::validate_plugin(
+        &parse_plugin(&yaml),
+        tmp.path(),
+        skills.path(),
+        &HostCatalog::bridge_hosts(),
+    );
     assert!(
         out.warnings
             .iter()

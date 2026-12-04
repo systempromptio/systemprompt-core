@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Marketplace"
+text = "Marketplace import, plugin validation and managed skill capture check `hosts:` targets against the instance's host catalog. `marketplace import` and `plugins validate` read it from the services configuration; an import given no catalog refuses every target other than `cowork`."
+
+[[crate]]
+name = "systemprompt-marketplace"
+section = "Breaking"
+text = "`ImportOptions` carries `hosts: HostCatalog` (empty from `ImportOptions::new`, so unchecked targets are refused), and `capture_skills` takes the `&HostCatalog` its skills are validated against."
+
+[[crate]]
+name = "systemprompt-marketplace-entry"
+section = "Breaking"
+text = "`cli::marketplace::import::execute` takes the `HostCatalog` to check targets against, and `cli::plugins::validate::validate_plugin` takes it by reference."

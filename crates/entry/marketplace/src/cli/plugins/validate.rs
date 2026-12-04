@@ -16,6 +16,7 @@ use systemprompt_extension::cli::{CommandHost, CommandOutput};
 
 use super::types::{PluginValidateAllOutput, PluginValidateOutput};
 use systemprompt_identifiers::PluginId;
+use systemprompt_models::bridge::host::HostCatalog;
 use systemprompt_models::path_confine::{
     PathConfinementError, confine_within, entries_within, locate_within, read_within,
     single_segment,
@@ -38,11 +39,12 @@ pub(super) async fn execute(
     let plugins_path = tree.plugins();
     let skills_path = tree.skills();
     let services = crate::cli::services_config(host).await?;
+    let hosts = services.host_catalog();
 
     let plugins = super::selected_plugins(&services, args.id.as_ref())?;
     let results: Vec<PluginValidateOutput> = plugins
         .into_iter()
-        .map(|plugin| validate_plugin(plugin, &plugins_path, &skills_path))
+        .map(|plugin| validate_plugin(plugin, &plugins_path, &skills_path, &hosts))
         .collect();
 
     let valid = results.iter().all(|result| result.valid);
@@ -62,6 +64,7 @@ pub fn validate_plugin(
     plugin: &systemprompt_manifest::PluginConfig,
     plugins_path: &Path,
     skills_path: &Path,
+    hosts: &HostCatalog,
 ) -> PluginValidateOutput {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
@@ -70,7 +73,7 @@ pub fn validate_plugin(
         errors.push(format!("{}", e));
     }
 
-    validate_skill_refs(plugin, skills_path, &mut errors, &mut warnings);
+    validate_skill_refs(plugin, skills_path, hosts, &mut errors, &mut warnings);
     validate_scripts(plugin, plugins_path, &plugin.id, &mut errors);
 
     PluginValidateOutput {
@@ -84,11 +87,12 @@ pub fn validate_plugin(
 fn validate_skill_refs(
     plugin: &systemprompt_manifest::PluginConfig,
     skills_path: &Path,
+    hosts: &HostCatalog,
     errors: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) {
     if plugin.skills.source == systemprompt_models::plugin::ComponentSource::Explicit {
-        let skills = match declared_skills(skills_path) {
+        let skills = match declared_skills(skills_path, hosts) {
             Ok(skills) => skills,
             Err(e) => {
                 errors.push(format!("Skills directory cannot be read: {e}"));
@@ -130,6 +134,7 @@ struct DeclaredSkill {
 
 fn declared_skills(
     skills_path: &Path,
+    hosts: &HostCatalog,
 ) -> Result<std::collections::HashMap<String, DeclaredSkill>, PathConfinementError> {
     let mut skills = std::collections::HashMap::new();
     if !skills_path.exists() {
@@ -156,7 +161,7 @@ fn declared_skills(
             id,
             DeclaredSkill {
                 enabled: config.enabled,
-                unknown_host: config.validate_hosts().err(),
+                unknown_host: config.validate_hosts(hosts).err(),
             },
         );
     }

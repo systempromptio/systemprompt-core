@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use systemprompt_models::bridge::host::HostCatalog;
 
 use systemprompt_marketplace::{
     ImportOptions, ImportReport, ImportWarning, MarketplaceError, import_anthropic_tree,
@@ -47,7 +48,10 @@ fn run(tree: &Tree) -> Result<(TempDir, ImportReport), MarketplaceError> {
     let report = import_anthropic_tree(
         tree.path(),
         dest.path(),
-        &ImportOptions::new(std::env::temp_dir()),
+        &ImportOptions {
+            hosts: HostCatalog::bridge_hosts(),
+            ..ImportOptions::new(std::env::temp_dir())
+        },
     )?;
     Ok((dest, report))
 }
