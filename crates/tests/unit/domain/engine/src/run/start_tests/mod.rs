@@ -7,6 +7,7 @@ mod confined;
 mod fork;
 mod kernel;
 mod launcher;
+#[cfg(unix)]
 mod launcher_paths;
 mod launcher_writers;
 mod modes;

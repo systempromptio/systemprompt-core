@@ -418,6 +418,7 @@ async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() ->
 
     let mut uri = "/disputes?limit=1".to_owned();
     let mut short_with_cursor = false;
+    let mut reached = false;
     for _ in 0..200 {
         let (status, page) = call(&fx.kernel, &me.user_id, Method::GET, &uri, None).await?;
         assert_eq!(status, StatusCode::OK, "{page}");
@@ -428,7 +429,8 @@ async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() ->
                 short_with_cursor,
                 "twelve hidden disputes newer than mine take more than one bounded scan"
             );
-            return Ok(());
+            reached = true;
+            break;
         }
         let next = page["next"]
             .as_str()
@@ -436,5 +438,9 @@ async fn a_dispute_page_stops_after_a_bounded_scan_and_its_cursor_continues() ->
         short_with_cursor |= disputes.is_empty();
         uri = format!("/disputes?limit=1&after={next}");
     }
-    anyhow::bail!("the caller's own dispute was never reached by following the cursor")
+    anyhow::ensure!(
+        reached,
+        "the caller's own dispute was never reached by following the cursor"
+    );
+    Ok(())
 }

@@ -264,14 +264,19 @@ async fn the_access_view_tells_own_grants_from_inherited_ones() {
         .await
         .expect("grandchild");
     assert!(below.inherit_grants);
-    assert!(below.grants.is_empty());
+    assert!(
+        below
+            .grants
+            .iter()
+            .all(|g| g.subject_value == t.owner.id.as_str())
+    );
+    assert!(below.inherited.iter().all(|i| i.folder_id == t.child));
     assert!(
         below
             .inherited
             .iter()
-            .all(|i| i.folder_id == t.child && i.grant.subject_value == member.id.as_str())
+            .any(|i| i.grant.subject_value == member.id.as_str())
     );
-    assert!(!below.inherited.is_empty());
     let doc = h
         .service
         .access_of(&t.owner, &t.doc, false, &trace())

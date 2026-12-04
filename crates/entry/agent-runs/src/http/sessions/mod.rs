@@ -1,6 +1,8 @@
-//! `/api/v1/sessions` and `/api/v1/approvals`: the caller's sessions in every
-//! mode, their resumable stream and control, and the held calls the caller
-//! answers. A caller also names, archives and deletes a session of theirs.
+//! `/api/v1/sessions` and `/api/v1/approvals`: the caller's sessions and
+//! the held calls the caller answers.
+//!
+//! The sessions are served in every mode, with their resumable stream and
+//! control. A caller also names, archives and deletes a session of theirs.
 //!
 //! Every route is the caller's own. A session another user owns is 404, as
 //! an unknown one is, and so is a held call of another user's session. A

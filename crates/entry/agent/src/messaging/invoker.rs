@@ -4,7 +4,7 @@
 //!
 //! A member's handle sends one turn to an agent as a named user and returns
 //! the reply text, through the same A2A leg the chat-platform dispatcher uses
-//! ([`super::a2a::A2aLeg`]): the user is read by id and must be an active
+//! (`A2aLeg`): the user is read by id and must be an active
 //! account; the agent must be configured and enabled
 //! ([`AgentInvokeError::UnknownAgent`] otherwise); its OAuth scopes must
 //! admit the user's own permissions, and the host's sealed authz hook must

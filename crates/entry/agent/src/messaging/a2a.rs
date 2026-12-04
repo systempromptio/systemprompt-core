@@ -3,7 +3,7 @@
 //! Mints a per-user bearer (`A2aTokenIssuer`), builds the blocking
 //! `SendMessage` request the proxy forwards to the agent service, sends it
 //! through the kernel's sealed agent dispatch (the API's agent proxy), and
-//! extracts the agent's reply text. [`A2aLeg`] is that whole leg for one
+//! extracts the agent's reply text. `A2aLeg` is that whole leg for one
 //! resolved user; the chat-platform dispatcher and the conferred agent
 //! invoker ([`super::invoker`]) both send through it.
 //!
