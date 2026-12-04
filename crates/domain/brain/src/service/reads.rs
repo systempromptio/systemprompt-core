@@ -4,7 +4,11 @@
 //! per-fact visibility; a hidden fact reads as not found. A listing reads
 //! only facts reachable through the caller's working-set keys, in keyset
 //! pages, and keeps reading until the page is full of visible facts or
-//! the listing ends.
+//! the listing ends, or until it has read `MAX_PASSES` batches, when it
+//! answers the visible facts found so far, perhaps fewer than the page size,
+//! with the cursor of the last row read. A fact view adds whether the caller may govern the
+//! fact, decided by the rule the governance actions enforce over the facts
+//! already read, with no further query per fact.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -12,9 +16,12 @@
 use serde::Serialize;
 use systemprompt_identifiers::BrainFactId;
 use systemprompt_manifest::profile::StalePolicy;
-use systemprompt_models::brain::{BrainFact, FactRevision, RecallCtx, WithheldReason};
+use systemprompt_models::brain::views::{FactView, FactViewPage};
+use systemprompt_models::brain::{
+    BrainFact, FactRevision, RecallCtx, WithheldReason, WorkflowProfileDecl,
+};
 
-use super::{BrainCaller, BrainService};
+use super::{BrainCaller, BrainService, authority};
 use crate::error::{BrainError, BrainResult};
 use crate::models::{FactCursor, FactFilter, FactPage};
 use crate::recall::held;
@@ -29,6 +36,15 @@ pub struct FactWhy {
     pub withheld: Option<WithheldReason>,
 }
 
+pub(crate) const MAX_PASSES: usize = 10;
+
+fn view(caller: &BrainCaller, fact: BrainFact, workflows: &[WorkflowProfileDecl]) -> FactView {
+    FactView {
+        can_govern: authority::can_govern(caller, &fact.scope, &fact.kind, workflows),
+        fact,
+    }
+}
+
 impl BrainService {
     pub async fn get(&self, caller: &BrainCaller, id: &BrainFactId) -> BrainResult<BrainFact> {
         let fact = self
@@ -38,6 +54,26 @@ impl BrainService {
             .await?
             .ok_or_else(|| BrainError::NotFound(id.clone()))?;
         self.require_visible(caller, fact).await
+    }
+
+    pub async fn get_view(&self, caller: &BrainCaller, id: &BrainFactId) -> BrainResult<FactView> {
+        let fact = self.get(caller, id).await?;
+        let declared = self.declared.load().await?;
+        Ok(view(caller, fact, &declared.workflows))
+    }
+
+    pub async fn search_views(
+        &self,
+        caller: &BrainCaller,
+        filter: &FactFilter,
+    ) -> BrainResult<FactViewPage> {
+        let FactPage { facts, next } = self.search(caller, filter).await?;
+        let declared = self.declared.load().await?;
+        let facts = facts
+            .into_iter()
+            .map(|fact| view(caller, fact, &declared.workflows))
+            .collect();
+        Ok(FactViewPage { facts, next })
     }
 
     pub async fn search(&self, caller: &BrainCaller, filter: &FactFilter) -> BrainResult<FactPage> {
@@ -52,7 +88,9 @@ impl BrainService {
             .map(|token| FactCursor::decode(token, &caller.user_id))
             .transpose()?;
         let held = held::build(&caller.user_id, caller.project.as_deref(), &self.audiences).await;
+        let mut passes = 0;
         loop {
+            passes += 1;
             let mut batch = self
                 .repos
                 .facts
@@ -78,6 +116,10 @@ impl BrainService {
             }
             if exhausted {
                 return Ok(FactPage { facts, next: None });
+            }
+            if passes == MAX_PASSES {
+                let next = Some(last.encode(&caller.user_id));
+                return Ok(FactPage { facts, next });
             }
             after = Some(last);
         }

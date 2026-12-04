@@ -8,24 +8,23 @@
 
 use serde_json::{Map, Value};
 use systemprompt_identifiers::{BrainDisputeId, BrainFactId, BrainProposalId, EventOutboxId};
-use systemprompt_models::brain::client::{
-    FactPage, FactWhy, ReplayReport, ReplayRequest, ResolveRequest,
-};
-use systemprompt_models::brain::{BrainFact, BrainProposal, EnteredFact, FactRevision, SubjectKey};
+use systemprompt_models::brain::client::{FactWhy, ReplayReport, ReplayRequest, ResolveRequest};
+use systemprompt_models::brain::views::{FactView, FactViewPage};
+use systemprompt_models::brain::{BrainProposal, EnteredFact, FactRevision, SubjectKey};
 
 use super::{BrainService, Change};
 use crate::members::brain::client::FactQuery;
 use crate::members::brain::error::BrainError;
 
 impl BrainService {
-    pub async fn facts(&self, query: &FactQuery) -> Result<FactPage, BrainError> {
+    pub async fn facts(&self, query: &FactQuery) -> Result<FactViewPage, BrainError> {
         self.call(Change::Nothing, |client| async move {
             client.facts(query).await
         })
         .await
     }
 
-    pub async fn fact(&self, id: &BrainFactId) -> Result<BrainFact, BrainError> {
+    pub async fn fact(&self, id: &BrainFactId) -> Result<FactView, BrainError> {
         self.call(
             Change::Nothing,
             |client| async move { client.fact(id).await },
@@ -56,7 +55,7 @@ impl BrainService {
         subject: &SubjectKey,
         limit: Option<u32>,
         after: Option<&str>,
-    ) -> Result<FactPage, BrainError> {
+    ) -> Result<FactViewPage, BrainError> {
         self.call(Change::Nothing, |client| async move {
             client.subject(subject, limit, after).await
         })

@@ -36,8 +36,12 @@ async fn a_listing_sends_its_filters_and_reads_the_page() {
         after: Some("c0".to_owned()),
     };
     let page = fake.brain().facts(&query).await.unwrap();
-    assert_eq!(page.facts[0].id, fact());
-    assert_eq!(page.facts[0].status, FactStatus::Confirmed);
+    assert_eq!(page.facts[0].fact.id, fact());
+    assert_eq!(page.facts[0].fact.status, FactStatus::Confirmed);
+    assert!(
+        !page.facts[0].can_govern,
+        "an answer without the flag reads as not governable"
+    );
     assert_eq!(page.next.as_deref(), Some("c1"));
     let sent = fake.last();
     assert_eq!(sent.method, "GET");
@@ -84,7 +88,7 @@ async fn reads_of_one_fact_go_to_its_own_routes() {
     })
     .await;
     let brain = fake.brain();
-    assert_eq!(brain.fact(&fact()).await.unwrap().revision, 3);
+    assert_eq!(brain.fact(&fact()).await.unwrap().fact.revision, 3);
     assert_eq!(brain.timeline(&fact()).await.unwrap()[0].revision, 4);
     let why = brain.why(&fact(), Some("sales")).await.unwrap();
     assert!((why.terms.total - 0.9).abs() < f64::EPSILON);

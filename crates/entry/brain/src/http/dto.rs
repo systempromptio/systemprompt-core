@@ -47,6 +47,15 @@ pub(super) struct PageParams {
     pub(super) limit: Option<u32>,
     #[serde(default)]
     pub(super) after: Option<String>,
+    #[serde(default)]
+    pub(super) project: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ProjectParams {
+    #[serde(default)]
+    pub(super) project: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]

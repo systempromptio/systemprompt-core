@@ -1,24 +1,49 @@
 //! The disputes a caller may see: those raised against a fact the caller
 //! passes the per-fact visibility check for, newest first, in keyset pages
-//! that keep reading until full or the listing ends.
+//! that keep reading until full, the listing ends, or `MAX_PASSES` batches
+//! were read, when the page may be short and carries the cursor of the last
+//! row read.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::HashMap;
 
+use systemprompt_models::brain::BrainFact;
 use systemprompt_models::brain::views::{DisputePage, DisputeState, DisputeView};
 
+use super::reads::MAX_PASSES;
 use super::{BrainCaller, BrainService};
 use crate::error::BrainResult;
 use crate::models::{DisputeStatus, RowCursor};
 use crate::recall::held;
-use crate::repository::FactRepository;
+use crate::repository::{DisputeRow, FactRepository};
 
 const fn ledger_status(state: DisputeState) -> DisputeStatus {
     match state {
         DisputeState::Open => DisputeStatus::Open,
         DisputeState::Resolved => DisputeStatus::Resolved,
+    }
+}
+
+fn view(row: DisputeRow, fact: &BrainFact) -> DisputeView {
+    DisputeView {
+        id: row.id,
+        fact_statement: fact.statement.clone(),
+        fact_kind: fact.kind.clone(),
+        fact_id: row.fact_id,
+        reason: row.reason,
+        candidate: Some(row.candidate),
+        similarity: row.similarity,
+        status: if row.status == DisputeStatus::Resolved.as_str() {
+            DisputeState::Resolved
+        } else {
+            DisputeState::Open
+        },
+        resolution: row.resolution,
+        opened_at: row.opened_at,
+        resolved_by: row.resolved_by,
+        resolved_at: row.resolved_at,
     }
 }
 
@@ -43,7 +68,9 @@ impl BrainService {
             .transpose()?;
         let held = held::build(&caller.user_id, caller.project.as_deref(), &self.audiences).await;
         let status = status.map(ledger_status);
+        let mut passes = 0;
         loop {
+            passes += 1;
             let rows = self
                 .repos
                 .disputes
@@ -72,24 +99,7 @@ impl BrainService {
                     continue;
                 };
                 let at = RowCursor::new(row.opened_at, row.id.as_str());
-                disputes.push(DisputeView {
-                    id: row.id,
-                    fact_statement: fact.statement.clone(),
-                    fact_kind: fact.kind.clone(),
-                    fact_id: row.fact_id,
-                    reason: row.reason,
-                    candidate: Some(row.candidate),
-                    similarity: row.similarity,
-                    status: if row.status == DisputeStatus::Resolved.as_str() {
-                        DisputeState::Resolved
-                    } else {
-                        DisputeState::Open
-                    },
-                    resolution: row.resolution,
-                    opened_at: row.opened_at,
-                    resolved_by: row.resolved_by,
-                    resolved_at: row.resolved_at,
-                });
+                disputes.push(view(row, fact));
                 if disputes.len() == want {
                     let next = (!(exhausted && at == last)).then(|| at.encode(&caller.user_id));
                     return Ok(DisputePage { disputes, next });
@@ -100,6 +110,10 @@ impl BrainService {
                     disputes,
                     next: None,
                 });
+            }
+            if passes == MAX_PASSES {
+                let next = Some(last.encode(&caller.user_id));
+                return Ok(DisputePage { disputes, next });
             }
             after = Some(last);
         }

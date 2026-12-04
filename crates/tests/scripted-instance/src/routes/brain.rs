@@ -21,8 +21,9 @@ use systemprompt_identifiers::{
     BrainDisputeId, BrainFactId, BrainFactRevisionId, BrainProposalId, EventOutboxId, UserId,
 };
 use systemprompt_models::brain::client::{
-    DisputeCreated, EnterAccepted, FactPage, FactWhy, FieldsRequest, ImportanceTerms,
+    DisputeCreated, EnterAccepted, FactWhy, FieldsRequest, ImportanceTerms,
 };
+use systemprompt_models::brain::views::{FactView, FactViewPage};
 use systemprompt_models::brain::{
     BrainFact, BrainProposal, EnteredFact, FactRevision, FactSource, FactStatus, ProposalKind,
     ProposalStatus, RevisionChange,
@@ -180,6 +181,13 @@ fn open(state: &InstanceState, headers: &HeaderMap) -> Result<(), Response> {
     }
 }
 
+fn governed(fact: BrainFact) -> FactView {
+    FactView {
+        fact,
+        can_govern: true,
+    }
+}
+
 pub(crate) async fn facts(
     State(state): State<Arc<InstanceState>>,
     headers: HeaderMap,
@@ -207,8 +215,13 @@ pub(crate) async fn facts(
         .collect();
     let end = start.saturating_add(limit).min(matching.len());
     let next = (end < matching.len()).then(|| end.to_string());
-    let facts = matching.into_iter().skip(start).take(limit).collect();
-    Json(FactPage { facts, next }).into_response()
+    let facts = matching
+        .into_iter()
+        .skip(start)
+        .take(limit)
+        .map(governed)
+        .collect();
+    Json(FactViewPage { facts, next }).into_response()
 }
 
 pub(crate) async fn enter(
@@ -239,7 +252,7 @@ pub(crate) async fn fact(
         .iter()
         .find(|fact| fact.id.as_str() == id)
         .cloned();
-    held.map_or_else(no_fact, |fact| Json(fact).into_response())
+    held.map_or_else(no_fact, |fact| Json(governed(fact)).into_response())
 }
 
 /// One fact's sub-routes: `timeline` and `why` read it; `confirm`, `pin`,

@@ -104,6 +104,16 @@ pub fn may_govern(
     }
 }
 
+#[must_use]
+pub fn can_govern(
+    caller: &BrainCaller,
+    scope: &FactScope,
+    kind: &FactKindId,
+    workflows: &[WorkflowProfileDecl],
+) -> bool {
+    may_govern(caller, scope, kind, workflows).is_ok()
+}
+
 pub fn may_enter(
     caller: &BrainCaller,
     scope: &FactScope,
