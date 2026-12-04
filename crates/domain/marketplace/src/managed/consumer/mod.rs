@@ -16,6 +16,6 @@ pub use sessions::ConsumerSessionBinding;
 
 use systemprompt_models::feedback::EvaluatorClient;
 
-pub fn host_key(host: EvaluatorClient) -> &'static str {
+pub const fn host_key(host: EvaluatorClient) -> &'static str {
     host.as_str()
 }

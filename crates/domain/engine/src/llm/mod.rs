@@ -1,4 +1,5 @@
 //! Streaming model clients over SSE, one [`ProtocolCodec`] per wire protocol.
+//!
 //! Core ships the two a systemprompt gateway serves: Anthropic Messages
 //! ([`MessagesCodec`], `POST {base}/messages`) and `OpenAI` Chat Completions
 //! ([`ChatCodec`], `POST {base}/chat/completions`); an engine extension may

@@ -4,12 +4,12 @@
 //!
 //! - `bridge_user_host_prefs`: whether a user has enabled a host. The rows hold
 //!   two independent sets. The hosts the bridge configures
-//!   ([`ConfigOwner::Bridge`]) that the instance serves by default follow "no
+//!   ([`ConfigOwner::Bridge`](systemprompt_models::bridge::host::ConfigOwner::Bridge)) that the instance serves by default follow "no
 //!   enabled rows means every one of them": the bridge GUI reads them at sync
 //!   time so disabling a host on one device disables sync to it everywhere, and
 //!   disabling one for a user with no such rows first records the instance's
 //!   other bridge-configured default hosts as enabled, in one transaction. A
-//!   host that configures itself ([`ConfigOwner::Host`]) and an opt-in host
+//!   host that configures itself ([`ConfigOwner::Host`](systemprompt_models::bridge::host::ConfigOwner::Host)) and an opt-in host
 //!   (see [`InstanceHosts::enabled_by_own_row`]) are each enabled only by their
 //!   own row: writing one never reads, counts towards or changes the first set,
 //!   and `default_enabled` does not reach a host that configures itself. The

@@ -125,18 +125,8 @@ pub(super) async fn extract_request_context(
         )
         .await;
 
-    let primary = resolution
-        .primary()
-        .ok_or_else(|| unservable(&gateway_request))?;
-    let upstream_model = primary.upstream_model.clone();
-    let provider = primary.provider.as_str().to_owned();
-
-    let target = DispatchTarget::new(
-        resolution.route_id(),
-        gateway_request.model.as_str(),
-        &primary.provider,
-    );
-    enforce_authz_pre_dispatch(&principal, target, &context_id, &rc.state.host.authz_hook).await?;
+    let (provider, upstream_model) =
+        authorize_dispatch(rc, &principal, &resolution, &gateway_request, &context_id).await?;
 
     Ok(PreparedRequest {
         origin: partial.origin.clone(),
@@ -195,6 +185,28 @@ fn resolve_route(
     .map_err(|error| unservable(gateway_request).with_cause(error))?;
     partial.provider = resolution.provider().map(str::to_owned);
     Ok(resolution)
+}
+
+async fn authorize_dispatch(
+    rc: &RequestContext<'_>,
+    principal: &AuthedPrincipal,
+    resolution: &RouteResolution,
+    gateway_request: &CanonicalRequest,
+    context_id: &ContextId,
+) -> Result<(String, String), RejectionError> {
+    let primary = resolution
+        .primary()
+        .ok_or_else(|| unservable(gateway_request))?;
+    let target = DispatchTarget::new(
+        resolution.route_id(),
+        gateway_request.model.as_str(),
+        &primary.provider,
+    );
+    enforce_authz_pre_dispatch(principal, target, context_id, &rc.state.host.authz_hook).await?;
+    Ok((
+        primary.provider.as_str().to_owned(),
+        primary.upstream_model.clone(),
+    ))
 }
 
 fn unservable(gateway_request: &CanonicalRequest) -> RejectionError {

@@ -137,7 +137,29 @@ pub mod client {
     pub use systemprompt_client::*;
 }
 
+#[cfg(any(
+    feature = "device",
+    feature = "device-engine",
+    feature = "device-drive",
+    feature = "device-harness",
+    feature = "device-routines",
+    feature = "device-remote",
+    feature = "device-screens",
+    feature = "device-mobile",
+    feature = "harness-client"
+))]
 mod devices;
+#[cfg(any(
+    feature = "device",
+    feature = "device-engine",
+    feature = "device-drive",
+    feature = "device-harness",
+    feature = "device-routines",
+    feature = "device-remote",
+    feature = "device-screens",
+    feature = "device-mobile",
+    feature = "harness-client"
+))]
 pub use devices::*;
 
 #[cfg(feature = "security")]
