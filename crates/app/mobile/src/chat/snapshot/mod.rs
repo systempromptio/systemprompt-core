@@ -5,13 +5,20 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod records;
+
 use systemprompt_harness::client::chat::{
     ArtifactRef, AttachmentSpec, AttachmentState, ChatMessage, Composer, ConversationState,
     DeskRequest, HeldCall, PendingQuestion, SendFault, SentMessage, ToolActivity, ToolOutput,
     TranscriptEntry,
 };
-use systemprompt_identifiers::{AgentName, AiToolCallId, CallId, ContextId, DocumentUploadId};
-use systemprompt_models::sessions::ResourceRef;
+use systemprompt_identifiers::{AgentName, ContextId, DocumentUploadId};
+use systemprompt_models::sessions::WidenPolicyRequest;
+
+pub use records::{
+    ChatArtifact, ChatContextRef, ChatDeskRequest, ChatQuestion, ChatQuestionItem,
+    ChatQuestionOption, ChatReasoning, ChatTodo, ChatToolOutput, ChatWidening,
+};
 
 use crate::error::Limit;
 use crate::features::{self, FeatureFault, FeaturePhase, SessionEvent, StreamPhase};
@@ -75,113 +82,6 @@ pub enum TranscriptItem {
     Tool { index: u32 },
 }
 
-/// Something the person had open when they wrote, sent beside the next
-/// message.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatContextRef {
-    pub kind: String,
-    pub id: String,
-    pub title: Option<String>,
-}
-
-impl From<ChatContextRef> for ResourceRef {
-    fn from(context: ChatContextRef) -> Self {
-        Self {
-            kind: context.kind,
-            id: context.id,
-            title: context.title,
-        }
-    }
-}
-
-impl From<&ResourceRef> for ChatContextRef {
-    fn from(context: &ResourceRef) -> Self {
-        Self {
-            kind: context.kind.clone(),
-            id: context.id.clone(),
-            title: context.title.clone(),
-        }
-    }
-}
-
-/// One option of a question.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatQuestionOption {
-    pub label: String,
-    pub description: String,
-}
-
-/// One question of a request: pick one (or several when `multiple`), or
-/// write an answer when `free_text`.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatQuestionItem {
-    pub question: String,
-    pub header: String,
-    pub options: Vec<ChatQuestionOption>,
-    pub multiple: bool,
-    pub free_text: bool,
-}
-
-/// Questions the agent asked, answered with `ChatConversation::answer`
-/// (one list of labels or text per question, in order).
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatQuestion {
-    pub question_id: String,
-    pub questions: Vec<ChatQuestionItem>,
-}
-
-/// A request a chat tool put on the desk (a routine proposal, a change to
-/// confirm), answered with `ChatConversation::desk`. `request_json` is the
-/// whole request; `summary` its kind.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatDeskRequest {
-    pub request_id: String,
-    pub summary: String,
-    pub request_json: String,
-}
-
-/// A held call asking to widen the session's sandbox; decided in the
-/// approvals slice by its `call_id`. `widening_json` names what it widens.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatWidening {
-    pub call_id: CallId,
-    pub widening_json: String,
-}
-
-/// One entry of the session's todo list; `status` and `priority` are the
-/// engine's words (`pending`, `in_progress`, `completed`, ...).
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatTodo {
-    pub content: String,
-    pub status: String,
-    pub priority: String,
-}
-
-/// What a finished tool call returned, or the error it failed with.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatToolOutput {
-    pub tool_call_id: AiToolCallId,
-    pub tool: String,
-    pub output: String,
-    pub failed: bool,
-}
-
-/// The model's reasoning for one part.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatReasoning {
-    pub part_id: String,
-    pub text: String,
-}
-
-/// An artifact the agent built or changed, at its latest version.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ChatArtifact {
-    pub artifact_id: String,
-    pub kind: String,
-    pub title: String,
-    pub version: u32,
-}
-
 /// The conversation's state. `held` are the session's calls waiting for a
 /// decision, each opened in the approvals slice by its `call_id`.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -224,21 +124,14 @@ pub(super) fn snapshot(state: &ConversationState) -> ConversationSnapshot {
         held: state.held.clone(),
         questions: state.questions.iter().map(question).collect(),
         desk: state.desk.iter().map(desk).collect(),
-        widening: state
-            .widening
-            .iter()
-            .map(|request| ChatWidening {
-                call_id: request.call_id.clone(),
-                widening_json: serde_json::to_string(&request.widening).unwrap_or_default(),
-            })
-            .collect(),
+        widening: state.widening.iter().filter_map(widening).collect(),
         todos: state
             .todos
             .iter()
             .map(|todo| ChatTodo {
                 content: todo.content.clone(),
-                status: word(serde_json::to_value(todo.status)),
-                priority: word(serde_json::to_value(todo.priority)),
+                status: todo.status.as_str().to_owned(),
+                priority: todo.priority.as_str().to_owned(),
             })
             .collect(),
         reasoning: state
@@ -271,16 +164,22 @@ pub(super) fn snapshot(state: &ConversationState) -> ConversationSnapshot {
     }
 }
 
-fn word(value: serde_json::Result<serde_json::Value>) -> String {
-    value
-        .ok()
-        .and_then(|value| value.as_str().map(str::to_owned))
-        .unwrap_or_default()
+fn widening(request: &WidenPolicyRequest) -> Option<ChatWidening> {
+    match serde_json::to_string(&request.widening) {
+        Ok(widening_json) => Some(ChatWidening {
+            call_id: request.call_id.clone(),
+            widening_json,
+        }),
+        Err(error) => {
+            tracing::warn!(call_id = request.call_id.as_str(), %error, "a widening request could not be encoded");
+            None
+        },
+    }
 }
 
 fn question(asked: &PendingQuestion) -> ChatQuestion {
     ChatQuestion {
-        question_id: asked.question_id.as_str().to_owned(),
+        question_id: asked.question_id.clone(),
         questions: asked
             .questions
             .iter()
@@ -321,7 +220,7 @@ fn output(output: &ToolOutput) -> ChatToolOutput {
 
 fn artifact(artifact: &ArtifactRef) -> ChatArtifact {
     ChatArtifact {
-        artifact_id: artifact.artifact_id.as_str().to_owned(),
+        artifact_id: artifact.artifact_id.clone(),
         kind: artifact.kind.clone(),
         title: artifact.title.clone(),
         version: artifact.version,

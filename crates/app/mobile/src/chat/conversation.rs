@@ -151,11 +151,9 @@ impl ChatConversation {
 
     pub async fn answer(
         &self,
-        question_id: String,
+        question_id: QuestionId,
         answers: Vec<Vec<String>>,
     ) -> Result<(), MobileError> {
-        let question_id =
-            QuestionId::parse(&question_id).map_err(|_unknown| MobileError::NotFound)?;
         self.act(ConversationAction::Answer {
             question_id,
             answers,
@@ -165,11 +163,9 @@ impl ChatConversation {
 
     pub async fn permit(
         &self,
-        permission_id: String,
+        permission_id: PermissionId,
         reply: ChatPermitReply,
     ) -> Result<(), MobileError> {
-        let permission_id =
-            PermissionId::parse(&permission_id).map_err(|_unknown| MobileError::NotFound)?;
         let reply = match reply {
             ChatPermitReply::Once => RemoteReply::Once,
             ChatPermitReply::Always => RemoteReply::Always,
