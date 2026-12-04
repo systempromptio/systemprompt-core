@@ -11,7 +11,9 @@ use systemprompt_api::routes::gateway::bridge_manifest;
 use systemprompt_api::services::middleware::{JtiRevocationChecker, JwtContextExtractor};
 use systemprompt_manifest::profile::PathsConfig;
 use systemprompt_marketplace::{AllowAllFilter, MarketplaceFilter};
-use systemprompt_models::bridge::manifest::{MANIFEST_SCHEMA_HEADER, SignedManifestEnvelope};
+use systemprompt_models::bridge::manifest::{
+    MANIFEST_SCHEMA_HEADER, ManifestSigAlg, SignedManifestEnvelope, key_id_for_pubkey,
+};
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
     TestBootstrap, fixture_app_context_with, init_isolated_bootstrap, seed_bridge_credential,
@@ -119,6 +121,15 @@ async fn a_matching_entity_tag_answers_not_modified_with_no_body() {
     let body = to_bytes(first.into_body(), usize::MAX).await.expect("body");
     let envelope: SignedManifestEnvelope = serde_json::from_slice(&body).expect("envelope");
     assert!(!envelope.payload.is_empty());
+    let manifest_key_id = key_id_for_pubkey(&harness.ctx.signing_keys().manifest_pubkey_b64());
+    assert_eq!(envelope.signatures.len(), 1, "{:?}", envelope.signatures);
+    assert_eq!(envelope.signatures[0].alg, ManifestSigAlg::Ed25519);
+    assert_eq!(envelope.signatures[0].key_id, manifest_key_id);
+    assert_eq!(
+        envelope.signatures[0].sig_b64,
+        envelope.signature.as_str(),
+        "the compatibility signature carries the listed ed25519 signature"
+    );
 
     let revalidated = fetch(&harness, &[("if-none-match", tag.as_str())]).await;
     assert_eq!(revalidated.status(), StatusCode::NOT_MODIFIED);

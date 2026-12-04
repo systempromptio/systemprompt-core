@@ -23,6 +23,7 @@ fn envelope_requiring(floor: Option<&str>) -> SignedManifestEnvelope {
     SignedManifestEnvelope {
         payload: value.to_string(),
         signature: ManifestSignature::new(""),
+        signatures: Vec::new(),
     }
 }
 

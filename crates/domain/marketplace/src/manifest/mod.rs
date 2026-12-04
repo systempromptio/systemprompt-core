@@ -28,8 +28,8 @@ use systemprompt_identifiers::{LibraryArtifactId, SkillId, UserId};
 use systemprompt_manifest::services::{MarketplaceConfig, ServicesConfig};
 use systemprompt_models::bridge::ids::ManifestSignature;
 use systemprompt_models::bridge::manifest::{
-    ManifestClaudeCode, ManifestMarketplace, ManifestOpenCode, SignedManifest,
-    SignedManifestEnvelope, ThemeRef,
+    EnvelopeSignature, ManifestClaudeCode, ManifestMarketplace, ManifestOpenCode, ManifestSigAlg,
+    SignedManifest, SignedManifestEnvelope, ThemeRef, key_id_for_pubkey,
 };
 use systemprompt_security::keys::SigningKeys;
 use systemprompt_security::manifest_signing;
@@ -168,9 +168,15 @@ impl ManifestService {
     ) -> Result<SignedManifestEnvelope, MarketplaceError> {
         let payload = manifest_signing::canonicalize(manifest)?;
         let signature = keys.sign_manifest_bytes(payload.as_bytes());
+        let ed25519 = EnvelopeSignature {
+            alg: ManifestSigAlg::Ed25519,
+            key_id: key_id_for_pubkey(&keys.manifest_pubkey_b64()),
+            sig_b64: signature.clone(),
+        };
         Ok(SignedManifestEnvelope {
             payload,
             signature: ManifestSignature::new(signature),
+            signatures: vec![ed25519],
         })
     }
 }
