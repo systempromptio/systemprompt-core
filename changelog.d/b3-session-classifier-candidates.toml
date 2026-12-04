@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Extensions"
+text = "A session classifier reads its candidates through `SessionCandidates` instead of querying `user_sessions`: unclassified sessions whose user agent contains a literal needle, whose user agent is empty or starts with `{`, or whose fingerprint rotates across distinct IPs, each bounded by a `CandidateWindow` (days, limit)."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`contract::{SessionCandidates, SessionCandidate, CandidateWindow, FingerprintRotation}` (`SessionCandidates::from_context(&JobContext)`, `by_user_agent`, `with_templated_user_agent`, `by_fingerprint_rotation`) and `SessionRepository::{list_candidates_by_user_agent, list_candidates_with_templated_user_agent, list_candidates_by_fingerprint_rotation}`; every read returns only sessions `is_human_traffic()` still passes, newest first."

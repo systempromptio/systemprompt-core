@@ -49,7 +49,10 @@ use chrono::{DateTime, Utc};
 use systemprompt_traits::{RetentionPurge, RetentionSweep};
 
 /// The operational tables the retention job prunes, each by one timestamp
-/// column compared with `<` against the target's cutoff.
+/// column compared with `<` against the target's cutoff. A target is pruned
+/// only through the `RetentionDecl::Purge` its table's owner contributes:
+/// `UserSessions` by the users member, `SecretAuditLog` by the member that
+/// owns `secret_audit_log` (core ships no such table).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RetentionTarget {
     Logs,
@@ -62,10 +65,12 @@ pub enum RetentionTarget {
     AiQuotaBuckets,
     EngagementEvents,
     FingerprintReputation,
+    UserSessions,
+    SecretAuditLog,
 }
 
 impl RetentionTarget {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Logs,
         Self::AnalyticsEvents,
         Self::AiRequestMessages,
@@ -76,6 +81,8 @@ impl RetentionTarget {
         Self::AiQuotaBuckets,
         Self::EngagementEvents,
         Self::FingerprintReputation,
+        Self::UserSessions,
+        Self::SecretAuditLog,
     ];
 
     #[must_use]
@@ -91,6 +98,8 @@ impl RetentionTarget {
             Self::AiQuotaBuckets => "ai_quota_buckets",
             Self::EngagementEvents => "engagement_events",
             Self::FingerprintReputation => "fingerprint_reputation",
+            Self::UserSessions => "user_sessions",
+            Self::SecretAuditLog => "secret_audit_log",
         }
     }
 
@@ -100,12 +109,14 @@ impl RetentionTarget {
             Self::Logs | Self::AnalyticsEvents => "timestamp",
             Self::AiQuotaBuckets => "window_start",
             Self::FingerprintReputation => "last_seen_at",
+            Self::UserSessions => "last_activity_at",
             Self::AiRequestMessages
             | Self::McpToolExecutions
             | Self::EventOutbox
             | Self::AiRequestPayloads
             | Self::GovernanceDecisions
-            | Self::EngagementEvents => "created_at",
+            | Self::EngagementEvents
+            | Self::SecretAuditLog => "created_at",
         }
     }
 }

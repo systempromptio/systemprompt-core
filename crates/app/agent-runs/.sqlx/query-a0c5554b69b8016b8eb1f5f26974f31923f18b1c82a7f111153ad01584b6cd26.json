@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE agent_runs SET after_hook_at = NOW()\n            WHERE id = $1 AND finished_at IS NOT NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a0c5554b69b8016b8eb1f5f26974f31923f18b1c82a7f111153ad01584b6cd26"
+}

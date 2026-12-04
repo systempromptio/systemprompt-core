@@ -196,7 +196,8 @@ fn the_install_tables_are_exactly_the_ruled_rows() {
             "scoped-tokens",
             "broker-calls",
             "admitted-models",
-            "agent-invocations"
+            "agent-invocations",
+            "document-grants"
         ]
     );
 }

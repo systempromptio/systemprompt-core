@@ -28,6 +28,7 @@ fn read(r: &Resolved<'_>, row: InstallConferral) -> Option<ConferralError> {
         InstallConferral::BrokerCalls => r.broker_calls().err(),
         InstallConferral::AdmittedModels => r.admitted_models().err(),
         InstallConferral::AgentInvocations => r.agent_invoker().err(),
+        InstallConferral::DocumentGrants => r.document_grants().err(),
     }
 }
 

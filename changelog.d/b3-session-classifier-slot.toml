@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Extensions"
+text = "A member contributes a session classifier with `c.slot::<SessionClassifierSlot>().classifier(factory)`. The users member's new `session_classifiers` job (every 15 minutes) stamps each verdict on sessions not yet classified, storing the reason as `<member>:<slug>` beside core's own `behavioral_bot_reason` values and adding its score (1 to 100)."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`contract::{SessionClassifierSlot, SessionClassifier, SessionBotVerdict, SessionClassifiers, ContributedClassifier, SessionClassifierError}`, the `session_classifiers` job (`jobs::SessionClassifierJob`) and `SessionRepository::mark_behavioral_bot(&SessionId, &SessionBotReason) -> Result<bool>`, which stamps only sessions `is_human_traffic()` still passes."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`analytics::{SessionBotReason, MemberBotReason, BotReasonSlug, MemberBotReasonError}`: a stored behavioural-bot reason is one of core's `BehavioralBotReason`s or a member reason `<member>:<slug>` with a score of 1 to 100."

@@ -28,11 +28,13 @@
 
 pub mod declaration;
 mod files;
+mod first_party_web;
 mod person_ui;
 mod references;
 mod secrets;
+mod writes;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use async_trait::async_trait;
@@ -42,113 +44,24 @@ use systemprompt_extension::prelude::{
     PlaneSnapshot, PlaneTx, ResolvedEntities,
 };
 use systemprompt_identifiers::{ClientId, UserId};
-use systemprompt_oauth::repository::{ClientRepository, DeclaredClientWrite};
-use systemprompt_users::{DeclaredUserWrite, UserRepository};
+use systemprompt_oauth::repository::ClientRepository;
+use systemprompt_users::UserRepository;
 
-use files::{backend, declared_secret_hash, encode, invalid};
+use files::{backend, encode, invalid};
 pub use files::{declared_entities, render_document};
 pub use references::IdentitySecretReferences;
 pub use secrets::IdentityClientSecrets;
 
-use declaration::{CLIENT_PREFIX, ClientValue, USER_PREFIX, UserValue, client_key, user_key};
+use declaration::{
+    CLIENT_PREFIX, ClientValue, DeclaredClientKind, USER_PREFIX, UserValue, client_key, user_key,
+};
+use writes::{Declared, write_client, write_user};
 
 pub const IDENTITY_PLANE: &str = "identity";
 pub const IDENTITY_DIR: &str = "identity";
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct IdentityPlane;
-
-#[derive(Clone, Copy)]
-struct Declared<'a> {
-    value: Option<&'a str>,
-    source: &'a str,
-}
-
-impl IdentityPlane {
-    async fn write_user(
-        tx: &mut PlaneTransaction,
-        email: &str,
-        value: Option<&str>,
-        source: &str,
-        outcome: &mut ApplyOutcome,
-    ) -> ConfigPlaneResult<()> {
-        let Some(value) = value else {
-            UserRepository::release_declared_on(tx, email)
-                .await
-                .map_err(backend)?;
-            outcome.deleted += 1;
-            return Ok(());
-        };
-        let user: UserValue = serde_json::from_str(value).map_err(backend)?;
-        UserRepository::upsert_declared_on(
-            tx,
-            &DeclaredUserWrite {
-                email,
-                name: &user.name,
-                account_kind: user.kind.as_str(),
-                roles: &user.roles,
-                status: user.status.as_str(),
-                source,
-            },
-        )
-        .await
-        .map_err(backend)?;
-        outcome.updated += 1;
-        Ok(())
-    }
-
-    async fn write_client(
-        tx: &mut PlaneTransaction,
-        secrets: Option<&IdentityClientSecrets>,
-        client_id: ClientId,
-        declared: Declared<'_>,
-        outcome: &mut ApplyOutcome,
-    ) -> ConfigPlaneResult<()> {
-        let Declared { value, source } = declared;
-        let Some(value) = value else {
-            ClientRepository::release_declared_on(tx, &client_id)
-                .await
-                .map_err(backend)?;
-            outcome.deleted += 1;
-            return Ok(());
-        };
-        let client: ClientValue = serde_json::from_str(value).map_err(backend)?;
-        let owner = UserRepository::find_id_by_email_on(tx, &client.owner)
-            .await
-            .map_err(backend)?
-            .ok_or_else(|| {
-                invalid(
-                    IDENTITY_DIR,
-                    &format_args!(
-                        "oauth client {client_id}: owner {} is not a user; declare it under \
-                         `users`",
-                        client.owner
-                    ),
-                )
-            })?;
-        let secret_hash = declared_secret_hash(secrets, &client_id, client.secret_key.as_deref())?;
-        ClientRepository::upsert_declared_on(
-            tx,
-            &DeclaredClientWrite {
-                client_id: &client_id,
-                client_name: &client.name,
-                owner_user_id: &owner,
-                is_active: client.active,
-                secret_key: client.secret_key.as_deref(),
-                secret_hash: secret_hash.as_deref(),
-                redirect_uris: &client.redirect_uris,
-                grant_types: &client.grant_types,
-                scopes: &client.scopes,
-                person_ui: client.person_ui,
-                source,
-            },
-        )
-        .await
-        .map_err(backend)?;
-        outcome.updated += 1;
-        Ok(())
-    }
-}
 
 #[async_trait]
 impl ConfigPlane for IdentityPlane {
@@ -213,6 +126,11 @@ impl ConfigPlane for IdentityPlane {
             .await
             .map_err(backend)?;
         let owner_ids: Vec<UserId> = clients.iter().map(|c| c.owner_user_id.clone()).collect();
+        let first_party_web: HashSet<ClientId> = ClientRepository::list_first_party_web_on(tx)
+            .await
+            .map_err(backend)?
+            .into_iter()
+            .collect();
         let owners: HashMap<UserId, String> = UserRepository::emails_by_ids_on(tx, &owner_ids)
             .await
             .map_err(backend)?
@@ -232,6 +150,11 @@ impl ConfigPlane for IdentityPlane {
                 secret_key: row.secret_key,
                 active: row.is_active,
                 person_ui: row.person_ui,
+                kind: if first_party_web.contains(&row.client_id) {
+                    DeclaredClientKind::FirstPartyWeb
+                } else {
+                    DeclaredClientKind::Standard
+                },
             })?;
             snapshot.insert(client_key(&row.client_id), value);
         }
@@ -253,7 +176,7 @@ impl ConfigPlane for IdentityPlane {
         for (key, resolved) in users {
             let email = key.trim_start_matches(USER_PREFIX);
             let source = resolved.source.to_string();
-            Self::write_user(tx, email, resolved.value.as_deref(), &source, &mut outcome).await?;
+            write_user(tx, email, resolved.value.as_deref(), &source, &mut outcome).await?;
         }
         for (key, resolved) in clients {
             let Some(client_id) = key.strip_prefix(CLIENT_PREFIX) else {
@@ -263,7 +186,7 @@ impl ConfigPlane for IdentityPlane {
                 ));
             };
             let source = resolved.source.to_string();
-            Self::write_client(
+            write_client(
                 tx,
                 secrets,
                 ClientId::new(client_id),

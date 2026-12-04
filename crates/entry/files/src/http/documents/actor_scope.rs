@@ -10,11 +10,14 @@
 //!
 //! Two further refusals apply. A bearer-class token sent as the
 //! session cookie (one the web login did not mint) is refused `401`, so the
-//! cookie cannot carry anything but a browser session. And a browser-session
-//! request the browser marks cross-site (`Sec-Fetch-Site`), or whose
-//! `Origin` is not the site's configured public URL, is refused `403`, as is
-//! one carrying neither header: the person's cookie acts only from the
-//! person's own pages.
+//! cookie cannot carry anything but a browser session. And a request whose
+//! session cookie authenticated it, which the browser marks cross-site
+//! (`Sec-Fetch-Site`), or whose `Origin` is not the site's configured public
+//! URL, is refused `403`, as is one carrying neither header: the person's
+//! cookie acts only from the person's own pages. The check guards the
+//! ambient cookie against cross-site request forgery, so it applies to cookie
+//! transport only; a browser-session token presented in the `Authorization`
+//! header is sent deliberately by its holder and is not subject to it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -43,7 +46,7 @@ pub async fn scope(request: Request, next: Next) -> Response {
         )
         .into_response();
     }
-    if ctx.is_browser_session() {
+    if ctx.is_cookie_transport() {
         let Some(edge) = request.extensions().get::<Arc<EdgeConfigView>>() else {
             return ApiHttpError::internal(
                 "document routes are mounted without the site configuration",

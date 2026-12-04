@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE access_control_rules\n        SET access = $2, justification = $3, source = $4, valid_until = $5, updated_at = NOW()\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5e2e4b36b5255176d99232200b3639a6f0deaeafb70a3269084c85ca23c6c69f"
+}

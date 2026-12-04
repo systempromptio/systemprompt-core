@@ -4,10 +4,7 @@
 //! is `None` for a person's own key. [`ApiKeyService::own_session`] is the
 //! gateway session bound to a key, bound to a fresh id when it has none.
 //!
-//! [`ApiKeyService::issue`] and [`ApiKeyService::ensure`] serve in-process
-//! issuers and bind the purpose they are given. An administrator's request
-//! goes through [`ApiKeyService::issue_for_admin`] or
-//! [`ApiKeyService::ensure_for_admin`] (`api_key_admin`).
+//! A reused key ([`ApiKeyService::ensure`]) is one bound to the same purpose.
 //!
 //! Every key passes through [`ApiKeyLifetime`]: with a ceiling configured, an
 //! omitted expiry becomes `now + max` and an expiry beyond it is refused with
@@ -74,6 +71,14 @@ impl ApiKeyService {
         self.issue_recording(params, None).await
     }
 
+    pub async fn ensure(
+        &self,
+        params: IssueApiKeyParams<'_>,
+        renew_before: chrono::TimeDelta,
+    ) -> Result<EnsuredApiKey> {
+        self.ensure_recording(params, None, renew_before).await
+    }
+
     pub(super) async fn issue_recording(
         &self,
         params: IssueApiKeyParams<'_>,
@@ -90,14 +95,6 @@ impl ApiKeyService {
         })
     }
 
-    pub async fn ensure(
-        &self,
-        params: IssueApiKeyParams<'_>,
-        renew_before: chrono::TimeDelta,
-    ) -> Result<EnsuredApiKey> {
-        self.ensure_recording(params, None, renew_before).await
-    }
-
     pub(super) async fn ensure_recording(
         &self,
         params: IssueApiKeyParams<'_>,
@@ -112,8 +109,8 @@ impl ApiKeyService {
         let outcome = self
             .repository
             .ensure_api_key(prepared.create_params(&params, issued_by), |key| {
-                key.is_active(now)
-                    && key.purpose.as_deref() == purpose
+                key.purpose.as_deref() == purpose
+                    && key.is_active(now)
                     && lifetime.admits(key.created_at, renew_at)
                     && key.expires_at.is_none_or(|at| at > renew_at)
             })

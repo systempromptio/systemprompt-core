@@ -7,9 +7,13 @@
 
 pub mod behavioral_bot;
 pub mod bot_keywords;
+pub mod session_bot_reason;
 pub mod time_bucket;
 pub mod traffic_class;
 
 pub use behavioral_bot::BehavioralBotReason;
+pub use session_bot_reason::{
+    BotReasonSlug, MemberBotReason, MemberBotReasonError, SessionBotReason,
+};
 pub use time_bucket::TimeBucket;
 pub use traffic_class::TrafficClass;

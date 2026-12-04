@@ -55,6 +55,7 @@ impl TokenIssuanceOrchestrator<'_> {
             validate_client_credentials(repo, &client_id, request.client_secret.as_deref()).await?;
         require_public_client_redirect(&client.token_endpoint_auth_method, &request)?;
         let ui_session = repo.is_person_ui_client(&client_id).await?;
+        let first_party_web = repo.is_first_party_web_client(&client_id).await?;
 
         let refresh_token = MintedRefreshToken::mint();
         let validation_result = validate_authorization_code(AuthCodeValidationParams {
@@ -82,6 +83,7 @@ impl TokenIssuanceOrchestrator<'_> {
                 session_started_at: validation_result.issued_at,
                 authenticated_at: validation_result.authenticated_at,
                 ui_session,
+                first_party_web,
                 config: self.config,
             },
             self.state,
@@ -128,6 +130,7 @@ impl TokenIssuanceOrchestrator<'_> {
 
         validate_client_credentials(repo, &client_id, request.client_secret.as_deref()).await?;
         let ui_session = repo.is_person_ui_client(&client_id).await?;
+        let first_party_web = repo.is_first_party_web_client(&client_id).await?;
 
         let stored_resource = repo
             .refresh_token_resource(&refresh_token, &client_id)
@@ -169,6 +172,7 @@ impl TokenIssuanceOrchestrator<'_> {
                 session_started_at: consumed.session_started_at,
                 authenticated_at: consumed.authenticated_at,
                 ui_session,
+                first_party_web,
                 config: self.config,
             },
             self.state,

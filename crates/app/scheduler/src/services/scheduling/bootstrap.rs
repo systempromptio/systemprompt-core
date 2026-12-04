@@ -6,10 +6,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use systemprompt_identifiers::{Actor, JobName, UserId};
+use systemprompt_identifiers::{JobName, UserId};
 use systemprompt_traits::{StartupEventExt, StartupEventSender};
 use tokio::sync::Mutex;
 
+use super::owners::JobOwner;
 use super::{RunningJobs, SchedulerService, dispatch};
 use crate::error::SchedulerResult;
 use crate::models::JobStatus;
@@ -65,7 +66,6 @@ impl SchedulerService {
             .get(job_name)
             .cloned()
             .unwrap_or_else(|| ctx.system_admin_id.clone());
-        let actor = Actor::job(owner_id, job_name.as_str());
 
         ctx.events.bootstrap_job_started(job_name.to_string());
 
@@ -80,7 +80,7 @@ impl SchedulerService {
             dispatch::JobDispatch {
                 job,
                 job_name: job_name.clone(),
-                actor,
+                owner: JobOwner::Resolved(owner_id),
                 repository: self.repository.clone(),
                 app_context: Arc::clone(&self.app_context),
                 db_pool: Arc::clone(&self.db_pool),

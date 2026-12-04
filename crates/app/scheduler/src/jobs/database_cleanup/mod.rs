@@ -65,7 +65,7 @@ impl Job for DatabaseCleanupJob {
     }
 
     fn description(&self) -> &'static str {
-        "Deletes logs, analytics events, stored AI request messages, MCP tool executions, processed outbox rows, engagement events and idle fingerprint reputations past their profile.retention windows, in batches; deletion requires enforce"
+        "Deletes logs, analytics events, stored AI request messages, MCP tool executions, processed outbox rows, engagement events, idle fingerprint reputations, idle expired user sessions and secret audit rows past their profile.retention windows, in batches; deletion requires enforce"
     }
 
     fn schedule(&self) -> &'static str {
@@ -194,6 +194,11 @@ fn plan(
         (
             RetentionTarget::FingerprintReputation,
             retention.fingerprint_reputation_days,
+        ),
+        (RetentionTarget::UserSessions, retention.user_sessions_days),
+        (
+            RetentionTarget::SecretAuditLog,
+            retention.secret_audit_log_days,
         ),
     ]
 }

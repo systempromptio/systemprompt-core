@@ -3,8 +3,8 @@
 //! Mints, lists, and revokes `sp-live-` personal access tokens directly
 //! against the database — the same `ApiKeyService` path the gateway's
 //! browser-consent exchange lands on, usable before any admin HTTP session
-//! or external identity provider exists. A key issued here records the system
-//! admin as its issuer when that user exists.
+//! or external identity provider exists. Issuance records the system admin as
+//! the key's issuer.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -98,10 +98,6 @@ struct KeyRow {
     #[serde(flatten)]
     limits: ApiKeyLimits,
     scopes: Vec<ScopeBinding>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    purpose: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    issued_by: Option<UserId>,
 }
 
 pub(super) async fn execute(cmd: ApiKeyCommands, host: &dyn CommandHost) -> Result<CommandOutput> {
@@ -123,15 +119,11 @@ pub(super) async fn execute(cmd: ApiKeyCommands, host: &dyn CommandHost) -> Resu
                 .find_by_name(&settings.system_admin_username)
                 .await?
                 .map(|user| user.id);
-            issue::execute(
-                &service,
-                args,
-                issue::Issuer {
-                    issued_by: system_admin.as_ref(),
-                    issuable: &settings.api_key_issuable_purposes,
-                },
-            )
-            .await
+            let issuer = issue::Issuer {
+                issued_by: system_admin.as_ref(),
+                issuable: &settings.api_key_issuable_purposes,
+            };
+            issue::execute(&service, issuer, args).await
         },
         ApiKeyCommands::List(args) => list(&service, &args).await,
         ApiKeyCommands::Revoke(args) => revoke(&service, &args).await,
@@ -153,8 +145,6 @@ async fn list(service: &ApiKeyService, args: &ListArgs) -> Result<CommandOutput>
             revoked_at: k.revoked_at,
             limits: k.limits,
             scopes: k.scopes,
-            purpose: k.purpose,
-            issued_by: k.issued_by,
         })
         .collect();
     Ok(CommandOutput::card_value("API Keys", &rows))

@@ -1,7 +1,7 @@
 [root]
 section = "Added"
 area = "Users"
-text = "An administrator can bind a caller purpose to a service account's API key, so an unattended process outside core's own runs presents a purpose to the credential broker. `POST /api/v1/admin/api-keys` takes an optional `purpose`, and `admin users api-key issue` takes `--purpose`. The purpose is admitted only when `security.api_keys.issuable_purposes` lists it (patterns such as `farm:*` and `workflow:*:write`; empty by default, which admits none) and the target is a service account; a refusal creates no key. A key records who issued it in `user_api_keys.issued_by` (migration `036`)."
+text = "An administrator binds a caller purpose to a service account's API key: `POST /api/v1/admin/api-keys` takes an optional `purpose` and `admin users api-key issue` takes `--purpose`. Only a purpose matching a pattern in the profile's `security.api_keys.issuable_purposes` is admitted (`*` stands for one segment; the empty default admits none), only for a service account and only when the issuer is known; a refusal creates no key. Each such key records its issuer in `issued_by` (the administrator over HTTP, the system admin from the CLI), and `--if-absent` reuses a key only when it is bound to the same purpose. `ApiKeyService::issue_for_admin` and `ensure_for_admin` carry the rule."
 
 [[crate]]
 name = "systemprompt-users"

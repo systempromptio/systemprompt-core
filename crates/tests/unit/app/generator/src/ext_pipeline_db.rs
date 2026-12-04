@@ -317,6 +317,7 @@ async fn generate_sitemap_chunks_into_index_when_over_url_limit() {
         content_repo(&db),
         &systemprompt_manifest::ConfigView::of(ensure_test_bootstrap().boot_config()),
         &boot.app_paths,
+        &crate::sitemap_static_urls_db::static_url_hooks(&db),
     )
     .await;
 
@@ -348,6 +349,13 @@ async fn generate_sitemap_chunks_into_index_when_over_url_limit() {
     assert!(
         chunk2.contains("extpipebulk-slug-"),
         "second chunk must carry overflow urls"
+    );
+    let chunk1 = fs::read_to_string(dist.join("sitemaps/sitemap-1.xml")).expect("chunk 1");
+    let about = format!("{}</loc>", crate::sitemap_static_urls_db::STATIC_ABOUT);
+    assert_eq!(
+        chunk1.matches(&about).count() + chunk2.matches(&about).count(),
+        1,
+        "a provider's static url lands once across the sitemap index"
     );
 }
 

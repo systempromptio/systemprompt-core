@@ -519,3 +519,351 @@ install_admitted_schemas(
 
 - [concepts/extensions.md](../concepts/extensions.md) — the composition contract and how the pieces fit together.
 - [configure-providers.md](configure-providers.md) — configuring AI providers through the gateway.
+
+### Declaring your web UI as a first-party web client
+
+A member that serves its own web UI from the site (an admin console, for example) declares the UI's OAuth client in `services/identity/`, with `kind: first_party_web`. Its authorization-code grant, and every refresh, mints a **browser session**, the same session the built-in `sp_web` client carries. The person signed in through that UI is treated as the person, not as an agent acting for them.
+
+```yaml
+# services/identity/console.yaml
+oauth_clients:
+  - client_id: console
+    name: Console
+    owner: ops@example.com
+    kind: first_party_web
+    redirect_uris:
+      - /admin/login
+      - https://example.com/admin/login
+    scopes: [admin, user]
+```
+
+The identity plane refuses the declaration unless all of these hold:
+
+- the client is public, so there is no `secret_key`;
+- `grant_types` includes `authorization_code` and allows nothing except `refresh_token` besides it;
+- it has at least one redirect URI, and every redirect URI is either a path on the site (`/admin/login`, not `//host/...`) or an `https` URI with no fragment, with all the `https` URIs on one host;
+- it is not a platform client (`sp_web`, `sp_bridge`, `sp_cli`, `sys_*`, or a CIMD URL);
+- it is not also `person_ui: true`.
+
+`kind` defaults to `standard`, so a client that leaves it out mints ordinary tokens. Changing a client's `kind` revokes its outstanding refresh tokens. Removing the declaration releases the client, and the mark is no longer honoured. `person_ui` still covers loopback and private-scheme UIs: those mint a `ui`-audience UI session, not a browser session.
+
+### Assigning a member's roles
+
+A role a member declares with `Contributions::role` joins the composition's role catalog. Once the member is admitted, an operator can assign that role from the CLI, alongside the built-in `admin`, `user` and `anonymous` roles:
+
+```rust
+fn contribute(&self, c: &mut Contributions<'_>) -> Result<(), ContributionError> {
+    c.role(ExtensionRole::new("brain_editor", "Brain editor", "Curates team memory"));
+    Ok(())
+}
+```
+
+```bash
+systemprompt admin users role assign <USER_ID> --roles user,brain_editor
+```
+
+`--roles` replaces the user's whole role list. A name that is neither built in nor declared by an admitted member is refused, and the error lists the valid names. Code that needs the same check can call `systemprompt_identity_entry::cli::users::check_assignable_roles(&roles, &catalog)`; the `CatalogRoleNames` it takes comes from the kernel (`resolved.get::<Arc<CatalogRoleNames>>()`). While `services/identity/` is file-managed, role grants belong in the declaration (`users[].roles`), and the command is refused there as before.
+
+### Session classifiers
+
+A member that judges sessions to be bots contributes a `SessionClassifier` to the users member's `SessionClassifierSlot` instead of writing `user_sessions` itself. The users member's `session_classifiers` job (every 15 minutes) runs each contributed classifier and stamps every verdict through `SessionRepository::mark_behavioral_bot`.
+
+- A verdict names a session, a reason slug (`BotReasonSlug`: 1-64 of `a-z`, `0-9`, `_`, starting with a letter) and a score from 1 to 100.
+- Core stores the reason as `<member>:<slug>` in `behavioral_bot_reason`, using the id of the member that contributed the classifier. A classifier cannot write another member's namespace or one of core's own reasons (`request_count_exceeded`, `ghost_session`, `no_javascript`, which never contain `:`). Read a stored value back with `SessionBotReason::parse_stored`.
+- Only sessions that `is_human_traffic()` still passes are stamped. A session another signal already classified keeps its reason. The score is raised to at least the verdict's score.
+- A classifier that returns `Err`, or a verdict with a score outside 1..=100, counts as a failure for that run. The other classifiers and verdicts still apply.
+- If one member gives two classifiers the same `name()`, the slot is refused.
+
+```rust
+use systemprompt::users::contract::{
+    SessionBotVerdict, SessionClassifier, SessionClassifierError, SessionClassifierSlot,
+};
+use systemprompt::models::analytics::BotReasonSlug;
+
+struct TemplateUa(DbPool);
+
+#[async_trait::async_trait]
+impl SessionClassifier for TemplateUa {
+    fn name(&self) -> &'static str { "template_ua" }
+
+    async fn classify(&self, _ctx: &JobContext)
+        -> Result<Vec<SessionBotVerdict>, SessionClassifierError>
+    {
+        let reason = BotReasonSlug::parse("template_ua")
+            .map_err(|e| SessionClassifierError::Unavailable(Box::new(e)))?;
+        let ids = load_candidates(&self.0).await
+            .map_err(|e| SessionClassifierError::Unavailable(Box::new(e)))?;
+        Ok(ids.into_iter()
+            .map(|session_id| SessionBotVerdict { session_id, reason: reason.clone(), score: 40 })
+            .collect())
+    }
+}
+
+// in contribute:
+c.slot::<SessionClassifierSlot>().classifier(|r: &Resolved<'_>| {
+    let classifier: Arc<dyn SessionClassifier> = Arc::new(TemplateUa(r.get::<DbPool>()?));
+    Ok(classifier)
+});
+// stored as `site-ops:template_ua`, score 40
+```
+
+### Retention for sessions and the secret audit log
+
+`database_cleanup` prunes every `RetentionTarget` through the `RetentionDecl::Purge` that the owner of the target's table contributes, using the window from `profile.retention`. Two targets cover tables outside the operational log set:
+
+| Target | Table / column | Window | Purged by |
+|---|---|---|---|
+| `RetentionTarget::UserSessions` | `user_sessions.last_activity_at` | `retention.user_sessions_days` (90) | the users member: a session goes once its last activity and its expiry are both before the cutoff |
+| `RetentionTarget::SecretAuditLog` | `secret_audit_log.created_at` | `retention.secret_audit_log_days` (365) | the member that owns `secret_audit_log`; core ships no such table, so the target is skipped until a member contributes the purge |
+
+A member that owns a target's table contributes the purge, keeps the SQL in its repository and deletes in batches:
+
+```rust
+struct SecretAuditPurge;
+
+#[async_trait::async_trait]
+impl RetentionPurge for SecretAuditPurge {
+    fn table(&self) -> &'static str {
+        RetentionTarget::SecretAuditLog.table()
+    }
+
+    async fn purge_before(&self, ctx: &JobContext, cutoff: DateTime<Utc>, batch: i64)
+        -> ProviderResult<u64>
+    {
+        let db = Arc::clone(ctx.get::<DbPool>()?);
+        SecretAuditRepository::new(&db)
+            .purge_before(cutoff, batch)
+            .await
+            .map_err(|e| ProviderError::Internal(Box::new(e)))
+    }
+}
+
+// in contribute:
+c.retention(RetentionDecl::Purge(Arc::new(SecretAuditPurge)));
+```
+
+```yaml
+# profile
+retention:
+  user_sessions_days: 90
+  secret_audit_log_days: 30
+```
+
+As with every target, only enforced runs delete rows, a hold can clamp the cutoff, and two purges for one table refuse the run. Use a `RetentionSweep` only for a table that no target names.
+
+### Sitemap URLs a member contributes
+
+`generate_sitemap` writes `sitemap.xml` from the configured content sources and from every `SitemapProvider` a member registers in the content slot. Each provider's `static_urls(base_url)` is added to the sitemap. Entries are deduplicated by `loc` and the first one wins: a configured source's URL beats a provider's, and an earlier member's beats a later one's in composition order. Deduplication runs before the sitemap is split into a sitemap index at 50 000 URLs, so it applies there too.
+
+```rust
+c.slot::<ContentSlot>(|b| {
+    b.sitemap_provider(|_: &Resolved<'_>| -> Built<dyn SitemapProvider> {
+        Ok(Some(Arc::new(SitePages)))
+    });
+});
+
+#[async_trait]
+impl SitemapProvider for SitePages {
+    fn provider_id(&self) -> &'static str { "site-pages" }
+    fn static_urls(&self, base_url: &str) -> Vec<SitemapUrlEntry> {
+        vec![SitemapUrlEntry {
+            loc: format!("{base_url}/pricing"),
+            lastmod: "2026-12-01".to_owned(),
+            changefreq: "monthly".to_owned(),
+            priority: 0.6,
+            alternates: Vec::new(),
+        }]
+    }
+    async fn resolve_placeholders(&self, _: &SitemapContext<'_>, _: &serde_json::Value, _: &[PlaceholderMapping])
+        -> ProviderResult<HashMap<String, String>> { Ok(HashMap::new()) }
+}
+```
+
+A publish step passes the built hooks: `generate_sitemap(repo, &config, paths, ctx.get::<Arc<ContentHooks>>()?)`. Do not edit `sitemap.xml` after it is written.
+
+### Assets a member ships
+
+A member declares each file it publishes into the web dist once, in `contribute`:
+
+```rust
+c.asset_with(|paths: &dyn AssetPaths| {
+    vec![
+        AssetDefinition::css(paths.storage_files().join("site/site.css"), "css/site.css"),
+        AssetDefinition::builder(paths.storage_files().join("site/og.png"), "img/og.png", AssetType::Image)
+            .optional()
+            .build(),
+    ]
+});
+```
+
+The kernel collects every admitted member's declarations into `AdmittedAssets`, an open state value with no secrets. The generator member's `copy_extension_assets` job (node-scoped, every 15 minutes) copies all of them into `web/dist`. A missing required asset fails the run. A missing optional asset is counted and logged. A disabled member's assets are not copied. No member reads or copies another member's assets.
+
+A publish pipeline that runs the copy itself calls the same step:
+
+```rust
+let paths = ctx.get::<Arc<AppPaths>>()?;
+let assets = ctx.get::<AdmittedAssets>()?;
+systemprompt_generator::copy_admitted_assets(paths, assets).await?;
+```
+
+Do not contribute a job named `copy_extension_assets`: the generator member owns that name.
+
+### Files under `/.well-known/`
+
+A file the web dist holds under `.well-known/` is served as static content, for example `web/dist/.well-known/security.txt` at `/.well-known/security.txt`. Ship it like any other asset:
+
+```rust
+c.asset_with(|paths: &dyn AssetPaths| {
+    vec![AssetDefinition::builder(
+        paths.storage_files().join("site/security.txt"),
+        ".well-known/security.txt",
+        AssetType::Other,
+    )
+    .build()]
+});
+```
+
+Routes the kernel mounts under `/.well-known/` (OAuth and OpenID discovery, JWKS, agent cards, app association files) always take precedence over a dist file with the same name. A `/.well-known/` path with no file in the dist still answers the JSON 404. Paths with `.` or `..` segments are never served from the dist.
+
+### Job owners that do not exist yet
+
+A configured job may name an `owner` (a user name). The job runs as that user. The owner does not have to exist when the server boots:
+
+```yaml
+scheduler:
+  enabled: true
+  jobs:
+    - name: publish_pipeline
+      owner: content-bot
+      schedule: "0 */15 * * * *"
+```
+
+If `content-bot` is not an active user at boot, the job is still registered on the cron loop. Each tick looks the owner up again. While no active user of that name exists the tick is skipped, an `ERROR` row is written to `logs` once at start, and `/health` reports the scheduler as `degraded` with the job under `scheduler.waiting_for_owner`. Create the user and the job runs on its next tick, with no restart, and leaves the waiting list.
+
+Code that starts the scheduler can read the same live set:
+
+```rust
+let startup = SchedulerService::new(config, &pool, ctx, schedule)?.start().await?;
+for job in startup.owner_waits.waiting() {
+    tracing::warn!(job = %job.job_name, owner = %job.owner, "waiting for owner");
+}
+```
+
+A job with no `owner` runs as the profile's system admin. Bootstrap jobs run once at boot, so a bootstrap job whose owner is absent then is skipped for that boot.
+
+### Reading where a run ran and whether its after-hook settled
+
+Every `AgentRunRow` that core prepared records two marks. Read them instead of rebuilding paths or waiting out the hook timeout.
+
+- `workspace_path: Option<String>` is the workspace the host ran in. It is the path your `before_run` returned (resolved under the run directory) or the request's `workspace`. Core writes it once the run is prepared, before any credential is issued. It stays `None` for a run cancelled before start or refused by `before_run`.
+- `after_hook_at: Option<DateTime<Utc>>` records when your origin's `after_run` hook settled. A hook that returns an error, panics or times out has settled too. It is `None` while the hook is still running, for an origin with no hooks, and for a run released back to the queue on shutdown. `after_run` itself always sees `None`.
+
+```rust
+let Some(row) = runs.find_run(&run_id).await? else { return Ok(()) };
+if row.status.is_terminal() && row.after_hook_at.is_some() {
+    if let Some(workspace) = row.workspace_path.as_deref().map(std::path::PathBuf::from) {
+        reconcile_outputs(&row, &workspace).await?;
+    }
+}
+```
+
+### Time-bound rules: `valid_until`
+
+A rule can have an end time. `access_control_rules.valid_until` (`TIMESTAMPTZ`, `NULL` means it never expires) is written in the same transaction as the rule itself. A member that syncs rules with `AccessControlRepository::apply_entity_changes` sets the end time on each `RuleUpsert` and `RuleCorrection`, and does not keep a validity table of its own:
+
+```rust
+let changes = EntityChanges {
+    rule_upserts: vec![RuleUpsert {
+        kind: EntityKind::Skill,
+        entity_id: "incident-runbook",
+        rule_type: RuleType::ROLE,
+        rule_value: "contractor",
+        access: Access::Allow,
+        justification: Some("Q4 engagement"),
+        source: "code:services/access-control/rules.yaml",
+        valid_until: Some(engagement_ends),
+    }],
+    ..EntityChanges::default()
+};
+let outcome = access.apply_entity_changes(&changes).await?;
+```
+
+If any write in the set fails, the rules and their end times roll back together. The value is written exactly as given: `None` on an upsert or a correction clears an earlier end time.
+
+Once the end time passes, the rule takes no part in decisions. The resolver's reads (`list_rules_for_entity`, `list_rules_bulk`) skip it straight away, apart from the resolver cache's TTL. `list_rule_records` still returns the row, with `RuleRecord::valid_until`, so a console can show it as expired. To delete expired rows, call `access.delete_expired_rules().await?` from a scheduled job. It returns how many rows it removed.
+
+### Sharing documents as a user (`document-grants`)
+
+A member that shares, revokes or lists grants on a document or folder on a user's behalf declares the `document-grants` conferral and calls the store in process, never over HTTP. The handle acts as the user the `GrantCaller` names, with the authorisation the sharing routes apply to that user: the account must be active and is checked with its current roles, a UI session older than `security.ui_session.step_up_max_age_secs` is refused with `DocumentGrantsError::StepUpRequired`, the call runs as the request's actor, and every sharing rule holds.
+
+```rust
+c.conferral(InstallConferral::DocumentGrants);
+c.provide(|r: &Resolved<'_>| -> Result<Arc<MyService>, ProvideError> {
+    Ok(Arc::new(MyService { grants: r.document_grants()? }))
+});
+
+let caller = GrantCaller::from_request(&req_ctx);
+let grant = service.grants.share(&caller, ConferredShare {
+    target: DocumentGrantTarget::Document(document_id),
+    subject: GrantSubject::user(&recipient),
+    level: AccessLevel::View,
+    valid_until: None,
+    message: Some("Shared in a conversation".into()),
+}).await?;
+```
+
+`GrantCaller::from_request` takes the user, trace, actor and UI-session sign-in time from the request; `GrantCaller::agent(user, trace, name)` acts as an unattended agent for a member's own work. Refusals are `Forbidden`, `NotFound`, `Invalid`, `InactiveUser`, `StepUpRequired` and `Disabled`. The document routes check the origin of a request authenticated by the session cookie only.
+
+#### Reading candidates
+
+A classifier never queries `user_sessions` itself, and the table-ownership gate refuses a member that does. Build `SessionCandidates` from the job context and use its typed reads instead. Each read returns `SessionCandidate { session_id, user_agent, fingerprint_hash, ip_address, started_at }`. It returns only sessions that `is_human_traffic()` still passes, meaning no other signal has classified them yet. They are sessions started within the `CandidateWindow` (`CandidateWindow::new(days, limit)`), newest first, and at most `limit` of them.
+
+- `by_user_agent(&[needles], window)` returns sessions whose user agent contains any needle. The match is a literal, case-sensitive substring, so `%` and `_` in a needle are not wildcards.
+- `with_templated_user_agent(window)` returns sessions whose user agent is empty or starts with `{`, which is what an unrendered template sends.
+- `by_fingerprint_rotation(FingerprintRotation::new(min_sessions, min_distinct_ip_percent), window)` returns the sessions of every fingerprint seen on at least `min_sessions` sessions in the window, where at least that percentage of them came from distinct IPs.
+
+```rust
+use systemprompt::users::contract::{
+    CandidateWindow, FingerprintRotation, SessionBotVerdict, SessionCandidates,
+    SessionClassifier, SessionClassifierError,
+};
+
+struct ProxyRotation;
+
+#[async_trait::async_trait]
+impl SessionClassifier for ProxyRotation {
+    fn name(&self) -> &'static str { "residential_proxy_rotation" }
+
+    async fn classify(&self, ctx: &JobContext)
+        -> Result<Vec<SessionBotVerdict>, SessionClassifierError>
+    {
+        let reason = BotReasonSlug::parse("residential_proxy_rotation")
+            .map_err(|e| SessionClassifierError::Unavailable(Box::new(e)))?;
+        let candidates = SessionCandidates::from_context(ctx)?
+            .by_fingerprint_rotation(FingerprintRotation::new(10, 95), CandidateWindow::new(30, 5_000))
+            .await?;
+        Ok(candidates.into_iter()
+            .map(|c| SessionBotVerdict { session_id: c.session_id, reason: reason.clone(), score: 50 })
+            .collect())
+    }
+}
+
+// in contribute: no pool needed
+c.slot::<SessionClassifierSlot>().classifier(|_: &Resolved<'_>| {
+    let classifier: Arc<dyn SessionClassifier> = Arc::new(ProxyRotation);
+    Ok(classifier)
+});
+```
+
+## Layout constants and stacking order in the theme
+
+A theme can declare its page layout constants and its z-index scale beside its other tokens, so no hand-written CSS custom properties sit next to the generated ones. `layout` maps a token name to a length in px (it must be zero or more). `z` maps a token name to an integer, and negatives are allowed. An alias names a value with `{"layout": name}`, which is written as `{n}px`, or with `{"z": name}`, which is written as a bare integer. Both are the same in light and dark. An alias to a name that isn't declared fails at resolve time. Both maps are optional, and a theme without them keeps its digest.
+
+```json
+"layout": { "container-max": 1200, "header-height": 72 },
+"z": { "behind": -1, "modal": 1000 },
+"css": {
+  "--sp-container-max": { "layout": "container-max" },
+  "--sp-z-modal": { "z": "modal" }
+}
+```

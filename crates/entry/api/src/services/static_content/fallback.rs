@@ -1,5 +1,8 @@
 //! Fallback handler returning JSON 404s for unmatched API paths and static
-//! content otherwise.
+//! content otherwise. A file the web dist holds under `/.well-known/` is
+//! static content: routes the kernel mounts there match before the fallback,
+//! so they keep precedence, and a well-known path with no dist file keeps the
+//! JSON 404.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,6 +10,9 @@
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, Uri};
 use axum::response::IntoResponse;
+use std::path::Path;
+use std::sync::Arc;
+use systemprompt_config::AppPaths;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::modules::ApiPaths;
 
@@ -22,7 +28,7 @@ pub(crate) async fn smart_fallback_handler(
 ) -> impl IntoResponse {
     let path = uri.path();
 
-    if is_api_path(path) {
+    if is_api_path(path) && !is_dist_well_known_file(&state, path) {
         return ApiHttpError::from(
             ApiError::not_found(format!("No route matches {method} {path}"))
                 .with_path(path)
@@ -34,6 +40,36 @@ pub(crate) async fn smart_fallback_handler(
     super::serve_static_content(State(state), uri, method, headers, req_ctx)
         .await
         .into_response()
+}
+
+fn is_dist_well_known_file(state: &StaticContentState, path: &str) -> bool {
+    state
+        .ctx
+        .kernel()
+        .state()
+        .find::<Arc<AppPaths>>()
+        .is_some_and(|paths| well_known_dist_file(paths.web().dist(), path))
+}
+
+#[must_use]
+pub fn well_known_dist_file(dist_dir: &Path, path: &str) -> bool {
+    let Some(relative) = path
+        .strip_prefix(ApiPaths::WELLKNOWN_BASE)
+        .and_then(|rest| rest.strip_prefix('/'))
+    else {
+        return false;
+    };
+    if relative.is_empty()
+        || relative
+            .split('/')
+            .any(|segment| segment.is_empty() || segment == "." || segment == "..")
+    {
+        return false;
+    }
+    dist_dir
+        .join(ApiPaths::WELLKNOWN_BASE.trim_start_matches('/'))
+        .join(relative)
+        .is_file()
 }
 
 pub fn is_api_path(path: &str) -> bool {

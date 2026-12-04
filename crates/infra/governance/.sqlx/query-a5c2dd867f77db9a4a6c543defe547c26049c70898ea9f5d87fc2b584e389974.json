@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "query": "DELETE FROM access_control_rules WHERE valid_until IS NOT NULL AND valid_until <= NOW()",
+  "hash": "a5c2dd867f77db9a4a6c543defe547c26049c70898ea9f5d87fc2b584e389974"
+}

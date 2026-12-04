@@ -21,6 +21,8 @@ use crate::roles::Role;
 /// `scene_easing` the same for a scene spring; `stagger` a list stagger's
 /// step or cap in ms; `danger_fill` the declared danger fill. A theme that
 /// declares no scenes, stagger or danger fill refuses an alias to one.
+/// `layout` is a layout constant written in px and `z` a stacking index
+/// written as an integer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum CssTarget {
@@ -54,6 +56,8 @@ pub enum CssTarget {
     Tracking(TokenName),
     Glyph(GlyphStep),
     Control(ControlSize),
+    Layout(TokenName),
+    Z(TokenName),
 }
 
 /// Which number of a list stagger an alias names.

@@ -2,7 +2,9 @@
 //! admitted job-run scopes and a panic-isolating wrapper, and records the run
 //! on its `scheduled_jobs` row.
 //!
-//! A tick first reads the job's row: a row an operator set to
+//! A tick first resolves the job's owner ([`super::owners::JobOwner`]) and
+//! skips while a configured owner is not an active user. It then reads the
+//! job's row: a row an operator set to
 //! `enabled = false` (`infra jobs disable`) skips the tick, and so does a row
 //! that cannot be read. A job with no row yet runs.
 //!
@@ -25,13 +27,14 @@ use std::sync::Arc;
 
 use systemprompt_database::DbPool;
 use systemprompt_extension::AdmittedSchedule;
-use systemprompt_identifiers::{Actor, InstanceId, JobName};
+use systemprompt_identifiers::{InstanceId, JobName};
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::{Job as JobTrait, JobResult};
 use tracing::{debug, error, trace, warn};
 
 pub(super) use super::claim::Trigger;
 use super::claim::{Claim, acquire};
+use super::owners::JobOwner;
 use super::{JobRun, RunningJobs, make_job_context};
 use crate::error::{SchedulerError, SchedulerResult};
 use crate::models::{JobRunRecord, JobStatus};
@@ -44,7 +47,7 @@ pub(super) use super::claim::{ClaimPolicy, claim_policy};
 pub(super) struct JobDispatch {
     pub(super) job: Arc<dyn JobTrait>,
     pub(super) job_name: JobName,
-    pub(super) actor: Actor,
+    pub(super) owner: JobOwner,
     pub(super) repository: SchedulerRepository,
     pub(super) app_context: Arc<AppContext>,
     pub(super) db_pool: DbPool,
@@ -60,7 +63,7 @@ pub(super) async fn execute_job(dispatch: JobDispatch, trigger: Trigger) {
     let JobDispatch {
         job,
         job_name,
-        actor,
+        owner,
         repository,
         app_context,
         db_pool,
@@ -71,6 +74,9 @@ pub(super) async fn execute_job(dispatch: JobDispatch, trigger: Trigger) {
         parameters,
         schedule,
     } = dispatch;
+    let Some(actor) = owner.actor(&job_name).await else {
+        return;
+    };
     {
         let mut guard = running_jobs.lock().await;
         if guard.contains(&job_name) {

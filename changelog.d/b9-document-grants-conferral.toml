@@ -1,0 +1,29 @@
+[root]
+section = "Added"
+area = "Extensions"
+text = "The `document-grants` install conferral (`InstallConferral::DocumentGrants`, `Resolved::document_grants`) lets a member share, revoke and list document and folder grants in process as a named user (`GrantCaller`), under the sharing routes' authorisation, step-up window and audit; the document routes' origin check applies to session-cookie requests only."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`document_grants`: the `DocumentGrants` trait, `GrantCaller`, `ConferredShare`, `DocumentGrantTarget`, `GrantSubject`, `GrantRecord`, `GrantId` and `DocumentGrantsError`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`InstallConferral::DocumentGrants` (`document-grants`, provided by `documents`) and `Resolved::document_grants`."
+
+[[crate]]
+name = "systemprompt-documents"
+section = "Added"
+text = "`grants_conferral::DocumentGrantsIssuer`, provided sealed: the issuer of every member's `document-grants` handle."
+
+[[crate]]
+name = "systemprompt-runtime"
+section = "Changed"
+text = "Only the core `documents` member may provide the `document-grants` issuer type."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Changed"
+text = "The document routes' same-origin check applies to requests authenticated by the session cookie only; a credential in the `Authorization` header is not subject to it."

@@ -2,9 +2,10 @@
 //!
 //! Wraps the repositories behind cohesive services: [`UserService`] for
 //! account lifecycle and sessions, [`UserAdminService`] for promote/demote
-//! workflows, [`ApiKeyService`] for API-key issuance, [`DeviceCertService`]
-//! for device-certificate enrollment, and [`DevicePushService`] for a device's
-//! push token and client info. [`UserService`] itself implements the
+//! workflows, [`ApiKeyService`] for API-key issuance (an administrator's
+//! through [`AdminIssuance`]), [`DeviceCertService`] for device-certificate
+//! enrollment, and [`DevicePushService`] for a device's push token and client
+//! info. [`UserService`] itself implements the
 //! cross-crate `UserProvider` trait (see `user::provider`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

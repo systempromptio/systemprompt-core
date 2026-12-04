@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT EXISTS (\n                SELECT 1 FROM oauth_clients\n                WHERE client_id = $1 AND is_active AND first_party_web\n                  AND declared_source IS NOT NULL\n            ) AS \"first_party_web!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first_party_web!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b4868aec6108666a867140a281ac557971cbe75d7b9349a7d89c65875d9d9a32"
+}

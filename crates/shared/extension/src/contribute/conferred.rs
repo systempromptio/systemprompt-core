@@ -9,7 +9,7 @@
 //! [`Resolved::member_cipher`], [`Resolved::share_tokens`],
 //! [`Resolved::git_source_sync`], [`Resolved::token_minter`] or
 //! [`Resolved::broker_calls`], [`Resolved::admitted_models`] or
-//! [`Resolved::agent_invoker`]; the read is
+//! [`Resolved::agent_invoker`] or [`Resolved::document_grants`]; the read is
 //! refused when the member did not declare the row, when the issuer is absent
 //! on this host, or when the issuer was provided by anyone but the row's core
 //! provider. A command's or a route set's resolution reads none.
@@ -30,6 +30,7 @@ use std::sync::Arc;
 
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::auth::ScopedTokenMinter;
+use systemprompt_models::document_grants::DocumentGrants;
 use systemprompt_provider_contracts::{DependencyProvider, MissingDependency};
 use systemprompt_traits::{
     AdmittedModels, AgentInvoker, BrokerCallVerifier, DynConferralIssuer, GitSourceSync,
@@ -147,6 +148,10 @@ impl Resolved<'_> {
 
     pub fn agent_invoker(&self) -> Result<Arc<dyn AgentInvoker>, ConferralError> {
         self.conferred::<dyn AgentInvoker>(InstallConferral::AgentInvocations)
+    }
+
+    pub fn document_grants(&self) -> Result<Arc<dyn DocumentGrants>, ConferralError> {
+        self.conferred::<dyn DocumentGrants>(InstallConferral::DocumentGrants)
     }
 
     fn conferred<C: ?Sized + 'static>(

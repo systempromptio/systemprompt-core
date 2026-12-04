@@ -22,7 +22,7 @@
 //! slot builds (`Resolved::member_cipher`, `Resolved::share_tokens`,
 //! `Resolved::git_source_sync`, `Resolved::token_minter`,
 //! `Resolved::broker_calls`, `Resolved::admitted_models`,
-//! `Resolved::agent_invoker`); a command's or a
+//! `Resolved::agent_invoker`, `Resolved::document_grants`); a command's or a
 //! route set's resolution reads none, and an undeclared row, an absent issuer
 //! or an issuer from another provider is the `MissingDependency` of the
 //! handle type, so the provide fails typed and boot names the grant.
@@ -33,6 +33,7 @@
 use std::any::{TypeId, type_name};
 
 use systemprompt_models::auth::ScopedTokenMinter;
+use systemprompt_models::document_grants::DocumentGrants;
 use systemprompt_traits::{
     AdmittedModels, AgentInvoker, BrokerCallVerifier, DynConferralIssuer, GitSourceSync,
     MemberCipher, ShareTokenSigner,
@@ -166,6 +167,7 @@ pub enum InstallConferral {
     BrokerCalls,
     AdmittedModels,
     AgentInvocations,
+    DocumentGrants,
 }
 
 pub const INSTALL_CONFERRALS: &[InstallConferral] = &[
@@ -176,6 +178,7 @@ pub const INSTALL_CONFERRALS: &[InstallConferral] = &[
     InstallConferral::BrokerCalls,
     InstallConferral::AdmittedModels,
     InstallConferral::AgentInvocations,
+    InstallConferral::DocumentGrants,
 ];
 
 impl InstallConferral {
@@ -189,6 +192,7 @@ impl InstallConferral {
             Self::BrokerCalls => "broker-calls",
             Self::AdmittedModels => "admitted-models",
             Self::AgentInvocations => "agent-invocations",
+            Self::DocumentGrants => "document-grants",
         }
     }
 
@@ -201,6 +205,7 @@ impl InstallConferral {
             Self::GitSourceSync => "managed_resources",
             Self::AdmittedModels => CoreId::GatewayHttp.id(),
             Self::AgentInvocations => CoreId::AgentHttp.id(),
+            Self::DocumentGrants => "documents",
         }
     }
 
@@ -214,6 +219,7 @@ impl InstallConferral {
             Self::BrokerCalls => TypeId::of::<DynConferralIssuer<dyn BrokerCallVerifier>>(),
             Self::AdmittedModels => TypeId::of::<DynConferralIssuer<dyn AdmittedModels>>(),
             Self::AgentInvocations => TypeId::of::<DynConferralIssuer<dyn AgentInvoker>>(),
+            Self::DocumentGrants => TypeId::of::<DynConferralIssuer<dyn DocumentGrants>>(),
         }
     }
 
@@ -227,6 +233,7 @@ impl InstallConferral {
             Self::BrokerCalls => type_name::<DynConferralIssuer<dyn BrokerCallVerifier>>(),
             Self::AdmittedModels => type_name::<DynConferralIssuer<dyn AdmittedModels>>(),
             Self::AgentInvocations => type_name::<DynConferralIssuer<dyn AgentInvoker>>(),
+            Self::DocumentGrants => type_name::<DynConferralIssuer<dyn DocumentGrants>>(),
         }
     }
 }

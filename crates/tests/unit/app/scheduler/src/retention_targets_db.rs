@@ -4,6 +4,7 @@
 //! released. `engagement_events` and `fingerprint_reputation`, which carry
 //! personal data, are bounded the same way, except that an idle fingerprint
 //! flagged for abuse is kept with its IP address and user agent cleared.
+//! `user_sessions` goes through the users member's purge.
 
 use systemprompt_scheduler::JobRunReport;
 use systemprompt_test_fixtures::{test_database_url, test_db_pool};
@@ -137,6 +138,14 @@ async fn seed_all(pool: &sqlx::PgPool, seeded: &Seeded) {
             days,
         )
         .await;
+        exec(
+            pool,
+            "INSERT INTO user_sessions (session_id, started_at, last_activity_at, expires_at) \
+             VALUES ($1, NOW() - make_interval(days => $2), NOW() - make_interval(days => $2), NOW() - make_interval(days => $2))",
+            &seeded.id("user_sessions", age),
+            days,
+        )
+        .await;
     }
 }
 
@@ -161,6 +170,7 @@ async fn cleanup(pool: &sqlx::PgPool, seeded: &Seeded) {
         ("governance_decisions", "id"),
         ("engagement_events", "id"),
         ("fingerprint_reputation", "fingerprint_hash"),
+        ("user_sessions", "session_id"),
     ] {
         let sql = format!("DELETE FROM {table} WHERE {key} LIKE $1");
         sqlx::query(sqlx::AssertSqlSafe(sql))
@@ -194,6 +204,7 @@ async fn every_target_removes_the_stale_row_and_keeps_the_fresh_one() {
         ("governance_decisions", "id"),
         ("engagement_events", "id"),
         ("fingerprint_reputation", "fingerprint_hash"),
+        ("user_sessions", "session_id"),
     ] {
         assert!(
             !exists(&pg, table, key, &seeded.id(table, "old")).await,

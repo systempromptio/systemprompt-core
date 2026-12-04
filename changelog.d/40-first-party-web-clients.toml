@@ -1,0 +1,14 @@
+[root]
+section = "Added"
+area = "Identity"
+text = "A client declared in `services/identity/*.yaml` with `kind: first_party_web` (public, `authorization_code` + `refresh_token`, redirects on the site itself or on one `https` host) mints a browser session from its code grant, as the built-in `sp_web` does; the token issuer no longer recognises `sp_web` by name alone."
+
+[[crate]]
+name = "systemprompt-oauth-issuance"
+section = "Added"
+text = "`DeclaredClientKind` (`standard` | `first_party_web`) and `DeclaredClient::kind`; a `first_party_web` client's user grants set `browser_session`. `UserTokenParams` gains `first_party_web`."
+
+[[crate]]
+name = "systemprompt-oauth"
+section = "Added"
+text = "`oauth_clients.first_party_web` (migration 031) with `ClientRepository::{set_first_party_web_on, list_first_party_web_on, is_first_party_web}` and `OAuthRepository::is_first_party_web_client`, which is true for `sp_web` and for an active declared `first_party_web` client; changing the mark revokes the client's refresh tokens."

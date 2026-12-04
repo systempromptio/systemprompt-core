@@ -25,6 +25,9 @@ mod server_mount_analytics;
 mod server_static_site_auth;
 
 #[cfg(test)]
+mod static_wellknown_dist;
+
+#[cfg(test)]
 mod site_fallback_ip_ban;
 
 #[cfg(test)]
@@ -200,6 +203,8 @@ mod documents_comment_cells;
 mod documents_comment_edit;
 #[cfg(test)]
 mod documents_drive_policy;
+#[cfg(test)]
+mod documents_grants_conferral;
 #[cfg(test)]
 mod documents_invites;
 #[cfg(test)]
@@ -422,6 +427,8 @@ mod routes_oauth_introspect_revoke;
 #[cfg(test)]
 mod routes_oauth_device_link;
 #[cfg(test)]
+mod routes_oauth_first_party_web;
+#[cfg(test)]
 mod routes_oauth_person_ui;
 #[cfg(test)]
 mod routes_oauth_revoke_refresh;
@@ -503,6 +510,9 @@ mod routes_admin_cli_subprocess;
 
 #[cfg(test)]
 mod routes_admin_keys_seeded;
+
+#[cfg(test)]
+mod routes_admin_keys_bound_purpose;
 
 #[cfg(test)]
 mod routes_mcp_discovery_populated;
@@ -608,6 +618,3 @@ mod ownership_sweep;
 
 #[cfg(test)]
 mod content_link_analytics_admin;
-
-#[cfg(test)]
-mod routes_admin_keys_purpose;
