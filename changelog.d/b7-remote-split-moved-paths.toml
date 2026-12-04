@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Remote control"
+text = "The relay wire leaves `systemprompt-remote` for `systemprompt-remote-wire`, with no re-export left behind. Migrate by importing from the new crate: `systemprompt_remote::ids::{PeerId, PEER_ID_LENGTH}` and `systemprompt_remote::PeerId` → `systemprompt_remote_wire::ids::{PeerId, PEER_ID_LENGTH}` (also `systemprompt_remote_wire::PeerId`); `systemprompt_remote::envelope::{ENVELOPE_VERSION, ENVELOPE_HEADER_LENGTH, ENVELOPE_MAX_LENGTH}` → `systemprompt_remote_wire::envelope::…`; `systemprompt_remote::noise::MAX_MESSAGE` → `systemprompt_remote_wire::envelope::MAX_MESSAGE`; `systemprompt_remote::relay::{Presence, PresenceEvent, RelayControl, ControlMessage, RelayMessageKind, message_kind, RELAY_CONTROL_VERSION, PRESENCE_LENGTH}` → `systemprompt_remote_wire::relay::…`; `systemprompt_remote::bytes::to_hex` → `systemprompt_remote_wire::bytes::to_hex`. `Envelope`, `RemoteSessionId`, `relay::{RelayInbound, classify}` and the rest of `bytes` stay in `systemprompt-remote`."
+
+[[crate]]
+name = "systemprompt-remote"
+section = "Breaking"
+text = "`ids::PeerId`, `ids::PEER_ID_LENGTH`, the root `PeerId` re-export, `envelope::{ENVELOPE_VERSION, ENVELOPE_HEADER_LENGTH, ENVELOPE_MAX_LENGTH}`, `noise::MAX_MESSAGE`, `bytes::to_hex` and every item of `relay` but `RelayInbound` and `classify` move to `systemprompt-remote-wire`."
