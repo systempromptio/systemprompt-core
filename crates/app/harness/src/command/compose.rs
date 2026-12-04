@@ -32,10 +32,8 @@ use url::Url;
 
 use crate::command::host::{DataRoot, HeadlessHost};
 use crate::command::slot::GovernorSlot;
-use crate::contract::EngineExtensions;
-use crate::extension::{
-    Enablement, ExtensionError, ManifestAppliers, SpContext, SpExtensions, SpPaths,
-};
+use crate::contract::{DeviceSlotError, EngineExtensions, SpExtensions};
+use crate::extension::{Enablement, ExtensionError, ManifestAppliers, SpContext, SpPaths};
 use crate::governance::Governance;
 use crate::projection::Applier;
 use crate::sync::{SyncDeps, SyncEngine, SyncError};
@@ -57,8 +55,10 @@ pub enum StartupError {
     ModelClient(#[source] TransportError),
     #[error("the accounts could not be opened")]
     Accounts(#[source] AccountsError),
-    #[error("the registered extensions could not be assembled")]
+    #[error("the registered extensions could not be resolved")]
     Extensions(#[source] ExtensionError),
+    #[error("the registered extensions' contributions could not be assembled")]
+    Assembly(#[source] DeviceSlotError),
     #[error("the engine could not be started")]
     Engine(#[source] EngineError),
     #[error("the live sync could not be started")]
@@ -159,8 +159,9 @@ fn assemble(
         .with(store.clone())
         .with(host.routines.clone());
     SpExtensions::from_registrations(&host.registrations)
-        .and_then(|extensions| extensions.assemble(context, seed))
-        .map_err(StartupError::Extensions)
+        .map_err(StartupError::Extensions)?
+        .assemble(context, seed)
+        .map_err(StartupError::Assembly)
 }
 
 fn engine_extensions(resolved: &Dependencies) -> Result<ExtensionSet, StartupError> {

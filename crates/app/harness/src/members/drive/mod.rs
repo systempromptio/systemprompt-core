@@ -25,10 +25,11 @@ use std::sync::Arc;
 
 use crate::contract::{
     BackgroundServicesSlot, DeviceContributions, EngineExtensionsSlot, ManifestAppliersSlot,
+    SpExtension,
 };
 use crate::extension::{
     AppliedInstance, ApplyError, EngineExtension, ExtensionId, ExtensionMetadata, ManifestApplier,
-    SpContext, SpExtension, extension_id,
+    SpContext, extension_id,
 };
 use crate::members::work::WorkBindings;
 use systemprompt_device::client::HttpClient;

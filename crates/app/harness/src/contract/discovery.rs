@@ -11,11 +11,13 @@ use systemprompt_engine::run::extension::{EnabledExtensions, Resolved, admitted,
 use systemprompt_identifiers::engine::ExtensionId;
 use systemprompt_provider_contracts::Dependencies;
 
-use crate::contract::{DeviceContributions, DeviceStanding, MemberRoster, assemble};
-use crate::extension::context::SpContext;
-use crate::extension::contract::SpExtension;
-use crate::extension::error::ExtensionError;
-use crate::extension::register::SpExtensionRegistration;
+use super::appliers::MemberRoster;
+use super::assemble::assemble;
+use super::contributions::{DeviceContributions, DeviceStanding};
+use super::error::DeviceSlotError;
+use super::extension::SpExtension;
+use super::register::SpExtensionRegistration;
+use crate::extension::{ExtensionError, SpContext};
 
 type Entry = Resolved<Arc<dyn SpExtension>>;
 
@@ -75,7 +77,7 @@ impl SpExtensions {
         &self,
         ctx: &SpContext,
         mut seed: Dependencies,
-    ) -> Result<Dependencies, ExtensionError> {
+    ) -> Result<Dependencies, DeviceSlotError> {
         seed.insert(MemberRoster::new(
             self.entries
                 .iter()
@@ -93,7 +95,7 @@ impl SpExtensions {
                 contributions
             })
             .collect();
-        Ok(assemble(ctx, seed, members)?)
+        assemble(ctx, seed, members)
     }
 }
 

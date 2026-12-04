@@ -10,10 +10,11 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::contract::{DeviceContributions, EngineExtensionsSlot, ManifestAppliersSlot};
+use crate::contract::{
+    DeviceContributions, EngineExtensionsSlot, ManifestAppliersSlot, SpExtension,
+};
 use crate::extension::{
     AppliedInstance, ApplyError, EngineExtension, ExtensionId, ExtensionMetadata, ManifestApplier,
-    SpExtension,
 };
 use systemprompt_engine::run::extension::GovernorObserver;
 use systemprompt_identifiers::extension_id;

@@ -36,11 +36,10 @@ use systemprompt_routines::store::{FileStorage, GovernedSync};
 
 use crate::contract::{
     BackgroundServicesSlot, DeviceContributions, EngineExtensionsSlot, ManifestAppliersSlot,
-    RunExecutorsSlot,
+    RunExecutorsSlot, SpExtension,
 };
 use crate::extension::{
-    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, SpExtension,
-    extension_id,
+    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, extension_id,
 };
 
 pub use clock::RoutinesClock;

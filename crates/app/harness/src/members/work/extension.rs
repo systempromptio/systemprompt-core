@@ -16,8 +16,8 @@ use systemprompt_engine::store::Store;
 
 use super::bindings::WorkBindings;
 use super::engine::WorkEngine;
-use crate::contract::{DeviceContributions, EngineExtensionsSlot};
-use crate::extension::{ExtensionId, ExtensionMetadata, SpExtension, extension_id};
+use crate::contract::{DeviceContributions, EngineExtensionsSlot, SpExtension};
+use crate::extension::{ExtensionId, ExtensionMetadata, extension_id};
 
 /// The working pane's session bindings as an instance-side extension.
 #[derive(Debug, Default)]

@@ -5,7 +5,7 @@
 
 use systemprompt_engine::run::extension::ExtensionMetadata;
 
-use crate::contract::DeviceContributions;
+use super::contributions::DeviceContributions;
 
 /// A feature on the instance side of the app.
 ///

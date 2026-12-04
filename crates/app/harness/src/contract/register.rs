@@ -3,7 +3,7 @@
 //! The composition names its members: nothing is collected at link time. A
 //! list of [`SpExtensionRegistration`]s, each an extension type under its
 //! extension id and standing, is built by
-//! [`SpExtensions::from_registrations`](crate::extension::SpExtensions::from_registrations).
+//! [`SpExtensions::from_registrations`](super::SpExtensions::from_registrations).
 //! Core's own members are registered with [`SpExtensionRegistration::core`];
 //! a composer's with [`SpExtensionRegistration::of`].
 //!
@@ -15,8 +15,8 @@ use std::sync::Arc;
 
 use systemprompt_identifiers::engine::ExtensionId;
 
-use crate::contract::DeviceStanding;
-use crate::extension::contract::SpExtension;
+use super::contributions::DeviceStanding;
+use super::extension::SpExtension;
 
 /// One registered extension type: its id, whether core or the composer
 /// registered it, and the factory that builds it with `Default`.

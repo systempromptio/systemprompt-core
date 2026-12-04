@@ -14,10 +14,10 @@ use std::sync::Arc;
 
 use crate::contract::{
     BackgroundServicesSlot, DeviceContributions, EngineExtensionsSlot, ManifestAppliersSlot,
+    SpExtension,
 };
 use crate::extension::{
-    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, SpExtension,
-    extension_id,
+    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, extension_id,
 };
 
 use crate::members::brain::client::BrainClient;

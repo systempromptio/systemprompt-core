@@ -44,10 +44,11 @@ pub mod wire;
 
 use std::sync::Arc;
 
-use crate::contract::{BackgroundServicesSlot, DeviceContributions, ManifestAppliersSlot};
+use crate::contract::{
+    BackgroundServicesSlot, DeviceContributions, ManifestAppliersSlot, SpExtension,
+};
 use crate::extension::{
-    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, SpExtension,
-    extension_id,
+    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, extension_id,
 };
 
 pub use error::RemoteDeskError;

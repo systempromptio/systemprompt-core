@@ -7,10 +7,9 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::contract::{DeviceContributions, ManifestAppliersSlot};
+use crate::contract::{DeviceContributions, ManifestAppliersSlot, SpExtension};
 use crate::extension::{
-    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, SpExtension,
-    extension_id,
+    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, extension_id,
 };
 use crate::members::notifications::{NotificationsExtension, NotificationsHandle};
 

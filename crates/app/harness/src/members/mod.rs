@@ -20,7 +20,8 @@ pub mod work;
 
 mod task_set;
 
-use crate::extension::{ExtensionError, SpExtensionRegistration, SpExtensions};
+use crate::contract::{SpExtensionRegistration, SpExtensions};
+use crate::extension::ExtensionError;
 use crate::governance::GovernanceExtension;
 use crate::members::brain::{BRAIN_EXTENSION, BrainExtension};
 use crate::members::drive::DriveExtension;

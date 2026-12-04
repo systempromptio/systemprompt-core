@@ -18,7 +18,8 @@ use systemprompt_engine::config::{Layout, Paths};
 use systemprompt_identifiers::HostId;
 use systemprompt_routines::RoutinesConfig;
 
-use crate::extension::{HostInfo, SettingsAccess, SpExtensionRegistration};
+use crate::contract::SpExtensionRegistration;
+use crate::extension::{HostInfo, SettingsAccess};
 
 const STORE_FILE: &str = "sessions.db";
 const ACCOUNTS_FILE: &str = "accounts.json";
