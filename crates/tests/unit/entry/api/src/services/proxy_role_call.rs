@@ -1,6 +1,7 @@
 //! A remote role's MCP request at the proxy: refused on an external server,
-//! and on a managed server each `tools/call` read for governance with the
-//! held call it names, forwarded on an allow or a warn of a tool its policy
+//! and on a managed server read once and strictly (no duplicate key, every
+//! number exact), each `tools/call` read for governance with the held call it
+//! names, forwarded on an allow or a warn of a tool its policy
 //! allows, checked against the held-call ledger when it needs its owner's
 //! approval (a pending verdict, a `prompt` tool or a tool with no policy),
 //! and answered as a JSON-RPC error on a deny, a denied tool, a refused or
@@ -13,8 +14,8 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use systemprompt_api::services::proxy::ProxyError;
 use systemprompt_api::services::proxy::service::role_call::{
-    ROLE_CALL_REFUSED, RoleFrame, RoleVerdict, admitted, classify, is_role_caller, refusal,
-    refuse_on_external, verdict,
+    ROLE_CALL_REFUSED, RoleFrame, RoleVerdict, admitted, classify, is_role_caller, read_strict,
+    refusal, refuse_on_external, verdict,
 };
 use systemprompt_governance::authz::{Decision, DenyReason, MatchedBy, PendingReason};
 use systemprompt_identifiers::{
@@ -41,6 +42,10 @@ fn caller(purpose: Option<String>) -> RequestContext {
 
 fn role() -> RequestContext {
     caller(Some(role_purpose(&ContextId::generate())))
+}
+
+fn classify_body(body: &[u8]) -> RoleFrame {
+    read_strict(body).map_or(RoleFrame::Unreadable, |frame| classify(&frame))
 }
 
 #[test]
@@ -70,7 +75,7 @@ fn a_role_is_refused_an_external_server_with_a_named_reason() {
 fn a_tools_call_is_read_with_its_id_tool_and_arguments() {
     let body = br#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"send_message","arguments":{"to":"a"}}}"#;
     assert_eq!(
-        classify(body),
+        classify_body(body),
         RoleFrame::Call {
             id: serde_json::json!(7),
             tool: McpToolName::new("send_message"),
@@ -84,12 +89,12 @@ fn a_tools_call_is_read_with_its_id_tool_and_arguments() {
 fn a_tools_call_names_its_held_call_in_meta() {
     let body = br#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"send_message","arguments":{},"_meta":{"io.systemprompt/held-call":"call-1"}}}"#;
     assert!(matches!(
-        classify(body),
+        classify_body(body),
         RoleFrame::Call { held: Some(held), .. } if held == CallId::new("call-1")
     ));
     let unnamed = br#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"send_message","_meta":{"io.systemprompt/held-call":5}}}"#;
     assert!(matches!(
-        classify(unnamed),
+        classify_body(unnamed),
         RoleFrame::Call { held: None, .. }
     ));
 }
@@ -105,15 +110,13 @@ fn a_role_purpose_names_its_session_context() {
 #[test]
 fn frames_that_are_not_a_tools_call_pass() {
     for body in [
-        &b""[..],
-        b"  ",
-        br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#,
+        &br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#[..],
         br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
         br#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
         br#"[{"jsonrpc":"2.0","id":3,"method":"tools/list"}]"#,
     ] {
         assert_eq!(
-            classify(body),
+            classify_body(body),
             RoleFrame::Pass,
             "{}",
             String::from_utf8_lossy(body)
@@ -123,22 +126,62 @@ fn frames_that_are_not_a_tools_call_pass() {
 
 #[test]
 fn a_frame_the_proxy_cannot_govern_is_refused() {
-    assert_eq!(classify(b"not json"), RoleFrame::Unreadable);
+    assert_eq!(classify_body(b"not json"), RoleFrame::Unreadable);
     assert_eq!(
-        classify(br#"[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x"}}]"#),
+        classify_body(br#"[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x"}}]"#),
         RoleFrame::Unreadable
     );
     assert!(matches!(
-        classify(br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}}"#),
+        classify_body(br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}}"#),
         RoleFrame::InvalidName { raw_name: None, .. }
     ));
     assert!(matches!(
-        classify(br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":5}}"#),
+        classify_body(br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":5}}"#),
         RoleFrame::InvalidName {
             raw_name: Some(_),
             ..
         }
     ));
+}
+
+#[test]
+fn a_body_with_a_duplicate_key_anywhere_is_not_read() {
+    for body in [
+        &br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","method":"ping"}"#[..],
+        br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","name":"y"}}"#,
+        br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"path":"/etc/passwd","path":"/tmp/x"}}}"#,
+        br#"[{"a":1},{"b":[{"c":1,"c":2}]}]"#,
+    ] {
+        assert_eq!(read_strict(body), None, "{}", String::from_utf8_lossy(body));
+    }
+}
+
+#[test]
+fn a_body_with_a_number_that_does_not_round_trip_is_not_read() {
+    for body in [
+        &br#"{"n":18446744073709551617}"#[..],
+        br#"{"n":1e2}"#,
+        br#"{"n":1.50}"#,
+        br#"{"n":-0}"#,
+    ] {
+        assert_eq!(read_strict(body), None, "{}", String::from_utf8_lossy(body));
+    }
+    let exact = read_strict(br#"{"n":[1,-2,1.5,18446744073709551615],"s":"1e2 \"-0\""}"#)
+        .expect("exact numbers and numbers inside strings read");
+    assert_eq!(
+        exact["n"][3],
+        serde_json::json!(18_446_744_073_709_551_615_u64)
+    );
+}
+
+#[test]
+fn a_read_frame_writes_back_to_the_value_it_was_judged_as() {
+    let body = br#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"x","arguments":{"b":1,"a":[true,null,"s"]}}}"#;
+    let frame = read_strict(body).expect("a strict frame");
+    let forwarded = serde_json::to_vec(&frame).expect("written back");
+    assert_eq!(read_strict(&forwarded), Some(frame));
+    assert_eq!(read_strict(b"{} {}"), None, "trailing data is refused");
+    assert_eq!(read_strict(b"not json"), None);
 }
 
 fn allow() -> Decision {

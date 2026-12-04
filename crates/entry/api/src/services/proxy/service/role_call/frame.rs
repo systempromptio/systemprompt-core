@@ -1,11 +1,12 @@
-//! Reading the one JSON-RPC frame a remote role posts: a `tools/call` with
-//! its id, tool, arguments and the held call it names, or a frame the proxy
-//! passes or cannot govern.
+//! Classifying the one JSON-RPC frame a remote role posts, as the strict
+//! read gave it: a `tools/call` with its id, tool, arguments and the held
+//! call it names, or a frame the proxy passes or cannot govern.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::Deserialize;
+use serde_json::Value;
 use systemprompt_identifiers::{CallId, McpToolName};
 use systemprompt_models::sessions::HELD_CALL_META_KEY;
 
@@ -64,30 +65,25 @@ fn held_call(meta: Option<&serde_json::Value>) -> Option<CallId> {
 }
 
 #[must_use]
-pub fn classify(body: &[u8]) -> RoleFrame {
-    if body.iter().all(u8::is_ascii_whitespace) {
-        return RoleFrame::Pass;
-    }
-    let Ok(value) = serde_json::from_slice::<serde_json::Value>(body) else {
-        return RoleFrame::Unreadable;
-    };
-    if let Some(batch) = value.as_array() {
-        let calls = batch.iter().any(|frame| {
-            frame.get("method").and_then(serde_json::Value::as_str) == Some(TOOLS_CALL)
-        });
+// JSON: the frame as the strict read gave it.
+pub fn classify(frame: &Value) -> RoleFrame {
+    if let Some(batch) = frame.as_array() {
+        let calls = batch
+            .iter()
+            .any(|frame| frame.get("method").and_then(Value::as_str) == Some(TOOLS_CALL));
         return if calls {
             RoleFrame::Unreadable
         } else {
             RoleFrame::Pass
         };
     }
-    let Ok(frame) = serde_json::from_value::<Frame>(value) else {
+    let Ok(frame) = Frame::deserialize(frame) else {
         return RoleFrame::Unreadable;
     };
     if frame.method.as_deref() != Some(TOOLS_CALL) {
         return RoleFrame::Pass;
     }
-    let id = frame.id.unwrap_or(serde_json::Value::Null);
+    let id = frame.id.unwrap_or(Value::Null);
     let params = frame.params.unwrap_or(Params {
         name: None,
         arguments: None,
@@ -95,7 +91,7 @@ pub fn classify(body: &[u8]) -> RoleFrame {
     });
     let held = held_call(params.meta.as_ref());
     match params.name {
-        Some(serde_json::Value::String(raw)) => match McpToolName::try_new(raw.as_str()) {
+        Some(Value::String(raw)) => match McpToolName::try_new(raw.as_str()) {
             Ok(tool) => RoleFrame::Call {
                 id,
                 tool,

@@ -7,26 +7,32 @@
 //! each `tools/call` it sends is evaluated by the instance's governance chain
 //! (deny rules, require-approval, rate rules; the one evaluation that charges
 //! the role's call) and the decision is recorded with the role's purpose,
-//! before the frame is forwarded:
+//! before the frame is forwarded. The body is read once, strictly
+//! ([`read_strict`]), and the frame forwarded is that value written back:
 //!
 //! - an allow or a warn on a tool the server's tool policy allows is forwarded;
 //! - a pending verdict (require-approval), or a tool the tool policy marks
 //!   `prompt` (or names no policy for), needs its owner's approval: the
 //!   held-call ledger must spend the allow of the held call the frame names
 //!   (`_meta` key `HELD_CALL_META_KEY`), for this role's session and owner,
-//!   this tool and these arguments, or find the session's standing grant for
-//!   the tool; otherwise it is refused;
+//!   this server and tool and these arguments, or, for a frame naming no held
+//!   call, find the session's standing grant for this server and tool;
+//!   otherwise it is refused. An admitted call is recorded as its own allow
+//!   naming the held call or the standing grant that admitted it;
 //! - a deny, a tool the tool policy denies, a frame naming no valid tool, a
-//!   batch carrying a `tools/call`, an unreadable frame, or an evaluation or
-//!   approval check that could not run is answered with a JSON-RPC error whose
-//!   `data.reason` names why, and never reaches the server. A refusal after the
-//!   evaluation is recorded as its own decision with the role's purpose.
+//!   batch carrying a `tools/call`, an unreadable or ambiguous body, or an
+//!   evaluation or approval check that could not run is answered with a
+//!   JSON-RPC error whose `data.reason` names why, and never reaches the
+//!   server. Every refusal is recorded with the role's purpose: a governance
+//!   deny by the evaluation itself, every other one as its own decision. No
+//!   record carries the call's arguments.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod approval;
 mod frame;
+mod strict;
 mod verdict;
 
 use axum::Json;
@@ -38,16 +44,22 @@ use systemprompt_identifiers::{CallId, McpToolName, ServiceName};
 use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::is_role_purpose;
 use systemprompt_runtime::AppContext;
+use systemprompt_traits::HeldCallAdmission;
 
 pub use frame::{RoleFrame, classify};
+pub use strict::read_strict;
 pub use verdict::{ROLE_CALL_REFUSED, RoleVerdict, admitted, refusal, verdict};
 
 use super::super::backend::{MCP_REQUEST_BODY_LIMIT, ProxyError, RequestBuilder};
-use super::external_governance::{Refused, decide, record_invalid_name, record_refusal};
+use super::external_governance::{
+    Settled, decide, record_admission, record_invalid_name, record_refusal,
+};
 use approval::HeldCheck;
 
 const HELD_CALL_POLICY: &str = "held_call_approval";
 const TOOL_POLICY: &str = "tool_policy";
+const FRAME_POLICY: &str = "role_frame_validation";
+const GOVERNANCE_POLICY: &str = "governance_chain";
 
 #[must_use]
 pub fn is_role_caller(caller: Option<&RequestContext>) -> bool {
@@ -112,13 +124,62 @@ async fn govern(
     let (parts, body) = request.into_parts();
     RequestBuilder::ensure_declared_length(&parts.headers, MCP_REQUEST_BODY_LIMIT)?;
     let bytes = RequestBuilder::read_body(body, MCP_REQUEST_BODY_LIMIT).await?;
-    let gate = match classify(&bytes) {
+    if bytes.iter().all(u8::is_ascii_whitespace) {
+        return Ok(RoleGate::Forward(Request::from_parts(
+            parts,
+            Body::from(bytes),
+        )));
+    }
+    let Some(frame) = read_strict(&bytes) else {
+        return Ok(refuse_unreadable(ctx, service, caller).await);
+    };
+    if let Some(answered) = judge(ctx, service, caller, &frame).await {
+        return Ok(answered);
+    }
+    Ok(serde_json::to_vec(&frame).map_or_else(
+        |error| {
+            tracing::warn!(%error, %service, "a judged role frame could not be written back");
+            unreadable()
+        },
+        |judged| RoleGate::Forward(Request::from_parts(parts, Body::from(judged))),
+    ))
+}
+
+const UNREADABLE: &str = "unreadable_frame";
+
+fn unreadable() -> RoleGate {
+    answer(
+        &serde_json::Value::Null,
+        UNREADABLE,
+        "a remote role's request must be one readable JSON-RPC frame, with no duplicate key and every number exact",
+    )
+}
+
+async fn refuse_unreadable(
+    ctx: &AppContext,
+    service: &ServiceName,
+    caller: &RequestContext,
+) -> RoleGate {
+    let refused = Settled {
+        service,
+        tool: "",
+        policy: FRAME_POLICY,
+        detail: UNREADABLE.to_owned(),
+    };
+    record_refusal(ctx, caller, &refused).await;
+    unreadable()
+}
+
+// JSON: the frame as the strict read gave it, judged and then forwarded.
+async fn judge(
+    ctx: &AppContext,
+    service: &ServiceName,
+    caller: &RequestContext,
+    frame: &serde_json::Value,
+) -> Option<RoleGate> {
+    match classify(frame) {
         RoleFrame::Pass => None,
-        RoleFrame::Unreadable => Some(answer(
-            &serde_json::Value::Null,
-            "unreadable_frame",
-            "a remote role's request must be one readable JSON-RPC frame",
-        )),
+        RoleFrame::Unreadable => Some(refuse_unreadable(ctx, service, caller).await),
         RoleFrame::InvalidName { id, raw_name } => {
             record_invalid_name(ctx, caller, service, raw_name.as_deref()).await;
             Some(answer(
@@ -142,8 +203,7 @@ async fn govern(
                 .await
                 .map(|(reason, message)| answer(&id, reason, &message))
         },
-    };
-    Ok(gate.unwrap_or_else(|| RoleGate::Forward(Request::from_parts(parts, Body::from(bytes)))))
+    }
 }
 
 struct Call<'a> {
@@ -174,15 +234,7 @@ async fn govern_call(
         Err(_) => verdict(None, None),
     };
     let settled = match judged {
-        RoleVerdict::NeedsApproval => {
-            let check = HeldCheck {
-                service: call.service,
-                tool: call.tool,
-                held: call.held,
-                arguments: &arguments,
-            };
-            admitted(approval::admit(ctx, caller, check).await)
-        },
+        RoleVerdict::NeedsApproval => approve(ctx, caller, &call, &arguments).await,
         other => other,
     };
     let (reason, message) = match settled {
@@ -193,18 +245,55 @@ async fn govern_call(
         ),
         RoleVerdict::Refuse { reason, message } => (reason, message),
     };
-    if !matches!(reason, "policy_denied" | "governance_unavailable") {
-        let refused = Refused {
+    if reason != "policy_denied" {
+        let refused = Settled {
             service: call.service,
             tool: call.tool.as_str(),
-            policy: if reason.starts_with("approval_") {
-                HELD_CALL_POLICY
-            } else {
-                TOOL_POLICY
-            },
+            policy: refusing_policy(reason),
             detail: reason.to_owned(),
         };
-        record_refusal(ctx, caller, refused).await;
+        record_refusal(ctx, caller, &refused).await;
     }
     Some((reason, message))
+}
+
+fn refusing_policy(reason: &str) -> &'static str {
+    if reason.starts_with("approval_") {
+        HELD_CALL_POLICY
+    } else if reason == "governance_unavailable" {
+        GOVERNANCE_POLICY
+    } else {
+        TOOL_POLICY
+    }
+}
+
+async fn approve(
+    ctx: &AppContext,
+    caller: &RequestContext,
+    call: &Call<'_>,
+    // JSON: the tool's arguments, whose schema the MCP server owns.
+    arguments: &serde_json::Value,
+) -> RoleVerdict {
+    let check = HeldCheck {
+        service: call.service,
+        tool: call.tool,
+        held: call.held,
+        arguments,
+    };
+    let admission = approval::admit(ctx, caller, check).await;
+    let admitted_by = match (admission, call.held) {
+        (Some(HeldCallAdmission::Spent), Some(held)) => Some(format!("held call {held}")),
+        (Some(HeldCallAdmission::Standing), _) => Some("the session's standing grant".to_owned()),
+        _ => None,
+    };
+    if let Some(detail) = admitted_by {
+        let admitted = Settled {
+            service: call.service,
+            tool: call.tool.as_str(),
+            policy: HELD_CALL_POLICY,
+            detail,
+        };
+        record_admission(ctx, caller, &admitted).await;
+    }
+    admitted(admission)
 }

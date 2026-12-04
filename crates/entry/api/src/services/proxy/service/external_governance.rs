@@ -8,8 +8,10 @@
 //! and refused. The same evaluation and record (`decide`) govern a remote
 //! role's `tools/call` to a managed server (the sibling `role_call` module),
 //! which also records each call it refuses before the server
-//! (`record_refusal`). That evaluation is the one place a role's call is
-//! charged against the rate rules.
+//! (`record_refusal`) and each call a held allow or a standing grant admits
+//! (`record_admission`), naming the policy that settled it in the recorded
+//! chain. That evaluation is the one place a role's call is charged against
+//! the rate rules.
 //! The recorded principal carries the credential's caller purpose, so a
 //! role's calls are told apart from its owner's.
 //!
@@ -20,12 +22,13 @@ use async_trait::async_trait;
 use std::borrow::Cow;
 use systemprompt_database::DbPool;
 use systemprompt_extension::router::{GovernedToolCall, ProxiedCallGovernor, ProxyBackendError};
-use systemprompt_governance::authz::{Decision, DenyReason};
+use systemprompt_governance::authz::{Decision, DenyReason, MatchedBy};
 use systemprompt_governance::policy::{
-    AccessScope, AgentScope, AuditOrigin, AuditTarget, DecisionAudit, Evaluation, GovernanceEngine,
-    GovernedInput, GovernedTarget, McpToolInput, PolicyRequest, PrincipalSnapshot, record_decision,
+    AccessScope, AgentScope, AuditOrigin, AuditTarget, ChainEntryOutcome, ChainEntryResult,
+    DecisionAudit, Evaluation, GovernanceEngine, GovernedInput, GovernedTarget, McpToolInput,
+    PolicyRequest, PrincipalSnapshot, record_decision,
 };
-use systemprompt_identifiers::{CallId, McpToolName, ServiceName};
+use systemprompt_identifiers::{CallId, McpToolName, PolicyId, ServiceName};
 use systemprompt_models::RequestContext;
 use systemprompt_provider_contracts::MissingDependency;
 use systemprompt_runtime::AppContext;
@@ -172,7 +175,7 @@ pub(super) async fn record_invalid_name(
     record_refusal(
         ctx,
         request,
-        Refused {
+        &Settled {
             service,
             tool: "",
             policy: INVALID_TOOL_NAME_POLICY,
@@ -182,7 +185,7 @@ pub(super) async fn record_invalid_name(
     .await;
 }
 
-pub(super) struct Refused<'a> {
+pub(super) struct Settled<'a> {
     pub service: &'a ServiceName,
     pub tool: &'a str,
     pub policy: &'a str,
@@ -192,16 +195,41 @@ pub(super) struct Refused<'a> {
 pub(super) async fn record_refusal(
     ctx: &AppContext,
     request: &RequestContext,
-    refused: Refused<'_>,
+    refused: &Settled<'_>,
 ) {
-    let Refused {
-        service,
-        tool,
-        policy,
-        detail,
-    } = refused;
-    let Ok(target) = McpToolName::try_new(format!("mcp__{service}__{tool}")) else {
-        tracing::warn!(%service, "MCP tools/call refused without an audit target");
+    let decision = Decision::Deny {
+        reason: DenyReason::PolicyViolation {
+            policy: refused.policy.to_owned(),
+            detail: Cow::Owned(refused.detail.clone()),
+        },
+    };
+    record_settled(ctx, request, refused, decision, ChainEntryResult::Fail).await;
+}
+
+pub(super) async fn record_admission(
+    ctx: &AppContext,
+    request: &RequestContext,
+    admitted: &Settled<'_>,
+) {
+    let decision = Decision::Allow {
+        matched_by: MatchedBy::PolicyAllow {
+            policy_id: PolicyId::new(admitted.policy),
+            detail: Cow::Owned(admitted.detail.clone()),
+        },
+    };
+    record_settled(ctx, request, admitted, decision, ChainEntryResult::Pass).await;
+}
+
+async fn record_settled(
+    ctx: &AppContext,
+    request: &RequestContext,
+    settled: &Settled<'_>,
+    decision: Decision,
+    result: ChainEntryResult,
+) {
+    let service = settled.service;
+    let Ok(target) = McpToolName::try_new(format!("mcp__{service}__{}", settled.tool)) else {
+        tracing::warn!(%service, "MCP tools/call settled without an audit target");
         return;
     };
     let call_id = CallId::generate();
@@ -209,19 +237,19 @@ pub(super) async fn record_refusal(
         id: call_id.to_string(),
         call_id: call_id.clone(),
         origin: AuditOrigin::Governed,
-        decision: Decision::Deny {
-            reason: DenyReason::PolicyViolation {
-                policy: policy.to_owned(),
-                detail: Cow::Owned(detail),
-            },
-        },
+        decision,
         principal: principal(request, access_scope(request)),
         target: AuditTarget {
             tool_name: target,
             plugin_id: None,
             tool_use_id: None,
         },
-        chain: Vec::new(),
+        chain: vec![ChainEntryOutcome {
+            policy_id: PolicyId::new(settled.policy),
+            result,
+            detail: settled.detail.clone(),
+            duration_ms: 0.0,
+        }],
         approver: None,
         act_chain: request.auth.act_chain.clone(),
         context_id: Some(request.context_id().clone()),
@@ -230,12 +258,12 @@ pub(super) async fn record_refusal(
     let pool = match ctx.kernel().state().get::<DbPool>() {
         Ok(pool) => pool.write_pool(),
         Err(error) => {
-            tracing::warn!(%error, %service, "Refused MCP tools/call could not be audited");
+            tracing::warn!(%error, %service, "Settled MCP tools/call could not be audited");
             return;
         },
     };
     if let Err(error) = record_decision(&pool, &record).await {
-        tracing::warn!(%error, %service, "Refused MCP tools/call could not be audited");
+        tracing::warn!(%error, %service, "Settled MCP tools/call could not be audited");
     }
 }
 
