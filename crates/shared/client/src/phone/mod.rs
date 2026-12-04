@@ -84,6 +84,11 @@ impl PhoneClient {
         self.base.as_str()
     }
 
+    #[must_use]
+    pub const fn token(&self) -> &SessionToken {
+        &self.token
+    }
+
     pub(crate) fn url(
         &self,
         route: &'static str,
