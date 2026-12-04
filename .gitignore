@@ -131,6 +131,8 @@ scripts/*
 !scripts/stop-hook.sh
 !scripts/worktree-cache.sh
 !scripts/check-gates.txt
+!scripts/check-lockfiles-locked.sh
+!scripts/allowlist-ceilings.txt
 !scripts/check-no-vendor.sh
 !scripts/core-markup-allowlist.txt
 !scripts/publish-crates.sh
