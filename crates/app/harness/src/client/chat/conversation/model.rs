@@ -6,7 +6,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::engine::QuestionId;
+use systemprompt_identifiers::engine::{PartId, QuestionId};
 use systemprompt_identifiers::{AiToolCallId, ArtifactId, CallId, MessageId};
 use systemprompt_models::agui::MessageRole;
 use systemprompt_models::session::run::Question;
@@ -85,7 +85,7 @@ pub struct ToolOutput {
 /// The model's reasoning for one part, whole as it now stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reasoning {
-    pub part_id: String,
+    pub part_id: PartId,
     pub text: String,
 }
 

@@ -1,0 +1,172 @@
+//! How the session projection writes one stored part: assistant text as a
+//! start, deltas and an end, a finished tool call whole with its output,
+//! reasoning as it grows, and each artifact version once.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use chrono::Utc;
+use systemprompt_engine::store::{CallId as EngineCallId, PartId};
+use systemprompt_identifiers::{AiToolCallId, MessageId};
+use systemprompt_models::agui::{
+    AgUiEvent, MessageRole, TextMessageContentPayload, TextMessageEndPayload,
+    TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload, ToolCallResultPayload,
+    ToolCallStartPayload,
+};
+use systemprompt_models::session::{Part, PartBody, Role, ToolState};
+use systemprompt_models::sessions::{
+    ArtifactUpdatedPayload, ReasoningPayload, RemoteRoleLine, SessionCustomEvent, ToolOutputPayload,
+};
+
+use super::{SessionProjection, custom, event, message_id};
+
+impl SessionProjection {
+    pub(super) fn part(&mut self, part: &Part) -> Vec<RemoteRoleLine> {
+        match &part.body {
+            PartBody::Text {
+                text,
+                synthetic: false,
+            } if self.roles.get(&part.message_id) == Some(&Role::Assistant) => {
+                self.text(&part.id, text)
+            },
+            PartBody::Tool {
+                call_id,
+                tool,
+                state,
+            } => self.tool(&part.id, call_id, tool, state),
+            PartBody::StepFinish { .. } => self.close(),
+            PartBody::Reasoning { text, .. } => self.reasoning(&part.id, text),
+            PartBody::Artifact {
+                artifact_id,
+                kind,
+                title,
+                version,
+            } => {
+                if !self.artifacts.insert((artifact_id.clone(), *version)) {
+                    return Vec::new();
+                }
+                custom(&SessionCustomEvent::ArtifactUpdated(
+                    ArtifactUpdatedPayload {
+                        artifact_id: artifact_id.clone(),
+                        kind: kind.as_str().to_owned(),
+                        title: title.clone(),
+                        version: *version,
+                    },
+                ))
+            },
+            _ => Vec::new(),
+        }
+    }
+
+    fn text(&mut self, part: &PartId, text: &str) -> Vec<RemoteRoleLine> {
+        let mut lines = Vec::new();
+        let sent = self.open.get(part).copied().unwrap_or_else(|| {
+            lines.push(event(AgUiEvent::TextMessageStart {
+                timestamp: Utc::now(),
+                payload: TextMessageStartPayload {
+                    message_id: message_id(part),
+                    role: MessageRole::Assistant,
+                },
+            }));
+            0
+        });
+        if let Some(delta) = text.get(sent..).filter(|delta| !delta.is_empty()) {
+            lines.push(event(AgUiEvent::TextMessageContent {
+                timestamp: Utc::now(),
+                payload: TextMessageContentPayload {
+                    message_id: message_id(part),
+                    delta: delta.to_owned(),
+                },
+            }));
+        }
+        self.open.insert(part.clone(), text.len().max(sent));
+        lines
+    }
+
+    fn reasoning(&mut self, part: &PartId, text: &str) -> Vec<RemoteRoleLine> {
+        let sent = self.reasoning.get(part).copied().unwrap_or(0);
+        if text.is_empty() || text.len() <= sent {
+            return Vec::new();
+        }
+        self.reasoning.insert(part.clone(), text.len());
+        custom(&SessionCustomEvent::Reasoning(ReasoningPayload {
+            part_id: part.clone(),
+            text: text.to_owned(),
+        }))
+    }
+
+    pub(super) fn close(&mut self) -> Vec<RemoteRoleLine> {
+        let mut parts: Vec<PartId> = self.open.drain().map(|(part, _)| part).collect();
+        parts.sort();
+        parts
+            .iter()
+            .map(|part| {
+                event(AgUiEvent::TextMessageEnd {
+                    timestamp: Utc::now(),
+                    payload: TextMessageEndPayload {
+                        message_id: message_id(part),
+                    },
+                })
+            })
+            .collect()
+    }
+
+    fn tool(
+        &mut self,
+        part: &PartId,
+        call_id: &EngineCallId,
+        tool: &str,
+        state: &ToolState,
+    ) -> Vec<RemoteRoleLine> {
+        let (input, result, failed) = match state {
+            ToolState::Completed { input, output, .. } => (input, output, false),
+            ToolState::Error { input, error, .. } => (input, error, true),
+            ToolState::Pending { .. } | ToolState::Running { .. } => return Vec::new(),
+        };
+        if !self.tools.insert(part.clone()) {
+            return Vec::new();
+        }
+        let tool_call_id = AiToolCallId::new(call_id.as_str());
+        let now = Utc::now();
+        let output = custom(&SessionCustomEvent::ToolOutput(ToolOutputPayload {
+            tool_call_id: tool_call_id.clone(),
+            tool: tool.to_owned(),
+            output: result.clone(),
+            failed,
+        }));
+        let mut lines = vec![
+            event(AgUiEvent::ToolCallStart {
+                timestamp: now,
+                payload: ToolCallStartPayload {
+                    tool_call_id: tool_call_id.clone(),
+                    tool_call_name: tool.to_owned(),
+                    parent_message_id: None,
+                },
+            }),
+            event(AgUiEvent::ToolCallArgs {
+                timestamp: now,
+                payload: ToolCallArgsPayload {
+                    tool_call_id: tool_call_id.clone(),
+                    delta: input.to_string(),
+                },
+            }),
+            event(AgUiEvent::ToolCallEnd {
+                timestamp: now,
+                payload: ToolCallEndPayload {
+                    tool_call_id: tool_call_id.clone(),
+                },
+            }),
+            event(AgUiEvent::ToolCallResult {
+                timestamp: now,
+                payload: ToolCallResultPayload {
+                    message_id: MessageId::new(format!("{}-result", part.as_str())),
+                    tool_call_id,
+                    content: serde_json::Value::String(result.clone()),
+                    role: MessageRole::Tool,
+                },
+            }),
+        ];
+        lines.extend(output);
+        lines
+    }
+}
