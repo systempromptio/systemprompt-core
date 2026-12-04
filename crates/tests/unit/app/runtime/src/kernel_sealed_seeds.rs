@@ -1,16 +1,18 @@
-//! The kernel state seals its secret-bearing and boot-only seeds: the
-//! resolver a provide fn and a kernel command read serves them, the resolver
-//! a member's command runs against refuses them as missing. A member value
-//! provided sealed (one that acts with standing authority) is sealed the same
-//! way, and a route set's resolver serves it only to its provider. A seal
-//! covers the capability, not one type name: no open value of the runtime
-//! state is a member-sealed value's implementor, wraps one, or shares its
-//! allocation, and no open type names a host- or member-sealed capability, a
-//! capability a sealed value is a subset of (the session store over the AI
-//! session provider), or the `AppContext`. That pin matches types by name, so
-//! a member newtype laundering a sealed capability carries no marker it can
-//! see; the laundering source is closed instead: an install member's provide
-//! fn is refused every host-sealed capability, so the newtype is never built.
+//! The kernel state seals its secret-bearing and boot-only seeds: the resolver
+//! a provide fn and a kernel command read serves them, the resolver a member's
+//! command runs against refuses them as missing.
+//!
+//! A member value provided sealed (one that acts with standing authority) is
+//! sealed the same way, and a route set's resolver serves it only to its
+//! provider. A seal covers the capability, not one type name: no open value of
+//! the runtime state is a member-sealed value's implementor, wraps one,
+//! or shares its allocation, and no open type names a host- or member-sealed
+//! capability, a capability a sealed value is a subset of (the session store
+//! over the AI session provider), or the `AppContext`. That pin matches types
+//! by name, so a member newtype laundering a sealed capability carries no
+//! marker it can see; the laundering source is closed instead: an install
+//! member's provide fn is refused every host-sealed capability, so the newtype
+//! is never built.
 
 use std::any::{TypeId, type_name};
 use std::collections::{BTreeSet, HashSet};

@@ -1,7 +1,9 @@
 //! A held tool call's `PermissionAsk` reads back from an event written before
-//! it carried the tool input: the missing `input` is null, and everything
-//! else is as written. An ask for a managed server's tool carries its target;
-//! any other ask omits it.
+//! it carried the tool input: the missing `input` is null, and everything else
+//! is as written.
+//!
+//! An ask for a managed server's tool carries its target; any other ask omits
+//! it.
 
 use serde_json::{Value, json};
 use systemprompt_engine::run::PermissionAsk;

@@ -1,8 +1,9 @@
-//! Drive commits by path: a known document is committed with the client's
-//! base revision; an unknown path in a known folder imports a new document.
-//! Folders are never created from a path; an unknown folder is refused.
-//! A device acting as an agent capped at `suggest` gets a proposal instead
-//! of a commit ([`DriveCommitResponse::Proposed`]).
+//! Drive commits by path: a known document is committed with the client's base
+//! revision; an unknown path in a known folder imports a new document.
+//!
+//! Folders are never created from a path; an unknown folder is refused. A
+//! device acting as an agent capped at `suggest` gets a proposal instead of a
+//! commit ([`DriveCommitResponse::Proposed`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

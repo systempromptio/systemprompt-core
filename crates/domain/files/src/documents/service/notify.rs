@@ -1,11 +1,13 @@
-//! Durable notifications the document store records inside the transaction
-//! of the write that causes them: a mention (`document.comment.mentioned`)
-//! with the comment insert or edit, a share (`document.shared`) with the
-//! grant. Each write records exactly one event carrying every direct
-//! recipient with its attention; the event goes to the outbox through the
-//! injected sink on the write's own connection, so a sink failure rolls the
-//! write back: a comment or grant never commits without its notification. The
-//! live `DocumentEvents` frames are still sent after commit.
+//! Durable notifications the document store records inside the transaction of
+//! the write that causes them.
+//!
+//! A mention (`document.comment.mentioned`) with the comment insert or edit, a
+//! share (`document.shared`) with the grant. Each write records exactly one
+//! event carrying every direct recipient with its attention; the event goes to
+//! the outbox through the injected sink on the write's own connection, so a
+//! sink failure rolls the write back: a comment or grant never commits
+//! without its notification. The live `DocumentEvents` frames are still sent
+//! after commit.
 //!
 //! A mention may carry a chosen [`Attention`] per mentioned user
 //! ([`MentionOption`]); an option for a user the comment does not mention is

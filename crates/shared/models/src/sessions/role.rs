@@ -31,9 +31,10 @@ pub const HELD_CALL_META_KEY: &str = "io.systemprompt/held-call";
 
 const TARGET_NAME_LIMIT: usize = 128;
 
-/// The managed MCP server and the tool on it that a held call would run:
-/// the server's id as the instance's MCP proxy resolves it and the tool name
-/// as the `tools/call` frame carries it. Its governed name
+/// The managed MCP server and the tool on it that a held call would run.
+///
+/// The server's id is the one the instance's MCP proxy resolves and the tool
+/// name is the one the `tools/call` frame carries. Its governed name
 /// (`mcp__<server>__<tool>`) is the name the proxy evaluates the call under.
 ///
 /// A target is well formed when the server and the tool are each 1 to 128
@@ -81,9 +82,11 @@ pub enum RemoteRoleOutcome {
     Aborted,
 }
 
-/// One line the role writes. `Refused` is written instead of anything else
-/// when the role finds itself unconfined: it never runs a session outside
-/// the sandbox it was meant to start in.
+/// One line the role writes.
+///
+/// `Refused` is written instead of anything else when the role finds itself
+/// unconfined: it never runs a session outside the sandbox it was meant to
+/// start in.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "line", rename_all = "snake_case")]
 pub enum RemoteRoleLine {
@@ -122,9 +125,10 @@ pub enum RemoteReply {
     },
 }
 
-/// One command the instance writes to the role's standard input. The shape
-/// is the headless control stream's own (`do` names the command), so the
-/// role reads it with the parser every controlled run uses.
+/// One command the instance writes to the role's standard input.
+///
+/// The shape is the headless control stream's own (`do` names the command), so
+/// the role reads it with the parser every controlled run uses.
 ///
 /// A `Reply` carries the hash of the input the owner allowed, taken from the
 /// held approval; the role's engine refuses an allow whose hash is not its

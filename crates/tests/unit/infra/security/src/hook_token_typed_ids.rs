@@ -1,7 +1,9 @@
 //! `HookTokenValidator` projects the validated `plugin_id` / `sub` claims to
 //! typed identifiers (`PluginId` / `UserId`), not raw strings — the contract
-//! the downstream hook endpoint relies on. A token issued for plugin A must
-//! also be rejected when driven against plugin B.
+//! the downstream hook endpoint relies on.
+//!
+//! A token issued for plugin A must also be rejected when driven against plugin
+//! B.
 
 use chrono::{Duration, Utc};
 use jsonwebtoken::{Algorithm, Header, encode};

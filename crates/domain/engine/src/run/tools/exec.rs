@@ -1,7 +1,9 @@
 //! Running one step's tool calls: concurrently, results kept in the order the
-//! model issued them. Each call is looked up, its input repaired and validated,
-//! its permission settled through the gate (rules, then the user, then the
-//! Governor), run, and recorded on its part.
+//! model issued them.
+//!
+//! Each call is looked up, its input repaired and validated, its permission
+//! settled through the gate (rules, then the user, then the Governor), run, and
+//! recorded on its part.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

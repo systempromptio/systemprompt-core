@@ -1,5 +1,6 @@
-//! The inputs a remote role's governed call needs besides the decision: the
-//! manifest's tool policy for the tool, whether the server is still an
+//! The inputs a remote role's governed call needs besides the decision.
+//!
+//! The manifest's tool policy for the tool, whether the server is still an
 //! enabled internal server of the manifest (a held allow or a standing grant
 //! admits nothing on any other), and the held-call ledger's answer for a call
 //! that needs its owner's approval.

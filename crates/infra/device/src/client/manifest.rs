@@ -102,9 +102,11 @@ pub enum SignatureRefusal {
     Mismatch(#[source] ed25519_dalek::SignatureError),
 }
 
-/// The answer to a manifest read: unchanged since the `ETag` given, or a
-/// verified manifest with its envelope (whose `payload` is the exact signed
-/// string, to persist and verify again later).
+/// The answer to a manifest read.
+///
+/// Unchanged since the `ETag` given, or a verified manifest with its envelope
+/// (whose `payload` is the exact signed string, to persist and verify again
+/// later).
 #[derive(Debug, Clone)]
 pub enum ManifestFetch {
     NotModified,

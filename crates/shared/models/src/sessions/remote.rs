@@ -10,8 +10,10 @@ use super::control::ResourceRef;
 use super::mode::ExecutionMode;
 
 /// How strongly one `Remote` session is separated from another: a typed
-/// deployment setting. `Sandbox` is the floor and is applied at every
-/// level; the stronger levels add to it, never replace it.
+/// deployment setting.
+///
+/// `Sandbox` is the floor and is applied at every level; the stronger levels
+/// add to it, never replace it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RemoteIsolation {
@@ -21,8 +23,9 @@ pub enum RemoteIsolation {
 }
 
 /// A repository the user has connected, cloned at a named ref into the
-/// session's own sandbox with a credential scoped to that session. Changes
-/// leave as a branch or a patch.
+/// session's own sandbox with a credential scoped to that session.
+///
+/// Changes leave as a branch or a patch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RepositoryCheckout {
@@ -40,8 +43,10 @@ pub enum WorkspaceSource {
     UploadedBundle { upload_ids: Vec<String> },
 }
 
-/// `POST` [`crate::ApiPaths::SESSIONS_REMOTE`]: start a `Remote` session as
-/// the caller. A surface that cannot start `Remote` is refused with its
+/// `POST` [`crate::ApiPaths::SESSIONS_REMOTE`]: start a `Remote` session as the
+/// caller.
+///
+/// A surface that cannot start `Remote` is refused with its
 /// [`super::ModeUnavailable`] reason.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

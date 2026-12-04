@@ -1,7 +1,8 @@
-//! A remote role's governed `tools/call`: the governance decision (the one
-//! evaluation that charges the call), the manifest's tool policy, the
-//! held-call ledger for a call that needs its owner's approval, and the
-//! record of every refusal and admission.
+//! A remote role's governed `tools/call`.
+//!
+//! The governance decision (the one evaluation that charges the call), the
+//! manifest's tool policy, the held-call ledger for a call that needs its
+//! owner's approval, and the record of every refusal and admission.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

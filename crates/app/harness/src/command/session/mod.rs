@@ -34,9 +34,10 @@ use systemprompt_models::sessions::{
 use crate::command::event::RunEvent;
 use crate::command::exit::ExitStatus;
 
-/// What the projection remembers between lines: each message's role, each
-/// open text part and how much of it was sent, and the tool parts already
-/// projected.
+/// What the projection remembers between lines.
+///
+/// Each message's role, each open text part and how much of it was sent, and
+/// the tool parts already projected.
 #[derive(Debug, Default)]
 pub struct SessionProjection {
     roles: HashMap<systemprompt_identifiers::engine::MessageId, Role>,

@@ -1,9 +1,10 @@
-//! Lifecycle actions on one fact: confirm (refused while a dispute is open,
-//! which only resolving the dispute ends), retract (retired, kept, never
-//! recalled), erase (deleted with a tombstone so it is never extracted
-//! again), pin, unpin and field edits. A field edit re-renders the
-//! statement from the kind's template and is refused when it would change
-//! the fact's identity.
+//! Lifecycle actions on one fact.
+//!
+//! Confirm (refused while a dispute is open, which only resolving the dispute
+//! ends), retract (retired, kept, never recalled), erase (deleted with a
+//! tombstone so it is never extracted again), pin, unpin and field edits. A
+//! field edit re-renders the statement from the kind's template and is refused
+//! when it would change the fact's identity.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -1,11 +1,12 @@
 //! Renaming a document and moving it between folders: a name already held in
 //! the destination namespace (the folder's documents, or at the root the
-//! owner's root documents) reads back as `NameTaken`. Moving needs ownership
-//! of the document (which covers renaming it), the right to create in the
-//! destination and the agent rules' consent, each checked once before anything
-//! is written. A move that carries a new name writes the name, the folder and
-//! the path change in one statement, so a refusal, a taken name or a vanished
-//! destination leaves the document as it was and sends no hint.
+//! owner's root documents) reads back as `NameTaken`.
+//!
+//! Moving needs ownership of the document (which covers renaming it), the right
+//! to create in the destination and the agent rules' consent, each checked once
+//! before anything is written. A move that carries a new name writes the name,
+//! the folder and the path change in one statement, so a refusal, a taken name
+//! or a vanished destination leaves the document as it was and sends no hint.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

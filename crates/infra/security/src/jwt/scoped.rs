@@ -1,6 +1,8 @@
-//! Decoding a member's scoped token: a known `kid` over the deployment's
-//! verification keys whose key's algorithm the header names, the deployment
-//! issuer, exactly one audience, and `exp`/`nbf` with no leeway.
+//! Decoding a member's scoped token.
+//!
+//! A known `kid` over the deployment's verification keys whose key's algorithm
+//! the header names, the deployment issuer, exactly one audience, and
+//! `exp`/`nbf` with no leeway.
 //!
 //! The caller (the member's conferred minter) pins the audience to one its
 //! member declared, which admission keeps out of the core audiences, so this
