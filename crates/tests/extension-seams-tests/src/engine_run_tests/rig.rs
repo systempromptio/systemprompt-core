@@ -23,7 +23,7 @@ fn protocol() -> ModelProtocolId {
 }
 
 fn extension_id() -> ExtensionId {
-    ExtensionId::try_new("fixture").expect("extension id")
+    ExtensionId::parse("fixture").expect("extension id")
 }
 
 struct ProxiedCodec {

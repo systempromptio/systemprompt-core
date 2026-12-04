@@ -62,7 +62,7 @@ struct FixtureExtension;
 impl EngineExtension for FixtureExtension {
     fn metadata(&self) -> ExtensionMetadata {
         ExtensionMetadata::new(
-            ExtensionId::try_new("fixture").expect("extension id"),
+            ExtensionId::parse("fixture").expect("extension id"),
             "fixture",
         )
     }
