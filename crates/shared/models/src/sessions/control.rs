@@ -12,9 +12,10 @@ use systemprompt_identifiers::{CallId, ContextId, DeviceId, UserId};
 use super::approval::{ApprovalDecisionResponse, ApprovalOutcome, DecisionRecording};
 use super::role::RemoteReply;
 
-/// Something the person was looking at when they wrote a message: a page,
-/// a document, a schedule, a run. Sent beside the text, never inside it; the
-/// runtime that runs the session adds it to the turn as context.
+/// Something the person had open when they wrote a message.
+///
+/// A page, a document, a schedule, a run. Sent beside the text, never inside
+/// it; the runtime that runs the session adds it to the turn as context.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResourceRef {
@@ -25,8 +26,6 @@ pub struct ResourceRef {
 }
 
 impl ResourceRef {
-    /// The text the engine is given for one turn: the person's own text,
-    /// then one line per resource they had open.
     #[must_use]
     pub fn fold_into(text: &str, context: &[Self]) -> String {
         if context.is_empty() {
@@ -34,9 +33,11 @@ impl ResourceRef {
         }
         let lines: Vec<String> = context
             .iter()
-            .map(|resource| match &resource.title {
-                Some(title) => format!("- {} \"{}\" ({})", resource.kind, title, resource.id),
-                None => format!("- {} ({})", resource.kind, resource.id),
+            .map(|resource| {
+                resource.title.as_ref().map_or_else(
+                    || format!("- {} ({})", resource.kind, resource.id),
+                    |title| format!("- {} \"{}\" ({})", resource.kind, title, resource.id),
+                )
             })
             .collect();
         format!(
