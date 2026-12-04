@@ -310,6 +310,66 @@ async fn update_renames_and_moves_and_names_the_owner_when_refused() {
 }
 
 #[tokio::test]
+async fn a_refused_rename_and_move_leaves_the_name_unchanged() {
+    let h = harness(allow(), GroupSource::new(&[])).await;
+    let owner = person("half-update-owner");
+    let editor = person("half-update-editor");
+    let id = document(&h, &owner).await;
+    let elsewhere = folder(&h, &editor).await;
+    share(
+        &h,
+        &owner,
+        GrantTarget::Document(id.clone()),
+        ("user", editor.id.as_str()),
+        AccessLevel::Edit,
+    )
+    .await;
+    let before = h
+        .service
+        .update(
+            &owner,
+            &id,
+            UpdateRequest {
+                name: None,
+                folder: FolderMove::Keep,
+            },
+            &trace(),
+        )
+        .await
+        .expect("read");
+
+    let refused = h
+        .service
+        .update(
+            &editor,
+            &id,
+            UpdateRequest {
+                name: Some(unique("half")),
+                folder: FolderMove::Into(elsewhere),
+            },
+            &trace(),
+        )
+        .await;
+    assert!(refused.is_err(), "an editor cannot move: {refused:?}");
+
+    let after = h
+        .service
+        .update(
+            &owner,
+            &id,
+            UpdateRequest {
+                name: None,
+                folder: FolderMove::Keep,
+            },
+            &trace(),
+        )
+        .await
+        .expect("read");
+    assert_eq!(after.name, before.name, "the refused request renamed nothing");
+    assert_eq!(after.folder_id, before.folder_id);
+}
+
+#[tokio::test]
 async fn access_lists_owner_direct_and_inherited_grants_with_display_names() {
     let h = harness_with(
         allow(),

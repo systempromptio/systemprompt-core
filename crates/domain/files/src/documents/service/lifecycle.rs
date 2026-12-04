@@ -258,6 +258,12 @@ impl DocumentService {
         request: UpdateRequest,
         trace: &TraceId,
     ) -> Result<Document, DocumentsError> {
+        if request.name.is_some() && !request.folder.is_keep() {
+            self.authorized_document(who, document, DocumentAction::Own, trace)
+                .await?;
+            self.authorize_create(who, request.folder.target(), trace)
+                .await?;
+        }
         if let Some(name) = &request.name {
             self.rename(who, document, name, trace).await?;
         }
