@@ -7,15 +7,19 @@ use systemprompt_bridge::feedback::credentials::Enrollment;
 use systemprompt_bridge::feedback::enrol::{SelfEnrolment, device_fingerprint, enroll_into};
 use systemprompt_bridge::gateway::GatewayClient;
 use systemprompt_bridge::ids::BearerToken;
-use systemprompt_identifiers::{UserId, ValidatedUrl};
+use systemprompt_identifiers::{InstallId, UserId, ValidatedUrl};
 
-fn ephemeral_install() -> String {
+fn ephemeral_install() -> InstallId {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
-    format!("install-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+    InstallId::new(format!("install-{}", NEXT.fetch_add(1, Ordering::Relaxed)))
 }
 
-fn enrolment<'a>(install: &'a str, user: &'a UserId, force_rotate: bool) -> SelfEnrolment<'a> {
+fn enrolment<'a>(
+    install: &'a InstallId,
+    user: &'a UserId,
+    force_rotate: bool,
+) -> SelfEnrolment<'a> {
     SelfEnrolment {
         install_id: install,
         user_id: user,
