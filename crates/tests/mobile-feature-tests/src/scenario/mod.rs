@@ -21,7 +21,8 @@ mod words;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use systemprompt_mobile::{Feature, compiled_features};
+use systemprompt_identifiers::PhoneFeatureId;
+use systemprompt_mobile::compiled_features;
 use systemprompt_scripted_instance::PhoneScript;
 
 pub(crate) use facts::Fact;
@@ -68,16 +69,17 @@ pub(crate) enum Slice {
 }
 
 impl Slice {
-    const fn feature(self) -> Option<Feature> {
-        match self {
-            Self::SignIn | Self::Composition => None,
-            Self::Chat => Some(Feature::Chat),
-            Self::Runs => Some(Feature::Runs),
-            Self::Approvals => Some(Feature::Approvals),
-            Self::Inbox => Some(Feature::Inbox),
-            Self::Documents => Some(Feature::Documents),
-            Self::Preferences => Some(Feature::Preferences),
-        }
+    fn feature(self) -> Option<PhoneFeatureId> {
+        let name = match self {
+            Self::SignIn | Self::Composition => return None,
+            Self::Chat => "chat",
+            Self::Runs => "runs",
+            Self::Approvals => "approvals",
+            Self::Inbox => "inbox",
+            Self::Documents => "documents",
+            Self::Preferences => "preferences",
+        };
+        Some(PhoneFeatureId::new(name))
     }
 }
 
@@ -96,7 +98,7 @@ pub(crate) struct RequestCount {
 pub(crate) enum Verdict {
     Passed,
     NotRunnable { missing: String },
-    NotComposed { feature: Feature },
+    NotComposed { feature: PhoneFeatureId },
     Failed { reason: String },
 }
 

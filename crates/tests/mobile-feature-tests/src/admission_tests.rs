@@ -1,9 +1,10 @@
 //! The admitted-feature list the app builds navigation from, and a feature
 //! the instance's policy hides, which cannot be constructed.
 
-use systemprompt_mobile::{Feature, FeaturePhase, MobileError};
+use systemprompt_identifiers::PhoneFeatureId;
+use systemprompt_mobile::{FeaturePhase, MobileError};
 use systemprompt_models::a2a::AgentCard;
-use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
+use systemprompt_models::bridge::manifest::{FeatureRule, PhoneMemberPolicy};
 use systemprompt_scripted_instance::ScriptedInstance;
 
 use crate::fixture::{AGENT, app, signed_in};
@@ -15,13 +16,8 @@ async fn every_built_feature_is_admitted_under_the_default_policy() {
 
     let admission = phone.app.feature_admission().unwrap();
 
-    for feature in [
-        Feature::Runs,
-        Feature::Approvals,
-        Feature::Inbox,
-        Feature::Documents,
-        Feature::Preferences,
-    ] {
+    for name in ["runs", "approvals", "inbox", "documents", "preferences"] {
+        let feature = PhoneFeatureId::new(name);
         assert!(
             admission.admitted.contains(&feature),
             "{feature:?} is admitted"
@@ -37,7 +33,8 @@ async fn every_built_feature_is_admitted_under_the_default_policy() {
 #[tokio::test]
 async fn a_feature_the_policy_disables_is_listed_disabled_and_refused() {
     let policy =
-        PhoneMemberPolicy::try_new([(PhoneFeature::Documents, FeatureRule::Disabled)]).unwrap();
+        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("documents"), FeatureRule::Disabled)])
+            .unwrap();
     let instance = ScriptedInstance::builder()
         .member_policy(policy)
         .start()
@@ -47,12 +44,16 @@ async fn a_feature_the_policy_disables_is_listed_disabled_and_refused() {
 
     let admission = phone.app.feature_admission().unwrap();
 
-    assert!(!admission.admitted.contains(&Feature::Documents));
-    assert_eq!(admission.disabled, vec![Feature::Documents]);
+    assert!(
+        !admission
+            .admitted
+            .contains(&PhoneFeatureId::new("documents"))
+    );
+    assert_eq!(admission.disabled, vec![PhoneFeatureId::new("documents")]);
     assert_eq!(
         phone.app.documents().map(|_| ()),
         Err(MobileError::FeatureNotAdmitted {
-            feature: Feature::Documents
+            feature: PhoneFeatureId::new("documents")
         })
     );
     assert!(phone.app.runs().is_ok());
@@ -60,7 +61,8 @@ async fn a_feature_the_policy_disables_is_listed_disabled_and_refused() {
 
 #[tokio::test]
 async fn the_agent_directory_lists_the_registry_where_chat_is_disabled() {
-    let policy = PhoneMemberPolicy::try_new([(PhoneFeature::Chat, FeatureRule::Disabled)]).unwrap();
+    let policy =
+        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("chat"), FeatureRule::Disabled)]).unwrap();
     let card = AgentCard::builder(
         AGENT.to_owned(),
         "An agent".to_owned(),
@@ -86,7 +88,7 @@ async fn the_agent_directory_lists_the_registry_where_chat_is_disabled() {
     assert_eq!(
         phone.app.chat().map(|_| ()),
         Err(MobileError::FeatureNotAdmitted {
-            feature: Feature::Chat
+            feature: PhoneFeatureId::new("chat")
         })
     );
 }
