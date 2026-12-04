@@ -5,7 +5,9 @@
 //! by that entry's method; nothing under an entry is reached by prefix. The
 //! authorization gate itself refuses the role's credential on the API-key
 //! route even when its owner is an administrator, while the same owner
-//! without the purpose passes. On the real discovery mounts the role reads
+//! without the purpose passes. An MCP server's endpoint is reached by the
+//! transport's three methods and nothing else under the MCP base is. On the
+//! real discovery mounts the role reads
 //! `/health` and `/api/v1/health` and is refused `/api/v1/health/detail`,
 //! which its owner still reads.
 
@@ -63,6 +65,18 @@ fn every_route_family_outside_the_allowlist_refuses_the_role() {
         "/api/v1/admin/api-keys",
         "/api/v1/sessions",
         "/api/v1/approvals",
+        ApiPaths::MCP_BASE,
+        ApiPaths::MCP_REGISTRY,
+        ApiPaths::MCP_SERVER_PREFIX,
+        "/api/v1/mcp/executions/0d5c2f6e",
+        "/api/v1/mcp/docs",
+        "/api/v1/mcp/docs/",
+        "/api/v1/mcp/docs/sse",
+        "/api/v1/mcp/docs/mcp/",
+        "/api/v1/mcp/docs/mcp/.well-known/oauth-protected-resource",
+        "/api/v1/mcp/docs/mcp/.well-known/oauth-authorization-server",
+        "/api/v1/mcp//mcp",
+        "/api/v1/agents/docs/mcp",
     ] {
         assert!(
             !role_may_reach(&Method::GET, refused) && !role_may_reach(&Method::POST, refused),
@@ -87,33 +101,23 @@ fn a_role_route_is_matched_by_method_and_template() {
         ApiPaths::PUBLIC_HOOKS_DECISIONS
     ));
     assert!(!role_may_reach(&Method::GET, "/api/v1/health/"));
+    let server = ApiPaths::mcp_server_endpoint("docs");
+    for method in [Method::POST, Method::GET, Method::DELETE] {
+        assert!(
+            role_may_reach(&method, &server),
+            "{method} reaches an MCP server's endpoint"
+        );
+    }
+    for method in [Method::PUT, Method::PATCH, Method::OPTIONS, Method::HEAD] {
+        assert!(
+            !role_may_reach(&method, &server),
+            "{method} is not a method of the MCP transport"
+        );
+    }
     assert!(!role_may_reach(
         &Method::GET,
         "/.well-known/systemprompt-bridge/x"
     ));
-}
-
-#[test]
-fn a_role_reaches_a_managed_mcp_servers_endpoint_and_nothing_else_under_mcp() {
-    for method in [Method::POST, Method::GET, Method::DELETE] {
-        assert!(role_may_reach(&method, "/api/v1/mcp/systemprompt/mcp"));
-    }
-    assert!(!role_may_reach(
-        &Method::PUT,
-        "/api/v1/mcp/systemprompt/mcp"
-    ));
-    for refused in [
-        ApiPaths::MCP_REGISTRY,
-        ApiPaths::MCP_BASE,
-        "/api/v1/mcp//mcp",
-        "/api/v1/mcp/systemprompt/mcp/.well-known/oauth-protected-resource",
-        "/api/v1/mcp/systemprompt/executions",
-    ] {
-        assert!(
-            !role_may_reach(&Method::GET, refused) && !role_may_reach(&Method::POST, refused),
-            "{refused} refuses a remote role"
-        );
-    }
 }
 
 async fn issue_key_as(purpose: Option<String>) -> StatusCode {
