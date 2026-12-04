@@ -14,8 +14,8 @@ use systemprompt_identifiers::engine::{PartId, PermissionId, QuestionId, Session
 use systemprompt_identifiers::{
     AgentName, AiToolCallId, ArtifactId, CallId, ContextId, DeviceId, DocumentCommentId,
     DocumentFolderId, DocumentId, DocumentInviteId, DocumentRevisionId, DocumentUploadId, HostId,
-    MessageId, NotificationId, NotificationRuleId, NotificationStreamId, PhoneFeatureId,
-    PublicLinkId, ScheduledJobId, SkillId, UserId,
+    McpServerId, McpToolName, MessageId, NotificationId, NotificationRuleId, NotificationStreamId,
+    PhoneFeatureId, PublicLinkId, ScheduledJobId, SkillId, UserId,
 };
 
 macro_rules! identifier {
@@ -44,6 +44,8 @@ identifier!(
     DocumentRevisionId,
     DocumentUploadId,
     HostId,
+    McpServerId,
+    McpToolName,
     MessageId,
     NotificationId,
     NotificationRuleId,
