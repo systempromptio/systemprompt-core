@@ -33,7 +33,7 @@ fn rules_need_an_explicit_host() {
 fn the_rules_answer_for_any_host_id() {
     let other = HostId::new("acme-agent");
     assert!(enables_host(std::slice::from_ref(&other), &other));
-    assert!(!enables_host(&[other.clone()], &harness()));
+    assert!(!enables_host(std::slice::from_ref(&other), &harness()));
     assert!(rule_targets_host(&["acme-agent"], &other));
     assert!(!rule_targets_host(&["harness"], &other));
 }
