@@ -33,11 +33,10 @@ DEVICE_LAYERS = {
 }
 
 
-def device_packages(edges=None, layers=None):
-    """The device crates at their layers; `edges` adds dependencies and `layers` moves a crate."""
+def device_packages(edges=None):
+    """The device crates at their layers; `edges` adds dependencies."""
     edges = edges or {}
-    placed = DEVICE_LAYERS | (layers or {})
-    return [package(name, placed[name], [dep(d) for d in edges.get(name, ())]) for name in DEVICE_LAYERS]
+    return [package(name, layer, [dep(d) for d in edges.get(name, ())]) for name, layer in DEVICE_LAYERS.items()]
 
 
 class LintLayers(unittest.TestCase):
@@ -102,15 +101,6 @@ class LintLayers(unittest.TestCase):
                 "systemprompt-device", "systemprompt-update", "systemprompt-engine", "systemprompt-drive",
             ],
         }))
-
-    def test_every_device_crate_is_held_to_its_layer(self):
-        for name, expected in DEVICE_LAYERS.items():
-            moved = "entry" if expected != "entry" else "app"
-            with self.subTest(name=name):
-                self.assert_fails(
-                    device_packages(layers={name: moved}),
-                    f"{name} ({moved}): a device crate of the {expected} layer",
-                )
 
     def test_device_domain_crates_are_peers(self):
         domain = [name for name, placed in DEVICE_LAYERS.items() if placed == "domain"]

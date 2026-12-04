@@ -1,5 +1,5 @@
 """The unit table, scripts/units.txt: every package outside the test workspace
-as `kernel`, `capability:<name>` or `tooling`.
+as `kernel`, `capability:<name>`, `tooling` or `device:<name>`.
 
 Read by the affected-set selector (scope and `--check`) and the flow report
 (kernel churn); the kernel path prefixes are derived from it through the cargo
@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 
 UNITS = Path(__file__).resolve().parents[1] / "units.txt"
-UNIT_PATTERN = re.compile(r"^(kernel|tooling|capability:[a-z][a-z0-9-]*)$")
+UNIT_PATTERN = re.compile(r"^(kernel|tooling|(capability|device):[a-z][a-z0-9-]*)$")
 
 
 class UnitsError(Exception):
@@ -24,7 +24,7 @@ def parse_units(text):
             continue
         fields = line.split()
         if len(fields) != 2 or not UNIT_PATTERN.match(fields[1]):
-            raise UnitsError(f"units line {number}: expected `<package> kernel|tooling|capability:<name>`")
+            raise UnitsError(f"units line {number}: expected `<package> kernel|tooling|capability:<name>|device:<name>`")
         if fields[0] in units:
             raise UnitsError(f"units line {number}: {fields[0]} listed twice")
         units[fields[0]] = fields[1]

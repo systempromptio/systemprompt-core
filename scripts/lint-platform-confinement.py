@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Keep target-system conditions inside the `platform` modules of the device crates.
 
-A device crate (the DEVICE list of scripts/lint-device-closure.py) meets the
-operating system through one `platform` module per concern: a single contract
+A device crate (the device:* rows of scripts/units.txt, read through
+lint-taxonomy.py) meets the operating system through one `platform` module per concern: a single contract
 and one real implementation per system in `platform/{windows,macos,linux}.rs`.
 Everything outside those modules is the same code on every system, so a
 missing implementation is a compile error on its target and never a stub that
@@ -47,8 +47,8 @@ PACKAGE_NAME = re.compile(r'^\[package\]\s*$.*?^name\s*=\s*"([^"]+)"', re.S | re
 
 
 def device_crates():
-    """The device crate names, read from the closure gate so the list exists once."""
-    spec = importlib.util.spec_from_file_location("lint_device_closure", SCRIPTS / "lint-device-closure.py")
+    """The device crate names, read from the taxonomy gate so the list exists once."""
+    spec = importlib.util.spec_from_file_location("lint_taxonomy", SCRIPTS / "lint-taxonomy.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.DEVICE

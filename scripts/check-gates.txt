@@ -38,13 +38,12 @@ lint-no-untyped-admin
 check-headers
 lint-layers
 lint-kernel-deps
-lint-device-closure
+lint-taxonomy
 lint-module-order
 lint-platform-confinement
 lint-environment-effects
 file-size
 check-test-shards
-lint-phone-closure
 lint-capability-cfg
 lint-domain-protocol-deps
 lint-capability-deps

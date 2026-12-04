@@ -167,9 +167,9 @@ lint-layers:
 lint-kernel-deps:
     python3 ./scripts/lint-kernel-deps.py
 
-# Reject a server kernel crate reaching a device crate, and a device crate naming a server crate above shared
-lint-device-closure:
-    python3 ./scripts/lint-device-closure.py
+# Reject a unit taxonomy violation: a kernel crate naming a device crate, a device crate naming a server crate above shared, a domain crate naming a view crate, the phone closure leaving its units, a package without a unit row, or a product brand in core source
+lint-taxonomy:
+    python3 ./scripts/lint-taxonomy.py
 
 # Reject a module of systemprompt-engine or systemprompt-harness naming a module that comes after it in the crate's order
 lint-module-order:
@@ -182,10 +182,6 @@ lint-platform-confinement *ARGS:
 # Fail on a tool, workspace, language-server or MCP effect that bypasses the execution environment
 lint-environment-effects *ARGS:
     python3 ./scripts/lint-environment-effects.py {{ARGS}}
-
-# Reject the phone binding crate reaching an engine, proxy, host, machine, drive, runner or server crate
-lint-phone-closure:
-    python3 ./scripts/lint-phone-closure.py
 
 # Reject a capability feature cfg anywhere but a mod declaration or the facade
 lint-capability-cfg:

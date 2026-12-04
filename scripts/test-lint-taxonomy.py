@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""lint-taxonomy refuses each planted violation of its six rules and passes a clean fixture.
+
+Each test writes a cargo metadata document, a unit table and a source tree for
+a fixture workspace and runs the gate over them with `--metadata`, `--units`
+and `--root`.
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "lint-taxonomy.py"
+
+CRATES = {
+    "systemprompt-identifiers": ("shared", "kernel"),
+    "systemprompt-models": ("shared", "kernel"),
+    "systemprompt-client": ("shared", "kernel"),
+    "systemprompt-database": ("infra", "kernel"),
+    "systemprompt-users": ("domain", "kernel"),
+    "systemprompt-api": ("entry", "kernel"),
+    "systemprompt-relay": ("domain", "capability:relay"),
+    "systemprompt-theme": ("shared", "device:theme"),
+    "systemprompt-screens": ("shared", "device:screens"),
+    "systemprompt-remote": ("shared", "device:remote"),
+    "systemprompt-device": ("infra", "device:device"),
+    "systemprompt-engine": ("domain", "device:engine"),
+    "systemprompt-drive": ("domain", "device:drive"),
+    "systemprompt-harness": ("app", "device:harness"),
+    "systemprompt-routines": ("app", "device:routines"),
+    "systemprompt-mobile": ("app", "device:mobile"),
+}
+
+CLEAN = {
+    "systemprompt-device": ["systemprompt-models", "systemprompt-identifiers"],
+    "systemprompt-engine": ["systemprompt-device", "systemprompt-models"],
+    "systemprompt-routines": ["systemprompt-device", "systemprompt-engine"],
+    "systemprompt-screens": ["systemprompt-models"],
+    "systemprompt-harness": ["systemprompt-device", "systemprompt-screens", "systemprompt-remote"],
+    "systemprompt-mobile": ["systemprompt-device", "systemprompt-harness", "systemprompt-client"],
+    "systemprompt-relay": ["systemprompt-remote", "systemprompt-database"],
+    "systemprompt-api": ["systemprompt-users"],
+}
+
+
+def dep(name, optional=False, features=(), kind=None):
+    return {
+        "name": name, "rename": None, "optional": optional, "features": list(features),
+        "kind": kind, "uses_default_features": True,
+    }
+
+
+def graph(edges=None, features=None, extra=None):
+    """The fixture workspace: `CLEAN` plus `edges`, with optional feature tables and packages."""
+    merged = {name: list(deps) for name, deps in CLEAN.items()}
+    for name, deps in (edges or {}).items():
+        merged.setdefault(name, []).extend(deps)
+    crates = CRATES | (extra or {})
+    packages = [
+        {
+            "name": name,
+            "manifest_path": f"/fixture/crates/{layer}/{name}/Cargo.toml",
+            "dependencies": [d if isinstance(d, dict) else dep(d) for d in merged.get(name, ())],
+            "features": (features or {}).get(name, {}),
+        }
+        for name, (layer, _) in crates.items()
+    ]
+    packages.append({
+        "name": "systemprompt", "manifest_path": "/fixture/systemprompt/Cargo.toml",
+        "dependencies": [dep("systemprompt-api"), dep("systemprompt-harness", optional=True)],
+        "features": {"device-harness": ["dep:systemprompt-harness"]},
+    })
+    return packages
+
+
+def units(without=()):
+    rows = [f"{name} {unit}" for name, (_, unit) in CRATES.items() if name not in without]
+    return "\n".join(rows + ["systemprompt kernel"]) + "\n"
+
+
+class Taxonomy(unittest.TestCase):
+    def run_gate(self, packages, table=None, sources=None):
+        work = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(work)], check=False))
+        (work / "metadata.json").write_text(json.dumps({"packages": packages}))
+        (work / "units.txt").write_text(table if table is not None else units())
+        (work / "tree" / "crates").mkdir(parents=True)
+        for rel, text in (sources or {}).items():
+            path = work / "tree" / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        return subprocess.run(
+            [
+                "python3", str(SCRIPT), "--metadata", str(work / "metadata.json"),
+                "--units", str(work / "units.txt"), "--root", str(work / "tree"),
+            ],
+            cwd=ROOT, capture_output=True, text=True, env=os.environ | {"LC_ALL": "C"},
+        )
+
+    def assert_passes(self, packages, **kwargs):
+        result = self.run_gate(packages, **kwargs)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def assert_fails(self, packages, needle, **kwargs):
+        result = self.run_gate(packages, **kwargs)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(needle, result.stdout)
+
+    def test_clean_fixture_passes(self):
+        self.assert_passes(graph(), sources={"crates/shared/models/src/lib.rs": "pub struct Neutral;\n"})
+
+    def test_rule_1_kernel_naming_a_device_crate_fails(self):
+        self.assert_fails(
+            graph({"systemprompt-api": ["systemprompt-harness"]}),
+            "systemprompt-api -> systemprompt-harness: a kernel crate names no device crate",
+        )
+
+    def test_rule_1_exempts_the_facade(self):
+        result = self.run_gate(graph())
+        self.assertNotIn("systemprompt -> systemprompt-harness", result.stdout)
+
+    def test_rule_2_device_crate_naming_a_server_crate_fails(self):
+        self.assert_fails(
+            graph({"systemprompt-engine": ["systemprompt-database"]}),
+            "systemprompt-engine -> systemprompt-database: a device crate names no infra crate outside the device crates",
+        )
+
+    def test_rule_3_domain_crate_naming_a_view_crate_fails(self):
+        self.assert_fails(
+            graph({"systemprompt-engine": ["systemprompt-screens"]}),
+            "systemprompt-engine -> systemprompt-screens: a domain crate names no view crate",
+        )
+        self.assert_fails(
+            graph({"systemprompt-relay": ["systemprompt-theme"]}),
+            "systemprompt-relay -> systemprompt-theme: a domain crate names no view crate",
+        )
+
+    def test_rule_4_phone_closure_outside_its_units_fails(self):
+        self.assert_fails(
+            graph({"systemprompt-harness": ["systemprompt-engine"]}),
+            "systemprompt-harness -> systemprompt-engine: the phone closure names no crate outside its device units",
+        )
+        self.assert_fails(
+            graph({"systemprompt-mobile": ["systemprompt-theme"]}),
+            "systemprompt-mobile -> systemprompt-theme: the phone closure",
+        )
+
+    def test_rule_4_counts_optional_edges_only_when_a_feature_enables_them(self):
+        quiet = graph({"systemprompt-harness": [dep("systemprompt-engine", optional=True)]})
+        self.assert_passes(quiet)
+        enabled = graph(
+            {
+                "systemprompt-harness": [dep("systemprompt-engine", optional=True)],
+                "systemprompt-mobile": [dep("systemprompt-harness", features=["runner"])],
+            },
+            features={"systemprompt-harness": {"runner": ["dep:systemprompt-engine"]}},
+        )
+        self.assert_fails(enabled, "systemprompt-harness -> systemprompt-engine")
+
+    def test_rule_5_package_without_a_unit_row_fails(self):
+        self.assert_fails(
+            graph(),
+            "systemprompt-routines: a workspace package has a unit row",
+            table=units(without=("systemprompt-routines",)),
+        )
+
+    def test_rule_5_row_listed_twice_fails(self):
+        self.assert_fails(graph(), "listed twice", table=units() + "systemprompt-device device:device\n")
+
+    def test_rule_6_brand_in_core_source_fails(self):
+        self.assert_fails(
+            graph(),
+            "crates/app/routines/src/store.rs:2: core names no product brand",
+            sources={"crates/app/routines/src/store.rs": "const A: u8 = 1;\nconst PATH: &str = \"/api/DynWork/v1\";\n"},
+        )
+        self.assert_fails(
+            graph(),
+            "crates/shared/remote/src/lib.rs:1: core names no product brand",
+            sources={"crates/shared/remote/src/lib.rs": "//! the dynapps farm\n"},
+        )
+
+    def test_rule_6_ignores_the_test_workspace_and_files_outside_src(self):
+        self.assert_passes(graph(), sources={
+            "crates/tests/unit/app/routines/src/fixture.rs": "const P: &str = \"dynwork\";\n",
+            "crates/shared/remote/README.md": "dynwork\n",
+        })
+
+    def test_repository_passes(self):
+        result = subprocess.run(["python3", str(SCRIPT)], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
