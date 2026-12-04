@@ -1,7 +1,8 @@
 //! Person-entered facts: the kind must be declared, the subject must be
 //! one the store admits ([`BrainError::Subject`]; the console and MCP
 //! paths both pass through here), the caller must hold the authority that
-//! governs the fact's scope, and an erased identity is refused as
+//! governs the fact's scope, the fields must fit the kind declaration
+//! ([`BrainError::InvalidFields`], as a field edit is checked), and an erased identity is refused as
 //! [`BrainError::Tombstoned`] before anything is emitted (the consumer
 //! rejects it again as the backstop). The fact itself is built by
 //! the consumer from the `brain.fact.entered` event this emits on its own
@@ -16,6 +17,7 @@ use systemprompt_identifiers::EventOutboxId;
 use systemprompt_models::brain::EnteredFact;
 
 use super::{BrainCaller, BrainService, authority};
+use crate::defaults::SchemaValidator;
 use crate::error::{BrainError, BrainResult};
 use crate::pipeline::rules;
 use crate::repository::TombstoneRepository;
@@ -32,6 +34,12 @@ impl BrainService {
             .kind(&fact.kind)
             .ok_or_else(|| BrainError::UnknownKind(fact.kind.clone()))?;
         fact.subject.validate()?;
+        if let Some(reason) = SchemaValidator::fields_reason(&fact.fields, kind) {
+            return Err(BrainError::InvalidFields {
+                kind: fact.kind.clone(),
+                reason,
+            });
+        }
         authority::may_enter(caller, &fact.scope, &fact.kind, &declared.workflows)?;
         if !self.sink.is_available() {
             return Err(BrainError::Sink(BrainSinkError::Unavailable));
