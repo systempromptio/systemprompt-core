@@ -83,7 +83,7 @@ impl ApprovalRepository {
     }
 
     pub async fn update_spent(&self, spend: &HeldSpend<'_>) -> Result<bool, RepositoryError> {
-        let spent = sqlx::query_scalar!(
+        let consumed = sqlx::query_scalar!(
             r#"
             UPDATE approval_requests SET consumed_at = NOW()
             WHERE call_id = $1 AND context_id = $2 AND requested_by = $3
@@ -101,7 +101,7 @@ impl ApprovalRepository {
         )
         .fetch_optional(&self.pool)
         .await?;
-        Ok(spent.is_some())
+        Ok(consumed.is_some())
     }
 
     pub async fn expire_due(&self, limit: i64) -> Result<Vec<ExpiredApproval>, RepositoryError> {
