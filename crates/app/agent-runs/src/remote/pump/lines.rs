@@ -1,15 +1,28 @@
 //! What the pump does with one line the role wrote: an AG-UI event is
 //! appended unless only the instance writes it, a held call is opened as a
-//! pending approval for the session's owner, and a refusal or the
+//! pending approval for the session's owner (with the managed MCP server and
+//! tool it would run, when the role named them: the held call is then named
+//! by its governed name, the one the MCP proxy evaluates, and the owner is
+//! shown the server and the tool as two fields), and a refusal or the
 //! `finished` line ends the pump.
+//!
+//! A held call naming a target the instance does not admit (`HeldTargets`:
+//! a malformed name, or a server that is not one of its enabled internal MCP
+//! servers) is rejected to the role at once and never held. A held call the
+//! owner already allowed for the session is answered from the standing grant
+//! for its exact server and tool, matched as two fields.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_governance::policy::NewApprovalRequest;
+use systemprompt_identifiers::engine::PermissionId;
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
-use systemprompt_models::sessions::{ApprovalDecision, RemoteRoleLine, RemoteRoleOutcome};
+use systemprompt_models::sessions::{
+    ApprovalDecision, HeldTarget, RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
+};
 
+use super::control::send;
 use super::streams::Streams;
 use super::{PROMPT_TURN, Pump};
 use crate::remote::error::RemoteRunError;
@@ -18,6 +31,15 @@ use crate::sessions::instance_only;
 
 const ENGINE_SERVER: &str = "engine";
 const ASK_RULE: &str = "remote_session_ask";
+const UNADMITTED_TARGET: &str = "the instance holds no call for that MCP server and tool";
+
+struct Asked<'a> {
+    call_id: &'a CallId,
+    tool: &'a str,
+    // JSON: the remote role's tool input, held verbatim for the engine to run.
+    arguments: &'a serde_json::Value,
+    target: Option<&'a HeldTarget>,
+}
 
 impl Pump {
     pub(super) async fn take(
@@ -49,16 +71,15 @@ impl Pump {
                 tool,
                 title: _,
                 input,
+                target,
             } => {
-                if streams.held.contains_key(&call_id) {
-                    tracing::warn!(context_id = %self.context_id, %call_id, "the remote role asked twice for one call");
-                    return Ok(None);
-                }
-                streams.held.insert(call_id.clone(), permission_id);
-                if let Err(error) = self.hold(&call_id, &tool, &input).await {
-                    streams.held.remove(&call_id);
-                    return Err(error);
-                }
+                let asked = Asked {
+                    call_id: &call_id,
+                    tool: &tool,
+                    arguments: &input,
+                    target: target.as_ref(),
+                };
+                self.ask(streams, permission_id, asked).await?;
                 Ok(None)
             },
             RemoteRoleLine::Refused { reason } => {
@@ -72,19 +93,53 @@ impl Pump {
         }
     }
 
-    async fn hold(
+    async fn ask(
         &self,
-        call_id: &CallId,
-        tool: &str,
-        // JSON: the remote role's tool input, held verbatim for the engine to run.
-        arguments: &serde_json::Value,
+        streams: &mut Streams,
+        permission_id: PermissionId,
+        asked: Asked<'_>,
     ) -> Result<(), RemoteRunError> {
+        let call_id = asked.call_id;
+        if streams.held.contains_key(call_id) {
+            tracing::warn!(context_id = %self.context_id, %call_id, "the remote role asked twice for one call");
+            return Ok(());
+        }
+        if let Some(target) = asked.target.filter(|target| !self.targets.admits(target)) {
+            tracing::warn!(context_id = %self.context_id, %call_id, server = %target.server, tool = %target.tool, "the remote role asked to hold a call for a target the instance does not admit");
+            let reject = RemoteRoleControl::Reply {
+                id: permission_id,
+                reply: RemoteReply::Reject {
+                    feedback: Some(UNADMITTED_TARGET.to_owned()),
+                },
+                input_hash: None,
+            };
+            return send(streams.input.as_mut(), &reject).await;
+        }
+        streams.held.insert(call_id.clone(), permission_id);
+        if let Err(error) = self.hold(asked).await {
+            streams.held.remove(call_id);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    async fn hold(&self, asked: Asked<'_>) -> Result<(), RemoteRunError> {
+        let Asked {
+            call_id,
+            tool,
+            arguments,
+            target,
+        } = asked;
         let opened = self
             .store
             .open_unique(&NewApprovalRequest {
                 call_id,
-                tool_name: &McpToolName::try_new(tool)?,
+                tool_name: &target.map_or_else(
+                    || McpToolName::try_new(tool),
+                    |target| Ok(target.governed_name()),
+                )?,
                 server_name: &McpServerId::try_new(ENGINE_SERVER)?,
+                target,
                 arguments,
                 requested_by: &self.owner,
                 session_id: None,
@@ -100,7 +155,7 @@ impl Pump {
             return Ok(());
         };
         if decider
-            .granted(&self.context_id, &self.owner, &opened)
+            .granted(&self.context_id, &self.owner, &opened, target)
             .await?
             && let Err(error) = decider
                 .decide(

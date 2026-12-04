@@ -5,9 +5,11 @@
 //! except an event only the instance writes (a reserved custom name or a
 //! snapshot), which is dropped. A role line is at most `MAX_LINE` bytes and its
 //! whole output at most `MAX_OUTPUT`; past either the session fails. A held
-//! call becomes a pending governance approval for the session's owner, opened
-//! under an id no other call holds (a call id already in the store is refused,
-//! never taken over), linked to this session and announced by an
+//! call becomes a pending governance approval for the session's owner (a call
+//! naming a managed MCP target [`HeldTargets`] does not admit is rejected to
+//! the role and never held), opened under an id no other call holds (a call
+//! id already in the store is refused, never taken over), linked to this
+//! session and announced by an
 //! `approval_requested` event with the owner's notification, all in one
 //! transaction. A tool the owner allowed for the session is answered from the
 //! live grant, re-checked against governance, as the owner's own decision,
@@ -61,6 +63,7 @@ use super::grants::SessionGrants;
 use super::launcher::{RoleGuard, RoleProcess};
 use super::owner::SessionOwner;
 use super::runtime::RemoteSessions;
+use super::targets::HeldTargets;
 use super::workspace::{SessionDirs, leave_changes, retain_for_sweep};
 use crate::approvals::ApprovalService;
 use crate::sessions::SessionService;
@@ -110,6 +113,7 @@ pub(crate) struct Pump {
     pub(crate) store: ApprovalRepository,
     pub(crate) running: RemoteSessions,
     pub(crate) control: mpsc::UnboundedReceiver<DeviceControl>,
+    pub(crate) targets: HeldTargets,
     pub(crate) wall_clock: Duration,
     pub(crate) approval_timeout: Duration,
     pub(crate) written_bytes: u64,

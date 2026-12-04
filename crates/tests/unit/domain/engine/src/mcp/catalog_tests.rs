@@ -38,7 +38,7 @@ async fn colliding_names_get_suffixes_within_the_limit() {
     assert_eq!(names[4].len(), MAX_QUALIFIED_NAME_LEN);
     assert!(names[4].ends_with("_2"));
     let result = manager
-        .call(&names[4], Value::Null, CancellationToken::new())
+        .call(&names[4], Value::Null, None, CancellationToken::new())
         .await
         .unwrap();
     assert_eq!(result.text, format!("called {longer}"));
@@ -70,7 +70,7 @@ async fn schemas_become_objects_and_titles_stand_in_for_descriptions() {
     );
     assert_eq!(tools[1].description, "described");
     let error = manager
-        .call("s_missing", Value::Null, CancellationToken::new())
+        .call("s_missing", Value::Null, None, CancellationToken::new())
         .await
         .unwrap_err();
     assert!(matches!(error, McpError::UnknownTool { .. }));

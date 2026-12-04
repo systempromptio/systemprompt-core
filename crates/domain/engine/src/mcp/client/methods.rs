@@ -1,6 +1,10 @@
 //! The MCP methods this client calls: tools, resources and prompts, listed
 //! across pages.
 //!
+//! A `tools/call` for a call its user was asked about and allowed carries
+//! that call's id in `_meta` under [`HELD_CALL_META_KEY`], so the instance's
+//! MCP proxy can tie it to the allow it spends.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -8,6 +12,8 @@ use std::collections::{BTreeMap, HashSet};
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
+use systemprompt_identifiers::engine::CallId;
+use systemprompt_models::sessions::HELD_CALL_META_KEY;
 
 use super::McpClient;
 use super::options::RequestOptions;
@@ -32,6 +38,7 @@ impl McpClient {
         &self,
         name: &str,
         arguments: Value,
+        held: Option<&CallId>,
         options: RequestOptions,
     ) -> Result<CallResult, McpError> {
         let arguments = if arguments.is_null() {
@@ -39,7 +46,10 @@ impl McpClient {
         } else {
             arguments
         };
-        let params = json!({"name": name, "arguments": arguments});
+        let mut params = json!({"name": name, "arguments": arguments});
+        if let Some(held) = held {
+            params["_meta"] = json!({ HELD_CALL_META_KEY: held.as_str() });
+        }
         let result = self.request("tools/call", Some(params), options).await?;
         Ok(CallResult::from_value(&result))
     }

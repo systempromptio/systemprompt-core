@@ -6,7 +6,13 @@
 //! evaluates the named tool against the governance engine and records the
 //! decision; a call naming no valid tool is recorded as a policy violation
 //! and refused. The same evaluation and record (`decide`) govern a remote
-//! role's `tools/call` to a managed server (the sibling `role_call` module).
+//! role's `tools/call` to a managed server (the sibling `role_call` module),
+//! which also records each call it refuses before the server
+//! (`record_refusal`) and each call a held allow or a standing grant admits
+//! (`record_admission`, which reports whether the record was written, so an
+//! admission without its record is refused), naming the policy that settled
+//! it in the recorded chain. That evaluation is the one place a role's call is
+//! charged against the rate rules.
 //! The recorded principal carries the credential's caller purpose, so a
 //! role's calls are told apart from its owner's.
 //!
@@ -17,12 +23,13 @@ use async_trait::async_trait;
 use std::borrow::Cow;
 use systemprompt_database::DbPool;
 use systemprompt_extension::router::{GovernedToolCall, ProxiedCallGovernor, ProxyBackendError};
-use systemprompt_governance::authz::{Decision, DenyReason};
+use systemprompt_governance::authz::{Decision, DenyReason, MatchedBy};
 use systemprompt_governance::policy::{
-    AccessScope, AgentScope, AuditOrigin, AuditTarget, DecisionAudit, Evaluation, GovernanceEngine,
-    GovernedInput, GovernedTarget, McpToolInput, PolicyRequest, PrincipalSnapshot, record_decision,
+    AccessScope, AgentScope, AuditOrigin, AuditTarget, ChainEntryOutcome, ChainEntryResult,
+    DecisionAudit, Evaluation, GovernanceEngine, GovernedInput, GovernedTarget, McpToolInput,
+    PolicyRequest, PrincipalSnapshot, record_decision,
 };
-use systemprompt_identifiers::{CallId, McpToolName, ServiceName};
+use systemprompt_identifiers::{CallId, McpToolName, PolicyId, ServiceName};
 use systemprompt_models::RequestContext;
 use systemprompt_provider_contracts::MissingDependency;
 use systemprompt_runtime::AppContext;
@@ -166,30 +173,89 @@ pub(super) async fn record_invalid_name(
         .chars()
         .take(RAW_NAME_AUDIT_LIMIT)
         .collect();
-    let Ok(target) = McpToolName::try_new(format!("mcp__{service}__")) else {
-        tracing::warn!(%service, "External MCP tools/call refused without an audit target");
-        return;
+    record_refusal(
+        ctx,
+        request,
+        &Settled {
+            service,
+            tool: "",
+            policy: INVALID_TOOL_NAME_POLICY,
+            detail: format!("tools/call names no valid tool (received {shown:?})"),
+        },
+    )
+    .await;
+}
+
+pub(super) struct Settled<'a> {
+    pub service: &'a ServiceName,
+    pub tool: &'a str,
+    pub policy: &'a str,
+    pub detail: String,
+}
+
+pub(super) async fn record_refusal(
+    ctx: &AppContext,
+    request: &RequestContext,
+    refused: &Settled<'_>,
+) {
+    let decision = Decision::Deny {
+        reason: DenyReason::PolicyViolation {
+            policy: refused.policy.to_owned(),
+            detail: Cow::Owned(refused.detail.clone()),
+        },
+    };
+    if !record_settled(ctx, request, refused, decision, ChainEntryResult::Fail).await {
+        tracing::debug!(
+            policy = refused.policy,
+            "the refusal stands without its record"
+        );
+    }
+}
+
+pub(super) async fn record_admission(
+    ctx: &AppContext,
+    request: &RequestContext,
+    admitted: &Settled<'_>,
+) -> bool {
+    let decision = Decision::Allow {
+        matched_by: MatchedBy::PolicyAllow {
+            policy_id: PolicyId::new(admitted.policy),
+            detail: Cow::Owned(admitted.detail.clone()),
+        },
+    };
+    record_settled(ctx, request, admitted, decision, ChainEntryResult::Pass).await
+}
+
+async fn record_settled(
+    ctx: &AppContext,
+    request: &RequestContext,
+    settled: &Settled<'_>,
+    decision: Decision,
+    result: ChainEntryResult,
+) -> bool {
+    let service = settled.service;
+    let Ok(target) = McpToolName::try_new(format!("mcp__{service}__{}", settled.tool)) else {
+        tracing::warn!(%service, "MCP tools/call settled without an audit target");
+        return false;
     };
     let call_id = CallId::generate();
     let record = DecisionAudit {
         id: call_id.to_string(),
         call_id: call_id.clone(),
         origin: AuditOrigin::Governed,
-        decision: Decision::Deny {
-            reason: DenyReason::PolicyViolation {
-                policy: INVALID_TOOL_NAME_POLICY.to_owned(),
-                detail: Cow::Owned(format!(
-                    "tools/call names no valid tool (received {shown:?})"
-                )),
-            },
-        },
+        decision,
         principal: principal(request, access_scope(request)),
         target: AuditTarget {
             tool_name: target,
             plugin_id: None,
             tool_use_id: None,
         },
-        chain: Vec::new(),
+        chain: vec![ChainEntryOutcome {
+            policy_id: PolicyId::new(settled.policy),
+            result,
+            detail: settled.detail.clone(),
+            duration_ms: 0.0,
+        }],
         approver: None,
         act_chain: request.auth.act_chain.clone(),
         context_id: Some(request.context_id().clone()),
@@ -198,12 +264,16 @@ pub(super) async fn record_invalid_name(
     let pool = match ctx.kernel().state().get::<DbPool>() {
         Ok(pool) => pool.write_pool(),
         Err(error) => {
-            tracing::warn!(%error, %service, "Refused external MCP tools/call could not be audited");
-            return;
+            tracing::warn!(%error, %service, "Settled MCP tools/call could not be audited");
+            return false;
         },
     };
-    if let Err(error) = record_decision(&pool, &record).await {
-        tracing::warn!(%error, %service, "Refused external MCP tools/call could not be audited");
+    match record_decision(&pool, &record).await {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::warn!(%error, %service, "Settled MCP tools/call could not be audited");
+            false
+        },
     }
 }
 

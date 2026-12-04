@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use systemprompt_identifiers::engine::{CallId, PermissionId, QuestionId, SessionId};
 use systemprompt_models::session::run::QuestionAsk;
+use systemprompt_models::sessions::HeldTarget;
 use tokio::sync::broadcast;
 
 use crate::run::error::{EngineError, ErrorKind};
@@ -29,7 +30,8 @@ pub enum RunStatus {
 }
 
 /// A tool call waiting for the user's approval. An "always" answer remembers
-/// the `always` patterns for the rest of the session.
+/// the `always` patterns for the rest of the session. `target` names the
+/// managed MCP server and tool a call to a managed server's tool runs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PermissionAsk {
     pub id: PermissionId,
@@ -46,6 +48,8 @@ pub struct PermissionAsk {
     // allowed; an event written before the field existed reads as null.
     #[serde(default)]
     pub input: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<HeldTarget>,
 }
 
 /// The user's answer to a [`PermissionAsk`].

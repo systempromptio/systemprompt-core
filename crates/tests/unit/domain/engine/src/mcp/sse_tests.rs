@@ -88,7 +88,7 @@ async fn a_refused_post_falls_back_to_legacy_sse() {
         .unwrap();
     assert_eq!(info.protocol_version, "2024-11-05");
     let result = manager
-        .call("old_echo", Value::Null, CancellationToken::new())
+        .call("old_echo", Value::Null, None, CancellationToken::new())
         .await
         .unwrap();
     assert_eq!(result.text, "legacy");

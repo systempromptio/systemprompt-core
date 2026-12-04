@@ -29,6 +29,16 @@ CREATE TABLE IF NOT EXISTS approval_requests (
     -- session's event log, which a role or a device writes). NULL for a call
     -- no session holds.
     context_id TEXT,
+    -- The managed MCP server and its tool a remote role's held call would run:
+    -- the server's id as the MCP proxy resolves it and the tool name as the
+    -- tools/call frame carries it. Both or neither; a held call without them
+    -- never admits a call at the proxy.
+    mcp_server TEXT,
+    mcp_tool TEXT,
+    -- When the remote role's tools/call that spent this allow passed the MCP
+    -- proxy. NULL until spent; only an allowed call can be spent, and only
+    -- once.
+    consumed_at TIMESTAMPTZ,
     -- An approver, a timestamp and a note only make sense once a decision has
     -- been taken; a 'pending' row carrying them would be unexplainable.
     CONSTRAINT approval_decided_fields CHECK (
@@ -44,6 +54,12 @@ CREATE TABLE IF NOT EXISTS approval_requests (
         status = 'pending'
         OR (status = 'expired' AND decided_at IS NOT NULL)
         OR (approver_id IS NOT NULL AND decided_at IS NOT NULL)
+    ),
+    CONSTRAINT approval_held_target_whole CHECK (
+        (mcp_server IS NULL) = (mcp_tool IS NULL)
+    ),
+    CONSTRAINT approval_consumed_when_allowed CHECK (
+        consumed_at IS NULL OR status IN ('approved', 'allowed_for_session')
     )
 );
 

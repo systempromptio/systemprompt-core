@@ -122,13 +122,16 @@ impl Invocation<'_> {
         }
         let governed = self.governed(&input);
         let cancel = self.ctx.cancel.child_token();
-        let gate = Arc::new(Gate::new(
-            Arc::clone(&self.ctx.inner),
-            self.ctx.agent.clone(),
-            Arc::clone(&self.ctx.config),
-            governed.clone(),
-            cancel.clone(),
-        ));
+        let gate = Arc::new(
+            Gate::new(
+                Arc::clone(&self.ctx.inner),
+                self.ctx.agent.clone(),
+                Arc::clone(&self.ctx.config),
+                governed.clone(),
+                cancel.clone(),
+            )
+            .targeting(tool.held_target()),
+        );
         if !self.toolbox.asks_itself(name)
             && let Err(error) = gate.ask(self.engine_request(&input)).await
         {

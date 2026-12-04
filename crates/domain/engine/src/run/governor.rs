@@ -13,8 +13,8 @@ use std::sync::Arc;
 use crate::llm::{Endpoint, Usage};
 use crate::mcp::HeaderSource;
 use serde_json::Value;
-use systemprompt_identifiers::ModelId;
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
+use systemprompt_identifiers::{McpServerId, ModelId};
 use systemprompt_models::session::run::ModelSpec;
 
 use crate::run::extension::EnabledExtensions;
@@ -57,10 +57,11 @@ pub trait Governor: Send + Sync {
     }
 }
 
-/// A remote MCP server the instance manages. Its headers are read again before
-/// every request.
+/// A remote MCP server the instance manages, under the instance's `id` for
+/// it. Its headers are read again before every request.
 #[derive(Clone)]
 pub struct McpSpec {
+    pub id: McpServerId,
     pub name: String,
     pub url: String,
     pub headers: Arc<dyn HeaderSource>,
@@ -69,6 +70,7 @@ pub struct McpSpec {
 impl fmt::Debug for McpSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("McpSpec")
+            .field("id", &self.id)
             .field("name", &self.name)
             .field("url", &self.url)
             .finish_non_exhaustive()

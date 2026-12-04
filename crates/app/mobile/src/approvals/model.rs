@@ -9,9 +9,9 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use systemprompt_harness::client::approvals::{DecidedApproval, Recording};
-use systemprompt_identifiers::{AgentName, CallId, ContextId, UserId};
+use systemprompt_identifiers::{AgentName, CallId, ContextId, McpServerId, McpToolName, UserId};
 use systemprompt_models::sessions::{
-    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalView, ExecutionMode,
+    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalView, ExecutionMode, HeldTarget,
     NetworkDestination, PathAccess, PolicyWidening, SessionProvenance,
 };
 
@@ -43,6 +43,12 @@ pub enum PolicyWidening {
 }
 
 #[uniffi::remote(Record)]
+pub struct HeldTarget {
+    pub server: McpServerId,
+    pub tool: McpToolName,
+}
+
+#[uniffi::remote(Record)]
 pub struct ApprovalView {
     pub call_id: CallId,
     pub context_id: ContextId,
@@ -50,6 +56,7 @@ pub struct ApprovalView {
     pub mode: ExecutionMode,
     pub provenance: SessionProvenance,
     pub tool: String,
+    pub target: Option<HeldTarget>,
     pub summary: String,
     pub input_hash: String,
     pub widening: Option<PolicyWidening>,

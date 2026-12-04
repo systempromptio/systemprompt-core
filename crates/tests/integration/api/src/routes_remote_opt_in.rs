@@ -11,7 +11,7 @@ use anyhow::Result;
 use systemprompt::remote::HeadlessRoleLauncher;
 use systemprompt_agent_runs::approvals::ApprovalLinkRepository;
 use systemprompt_agent_runs::credentials::RunCredentialService;
-use systemprompt_agent_runs::remote::{RemoteRunParts, SessionGrants};
+use systemprompt_agent_runs::remote::{HeldTargets, RemoteRunParts, SessionGrants};
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
@@ -27,7 +27,9 @@ use systemprompt_models::sessions::{
     ClientSurface, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
     StartRemoteSessionRequest, WorkspaceSource,
 };
-use systemprompt_test_fixtures::{oauth_fixture_repository, test_config, test_token_authority};
+use systemprompt_test_fixtures::{
+    fixture_services_view, oauth_fixture_repository, test_config, test_token_authority,
+};
 use systemprompt_traits::BackgroundTasks;
 use systemprompt_users::{ApiKeyLifetime, UserRepository};
 
@@ -71,6 +73,7 @@ fn handler(pool: &DbPool, config: RemoteRuntimeConfig) -> RemoteRunHandler {
         store,
         running,
         launcher: Some(Arc::new(launcher)),
+        targets: HeldTargets::new(fixture_services_view()),
         tasks: BackgroundTasks::default(),
     })
 }

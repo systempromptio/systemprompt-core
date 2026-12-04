@@ -17,6 +17,7 @@ use serde_json::{Map, Value};
 use systemprompt_identifiers::engine::{CallId, MessageId, SessionId};
 use systemprompt_models::session::permission::PermissionRequest;
 use systemprompt_models::session::run::Question;
+use systemprompt_models::sessions::HeldTarget;
 use tokio_util::sync::CancellationToken;
 
 use crate::environment::SharedEnvironment;
@@ -28,13 +29,17 @@ use crate::tools::error::ToolError;
 /// Implementations are stateless per call; everything call-specific is in the
 /// [`ToolContext`]. `schema` is the JSON Schema of the input object; `run`
 /// receives input that has not been validated, and each tool validates it
-/// against its own schema.
+/// against its own schema. `held_target` names the managed MCP server and
+/// tool a call stands for (by default, none).
 #[async_trait]
 pub trait Tool: Send + Sync {
     fn name(&self) -> &str;
     fn description(&self) -> String;
     // JSON: a tool's input schema is JSON Schema, sent to the model as it is.
     fn schema(&self) -> Value;
+    fn held_target(&self) -> Option<HeldTarget> {
+        None
+    }
     // JSON: tool input is the object the model wrote, checked against the tool's
     // schema.
     async fn run(&self, input: Value, ctx: &ToolContext) -> Result<ToolOutput, ToolError>;
@@ -97,10 +102,15 @@ impl Attachment {
 /// when allowed, and fails with `Denied` for a rule or `Rejected` when the user
 /// said no. `ask_questions` puts questions to the user and resolves with one
 /// list of chosen answers per question; a gate with no user to ask (the
-/// default) rejects them.
+/// default) rejects them. `held` is whether this call was asked about and
+/// the user allowed it (by default, never).
 #[async_trait]
 pub trait PermissionGate: Send + Sync {
     async fn ask(&self, request: PermissionRequest) -> Result<(), ToolError>;
+
+    fn held(&self) -> bool {
+        false
+    }
 
     async fn ask_questions(
         &self,

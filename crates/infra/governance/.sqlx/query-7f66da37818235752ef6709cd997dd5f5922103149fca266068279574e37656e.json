@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO approval_requests (\n                 call_id, tool_name, server_name, arguments, args_digest,\n                 requested_by, session_id, trace_id, rule, expires_at\n             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n             ON CONFLICT (call_id) DO NOTHING\n             RETURNING call_id",
+  "query": "INSERT INTO approval_requests (\n                 call_id, tool_name, server_name, arguments, args_digest,\n                 requested_by, session_id, trace_id, rule, expires_at,\n                 mcp_server, mcp_tool\n             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)\n             ON CONFLICT (call_id) DO NOTHING\n             RETURNING call_id",
   "describe": {
     "columns": [
       {
@@ -26,12 +26,14 @@
         "Text",
         "Text",
         "Text",
-        "Timestamptz"
+        "Timestamptz",
+        "Text",
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "208f584052ec4996d35284acefdbb26305950670e0e7cfe317a0a3d9f3124aae"
+  "hash": "7f66da37818235752ef6709cd997dd5f5922103149fca266068279574e37656e"
 }

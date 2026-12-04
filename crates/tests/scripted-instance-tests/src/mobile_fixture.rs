@@ -107,6 +107,7 @@ pub(crate) fn approval(expires_in_minutes: i64) -> ApprovalView {
         mode: ExecutionMode::Remote,
         provenance: SessionProvenance::Instance,
         tool: "edit".to_owned(),
+        target: None,
         summary: "Edit src/lib.rs".to_owned(),
         input_hash: String::new(),
         widening: None,

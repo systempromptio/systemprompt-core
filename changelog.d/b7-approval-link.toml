@@ -1,0 +1,59 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A remote role's `tools/call` to a managed MCP server that needs its owner's approval (a require-approval verdict, or a tool the server's `tool_policy` marks `prompt` or leaves without a policy) is forwarded only when it names, in `_meta` under `io.systemprompt/held-call`, a held call its owner allowed for that role's session and owner, that exact server and tool (two separate fields, the server's id as the proxy resolves it and the tool name as the frame carries it) and those arguments; the allow is spent by that one call, atomically. A call that names a held call is decided by it alone, so a pending, denied, expired or spent held call is refused even when the session holds a standing grant; a call that names none is admitted only by a standing grant for that exact server and tool while the session is running or awaiting approval. A standing grant for a managed server's tool is stored, matched and used to answer a later held call on the server and tool as two exact fields, never on the joined `mcp__<server>__<tool>` name, so a grant never extends to another server or tool whose joined name collides. The instance holds a role's call for a managed server only when the server is one of its enabled internal servers and the server and tool names are each 1 to 128 ASCII letters, digits, `_`, `-` or `.` with no `__` and no leading or trailing `_`; any other target is rejected to the role and never held. A held call asked for any tool other than a managed server's never admits a call. The owner is shown a held call's server and tool as two fields (`ApprovalView.target`) beside the name the proxy evaluates. On a managed server a role may `POST` only one JSON-RPC object whose method is `initialize`, `notifications/initialized`, `ping`, `tools/list`, `notifications/cancelled` or `tools/call` and whose top-level keys are among `jsonrpc`, `id`, `method` and `params`; any other method, a frame with no method, a frame carrying any other key (such as `result` or `error`, which a reply to a request the server sent, such as an elicitation or a sampling request, carries) and any batch are refused (`frame_not_allowed`) and recorded; `GET` and `DELETE` pass as before. The proxy reads a role's body once and strictly: an empty body, a body with a duplicate object key anywhere (also after unescaping) or a number that does not round-trip is refused (`unreadable_frame`), and the frame forwarded is the one it judged, written back. Anything else is answered as a JSON-RPC error (`approval_missing`, `approval_unknown`, `approval_other_session`, `approval_other_tool`, `approval_other_arguments`, `approval_not_allowed`, `approval_denied`, `approval_spent`, `approval_unavailable`, `approval_unrecorded`, `approval_server_disabled` (the server is no longer an enabled internal server when the call is sent; the held allow stays unspent), `tool_policy_denied`, `governance_unavailable`). Every admission is recorded as an allow whose `policy` is `held_call_approval`, the same label as the held-call refusals, naming the held call or the standing grant that admitted it in its trace, and an admission whose record cannot be written is refused (`approval_unrecorded`) with its allow still spent; every refusal is recorded as a deny naming the policy that refused it, both with the caller purpose and never with the arguments. The held-call ledger is conferred on the kernel's MCP proxy under a reserved row, so a composition without agent-runs refuses such a call (`approval_unavailable`) and no other member can stand in for it. A remote role may name only its own session's context. A person's allow is re-checked against the governance chain without charging the rate rules, so an enforced `rate_limit` no longer refuses every allow and the role's call is counted once, by the proxy."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`approvals::HeldCalls` provides the `DynHeldCallLedger` sealed under the `held-call-ledger` conferral row; `ApprovalService::admit_held`, `ApprovalLinkRepository::{find_held, update_spent, find_standing}`, `HeldCallRow`, `HeldCallScope` and `remote::HeldTargets` (whether a role's held call names a well-formed target on an enabled internal MCP server) are new. A remote role's held call is opened with the managed server and tool it names, under their governed name."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`remote::RemoteRunParts` gains `targets: HeldTargets`, and `ApprovalDecider::granted` takes the held call's `Option<&HeldTarget>`, matching a grant for a target on its server and tool. An allow for the session of a held call with a target no longer writes a `session_tool_grants` row. Migrate by adding `targets: HeldTargets::new(services_view)` and passing the held call's target (or `None`)."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Added"
+text = "`HeldCallLedger` (`DynHeldCallLedger`), with `HeldCallClaim` (session, owner, held call id, `McpServerId`, `McpToolName`, arguments), `HeldCallAdmission` and `HeldCallRefusal`: the seam through which the MCP proxy admits a remote role's call that needs approval."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Added"
+text = "A governed decision record whose allow names the policy that settled it and whose chain is that one passing policy is labelled with it in the `policy` column instead of `default_allow`; an allow the chain reaches keeps its label. `GovernanceEngine::uncharged`: every enabled rate window at position zero, for an evaluation that is not another call. Migration `033_approval_requests_held_target` adds `approval_requests.mcp_server`, `mcp_tool` and `consumed_at` with the `approval_held_target_whole` and `approval_consumed_when_allowed` checks; the base schema carries the same."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Breaking"
+text = "`NewApprovalRequest` gains `target: Option<&HeldTarget>`, stored as `mcp_server` and `mcp_tool`. Migrate a struct literal by adding `target: None`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`McpClient::call_tool` and `McpManager::call` take the held call id (`Option<&CallId>`) sent in the request's `_meta`; `PermissionGate` gains `held` (defaulted to `false`); `Tool` gains `held_target` (defaulted to `None`), which an MCP tool of a managed server answers with its server id and tool name; `PermissionAsk` gains `target`, `McpSpec` gains `id`, `ServerConfig` gains `id` (and `with_id`) and `McpTool` gains `server_id`. Migrate by passing `None` for the held call and adding `target: None`, the managed server's id, or `id: None` / `server_id: None` to struct literals."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`services::proxy::service::role_call`: `read_strict` reads a role's body once (no duplicate key, every number exact) and `classify` takes the value it read; `RoleFrame::Call` gains `held` and `RoleFrame::NotAllowed` is new (a method outside `ROLE_METHODS`, a frame with no method, a top-level key outside `FRAME_KEYS`, or a batch); `verdict` takes the tool policy and returns `RoleVerdict::NeedsApproval` for a pending verdict or a `prompt` tool, and `admitted` maps the ledger's answer and whether its record was written. Migrate by calling `classify(&read_strict(body)?)`, adding a `NotAllowed` arm and passing `admitted(admission, recorded)`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`reserved::ConferralRow` gains `HeldCallLedger` (`held-call-ledger`, provided by `agent_runs`, held by the kernel). Migrate an exhaustive `match` by adding the arm."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::HELD_CALL_META_KEY`, `sessions::HeldTarget` (with `governed_name` and `is_well_formed`), `sessions::role_context` and `Deployment::policy_for_tool`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`RemoteRoleLine::ApprovalAsked` gains `target: Option<HeldTarget>`, omitted from the line when absent, and `ApprovalView` gains `target: Option<HeldTarget>` (the managed MCP server and tool as two fields), omitted from its JSON when absent. Migrate a struct literal by adding `target: None` and a full pattern by adding `target` or `..`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `ApprovalView` record gains `target`, a `HeldTarget` record of `server` (`McpServerId`) and `tool` (`McpToolName`), both new binding types. A phone app regenerates its bindings and reads the new field."

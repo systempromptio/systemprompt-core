@@ -95,7 +95,7 @@ async fn a_header_change_swaps_in_place_on_a_live_server() {
     )]));
     settled(&manager).await;
     manager
-        .call("live_echo", Value::Null, CancellationToken::new())
+        .call("live_echo", Value::Null, None, CancellationToken::new())
         .await
         .unwrap();
     assert_eq!(server.rpc_count("/live", "initialize"), 1);
@@ -151,7 +151,7 @@ async fn the_same_source_is_unchanged_and_a_new_one_swaps() {
     manager.reconcile(BTreeMap::from([("s".to_owned(), config(fresh))]));
     settled(&manager).await;
     manager
-        .call("s_echo", Value::Null, CancellationToken::new())
+        .call("s_echo", Value::Null, None, CancellationToken::new())
         .await
         .unwrap();
     assert_eq!(server.rpc_count("/s", "initialize"), 1);

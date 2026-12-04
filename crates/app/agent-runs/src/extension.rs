@@ -7,8 +7,10 @@
 //! (through [`RunOriginSlot`], which it opens), the session record
 //! ([`SessionService`]), approvals ([`ApprovalService`]; the deciding
 //! [`ApprovalDecider`](crate::ApprovalDecider) needs the host's governance
-//! watch and is provided by the routes' member once the host seeds it) and
-//! their timeout job,
+//! watch and is provided by the routes' member once the host seeds it), the
+//! held-call ledger the MCP proxy consults for a remote role's `tools/call`
+//! ([`HeldCalls`], sealed and conferred on the kernel under its reserved
+//! row, so no other member can provide it) and their timeout job,
 //! scheduled sessions ([`ScheduleService`]) and their fire job, and the
 //! `Remote` runtime ([`RemoteRunHandler`], [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
@@ -51,7 +53,7 @@ use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{DynAgentRunLauncher, RunnerService};
 use systemprompt_users::UserRepository;
 
-use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob};
+use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob, HeldCalls};
 use crate::contract::{RunOriginSlot, RunOrigins};
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
@@ -108,6 +110,7 @@ impl Extension for AgentRunsExtension {
                     ))
                 },
             )
+            .provide_conferred(ConferralRow::HeldCallLedger, HeldCalls::provide)
             .provide(
                 |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {
                     let config = r.get::<Arc<Config>>()?;
@@ -274,14 +277,14 @@ fn warn_when_enabled(config: &RemoteRuntimeConfig) {
 fn remote_handler(c: &mut Contributions<'_>) {
     c.provide_after_governance(
         |r: &Resolved<'_>| -> Result<RemoteRunHandler, ProvideError> {
-            let db = r.get::<DbPool>()?;
             Ok(RemoteRunHandler::new(RemoteRunParts {
                 config: r.get::<RemoteRuntimeConfig>()?,
                 sessions: r.get::<SessionService>()?,
                 approvals: r.get::<ApprovalService>()?,
-                store: ApprovalRepository::new(db.write_pool().as_ref().clone()),
+                store: ApprovalRepository::new(r.get::<DbPool>()?.write_pool().as_ref().clone()),
                 running: r.get::<RemoteSessions>()?,
                 launcher: r.optional::<DynRoleLauncher>(),
+                targets: crate::remote::HeldTargets::provide(r)?,
                 tasks: r.tasks().clone(),
             }))
         },

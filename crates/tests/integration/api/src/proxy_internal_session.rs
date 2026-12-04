@@ -2,9 +2,11 @@
 //! credential, a session id is bound to its server and principal, the proxy
 //! owns the identity headers the backend sees, the request body is capped, and
 //! a named context id is honoured only for the caller who owns it. A remote
-//! role's request is held to the same edge, and a `tools/call` frame it sends
-//! that the proxy cannot govern is answered as a JSON-RPC error without
-//! reaching the backend, while the same frame from its owner is forwarded.
+//! role's request is held to the same edge and names only its own session's
+//! context; a `tools/call` frame it sends that the proxy cannot govern, or
+//! one to a `prompt` tool naming no allowed held call, is answered as a
+//! JSON-RPC error without reaching the backend, while the same frame from its
+//! owner is forwarded.
 
 use axum::body::Body;
 use axum::http::Request;
@@ -59,6 +61,10 @@ async fn caller(pool: &systemprompt_database::DbPool) -> Caller {
 }
 
 async fn edge(issued_session: &str) -> anyhow::Result<Edge> {
+    edge_with_policy(issued_session, "allow").await
+}
+
+async fn edge_with_policy(issued_session: &str, tool_policy: &str) -> anyhow::Result<Edge> {
     let listener = (5000..=5999)
         .find_map(|port| std::net::TcpListener::bind(("127.0.0.1", port)).ok())
         .expect("an allowed MCP port is available");
@@ -82,7 +88,7 @@ async fn edge(issued_session: &str) -> anyhow::Result<Edge> {
     package: fixture
     port: {}
     enabled: true
-    tool_policy: allow
+    tool_policy: {tool_policy}
     display_in_web: false
     oauth:
       required: true
@@ -383,12 +389,15 @@ async fn a_context_id_the_caller_owns_reaches_the_backend() -> anyhow::Result<()
     Ok(())
 }
 
-fn as_role(mut request: Request<Body>) -> Request<Body> {
+fn as_role(request: Request<Body>) -> Request<Body> {
+    as_role_of(request, &ContextId::generate())
+}
+
+fn as_role_of(mut request: Request<Body>, session: &ContextId) -> Request<Body> {
     if let Some(context) = request.extensions_mut().remove::<RequestContext>() {
-        let purpose = role_purpose(&ContextId::generate());
         request
             .extensions_mut()
-            .insert(context.with_caller_purpose(purpose));
+            .insert(context.with_caller_purpose(role_purpose(session)));
     }
     request
 }
@@ -413,6 +422,71 @@ async fn a_role_naming_a_context_its_owner_does_not_own_is_refused_before_the_ba
 
     assert_eq!(status, http::StatusCode::FORBIDDEN, "{body}");
     assert!(body.contains("context_not_owned"), "{body}");
+    assert_eq!(upstream_count(&edge).await, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_role_names_only_its_own_sessions_context() -> anyhow::Result<()> {
+    let edge = edge(&issued()).await?;
+    let alice = caller(&edge.pool).await;
+    let its_session = context_of(&edge, &alice.user).await?;
+    let another_session = context_of(&edge, &alice.user).await?;
+
+    let (status, body) = send(
+        &edge,
+        as_role_of(
+            naming_context(&edge, &alice, another_session.as_str())?,
+            &its_session,
+        ),
+    )
+    .await?;
+    assert_eq!(status, http::StatusCode::FORBIDDEN, "{body}");
+    assert!(body.contains("context_not_owned"), "{body}");
+    assert_eq!(upstream_count(&edge).await, 0);
+
+    let (status, body) = send(
+        &edge,
+        as_role_of(
+            naming_context(&edge, &alice, its_session.as_str())?,
+            &its_session,
+        ),
+    )
+    .await?;
+    assert_eq!(status, http::StatusCode::OK, "{body}");
+    assert_eq!(upstream_count(&edge).await, 1);
+    Ok(())
+}
+
+const PROMPTED_CALL: &str = r#"{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"send_message","arguments":{"to":"a"}}}"#;
+
+#[tokio::test]
+async fn a_role_call_to_a_prompt_tool_naming_no_allowed_held_call_is_refused() -> anyhow::Result<()>
+{
+    let edge = edge_with_policy(&issued(), "prompt").await?;
+    let alice = caller(&edge.pool).await;
+    let ledger = super::role_held_calls::mount(
+        &edge.pool,
+        std::sync::Arc::clone(&edge.ctx),
+        super::routes_sessions::permitting()?,
+    );
+    let its_session = super::role_held_calls::session(&ledger, &alice.user).await?;
+
+    let (status, body) = send(
+        &edge,
+        as_role_of(
+            request(&edge, Some(&alice), None, Body::from(PROMPTED_CALL))?,
+            &its_session,
+        ),
+    )
+    .await?;
+
+    assert_eq!(status, http::StatusCode::OK, "{body}");
+    let answer: serde_json::Value = serde_json::from_str(&body)?;
+    assert_eq!(
+        answer["error"]["data"]["reason"], "approval_missing",
+        "{body}"
+    );
     assert_eq!(upstream_count(&edge).await, 0);
     Ok(())
 }

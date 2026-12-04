@@ -45,6 +45,7 @@ mod owner;
 mod pump;
 mod runtime;
 mod sweep;
+mod targets;
 mod workspace;
 
 pub use availability::mode_report;
@@ -56,6 +57,7 @@ pub use launcher::{DynRoleLauncher, RoleEnd, RoleGuard, RoleLaunch, RoleLauncher
 pub use owner::{SessionLiveness, SessionOwner};
 pub use runtime::RemoteSessions;
 pub use sweep::{checkout_cgroup_leaf, role_cgroup_leaf, sweep_abandoned};
+pub use targets::HeldTargets;
 pub use workspace::{
     CheckoutLeaf, SessionDirs, VettedRepository, leave_changes, resolve_pin_supported, run_bounded,
     run_captured, seal_base, vet_repository, write_patch,

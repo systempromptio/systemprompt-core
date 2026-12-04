@@ -49,6 +49,7 @@ async fn open_pending(repo: &ApprovalRepository, call: &CallId, expires_in_secon
         call_id: call,
         tool_name: &tool,
         server_name: &server,
+        target: None,
         arguments: &args,
         requested_by: &user,
         session_id: Some(&session),

@@ -8,17 +8,67 @@
 //! [`RemoteRoleControl`] per line on its standard input. Both sides serialise
 //! these types, so the role and the instance cannot drift on the shape.
 //!
+//! A `tools/call` the role's engine sends after its owner allowed the held
+//! call carries that call's id in the request's `_meta` under
+//! [`HELD_CALL_META_KEY`]; the MCP proxy spends the allow it names. A held
+//! call for a managed MCP server's tool names that server and tool
+//! ([`HeldTarget`]); one without a target (any other engine tool) is never
+//! admitted at the proxy.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use systemprompt_identifiers::CallId;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
 
 use super::control::DeskDecision;
 use super::mode::ModeUnavailable;
 use crate::agui::AgUiEvent;
+
+pub const HELD_CALL_META_KEY: &str = "io.systemprompt/held-call";
+
+const TARGET_NAME_LIMIT: usize = 128;
+
+/// The managed MCP server and the tool on it that a held call would run:
+/// the server's id as the instance's MCP proxy resolves it and the tool name
+/// as the `tools/call` frame carries it. Its governed name
+/// (`mcp__<server>__<tool>`) is the name the proxy evaluates the call under.
+///
+/// A target is well formed when the server and the tool are each 1 to 128
+/// ASCII letters, digits, `_`, `-` or `.`, hold no `__` and neither start
+/// nor end with `_`: then no two targets share a governed name. The instance
+/// opens a held call only for a well-formed target, and binds it by the two
+/// fields, never by the governed name.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct HeldTarget {
+    pub server: McpServerId,
+    pub tool: McpToolName,
+}
+
+fn well_formed(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= TARGET_NAME_LIMIT
+        && !name.starts_with('_')
+        && !name.ends_with('_')
+        && !name.contains("__")
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+}
+
+impl HeldTarget {
+    #[must_use]
+    pub fn governed_name(&self) -> McpToolName {
+        McpToolName::new(format!("mcp__{}__{}", self.server, self.tool))
+    }
+
+    #[must_use]
+    pub fn is_well_formed(&self) -> bool {
+        well_formed(self.server.as_str()) && well_formed(self.tool.as_str())
+    }
+}
 
 /// How the role ended, as its last line says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -47,6 +97,8 @@ pub enum RemoteRoleLine {
         title: String,
         // JSON: the tool input the role's engine runs if the call is allowed.
         input: Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<HeldTarget>,
     },
     Finished {
         outcome: RemoteRoleOutcome,

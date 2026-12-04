@@ -91,7 +91,13 @@ impl Shared {
                 .servers
                 .iter()
                 .filter(|(_, slot)| slot.client.is_some())
-                .map(|(name, slot)| (name.as_str(), slot.tools.as_slice())),
+                .map(|(name, slot)| {
+                    (
+                        name.as_str(),
+                        slot.config.id.as_ref(),
+                        slot.tools.as_slice(),
+                    )
+                }),
         );
         let statuses: StatusMap = state
             .servers

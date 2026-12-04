@@ -7,6 +7,7 @@
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value};
+use systemprompt_identifiers::McpServerId;
 
 use crate::mcp::title::tool_title;
 use crate::mcp::types::{ToolInfo, empty_object_schema};
@@ -19,10 +20,12 @@ pub const MAX_QUALIFIED_NAME_LEN: usize = 64;
 /// `[a-zA-Z0-9_-]` replaced by `_`, cut to [`MAX_QUALIFIED_NAME_LEN`], with a
 /// numeric suffix when two tools would otherwise collide. Its `title` is the
 /// label a person sees: the server's declared title, else the name made
-/// readable (see [`tool_title`]).
+/// readable (see [`tool_title`]). `server_id` is the instance's id of a
+/// managed server.
 #[derive(Debug, Clone, PartialEq)]
 pub struct McpTool {
     pub server: String,
+    pub server_id: Option<McpServerId>,
     pub name: String,
     pub qualified_name: String,
     pub title: String,
@@ -90,15 +93,18 @@ pub(crate) struct Catalog {
 }
 
 impl Catalog {
-    pub(crate) fn build<'a>(servers: impl IntoIterator<Item = (&'a str, &'a [ToolInfo])>) -> Self {
+    pub(crate) fn build<'a>(
+        servers: impl IntoIterator<Item = (&'a str, Option<&'a McpServerId>, &'a [ToolInfo])>,
+    ) -> Self {
         let mut tools = Vec::new();
         let mut taken = HashSet::new();
-        for (server, listed) in servers {
+        for (server, server_id, listed) in servers {
             for tool in listed {
                 let qualified_name = unique(qualify(server, &tool.name), &taken);
                 taken.insert(qualified_name.clone());
                 tools.push(McpTool {
                     server: server.to_owned(),
+                    server_id: server_id.cloned(),
                     name: tool.name.clone(),
                     qualified_name,
                     title: tool_title(tool),

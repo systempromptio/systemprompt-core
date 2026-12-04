@@ -1,11 +1,14 @@
 //! A held tool call's `PermissionAsk` reads back from an event written before
 //! it carried the tool input: the missing `input` is null, and everything
-//! else is as written.
+//! else is as written. An ask for a managed server's tool carries its target;
+//! any other ask omits it.
 
 use serde_json::{Value, json};
 use systemprompt_engine::run::PermissionAsk;
 use systemprompt_engine::store::{CallId, IdClock, SessionId};
 use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::{McpServerId, McpToolName};
+use systemprompt_models::sessions::HeldTarget;
 
 fn ask(input: Value) -> PermissionAsk {
     let clock = IdClock::new();
@@ -20,6 +23,7 @@ fn ask(input: Value) -> PermissionAsk {
         title: "run ls".to_owned(),
         metadata: json!({}),
         input,
+        target: None,
     }
 }
 
@@ -40,6 +44,23 @@ fn an_ask_written_without_its_input_reads_back_with_null_input() {
             ..written
         }
     );
+}
+
+#[test]
+fn an_ask_names_its_managed_server_and_tool_and_omits_an_absent_target() {
+    let untargeted = serde_json::to_value(ask(json!({}))).expect("serialise");
+    assert!(untargeted.get("target").is_none());
+    let written = PermissionAsk {
+        target: Some(HeldTarget {
+            server: McpServerId::new("calendar"),
+            tool: McpToolName::new("create_event"),
+        }),
+        ..ask(json!({"title": "standup"}))
+    };
+    let read: PermissionAsk =
+        serde_json::from_value(serde_json::to_value(&written).expect("serialise"))
+            .expect("deserialise");
+    assert_eq!(read, written);
 }
 
 #[test]

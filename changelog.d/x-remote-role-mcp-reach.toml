@@ -1,7 +1,7 @@
 [root]
 section = "Changed"
 area = "Sessions"
-text = "A remote role reaches a managed MCP server's endpoint (`POST`, `GET` and `DELETE` on `/api/v1/mcp/{server}/mcp`) under tighter terms: its bridge token holds its owner without administrative reach (the `user` permission only, the owner's roles without `admin`), so a tool gated by `roles: [admin]` or `scopes: [admin]` and a server declaring the `admin` scope refuse it; each `tools/call` it sends to a managed server is evaluated by the instance's governance chain and recorded with the role's purpose before it is forwarded, and a deny is answered as a JSON-RPC error whose `data.reason` is `policy_denied`; a require-approval verdict is forwarded, the call being held in the session's approval flow before the role sends it. External MCP servers refuse a remote role (403, `role_refused_external_server`)."
+text = "A remote role reaches a managed MCP server's endpoint (`POST`, `GET` and `DELETE` on `/api/v1/mcp/{server}/mcp`) under tighter terms: its bridge token holds its owner without administrative reach (the `user` permission only, the owner's roles without `admin`), so a tool gated by `roles: [admin]` or `scopes: [admin]` and a server declaring the `admin` scope refuse it; each `tools/call` it sends to a managed server is evaluated by the instance's governance chain and recorded with the role's purpose before it is forwarded, and a deny is answered as a JSON-RPC error whose `data.reason` is `policy_denied`; a call that needs its owner's approval is forwarded only with the held call its owner allowed (see the held-call entry). External MCP servers refuse a remote role (403, `role_refused_external_server`)."
 
 [[crate]]
 name = "systemprompt-oauth"

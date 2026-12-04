@@ -68,8 +68,12 @@ pub mod provider_tokens;
 pub use provider_tokens::ProviderTokenCache;
 pub mod config_watch;
 pub mod held;
+pub mod held_calls;
 pub use config_watch::{CONFIG_WATCH_POLL, ConfigVersionSource, ConfigWatch, WatchSignals};
 pub use held::Held;
+pub use held_calls::{
+    DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallLedger, HeldCallRefusal,
+};
 pub use stream_drain::{StreamDrain, StreamDrainWatch};
 pub mod analytics_events;
 pub mod auth;

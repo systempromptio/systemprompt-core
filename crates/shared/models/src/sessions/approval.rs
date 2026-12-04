@@ -16,6 +16,7 @@ use systemprompt_identifiers::{AgentName, CallId, ContextId, UserId};
 
 use super::mode::ExecutionMode;
 use super::record::SessionProvenance;
+use super::role::HeldTarget;
 use super::widen::PolicyWidening;
 
 pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
@@ -31,7 +32,9 @@ pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
 /// instance witnessed the session or a device reported it. The instance's own
 /// verdict ran before a person was asked, so what is offered here is only
 /// what policy left to a person. `rule` names the governance rule that held
-/// the call, when the instance recorded one.
+/// the call, when the instance recorded one. `target` names the managed MCP
+/// server and the tool, as two fields, when the held call is a remote role's
+/// call to one; `tool` is then the governed name the policy evaluates.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalView {
     pub call_id: CallId,
@@ -40,6 +43,8 @@ pub struct ApprovalView {
     pub mode: ExecutionMode,
     pub provenance: SessionProvenance,
     pub tool: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<HeldTarget>,
     pub summary: String,
     #[serde(default)]
     pub input_hash: String,

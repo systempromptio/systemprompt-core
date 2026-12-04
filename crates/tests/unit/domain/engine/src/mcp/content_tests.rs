@@ -28,7 +28,7 @@ async fn a_call_result_keeps_text_and_images() {
     });
     let (client, _seen) = connected(answering("tools/call", result)).await;
     let result = client
-        .call_tool("any", json!({}), RequestOptions::default())
+        .call_tool("any", json!({}), None, RequestOptions::default())
         .await
         .unwrap();
     assert_eq!(
@@ -48,7 +48,7 @@ async fn structured_content_fills_an_empty_result() {
     let result = json!({"content": [], "structuredContent": {"n": 1}});
     let (client, _seen) = connected(answering("tools/call", result)).await;
     let result = client
-        .call_tool("any", json!({}), RequestOptions::default())
+        .call_tool("any", json!({}), None, RequestOptions::default())
         .await
         .unwrap();
     assert_eq!(result.text, r#"{"n":1}"#);

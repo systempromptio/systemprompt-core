@@ -148,6 +148,14 @@ const fn is_removable(removable: &bool) -> bool {
 }
 
 impl Deployment {
+    #[must_use]
+    pub fn policy_for_tool(&self, tool: &str) -> Option<crate::bridge::ids::ToolPolicy> {
+        self.tools
+            .get(tool)
+            .and_then(|meta| meta.tool_policy)
+            .or(self.tool_policy)
+    }
+
     pub fn validate(&self, name: &str) -> Result<(), ServicesValidationError> {
         match self.server_type {
             McpServerType::Internal => self.validate_internal(name)?,

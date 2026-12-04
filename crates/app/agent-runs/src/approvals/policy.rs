@@ -8,7 +8,9 @@
 //! governance chain for the call's tool, its arguments and the owner before
 //! it is recorded; a call the chain denies cannot be allowed by anyone. A
 //! `Deny` needs no check. The chain is evaluated, not charged: a decision
-//! is not another call.
+//! is not another call, so every rate window reads as uncharged
+//! ([`GovernanceEngine::uncharged`]). The role's call is counted once, when
+//! the MCP proxy evaluates the `tools/call` it sends.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,7 +18,7 @@
 use systemprompt_governance::authz::types::Decision;
 use systemprompt_governance::policy::{
     AccessScope, AgentScope, ApprovalRequest, GovernanceEngine, GovernedInput, GovernedTarget,
-    PolicyContext, RateCounts,
+    PolicyContext,
 };
 use systemprompt_identifiers::{SessionId, UserId};
 use systemprompt_provider_contracts::governance::McpToolInput;
@@ -44,7 +46,7 @@ impl DecisionPolicy {
         let engine = self.governance.get();
         let input = GovernedInput::tool_arguments(McpToolInput::new(request.arguments.clone()));
         let session_id = request.session_id.clone().unwrap_or_else(SessionId::system);
-        let counts = RateCounts::empty();
+        let counts = engine.uncharged();
         let context = PolicyContext {
             target: GovernedTarget::Tool {
                 tool: request.tool_name.clone(),

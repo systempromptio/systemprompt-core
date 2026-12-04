@@ -9,6 +9,8 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use systemprompt_identifiers::McpServerId;
+
 use crate::environment::SharedEnvironment;
 use crate::mcp::headers::RemoteHeaders;
 use crate::mcp::types::ClientInfo;
@@ -95,12 +97,15 @@ impl ServerSpec {
 }
 
 /// One named server in the manager's configuration. A `connect_timeout`
-/// overrides [`ManagerConfig::connect_timeout`] for this server.
+/// overrides [`ManagerConfig::connect_timeout`] for this server; `id` is
+/// the instance's id of a managed server, which its tools report when a call
+/// to one of them is held for the user.
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
     pub spec: ServerSpec,
     pub enabled: bool,
     pub connect_timeout: Option<Duration>,
+    pub id: Option<McpServerId>,
 }
 
 impl ServerConfig {
@@ -109,12 +114,20 @@ impl ServerConfig {
             spec,
             enabled: true,
             connect_timeout: None,
+            id: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_id(mut self, id: McpServerId) -> Self {
+        self.id = Some(id);
+        self
     }
 
     pub(crate) fn same_as(&self, other: &Self) -> bool {
         self.enabled == other.enabled
             && self.connect_timeout == other.connect_timeout
+            && self.id == other.id
             && self.spec.same_endpoint(&other.spec)
             && self.spec.same_headers(&other.spec)
     }

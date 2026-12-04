@@ -19,8 +19,8 @@ use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy};
 use systemprompt_agent_runs::credentials::RunCredentialService;
 use systemprompt_agent_runs::remote::{
-    RemoteRunParts, RoleEnd, RoleGuard, RoleLaunch, RoleLauncher, RoleNotRevoked, RoleProcess,
-    SessionDirs, sweep_abandoned,
+    HeldTargets, RemoteRunParts, RoleEnd, RoleGuard, RoleLaunch, RoleLauncher, RoleNotRevoked,
+    RoleProcess, SessionDirs, sweep_abandoned,
 };
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
 use systemprompt_agent_runs::schedules::{ScheduleRepository, ScheduleService};
@@ -45,7 +45,8 @@ use systemprompt_models::sessions::{
     RemoteRoleLine, RemoteRoleOutcome, role_purpose,
 };
 use systemprompt_test_fixtures::{
-    fixture_kernel, fixture_notification_sink, seed_admin_credential, seed_user_row_with_roles,
+    fixture_kernel, fixture_notification_sink, fixture_services_view, seed_admin_credential,
+    seed_user_row_with_roles,
 };
 use systemprompt_traits::{BackgroundTasks, ConfigWatch, Dependencies};
 use systemprompt_users::UserRepository;
@@ -146,6 +147,7 @@ async fn script(
             tool: "bash".to_owned(),
             title: "ls".to_owned(),
             input: json!({ "command": "ls" }),
+            target: None,
         }],
     )
     .await;
@@ -341,6 +343,7 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
             writes,
             ends: Arc::clone(&ends),
         })),
+        targets: HeldTargets::new(fixture_services_view()),
         tasks: BackgroundTasks::default(),
     });
     let seed = Dependencies::default()

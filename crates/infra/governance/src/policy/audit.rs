@@ -19,7 +19,7 @@ use systemprompt_identifiers::{
 };
 use systemprompt_models::errors::RepositoryError;
 
-use crate::authz::types::{Decision, DecisionTag};
+use crate::authz::types::{Decision, DecisionTag, MatchedBy};
 use crate::authz::{GovernanceDecisionRecord, insert_governance_decision};
 use crate::policy::AccessScope;
 
@@ -119,6 +119,25 @@ fn approved_policy_label(audit: &DecisionAudit) -> Option<String> {
         .map(|e| e.policy_id.as_str().to_owned())
 }
 
+fn settled_policy_label(audit: &DecisionAudit) -> Option<String> {
+    let Decision::Allow {
+        matched_by: MatchedBy::PolicyAllow { policy_id, .. },
+    } = &audit.decision
+    else {
+        return None;
+    };
+    match audit.chain.as_slice() {
+        [only]
+            if audit.origin == AuditOrigin::Governed
+                && only.result == ChainEntryResult::Pass
+                && only.policy_id == *policy_id =>
+        {
+            Some(policy_id.as_str().to_owned())
+        },
+        _ => None,
+    }
+}
+
 #[derive(Serialize)]
 struct VersionedAudit<'a> {
     #[serde(flatten)]
@@ -132,6 +151,7 @@ fn decision_fields(audit: &DecisionAudit) -> (DecisionTag, String, String) {
             DecisionTag::Allow,
             String::new(),
             approved_policy_label(audit)
+                .or_else(|| settled_policy_label(audit))
                 .unwrap_or_else(|| allow_policy_label(&audit.chain).to_owned()),
         ),
         Decision::Deny { reason } => {

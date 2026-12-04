@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT a.context_id AS \"context_id: ContextId\",\n                   a.requested_by AS \"requested_by: UserId\",\n                   r.user_id AS \"owner?: UserId\",\n                   a.mcp_server AS \"mcp_server: McpServerId\",\n                   a.mcp_tool AS \"mcp_tool: McpToolName\",\n                   a.args_digest,\n                   a.status,\n                   a.consumed_at IS NOT NULL AS \"consumed!\"\n            FROM approval_requests a\n            LEFT JOIN session_records r ON r.context_id = a.context_id\n            WHERE a.call_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "context_id: ContextId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "context_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "requested_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "requested_by"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "owner?: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "mcp_server: McpServerId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "mcp_server"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "mcp_tool: McpToolName",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "mcp_tool"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "args_digest",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "args_digest"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "consumed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "8eadad4265c3aba8bd4035df7db57e92e32193a24bdca16ba4b9884decd5daf5"
+}

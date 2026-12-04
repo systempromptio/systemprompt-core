@@ -14,6 +14,12 @@
 //! [`ApprovalTimeoutJob`] (or by the decision that finds it past its time) and
 //! denies.
 //!
+//! A remote role's `tools/call` that needs approval is admitted by
+//! [`HeldCalls`], the ledger the MCP proxy consults: it spends the allow of
+//! the held call the role names once, bound to that call's session, owner,
+//! managed MCP server, tool and arguments, or finds the session's standing
+//! grant for that exact server and tool while the session is live.
+//!
 //! What a decider is shown is built by the instance, from the store's row and
 //! the session's record; the summary is the audit redaction of the input,
 //! never the raw arguments.
@@ -22,11 +28,13 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod job;
+mod ledger;
 mod policy;
 mod repository;
 mod service;
 
 pub use job::ApprovalTimeoutJob;
+pub use ledger::HeldCalls;
 pub use policy::DecisionPolicy;
-pub use repository::{ApprovalLinkRepository, SessionLink};
+pub use repository::{ApprovalLinkRepository, HeldCallRow, HeldCallScope, SessionLink};
 pub use service::{APPROVAL_REQUESTED_KIND, ApprovalDecider, ApprovalService};

@@ -1,4 +1,6 @@
-//! MCP server tools offered to the model under their qualified names.
+//! MCP server tools offered to the model under their qualified names. A tool
+//! of a managed server names that server and its own tool name when a call
+//! to it is held for the user.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,6 +12,8 @@ use crate::tools::{
 };
 use async_trait::async_trait;
 use serde_json::{Value, json};
+use systemprompt_identifiers::McpToolName;
+use systemprompt_models::sessions::HeldTarget;
 
 pub(crate) struct McpToolAdapter {
     manager: McpManager,
@@ -68,14 +72,22 @@ impl Tool for McpToolAdapter {
         self.tool.input_schema.clone()
     }
 
+    fn held_target(&self) -> Option<HeldTarget> {
+        Some(HeldTarget {
+            server: self.tool.server_id.clone()?,
+            tool: McpToolName::try_new(self.tool.name.as_str()).ok()?,
+        })
+    }
+
     // JSON: the object the model wrote, passed to the server as the tool's
     // arguments.
     async fn run(&self, input: Value, ctx: &ToolContext) -> Result<ToolOutput, ToolError> {
         ctx.ensure_live()?;
         let name = &self.tool.qualified_name;
+        let held = ctx.gate.held().then_some(&ctx.call_id);
         let result = self
             .manager
-            .call(name, input, ctx.cancel.clone())
+            .call(name, input, held, ctx.cancel.clone())
             .await
             .map_err(|error| self.call_error(error))?;
         let limits = OutputLimits::default();

@@ -61,6 +61,7 @@ fn permission_ask() -> PermissionAsk {
         title: "git status".to_owned(),
         metadata: json!({ "command": "git status" }),
         input: json!({ "command": "git status" }),
+        target: None,
     }
 }
 

@@ -1,7 +1,8 @@
 //! The permission gate one tool call asks before anything with side effects:
 //! the configured rules decide allow, deny or ask; an ask goes to the user; the
 //! first allowed request then goes to the Governor for its verdict, and to the
-//! admitted extensions' reviewers once the Governor allowed it.
+//! admitted extensions' reviewers once the Governor allowed it. A call the
+//! user allowed when asked is held: its MCP `tools/call` names the held call.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -18,6 +19,7 @@ use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use systemprompt_models::session::permission::PermissionRequest;
 use systemprompt_models::session::rules::{Action, Rule};
 use systemprompt_models::session::run::{Question, QuestionAsk};
+use systemprompt_models::sessions::HeldTarget;
 use systemprompt_traits::CancellationToken;
 use tokio::sync::OnceCell;
 
@@ -36,6 +38,8 @@ pub(crate) struct Gate {
     policy: Mutex<Option<String>>,
     rejection_feedback: Mutex<Option<String>>,
     rule_denied: AtomicBool,
+    held: AtomicBool,
+    target: Option<HeldTarget>,
 }
 
 impl Gate {
@@ -57,7 +61,14 @@ impl Gate {
             policy: Mutex::new(None),
             rejection_feedback: Mutex::new(None),
             rule_denied: AtomicBool::new(false),
+            held: AtomicBool::new(false),
+            target: None,
         }
+    }
+
+    pub(crate) fn targeting(mut self, target: Option<HeldTarget>) -> Self {
+        self.target = target;
+        self
     }
 
     pub(crate) fn policy_denial(&self) -> Option<String> {
@@ -88,6 +99,7 @@ impl Gate {
             title: request.title.clone(),
             metadata: request.metadata.clone(),
             input: self.governed.input.clone(),
+            target: self.target.clone(),
         };
         match self
             .inner
@@ -96,8 +108,12 @@ impl Gate {
             .await
         {
             None => Err(ToolError::Aborted),
-            Some(Reply::Once) => Ok(()),
+            Some(Reply::Once) => {
+                self.held.store(true, Ordering::Release);
+                Ok(())
+            },
             Some(Reply::Always) => {
+                self.held.store(true, Ordering::Release);
                 self.remember(request).await;
                 Ok(())
             },
@@ -161,6 +177,10 @@ impl PermissionGate for Gate {
             Action::Allow => {},
         }
         self.review().await
+    }
+
+    fn held(&self) -> bool {
+        self.held.load(Ordering::Acquire)
     }
 
     async fn ask_questions(&self, questions: Vec<Question>) -> Result<Vec<Vec<String>>, ToolError> {
