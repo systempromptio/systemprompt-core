@@ -15,7 +15,7 @@ use systemprompt_cli::shared::generate_identity;
 use systemprompt_cli::{CliConfig, CommandContext, EnvOverrides, OutputFormat};
 use systemprompt_config::{decode_master_key, decode_seed};
 use systemprompt_logging::OutputState;
-use systemprompt_security::keys::TokenSigningKey;
+use systemprompt_security::keys::{SigningAlgorithm, TokenSigningKey};
 use tracing_subscriber::layer::SubscriberExt;
 
 static STRUCTURED_LOCK: Mutex<()> = Mutex::new(());
@@ -55,6 +55,7 @@ fn bundle_decodes_in_the_loader_encodings() {
     let pem = String::from_utf8(pem_bytes).unwrap();
     let key = TokenSigningKey::from_pkcs8_pem(&pem).unwrap();
     assert_eq!(key.kid(), bundle.signing_kid);
+    assert_eq!(key.algorithm(), SigningAlgorithm::EdDsa);
 }
 
 #[test]

@@ -161,8 +161,8 @@ async fn an_expired_hop_token_is_refused() {
 
 #[tokio::test]
 async fn a_hop_token_signed_by_an_unknown_key_is_refused() {
-    let foreign =
-        SigningKeys::new(TokenSigningKey::generate_rsa().expect("key"), &[3; 32]).expect("keys");
+    let foreign = SigningKeys::new(TokenSigningKey::generate_ed25519().expect("key"), &[3; 32])
+        .expect("keys");
     let claims = mcp_hop_claims(
         FIXTURE_EXTERNAL_URL,
         &McpServerId::new(SERVER),

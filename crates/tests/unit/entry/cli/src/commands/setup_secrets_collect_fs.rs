@@ -1,9 +1,9 @@
 //! Secrets collection during `admin setup`.
 //!
-//! Both collectors mint a fresh identity before they do anything else, so each
-//! test here pays one RSA keypair generation; the suite is deliberately kept to
-//! the three arms that differ — flags supplied, a provider chosen at the
-//! prompt, and nothing supplied at all — rather than one test per permutation.
+//! Both collectors mint a fresh identity before they do anything else; the
+//! suite is deliberately kept to the three arms that differ — flags supplied,
+//! a provider chosen at the prompt, and nothing supplied at all — rather than
+//! one test per permutation.
 
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo)]
 

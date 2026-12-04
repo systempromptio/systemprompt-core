@@ -21,7 +21,7 @@ pub struct IdentityBundle {
 }
 
 pub fn generate_identity() -> Result<IdentityBundle> {
-    let key = TokenSigningKey::generate_rsa().context("RSA keypair generation failed")?;
+    let key = TokenSigningKey::generate_ed25519().context("Ed25519 key generation failed")?;
     let pem = key.to_pkcs8_pem().context("PKCS#8 PEM encoding failed")?;
     let standard = base64::engine::general_purpose::STANDARD;
     Ok(IdentityBundle {

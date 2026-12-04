@@ -1,12 +1,14 @@
 //! Two-phase rotation of the token key.
 //!
-//! [`stage`] generates the next key pair and records it as staged: every
-//! verifier that boots with it accepts tokens it signs, and the JWKS publishes
-//! it, but nothing signs with it yet. Once every replica has restarted with the
-//! staged key, [`promote`] makes it the signer and moves the outgoing key into
-//! the retired list. Because the new signer is already in every replica's
-//! verification set, no replica ever meets a token signed by a key it does not
-//! know. A single-replica deployment may run both steps back to back.
+//! [`stage`] generates the next key — always Ed25519, whatever the type of the
+//! active key — and records it as staged: every verifier that boots with it
+//! accepts tokens it signs, and the JWKS publishes it, but nothing signs with
+//! it yet. Once every replica has restarted with the staged key, [`promote`]
+//! makes it the signer and moves the outgoing key into the retired list, where
+//! an RSA key keeps verifying its RS256 tokens until the overlap ends. Because
+//! the new signer is already in every replica's verification set, no replica
+//! ever meets a token signed by a key it does not know. A single-replica
+//! deployment may run both steps back to back.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -31,7 +33,7 @@ pub fn stage(state: &SigningKeyState) -> SigningKeysResult<(TokenSigningKey, Sig
             kid: staged.kid().to_owned(),
         });
     }
-    let staged = TokenSigningKey::generate_rsa()?;
+    let staged = TokenSigningKey::generate_ed25519()?;
     let next = SigningKeyState {
         active_private_pem: state.active_private_pem.clone(),
         staged_private_pem: Some(staged.to_pkcs8_pem()?),

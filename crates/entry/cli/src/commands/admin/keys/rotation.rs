@@ -1,7 +1,6 @@
-//! `admin keys stage | promote | rotate`: two-phase rotation of the RS256
-//! token key.
+//! `admin keys stage | promote | rotate`: two-phase rotation of the token key.
 //!
-//! `stage` writes a new key pair as the staged key, which every replica
+//! `stage` writes a new Ed25519 key as the staged key, which every replica
 //! restarted afterwards accepts and publishes but does not sign with.
 //! `promote` makes the staged key the signer and keeps the outgoing key, public
 //! half only, as a retired verification key until `--overlap-secs` from now

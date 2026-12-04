@@ -159,7 +159,7 @@ async fn the_internal_links_route_signs_only_for_the_owner_of_a_verified_hop() -
             .await,
         401,
     );
-    let foreign = SigningKeys::new(TokenSigningKey::generate_rsa()?, &[4; 32])?;
+    let foreign = SigningKeys::new(TokenSigningKey::generate_ed25519()?, &[4; 32])?;
     let forged = encode_mcp_hop(
         &foreign,
         &mcp_hop_claims(

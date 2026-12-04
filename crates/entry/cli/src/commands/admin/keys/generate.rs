@@ -27,12 +27,12 @@ pub(super) fn execute(args: &GenerateArgs) -> Result<()> {
         );
     }
 
-    let key = TokenSigningKey::generate_rsa().context("RSA keypair generation failed")?;
+    let key = TokenSigningKey::generate_ed25519().context("Ed25519 key generation failed")?;
     key.write_pem_file(&args.output)
         .with_context(|| format!("writing PEM to {}", args.output.display()))?;
 
     CliService::output(&format!(
-        "Wrote RSA-2048 PKCS#8 PEM to {}",
+        "Wrote Ed25519 PKCS#8 PEM to {}",
         args.output.display()
     ));
     CliService::output(&format!("kid: {}", key.kid()));

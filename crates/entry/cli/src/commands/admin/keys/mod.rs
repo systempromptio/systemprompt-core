@@ -1,6 +1,6 @@
-//! `admin keys` command tree: RSA signing-key management for the JWT plane.
+//! `admin keys` command tree: token signing-key management for the JWT plane.
 //!
-//! [`KeysCommands`] generates fresh RS256 keypairs, rotates the deployment's
+//! [`KeysCommands`] generates fresh Ed25519 keys, rotates the deployment's
 //! token key in two phases (stage, then promote) with a verification overlap,
 //! and mints long-lived `aud=plugin` tokens used for hook and governance
 //! authentication.
@@ -20,7 +20,7 @@ use crate::shared::render_result;
 
 #[derive(Debug, Subcommand)]
 pub enum KeysCommands {
-    #[command(about = "Generate a fresh RSA-2048 signing keypair")]
+    #[command(about = "Generate a fresh Ed25519 token signing key")]
     Generate(generate::GenerateArgs),
 
     #[command(
@@ -39,7 +39,7 @@ pub enum KeysCommands {
 
     #[command(
         name = "issue-plugin-token",
-        about = "Mint a long-lived RS256 JWT with `aud=plugin` for hook/governance authentication"
+        about = "Mint a long-lived JWT with `aud=plugin` for hook/governance authentication"
     )]
     IssuePluginToken(issue_plugin_token::IssuePluginTokenArgs),
 }
