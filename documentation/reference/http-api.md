@@ -392,8 +392,21 @@ Policies may also declare `rate_windows`, request-rate throttles counted across 
 | `max_requests` | integer | Request ceiling for the key over `request_window_seconds`. |
 | `request_window_seconds` | integer | Required (positive) when either ceiling is set. |
 | `scopes` | `[{dimension, value}]` | One bound value per scope dimension; each must be a value the key's owner holds (`403` otherwise, `400` for an unregistered dimension). |
+| `purpose` | string | The caller purpose a credential broker checks (`farm:<id>`, `workflow:<id>:write`). See below. |
 
 The ceilings run as a quota window with `subject: api_key`, so they reserve, settle and answer `429` exactly as policy windows do. `GET /api/v1/admin/api-keys` returns the same fields.
+
+The calling user is recorded as the key's issuer (`issued_by`, returned on issue and in the listing). A `purpose` is bound only when every condition holds; otherwise the request is refused and no key is created:
+
+| Refusal | Status |
+|---------|--------|
+| The caller is not an administrator | `403` |
+| The purpose matches no pattern in the profile's `security.api_keys.issuable_purposes` (empty by default, which admits none; `*` stands for one segment) | `400` |
+| The calling administrator is not a known user, so no issuer can be recorded | `400` |
+| `target_user_id` is not a service account | `400` |
+| `target_user_id` does not exist | `404` |
+
+The bridge exchange copies a key's purpose into the JWT it mints. `systemprompt admin users api-key issue --purpose` applies the same rule, with the system admin as issuer.
 
 ## Webhooks
 

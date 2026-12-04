@@ -10,6 +10,7 @@
 mod admin_service;
 mod admin_service_db;
 mod api_key;
+mod api_key_admin_issuance_db;
 mod api_key_db;
 mod api_key_lifetime;
 mod api_key_limits_and_scopes;

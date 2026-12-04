@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Users:** an administrator binds a caller purpose to a service account's API key: `POST /api/v1/admin/api-keys` takes an optional `purpose` and `admin users api-key issue` takes `--purpose`. Only a purpose matching a pattern in the profile's `security.api_keys.issuable_purposes` is admitted (`*` stands for one segment; the empty default admits none), only for a service account and only when the issuer is known; a refusal creates no key. Each such key records its issuer in `issued_by` (the administrator over HTTP, the system admin from the CLI), and `--if-absent` reuses a key only when it is bound to the same purpose. `ApiKeyService::issue_for_admin` and `ensure_for_admin` carry the rule.
+
 ## [0.88.0] - 2026-11-30
 
 ### Breaking

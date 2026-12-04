@@ -598,6 +598,10 @@ mod routes_admin_cli_subprocess;
 mod routes_admin_keys_seeded;
 
 #[cfg(test)]
+#[path = "routes_admin_keys_bound_purpose.rs"]
+mod routes_admin_keys_bound_purpose;
+
+#[cfg(test)]
 #[path = "routes_content_links_and_query.rs"]
 mod routes_content_links_and_query;
 
