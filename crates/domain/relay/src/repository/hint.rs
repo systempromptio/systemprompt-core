@@ -41,21 +41,32 @@ pub async fn publish_hint(
 }
 
 pub async fn listen_hints(hub: Arc<RelayHub>, pool: Arc<PgPool>, token: CancellationToken) {
-    let Some(mut listener) = subscribe(&pool, &token).await else {
-        return;
-    };
+    loop {
+        let Some(listener) = subscribe(&pool, &token).await else {
+            return;
+        };
+        if !forward_until_lost(&hub, listener, &token).await || !pause(&token).await {
+            return;
+        }
+    }
+}
+
+async fn forward_until_lost(
+    hub: &RelayHub,
+    mut listener: PgListener,
+    token: &CancellationToken,
+) -> bool {
     loop {
         tokio::select! {
-            () = token.cancelled() => return,
+            () = token.cancelled() => return false,
             received = listener.recv() => match received {
                 Ok(notification) => {
-                    deliver(&hub, notification.payload());
+                    deliver(hub, notification.payload());
                 },
+                Err(sqlx::Error::PoolClosed) => return false,
                 Err(error) => {
                     tracing::warn!(%error, "relay desktop hint listener lost its connection");
-                    if !pause(&token).await {
-                        return;
-                    }
+                    return true;
                 },
             },
         }
@@ -66,6 +77,7 @@ async fn subscribe(pool: &PgPool, token: &CancellationToken) -> Option<PgListene
     loop {
         match connect(pool).await {
             Ok(listener) => return Some(listener),
+            Err(sqlx::Error::PoolClosed) => return None,
             Err(error) => {
                 tracing::warn!(%error, "relay desktop hint listener could not subscribe");
                 if !pause(token).await {

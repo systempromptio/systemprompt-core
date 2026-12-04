@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Relay"
+text = "Closing the database pool no longer hangs on the relay's desktop hint listener. After losing its connection the listener kept the pooled connection it had subscribed on and retried on it, so `Pool::close()` — and a shutdown that closes the write pool — waited for a connection that never came back. The listener is now dropped when its connection is lost, subscribes again after the pause, and ends when the pool is closed."
+
+[[crate]]
+name = "systemprompt-relay"
+section = "Fixed"
+text = "`listen_hints` releases its connection on loss and stops on `PoolClosed`."
