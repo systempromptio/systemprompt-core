@@ -17,6 +17,8 @@ mod address;
 #[cfg(test)]
 mod app;
 #[cfg(test)]
+mod coalesce;
+#[cfg(test)]
 mod discovery;
 #[cfg(test)]
 mod error;

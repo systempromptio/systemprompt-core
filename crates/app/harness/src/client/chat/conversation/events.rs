@@ -2,7 +2,9 @@
 //! into messages and tool activity, each new one placed in the transcript,
 //! the calls held for approval and widening, the questions and desk requests
 //! waiting for an answer, the todo list, reasoning, tool output and artifacts,
-//! and a messages snapshot, in log order, each event once.
+//! and a messages snapshot, in log order, each event once. The raw events
+//! kept beside the folded state are the last `MAX_KEPT_EVENTS`: a long reply
+//! is one event per token, and everything a view draws is already folded.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,12 +22,14 @@ use super::{
 };
 use crate::client::core::{ObservedEvent, Phase};
 
+pub const MAX_KEPT_EVENTS: usize = 256;
+
 pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
     if state.cursor.is_some_and(|last| event.seq <= last) {
         return;
     }
     state.cursor = Some(event.seq);
-    state.events.push(event.clone());
+    keep(state, event);
     state.phase = Phase::Content;
     match event.agui() {
         AgUiEvent::TextMessageStart { payload, .. } => push_message(
@@ -71,6 +75,14 @@ pub(super) fn absorb(state: &mut ConversationState, event: &ObservedEvent) {
         AgUiEvent::MessagesSnapshot { payload, .. } => apply_snapshot(state, &payload.messages),
         AgUiEvent::Custom { payload, .. } => hold(state, payload),
         _ => {},
+    }
+}
+
+fn keep(state: &mut ConversationState, event: &ObservedEvent) {
+    state.events.push(event.clone());
+    if state.events.len() > MAX_KEPT_EVENTS {
+        let excess = state.events.len() - MAX_KEPT_EVENTS;
+        state.events.drain(..excess);
     }
 }
 

@@ -56,8 +56,10 @@ pub(crate) use stream::{events, stream_phase};
 #[cfg(any(feature = "chat", feature = "documents"))]
 pub(crate) use surface::call;
 pub(crate) use surface::{live, perform};
-pub use watch::FeatureWatch;
 pub(crate) use watch::watch;
+#[cfg(feature = "chat")]
+pub(crate) use watch::watch_coalesced;
+pub use watch::{COALESCE, Coalescer, FeatureWatch};
 
 use crate::app::App;
 use crate::error::MobileError;

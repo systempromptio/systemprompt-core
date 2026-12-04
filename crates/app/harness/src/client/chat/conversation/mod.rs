@@ -39,6 +39,7 @@ mod send;
 mod snapshot;
 mod upload;
 
+pub use events::MAX_KEPT_EVENTS;
 pub use model::{
     ArtifactRef, ChatMessage, DeskRequest, HeldCall, PendingQuestion, Reasoning, SendFault,
     SentMessage, ToolActivity, ToolOutput, TranscriptEntry,

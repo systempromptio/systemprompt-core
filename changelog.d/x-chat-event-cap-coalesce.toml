@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Chat"
+text = "A long chat reply no longer rebuilds the phone's whole conversation snapshot per token: the conversation keeps its last 256 raw events beside the folded state, and the phone's conversation watch delivers at most about 30 states a second, always the latest of a burst."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`client::chat::MAX_KEPT_EVENTS` (256): the raw events a conversation keeps."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Added"
+text = "`COALESCE` and `Coalescer`; `ChatConversation`'s watch coalesces its deliveries."
