@@ -96,7 +96,7 @@ async fn a_result_that_does_not_match_the_declared_output_schema_is_returned_as_
     }))
     .await;
     let result = client
-        .call_tool("t", json!({}), RequestOptions::default())
+        .call_tool("t", json!({}), None, RequestOptions::default())
         .await
         .unwrap();
     assert_eq!(result.structured, Some(json!({"unexpected": [1, 2]})));
@@ -116,7 +116,7 @@ async fn a_call_the_server_flags_as_an_error_is_reported_as_failed() {
     }))
     .await;
     let result = client
-        .call_tool("write", json!({}), RequestOptions::default())
+        .call_tool("write", json!({}), None, RequestOptions::default())
         .await
         .unwrap();
     assert!(result.is_error);
@@ -137,7 +137,7 @@ async fn json_text_from_a_tool_without_an_output_schema_is_parsed() {
     }))
     .await;
     let result = client
-        .call_tool("count", json!({}), RequestOptions::default())
+        .call_tool("count", json!({}), None, RequestOptions::default())
         .await
         .unwrap();
     assert_eq!(result.structured, Some(json!({"count": 3})));
@@ -153,7 +153,7 @@ async fn a_text_blob_in_a_tool_result_is_decoded_to_text() {
     }))
     .await;
     let result = client
-        .call_tool("get", json!({}), RequestOptions::default())
+        .call_tool("get", json!({}), None, RequestOptions::default())
         .await
         .unwrap();
     assert_eq!(result.text, "hello world");
@@ -167,7 +167,7 @@ async fn a_tool_call_that_outlives_its_timeout_fails_with_a_timeout() {
     }))
     .await;
     let error = client
-        .call_tool("slow", json!({}), quick())
+        .call_tool("slow", json!({}), None, quick())
         .await
         .unwrap_err();
     assert!(matches!(error, McpError::Timeout(_)), "{error:?}");
