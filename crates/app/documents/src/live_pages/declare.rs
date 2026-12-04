@@ -7,8 +7,8 @@
 //! on and open to pages, each tool allowed by the policy and listed for the
 //! author), and a refused one writes nothing. An accepted one replaces the
 //! page's manifest whole under [`CONTRACT_VERSION`]; `{}` clears it, so the
-//! page is no longer live. This is the dynapps `documents` server's
-//! `capabilities` argument, as one call the tool and the route share.
+//! page is no longer live. This is a documents MCP server's `capabilities`
+//! argument, as one call the tool and the route share.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

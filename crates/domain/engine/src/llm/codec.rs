@@ -79,6 +79,7 @@ impl ProtocolCodec for MessagesCodec {
         &self.id
     }
 
+    // JSON: the Messages request body before the endpoint's metadata is merged in.
     fn body(&self, request: &Request) -> Value {
         messages::body(request)
     }
@@ -122,6 +123,8 @@ impl ProtocolCodec for ChatCodec {
         &self.id
     }
 
+    // JSON: the Chat Completions request body before the endpoint's metadata is
+    // merged in.
     fn body(&self, request: &Request) -> Value {
         chat::body(request)
     }
