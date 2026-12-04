@@ -5,7 +5,9 @@
 use std::path::Path;
 
 use systemprompt_engine::store::{Change, MessageId, SessionId, Store, StoreError};
-use systemprompt_models::session::{AssistantMessage, MessagePage, NewSession, Part, PartBody, Session, UserMessage};
+use systemprompt_models::session::{
+    AssistantMessage, MessagePage, NewSession, Part, PartBody, Session, UserMessage,
+};
 
 fn project(store: &Store) -> systemprompt_engine::store::ProjectId {
     store

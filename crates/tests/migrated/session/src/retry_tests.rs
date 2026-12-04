@@ -3,8 +3,8 @@
 //! errors that are not retried.
 
 use systemprompt_engine::run::ErrorKind;
-use systemprompt_models::session::run::Delivery;
 use systemprompt_models::session::MessageErrorKind;
+use systemprompt_models::session::run::Delivery;
 use systemprompt_scripted_instance::TurnFault;
 
 use crate::support::{Scripted, Setup, fault, read_turn, settle, text_turn, texts};

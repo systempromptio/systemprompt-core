@@ -2,13 +2,14 @@
 //! `external_agents` catalog. A host the bridge configures is served unless
 //! its entry says `enabled: false`; a host that configures itself (declared
 //! with `host_owned`, here `harness`) is served only when its entry says
-//! `enabled: true`, and with no entry is withheld from the instance hosts, the per-user manifest and consumer
-//! authorization alike. Catalog ids (snake_case) map onto host ids
-//! (kebab-case); `default_enabled: false` keeps an enabled host but makes it
-//! opt-in. `host_extensions` is additive capability a host-owned host alone
-//! may declare, and the manifest route carries it only for a host the user
-//! has enabled. A host that configures itself reaches a user only through
-//! that user's own enabled row, and a key that names no host is refused.
+//! `enabled: true`, and with no entry is withheld from the instance hosts, the
+//! per-user manifest and consumer authorization alike. Catalog ids (snake_case)
+//! map onto host ids (kebab-case); `default_enabled: false` keeps an enabled
+//! host but makes it opt-in. `host_extensions` is additive capability a
+//! host-owned host alone may declare, and the manifest route carries it only
+//! for a host the user has enabled. A host that configures itself reaches a
+//! user only through that user's own enabled row, and a key that names no host
+//! is refused.
 
 use std::collections::BTreeMap;
 use systemprompt_gateway_entry::http::bridge::manifest::hosts;

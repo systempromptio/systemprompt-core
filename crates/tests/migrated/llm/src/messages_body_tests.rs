@@ -2,7 +2,9 @@
 //! results, media, reasoning settings, output limits and cache markers.
 
 use serde_json::{Value, json};
-use systemprompt_engine::llm::{Attachment, Content, Message, Protocol, Reasoning, ReasoningEffort, ToolChoice, ToolDef};
+use systemprompt_engine::llm::{
+    Attachment, Content, Message, Protocol, Reasoning, ReasoningEffort, ToolChoice, ToolDef,
+};
 use systemprompt_models::session::run::Supports;
 
 use crate::support::{all_supports, body, model, request};

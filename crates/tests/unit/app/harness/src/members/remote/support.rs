@@ -15,13 +15,13 @@ use systemprompt_engine::llm::HttpTransport;
 use systemprompt_engine::mcp::ClientInfo;
 use systemprompt_engine::run::{Engine, EngineOptions, ExtensionSet, Governor};
 use systemprompt_engine::store::Store;
-use systemprompt_models::session::{NewSession, Session};
 use systemprompt_harness::extension::BackgroundService;
 use systemprompt_harness::governance::Governance;
 use systemprompt_harness::members::remote::{
     DeskStatus, MintedPairing, RelayAccount, RelayDeviceRow, RelayFrame, RelayPeerKind,
     RelaySocket, RemoteDeskError, RemoteDeskHandle, RemoteDeskHost, RemoteDeskService,
 };
+use systemprompt_models::session::{NewSession, Session};
 use systemprompt_remote::PeerId;
 use systemprompt_remote::error::{RemoteError, RemoteResult};
 use systemprompt_remote::mux::{MuxEvent, StreamHeaders};

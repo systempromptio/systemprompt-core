@@ -1,8 +1,8 @@
 //! Generated command lines: every combination of commands and separators.
 
 use systemprompt_engine::config::Ruleset;
-use systemprompt_models::session::rules::{Action, Rule};
 use systemprompt_engine::tools::{Dialect, split_commands};
+use systemprompt_models::session::rules::{Action, Rule};
 
 use super::{heads, posix, ps};
 

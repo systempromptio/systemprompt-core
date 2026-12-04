@@ -5,7 +5,9 @@
 use serde_json::json;
 use systemprompt_engine::prompt::compaction::summary_message;
 use systemprompt_engine::store::now_ms;
-use systemprompt_models::session::{Attachment, FinishReason, JsonMap, MessageError, MessageErrorKind, PartBody, ToolState, Usage};
+use systemprompt_models::session::{
+    Attachment, FinishReason, JsonMap, MessageError, MessageErrorKind, PartBody, ToolState, Usage,
+};
 
 use super::seed::{Seed, reasoning, text, tool};
 use super::vision::Vision;

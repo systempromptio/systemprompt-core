@@ -5,11 +5,14 @@
 use std::path::Path;
 
 use serde_json::json;
-use systemprompt_engine::config::permission::READ;
 use systemprompt_engine::config::Ruleset;
-use systemprompt_models::session::rules::{Action, Rule};
+use systemprompt_engine::config::permission::READ;
 use systemprompt_engine::store::{CallId, MessageId, SessionId, Store, now_ms};
-use systemprompt_models::session::{AssistantMessage, JsonMap, MessagePage, NewSession, Part, PartBody, Session, ToolState, UserMessage};
+use systemprompt_models::session::rules::{Action, Rule};
+use systemprompt_models::session::{
+    AssistantMessage, JsonMap, MessagePage, NewSession, Part, PartBody, Session, ToolState,
+    UserMessage,
+};
 
 use super::helpers::{add_skill, run, task_turn};
 use crate::support::{Scripted, read_turn, text_turn, texts, tool_states, tool_turn, user_texts};

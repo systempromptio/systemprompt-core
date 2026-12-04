@@ -1,9 +1,9 @@
 use systemprompt_engine::run::RunStatus;
 use systemprompt_engine::store::MessageId;
-use systemprompt_models::session::{DiffSummary, RevertMarker};
 use systemprompt_harness::client::screen::session_header::{
     ChangeSummary, HeaderState, RunPhase, change_summary, header_state,
 };
+use systemprompt_models::session::{DiffSummary, RevertMarker};
 
 use super::support::{child, session};
 

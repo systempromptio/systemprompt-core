@@ -3,9 +3,8 @@
 
 use serde_json::json;
 use systemprompt_engine::config::permission::{EDIT, EXTERNAL_DIRECTORY, READ, SHELL};
-use systemprompt_models::session::rules::wildcard;
 use systemprompt_engine::config::{AgentDef, AgentMode, Ruleset};
-use systemprompt_models::session::rules::{Action, Rule};
+use systemprompt_models::session::rules::{Action, Rule, wildcard};
 
 use crate::support::Tree;
 

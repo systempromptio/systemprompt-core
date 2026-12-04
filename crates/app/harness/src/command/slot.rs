@@ -16,11 +16,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use parking_lot::RwLock;
 use systemprompt_engine::llm::{Endpoint, Usage};
-use systemprompt_models::session::run::ModelSpec;
 use systemprompt_engine::run::extension::EnabledExtensions;
 use systemprompt_engine::run::{
     Answer, GovernError, Governor, McpSpec, ModelCall, ResponseAction, ToolCall, Verdict,
 };
+use systemprompt_models::session::run::ModelSpec;
 
 const EPOCH_SHIFT: u32 = 48;
 

@@ -2,8 +2,8 @@
 //! it, and how a history larger than the window is cut before it is sent.
 
 use serde_json::Value;
-use systemprompt_models::session::run::Delivery;
 use systemprompt_engine::store::{SessionId, Store};
+use systemprompt_models::session::run::Delivery;
 use systemprompt_scripted_instance::{Turn, TurnFault};
 
 use super::rig::{Model, Rig};

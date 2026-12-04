@@ -3,8 +3,8 @@
 
 use systemprompt_engine::config::permission::{EDIT, READ, SHELL, TASK};
 use systemprompt_engine::config::{AgentMode, Origin, Ruleset};
-use systemprompt_models::session::rules::Action;
 use systemprompt_engine::prompt::builtin;
+use systemprompt_models::session::rules::Action;
 
 use crate::support::Tree;
 

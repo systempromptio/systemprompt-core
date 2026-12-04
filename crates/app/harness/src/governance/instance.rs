@@ -18,11 +18,11 @@ use parking_lot::Mutex;
 use systemprompt_device::client::{CredentialSource, HookClient, HookGrant};
 use systemprompt_device::protocol::HookToken;
 use systemprompt_device::protocol::origin::is_transport_secure;
-use systemprompt_models::session::run::ModelSpec;
 use systemprompt_engine::run::extension::EnabledExtensions;
 use systemprompt_engine::run::{McpSpec, Purpose};
 use systemprompt_identifiers::PluginId;
 use systemprompt_identifiers::engine::SessionId;
+use systemprompt_models::session::run::ModelSpec;
 use url::Url;
 
 use crate::governance::control::InstanceParts;

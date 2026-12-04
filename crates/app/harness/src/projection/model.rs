@@ -10,11 +10,11 @@ use std::fmt;
 use serde_json::{Map, Value};
 use systemprompt_device::protocol::ids::InstanceKey;
 use systemprompt_device::view::SyncCounts;
-use systemprompt_models::session::run::ModelProvider;
 use systemprompt_identifiers::{McpServerId, PluginId, SkillId};
 use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::bridge::ids::ToolPolicy;
 use systemprompt_models::bridge::manifest::{ManagedPublicationRef, ThemeMode};
+use systemprompt_models::session::run::ModelProvider;
 
 /// One managed skill: its directory under `skills/` and the exact bytes of its
 /// `SKILL.md`.

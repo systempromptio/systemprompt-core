@@ -16,7 +16,9 @@ fn stopping(text: &str, stop: StopReason) -> Turn {
     }
 }
 
-fn last_finish(messages: &[systemprompt_models::session::MessageWithParts]) -> Option<FinishReason> {
+fn last_finish(
+    messages: &[systemprompt_models::session::MessageWithParts],
+) -> Option<FinishReason> {
     messages
         .iter()
         .rev()

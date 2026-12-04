@@ -3,9 +3,11 @@
 //! interrupted compaction does to the work waiting behind it.
 
 use serde_json::json;
-use systemprompt_engine::run::{Admitted, CommandInput, CommandOutcome, EngineEvent, ErrorKind, Purpose, QuestionId, RunStatus};
-use systemprompt_models::session::run::{AttachmentInput, Delivery};
+use systemprompt_engine::run::{
+    Admitted, CommandInput, CommandOutcome, EngineEvent, ErrorKind, Purpose, QuestionId, RunStatus,
+};
 use systemprompt_engine::store::SessionId;
+use systemprompt_models::session::run::{AttachmentInput, Delivery};
 use systemprompt_scripted_instance::{Event, Turn, TurnFault};
 use tokio::sync::broadcast;
 

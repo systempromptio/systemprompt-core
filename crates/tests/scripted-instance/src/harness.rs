@@ -1,7 +1,7 @@
 //! Whether the instance serves the harness host: the discovery document's
-//! `host_offers` entry for it, and the manifest route's refusal of a caller that names
-//! itself a harness, as core's gateway refuses one (a 403 whose `error_key`
-//! says why).
+//! `host_offers` entry for it, and the manifest route's refusal of a caller
+//! that names itself a harness, as core's gateway refuses one (a 403 whose
+//! `error_key` says why).
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;

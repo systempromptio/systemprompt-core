@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use systemprompt_device::view::{SignInFailure, SyncErrorKind};
 use systemprompt_engine::run::ErrorKind;
-use systemprompt_models::session::MessageErrorKind;
 use systemprompt_harness::command::ExitStatus;
+use systemprompt_models::session::MessageErrorKind;
 
 const ALL: [ExitStatus; 9] = [
     ExitStatus::Completed,

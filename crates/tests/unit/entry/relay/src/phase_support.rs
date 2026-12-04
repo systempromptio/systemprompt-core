@@ -17,16 +17,18 @@ use systemprompt_device::protocol::secret::Jwt;
 use systemprompt_device::secure::MemorySealer;
 use systemprompt_engine::config::{Layout, Paths};
 use systemprompt_engine::llm::{HttpRequest, HttpResponse, Transport, TransportError};
-use systemprompt_models::session::run::Supports;
 use systemprompt_engine::mcp::ClientInfo;
-use systemprompt_engine::run::{Answer, EnabledExtensions, Endpoint, Engine, EngineOptions, ExtensionSet, GovernError, Governor, McpSpec, ModelCall, Protocol, ResponseAction, ToolCall, Usage, Verdict};
-use systemprompt_models::session::run::ModelSpec;
+use systemprompt_engine::run::{
+    Answer, EnabledExtensions, Endpoint, Engine, EngineOptions, ExtensionSet, GovernError,
+    Governor, McpSpec, ModelCall, Protocol, ResponseAction, ToolCall, Usage, Verdict,
+};
 use systemprompt_engine::store::Store;
-use systemprompt_models::session::{NewSession, Session};
 use systemprompt_harness::extension::BackgroundService;
 use systemprompt_harness::members::remote::{
     DeskStatus, InstanceRelay, RemoteDeskHandle, RemoteDeskHost, RemoteDeskService,
 };
+use systemprompt_models::session::run::{ModelSpec, Supports};
+use systemprompt_models::session::{NewSession, Session};
 use systemprompt_traits::{CancellationToken, OwnedTask};
 use url::Url;
 

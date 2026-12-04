@@ -7,7 +7,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use bytes::Bytes;
 use futures_util::StreamExt;
 use serde_json::{Value, json};
-use systemprompt_engine::llm::{ByteStream, Endpoint, Event, HttpRequest, HttpResponse, LlmError, Protocol, Request, Transport, TransportError, request_body, stream};
+use systemprompt_engine::llm::{
+    ByteStream, Endpoint, Event, HttpRequest, HttpResponse, LlmError, Protocol, Request, Transport,
+    TransportError, request_body, stream,
+};
 use systemprompt_models::session::run::{ModelSpec, Supports};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
