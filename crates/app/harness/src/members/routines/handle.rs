@@ -68,7 +68,6 @@ struct Shared {
     desk: ProposalDesk,
     storage: OnceLock<FileStorage>,
     settings: OnceLock<ExtensionSettings>,
-    plan_context: OnceLock<String>,
     store: Mutex<StoredRoutines>,
     target: watch::Sender<Option<RoutinesTarget>>,
     changed: watch::Sender<u64>,
@@ -85,7 +84,6 @@ impl Default for RoutinesHandle {
                 desk: ProposalDesk::new(),
                 storage: OnceLock::new(),
                 settings: OnceLock::new(),
-                plan_context: OnceLock::new(),
                 store: Mutex::new(StoredRoutines::default()),
                 target: watch::channel(None).0,
                 changed: watch::channel(0).0,
@@ -129,10 +127,6 @@ impl RoutinesHandle {
 
     pub fn attach_engine(&self, engine: Arc<dyn RunEngine>) {
         self.shared.engine.send_replace(Some(engine));
-    }
-
-    pub(crate) fn plan_context(&self) -> Option<&str> {
-        self.shared.plan_context.get().map(String::as_str)
     }
 
     pub(crate) fn execution(&self) -> &ExecutionState {
@@ -240,16 +234,9 @@ impl RoutinesHandle {
         let _sent = self.shared.due.send(run.clone());
     }
 
-    pub(crate) fn attach(
-        &self,
-        storage: FileStorage,
-        settings: ExtensionSettings,
-        plan_context: String,
-    ) {
+    pub(crate) fn attach(&self, storage: FileStorage, settings: ExtensionSettings) {
         // Why: discard-ok: a second attach keeps the first, the files are the same.
         let _settings = self.shared.settings.set(settings);
-        // Why: discard-ok: a second attach keeps the first, the config is the same.
-        let _plan_context = self.shared.plan_context.set(plan_context);
         let loaded = storage.load();
         if self.shared.storage.set(storage).is_err() {
             return;

@@ -9,6 +9,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::fmt;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -93,7 +94,7 @@ impl RunExecutor for FarmExecutor {
 
 pub(super) struct Launcher<'a> {
     pub(super) farm: FarmClient,
-    pub(super) plan_context: Option<&'a str>,
+    pub(super) plan_context: &'a OnceLock<String>,
 }
 
 pub(super) async fn start(
@@ -110,7 +111,10 @@ pub(super) async fn start(
             farm.reply(&parent, &start.text).await?
         },
         Some(_) => return Err(ExecError::WrongPlace),
-        None => farm.launch(&launch_of(start, plan_context)?).await?,
+        None => {
+            farm.launch(&launch_of(start, plan_context.get().map(String::as_str))?)
+                .await?
+        },
     };
     let task = launched.task_id;
     followers.spawn(
