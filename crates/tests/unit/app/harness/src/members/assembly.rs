@@ -18,7 +18,7 @@ pub(crate) struct Assembly {
 }
 
 pub(crate) fn member<E: SpExtension>(extension: &Arc<E>) -> Arc<dyn SpExtension> {
-    Arc::clone(extension)
+    Arc::<E>::clone(extension)
 }
 
 pub(crate) fn assemble(

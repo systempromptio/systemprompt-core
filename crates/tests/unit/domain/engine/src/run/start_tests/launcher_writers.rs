@@ -9,11 +9,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use systemprompt_engine::environment::{
-    EnvironmentError, InstanceSandboxCeiling, NetworkDestination, ProcessSpec, ReadScope,
-    SandboxPreset,
-};
-use systemprompt_engine::run::SandboxSettings;
 use systemprompt_engine::run::launcher::{LaunchRefused, Launcher};
 use systemprompt_engine::workspace::isolation::WriterRegistry;
 
@@ -208,6 +203,12 @@ fn a_crashed_holders_slot_is_taken_by_the_next_writer() {
 #[tokio::test]
 async fn a_runs_state_is_owner_only_and_removed_when_it_ends() {
     use std::os::unix::fs::PermissionsExt as _;
+
+    use systemprompt_engine::environment::{
+        EnvironmentError, InstanceSandboxCeiling, NetworkDestination, ProcessSpec, ReadScope,
+        SandboxPreset,
+    };
+    use systemprompt_engine::run::SandboxSettings;
 
     let fixture = Fixture::new();
     let workspace = fixture.root.join("workspace");

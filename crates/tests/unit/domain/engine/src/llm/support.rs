@@ -3,7 +3,7 @@ use futures_util::StreamExt;
 use serde_json::json;
 use systemprompt_engine::llm::{
     ByteStream, ChatCodec, Endpoint, Event, EventStream, HttpRequest, HttpResponse, LlmError,
-    MessagesCodec, Request, Transport, TransportError, stream,
+    MessagesCodec, ProtocolCodecs, Request, Transport, TransportError, stream,
 };
 use systemprompt_models::session::run::{ModelProtocolId, ModelSpec, Supports};
 use tokio_util::sync::CancellationToken;

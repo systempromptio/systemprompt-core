@@ -5,6 +5,6 @@ mod brain;
 mod drive;
 mod notifications;
 mod remote;
-mod routines;
+pub(crate) mod routines;
 mod slack;
 mod work;

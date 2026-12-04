@@ -221,6 +221,7 @@ async fn pairing_connects_syncs_and_every_action_reaches_the_desktop() {
     assert_eq!(remote.open(session_id()).await, Err(RemoteFault::NotPaired));
     let pairing = read_desktop_pairing(
         &code("https://demo.example", NOW + 60_000, Some(&relay_token())),
+        protocol(),
         NOW,
     )
     .expect("reads");
