@@ -84,7 +84,7 @@ impl ClassificationRejection {
 fn declarable_vocabulary() -> String {
     ClientKind::DECLARABLE
         .iter()
-        .map(|kind| kind.as_str())
+        .map(ClientKind::as_str)
         .collect::<Vec<_>>()
         .join(", ")
 }
