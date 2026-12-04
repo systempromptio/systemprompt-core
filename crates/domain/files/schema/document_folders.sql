@@ -13,9 +13,12 @@ CREATE TABLE IF NOT EXISTS document_folders (
     inherit_grants BOOLEAN NOT NULL DEFAULT true
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_document_folders_parent_name
-    ON document_folders (parent_id, name) NULLS NOT DISTINCT
-    WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_document_folders_child_name
+    ON document_folders (parent_id, name)
+    WHERE parent_id IS NOT NULL AND deleted_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_document_folders_root_name
+    ON document_folders (owner_user_id, name)
+    WHERE parent_id IS NULL AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_document_folders_ancestor_ids
     ON document_folders USING gin (ancestor_ids);
 CREATE INDEX IF NOT EXISTS idx_document_folders_owner
