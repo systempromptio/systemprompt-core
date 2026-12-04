@@ -1,5 +1,8 @@
 //! The retention job under `enforce`: every table's batched delete runs, and
-//! a row past its window is gone afterwards while a fresh one stays.
+//! a row past its window is gone afterwards while a fresh one stays. The dry
+//! run's row is twelve hours old under a zero-day logs window: past its own
+//! window, and younger than the one-day window of the narrowest enforced run
+//! that prunes `logs` concurrently in this shard, so no other test deletes it.
 
 use systemprompt_scheduler::JobRunReport;
 use systemprompt_test_fixtures::{test_database_url, test_db_pool};
@@ -11,13 +14,13 @@ async fn run(url: &str, enforce: bool, parameters: &[(&str, &str)]) -> JobRunRep
     run_admitted_job(app, schedule, retention_job(enforce, parameters)).await
 }
 
-async fn seed_log(pool: &sqlx::PgPool, id: &str, days_ago: i32) {
+async fn seed_log(pool: &sqlx::PgPool, id: &str, hours_ago: i32) {
     sqlx::query(
         "INSERT INTO logs (id, timestamp, level, module, message, user_id) \
-         VALUES ($1, NOW() - make_interval(days => $2), 'INFO', 'retention_test', 'm', 'system')",
+         VALUES ($1, NOW() - make_interval(hours => $2), 'INFO', 'retention_test', 'm', 'system')",
     )
     .bind(id)
-    .bind(days_ago)
+    .bind(hours_ago)
     .execute(pool)
     .await
     .expect("seed log row");
@@ -39,7 +42,7 @@ async fn enforce_deletes_rows_past_their_window_and_keeps_fresh_ones() {
     let suffix = uuid::Uuid::new_v4().simple().to_string();
     let old = format!("ret_old_{suffix}");
     let fresh = format!("ret_fresh_{suffix}");
-    seed_log(&pg, &old, 4000).await;
+    seed_log(&pg, &old, 4000 * 24).await;
     seed_log(&pg, &fresh, 0).await;
 
     let result = run(&url, true, &[]).await;
@@ -78,9 +81,9 @@ async fn without_enforce_an_expired_row_is_kept() {
     let pool = test_db_pool().await;
     let pg = pool.write_pool();
     let id = format!("ret_dry_{}", uuid::Uuid::new_v4().simple());
-    seed_log(&pg, &id, 4000).await;
+    seed_log(&pg, &id, 12).await;
 
-    let result = run(&url, false, &[("log_retention_days", "1")]).await;
+    let result = run(&url, false, &[("log_retention_days", "0")]).await;
 
     assert!(result.success, "{:?}", result.message);
     assert!(log_exists(&pg, &id).await, "a dry run deletes nothing");
