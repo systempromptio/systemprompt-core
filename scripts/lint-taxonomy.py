@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Hold the crate taxonomy of scripts/units.txt over the workspace graph.
+r"""Hold the crate taxonomy of scripts/units.txt over the workspace graph.
 
 Every workspace package has one unit row: `kernel`, `capability:<name>`,
 `tooling`, or `device:<name>` for a crate composed into the binary on a
 user's machine or phone and never into an instance. The gate refuses:
 
-  1. A kernel crate that depends on a device crate. The `systemprompt`
-     facade is exempt: its features select the device slices.
+  1. A crate of any non-device unit (`kernel`, `capability:<name>`,
+     `tooling`) that depends on a device crate. The `systemprompt` facade
+     is exempt: its features select the device slices.
   2. A device crate that depends on a crate that is neither a device crate nor
-     a shared-layer crate, so no device crate reaches a server crate above
-     `shared` or the facade.
+     a `kernel` shared-layer crate outside the server-only shared crates
+     (`systemprompt-extension`, `systemprompt-manifest`), so no device crate
+     reaches a server crate, a capability or tooling crate, or the facade.
   3. A domain-layer crate that depends on `device:screens` or
      `device:theme`: view crates sit above the domain.
   4. A crate in the production closure of the `device:mobile` crate (every
@@ -18,9 +20,17 @@ user's machine or phone and never into an instance. The gate refuses:
      `device:harness`, `device:screens`, `device:remote` and the
      non-device shared crates.
   5. A workspace package with no unit row (a row listed twice fails to parse).
-  6. The strings `dynwork` and `dynapps`, in any case, in a file under a
-     `src` directory of `crates/` outside `crates/tests`: a product's
-     branded values are supplied by the composing host, never held in core.
+  6. The product brands `dynwork` and `dynapps`, in any case, in a tracked
+     source file of core: under a `src` or `schema` directory, a `build.rs`
+     or a `Cargo.toml` of `crates/` (outside `crates/tests`),
+     `systemprompt/` or `bin/`. A product's branded values are supplied by
+     the composing host, never held in core. A line matches when its raw text
+     names a brand, or when the string literals on it, with `\xNN` and
+     `\u{...}` escapes decoded, joined and stripped of every character but
+     letters and digits, name one: `concat!("dyn", "work")` and
+     `b"dynw\x6frk"` fail. Not caught: a brand split across lines, built
+     from character arithmetic, read from a file, or spelled with escapes in
+     an unquoted context.
 
 Only normal and build dependencies count. The graph is
 `cargo metadata --offline --no-deps` of the root workspace.
@@ -28,12 +38,13 @@ Only normal and build dependencies count. The graph is
 Usage: lint-taxonomy.py [--metadata FILE] [--units FILE] [--root DIR]
   --metadata FILE   read the cargo metadata JSON from FILE (fixture graphs)
   --units FILE      read the unit table from FILE instead of scripts/units.txt
-  --root DIR        scan DIR/crates for rule 6 instead of the repository
+  --root DIR        scan DIR for rule 6 instead of the repository (every file
+                    under DIR counts as tracked when DIR is not a git checkout)
 """
 import json
-import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -49,7 +60,12 @@ DEVICE_PREFIX = "device:"
 VIEW_UNITS = ("device:screens", "device:theme")
 PHONE_UNIT = "device:mobile"
 PHONE_UNITS = (PHONE_UNIT, "device:device", "device:harness", "device:screens", "device:remote")
+SERVER_SHARED = ("systemprompt-extension", "systemprompt-manifest")
 BRANDS = re.compile(r"dynwork|dynapps", re.IGNORECASE)
+LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
+ESCAPE = re.compile(r"\\x([0-9a-fA-F]{2})|\\u\{([0-9a-fA-F]{1,6})\}")
+NON_ALNUM = re.compile(r"[^a-z0-9]")
+SCANNED_ROOTS = ("crates", "systemprompt", "bin")
 SKIPPED_DIRS = {"target", ".git", "node_modules"}
 
 
@@ -74,13 +90,18 @@ def edge_rules(pkgs, units):
     found = [f"  {name}: a workspace package has a unit row in scripts/units.txt" for name in sorted(pkgs) if name not in units]
     for name in sorted(pkgs):
         for dep in sorted(deps.get(name, ())):
-            if units.get(name) == "kernel" and layer[name] != FACADE and dep in device:
-                found.append(f"  {name} -> {dep}: a kernel crate names no device crate")
-            if name in device and dep not in device and layer[dep] != SHARED:
-                found.append(f"  {name} -> {dep}: a device crate names no {layer[dep]} crate outside the device crates")
+            if name not in device and layer[name] != FACADE and dep in device:
+                found.append(f"  {name} -> {dep}: a {units.get(name, 'unlisted')} crate names no device crate")
+            if name in device and dep not in device and not device_may_name(dep, layer[dep], units):
+                found.append(f"  {name} -> {dep}: a device crate names no {layer[dep]} {units.get(dep, 'unlisted')} crate outside the device crates")
             if layer[name] == DOMAIN and units.get(dep) in VIEW_UNITS:
                 found.append(f"  {name} -> {dep}: a domain crate names no view crate")
     return found
+
+
+def device_may_name(dep, layer, units):
+    """Rule 2: a device crate names only kernel shared crates that are not server-only."""
+    return layer == SHARED and units.get(dep) == "kernel" and dep not in SERVER_SHARED
 
 
 def expand(pkg, requested):
@@ -144,24 +165,55 @@ def phone_rule(pkgs, units):
     ]
 
 
+def scanned(rel):
+    """Whether rule 6 reads the repository-relative path `rel`."""
+    parts = Path(rel).parts
+    if not parts or parts[0] not in SCANNED_ROOTS or parts[:2] == ("crates", "tests"):
+        return False
+    if SKIPPED_DIRS & set(parts):
+        return False
+    return parts[-1] in ("Cargo.toml", "build.rs") or "src" in parts[:-1] or "schema" in parts[:-1]
+
+
+def source_files(root):
+    """Repository-relative paths rule 6 reads: tracked files, or every file outside a checkout."""
+    listed = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "-z", "--", *SCANNED_ROOTS],
+        capture_output=True, text=True, check=False,
+    )
+    inside = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False,
+    )
+    if listed.returncode == 0 and Path(inside.stdout.strip() or "/nonexistent").resolve() == Path(root).resolve():
+        names = [n for n in listed.stdout.split("\0") if n]
+    else:
+        names = [str(p.relative_to(root)) for p in Path(root).rglob("*") if p.is_file()]
+    return sorted(n for n in names if scanned(n))
+
+
+def decoded(literal):
+    return ESCAPE.sub(lambda m: chr(int(m.group(1) or m.group(2), 16)), literal)
+
+
+def names_brand(line):
+    """Whether `line` names a brand outright or through its joined string literals."""
+    if BRANDS.search(line):
+        return True
+    joined = NON_ALNUM.sub("", "".join(decoded(lit) for lit in LITERAL.findall(line)).lower())
+    return BRANDS.search(joined) is not None
+
+
 def brand_rule(root):
-    """Rule 6: every `path:line` under a crate `src` directory naming a product brand."""
-    crates = Path(root) / "crates"
+    """Rule 6: every `path:line` of core source naming a product brand."""
     found = []
-    for directory, subdirs, files in os.walk(crates):
-        rel = Path(directory).relative_to(root)
-        subdirs[:] = sorted(d for d in subdirs if d not in SKIPPED_DIRS and not (rel == Path("crates") and d == "tests"))
-        if "src" not in rel.parts:
+    for rel in source_files(root):
+        try:
+            text = (Path(root) / rel).read_text()
+        except (UnicodeDecodeError, OSError):
             continue
-        for filename in sorted(files):
-            path = Path(directory) / filename
-            try:
-                text = path.read_text()
-            except (UnicodeDecodeError, OSError):
-                continue
-            for number, line in enumerate(text.splitlines(), 1):
-                if BRANDS.search(line):
-                    found.append(f"  {path.relative_to(root)}:{number}: core names no product brand")
+        for number, line in enumerate(text.splitlines(), 1):
+            if names_brand(line):
+                found.append(f"  {rel}:{number}: core names no product brand")
     return found
 
 

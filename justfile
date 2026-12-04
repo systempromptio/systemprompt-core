@@ -167,7 +167,7 @@ lint-layers:
 lint-kernel-deps:
     python3 ./scripts/lint-kernel-deps.py
 
-# Reject a unit taxonomy violation: a kernel crate naming a device crate, a device crate naming a server crate above shared, a domain crate naming a view crate, the phone closure leaving its units, a package without a unit row, or a product brand in core source
+# Reject a unit taxonomy violation: a non-device crate naming a device crate, a device crate naming anything but a device crate or a non-server-only kernel shared crate, a domain crate naming a view crate, the phone closure leaving its units, a package without a unit row, or a product brand in core source
 lint-taxonomy:
     python3 ./scripts/lint-taxonomy.py
 
