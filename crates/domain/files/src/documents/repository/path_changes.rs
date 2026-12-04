@@ -3,7 +3,8 @@
 //!
 //! Every trash, restore, rename and move writes its `document_path_changes`
 //! row in the same statement as the document update, so the history never
-//! disagrees with the document row. A move also writes, per subject a grant
+//! disagrees with the document row; a move that carries a new name writes the
+//! name in that same statement. A move also writes, per subject a grant
 //! on the old or new folder chain names, the `lost` or `gained` row the Drive
 //! feed uses to retract or deliver the document.
 //!
@@ -88,15 +89,17 @@ impl DocumentRepository {
         &self,
         id: &DocumentId,
         folder: Option<&DocumentFolderId>,
+        name: Option<&str>,
         paths: PathMove<'_>,
     ) -> RepoResult<bool> {
-        retry_conflicts(|| self.move_to_once(id, folder, paths)).await
+        retry_conflicts(|| self.move_to_once(id, folder, name, paths)).await
     }
 
     async fn move_to_once(
         &self,
         id: &DocumentId,
         folder: Option<&DocumentFolderId>,
+        name: Option<&str>,
         paths: PathMove<'_>,
     ) -> RepoResult<bool> {
         let folders: Vec<&str> = folder.map(DocumentFolderId::as_str).into_iter().collect();
@@ -113,7 +116,9 @@ impl DocumentRepository {
                         WHERE p.id = $2::text::uuid),
                        '{}'::uuid[]) AS chain),
                moved AS (
-                   UPDATE documents SET folder_id = $2::text::uuid, updated_at = now()
+                   UPDATE documents
+                   SET folder_id = $2::text::uuid, name = COALESCE($5::text, name),
+                       updated_at = now()
                    WHERE id = $1::text::uuid AND deleted_at IS NULL
                      AND ($2::text IS NULL OR EXISTS (
                          SELECT 1 FROM document_folders f
@@ -147,6 +152,7 @@ impl DocumentRepository {
             folder as _,
             paths.from,
             paths.to,
+            name,
         )
         .fetch_one(&mut *tx)
         .await?;

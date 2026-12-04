@@ -1,6 +1,6 @@
 //! The document lifecycle after creation: trash and restore, copy, and the
-//! one metadata update (rename and move; a move it carries is authorised
-//! before the rename is written).
+//! one metadata update (rename, move, or both written together; an update
+//! that changes nothing is refused before anything is read).
 //!
 //! A trashed document is hidden from listings, reads and writes until it is
 //! restored, and trashing rejects its open proposals; `DocumentTrashPurgeJob`
@@ -42,10 +42,18 @@ pub struct CopyRequest {
     pub author: Author,
 }
 
+/// The changes to make to one document; an update with neither is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateRequest {
     pub name: Option<String>,
     pub folder: FolderMove,
+}
+
+impl UpdateRequest {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.name.is_none() && self.folder.is_keep()
+    }
 }
 
 /// Where an update leaves a document: in its folder, at the root, or in
@@ -259,17 +267,15 @@ impl DocumentService {
         request: UpdateRequest,
         trace: &TraceId,
     ) -> Result<Document, DocumentsError> {
-        if request.name.is_some() && !request.folder.is_keep() {
-            self.move_authority(who, document, request.folder.target(), trace)
-                .await?;
+        match (request.name.as_deref(), request.folder.is_keep()) {
+            (None, true) => Err(DocumentsError::InvalidParams {
+                detail: "an update needs a new name, a folder, or both",
+            }),
+            (Some(name), true) => self.rename(who, document, name, trace).await,
+            (name, false) => {
+                self.relocate(who, document, (name, request.folder.target()), trace)
+                    .await
+            },
         }
-        if let Some(name) = &request.name {
-            self.rename(who, document, name, trace).await?;
-        }
-        if !request.folder.is_keep() {
-            self.move_to(who, document, request.folder.target(), trace)
-                .await?;
-        }
-        self.load_document(document).await
     }
 }

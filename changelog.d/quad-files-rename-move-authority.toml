@@ -1,4 +1,9 @@
 [root]
 section = "Fixed"
 area = "Documents"
-text = "A document update that both renames and moves checks the move (ownership, create rights in the destination, the agent rules' consent) before writing the rename, so a refused move leaves the name unchanged instead of applying half the update."
+text = "A document update that both renames and moves is authorised once (ownership, create rights in the destination, the agent rules' consent) and written as one statement carrying the name, the folder and the path change, so a refused move, a name already taken in the destination or a vanished destination leaves the name unchanged and records no path change or Drive hint. An update that changes neither the name nor the folder is refused as invalid parameters (MCP `documents_update` included) instead of returning the document without an access check."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Breaking"
+text = "`DocumentRepository::move_to` takes an optional new name written in the same statement as the move. `DocumentService::update` refuses an update with neither a name nor a folder with `DocumentsError::InvalidParams`; `UpdateRequest::is_empty` reports that case."

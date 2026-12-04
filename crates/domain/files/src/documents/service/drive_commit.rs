@@ -148,6 +148,9 @@ impl DocumentService {
                 FolderMove::from_present(folder)
             },
         };
+        if request.is_empty() {
+            return Ok(());
+        }
         self.update(who, document_id, request, trace).await?;
         Ok(())
     }
