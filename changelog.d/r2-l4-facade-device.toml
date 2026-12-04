@@ -1,0 +1,9 @@
+[root]
+section = "Added"
+area = "Facade"
+text = "The facade re-exports the device crates behind `device`, `device-engine`, `device-drive`, `device-harness`, `device-routines`, `device-remote` (as `remote_protocol`), `device-screens` and `device-mobile`, so a desktop or phone shell names one dependency. None is part of `full`, `runtime` or `reference`."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "Features `device`, `device-engine`, `device-drive`, `device-harness`, `device-routines`, `device-remote`, `device-screens`, `device-mobile` and the re-exports `device`, `engine`, `drive`, `harness`, `routines`, `remote_protocol`, `screens`, `mobile`."
