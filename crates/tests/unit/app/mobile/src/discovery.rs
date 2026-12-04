@@ -14,6 +14,7 @@ fn instances() -> Arc<Instances> {
         app_version: "0.70.0".to_owned(),
         platform: MobilePlatform::Android,
         os_version: "14".to_owned(),
+        product_features: Vec::new(),
         cleartext: systemprompt_mobile::CleartextPolicy {
             allowed_hosts: vec!["127.0.0.1".to_owned()],
         },
@@ -150,6 +151,7 @@ fn release_instances() -> Arc<Instances> {
         app_version: "0.70.0".to_owned(),
         platform: MobilePlatform::Android,
         os_version: "14".to_owned(),
+        product_features: Vec::new(),
         cleartext: systemprompt_mobile::CleartextPolicy::default(),
     })
     .expect("an app")

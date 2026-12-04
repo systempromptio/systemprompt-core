@@ -51,6 +51,7 @@ fn app() -> Arc<App> {
             app_version: "1.0.0".to_owned(),
             platform: MobilePlatform::Android,
             os_version: "14".to_owned(),
+            product_features: Vec::new(),
             cleartext: CleartextPolicy {
                 allowed_hosts: vec!["127.0.0.1".to_owned()],
             },

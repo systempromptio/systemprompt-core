@@ -11,7 +11,7 @@ use systemprompt_mobile::{
 use systemprompt_remote::keys::KeyPair;
 use systemprompt_remote::pairing::{Pairing, PairingRequest};
 
-use super::desktop::{ScriptedDesktop, ScriptedRelay, now_ms};
+use super::desktop::{ScriptedDesktop, ScriptedRelay, now_ms, protocol};
 
 #[derive(Debug)]
 struct Person(Option<&'static str>);
@@ -40,16 +40,20 @@ fn control(
     .expect("a pairing");
     let desktop = ScriptedDesktop::new(key, pairing);
     let vault = Arc::new(MemoryDesktopVault::default());
-    let link = RelayDesktopLink::new(Arc::new(ScriptedRelay(Arc::clone(&desktop))), vault.clone())
-        .with_handshake_timeout(Duration::from_secs(5))
-        .with_person(Arc::new(Person(person)));
+    let link = RelayDesktopLink::new(
+        Arc::new(ScriptedRelay(Arc::clone(&desktop))),
+        vault.clone(),
+        protocol(),
+    )
+    .with_handshake_timeout(Duration::from_secs(5))
+    .with_person(Arc::new(Person(person)));
     (desktop, vault, RemoteControl::new(Arc::new(link), false))
 }
 
 async fn pair_and_unpair(desktop: &ScriptedDesktop, remote: &RemoteControl) {
-    let code = desktop.pairing.encode();
-    let pairing =
-        read_desktop_pairing(&code, i64::try_from(now_ms()).expect("fits")).expect("reads");
+    let code = desktop.pairing.encode(&protocol());
+    let pairing = read_desktop_pairing(&code, protocol(), i64::try_from(now_ms()).expect("fits"))
+        .expect("reads");
     remote
         .pair(pairing, "Pixel".to_owned())
         .await

@@ -19,7 +19,7 @@ use systemprompt_mobile::{
 use systemprompt_remote::keys::KeyPair;
 use systemprompt_remote::pairing::{Pairing, PairingRequest};
 
-use self::desktop::{SESSION, ScriptedDesktop, ScriptedRelay, now_ms};
+use self::desktop::{SESSION, ScriptedDesktop, ScriptedRelay, now_ms, protocol};
 
 const QUESTION: &str = "qst_001a1986eff6b02459a95c30ff";
 const PERMISSION: &str = "per_001a1986eff6b02459a95c30ff";
@@ -42,8 +42,12 @@ fn rig() -> Rig {
     .expect("a pairing");
     let desktop = ScriptedDesktop::new(key, pairing);
     let vault = Arc::new(MemoryDesktopVault::default());
-    let link = RelayDesktopLink::new(Arc::new(ScriptedRelay(Arc::clone(&desktop))), vault.clone())
-        .with_handshake_timeout(Duration::from_secs(5));
+    let link = RelayDesktopLink::new(
+        Arc::new(ScriptedRelay(Arc::clone(&desktop))),
+        vault.clone(),
+        protocol(),
+    )
+    .with_handshake_timeout(Duration::from_secs(5));
     let remote = RemoteControl::new(Arc::new(link), false);
     Rig {
         desktop,
@@ -53,9 +57,9 @@ fn rig() -> Rig {
 }
 
 async fn paired(rig: &Rig) {
-    let code = rig.desktop.pairing.encode();
-    let pairing =
-        read_desktop_pairing(&code, i64::try_from(now_ms()).expect("fits")).expect("reads");
+    let code = rig.desktop.pairing.encode(&protocol());
+    let pairing = read_desktop_pairing(&code, protocol(), i64::try_from(now_ms()).expect("fits"))
+        .expect("reads");
     rig.remote
         .pair(pairing, "Pixel".to_owned())
         .await
@@ -211,9 +215,9 @@ async fn a_used_pairing_token_is_named() {
             rejection: PairingRejection::Used,
         });
     });
-    let code = rig.desktop.pairing.encode();
-    let pairing =
-        read_desktop_pairing(&code, i64::try_from(now_ms()).expect("fits")).expect("reads");
+    let code = rig.desktop.pairing.encode(&protocol());
+    let pairing = read_desktop_pairing(&code, protocol(), i64::try_from(now_ms()).expect("fits"))
+        .expect("reads");
     let fault = LinkFault::PairingRejected {
         rejection: PairingRejection::Used,
     };

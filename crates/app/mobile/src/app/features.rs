@@ -1,30 +1,29 @@
 //! The feature slices this library was built with.
 //!
+//! Each is a Cargo feature of this crate of the same name, which compiles in
+//! the harness client slice of that name. A feature crosses the binding as a
+//! [`PhoneFeatureId`] over its policy key (`chat`, `runs`, …), so a product
+//! feature the app adds through `AppFacts::product_features` crosses the
+//! same way.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_harness::client::core::compiled_features as client_slices;
-
-/// One opt-in feature slice.
-///
-/// Each is a Cargo feature of this crate of the same name, which compiles in
-/// the harness client slice of that name; the variant exists whether or not its
-/// slice is compiled in, so the exported shape does not change between builds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
-pub enum Feature {
-    Chat,
-    Runs,
-    Approvals,
-    Inbox,
-    Documents,
-    Preferences,
-}
+use systemprompt_identifiers::PhoneFeatureId;
 
 #[must_use]
 #[uniffi::export]
-pub fn compiled_features() -> Vec<Feature> {
+pub fn compiled_features() -> Vec<PhoneFeatureId> {
     client_slices()
-        .into_iter()
-        .filter_map(crate::features::slice)
-        .collect()
+}
+
+pub(crate) fn admissible(product: &[PhoneFeatureId]) -> Vec<PhoneFeatureId> {
+    let mut features = client_slices();
+    for feature in product {
+        if !features.contains(feature) {
+            features.push(feature.clone());
+        }
+    }
+    features
 }

@@ -19,8 +19,9 @@ use chrono::{DateTime, Utc};
 use systemprompt_harness::client::approvals::{
     Approvals as Machine, ApprovalsAction, ApprovalsState,
 };
+use systemprompt_harness::client::core::features::APPROVALS;
 
-use crate::app::{App, Feature};
+use crate::app::App;
 use crate::error::MobileError;
 use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
 
@@ -68,7 +69,7 @@ pub struct Approvals {
 #[uniffi::export]
 impl App {
     pub fn approvals(&self) -> Result<Arc<Approvals>, MobileError> {
-        let (_signed_in, context) = features::admitted(self, Feature::Approvals)?;
+        let (_signed_in, context) = features::admitted(self, APPROVALS)?;
         let machine = Machine::new(&context).map_err(features::not_admitted)?;
         Ok(Arc::new(Approvals { machine }))
     }

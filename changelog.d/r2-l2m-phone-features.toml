@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Phone"
+text = "Phone features cross the binding as `PhoneFeatureId`, a string over the instance's member-policy key, so an app can add product features beside the compiled slices and have the instance admit or refuse them by the same keys."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `Feature` enum is removed: `compiled_features()`, `FeatureAdmission`, `HomeSnapshot`, `SupportFacts.admitted`, `SyncStop::BuildRefused` and `MobileError::FeatureNotAdmitted` carry `PhoneFeatureId`. `AppFacts` gains `product_features`, passed to the session's admission with the compiled slices."

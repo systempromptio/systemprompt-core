@@ -42,8 +42,8 @@ pub use compiled::Home;
 
 #[cfg(feature = "chat")]
 use crate::agents::AgentProfile;
-use crate::app::Feature;
 use crate::features::FeaturePhase;
+use systemprompt_identifiers::PhoneFeatureId;
 #[cfg(feature = "approvals")]
 use systemprompt_models::sessions::ApprovalView;
 #[cfg(feature = "runs")]
@@ -54,8 +54,8 @@ use systemprompt_models::sessions::SessionSummary;
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct HomeSnapshot {
     pub phase: FeaturePhase,
-    pub admitted: Vec<Feature>,
-    pub disabled: Vec<Feature>,
+    pub admitted: Vec<PhoneFeatureId>,
+    pub disabled: Vec<PhoneFeatureId>,
     #[cfg(feature = "runs")]
     pub active_runs: Option<Vec<SessionSummary>>,
     #[cfg(feature = "approvals")]

@@ -4,7 +4,7 @@
 //! `facts_talk` the feature slices'.
 
 use serde::Deserialize;
-use systemprompt_identifiers::{CallId, ContextId, NotificationId};
+use systemprompt_identifiers::{CallId, ContextId, NotificationId, PhoneFeatureId};
 use systemprompt_mobile::MobileError;
 use systemprompt_models::notifications::PushCategory;
 use systemprompt_models::sessions::{
@@ -156,9 +156,9 @@ pub(super) fn holds(ok: bool, what: impl FnOnce() -> String) -> Result<(), Strin
     if ok { Ok(()) } else { Err(what()) }
 }
 
-fn features(words: &[FeatureWord]) -> Vec<systemprompt_mobile::Feature> {
+fn features(words: &[FeatureWord]) -> Vec<PhoneFeatureId> {
     let mut all: Vec<_> = words.iter().map(|word| word.feature()).collect();
-    all.sort_by_key(|feature| format!("{feature:?}"));
+    all.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     all
 }
 
@@ -276,9 +276,9 @@ impl Drive {
     }
 }
 
-fn features_of(got: &[systemprompt_mobile::Feature]) -> Vec<systemprompt_mobile::Feature> {
+fn features_of(got: &[PhoneFeatureId]) -> Vec<PhoneFeatureId> {
     let mut all = got.to_vec();
-    all.sort_by_key(|feature| format!("{feature:?}"));
+    all.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     all
 }
 

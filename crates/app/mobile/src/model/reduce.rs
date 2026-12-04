@@ -1,6 +1,6 @@
 //! [`PairedModel::apply`]: one desktop event into the model.
 //!
-//! Tolerant as the `DynWork` reducer was: an upsert replaces in place and
+//! Tolerant of replays and reordering: an upsert replaces in place and
 //! keeps order, so replaying events the model holds changes nothing; a part
 //! for a message that has not arrived waits for it; a reply before its
 //! request is remembered; an event for an unknown session is ignored.

@@ -1,5 +1,6 @@
 //! The relay link behind the [`DesktopLink`] seam, and the binding's ways to
-//! a [`RemoteControl`] over it.
+//! a [`RemoteControl`] over it, each speaking the remote protocol the app
+//! passes in.
 //!
 //! [`relay_remote_control`] keeps the pairing in this process only;
 //! [`App::remote_control`] keeps it in the platform's secret storage: the
@@ -10,6 +11,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
+
+use systemprompt_remote::protocol::RemoteProtocol;
 
 use super::RelayDesktopLink;
 use super::kept::{DesktopVault, MemoryDesktopVault};
@@ -44,8 +47,8 @@ impl DesktopLink for RelayDesktopLink {
     }
 }
 
-fn control_over(vault: Arc<dyn DesktopVault>) -> Arc<RemoteControl> {
-    let link = RelayDesktopLink::new(Arc::new(WebRelay), vault);
+fn control_over(vault: Arc<dyn DesktopVault>, protocol: RemoteProtocol) -> Arc<RemoteControl> {
+    let link = RelayDesktopLink::new(Arc::new(WebRelay), vault, protocol);
     let paired = link.is_paired();
     RemoteControl::new(Arc::new(link), paired)
 }
@@ -54,16 +57,19 @@ fn control_over(vault: Arc<dyn DesktopVault>) -> Arc<RemoteControl> {
 // this process; `App::remote_control` keeps it across launches.
 #[uniffi::export]
 #[must_use]
-pub fn relay_remote_control() -> Arc<RemoteControl> {
-    control_over(Arc::new(MemoryDesktopVault::default()))
+pub fn relay_remote_control(protocol: RemoteProtocol) -> Arc<RemoteControl> {
+    control_over(Arc::new(MemoryDesktopVault::default()), protocol)
 }
 
 #[uniffi::export]
 impl App {
     #[must_use]
-    pub fn remote_control(&self) -> Arc<RemoteControl> {
-        control_over(Arc::new(SealedDesktopVault::new(
-            crate::platform::pairing_store(self),
-        )))
+    pub fn remote_control(&self, protocol: RemoteProtocol) -> Arc<RemoteControl> {
+        control_over(
+            Arc::new(SealedDesktopVault::new(crate::platform::pairing_store(
+                self,
+            ))),
+            protocol,
+        )
     }
 }

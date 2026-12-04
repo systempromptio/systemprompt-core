@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "Phone"
+text = "The phone's remote control speaks the `RemoteProtocol` the app passes in: `read_desktop_pairing(text, protocol, now_ms)`, `relay_remote_control(protocol)`, `App::remote_control(protocol)` and `RelayDesktopLink::new(access, vault, protocol)`."

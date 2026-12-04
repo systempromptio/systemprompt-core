@@ -7,12 +7,11 @@
 use std::time::SystemTime;
 
 use systemprompt_harness::client::session as machine;
-use systemprompt_identifiers::UserId;
+use systemprompt_identifiers::{PhoneFeatureId, UserId};
 
 use crate::appearance::Appearance;
 use crate::features::{self, FeatureAdmission, FeatureFault, FeaturePhase};
 use crate::sign_in::{InstanceFacts, SignOutReason};
-use systemprompt_models::bridge::manifest::PhoneFeature;
 
 /// Who is signed in, as the instance knows them. Its `Debug` names whether an
 /// email is known, never the email, so no log line carries it.
@@ -54,7 +53,7 @@ pub enum SyncStop {
     KeyChanged,
     ManagedKeyMismatch,
     SignedOut,
-    BuildRefused { missing: Vec<PhoneFeature> },
+    BuildRefused { missing: Vec<PhoneFeatureId> },
 }
 
 /// Why the last manifest sync failed.

@@ -4,7 +4,8 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use systemprompt_harness::client::preferences::{Settings, ThemeChoice};
-use systemprompt_mobile::{Feature, SettingsStore, SettingsStoreError};
+use systemprompt_identifiers::PhoneFeatureId;
+use systemprompt_mobile::{SettingsStore, SettingsStoreError};
 use systemprompt_scripted_instance::ScriptedInstance;
 
 use crate::fixture::signed_in;
@@ -44,7 +45,12 @@ async fn a_theme_is_kept_through_the_apps_store() {
     assert_eq!(state.settings.theme, ThemeChoice::Dark);
     assert!(!state.save_failed);
     assert_eq!(store.load().map(|kept| kept.theme), Some(ThemeChoice::Dark));
-    assert!(state.support.admitted.contains(&Feature::Preferences));
+    assert!(
+        state
+            .support
+            .admitted
+            .contains(&PhoneFeatureId::new("preferences"))
+    );
     assert_eq!(
         state.support.instance,
         phone.session.state().instance.address

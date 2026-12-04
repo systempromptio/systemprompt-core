@@ -13,7 +13,8 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{
     AgentName, AiToolCallId, CallId, ContextId, DeviceId, DocumentCommentId, DocumentFolderId,
     DocumentId, DocumentInviteId, DocumentRevisionId, DocumentUploadId, MessageId, NotificationId,
-    NotificationRuleId, NotificationStreamId, PublicLinkId, ScheduledJobId, SkillId, UserId,
+    NotificationRuleId, NotificationStreamId, PhoneFeatureId, PublicLinkId, ScheduledJobId,
+    SkillId, UserId,
 };
 
 macro_rules! identifier {
@@ -44,6 +45,7 @@ identifier!(
     NotificationId,
     NotificationRuleId,
     NotificationStreamId,
+    PhoneFeatureId,
     PublicLinkId,
     ScheduledJobId,
     SkillId,

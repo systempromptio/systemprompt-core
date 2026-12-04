@@ -92,6 +92,7 @@ fn app_in(version: &str, data: &Path) -> Arc<App> {
             app_version: version.to_owned(),
             platform: MobilePlatform::Android,
             os_version: "14".to_owned(),
+            product_features: Vec::new(),
             cleartext: systemprompt_mobile::CleartextPolicy {
                 allowed_hosts: vec!["127.0.0.1".to_owned()],
             },
@@ -740,10 +741,12 @@ async fn a_pin_that_cannot_be_written_is_a_sync_fault() {
 #[cfg(not(feature = "all-slices"))]
 #[tokio::test]
 async fn a_required_capability_this_build_lacks_is_named_when_refused() {
-    use systemprompt_models::bridge::manifest::{FeatureRule, PhoneFeature, PhoneMemberPolicy};
+    use systemprompt_identifiers::PhoneFeatureId;
+    use systemprompt_models::bridge::manifest::{FeatureRule, PhoneMemberPolicy};
 
-    let policy = PhoneMemberPolicy::try_new([(PhoneFeature::Dictation, FeatureRule::Required)])
-        .expect("a policy");
+    let policy =
+        PhoneMemberPolicy::try_new([(PhoneFeatureId::new("dictation"), FeatureRule::Required)])
+            .expect("a policy");
     let instance = ScriptedInstance::builder()
         .member_policy(policy)
         .start()
@@ -760,7 +763,7 @@ async fn a_required_capability_this_build_lacks_is_named_when_refused() {
     else {
         panic!("not refused: {:?}", session.state().sync);
     };
-    assert!(missing.contains(&PhoneFeature::Dictation));
+    assert!(missing.contains(&PhoneFeatureId::new("dictation")));
     assert_eq!(
         app.feature_admission().map(|_| ()),
         Err(MobileError::NotSynced)
@@ -815,6 +818,7 @@ async fn sign_in_refuses_plain_http_the_policy_does_not_list() {
             app_version: "1.0.0".to_owned(),
             platform: MobilePlatform::Android,
             os_version: "14".to_owned(),
+            product_features: Vec::new(),
             cleartext: systemprompt_mobile::CleartextPolicy::default(),
         },
         &data_dir(),

@@ -11,8 +11,14 @@ use systemprompt_mobile::{
     PairingRefusal, RemoteAnswer, RemoteConnection, RemoteControl, RemoteFault, RemotePhase,
     RemoteRefusal, RemoteRequest, RemoteSignal, read_desktop_pairing,
 };
+use systemprompt_remote::RemoteProtocol;
 
 const NOW: i64 = 1_793_558_773_000;
+const SCHEME: &str = "fixture://pair#";
+
+fn protocol() -> RemoteProtocol {
+    RemoteProtocol::new(b"fixture-prologue".to_vec(), SCHEME)
+}
 const SESSION: &str = "ses_001a1986eff6b02459a95c30ff";
 
 fn session_id() -> SessionId {
@@ -44,10 +50,7 @@ fn code(instance: &str, expires: i64, relay: Option<&str>) -> String {
     if let Some(relay) = relay {
         payload["relay"] = relay.into();
     }
-    format!(
-        "dynwork://pair#{}",
-        base64url(payload.to_string().as_bytes())
-    )
+    format!("{SCHEME}{}", base64url(payload.to_string().as_bytes()))
 }
 
 fn relay_token() -> String {
@@ -61,6 +64,7 @@ fn a_desktop_code_is_read_with_its_secrets_kept_in_rust() {
             "  {}\n",
             code("https://demo.example", NOW + 60_000, Some(&relay_token()))
         ),
+        protocol(),
         NOW,
     )
     .expect("reads");
@@ -74,10 +78,10 @@ fn a_desktop_code_is_read_with_its_secrets_kept_in_rust() {
 
 #[test]
 fn a_bad_desktop_code_is_refused_before_dialing() {
-    let refused = |text: &str| read_desktop_pairing(text, NOW).expect_err("refused");
+    let refused = |text: &str| read_desktop_pairing(text, protocol(), NOW).expect_err("refused");
     assert_eq!(refused("0a1b2c3d4e5f"), PairingRefusal::NotAPairingCode);
     assert!(matches!(
-        refused("dynwork://pair#***"),
+        refused(&format!("{SCHEME}***")),
         PairingRefusal::Malformed { .. }
     ));
     assert_eq!(
@@ -92,13 +96,17 @@ fn a_bad_desktop_code_is_refused_before_dialing() {
         refused(&code("https://demo.example", NOW + 1, Some("sprp1_short"))),
         PairingRefusal::Malformed { .. }
     ));
-    let loopback =
-        read_desktop_pairing(&code("http://127.0.0.1:8080", NOW + 1, None), NOW).expect("loopback");
+    let loopback = read_desktop_pairing(
+        &code("http://127.0.0.1:8080", NOW + 1, None),
+        protocol(),
+        NOW,
+    )
+    .expect("loopback");
     assert!(!loopback.claims_a_relay_device());
     let newer = serde_json::json!({"v": 2, "instance": "https://a.example", "desktopKey": "", "token": "", "expires": NOW + 1});
     assert_eq!(
         refused(&format!(
-            "dynwork://pair#{}",
+            "{SCHEME}{}",
             base64url(newer.to_string().as_bytes())
         )),
         PairingRefusal::Incompatible { found: 2 }

@@ -15,6 +15,7 @@ fn app(version: &str, platform: MobilePlatform) -> Result<Arc<App>, MobileError>
         app_version: version.to_owned(),
         platform,
         os_version: "14".to_owned(),
+        product_features: Vec::new(),
         cleartext: systemprompt_mobile::CleartextPolicy {
             allowed_hosts: vec!["127.0.0.1".to_owned()],
         },
@@ -116,15 +117,16 @@ fn no_session_is_handed_out_before_sign_in() {
 
 #[test]
 fn the_compiled_slices_are_a_subsequence_of_the_fixed_order() {
-    use systemprompt_mobile::Feature;
+    use systemprompt_identifiers::PhoneFeatureId;
     let order = [
-        Feature::Chat,
-        Feature::Runs,
-        Feature::Approvals,
-        Feature::Inbox,
-        Feature::Documents,
-        Feature::Preferences,
-    ];
+        "chat",
+        "runs",
+        "approvals",
+        "inbox",
+        "documents",
+        "preferences",
+    ]
+    .map(PhoneFeatureId::new);
     let compiled = compiled_features();
     let mut rest = order.iter();
     for feature in &compiled {

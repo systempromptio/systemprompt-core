@@ -36,7 +36,7 @@ mod surface;
 mod watch;
 
 use systemprompt_harness::client::session::Features;
-use systemprompt_models::bridge::manifest::PhoneFeature;
+use systemprompt_identifiers::PhoneFeatureId;
 
 #[cfg(any(
     feature = "chat",
@@ -59,15 +59,15 @@ pub(crate) use surface::{live, perform};
 pub use watch::FeatureWatch;
 pub(crate) use watch::watch;
 
-use crate::app::{App, Feature};
+use crate::app::App;
 use crate::error::MobileError;
 
 /// What the signed-in instance admits on this app: the features to show,
 /// and those built in but hidden by its policy.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FeatureAdmission {
-    pub admitted: Vec<Feature>,
-    pub disabled: Vec<Feature>,
+    pub admitted: Vec<PhoneFeatureId>,
+    pub disabled: Vec<PhoneFeatureId>,
 }
 
 #[uniffi::export]
@@ -85,39 +85,8 @@ impl App {
 impl FeatureAdmission {
     pub(crate) fn of(features: &Features) -> Self {
         Self {
-            admitted: built(features.admitted.clone()),
-            disabled: built(features.disabled.clone()),
+            admitted: features.admitted.clone(),
+            disabled: features.disabled.clone(),
         }
-    }
-}
-
-pub(crate) fn built(features: Vec<PhoneFeature>) -> Vec<Feature> {
-    features
-        .into_iter()
-        .filter_map(slice)
-        .filter(|feature| compiled(*feature))
-        .collect()
-}
-
-const fn compiled(feature: Feature) -> bool {
-    match feature {
-        Feature::Chat => cfg!(feature = "chat"),
-        Feature::Runs => cfg!(feature = "runs"),
-        Feature::Approvals => cfg!(feature = "approvals"),
-        Feature::Inbox => cfg!(feature = "inbox"),
-        Feature::Documents => cfg!(feature = "documents"),
-        Feature::Preferences => cfg!(feature = "preferences"),
-    }
-}
-
-pub(crate) const fn slice(feature: PhoneFeature) -> Option<Feature> {
-    match feature {
-        PhoneFeature::Chat => Some(Feature::Chat),
-        PhoneFeature::Runs => Some(Feature::Runs),
-        PhoneFeature::Approvals => Some(Feature::Approvals),
-        PhoneFeature::Inbox => Some(Feature::Inbox),
-        PhoneFeature::Documents => Some(Feature::Documents),
-        PhoneFeature::Preferences => Some(Feature::Preferences),
-        PhoneFeature::Attachments | PhoneFeature::Dictation => None,
     }
 }

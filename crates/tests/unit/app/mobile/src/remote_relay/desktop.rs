@@ -12,7 +12,6 @@ use systemprompt_mobile::{
     EVENTS_PATH, LinkFault, LinkFuture, PhoneRelayEnd, PhoneRelaySocket, RelayAccess, RelayClaim,
     RelayClaimed, RemoteAnswer, RemoteRefusal, RemoteRequest,
 };
-use systemprompt_remote::RemoteSessionId;
 use systemprompt_remote::desktop::{
     DesktopLines, DesktopRouter, DesktopWire, LineId, LineTake, Routed, RouterLimits,
 };
@@ -23,10 +22,15 @@ use systemprompt_remote::mux::{MuxEvent, OpenRequest, StreamHeaders};
 use systemprompt_remote::pairing::{Pairing, PairingToken, ShownPairing};
 use systemprompt_remote::peer::Peer;
 use systemprompt_remote::session::{AcceptPolicy, Accepted, SessionOptions, Wire, accept};
+use systemprompt_remote::{RemoteProtocol, RemoteSessionId};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::JoinHandle;
 
 pub const SESSION: &str = "ses_001a1986eff6b02459a95c30ff";
+
+pub fn protocol() -> RemoteProtocol {
+    RemoteProtocol::new(b"fixture-prologue".to_vec(), "fixture://pair#")
+}
 
 pub fn now_ms() -> u64 {
     u64::try_from(
@@ -63,6 +67,7 @@ pub struct Desk {
 pub struct ScriptedDesktop {
     pub key: KeyPair,
     pub pairing: Pairing,
+    pub protocol: RemoteProtocol,
     pub desk: Mutex<Desk>,
 }
 
@@ -77,6 +82,7 @@ impl ScriptedDesktop {
         Arc::new(Self {
             key,
             pairing,
+            protocol: protocol(),
             desk: Mutex::new(Desk {
                 knows_phone: true,
                 ..Desk::default()
@@ -98,6 +104,9 @@ impl ScriptedDesktop {
 struct Policy(Arc<ScriptedDesktop>);
 
 impl AcceptPolicy for Policy {
+    fn protocol(&self) -> &RemoteProtocol {
+        &self.0.protocol
+    }
     fn pairing(&self) -> Option<ShownPairing> {
         Some(self.0.pairing.shown())
     }

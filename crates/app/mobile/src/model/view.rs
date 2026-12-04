@@ -1,7 +1,7 @@
 //! What the phone draws of a desktop session: compact, one line per thing.
 //!
-//! Every type here is a binding record, and serialises with the names the
-//! `DynWork` phone model used, so its golden files compare as they are.
+//! Every type here is a binding record, and serialises with the field names
+//! the phone's golden files hold, so they compare as they are.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

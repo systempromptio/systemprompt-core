@@ -4,9 +4,9 @@
 use serde::Deserialize;
 use systemprompt_harness::client::approvals::Recording;
 use systemprompt_harness::client::inbox::Destination;
-use systemprompt_identifiers::{CallId, ContextId, DocumentId};
+use systemprompt_identifiers::{CallId, ContextId, DocumentId, PhoneFeatureId};
 use systemprompt_mobile::{
-    AttachmentProgress, ChatSendFault, Feature, KeyTrust, SignInFault, SignInPath, SignInStep,
+    AttachmentProgress, ChatSendFault, KeyTrust, SignInFault, SignInPath, SignInStep,
     SignOutReason, StreamPhase, SyncState, SyncStop,
 };
 use systemprompt_scripted_instance::Route;
@@ -23,15 +23,15 @@ pub(crate) enum FeatureWord {
 }
 
 impl FeatureWord {
-    pub(crate) const fn feature(self) -> Feature {
-        match self {
-            Self::Chat => Feature::Chat,
-            Self::Runs => Feature::Runs,
-            Self::Approvals => Feature::Approvals,
-            Self::Inbox => Feature::Inbox,
-            Self::Documents => Feature::Documents,
-            Self::Preferences => Feature::Preferences,
-        }
+    pub(crate) fn feature(self) -> PhoneFeatureId {
+        PhoneFeatureId::new(match self {
+            Self::Chat => "chat",
+            Self::Runs => "runs",
+            Self::Approvals => "approvals",
+            Self::Inbox => "inbox",
+            Self::Documents => "documents",
+            Self::Preferences => "preferences",
+        })
     }
 }
 

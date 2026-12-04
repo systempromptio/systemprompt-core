@@ -75,6 +75,7 @@ pub(crate) fn app_with(version: &str) -> Result<Arc<App>, systemprompt_mobile::M
             app_version: version.to_owned(),
             platform: MobilePlatform::Android,
             os_version: "15".to_owned(),
+            product_features: Vec::new(),
             cleartext: systemprompt_mobile::CleartextPolicy {
                 allowed_hosts: vec!["127.0.0.1".to_owned()],
             },

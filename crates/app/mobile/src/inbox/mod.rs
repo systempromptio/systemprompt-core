@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use semver::Version;
+use systemprompt_harness::client::core::features::INBOX;
 use systemprompt_harness::client::inbox::{
     Destination, Inbox as Machine, InboxAction, InboxState, MarkFault as MachineMarkFault, Marking,
     PushRegistration, PushTokenOffer, Resolution as MachineResolution, ResolveOutcome,
@@ -28,7 +29,7 @@ use systemprompt_models::notifications::{
     Notification, PushProvider, PushTokenError, PushTokenRegistration,
 };
 
-use crate::app::{App, AppFacts, Feature, MobilePlatform};
+use crate::app::{App, AppFacts, MobilePlatform};
 use crate::error::MobileError;
 use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
 use crate::runtime;
@@ -106,7 +107,7 @@ pub struct Inbox {
 #[uniffi::export]
 impl App {
     pub fn inbox(&self) -> Result<Arc<Inbox>, MobileError> {
-        let (_signed_in, context) = features::admitted(self, Feature::Inbox)?;
+        let (_signed_in, context) = features::admitted(self, INBOX)?;
         let client = client_info(self.facts())?;
         let machine = Machine::new(&context).map_err(features::not_admitted)?;
         Ok(Arc::new(Inbox { machine, client }))

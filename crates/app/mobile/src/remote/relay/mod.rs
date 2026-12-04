@@ -40,14 +40,14 @@ pub use streams::{EVENTS_PATH, REQUEST_PATH};
 use systemprompt_remote::error::RemoteError;
 use systemprompt_remote::keys::KeyPair;
 use systemprompt_remote::peer::Peer;
-use systemprompt_remote::phone::{PhoneChannel, pair_phone};
-use systemprompt_remote::session::{PairInput, SessionOptions};
+use systemprompt_remote::phone::PhoneChannel;
+use systemprompt_remote::protocol::RemoteProtocol;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::{Mutex, oneshot};
 use tokio::task::JoinHandle;
 pub use web::WebRelay;
 
-use self::driver::{LinkCommand, LinkDriver, ParkedSession, now_ms};
+use self::driver::{LinkCommand, LinkDriver, ParkedSession};
 use self::faults::{link_fault, reconnect_fault};
 use self::streams::EventSlot;
 use super::link::{LinkEvent, LinkFault, RemoteAnswer, RemoteRequest};
@@ -71,6 +71,7 @@ struct LinkHeld {
 pub struct RelayDesktopLink {
     access: Arc<dyn RelayAccess>,
     vault: Arc<dyn DesktopVault>,
+    protocol: RemoteProtocol,
     credential: Option<String>,
     person: Option<Arc<dyn PersonToken>>,
     handshake_timeout: Duration,
@@ -90,11 +91,16 @@ impl fmt::Debug for RelayDesktopLink {
 
 impl RelayDesktopLink {
     #[must_use]
-    pub fn new(access: Arc<dyn RelayAccess>, vault: Arc<dyn DesktopVault>) -> Self {
+    pub fn new(
+        access: Arc<dyn RelayAccess>,
+        vault: Arc<dyn DesktopVault>,
+        protocol: RemoteProtocol,
+    ) -> Self {
         let (events_in, events) = unbounded_channel();
         Self {
             access,
             vault,
+            protocol,
             credential: None,
             person: None,
             handshake_timeout: HANDSHAKE_TIMEOUT,
@@ -188,18 +194,7 @@ impl RelayDesktopLink {
             .access
             .dial(&instance, &credential, key.public.peer_id())
             .await?;
-        let input = PairInput {
-            static_key: &key,
-            pairing: pairing.pairing(),
-            now: now_ms(),
-            options: SessionOptions::default(),
-            versions: None,
-        };
-        let (peer, channel) =
-            tokio::time::timeout(self.handshake_timeout, pair_phone(&mut socket, input))
-                .await
-                .map_err(|_late| LinkFault::Handshake)?
-                .map_err(|error| link_fault(&error))?;
+        let (peer, channel) = self.pair(&mut socket, &key, pairing).await?;
         self.vault.keep(&KeptDesktop {
             instance,
             desktop_key: pairing.pairing().desktop_key,
