@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Session analytics"
+text = "`OverviewAnalyticsRepository::session_aggregate` and `session_series` take an `HourWindow` instead of a `since`/`until` pair. They read the hourly write-time rollup `session_dimension_rollup_hourly`, which answers in whole UTC hours, so the caller now picks how its window becomes hours: `HourWindow::exact` refuses a bound that is not on the hour, and `HourWindow::covering` widens the window to every hour it touches."
+
+[[crate]]
+name = "systemprompt-analytics"
+section = "Added"
+text = "`session_dimension_rollup_hourly` counts human sessions that made at least one request, per hour and per source, country and device. Statement triggers on `user_sessions` and `users` keep it current. Analytics migration 020 queues the hours that predate it, and `backfill_rollups` rebuilds them through `refresh_session_dimension_rollup_hourly`. `HourWindow` is the whole-hour window the session aggregate and series take."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Added"
+text = "`user_session_activity` stores each user's latest session activity, exact to within one minute, and `list_last_session_activity` reads it. Session inserts and activity bumps stamp it; an advance is written at most once a minute per user. A session delete, or a move to another user, queues the user, and the new `user_session_activity_rollup` job recounts it through `refresh_user_session_activity`. Users migration 038 queues every user that already holds a session."

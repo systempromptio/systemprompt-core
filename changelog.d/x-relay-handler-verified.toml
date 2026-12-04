@@ -1,0 +1,19 @@
+[root]
+section = "Changed"
+area = "Relay"
+text = "The relay's credentialed routes are handler-verified at the host gate instead of public: the desktop socket, pairing creation and the devices list and revocation name the person token, the device socket the device credential, mobile refresh and sign-out the mobile credential, the session read the `relay-mobile` token and the pairing claim the pairing token. Only the phone's sign-in steps (discovery, the consent page and its decision, the code exchange) stay public, pinned by route. `/api/v1/relay` is reserved for the `relay-http` member."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`HandlerVerifier` gains `RelayPersonToken`, `RelayDeviceCredential`, `RelayMobileCredential`, `RelayMobileToken` and `RelayPairingToken`; `CoreId` gains `RelayHttp` (`CoreId::ALL` holds 17); `ApiBase` gains `Relay`. `reserved::RELAY_AUTH_ROUTES` pins the relay's public sign-in routes, and `/api/v1/relay` is a reserved path held by `relay-http`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ApiPaths::RELAY_BASE`."
+
+[[crate]]
+name = "systemprompt-relay-entry"
+section = "Changed"
+text = "`relay_routes` mounts at `ApiBase::Relay` and declares each credentialed route `AuthzPolicy::handler_verified` with the handler-resolved context; `paths::RELAY_BASE` is `ApiPaths::RELAY_BASE`."

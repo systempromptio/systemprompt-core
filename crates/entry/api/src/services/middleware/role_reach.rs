@@ -10,16 +10,16 @@
 //! On the routes behind the authorization gate the role reaches exactly
 //! [`ROLE_ROUTES`], each by method and route template: the bridge discovery
 //! document, the two governance hooks that check and record its own tool
-//! calls, the read of its own recorded decisions, and the plain health probe (never the health detail, which reports
-//! the node). The gateway surface (`/v1` and the
-//! public gateway base) authenticates inside its handlers, outside that gate,
-//! so the mount places [`role_gateway_gate`] over all of it: the role reaches
-//! exactly [`ROLE_GATEWAY_ROUTES`], each by method and route template: its
-//! sign-in exchange, the reads that name its account, profile, manifest and
-//! model catalogue, the reads of its owner's entitled plugin bundle files
-//! (where its agents come from; the handler serves only bundles the caller is
-//! granted), and the inference routes its engine calls. Anywhere else on
-//! the gateway every credential the request carries (each value of
+//! calls, the read of its own recorded decisions, and the plain health probe
+//! (never the health detail, which reports the node). The gateway surface
+//! (`/v1` and the public gateway base) authenticates inside its handlers,
+//! outside that gate, so the mount places [`role_gateway_gate`] over all of it:
+//! the role reaches exactly [`ROLE_GATEWAY_ROUTES`], each by method and route
+//! template: its sign-in exchange, the reads that name its account, profile,
+//! manifest and model catalogue, the reads of its owner's entitled plugin
+//! bundle files (where its agents come from; the handler serves only bundles
+//! the caller is granted), and the inference routes its engine calls. Anywhere
+//! else on the gateway every credential the request carries (each value of
 //! `x-systemprompt-authorization`, `Authorization` and `x-api-key`) is read
 //! for its purpose (a token's signed claim, an API key's bound purpose) and
 //! the request is refused when any one is a role's, so no second header can

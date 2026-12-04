@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH spine AS (\n                SELECT generate_series(\n                    date_trunc($10::text, $1::timestamptz),\n                    date_trunc($10::text, COALESCE($2::timestamptz, now())),\n                    ('1 ' || $10::text)::interval\n                ) AS bucket_start\n                WHERE $1::timestamptz IS NOT NULL\n            ),\n            agg AS (\n                SELECT\n                    date_trunc($10::text, e.started_at) AS bucket_start,\n                    CASE $11::text WHEN 'server' THEN e.server_name WHEN 'tool' THEN e.tool_name\n                    WHEN 'user' THEN e.user_id WHEN 'status' THEN e.status\n                    WHEN 'session' THEN COALESCE(e.session_id, '')\n                    WHEN 'context' THEN COALESCE(e.context_id, '') WHEN 'source' THEN e.source\n                    WHEN 'hour_of_day' THEN EXTRACT(HOUR FROM e.started_at)::int::text ELSE ''\n                END AS key,\n                    COUNT(*) AS executions,\n                    COUNT(*) FILTER (WHERE e.status = $12) AS succeeded,\n                    COUNT(*) FILTER (WHERE e.status = ANY($13::text[])) AS failed,\n                    COUNT(DISTINCT e.user_id) AS distinct_users\n                FROM mcp_tool_executions e\n                WHERE ($1::timestamptz IS NULL OR e.started_at >= $1)\n              AND ($2::timestamptz IS NULL OR e.started_at < $2)\n              AND ($3::text[] IS NULL OR e.user_id = ANY($3))\n              AND ($4::text IS NULL OR e.server_name = $4) AND ($5::text IS NULL OR e.tool_name = $5)\n              AND ($6::text[] IS NULL OR e.status = ANY($6)) AND ($7::text IS NULL OR e.session_id = $7)\n              AND ($8::text IS NULL OR e.context_id = $8) AND ($9::text IS NULL OR e.trace_id = $9)\n                GROUP BY 1, 2\n            )\n            SELECT\n                COALESCE(a.bucket_start, s.bucket_start) AS \"bucket_start!\",\n                COALESCE(a.key, '') AS \"key!\",\n                COALESCE(a.executions, 0)::bigint AS \"executions!\",\n                COALESCE(a.succeeded, 0)::bigint AS \"succeeded!\",\n                COALESCE(a.failed, 0)::bigint AS \"failed!\",\n                COALESCE(a.distinct_users, 0)::bigint AS \"distinct_users!\"\n            FROM agg a\n            FULL JOIN spine s ON s.bucket_start = a.bucket_start\n            ORDER BY 1, 2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bucket_start!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "key!",
+        "type_info": "Varchar",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "executions!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "succeeded!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "failed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "distinct_users!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "TextArray",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f9b4fd7caf9b5799fcc00653dc96cbbe51bad2b0c9a6d93e5f1f160a48333d27"
+}

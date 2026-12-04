@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Engine"
+text = "A session's artifacts list in creation order. Two artifacts created within one millisecond tied on `created_at` and fell back to their random ids; the listing now breaks the tie by insertion order."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Fixed"
+text = "`Store::artifacts` orders by `created_at, rowid`."

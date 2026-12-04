@@ -1,6 +1,6 @@
 use serde_json::json;
-use systemprompt_identifiers::{NativeSessionId, PluginId};
 use systemprompt_device::protocol::Jwt;
+use systemprompt_identifiers::{NativeSessionId, PluginId};
 use systemprompt_models::bridge::governance_decisions::{DecisionVerdict, GovernanceDecisionQuery};
 use systemprompt_models::bridge::hook_events::HookEvent;
 use systemprompt_scripted_instance::{
@@ -138,14 +138,22 @@ async fn the_decisions_route_lists_the_users_verdicts_newest_first() {
         limit: Some(1),
         ..session.clone()
     };
-    let bounded = signed.client.governance_decisions(&jwt, &one).await.unwrap();
+    let bounded = signed
+        .client
+        .governance_decisions(&jwt, &one)
+        .await
+        .unwrap();
     assert_eq!(bounded.decisions.len(), 1);
 
     let other = GovernanceDecisionQuery {
         session_id: Some(NativeSessionId::new("00000000-0000-5000-8000-000000000000")),
         ..GovernanceDecisionQuery::default()
     };
-    let none = signed.client.governance_decisions(&jwt, &other).await.unwrap();
+    let none = signed
+        .client
+        .governance_decisions(&jwt, &other)
+        .await
+        .unwrap();
     assert!(none.decisions.is_empty(), "another session's rows stay out");
 
     let stranger = Jwt::new("header.claims.signature").unwrap();

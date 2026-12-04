@@ -27,6 +27,11 @@ const STREAM: &str =
 const SERVICE: &str = "service-to-service sync restricted to the Service user type";
 const GOVERN: &str =
     "brain governance queue authorised by the steward role, not by resource ownership";
+const BRAIN_DECLARED: &str = "the brain's declared kinds or topics, read from the store-wide declarations and identical for every caller; no fact is read";
+const BRAIN_OVERVIEW: &str = "the caller's brain overview: a non-admin sees the health of only the kinds they can see at least one fact of, their own personal-fact count and their own recall totals; no resource is addressed by id";
+const BRAIN_VISIBLE: &str = "a brain read over facts filtered by the caller's per-fact visibility (retain_visible with the caller's held audiences); no resource is addressed by id";
+const BRAIN_GRAPH: &str = "the subject graph built only from facts the caller may see; a fact outside the caller's scope is left out, proven in systemprompt-brain-integration-tests routes_views::the_graph_leaves_out_facts_outside_the_callers_scope";
+const BRAIN_RECALLS: &str = "a caller lists only their own recall receipts and only an admin lists every principal's; another user's recall is not listed and reads as not found, proven in systemprompt-brain-integration-tests routes_views::another_users_recall_reads_as_not_found and routes_views::a_non_admin_cannot_list_every_principals_recalls";
 const PUBLISH: &str =
     "stream publish is admitted by the stream's declared publishers, not by ownership";
 const ABSENT_MEMBER: &str = "answers 404 for the reserved path of a member that is not admitted; it serves and reads nothing";
@@ -38,6 +43,9 @@ const TOKEN: &str = "issues a Drive sync token for the calling device user only"
 const STATIC: &str = "static site and prerendered page serving; no per-user resource";
 const MODES: &str = "reports the execution modes this node can start for the calling surface; it names no session and reads no stored user resource";
 const AGENT_PROCESS: &str = "the hosted agent process's A2A message endpoint, reached through the authorised agent proxy and checked by the agent's own OAuth middleware; it addresses no stored resource by id";
+
+const RELAY_CREDENTIAL: &str = "relay route handler-verified by its relay credential (the person token, a device or mobile credential, the relay-mobile token or a pairing token); it reads and changes only the verified person's own devices and pairings, and another person's revocation is refused in systemprompt-relay-entry-tests";
+const RELAY_SIGN_IN: &str = "the phone's relay sign-in step (discovery, the consent page and decision behind the instance's browser sign-in, the one-time code exchange with its PKCE verifier); the flow state is the subject, no stored resource is addressed by id";
 
 #[rustfmt::skip]
 pub(super) const NOT_USER_OWNED: &[Row] = &[
@@ -56,6 +64,14 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("services/server/routes/protocol/agent.rs::mount_agent", "ANY", r#""/""#, ABSENT_MEMBER),
     free("brain/http/mount.rs::admin_routes", "POST", r#""/simulate""#, ADMIN),
     free("brain/http/mount.rs::user_routes", "GET", r#""/proposals""#, GOVERN),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/overview""#, BRAIN_OVERVIEW),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/kinds""#, BRAIN_DECLARED),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/topics""#, BRAIN_DECLARED),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/search""#, BRAIN_VISIBLE),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/disputes""#, BRAIN_VISIBLE),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/graph""#, BRAIN_GRAPH),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/recalls""#, BRAIN_RECALLS),
+    free("brain/http/mount.rs::user_routes", "GET", r#""/recalls/{id}""#, BRAIN_RECALLS),
     free("brain/http/mount.rs::user_routes", "POST", r#""/proposals/{id}/approve""#, GOVERN),
     free("brain/http/mount.rs::user_routes", "POST", r#""/proposals/{id}/reject""#, GOVERN),
     free("brain/http/mount.rs::user_routes", "POST", r#""/proposals/{id}/replay""#, GOVERN),
@@ -70,6 +86,32 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("content/http/mod.rs::public_routes", "GET", r#""/{source_id}/{slug}/{suffix}""#, CONTENT),
     free("content/http/mod.rs::public_routes", "POST", r#""/query""#, CONTENT),
     free("content/http/mod.rs::redirect_routes", "GET", r#""/r/{short_code}""#, CONTENT),
+    free("relay/mount.rs::relay_routes", "GET", "DESKTOP_SOCKET", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "GET", "DEVICE_SOCKET", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "POST", "PAIRINGS", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "POST", "PAIRING_CLAIM", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "GET", "DEVICES", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "DELETE", "DEVICE", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "GET", "MOBILE_DISCOVERY", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_routes", "GET", "MOBILE_AUTHORIZE", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_routes", "POST", "MOBILE_DECISION", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_routes", "POST", "MOBILE_TOKEN", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_routes", "POST", "MOBILE_REFRESH", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "GET", "MOBILE_SESSION", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_routes", "POST", "MOBILE_REVOKE", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "DESKTOP_SOCKET", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "DEVICE_SOCKET", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "POST", "PAIRINGS", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "POST", "PAIRING_CLAIM", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "DEVICES", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "DELETE", "DEVICE", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "MOBILE_DISCOVERY", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_router", "GET", "MOBILE_AUTHORIZE", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_router", "POST", "MOBILE_DECISION", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_router", "POST", "MOBILE_TOKEN", RELAY_SIGN_IN),
+    free("relay/mount.rs::relay_router", "POST", "MOBILE_REFRESH", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "GET", "MOBILE_SESSION", RELAY_CREDENTIAL),
+    free("relay/mount.rs::relay_router", "POST", "MOBILE_REVOKE", RELAY_CREDENTIAL),
     free("files/http/drive/mod.rs::router", "POST", "ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_TOKEN)", TOKEN),
     free("files/http/documents/mod.rs::router", "GET", r#""/people""#, CATALOG),
     free("files/http/documents/external.rs::with_public_links", "POST", r#""/invites/claim""#, INVITE_CLAIM),

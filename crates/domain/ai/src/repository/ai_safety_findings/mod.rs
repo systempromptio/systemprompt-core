@@ -169,4 +169,3 @@ impl systemprompt_traits::SafetyFindingsReader for AiSafetyFindingRepository {
         self.list_rollup(since, limit).await
     }
 }
-

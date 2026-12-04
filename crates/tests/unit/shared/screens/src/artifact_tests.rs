@@ -16,7 +16,10 @@ fn text_round_trips() {
     let body = ArtifactBody::Text {
         markdown: "# Plan".into(),
     };
-    assert_eq!(round_trip(&body), json!({"type": "text", "markdown": "# Plan"}));
+    assert_eq!(
+        round_trip(&body),
+        json!({"type": "text", "markdown": "# Plan"})
+    );
     assert_eq!(body.kind(), ArtifactKind::Text);
 }
 
@@ -122,7 +125,10 @@ fn form_round_trips_every_field_kind() {
         submit_label: Some("Send".into()),
     };
     let value = round_trip(&body);
-    assert_eq!(value["fields"][3]["kind"], json!({"type": "select", "options": ["x", "y"]}));
+    assert_eq!(
+        value["fields"][3]["kind"],
+        json!({"type": "select", "options": ["x", "y"]})
+    );
     assert_eq!(value["fields"][4]["kind"], json!({"type": "checkbox"}));
 }
 

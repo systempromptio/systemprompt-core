@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Breaking
+
+- **Breaking:** **Extension:** `InstallConferral` gains `AgentInvocations` (`agent-invocations`). Migrate an exhaustive `match` by adding the arm.
+
+### Added
+
+- **Agents:** the `agent-invocations` install conferral. A member that declares it (`Contributions::conferral(InstallConferral::AgentInvocations)`) reads an `AgentInvoker` through `Resolved::agent_invoker` and sends one turn to an agent as a named user: `invoke(AgentInvocation { user, agent, context, text })` returns the reply text. The user must be an active account, the agent configured and enabled (`UnknownAgent`), its OAuth scopes and the instance's authz hook must admit the user (`Denied`); the bearer carries the user's own permissions for the A2A and MCP audiences only, and every call is bounded by `AGENT_INVOCATION_TIMEOUT` (120 s). `agent-http` provides the issuer sealed, over the same A2A leg the Slack and Teams dispatcher now shares.
+
 ### Fixed
 
 - **Engine:** a failed MCP tool call says why. The tool's error read `the <server> server could not run <tool>` and kept the cause only as the error's source, so the model and the transcript never read it. The sentence now ends with the cause: the server's own message for a JSON-RPC error, otherwise the error with its sources (a timeout, a closed connection, an HTTP status).
@@ -192,7 +200,7 @@
 
 ### Fixed
 
-- **Documents:** people search (`documents_people`, `GET /api/v1/documents/people` and user search in `GET /api/v1/documents/subjects`) accepts several words: each of up to four whitespace-separated words must start a word of the display name, name, full name, email or id, in any order, so `jesus vargas` finds «Jesús Vargas Sánchez». Matching ignores case and the common Latin accents on both sides, and `.`, `-`, `_` and `@` separate words. A user id prefix now matches too, as the documentation already said.
+- **Documents:** people search (`documents_people`, `GET /api/v1/documents/people` and user search in `GET /api/v1/documents/subjects`) accepts several words: each of up to four whitespace-separated words must start a word of the display name, name, full name, email or id, in any order, so `andres molina` finds «Andrés Molina Gálvez». Matching ignores case and the common Latin accents on both sides, and `.`, `-`, `_` and `@` separate words. A user id prefix now matches too, as the documentation already said.
 - **Documents:** `documentation/documents.md` now says plainly that a rendered page with scripts on can send its own content out by navigating its own frame, with or without remote origins, so a client embedding `/rendered` must block that frame's navigation.
 - **Documents:** `documentation/documents.md` no longer says that `document.revision.created` reaches the owner's and present users' AG-UI streams; since 0.77 it is published on the document's live channel only.
 - **Documents:** `str_replace` and `set_html` on an HTML document no longer run the sanitiser over the whole body, silently removing every script, style, class, event handler and pending block; an edit whose resulting body the sanitiser would alter is refused as `unsupported_op`, naming `content_blob_ref`. The sanitiser now keeps `class` attributes and the `data-pending` placeholders and link `rel` attributes the codec itself writes, so a classed page stays editable by ops; `id`, inline `style`, `<style>`, scripts and event handlers are still refused.

@@ -13,8 +13,8 @@ use rmcp::model::{
 use rmcp::service::NotificationContext;
 use rmcp::{ErrorData as McpError, RoleClient, ServerHandler, ServiceError};
 use serde_json::{Map, Value, json};
-use systemprompt_identifiers::{McpEventKey, McpServerId, SessionId, UserId};
 use systemprompt_extension::mcp::{McpEventPublisher, McpEventStoreError, McpToolset, ToolsetCall};
+use systemprompt_identifiers::{McpEventKey, McpServerId, SessionId, UserId};
 use systemprompt_mcp::repository::McpEventRepository;
 use systemprompt_mcp_host::serving::host::{McpEventHub, McpEventsConfig, ToolsetServer};
 use systemprompt_models::auth::{AuthenticatedUser, McpHopIdentity, Permission, UserType};

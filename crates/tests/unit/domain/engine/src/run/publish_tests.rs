@@ -79,7 +79,10 @@ async fn publisher(dir: &std::path::Path, instance: &Arc<Instance>) -> Publisher
 async fn record(publisher: &Publisher, count: usize) {
     for step in 0..count {
         publisher
-            .record(TurnIndex(0), AgUiEventBuilder::step_started(format!("step {step}")))
+            .record(
+                TurnIndex(0),
+                AgUiEventBuilder::step_started(format!("step {step}")),
+            )
             .await
             .unwrap();
     }
@@ -130,22 +133,13 @@ async fn an_unreachable_instance_is_shown_offline() {
     let publisher = publisher(dir.path(), &instance).await;
     let state = publisher.state();
     record(&publisher, 2).await;
-    assert_eq!(
-        *state.borrow(),
-        PublishState::Pending { unacknowledged: 2 }
-    );
+    assert_eq!(*state.borrow(), PublishState::Pending { unacknowledged: 2 });
 
     publisher.flush().await.unwrap();
-    assert_eq!(
-        *state.borrow(),
-        PublishState::Offline { unacknowledged: 2 }
-    );
+    assert_eq!(*state.borrow(), PublishState::Offline { unacknowledged: 2 });
 
     record(&publisher, 1).await;
-    assert_eq!(
-        *state.borrow(),
-        PublishState::Offline { unacknowledged: 3 }
-    );
+    assert_eq!(*state.borrow(), PublishState::Offline { unacknowledged: 3 });
 
     instance.offline.store(false, Ordering::SeqCst);
     publisher.flush().await.unwrap();
@@ -214,7 +208,9 @@ async fn an_answer_that_acknowledges_nothing_is_a_stall() {
     }
 
     let dir = tempfile::tempdir().unwrap();
-    let journal = Journal::open(dir.path(), ContextId::generate()).await.unwrap();
+    let journal = Journal::open(dir.path(), ContextId::generate())
+        .await
+        .unwrap();
     let publisher = Publisher::new(journal, Arc::new(Deaf));
     record(&publisher, 1).await;
     assert_eq!(

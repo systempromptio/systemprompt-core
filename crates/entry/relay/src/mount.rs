@@ -1,9 +1,16 @@
 //! The relay route set at [`RELAY_BASE`], and the same routes as a plain
 //! router for tests.
 //!
-//! Every route is public at the host gate: each handler authenticates its
-//! caller itself (a person token, a device credential, a pairing token, a
-//! browser session cookie or a one-time code) and denies by default.
+//! The host gate knows none of the relay's credentials, so each credentialed
+//! route is handler-verified, naming the one credential its handler checks
+//! before any effect: the desktop's person token (the desktop socket, pairing
+//! creation, the devices list and revocation), the phone's device credential
+//! (the device socket), the signed-in phone's mobile credential (refresh and
+//! sign-out), the phone's `relay-mobile` token (the session read) and the
+//! one-time pairing token (the claim). Only the phone's sign-in steps are
+//! public: discovery, the consent page and its decision (each behind the
+//! instance's browser sign-in and a one-time consent request token) and the
+//! code exchange (a one-time code and its PKCE verifier).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,8 +22,8 @@ use systemprompt_extension::router::{
     ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
 };
 use systemprompt_extension::{
-    AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
-    RouteGroup,
+    AuthzPolicy, ContextKind, FromState, HandlerVerifier, MissingDependency, RateBudget, RateLimit,
+    Resolved, RouteGroup,
 };
 
 use crate::paths::{
@@ -27,16 +34,27 @@ use crate::paths::{
 use crate::state::RelayHttpState;
 use crate::{http, mobile, ws};
 
-pub const RELAY_BASE_PATH: BasePath = BasePath::Api(ApiBase::Extension(RELAY_BASE));
+pub const RELAY_BASE_PATH: BasePath = BasePath::Api(ApiBase::Relay);
 
-const SELF_VERIFIED: RouteSpec = RouteSpec::new(
-    AuthzPolicy::public(),
-    ContextKind::Public,
-    RouteLimits {
-        rate: RateLimit::new("relay", RateBudget::PerSecond(50)),
-        body: BodyLimit::Default,
-    },
-);
+const RELAY_LIMITS: RouteLimits = RouteLimits {
+    rate: RateLimit::new("relay", RateBudget::PerSecond(50)),
+    body: BodyLimit::Default,
+};
+
+const fn verified(verifier: HandlerVerifier) -> RouteSpec {
+    RouteSpec::new(
+        AuthzPolicy::handler_verified(verifier),
+        ContextKind::HandlerResolved,
+        RELAY_LIMITS,
+    )
+}
+
+const PERSON: RouteSpec = verified(HandlerVerifier::RelayPersonToken);
+const DEVICE_CREDENTIAL: RouteSpec = verified(HandlerVerifier::RelayDeviceCredential);
+const MOBILE_CREDENTIAL: RouteSpec = verified(HandlerVerifier::RelayMobileCredential);
+const MOBILE_SESSION_TOKEN: RouteSpec = verified(HandlerVerifier::RelayMobileToken);
+const PAIRING_TOKEN: RouteSpec = verified(HandlerVerifier::RelayPairingToken);
+const SIGN_IN: RouteSpec = RouteSpec::new(AuthzPolicy::public(), ContextKind::Public, RELAY_LIMITS);
 
 impl FromState for RelayHttpState {
     fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
@@ -47,68 +65,58 @@ impl FromState for RelayHttpState {
 #[must_use]
 pub fn relay_routes() -> RouteSet {
     RouteSet::at::<RelayHttpState>(RELAY_BASE_PATH, RouteGroup::ContentAndMisc)
+        .route(Method::GET, DESKTOP_SOCKET, ws::desktop_socket, PERSON)
         .route(
             Method::GET,
-            DESKTOP_SOCKET,
-            ws::desktop_socket,
-            SELF_VERIFIED,
+            DEVICE_SOCKET,
+            ws::device_socket,
+            DEVICE_CREDENTIAL,
         )
-        .route(Method::GET, DEVICE_SOCKET, ws::device_socket, SELF_VERIFIED)
-        .route(
-            Method::POST,
-            PAIRINGS,
-            http::pairings::create,
-            SELF_VERIFIED,
-        )
+        .route(Method::POST, PAIRINGS, http::pairings::create, PERSON)
         .route(
             Method::POST,
             PAIRING_CLAIM,
             http::pairings::claim,
-            SELF_VERIFIED,
+            PAIRING_TOKEN,
         )
-        .route(Method::GET, DEVICES, http::devices::list, SELF_VERIFIED)
-        .route(Method::DELETE, DEVICE, http::devices::revoke, SELF_VERIFIED)
+        .route(Method::GET, DEVICES, http::devices::list, PERSON)
+        .route(Method::DELETE, DEVICE, http::devices::revoke, PERSON)
         .route(
             Method::GET,
             MOBILE_DISCOVERY,
             mobile::token::discovery,
-            SELF_VERIFIED,
+            SIGN_IN,
         )
         .route(
             Method::GET,
             MOBILE_AUTHORIZE,
             mobile::authorize::show,
-            SELF_VERIFIED,
+            SIGN_IN,
         )
         .route(
             Method::POST,
             MOBILE_DECISION,
             mobile::authorize::decide,
-            SELF_VERIFIED,
+            SIGN_IN,
         )
-        .route(
-            Method::POST,
-            MOBILE_TOKEN,
-            mobile::token::exchange,
-            SELF_VERIFIED,
-        )
+        .route(Method::POST, MOBILE_TOKEN, mobile::token::exchange, SIGN_IN)
         .route(
             Method::POST,
             MOBILE_REFRESH,
             mobile::session::refresh,
-            SELF_VERIFIED,
+            MOBILE_CREDENTIAL,
         )
         .route(
             Method::GET,
             MOBILE_SESSION,
             mobile::session::current,
-            SELF_VERIFIED,
+            MOBILE_SESSION_TOKEN,
         )
         .route(
             Method::POST,
             MOBILE_REVOKE,
             mobile::session::revoke,
-            SELF_VERIFIED,
+            MOBILE_CREDENTIAL,
         )
         .build()
 }

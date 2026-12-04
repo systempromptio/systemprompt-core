@@ -12,7 +12,7 @@ const CALL_PATHS: [&str; 3] = [
 ];
 
 const OWNER: &str = "crates/domain/users/src/";
-const DECLARATION: &str = "crates/shared/traits/src/auth.rs";
+const DECLARATION: &str = "crates/shared/traits/src/auth/mod.rs";
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

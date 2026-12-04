@@ -12,6 +12,8 @@ use thiserror::Error;
 
 use super::runtime::SessionRuntimeError;
 
+pub const MAX_SESSION_TITLE_LEN: usize = 200;
+
 /// Every failure of the session record and approvals.
 ///
 /// A session another user owns is reported as `SessionNotFound` and a held
@@ -21,6 +23,12 @@ use super::runtime::SessionRuntimeError;
 pub enum SessionsError {
     #[error("session {0} not found")]
     SessionNotFound(ContextId),
+
+    #[error("a session title is 1 to {MAX_SESSION_TITLE_LEN} characters")]
+    InvalidTitle,
+
+    #[error("session {0} is live; cancel it before deleting it")]
+    SessionLive(ContextId),
 
     #[error("approval {0} not found")]
     ApprovalNotFound(CallId),

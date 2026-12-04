@@ -64,7 +64,6 @@ api = [
     "systemprompt-cloud-entry?/http",
     "systemprompt-agent-entry?/http",
     "systemprompt-brain-entry?/http",
-    "systemprompt-knowledge-entry?/server",
     "systemprompt-gateway-entry?/http",
     "systemprompt-documents?/http",
     "systemprompt-identity-entry?/http",
@@ -214,11 +213,6 @@ notifications = ["dep:systemprompt-notifications", "dep:systemprompt-notificatio
 # Without it the documents store records no brain event and the gateway injects no team memory.
 brain = ["dep:systemprompt-brain", "dep:systemprompt-brain-entry", "notifications"]
 
-# The knowledge base: spaces of authored documents, their index, search,
-# grounded answers, the knowledge routes and the `knowledge` MCP toolset.
-# `reference` implies it. It needs the AI capability for answers and embeddings.
-knowledge = ["dep:systemprompt-knowledge", "dep:systemprompt-knowledge-entry", "ai"]
-
 # The remote-control relay: paired devices, pairing tokens, the hub that
 # forwards end-to-end-encrypted envelopes between a person's desktops and
 # phones, and the phone's device-bound sign-in. `reference` implies it.
@@ -259,7 +253,6 @@ reference = [
     "bridge",
     "notifications",
     "brain",
-    "knowledge",
     "relay",
     "identity",
     # Infrastructure crates for extension authors
@@ -342,8 +335,6 @@ systemprompt-agent-runs = { workspace = true, optional = true }
 systemprompt-files = { workspace = true, optional = true }
 systemprompt-notifications = { workspace = true, optional = true }
 systemprompt-brain = { workspace = true, optional = true }
-systemprompt-knowledge = { workspace = true, optional = true }
-systemprompt-knowledge-entry = { workspace = true, optional = true }
 systemprompt-relay = { workspace = true, optional = true }
 systemprompt-relay-entry = { workspace = true, optional = true }
 

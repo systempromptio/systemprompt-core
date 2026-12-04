@@ -1,13 +1,15 @@
 use super::table::Family::{
     AgentRuns, Approvals, Artifacts, Brain, BridgeNotifications, Contexts, Documents, Drive,
-    Folders, Issues, McpExecutions, Notifications, OAuthClients, ProviderCredentials, Schedules,
-    Sessions, Subscriptions, Tasks, Uploads, Webhooks,
+    Folders, Issues, LivePages, McpExecutions, Notifications, OAuthClients, ProviderCredentials,
+    Schedules, Sessions, Subscriptions, Tasks, Uploads, Webhooks,
 };
 use super::table::Payload::{Built, Empty, Json, Multipart, Raw};
 use super::table::Shape::{CallerScoped, Create, Forbidden, Listing, NotFound};
 use super::table::{Row, free, owned, owned_at};
 
 const DOC: &str = "files/http/documents/mod.rs::router";
+const COMMENTS: &str = "files/http/documents/mod.rs::with_comments";
+const LIVE: &str = "files/http/live_pages/mod.rs::router";
 const COLLAB: &str = "files/http/documents/mod.rs::with_collab";
 const EXTERNAL: &str = "files/http/documents/external.rs::with_public_links";
 const VIEWS: &str = "files/http/documents/mod.rs::with_views";
@@ -31,6 +33,8 @@ const REMOTE: &str = "agent-runs/http/sessions/mod.rs::remote_routes";
 const SCHEDULE: &str = "agent-runs/http/sessions/mod.rs::schedule_routes";
 const SCHEDULE_BODY: &str = r#"{"name":"Sweep","agent":"test-agent","prompt":"Probe","workspace":{"kind":"none"},"cadence":{"cron":"0 2 * * *"}}"#;
 const SCHEDULE_PAUSED: &str = r#"{"paused":true}"#;
+const SESSION_TITLE: &str = r#"{"title":"taken over"}"#;
+const SESSION_ARCHIVED: &str = r#"{"archived":true}"#;
 const APPROVAL: &str = "agent-runs/http/sessions/mod.rs::approval_routes";
 const DEVICE_SESSION: &str = "agent-runs/http/sessions/mod.rs::bridge_session_routes";
 const DEVICE_SCOPED: &str = "owned by the verified device the bridge credential names, not by the caller alone; another device of the same user, a caller with no device and another user's device are each refused in bridge_sessions_device";
@@ -39,6 +43,7 @@ const SHARE: &str = r#"{"subject_kind":"user","subject_value":"sweep-nobody","le
 const COMMIT: &str = r#"{"document_id":"$ID","path":"sweep-probe.md","content_sha256":"25be323556dad377abb57fe7ec8c4b99a6527f488dda28d0c9b686528659c909","size_bytes":6,"device_id":"sweep"}"#;
 const PRESENCE: &str =
     r#"{"document_id":"$ID","state":"viewing","source_kind":"bridge","source_ref":"sweep"}"#;
+const LIVE_TOOL: &str = r#"{"server":"crm","tool":"lookup"}"#;
 const FACT_NOTE: &str = r#"{"reason":"sweep"}"#;
 const CONTROL: &str = r#"{"command":{"kind":"cancel"}}"#;
 const DECISION: &str = r#"{"decision":{"kind":"allow"}}"#;
@@ -64,14 +69,16 @@ pub(super) const OWNED: &[Row] = &[
     owned(DOC, "PUT", r#""/{id}/content""#, Documents, NotFound, Raw),
     owned(DOC, "POST", r#""/{id}/edits""#, Documents, NotFound, Json(r#"{"ops":[{"op":"append_markdown","markdown":"x"}]}"#)),
     owned(DOC, "GET", r#""/{id}/read""#, Documents, NotFound, Empty),
+    owned(DOC, "GET", r#""/{id}/thumbnail""#, Documents, NotFound, Empty),
+    owned(DOC, "HEAD", r#""/{id}/thumbnail""#, Documents, NotFound, Empty),
     owned(DOC, "GET", r#""/{id}/live""#, Documents, NotFound, Empty),
     owned(DOC, "POST", r#""/{id}/collab/awareness""#, Documents, NotFound, Json(r##"{"color":"#336699","mode":"viewing"}"##)),
-    owned(DOC, "GET", r#""/{id}/comments""#, Documents, NotFound, Empty),
-    owned(DOC, "POST", r#""/{id}/comments""#, Documents, NotFound, Json(r#"{"body":"x"}"#)),
-    owned(DOC, "POST", r#""/{id}/comments/{comment_id}/resolve""#, Documents, NotFound, Empty),
-    owned(DOC, "POST", r#""/{id}/comments/{comment_id}/reopen""#, Documents, NotFound, Empty),
-    owned(DOC, "PATCH", r#""/{id}/comments/{comment_id}""#, Documents, NotFound, Json(r#"{"body":"x"}"#)),
-    owned(DOC, "DELETE", r#""/{id}/comments/{comment_id}""#, Documents, NotFound, Empty),
+    owned(COMMENTS, "GET", r#""/{id}/comments""#, Documents, NotFound, Empty),
+    owned(COMMENTS, "POST", r#""/{id}/comments""#, Documents, NotFound, Json(r#"{"body":"x"}"#)),
+    owned(COMMENTS, "POST", r#""/{id}/comments/{comment_id}/resolve""#, Documents, NotFound, Empty),
+    owned(COMMENTS, "POST", r#""/{id}/comments/{comment_id}/reopen""#, Documents, NotFound, Empty),
+    owned(COMMENTS, "PATCH", r#""/{id}/comments/{comment_id}""#, Documents, NotFound, Json(r#"{"body":"x"}"#)),
+    owned(COMMENTS, "DELETE", r#""/{id}/comments/{comment_id}""#, Documents, NotFound, Empty),
     owned(DOC, "GET", r#""/{id}/export/docx""#, Documents, NotFound, Empty),
     owned(DOC, "GET", r#""/{id}/export/markdown""#, Documents, NotFound, Empty),
     owned_at(DOC, "GET", r#""/{id}/media""#, "/{id}/media?ref=x", (Documents, NotFound, Empty)),
@@ -121,6 +128,16 @@ pub(super) const OWNED: &[Row] = &[
     owned(FOLDER, "GET", r#""/{id}/access""#, Folders, NotFound, Empty),
     owned(FOLDER, "GET", r#""/{id}/agent-cap""#, Folders, NotFound, Empty),
     owned(FOLDER, "PUT", r#""/{id}/agent-cap""#, Folders, NotFound, Json(r#"{"cap":null}"#)),
+    owned(FOLDER, "GET", r#""/{id}/inherit""#, Folders, NotFound, Empty),
+    owned(FOLDER, "PUT", r#""/{id}/inherit""#, Folders, NotFound, Json(r#"{"inherit_grants":false}"#)),
+    owned_at(LIVE, "GET", r#""/{id}/manifest""#, "/live-pages/{id}/manifest", (LivePages, NotFound, Empty)),
+    owned_at(LIVE, "PUT", r#""/{id}/manifest""#, "/live-pages/{id}/manifest", (LivePages, NotFound, Json("{}"))),
+    owned_at(LIVE, "GET", r#""/{id}/permissions""#, "/live-pages/{id}/permissions", (LivePages, NotFound, Empty)),
+    owned_at(LIVE, "POST", r#""/{id}/permissions""#, "/live-pages/{id}/permissions", (LivePages, NotFound, Json(r#"{"scope":"mcp","decision":"granted"}"#))),
+    owned_at(LIVE, "DELETE", r#""/{id}/permissions/{scope}""#, "/live-pages/{id}/permissions/{scope}", (LivePages, NotFound, Empty)),
+    owned_at(LIVE, "POST", r#""/{id}/mcp/approve""#, "/live-pages/{id}/mcp/approve", (LivePages, NotFound, Json(LIVE_TOOL))),
+    owned_at(LIVE, "POST", r#""/{id}/mcp/call""#, "/live-pages/{id}/mcp/call", (LivePages, NotFound, Json(LIVE_TOOL))),
+    owned_at(LIVE, "POST", r#""/{id}/artifact/publish""#, "/live-pages/{id}/artifact/publish", (LivePages, NotFound, Json(r#"{"html":"<p>taken over</p>","base_revision":"8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60"}"#))),
     owned_at(DRIVE, "GET", "ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_MANIFEST)", "/bridge/drive/manifest", (Drive, Listing, Empty)),
     owned_at(DRIVE, "GET", "ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_CHANGES)", "/bridge/drive/changes", (Drive, Listing, Empty)),
     owned_at(DRIVE, "GET", "ApiPaths::gateway_relative(ApiPaths::BRIDGE_DRIVE_PROPOSALS)", "/bridge/drive/proposals", (Drive, Listing, Empty)),
@@ -214,6 +231,9 @@ pub(super) const OWNED: &[Row] = &[
     owned(SESSION, "GET", r#""/""#, Sessions, Listing, Empty),
     owned(REMOTE, "POST", r#""/remote""#, Sessions, Create, Json("{}")),
     owned(SESSION, "GET", r#""/{context_id}""#, Sessions, NotFound, Empty),
+    owned(SESSION, "DELETE", r#""/{context_id}""#, Sessions, NotFound, Empty),
+    owned(SESSION, "PUT", r#""/{context_id}/title""#, Sessions, NotFound, Json(SESSION_TITLE)),
+    owned(SESSION, "PUT", r#""/{context_id}/archive""#, Sessions, NotFound, Json(SESSION_ARCHIVED)),
     owned(SESSION, "GET", r#""/{context_id}/stream""#, Sessions, NotFound, Empty),
     owned(SESSION, "POST", r#""/{context_id}/control""#, Sessions, NotFound, Json(CONTROL)),
     owned(SCHEDULE, "GET", r#""/schedules""#, Schedules, Listing, Empty),

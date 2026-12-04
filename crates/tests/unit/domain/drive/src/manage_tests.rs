@@ -1,6 +1,6 @@
 use serde_json::json;
-use systemprompt_drive::client::{InviteRequest, PublicLinkRequest};
 use systemprompt_drive::EditOutcome;
+use systemprompt_drive::client::{InviteRequest, PublicLinkRequest};
 use systemprompt_identifiers::{
     ContextId, DocumentCommentId, DocumentFolderId, DocumentInviteId, PublicLinkId, UserId,
 };
@@ -42,7 +42,11 @@ fn comment_json() -> serde_json::Value {
 #[tokio::test]
 async fn a_rename_patches_only_the_name() {
     let fake = FakeInstance::start(|_| FakeResponse::json(200, &document_json())).await;
-    let renamed = fake.drive().rename(&document_id(DOC), "Plan").await.unwrap();
+    let renamed = fake
+        .drive()
+        .rename(&document_id(DOC), "Plan")
+        .await
+        .unwrap();
     assert_eq!(renamed.name, "Plan");
     let sent = fake.last();
     assert_eq!(sent.method, "PATCH");
@@ -59,7 +63,10 @@ async fn a_move_names_its_folder_or_null_for_the_root() {
         .await
         .unwrap();
     assert_eq!(fake.last().json(), json!({ "folder_id": FOLDER }));
-    fake.drive().move_document(&document_id(DOC), None).await.unwrap();
+    fake.drive()
+        .move_document(&document_id(DOC), None)
+        .await
+        .unwrap();
     assert_eq!(fake.last().json(), json!({ "folder_id": null }));
 }
 
@@ -72,7 +79,10 @@ async fn a_folder_is_renamed_and_moved_on_its_own_route() {
     let fake = FakeInstance::start(move |_| FakeResponse::json(200, &folder_json)).await;
     let folder = DocumentFolderId::new(FOLDER);
     fake.drive().rename_folder(&folder, "Specs").await.unwrap();
-    assert_eq!(fake.last().path(), format!("/api/v1/document-folders/{FOLDER}"));
+    assert_eq!(
+        fake.last().path(),
+        format!("/api/v1/document-folders/{FOLDER}")
+    );
     assert_eq!(fake.last().json(), json!({ "name": "Specs" }));
     fake.drive().move_folder(&folder, None).await.unwrap();
     assert_eq!(fake.last().json(), json!({ "parent_id": null }));
@@ -91,7 +101,10 @@ async fn trash_and_untrash_use_delete_and_untrash() {
     fake.drive().trash(&document_id(DOC)).await.unwrap();
     assert_eq!(fake.last().method, "DELETE");
     fake.drive().untrash(&document_id(DOC)).await.unwrap();
-    assert_eq!(fake.last().path(), format!("/api/v1/documents/{DOC}/untrash"));
+    assert_eq!(
+        fake.last().path(),
+        format!("/api/v1/documents/{DOC}/untrash")
+    );
 }
 
 #[tokio::test]
@@ -106,18 +119,25 @@ async fn a_transfer_names_the_new_owner() {
 
 #[tokio::test]
 async fn a_restore_is_one_restore_edit_based_on_the_head() {
-    let fake = FakeInstance::start(|_| {
-        FakeResponse::json(200, &json!({ "revision": { "id": REV2 } }))
-    })
-    .await;
+    let fake =
+        FakeInstance::start(|_| FakeResponse::json(200, &json!({ "revision": { "id": REV2 } })))
+            .await;
     let restored = fake
         .drive()
-        .restore(&document_id(DOC), &revision_id(REV), Some(&revision_id(REV2)), None)
+        .restore(
+            &document_id(DOC),
+            &revision_id(REV),
+            Some(&revision_id(REV2)),
+            None,
+        )
         .await;
     let sent = fake.last();
     assert_eq!(sent.path(), format!("/api/v1/documents/{DOC}/edits"));
     let body = sent.json();
-    assert_eq!(body["ops"], json!([{ "op": "restore", "revision_id": REV }]));
+    assert_eq!(
+        body["ops"],
+        json!([{ "op": "restore", "revision_id": REV }])
+    );
     assert_eq!(body["base_revision"], REV2);
     assert!(!matches!(restored, Ok(EditOutcome::Proposed(_))));
 }
@@ -147,7 +167,14 @@ async fn a_public_link_answers_its_token_once() {
         .unwrap();
     assert_eq!(created.token, "tok");
     assert_eq!(fake.last().json(), json!({ "password": "pw", "days": 7 }));
-    assert_eq!(fake.drive().public_links(&document_id(DOC)).await.unwrap().len(), 1);
+    assert_eq!(
+        fake.drive()
+            .public_links(&document_id(DOC))
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     fake.drive()
         .revoke_public_link(&document_id(DOC), &PublicLinkId::new(LINK))
         .await
@@ -187,7 +214,10 @@ async fn an_invite_carries_its_email_and_level() {
         fake.last().json(),
         json!({ "email": "a@example.com", "level": "comment" })
     );
-    assert_eq!(fake.drive().invites(&document_id(DOC)).await.unwrap().len(), 1);
+    assert_eq!(
+        fake.drive().invites(&document_id(DOC)).await.unwrap().len(),
+        1
+    );
     fake.drive()
         .revoke_invite(&document_id(DOC), &DocumentInviteId::new(INVITE))
         .await
@@ -198,7 +228,10 @@ async fn an_invite_carries_its_email_and_level() {
 #[tokio::test]
 async fn people_are_found_by_query_or_named_by_id() {
     let fake = FakeInstance::start(|_| {
-        FakeResponse::json(200, &json!({ "people": [{ "user_id": "user-2", "name": "Ann" }] }))
+        FakeResponse::json(
+            200,
+            &json!({ "people": [{ "user_id": "user-2", "name": "Ann" }] }),
+        )
     })
     .await;
     let found = fake
@@ -226,14 +259,27 @@ async fn people_are_found_by_query_or_named_by_id() {
 #[tokio::test]
 async fn a_reply_names_its_parent_and_a_comment_reopens() {
     let fake = FakeInstance::start(|request| {
-        let status = if request.path().ends_with("/reopen") { 200 } else { 201 };
+        let status = if request.path().ends_with("/reopen") {
+            200
+        } else {
+            201
+        };
         FakeResponse::json(status, &comment_json())
     })
     .await;
     let parent = DocumentCommentId::new(COMMENT);
-    let _reply = fake.drive().reply(&document_id(DOC), &parent, "yes", None).await;
-    assert_eq!(fake.last().json(), json!({ "body": "yes", "parent_id": COMMENT }));
-    let _reopened = fake.drive().reopen_comment(&document_id(DOC), &parent).await;
+    let _reply = fake
+        .drive()
+        .reply(&document_id(DOC), &parent, "yes", None)
+        .await;
+    assert_eq!(
+        fake.last().json(),
+        json!({ "body": "yes", "parent_id": COMMENT })
+    );
+    let _reopened = fake
+        .drive()
+        .reopen_comment(&document_id(DOC), &parent)
+        .await;
     assert_eq!(
         fake.last().path(),
         format!("/api/v1/documents/{DOC}/comments/{COMMENT}/reopen")

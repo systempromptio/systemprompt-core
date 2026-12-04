@@ -20,6 +20,7 @@ Used as a module by the Python gates and as a command by `gate-scope.sh`:
     gate_scope.py filter [--paths P...]           stdin `path[:rest]` lines in scope
     gate_scope.py allowlist GATE                  GATE's allowlist entries, root-relative
     gate_scope.py check-allowlists                every per-unit allowlist file is well placed
+    gate_scope.py check-ceilings                  every gate's row count equals its ceiling, and no ceiling rose
 
 Allowlists are per unit. A package declares its entries for gate GATE in
 `<package dir>/gates/GATE.allow`, one entry per line, the leading path relative
@@ -28,6 +29,12 @@ package (a test-workspace tree) stays in the gate's central file in
 `CENTRAL_ALLOWLISTS`. `allowlist` returns the central entries and every
 package's entries with the leading path rebased onto the repository root, so a
 gate judges one root-relative list whichever file an entry came from.
+
+Each gate's row count has a ceiling in `scripts/allowlist-ceilings.txt`
+(`<gate> <rows>`). The count must equal it: a row added fails until a row is
+removed, a row removed fails until the ceiling is lowered to match. A ceiling
+above the one the last `v*` release tag recorded fails outright, so the file
+only ever shrinks.
 """
 import os
 from pathlib import Path
@@ -51,6 +58,7 @@ CENTRAL_ALLOWLISTS = {
     "lint-sqlx": "scripts/sqlx-allowlist.txt",
     "check-no-vendor": "scripts/core-markup-allowlist.txt",
 }
+CEILINGS = "scripts/allowlist-ceilings.txt"
 LEADING_PATH = re.compile(r"^([^\s:|#]+)(.*)$")
 
 
@@ -256,6 +264,67 @@ def check_allowlists():
     return problems
 
 
+
+def parse_ceilings(text, source=CEILINGS):
+    """`{gate: rows}` from the text of a ceilings file."""
+    out = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split()
+        if len(fields) != 2 or not fields[1].isdigit():
+            raise AllowlistError(f"{source}: '{line}' is not '<gate> <rows>'")
+        if fields[0] in out:
+            raise AllowlistError(f"{source}: {fields[0]} is listed twice")
+        out[fields[0]] = int(fields[1])
+    return out
+
+
+def released_ceilings():
+    """The ceilings the last `v*` release tag recorded, or None when it has none."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+    tag = git("describe", "--tags", "--abbrev=0", "--match", "v*")
+    if tag.returncode != 0:
+        # Why: CI checkouts are shallow and tagless; the release tag is fetched on demand.
+        git("fetch", "--quiet", "--tags", "--filter=blob:none", "origin")
+        tag = git("describe", "--tags", "--abbrev=0", "--match", "v*")
+        if tag.returncode != 0:
+            raise AllowlistError("no v* release tag reachable from HEAD (fetch tags first)")
+    shown = git("show", f"{tag.stdout.strip()}:{CEILINGS}")
+    if shown.returncode != 0:
+        return None
+    return parse_ceilings(shown.stdout, f"{tag.stdout.strip()}:{CEILINGS}")
+
+
+def check_ceilings(counts=None, ceilings=None, released=None):
+    """Problems with the ceilings: a count off its ceiling, a gate unlisted, a ceiling raised."""
+    if counts is None:
+        counts = {gate: len(allowlist(gate)) for gate in ALLOWLIST_GATES}
+    if ceilings is None:
+        ceilings = parse_ceilings((ROOT / CEILINGS).read_text(encoding="utf-8"))
+        released = released_ceilings()
+    problems = []
+    for gate in sorted(set(ceilings) - set(counts)):
+        problems.append(f"{CEILINGS}: {gate} reads no per-unit allowlist")
+    for gate, rows in counts.items():
+        if gate not in ceilings:
+            problems.append(f"{CEILINGS}: {gate} has no ceiling (it holds {rows} rows)")
+            continue
+        ceiling = ceilings[gate]
+        if rows > ceiling:
+            problems.append(f"{gate}: {rows} allowlist rows, ceiling {ceiling};"
+                            " remove a row, a ceiling is never raised")
+        elif rows < ceiling:
+            problems.append(f"{gate}: {rows} allowlist rows, ceiling {ceiling};"
+                            f" lower the ceiling to {rows} in {CEILINGS}")
+        was = (released or {}).get(gate)
+        if was is not None and ceiling > was:
+            problems.append(f"{gate}: ceiling {ceiling} is above the released ceiling {was}")
+    return problems
+
+
 def main(argv):
     if not argv:
         print(__doc__, file=sys.stderr)
@@ -286,6 +355,17 @@ def main(argv):
         problems = check_allowlists()
         for problem in problems:
             print(f"gate-scope: {problem}", file=sys.stderr)
+        return 1 if problems else 0
+    elif command == "check-ceilings":
+        try:
+            problems = check_ceilings()
+        except AllowlistError as error:
+            print(f"gate-scope: {error}", file=sys.stderr)
+            return 2
+        for problem in problems:
+            print(f"gate-scope: {problem}", file=sys.stderr)
+        if not problems:
+            print("lint-allowlist-ceilings: every allowlist is at its ceiling")
         return 1 if problems else 0
     elif command == "filter":
         for line in sys.stdin:

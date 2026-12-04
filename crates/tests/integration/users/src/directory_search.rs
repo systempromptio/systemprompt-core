@@ -16,28 +16,28 @@ async fn people_search_matches_words_in_any_order_ignoring_accents() -> Result<(
     let db = test_db_pool().await;
     let repo = UserRepository::new(&db);
     let tag = uuid::Uuid::new_v4().simple().to_string();
-    let email = format!("jesus.vargas.{tag}@example.com");
+    let email = format!("andres.molina.{tag}@example.com");
     let user = repo
         .create(
-            &format!("jvargas_{tag}"),
+            &format!("amolina_{tag}"),
             &email,
-            Some("Jesús Vargas Sánchez"),
-            Some("Jesús Vargas Sánchez"),
+            Some("Andrés Molina Gálvez"),
+            Some("Andrés Molina Gálvez"),
         )
         .await?;
 
     let email_prefix = &email[..email.find('@').unwrap_or(email.len()) + 4];
     let outcome = async {
         for query in [
-            "jesus vargas",
-            "vargas jesus",
-            "Jesús",
-            "jesus",
-            "JESÚS",
-            "vargas sánchez",
-            "  sanchez   jes ",
+            "andres molina",
+            "molina andres",
+            "Andrés",
+            "andres",
+            "ANDRÉS",
+            "molina gálvez",
+            "  galvez   and ",
             email_prefix,
-            &format!("jvargas_{tag}"),
+            &format!("amolina_{tag}"),
             &user.id.as_str()[..8],
         ] {
             anyhow::ensure!(
@@ -46,10 +46,10 @@ async fn people_search_matches_words_in_any_order_ignoring_accents() -> Result<(
             );
         }
         for query in [
-            "jesus garcia",
-            "argas",
-            "jesus vargas sanchez nobody",
-            "%vargas",
+            "andres garcia",
+            "olina",
+            "andres molina galvez nobody",
+            "%molina",
         ] {
             anyhow::ensure!(
                 !found(&repo, query, &user.id).await?,

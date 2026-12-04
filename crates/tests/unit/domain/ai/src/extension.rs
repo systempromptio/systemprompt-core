@@ -67,7 +67,15 @@ fn the_ai_member_contributes_its_jobs() {
     let sink = contributed();
     let mut names: Vec<&str> = sink.jobs().iter().map(|job| job.job().name()).collect();
     names.sort_unstable();
-    assert_eq!(names.len(), 3, "{names:?}");
+    assert_eq!(
+        names,
+        [
+            "ai_request_tool_call_count_rollup",
+            "ai_request_tool_flag_rollup",
+            "thought_signature_cleanup",
+            "usage_anomaly_scan"
+        ]
+    );
 }
 
 #[test]
@@ -140,6 +148,10 @@ fn the_ai_member_provides_its_lookups_its_sealed_stores_and_the_inference_provid
             ),
             (
                 TypeId::of::<systemprompt_traits::DynCatalogMigrationPort>(),
+                true
+            ),
+            (
+                TypeId::of::<std::sync::Arc<systemprompt_ai::AiService>>(),
                 true
             ),
             (TypeId::of::<systemprompt_models::ai::DynAiProvider>(), true),

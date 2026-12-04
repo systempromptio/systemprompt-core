@@ -29,11 +29,10 @@ use systemprompt_extension::mcp::{
 };
 use systemprompt_identifiers::McpServerId;
 use systemprompt_provider_contracts::MissingDependency;
-use systemprompt_users::{SessionRepository, UserRepository};
+use systemprompt_traits::DynCallerLiveness;
 use tokio::net::TcpListener;
 
 use super::factory::ToolsetBuildError;
-use super::liveness::AccountLiveness;
 use crate::HostContext;
 use crate::contract::Toolsets;
 
@@ -127,20 +126,25 @@ pub fn build_server(
             hook: Arc::clone(ctx.authz_hook()),
             services,
             subjects: ctx.subject_providers().clone(),
-            liveness: Arc::new(AccountLiveness::new(
-                Arc::new(UserRepository::new(ctx.db_pool())),
-                SessionRepository::new(ctx.db_pool()),
-            )),
+            liveness: Arc::clone(state.get::<DynCallerLiveness>()?),
         },
         recorders,
         toolsets,
     })?;
+    Ok(with_event_stream(ctx, server_id, server))
+}
+
+fn with_event_stream(
+    ctx: &HostContext,
+    server_id: &McpServerId,
+    server: ToolsetServer,
+) -> ToolsetServer {
     if !server.declares_events() {
-        return Ok(server);
+        return server;
     }
-    let Some(store) = state.find::<DynMcpEventStore>() else {
+    let Some(store) = ctx.state().find::<DynMcpEventStore>() else {
         tracing::warn!(server = %server_id, "the composition provides no MCP event store; events are not streamed");
-        return Ok(server);
+        return server;
     };
     let limits = ctx.profile().mcp_events;
     let hub = McpEventHub::start(
@@ -158,7 +162,7 @@ pub fn build_server(
         },
         ctx.background_tasks(),
     );
-    Ok(server.with_events(hub))
+    server.with_events(hub)
 }
 
 pub async fn serve(ctx: Arc<HostContext>, server_id: McpServerId) -> Result<(), McpHostError> {

@@ -69,7 +69,10 @@ async fn reads_one_proposal_with_its_changes() {
         .await;
 
     let detail = phone(&server)
-        .read_document_proposal(&DocumentId::new(DOCUMENT), &DocumentProposalId::new(PROPOSAL))
+        .read_document_proposal(
+            &DocumentId::new(DOCUMENT),
+            &DocumentProposalId::new(PROPOSAL),
+        )
         .await
         .unwrap();
 
@@ -198,7 +201,9 @@ async fn a_refused_live_channel_does_not_open() {
         .mount(&server)
         .await;
 
-    let refused = phone(&server).follow_document(&DocumentId::new(DOCUMENT)).await;
+    let refused = phone(&server)
+        .follow_document(&DocumentId::new(DOCUMENT))
+        .await;
 
     assert!(refused.is_err());
 }

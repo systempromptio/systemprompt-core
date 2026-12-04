@@ -76,7 +76,10 @@ impl DriveClient {
             match self.open_live(&url, last_event_id.as_deref()).await {
                 Ok(response) => {
                     backoff = FIRST_BACKOFF;
-                    if let Ended::Finished = relay(response, &sender, &mut last_event_id).await {
+                    if matches!(
+                        relay(response, &sender, &mut last_event_id).await,
+                        Ended::Finished
+                    ) {
                         return;
                     }
                 },
@@ -125,7 +128,7 @@ impl DriveClient {
             return Ok(response);
         }
         let headers = response.headers().clone();
-        // Why: discard-ok: a refusal whose body does not arrive classifies by its status.
+        // Why: discard-ok: an unread refusal body classifies by status.
         let body = response.bytes().await.unwrap_or_default();
         Err(classify(LIVE, status, &headers, &body))
     }
@@ -147,7 +150,10 @@ async fn relay(
             },
         };
         let Some(frames) = parser.push(&chunk) else {
-            tracing::debug!(endpoint = LIVE, "a live frame passed its size limit; reopening");
+            tracing::debug!(
+                endpoint = LIVE,
+                "a live frame passed its size limit; reopening"
+            );
             return Ended::Dropped;
         };
         for Frame { event, data, id } in frames {

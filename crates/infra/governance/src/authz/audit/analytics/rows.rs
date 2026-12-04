@@ -1,4 +1,5 @@
-//! Pages, single rows and reference suggestions of [`DecisionAnalyticsRepository`].
+//! Pages, single rows and reference suggestions of
+//! [`DecisionAnalyticsRepository`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

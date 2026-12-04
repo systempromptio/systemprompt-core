@@ -31,6 +31,10 @@
       "do": "refresh_approvals"
     },
     {
+      "do": "open_approval",
+      "call_id": "call-expired-14"
+    },
+    {
       "do": "tick_approvals"
     }
   ],

@@ -43,9 +43,11 @@ impl Default for RecallsQuery {
     }
 }
 
-/// Which part of the subject graph to read: around a subject to a depth (1
-/// or 2) or, with none, the most-linked subjects; a kind, a topic, a node
-/// limit (up to 500; the instance's default is 200) and the project.
+/// Which part of the subject graph to read.
+///
+/// Around a subject to a depth (1 or 2) or, with none, the most-linked
+/// subjects; a kind, a topic, a node limit (up to 500; the instance's default
+/// is 200) and the project.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GraphQuery {
     pub subject: Option<SubjectKey>,

@@ -20,7 +20,7 @@ fn one_sheet() -> (LiveReplica, LiveReplica, DocumentNodeId) {
 
 #[test]
 fn a_cell_past_the_grid_grows_both_axes_with_derived_ids() {
-    let (mut a, _, sheet) = one_sheet();
+    let (a, _, sheet) = one_sheet();
     a.write_cells(&sheet, &[write(2, 1, "=1+1")]).unwrap();
     let read = &a.read_sheets()[0];
     assert_eq!(read.name.as_deref(), Some("Sheet1"));

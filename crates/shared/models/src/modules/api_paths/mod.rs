@@ -24,6 +24,7 @@ impl ApiPaths {
     pub const META_BASE: &'static str = "/api/v1/meta";
     pub const SLACK_BASE: &'static str = "/api/v1/slack";
     pub const TEAMS_BASE: &'static str = "/api/v1/teams";
+    pub const RELAY_BASE: &'static str = "/api/v1/relay";
 
     pub const CORE_CONTEXTS: &'static str = "/api/v1/core/contexts";
     pub const CORE_TASKS: &'static str = "/api/v1/core/tasks";
@@ -174,7 +175,6 @@ impl ApiPaths {
     pub const ADMIN_NOTIFICATIONS_DEVICES: &'static str = "/api/v1/admin/notifications/devices";
     pub const BRAIN: &'static str = "/api/v1/brain";
     pub const ADMIN_BRAIN: &'static str = "/api/v1/admin/brain";
-    pub const ADMIN_KNOWLEDGE: &'static str = "/api/v1/admin/knowledge";
     pub const ADMIN_API_KEYS: &'static str = "/api/v1/admin/api-keys";
     pub const BRIDGE_AUTH_PAT: &'static str = "/v1/auth/bridge/pat";
     pub const BRIDGE_AUTH_SESSION: &'static str = "/v1/auth/bridge/session";

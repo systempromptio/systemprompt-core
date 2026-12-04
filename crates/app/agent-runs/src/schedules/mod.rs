@@ -4,10 +4,11 @@
 //! [`ScheduleService`] keeps an owner's schedules in `session_schedules`
 //! ([`ScheduleRepository`]) and serves them as the wire's
 //! [`ScheduleSummary`]: create, list, read, edit, pause or resume, delete
-//! and fire now. A schedule another user owns is not found. A cadence is a
-//! cron expression in UTC ([`Cadence`]). [`SessionScheduleJob`] fires what
-//! is due once a minute; a schedule whose fires keep starting nothing is
-//! paused with `RepeatedFailure` until its owner resumes it.
+//! and fire now. Reading one returns it with its prompt. A schedule another
+//! user owns is not found. A cadence is a cron expression in UTC ([`Cadence`]).
+//! [`SessionScheduleJob`] fires what is due once a minute; a schedule whose
+//! fires keep starting nothing is paused with `RepeatedFailure` until its owner
+//! resumes it.
 //!
 //! A schedule is the instance's: it does not depend on a device being on,
 //! so it only ever starts `Remote` sessions.

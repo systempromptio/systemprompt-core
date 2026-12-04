@@ -638,6 +638,16 @@ async fn an_owner_at_the_per_user_cap_is_refused_and_bundles_are_not_provisioned
     let bundle = json!({ "agent": "developer_agent", "prompt": "x", "workspace": { "kind": "uploaded_bundle", "upload_ids": [] } });
     let (status, body) = send(
         remote.sessions_as(&owner),
+        json_post("/remote", bundle.clone()),
+        &mut log,
+    )
+    .await?;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
+    let under_cap = seed_admin_credential(&pool, "remote-bundle-owner")
+        .await?
+        .user_id;
+    let (status, body) = send(
+        remote.sessions_as(&under_cap),
         json_post("/remote", bundle),
         &mut log,
     )
@@ -719,12 +729,8 @@ async fn a_role_credential_reaches_no_session_or_approval_route() -> Result<()> 
     let context_id = started(&remote, &owner, &mut log).await?;
     let call = pending_call(&remote, &owner, &mut log).await?;
     let purpose = role_purpose(&ContextId::try_new(context_id.as_str())?);
-    let decide = || {
-        json_post(
-            &format!("/{call}/decision"),
-            json!({ "decision": { "kind": "allow" } }),
-        )
-    };
+    let allow = bound(&remote, &owner, &call, "allow").await?;
+    let decide = || json_post(&format!("/{call}/decision"), allow.clone());
     let (status, body) = send(remote.approvals_with(&owner, &purpose), decide(), &mut log).await?;
     assert_eq!(
         status,

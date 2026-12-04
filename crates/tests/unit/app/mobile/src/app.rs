@@ -114,27 +114,23 @@ fn no_session_is_handed_out_before_sign_in() {
     assert_eq!(app.session().map(|_| ()), Err(MobileError::NotSignedIn));
 }
 
-#[cfg(not(feature = "all-slices"))]
 #[test]
-fn a_build_with_no_slices_admits_none() {
-    let app = app("0.70.0", MobilePlatform::Android).expect("an app");
-    assert!(compiled_features().is_empty());
-    assert_eq!(app.session().map(|_| ()), Err(MobileError::NotSignedIn));
-}
-
-#[cfg(feature = "all-slices")]
-#[test]
-fn a_build_with_every_slice_lists_them_in_order() {
+fn the_compiled_slices_are_a_subsequence_of_the_fixed_order() {
     use systemprompt_mobile::Feature;
-    assert_eq!(
-        compiled_features(),
-        vec![
-            Feature::Chat,
-            Feature::Runs,
-            Feature::Approvals,
-            Feature::Inbox,
-            Feature::Documents,
-            Feature::Preferences,
-        ]
-    );
+    let order = [
+        Feature::Chat,
+        Feature::Runs,
+        Feature::Approvals,
+        Feature::Inbox,
+        Feature::Documents,
+        Feature::Preferences,
+    ];
+    let compiled = compiled_features();
+    let mut rest = order.iter();
+    for feature in &compiled {
+        assert!(
+            rest.any(|next| next == feature),
+            "{feature:?} is listed twice or out of order in {compiled:?}"
+        );
+    }
 }

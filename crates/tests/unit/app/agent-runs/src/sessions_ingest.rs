@@ -13,7 +13,9 @@ use systemprompt_agent_runs::sessions::{
     PublishingDevice, SessionRepository, SessionService, SessionsError,
 };
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
-use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload, StepStartedPayload};
+use systemprompt_models::agui::{
+    AgUiEvent, CustomPayload, GenericCustomPayload, StepStartedPayload,
+};
 use systemprompt_models::sessions::{
     ClientControl, ControlAck, DeviceControl, ExecutionMode, PublishBatch, SessionCursor,
     SessionCustomEvent, SessionEvent, SessionOpenedPayload, SessionProvenance, SessionState,
@@ -115,7 +117,11 @@ async fn ingest_records_in_order_and_creates_a_device_reported_record() {
         .await
         .expect("continuation");
     assert_eq!(ack.acknowledged, Some(SessionCursor(4)));
-    let session = d.service.owned(&d.owner, &d.context_id).await.expect("record");
+    let session = d
+        .service
+        .owned(&d.owner, &d.context_id)
+        .await
+        .expect("record");
     assert!(session.summary.provenance.is_device_reported());
     assert_eq!(session.summary.mode, ExecutionMode::Unrestricted);
     let seqs: Vec<u64> = d
@@ -359,7 +365,11 @@ async fn another_device_reads_none_of_the_queue() {
 async fn a_quiet_device_reads_as_offline() {
     let d = device(true).await;
     published(&d).await;
-    let live = d.service.owned(&d.owner, &d.context_id).await.expect("live");
+    let live = d
+        .service
+        .owned(&d.owner, &d.context_id)
+        .await
+        .expect("live");
     assert_ne!(live.summary.state, SessionState::Offline);
     sqlx::query(
         "UPDATE session_records SET device_seen_at = NOW() - INTERVAL '1 hour' WHERE context_id = $1",
@@ -368,12 +378,20 @@ async fn a_quiet_device_reads_as_offline() {
     .execute(d.service.repository().pool())
     .await
     .expect("age presence");
-    let quiet = d.service.owned(&d.owner, &d.context_id).await.expect("quiet");
+    let quiet = d
+        .service
+        .owned(&d.owner, &d.context_id)
+        .await
+        .expect("quiet");
     assert_eq!(quiet.summary.state, SessionState::Offline);
     d.service
         .device_controls(d.caller(), None)
         .await
         .expect("poll");
-    let back = d.service.owned(&d.owner, &d.context_id).await.expect("back");
+    let back = d
+        .service
+        .owned(&d.owner, &d.context_id)
+        .await
+        .expect("back");
     assert_ne!(back.summary.state, SessionState::Offline);
 }

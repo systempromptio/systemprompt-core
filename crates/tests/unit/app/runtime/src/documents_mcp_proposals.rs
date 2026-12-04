@@ -141,23 +141,10 @@ async fn mode_propose_acknowledges_a_proposal_and_review_accepts_it() {
         note: None,
         context_id: None,
     };
-    let own = ProposalsHandler { tools: &h.tools }
-        .handle(accept.clone(), &ctx, &exec())
-        .await
-        .expect_err("a proposer cannot accept their own proposal");
-    let code = own
-        .data
-        .as_ref()
-        .and_then(|d| d.get("code"))
-        .and_then(|c| c.as_str());
-    assert_eq!(code, Some("self_review"));
-
-    let reviewer = registered("mcp-reviewer").await;
-    share(&h.tools, &owner, &document, &reviewer, AccessLevel::Edit).await;
     let (output, _) = ProposalsHandler { tools: &h.tools }
-        .handle(accept, &ctx_for(Some(&reviewer)), &exec())
+        .handle(accept, &ctx, &exec())
         .await
-        .expect("accept");
+        .expect("a person accepts the edit their own agent proposed");
     let reviewed = output.reviewed.expect("reviewed");
     assert_eq!(reviewed.status, ProposalStatus::Accepted);
     assert_eq!(reviewed.revision_id.as_ref(), Some(&ack.revision_id));

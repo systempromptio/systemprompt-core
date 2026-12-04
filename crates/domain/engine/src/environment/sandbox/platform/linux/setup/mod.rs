@@ -1,8 +1,8 @@
 //! What the forked child does before it runs its program: a user, network
 //! and mount namespace of its own, loopback up, a root of its own holding only
 //! what the policy reads where it names that (`root`), the name file that
-//! points allowlisted hosts at loopback, one listening socket per destination handed
-//! back to the launcher, a pid namespace with its own `/proc` where the
+//! points allowlisted hosts at loopback, one listening socket per destination
+//! handed back to the launcher, a pid namespace with its own `/proc` where the
 //! kernel allows one (`pidns`), the process limits, the system-call filter, and
 //! last the Landlock restriction, after which none of this can be changed
 //! again. A child given a cgroup joins it first, so everything it starts is
@@ -99,6 +99,7 @@ pub(super) struct Confinement {
     pub(super) cgroup_procs: Option<RawFd>,
     pub(super) pid_namespace: bool,
     pub(super) handled: u64,
+    pub(super) own_root: Option<Root>,
 }
 
 impl Setup {
@@ -107,8 +108,7 @@ impl Setup {
         routes: &[SocketAddrV4],
         handback: RawFd,
         limits: ProcessLimits,
-        confinement: &Confinement,
-        own_root: Option<Root>,
+        confinement: Confinement,
     ) -> io::Result<Self> {
         // SAFETY: getuid and getgid cannot fail and touch no memory.
         let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
@@ -163,7 +163,7 @@ impl Setup {
                     )))
                 })
                 .transpose()?,
-            own_root,
+            own_root: confinement.own_root,
         })
     }
 
@@ -189,6 +189,9 @@ impl Setup {
         self.listen()?;
         if let Some(pid) = &self.pid {
             pid.enter()?;
+        }
+        if let Some(own_root) = &self.own_root {
+            own_root.detach_node()?;
         }
         // SAFETY: prctl with integer arguments only.
         check(unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) })?;

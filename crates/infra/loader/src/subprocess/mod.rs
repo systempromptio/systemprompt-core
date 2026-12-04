@@ -53,6 +53,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::path::{Path, PathBuf};
+
 use systemprompt_identifiers::{ServiceName, SpawnNonce};
 
 mod control;
@@ -151,7 +153,10 @@ impl SpawnStamp {
 ///
 /// Agent and MCP claims carry the service and the recorded [`SpawnStamp`];
 /// the API server and a CLI command's foreground child are not spawned by a
-/// [`Spawner`] and are identified by their own markers alone.
+/// [`Spawner`] and are identified by their own markers alone. The API marker
+/// names the installation root (the profile's system directory) the server was
+/// started for, so a server of another installation on the same host never
+/// proves to be ours.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChildClaim {
     Agent {
@@ -162,7 +167,9 @@ pub enum ChildClaim {
         service: ServiceName,
         stamp: SpawnStamp,
     },
-    ApiServer,
+    ApiServer {
+        root: PathBuf,
+    },
     Command {
         token: ServiceName,
     },
@@ -175,8 +182,17 @@ impl ChildClaim {
         match kind {
             ChildKind::Agent => Self::Agent { service, stamp },
             ChildKind::Mcp => Self::Mcp { service, stamp },
-            ChildKind::Api => Self::ApiServer,
+            ChildKind::Api => Self::ApiServer {
+                root: PathBuf::new(),
+            },
             ChildKind::Command => Self::Command { token: service },
+        }
+    }
+
+    #[must_use]
+    pub fn api_server(root: &Path) -> Self {
+        Self::ApiServer {
+            root: root.to_path_buf(),
         }
     }
 
@@ -184,7 +200,7 @@ impl ChildClaim {
     pub fn service(&self) -> ServiceName {
         match self {
             Self::Agent { service, .. } | Self::Mcp { service, .. } => service.clone(),
-            Self::ApiServer => api_server_service(),
+            Self::ApiServer { .. } => api_server_service(),
             Self::Command { token } => token.clone(),
         }
     }
@@ -204,8 +220,9 @@ impl ChildClaim {
         match self {
             Self::Agent { service, stamp } => spawned(ChildKind::Agent, service, stamp),
             Self::Mcp { service, stamp } => spawned(ChildKind::Mcp, service, stamp),
-            Self::ApiServer => {
-                identity::environ_identifies_api_server(environ, &api_server_service())
+            Self::ApiServer { root } => {
+                !root.as_os_str().is_empty()
+                    && identity::environ_identifies_api_server(environ, &root.to_string_lossy())
             },
             Self::Command { token } => identity::environ_identifies_cli_child(environ, token),
         }

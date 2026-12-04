@@ -75,8 +75,17 @@ fn a_session_under_a_symlinked_storage_path_is_named_by_its_real_path() {
     let settled = named.settled().expect("the session root settles");
 
     let real = std::fs::canonicalize(&real).unwrap();
-    assert!(settled.root.starts_with(&real), "{}", settled.root.display());
-    for path in [&settled.root, &settled.workspace, &settled.data, &settled.base] {
+    assert!(
+        settled.root.starts_with(&real),
+        "{}",
+        settled.root.display()
+    );
+    for path in [
+        &settled.root,
+        &settled.workspace,
+        &settled.data,
+        &settled.base,
+    ] {
         let mut walked = std::path::PathBuf::new();
         for component in path.components() {
             walked.push(component);

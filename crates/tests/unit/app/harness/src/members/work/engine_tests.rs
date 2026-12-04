@@ -17,7 +17,8 @@ fn document(revision: Option<&str>) -> WorkContext {
     WorkContext::Document {
         id: serde_json::from_value::<DocumentId>(json!(DOC)).unwrap(),
         title: "Q3 plan".to_owned(),
-        revision: revision.map(|raw| serde_json::from_value::<DocumentRevisionId>(json!(raw)).unwrap()),
+        revision: revision
+            .map(|raw| serde_json::from_value::<DocumentRevisionId>(json!(raw)).unwrap()),
     }
 }
 

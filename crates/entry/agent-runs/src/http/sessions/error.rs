@@ -17,6 +17,7 @@ const PUBLISH_ENDED: &str = "publish_ended";
 const PUBLISH_GAP: &str = "publish_gap";
 const PUBLISH_UNOPENED: &str = "publish_unopened";
 const DEVICE_REQUIRED: &str = "device_required";
+const SESSION_LIVE: &str = "session_live";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SessionsHttpError {
@@ -106,6 +107,9 @@ fn sessions_error(error: SessionsError) -> ApiError {
             ApiError::forbidden(error.to_string()).with_error_key(APPROVAL_INPUT_CHANGED)
         },
         SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),
+        SessionsError::SessionLive(_) => {
+            ApiError::conflict(error.to_string()).with_error_key(SESSION_LIVE)
+        },
         SessionsError::PublishNotAdmitted => {
             ApiError::forbidden(error.to_string()).with_error_key(PUBLISH_NOT_ADMITTED)
         },
@@ -119,6 +123,7 @@ fn sessions_error(error: SessionsError) -> ApiError {
             ApiError::bad_request(error.to_string()).with_error_key(PUBLISH_UNOPENED)
         },
         SessionsError::ReservedEvent { .. }
+        | SessionsError::InvalidTitle
         | SessionsError::CursorOutOfRange { .. }
         | SessionsError::MalformedCursor(_)
         | SessionsError::FilterValue { .. }

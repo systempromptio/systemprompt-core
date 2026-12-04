@@ -8,7 +8,7 @@ use reqwest::Method;
 use systemprompt_identifiers::ScheduledJobId;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::sessions::{
-    CreateScheduleRequest, SchedulePage, ScheduleSummary, SetSchedulePausedRequest,
+    CreateScheduleRequest, ScheduleDetail, SchedulePage, ScheduleSummary, SetSchedulePausedRequest,
     StartRemoteSessionResponse, UpdateScheduleRequest,
 };
 
@@ -31,7 +31,7 @@ impl PhoneClient {
         self.call(self.request(Method::GET, url)).await
     }
 
-    pub async fn read_schedule(&self, id: &ScheduledJobId) -> PhoneResult<ScheduleSummary> {
+    pub async fn read_schedule(&self, id: &ScheduledJobId) -> PhoneResult<ScheduleDetail> {
         let url = self.url(
             ApiPaths::SESSION_SCHEDULE_ROUTE,
             &[(SCHEDULE_ID, id.as_str())],

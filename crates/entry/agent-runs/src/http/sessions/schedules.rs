@@ -1,12 +1,12 @@
 //! `/api/v1/sessions/schedules`: the caller's schedules.
 //!
 //! `GET /schedules` pages them oldest first and `POST /schedules` creates
-//! one. `GET`, `PUT` and `DELETE /schedules/{schedule_id}` read, replace
-//! and remove one; `PUT /schedules/{schedule_id}/pause` pauses or resumes it
-//! and `POST /schedules/{schedule_id}/run` fires it now, which starts a
-//! `Remote` session and is refused as any `Remote` start is. A schedule
-//! another user owns is 404, as an unknown one is. Reading is refused to a
-//! remote role, and every change to any credential bound to a purpose.
+//! one. `GET`, `PUT` and `DELETE /schedules/{schedule_id}` read (with its
+//! prompt), replace and remove one; `PUT /schedules/{schedule_id}/pause` pauses
+//! or resumes it and `POST /schedules/{schedule_id}/run` fires it now, which
+//! starts a `Remote` session and is refused as any `Remote` start is. A
+//! schedule another user owns is 404, as an unknown one is. Reading is refused
+//! to a remote role, and every change to any credential bound to a purpose.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -52,7 +52,7 @@ pub(super) async fn get_schedule(
 ) -> Result<impl IntoResponse, SessionsHttpError> {
     not_a_role(&req_ctx)?;
     let id = ScheduledJobId::try_new(schedule_id)?;
-    let schedule = state.schedules.get(req_ctx.user_id(), &id).await?;
+    let schedule = state.schedules.detail(req_ctx.user_id(), &id).await?;
     Ok(Json(schedule))
 }
 

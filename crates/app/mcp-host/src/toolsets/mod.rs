@@ -20,7 +20,7 @@
 pub(crate) mod core_toolsets;
 mod demo_events;
 mod factory;
-mod liveness;
+pub(crate) mod liveness;
 mod serve;
 
 pub use demo_events::{DEMO_EVENTS_TOOLSET, TICK_EVENT};

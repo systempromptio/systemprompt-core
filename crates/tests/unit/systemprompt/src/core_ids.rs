@@ -22,8 +22,8 @@ const ALL: [CoreId; 17] = [
     CoreId::GatewayHttp,
     CoreId::IdentityHttp,
     CoreId::Issues,
+    CoreId::RelayHttp,
     CoreId::Kernel,
-    CoreId::KnowledgeHttp,
 ];
 
 const fn listed(id: CoreId) -> usize {
@@ -43,8 +43,8 @@ const fn listed(id: CoreId) -> usize {
         CoreId::GatewayHttp => 12,
         CoreId::IdentityHttp => 13,
         CoreId::Issues => 14,
-        CoreId::Kernel => 15,
-        CoreId::KnowledgeHttp => 16,
+        CoreId::RelayHttp => 15,
+        CoreId::Kernel => 16,
     }
 }
 

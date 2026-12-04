@@ -42,7 +42,7 @@ impl From<ClientError> for ChatsError {
 
 impl ChatsError {
     pub fn from_refusal(status: u16, body: &[u8]) -> Self {
-        // Why: discard-ok: a refusal body that is not a chat fault carries no key, so the status alone classifies it
+        // Why: discard-ok: a body that is no chat fault classifies by status.
         let fault = serde_json::from_slice::<ChatFault>(body).ok();
         let key = fault
             .as_ref()

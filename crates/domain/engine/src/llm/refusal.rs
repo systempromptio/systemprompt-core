@@ -41,16 +41,18 @@ struct ErrorBody {
 }
 
 pub(crate) fn classify(status: u16, body: &str) -> Option<Refusal> {
-    // Why: discard-ok: a body that is not the gateway's JSON error carries no typed refusal
-    let envelope = serde_json::from_str::<ErrorEnvelope>(body).ok();
-    let error = envelope.and_then(|envelope| envelope.error);
+    // Why: discard-ok: a non-JSON error body carries no typed refusal.
+    let error = serde_json::from_str::<ErrorEnvelope>(body)
+        .ok()
+        .and_then(|envelope| envelope.error);
     let key = error
         .as_ref()
         .and_then(|error| error.error_key.as_deref().or(error.kind.as_deref()));
     match key {
         Some(SESSION_REFUSED_KEY) if status == 401 => Some(Refusal::Session),
         Some(UPSTREAM_CREDENTIAL_REFUSED) => {
-            let (provider, model) = error.map_or((None, None), |error| (error.provider, error.model));
+            let (provider, model) =
+                error.map_or((None, None), |error| (error.provider, error.model));
             Some(Refusal::ProviderCredential { provider, model })
         },
         _ if status == 401 => Some(Refusal::ProviderCredential {

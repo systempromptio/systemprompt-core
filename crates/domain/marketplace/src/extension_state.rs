@@ -5,8 +5,8 @@
 //! routes resolve a user's catalogue through), the catalogue cache,
 //! the publish guard, the sealed inventory refreshers, the sealed check of
 //! an enrolled device's credential the gateway verifier reads, and the
-//! owner-bound skill views. What each value is for, and why the refreshers and the
-//! organization skill resolver are sealed, is the extension module's head.
+//! owner-bound skill views. What each value is for, and why the refreshers and
+//! the organization skill resolver are sealed, is the extension module's head.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

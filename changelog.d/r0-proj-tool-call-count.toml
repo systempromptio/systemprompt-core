@@ -1,0 +1,9 @@
+[root]
+section = "Changed"
+area = "AI request counters"
+text = "AI migration 062 adds `ai_requests.tool_call_count` and queues the requests that already hold tool calls, keys only. The new `ai_request_tool_call_count_rollup` job recounts them through `refresh_ai_request_tool_call_count`. Until a queued request is drained, its count reads 0."
+
+[[crate]]
+name = "systemprompt-ai"
+section = "Added"
+text = "`ai_request_tool_call_count_rollup` job (every minute at `:05`) drains the `ai_request_tool_call_count` projection, 500 requests per batch."

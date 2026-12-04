@@ -163,6 +163,9 @@ fn scan_file(rel: &str, code: &str, sources: &[Source], keys: &mut BTreeSet<Rout
             });
             return;
         }
+        if top_level_arg_count(inner) != 2 {
+            return;
+        }
         let (path, handler) = (first, rest);
         let handler = resolve_binding(code, handler.trim());
         let mut methods = top_level_methods(&handler);
@@ -214,6 +217,21 @@ fn matching_close(code: &str, open: usize) -> usize {
         }
     }
     panic!("unbalanced .route( call");
+}
+
+fn top_level_arg_count(inner: &str) -> usize {
+    let mut depth = 0i32;
+    let mut commas = 0usize;
+    for c in inner.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ',' if depth == 0 => commas += 1,
+            _ => {},
+        }
+    }
+    let trailing = usize::from(inner.trim_end().ends_with(','));
+    commas + 1 - trailing
 }
 
 pub(super) fn split_first_arg(inner: &str) -> (&str, &str) {

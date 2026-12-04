@@ -89,8 +89,8 @@ pub fn apply_edit(
             let mut definition = state
                 .routine(&from)
                 .ok_or_else(|| RoutinesError::UnknownRoutine {
-            routine: from.to_string(),
-        })?
+                    routine: from.to_string(),
+                })?
                 .definition
                 .clone();
             definition.name = name;
@@ -103,8 +103,8 @@ pub fn apply_edit(
             let revision = state
                 .routine(&id)
                 .ok_or_else(|| RoutinesError::UnknownRoutine {
-            routine: id.to_string(),
-        })?
+                    routine: id.to_string(),
+                })?
                 .revision;
             state.routines.retain(|stored| stored.id != id);
             state.runs.retain(|run| run.routine != id);

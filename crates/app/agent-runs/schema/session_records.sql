@@ -6,7 +6,9 @@
 -- (context_id, device_id) is unique so the control queue can name the
 -- session's own device by foreign key and no other. `device_seen_at` is when
 -- the device was last heard from (an upload or a control read), so a live
--- session whose device has gone quiet is shown offline.
+-- session whose device has gone quiet is shown offline. `title` is the name
+-- its owner gave it, NULL while it is named after its context or its agent.
+-- `archived_at` is when its owner archived it, NULL while it is listed.
 CREATE TABLE IF NOT EXISTS session_records (
     context_id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -23,6 +25,8 @@ CREATE TABLE IF NOT EXISTS session_records (
         CHECK (state IN ('running', 'awaiting_approval', 'idle', 'offline', 'completed', 'failed', 'cancelled')),
     acknowledged_seq BIGINT,
     device_seen_at TIMESTAMPTZ,
+    title TEXT,
+    archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK ((provenance = 'device') = (device_id IS NOT NULL)),

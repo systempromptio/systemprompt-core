@@ -14,10 +14,13 @@ workspace = true
 path = "src/lib.rs"
 
 [dependencies]
-systemprompt = { workspace = true, features = ["reference"] }
+systemprompt = { workspace = true, features = ["reference", "slack", "teams"] }
 systemprompt-api = { workspace = true }
 systemprompt-cli = { workspace = true }
-systemprompt-extension = { workspace = true, features = ["cli"] }
+systemprompt-extension = { workspace = true, features = ["cli", "router"] }
+systemprompt-governance = { workspace = true }
+systemprompt-mcp-host = { workspace = true }
+systemprompt-runtime = { workspace = true }
 systemprompt-traits = { workspace = true }
 systemprompt-users = { workspace = true }
 systemprompt-cloud = { workspace = true }
@@ -34,6 +37,8 @@ serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 chrono = { workspace = true }
 tokio = { workspace = true }
+anyhow = { workspace = true }
+http = { workspace = true }
 sqlx = { workspace = true }
 uuid = { workspace = true }
 wiremock = { workspace = true }

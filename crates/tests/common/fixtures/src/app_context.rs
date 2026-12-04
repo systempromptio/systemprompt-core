@@ -186,14 +186,10 @@ pub fn fixture_admitted_of(members: Vec<Box<dyn Extension>>) -> Arc<Admitted> {
     Arc::new(admitted_of(members))
 }
 
-// The schema-bearing core members and the documents member, as a child
-// host admits them.
+// The schema-bearing core members, the documents member among them, as a
+// child host admits them.
 pub fn host_admitted() -> Admitted {
-    let mut members = systemprompt_test_migrate::core_members();
-    members.push(Box::new(
-        systemprompt_documents::extension::DocumentsExtension,
-    ));
-    admitted_of(members)
+    admitted_of(systemprompt_test_migrate::core_members())
 }
 
 fn admitted_of(members: Vec<Box<dyn Extension>>) -> Admitted {
@@ -216,9 +212,6 @@ pub fn fixture_core_members() -> Vec<Box<dyn Extension>> {
     members.push(Box::new(systemprompt_gateway::extension::GatewayExtension));
     members.push(Box::new(
         systemprompt_gateway_entry::extension::GatewayHttpExtension,
-    ));
-    members.push(Box::new(
-        systemprompt_documents::extension::DocumentsExtension,
     ));
     members.push(Box::new(
         systemprompt_files_entry::extension::FilesHttpExtension,
@@ -318,9 +311,10 @@ fn device_sessions_profile(bootstrap: &TestBootstrap) -> Result<Arc<LoadedProfil
 }
 
 // The fixture context over a profile whose `device_sessions:` block admits
-// a device's published local sessions.
+// a device's published local sessions, composed of the members given.
 pub async fn fixture_app_context_admitting_device_sessions(
     database_url: &str,
+    admitted: Arc<Admitted>,
 ) -> Result<Arc<AppContext>> {
     let bootstrap = ensure_test_bootstrap();
     build(
@@ -328,7 +322,7 @@ pub async fn fixture_app_context_admitting_device_sessions(
             bootstrap,
             device_sessions_profile(bootstrap)?,
             fixture_config(database_url),
-            fixture_admitted(),
+            admitted,
         )?,
         database_url,
     )

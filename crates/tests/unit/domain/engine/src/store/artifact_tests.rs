@@ -80,7 +80,10 @@ fn a_stale_update_names_the_current_version() -> TestResult {
         },
         other => return Err(format!("expected a stale artifact, got {other:?}").into()),
     }
-    assert_eq!(store.get_artifact(&first.id)?.map(|found| found.version), Some(2));
+    assert_eq!(
+        store.get_artifact(&first.id)?.map(|found| found.version),
+        Some(2)
+    );
     Ok(())
 }
 
@@ -93,7 +96,11 @@ fn a_session_lists_its_artifacts_and_deleting_it_removes_them() -> TestResult {
     let b = store.create_artifact(&created.id, None, "B", text("b"))?;
     store.create_artifact(&other.id, None, "C", text("c"))?;
 
-    let listed: Vec<_> = store.artifacts(&created.id)?.into_iter().map(|found| found.id).collect();
+    let listed: Vec<_> = store
+        .artifacts(&created.id)?
+        .into_iter()
+        .map(|found| found.id)
+        .collect();
     assert_eq!(listed, vec![a.id.clone(), b.id]);
 
     assert!(store.delete_session(&created.id)?);

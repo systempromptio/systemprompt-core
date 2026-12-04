@@ -3005,7 +3005,6 @@ checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
 dependencies = [
  "typenum",
  "version_check",
- "zeroize",
 ]
 
 [[package]]
@@ -8547,8 +8546,6 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-identity-entry",
  "systemprompt-issues",
- "systemprompt-knowledge",
- "systemprompt-knowledge-entry",
  "systemprompt-loader",
  "systemprompt-logging",
  "systemprompt-manifest",
@@ -10036,8 +10033,10 @@ dependencies = [
 name = "systemprompt-cli-integration-tests"
 version = "0.0.11"
 dependencies = [
+ "anyhow",
  "assert_cmd",
  "chrono",
+ "http",
  "nix",
  "predicates",
  "reqwest",
@@ -10051,11 +10050,14 @@ dependencies = [
  "systemprompt-cloud-entry",
  "systemprompt-config",
  "systemprompt-extension",
+ "systemprompt-governance",
  "systemprompt-identifiers",
  "systemprompt-loader",
  "systemprompt-manifest",
+ "systemprompt-mcp-host",
  "systemprompt-models",
  "systemprompt-oauth",
+ "systemprompt-runtime",
  "systemprompt-scheduler",
  "systemprompt-test-fixtures",
  "systemprompt-test-hack",
@@ -10960,6 +10962,7 @@ dependencies = [
  "systemprompt-provider-contracts",
  "systemprompt-traits",
  "thiserror 2.0.21",
+ "tokio",
  "tower",
  "tracing",
  "xxhash-rust",
@@ -11725,104 +11728,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "systemprompt-knowledge"
-version = "0.88.0"
-dependencies = [
- "async-trait",
- "chrono",
- "futures",
- "hex",
- "serde",
- "sha2 0.11.1",
- "sqlx",
- "systemprompt-database",
- "systemprompt-extension",
- "systemprompt-identifiers",
- "systemprompt-models",
- "systemprompt-provider-contracts",
- "systemprompt-traits",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "systemprompt-knowledge-entry"
-version = "0.88.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.23.1",
- "bytes",
- "chrono",
- "futures-util",
- "hex",
- "hmac 0.13.0",
- "reqwest",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "sha2 0.11.1",
- "sqlx",
- "systemprompt-ai",
- "systemprompt-database",
- "systemprompt-extension",
- "systemprompt-identifiers",
- "systemprompt-knowledge",
- "systemprompt-manifest",
- "systemprompt-mcp-host",
- "systemprompt-models",
- "systemprompt-security",
- "systemprompt-traits",
- "systemprompt-users",
- "thiserror 2.0.21",
- "tracing",
- "url",
-]
-
-[[package]]
-name = "systemprompt-knowledge-entry-tests"
-version = "0.0.11"
-dependencies = [
- "async-trait",
- "axum",
- "bytes",
- "chrono",
- "futures",
- "reqwest",
- "rustls",
- "serde_json",
- "sqlx",
- "systemprompt-database",
- "systemprompt-identifiers",
- "systemprompt-knowledge",
- "systemprompt-knowledge-entry",
- "systemprompt-models",
- "systemprompt-traits",
- "systemprompt-users",
- "tokio",
-]
-
-[[package]]
-name = "systemprompt-knowledge-tests"
-version = "0.0.11"
-dependencies = [
- "async-trait",
- "bytes",
- "chrono",
- "futures",
- "serde_json",
- "systemprompt-extension",
- "systemprompt-identifiers",
- "systemprompt-knowledge",
- "systemprompt-models",
- "systemprompt-traits",
- "tokio",
-]
-
-[[package]]
 name = "systemprompt-loader"
 version = "0.88.0"
 dependencies = [
@@ -11943,23 +11848,6 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "wiremock",
-]
-
-[[package]]
-name = "systemprompt-machine"
-version = "0.88.0"
-dependencies = [
- "nix",
- "thiserror 2.0.21",
- "tracing",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "systemprompt-machine-tests"
-version = "0.0.11"
-dependencies = [
- "systemprompt-machine",
 ]
 
 [[package]]
@@ -13027,6 +12915,7 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-relay",
  "systemprompt-remote",
+ "systemprompt-test-hack",
  "tokio",
  "tokio-util",
 ]
@@ -13052,6 +12941,7 @@ dependencies = [
  "serde",
  "serde_json",
  "systemprompt-remote",
+ "systemprompt-test-hack",
  "tokio",
 ]
 
@@ -13085,6 +12975,7 @@ dependencies = [
  "serde",
  "serde_json",
  "systemprompt-routines",
+ "systemprompt-test-hack",
  "tokio",
 ]
 
@@ -13811,6 +13702,7 @@ dependencies = [
 name = "systemprompt-test-hack"
 version = "0.1.0"
 dependencies = [
+ "aead",
  "ahash",
  "aho-corasick",
  "arrayvec",
@@ -13819,6 +13711,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "bitflags 2.13.2",
+ "block-buffer 0.12.1",
  "bstr",
  "bytecount",
  "bytemuck",
@@ -13827,7 +13720,9 @@ dependencies = [
  "camino",
  "cc",
  "chacha20",
+ "chacha20poly1305",
  "chrono",
+ "chrono-tz",
  "cipher 0.5.2",
  "console",
  "const-oid 0.10.3",
@@ -13841,9 +13736,10 @@ dependencies = [
  "digest 0.10.7",
  "digest 0.11.3",
  "displaydoc",
- "ed25519",
+ "ecdsa",
  "ed25519-dalek",
  "either",
+ "elliptic-curve",
  "flate2",
  "form_urlencoded",
  "futures-channel",
@@ -13851,14 +13747,13 @@ dependencies = [
  "futures-io",
  "futures-sink",
  "futures-util",
- "generic-array",
  "getrandom 0.2.17",
  "getrandom 0.3.4",
  "getrandom 0.4.3",
  "globset",
  "hashbrown 0.16.1",
  "hashbrown 0.17.1",
- "hmac 0.12.1",
+ "hmac 0.13.0",
  "hybrid-array",
  "hyper",
  "hyper-rustls",
@@ -13881,22 +13776,24 @@ dependencies = [
  "num-iter",
  "num-traits",
  "once_cell",
+ "p256",
  "percent-encoding",
  "phf 0.14.0",
  "phf_shared 0.14.0",
  "pkcs8 0.11.0",
+ "ppv-lite86",
  "proc-macro2",
  "prost 0.13.5",
  "quote",
  "rand 0.10.3",
  "rand 0.8.8",
  "rand 0.9.5",
+ "rand_chacha 0.3.1",
  "regex",
  "regex-automata",
  "regex-syntax",
  "reqwest",
  "rmcp",
- "rsa 0.9.10",
  "rust_decimal",
  "rustix 1.1.6",
  "rustls",
@@ -13929,6 +13826,7 @@ dependencies = [
  "systemprompt-analytics-entry",
  "systemprompt-cloud-entry",
  "systemprompt-documents",
+ "systemprompt-drive",
  "systemprompt-extension",
  "systemprompt-files",
  "systemprompt-files-entry",
@@ -13946,6 +13844,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-stream",
+ "tokio-tungstenite",
  "tokio-util",
  "toml_datetime 1.1.3+spec-1.1.0",
  "toml_edit 0.25.19+spec-1.1.0",
@@ -13955,6 +13854,7 @@ dependencies = [
  "tracing",
  "tracing-core",
  "tracing-subscriber",
+ "tungstenite",
  "url",
  "winnow 1.0.5",
  "xxhash-rust",
@@ -13976,12 +13876,12 @@ dependencies = [
  "systemprompt-brain",
  "systemprompt-content",
  "systemprompt-database",
+ "systemprompt-documents",
  "systemprompt-events",
  "systemprompt-extension",
  "systemprompt-files",
  "systemprompt-governance",
  "systemprompt-identifiers",
- "systemprompt-knowledge",
  "systemprompt-logging",
  "systemprompt-marketplace",
  "systemprompt-mcp",

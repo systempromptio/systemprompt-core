@@ -24,8 +24,8 @@ impl DriveClient {
     ) -> Result<DriveProposalDetail, DriveError> {
         let proposal = proposal.to_string();
         let url = self.document_url(id, &["proposals", proposal.as_str()])?;
-        let call = Call::new(Method::GET, url, PROPOSAL)
-            .limits(crate::http::DEFAULT_TIMEOUT, READ_BODY);
+        let call =
+            Call::new(Method::GET, url, PROPOSAL).limits(crate::http::DEFAULT_TIMEOUT, READ_BODY);
         self.json(call, &[200]).await
     }
 

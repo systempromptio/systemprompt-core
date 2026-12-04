@@ -19,13 +19,9 @@ LAYERS = ROOT / "scripts" / "lint-layers.sh"
 
 DEVICE_LAYERS = {
     "systemprompt-device": "infra",
-    "systemprompt-machine": "infra",
     "systemprompt-update": "infra",
     "systemprompt-engine": "domain",
-    "systemprompt-proxy": "domain",
-    "systemprompt-hosts": "domain",
     "systemprompt-drive": "domain",
-    "systemprompt-runner": "domain",
     "systemprompt-harness": "app",
     "systemprompt-routines": "app",
     "systemprompt-mobile": "app",
@@ -98,7 +94,7 @@ class DeviceClosure(unittest.TestCase):
     def test_device_crates_on_each_other_and_shared_pass(self):
         self.check(graph({
             "systemprompt-device": ["systemprompt-models"],
-            "systemprompt-machine": ["systemprompt-device"],
+            "systemprompt-update": ["systemprompt-device"],
             "systemprompt-engine": ["systemprompt-device", "systemprompt-identifiers"],
             "systemprompt-harness": [name for name in DEVICE_LAYERS if name != "systemprompt-harness"],
         }), [])
@@ -122,13 +118,13 @@ class DeviceClosure(unittest.TestCase):
         self.check(
             graph({
                 "systemprompt-runtime": ["systemprompt-agent-runs"],
-                "systemprompt-agent-runs": ["systemprompt-runner"],
+                "systemprompt-agent-runs": ["systemprompt-drive"],
             }),
-            ["systemprompt-agent-runs -> systemprompt-runner"],
+            ["systemprompt-agent-runs -> systemprompt-drive"],
         )
 
     def test_capability_outside_the_kernel_closure_may_name_a_device_crate(self):
-        self.check(graph({"systemprompt-agent-runs": ["systemprompt-runner"]}), [])
+        self.check(graph({"systemprompt-agent-runs": ["systemprompt-drive"]}), [])
 
     def test_facade_may_name_device_crates(self):
         self.check(graph({"systemprompt": list(DEVICE_LAYERS)}), [])
@@ -152,7 +148,7 @@ class DeviceClosure(unittest.TestCase):
         )
 
     def test_device_crate_listed_as_kernel_fails(self):
-        self.check(graph(), ["systemprompt-proxy"], units({"systemprompt-proxy": "kernel"}))
+        self.check(graph(), ["systemprompt-drive"], units({"systemprompt-drive": "kernel"}))
 
     def test_missing_device_crate_fails(self):
         for name in DEVICE_LAYERS:

@@ -1,7 +1,14 @@
--- `tool_call_count` on ai_requests: a count per request of its
--- ai_request_tool_calls rows, kept by the statement triggers in
--- schema/ai_request_message_count.sql; this adds the column and backfills it.
+-- @supersedes-checksum: ce1dbd7cc28935f8
+-- @supersedes-checksum: b7bf1a28a482059a
+-- @supersedes-checksum: ce13ac230d2ce4f7
+-- `tool_call_count` on ai_requests (schema/ai_request_message_count.sql). The
+-- column is the base schema's text; the requests that held tool calls before
+-- it existed are queued, keys only, for `refresh_ai_request_tool_call_count`,
+-- which the `backfill_rollups` job drains. Tool calls written after this
+-- migration are counted by the statement triggers. A database that ran one of
+-- the three superseded texts holds the column and its counts, or their queue.
 ALTER TABLE ai_requests ADD COLUMN IF NOT EXISTS tool_call_count INTEGER NOT NULL DEFAULT 0;
-UPDATE ai_requests r SET tool_call_count = c.n
-FROM (SELECT request_id, count(*)::integer AS n FROM ai_request_tool_calls GROUP BY request_id) c
-WHERE c.request_id = r.id AND r.tool_call_count <> c.n;
+
+INSERT INTO projection_backlog (projection, key)
+SELECT DISTINCT 'ai_request_tool_call_count', request_id FROM ai_request_tool_calls
+ON CONFLICT DO NOTHING;

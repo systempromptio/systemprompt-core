@@ -16,7 +16,8 @@ pub struct RemoteRow {
     pub revision: i64,
     pub owner_device: Option<String>,
     pub owner_name: Option<String>,
-    // JSON: Governance keeps any JSON here (`{}` for a tombstone); only a decodable one is adopted.
+    // JSON: Governance keeps any JSON here (`{}` for a tombstone); only a decodable one is
+    // adopted.
     pub definition: Option<serde_json::Value>,
     pub deleted: bool,
     pub updated_at: String,

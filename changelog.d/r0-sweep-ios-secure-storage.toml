@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Mobile"
+text = "`secure_storage_check` is no longer re-exported at the crate root on iOS; it is reached as `platform::ios::secure_storage_check`."

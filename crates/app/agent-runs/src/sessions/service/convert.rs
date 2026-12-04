@@ -83,6 +83,7 @@ pub(crate) fn summary_of(row: &SessionRow) -> SessionsResult<SessionSummary> {
         provenance: provenance_of(&row.context_id, &row.provenance, row.device_id.as_ref())?,
         state: presented_state(row)?,
         pending_approvals: u32::try_from(row.pending_approvals).unwrap_or(u32::MAX),
+        archived: row.archived,
         created_at: row.created_at,
         updated_at: row.updated_at,
     })

@@ -16,7 +16,7 @@ use systemprompt_models::ApiPaths;
 use crate::record::{RecordedBody, Route};
 use crate::routes::{
     self, approvals, attach, auth, brain, consumer, decisions, documents, drive, hooks, manage,
-    model, notify, release, schedules, sessions, sync,
+    model, notify, release, schedules, session_manage, sessions, sync,
 };
 use crate::state::{Arrival, InstanceState};
 
@@ -98,7 +98,15 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
         .route(ApiPaths::BRIDGE_DRIVE_TRASH, post(drive::trash))
         .route(ApiPaths::BRIDGE_DRIVE_MOVE, post(drive::move_document))
         .route(ApiPaths::SESSIONS, get(sessions::list))
-        .route(ApiPaths::SESSION_ROUTE, get(sessions::read))
+        .route(
+            ApiPaths::SESSION_ROUTE,
+            get(sessions::read).delete(session_manage::remove),
+        )
+        .route(ApiPaths::SESSION_TITLE_ROUTE, put(session_manage::rename))
+        .route(
+            ApiPaths::SESSION_ARCHIVE_ROUTE,
+            put(session_manage::archive),
+        )
         .route(ApiPaths::SESSION_STREAM_ROUTE, get(sessions::stream))
         .route(ApiPaths::SESSION_CONTROL_ROUTE, post(sessions::control))
         .route(ApiPaths::SESSIONS_REMOTE, post(sessions::start_remote))

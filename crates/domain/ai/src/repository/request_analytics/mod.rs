@@ -4,9 +4,10 @@
 //! Every read takes one [`AiRequestFilter`] (window, users, traffic,
 //! session, context, trace, status, actor, model, provider) and answers one
 //! shape: an aggregate grouped by up to two [`AiRequestDimension`]s, a time
-//! series in [`TimeBucket`] steps, a page of rows, a latency histogram, or a
-//! reference lookup. A caller that scopes by its own tables (groups,
-//! projects) resolves the member set first and passes it as `user_ids`.
+//! series in [`systemprompt_models::analytics::TimeBucket`] steps, a page of
+//! rows, a latency histogram, or a reference lookup. A caller that scopes by
+//! its own tables (groups, projects) resolves the member set first and passes
+//! it as `user_ids`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -29,7 +30,10 @@ use systemprompt_traits::RequestStatus;
 pub use lookups::{AiRequestReference, AiRequestReferenceKind, ReferenceSuggestion};
 pub use tool_calls::ToolCallCount;
 
-const ERROR_TAGS: [&str; 2] = [RequestStatus::Failed.as_str(), RequestStatus::Rejected.as_str()];
+const ERROR_TAGS: [&str; 2] = [
+    RequestStatus::Failed.as_str(),
+    RequestStatus::Rejected.as_str(),
+];
 
 #[must_use]
 #[derive(Debug, Clone)]

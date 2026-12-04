@@ -158,7 +158,10 @@ async fn a_remote_widening_allowed_for_the_session_is_recorded_as_one_allow() ->
     );
     let second = hold(&state, &owner, &context_id, true).await?;
     assert!(
-        !state.approvals.granted(&context_id, &owner, &second).await?,
+        !state
+            .approvals
+            .granted(&context_id, &owner, &second)
+            .await?,
         "the next widening is asked"
     );
     Ok(())
@@ -185,7 +188,10 @@ async fn a_tool_grant_in_a_remote_session_never_answers_a_widening() -> Result<(
     );
     let widens = hold(&state, &owner, &context_id, true).await?;
     assert!(
-        !state.approvals.granted(&context_id, &owner, &widens).await?,
+        !state
+            .approvals
+            .granted(&context_id, &owner, &widens)
+            .await?,
         "a widening the granted tool raises is still asked"
     );
     Ok(())
@@ -209,8 +215,8 @@ async fn a_local_widening_allowed_for_the_session_keeps_its_grant() -> Result<()
 }
 
 #[tokio::test]
-async fn an_allow_naming_other_input_is_refused_and_one_naming_its_input_is_recorded()
--> Result<()> {
+async fn an_allow_naming_other_input_is_refused_and_one_naming_its_input_is_recorded() -> Result<()>
+{
     let (pool, _ctx) = setup_ctx().await?;
     let owner = seed_admin_credential(&pool, "allow-input-bound")
         .await?
@@ -221,7 +227,12 @@ async fn an_allow_naming_other_input_is_refused_and_one_naming_its_input_is_reco
     let other = systemprompt_models::sessions::input_hash(&json!({ "command": "rm -rf /" }));
     let refused = state
         .approvals
-        .decide(&owner, &call.call_id, &ApprovalDecision::Allow, Some(&other))
+        .decide(
+            &owner,
+            &call.call_id,
+            &ApprovalDecision::Allow,
+            Some(&other),
+        )
         .await;
     assert!(
         matches!(

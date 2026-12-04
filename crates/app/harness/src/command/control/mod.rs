@@ -14,7 +14,8 @@
 //! feed ends, and those raised afterwards, are answered as in a run without
 //! one. A line that does not decode ends the run as a usage error. The caller
 //! decides when to send each command from the event stream it reads. A
-//! Remote role reads with [`read_bound_controls`], which drops an unbound allow.
+//! Remote role reads with [`read_bound_controls`], which drops an unbound
+//! allow.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -84,7 +84,10 @@ fn a_reply_may_name_the_hash_of_the_input_it_was_given_for() {
         }
     );
     assert!(!read.is_unbound_allow());
-    assert_eq!(ControlCommand::parse(&serde_json::to_string(&read).unwrap()).unwrap(), read);
+    assert_eq!(
+        ControlCommand::parse(&serde_json::to_string(&read).unwrap()).unwrap(),
+        read
+    );
 }
 
 #[test]

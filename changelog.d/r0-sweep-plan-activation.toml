@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Routines"
+text = "`PlanFront::is_draft` is replaced by `PlanFront::is_activated`, which is true only for a present, non-empty `activated` timestamp; an absent or empty one reads as a draft that cannot pause or resume."

@@ -2,17 +2,17 @@
 //!
 //! The user routes search, read, enter and govern facts, resolve disputes,
 //! decide proposals and read the overview, recall receipts, the subject
-//! graph, disputes and the declared kinds and topics; the admin route simulates a recall for a chosen
-//! principal without recording it. [`user_routes`] and [`admin_routes`] are
-//! the two route sets [`crate::extension::BrainHttpExtension`] contributes.
-//! [`OpenBrain`], the first extractor of every handler of both groups, reads
-//! the caller's current roles from the governance role directory: a caller
-//! whose account is not active holds none and is refused with 403
-//! `account_inactive` on every request, with no cache window. Each user
-//! handler then calls one operation of the brain service, which authorizes
-//! it. While the brain handle is unbound (the profile disables the brain)
-//! every route answers 404 `brain_disabled`. Both refusals come before any
-//! path, query or body is read.
+//! graph, disputes and the declared kinds and topics; the admin route simulates
+//! a recall for a chosen principal without recording it. [`user_routes`] and
+//! [`admin_routes`] are the two route sets
+//! [`crate::extension::BrainHttpExtension`] contributes. [`OpenBrain`], the
+//! first extractor of every handler of both groups, reads the caller's current
+//! roles from the governance role directory: a caller whose account is not
+//! active holds none and is refused with 403 `account_inactive` on every
+//! request, with no cache window. Each user handler then calls one operation of
+//! the brain service, which authorizes it. While the brain handle is unbound
+//! (the profile disables the brain) every route answers 404 `brain_disabled`.
+//! Both refusals come before any path, query or body is read.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -13,6 +13,7 @@ mod nul_text;
 mod personal_credentials;
 mod quota_usage;
 mod thought_signatures_db;
+mod tool_call_count_db;
 mod usage_report_costs;
 mod usage_report_per_user;
 mod usage_report_reasoning;

@@ -417,7 +417,7 @@ mod missed_runs_db {
         .start()
         .await
         .expect("scheduler starts");
-        let drained = background.drain(Duration::from_secs(30)).await;
+        let drained = background.shutdown(Duration::from_secs(30)).await;
         if let Some(handle) = startup.handle {
             handle.shutdown().await.expect("shutdown");
         }

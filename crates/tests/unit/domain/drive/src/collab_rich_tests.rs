@@ -31,7 +31,7 @@ fn a_typed_paragraph_reads_back_as_one_plain_run() {
 
 #[test]
 fn a_toggled_mark_splits_the_runs_and_toggles_off_again() {
-    let (mut a, _, id) = one_paragraph("Hello world");
+    let (a, _, id) = one_paragraph("Hello world");
     assert!(a.toggle_mark(&id, 0..5, &LiveMark::Bold).unwrap());
     let block = a.read_block(&id).unwrap();
     assert_eq!(block.runs.len(), 2);
@@ -43,7 +43,7 @@ fn a_toggled_mark_splits_the_runs_and_toggles_off_again() {
 
 #[test]
 fn a_valued_mark_carries_its_value_and_clears_by_key() {
-    let (mut a, _, id) = one_paragraph("see the site");
+    let (a, _, id) = one_paragraph("see the site");
     a.set_mark(
         &id,
         8..12,
@@ -126,7 +126,7 @@ fn a_list_item_indents_within_its_levels() {
 
 #[test]
 fn a_mention_is_written_as_core_token() {
-    let (mut a, _, id) = one_paragraph("hi ");
+    let (a, _, id) = one_paragraph("hi ");
     let mention = LiveMention {
         user_id: UserId::new("user-1"),
         label: "Ada [Lovelace]".to_owned(),
@@ -139,7 +139,7 @@ fn a_mention_is_written_as_core_token() {
 
 #[test]
 fn positions_past_the_end_are_refused() {
-    let (mut a, _, id) = one_paragraph("abc");
+    let (a, _, id) = one_paragraph("abc");
     assert!(matches!(
         a.insert_text(&id, 4, "x"),
         Err(LiveModelError::Range { .. })
@@ -189,7 +189,7 @@ fn concurrent_splits_and_inserts_converge_with_unique_ids() {
 
 #[test]
 fn a_remote_keystroke_names_only_its_block_and_a_new_block_the_structure() {
-    let (mut a, mut b, id) = one_paragraph("abc");
+    let (mut a, b, id) = one_paragraph("abc");
     a.insert_text(&id, 3, "d").unwrap();
     let update = a.take_update().unwrap().unwrap();
     let changes = b.apply_update(&update).unwrap();
@@ -249,7 +249,7 @@ fn a_server_image_reads_as_opaque_and_is_never_edited_or_removed() {
         .unwrap();
     map.insert_container("text", loro::LoroText::new()).unwrap();
     doc.commit();
-    let mut a = LiveReplica::open(&doc.export(loro::ExportMode::Snapshot).unwrap(), 3).unwrap();
+    let a = LiveReplica::open(&doc.export(loro::ExportMode::Snapshot).unwrap(), 3).unwrap();
     let id = DocumentNodeId::try_new("img").unwrap();
     let block = a.read_block(&id).unwrap();
     let LiveBlockKind::Opaque(opaque) = block.kind else {

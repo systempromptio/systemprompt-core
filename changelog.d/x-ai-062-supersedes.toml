@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "AI"
+text = "Migration 062 (`ai_requests.tool_call_count`) declares the three checksums its earlier texts carried, so a database that ran one of them moves to the current checksum as bookkeeping and is not refused at boot."
+
+[[crate]]
+name = "systemprompt-ai"
+section = "Fixed"
+text = "`062_ai_requests_tool_call_count.sql` carries `@supersedes-checksum` for its three earlier texts."

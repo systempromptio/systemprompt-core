@@ -65,7 +65,9 @@ impl LivePageCode {
     pub const fn http_status(self) -> u16 {
         match self {
             Self::Reauth => 401,
-            Self::NotInManifest | Self::BlockedByPolicy | Self::NotWriter | Self::NotDeclared => 403,
+            Self::NotInManifest | Self::BlockedByPolicy | Self::NotWriter | Self::NotDeclared => {
+                403
+            },
             Self::ApprovalRequired => 428,
             Self::NotFound => 404,
             Self::BadRequest | Self::InvalidContent => 400,

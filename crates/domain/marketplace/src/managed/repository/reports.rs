@@ -15,7 +15,9 @@ use super::{ManagedRepository, ResourceKind};
 use crate::inventory::InstallationCoverage;
 use crate::managed::Result;
 
-/// One reviewed generation of one resource. `distribution_status` is the
+/// One reviewed generation of one resource.
+///
+/// `distribution_status` is the
 /// delivery's status, else `distributed` once the outbox delivered it, else
 /// `approved`; `provenance_hash` is the reviewer's composed (or bundle)
 /// content hash.

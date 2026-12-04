@@ -1,4 +1,5 @@
-//! `session_records` rows: one per session, owned by one user.
+//! `session_records` rows: one per session, owned by one user. What an owner
+//! sets on a record, and deleting one, is in `manage`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,6 +10,7 @@ use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
 
+mod manage;
 pub(crate) mod rows;
 pub(crate) use rows::{ListFilter, LockedRecord, NewSessionRecord, SessionRow};
 
@@ -48,13 +50,13 @@ impl SessionRepository {
             r#"
             SELECT r.context_id AS "context_id: ContextId", r.user_id AS "user_id: UserId",
                    r.agent_name, r.mode, r.provenance, r.device_id AS "device_id: DeviceId",
-                   r.state, COALESCE(c.name, r.agent_name) AS "title!",
+                   r.state, COALESCE(r.title, c.name, r.agent_name) AS "title!",
                    (SELECT COUNT(*) FROM approval_requests a
                     WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
                    (r.provenance = 'device' AND (r.device_seen_at IS NULL
                     OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS "device_offline!",
-                   r.created_at, r.updated_at
+                   r.created_at, r.updated_at, (r.archived_at IS NOT NULL) AS "archived!"
             FROM session_records r
             LEFT JOIN user_contexts c ON c.context_id = r.context_id
             WHERE r.context_id = $1 AND r.user_id = $2
@@ -75,6 +77,7 @@ impl SessionRepository {
             title: r.title,
             pending_approvals: r.pending_approvals,
             device_offline: r.device_offline,
+            archived: r.archived,
             created_at: r.created_at,
             updated_at: r.updated_at,
         }))
@@ -85,13 +88,13 @@ impl SessionRepository {
             r#"
             SELECT r.context_id AS "context_id: ContextId", r.user_id AS "user_id: UserId",
                    r.agent_name, r.mode, r.provenance, r.device_id AS "device_id: DeviceId",
-                   r.state, COALESCE(c.name, r.agent_name) AS "title!",
+                   r.state, COALESCE(r.title, c.name, r.agent_name) AS "title!",
                    (SELECT COUNT(*) FROM approval_requests a
                     WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
                    (r.provenance = 'device' AND (r.device_seen_at IS NULL
                     OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS "device_offline!",
-                   r.created_at, r.updated_at
+                   r.created_at, r.updated_at, (r.archived_at IS NOT NULL) AS "archived!"
             FROM session_records r
             LEFT JOIN user_contexts c ON c.context_id = r.context_id
             WHERE r.context_id = $1
@@ -111,6 +114,7 @@ impl SessionRepository {
             title: r.title,
             pending_approvals: r.pending_approvals,
             device_offline: r.device_offline,
+            archived: r.archived,
             created_at: r.created_at,
             updated_at: r.updated_at,
         }))
@@ -126,27 +130,29 @@ impl SessionRepository {
             r#"
             SELECT r.context_id AS "context_id: ContextId", r.user_id AS "user_id: UserId",
                    r.agent_name, r.mode, r.provenance, r.device_id AS "device_id: DeviceId",
-                   r.state, COALESCE(c.name, r.agent_name) AS "title!",
+                   r.state, COALESCE(r.title, c.name, r.agent_name) AS "title!",
                    (SELECT COUNT(*) FROM approval_requests a
                     WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
                    (r.provenance = 'device' AND (r.device_seen_at IS NULL
                     OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS "device_offline!",
-                   r.created_at, r.updated_at
+                   r.created_at, r.updated_at, (r.archived_at IS NOT NULL) AS "archived!"
             FROM session_records r
             LEFT JOIN user_contexts c ON c.context_id = r.context_id
             WHERE r.user_id = $1
               AND (cardinality($2::text[]) = 0 OR r.state = ANY($2::text[]))
               AND (cardinality($3::text[]) = 0 OR r.mode = ANY($3::text[]))
               AND ($4::timestamptz IS NULL OR (r.updated_at, r.context_id) < ($4::timestamptz, $5::text))
+              AND (r.archived_at IS NOT NULL) = $6
             ORDER BY r.updated_at DESC, r.context_id DESC
-            LIMIT $6
+            LIMIT $7
             "#,
             user_id as _,
             filter.states,
             filter.modes,
             after_at,
             after_id,
+            filter.archived,
             filter.limit,
         )
         .fetch_all(self.pool())
@@ -164,6 +170,7 @@ impl SessionRepository {
                 title: r.title,
                 pending_approvals: r.pending_approvals,
                 device_offline: r.device_offline,
+                archived: r.archived,
                 created_at: r.created_at,
                 updated_at: r.updated_at,
             })

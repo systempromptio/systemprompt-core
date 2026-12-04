@@ -76,7 +76,7 @@ impl LiveReplica {
     }
 
     pub fn set_frame(
-        &mut self,
+        &self,
         shape: &DocumentNodeId,
         frame: ShapeFrame,
     ) -> Result<(), LiveModelError> {
@@ -86,7 +86,7 @@ impl LiveReplica {
         write_frame(&child_map(&map, "frame")?, frame)
     }
 
-    pub fn delete_shape(&mut self, shape: &DocumentNodeId) -> Result<(), LiveModelError> {
+    pub fn delete_shape(&self, shape: &DocumentNodeId) -> Result<(), LiveModelError> {
         let slides = self.doc().get_movable_list(SLIDES);
         for s in 0..slides.len() {
             let Some(shapes) = map_at(&slides, s).and_then(|slide| list_of(&slide, "shapes"))
@@ -101,7 +101,7 @@ impl LiveReplica {
         Err(LiveModelError::Unknown { id: shape.clone() })
     }
 
-    pub fn delete_slide(&mut self, slide: &DocumentNodeId) -> Result<(), LiveModelError> {
+    pub fn delete_slide(&self, slide: &DocumentNodeId) -> Result<(), LiveModelError> {
         let list = self.doc().get_movable_list(SLIDES);
         let at =
             position(&list, slide).ok_or_else(|| LiveModelError::Unknown { id: slide.clone() })?;
@@ -109,7 +109,7 @@ impl LiveReplica {
         Ok(())
     }
 
-    pub fn move_slide(&mut self, slide: &DocumentNodeId, to: usize) -> Result<(), LiveModelError> {
+    pub fn move_slide(&self, slide: &DocumentNodeId, to: usize) -> Result<(), LiveModelError> {
         let list = self.doc().get_movable_list(SLIDES);
         let from =
             position(&list, slide).ok_or_else(|| LiveModelError::Unknown { id: slide.clone() })?;

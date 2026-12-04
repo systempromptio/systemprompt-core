@@ -85,7 +85,6 @@ mod gateway_conversation;
 mod hook;
 mod instance;
 mod jobs;
-mod knowledge;
 mod links;
 mod locale;
 mod managed;
@@ -161,10 +160,6 @@ pub use gateway_conversation::GatewayConversationId;
 pub use hook::HookId;
 pub use instance::{AdvisoryLockKey, InstanceId, LeaseKey, SpawnNonce};
 pub use jobs::{JobName, ScheduledJobId};
-pub use knowledge::{
-    KnowledgeAssetId, KnowledgeChunkId, KnowledgeDocumentId, KnowledgeGrantId, KnowledgeSpaceId,
-    KnowledgeUploadId,
-};
 pub use links::{CampaignId, LinkClickId, LinkId};
 pub use locale::LocaleCode;
 pub use managed::{

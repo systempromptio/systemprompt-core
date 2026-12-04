@@ -18,11 +18,22 @@ use tokio::sync::broadcast;
 
 use super::exec_error::ExecError;
 use super::execution::{ExecRef, ExecStart, ExecUpdate};
+use crate::members::task_set::TaskSet;
 
-/// Why a remote sessions call did not go through.
-#[derive(Debug, Clone, thiserror::Error)]
-#[error("the remote sessions call failed: {0}")]
-pub struct RemoteCallError(pub String);
+/// Why a remote sessions call did not go through; the client's failure is its
+/// source.
+#[derive(Debug, thiserror::Error)]
+#[error("the remote sessions call failed")]
+pub struct RemoteCallError(#[source] Box<dyn std::error::Error + Send + Sync>);
+
+impl RemoteCallError {
+    pub fn new<E>(source: E) -> Self
+    where
+        E: std::error::Error + Send + Sync + 'static,
+    {
+        Self(Box::new(source))
+    }
+}
 
 /// The instance's remote sessions as the executor reaches them.
 ///
@@ -64,6 +75,7 @@ pub(super) async fn start(
     remote: Arc<dyn RemoteSessions>,
     start: &ExecStart,
     updates: broadcast::Sender<ExecUpdate>,
+    followers: &TaskSet,
     poll: Duration,
 ) -> Result<ExecRef, ExecError> {
     available(remote.as_ref()).await?;
@@ -87,7 +99,10 @@ pub(super) async fn start(
             remote.start(&request).await?.context_id
         },
     };
-    tokio::spawn(follow(remote, context.clone(), updates, poll));
+    followers.spawn(
+        "routines-remote-follow",
+        follow(remote, context.clone(), updates, poll),
+    );
     Ok(ExecRef::Remote(context))
 }
 
@@ -154,7 +169,7 @@ impl RemoteSessions for systemprompt_client::PhoneClient {
     async fn modes(&self) -> Result<ModeAvailabilityReport, RemoteCallError> {
         self.session_modes(systemprompt_models::sessions::ClientSurface::Desktop)
             .await
-            .map_err(|error| RemoteCallError(error.to_string()))
+            .map_err(RemoteCallError::new)
     }
 
     async fn start(
@@ -163,14 +178,14 @@ impl RemoteSessions for systemprompt_client::PhoneClient {
     ) -> Result<StartRemoteSessionResponse, RemoteCallError> {
         self.start_remote_session(request)
             .await
-            .map_err(|error| RemoteCallError(error.to_string()))
+            .map_err(RemoteCallError::new)
     }
 
     async fn state(&self, context: &ContextId) -> Result<SessionState, RemoteCallError> {
         self.read_session(context)
             .await
             .map(|detail| detail.summary.state)
-            .map_err(|error| RemoteCallError(error.to_string()))
+            .map_err(RemoteCallError::new)
     }
 
     async fn control(
@@ -180,6 +195,6 @@ impl RemoteSessions for systemprompt_client::PhoneClient {
     ) -> Result<(), RemoteCallError> {
         self.control_session(context, command)
             .await
-            .map_err(|error| RemoteCallError(error.to_string()))
+            .map_err(RemoteCallError::new)
     }
 }

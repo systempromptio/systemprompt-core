@@ -51,7 +51,10 @@ impl InstallStrategy {
     #[must_use]
     pub fn installer_update() -> Self {
         Self::RunInstaller {
-            args: INSTALLER_UPDATE_ARGS.iter().map(|a| (*a).to_owned()).collect(),
+            args: INSTALLER_UPDATE_ARGS
+                .iter()
+                .map(|a| (*a).to_owned())
+                .collect(),
         }
     }
 
@@ -69,8 +72,7 @@ pub enum AfterInstall {
 }
 
 const WINDOWS_HINT: &str = "reinstall to a per-user location, or re-run as Administrator";
-const LINUX_HINT: &str =
-    "re-run with sudo, or install to a directory you own such as ~/.local/bin";
+const LINUX_HINT: &str = "re-run with sudo, or install to a directory you own such as ~/.local/bin";
 
 pub fn preflight(strategy: &InstallStrategy) -> Result<PathBuf, UpdateError> {
     match strategy {

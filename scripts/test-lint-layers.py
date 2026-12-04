@@ -26,12 +26,8 @@ def package(name, layer, deps=()):
 
 DEVICE_LAYERS = {
     "systemprompt-device": "infra",
-    "systemprompt-machine": "infra",
     "systemprompt-engine": "domain",
-    "systemprompt-proxy": "domain",
-    "systemprompt-hosts": "domain",
     "systemprompt-drive": "domain",
-    "systemprompt-runner": "domain",
     "systemprompt-harness": "app",
     "systemprompt-mobile": "app",
 }
@@ -100,11 +96,10 @@ class LintLayers(unittest.TestCase):
 
     def test_device_crates_at_their_layers_pass(self):
         self.assert_passes(device_packages({
-            "systemprompt-machine": ["systemprompt-device"],
+            "systemprompt-update": ["systemprompt-device"],
             "systemprompt-engine": ["systemprompt-device"],
             "systemprompt-harness": [
-                "systemprompt-device", "systemprompt-machine", "systemprompt-engine", "systemprompt-proxy",
-                "systemprompt-hosts", "systemprompt-drive", "systemprompt-runner",
+                "systemprompt-device", "systemprompt-update", "systemprompt-engine", "systemprompt-drive",
             ],
         }))
 
@@ -135,8 +130,8 @@ class LintLayers(unittest.TestCase):
             "systemprompt-engine (domain) -> systemprompt-users (domain): domain crates must not depend on each other",
         )
         self.assert_fails(
-            device_packages() + [package("systemprompt-agent", "domain", [dep("systemprompt-runner")])],
-            "systemprompt-agent (domain) -> systemprompt-runner (domain): domain crates must not depend on each other",
+            device_packages() + [package("systemprompt-agent", "domain", [dep("systemprompt-drive")])],
+            "systemprompt-agent (domain) -> systemprompt-drive (domain): domain crates must not depend on each other",
         )
 
     def test_device_crate_naming_a_layer_above_fails(self):
@@ -145,8 +140,8 @@ class LintLayers(unittest.TestCase):
             "systemprompt-device (infra) -> systemprompt-engine (domain)",
         )
         self.assert_fails(
-            device_packages({"systemprompt-proxy": ["systemprompt-harness"]}),
-            "systemprompt-proxy (domain) -> systemprompt-harness (app)",
+            device_packages({"systemprompt-drive": ["systemprompt-harness"]}),
+            "systemprompt-drive (domain) -> systemprompt-harness (app)",
         )
 
     def test_repository_passes(self):

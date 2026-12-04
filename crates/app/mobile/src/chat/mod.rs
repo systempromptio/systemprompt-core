@@ -22,7 +22,8 @@ use systemprompt_identifiers::{AgentName, ContextId};
 
 pub use conversation::{ChatConversation, ConversationListener};
 pub use history::{
-    ChatHistory, ChatHistoryListener, ChatHistorySnapshot, ConversationStatus, PastConversation,
+    ChatHistory, ChatHistoryListener, ChatHistorySnapshot, ConversationChange, ConversationStatus,
+    PastConversation,
 };
 pub use snapshot::{
     AttachmentProgress, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationSnapshot,

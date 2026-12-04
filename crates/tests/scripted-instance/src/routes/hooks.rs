@@ -106,7 +106,13 @@ pub(crate) async fn govern(
             decision(ALLOW, None)
         },
         Verdict::Deny { reason } => {
-            decisions::record(&state, session_id, tool, DecisionVerdict::Deny, Some(reason.as_str()));
+            decisions::record(
+                &state,
+                session_id,
+                tool,
+                DecisionVerdict::Deny,
+                Some(reason.as_str()),
+            );
             decision(DENY, Some(reason.clone()))
         },
         Verdict::Delay { millis } => {

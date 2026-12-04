@@ -28,7 +28,10 @@ struct Late {
 #[async_trait]
 impl Transport for Late {
     async fn send(&self, request: HttpRequest) -> Result<HttpResponse, TransportError> {
-        self.script.get_or_init(Scripted::default).send(request).await
+        self.script
+            .get_or_init(Scripted::default)
+            .send(request)
+            .await
     }
 }
 
@@ -65,7 +68,10 @@ async fn the_artifact_tools_are_offered() {
 
     let tools = offered(&transport.requests()[0]);
     for tool in [names::ARTIFACT_CREATE, names::ARTIFACT_UPDATE, names::TODO] {
-        assert!(tools.iter().any(|name| name == tool), "{tool} is missing: {tools:?}");
+        assert!(
+            tools.iter().any(|name| name == tool),
+            "{tool} is missing: {tools:?}"
+        );
     }
     harness.engine.shutdown().await;
 }
@@ -134,8 +140,16 @@ async fn the_sink_creates_revises_and_reports_a_stale_version() {
     let messages = harness.engine.messages(&id).await.unwrap();
     let states = tool_states(&messages);
     assert_eq!(states.len(), 3, "{states:?}");
-    assert!(matches!(states[0], ToolState::Completed { .. }), "{:?}", states[0]);
-    assert!(matches!(states[1], ToolState::Completed { .. }), "{:?}", states[1]);
+    assert!(
+        matches!(states[0], ToolState::Completed { .. }),
+        "{:?}",
+        states[0]
+    );
+    assert!(
+        matches!(states[1], ToolState::Completed { .. }),
+        "{:?}",
+        states[1]
+    );
     match &states[2] {
         ToolState::Error { error, .. } => {
             assert!(error.contains("version 2"), "{error}");

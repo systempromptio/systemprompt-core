@@ -15,8 +15,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use systemprompt_identifiers::{
-    AiToolCallId, ContextId, McpExecutionId, McpServerId, McpToolName, SessionId, TraceId,
-    UserId,
+    AiToolCallId, ContextId, McpExecutionId, McpServerId, McpToolName, SessionId, TraceId, UserId,
 };
 use systemprompt_models::mcp::McpToolExecutionStatus;
 

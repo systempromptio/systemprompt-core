@@ -51,6 +51,25 @@ const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is deni
 const SCHEDULES_ADDED: &str = "a caller keeps schedules that start a Remote session each time they \
      fire, and the schedule fire job fires what is due (the mobile surface)";
 
+const HARNESS_TOGGLE_ADDED: &str = "admin bridge enable-harness and disable-harness enable an account \
+     for the harness host or withdraw it";
+const ROLLUPS_ADDED: &str = "the tool-call count and session activity rollups drain their counters \
+     on a schedule";
+
+const RELAY_PERSON_TOKEN: &str = "a relay member route, handler-verified by the desktop's person \
+     token (the desktop socket, pairing creation, the devices list and revocation)";
+const RELAY_DEVICE_CREDENTIAL: &str = "a relay member route, handler-verified by the phone's device \
+     credential (the device socket)";
+const RELAY_MOBILE_CREDENTIAL: &str = "a relay member route, handler-verified by the signed-in \
+     phone's mobile credential (token refresh and sign-out)";
+const RELAY_MOBILE_TOKEN: &str = "a relay member route, handler-verified by the phone's \
+     relay-mobile token (the session read)";
+const RELAY_PAIRING_TOKEN: &str = "a relay member route, handler-verified by the one-time pairing \
+     token (the pairing claim)";
+const RELAY_SIGN_IN: &str = "a relay member route, public as a step of the phone's sign-in: \
+     discovery, the consent page and its decision behind the instance's browser sign-in, and the \
+     one-time code exchange with its PKCE verifier";
+
 const ROUTE_DELTA: &[(&str, Side, &str)] = &[
     (
         "GET /api/v1/brain/disputes",
@@ -155,6 +174,21 @@ const ROUTE_DELTA: &[(&str, Side, &str)] = &[
         SESSIONS_ADDED,
     ),
     (
+        "DELETE /api/v1/sessions/{context_id}",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "PUT /api/v1/sessions/{context_id}/title",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
+        "PUT /api/v1/sessions/{context_id}/archive",
+        Side::OnlyAdmitted,
+        SESSIONS_ADDED,
+    ),
+    (
         "GET /api/v1/sessions/{context_id}/stream",
         Side::OnlyAdmitted,
         SESSIONS_ADDED,
@@ -168,6 +202,71 @@ const ROUTE_DELTA: &[(&str, Side, &str)] = &[
         "GET /api/v1/notifications/{notification_id}/target",
         Side::OnlyAdmitted,
         TARGET_ADDED,
+    ),
+    (
+        "DELETE /api/v1/relay/devices/{device_id}",
+        Side::OnlyAdmitted,
+        RELAY_PERSON_TOKEN,
+    ),
+    (
+        "GET /api/v1/relay/desktop",
+        Side::OnlyAdmitted,
+        RELAY_PERSON_TOKEN,
+    ),
+    (
+        "GET /api/v1/relay/devices",
+        Side::OnlyAdmitted,
+        RELAY_PERSON_TOKEN,
+    ),
+    (
+        "POST /api/v1/relay/pairings",
+        Side::OnlyAdmitted,
+        RELAY_PERSON_TOKEN,
+    ),
+    (
+        "GET /api/v1/relay/device",
+        Side::OnlyAdmitted,
+        RELAY_DEVICE_CREDENTIAL,
+    ),
+    (
+        "POST /api/v1/relay/mobile/refresh",
+        Side::OnlyAdmitted,
+        RELAY_MOBILE_CREDENTIAL,
+    ),
+    (
+        "POST /api/v1/relay/mobile/revoke",
+        Side::OnlyAdmitted,
+        RELAY_MOBILE_CREDENTIAL,
+    ),
+    (
+        "GET /api/v1/relay/mobile/session",
+        Side::OnlyAdmitted,
+        RELAY_MOBILE_TOKEN,
+    ),
+    (
+        "POST /api/v1/relay/pairings/claim",
+        Side::OnlyAdmitted,
+        RELAY_PAIRING_TOKEN,
+    ),
+    (
+        "GET /api/v1/relay/mobile/discovery",
+        Side::OnlyAdmitted,
+        RELAY_SIGN_IN,
+    ),
+    (
+        "GET /api/v1/relay/mobile/authorize",
+        Side::OnlyAdmitted,
+        RELAY_SIGN_IN,
+    ),
+    (
+        "POST /api/v1/relay/mobile/authorize/decision",
+        Side::OnlyAdmitted,
+        RELAY_SIGN_IN,
+    ),
+    (
+        "POST /api/v1/relay/mobile/token",
+        Side::OnlyAdmitted,
+        RELAY_SIGN_IN,
     ),
     (
         "GET /api/v1/content/{source_id}/{slug}/md",
@@ -194,6 +293,16 @@ const COMMAND_DELTA: &[(&str, Side, &str)] = &[
     ("plugins validate", Side::OnlyBaseline, PLUGINS_REMOVED),
     ("admin secrets", Side::OnlyAdmitted, RESEAL_ADDED),
     ("admin secrets reseal", Side::OnlyAdmitted, RESEAL_ADDED),
+    (
+        "admin bridge disable-harness",
+        Side::OnlyAdmitted,
+        HARNESS_TOGGLE_ADDED,
+    ),
+    (
+        "admin bridge enable-harness",
+        Side::OnlyAdmitted,
+        HARNESS_TOGGLE_ADDED,
+    ),
 ];
 const JOB_DELTA: &[(&str, Side, &str)] = &[
     (
@@ -202,6 +311,16 @@ const JOB_DELTA: &[(&str, Side, &str)] = &[
         APPROVAL_TIMEOUT_ADDED,
     ),
     ("session_schedule_fire", Side::OnlyAdmitted, SCHEDULES_ADDED),
+    (
+        "ai_request_tool_call_count_rollup",
+        Side::OnlyAdmitted,
+        ROLLUPS_ADDED,
+    ),
+    (
+        "user_session_activity_rollup",
+        Side::OnlyAdmitted,
+        ROLLUPS_ADDED,
+    ),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,8 +1,9 @@
-//! The sign-in flow as a view reads it: the step, the phase with a plain
-//! fault, and the instance found, with no URL, version, passkey, vault or
-//! certificate type. `systemprompt_harness::client::sign_in::SignInState`
-//! reduces itself to a [`SignInView`] with `view()`; the machine and its
-//! platform stay there.
+//! The sign-in flow as a view reads it.
+//!
+//! The step, the phase with a plain fault, and the instance found, with no URL,
+//! version, passkey, vault or certificate type.
+//! `systemprompt_harness::client::sign_in::SignInState` reduces itself to a
+//! [`SignInView`] with `view()`; the machine and its platform stay there.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

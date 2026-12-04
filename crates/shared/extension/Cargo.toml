@@ -22,7 +22,7 @@ router = ["dep:axum", "dep:futures", "dep:tower", "dep:http-body-util"]
 cli = ["dep:clap"]
 slack = []
 teams = []
-mcp = ["dep:rmcp", "systemprompt-models/mcp"]
+mcp = ["dep:rmcp", "dep:tokio", "systemprompt-models/mcp"]
 
 [dependencies]
 thiserror = { workspace = true }
@@ -33,6 +33,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 tracing = { workspace = true }
+tokio = { version = "1.54", default-features = false, features = ["sync"], optional = true }
 xxhash-rust = { workspace = true }
 axum = { workspace = true, optional = true }
 clap = { workspace = true, optional = true }
@@ -48,7 +49,6 @@ systemprompt-traits = { workspace = true }
 systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true }
 systemprompt-manifest = { workspace = true }
-tokio = { workspace = true }
 
 [package.metadata.docs.rs]
 all-features = true

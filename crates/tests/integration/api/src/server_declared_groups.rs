@@ -4,10 +4,12 @@
 //! token at the admin gate. Every handler-verified group is mounted with no
 //! context middleware or gate, so each one's own verifier is exercised here
 //! and must refuse: the gateway credential, the managed device credential,
-//! the MCP hop token and the upload token. Each assertion names a status or
-//! body only that verifier produces, so it fails if the verification is
-//! removed. The Slack and Teams groups are declared by their entry crates and
-//! refused in `systemprompt-messaging-entry-integration-tests`.
+//! the MCP hop token, the upload token and the relay's person token, device
+//! credential, mobile credential, mobile token and pairing token. Each
+//! assertion names a status or body only that verifier produces, so it fails
+//! if the verification is removed. The Slack and Teams groups are declared by
+//! their entry crates and refused in
+//! `systemprompt-messaging-entry-integration-tests`.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -25,8 +27,9 @@ use systemprompt_identifiers::{DocumentUploadId, JwtToken};
 use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_test_fixtures::{
-    ensure_test_bootstrap, fixture_app_context_with_config, fixture_config, test_db_pool,
+    ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config, test_db_pool,
 };
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tower::ServiceExt;
 
 async fn all_role() -> Result<(DbPool, Router)> {
@@ -36,7 +39,8 @@ async fn all_role() -> Result<(DbPool, Router)> {
     config.role = NodeRole::All;
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, super::common::reference_admitted(&[])?)
+        .await?;
     let router = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {
@@ -170,5 +174,104 @@ async fn the_upload_token_gate_refuses_an_invalid_token() -> Result<()> {
     .await?;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
     assert!(body.contains("upload link is invalid"), "{body}");
+    Ok(())
+}
+
+const RELAY_REFUSAL: &str = r#""error":"unauthorized""#;
+
+fn relay(path: &str) -> String {
+    format!("{}{path}", ApiPaths::RELAY_BASE)
+}
+
+#[tokio::test]
+async fn the_relay_routes_refuse_a_caller_without_their_credential() -> Result<()> {
+    let (_pool, app) = all_role().await?;
+    for (method, path) in [
+        ("POST", "/pairings"),
+        ("GET", "/devices"),
+        ("DELETE", "/devices/00000000-0000-4000-8000-000000000000"),
+        ("POST", "/mobile/refresh"),
+        ("POST", "/mobile/revoke"),
+        ("GET", "/mobile/session"),
+    ] {
+        for extra in [
+            vec![],
+            vec![("authorization", "Bearer not-a-relay-credential")],
+        ] {
+            let (status, body) = send(&app, method, &relay(path), &extra, String::new()).await?;
+            assert_eq!(
+                status,
+                StatusCode::UNAUTHORIZED,
+                "{method} {path} {extra:?}: {body}"
+            );
+            assert!(
+                body.contains(RELAY_REFUSAL),
+                "{method} {path} {extra:?}: {body}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_relay_pairing_claim_refuses_a_token_that_is_not_a_pairing_token() -> Result<()> {
+    let (_pool, app) = all_role().await?;
+    let body = serde_json::to_string(&serde_json::json!({
+        "token": "not-a-pairing-token",
+        "peer_id": "00112233445566778899aabbccddeeff",
+        "name": "",
+    }))?;
+    let (status, text) = send(&app, "POST", &relay("/pairings/claim"), &[], body).await?;
+    assert_eq!(status, StatusCode::GONE, "{text}");
+    assert!(text.contains("pairing_unknown"), "{text}");
+    Ok(())
+}
+
+async fn socket_answer(app: Router, path: &str, bearer: Option<&str>) -> Result<String> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let addr = listener.local_addr()?;
+    let server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+    });
+    let mut stream = tokio::net::TcpStream::connect(addr).await?;
+    let authorization = bearer.map_or_else(String::new, |token| {
+        format!("Authorization: Bearer {token}\r\n")
+    });
+    let request = format!(
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUser-Agent: declared-groups-test/1.0\r\n\
+         Connection: Upgrade, close\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n\
+         Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n{authorization}\r\n"
+    );
+    stream.write_all(request.as_bytes()).await?;
+    let mut answer = Vec::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        stream.read_to_end(&mut answer),
+    )
+    .await??;
+    server.abort();
+    Ok(String::from_utf8_lossy(&answer).into_owned())
+}
+
+#[tokio::test]
+async fn the_relay_sockets_refuse_an_upgrade_without_their_credential() -> Result<()> {
+    let (_pool, app) = all_role().await?;
+    for path in ["/desktop", "/device"] {
+        for bearer in [None, Some("not-a-relay-credential")] {
+            let answer = socket_answer(app.clone(), &relay(path), bearer).await?;
+            assert!(
+                answer.starts_with("HTTP/1.1 401"),
+                "{path} {bearer:?}: {answer}"
+            );
+            assert!(
+                answer.contains(RELAY_REFUSAL),
+                "{path} {bearer:?}: {answer}"
+            );
+        }
+    }
     Ok(())
 }

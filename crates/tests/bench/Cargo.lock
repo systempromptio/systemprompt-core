@@ -1283,7 +1283,7 @@ dependencies = [
  "elliptic-curve",
  "hex",
  "hkdf",
- "hmac 0.13.0",
+ "hmac",
  "hybrid-array",
  "kbkdf",
  "md5 0.8.1",
@@ -2320,7 +2320,6 @@ checksum = "4bb6743198531e02858aeaea5398fcc883e71851fcbcb5a2f773e2fb6cb1edf2"
 dependencies = [
  "typenum",
  "version_check",
- "zeroize",
 ]
 
 [[package]]
@@ -2604,16 +2603,7 @@ version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018"
 dependencies = [
- "hmac 0.13.0",
-]
-
-[[package]]
-name = "hmac"
-version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
-dependencies = [
- "digest 0.10.7",
+ "hmac",
 ]
 
 [[package]]
@@ -3412,7 +3402,7 @@ dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
  "getrandom 0.4.3",
- "hmac 0.13.0",
+ "hmac",
  "js-sys",
  "p256",
  "p384",
@@ -4547,7 +4537,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
 dependencies = [
  "digest 0.11.3",
- "hmac 0.13.0",
+ "hmac",
 ]
 
 [[package]]
@@ -5588,7 +5578,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4a459cddafb3fe76b31fd8f1108007566c40301feb64dc7b54656eb7388172b"
 dependencies = [
  "crypto-bigint",
- "hmac 0.13.0",
+ "hmac",
 ]
 
 [[package]]
@@ -5625,7 +5615,7 @@ dependencies = [
  "bytes",
  "chrono",
  "futures",
- "hmac 0.13.0",
+ "hmac",
  "http",
  "http-body",
  "http-body-util",
@@ -5696,7 +5686,7 @@ dependencies = [
  "crypto-common 0.2.2",
  "crypto-primes",
  "digest 0.11.3",
- "hmac 0.13.0",
+ "hmac",
  "pkcs1 0.8.0",
  "pkcs8 0.11.0",
  "rand_core 0.10.1",
@@ -6661,7 +6651,7 @@ dependencies = [
  "futures-util",
  "hex",
  "hkdf",
- "hmac 0.13.0",
+ "hmac",
  "itoa",
  "log",
  "md-5",
@@ -6957,8 +6947,6 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-identity-entry",
  "systemprompt-issues",
- "systemprompt-knowledge",
- "systemprompt-knowledge-entry",
  "systemprompt-loader",
  "systemprompt-logging",
  "systemprompt-manifest",
@@ -7659,6 +7647,7 @@ dependencies = [
  "bytes",
  "chrono",
  "hostname",
+ "loro",
  "notify-debouncer-mini",
  "parking_lot 0.13.0",
  "reqwest",
@@ -7763,6 +7752,7 @@ dependencies = [
  "systemprompt-provider-contracts",
  "systemprompt-traits",
  "thiserror 2.0.21",
+ "tokio",
  "tower",
  "tracing",
  "xxhash-rust",
@@ -7979,7 +7969,7 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "hex",
- "hmac 0.13.0",
+ "hmac",
  "metrics",
  "regex",
  "reqwest",
@@ -8110,62 +8100,6 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-mcp-host",
  "systemprompt-models",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
-name = "systemprompt-knowledge"
-version = "0.88.0"
-dependencies = [
- "async-trait",
- "chrono",
- "futures",
- "hex",
- "serde",
- "sha2 0.11.1",
- "sqlx",
- "systemprompt-database",
- "systemprompt-extension",
- "systemprompt-identifiers",
- "systemprompt-models",
- "systemprompt-provider-contracts",
- "systemprompt-traits",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "systemprompt-knowledge-entry"
-version = "0.88.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.23.1",
- "bytes",
- "chrono",
- "futures-util",
- "hex",
- "hmac 0.13.0",
- "rmcp",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "sha2 0.11.1",
- "sqlx",
- "systemprompt-ai",
- "systemprompt-database",
- "systemprompt-extension",
- "systemprompt-identifiers",
- "systemprompt-knowledge",
- "systemprompt-manifest",
- "systemprompt-mcp-host",
- "systemprompt-models",
- "systemprompt-security",
- "systemprompt-traits",
- "systemprompt-users",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -8430,7 +8364,7 @@ dependencies = [
  "chrono",
  "futures",
  "hex",
- "hmac 0.13.0",
+ "hmac",
  "http",
  "indexmap 2.14.2",
  "regex",
@@ -8757,7 +8691,7 @@ dependencies = [
  "chrono",
  "ed25519-dalek",
  "hex",
- "hmac 0.13.0",
+ "hmac",
  "ipnet",
  "jsonwebtoken",
  "lru",
@@ -8787,7 +8721,7 @@ name = "systemprompt-slack"
 version = "0.88.0"
 dependencies = [
  "hex",
- "hmac 0.13.0",
+ "hmac",
  "reqwest",
  "serde",
  "serde_json",
@@ -8829,7 +8763,7 @@ dependencies = [
  "futures",
  "futures-util",
  "hex",
- "hmac 0.13.0",
+ "hmac",
  "rand 0.10.3",
  "reqwest",
  "serde",
@@ -8977,6 +8911,7 @@ dependencies = [
 name = "systemprompt-test-hack"
 version = "0.1.0"
 dependencies = [
+ "aead",
  "ahash",
  "aho-corasick",
  "arrayvec",
@@ -8985,6 +8920,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "bitflags",
+ "block-buffer 0.12.1",
  "bstr",
  "bytecount",
  "bytemuck",
@@ -8993,7 +8929,9 @@ dependencies = [
  "camino",
  "cc",
  "chacha20",
+ "chacha20poly1305",
  "chrono",
+ "chrono-tz",
  "cipher",
  "console",
  "const-oid 0.10.2",
@@ -9007,9 +8945,10 @@ dependencies = [
  "digest 0.10.7",
  "digest 0.11.3",
  "displaydoc",
- "ed25519",
+ "ecdsa",
  "ed25519-dalek",
  "either",
+ "elliptic-curve",
  "flate2",
  "form_urlencoded",
  "futures-channel",
@@ -9017,14 +8956,13 @@ dependencies = [
  "futures-io",
  "futures-sink",
  "futures-util",
- "generic-array",
  "getrandom 0.2.17",
  "getrandom 0.3.4",
  "getrandom 0.4.3",
  "globset",
  "hashbrown 0.16.1",
  "hashbrown 0.17.1",
- "hmac 0.12.1",
+ "hmac",
  "hybrid-array",
  "hyper",
  "hyper-rustls",
@@ -9047,22 +8985,24 @@ dependencies = [
  "num-iter",
  "num-traits",
  "once_cell",
+ "p256",
  "percent-encoding",
  "phf 0.14.0",
  "phf_shared 0.14.0",
  "pkcs8 0.11.0",
+ "ppv-lite86",
  "proc-macro2",
  "prost 0.13.5",
  "quote",
  "rand 0.10.3",
  "rand 0.8.8",
  "rand 0.9.5",
+ "rand_chacha 0.3.1",
  "regex",
  "regex-automata",
  "regex-syntax",
  "reqwest",
  "rmcp",
- "rsa 0.9.10",
  "rust_decimal",
  "rustix 1.1.6",
  "rustls",
@@ -9095,6 +9035,7 @@ dependencies = [
  "systemprompt-analytics-entry",
  "systemprompt-cloud-entry",
  "systemprompt-documents",
+ "systemprompt-drive",
  "systemprompt-extension",
  "systemprompt-files",
  "systemprompt-files-entry",
@@ -9112,6 +9053,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-stream",
+ "tokio-tungstenite",
  "tokio-util",
  "toml_datetime",
  "toml_edit",
@@ -9121,6 +9063,7 @@ dependencies = [
  "tracing",
  "tracing-core",
  "tracing-subscriber",
+ "tungstenite",
  "url",
  "winnow",
  "xxhash-rust",
@@ -9142,12 +9085,12 @@ dependencies = [
  "systemprompt-brain",
  "systemprompt-content",
  "systemprompt-database",
+ "systemprompt-documents",
  "systemprompt-events",
  "systemprompt-extension",
  "systemprompt-files",
  "systemprompt-governance",
  "systemprompt-identifiers",
- "systemprompt-knowledge",
  "systemprompt-logging",
  "systemprompt-marketplace",
  "systemprompt-mcp",
@@ -9783,7 +9726,7 @@ dependencies = [
  "chrono",
  "encoding_rs",
  "fancy-regex 0.18.0",
- "hmac 0.13.0",
+ "hmac",
  "html5gum",
  "imagesize",
  "jiff 0.2.28",

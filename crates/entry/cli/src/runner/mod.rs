@@ -96,7 +96,6 @@ async fn run_inner(
     env: EnvOverrides,
 ) -> Result<()> {
     let desc = invocation.descriptor();
-    stamp_api_server_identity(&desc)?;
 
     let cli_config = configure_output(output, &invocation, &env);
 
@@ -156,6 +155,10 @@ async fn run_inner(
             },
             profile_routing::BootstrapOutcome::ContinueLocal => {},
         }
+    }
+
+    if let Some(loaded) = profile.as_deref() {
+        stamp_api_server_identity(&desc, loaded.profile())?;
     }
 
     let local = LocalBoot {
@@ -223,11 +226,14 @@ fn resolve_log_level(
     Some("warn".to_owned())
 }
 
-fn stamp_api_server_identity(desc: &CommandDescriptor) -> Result<()> {
+fn stamp_api_server_identity(
+    desc: &CommandDescriptor,
+    profile: &systemprompt_manifest::Profile,
+) -> Result<()> {
     if !desc.serves_api() {
         return Ok(());
     }
-    match subprocess::stamp_api_server()
+    match subprocess::stamp_api_server(std::path::Path::new(&profile.paths.system))
         .context("Failed to re-execute the API server with its identity marker")?
     {
         ApiServerStamp::Stamped | ApiServerStamp::Unverifiable => Ok(()),

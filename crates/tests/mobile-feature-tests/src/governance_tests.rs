@@ -1,9 +1,7 @@
 //! The governance surface: the person's decisions newest first, narrowed
-//! to a session, one decision read by its id; and the instance access a
-//! knowledge client is built from.
+//! to a session, one decision read by its id.
 
 use chrono::{TimeDelta, Utc};
-use systemprompt_client::PhoneClient;
 use systemprompt_identifiers::{McpToolName, NativeSessionId};
 use systemprompt_mobile::{FeaturePhase, MobileError};
 use systemprompt_models::bridge::governance_decisions::{DecisionVerdict, GovernanceDecisionView};
@@ -68,26 +66,9 @@ async fn no_decision_reads_as_empty() {
     assert_eq!(governance.state().phase, FeaturePhase::Empty);
 }
 
-#[tokio::test]
-async fn the_instance_access_builds_a_client_the_instance_accepts() {
-    let instance = ScriptedInstance::builder().start().await.unwrap();
-    let phone = signed_in(&instance).await;
-
-    let access = phone.app.knowledge().unwrap();
-    let client = PhoneClient::new(&access.base_url, access.token.clone()).unwrap();
-
-    assert_eq!(
-        access.base_url.trim_end_matches('/'),
-        instance.base_url().trim_end_matches('/')
-    );
-    assert!(client.list_agents().await.is_ok());
-    assert!(!format!("{access:?}").contains(access.token.as_str()));
-}
-
 #[test]
-fn neither_is_handed_out_before_anyone_signs_in() {
+fn governance_is_not_handed_out_before_anyone_signs_in() {
     let app = app();
 
     assert_eq!(app.governance().map(|_| ()), Err(MobileError::NotSignedIn));
-    assert_eq!(app.knowledge().map(|_| ()), Err(MobileError::NotSignedIn));
 }

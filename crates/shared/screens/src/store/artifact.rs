@@ -36,18 +36,24 @@ impl Artifact {
     }
 }
 
-/// What an artifact holds. The serde tag `type` names the kind: Markdown text,
+/// What an artifact holds.
+///
+/// The serde tag `type` names the kind: Markdown text,
 /// a table whose rows hold one cell per column in column order, a list, a chart
 /// of named series, or a form the person fills in and submits to the agent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ArtifactBody {
-    Text { markdown: String },
+    Text {
+        markdown: String,
+    },
     Table {
         columns: Vec<TableColumn>,
         rows: Vec<Vec<Cell>>,
     },
-    List { items: Vec<ListItem> },
+    List {
+        items: Vec<ListItem>,
+    },
     Chart {
         kind: ChartKind,
         #[serde(default, skip_serializing_if = "Option::is_none")]

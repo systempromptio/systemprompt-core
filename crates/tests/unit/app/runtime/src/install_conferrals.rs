@@ -195,7 +195,8 @@ fn the_install_tables_are_exactly_the_ruled_rows() {
             "git-source-sync",
             "scoped-tokens",
             "broker-calls",
-            "admitted-models"
+            "admitted-models",
+            "agent-invocations"
         ]
     );
 }

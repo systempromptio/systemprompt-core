@@ -194,6 +194,7 @@ pub(crate) fn summary(state: SessionState, age_minutes: i64) -> SessionSummary {
         provenance: SessionProvenance::Instance,
         state,
         pending_approvals: 0,
+        archived: false,
         created_at: at,
         updated_at: at,
     }

@@ -85,6 +85,8 @@ fn refused() -> BTreeSet<String> {
         ApiPaths::BRIDGE_STREAM.to_owned(),
         ApiPaths::BRIDGE_LATEST.to_owned(),
         ApiPaths::BRIDGE_DOWNLOAD_ROUTE.to_owned(),
+        ApiPaths::HARNESS_LATEST.to_owned(),
+        ApiPaths::HARNESS_DOWNLOAD_ROUTE.to_owned(),
         ApiPaths::BRIDGE_AUTH_SESSION.to_owned(),
         ApiPaths::BRIDGE_AUTH_SESSION_PAT.to_owned(),
         ApiPaths::BRIDGE_AUTH_OAUTH_CLIENT.to_owned(),

@@ -42,15 +42,13 @@ fn unpack(archive: &Path, into: &Path, binary_name: &str) -> Result<PathBuf, Upd
     if !out.status.success() {
         return Err(UpdateError::Unpack {
             detail: format!(
-            "tar failed: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        ),
+                "tar failed: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ),
         });
     }
-    find_binary(into, binary_name).ok_or_else(|| {
-        UpdateError::Unpack {
-            detail: format!("the archive contains no {binary_name} executable"),
-        }
+    find_binary(into, binary_name).ok_or_else(|| UpdateError::Unpack {
+        detail: format!("the archive contains no {binary_name} executable"),
     })
 }
 

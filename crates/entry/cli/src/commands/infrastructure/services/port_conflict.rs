@@ -6,6 +6,7 @@
 
 use crate::interactive::confirm_optional;
 use anyhow::{Context, Result};
+use std::path::Path;
 use std::time::Duration;
 use systemprompt_extension::cli::{CliConfig, Prompter};
 use systemprompt_loader::subprocess;
@@ -16,8 +17,9 @@ use systemprompt_traits::{StartupEvent, StartupEventExt, StartupEventSender};
 const PORT_RELEASE: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct PortRequest {
+pub(super) struct PortRequest<'a> {
     pub(super) port: u16,
+    pub(super) root: &'a Path,
     pub(super) holder_grace: Duration,
     pub(super) kill_port_process: bool,
 }
@@ -26,9 +28,10 @@ pub(super) async fn ensure_port_free(
     prompter: &dyn Prompter,
     PortRequest {
         port,
+        root,
         holder_grace,
         kill_port_process,
-    }: PortRequest,
+    }: PortRequest<'_>,
     config: &CliConfig,
     events: Option<&StartupEventSender>,
 ) -> Result<()> {
@@ -44,6 +47,7 @@ pub(super) async fn ensure_port_free(
                 port,
                 pid,
                 holder_grace,
+                verified: subprocess::owns(pid, &subprocess::ChildClaim::api_server(root)).await,
             },
             kill_port_process,
             config,
@@ -68,6 +72,7 @@ struct PortConflict {
     port: u16,
     pid: u32,
     holder_grace: Duration,
+    verified: bool,
 }
 
 async fn port_holder(port: u16) -> Result<Option<u32>> {
@@ -79,6 +84,7 @@ async fn stop_confirmed_holder(conflict: PortConflict) -> Result<()> {
         port,
         pid,
         holder_grace,
+        ..
     } = conflict;
     if port_holders(port).await?.contains(&pid) {
         subprocess::terminate_gracefully(pid, holder_grace)
@@ -98,12 +104,16 @@ async fn handle_port_conflict(
     config: &CliConfig,
     events: Option<&StartupEventSender>,
 ) -> Result<()> {
-    let PortConflict { port, pid, .. } = conflict;
+    let PortConflict {
+        port,
+        pid,
+        verified,
+        ..
+    } = conflict;
     if events.is_none() {
         CliService::warning(&format!("Port {} is already in use by PID {}", port, pid));
     }
 
-    let verified = subprocess::owns(pid, &subprocess::ChildClaim::ApiServer).await;
     let should_kill = if verified {
         kill_port_process
             || confirm_optional(

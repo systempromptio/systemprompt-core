@@ -55,6 +55,8 @@ mod session_mutations;
 mod session_queries;
 #[cfg(test)]
 mod session_support;
+#[cfg(test)]
+mod user_session_activity_db;
 
 #[cfg(test)]
 mod ai_session_provider;

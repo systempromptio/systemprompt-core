@@ -6,6 +6,7 @@ use super::inventory::{RouteKey, router_inventory};
 pub(super) enum Family {
     Documents,
     Folders,
+    LivePages,
     Drive,
     Uploads,
     Issues,

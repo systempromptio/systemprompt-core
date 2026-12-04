@@ -13,7 +13,7 @@ use systemprompt_runtime::{ShutdownRequest, validate_system};
 use systemprompt_traits::{Phase, StartupEvent, StartupEventExt, StartupEventSender};
 
 use super::port_conflict::{PortRequest, ensure_port_free};
-use super::{get_api_addr, get_api_port};
+use super::{get_api_addr, get_api_port, get_api_root};
 
 #[derive(Debug, Clone, Copy)]
 pub struct ServeOptions {
@@ -62,6 +62,7 @@ pub async fn execute_with_events(
         prompter,
         PortRequest {
             port,
+            root: get_api_root(profile),
             holder_grace: profile.server.shutdown.child_grace(),
             kill_port_process,
         },

@@ -76,6 +76,8 @@ fn the_read_model_rollups_declare_a_default_schedule() {
         "log_summary_rollup",
         "trace_facts_rollup",
         "user_context_counters_rollup",
+        "user_session_activity_rollup",
+        "ai_request_tool_call_count_rollup",
         "backfill_rollups",
     ] {
         assert!(

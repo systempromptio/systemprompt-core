@@ -138,8 +138,8 @@ impl Extension for AgentRunsExtension {
                         AgentRunnerSources {
                             signing_keys: r.get::<SigningKeys>()?,
                             harness: r.optional::<DynRevisionBundleSource>(),
+                            origins,
                         },
-                        origins,
                     )))
                 },
             )

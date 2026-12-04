@@ -10,6 +10,7 @@ mod marked_tests;
 mod paths_tests;
 mod registry_key_tests;
 mod revert_tests;
+#[cfg(unix)]
 mod settle_git_tests;
 mod snapshot_tests;
 mod support;

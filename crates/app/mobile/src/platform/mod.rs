@@ -49,11 +49,6 @@ pub use push::apns_device_token;
 #[cfg(feature = "remote")]
 pub(crate) use remote_store::pairing_store;
 
-pub mod target_exports {
-    #[cfg(target_os = "ios")]
-    pub use super::ios::secure_storage_check;
-}
-
 // Why: the HTTP client is built without a cryptography provider, so one must
 // be installed before the first client is built or the build panics. Android
 // installs it in its JNI start-up.

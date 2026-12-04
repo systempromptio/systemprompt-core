@@ -231,7 +231,7 @@ async fn answer(ctx: &LineCtx, held: &PhoneLink, stream: u32, body: &[u8]) {
             state
                 .since
                 .entry(session.clone())
-                .or_insert(now_ms().cast_signed());
+                .or_insert_with(|| now_ms().cast_signed());
             state.opened.insert(session);
         }
         push(state, &events);

@@ -8,8 +8,10 @@
 //! alone.
 //!
 //! It owns the content audience rollups (`content_engagement_rollup_hourly`,
-//! `analytics_page_view_rollup_hourly`) and binds their backfill to the
-//! kernel's rollup drainer.
+//! `analytics_page_view_rollup_hourly`) and the human-visit rollup
+//! (`session_dimension_rollup_hourly`, a projection over the `users` member's
+//! session and user tables), and binds their backfill to the kernel's rollup
+//! drainer.
 //!
 //! It provides the per-endpoint viewer counts (`DynContentAudienceCounts`)
 //! the content member ranks its popular lists by.
@@ -163,6 +165,12 @@ fn contribute_rollups(c: &mut Contributions<'_>) {
         projector: "refresh_analytics_page_view_rollup_hourly",
         batch: ROLLUP_BATCH,
         budget: ROLLUP_BUDGET,
+    })
+    .projection::<BackfillRollups>(ProjectionDrain {
+        projection: "session_dimension_rollup_hourly",
+        projector: "refresh_session_dimension_rollup_hourly",
+        batch: ROLLUP_BATCH,
+        budget: ROLLUP_BUDGET,
     });
 }
 
@@ -183,6 +191,16 @@ fn schemas() -> Vec<SchemaDefinition> {
             include_str!("../schema/content_audience_rollups.sql"),
         )
         .with_required_columns(vec!["bucket".into(), "content_id".into(), "views".into()]),
+        SchemaDefinition::new(
+            "session_dimension_rollup_hourly",
+            include_str!("../schema/session_dimension_rollup_hourly.sql"),
+        )
+        .with_required_columns(vec![
+            "bucket".into(),
+            "dimension".into(),
+            "dimension_key".into(),
+            "sessions".into(),
+        ]),
         SchemaDefinition::sql_only(include_str!("../schema/report_views.sql")),
     ]
 }

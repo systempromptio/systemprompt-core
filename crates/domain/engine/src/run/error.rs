@@ -189,7 +189,8 @@ const fn store_kind(error: &StoreError) -> ErrorKind {
         | StoreError::Open { .. }
         | StoreError::FutureSchema { .. }
         | StoreError::Migration { .. }
-        | StoreError::Corrupt { .. } => ErrorKind::Storage,
+        | StoreError::Corrupt { .. }
+        | StoreError::OutOfRange { .. } => ErrorKind::Storage,
     }
 }
 

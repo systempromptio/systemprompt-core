@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT dimension_key AS \"key!\", SUM(sessions)::bigint AS \"sessions!\"\n            FROM session_dimension_rollup_hourly\n            WHERE dimension = COALESCE($3::text, 'all')\n              AND bucket >= $1 AND bucket < $2\n            GROUP BY 1\n            HAVING SUM(sessions) > 0\n            ORDER BY 2 DESC, 1\n            LIMIT $4\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_dimension_rollup_hourly",
+            "name": "dimension_key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sessions!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "525903b65d1e78196b716bd36993f0f209f7828391e38c6c053c55b84c4200d4"
+}

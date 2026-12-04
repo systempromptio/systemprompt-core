@@ -1,0 +1,196 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n                mcp_execution_id as \"mcp_execution_id!: McpExecutionId\",\n                tool_name as \"tool_name!: McpToolName\",\n                server_name as \"server_name!: McpServerId\",\n                context_id,\n                ai_tool_call_id as \"ai_tool_call_id: AiToolCallId\",\n                user_id as \"user_id!: UserId\",\n                status as \"status!: McpToolExecutionStatus\",\n                input as \"input!\",\n                output,\n                error_message,\n                execution_time_ms,\n                started_at as \"started_at!\",\n                completed_at,\n                source as \"source!\",\n                correlation as \"correlation!\"\n            FROM mcp_tool_executions\n            WHERE ai_tool_call_id = ANY($1)\n            ORDER BY started_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mcp_execution_id!: McpExecutionId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "mcp_execution_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "tool_name!: McpToolName",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "tool_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "server_name!: McpServerId",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "server_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "context_id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "context_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "ai_tool_call_id: AiToolCallId",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "ai_tool_call_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "user_id!: UserId",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status!: McpToolExecutionStatus",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "input!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "input"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "output",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "output"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "error_message",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "error_message"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "execution_time_ms",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "execution_time_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "started_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "completed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "completed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "source!",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "correlation!",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "mcp_tool_executions",
+            "name": "correlation"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "9d07bc460f1443848d7d9b459bc8276b32549d9d656c2f35556242ad0db181b6"
+}

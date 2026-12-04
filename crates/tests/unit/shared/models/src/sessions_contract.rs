@@ -6,9 +6,11 @@ use systemprompt_models::sessions::{
     ArgumentRedaction, ClientSessionEvent, ControlAck, ControlEnvelope, ControlSendRequest,
     CreateScheduleRequest, DecisionRecording, DeviceControl, EmptyModePolicy, ExecutionMode,
     InstanceModePolicy, ModeAvailability, ModeAvailabilityReport, ModeUnavailable, PolicyWidening,
-    PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, SessionCursor, SessionCustomEvent,
-    SessionEvent, SessionEventName, SessionListQuery, SessionProvenance, SessionSummary,
-    StartRemoteSessionRequest, TurnIndex, WidenPolicyRequest, WorkspaceSource,
+    PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, RenameSessionRequest,
+    ScheduleDetail, ScheduleSummary, SessionCursor, SessionCustomEvent, SessionEvent,
+    SessionEventName, SessionListQuery, SessionProvenance, SessionSummary,
+    SetSessionArchivedRequest, StartRemoteSessionRequest, TurnIndex, WidenPolicyRequest,
+    WorkspaceSource,
 };
 
 const CONTEXT: &str = "6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f";
@@ -76,6 +78,7 @@ fn a_session_row_carries_its_mode_and_provenance() {
         "provenance": {"kind": "device", "device_id": "dev-1"},
         "state": "awaiting_approval",
         "pending_approvals": 1,
+        "archived": false,
         "created_at": "2026-11-28T10:00:00Z",
         "updated_at": "2026-11-28T10:05:00Z"
     });
@@ -163,6 +166,14 @@ fn remote_sessions_and_workspaces_round_trip() {
 }
 
 #[test]
+fn a_session_is_named_and_archived() {
+    assert_round_trip::<RenameSessionRequest>(json!({"title": "Quarterly notes"}));
+    assert_round_trip::<SetSessionArchivedRequest>(json!({"archived": true}));
+    assert_round_trip::<SessionListQuery>(json!({"archived": true}));
+    assert_round_trip::<SessionListQuery>(json!({}));
+}
+
+#[test]
 fn schedules_round_trip() {
     assert_round_trip::<CreateScheduleRequest>(json!({
         "name": "nightly triage",
@@ -171,6 +182,21 @@ fn schedules_round_trip() {
         "workspace": {"kind": "none"},
         "cadence": {"cron": "0 2 * * *"}
     }));
+    let stored = json!({
+        "id": "0b6c8a52-3f0e-4c1d-9e2a-7b5d4c3a2f10",
+        "name": "nightly triage",
+        "agent": "developer_agent",
+        "workspace": {"kind": "none"},
+        "cadence": {"cron": "0 2 * * *"},
+        "state": {"state": "paused", "reason": "repeated_failure"},
+        "last_fired_at": "2026-11-28T02:00:00Z",
+        "consecutive_failures": 3,
+        "created_at": "2026-11-27T09:00:00Z",
+        "prompt": "triage"
+    });
+    assert_round_trip::<ScheduleDetail>(stored.clone());
+    let summary: ScheduleSummary = serde_json::from_value(stored).expect("decodes");
+    assert_eq!(summary.consecutive_failures, 3);
 }
 
 #[test]
@@ -283,7 +309,10 @@ fn an_approval_names_its_rule_and_a_decision_its_decider() {
     });
     assert_round_trip::<ApprovalView>(held.clone());
     let view: ApprovalView = serde_json::from_value(held).expect("decodes");
-    assert_eq!(view.rule.as_deref(), Some("production deploys need a person"));
+    assert_eq!(
+        view.rule.as_deref(),
+        Some("production deploys need a person")
+    );
     let decided = json!({
         "call_id": "call-1",
         "recording": "recorded",

@@ -1,6 +1,8 @@
-//! `/api/v1/sessions` and `/api/v1/approvals`: the caller's sessions in every
-//! mode, their resumable stream and control, and the held calls the caller
-//! answers.
+//! `/api/v1/sessions` and `/api/v1/approvals`: the caller's sessions and
+//! the held calls the caller answers.
+//!
+//! The sessions are served in every mode, with their resumable stream and
+//! control. A caller also names, archives and deletes a session of theirs.
 //!
 //! Every route is the caller's own. A session another user owns is 404, as
 //! an unknown one is, and so is a held call of another user's session. A
@@ -142,6 +144,24 @@ fn remote_routes(set: SessionsBuilder) -> SessionsBuilder {
 fn record_routes(set: SessionsBuilder) -> SessionsBuilder {
     set.route(Method::GET, "/", handlers::list_sessions, USER)
         .route(Method::GET, "/{context_id}", handlers::get_session, USER)
+        .route(
+            Method::DELETE,
+            "/{context_id}",
+            handlers::delete_session,
+            USER,
+        )
+        .route(
+            Method::PUT,
+            "/{context_id}/title",
+            handlers::rename_session,
+            USER,
+        )
+        .route(
+            Method::PUT,
+            "/{context_id}/archive",
+            handlers::set_session_archived,
+            USER,
+        )
         .route(
             Method::GET,
             "/{context_id}/stream",

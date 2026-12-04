@@ -17,16 +17,16 @@
 //! runs on the one runtime in [`runtime`]; its documentation states how a
 //! change callback reaches the app. Every failure crosses the boundary as a
 //! [`MobileError`]. No token, credential or key type is exported, and no
-//! exported call returns one; `App::knowledge`, which only a Rust host can
-//! call, is the one place a session token is handed out.
+//! exported call returns one.
 //!
 //! On Android the binding library defines its JNI start-up entry with
 //! `android_initialiser!`, which exists only on Android targets (see
 //! `platform::android`). iOS needs no start-up call: the device slice is the
 //! app's Keychain and container (see `platform::ios`), and
-//! `secure_storage_check`, exported on iOS alone, proves the Keychain keeps
-//! and returns an item. [`apns_device_token`] and [`read_pairing_scan`] read
-//! the two inputs the operating system hands the app.
+//! `platform::ios::secure_storage_check`, compiled on iOS alone, proves the
+//! Keychain keeps and returns an item. [`apns_device_token`] and
+//! [`read_pairing_scan`] read the two inputs the operating system hands the
+//! app.
 //!
 //! # Feature flags
 //!
@@ -34,12 +34,10 @@
 //! `documents`, `preferences`. Each adds its slice to
 //! [`compiled_features`]; none is on by default. `remote` adds the phone
 //! side of remote control: the paired-desktop model and the desktop link.
-//! `brain`, `governance` and `knowledge` add surfaces a Rust host drives,
-//! outside the generated binding and outside the phone member policy:
-//! `App::brain` (the facts and proposals as the brain screen's models),
-//! `App::governance` (the person's governance decisions) and
-//! `App::knowledge` (the address and bearer a knowledge client is built
-//! from).
+//! `brain` and `governance` add surfaces a Rust host drives, outside the
+//! generated binding and outside the phone member policy: `App::brain` (the
+//! facts and proposals as the brain screen's models) and `App::governance`
+//! (the person's governance decisions).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -64,8 +62,6 @@ mod governance;
 #[cfg(feature = "inbox")]
 mod inbox;
 mod instances;
-#[cfg(feature = "knowledge")]
-mod knowledge;
 pub mod lifecycle;
 #[cfg(feature = "remote")]
 mod model;
@@ -100,8 +96,9 @@ pub use brain::Brain;
 #[cfg(feature = "chat")]
 pub use chat::{
     AttachmentProgress, Chat, ChatConversation, ChatHistory, ChatHistoryListener,
-    ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationListener,
-    ConversationSnapshot, ConversationStatus, PastConversation, TranscriptItem,
+    ChatHistorySnapshot, ChatSendFault, ComposerAttachment, ComposerSnapshot, ConversationChange,
+    ConversationListener, ConversationSnapshot, ConversationStatus, PastConversation,
+    TranscriptItem,
 };
 pub use diagnostics::{Diagnostics, diagnostics};
 #[cfg(feature = "documents")]
@@ -135,8 +132,6 @@ pub use systemprompt_client::TransportFailure;
 // Why: a Rust host names the provider it registers a token with, matches
 // where a resolved notification leads, and opens a notification by its id.
 pub use instances::{AppRelease, InstanceDiscovery, Instances};
-#[cfg(feature = "knowledge")]
-pub use knowledge::InstanceAccess;
 pub use lifecycle::{AppState, Lifecycle};
 #[cfg(feature = "remote")]
 pub use model::{
@@ -149,7 +144,6 @@ pub use model::{
     PairedTool, PairedToolStatus, PairedTurn, PairedTurnStatus, PairedUsage, paired_label,
     paired_route,
 };
-pub use platform::target_exports::*;
 pub use platform::{PairingScan, apns_device_token, read_pairing_scan};
 #[cfg(feature = "preferences")]
 pub use preferences::{
@@ -209,9 +203,9 @@ pub use systemprompt_models::notifications::PushProvider;
 #[cfg(feature = "runs")]
 pub use systemprompt_models::sessions::{
     CreateScheduleRequest, ExecutionMode, ModeAvailability, ModeUnavailable, RemoteIsolation,
-    RepositoryCheckout, ScheduleCadence, SchedulePauseReason, ScheduleState, ScheduleSummary,
-    SessionState, SessionSummary, StartRemoteSessionRequest, StartRemoteSessionResponse,
-    WorkspaceSource,
+    RepositoryCheckout, ScheduleCadence, ScheduleDetail, SchedulePauseReason, ScheduleState,
+    ScheduleSummary, SessionState, SessionSummary, StartRemoteSessionRequest,
+    StartRemoteSessionResponse, WorkspaceSource,
 };
 
 uniffi::setup_scaffolding!();

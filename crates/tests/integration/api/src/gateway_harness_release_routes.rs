@@ -163,8 +163,8 @@ async fn an_anonymous_caller_is_refused_on_both_routes() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn the_default_feed_reports_the_newest_harness_release_with_its_notes()
--> anyhow::Result<()> {
+async fn the_default_feed_reports_the_newest_harness_release_with_its_notes() -> anyhow::Result<()>
+{
     mount_feed().await;
     let (app, token) = app().await?;
 
@@ -236,8 +236,7 @@ async fn an_undeclared_channel_and_an_unknown_platform_are_not_found() -> anyhow
 }
 
 #[tokio::test]
-async fn a_download_streams_the_channel_asset_under_its_published_filename() -> anyhow::Result<()>
-{
+async fn a_download_streams_the_channel_asset_under_its_published_filename() -> anyhow::Result<()> {
     let s = mount_feed().await;
     Mock::given(method("GET"))
         .and(path("/asset/harness-canary-v0.80.3"))

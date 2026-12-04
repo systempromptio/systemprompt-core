@@ -22,8 +22,7 @@ mod route_ids;
 mod rules;
 
 pub use changes::{
-    EntityChanges, EntityChangesOutcome, EntityRetirement, EntityUpsert, RuleCorrection,
-    RuleUpsert,
+    EntityChanges, EntityChangesOutcome, EntityRetirement, EntityUpsert, RuleCorrection, RuleUpsert,
 };
 pub use rules::ChainFingerprint;
 

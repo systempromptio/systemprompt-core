@@ -60,7 +60,9 @@ pub struct NewEvent<'a> {
     pub data: Map<String, Value>, // JSON: toolset-owned payload matching the type's payload schema
 }
 
-/// The event log hosted MCP servers publish to and stream from. `wake` is a
+/// The event log hosted MCP servers publish to and stream from.
+///
+/// `wake` is a
 /// counter bumped each time a server publishes, and on every reconnect of the
 /// listener behind it, run on the given tasks until shutdown.
 ///

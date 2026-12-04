@@ -20,6 +20,7 @@ mod stop;
 mod types;
 
 use clap::Subcommand;
+use std::path::Path;
 use systemprompt_identifiers::McpServerId;
 use systemprompt_manifest::Profile;
 
@@ -27,6 +28,10 @@ pub use dispatch::{execute, load_service_configs};
 
 pub(super) const fn get_api_port(profile: &Profile) -> u16 {
     profile.server.port
+}
+
+pub(super) fn get_api_root(profile: &Profile) -> &Path {
+    Path::new(&profile.paths.system)
 }
 
 pub(super) fn get_api_addr(profile: &Profile) -> String {

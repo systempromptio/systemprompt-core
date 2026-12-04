@@ -1,7 +1,8 @@
 //! The kernel's own resolution steps over the admitted members: the
 //! reservation of the types only the kernel inserts, the refusal of a
 //! core-only type (the token revocation store, `oauth` alone; the Git source
-//! sync issuer, `managed_resources` alone; the gateway operations, `gateway`
+//! sync issuer, `managed_resources` alone; the agent invocation issuer,
+//! `agent-http` alone; the gateway operations, `gateway`
 //! alone; the documents kernel work, `documents` alone: the API calls both
 //! with the kernel's own resolution) provided by any other member, the
 //! refusal of a provided conferral issuer the kernel seeds, the refusal of a
@@ -69,7 +70,7 @@ pub(super) fn refuse_kernel_types(built: &BuiltState) -> Result<(), KernelError>
     Ok(())
 }
 
-const fn core_only_provides() -> [(TypeId, &'static str); 4] {
+const fn core_only_provides() -> [(TypeId, &'static str); 5] {
     [
         (TypeId::of::<DynTokenRevocations>(), "oauth"),
         (TypeId::of::<DynGatewayOperations>(), "gateway"),
@@ -77,6 +78,10 @@ const fn core_only_provides() -> [(TypeId, &'static str); 4] {
         (
             InstallConferral::GitSourceSync.issuer_type_id(),
             InstallConferral::GitSourceSync.provider(),
+        ),
+        (
+            InstallConferral::AgentInvocations.issuer_type_id(),
+            InstallConferral::AgentInvocations.provider(),
         ),
     ]
 }

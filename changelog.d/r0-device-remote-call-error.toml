@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Harness routines"
+text = "`RemoteCallError` keeps the sessions client's failure as its source instead of a message string. Construct it with `RemoteCallError::new(source)`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`RemoteCallError` is no longer `Clone` and its field is private; build it with `RemoteCallError::new`, which keeps the cause as `#[source]`."

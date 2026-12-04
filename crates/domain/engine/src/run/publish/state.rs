@@ -47,7 +47,7 @@ impl PublishState {
         matches!(self, Self::Offline { .. })
     }
 
-    pub(super) fn with_unacknowledged(&self, count: usize) -> Self {
+    pub(super) const fn with_unacknowledged(&self, count: usize) -> Self {
         match self {
             Self::Offline { .. } => Self::Offline {
                 unacknowledged: count,

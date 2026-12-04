@@ -1,5 +1,5 @@
 //! Every privileged shape in one table: the shapes every composition has,
-//! then the Slack and Teams shapes their features add.
+//! the relay's, then the Slack and Teams shapes their features add.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -8,13 +8,16 @@ use super::super::PrivilegedShape;
 use super::ALWAYS;
 
 use super::super::messaging_shapes::{slack, teams};
+use super::super::relay_shapes;
 
-const SHAPE_COUNT: usize = ALWAYS.len() + slack::SHAPES.len() + teams::SHAPES.len();
+const SHAPE_COUNT: usize =
+    ALWAYS.len() + relay_shapes::SHAPES.len() + slack::SHAPES.len() + teams::SHAPES.len();
 
 const fn joined() -> [PrivilegedShape; SHAPE_COUNT] {
     let mut out = [ALWAYS[0]; SHAPE_COUNT];
     let mut at = 0;
-    let parts: [&[PrivilegedShape]; 3] = [&ALWAYS, slack::SHAPES, teams::SHAPES];
+    let parts: [&[PrivilegedShape]; 4] =
+        [&ALWAYS, relay_shapes::SHAPES, slack::SHAPES, teams::SHAPES];
     let mut part = 0;
     while part < parts.len() {
         let mut i = 0;

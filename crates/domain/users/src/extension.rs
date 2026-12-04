@@ -7,6 +7,7 @@
 //! use, with no create, revoke or end), the user-role audience resolver the
 //! notifications and brain slots append as a core default (`CoreSeam<dyn
 //! NotificationAudienceResolver, RoleAudience>`), its three maintenance jobs,
+//! the drainer of its `user_session_activity` projection,
 //! the role directory governance's `RoleDirectorySlot` holds, the `role`
 //! subject-attribute provider, and the purge of its own user-keyed tables a
 //! user delete clears. It also provides the AI session provider
@@ -49,11 +50,15 @@ use systemprompt_traits::{
     CoreSeam, DynIpBanStore, DynSessionStore, DynSessionTelemetry, DynSessionUsageCounters,
 };
 
-use crate::jobs::{CleanupAnonymousUsersJob, CleanupInactiveSessionsJob, UserRateLimitPruneJob};
+use crate::jobs::{
+    CleanupAnonymousUsersJob, CleanupInactiveSessionsJob, UserRateLimitPruneJob,
+    UserSessionActivityRollupJob,
+};
 use crate::repository::{
     BannedIpRepository, SessionRepository, UserRepository, UsersRoleDirectory,
     UsersRoleSubjectProvider,
 };
+use crate::schemas::schemas;
 use crate::services::{DevicePushService, UserRoleAudienceResolver, UsersPushTokenDirectory};
 
 type RoleAudienceSeam = CoreSeam<dyn NotificationAudienceResolver, RoleAudience>;
@@ -135,7 +140,8 @@ impl Extension for UsersExtension {
             .provide_sealed(crate::provides::service_accounts)
             .provide_sealed_after_governance(crate::provides::user_provider)
             .job(CleanupAnonymousUsersJob)
-            .job(CleanupInactiveSessionsJob);
+            .job(CleanupInactiveSessionsJob)
+            .job(UserSessionActivityRollupJob);
         c.slot::<RoleDirectorySlot>().directory(|r: &Resolved<'_>| {
             let db = r.get::<DbPool>()?;
             let directory: SharedRoleDirectory = UsersRoleDirectory::shared(db.write_pool());
@@ -172,125 +178,4 @@ fn push_token_directory(r: &Resolved<'_>) -> Result<DynPushTokenDirectory, Provi
         UserRepository::new(&db),
     )));
     Ok(directory)
-}
-
-fn device_schemas() -> [SchemaDefinition; 2] {
-    [
-        SchemaDefinition::new(
-            "user_device_certs",
-            include_str!("../schema/user_device_certs.sql"),
-        )
-        .with_required_columns(vec![
-            "id".into(),
-            "user_id".into(),
-            "fingerprint".into(),
-            "label".into(),
-            "platform".into(),
-        ]),
-        SchemaDefinition::new(
-            "user_device_push_tokens",
-            include_str!("../schema/user_device_push_tokens.sql"),
-        )
-        .with_required_columns(vec![
-            "device_id".into(),
-            "user_id".into(),
-            "provider".into(),
-            "token".into(),
-        ]),
-    ]
-}
-
-fn schemas() -> Vec<SchemaDefinition> {
-    vec![
-        SchemaDefinition::new("users", include_str!("../schema/users.sql")).with_required_columns(
-            vec![
-                "id".into(),
-                "name".into(),
-                "email".into(),
-                "created_at".into(),
-            ],
-        ),
-        SchemaDefinition::new("user_sessions", include_str!("../schema/user_sessions.sql"))
-            .with_required_columns(vec![
-                "session_id".into(),
-                "started_at".into(),
-                "bot_type".into(),
-            ]),
-        SchemaDefinition::sql_only(include_str!("../schema/session_bot_type.sql")),
-        SchemaDefinition::new(
-            "session_traffic_rollup_hourly",
-            include_str!("../schema/session_traffic_rollup_hourly.sql"),
-        )
-        .with_required_columns(vec![
-            "bucket".into(),
-            "traffic_class".into(),
-            "sessions".into(),
-        ]),
-        SchemaDefinition::new("banned_ips", include_str!("../schema/banned_ips.sql"))
-            .with_required_columns(vec![
-                "ip_address".into(),
-                "reason".into(),
-                "banned_at".into(),
-            ]),
-        SchemaDefinition::new("user_api_keys", include_str!("../schema/user_api_keys.sql"))
-            .with_required_columns(vec![
-                "id".into(),
-                "user_id".into(),
-                "key_prefix".into(),
-                "key_hash".into(),
-                "model_allowlist".into(),
-                "request_window_seconds".into(),
-            ]),
-        SchemaDefinition::new(
-            "user_api_key_scopes",
-            include_str!("../schema/user_api_key_scopes.sql"),
-        )
-        .with_required_columns(vec!["key_id".into(), "dimension".into(), "value".into()]),
-        SchemaDefinition::new(
-            "user_rate_limit_buckets",
-            include_str!("../schema/user_rate_limit_buckets.sql"),
-        )
-        .with_required_columns(vec![
-            "user_id".into(),
-            "scope".into(),
-            "window_start".into(),
-            "hits".into(),
-        ]),
-    ]
-    .into_iter()
-    .chain(device_schemas())
-    .chain(std::iter::once(api_key_session_schema()))
-    .chain(federation_schemas())
-    .collect()
-}
-
-fn federation_schemas() -> [SchemaDefinition; 2] {
-    [
-        SchemaDefinition::new(
-            "federated_identities",
-            include_str!("../schema/federated_identities.sql"),
-        )
-        .with_required_columns(vec![
-            "issuer".into(),
-            "external_sub".into(),
-            "user_id".into(),
-        ]),
-        SchemaDefinition::new(
-            "sso_login_events",
-            include_str!("../schema/sso_login_events.sql"),
-        )
-        .with_required_columns(vec![
-            "provider_id".into(),
-            "outcome".into(),
-            "occurred_at".into(),
-        ]),
-    ]
-}
-
-fn api_key_session_schema() -> SchemaDefinition {
-    SchemaDefinition::new(
-        "api_key_sessions",
-        include_str!("../schema/api_key_sessions.sql"),
-    )
-    .with_required_columns(vec!["api_key_id".into(), "session_id".into()])
 }

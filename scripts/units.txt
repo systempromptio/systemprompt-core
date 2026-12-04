@@ -65,8 +65,6 @@ systemprompt-notifications         capability:notifications
 systemprompt-notifications-entry   capability:notifications
 systemprompt-brain                 capability:brain
 systemprompt-brain-entry           capability:brain
-systemprompt-knowledge             capability:knowledge
-systemprompt-knowledge-entry       capability:knowledge
 systemprompt-documents             capability:files
 systemprompt-issues                capability:files
 systemprompt-agent-runs            capability:agents
@@ -83,13 +81,9 @@ mock-inference                     tooling
 # Device crates: one unit, composed into the binary on a user's machine or
 # phone and never into an instance (scripts/lint-device-closure.py).
 systemprompt-device                capability:device
-systemprompt-machine               capability:device
 systemprompt-update                capability:device
 systemprompt-engine                capability:device
-systemprompt-proxy                 capability:device
-systemprompt-hosts                 capability:device
 systemprompt-drive                 capability:device
-systemprompt-runner                capability:device
 systemprompt-harness               capability:device
 systemprompt-routines              capability:device
 systemprompt-mobile                capability:device

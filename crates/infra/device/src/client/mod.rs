@@ -2,12 +2,12 @@
 //!
 //! [`SpClient`] speaks every route the harness uses: discovery and the health
 //! probe, the device-link sign-in and its code exchange, PAT to JWT sessions,
-//! the person's UI session (`ui_session`), the signed manifest, profile, model catalog, identity and plugin bundle
-//! files, the governance hooks (hook client, hook token, track, govern), the
-//! device-authenticated consumer API, the heartbeat, and a device's side of
-//! the local sessions it publishes. It is stateless about
-//! credentials: every call takes the credential it needs, and nothing here
-//! stores, caches or logs one.
+//! the person's UI session (`ui_session`), the signed manifest, profile, model
+//! catalog, identity and plugin bundle files, the governance hooks (hook
+//! client, hook token, track, govern), the device-authenticated consumer API,
+//! the heartbeat, and a device's side of the local sessions it publishes. It is
+//! stateless about credentials: every call takes the credential it needs, and
+//! nothing here stores, caches or logs one.
 //!
 //! Credentials only ever travel to the instance's own origin. The base URL must
 //! be https, or plain http on loopback; every path is resolved with the

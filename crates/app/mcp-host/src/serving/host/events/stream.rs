@@ -24,9 +24,9 @@ use std::time::Duration;
 use chrono::Utc;
 use rmcp::model::{CustomResult, ServerNotification};
 use rmcp::service::{RequestContext, RoleServer};
+use systemprompt_extension::mcp::EventRead;
 use systemprompt_identifiers::UserId;
 use systemprompt_models::RequestContext as SysRequestContext;
-use systemprompt_extension::mcp::EventRead;
 use systemprompt_models::mcp::EventSubscription;
 
 use super::super::server::ToolsetServer;

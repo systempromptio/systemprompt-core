@@ -18,6 +18,8 @@ use systemprompt_manifest::profile::ShutdownConfig;
 use systemprompt_scheduler::{ApiListenerStop, OrphanDisposition, ServiceManagementService};
 use systemprompt_test_fixtures::{test_db_pool, unique_instance, unique_service_name};
 
+const API_ROOT: &str = "/srv/smb-this-installation/system";
+
 // A PID that is never a live process: kill(2) on i32::MAX fails with ESRCH.
 const DEAD_PID: i32 = i32::MAX;
 
@@ -226,7 +228,7 @@ mod service_management_behaviour_db {
         // Sweep on a port nothing in this test holds; the seeded row has a dead
         // stored PID so it is classified as a StaleEntry and marked stopped.
         let report = svc
-            .cleanup_all_orphans(0)
+            .cleanup_all_orphans(0, std::path::Path::new(API_ROOT))
             .await
             .expect("cleanup_all_orphans must succeed");
 
@@ -274,10 +276,14 @@ mod service_management_behaviour_db {
         // Port 1 is privileged and effectively never bound by this test process,
         // so the static stop-by-port helper finds no listener and returns None
         // after confirming the port is free.
-        let listeners =
-            ServiceManagementService::stop_api_by_port(1, &ShutdownConfig::default(), false)
-                .await
-                .expect("stop_api_by_port on a free port must succeed");
+        let listeners = ServiceManagementService::stop_api_by_port(
+            1,
+            std::path::Path::new(API_ROOT),
+            &ShutdownConfig::default(),
+            false,
+        )
+        .await
+        .expect("stop_api_by_port on a free port must succeed");
         assert!(
             listeners.is_empty(),
             "no process holds port 1, so stop_api_by_port must report no listener"
@@ -525,7 +531,7 @@ mod live_child_stop_paths {
         seed_running_row(&repo, &name, ServiceModule::Agent, 27205, Some(pid)).await;
 
         let report = svc
-            .cleanup_all_orphans(0)
+            .cleanup_all_orphans(0, std::path::Path::new(API_ROOT))
             .await
             .expect("cleanup_all_orphans");
 
@@ -572,11 +578,7 @@ mod live_child_stop_paths {
             ])
             .stdout(Stdio::piped());
         if stamped_as_api {
-            systemprompt_test_fixtures::test_spawner().mark_child(
-                &mut command,
-                ChildKind::Api,
-                &subprocess::api_server_service(),
-            );
+            command.env(ChildKind::Api.marker_env(), API_ROOT);
         }
         let mut child = command.spawn().expect("spawn python3 port holder");
         let stdout = child.stdout.take().expect("holder stdout");
@@ -599,10 +601,14 @@ mod live_child_stop_paths {
         let (child, port) = spawn_port_holder(true);
         let pid = child.id();
 
-        let stopped =
-            ServiceManagementService::stop_api_by_port(port, &ShutdownConfig::default(), false)
-                .await
-                .expect("stop_api_by_port must free the port");
+        let stopped = ServiceManagementService::stop_api_by_port(
+            port,
+            std::path::Path::new(API_ROOT),
+            &ShutdownConfig::default(),
+            false,
+        )
+        .await
+        .expect("stop_api_by_port must free the port");
         assert_eq!(
             stopped,
             vec![ApiListenerStop {
@@ -621,10 +627,14 @@ mod live_child_stop_paths {
         let (child, port) = spawn_draining_holder();
         let pid = child.id();
 
-        let stopped =
-            ServiceManagementService::stop_api_by_port(port, &ShutdownConfig::default(), false)
-                .await
-                .expect("stop_api_by_port must free the port");
+        let stopped = ServiceManagementService::stop_api_by_port(
+            port,
+            std::path::Path::new(API_ROOT),
+            &ShutdownConfig::default(),
+            false,
+        )
+        .await
+        .expect("stop_api_by_port must free the port");
         assert_eq!(
             stopped,
             vec![ApiListenerStop {
@@ -646,10 +656,14 @@ mod live_child_stop_paths {
         let (child, port) = spawn_port_holder(true);
         let pid = child.id();
 
-        let stopped =
-            ServiceManagementService::stop_api_by_port(port, &ShutdownConfig::default(), true)
-                .await
-                .expect("forced stop_api_by_port must free the port");
+        let stopped = ServiceManagementService::stop_api_by_port(
+            port,
+            std::path::Path::new(API_ROOT),
+            &ShutdownConfig::default(),
+            true,
+        )
+        .await
+        .expect("forced stop_api_by_port must free the port");
         assert!(matches!(
             stopped.as_slice(),
             [ApiListenerStop { pid: stopped_pid, outcome: StopOutcome::Stopped(_) }]
@@ -665,10 +679,14 @@ mod live_child_stop_paths {
         let (mut child, port) = spawn_port_holder(false);
         let pid = child.id();
 
-        let stopped =
-            ServiceManagementService::stop_api_by_port(port, &ShutdownConfig::default(), true)
-                .await
-                .expect("an unverified listener is reported, not an error");
+        let stopped = ServiceManagementService::stop_api_by_port(
+            port,
+            std::path::Path::new(API_ROOT),
+            &ShutdownConfig::default(),
+            true,
+        )
+        .await
+        .expect("an unverified listener is reported, not an error");
         assert_eq!(
             stopped,
             vec![ApiListenerStop {

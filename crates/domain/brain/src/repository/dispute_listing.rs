@@ -46,7 +46,7 @@ impl DisputeRepository {
                ORDER BY opened_at DESC, id DESC LIMIT $4"#,
             status.map(DisputeStatus::as_str),
             after.map(|c| c.at),
-            after.map(|c| c.id.as_str()),
+            after.map(|c| &c.id) as _,
             limit,
         )
         .fetch_all(&*self.pools.read)

@@ -82,7 +82,7 @@ impl DriveOperation for List {
         Ok(agent::list_documents(&client, scope, input.folder_id)
             .await?
             .text
-        .into())
+            .into())
     }
 }
 

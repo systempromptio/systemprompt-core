@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Engine"
+text = "A process confined to named read roots launches on Linux. The sandbox pivoted into its own minimal root and unmounted the node's mount tree, `/proc` included, before the pid namespace's first process mounted its fresh `/proc`; the kernel refuses a new proc mount in a user namespace where none is visible, and the launch failed as an unavailable sandbox. The node's tree is now detached after that mount."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Fixed"
+text = "The Linux sandbox's own-root setup detaches the node's mount tree after pid 1 has mounted `/proc`."

@@ -3,7 +3,9 @@
 //! resolves. The admitted views the kernel inserts on resolve are present to
 //! every provide fn and absent from a kernel that never resolved. The fixture
 //! seed set a test resolves members over names the same open and sealed host
-//! types as the API host's, apart from the seeds only the API composes.
+//! types as the API host's, apart from the seeds only the API composes and the
+//! reservation a member's withheld provide leaves (the `ai` member withholds
+//! its service when the test profile configures no inference).
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -193,6 +195,9 @@ const API_ONLY_SEEDS: &[&str] = &[
     "alloc::sync::Arc<dyn systemprompt_traits::conferred::ConferralIssuer<dyn systemprompt_traits::conferred::BrokerCallVerifier>>",
 ];
 
+const MEMBER_WITHHELD: &[&str] =
+    &["alloc::sync::Arc<systemprompt_ai::services::core::ai_service::service::AiService>"];
+
 fn host_seed_names(state: &Dependencies) -> (BTreeSet<&'static str>, BTreeSet<&'static str>) {
     let host: BTreeSet<&'static str> = state.host_types().map(|(_, name)| name).collect();
     let sealed: BTreeSet<&'static str> = state
@@ -252,7 +257,7 @@ async fn the_fixture_seed_set_names_the_hosts_open_and_sealed_types() {
     let (fixture_open, fixture_sealed) = host_seed_names(&fixture);
     let host_open: BTreeSet<_> = host_open
         .into_iter()
-        .filter(|name| !API_ONLY_SEEDS.contains(name))
+        .filter(|name| !API_ONLY_SEEDS.contains(name) && !MEMBER_WITHHELD.contains(name))
         .collect();
     let host_sealed: BTreeSet<_> = host_sealed
         .into_iter()

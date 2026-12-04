@@ -16,6 +16,7 @@ use systemprompt_identifiers::{
     TopicId, UserId, WorkflowId,
 };
 
+pub use super::graph_views::{BrainGraph, GraphEdge, GraphNode, GraphRef};
 use super::{BrainFact, FactStatus, FieldType, WithheldReason};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -165,40 +166,6 @@ pub struct RecallDetail {
     pub reranker: Option<String>,
     pub injected: Vec<RecalledFact>,
     pub withheld: Vec<WithheldCount>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct GraphRef {
-    pub kind: String,
-    pub id: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GraphNode {
-    pub subject_kind: String,
-    pub subject_id: String,
-    #[serde(default)]
-    pub display_name: Option<String>,
-    pub fact_count: u32,
-    pub kinds: Vec<FactKindId>,
-    pub topics: Vec<TopicId>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GraphEdge {
-    pub from: GraphRef,
-    pub to: GraphRef,
-    pub via_kind: FactKindId,
-    #[serde(default)]
-    pub via_field: Option<String>,
-    pub fact_id: BrainFactId,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BrainGraph {
-    pub nodes: Vec<GraphNode>,
-    pub edges: Vec<GraphEdge>,
-    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

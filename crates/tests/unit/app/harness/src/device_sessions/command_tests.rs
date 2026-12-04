@@ -50,7 +50,13 @@ fn decided(outcome: ApprovalOutcome) -> RecordedDecision {
 #[test]
 fn a_steer_and_a_cancel_pass_through() {
     assert_eq!(
-        control_command(&DeviceControl::Steer { text: "also".to_owned() }, &session(), &[]),
+        control_command(
+            &DeviceControl::Steer {
+                text: "also".to_owned()
+            },
+            &session(),
+            &[]
+        ),
         Some(ControlCommand::Steer {
             text: "also".to_owned()
         })
@@ -63,7 +69,8 @@ fn a_steer_and_a_cancel_pass_through() {
 
 #[test]
 fn an_allow_keeps_its_input_hash_and_answers_the_held_call() {
-    let control = DeviceControl::Decided(decided(ApprovalOutcome::Allowed).bound_to("abc".to_owned()));
+    let control =
+        DeviceControl::Decided(decided(ApprovalOutcome::Allowed).bound_to("abc".to_owned()));
     assert_eq!(
         control_command(&control, &session(), &held()),
         Some(ControlCommand::Reply {
@@ -78,7 +85,8 @@ fn an_allow_keeps_its_input_hash_and_answers_the_held_call() {
 fn an_allow_with_no_hash_or_for_a_call_not_held_is_no_command() {
     let unbound = DeviceControl::Decided(decided(ApprovalOutcome::Allowed));
     assert_eq!(control_command(&unbound, &session(), &held()), None);
-    let bound = DeviceControl::Decided(decided(ApprovalOutcome::Allowed).bound_to("abc".to_owned()));
+    let bound =
+        DeviceControl::Decided(decided(ApprovalOutcome::Allowed).bound_to("abc".to_owned()));
     assert_eq!(control_command(&bound, &session(), &[]), None);
 }
 

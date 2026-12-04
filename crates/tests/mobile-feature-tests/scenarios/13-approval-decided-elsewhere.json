@@ -45,6 +45,10 @@
       ]
     },
     {
+      "do": "open_approval",
+      "call_id": "call-elsewhere-13"
+    },
+    {
       "do": "decide",
       "call_id": "call-elsewhere-13",
       "decision": {

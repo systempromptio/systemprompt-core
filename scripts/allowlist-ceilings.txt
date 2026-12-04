@@ -1,0 +1,12 @@
+# Row ceilings of the per-unit allowlists, one line per gate: <gate> <rows>.
+# The count scripts/lib/gate_scope.py reads for a gate must equal its ceiling,
+# and no ceiling may exceed the one the last release tag recorded: remove a
+# row, then lower its ceiling. Checked by `just lint-allowlist-ceilings`.
+lint-env-vars 58
+lint-sqlx 9
+lint-repo-construction 10
+lint-serde-aliases 2
+lint-core-globals 13
+check-no-vendor 4
+lint-table-ownership 18
+lint-ledger-reads 63

@@ -131,18 +131,21 @@ pub fn credential_request(
     }
 }
 
-/// The signing authority a runner mints run credentials with, and the
-/// revision source it installs harnesses from when one is provided.
+/// The signing authority a runner mints run credentials with, the revision
+/// source it installs harnesses from when one is provided, and the origins
+/// whose runs it executes.
 #[derive(Clone)]
 pub struct AgentRunnerSources {
     pub signing_keys: SigningKeys,
     pub harness: Option<DynRevisionBundleSource>,
+    pub origins: Vec<OriginRuntime>,
 }
 
 impl std::fmt::Debug for AgentRunnerSources {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AgentRunnerSources")
             .field("harness", &self.harness.is_some())
+            .field("origins", &self.origins.len())
             .finish_non_exhaustive()
     }
 }
@@ -171,11 +174,11 @@ impl AgentRunnerService {
         config: &Arc<Config>,
         paths: &AppPaths,
         sources: AgentRunnerSources,
-        origins: Vec<OriginRuntime>,
     ) -> Self {
         let AgentRunnerSources {
             signing_keys,
             harness,
+            origins,
         } = sources;
         let runner = AgentRunnerConfig::new(
             &config.api_internal_url,

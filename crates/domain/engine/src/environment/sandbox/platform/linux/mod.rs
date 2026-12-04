@@ -228,13 +228,13 @@ pub(in crate::environment::sandbox) fn launch(
         &inside,
         std::os::fd::AsRawFd::as_raw_fd(&theirs),
         policy.process,
-        &Confinement {
+        Confinement {
             ruleset: rules.raw(),
             cgroup_procs: leaf.map(CgroupLeaf::procs),
             pid_namespace: setup::pid_namespace_available(),
             handled: rules.all(),
+            own_root,
         },
-        own_root,
     )?;
 
     let mut command = host::command(spec);

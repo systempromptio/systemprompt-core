@@ -24,6 +24,7 @@ pub mod envelope;
 pub mod event;
 pub mod extraction;
 pub mod fact;
+pub mod graph_views;
 pub mod kind_decl;
 pub mod outcome;
 pub mod payload;

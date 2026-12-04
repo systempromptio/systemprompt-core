@@ -23,7 +23,7 @@ systemprompt-client = { workspace = true }
 systemprompt-device = { workspace = true }
 systemprompt-harness = { workspace = true, features = ["client"] }
 systemprompt-identifiers = { workspace = true }
-systemprompt-mobile = { workspace = true, features = ["chat", "runs", "approvals", "inbox", "documents", "preferences", "brain", "governance", "knowledge"] }
+systemprompt-mobile = { workspace = true, features = ["chat", "runs", "approvals", "inbox", "documents", "preferences", "brain", "governance"] }
 systemprompt-models = { workspace = true }
 systemprompt-scripted-instance = { path = "../scripted-instance" }
 tokio = { workspace = true }
