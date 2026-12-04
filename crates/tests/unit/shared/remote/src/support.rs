@@ -1,12 +1,22 @@
 //! Shared helpers: in-memory wires and fresh transports.
 
+use std::sync::LazyLock;
 use systemprompt_remote::error::{RemoteError, RemoteResult};
 use systemprompt_remote::keys::KeyPair;
 use systemprompt_remote::noise::{HandshakeOptions, NoiseHandshake, NoisePattern, Transport};
-use systemprompt_remote::session::{PROLOGUE, Wire};
+
+use systemprompt_remote::RemoteProtocol;
+use systemprompt_remote::session::Wire;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 pub const NOW: u64 = 1_800_000_000_000;
+pub const SCHEME: &str = "fixture://pair#";
+
+pub fn fixture_protocol() -> &'static RemoteProtocol {
+    static PROTOCOL: LazyLock<RemoteProtocol> =
+        LazyLock::new(|| RemoteProtocol::new(b"fixture-remote".to_vec(), SCHEME));
+    &PROTOCOL
+}
 
 pub struct MemoryWire {
     tx: UnboundedSender<Vec<u8>>,
@@ -63,7 +73,7 @@ pub fn handshake(
     NoiseHandshake::new(&HandshakeOptions {
         pattern,
         initiator,
-        prologue: PROLOGUE,
+        prologue: &fixture_protocol().prologue,
         static_key: own,
         remote_static: remote.map(|key| key.public),
         ephemeral: None,

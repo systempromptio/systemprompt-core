@@ -37,7 +37,7 @@ group_prefixes() {
                              /tests/integration/oauth/ /tests/integration/runtime/ \
                              /tests/integration/security/ /tests/integration/scheduler/ \
                              /tests/integration/users/" ;;
-    edge)          echo "/tests/concurrency/ /tests/property/ /tests/contract/ /tests/scripted-instance/ /tests/scripted-instance-tests/ /tests/client-state-tests/ /tests/client-phone-tests/ /tests/mobile-feature-tests/ /tests/golden/runner/ /tests/parity/compare/" ;;
+    edge)          echo "/tests/concurrency/ /tests/property/ /tests/contract/ /tests/scripted-instance/ /tests/scripted-instance-tests/ /tests/client-state-tests/ /tests/extension-seams-tests/ /tests/client-phone-tests/ /tests/mobile-feature-tests/ /tests/golden/runner/ /tests/parity/compare/" ;;
     *) echo "unknown shard group: $1" >&2; exit 2 ;;
   esac
 }

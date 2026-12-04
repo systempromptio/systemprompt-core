@@ -15,8 +15,8 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use crate::client::{CredentialError, JwtSession};
-use crate::protocol::ids::AccountId;
 use chrono::{DateTime, Utc};
+use systemprompt_identifiers::AccountId;
 use systemprompt_traits::OwnedTask;
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;

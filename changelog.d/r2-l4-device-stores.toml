@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Device stores"
+text = "The device account store and secret store are open: an install's accounts persist through an `AccountStore` the composing host passes in, and the OS credential store is a public `SecretStore` trait a host may replace. The device-local account, instance-key and install-id types are the `systemprompt-identifiers` ones; an empty stored value no longer decodes."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`AccountsConfig.state_file` is replaced by `AccountsConfig.store: Arc<dyn AccountStore>`; `FileAccountStore::new(path)` is the owner-only JSON file. The crate-private `CredentialStore` is the public trait `SecretStore` (re-exported from `secure`); `Keystore::new(Arc<dyn SecretStore>)` replaces `Keystore::memory_for_tests`. `protocol::ids` re-exports `systemprompt_identifiers::{AccountId, InstanceKey, InstallId}`; the device-local newtypes and their `into_inner` are removed (use `String::from`)."

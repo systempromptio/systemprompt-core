@@ -23,7 +23,7 @@ use std::sync::Arc;
 pub use sealer::KeyringSealer;
 
 use crate::platform::dirs::{DirsError, Environment};
-use crate::platform::{CredentialStore, Platform, unix};
+use crate::platform::{Platform, SecretStore, unix};
 use crate::secure::{Sealer, SecureError};
 
 const DATA_HOME: &str = "XDG_DATA_HOME";
@@ -36,7 +36,7 @@ impl Platform for Linux {
         Arc::new(KeyringSealer::new(app_id))
     }
 
-    fn credential_store() -> Result<Arc<dyn CredentialStore>, SecureError> {
+    fn credential_store() -> Result<Arc<dyn SecretStore>, SecureError> {
         keyrings::first_usable()
     }
 

@@ -42,13 +42,11 @@
 #      generator links it alone. `systemprompt-screens` depends only on
 #      `systemprompt-identifiers` and `systemprompt-models`, so the screen
 #      models build for a phone without the engine or the client.
-#   6. The device crates sit at their layers. DEVICE_LAYERS below places each
-#      of them at `infra`, `domain` or `app`, and one found anywhere
-#      else fails. Rules 1 to 3 judge them like every other crate, so the
-#      device-domain crates are peers of each other and of the server's domain
-#      crates, under the same empty LEGACY_DOMAIN_EDGES. That no server kernel
-#      crate names them, and that they name no server crate above `shared`,
-#      is lint-device-closure.py.
+#   Rules 1 to 3 judge the device crates like every other crate, so the
+#   device-domain crates are peers of each other and of the server's domain
+#   crates, under the same empty LEGACY_DOMAIN_EDGES. Their unit taxonomy (no
+#   kernel crate names them, they name no server crate above `shared`, the
+#   phone closure) is lint-taxonomy.py over scripts/units.txt.
 #
 # Layer membership is read from each crate's position on disk (crates/<layer>/),
 # so a crate moved between layers is re-classified automatically. Only normal
@@ -106,23 +104,6 @@ deps = production_edges(pkgs)
 # Empty by design: adding an edge here requires a written justification in the
 # commit that adds it. Cross-domain capability flows through shared-layer traits.
 LEGACY_DOMAIN_EDGES = set()
-
-# The device crates and the layer each sits at; lint-device-closure.py judges
-# the same crates (scripts/test-lint-device-closure.py holds the two lists equal).
-DEVICE_LAYERS = {
-    "systemprompt-device": "infra",
-    "systemprompt-update": "infra",
-    "systemprompt-engine": "domain",
-    "systemprompt-drive": "domain",
-    "systemprompt-harness": "app",
-    "systemprompt-routines": "app",
-    "systemprompt-mobile": "app",
-}
-misplaced = [
-    f"  {name} ({layer[name]}): a device crate of the {expected} layer"
-    for name, expected in sorted(DEVICE_LAYERS.items())
-    if name in layer and layer[name] != expected
-]
 
 violations = []
 for name in sorted(local):
@@ -203,15 +184,12 @@ if cycles:
 if capability:
     print("Shared-layer manifests listing an I/O capability:")
     print("\n".join(capability))
-if misplaced:
-    print("Device crates off their layer:")
-    print("\n".join(misplaced))
 
-if violations or cycles or capability or misplaced:
-    print(f"lint-layers: FAIL — {len(violations)} layer violation(s), {len(cycles)} cycle(s), {len(capability)} shared-layer capability dep(s), {len(misplaced)} misplaced device crate(s)")
+if violations or cycles or capability:
+    print(f"lint-layers: FAIL — {len(violations)} layer violation(s), {len(cycles)} cycle(s), {len(capability)} shared-layer capability dep(s)")
     sys.exit(1)
 
-print(f"lint-layers: OK — {len(local)} crates, no upward dependencies, no cycles, domain isolation holds, shared model crates ordered, shared layer is I/O-free, device crates at their layers")
+print(f"lint-layers: OK — {len(local)} crates, no upward dependencies, no cycles, domain isolation holds, shared model crates ordered, shared layer is I/O-free")
 '
 
 if [ "${1:-}" = "--metadata" ]; then

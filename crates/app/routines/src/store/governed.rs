@@ -1,4 +1,5 @@
-//! [`GovernedSync`]: the routines API of the signed-in instance, with the account's JWT.
+//! [`GovernedSync`]: the routines API of the signed-in instance, at the root the
+//! host configures, with the account's JWT.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,13 +18,14 @@ use systemprompt_device::protocol::origin::resolve_instance_path;
 
 use super::{SyncAnswer, SyncCall, SyncExchange};
 
-const ENDPOINT: &str = "dynwork routines";
+const ENDPOINT: &str = "routines API";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// One account's routines API over HTTP. Cheap to clone.
 #[derive(Clone)]
 pub struct GovernedSync {
     instance: SpClient,
+    root: String,
     http: HttpClient,
     credentials: Arc<dyn CredentialSource>,
 }
@@ -32,6 +34,7 @@ impl std::fmt::Debug for GovernedSync {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GovernedSync")
             .field("instance", &self.instance.base())
+            .field("root", &self.root)
             .finish_non_exhaustive()
     }
 }
@@ -39,19 +42,22 @@ impl std::fmt::Debug for GovernedSync {
 impl GovernedSync {
     pub fn new(
         instance: &SpClient,
+        routines_path: &str,
         http: HttpClient,
         credentials: Arc<dyn CredentialSource>,
     ) -> Self {
         Self {
             instance: instance.clone(),
+            root: routines_path.trim_end_matches('/').to_owned(),
             http,
             credentials,
         }
     }
 
     async fn send(&self, call: &SyncCall, jwt: Jwt) -> Result<SyncAnswer, ClientError> {
+        let path = format!("{}{}", self.root, call.path);
         let mut url =
-            resolve_instance_path(self.instance.base(), &call.path).map_err(ClientError::Origin)?;
+            resolve_instance_path(self.instance.base(), &path).map_err(ClientError::Origin)?;
         if !call.query.is_empty() {
             url.query_pairs_mut().extend_pairs(&call.query);
         }

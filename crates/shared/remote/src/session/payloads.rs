@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use crate::error::{MalformedPart, RemoteError, RemoteResult};
 use crate::ids::RemoteSessionId;
 
-pub const PROLOGUE: &[u8] = b"dynwork-remote";
 pub const SUPPORTED_VERSIONS: [u32; 1] = [crate::pairing::PROTOCOL_VERSION];
 
 /// The byte before a channel's first Noise message that names the pattern.

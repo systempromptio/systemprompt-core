@@ -40,7 +40,6 @@ pub use sync::{SyncDevice, SyncPass};
 pub use sync_send::{PutRoutineBody, PutRunBody, SyncRequest};
 pub use sync_settle::{SyncAnswer, SyncSent};
 
-pub const ROUTINES_PATH: &str = "/api/dynwork/routines/v1";
 pub const POLL_MS: i64 = 5 * 60_000;
 pub const RETRY_MS: i64 = 30_000;
 pub const PAGE: u32 = 200;

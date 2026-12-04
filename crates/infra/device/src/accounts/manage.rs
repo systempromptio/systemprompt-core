@@ -13,7 +13,7 @@
 use std::collections::HashSet;
 
 use crate::client::SpClient;
-use crate::protocol::ids::{AccountId, InstanceKey};
+use systemprompt_identifiers::{AccountId, InstanceKey};
 
 use crate::accounts::error::AccountsError;
 use crate::accounts::handle::Accounts;

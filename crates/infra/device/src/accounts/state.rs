@@ -7,9 +7,9 @@
 
 use std::collections::HashMap;
 
-use crate::protocol::ids::AccountId;
 use crate::secure::SealedString;
 use crate::view::InstanceSummary;
+use systemprompt_identifiers::AccountId;
 use tokio_util::sync::CancellationToken;
 
 use crate::accounts::person::PersonState;

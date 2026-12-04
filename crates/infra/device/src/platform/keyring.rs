@@ -10,7 +10,7 @@ use std::{fmt, io};
 
 use zeroize::{Zeroize as _, Zeroizing};
 
-use crate::platform::CredentialStore;
+use crate::platform::SecretStore;
 use crate::secure::SecureError;
 
 pub(super) struct KeyringStore {
@@ -38,7 +38,7 @@ impl KeyringStore {
     }
 }
 
-impl CredentialStore for KeyringStore {
+impl SecretStore for KeyringStore {
     fn name(&self) -> &'static str {
         self.name
     }

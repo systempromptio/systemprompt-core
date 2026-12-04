@@ -10,7 +10,7 @@ homepage.workspace = true
 documentation.workspace = true
 keywords.workspace = true
 categories.workspace = true
-description = "The DynWork remote-control wire protocol for systemprompt.io: relay envelopes, padded frames, Noise channels, sessions with resume, and stream multiplexing, with no server, network or async runtime."
+description = "The remote-control wire protocol for systemprompt.io: relay envelopes, padded frames, Noise channels, sessions with resume, and stream multiplexing, with no server, network or async runtime."
 readme = "README.md"
 include = ["src/**/*", "Cargo.toml", "README.md", "CHANGELOG.md"]
 

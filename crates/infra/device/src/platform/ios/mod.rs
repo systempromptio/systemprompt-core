@@ -21,13 +21,13 @@ use zeroize::Zeroizing;
 pub use sealer::KeychainSealer;
 
 use crate::platform::dirs::{DirsError, Environment};
-use crate::platform::{CredentialStore, Platform, unix};
+use crate::platform::{Platform, SecretStore, unix};
 use crate::secure::{Sealer, SecureError};
 
 #[derive(Debug)]
 struct AppKeychain;
 
-impl CredentialStore for AppKeychain {
+impl SecretStore for AppKeychain {
     fn name(&self) -> &'static str {
         "app-keychain"
     }
@@ -56,7 +56,7 @@ impl Platform for Ios {
         Arc::new(KeychainSealer::new(app_id))
     }
 
-    fn credential_store() -> Result<Arc<dyn CredentialStore>, SecureError> {
+    fn credential_store() -> Result<Arc<dyn SecretStore>, SecureError> {
         Ok(Arc::new(AppKeychain))
     }
 

@@ -10,9 +10,8 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::protocol::DeviceCredential;
-use crate::protocol::ids::AccountId;
 use crate::secure::SealedString;
-use systemprompt_identifiers::{DeviceId, UserId};
+use systemprompt_identifiers::{AccountId, DeviceId, UserId};
 use systemprompt_models::bridge::manifest_version::ManifestVersion;
 
 use crate::accounts::error::AccountsError;

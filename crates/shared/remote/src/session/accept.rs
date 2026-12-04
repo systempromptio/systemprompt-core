@@ -17,18 +17,21 @@ use crate::ids::RemoteSessionId;
 use crate::keys::{KeyPair, PublicKey, random_array};
 use crate::noise::{HandshakeOptions, NoiseHandshake, NoisePattern, Transport};
 use crate::pairing::{PairingToken, ShownPairing};
+use crate::protocol::RemoteProtocol;
 
 use super::handshake::Established;
 use super::payloads::{
-    Hello, PROLOGUE, PatternByte, Proof, Refusal, SUPPORTED_VERSIONS, Welcome, decode_json,
-    encode_json, join_versions, supported,
+    Hello, PatternByte, Proof, Refusal, SUPPORTED_VERSIONS, Welcome, decode_json, encode_json,
+    join_versions, supported,
 };
 use super::state::{Session, SessionOptions};
 use super::wire::Wire;
 
-/// What the desktop knows when it answers: the pairing shown, used tokens,
-/// paired devices and live sessions.
+/// What the desktop knows when it answers: the protocol it speaks, the pairing
+/// shown, used tokens, paired devices and live sessions.
 pub trait AcceptPolicy: Sync {
+    fn protocol(&self) -> &RemoteProtocol;
+
     // Why: read again when the proof arrives; it may have been cancelled, replaced
     // or let expire since.
     fn pairing(&self) -> Option<ShownPairing>;
@@ -84,7 +87,7 @@ pub async fn accept<W: Wire, P: AcceptPolicy>(
     let mut handshake = NoiseHandshake::new(&HandshakeOptions {
         pattern,
         initiator: false,
-        prologue: PROLOGUE,
+        prologue: &policy.protocol().prologue,
         static_key,
         remote_static: None,
         ephemeral: None,

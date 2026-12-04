@@ -9,9 +9,9 @@ use systemprompt_remote::session::{
     AcceptPolicy, Accepted, PairInput, ReconnectInput, Session, SessionOptions, accept, pair,
     reconnect,
 };
-use systemprompt_remote::{PairingRejection, RemoteError};
+use systemprompt_remote::{PairingRejection, RemoteError, RemoteProtocol};
 
-use super::support::{NOW, key, transports, wires};
+use super::support::{NOW, fixture_protocol, key, transports, wires};
 
 fn data(text: &str) -> Outgoing {
     Outgoing::new(
@@ -60,6 +60,9 @@ impl Desk {
 }
 
 impl AcceptPolicy for Desk {
+    fn protocol(&self) -> &RemoteProtocol {
+        fixture_protocol()
+    }
     fn pairing(&self) -> Option<ShownPairing> {
         self.shown.lock().unwrap().clone()
     }
@@ -90,7 +93,7 @@ impl AcceptPolicy for Desk {
 
 fn issued(desktop: &KeyPair) -> Pairing {
     Pairing::create(PairingRequest {
-        instance: "https://ai.dynapps.es".to_owned(),
+        instance: "https://ai.example.test".to_owned(),
         desktop_key: desktop.public,
         now: NOW,
         ttl_ms: 60_000,
@@ -123,6 +126,7 @@ async fn run_pairing(
         .await
     });
     let input = PairInput {
+        protocol: fixture_protocol(),
         static_key: &phone,
         pairing: &pairing,
         now: NOW,
@@ -255,6 +259,7 @@ async fn run_reconnect(
         |(session, received)| systemprompt_remote::session::ResumeRequest { session, received },
     );
     let input = ReconnectInput {
+        protocol: fixture_protocol(),
         static_key: &phone,
         desktop_key,
         resume,

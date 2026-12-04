@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Remote control"
+text = "The remote-control protocol's Noise prologue and pairing-code scheme are supplied by the composing host as a `RemoteProtocol`; core holds no default, and two peers pair only when given the same values."
+
+[[crate]]
+name = "systemprompt-remote"
+section = "Breaking"
+text = "`session::PROLOGUE` and `pairing::PAIRING_SCHEME` are removed. `PairInput`, `ReconnectInput` and `phone::PhoneReconnect` gain `protocol: &RemoteProtocol`; `AcceptPolicy` gains `fn protocol(&self) -> &RemoteProtocol`; `Pairing::encode` takes the protocol and `Pairing::parse(text, protocol, now)` refuses a code of another scheme."

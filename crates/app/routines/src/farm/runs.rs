@@ -12,7 +12,6 @@ use crate::model::{
 use super::wire::{FarmTask, FarmTaskState, FarmTranscriptMessage, FarmTranscriptPage};
 
 pub const FARM_BACKEND: &str = "farm";
-pub const ROUTINE_CONTEXT: &str = "dynwork_routine";
 
 const TITLE_LENGTH: usize = 80;
 
@@ -21,6 +20,7 @@ pub fn run_of(
     backend: &BackendId,
     routine: Option<RoutineRef>,
     trigger: RoutineRunTrigger,
+    routine_context: &str,
 ) -> RoutineRun {
     let state = state_of(&task.state);
     let question = (state == RoutineRunState::Running)
@@ -45,7 +45,7 @@ pub fn run_of(
             backend: backend.clone(),
             id: task.task_id.clone(),
         },
-        routine: routine.or_else(|| linked_routine(task, backend)),
+        routine: routine.or_else(|| linked_routine(task, backend, routine_context)),
         state,
         reason,
         trigger,
@@ -95,11 +95,15 @@ const fn state_of(state: &FarmTaskState) -> RoutineRunState {
     }
 }
 
-fn linked_routine(task: &FarmTask, backend: &BackendId) -> Option<RoutineRef> {
+fn linked_routine(
+    task: &FarmTask,
+    backend: &BackendId,
+    routine_context: &str,
+) -> Option<RoutineRef> {
     let id = task
         .origin_context
         .as_ref()?
-        .get(ROUTINE_CONTEXT)?
+        .get(routine_context)?
         .as_str()?;
     Some(RoutineRef {
         backend: backend.clone(),

@@ -10,9 +10,9 @@
 use std::collections::HashMap;
 
 use crate::client::ManifestFetch;
-use crate::protocol::ids::AccountId;
 use crate::protocol::manifest::Manifest;
 use crate::view::{AccountStatus, InstanceSummary};
+use systemprompt_identifiers::AccountId;
 
 use crate::accounts::error::AccountsError;
 use crate::accounts::handle::Accounts;

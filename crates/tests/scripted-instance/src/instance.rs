@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use axum::Router;
 use chrono::Utc;
 use systemprompt_identifiers::{ContextId, NotificationId};
 use systemprompt_models::a2a::AgentCard;
@@ -75,6 +76,7 @@ pub struct ScriptedInstanceBuilder {
     mobile: MobileStore,
     brain: BrainStore,
     decisions: Vec<GovernanceDecisionView>,
+    mounted: Vec<Router>,
 }
 
 impl ScriptedInstanceBuilder {
@@ -107,6 +109,11 @@ impl ScriptedInstanceBuilder {
     #[must_use]
     pub fn brain_proposal(mut self, summary: impl Into<String>) -> Self {
         let _pending = self.brain.propose(summary.into(), None);
+        self
+    }
+
+    pub fn with_routes(mut self, routes: Router) -> Self {
+        self.mounted.push(routes);
         self
     }
 
@@ -475,7 +482,7 @@ impl ScriptedInstanceBuilder {
             key_rotated: AtomicBool::new(false),
         });
 
-        let app = router::router(Arc::clone(&state));
+        let app = router::router(Arc::clone(&state), self.mounted);
         let (shutdown, stopped) = oneshot::channel::<()>();
         let server = tokio::spawn(async move {
             axum::serve(listener, app)

@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{OutboxOp, ROUTINES_PATH, SyncPass};
+use super::{OutboxOp, SyncPass};
 use crate::model::{DeviceId, RoutineDefinition, RoutineId, RoutineRunState, RunId};
 
 /// The body of a routine write.
@@ -59,9 +59,9 @@ impl SyncRequest {
     pub fn path(&self) -> String {
         match self {
             Self::PutRoutine { routine, .. } | Self::DeleteRoutine { routine, .. } => {
-                format!("{ROUTINES_PATH}/routines/{routine}")
+                format!("/routines/{routine}")
             },
-            Self::PutRun { run, .. } => format!("{ROUTINES_PATH}/runs/{run}"),
+            Self::PutRun { run, .. } => format!("/runs/{run}"),
         }
     }
 

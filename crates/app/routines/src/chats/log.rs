@@ -48,7 +48,7 @@ impl ChatLogStream {
                 Err(error) => {
                     return Some(Err(ChatsError::Instance(
                         systemprompt_device::client::ClientError::Unreachable {
-                            endpoint: "dynwork chats log",
+                            endpoint: "chats log",
                             cause: systemprompt_device::client::TransportFailure::Request(
                                 error.without_url(),
                             ),

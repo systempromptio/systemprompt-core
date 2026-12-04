@@ -19,14 +19,14 @@ ENGINE = "crates/domain/engine"
 DEVICE = "crates/infra/device"
 
 
-def closure_gate_crates():
-    spec = importlib.util.spec_from_file_location("lint_device_closure", SCRIPTS / "lint-device-closure.py")
+def taxonomy_gate_crates():
+    spec = importlib.util.spec_from_file_location("lint_taxonomy", SCRIPTS / "lint-taxonomy.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.DEVICE
 
 
-CRATES = closure_gate_crates()
+CRATES = taxonomy_gate_crates()
 
 
 def crate_dir(name):

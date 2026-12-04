@@ -12,7 +12,6 @@ use serde_json::{Map, Value};
 use super::error::FarmError;
 use super::wire::FarmFault;
 
-pub const FARM_SERVER: &str = "dynapps-farm";
 pub const MCP_PROTOCOL: &str = "2025-06-18";
 
 #[derive(Serialize)]

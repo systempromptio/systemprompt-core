@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Gates"
+text = "Each device crate is its own `device:<name>` unit, and `systemprompt-screens`, `systemprompt-theme` and `systemprompt-remote` leave the kernel. `just lint-taxonomy` replaces `lint-device-closure` and `lint-phone-closure`: it refuses a kernel crate naming a device crate, a device crate naming a server crate above shared, a domain crate naming a view crate, the phone closure leaving its units, a package without a unit row, and a product brand string in core source."

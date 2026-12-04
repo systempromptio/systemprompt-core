@@ -12,7 +12,7 @@ mod wire;
 pub use accept::{AcceptPolicy, Accepted, accept};
 pub use handshake::{Established, PairInput, ReconnectInput, Welcomed, pair, reconnect, welcomed};
 pub use payloads::{
-    Hello, PROLOGUE, PatternByte, Proof, Refusal, ResumeRequest, SUPPORTED_VERSIONS, Welcome,
+    Hello, PatternByte, Proof, Refusal, ResumeRequest, SUPPORTED_VERSIONS, Welcome,
 };
 pub use state::{Session, SessionOptions};
 pub use wire::{Wire, closed};

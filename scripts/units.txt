@@ -1,6 +1,6 @@
 # Unit of every package outside the test workspace (scripts/affected.py --check).
-# `kernel`, `capability:<name>` or `tooling`; test-workspace crates belong to no
-# unit. Format: <package> <unit>
+# `kernel`, `capability:<name>`, `tooling` or `device:<name>`; test-workspace
+# crates belong to no unit. Format: <package> <unit>
 #
 # Kernel: shared, the infra foundations, users and oauth, the issuance,
 # runtime, scheduler and MCP-host apps, the api and cli entry crates and the
@@ -16,9 +16,6 @@ systemprompt-manifest              kernel
 systemprompt-client                kernel
 systemprompt-extension             kernel
 systemprompt-template-provider     kernel
-systemprompt-theme                 kernel
-systemprompt-screens               kernel
-systemprompt-remote                kernel
 systemprompt-database              kernel
 systemprompt-logging               kernel
 systemprompt-config                kernel
@@ -78,12 +75,15 @@ systemprompt-bench                 tooling
 systemprompt-fuzz                  tooling
 systemprompt-loadtest              tooling
 mock-inference                     tooling
-# Device crates: one unit, composed into the binary on a user's machine or
-# phone and never into an instance (scripts/lint-device-closure.py).
-systemprompt-device                capability:device
-systemprompt-update                capability:device
-systemprompt-engine                capability:device
-systemprompt-drive                 capability:device
-systemprompt-harness               capability:device
-systemprompt-routines              capability:device
-systemprompt-mobile                capability:device
+# Device crates: one unit per crate, composed into the binary on a user's
+# machine or phone and never into an instance (scripts/lint-taxonomy.py).
+systemprompt-device                device:device
+systemprompt-update                device:update
+systemprompt-engine                device:engine
+systemprompt-drive                 device:drive
+systemprompt-harness               device:harness
+systemprompt-routines              device:routines
+systemprompt-mobile                device:mobile
+systemprompt-screens               device:screens
+systemprompt-theme                 device:theme
+systemprompt-remote                device:remote

@@ -2,12 +2,10 @@
 
 use systemprompt_remote::bytes::to_base64url;
 use systemprompt_remote::keys::{KeyPair, fingerprint, peer_id};
-use systemprompt_remote::pairing::{
-    PAIRING_SCHEME, Pairing, PairingRequest, allowed_instance, is_relay_token,
-};
+use systemprompt_remote::pairing::{Pairing, PairingRequest, allowed_instance, is_relay_token};
 use systemprompt_remote::{MalformedPart, PairingRejection, RemoteError};
 
-use super::support::{NOW, key};
+use super::support::{NOW, SCHEME, fixture_protocol, key};
 
 fn pairing_for(instance: &str) -> Pairing {
     Pairing::create(PairingRequest {
@@ -21,14 +19,11 @@ fn pairing_for(instance: &str) -> Pairing {
 }
 
 fn qr(payload: &serde_json::Value) -> String {
-    format!(
-        "{PAIRING_SCHEME}{}",
-        to_base64url(payload.to_string().as_bytes())
-    )
+    format!("{SCHEME}{}", to_base64url(payload.to_string().as_bytes()))
 }
 
 fn malformed(text: &str) -> String {
-    match Pairing::parse(text, NOW).unwrap_err() {
+    match Pairing::parse(text, fixture_protocol(), NOW).unwrap_err() {
         RemoteError::Malformed {
             what: MalformedPart::Pairing,
             message,
@@ -67,10 +62,13 @@ fn a_known_key_has_the_typescript_peer_id_and_fingerprint() {
 
 #[test]
 fn a_pairing_survives_the_qr_text() {
-    let value = pairing_for("https://ai.dynapps.es");
-    let text = value.encode();
-    assert!(text.starts_with("dynwork://pair#"));
-    assert_eq!(Pairing::parse(&text, NOW).unwrap(), value);
+    let value = pairing_for("https://ai.example.test");
+    let text = value.encode(fixture_protocol());
+    assert!(text.starts_with(SCHEME));
+    assert_eq!(
+        Pairing::parse(&text, fixture_protocol(), NOW).unwrap(),
+        value
+    );
     assert_ne!(
         pairing_for("https://a.b").token,
         pairing_for("https://a.b").token
@@ -79,9 +77,9 @@ fn a_pairing_survives_the_qr_text() {
 
 #[test]
 fn the_qr_json_has_the_typescript_field_order() {
-    let value = pairing_for("https://ai.dynapps.es");
-    let text = value.encode();
-    let json = systemprompt_remote::bytes::from_base64url(&text[PAIRING_SCHEME.len()..]).unwrap();
+    let value = pairing_for("https://ai.example.test");
+    let text = value.encode(fixture_protocol());
+    let json = systemprompt_remote::bytes::from_base64url(&text[SCHEME.len()..]).unwrap();
     let json = String::from_utf8(json).unwrap();
     let order: Vec<usize> = [
         "\"v\"",
@@ -99,9 +97,14 @@ fn the_qr_json_has_the_typescript_field_order() {
 
 #[test]
 fn refuses_expired_and_unknown_versions() {
-    let value = pairing_for("https://ai.dynapps.es");
+    let value = pairing_for("https://ai.example.test");
     assert_eq!(
-        Pairing::parse(&value.encode(), value.expires).unwrap_err(),
+        Pairing::parse(
+            &value.encode(fixture_protocol()),
+            fixture_protocol(),
+            value.expires
+        )
+        .unwrap_err(),
         RemoteError::PairingRejected {
             reason: PairingRejection::Expired
         }
@@ -111,7 +114,7 @@ fn refuses_expired_and_unknown_versions() {
         "token": value.token.to_base64url(), "expires": value.expires,
     }));
     assert_eq!(
-        Pairing::parse(&text, NOW).unwrap_err(),
+        Pairing::parse(&text, fixture_protocol(), NOW).unwrap_err(),
         RemoteError::Incompatible {
             supported: "1".to_owned(),
             found: "2".to_owned()
@@ -122,15 +125,15 @@ fn refuses_expired_and_unknown_versions() {
 #[test]
 fn only_https_or_loopback_http_instances_are_allowed() {
     let cases = [
-        ("https://ai.dynapps.es", true),
-        ("https://ai.dynapps.es:8443/base", true),
+        ("https://ai.example.test", true),
+        ("https://ai.example.test:8443/base", true),
         ("http://127.0.0.1:18201", true),
         ("http://localhost:18201", true),
         ("http://[::1]:18201", true),
         ("http://10.0.2.2:18201", false),
-        ("http://ai.dynapps.es", false),
+        ("http://ai.example.test", false),
         ("http://127.0.0.1@evil.example", false),
-        ("ftp://ai.dynapps.es", false),
+        ("ftp://ai.example.test", false),
         ("https://", false),
         ("https://host:123456", false),
         ("https://host/path?query", false),
@@ -138,7 +141,12 @@ fn only_https_or_loopback_http_instances_are_allowed() {
     for (instance, allowed) in cases {
         assert_eq!(allowed_instance(instance), allowed, "{instance}");
         assert_eq!(
-            Pairing::parse(&pairing_for(instance).encode(), NOW).is_ok(),
+            Pairing::parse(
+                &pairing_for(instance).encode(fixture_protocol()),
+                fixture_protocol(),
+                NOW
+            )
+            .is_ok(),
             allowed,
             "{instance}"
         );
@@ -147,14 +155,14 @@ fn only_https_or_loopback_http_instances_are_allowed() {
 
 #[test]
 fn refuses_codes_that_are_not_pairings_or_carry_wrong_sizes() {
-    let value = pairing_for("https://ai.dynapps.es");
+    let value = pairing_for("https://ai.example.test");
     let fields = |key: &str, token: &str| serde_json::json!({"v": 1, "instance": value.instance, "desktopKey": key, "token": token, "expires": value.expires});
     let good_key = to_base64url(value.desktop_key.as_bytes());
     assert_eq!(
         malformed("https://example.com"),
-        "not a DynWork pairing code"
+        "not a pairing code of this protocol"
     );
-    assert_eq!(malformed(&format!("{PAIRING_SCHEME}***")), "not base64url");
+    assert_eq!(malformed(&format!("{SCHEME}***")), "not base64url");
     assert_eq!(
         malformed(&qr(&serde_json::json!({"hello": 1}))),
         "unexpected payload"
@@ -176,17 +184,22 @@ fn refuses_codes_that_are_not_pairings_or_carry_wrong_sizes() {
 fn carries_the_relay_token_and_refuses_anything_else_there() {
     let relay = format!("sprp1_{}", to_base64url(&[7; 32]));
     assert!(is_relay_token(&relay));
-    let mut value = pairing_for("https://ai.dynapps.es");
+    let mut value = pairing_for("https://ai.example.test");
     value.relay = Some(relay.clone());
     assert_eq!(
-        Pairing::parse(&value.encode(), NOW)
+        Pairing::parse(&value.encode(fixture_protocol()), fixture_protocol(), NOW)
             .unwrap()
             .relay
             .as_deref(),
         Some(relay.as_str())
     );
-    let plain = pairing_for("https://ai.dynapps.es");
-    assert_eq!(Pairing::parse(&plain.encode(), NOW).unwrap().relay, None);
+    let plain = pairing_for("https://ai.example.test");
+    assert_eq!(
+        Pairing::parse(&plain.encode(fixture_protocol()), fixture_protocol(), NOW)
+            .unwrap()
+            .relay,
+        None
+    );
     for bad in [
         format!("dwr1_{}", &relay[5..]),
         relay[..relay.len() - 1].to_owned(),
@@ -196,7 +209,7 @@ fn carries_the_relay_token_and_refuses_anything_else_there() {
         let mut broken = value.clone();
         broken.relay = Some(bad);
         assert_eq!(
-            malformed(&broken.encode()),
+            malformed(&broken.encode(fixture_protocol())),
             "relay token is not a pairing token"
         );
     }

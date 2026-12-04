@@ -1,9 +1,9 @@
 //! The Noise channel on `snow`: XX for a first pairing, IK for reconnects.
 //!
 //! `Noise_XX_25519_ChaChaPoly_SHA256` and `Noise_IK_25519_ChaChaPoly_SHA256`,
-//! revision 34, with the prologue and payloads of `@dynwork/remote`. A read
-//! that fails leaves the handshake as it was (snow restores its checkpoint),
-//! and a low-order remote key aborts it, as the TypeScript does.
+//! revision 34, with the prologue the host supplies and the session payloads. A
+//! read that fails leaves the handshake as it was (snow restores its
+//! checkpoint), and a low-order remote key aborts it, as the TypeScript does.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

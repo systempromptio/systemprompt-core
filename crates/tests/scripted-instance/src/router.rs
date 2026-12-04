@@ -1,6 +1,6 @@
-//! The instance's router: every route a device calls, a layer that
-//! records each request before its handler runs, and a fallback that
-//! records and refuses the rest.
+//! The instance's router: every route a device calls, the product routes a
+//! test mounts beside them, a layer that records each request before its
+//! handler runs, and a fallback that records and refuses the rest.
 
 use std::sync::Arc;
 
@@ -22,7 +22,18 @@ use crate::state::{Arrival, InstanceState};
 
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
-pub(crate) fn router(state: Arc<InstanceState>) -> Router {
+pub(crate) fn router(state: Arc<InstanceState>, mounted: Vec<Router>) -> Router {
+    mounted
+        .into_iter()
+        .fold(routes().with_state(Arc::clone(&state)), |served, extra| {
+            served.merge(extra)
+        })
+        .fallback(unrouted)
+        .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .layer(middleware::from_fn_with_state(state, record))
+}
+
+fn routes() -> Router<Arc<InstanceState>> {
     Router::new()
         .route(ApiPaths::HEALTH, get(auth::health))
         .route(ApiPaths::WELLKNOWN_BRIDGE, get(auth::discovery))
@@ -164,10 +175,6 @@ pub(crate) fn router(state: Arc<InstanceState>) -> Router {
         .route(ApiPaths::UPLOADS, post(attach::open))
         .route(ApiPaths::UPLOAD_PART_ROUTE, put(attach::put_part))
         .route(ApiPaths::UPLOAD_COMPLETE_ROUTE, post(attach::complete))
-        .fallback(unrouted)
-        .layer(DefaultBodyLimit::max(BODY_LIMIT))
-        .layer(middleware::from_fn_with_state(Arc::clone(&state), record))
-        .with_state(state)
 }
 
 async fn record(State(state): State<Arc<InstanceState>>, request: Request, next: Next) -> Response {

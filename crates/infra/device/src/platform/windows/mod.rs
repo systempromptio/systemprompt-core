@@ -31,7 +31,7 @@ pub use sealer::DpapiSealer;
 
 use crate::platform::dirs::{DirsError, Environment};
 use crate::platform::keyring::{KeyringStore, map_keyring};
-use crate::platform::{CredentialStore, Platform};
+use crate::platform::{Platform, SecretStore};
 use crate::secure::{Sealer, SecureError};
 
 const LOCAL_DATA: &str = "LOCALAPPDATA";
@@ -44,7 +44,7 @@ impl Platform for Windows {
         Arc::new(DpapiSealer::new(app_id.as_bytes()))
     }
 
-    fn credential_store() -> Result<Arc<dyn CredentialStore>, SecureError> {
+    fn credential_store() -> Result<Arc<dyn SecretStore>, SecureError> {
         let store: Arc<keyring_core::CredentialStore> =
             windows_native_keyring_store::Store::new().map_err(map_keyring)?;
         Ok(Arc::new(KeyringStore::new("credential-manager", store)))

@@ -17,9 +17,9 @@ use super::keystore::JniKeystore;
 use super::runtime::runtime;
 use super::sealer::KeystoreSealer;
 use crate::platform::dirs::{DirsError, Environment};
-use crate::platform::{CredentialStore, Platform, unix};
-use crate::protocol::ids::InstallId;
+use crate::platform::{Platform, SecretStore, unix};
 use crate::secure::{Sealer, SecureError};
+use systemprompt_identifiers::InstallId;
 
 const CREDENTIAL_STORE_APP: &str = "credential store";
 
@@ -48,7 +48,7 @@ impl Platform for Android {
         ))
     }
 
-    fn credential_store() -> Result<Arc<dyn CredentialStore>, SecureError> {
+    fn credential_store() -> Result<Arc<dyn SecretStore>, SecureError> {
         let dirs = app_dirs().ok_or_else(uninitialised)?;
         Ok(Arc::new(SealedFileStore::new(
             dirs.clone(),

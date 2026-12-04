@@ -3,7 +3,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use systemprompt_remote::RemoteSessionId;
 use systemprompt_remote::desktop::{
     DesktopLines, DesktopRouter, DesktopWire, LineId, LineTake, Routed, RouterLimits,
 };
@@ -17,9 +16,10 @@ use systemprompt_remote::session::{
     AcceptPolicy, Accepted, PairInput, SessionOptions, Wire, accept,
 };
 use systemprompt_remote::socket::RelayLink;
+use systemprompt_remote::{RemoteProtocol, RemoteSessionId};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
-use super::support::{NOW, key};
+use super::support::{NOW, fixture_protocol, key};
 
 struct Link {
     tx: UnboundedSender<Vec<u8>>,
@@ -73,6 +73,9 @@ struct Policy {
 }
 
 impl AcceptPolicy for Policy {
+    fn protocol(&self) -> &RemoteProtocol {
+        fixture_protocol()
+    }
     fn pairing(&self) -> Option<ShownPairing> {
         self.shown.clone()
     }
@@ -143,7 +146,7 @@ async fn answer(
 async fn a_phone_pairs_requests_drops_and_resumes_through_the_relay() {
     let (desktop_key, phone_key) = (key(), key());
     let pairing = Pairing::create(PairingRequest {
-        instance: "https://ai.dynapps.es".to_owned(),
+        instance: "https://ai.example.test".to_owned(),
         desktop_key: desktop_key.public,
         now: NOW,
         ttl_ms: 60_000,
@@ -179,6 +182,7 @@ async fn a_phone_pairs_requests_drops_and_resumes_through_the_relay() {
         })
     };
     let input = PairInput {
+        protocol: fixture_protocol(),
         static_key: &phone_key,
         pairing: &pairing,
         now: NOW,
@@ -243,6 +247,7 @@ async fn a_phone_pairs_requests_drops_and_resumes_through_the_relay() {
     };
     let mut resumed = Some(phone);
     let request = PhoneReconnect {
+        protocol: fixture_protocol(),
         static_key: &phone_key,
         desktop_key: desktop_key.public,
         versions: None,

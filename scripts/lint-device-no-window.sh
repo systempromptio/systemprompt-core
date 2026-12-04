@@ -10,7 +10,7 @@
 # and every one of those sites is Windows-reachable.
 #
 # Scope: every `Command::new(` (std or tokio) under the `src` of a device
-# crate (the DEVICE list of scripts/lint-device-closure.py). A spawn passes
+# crate (the device:* rows of scripts/units.txt). A spawn passes
 # when `creation_flags` appears within three lines before or six lines after
 # it, or when the builder is bound with `let mut NAME = Command::new(..)` and
 # `NAME.creation_flags(` follows before the next spawn in the file. Anything

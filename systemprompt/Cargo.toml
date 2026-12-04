@@ -94,6 +94,17 @@ harness-client-approvals = ["harness-client", "systemprompt-harness?/client-appr
 harness-client-inbox = ["harness-client", "systemprompt-harness?/client-inbox"]
 harness-client-documents = ["harness-client", "systemprompt-harness?/client-documents"]
 harness-client-preferences = ["harness-client", "systemprompt-harness?/client-preferences"]
+# The device crates, re-exported at the facade root: a desktop or phone shell names
+# this one dependency with the slices it composes. None enters `full`,
+# `runtime` or `reference`; device crates are never part of an instance.
+device = ["dep:systemprompt-device"]
+device-engine = ["device", "dep:systemprompt-engine"]
+device-drive = ["device", "dep:systemprompt-drive"]
+device-harness = ["device", "dep:systemprompt-harness", "systemprompt-harness?/composition"]
+device-routines = ["device", "dep:systemprompt-routines"]
+device-remote = ["dep:systemprompt-remote"]
+device-screens = ["dep:systemprompt-screens"]
+device-mobile = ["device", "dep:systemprompt-mobile"]
 security = ["dep:systemprompt-security", "dep:systemprompt-governance"]
 
 # CLI entry point for product binaries (standalone; `reference` for the reference composition)
@@ -284,6 +295,11 @@ systemprompt-client = { workspace = true, optional = true }
 systemprompt-harness = { workspace = true, optional = true }
 systemprompt-engine = { workspace = true, optional = true }
 systemprompt-device = { workspace = true, optional = true }
+systemprompt-drive = { workspace = true, optional = true }
+systemprompt-routines = { workspace = true, optional = true }
+systemprompt-remote = { workspace = true, optional = true }
+systemprompt-screens = { workspace = true, optional = true }
+systemprompt-mobile = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true, features = ["process", "io-std"] }
 tracing = { workspace = true, optional = true }

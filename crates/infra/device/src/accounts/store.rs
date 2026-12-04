@@ -1,5 +1,5 @@
-//! The persisted account store: one JSON file, written owner-only and
-//! atomically with `crate::secure::write_private`.
+//! The persisted account store: one JSON document, held by an
+//! [`AccountStore`](crate::accounts::AccountStore).
 //!
 //! The file is versioned and tolerant: fields this build does not know are kept
 //! on every rewrite, so a newer build's additions survive an older one. A file
@@ -17,14 +17,14 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::protocol::ids::{AccountId, InstallId, InstanceKey};
 use crate::secure::SealedString;
 use crate::view::KeyFingerprint;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{ClientId, DeviceId, UserId};
+use systemprompt_identifiers::{AccountId, ClientId, DeviceId, InstallId, InstanceKey, UserId};
 use systemprompt_models::bridge::manifest_version::ManifestVersion;
 
+use crate::accounts::backing::AccountStore;
 use crate::accounts::error::AccountsError;
 use crate::accounts::slug::unique_slug;
 
@@ -184,12 +184,11 @@ impl PersonRecord {
     }
 }
 
-pub(crate) fn load(path: &Path) -> Result<Option<StoreFile>, AccountsError> {
-    let bytes = crate::secure::read_optional(path).map_err(|source| AccountsError::StoreRead {
-        path: path.to_owned(),
-        source,
-    })?;
-    bytes.map(|bytes| decode(path, &bytes)).transpose()
+pub(crate) fn load(store: &dyn AccountStore) -> Result<Option<StoreFile>, AccountsError> {
+    let bytes = store.load()?;
+    bytes
+        .map(|bytes| decode(store.location(), &bytes))
+        .transpose()
 }
 
 fn decode(path: &Path, bytes: &[u8]) -> Result<StoreFile, AccountsError> {
@@ -213,13 +212,6 @@ pub(crate) fn encode(store: &StoreFile) -> Result<Vec<u8>, AccountsError> {
     let mut bytes = serde_json::to_vec_pretty(store).map_err(AccountsError::StoreEncode)?;
     bytes.push(b'\n');
     Ok(bytes)
-}
-
-pub(crate) fn save(path: &Path, bytes: &[u8]) -> Result<(), AccountsError> {
-    crate::secure::write_private(path, bytes).map_err(|source| AccountsError::StoreWrite {
-        path: path.to_owned(),
-        source,
-    })
 }
 
 pub(crate) fn normalize(store: &mut StoreFile) -> bool {

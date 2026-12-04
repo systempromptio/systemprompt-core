@@ -7,8 +7,8 @@
 use std::path::PathBuf;
 
 use crate::client::{ClientError, CredentialError};
-use crate::protocol::ids::AccountId;
 use crate::secure::SecureError;
+use systemprompt_identifiers::AccountId;
 
 /// Why an accounts call failed.
 #[derive(Debug, thiserror::Error)]
