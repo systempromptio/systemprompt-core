@@ -132,11 +132,6 @@ impl HostKind {
     }
 
     #[must_use]
-    pub const fn config_owner(self) -> ConfigOwner {
-        ConfigOwner::Bridge
-    }
-
-    #[must_use]
     pub const fn hook_family(self) -> HookFamily {
         match self.product() {
             HostProduct::OpenCode => HookFamily::OpenCodePlugin,
@@ -152,7 +147,7 @@ impl HostKind {
             id: self.id(),
             product: HostProductId::new(self.product().as_str()),
             app_kind: self.kind(),
-            config_owner: self.config_owner(),
+            config_owner: ConfigOwner::Bridge,
             min_bridge_version: None,
             hook_family: self.hook_family(),
         }
@@ -170,10 +165,6 @@ impl HostKind {
             Self::OpenCodeCli => Some(Self::OpenCode),
             Self::ClaudeCode | Self::ClaudeDesktop | Self::Hermes => None,
         }
-    }
-
-    pub fn parse_list<S: AsRef<str>>(hosts: &[S]) -> Result<Vec<Self>, UnknownHostKind> {
-        hosts.iter().map(|host| host.as_ref().parse()).collect()
     }
 
     pub fn validate_targets<S: AsRef<str>>(hosts: &[S]) -> Result<(), UnknownHostKind> {

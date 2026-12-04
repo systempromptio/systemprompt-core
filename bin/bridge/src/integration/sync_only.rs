@@ -5,15 +5,10 @@
 //! gateway itself and only receives skill/plugin sync from here — and it is
 //! still listed on the Agents card.
 //!
-//! A host that owns its configuration ([`ConfigOwner::Host`]) is enabled the
-//! same way, but the bridge neither writes nor syncs anything for it and does
-//! not list it: the app reads and verifies the signed manifest itself. No
-//! such host is a sync-only agent.
-//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
+use systemprompt_models::bridge::host::HostKind;
 
 use super::agent_health::{
     AgentAction, AgentReason, AgentState, AgentVerdict, ApplyFailure, apply_failed,
@@ -35,9 +30,7 @@ pub const SYNC_ONLY_AGENTS: &[SyncOnlyAgent] = &[SyncOnlyAgent {
 }];
 
 pub fn sync_only_agents() -> impl Iterator<Item = &'static SyncOnlyAgent> {
-    SYNC_ONLY_AGENTS
-        .iter()
-        .filter(|agent| agent.id.config_owner() == ConfigOwner::Bridge)
+    SYNC_ONLY_AGENTS.iter()
 }
 
 #[must_use]

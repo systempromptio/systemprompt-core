@@ -7,11 +7,10 @@
 //! the next attempt at the same manifest is not refused as a replay, and the
 //! policy so nothing reads a half-applied manifest back as delivered.
 //!
-//! The recorded host set holds only hosts the bridge configures
-//! ([`ConfigOwner::Bridge`](systemprompt_models::bridge::host::ConfigOwner::Bridge)). The bridge does nothing for a host that
-//! configures itself, and a bridge released before that host existed reads the
-//! record against its own closed host vocabulary, so the record must stay
-//! readable by it after a rollback.
+//! The recorded host set holds only hosts the bridge configures. The bridge
+//! does nothing for a host that configures itself, and a bridge released
+//! before that host existed reads the record against its own closed host
+//! vocabulary, so the record must stay readable by it after a rollback.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
