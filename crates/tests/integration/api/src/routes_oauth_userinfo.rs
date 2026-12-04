@@ -143,6 +143,7 @@ async fn wellknown_trailing_slash_variant_is_served() -> anyhow::Result<()> {
                 &systemprompt_oauth_issuance::surface::IdentityConfigView::of(
                     AppContextSeeds::config(&*ctx),
                 ),
+                AppContextSeeds::signing_keys(&*ctx),
                 ctx.kernel()
                     .state()
                     .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
@@ -173,6 +174,7 @@ async fn wellknown_options_preflight_returns_200() -> anyhow::Result<()> {
                 &systemprompt_oauth_issuance::surface::IdentityConfigView::of(
                     AppContextSeeds::config(&*ctx),
                 ),
+                AppContextSeeds::signing_keys(&*ctx),
                 ctx.kernel()
                     .state()
                     .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()

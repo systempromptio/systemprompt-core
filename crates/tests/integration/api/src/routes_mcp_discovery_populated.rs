@@ -73,6 +73,7 @@ async fn protected_resource(path: &str) -> anyhow::Result<(u16, serde_json::Valu
             systemprompt_identity_entry::http::oauth::wellknown_routes(
                 systemprompt_identity_entry::http::oauth::discovery::DiscoveryState::from_config(
                     &systemprompt_oauth_issuance::surface::IdentityConfigView::of(ctx.config()),
+                    ctx.signing_keys(),
                     ctx.kernel()
                         .state()
                         .find::<std::sync::Arc<dyn systemprompt_traits::McpRegistryProvider>>()
