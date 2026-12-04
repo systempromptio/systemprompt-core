@@ -182,7 +182,6 @@ pub enum DeviceControl {
 }
 
 impl DeviceControl {
-    /// The queue's `command_kind` for this command.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
