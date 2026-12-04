@@ -1,20 +1,23 @@
 //! [`BrainExtension`]: the brain's instance-side half, named in the
 //! registration list of [`crate::extension`].
 //!
-//! `provide` publishes the [`BrainService`] in the shared handles, where the
-//! shell half finds it; the engine half, the applier and the probe are built
-//! over that one service. The applier attaches the applied instance's client
-//! while the instance admits the extension and detaches it otherwise, so a
-//! brain the instance did not enable for this host is never reached.
+//! `contribute` provides the [`BrainService`], where the shell half finds it;
+//! the engine half, the applier and the probe are built over that one service.
+//! The applier attaches the applied instance's client while the instance admits
+//! the extension and detaches it otherwise, so a brain the instance did not
+//! enable for this host is never reached.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
 
+use crate::contract::{
+    BackgroundServicesSlot, DeviceContributions, EngineExtensionsSlot, ManifestAppliersSlot,
+    SpExtension,
+};
 use crate::extension::{
-    AppliedInstance, ApplyError, BackgroundService, EngineExtension, ExtensionId,
-    ExtensionMetadata, ManifestApplier, SpContext, SpExtension, extension_id,
+    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, extension_id,
 };
 
 use crate::members::brain::client::BrainClient;
@@ -38,43 +41,19 @@ impl SpExtension for BrainExtension {
         metadata()
     }
 
-    fn provide(&self, ctx: &SpContext) {
-        ctx.handles
-            .insert(Arc::new(BrainService::new(ctx.http.clone())));
-    }
-
-    fn engine(&self, ctx: &SpContext) -> Option<Arc<dyn EngineExtension>> {
-        let service = ctx.handles.get::<BrainService>()?;
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        let ctx = c.ctx();
+        let service = BrainService::new(ctx.http.clone());
         let settings = ctx.settings_for(&BRAIN_EXTENSION);
-        Some(Arc::new(BrainEngine::new(
-            BrainService::clone(&service),
-            settings,
-        )))
-    }
-
-    fn appliers(&self, ctx: &SpContext) -> Vec<Arc<dyn ManifestApplier>> {
-        ctx.handles
-            .get::<BrainService>()
-            .map(|service| {
-                let applier: Arc<dyn ManifestApplier> = Arc::new(BrainApplier {
-                    service: BrainService::clone(&service),
-                });
-                applier
-            })
-            .into_iter()
-            .collect()
-    }
-
-    fn services(&self, ctx: &SpContext) -> Vec<Arc<dyn BackgroundService>> {
-        ctx.handles
-            .get::<BrainService>()
-            .map(|service| {
-                let probe: Arc<dyn BackgroundService> =
-                    Arc::new(BrainProbe::new(BrainService::clone(&service)));
-                probe
-            })
-            .into_iter()
-            .collect()
+        let provided = service.clone();
+        c.provide(move |_| Ok(Arc::new(provided)));
+        c.slot::<EngineExtensionsSlot>()
+            .add(Arc::new(BrainEngine::new(service.clone(), settings)));
+        c.slot::<ManifestAppliersSlot>().add(Arc::new(BrainApplier {
+            service: service.clone(),
+        }));
+        c.slot::<BackgroundServicesSlot>()
+            .add(Arc::new(BrainProbe::new(service)));
     }
 }
 

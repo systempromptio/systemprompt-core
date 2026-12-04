@@ -1,9 +1,9 @@
-//! Typed per-extension preferences, shared handles and extension paths.
+//! Typed per-extension preferences and extension paths.
 
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use systemprompt_harness::extension::{ExtensionSettings, Handles, SettingsAccess, SettingsError};
+use systemprompt_harness::extension::{ExtensionSettings, SettingsAccess, SettingsError};
 
 use crate::extension::support::{MemorySettings, context, id};
 
@@ -52,19 +52,6 @@ fn preferences_of_another_shape_fail_to_decode() {
         settings.get::<DrivePrefs>(),
         Err(SettingsError::Decode { .. })
     ));
-}
-
-#[test]
-fn handles_are_found_by_type_from_every_clone() {
-    let handles = Handles::default();
-    let clone = handles.clone();
-    handles.insert(Arc::new(String::from("drive sync")));
-    assert_eq!(
-        clone.get::<String>().as_deref().map(String::as_str),
-        Some("drive sync")
-    );
-    assert!(clone.contains::<String>());
-    assert!(clone.get::<u32>().is_none());
 }
 
 #[tokio::test]

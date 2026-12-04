@@ -29,11 +29,11 @@ impl DiscoveryProber {
 #[async_trait]
 impl AddressProber for DiscoveryProber {
     async fn probe(&self, url: &InstanceUrl) -> AddressProbe {
-        let harness = !matches!(
+        let claims = !matches!(
             self.app.platform,
             DevicePlatform::Android | DevicePlatform::Ios
         );
-        let facts = match discover_facts(url.as_str(), harness).await {
+        let facts = match discover_facts(url.as_str(), &self.app.host, claims).await {
             Ok(facts) => facts,
             Err(fault) => return refusal(&fault),
         };
@@ -66,8 +66,8 @@ const fn refusal(fault: &SignInFault) -> AddressProbe {
         SignInFault::NotAnInstance | SignInFault::Incompatible | SignInFault::UnusableAddress => {
             AddressProbe::Incompatible
         },
-        SignInFault::HarnessHostWithheld | SignInFault::HarnessNotEnabledForUser => {
-            AddressProbe::HarnessHostWithheld
+        SignInFault::HostWithheld | SignInFault::HostNotEnabledForUser => {
+            AddressProbe::HostWithheld
         },
         _ => AddressProbe::Unreachable,
     }

@@ -5,10 +5,14 @@ use std::sync::Arc;
 
 use serde_json::json;
 use systemprompt_engine::run::EngineExtension;
-use systemprompt_harness::extension::{CancellationToken, ManifestApplier, SpContext, SpExtension};
-use systemprompt_harness::members::brain::{BrainExtension, BrainService, BrainStatus};
+use systemprompt_harness::extension::{CancellationToken, ManifestAppliers, SpContext};
+use systemprompt_harness::members::brain::{
+    BRAIN_EXTENSION, BrainExtension, BrainService, BrainStatus,
+};
 use systemprompt_traits::OwnedTask;
 use tempfile::TempDir;
+
+use crate::members::assembly::{assemble, member};
 
 use super::{FakeInstance, FakeRequest, FakeResponse, applied, context, eventually};
 
@@ -17,7 +21,7 @@ pub(crate) struct Rig {
     pub(crate) ctx: SpContext,
     pub(crate) service: Arc<BrainService>,
     pub(crate) engine: Arc<dyn EngineExtension>,
-    pub(crate) applier: Arc<dyn ManifestApplier>,
+    pub(crate) applier: Arc<ManifestAppliers>,
     cancel: CancellationToken,
     _probe: OwnedTask<()>,
     _root: TempDir,
@@ -36,11 +40,11 @@ impl Rig {
         let fake = FakeInstance::start(handler).await;
         let root = tempfile::tempdir().unwrap();
         let ctx = context(root.path());
-        BrainExtension.provide(&ctx);
-        let service = ctx.handles.get::<BrainService>().unwrap();
-        let engine = BrainExtension.engine(&ctx).unwrap();
-        let applier = BrainExtension.appliers(&ctx).pop().unwrap();
-        let probe = BrainExtension.services(&ctx).pop().unwrap();
+        let assembled = assemble(&ctx, [member(&Arc::new(BrainExtension))]);
+        let service = assembled.provided::<BrainService>();
+        let engine = assembled.engine(&BRAIN_EXTENSION);
+        let applier = assembled.appliers();
+        let probe = Arc::clone(&assembled.services().iter().next().unwrap().item);
         let cancel = CancellationToken::new();
         let token = cancel.clone();
         let task = OwnedTask::spawn("brain-probe", async move { probe.run(token).await });

@@ -39,7 +39,7 @@ use crate::sync::target::{LiveTarget, Target};
 pub struct SyncDeps {
     pub accounts: Accounts,
     pub governance: Arc<Governance>,
-    pub appliers: ManifestAppliers,
+    pub appliers: Arc<ManifestAppliers>,
     pub applier: Applier,
     pub state_dir: PathBuf,
     pub cache_dir: PathBuf,

@@ -2,11 +2,12 @@
 //! working pane.
 //!
 //! [`WorkBindings`] holds one [`WorkContext`] per engine session; the shell
-//! sets it with [`bind_work`] when the person opens or
-//! closes a subject beside the chat. `provide` shares the bindings through
-//! `ctx.handles`, where the Drive's tools find them; the engine half tells the
-//! agent what the session is bound to in a "Working on" prompt section. The
-//! extension is required: it adds no tools and reaches no instance.
+//! sets it with [`bind_work`] when the person opens or closes a subject
+//! beside the chat. [`WorkExtension`] provides the bindings, where the
+//! Drive's tools find them; its engine half tells the agent what the session
+//! is bound to in a "Working on" prompt section, beside the engine's todo,
+//! artifact and question tools. The extension is required and reaches no
+//! instance.
 //!
 //! [`WorkContext`]: systemprompt_models::work::WorkContext
 //!
@@ -15,46 +16,10 @@
 
 mod bindings;
 mod engine;
+mod extension;
 mod render;
-
-use std::sync::Arc;
-
-use crate::extension::{
-    EngineExtension, ExtensionId, ExtensionMetadata, SpContext, SpExtension, extension_id,
-};
 
 pub use bindings::{WorkBindings, bind_work};
 pub use engine::WorkEngine;
+pub use extension::WorkExtension;
 pub use render::{HEADING, work_section, work_text};
-
-/// The working pane's session bindings as an instance-side extension.
-#[derive(Debug, Default)]
-pub struct WorkExtension {
-    bindings: WorkBindings,
-}
-
-impl WorkExtension {
-    pub const ID: ExtensionId = extension_id!("work");
-
-    pub const fn bindings(&self) -> &WorkBindings {
-        &self.bindings
-    }
-
-    pub(crate) const fn describe() -> ExtensionMetadata {
-        ExtensionMetadata::new(Self::ID, "Work").mark_required()
-    }
-}
-
-impl SpExtension for WorkExtension {
-    fn metadata(&self) -> ExtensionMetadata {
-        Self::describe()
-    }
-
-    fn provide(&self, ctx: &SpContext) {
-        ctx.handles.insert(Arc::new(self.bindings.clone()));
-    }
-
-    fn engine(&self, _ctx: &SpContext) -> Option<Arc<dyn EngineExtension>> {
-        Some(Arc::new(WorkEngine::new(self.bindings.clone())))
-    }
-}

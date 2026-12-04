@@ -2,8 +2,13 @@
 
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_harness::extension::ExtensionPolicy;
+use systemprompt_identifiers::HostId;
 
 use crate::extension::support::id;
+
+fn harness() -> HostId {
+    HostId::new("harness")
+}
 
 fn body(extra: &serde_json::Value) -> String {
     let mut body = serde_json::json!({
@@ -23,18 +28,17 @@ fn body(extra: &serde_json::Value) -> String {
 }
 
 fn manifest(extra: &serde_json::Value) -> Manifest {
-    Manifest::parse(
-        &body(extra),
-        &systemprompt_identifiers::HostId::new("harness"),
-    )
-    .unwrap()
+    Manifest::parse(&body(extra), &harness()).unwrap()
 }
 
 #[test]
 fn the_hosts_entry_enables_its_extensions() {
-    let enabled = ExtensionPolicy::enabled(&manifest(&serde_json::json!({
-        "host_extensions": { "harness": ["drive", "brain"], "claude-code": ["slack"] }
-    })))
+    let enabled = ExtensionPolicy::enabled_for(
+        &manifest(&serde_json::json!({
+            "host_extensions": { "harness": ["drive", "brain"], "claude-code": ["slack"] }
+        })),
+        &harness(),
+    )
     .unwrap();
     assert!(enabled.contains(&id("drive")));
     assert!(enabled.contains(&id("brain")));
@@ -45,9 +49,9 @@ fn the_hosts_entry_enables_its_extensions() {
 #[test]
 fn no_entry_for_the_host_enables_nothing() {
     let absent = manifest(&serde_json::json!({}));
-    assert_eq!(ExtensionPolicy::enabled(&absent), None);
+    assert_eq!(ExtensionPolicy::enabled_for(&absent, &harness()), None);
     let other = manifest(&serde_json::json!({ "host_extensions": { "claude-code": ["drive"] } }));
-    assert_eq!(ExtensionPolicy::enabled(&other), None);
+    assert_eq!(ExtensionPolicy::enabled_for(&other, &harness()), None);
 }
 
 #[test]
@@ -56,21 +60,15 @@ fn a_host_the_manifest_does_not_enable_gets_nothing() {
         "enabled_hosts": ["claude-code"],
         "host_extensions": { "harness": ["drive"] }
     }));
-    assert_eq!(ExtensionPolicy::enabled(&disabled), None);
+    assert_eq!(ExtensionPolicy::enabled_for(&disabled, &harness()), None);
 }
 
 #[test]
 fn a_malformed_id_is_not_enabled_and_the_rest_are() {
     let malformed =
         body(&serde_json::json!({ "host_extensions": { "harness": ["Drive!", "brain"] } }));
-    let manifest = Manifest::parse(
-        &malformed,
-        &systemprompt_identifiers::HostId::new("harness"),
-    )
-    .unwrap();
-    let enabled =
-        ExtensionPolicy::enabled_for(&manifest, &systemprompt_identifiers::HostId::new("harness"))
-            .unwrap();
+    let manifest = Manifest::parse(&malformed, &harness()).unwrap();
+    let enabled = ExtensionPolicy::enabled_for(&manifest, &harness()).unwrap();
     assert_eq!(
         enabled
             .iter()

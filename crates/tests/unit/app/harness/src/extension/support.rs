@@ -5,14 +5,17 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Map, Value};
-use systemprompt_device::accounts::{Accounts, AccountsConfig, Browser, BrowserError};
+use systemprompt_device::accounts::{
+    Accounts, AccountsConfig, Browser, BrowserError, FileAccountStore,
+};
 use systemprompt_device::client::HttpClient;
 use systemprompt_device::protocol::ids::InstallId;
 use systemprompt_engine::config::{Layout, Paths};
+use systemprompt_harness::contract::{DeviceContributions, SpExtension};
 use systemprompt_harness::extension::{
-    Enablement, ExtensionId, ExtensionMetadata, Handles, HostInfo, SettingsAccess, SpContext,
-    SpExtension, SpPaths,
+    Enablement, ExtensionId, ExtensionMetadata, HostInfo, SettingsAccess, SpContext, SpPaths,
 };
+use systemprompt_identifiers::HostId;
 use tokio::sync::watch;
 use url::Url;
 
@@ -69,15 +72,12 @@ fn engine_paths(root: &Path) -> Paths {
 }
 
 pub(crate) fn context(root: &Path) -> SpContext {
-    let http = HttpClient::new(
-        "harness-tests/0",
-        systemprompt_identifiers::HostId::new("harness"),
-    )
-    .unwrap();
+    let host = HostId::new("harness");
+    let http = HttpClient::new("harness-tests/0", host.clone()).unwrap();
     let accounts = Accounts::open(AccountsConfig {
         http: http.clone(),
         sealer: Arc::new(systemprompt_device::secure::MemorySealer::for_tests()),
-        state_file: root.join("accounts.json"),
+        store: Arc::new(FileAccountStore::new(root.join("accounts.json"))),
         product: "Harness Tests".to_owned(),
         install_id: InstallId::new("install-1"),
         browser: Arc::new(NoBrowser),
@@ -85,7 +85,8 @@ pub(crate) fn context(root: &Path) -> SpContext {
     })
     .unwrap();
     SpContext {
-        host: HostInfo {
+        host,
+        info: HostInfo {
             product: "Harness Tests",
             display_name: "Harness Tests",
             version: "0.0.0",
@@ -100,7 +101,6 @@ pub(crate) fn context(root: &Path) -> SpContext {
         accounts,
         http,
         settings: MemorySettings::new(),
-        handles: Handles::default(),
         enablement: Enablement::new(),
     }
 }
@@ -115,6 +115,8 @@ impl SpExtension for Plain {
     fn metadata(&self) -> ExtensionMetadata {
         self.0.clone()
     }
+
+    fn contribute(&self, _c: &mut DeviceContributions<'_>) {}
 }
 
 pub(crate) fn plain(value: &str, priority: u32) -> Arc<dyn SpExtension> {

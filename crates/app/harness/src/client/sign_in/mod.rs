@@ -53,7 +53,7 @@ const USER_AGENT: &str = "systemprompt-harness-client";
 
 #[cfg(feature = "client-screens")]
 pub(crate) use discovery::discover_facts;
-pub use discovery::harness_refusal;
+pub use discovery::host_refusal;
 use discovery::{discover, normalized, update_offer};
 pub use state::{
     AppIdentity, InstanceFacts, SignInAction, SignInFault, SignInPath, SignInPlatform,
@@ -204,14 +204,15 @@ impl SignIn {
             };
             state.phase = Phase::Waiting;
         });
-        let discovered = discover(&base, self.signs_in_a_harness()).await?;
+        let claims = self.claims_host();
+        let discovered = discover(&base, &self.settings.app.host, claims).await?;
         let facts = discovered.facts.clone();
-        if self.signs_in_a_harness() && facts.harness == Some(HostOffer::Withheld) {
-            // Why: an instance that serves no harness host is named here,
+        if claims && facts.host_offer == Some(HostOffer::Withheld) {
+            // Why: an instance that does not serve this host is named here,
             // before any credential is asked for, not after a sign-in the
             // manifest would refuse anyway.
             self.cell.update(|state| state.instance = Some(facts));
-            return Err(SignInFault::HarnessHostWithheld);
+            return Err(SignInFault::HostWithheld);
         }
         let step = self.admission_step(&discovered);
         flow.discovered = Some(discovered);
@@ -224,9 +225,9 @@ impl SignIn {
         Ok(None)
     }
 
-    // Why: a phone signs in through the same machine; only a desktop app is
-    // a harness, so only it reads the instance's harness offer.
-    const fn signs_in_a_harness(&self) -> bool {
+    // Why: a phone signs in through the same machine; only a desktop app
+    // presents its host, so only it reads the instance's offer for it.
+    const fn claims_host(&self) -> bool {
         !matches!(
             self.settings.app.platform,
             DevicePlatform::Android | DevicePlatform::Ios

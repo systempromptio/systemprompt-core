@@ -13,8 +13,8 @@ use tokio::sync::watch;
 use crate::members::slack::origin::is_slack_originated;
 use crate::members::slack::status::SlackStatus;
 
-/// Slack as the reader's notifications show it, shared through
-/// `SpContext::handles`.
+/// Slack as the reader's notifications show it, provided by the slack
+/// member.
 ///
 /// Cheap to clone. It answers `SlackStatus::Withheld` and no items while the
 /// applied instance does not admit the `slack` extension, or while the

@@ -2,7 +2,8 @@
 //! probes it and says whether it can be added.
 //!
 //! `input` takes what was typed and starts a new attempt; the host calls
-//! `settle` once typing pauses (`DynWork` waits 500 ms, or the field's blur).
+//! `settle` once typing pauses (a desktop host waits 500 ms, or the field's
+//! blur).
 //! An answer for an attempt a later edit replaced is dropped. An address the
 //! install already knows reads as `Known`, so adding it again opens the
 //! existing instance; a build below the instance's floor, an address that does
@@ -38,7 +39,7 @@ pub enum AddressProbe {
     Instance(ProbedFacts),
     Unreachable,
     Incompatible,
-    HarnessHostWithheld,
+    HostWithheld,
     BelowFloor(Box<VersionGap>),
 }
 
@@ -56,7 +57,7 @@ pub enum AddProblem {
     Format,
     Unreachable,
     Incompatible,
-    HarnessHostWithheld,
+    HostWithheld,
     VersionTooOld(Box<VersionGap>),
 }
 
@@ -170,7 +171,7 @@ fn status_of(probe: AddressProbe) -> AddStatus {
         AddressProbe::Instance(facts) => AddStatus::Valid(facts),
         AddressProbe::Unreachable => AddStatus::Invalid(AddProblem::Unreachable),
         AddressProbe::Incompatible => AddStatus::Invalid(AddProblem::Incompatible),
-        AddressProbe::HarnessHostWithheld => AddStatus::Invalid(AddProblem::HarnessHostWithheld),
+        AddressProbe::HostWithheld => AddStatus::Invalid(AddProblem::HostWithheld),
         AddressProbe::BelowFloor(gap) => AddStatus::Invalid(AddProblem::VersionTooOld(gap)),
     }
 }

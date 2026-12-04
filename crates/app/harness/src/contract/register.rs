@@ -2,8 +2,10 @@
 //!
 //! The composition names its members: nothing is collected at link time. A
 //! list of [`SpExtensionRegistration`]s, each an extension type under its
-//! extension id, is built by
-//! [`SpExtensions::from_registrations`](crate::extension::SpExtensions::from_registrations).
+//! extension id and standing, is built by
+//! [`SpExtensions::from_registrations`](super::SpExtensions::from_registrations).
+//! Core's own members are registered with [`SpExtensionRegistration::core`];
+//! a composer's with [`SpExtensionRegistration::of`].
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,13 +15,15 @@ use std::sync::Arc;
 
 use systemprompt_identifiers::engine::ExtensionId;
 
-use crate::extension::contract::SpExtension;
+use super::contributions::DeviceStanding;
+use super::extension::SpExtension;
 
-/// One registered extension type: its id and the factory that builds it with
-/// `Default`.
+/// One registered extension type: its id, whether core or the composer
+/// registered it, and the factory that builds it with `Default`.
 #[derive(Clone)]
 pub struct SpExtensionRegistration {
     pub id: ExtensionId,
+    pub standing: DeviceStanding,
     pub factory: fn() -> Arc<dyn SpExtension>,
 }
 
@@ -28,6 +32,16 @@ impl SpExtensionRegistration {
     pub const fn of<E: SpExtension + Default>(id: ExtensionId) -> Self {
         Self {
             id,
+            standing: DeviceStanding::Composition,
+            factory: build::<E>,
+        }
+    }
+
+    #[must_use]
+    pub const fn core<E: SpExtension + Default>(id: ExtensionId) -> Self {
+        Self {
+            id,
+            standing: DeviceStanding::Core,
             factory: build::<E>,
         }
     }
@@ -41,6 +55,7 @@ impl fmt::Debug for SpExtensionRegistration {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SpExtensionRegistration")
             .field("id", &self.id)
+            .field("standing", &self.standing)
             .finish_non_exhaustive()
     }
 }

@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
-use systemprompt_harness::extension::{SpExtension, SpExtensions};
+use systemprompt_harness::contract::SpExtension;
 use systemprompt_harness::members::notifications::{
     FeedStatus, NotificationsExtension, NotificationsHandle,
 };
 
+use crate::members::assembly::{assemble, member};
 use crate::members::notifications::support::{applied, context, enabled};
 
 const INSTANCE: &str = "https://sp.example.com";
@@ -21,12 +22,11 @@ fn the_extension_is_named_notifications_and_optional() {
 async fn the_handle_follows_only_an_instance_that_enables_it() {
     let root = tempfile::tempdir().unwrap();
     let ctx = context(root.path());
-    let extension: Arc<dyn SpExtension> = Arc::new(NotificationsExtension::default());
-    let extensions = SpExtensions::from_extensions([extension]).unwrap();
-    extensions.provide(&ctx);
-    let handle = ctx.handles.get::<NotificationsHandle>().unwrap();
+    let extension = Arc::new(NotificationsExtension::default());
+    let assembled = assemble(&ctx, [member(&extension)]);
+    let handle = assembled.provided::<NotificationsHandle>();
     assert_eq!(handle.status(), FeedStatus::Withheld);
-    let appliers = extensions.appliers(&ctx);
+    let appliers = assembled.appliers();
 
     appliers
         .apply(&applied(INSTANCE, Some(enabled(&["notifications"]))))
@@ -55,7 +55,11 @@ async fn the_handle_follows_only_an_instance_that_enables_it() {
 async fn the_extension_contributes_the_feed_service() {
     let root = tempfile::tempdir().unwrap();
     let ctx = context(root.path());
-    let services = NotificationsExtension::default().services(&ctx);
+    let extension = Arc::new(NotificationsExtension::default());
+    let services = assemble(&ctx, [member(&extension)]).services();
     assert_eq!(services.len(), 1);
-    assert_eq!(services[0].name(), "notifications-feed");
+    assert_eq!(
+        services.iter().next().unwrap().item.name(),
+        "notifications-feed"
+    );
 }

@@ -2,12 +2,13 @@
 //! root builds, without a window.
 //!
 //! Inside the tokio runtime, in this order: the directories, the session
-//! store, the instance HTTP client, the accounts, governance installed into
-//! the [`GovernorSlot`] and inserted into the shared handles, the registered
-//! extensions provided (dependencies first), the engine built from their
-//! engine halves, then the live sync with their manifest appliers. Shutdown
-//! runs in the reverse order of dependence: sync, governance cleared, engine,
-//! accounts.
+//! store, the instance HTTP client built for the host's id, the accounts,
+//! governance installed into the [`GovernorSlot`], the registered members
+//! assembled over a seed of the governance, the session store and the host's
+//! routines configuration (each member after the members it depends on), the
+//! engine built from their engine extensions, then the live sync with their
+//! manifest appliers. Shutdown runs in the reverse order of dependence: sync,
+//! governance cleared, engine, accounts.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -16,21 +17,23 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use systemprompt_device::accounts::{
-    Accounts, AccountsConfig, AccountsError, Browser, BrowserError,
+    Accounts, AccountsConfig, AccountsError, Browser, BrowserError, FileAccountStore,
 };
 use systemprompt_device::client::{HttpClient, HttpClientError};
 use systemprompt_device::protocol::ids::InstallId;
-use systemprompt_engine::config::Layout;
 use systemprompt_engine::llm::{HttpTransport, TransportError};
 use systemprompt_engine::mcp::ClientInfo;
+use systemprompt_engine::run::extension::ExtensionSet;
 use systemprompt_engine::run::{Engine, EngineError, EngineOptions, Governor};
 use systemprompt_engine::store::{Store, StoreError};
+use systemprompt_provider_contracts::Dependencies;
 use systemprompt_traits::CancellationToken;
 use url::Url;
 
 use crate::command::host::{DataRoot, HeadlessHost};
 use crate::command::slot::GovernorSlot;
-use crate::extension::{Enablement, ExtensionError, Handles, SpContext, SpExtensions, SpPaths};
+use crate::contract::{DeviceSlotError, EngineExtensions, SpExtensions};
+use crate::extension::{Enablement, ExtensionError, ManifestAppliers, SpContext, SpPaths};
 use crate::governance::Governance;
 use crate::projection::Applier;
 use crate::sync::{SyncDeps, SyncEngine, SyncError};
@@ -52,8 +55,10 @@ pub enum StartupError {
     ModelClient(#[source] TransportError),
     #[error("the accounts could not be opened")]
     Accounts(#[source] AccountsError),
-    #[error("the registered extensions could not be assembled")]
+    #[error("the registered extensions could not be resolved")]
     Extensions(#[source] ExtensionError),
+    #[error("the registered extensions' contributions could not be assembled")]
+    Assembly(#[source] DeviceSlotError),
     #[error("the engine could not be started")]
     Engine(#[source] EngineError),
     #[error("the live sync could not be started")]
@@ -72,7 +77,8 @@ impl Browser for NoBrowser {
     }
 }
 
-/// The running pieces of one headless command.
+/// The running pieces of one headless command, and the values the members
+/// provided (the sync engine among them).
 #[derive(Debug)]
 pub struct Composition {
     pub accounts: Accounts,
@@ -80,19 +86,13 @@ pub struct Composition {
     pub engine: Engine,
     pub governance: Arc<Governance>,
     pub sync: SyncEngine,
+    pub resolved: Dependencies,
     cancel: CancellationToken,
 }
 
-fn layout(host: &HeadlessHost) -> Layout {
-    Layout {
-        project_dir: host.project_dir.clone(),
-        ..Layout::default()
-    }
-}
-
 fn instance_client(host: &HeadlessHost) -> Result<HttpClient, StartupError> {
-    let user_agent = format!("{}/{}", crate::host::HARNESS_HOST, host.info.version);
-    HttpClient::new(&user_agent, crate::host::harness_host()).map_err(StartupError::InstanceClient)
+    let user_agent = format!("{}/{}", host.info.product, host.info.version);
+    HttpClient::new(&user_agent, host.host.clone()).map_err(StartupError::InstanceClient)
 }
 
 fn ensure(root: &DataRoot) -> Result<(), StartupError> {
@@ -110,7 +110,7 @@ fn accounts(
     Accounts::open(AccountsConfig {
         http: http.clone(),
         sealer: Arc::clone(&host.sealer),
-        state_file: root.accounts_file(),
+        store: Arc::new(FileAccountStore::new(root.accounts_file())),
         product: host.info.product.to_owned(),
         install_id: InstallId::new(uuid::Uuid::new_v4().to_string()),
         browser: Arc::new(NoBrowser),
@@ -120,9 +120,70 @@ fn accounts(
 }
 
 fn client_info(host: &HeadlessHost) -> ClientInfo {
-    let mut info = ClientInfo::new(crate::host::HARNESS_HOST, host.info.version);
+    let mut info = ClientInfo::new(host.info.product, host.info.version);
     info.title = Some(host.info.display_name.to_owned());
     info
+}
+
+fn context(
+    host: &HeadlessHost,
+    root: &DataRoot,
+    accounts: &Accounts,
+    http: HttpClient,
+) -> SpContext {
+    SpContext {
+        host: host.host.clone(),
+        info: host.info,
+        paths: SpPaths {
+            engine: root.engine_paths(),
+            layout: host.layout.clone(),
+            state: root.state.clone(),
+            cache: root.cache.clone(),
+            documents: host.documents.clone(),
+        },
+        accounts: accounts.clone(),
+        http,
+        settings: Arc::clone(&host.settings),
+        enablement: Enablement::new(),
+    }
+}
+
+fn assemble(
+    host: &HeadlessHost,
+    context: &SpContext,
+    governance: &Arc<Governance>,
+    store: &Store,
+) -> Result<Dependencies, StartupError> {
+    let seed = Dependencies::new()
+        .with(Arc::clone(governance))
+        .with(store.clone())
+        .with(host.routines.clone());
+    SpExtensions::from_registrations(&host.registrations)
+        .map_err(StartupError::Extensions)?
+        .assemble(context, seed)
+        .map_err(StartupError::Assembly)
+}
+
+fn engine_extensions(resolved: &Dependencies) -> Result<ExtensionSet, StartupError> {
+    resolved
+        .find::<Arc<EngineExtensions>>()
+        .map_or_else(
+            || Ok(ExtensionSet::default()),
+            |extensions| extensions.resolve(),
+        )
+        .map_err(|source| StartupError::Extensions(ExtensionError::Resolve(source)))
+}
+
+fn appliers(resolved: &Dependencies, context: &SpContext) -> Arc<ManifestAppliers> {
+    resolved.find::<Arc<ManifestAppliers>>().map_or_else(
+        || {
+            Arc::new(ManifestAppliers::new(
+                Vec::new(),
+                context.enablement.clone(),
+            ))
+        },
+        Arc::clone,
+    )
 }
 
 impl Composition {
@@ -134,69 +195,48 @@ impl Composition {
 
     pub fn start(host: &HeadlessHost, root: &DataRoot) -> Result<Self, StartupError> {
         ensure(root)?;
-        let layout = layout(host);
         let store = Store::open(root.store_file()).map_err(StartupError::Store)?;
         let http = instance_client(host)?;
         let accounts = accounts(host, root, &http)?;
         let cancel = CancellationToken::new();
 
         let slot = Arc::new(GovernorSlot::default());
-        let governance = Governance::new(&cancel);
+        let governance = Governance::new(&cancel, host.host.clone());
         governance.set_verdicts_enabled(host.verdicts_enabled);
         let installed: Arc<dyn Governor> = Arc::<Governance>::clone(&governance);
         slot.install(installed);
 
-        let handles = Handles::default();
-        handles.insert(Arc::clone(&governance));
-        let context = SpContext {
-            host: host.info,
-            paths: SpPaths {
-                engine: root.engine_paths(),
-                layout: layout.clone(),
-                state: root.state.clone(),
-                cache: root.cache.clone(),
-                documents: host.documents.clone(),
-            },
-            accounts: accounts.clone(),
-            http,
-            settings: Arc::clone(&host.settings),
-            handles,
-            enablement: Enablement::new(),
-        };
-        let extensions = SpExtensions::from_registrations(&host.registrations)
-            .map_err(StartupError::Extensions)?;
-        extensions.provide(&context);
+        let context = context(host, root, &accounts, http);
+        let mut resolved = assemble(host, &context, &governance, &store)?;
 
         let transport = HttpTransport::new().map_err(StartupError::ModelClient)?;
         let engine_governor: Arc<dyn Governor> = slot;
         let engine = Engine::new(EngineOptions {
             paths: root.engine_paths(),
-            layout: layout.clone(),
+            layout: host.layout.clone(),
             store: store.clone(),
             governor: engine_governor,
             transport: Arc::new(transport),
             client_info: client_info(host),
             search_path: host.search_path.clone(),
             path_ext: host.path_ext.clone(),
-            extensions: extensions
-                .engine_set(&context)
-                .map_err(StartupError::Extensions)?,
-            lsp_client_name: Some(crate::host::HARNESS_HOST.to_owned()),
+            extensions: engine_extensions(&resolved)?,
+            lsp_client_name: Some(host.info.product.to_owned()),
         })
         .map_err(StartupError::Engine)?;
 
         let sync = SyncEngine::start(SyncDeps {
             accounts: accounts.clone(),
             governance: Arc::clone(&governance),
-            appliers: extensions.appliers(&context),
-            applier: Applier::new(root.engine_paths(), layout),
+            appliers: appliers(&resolved, &context),
+            applier: Applier::new(root.engine_paths(), host.layout.clone()),
             state_dir: root.state.clone(),
             cache_dir: root.cache.clone(),
             release_version: host.info.version.to_owned(),
             cancel: cancel.child_token(),
         })
         .map_err(StartupError::Sync)?;
-        context.handles.insert(Arc::new(sync.clone()));
+        resolved.insert(sync.clone());
         tracing::info!(root = %root.root.display(), "headless composition started");
         Ok(Self {
             accounts,
@@ -204,6 +244,7 @@ impl Composition {
             engine,
             governance,
             sync,
+            resolved,
             cancel,
         })
     }

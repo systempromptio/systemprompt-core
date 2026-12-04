@@ -2,15 +2,18 @@
 //! tells the agent about it in one "Working on" section.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use serde_json::json;
 use systemprompt_engine::run::extension::PromptContext;
-use systemprompt_harness::extension::{ExtensionId, SpExtension};
+use systemprompt_harness::contract::SpExtension;
+use systemprompt_harness::extension::ExtensionId;
 use systemprompt_harness::members::work::{HEADING, WorkBindings, WorkExtension, work_text};
 use systemprompt_identifiers::engine::{IdClock, SessionId};
 use systemprompt_identifiers::{ArtifactId, DocumentId, DocumentRevisionId, ModelId};
 use systemprompt_models::work::WorkContext;
 
+use crate::members::assembly::{assemble, member};
 use crate::members::drive::support::{DOC, REV, context};
 
 fn document(revision: Option<&str>) -> WorkContext {
@@ -100,12 +103,12 @@ fn a_section_names_itself_and_the_tools_that_read_it() {
 fn the_section_follows_the_session_binding() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let extension = WorkExtension::default();
+    let extension = Arc::new(WorkExtension::default());
     assert_eq!(extension.metadata().id, ExtensionId::parse("work").unwrap());
     assert!(extension.metadata().required);
-    extension.provide(&ctx);
-    let shared = ctx.handles.get::<WorkBindings>().unwrap();
-    let engine = extension.engine(&ctx).unwrap();
+    let assembled = assemble(&ctx, [member(&extension)]);
+    let shared = assembled.provided::<WorkBindings>();
+    let engine = assembled.engine(&WorkExtension::ID);
     assert!(engine.tools().is_empty());
     let session = SessionId::mint(&IdClock::new());
     let other = SessionId::mint(&IdClock::new());
@@ -120,4 +123,19 @@ fn the_section_follows_the_session_binding() {
     assert!(engine.prompt_sections(&step(&other, &model)).is_empty());
     extension.bindings().bind(&session, None);
     assert!(engine.prompt_sections(&step(&session, &model)).is_empty());
+}
+
+#[test]
+fn the_member_adds_the_engines_session_tools_beside_its_own_section() {
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = context(dir.path(), None);
+    let extension = Arc::new(WorkExtension::default());
+    let assembled = assemble(&ctx, [member(&extension)]);
+    let mut ids: Vec<String> = assembled
+        .engines()
+        .iter()
+        .map(|engine| engine.metadata().id.as_str().to_owned())
+        .collect();
+    ids.sort();
+    assert_eq!(ids, ["artifacts", "question", "todo", "work"]);
 }

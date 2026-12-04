@@ -12,10 +12,10 @@ use systemprompt::harness::contract::{
     Dependencies, DestinationCatalog, DestinationDecl, DestinationTarget, DestinationsSlot,
     DeviceContributions, DeviceSlotError, DeviceStanding, RunExecutor, RunExecutorError,
     RunExecutors, RunExecutorsSlot, RunHandle, RunRequest, SettingsSection, SettingsSections,
-    SettingsSectionsSlot, assemble,
+    SettingsSectionsSlot, SpExtension, assemble,
 };
 use systemprompt::harness::extension::{
-    Enablement, ExtensionMetadata, HostInfo, SettingsAccess, SpContext, SpExtension, SpPaths,
+    Enablement, ExtensionMetadata, HostInfo, SettingsAccess, SpContext, SpPaths,
 };
 use systemprompt_identifiers::engine::{
     DestinationKey, ExtensionId, RunExecutorKind, SettingsSectionId,
@@ -24,7 +24,7 @@ use systemprompt_identifiers::{ContextId, InstallId, PhoneFeatureId};
 use tokio::sync::watch;
 use url::Url;
 
-use crate::support::http;
+use crate::support::{host, http};
 
 #[derive(Debug)]
 struct NoBrowser;
@@ -61,7 +61,8 @@ fn context(root: &Path) -> SpContext {
     })
     .expect("accounts");
     SpContext {
-        host: HostInfo {
+        host: host(),
+        info: HostInfo {
             product: "Fixture",
             display_name: "Fixture",
             version: "0.0.0",
@@ -208,6 +209,37 @@ async fn an_executor_kind_contributed_twice_is_refused() {
         assembled(&ctx, 2),
         Err(DeviceSlotError::Duplicate { .. })
     ));
+}
+
+struct Seed;
+
+struct Needy;
+
+impl SpExtension for Needy {
+    fn metadata(&self) -> ExtensionMetadata {
+        ExtensionMetadata::new(owner(), "fixture")
+    }
+
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        c.requires::<Seed>();
+    }
+}
+
+fn needing(ctx: &SpContext, seed: Dependencies) -> Result<Dependencies, DeviceSlotError> {
+    let mut contributions = DeviceContributions::new(ctx, owner(), DeviceStanding::Composition);
+    Needy.contribute(&mut contributions);
+    assemble(ctx, seed, vec![contributions])
+}
+
+#[tokio::test]
+async fn a_value_a_member_requires_must_be_seeded_by_the_composition() {
+    let root = tempfile::tempdir().expect("root");
+    let ctx = context(root.path());
+    assert!(matches!(
+        needing(&ctx, Dependencies::default()),
+        Err(DeviceSlotError::Unmet { .. })
+    ));
+    assert!(needing(&ctx, Dependencies::default().with(Seed)).is_ok());
 }
 
 #[test]

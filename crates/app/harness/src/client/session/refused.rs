@@ -1,6 +1,6 @@
-//! A manifest the instance refuses to a harness by name: the session ends and
-//! the sign-in names why, so the person reads "this instance serves no
-//! harness" or "your account is not enabled for the harness" instead of an
+//! A manifest the instance refuses to this host by name: the session ends and
+//! the sign-in names why, so the person reads "this instance does not serve
+//! this app" or "your account is not enabled for this app" instead of an
 //! empty app.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -12,7 +12,7 @@ use crate::client::core::Phase;
 use crate::client::sign_in::{SignInFault, SignInStep};
 
 impl Session {
-    pub(super) fn harness_refused(&self, fault: SignInFault) {
+    pub(super) fn host_refused(&self, fault: SignInFault) {
         if self.state().signed_out.is_some() {
             return;
         }

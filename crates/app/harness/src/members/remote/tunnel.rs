@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_device::protocol::ids::AccountId;
+use systemprompt_remote::RemoteProtocol;
 use systemprompt_remote::desktop::{DesktopRouter, DesktopWire, LineId, Routed, RouterLimits};
 use systemprompt_remote::error::{RemoteError, RemoteResult};
 use systemprompt_remote::keys::{KeyPair, PublicKey};
@@ -42,6 +43,7 @@ pub(super) struct LineCtx {
     pub(super) tasks: Arc<TaskSet>,
     pub(super) shared: Arc<DeskShared>,
     pub(super) key: KeyPair,
+    pub(super) protocol: RemoteProtocol,
     pub(super) account: AccountId,
 }
 
@@ -188,6 +190,7 @@ pub(super) struct TunnelParts {
     pub(super) shared: Arc<DeskShared>,
     pub(super) ops: DeskOps,
     pub(super) key: KeyPair,
+    pub(super) protocol: RemoteProtocol,
     pub(super) account: AccountId,
 }
 
@@ -209,6 +212,7 @@ pub(super) async fn run_tunnel(
         tasks: Arc::new(TaskSet::default()),
         shared: Arc::clone(&parts.shared),
         key: parts.key,
+        protocol: parts.protocol,
         account: parts.account,
     };
     ctx.shared.set_live(Some(Arc::clone(&ctx.lines)));

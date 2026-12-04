@@ -1,13 +1,15 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use systemprompt_harness::extension::{ManifestAppliers, SpContext, SpExtension, SpExtensions};
+use systemprompt_harness::contract::SpExtension;
+use systemprompt_harness::extension::{ManifestAppliers, SpContext};
 use systemprompt_harness::members::notifications::{
     FeedStatus, NotificationId, NotificationsExtension, NotificationsHandle,
 };
 use systemprompt_harness::members::slack::{SlackExtension, SlackHandle, SlackStatus};
 use systemprompt_traits::{CancellationToken, OwnedTask};
 
+use crate::members::assembly::{assemble, member};
 use crate::members::slack::support::{
     FakeInstance, applied, context, enabled, fake_feed, feed_of, id_of,
 };
@@ -16,7 +18,7 @@ struct Rig {
     _root: tempfile::TempDir,
     _feed: OwnedTask<()>,
     cancel: CancellationToken,
-    appliers: ManifestAppliers,
+    appliers: Arc<ManifestAppliers>,
     notifications: Arc<NotificationsHandle>,
     slack: Arc<SlackHandle>,
 }
@@ -30,20 +32,19 @@ impl Drop for Rig {
 fn rig() -> Rig {
     let root = tempfile::tempdir().unwrap();
     let ctx: SpContext = context(root.path());
-    let notifications: Arc<dyn SpExtension> = Arc::new(NotificationsExtension::default());
-    let slack: Arc<dyn SpExtension> = Arc::new(SlackExtension::default());
-    let extensions = SpExtensions::from_extensions([slack, notifications]).unwrap();
-    extensions.provide(&ctx);
-    let appliers = extensions.appliers(&ctx);
-    let mut services = extensions.services(&ctx);
+    let notifications = Arc::new(NotificationsExtension::default());
+    let slack = Arc::new(SlackExtension::default());
+    let assembled = assemble(&ctx, [member(&slack), member(&notifications)]);
+    let appliers = assembled.appliers();
+    let services = assembled.services();
     assert_eq!(services.len(), 1);
-    let service = services.remove(0).item;
+    let service = Arc::clone(&services.iter().next().unwrap().item);
     let cancel = CancellationToken::new();
     let token = cancel.clone();
     let feed = OwnedTask::spawn("slack-test-feed", async move { service.run(token).await });
     Rig {
-        notifications: ctx.handles.get::<NotificationsHandle>().unwrap(),
-        slack: ctx.handles.get::<SlackHandle>().unwrap(),
+        notifications: assembled.provided::<NotificationsHandle>(),
+        slack: assembled.provided::<SlackHandle>(),
         _root: root,
         _feed: feed,
         cancel,

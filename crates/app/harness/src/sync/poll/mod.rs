@@ -226,7 +226,8 @@ impl<S: Store, T: Target> Poller<S, T> {
         source: &dyn CredentialSource,
         manifest: &Manifest,
     ) -> Result<(), PollError> {
-        let wanted = wanted_bundle_files(manifest, &crate::host::harness_host());
+        let host = self.scope.instance.host().clone();
+        let wanted = wanted_bundle_files(manifest, &host);
         let total = u32::try_from(wanted.len())
             .unwrap_or(u32::MAX)
             .saturating_add(1);
@@ -239,14 +240,13 @@ impl<S: Store, T: Target> Poller<S, T> {
             .await
             .map_err(PollError::Client)?;
         let instance_key = self.scope.store.instance_key(&self.scope.account)?;
-        let harness = crate::host::harness_host();
         let input = ProjectionInput {
             manifest,
             profile: self.profile.as_ref(),
             catalog: self.catalog.as_ref(),
             instance_url: self.scope.instance.base(),
             instance_key: &instance_key,
-            host: &harness,
+            host: &host,
             bundle_files: &files,
         };
         let content = digest(&input);
@@ -267,7 +267,7 @@ impl<S: Store, T: Target> Poller<S, T> {
             .govern(
                 &self.scope.account,
                 applied,
-                ExtensionPolicy::enabled(manifest),
+                ExtensionPolicy::enabled_for(manifest, &host),
             )
             .map_err(PollError::Apply)?;
         progress(&self.scope.status, &self.scope.account, total, total);

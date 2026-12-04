@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Device composition"
+text = "A device member contributes through one method, `SpExtension::contribute(&mut DeviceContributions)`: shared values are provided, and engine extensions, manifest appliers and background services fill the `EngineExtensionsSlot`, `ManifestAppliersSlot` and `BackgroundServicesSlot` slots. The type-keyed `Handles` map is removed; the assembled `Dependencies` replace it."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`SpExtension`, `SpExtensionRegistration` and `SpExtensions` move to `contract`. `SpExtension::{provide, engine, appliers, services}` are replaced by `contribute`; `SpExtensions::{provide, engine_set, appliers, services}` by `assemble(&SpContext, Dependencies) -> Result<Dependencies, DeviceSlotError>`. `extension::Handles`, `SpContext::handles` and `ExtensionError::MismatchedHalf` are removed. `SpExtensionRegistration` gains `standing` and the constructor `core`. `members::REGISTERED` becomes `members::core_members()`. `SyncDeps::appliers` is `Arc<ManifestAppliers>`. `command::Composition` gains `resolved`, and `StartupError` gains `Assembly`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`contract::{EngineExtensionsSlot, EngineExtensions, EngineExtensionsBuilder, ManifestAppliersSlot, ManifestAppliersBuilder, BackgroundServicesSlot, BackgroundServices, BackgroundServicesBuilder}`. Each builder takes a value (`add`) or a function of the values provided at assembly (`add_with`)."

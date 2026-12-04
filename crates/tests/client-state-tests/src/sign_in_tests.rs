@@ -565,3 +565,86 @@ async fn a_restore_whose_credential_is_refused_forgets_it_and_says_why() {
         "the refused credential is forgotten"
     );
 }
+
+const CUSTOM_REDIRECT: &str = "io.example.app://sign-in";
+
+async fn issued_code(instance: &ScriptedInstance) -> String {
+    let link = Url::parse(instance.base_url())
+        .unwrap()
+        .join(ApiPaths::BRIDGE_DEVICE_LINK_FALLBACK)
+        .unwrap();
+    let page: serde_json::Value = reqwest::get(link).await.unwrap().json().await.unwrap();
+    page["code"].as_str().unwrap().to_owned()
+}
+
+fn returned_to(target: &str, code: &str, state: &str) -> Url {
+    let mut redirect = Url::parse(target).unwrap();
+    redirect
+        .query_pairs_mut()
+        .append_pair("code", code)
+        .append_pair("state", state);
+    redirect
+}
+
+#[tokio::test]
+async fn a_custom_scheme_redirect_completes_only_when_scheme_host_and_path_match() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
+    let fakes = fakes(Arc::new(Unmanaged), None, PhoneMemberPolicy::default());
+    let mut registered = settings(version(1));
+    registered.redirect = Url::parse(CUSTOM_REDIRECT).unwrap();
+    let sign_in = SignIn::new(fakes.platform.clone(), registered);
+    sign_in
+        .act(SignInAction::EnterAddress(instance.base_url().to_owned()))
+        .await;
+    sign_in
+        .act(SignInAction::ChoosePath(SignInPath::Browser))
+        .await;
+    let SignInStep::Browser { url } = sign_in.state().step else {
+        panic!("expected the browser step");
+    };
+    let query = |name: &str| {
+        url.query_pairs()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.into_owned())
+            .unwrap()
+    };
+    assert_eq!(query("redirect"), CUSTOM_REDIRECT);
+    let state = query("state");
+    let code = issued_code(&instance).await;
+
+    for foreign in [
+        "io.example.app://sign-in/elsewhere",
+        "io.example.other://sign-in",
+    ] {
+        let session = sign_in
+            .act(SignInAction::BrowserRedirect(returned_to(
+                foreign, &code, &state,
+            )))
+            .await;
+        assert!(
+            session.is_none(),
+            "{foreign} is not the registered redirect"
+        );
+        assert_eq!(
+            sign_in.state().phase,
+            Phase::Error(SignInFault::ForeignRedirect),
+            "{foreign}"
+        );
+    }
+    assert!(
+        requests_on(&instance, Route::CodeExchange).is_empty(),
+        "no code was exchanged for a foreign redirect"
+    );
+
+    let session = sign_in
+        .act(SignInAction::BrowserRedirect(returned_to(
+            CUSTOM_REDIRECT,
+            &code,
+            &state,
+        )))
+        .await;
+
+    assert!(session.is_some());
+    assert_eq!(sign_in.state().step, SignInStep::SignedIn);
+    assert_eq!(requests_on(&instance, Route::CodeExchange).len(), 1);
+}

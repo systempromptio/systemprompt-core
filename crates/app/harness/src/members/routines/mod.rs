@@ -1,11 +1,14 @@
 //! The `routines` extension: scheduled tasks on this device and in Cloud.
 //!
-//! [`RoutinesHandle`] is what the shell reaches through `ctx.handles`: the
-//! proposal desk the chat tools wait on, the local store kept beside the
-//! harness's other state, the task settings, and the farm, cloud chat and
-//! sync clients of the applied instance. The engine half offers the
-//! scheduled-task tools over the desk; [`RoutinesClock`] ticks the local
-//! clock and syncs the store with the instance.
+//! [`RoutinesHandle`] is what the member provides to the shell: the proposal
+//! desk the chat tools wait on, the local store kept beside the composition's
+//! other state, the task settings, and the farm, cloud chat and sync clients
+//! of the applied instance, reached through the routes of the
+//! [`RoutinesConfig`] the composition root seeds (core holds no default). The
+//! engine half offers the scheduled-task tools over the desk;
+//! [`RoutinesClock`] ticks the local clock and syncs the store with the
+//! instance; [`FarmExecutor`] starts runs of kind `farm` on the applied
+//! instance's farm.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -26,18 +29,23 @@ mod runs;
 use std::sync::Arc;
 
 use systemprompt_device::client::HttpClient;
+use systemprompt_routines::RoutinesConfig;
 use systemprompt_routines::chats::CloudChats;
-use systemprompt_routines::farm::{FarmClient, FarmRetryPolicy, GovernedFarm};
+use systemprompt_routines::farm::{FarmClient, GovernedFarm};
 use systemprompt_routines::store::{FileStorage, GovernedSync};
 
+use crate::contract::{
+    BackgroundServicesSlot, DeviceContributions, EngineExtensionsSlot, ManifestAppliersSlot,
+    RunExecutorsSlot, SpExtension,
+};
 use crate::extension::{
-    AppliedInstance, ApplyError, BackgroundService, EngineExtension, ExtensionId,
-    ExtensionMetadata, ManifestApplier, SpContext, SpExtension, extension_id,
+    AppliedInstance, ApplyError, ExtensionId, ExtensionMetadata, ManifestApplier, extension_id,
 };
 
 pub use clock::RoutinesClock;
 pub use engine::{PERMISSION, RoutinesEngine};
 pub use exec_error::ExecError;
+pub use exec_farm::FarmExecutor;
 pub use exec_remote::{RemoteCallError, RemoteSessions};
 pub use execution::{
     EXEC_POLL, ExecOrigin, ExecRef, ExecStart, ExecUpdate, RoutinesExecutor, RunExecutor, RunPlace,
@@ -74,40 +82,48 @@ impl SpExtension for RoutinesExtension {
         Self::describe()
     }
 
-    fn provide(&self, ctx: &SpContext) {
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        let ctx = c.ctx();
         let storage = FileStorage::in_dir(&ctx.paths.extension_state(&Self::ID));
-        self.handle.attach(storage, ctx.settings_for(&Self::ID));
-        ctx.handles.insert(Arc::new(self.handle.clone()));
-    }
-
-    fn engine(&self, _ctx: &SpContext) -> Option<Arc<dyn EngineExtension>> {
-        Some(Arc::new(RoutinesEngine::new(self.handle.desk().clone())))
-    }
-
-    fn appliers(&self, ctx: &SpContext) -> Vec<Arc<dyn ManifestApplier>> {
-        vec![Arc::new(FollowInstance {
-            handle: self.handle.clone(),
-            http: ctx.http.clone(),
-        })]
-    }
-
-    fn services(&self, ctx: &SpContext) -> Vec<Arc<dyn BackgroundService>> {
-        vec![
-            Arc::new(RoutinesClock::new(
+        let settings = ctx.settings_for(&Self::ID);
+        let provided = self.handle.clone();
+        c.provide(move |_| {
+            provided.attach(storage, settings);
+            Ok(Arc::new(provided))
+        });
+        c.requires::<RoutinesConfig>();
+        c.slot::<EngineExtensionsSlot>()
+            .add(Arc::new(RoutinesEngine::new(self.handle.desk().clone())));
+        let handle = self.handle.clone();
+        let http = ctx.http.clone();
+        c.slot::<ManifestAppliersSlot>().add_with(move |r| {
+            let config = r.get::<RoutinesConfig>()?;
+            let applier: Arc<dyn ManifestApplier> = Arc::new(FollowInstance {
+                handle,
+                http,
+                config,
+            });
+            Ok(applier)
+        });
+        c.slot::<BackgroundServicesSlot>()
+            .add(Arc::new(RoutinesClock::new(
                 self.handle.clone(),
                 ctx.accounts.clone(),
-            )),
-            Arc::new(RoutinesRunner::new(
+            )))
+            .add(Arc::new(RoutinesRunner::new(
                 self.handle.clone(),
                 ctx.paths.engine.home.clone(),
-            )),
-        ]
+            )));
+        let farm = FarmExecutor::new(self.handle.clone());
+        let kind = crate::contract::RunExecutor::kind(&farm).clone();
+        c.slot::<RunExecutorsSlot>().executor(kind, Arc::new(farm));
     }
 }
 
 struct FollowInstance {
     handle: RoutinesHandle,
     http: HttpClient,
+    config: RoutinesConfig,
 }
 
 impl ManifestApplier for FollowInstance {
@@ -117,10 +133,11 @@ impl ManifestApplier for FollowInstance {
             &instance.client,
             self.http.clone(),
             Arc::clone(&credentials),
-            FarmRetryPolicy::default(),
+            &self.config.farm,
         );
         let chats = CloudChats::new(
             &instance.client,
+            &self.config.chats_path,
             self.http.clone(),
             Arc::clone(&credentials),
         );
@@ -133,7 +150,12 @@ impl ManifestApplier for FollowInstance {
             account: instance.account.clone(),
             farm: FarmClient::new(Arc::new(farm)),
             chats,
-            sync: GovernedSync::new(&instance.client, self.http.clone(), credentials),
+            sync: GovernedSync::new(
+                &instance.client,
+                &self.config.routines_path,
+                self.http.clone(),
+                credentials,
+            ),
         });
         Ok(())
     }

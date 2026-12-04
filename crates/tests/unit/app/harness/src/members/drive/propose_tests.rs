@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use serde_json::json;
-use systemprompt_harness::extension::SpExtension;
 use systemprompt_harness::members::drive::{DriveExtension, ProposeOp};
 use systemprompt_harness::members::work::{WorkBindings, WorkExtension};
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_models::documents::{ContentAs, EditOp, NodeKind, NodeTarget, QuoteTarget};
 use systemprompt_models::work::{DocumentEditReceipt, WorkContext};
 
+use crate::members::assembly::{assemble, member};
 use crate::members::drive::support::{
     DOC, FakeInstance, FakeResponse, Gate, REV, USER, applied, context, document_id, revision_id,
     tool_context,
@@ -112,20 +112,20 @@ async fn a_bound_session_proposes_against_its_document_and_answers_a_receipt() {
     let fake = FakeInstance::start(|_| FakeResponse::json(201, &proposed())).await;
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let work = WorkExtension::default();
-    work.provide(&ctx);
-    let drive = DriveExtension::default();
-    drive.appliers(&ctx)[0]
-        .apply(&applied(&fake.url, "account-1"))
+    let work = Arc::new(WorkExtension::default());
+    let drive = Arc::new(DriveExtension::default());
+    let assembled = assemble(&ctx, [member(&work), member(&drive)]);
+    assembled
+        .follow(&applied(&fake.url, "account-1"), &DriveExtension::ID)
         .unwrap();
-    let tools = drive.engine(&ctx).unwrap().tools();
+    let tools = assembled.engine(&DriveExtension::ID).tools();
     let propose = tools
         .iter()
         .find(|tool| tool.tool.name() == "drive_propose_edit")
         .unwrap();
     let gate = Arc::new(Gate::default());
     let call = tool_context(Arc::clone(&gate));
-    let bindings: Arc<WorkBindings> = ctx.handles.get::<WorkBindings>().unwrap();
+    let bindings: Arc<WorkBindings> = assembled.provided::<WorkBindings>();
     bindings.bind(
         &call.session_id,
         Some(WorkContext::Document {
@@ -174,11 +174,12 @@ async fn an_unbound_session_without_a_document_is_refused_before_sending() {
     let fake = FakeInstance::start(|_| FakeResponse::json(201, &proposed())).await;
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let drive = DriveExtension::default();
-    drive.appliers(&ctx)[0]
-        .apply(&applied(&fake.url, "account-1"))
+    let drive = Arc::new(DriveExtension::default());
+    let assembled = assemble(&ctx, [member(&drive)]);
+    assembled
+        .follow(&applied(&fake.url, "account-1"), &DriveExtension::ID)
         .unwrap();
-    let tools = drive.engine(&ctx).unwrap().tools();
+    let tools = assembled.engine(&DriveExtension::ID).tools();
     let propose = tools
         .iter()
         .find(|tool| tool.tool.name() == "drive_propose_edit")
@@ -200,13 +201,13 @@ async fn a_named_document_keeps_its_own_base() {
     let fake = FakeInstance::start(|_| FakeResponse::json(201, &proposed())).await;
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path(), None);
-    let work = WorkExtension::default();
-    work.provide(&ctx);
-    let drive = DriveExtension::default();
-    drive.appliers(&ctx)[0]
-        .apply(&applied(&fake.url, "account-1"))
+    let work = Arc::new(WorkExtension::default());
+    let drive = Arc::new(DriveExtension::default());
+    let assembled = assemble(&ctx, [member(&work), member(&drive)]);
+    assembled
+        .follow(&applied(&fake.url, "account-1"), &DriveExtension::ID)
         .unwrap();
-    let tools = drive.engine(&ctx).unwrap().tools();
+    let tools = assembled.engine(&DriveExtension::ID).tools();
     let propose = tools
         .iter()
         .find(|tool| tool.tool.name() == "drive_propose_edit")

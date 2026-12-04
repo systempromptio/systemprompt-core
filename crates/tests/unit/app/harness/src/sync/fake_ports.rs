@@ -1,5 +1,5 @@
 use std::future::Future;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 use systemprompt_device::protocol::ids::{AccountId, InstallId, InstanceKey};
 use systemprompt_device::protocol::wire::DeviceEnrolment;
@@ -18,7 +18,7 @@ use systemprompt_device::client::{
     ManifestFetch, ManifestKey,
 };
 use systemprompt_device::protocol::{DeviceCredential, Jwt};
-use systemprompt_identifiers::{DeviceId, InstallationReceiptId, PluginId, UserId};
+use systemprompt_identifiers::{DeviceId, HostId, InstallationReceiptId, PluginId, UserId};
 use systemprompt_models::bridge::catalog::ModelCatalog;
 use systemprompt_models::bridge::consumer::SessionBinding as BindingAck;
 use systemprompt_models::bridge::heartbeat::{HeartbeatRequest, HeartbeatResponse};
@@ -39,6 +39,11 @@ fn outcome<T>(status: Option<u16>, value: impl FnOnce() -> T) -> ConsumerOutcome
 impl Instance for FakeInstance {
     fn base(&self) -> &str {
         BASE
+    }
+
+    fn host(&self) -> &HostId {
+        static HOST: LazyLock<HostId> = LazyLock::new(|| HostId::new("harness"));
+        &HOST
     }
 
     fn pubkey(&self) -> impl Future<Output = Result<ManifestKey, ClientError>> + Send {

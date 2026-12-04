@@ -2,7 +2,7 @@
 //! scripted engine, and the run executor over a scripted engine, the fake farm
 //! and a scripted remote sessions client.
 
-mod context;
+pub(crate) mod context;
 mod execution_remote_tests;
 mod execution_tests;
 mod runner_tests;

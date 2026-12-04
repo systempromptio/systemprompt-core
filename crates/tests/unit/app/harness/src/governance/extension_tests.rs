@@ -7,11 +7,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use systemprompt_device::client::{CredentialSource, HttpClient, SpClient};
 use systemprompt_device::protocol::ids::AccountId;
 use systemprompt_engine::run::Governor;
+use systemprompt_harness::contract::SpExtension;
 use systemprompt_harness::extension::{
     AppliedInstance, ApplyError, EnabledExtensions, Enablement, ExtensionError, ExtensionId,
-    ExtensionMetadata, ManifestApplier, ManifestAppliers, Resolved, SpExtension,
+    ExtensionMetadata, ManifestApplier, ManifestAppliers, Resolved,
 };
 use systemprompt_harness::governance::{Governance, GovernanceApplier, GovernanceExtension};
+use systemprompt_identifiers::HostId;
 use systemprompt_traits::CancellationToken;
 
 use crate::governance::fake_api::FakeCredentials;
@@ -69,7 +71,7 @@ struct Appliers {
 }
 
 fn appliers() -> Appliers {
-    let governance = Governance::new(&CancellationToken::new());
+    let governance = Governance::new(&CancellationToken::new(), HostId::new("harness"));
     let drive = Arc::new(Counting::default());
     let enablement = Enablement::new();
     let governed: Arc<dyn ManifestApplier> =
@@ -107,7 +109,7 @@ fn the_governance_extension_is_required_under_its_own_id() {
 
 #[tokio::test]
 async fn no_instance_and_no_named_extension_both_withhold() {
-    let governance = Governance::new(&CancellationToken::new());
+    let governance = Governance::new(&CancellationToken::new(), HostId::new("harness"));
     assert_eq!(governance.extensions(), None);
 
     let rig = rig(true, 3_600);

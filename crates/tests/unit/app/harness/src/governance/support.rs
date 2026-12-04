@@ -124,7 +124,10 @@ impl Rig {
 }
 
 pub(crate) fn rig(governed: bool, lifetime_secs: i64) -> Rig {
-    let governance = Governance::new(&CancellationToken::new());
+    let governance = Governance::new(
+        &CancellationToken::new(),
+        systemprompt_identifiers::HostId::new("harness"),
+    );
     let rig = Rig {
         telemetry: GovernanceTelemetry::new(Arc::clone(&governance)),
         governance,

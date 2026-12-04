@@ -108,13 +108,13 @@ pub(crate) struct LiveTarget {
 impl LiveTarget {
     pub(crate) fn new(
         applier: Applier,
-        appliers: ManifestAppliers,
+        appliers: Arc<ManifestAppliers>,
         governance: Arc<Governance>,
         accounts: Accounts,
     ) -> Self {
         Self {
             applier: Gated::new(applier),
-            appliers: Arc::new(appliers),
+            appliers,
             governance,
             accounts,
         }

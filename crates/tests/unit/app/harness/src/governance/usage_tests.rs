@@ -1,4 +1,4 @@
-use systemprompt_engine::run::{Answer, Governor, Protocol, Purpose, ResponseAction, Usage};
+use systemprompt_engine::run::{Answer, Governor, Purpose, ResponseAction, Usage};
 use systemprompt_harness::governance::UsageTotals;
 
 use crate::governance::support::{call, rig};
@@ -62,7 +62,7 @@ async fn models_map_both_protocols_with_fallbacks() {
     let models = rig.governance.models();
     assert_eq!(models.len(), 2);
     let claude = &models[0];
-    assert_eq!(claude.protocol, Protocol::Messages);
+    assert_eq!(claude.protocol.as_str(), "messages");
     assert_eq!(
         (claude.context_window, claude.max_output),
         (1_000_000, 128_000)
@@ -70,7 +70,7 @@ async fn models_map_both_protocols_with_fallbacks() {
     assert!(claude.supports.tool_calls && claude.supports.images && claude.supports.caching);
     let chat = &models[1];
     assert_eq!(chat.name, "gpt-x");
-    assert_eq!(chat.protocol, Protocol::ChatCompletions);
+    assert_eq!(chat.protocol.as_str(), "chat_completions");
     assert_eq!(
         (chat.context_window, chat.max_output),
         (FALLBACK_CONTEXT, FALLBACK_OUTPUT)

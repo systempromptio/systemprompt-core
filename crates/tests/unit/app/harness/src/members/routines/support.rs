@@ -2,7 +2,6 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use systemprompt_engine::run::{EngineEvent, ErrorKind, RunStatus, SessionFailure};
-use systemprompt_harness::extension::SpExtension;
 use systemprompt_harness::members::routines::contract::model::{
     DeviceId, RoutineDefinition, RoutineId, RunId,
 };
@@ -14,7 +13,7 @@ use systemprompt_identifiers::engine::{CallId, IdClock, QuestionId, SessionId};
 use systemprompt_models::session::run::{Question, QuestionAsk, QuestionOption};
 use tokio::sync::broadcast;
 
-use super::context::context;
+use super::context::{context, provide};
 
 /// An engine that opens sessions without a model and hears what it is told.
 pub(crate) struct ScriptedEngine {
@@ -133,8 +132,8 @@ impl Rig {
     pub(crate) fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         let ctx = context(root.path());
-        let extension = RoutinesExtension::default();
-        extension.provide(&ctx);
+        let extension = Arc::new(RoutinesExtension::default());
+        provide(&extension, &ctx);
         let handle = extension.handle().clone();
         let engine = ScriptedEngine::new();
         let attached: Arc<dyn RunEngine> = engine.clone();

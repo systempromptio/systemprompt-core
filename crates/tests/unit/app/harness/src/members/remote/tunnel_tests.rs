@@ -10,15 +10,17 @@ use systemprompt_remote::phone::{PhoneReconnect, pair_phone, reconnect_phone};
 use systemprompt_remote::relay::{Presence, PresenceEvent};
 use systemprompt_remote::session::{PairInput, SessionOptions};
 
-use super::support::{Desk, PhoneEnd, RELAY_TOKEN, now};
+use super::support::{Desk, PhoneEnd, RELAY_TOKEN, now, protocol};
 
 pub(super) async fn paired_phone(desk: &Desk, key: &KeyPair) -> PhoneEnd {
     let shown = desk.handle.pair().await.unwrap();
     assert!(desk.handle.view().pairing.is_some());
-    let pairing = Pairing::parse(&shown.qr, now()).unwrap();
+    let protocol = protocol();
+    let pairing = Pairing::parse(&shown.qr, &protocol, now()).unwrap();
     assert_eq!(pairing.relay.as_deref(), Some(RELAY_TOKEN));
     let mut socket = desk.relay.phone_socket();
     let input = PairInput {
+        protocol: &protocol,
         static_key: key,
         pairing: &pairing,
         now: now(),
@@ -154,9 +156,11 @@ async fn a_phone_resumes_its_session_and_an_unpaired_phone_is_refused() {
     let PhoneEnd { socket, peer, .. } = paired;
     let mut socket = socket;
     let mut held = Some(peer);
+    let protocol = protocol();
     let request = PhoneReconnect {
+        protocol: &protocol,
         static_key: &key,
-        desktop_key: Pairing::parse(&desk.handle.pair().await.unwrap().qr, now())
+        desktop_key: Pairing::parse(&desk.handle.pair().await.unwrap().qr, &protocol, now())
             .unwrap()
             .desktop_key,
         versions: None,

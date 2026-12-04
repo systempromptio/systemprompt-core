@@ -6,7 +6,7 @@
 //! inbox empty with [`FeedStatus::Withheld`] and refuses every action. Its
 //! [`NotificationsService`] polls the bridge feed (`/v1/bridge/notifications`)
 //! newest first, backing off on failure, and the [`NotificationsHandle`] it
-//! shares through `SpContext::handles` carries the inbox, its change feed and
+//! provides carries the inbox, its change feed and
 //! the reader's actions: mark read, mark seen and load older items.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.

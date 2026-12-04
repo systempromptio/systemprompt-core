@@ -23,7 +23,9 @@ use systemprompt_device::protocol::names::{native_session_id, skill_dir_name};
 use systemprompt_device::protocol::{DeviceCredential, HookToken, Jwt};
 use systemprompt_engine::run::{ToolCall, ToolOutcome, UserPrompt};
 use systemprompt_identifiers::engine::SessionId;
-use systemprompt_identifiers::{McpToolName, NativeSessionId, PluginId, SkillId, ToolUseId};
+use systemprompt_identifiers::{
+    HostId, McpToolName, NativeSessionId, PluginId, SkillId, ToolUseId,
+};
 use systemprompt_models::bridge::governance_decisions::{
     GovernanceDecisionList, GovernanceDecisionQuery,
 };
@@ -164,12 +166,12 @@ async fn provision(instance: &Instance) -> Result<HookClient, GovernanceError> {
     Ok(client)
 }
 
-fn context(native_session: &SessionId, cwd: &Path) -> HookContext {
+fn context(native_session: &SessionId, cwd: &Path, host: &HostId) -> HookContext {
     HookContext {
         session_id: native_session_id(native_session.as_str()),
         native_session_id: NativeSessionId::new(native_session.as_str()),
         cwd: cwd.to_string_lossy().into_owned(),
-        native_host: crate::host::HARNESS_HOST.to_owned(),
+        native_host: host.as_str().to_owned(),
     }
 }
 
@@ -177,41 +179,41 @@ fn event_id() -> String {
     Uuid::new_v4().hyphenated().to_string()
 }
 
-pub(crate) fn session_start(native_session: &SessionId, cwd: &Path) -> HookEvent {
+pub(crate) fn session_start(native_session: &SessionId, cwd: &Path, host: &HostId) -> HookEvent {
     HookEvent::SessionStart {
-        context: context(native_session, cwd),
+        context: context(native_session, cwd, host),
         event_id: event_id(),
     }
 }
 
-pub(crate) fn session_end(native_session: &SessionId, cwd: &Path) -> HookEvent {
+pub(crate) fn session_end(native_session: &SessionId, cwd: &Path, host: &HostId) -> HookEvent {
     HookEvent::SessionEnd {
-        context: context(native_session, cwd),
+        context: context(native_session, cwd, host),
         event_id: event_id(),
     }
 }
 
-pub(crate) fn stop(native_session: &SessionId, cwd: &Path) -> HookEvent {
+pub(crate) fn stop(native_session: &SessionId, cwd: &Path, host: &HostId) -> HookEvent {
     HookEvent::Stop {
-        context: context(native_session, cwd),
+        context: context(native_session, cwd, host),
         event_id: event_id(),
     }
 }
 
-pub(crate) fn prompt(prompt: &UserPrompt) -> Option<HookEvent> {
+pub(crate) fn prompt(prompt: &UserPrompt, host: &HostId) -> Option<HookEvent> {
     if prompt.text.trim().is_empty() {
         return None;
     }
     Some(HookEvent::UserPromptSubmit {
-        context: context(&prompt.session_id, &prompt.directory),
+        context: context(&prompt.session_id, &prompt.directory, host),
         prompt: prompt.text.clone(),
         prompt_id: prompt.message_id.as_str().to_owned(),
     })
 }
 
-pub(crate) fn pre_tool(call: &ToolCall) -> HookEvent {
+pub(crate) fn pre_tool(call: &ToolCall, host: &HostId) -> HookEvent {
     HookEvent::PreToolUse {
-        context: context(&call.session_id, &call.directory),
+        context: context(&call.session_id, &call.directory, host),
         tool_name: McpToolName::new(call.tool.as_str()),
         tool_input: call.input.clone(),
         tool_use_id: ToolUseId::new(call.call_id.as_str()),
@@ -222,6 +224,7 @@ pub(crate) fn post_tool(
     call: &ToolCall,
     outcome: &ToolOutcome,
     owners: &BTreeMap<SkillId, PluginId>,
+    host: &HostId,
 ) -> HookEvent {
     let (tool_input, skill) = call.skill.as_deref().map_or_else(
         || (call.input.clone(), None),
@@ -232,11 +235,7 @@ pub(crate) fn post_tool(
                 .map(|(_, plugin)| plugin);
             (
                 json!({ "name": name }),
-                Some(skill_ref(
-                    owner.map(PluginId::as_str),
-                    crate::host::HARNESS_HOST,
-                    name,
-                )),
+                Some(skill_ref(owner.map(PluginId::as_str), host.as_str(), name)),
             )
         },
     );
@@ -253,7 +252,7 @@ pub(crate) fn post_tool(
         },
     );
     HookEvent::PostToolUse {
-        context: context(&call.session_id, &call.directory),
+        context: context(&call.session_id, &call.directory, host),
         tool_name: McpToolName::new(call.tool.as_str()),
         tool_input,
         tool_use_id: ToolUseId::new(call.call_id.as_str()),

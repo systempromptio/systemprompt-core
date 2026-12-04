@@ -27,8 +27,8 @@ use systemprompt_device::client::CredentialSource;
 use systemprompt_device::protocol::DeviceCredential;
 use systemprompt_device::protocol::origin::normalize_instance_url;
 use systemprompt_engine::run::extension::EnabledExtensions;
-use systemprompt_identifiers::NativeSessionId;
 use systemprompt_identifiers::engine::SessionId;
+use systemprompt_identifiers::{HostId, NativeSessionId};
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast;
 use url::Url;
@@ -85,6 +85,7 @@ pub struct SessionBinding {
 }
 
 pub(crate) struct Shared {
+    host: HostId,
     instance: ArcSwapOption<Instance>,
     generation: AtomicU64,
     usage: Counters,
@@ -109,7 +110,8 @@ impl Shared {
 ///
 /// Shared as an `Arc` by the engine, the sync engine and the shell. Holds the
 /// instance's session-token source, hook credentials and device credential in
-/// memory only.
+/// memory only, and presents `host`, the composition's host id, in hook
+/// events and on the gateway.
 ///
 /// Built inside the async runtime: its event sender is a task owned by this
 /// value and a child of the given cancellation token, stopped when that token
@@ -128,10 +130,11 @@ pub struct Governance {
 }
 
 impl Governance {
-    pub fn new(cancel: &CancellationToken) -> Arc<Self> {
+    pub fn new(cancel: &CancellationToken, host: HostId) -> Arc<Self> {
         let cancel = cancel.child_token();
         let (bindings, _) = broadcast::channel(BINDINGS_CAPACITY);
         let shared = Arc::new(Shared {
+            host,
             instance: ArcSwapOption::empty(),
             generation: AtomicU64::new(0),
             usage: Counters::default(),
@@ -226,6 +229,11 @@ impl Governance {
 
     pub fn set_device(&self, device: Option<DeviceCredential>) {
         *self.shared.device.lock() = device;
+    }
+
+    #[must_use]
+    pub fn host(&self) -> &HostId {
+        &self.shared.host
     }
 
     pub fn applied(&self) -> Option<Applied> {

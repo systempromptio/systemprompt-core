@@ -15,7 +15,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use reqwest::Method;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap};
-use systemprompt_device::client::{ClientError, TransportFailure};
+use systemprompt_device::client::{ClientError, HttpClient, TransportFailure};
 use systemprompt_device::protocol::Jwt;
 use systemprompt_device::protocol::origin::resolve_instance_path;
 use systemprompt_identifiers::headers;
@@ -90,7 +90,7 @@ pub(crate) fn route(base: &str, path: &str, segments: &[&str]) -> Result<Url, Cl
 }
 
 pub(crate) async fn send_once(
-    http: &reqwest::Client,
+    http: &HttpClient,
     call: &Call,
     jwt: Jwt,
 ) -> Result<Answer, ClientError> {
@@ -106,13 +106,14 @@ pub(crate) async fn send_once(
     Ok(answer)
 }
 
-async fn exchange(http: &reqwest::Client, call: &Call, jwt: &Jwt) -> Result<Answer, ClientError> {
+async fn exchange(http: &HttpClient, call: &Call, jwt: &Jwt) -> Result<Answer, ClientError> {
     let endpoint = call.endpoint;
     let mut request = http
+        .reqwest()
         .request(call.method.clone(), call.url.clone())
         .bearer_auth(jwt.expose())
         .header(ACCEPT, "application/json")
-        .header(headers::CLIENT_KIND, crate::host::HARNESS_HOST)
+        .header(headers::CLIENT_KIND, http.host().as_str())
         .timeout(TIMEOUT);
     if let Some(body) = &call.body {
         request = request

@@ -42,13 +42,13 @@ async fn a_withheld_harness_is_named_at_discovery() {
         .await;
 
     let state = sign_in.state();
-    assert_eq!(state.phase, Phase::Error(SignInFault::HarnessHostWithheld));
+    assert_eq!(state.phase, Phase::Error(SignInFault::HostWithheld));
     assert!(
         !matches!(state.step, SignInStep::Options { .. }),
         "no sign-in path is offered"
     );
     let facts = state.instance.expect("the instance is named");
-    assert_eq!(facts.harness, Some(HostOffer::Withheld));
+    assert_eq!(facts.host_offer, Some(HostOffer::Withheld));
     assert!(fakes.store.is_empty(), "no credential was asked for");
 }
 
@@ -104,7 +104,7 @@ async fn an_account_not_enabled_for_the_harness_is_named_at_its_manifest() {
     let refused = until(sign_in.cell(), |state| state.signed_out.is_some()).await;
     assert_eq!(
         refused.phase,
-        Phase::Error(SignInFault::HarnessNotEnabledForUser)
+        Phase::Error(SignInFault::HostNotEnabledForUser)
     );
     assert_eq!(refused.signed_out, Some(SignOutReason::CredentialRefused));
     assert!(matches!(refused.step, SignInStep::Options { .. }));

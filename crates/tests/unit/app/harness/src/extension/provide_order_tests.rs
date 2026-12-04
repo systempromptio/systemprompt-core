@@ -1,8 +1,11 @@
-//! `provide` runs each extension after the extensions it depends on.
+//! A provide fn runs after the provide fns of the members it depends on.
 
 use std::sync::Arc;
 
-use systemprompt_harness::extension::{ExtensionMetadata, SpContext, SpExtension, SpExtensions};
+use systemprompt_harness::contract::{
+    Dependencies, DeviceContributions, SpExtension, SpExtensions,
+};
+use systemprompt_harness::extension::ExtensionMetadata;
 
 use crate::extension::support::{context, id};
 
@@ -17,8 +20,8 @@ impl SpExtension for Dependency {
         ExtensionMetadata::new(id("zeta"), "zeta").with_priority(10)
     }
 
-    fn provide(&self, ctx: &SpContext) {
-        ctx.handles.insert(Arc::new(Provided));
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        c.provide(|_| Ok(Arc::new(Provided)));
     }
 }
 
@@ -31,9 +34,11 @@ impl SpExtension for Dependent {
             .depends_on(id("zeta"))
     }
 
-    fn provide(&self, ctx: &SpContext) {
-        let seen = ctx.handles.contains::<Provided>();
-        ctx.handles.insert(Arc::new(SawDependency(seen)));
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        c.provide(|resolved| {
+            let seen = resolved.get_arc::<Provided>().is_ok();
+            Ok(Arc::new(SawDependency(seen)))
+        });
     }
 }
 
@@ -49,7 +54,7 @@ fn a_dependency_provides_before_a_higher_priority_dependent() {
     assert_eq!(resolved, ["alpha", "zeta"]);
     let dir = tempfile::tempdir().unwrap();
     let ctx = context(dir.path());
-    extensions.provide(&ctx);
-    let saw = ctx.handles.get::<SawDependency>().unwrap();
+    let deps = extensions.assemble(&ctx, Dependencies::new()).unwrap();
+    let saw = deps.get_arc::<SawDependency>().unwrap();
     assert!(saw.0, "the dependent provided before its dependency");
 }

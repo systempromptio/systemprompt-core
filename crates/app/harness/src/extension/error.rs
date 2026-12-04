@@ -14,11 +14,6 @@ use crate::extension::applier::ApplyError;
 pub enum ExtensionError {
     #[error("the linked extensions do not resolve")]
     Resolve(#[from] ResolveError),
-    #[error("extension {extension} hands over an engine half named {engine}")]
-    MismatchedHalf {
-        extension: ExtensionId,
-        engine: ExtensionId,
-    },
     #[error("extension {extension} did not take the applied instance")]
     Apply {
         extension: ExtensionId,

@@ -39,6 +39,8 @@ pub enum DeviceSlotError {
         owner: ExtensionId,
         type_name: &'static str,
     },
+    #[error("extension {owner} contributed to a slot but is not a resolved member")]
+    Unlisted { owner: ExtensionId },
     #[error(transparent)]
     Taken(#[from] DuplicateDependency),
     #[error(transparent)]

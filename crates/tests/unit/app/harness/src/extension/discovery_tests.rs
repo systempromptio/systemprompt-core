@@ -2,9 +2,13 @@
 
 use std::sync::Arc;
 
+use systemprompt_harness::contract::{
+    BackgroundServices, BackgroundServicesSlot, Dependencies, DeviceContributions,
+    EngineExtensions, EngineExtensionsSlot, SpExtension, SpExtensionRegistration, SpExtensions,
+};
 use systemprompt_harness::extension::{
     BackgroundService, CancellationToken, EngineExtension, ExtensionError, ExtensionMetadata,
-    SpContext, SpExtension, SpExtensionRegistration, SpExtensions, extension_id,
+    extension_id,
 };
 
 use crate::extension::support::{context, id, plain};
@@ -16,6 +20,8 @@ impl SpExtension for Registered {
     fn metadata(&self) -> ExtensionMetadata {
         ExtensionMetadata::new(extension_id!("registered"), "registered")
     }
+
+    fn contribute(&self, _c: &mut DeviceContributions<'_>) {}
 }
 
 #[test]
@@ -65,9 +71,9 @@ impl EngineExtension for Half {
     }
 }
 
-struct WithHalf {
+struct WithHalves {
     own: &'static str,
-    half: &'static str,
+    halves: &'static [&'static str],
 }
 
 struct Ticker;
@@ -83,55 +89,80 @@ impl BackgroundService for Ticker {
     }
 }
 
-impl SpExtension for WithHalf {
+impl SpExtension for WithHalves {
     fn metadata(&self) -> ExtensionMetadata {
-        ExtensionMetadata::new(id(self.own), "with half")
+        ExtensionMetadata::new(id(self.own), "with halves")
     }
 
-    fn provide(&self, ctx: &SpContext) {
-        ctx.handles.insert(Arc::new(self.own.len()));
-    }
-
-    fn engine(&self, _ctx: &SpContext) -> Option<Arc<dyn EngineExtension>> {
-        Some(Arc::new(Half(ExtensionMetadata::new(
-            id(self.half),
-            "half",
-        ))))
-    }
-
-    fn services(&self, _ctx: &SpContext) -> Vec<Arc<dyn BackgroundService>> {
-        vec![Arc::new(Ticker)]
+    fn contribute(&self, c: &mut DeviceContributions<'_>) {
+        let own = self.own.len();
+        c.provide(move |_| Ok(Arc::new(own)));
+        for half in self.halves {
+            let extension: Arc<dyn EngineExtension> =
+                Arc::new(Half(ExtensionMetadata::new(id(half), "half")));
+            c.slot::<EngineExtensionsSlot>().add(extension);
+        }
+        c.slot::<BackgroundServicesSlot>().add(Arc::new(Ticker));
     }
 }
 
-fn with_half(own: &'static str, half: &'static str) -> Arc<dyn SpExtension> {
-    Arc::new(WithHalf { own, half })
+fn with_halves(own: &'static str, halves: &'static [&'static str]) -> Arc<dyn SpExtension> {
+    Arc::new(WithHalves { own, halves })
 }
 
 #[tokio::test]
-async fn engine_halves_resolve_under_their_extensions_id() {
+async fn engine_halves_resolve_under_their_own_ids() {
     let root = tempfile::tempdir().unwrap();
     let ctx = context(root.path());
-    let extensions = SpExtensions::from_extensions([with_half("drive", "drive")]).unwrap();
-    extensions.provide(&ctx);
-    assert_eq!(ctx.handles.get::<usize>().as_deref(), Some(&5));
-    let set = extensions.engine_set(&ctx).unwrap();
+    let extensions = SpExtensions::from_extensions([with_halves("drive", &["drive"])]).unwrap();
+    let deps = extensions.assemble(&ctx, Dependencies::new()).unwrap();
+    assert_eq!(deps.get_arc::<usize>().ok().as_deref(), Some(&5));
+    let set = deps
+        .get::<Arc<EngineExtensions>>()
+        .unwrap()
+        .resolve()
+        .unwrap();
     assert_eq!(set.entries().len(), 1);
     assert_eq!(set.entries()[0].metadata.id, id("drive"));
-    let services = extensions.services(&ctx);
+    let services = deps.get::<Arc<BackgroundServices>>().unwrap();
     assert_eq!(services.len(), 1);
-    assert_eq!(services[0].extension, id("drive"));
-    assert_eq!(services[0].item.name(), "ticker");
+    let service = services.iter().next().unwrap();
+    assert_eq!(service.extension, id("drive"));
+    assert_eq!(service.item.name(), "ticker");
 }
 
 #[tokio::test]
-async fn an_engine_half_under_another_id_is_refused() {
+async fn one_member_contributes_several_engine_extensions_under_their_own_ids() {
     let root = tempfile::tempdir().unwrap();
     let ctx = context(root.path());
-    let extensions = SpExtensions::from_extensions([with_half("drive", "brain")]).unwrap();
-    let error = extensions.engine_set(&ctx).unwrap_err();
-    assert!(matches!(
-        error,
-        ExtensionError::MismatchedHalf { extension, engine } if extension == id("drive") && engine == id("brain")
-    ));
+    let extensions =
+        SpExtensions::from_extensions([with_halves("drive", &["drive", "brain"])]).unwrap();
+    let deps = extensions.assemble(&ctx, Dependencies::new()).unwrap();
+    let set = deps
+        .get::<Arc<EngineExtensions>>()
+        .unwrap()
+        .resolve()
+        .unwrap();
+    let ids: Vec<_> = set
+        .entries()
+        .iter()
+        .map(|entry| entry.metadata.id.as_str().to_owned())
+        .collect();
+    assert_eq!(ids.len(), 2);
+    assert!(ids.contains(&"drive".to_owned()) && ids.contains(&"brain".to_owned()));
+}
+
+#[tokio::test]
+async fn an_engine_extension_id_contributed_twice_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    let ctx = context(root.path());
+    let extensions =
+        SpExtensions::from_extensions([with_halves("drive", &["brain", "brain"])]).unwrap();
+    let deps = extensions.assemble(&ctx, Dependencies::new()).unwrap();
+    assert!(
+        deps.get::<Arc<EngineExtensions>>()
+            .unwrap()
+            .resolve()
+            .is_err()
+    );
 }

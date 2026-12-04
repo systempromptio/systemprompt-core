@@ -68,6 +68,7 @@ async fn connected_once(
         shared: Arc::clone(shared),
         ops: attached.ops,
         key: attached.key,
+        protocol: attached.protocol,
         account: relay.account().clone(),
     };
     let mut config = shared.config.subscribe();

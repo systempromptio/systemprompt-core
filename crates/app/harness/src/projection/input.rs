@@ -69,7 +69,7 @@ impl fmt::Debug for BundleFiles {
 /// Everything a projection is computed from.
 ///
 /// `manifest` must already be verified and accepted;
-/// `host` is the host id the harness presents ([`crate::host::harness_host`]);
+/// `host` is the host id the composition presents (`SpContext::host`);
 /// `instance_key` is the slug of the account label.
 #[derive(Debug, Clone, Copy)]
 pub struct ProjectionInput<'a> {

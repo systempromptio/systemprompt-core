@@ -2,7 +2,7 @@
 //! words, how it stands; and the signed-in instances its menu switches to.
 //!
 //! An active instance whose sign-in lapsed keeps the pill, which leads back
-//! to signing in. The order of the checks is `DynWork`'s: a lapse, the person's
+//! to signing in. The checks run in this order: a lapse, the person's
 //! session ending within a day, the version floor, an unreachable instance, a
 //! failed sync, a key waiting for trust, then the sync under way, done or
 //! waiting.

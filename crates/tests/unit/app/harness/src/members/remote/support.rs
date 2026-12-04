@@ -21,13 +21,14 @@ use systemprompt_harness::members::remote::{
     DeskStatus, MintedPairing, RelayAccount, RelayDeviceRow, RelayFrame, RelayPeerKind,
     RelaySocket, RemoteDeskError, RemoteDeskHandle, RemoteDeskHost, RemoteDeskService,
 };
+use systemprompt_identifiers::HostId;
 use systemprompt_models::session::{NewSession, Session};
-use systemprompt_remote::PeerId;
 use systemprompt_remote::error::{RemoteError, RemoteResult};
 use systemprompt_remote::mux::{MuxEvent, StreamHeaders};
 use systemprompt_remote::peer::Peer;
 use systemprompt_remote::phone::PhoneChannel;
 use systemprompt_remote::socket::RelayLink;
+use systemprompt_remote::{PeerId, RemoteProtocol};
 use systemprompt_traits::{CancellationToken, OwnedTask};
 use tokio::sync::mpsc;
 
@@ -145,8 +146,12 @@ impl RelayLink for PhoneSocket {
     }
 }
 
+pub(crate) fn protocol() -> RemoteProtocol {
+    RemoteProtocol::new(b"harness-tests".to_vec(), "harness-tests://pair#")
+}
+
 pub(crate) fn engine(root: &Path, cancel: &CancellationToken) -> Engine {
-    let governor: Arc<dyn Governor> = Governance::new(cancel);
+    let governor: Arc<dyn Governor> = Governance::new(cancel, HostId::new("harness"));
     Engine::new(EngineOptions {
         paths: Paths {
             home: root.join("home"),
@@ -209,6 +214,7 @@ impl Desk {
                     engine: engine.clone(),
                     sealer: Arc::new(MemorySealer::for_tests()),
                     name: "Studio".to_owned(),
+                    protocol: protocol(),
                 },
             )
             .unwrap();
