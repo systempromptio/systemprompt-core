@@ -66,6 +66,44 @@ async fn dismissing_the_only_dispute_restores_the_fact_to_confirmed() {
 }
 
 #[tokio::test]
+async fn confirming_a_disputed_fact_is_refused_and_leaves_it_disputed() {
+    let h = Harness::new("brain_disputes_confirm").await;
+    let (owner, fact) = captured(&h, "acme").await;
+    let caller = Harness::caller(&owner, &[]);
+    let dispute = h
+        .service
+        .dispute(&caller, &fact.id, "looks stale")
+        .await
+        .expect("dispute");
+
+    let refused = h
+        .service
+        .confirm(&caller, &fact.id)
+        .await
+        .expect_err("a disputed fact is not confirmed past its dispute");
+    assert!(
+        matches!(refused, BrainError::Conflict { .. }),
+        "{refused:?}"
+    );
+    assert_eq!(h.fact(&fact.id).await.status, FactStatus::Disputed);
+    assert_eq!(open_disputes(&h, &fact.id).await, 1);
+
+    h.service
+        .resolve_dispute(
+            &caller,
+            &resolution(&fact.id, &dispute, DisputeOutcome::Dismissed),
+        )
+        .await
+        .expect("dismiss");
+    h.service
+        .confirm(&caller, &fact.id)
+        .await
+        .expect("negative control: confirm succeeds once the dispute is resolved");
+    assert_eq!(h.fact(&fact.id).await.status, FactStatus::Confirmed);
+    h.finish().await;
+}
+
+#[tokio::test]
 async fn dismissing_one_of_two_open_disputes_keeps_the_fact_disputed() {
     let h = Harness::new("brain_disputes_two").await;
     let (owner, fact) = captured(&h, "acme").await;

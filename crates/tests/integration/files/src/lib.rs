@@ -58,6 +58,8 @@ mod documents_collab_settle;
 #[cfg(test)]
 mod documents_collab_timer;
 #[cfg(test)]
+mod documents_combined_update;
+#[cfg(test)]
 mod documents_comments;
 #[cfg(test)]
 mod documents_comments_cells;

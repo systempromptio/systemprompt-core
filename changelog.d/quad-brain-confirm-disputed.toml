@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Brain"
+text = "Confirming a fact with an open dispute is refused with 409 `brain_conflict` and leaves the fact disputed; resolving the dispute is the way to settle it. Over MCP the refusal carries the `forbidden` code, and the bridge names the open dispute in its message."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`BrainError` gains `Conflict { reason }`, an action the fact's current state refuses. Migrate by adding the arm to exhaustive matches."

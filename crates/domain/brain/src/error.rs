@@ -43,6 +43,8 @@ pub enum BrainError {
     Tombstoned,
     #[error("brain action refused: {reason}")]
     Forbidden { reason: String },
+    #[error("brain action conflicts with the fact's state: {reason}")]
+    Conflict { reason: String },
     #[error("fact {0} not found")]
     NotFound(BrainFactId),
     #[error("proposal {0} not found")]

@@ -1,4 +1,5 @@
-//! Lifecycle actions on one fact: confirm, retract (retired, kept, never
+//! Lifecycle actions on one fact: confirm (refused while a dispute is open,
+//! which only resolving the dispute ends), retract (retired, kept, never
 //! recalled), erase (deleted with a tombstone so it is never extracted
 //! again), pin, unpin and field edits. A field edit re-renders the
 //! statement from the kind's template and is refused when it would change
@@ -9,7 +10,7 @@
 
 use chrono::{Duration, Utc};
 use systemprompt_identifiers::BrainFactId;
-use systemprompt_models::brain::{FactRevision, render_statement};
+use systemprompt_models::brain::{FactRevision, FactStatus, render_statement};
 
 use super::{BrainCaller, BrainService};
 use crate::defaults::SchemaValidator;
@@ -27,6 +28,11 @@ impl BrainService {
         let by = caller.user_id.clone();
         let default_days = self.profile.lifecycle.review_after_days;
         self.govern(caller, id, |fact, declared| {
+            if fact.status == FactStatus::Disputed {
+                return Err(BrainError::Conflict {
+                    reason: "the fact has an open dispute; resolve the dispute instead".to_owned(),
+                });
+            }
             let days = declared
                 .kind(&fact.kind)
                 .and_then(|kind| kind.review_after_days)

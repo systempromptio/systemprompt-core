@@ -146,3 +146,69 @@ async fn a_share_to_a_role_appends_one_fact_for_all_members() {
         "one share fact carries every member of the role"
     );
 }
+
+async fn share_fact_text(marker: &str) -> Vec<(Option<String>, Option<String>)> {
+    let db = test_db_pool().await;
+    sqlx::query_as(
+        "SELECT fact->'data'->>'title', fact->'data'->>'body' FROM event_outbox \
+         WHERE consumer = $1 AND channel = 'fact' \
+         AND fact->'data'->>'kind' = $2 AND fact::text LIKE '%' || $3 || '%'",
+    )
+    .bind(NOTIFICATIONS_CONSUMER)
+    .bind(NotificationKind::SHARED)
+    .bind(marker)
+    .fetch_all(db.write_pool().as_ref())
+    .await
+    .expect("outbox facts")
+}
+
+#[tokio::test]
+async fn a_share_fact_carries_a_title_and_the_sharers_message() {
+    let h = harness_configured(
+        allow(),
+        GroupSource::new(&[]),
+        Arc::new(TempDir::new().expect("tempdir")),
+        RoleDirectory::default(),
+        DocumentsConfig::default(),
+    )
+    .await;
+    let owner = person("facts-share-text-owner");
+    let recipient = person("facts-share-text-recipient");
+    let document = text_document(&h, &owner).await;
+    let note = unique("facts-share-note");
+    h.service
+        .share(
+            &owner,
+            ShareRequest {
+                target: GrantTarget::Document(document.clone()),
+                subject_kind: "user".to_owned(),
+                subject_value: recipient.id.as_str().to_owned(),
+                subject_display: None,
+                level: AccessLevel::Edit,
+                valid_until: None,
+                message: Some(note.clone()),
+                via_agent: None,
+            },
+            &trace(),
+        )
+        .await
+        .expect("share");
+
+    let facts = share_fact_text(&note).await;
+    assert_eq!(facts.len(), 1, "one share fact");
+    let (title, body) = &facts[0];
+    let title = title.as_deref().unwrap_or_default();
+    assert!(
+        title.contains(&owner.username),
+        "title names the sharer: {title}"
+    );
+    assert!(
+        title.contains(" shared "),
+        "title says what happened: {title}"
+    );
+    assert_eq!(
+        body.as_deref(),
+        Some(note.as_str()),
+        "body is the sharer's message"
+    );
+}

@@ -66,6 +66,17 @@ fn a_repository_conflict_is_409() {
 }
 
 #[test]
+fn a_state_conflict_is_409() {
+    let conflict = || BrainError::Conflict {
+        reason: "the fact has an open dispute".to_owned(),
+    };
+    let (key, _) = key_of(BrainHttpError::from(conflict()));
+    assert_eq!(key.as_deref(), Some("brain_conflict"));
+    let status = BrainHttpError::from(conflict()).into_response().status();
+    assert_eq!(status, StatusCode::CONFLICT);
+}
+
+#[test]
 fn invalid_repository_data_is_422() {
     let error = BrainError::Repository(RepositoryError::invalid_data("fields", "not json"));
     let (key, _) = key_of(BrainHttpError::from(error));

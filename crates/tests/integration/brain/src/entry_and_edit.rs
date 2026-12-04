@@ -104,6 +104,42 @@ async fn the_consumer_rejects_an_oversized_subject_that_bypassed_entry() {
 }
 
 #[tokio::test]
+async fn entering_fields_that_do_not_fit_the_kind_is_refused_before_it_is_queued() {
+    let h = Harness::new("brain_enter_invalid_fields").await;
+    let owner = h.user("owner", &[]).await;
+    let caller = Harness::caller(&owner, &[]);
+
+    for bad in [
+        Map::new(),
+        fields(&[("region", json!("emea"))]),
+        fields(&[
+            ("price", json!("1200")),
+            ("region", json!("emea")),
+            ("undeclared", json!("x")),
+        ]),
+    ] {
+        let mut fact = entered(&owner, "emea");
+        fact.fields = bad.clone();
+        let refused = h
+            .service
+            .enter(&caller, &fact)
+            .await
+            .expect_err("fields that do not fit the kind are refused at entry");
+        assert!(
+            matches!(refused, BrainError::InvalidFields { .. }),
+            "{bad:?}: {refused:?}"
+        );
+    }
+    assert_eq!(h.count(OUTBOX, owner.as_str()).await, 0, "nothing queued");
+
+    h.service
+        .enter(&caller, &entered(&owner, "emea"))
+        .await
+        .expect("negative control: fields that fit the kind are entered");
+    h.finish().await;
+}
+
+#[tokio::test]
 async fn entering_an_erased_identity_is_refused_before_it_is_queued() {
     let h = Harness::new("brain_enter_tombstone").await;
     let owner = h.user("owner", &[]).await;

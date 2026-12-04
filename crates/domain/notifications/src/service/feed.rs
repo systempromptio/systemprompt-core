@@ -10,7 +10,7 @@ use systemprompt_models::api::KeysetCursor;
 use systemprompt_models::notifications::{
     Attention, Escalate, FeedQuery, MarkRead, MarkReadOutcome, NOTIFICATION_ESCALATED,
     NOTIFICATION_READ, Notification, NotificationEscalatedPayload, NotificationPage,
-    NotificationReadPayload, NotificationTarget, ReceiptState, SURFACE_API,
+    NotificationReadPayload, NotificationTarget, ReceiptState,
 };
 
 use systemprompt_traits::{EscalationDelivery, RepositoryError};
@@ -69,11 +69,12 @@ impl NotificationsService {
         &self,
         reader: &UserId,
         ids: &[NotificationId],
+        surface: &str,
     ) -> NotificationsResult<usize> {
         Ok(self
             .repos
             .receipts
-            .record_owned(reader, ids, SURFACE_API, ReceiptState::Seen)
+            .record_owned(reader, ids, surface, ReceiptState::Seen)
             .await?)
     }
 
