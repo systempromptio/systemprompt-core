@@ -161,7 +161,13 @@ async fn a_host_that_configures_itself_does_not_stand_in_for_the_last_bridge_hos
     )
     .await
     .expect("seed user");
-    let instance = hosts(&[HostKind::ClaudeCode, HostKind::Harness], &[]);
+    let instance = hosts(
+        &[
+            HostKind::ClaudeCode,
+            systemprompt_identifiers::HostId::new("harness"),
+        ],
+        &[],
+    );
 
     let outcome = repo
         .set_enabled(&user_id, HostKind::ClaudeCode, false, &instance)
@@ -181,7 +187,10 @@ async fn a_host_that_configures_itself_does_not_stand_in_for_the_last_bridge_hos
         "a refused write stores nothing"
     );
 
-    for host in [HostKind::ClaudeCode, HostKind::Harness] {
+    for host in [
+        HostKind::ClaudeCode,
+        systemprompt_identifiers::HostId::new("harness"),
+    ] {
         repo.set_enabled(&user_id, host, true, &instance)
             .await
             .expect("enable");
@@ -193,7 +202,12 @@ async fn a_host_that_configures_itself_does_not_stand_in_for_the_last_bridge_hos
     assert_eq!(outcome, HostPrefWrite::WouldDisableAll);
 
     let outcome = repo
-        .set_enabled(&user_id, HostKind::Harness, false, &instance)
+        .set_enabled(
+            &user_id,
+            &systemprompt_identifiers::HostId::new("harness"),
+            false,
+            &instance,
+        )
         .await
         .expect("disable harness");
     assert_eq!(
@@ -221,7 +235,11 @@ async fn disabling_one_bridge_host_with_no_rows_records_no_row_for_harness() {
     .await
     .expect("seed user");
     let instance = hosts(
-        &[HostKind::ClaudeCode, HostKind::OpenCode, HostKind::Harness],
+        &[
+            HostKind::ClaudeCode,
+            HostKind::OpenCode,
+            systemprompt_identifiers::HostId::new("harness"),
+        ],
         &[],
     );
 
@@ -239,7 +257,7 @@ async fn disabling_one_bridge_host_with_no_rows_records_no_row_for_harness() {
     assert!(prefs.admits(HostKind::ClaudeCode, &instance));
     assert!(!prefs.admits(HostKind::OpenCode, &instance));
     assert!(
-        !prefs.admits(HostKind::Harness, &instance),
+        !prefs.admits(&systemprompt_identifiers::HostId::new("harness"), &instance),
         "a bridge-host write never switches on a host that configures itself"
     );
 }
@@ -258,7 +276,11 @@ async fn enabling_harness_with_no_rows_keeps_every_bridge_host() {
     .await
     .expect("seed user");
     let instance = hosts(
-        &[HostKind::ClaudeCode, HostKind::OpenCode, HostKind::Harness],
+        &[
+            HostKind::ClaudeCode,
+            HostKind::OpenCode,
+            systemprompt_identifiers::HostId::new("harness"),
+        ],
         &[],
     );
 
@@ -266,22 +288,30 @@ async fn enabling_harness_with_no_rows_keeps_every_bridge_host() {
     assert!(untouched.admits(HostKind::ClaudeCode, &instance));
     assert!(untouched.admits(HostKind::OpenCode, &instance));
     assert!(
-        !untouched.admits(HostKind::Harness, &instance),
+        !untouched.admits(&systemprompt_identifiers::HostId::new("harness"), &instance),
         "a host that configures itself is enabled only by its own row"
     );
 
     let outcome = repo
-        .set_enabled(&user_id, HostKind::Harness, true, &instance)
+        .set_enabled(
+            &user_id,
+            &systemprompt_identifiers::HostId::new("harness"),
+            true,
+            &instance,
+        )
         .await
         .expect("enable harness");
     assert_eq!(outcome, HostPrefWrite::Written);
     let prefs = repo.get_enabled_prefs(&user_id).await.expect("list");
-    assert_eq!(prefs.hosts, vec![HostKind::Harness]);
+    assert_eq!(
+        prefs.hosts,
+        vec![systemprompt_identifiers::HostId::new("harness")]
+    );
     assert!(
         !prefs.chose_default_hosts(&instance),
         "a harness row is not a choice among the hosts the bridge configures"
     );
-    assert!(prefs.admits(HostKind::Harness, &instance));
+    assert!(prefs.admits(&systemprompt_identifiers::HostId::new("harness"), &instance));
     assert!(
         prefs.admits(HostKind::ClaudeCode, &instance),
         "enabling harness first switches no bridge host off"
@@ -303,15 +333,29 @@ async fn disabling_harness_is_never_the_last_host_and_touches_no_bridge_row() {
     .await
     .expect("seed user");
     let instance = hosts(
-        &[HostKind::ClaudeCode, HostKind::OpenCode, HostKind::Harness],
+        &[
+            HostKind::ClaudeCode,
+            HostKind::OpenCode,
+            systemprompt_identifiers::HostId::new("harness"),
+        ],
         &[],
     );
 
-    repo.set_enabled(&user_id, HostKind::Harness, true, &instance)
-        .await
-        .expect("enable harness");
+    repo.set_enabled(
+        &user_id,
+        &systemprompt_identifiers::HostId::new("harness"),
+        true,
+        &instance,
+    )
+    .await
+    .expect("enable harness");
     let outcome = repo
-        .set_enabled(&user_id, HostKind::Harness, false, &instance)
+        .set_enabled(
+            &user_id,
+            &systemprompt_identifiers::HostId::new("harness"),
+            false,
+            &instance,
+        )
         .await
         .expect("disable harness");
     assert_eq!(
@@ -325,13 +369,18 @@ async fn disabling_harness_is_never_the_last_host_and_touches_no_bridge_row() {
         prefs.hosts.is_empty(),
         "no bridge-configured host was recorded on the way: {prefs:?}"
     );
-    assert!(!prefs.admits(HostKind::Harness, &instance));
+    assert!(!prefs.admits(&systemprompt_identifiers::HostId::new("harness"), &instance));
     assert!(prefs.admits(HostKind::ClaudeCode, &instance));
     assert!(prefs.admits(HostKind::OpenCode, &instance));
 
-    repo.set_enabled(&user_id, HostKind::Harness, true, &instance)
-        .await
-        .expect("enable harness again");
+    repo.set_enabled(
+        &user_id,
+        &systemprompt_identifiers::HostId::new("harness"),
+        true,
+        &instance,
+    )
+    .await
+    .expect("enable harness again");
     repo.set_enabled(&user_id, HostKind::OpenCode, false, &instance)
         .await
         .expect("disable one bridge host");
@@ -345,23 +394,33 @@ async fn disabling_harness_is_never_the_last_host_and_touches_no_bridge_row() {
         "an enabled harness row does not stand in for the last bridge-configured host"
     );
     let prefs = repo.get_enabled_prefs(&user_id).await.expect("list");
-    assert_eq!(prefs.hosts, vec![HostKind::ClaudeCode, HostKind::Harness]);
+    assert_eq!(
+        prefs.hosts,
+        vec![
+            HostKind::ClaudeCode,
+            systemprompt_identifiers::HostId::new("harness")
+        ]
+    );
 }
 
 #[test]
 fn harness_and_bridge_host_preferences_are_independent_sets() {
     let instance = hosts(
-        &[HostKind::ClaudeCode, HostKind::OpenCode, HostKind::Harness],
+        &[
+            HostKind::ClaudeCode,
+            HostKind::OpenCode,
+            systemprompt_identifiers::HostId::new("harness"),
+        ],
         &[],
     );
     let harness_only = EnabledHostPrefs {
-        hosts: vec![HostKind::Harness],
+        hosts: vec![systemprompt_identifiers::HostId::new("harness")],
         unknown_enabled_row: false,
     };
     assert!(!harness_only.chose_default_hosts(&instance));
     assert!(harness_only.admits(HostKind::ClaudeCode, &instance));
     assert!(harness_only.admits(HostKind::OpenCode, &instance));
-    assert!(harness_only.admits(HostKind::Harness, &instance));
+    assert!(harness_only.admits(&systemprompt_identifiers::HostId::new("harness"), &instance));
 
     let one_bridge_host = EnabledHostPrefs {
         hosts: vec![HostKind::OpenCode],
@@ -370,7 +429,7 @@ fn harness_and_bridge_host_preferences_are_independent_sets() {
     assert!(one_bridge_host.chose_default_hosts(&instance));
     assert!(!one_bridge_host.admits(HostKind::ClaudeCode, &instance));
     assert!(
-        !one_bridge_host.admits(HostKind::Harness, &instance),
+        !one_bridge_host.admits(&systemprompt_identifiers::HostId::new("harness"), &instance),
         "choosing among bridge hosts neither enables nor disables harness"
     );
 
@@ -379,7 +438,7 @@ fn harness_and_bridge_host_preferences_are_independent_sets() {
         unknown_enabled_row: true,
     };
     assert!(!unreadable.admits(HostKind::ClaudeCode, &instance));
-    assert!(!unreadable.admits(HostKind::Harness, &instance));
+    assert!(!unreadable.admits(&systemprompt_identifiers::HostId::new("harness"), &instance));
 }
 
 #[tokio::test]

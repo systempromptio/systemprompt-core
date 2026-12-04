@@ -135,7 +135,7 @@ fn bridge_configured() -> Vec<HostKind> {
 }
 
 fn harness_floor() -> semver::Version {
-    HostKind::Harness
+    systemprompt_identifiers::HostId::new("harness")
         .min_bridge_version()
         .expect("harness names the first bridge that parses it")
 }
@@ -172,7 +172,9 @@ async fn enabling_harness_adds_it_to_the_signed_manifest_and_raises_its_floor() 
         "the first preference a user stores being harness switches no bridge host off"
     );
     assert_eq!(
-        after.host_extensions.get(&HostKind::Harness),
+        after
+            .host_extensions
+            .get(&systemprompt_identifiers::HostId::new("harness")),
         Some(&vec![HostExtensionId::try_new("drive").expect("id")])
     );
     assert_eq!(after.min_bridge_version, Some(harness_floor()));
@@ -215,7 +217,11 @@ async fn a_filter_key_alone_raises_the_floor_of_the_signed_manifest() {
         bridge_configured(),
         "a filter does not enable the host"
     );
-    assert!(signed.host_model_protocols.contains_key(&HostKind::Harness));
+    assert!(
+        signed
+            .host_model_protocols
+            .contains_key(&systemprompt_identifiers::HostId::new("harness"))
+    );
     assert_eq!(
         signed.min_bridge_version,
         Some(harness_floor()),

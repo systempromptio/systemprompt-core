@@ -346,14 +346,20 @@ fn harness_is_still_declared_and_passed_through_on_the_secret_channel() {
     let mut i = input(b"{}");
     i.declared_client = Some("harness");
     let classified = classify(&i).expect("a self-declared harness is attributed");
-    assert_eq!(classified.client, ClientKind::Harness);
+    assert_eq!(
+        classified.client,
+        ClientKind::Host(systemprompt_identifiers::HostId::new("harness"))
+    );
     assert_eq!(classified.attestation, ClientAttestation::Declared);
     assert_eq!(classified.evidence.attested_host, None);
 
     i.principal_is_bridge = true;
     i.declared_attestation = Some("bridge-secret");
     let classified = classify(&i).expect("the secret channel names no host");
-    assert_eq!(classified.client, ClientKind::Harness);
+    assert_eq!(
+        classified.client,
+        ClientKind::Host(systemprompt_identifiers::HostId::new("harness"))
+    );
     assert_eq!(classified.attestation, ClientAttestation::BridgeSecret);
     assert_eq!(classified.evidence.attested_host, None);
 }
@@ -445,7 +451,7 @@ fn classifier_is_total_and_never_server_only() {
 
 #[test]
 fn every_enum_round_trips_through_its_column_string() {
-    for kind in ClientKind::ALL {
+    for kind in ClientKind::FIXED {
         assert_eq!(ClientKind::parse(kind.as_str()), Ok(kind));
     }
     assert_eq!(
@@ -455,10 +461,10 @@ fn every_enum_round_trips_through_its_column_string() {
         })
     );
     let strings: std::collections::BTreeSet<&str> =
-        ClientKind::ALL.iter().map(|kind| kind.as_str()).collect();
+        ClientKind::FIXED.iter().map(|kind| kind.as_str()).collect();
     assert_eq!(
         strings.len(),
-        ClientKind::ALL.len(),
+        ClientKind::FIXED.len(),
         "column strings collide"
     );
 

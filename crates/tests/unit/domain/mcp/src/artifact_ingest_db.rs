@@ -398,7 +398,7 @@ async fn two_vantage_points_racing_on_one_call_end_as_one_execution_and_one_arti
             &session,
             &user,
             Some(&call),
-            ExecutionSource::HookHarness,
+            ExecutionSource::parse("hook_harness").expect("hook source"),
         );
 
         let (a, b) = {
@@ -440,9 +440,15 @@ async fn two_vantage_points_racing_on_one_call_end_as_one_execution_and_one_arti
             .unwrap()
             .expect("artifact stored");
         let (first, second) = if a.created {
-            (ExecutionSource::Gateway, ExecutionSource::HookHarness)
+            (
+                ExecutionSource::Gateway,
+                ExecutionSource::parse("hook_harness").expect("hook source"),
+            )
         } else {
-            (ExecutionSource::HookHarness, ExecutionSource::Gateway)
+            (
+                ExecutionSource::parse("hook_harness").expect("hook source"),
+                ExecutionSource::Gateway,
+            )
         };
         assert_eq!(stored.source(), first);
         assert_eq!(stored.last_seen_source.as_deref(), Some(second.as_str()));

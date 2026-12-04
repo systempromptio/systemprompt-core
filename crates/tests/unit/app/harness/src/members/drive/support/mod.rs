@@ -24,7 +24,11 @@ pub(crate) fn jwt() -> Jwt {
 }
 
 pub(crate) fn http() -> HttpClient {
-    HttpClient::new("sp-drive-tests/0.0.0").unwrap()
+    HttpClient::new(
+        "sp-drive-tests/0.0.0",
+        systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 pub(crate) fn document_id(raw: &str) -> DocumentId {

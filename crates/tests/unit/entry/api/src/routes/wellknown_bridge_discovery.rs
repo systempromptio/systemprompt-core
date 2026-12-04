@@ -165,14 +165,18 @@ fn agent(id: &str, enabled: bool) -> (ExternalAgentId, ExternalAgentConfig) {
 #[test]
 fn the_document_never_lists_a_host_that_configures_itself() {
     let default_document = discovery_document(&with_instance(Some(acme()))).expect("configured");
-    assert!(!default_document.enabled_hosts.contains(&HostKind::Harness));
+    assert!(
+        !default_document
+            .enabled_hosts
+            .contains(&systemprompt_identifiers::HostId::new("harness"))
+    );
 
     let mut services = with_instance(Some(acme()));
     services.external_agents.extend([agent("harness", true)]);
     assert!(
         services
             .instance_enabled_hosts()
-            .contains(&HostKind::Harness),
+            .contains(&systemprompt_identifiers::HostId::new("harness")),
         "the instance serves harness"
     );
     let document = discovery_document(&services).expect("configured");

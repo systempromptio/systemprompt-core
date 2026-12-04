@@ -6,7 +6,7 @@ use systemprompt_harness::client::screen::destinations::{
     destinations_model,
 };
 use systemprompt_models::bridge::ids::HostExtensionId;
-use systemprompt_models::bridge::instance::HarnessOffer;
+use systemprompt_models::bridge::instance::HostOffer;
 
 fn ids(names: &[&str]) -> Vec<HostExtensionId> {
     names
@@ -43,7 +43,7 @@ fn an_instance_that_says_nothing_leaves_every_destination_unstated() {
 
 #[test]
 fn a_served_offer_admits_what_it_lists_and_disables_the_rest() {
-    let offer = HarnessOffer::Served {
+    let offer = HostOffer::Served {
         admitted_extensions: ids(&["drive", "governance"]),
     };
     let model = destinations_model(Some(&offer), None);
@@ -63,7 +63,7 @@ fn a_served_offer_admits_what_it_lists_and_disables_the_rest() {
 
 #[test]
 fn a_withheld_harness_disables_every_destination_with_its_reason() {
-    let model = destinations_model(Some(&HarnessOffer::Withheld), None);
+    let model = destinations_model(Some(&HostOffer::Withheld), None);
     for entry in &model.entries {
         assert_eq!(
             entry.admission,
@@ -74,7 +74,7 @@ fn a_withheld_harness_disables_every_destination_with_its_reason() {
 
 #[test]
 fn the_manifest_list_wins_over_the_discovery_offer() {
-    let offer = HarnessOffer::Served {
+    let offer = HostOffer::Served {
         admitted_extensions: ids(&["drive", "brain", "governance"]),
     };
     let listed = ids(&["brain"]);

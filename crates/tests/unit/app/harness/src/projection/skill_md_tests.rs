@@ -68,7 +68,11 @@ fn descriptions_are_quoted_only_when_yaml_would_misread_them() {
     let missing = fixtures::manifest_body(json!({
         "skills": [{ "id": "x", "name": "x", "instructions": "b" }]
     }));
-    let refused = Manifest::parse(&missing.to_string()).unwrap_err();
+    let refused = Manifest::parse(
+        &missing.to_string(),
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap_err();
     assert!(refused.to_string().contains("description"), "{refused}");
 }
 

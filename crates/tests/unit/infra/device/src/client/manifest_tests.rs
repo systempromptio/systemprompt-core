@@ -77,7 +77,14 @@ async fn manifests_verify_and_revalidate() {
     );
     assert_eq!(sent.header("cache-control"), Some("no-cache"));
     assert_eq!(
-        open_manifest(&envelope, &key).unwrap().user_id.as_str(),
+        open_manifest(
+            &envelope,
+            &key,
+            &systemprompt_identifiers::HostId::new("harness")
+        )
+        .unwrap()
+        .user_id
+        .as_str(),
         USER
     );
 
@@ -211,13 +218,16 @@ fn unknown_hosts_and_malformed_ids_are_skipped_after_verification() {
         serde_json::from_value(envelope_json(&signer, &payload_text, &payload_text)).unwrap();
     let manifest = open_manifest(&envelope, &manifest_key(7)).unwrap();
     assert_eq!(envelope.payload, payload_text);
-    assert_eq!(manifest.enabled_hosts, [HostKind::Harness]);
+    assert_eq!(
+        manifest.enabled_hosts,
+        [systemprompt_identifiers::HostId::new("harness")]
+    );
     assert_eq!(
         manifest.host_extensions.keys().collect::<Vec<_>>(),
-        [&HostKind::Harness]
+        [&systemprompt_identifiers::HostId::new("harness")]
     );
     let extensions: Vec<&str> = manifest
-        .extensions_for(HostKind::Harness)
+        .extensions_for(&systemprompt_identifiers::HostId::new("harness"))
         .unwrap()
         .iter()
         .map(HostExtensionId::as_str)
@@ -225,7 +235,7 @@ fn unknown_hosts_and_malformed_ids_are_skipped_after_verification() {
     assert_eq!(extensions, ["drive"]);
     assert_eq!(
         manifest.host_model_protocols.keys().collect::<Vec<_>>(),
-        [&HostKind::Harness]
+        [&systemprompt_identifiers::HostId::new("harness")]
     );
     let plugins: Vec<&str> = manifest.plugins.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(plugins, ["commons"]);

@@ -12,7 +12,13 @@ fn decodes_the_document_and_ignores_unknown_keys() {
         doc.branding.display_name.as_deref(),
         Some("Astound Digital")
     );
-    assert_eq!(doc.enabled_hosts, [HostKind::ClaudeCode, HostKind::Harness]);
+    assert_eq!(
+        doc.enabled_hosts,
+        [
+            HostKind::ClaudeCode,
+            systemprompt_identifiers::HostId::new("harness")
+        ]
+    );
 }
 
 #[test]

@@ -8,8 +8,8 @@ use axum::response::Response;
 use systemprompt_identifiers::headers;
 use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::ids::HostExtensionId;
-use systemprompt_models::bridge::instance::HarnessOffer;
-use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
+use systemprompt_models::bridge::instance::HostOffer;
+use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
 
 use crate::routes::refuse_as;
 
@@ -18,7 +18,7 @@ use crate::routes::refuse_as;
 /// destination.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HarnessScript {
-    offer: HarnessOffer,
+    offer: HostOffer,
     enabled_for_user: bool,
 }
 
@@ -33,7 +33,7 @@ impl HarnessScript {
     /// kebab-case extension id is left out.
     pub fn served<'a>(extensions: impl IntoIterator<Item = &'a str>) -> Self {
         Self {
-            offer: HarnessOffer::Served {
+            offer: HostOffer::Served {
                 admitted_extensions: extensions
                     .into_iter()
                     .filter_map(|id| HostExtensionId::try_new(id).ok())
@@ -48,7 +48,7 @@ impl HarnessScript {
     #[must_use]
     pub const fn withheld() -> Self {
         Self {
-            offer: HarnessOffer::Withheld,
+            offer: HostOffer::Withheld,
             enabled_for_user: false,
         }
     }
@@ -61,7 +61,7 @@ impl HarnessScript {
         self
     }
 
-    pub(crate) fn offer(&self) -> HarnessOffer {
+    pub(crate) fn offer(&self) -> HostOffer {
         self.offer.clone()
     }
 
@@ -70,12 +70,13 @@ impl HarnessScript {
             .get(headers::CLIENT_KIND)
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.trim().parse::<HostKind>().ok());
-        if caller != Some(HostKind::Harness) || self.enabled_for_user {
+        if caller != Some(systemprompt_identifiers::HostId::new("harness")) || self.enabled_for_user
+        {
             return None;
         }
         let key = match self.offer {
-            HarnessOffer::Withheld => HARNESS_HOST_WITHHELD,
-            HarnessOffer::Served { .. } => HARNESS_NOT_ENABLED_FOR_USER,
+            HostOffer::Withheld => HOST_WITHHELD,
+            HostOffer::Served { .. } => HOST_NOT_ENABLED_FOR_USER,
         };
         Some(refuse_as(
             StatusCode::FORBIDDEN,

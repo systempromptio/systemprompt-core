@@ -48,7 +48,11 @@ async fn a_published_plugin_is_planned_and_its_receipt_accepted() {
     else {
         panic!("the plan is served");
     };
-    assert!(plan_matches(&plan, &publication, HostKind::Harness));
+    assert!(plan_matches(
+        &plan,
+        &publication,
+        &systemprompt_identifiers::HostId::new("harness")
+    ));
     assert!(
         plan.runtime_files
             .iter()

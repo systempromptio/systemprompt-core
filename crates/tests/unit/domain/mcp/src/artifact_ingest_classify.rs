@@ -122,7 +122,7 @@ fn ingest_request_carries_a_ui_resource_result() {
 
 #[test]
 fn execution_source_round_trips_and_maps_hosts() {
-    for source in ExecutionSource::ALL {
+    for source in ExecutionSource::FIXED {
         assert_eq!(ExecutionSource::parse(source.as_str()), Some(source));
     }
     assert_eq!(
@@ -134,8 +134,8 @@ fn execution_source_round_trips_and_maps_hosts() {
         ExecutionSource::HookClaudeCode
     );
     assert_eq!(
-        ExecutionSource::from_hook_host(HostKind::Harness),
-        ExecutionSource::HookHarness
+        ExecutionSource::from_hook_host(systemprompt_identifiers::HostId::new("harness")),
+        ExecutionSource::parse("hook_harness").expect("hook source")
     );
     assert!(ExecutionSource::Proxy.is_server_observed());
     assert!(!ExecutionSource::Gateway.is_server_observed());

@@ -136,7 +136,7 @@ fn client_attestation_strings_labels_and_parse() {
 
 #[test]
 fn client_kind_labels_hosts_and_products() {
-    for kind in ClientKind::ALL {
+    for kind in ClientKind::FIXED {
         assert_eq!(ClientKind::parse(kind.as_str()), Ok(kind));
         assert!(!kind.label().is_empty());
         for host in kind.hosts() {

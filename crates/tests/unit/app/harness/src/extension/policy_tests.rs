@@ -15,7 +15,7 @@ fn body(extra: &serde_json::Value) -> String {
         "revocations": [],
         "managed_mcp_servers": [],
         "plugins": [],
-        "enabled_hosts": [HostKind::Harness.as_str()]
+        "enabled_hosts": ["harness"]
     });
     if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
         body.extend(extra.clone());
@@ -24,7 +24,11 @@ fn body(extra: &serde_json::Value) -> String {
 }
 
 fn manifest(extra: &serde_json::Value) -> Manifest {
-    Manifest::parse(&body(extra)).unwrap()
+    Manifest::parse(
+        &body(extra),
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -60,8 +64,14 @@ fn a_host_the_manifest_does_not_enable_gets_nothing() {
 fn a_malformed_id_is_not_enabled_and_the_rest_are() {
     let malformed =
         body(&serde_json::json!({ "host_extensions": { "harness": ["Drive!", "brain"] } }));
-    let manifest = Manifest::parse(&malformed).unwrap();
-    let enabled = ExtensionPolicy::enabled_for(&manifest, HostKind::Harness).unwrap();
+    let manifest = Manifest::parse(
+        &malformed,
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap();
+    let enabled =
+        ExtensionPolicy::enabled_for(&manifest, &systemprompt_identifiers::HostId::new("harness"))
+            .unwrap();
     assert_eq!(
         enabled
             .iter()

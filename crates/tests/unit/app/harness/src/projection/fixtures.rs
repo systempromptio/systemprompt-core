@@ -22,7 +22,11 @@ pub(crate) fn merge(base: &mut Value, patch: Value) {
 }
 
 pub(crate) fn manifest(patch: Value) -> Manifest {
-    Manifest::parse(&manifest_body(patch).to_string()).unwrap()
+    Manifest::parse(
+        &manifest_body(patch).to_string(),
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 pub(crate) fn manifest_body(patch: Value) -> Value {
@@ -32,7 +36,7 @@ pub(crate) fn manifest_body(patch: Value) -> Value {
         "issued_at": "2026-11-01T09:12:31Z",
         "not_before": "2026-11-01T09:11:31Z",
         "revocations": [],
-        "enabled_hosts": [HostKind::Harness.as_str()],
+        "enabled_hosts": ["harness"],
         "managed_mcp_servers": [],
         "plugins": [],
         "marketplaces": [
@@ -116,7 +120,7 @@ pub(crate) fn input<'a>(
         catalog: None,
         instance_url: INSTANCE_URL,
         instance_key: key,
-        host: HostKind::Harness,
+        host: systemprompt_identifiers::HostId::new("harness"),
         bundle_files: files,
     }
 }

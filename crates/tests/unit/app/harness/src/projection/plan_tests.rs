@@ -29,7 +29,7 @@ fn a_host_that_is_not_enabled_projects_nothing() {
         assert!(projection.skills.is_none());
         assert_eq!(projection.counts, Counts::default());
         assert_eq!(
-            wanted_bundle_files(&manifest, HostKind::Harness),
+            wanted_bundle_files(&manifest, &systemprompt_identifiers::HostId::new("harness")),
             Vec::<(
                 PluginId,
                 String,
@@ -44,7 +44,7 @@ fn skills_need_the_host_a_body_and_a_plain_id() {
     let manifest = fixtures::manifest(json!({ "skills": [
         skill("kept", json!({})),
         skill("other", json!({ "hosts": ["claude-code"] })),
-        skill("named", json!({ "hosts": ["claude-code", HostKind::Harness.as_str()] })),
+        skill("named", json!({ "hosts": ["claude-code", "harness"] })),
         skill("bare", json!({ "instructions": " " })),
         skill("-lead", json!({})),
     ] }));
@@ -116,7 +116,7 @@ fn owners_publications_governance_and_rules() {
             { "id": "commons", "hooks": { "governance": true, "judge": true } }
         ],
         "rules": [
-            { "id": "conventions", "name": "Conventions", "instructions": "Be kind.", "hosts": [HostKind::Harness.as_str()] }
+            { "id": "conventions", "name": "Conventions", "instructions": "Be kind.", "hosts": ["harness"] }
         ]
     }));
     let projection = projected(&manifest, &BundleFiles::new());
@@ -154,7 +154,7 @@ fn owners_publications_governance_and_rules() {
 #[test]
 fn defaults_take_the_first_marketplace_and_the_theme_needs_its_file() {
     let theme = "{ \"base\": {} }\n";
-    let theme_path = format!("hosts/{}/themes/astound.json", HostKind::Harness.as_str());
+    let theme_path = format!("hosts/{}/themes/astound.json", "harness");
     let sha = sha256_hex(theme.as_bytes());
     let manifest = fixtures::manifest(json!({
         "plugins": [{ "id": "commons", "files": [{ "path": theme_path, "sha256": sha }] }],
@@ -192,7 +192,10 @@ fn defaults_take_the_first_marketplace_and_the_theme_needs_its_file() {
         })
     );
     assert_eq!(with.bundle_files.len(), 1);
-    assert_eq!(wanted_bundle_files(&manifest, HostKind::Harness).len(), 1);
+    assert_eq!(
+        wanted_bundle_files(&manifest, &systemprompt_identifiers::HostId::new("harness")).len(),
+        1
+    );
 }
 
 #[test]
@@ -204,7 +207,7 @@ fn plan_is_total_on_odd_entries() {
         ],
         "managed_mcp_servers": [{ "name": "", "url": "not a url" }],
         "plugins": [{ "id": ".hidden", "files": [{ "path": "agents/a.md", "sha256": sha256_hex(b"a") }] }],
-        "rules": [{ "id": "r", "name": "r", "instructions": "", "hosts": [HostKind::Harness.as_str()] }]
+        "rules": [{ "id": "r", "name": "r", "instructions": "", "hosts": ["harness"] }]
     }));
     let projection = projected(&manifest, &BundleFiles::new());
     assert!(projection.enabled);

@@ -11,7 +11,7 @@ fn context() -> HookContext {
         session_id: native_session_id("ses_1"),
         native_session_id: NativeSessionId::new("ses_1"),
         cwd: "C:\\work".to_owned(),
-        native_host: HostKind::Harness.as_str().to_owned(),
+        native_host: "harness".to_owned(),
     }
 }
 
@@ -42,11 +42,7 @@ fn tool_events_carry_input_response_and_skill_ref() {
             output: "done".to_owned(),
             metadata: None,
         },
-        skill_ref: Some(skill_ref(
-            Some("alpha-tools"),
-            HostKind::Harness.as_str(),
-            "alpha-notes",
-        )),
+        skill_ref: Some(skill_ref(Some("alpha-tools"), "harness", "alpha-notes")),
     };
     let json = serde_json::to_value(&event).unwrap();
     assert_eq!(json["hook_event_name"], "PostToolUse");
@@ -56,10 +52,7 @@ fn tool_events_carry_input_response_and_skill_ref() {
         serde_json::json!({ "output": "done" })
     );
     assert_eq!(event.ingestion_id(), "call_1");
-    assert_eq!(
-        skill_ref(None, HostKind::Harness.as_str(), "x"),
-        "harness:x"
-    );
+    assert_eq!(skill_ref(None, "harness", "x"), "harness:x");
 }
 
 #[test]

@@ -41,7 +41,12 @@ async fn the_device_client_signs_in_and_fetches_the_manifest() {
         panic!("the first fetch carries a manifest");
     };
     assert_eq!(manifest.user_id, instance.user().user_id);
-    open_manifest(&envelope, &key).unwrap();
+    open_manifest(
+        &envelope,
+        &key,
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap();
 
     let again = client
         .manifest(&session.jwt, &key, etag.as_deref(), false)

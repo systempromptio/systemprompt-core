@@ -4,10 +4,10 @@
 
 use serde_json::json;
 use systemprompt_models::bridge::ids::HostExtensionId;
-use systemprompt_models::bridge::instance::{BridgeDiscovery, ExtensionAdmission, HarnessOffer};
+use systemprompt_models::bridge::instance::{BridgeDiscovery, ExtensionAdmission, HostOffer};
 
-fn served(ids: &[&str]) -> HarnessOffer {
-    HarnessOffer::Served {
+fn served(ids: &[&str]) -> HostOffer {
+    HostOffer::Served {
         admitted_extensions: ids
             .iter()
             .map(|id| HostExtensionId::try_new(*id).expect("kebab-case id"))
@@ -32,29 +32,29 @@ fn document(harness: serde_json::Value) -> BridgeDiscovery {
 #[test]
 fn a_harness_offer_round_trips_tagged_by_state() {
     assert_eq!(
-        serde_json::to_value(HarnessOffer::Withheld).unwrap(),
+        serde_json::to_value(HostOffer::Withheld).unwrap(),
         json!({ "state": "withheld" })
     );
     assert_eq!(
         serde_json::to_value(served(&["drive", "brain"])).unwrap(),
         json!({ "state": "served", "admitted_extensions": ["drive", "brain"] })
     );
-    for offer in [HarnessOffer::Withheld, served(&[]), served(&["governance"])] {
+    for offer in [HostOffer::Withheld, served(&[]), served(&["governance"])] {
         let wire = serde_json::to_string(&offer).unwrap();
-        assert_eq!(serde_json::from_str::<HarnessOffer>(&wire).unwrap(), offer);
+        assert_eq!(serde_json::from_str::<HostOffer>(&wire).unwrap(), offer);
     }
 }
 
 #[test]
 fn a_served_offer_without_a_list_admits_nothing() {
-    let offer: HarnessOffer = serde_json::from_value(json!({ "state": "served" })).unwrap();
+    let offer: HostOffer = serde_json::from_value(json!({ "state": "served" })).unwrap();
     assert_eq!(offer, served(&[]));
     assert_eq!(offer.admission("drive"), ExtensionAdmission::NotAdmitted);
 }
 
 #[test]
 fn an_unknown_state_is_refused() {
-    assert!(serde_json::from_value::<HarnessOffer>(json!({ "state": "maybe" })).is_err());
+    assert!(serde_json::from_value::<HostOffer>(json!({ "state": "maybe" })).is_err());
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn admission_names_each_listed_extension_and_refuses_the_rest() {
         ExtensionAdmission::NotAdmitted
     );
     assert_eq!(
-        HarnessOffer::Withheld.admission("drive"),
+        HostOffer::Withheld.admission("drive"),
         ExtensionAdmission::NotAdmitted
     );
 }

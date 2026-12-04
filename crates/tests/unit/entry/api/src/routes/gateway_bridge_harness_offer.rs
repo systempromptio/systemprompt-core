@@ -13,7 +13,7 @@ use systemprompt_manifest::services::gateway::GatewayState;
 use systemprompt_manifest::services::{BridgeInstanceSpec, GatewayConfig, ServicesConfig};
 use systemprompt_models::bridge::host::HostKind;
 use systemprompt_models::bridge::ids::HostExtensionId;
-use systemprompt_models::bridge::instance::{ExtensionAdmission, HarnessOffer};
+use systemprompt_models::bridge::instance::{ExtensionAdmission, HostOffer};
 
 fn extension(id: &str) -> HostExtensionId {
     HostExtensionId::try_new(id).expect("kebab-case extension id")
@@ -57,11 +57,11 @@ fn with_bridge_instance(mut services: ServicesConfig) -> ServicesConfig {
 fn an_instance_that_declares_no_harness_withholds_it() {
     assert_eq!(
         harness_offer(&ServicesConfig::default()),
-        HarnessOffer::Withheld
+        HostOffer::Withheld
     );
     assert_eq!(
         harness_offer(&harness(false, &["drive"])),
-        HarnessOffer::Withheld
+        HostOffer::Withheld
     );
 }
 
@@ -69,13 +69,13 @@ fn an_instance_that_declares_no_harness_withholds_it() {
 fn an_instance_that_serves_the_harness_lists_the_extensions_it_admits() {
     assert_eq!(
         harness_offer(&harness(true, &["drive", "brain"])),
-        HarnessOffer::Served {
+        HostOffer::Served {
             admitted_extensions: vec![extension("drive"), extension("brain")],
         }
     );
     assert_eq!(
         harness_offer(&harness(true, &[])),
-        HarnessOffer::Served {
+        HostOffer::Served {
             admitted_extensions: Vec::new(),
         }
     );
@@ -85,7 +85,7 @@ fn an_instance_that_serves_the_harness_lists_the_extensions_it_admits() {
 fn the_discovery_document_carries_the_harness_offer() {
     let withheld =
         discovery_document(&with_bridge_instance(ServicesConfig::default())).expect("configured");
-    assert_eq!(withheld.harness, Some(HarnessOffer::Withheld));
+    assert_eq!(withheld.harness, Some(HostOffer::Withheld));
     assert_eq!(
         serde_json::to_value(&withheld).expect("serialise")["harness"],
         serde_json::json!({ "state": "withheld" })
@@ -115,16 +115,33 @@ fn require_served_lets_every_caller_but_a_refused_harness_through() {
     assert!(hosts::require_served(None, &withheld, &[]).is_ok());
     assert!(hosts::require_served(Some(HostKind::ClaudeCode), &withheld, &[]).is_ok());
     assert!(
-        hosts::require_served(Some(HostKind::Harness), &declared, &[HostKind::Harness]).is_ok(),
+        hosts::require_served(
+            Some(&systemprompt_identifiers::HostId::new("harness")),
+            &declared,
+            &[&systemprompt_identifiers::HostId::new("harness")]
+        )
+        .is_ok(),
         "a harness the user has enabled gets its manifest"
     );
     assert!(matches!(
-        hosts::require_served(Some(HostKind::Harness), &withheld, &[]),
-        Err(BridgeError::HarnessHostWithheld)
+        hosts::require_served(
+            Some(&systemprompt_identifiers::HostId::new("harness")),
+            &withheld,
+            &[]
+        ),
+        Err(BridgeError::HostWithheld(
+            systemprompt_identifiers::HostId::new("harness")
+        ))
     ));
     assert!(matches!(
-        hosts::require_served(Some(HostKind::Harness), &declared, &[HostKind::ClaudeCode]),
-        Err(BridgeError::HarnessNotEnabledForUser)
+        hosts::require_served(
+            Some(&systemprompt_identifiers::HostId::new("harness")),
+            &declared,
+            &[HostKind::ClaudeCode]
+        ),
+        Err(BridgeError::HostNotEnabledForUser(
+            systemprompt_identifiers::HostId::new("harness")
+        ))
     ));
 }
 
@@ -136,15 +153,21 @@ fn the_calling_host_is_read_from_the_client_header() {
         systemprompt_identifiers::headers::CLIENT_KIND,
         axum::http::HeaderValue::from_static("harness"),
     );
-    assert_eq!(hosts::calling_host(&request), Some(HostKind::Harness));
+    assert_eq!(
+        hosts::calling_host(&request),
+        Some(systemprompt_identifiers::HostId::new("harness"))
+    );
 }
 
 #[test]
 fn an_enabled_harness_always_gets_a_host_extensions_entry() {
     let none_admitted = harness(true, &[]);
-    let extensions = hosts::host_extensions_for(&none_admitted, &[HostKind::Harness]);
+    let extensions = hosts::host_extensions_for(
+        &none_admitted,
+        &[&systemprompt_identifiers::HostId::new("harness")],
+    );
     assert_eq!(
-        extensions.get(&HostKind::Harness),
+        extensions.get(&systemprompt_identifiers::HostId::new("harness")),
         Some(&Vec::new()),
         "an empty entry says the instance admits none, which no entry cannot say"
     );

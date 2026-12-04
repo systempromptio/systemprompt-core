@@ -23,7 +23,11 @@ pub(crate) const USER: &str = "1ecce4e3-bc87-441d-b374-ea29bab88da8";
 pub(crate) const BEARER: &str = "Bearer header.claims.signature";
 
 pub(crate) fn http() -> HttpClient {
-    HttpClient::new("sp-notifications-tests/0.0.0").unwrap()
+    HttpClient::new(
+        "sp-notifications-tests/0.0.0",
+        systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 #[derive(Debug)]

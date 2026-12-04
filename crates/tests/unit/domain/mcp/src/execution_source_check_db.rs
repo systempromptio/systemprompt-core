@@ -96,7 +96,7 @@ async fn both_tables_store_every_execution_source() {
     let pool = test_db_pool().await;
     let user = seed_user(&pool).await;
 
-    for source in ExecutionSource::ALL {
+    for source in ExecutionSource::FIXED {
         let execution_id = Uuid::new_v4().to_string();
         insert_execution(&pool, &execution_id, &user, source.as_str())
             .await

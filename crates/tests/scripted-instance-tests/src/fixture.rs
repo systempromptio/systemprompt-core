@@ -20,7 +20,11 @@ pub(crate) const TITLE: &str = "Scripted title";
 const APPLY_DEADLINE: Duration = Duration::from_secs(30);
 
 pub(crate) fn http() -> HttpClient {
-    HttpClient::new("scripted-instance-tests").unwrap()
+    HttpClient::new(
+        "scripted-instance-tests",
+        systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 /// A scripted instance that answers the title call and lists a governance

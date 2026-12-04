@@ -71,7 +71,7 @@ fn claude_models_are_listed_on_messages_when_the_host_admits_claude() {
     .unwrap();
     let profile = alpha_profile();
     let (gateway, warnings) = gateway(
-        json!({ "host_model_protocols": { HostKind::Harness.as_str(): ["claude", "openai"] } }),
+        json!({ "host_model_protocols": { "harness": ["claude", "openai"] } }),
         &profile,
         Some(&catalog),
         "https://sp.example.com/",
@@ -202,7 +202,7 @@ fn openai_models_go_to_chat_completions_and_odd_entries_are_dropped() {
         ]
     }));
     let (gateway, warnings) = gateway(
-        json!({ "host_model_protocols": { HostKind::Harness.as_str(): ["openai", "claude"] } }),
+        json!({ "host_model_protocols": { "harness": ["openai", "claude"] } }),
         &profile,
         None,
         "http://127.0.0.1:18101",
@@ -228,7 +228,7 @@ fn openai_models_go_to_chat_completions_and_odd_entries_are_dropped() {
 fn an_entry_without_claude_hides_claude_only_models() {
     let profile = alpha_profile();
     let (gateway, _) = gateway(
-        json!({ "host_model_protocols": { HostKind::Harness.as_str(): ["openai"] } }),
+        json!({ "host_model_protocols": { "harness": ["openai"] } }),
         &profile,
         None,
         "https://sp.example.com",
@@ -245,7 +245,7 @@ fn an_entry_without_claude_hides_claude_only_models() {
 fn an_insecure_instance_url_lists_nothing() {
     let profile = alpha_profile();
     let (gateway, warnings) = gateway(
-        json!({ "host_model_protocols": { HostKind::Harness.as_str(): ["claude"] } }),
+        json!({ "host_model_protocols": { "harness": ["claude"] } }),
         &profile,
         None,
         "http://sp.example.com",
@@ -269,7 +269,7 @@ fn the_profiles_effort_levels_reach_the_model_in_card_order() {
         "model_efforts": { "claude-sonnet-5-5": ["low", "medium", "high", "xhigh", "max"] }
     }));
     let (gateway, _) = gateway(
-        json!({ "host_model_protocols": { HostKind::Harness.as_str(): ["claude"] } }),
+        json!({ "host_model_protocols": { "harness": ["claude"] } }),
         &profile,
         None,
         "https://sp.example.com/",

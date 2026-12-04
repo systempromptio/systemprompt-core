@@ -64,7 +64,15 @@ fn instance(extensions: Option<EnabledExtensions>) -> AppliedInstance {
             default_theme: None,
             counts: Counts::default(),
         },
-        client: SpClient::new(INSTANCE, HttpClient::new("harness-tests/0").unwrap()).unwrap(),
+        client: SpClient::new(
+            INSTANCE,
+            HttpClient::new(
+                "harness-tests/0",
+                systemprompt_identifiers::HostId::new("harness"),
+            )
+            .unwrap(),
+        )
+        .unwrap(),
         credentials: Arc::new(NoCredentials),
         organisation: None,
         extensions,

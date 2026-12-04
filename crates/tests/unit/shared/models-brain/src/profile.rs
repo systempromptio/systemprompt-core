@@ -10,10 +10,10 @@ fn defaults_match_the_contract() {
     assert_eq!(profile.recall.deadline_ms, 200);
     assert_eq!(profile.recall.scopes, ScopeLevel::ALL.to_vec());
     assert_eq!(profile.recall.stale, StalePolicy::Withhold);
-    assert!(profile.recall.client_enabled(ClientKind::ClaudeCode));
-    assert!(profile.recall.client_enabled(ClientKind::ClaudeDesktop));
-    assert!(!profile.recall.client_enabled(ClientKind::OpenCode));
-    assert!(!profile.recall.client_enabled(ClientKind::Internal));
+    assert!(profile.recall.client_enabled(&ClientKind::ClaudeCode));
+    assert!(profile.recall.client_enabled(&ClientKind::ClaudeDesktop));
+    assert!(!profile.recall.client_enabled(&ClientKind::OpenCode));
+    assert!(!profile.recall.client_enabled(&ClientKind::Internal));
     assert_eq!(
         profile.capture.auto_confirm.document,
         AutoConfirm::ProjectPolicy
@@ -82,8 +82,8 @@ fn partial_block_keeps_other_defaults() {
         serde_yaml::from_str("enabled: true\nrecall:\n  clients: { opencode: true }\n")
             .expect("partial block");
     assert!(parsed.enabled);
-    assert!(parsed.recall.client_enabled(ClientKind::OpenCode));
-    assert!(!parsed.recall.client_enabled(ClientKind::ClaudeCode));
+    assert!(parsed.recall.client_enabled(&ClientKind::OpenCode));
+    assert!(!parsed.recall.client_enabled(&ClientKind::ClaudeCode));
     assert_eq!(parsed.recall.budget_tokens, 800);
 }
 

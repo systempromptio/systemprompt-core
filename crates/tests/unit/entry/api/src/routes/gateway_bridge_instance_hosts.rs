@@ -46,7 +46,7 @@ fn catalog_entry(id: &str, enabled: bool) -> (ExternalAgentId, ExternalAgentConf
 }
 
 fn harness_floor() -> semver::Version {
-    HostKind::Harness
+    systemprompt_identifiers::HostId::new("harness")
         .min_bridge_version()
         .expect("harness names the first bridge that parses it")
 }
@@ -75,13 +75,13 @@ fn an_empty_catalog_enables_every_bridge_configured_host_and_withholds_harness()
     assert!(
         !services
             .instance_enabled_hosts()
-            .contains(&HostKind::Harness)
+            .contains(&systemprompt_identifiers::HostId::new("harness"))
     );
     assert!(
         !services
             .instance_hosts()
             .enabled
-            .contains(&HostKind::Harness)
+            .contains(&systemprompt_identifiers::HostId::new("harness"))
     );
 }
 
@@ -199,7 +199,7 @@ fn the_per_user_manifest_names_harness_only_on_an_instance_that_declares_it() {
     );
 
     let turned_on = EnabledHostPrefs {
-        hosts: vec![HostKind::Harness],
+        hosts: vec![systemprompt_identifiers::HostId::new("harness")],
         unknown_enabled_row: false,
     };
     assert_eq!(
@@ -249,7 +249,10 @@ fn a_user_who_chose_other_hosts_gets_no_harness_and_no_raised_floor() {
 fn a_stored_model_filter_for_a_withheld_host_stays_out_of_the_manifest() {
     let rows = vec![
         (HostKind::Codex, vec!["openai".to_owned()]),
-        (HostKind::Harness, vec!["claude".to_owned()]),
+        (
+            systemprompt_identifiers::HostId::new("harness"),
+            vec!["claude".to_owned()],
+        ),
     ];
     let default_instance = ServicesConfig::default().instance_hosts();
     let carried = hosts::host_model_protocols_for(rows.clone(), &default_instance);
@@ -263,7 +266,10 @@ fn a_stored_model_filter_for_a_withheld_host_stays_out_of_the_manifest() {
     let carried = hosts::host_model_protocols_for(rows, &declared);
     assert_eq!(
         carried.keys().copied().collect::<Vec<_>>(),
-        [HostKind::Codex, HostKind::Harness]
+        [
+            HostKind::Codex,
+            systemprompt_identifiers::HostId::new("harness")
+        ]
     );
     assert_eq!(
         manifest_min_bridge_version(&[], hosts::named(&[], &carried, &Default::default())),
@@ -274,9 +280,12 @@ fn a_stored_model_filter_for_a_withheld_host_stays_out_of_the_manifest() {
 
 #[test]
 fn a_host_named_only_by_an_extension_key_still_raises_the_floor() {
-    let extensions = [(HostKind::Harness, vec![extension("drive")])]
-        .into_iter()
-        .collect();
+    let extensions = [(
+        systemprompt_identifiers::HostId::new("harness"),
+        vec![extension("drive")],
+    )]
+    .into_iter()
+    .collect();
     assert_eq!(
         manifest_min_bridge_version(
             &[],
@@ -334,11 +343,11 @@ fn host_extensions_follow_the_catalog_entry_of_each_enabled_host() {
     let extensions = services.instance_host_extensions();
     assert_eq!(
         extensions.keys().copied().collect::<Vec<_>>(),
-        [HostKind::Harness],
+        [systemprompt_identifiers::HostId::new("harness")],
         "a host with no extensions is absent, not an empty list"
     );
     assert_eq!(
-        extensions[&HostKind::Harness],
+        extensions[&systemprompt_identifiers::HostId::new("harness")],
         [extension("drive"), extension("brain"), extension("canvas")]
     );
     services
@@ -364,7 +373,7 @@ fn the_manifest_carries_extensions_only_for_a_host_the_user_has_enabled() {
 
     let everything = hosts::host_extensions_for(&services, &HostKind::ALL);
     assert_eq!(
-        everything.get(&HostKind::Harness),
+        everything.get(&systemprompt_identifiers::HostId::new("harness")),
         Some(&vec![extension("drive"), extension("brain")])
     );
 

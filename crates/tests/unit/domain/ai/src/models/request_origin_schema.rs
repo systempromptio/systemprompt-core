@@ -58,7 +58,7 @@ fn client_kind_strings_are_all_in_every_check_list() {
     ] {
         assert_list_is_exactly(
             check_list(sql, constraint),
-            ClientKind::ALL.iter().map(|kind| kind.as_str()),
+            ClientKind::FIXED.iter().map(|kind| kind.as_str()),
             "client_kind CHECK",
         );
     }
@@ -74,7 +74,7 @@ fn client_kind_strings_are_all_in_every_check_list() {
     ] {
         assert_list_is_exactly(
             check_list(sql, constraint),
-            ClientKind::ALL.iter().map(|kind| kind.as_str()),
+            ClientKind::FIXED.iter().map(|kind| kind.as_str()),
             "attested_host CHECK",
         );
     }

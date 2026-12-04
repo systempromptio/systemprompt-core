@@ -8,8 +8,8 @@ use systemprompt_device::client::{ClientError, ManifestKey};
 use systemprompt_device::view::{SignInFailure, SyncErrorKind};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::ids::HostExtensionId;
-use systemprompt_models::bridge::instance::HarnessOffer;
-use systemprompt_models::bridge::session::{HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER};
+use systemprompt_models::bridge::instance::HostOffer;
+use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
 
 use crate::client::support::{FakeInstance, FakeResponse, jwt};
 
@@ -33,7 +33,7 @@ async fn refused_with(key: &'static str) -> ClientError {
 
 #[tokio::test]
 async fn a_refused_manifest_keeps_its_error_key() {
-    for key in [HARNESS_HOST_WITHHELD, HARNESS_NOT_ENABLED_FOR_USER] {
+    for key in [HOST_WITHHELD, HOST_NOT_ENABLED_FOR_USER] {
         let error = refused_with(key).await;
         let ClientError::Forbidden { error_key, .. } = &error else {
             panic!("expected a forbidden refusal, got {error:?}");
@@ -49,23 +49,17 @@ async fn a_refused_manifest_keeps_its_error_key() {
 
 #[tokio::test]
 async fn a_harness_refusal_names_itself_at_sign_in_and_sync() {
-    let withheld = refused_with(HARNESS_HOST_WITHHELD).await;
-    assert_eq!(
-        withheld.sign_in_failure(),
-        SignInFailure::HarnessHostWithheld
-    );
-    assert_eq!(
-        withheld.sync_error_kind(),
-        SyncErrorKind::HarnessHostWithheld
-    );
-    let not_enabled = refused_with(HARNESS_NOT_ENABLED_FOR_USER).await;
+    let withheld = refused_with(HOST_WITHHELD).await;
+    assert_eq!(withheld.sign_in_failure(), SignInFailure::HostWithheld);
+    assert_eq!(withheld.sync_error_kind(), SyncErrorKind::HostWithheld);
+    let not_enabled = refused_with(HOST_NOT_ENABLED_FOR_USER).await;
     assert_eq!(
         not_enabled.sign_in_failure(),
-        SignInFailure::HarnessNotEnabledForUser
+        SignInFailure::HostNotEnabledForUser
     );
     assert_eq!(
         not_enabled.sync_error_kind(),
-        SyncErrorKind::HarnessNotEnabledForUser
+        SyncErrorKind::HostNotEnabledForUser
     );
     let other = refused_with("policy_denied").await;
     assert_eq!(other.sign_in_failure(), SignInFailure::Refused);
@@ -91,7 +85,7 @@ async fn discovery_carries_the_harness_offer() {
     let discovery = fake.client().discover().await.unwrap();
     assert_eq!(
         discovery.harness,
-        Some(HarnessOffer::Served {
+        Some(HostOffer::Served {
             admitted_extensions: vec![HostExtensionId::try_new("drive").unwrap()],
         })
     );

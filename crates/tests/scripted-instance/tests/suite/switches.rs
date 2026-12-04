@@ -181,12 +181,15 @@ async fn a_host_extension_is_listed_for_the_harness_host() {
     let key = client(&instance).pubkey().await.unwrap();
     let manifest = fetched(&instance, &key).await.unwrap();
     assert_eq!(
-        manifest.extensions_for(HostKind::Harness),
+        manifest.extensions_for(&systemprompt_identifiers::HostId::new("harness")),
         Some([drive].as_slice())
     );
 
     let plain = ScriptedInstance::builder().start().await.unwrap();
     let key = client(&plain).pubkey().await.unwrap();
     let manifest = fetched(&plain, &key).await.unwrap();
-    assert_eq!(manifest.extensions_for(HostKind::Harness), None);
+    assert_eq!(
+        manifest.extensions_for(&systemprompt_identifiers::HostId::new("harness")),
+        None
+    );
 }

@@ -54,7 +54,7 @@ pub(crate) async fn discovery(State(state): State<Arc<InstanceState>>) -> Json<B
         device_link_path: ApiPaths::BRIDGE_DEVICE_LINK_FALLBACK.to_owned(),
         identity_path: ApiPaths::BRIDGE_WHOAMI.to_owned(),
         branding,
-        enabled_hosts: vec![HostKind::Harness],
+        enabled_hosts: vec![systemprompt_identifiers::HostId::new("harness")],
         clients: state.clients.clone(),
         harness: Some(state.harness.offer()),
     })

@@ -9,7 +9,10 @@ const D1: &str = "3322c4ddc2a08588fa10168039bf874590bf50cb59d7b03575ac042cc70ead
 const D2: &str = "b3bb6c15ade34221806687bae4d2ff5ccaaf56ab24911bc7859d88dd8c3b9fa4";
 
 fn parse(value: &serde_json::Value) -> Result<Manifest, serde_json::Error> {
-    Manifest::parse(&value.to_string())
+    Manifest::parse(
+        &value.to_string(),
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
 }
 
 fn agents() -> serde_json::Value {
@@ -180,7 +183,7 @@ fn decodes_the_alpha_fixture() {
         Some(ToolPolicy::Allow)
     );
     assert_eq!(
-        manifest.model_families(HostKind::Harness),
+        manifest.model_families(&systemprompt_identifiers::HostId::new("harness")),
         Some(&["openai".to_owned()][..])
     );
     assert_eq!(
@@ -192,14 +195,17 @@ fn decodes_the_alpha_fixture() {
 #[test]
 fn host_targeting_on_the_fixture() {
     let manifest = parse(&fixture()).unwrap();
-    assert!(enables_host(&manifest.enabled_hosts, HostKind::Harness));
+    assert!(enables_host(
+        &manifest.enabled_hosts,
+        &systemprompt_identifiers::HostId::new("harness")
+    ));
     assert!(entry_targets_host(
         &manifest.skills[0].hosts,
-        HostKind::Harness
+        &systemprompt_identifiers::HostId::new("harness")
     ));
     assert!(rule_targets_host(
         &manifest.rules[0].hosts,
-        HostKind::Harness
+        &systemprompt_identifiers::HostId::new("harness")
     ));
 }
 
@@ -235,12 +241,18 @@ fn absent_lists_default_and_unknown_hosts_do_not_fail() {
         manifest.rules.is_empty() && manifest.skills.is_empty() && manifest.marketplaces.is_empty()
     );
     assert_eq!(manifest.managed_mcp_servers[0].id.as_str(), "docs");
-    assert!(!enables_host(&manifest.enabled_hosts, HostKind::Harness));
+    assert!(!enables_host(
+        &manifest.enabled_hosts,
+        &systemprompt_identifiers::HostId::new("harness")
+    ));
     assert!(manifest.host_settings().is_none());
     assert!(manifest.governance_plugin().is_none());
     value["enabled_hosts"] = serde_json::json!(["some-future-host"]);
     let manifest = parse(&value).unwrap();
-    assert!(!enables_host(&manifest.enabled_hosts, HostKind::Harness));
+    assert!(!enables_host(
+        &manifest.enabled_hosts,
+        &systemprompt_identifiers::HostId::new("harness")
+    ));
 }
 
 #[test]
@@ -258,7 +270,11 @@ fn round_trips_through_jcs() {
     let manifest = parse(&fixture()).unwrap();
     let canonical = to_canonical(manifest.signed()).unwrap();
     assert!(is_canonical(&canonical));
-    let back = Manifest::parse(&canonical).unwrap();
+    let back = Manifest::parse(
+        &canonical,
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap();
     assert_eq!(to_canonical(back.signed()).unwrap(), canonical);
 }
 

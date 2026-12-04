@@ -49,7 +49,7 @@ fn texts(files: &[BundleFile]) -> Vec<(String, String)> {
 
 #[test]
 fn wanted_lists_agents_and_pinned_themes_by_plugin_id() {
-    let theme_path = format!("hosts/{}/themes/astound.json", HostKind::Harness.as_str());
+    let theme_path = format!("hosts/{}/themes/astound.json", "harness");
     let manifest = with_plugins(
         &[
             plugin(
@@ -73,10 +73,11 @@ fn wanted_lists_agents_and_pinned_themes_by_plugin_id() {
         ],
         Some(json!({ "themes": [{ "name": "astound", "sha": sha256_hex(THEME.as_bytes()) }] })),
     );
-    let listed: Vec<String> = wanted_bundle_files(&manifest, HostKind::Harness)
-        .into_iter()
-        .map(|(plugin, path, _)| format!("{}/{path}", plugin.as_str()))
-        .collect();
+    let listed: Vec<String> =
+        wanted_bundle_files(&manifest, &systemprompt_identifiers::HostId::new("harness"))
+            .into_iter()
+            .map(|(plugin, path, _)| format!("{}/{path}", plugin.as_str()))
+            .collect();
     assert_eq!(
         listed,
         [
@@ -88,7 +89,7 @@ fn wanted_lists_agents_and_pinned_themes_by_plugin_id() {
 
 #[test]
 fn a_theme_is_taken_only_at_the_pinned_digest() {
-    let theme_path = format!("hosts/{}/themes/astound.json", HostKind::Harness.as_str());
+    let theme_path = format!("hosts/{}/themes/astound.json", "harness");
     let files = [(theme_path.as_str(), THEME)];
     let pinned = |harness: Option<Value>| {
         let manifest = with_plugins(&[plugin("p", &files)], harness);

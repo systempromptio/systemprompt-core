@@ -132,7 +132,7 @@ fn bundle_files_have_their_own_ledger_and_only_listed_files_go() {
     let applier = fixtures::applier(root.path());
     let config = applier.config_dir().to_path_buf();
     let theme = "{ \"base\": {} }\n";
-    let theme_path = format!("hosts/{}/themes/astound.json", HostKind::Harness.as_str());
+    let theme_path = format!("hosts/{}/themes/astound.json", "harness");
     let theme_sha = sha256_hex(theme.as_bytes());
     let manifest = fixtures::manifest(json!({
         "plugins": [{ "id": "commons", "files": [
@@ -197,7 +197,7 @@ fn the_rules_block_follows_the_users_text_and_an_empty_file_is_deleted() {
     let agents = applier.config_dir().join("AGENTS.md");
     let with_rules = |instructions: &str| {
         let manifest = fixtures::manifest(json!({
-            "rules": [{ "id": "r", "name": "Rule", "instructions": instructions, "hosts": [HostKind::Harness.as_str()] }]
+            "rules": [{ "id": "r", "name": "Rule", "instructions": instructions, "hosts": ["harness"] }]
         }));
         projected(&manifest, &BundleFiles::new())
     };

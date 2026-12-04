@@ -16,7 +16,11 @@ pub(crate) use server::{FakeInstance, FakeRequest, FakeResponse};
 const USER: &str = "1ecce4e3-bc87-441d-b374-ea29bab88da8";
 
 pub(crate) fn http() -> HttpClient {
-    HttpClient::new("sp-slack-tests/0.0.0").unwrap()
+    HttpClient::new(
+        "sp-slack-tests/0.0.0",
+        systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 #[derive(Debug)]

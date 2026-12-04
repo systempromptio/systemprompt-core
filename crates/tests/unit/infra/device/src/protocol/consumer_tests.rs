@@ -86,11 +86,19 @@ fn decodes_enrolment_and_refuses_a_bad_credential() {
 #[test]
 fn a_plan_must_be_the_one_the_manifest_named() {
     let plan = plan();
-    assert!(plan_matches(&plan, &publication(), HostKind::Harness));
+    assert!(plan_matches(
+        &plan,
+        &publication(),
+        &systemprompt_identifiers::HostId::new("harness")
+    ));
     assert!(!plan_matches(&plan, &publication(), HostKind::ClaudeCode));
     let mut other = publication();
     other.generation = 2;
-    assert!(!plan_matches(&plan, &other, HostKind::Harness));
+    assert!(!plan_matches(
+        &plan,
+        &other,
+        &systemprompt_identifiers::HostId::new("harness")
+    ));
 }
 
 #[test]

@@ -7,7 +7,7 @@ use systemprompt_models::bridge::host::HostKind;
 use crate::projection::fixtures;
 
 fn rule(id: &str, name: &str, instructions: &str) -> Value {
-    json!({ "id": id, "name": name, "instructions": instructions, "hosts": [HostKind::Harness.as_str()] })
+    json!({ "id": id, "name": name, "instructions": instructions, "hosts": ["harness"] })
 }
 
 fn block_of(rules: &[Value]) -> String {

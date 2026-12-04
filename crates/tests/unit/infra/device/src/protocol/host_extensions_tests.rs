@@ -17,7 +17,11 @@ fn minimal(extra: &serde_json::Value) -> Manifest {
     if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
         body.extend(extra.clone());
     }
-    Manifest::parse(&body.to_string()).unwrap()
+    Manifest::parse(
+        &body.to_string(),
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap()
 }
 
 fn extensions(manifest: &Manifest, host: HostKind) -> Option<Vec<String>> {
@@ -32,7 +36,7 @@ fn host_extensions_are_read_per_host() {
         "host_extensions": { "harness": ["drive", "brain"], "claude-code": ["slack"] }
     }));
     assert_eq!(
-        extensions(&manifest, HostKind::Harness),
+        extensions(&manifest, &systemprompt_identifiers::HostId::new("harness")),
         Some(vec!["drive".to_owned(), "brain".to_owned()])
     );
     assert_eq!(
@@ -46,15 +50,26 @@ fn host_extensions_are_read_per_host() {
 fn an_unknown_host_key_is_skipped() {
     let mut body = serde_json::to_value(minimal(&serde_json::json!({})).signed()).unwrap();
     body["host_extensions"] = serde_json::json!({ "other-host": ["slack"] });
-    let manifest = Manifest::parse(&body.to_string()).unwrap();
-    assert!(manifest.extensions_for(HostKind::Harness).is_none());
+    let manifest = Manifest::parse(
+        &body.to_string(),
+        &systemprompt_identifiers::HostId::new("harness"),
+    )
+    .unwrap();
+    assert!(
+        manifest
+            .extensions_for(&systemprompt_identifiers::HostId::new("harness"))
+            .is_none()
+    );
 }
 
 #[test]
 fn absent_host_extensions_are_empty() {
     let manifest = minimal(&serde_json::json!({}));
     assert!(manifest.host_extensions.is_empty());
-    assert_eq!(extensions(&manifest, HostKind::Harness), None);
+    assert_eq!(
+        extensions(&manifest, &systemprompt_identifiers::HostId::new("harness")),
+        None
+    );
 }
 
 #[test]
@@ -65,5 +80,8 @@ fn host_extensions_round_trip() {
         encoded["host_extensions"],
         serde_json::json!({ "harness": [] })
     );
-    assert_eq!(extensions(&manifest, HostKind::Harness), Some(Vec::new()));
+    assert_eq!(
+        extensions(&manifest, &systemprompt_identifiers::HostId::new("harness")),
+        Some(Vec::new())
+    );
 }

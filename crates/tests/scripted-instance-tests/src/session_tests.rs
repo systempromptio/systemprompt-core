@@ -20,7 +20,10 @@ async fn the_instance_is_discovered_and_a_pat_becomes_a_session() {
         "the instance serves no discovery document"
     );
     assert!(
-        rule_targets_host(&probe.discovery.enabled_hosts, HostKind::Harness),
+        rule_targets_host(
+            &probe.discovery.enabled_hosts,
+            &systemprompt_identifiers::HostId::new("harness")
+        ),
         "discovery does not enable the harness: {:?}",
         probe.discovery.enabled_hosts
     );

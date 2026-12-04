@@ -36,7 +36,7 @@ fn list_after<'a>(sql: &'a str, anchor: &str) -> &'a str {
 }
 
 fn assert_list_is_every_source(list: &str, what: &str) {
-    for source in ExecutionSource::ALL {
+    for source in ExecutionSource::FIXED {
         assert!(
             list.contains(&format!("'{source}'")),
             "{source} missing from {what}"
@@ -44,7 +44,7 @@ fn assert_list_is_every_source(list: &str, what: &str) {
     }
     assert_eq!(
         list.matches('\'').count() / 2,
-        ExecutionSource::ALL.len(),
+        ExecutionSource::FIXED.len(),
         "{what} has extra values"
     );
 }
