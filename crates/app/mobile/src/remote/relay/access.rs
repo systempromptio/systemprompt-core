@@ -17,6 +17,7 @@ use systemprompt_identifiers::DeviceId;
 use systemprompt_remote::error::{RemoteError, RemoteResult};
 use systemprompt_remote::socket::RelayLink;
 use systemprompt_remote_wire::ids::PeerId;
+use systemprompt_traits::OwnedTask;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
 
 use crate::remote::link::LinkFuture;
@@ -76,11 +77,13 @@ pub trait PersonToken: Send + Sync + Debug {
     fn bearer(&self) -> Option<String>;
 }
 
-/// The link's side of a dialed relay socket.
+/// The link's side of a dialed relay socket, holding the transport's pump
+/// when one carries it: releasing the socket stops the pump.
 #[derive(Debug)]
 pub struct PhoneRelaySocket {
     pub(super) outbound: Sender<Vec<u8>>,
     pub(super) inbound: Receiver<RemoteResult<Vec<u8>>>,
+    pump: Option<OwnedTask<()>>,
 }
 
 /// The transport's side of a relay socket: what the phone sent, and the way
@@ -96,7 +99,19 @@ impl PhoneRelaySocket {
     pub fn open(capacity: usize) -> (Self, PhoneRelayEnd) {
         let (outbound, sent) = channel(capacity.max(1));
         let (back, inbound) = channel(capacity.max(1));
-        (Self { outbound, inbound }, PhoneRelayEnd { sent, back })
+        (
+            Self {
+                outbound,
+                inbound,
+                pump: None,
+            },
+            PhoneRelayEnd { sent, back },
+        )
+    }
+
+    pub(super) fn pumped_by(mut self, pump: OwnedTask<()>) -> Self {
+        self.pump = Some(pump);
+        self
     }
 }
 

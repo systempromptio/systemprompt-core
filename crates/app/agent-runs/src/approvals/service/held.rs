@@ -52,16 +52,11 @@ fn mismatch(
     if held.consumed {
         return Some(HeldCallRefusal::Spent);
     }
-    let allowed = [ApprovalStatus::Approved, ApprovalStatus::AllowedForSession]
-        .iter()
-        .any(|status| status.as_str() == held.status);
-    if allowed {
-        return None;
+    match held.status {
+        ApprovalStatus::Approved | ApprovalStatus::AllowedForSession => None,
+        ApprovalStatus::Pending => Some(HeldCallRefusal::NotAllowed),
+        ApprovalStatus::Denied | ApprovalStatus::Expired => Some(HeldCallRefusal::Denied),
     }
-    if held.status == ApprovalStatus::Pending.as_str() {
-        return Some(HeldCallRefusal::NotAllowed);
-    }
-    Some(HeldCallRefusal::Denied)
 }
 
 impl ApprovalService {

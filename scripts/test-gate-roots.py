@@ -95,6 +95,23 @@ class GateRoots(unittest.TestCase):
         self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
         self.assert_default_is_core("lint-owned-tasks.sh", path)
 
+    def test_owned_tasks_runtime_handle_spawns(self):
+        planted = (
+            "drop(handle.spawn(async move {}));\n",
+            "let _task = tokio::runtime::Handle::spawn(&handle, async {});\n",
+            "let _task = Handle::current().spawn(async {});\n",
+            "let _task = Handle::try_current().map(|h| h.spawn(async {}));\n",
+        )
+        for line in planted:
+            with self.subTest(line=line):
+                root, path = self.fixture("src/handle_spawner.rs", f"pub fn go() {{\n    {line}}}\n")
+                self.assert_reports(run("lint-owned-tasks.sh", str(root)), path)
+        root, path = self.fixture(
+            "src/owned.rs", "pub fn go() -> OwnedTask<()> {\n    OwnedTask::spawn(\"t\", async {})\n}\n"
+        )
+        passed = run("lint-owned-tasks.sh", str(root))
+        self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+
     def test_async_trait(self):
         root, path = self.fixture(
             "src/unused_dyn.rs",

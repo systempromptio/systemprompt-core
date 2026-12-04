@@ -176,19 +176,12 @@ impl ApprovalRepository {
 }
 
 fn parse_status(raw: &str) -> ApprovalStatus {
-    match raw {
-        "approved" => ApprovalStatus::Approved,
-        "allowed_for_session" => ApprovalStatus::AllowedForSession,
-        "denied" => ApprovalStatus::Denied,
-        "expired" => ApprovalStatus::Expired,
-        "pending" => ApprovalStatus::Pending,
-        other => {
-            tracing::error!(
-                status = other,
-                "approval_requests.status holds a value outside its CHECK constraint; \
-                 treating the call as still pending"
-            );
-            ApprovalStatus::Pending
-        },
-    }
+    ApprovalStatus::parse(raw).unwrap_or_else(|| {
+        tracing::error!(
+            status = raw,
+            "approval_requests.status holds a value outside its CHECK constraint; \
+             treating the call as still pending"
+        );
+        ApprovalStatus::Pending
+    })
 }
