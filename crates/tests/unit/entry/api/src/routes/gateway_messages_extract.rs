@@ -31,9 +31,7 @@ use systemprompt_gateway::protocol::inbound::anthropic_messages::AnthropicMessag
 use systemprompt_identifiers::headers::{
     CLIENT_ATTESTATION, CLIENT_KIND, GATEWAY_CONVERSATION_ID, SESSION_ID,
 };
-use systemprompt_identifiers::{
-    ClientSessionId, ContextId, GatewayConversationId, ModelId, SessionId,
-};
+use systemprompt_identifiers::{ClientSessionId, ContextId, GatewayConversationId, ModelId};
 
 use systemprompt_models::origin::{
     ClientAttestation, ClientKind, InboundWireProtocol, RequestOrigin,
@@ -276,8 +274,12 @@ fn a_client_session_in_metadata_selects_the_hook_sessions_context() {
     assert_eq!(client_session.as_ref(), Some(&expected_session));
     assert_eq!(
         context,
-        ContextId::derived_from_session(&SessionId::new(expected_session.as_str())),
-        "the gateway context must be the one the hooks pipeline derives from the same uuid"
+        ContextId::derived_from_owned_session(
+            &systemprompt_identifiers::UserId::new("owner-a"),
+            expected_session.as_str()
+        ),
+        "the gateway context must be the one the hooks pipeline derives from the same uuid for the \
+         same owner"
     );
     assert_ne!(
         context,
