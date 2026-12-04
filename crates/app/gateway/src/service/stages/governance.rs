@@ -42,6 +42,7 @@ pub(super) async fn record_governance_decision(
             agent_id: None,
             agent_scope: ctx.access_scope,
             client_id: ctx.client_id.clone(),
+            caller_purpose: None,
         },
         target: AuditTarget {
             tool_name: McpToolName::new(GovernedTarget::Prompt.as_str()),
