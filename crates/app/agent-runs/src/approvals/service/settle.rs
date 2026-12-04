@@ -2,6 +2,11 @@
 //! the decision transaction, recording a new request and notifying its
 //! owner, and expiring the requests whose deadline passed.
 //!
+//! An allow for the session writes a tool grant only for a held call with no
+//! managed MCP target: a held call with one is its own standing grant, bound
+//! to its server and tool as two fields, so no grant keyed by its governed
+//! name exists to answer another call.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -42,7 +47,9 @@ impl ApprovalService {
             return Ok(None);
         };
         let decision = decision.bound_to(request.args_digest.clone());
-        if response.outcome == ApprovalOutcome::AllowedForSession {
+        if response.outcome == ApprovalOutcome::AllowedForSession
+            && self.targeted(&request.call_id).await? == Some(false)
+        {
             SessionRepository::insert_grant(conn, context_id, request.tool_name.as_str(), decider)
                 .await?;
         }
@@ -57,6 +64,14 @@ impl ApprovalService {
             .settle_in_tx(conn, context_id, locked, &event, decision, Some(decider))
             .await?;
         Ok(Some(routed))
+    }
+
+    async fn targeted(&self, call_id: &CallId) -> SessionsResult<Option<bool>> {
+        Ok(self
+            .links
+            .find_held(call_id)
+            .await?
+            .map(|held| held.mcp_server.is_some() || held.mcp_tool.is_some()))
     }
 
     pub(super) async fn apply_timed_out(

@@ -24,6 +24,7 @@ use super::launcher::{DynRoleLauncher, RoleLaunch, RoleProcess};
 use super::owner::SessionOwner;
 use super::pump::{PROMPT_TURN, Pump, prompt_events};
 use super::runtime::RemoteSessions;
+use super::targets::HeldTargets;
 use super::workspace::{SessionDirs, discard, provision};
 use crate::approvals::ApprovalService;
 use crate::sessions::{CappedStart, NewSession, SessionService};
@@ -39,6 +40,7 @@ pub struct RemoteRunParts {
     pub store: ApprovalRepository,
     pub running: RemoteSessions,
     pub launcher: Option<DynRoleLauncher>,
+    pub targets: HeldTargets,
     pub tasks: BackgroundTasks,
 }
 
@@ -253,6 +255,7 @@ impl RemoteRunHandler {
             store: parts.store.clone(),
             running: parts.running.clone(),
             control,
+            targets: parts.targets.clone(),
             wall_clock: parts.config.wall_clock,
             approval_timeout: parts.config.approval_timeout,
             written_bytes: parts.config.written_bytes,

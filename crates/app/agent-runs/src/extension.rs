@@ -277,14 +277,14 @@ fn warn_when_enabled(config: &RemoteRuntimeConfig) {
 fn remote_handler(c: &mut Contributions<'_>) {
     c.provide_after_governance(
         |r: &Resolved<'_>| -> Result<RemoteRunHandler, ProvideError> {
-            let db = r.get::<DbPool>()?;
             Ok(RemoteRunHandler::new(RemoteRunParts {
                 config: r.get::<RemoteRuntimeConfig>()?,
                 sessions: r.get::<SessionService>()?,
                 approvals: r.get::<ApprovalService>()?,
-                store: ApprovalRepository::new(db.write_pool().as_ref().clone()),
+                store: ApprovalRepository::new(r.get::<DbPool>()?.write_pool().as_ref().clone()),
                 running: r.get::<RemoteSessions>()?,
                 launcher: r.optional::<DynRoleLauncher>(),
+                targets: crate::remote::HeldTargets::provide(r)?,
                 tasks: r.tasks().clone(),
             }))
         },

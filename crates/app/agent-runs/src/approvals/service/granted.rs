@@ -1,7 +1,13 @@
 //! Whether a held call may be allowed: the decision policy's refusal of an
-//! allow, and whether a session grant for the tool still stands. Both belong
+//! allow, and whether a session grant for the call still stands. Both belong
 //! to the [`ApprovalDecider`], so nothing answers a held call from a grant
 //! without the governance chain to check it against.
+//!
+//! A held call for a managed MCP server's tool ([`HeldTarget`]) is answered
+//! only by a grant for that exact server and tool, matched as two fields
+//! (the ledger's standing grant), never by its governed name; any other held
+//! call by a grant for its tool name, which no held call with a target ever
+//! writes.
 //!
 //! A request to widen the sandbox policy (its input is a
 //! [`WidenPolicyRequest`]) is never answered from a session grant: a grant
@@ -20,9 +26,10 @@
 
 use systemprompt_governance::policy::ApprovalRequest;
 use systemprompt_identifiers::{ContextId, UserId};
-use systemprompt_models::sessions::{ExecutionMode, WidenPolicyRequest};
+use systemprompt_models::sessions::{ExecutionMode, HeldTarget, WidenPolicyRequest};
 
 use super::ApprovalDecider;
+use crate::approvals::repository::HeldCallScope;
 use crate::sessions::service::summary_of;
 use crate::sessions::{PolicyRefusal, SessionRow, SessionsError, SessionsResult};
 
@@ -66,16 +73,31 @@ impl ApprovalDecider {
         context_id: &ContextId,
         owner: &UserId,
         request: &ApprovalRequest,
+        target: Option<&HeldTarget>,
     ) -> SessionsResult<bool> {
         if is_widening(request) {
             return Ok(false);
         }
-        if !self
-            .approvals()
-            .sessions
-            .tool_granted(context_id, request.tool_name.as_str())
-            .await?
-        {
+        let standing = match target {
+            Some(target) => {
+                self.approvals()
+                    .links
+                    .find_standing(&HeldCallScope {
+                        context_id,
+                        owner,
+                        server: &target.server,
+                        tool: &target.tool,
+                    })
+                    .await?
+            },
+            None => {
+                self.approvals()
+                    .sessions
+                    .tool_granted(context_id, request.tool_name.as_str())
+                    .await?
+            },
+        };
+        if !standing {
             return Ok(false);
         }
         let owner_roles = self

@@ -5,10 +5,11 @@
 //! A held allow is spent with one `UPDATE ... WHERE consumed_at IS NULL ...
 //! RETURNING` that also names the session, its owner, the managed MCP server
 //! and the tool (each compared exactly) and the argument digest, so two
-//! concurrent sends cannot both spend it. A standing grant admits a call
-//! only for the session it was given in, while that session is running or
-//! awaiting approval, and only for the exact server and tool of the held call
-//! whose "allow for this session" decision created it.
+//! concurrent sends cannot both spend it. A standing grant for a managed MCP
+//! server's tool is the held call the owner allowed for the session: it is
+//! found by the session, its owner and the server and tool as two exact
+//! columns (`mcp_server`, `mcp_tool`), never by the governed name, and only
+//! while that session is running or awaiting approval.
 //!
 //! A held call belongs to the session recorded on its approval row
 //! (`approval_requests.context_id`), which only the instance sets: when it
@@ -188,14 +189,12 @@ impl ApprovalLinkRepository {
         let granted = sqlx::query_scalar!(
             r#"
             SELECT EXISTS (
-                SELECT 1 FROM session_tool_grants g
-                JOIN session_records r ON r.context_id = g.context_id
-                JOIN approval_requests a ON a.context_id = g.context_id AND a.tool_name = g.tool
-                WHERE g.context_id = $1 AND r.user_id = $2 AND a.requested_by = $2
+                SELECT 1 FROM approval_requests a
+                JOIN session_records r ON r.context_id = a.context_id
+                WHERE a.context_id = $1 AND r.user_id = $2 AND a.requested_by = $2
                   AND r.state IN ('running', 'awaiting_approval')
                   AND a.status = 'allowed_for_session'
                   AND a.mcp_server = $3 AND a.mcp_tool = $4
-                  AND (g.expires_at IS NULL OR g.expires_at > NOW())
             ) AS "granted!"
             "#,
             scope.context_id as _,

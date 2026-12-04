@@ -159,7 +159,10 @@ async fn a_remote_widening_allowed_for_the_session_is_recorded_as_one_allow() ->
     );
     let second = hold(&state, &owner, &context_id, true).await?;
     assert!(
-        !state.decider.granted(&context_id, &owner, &second).await?,
+        !state
+            .decider
+            .granted(&context_id, &owner, &second, None)
+            .await?,
         "the next widening is asked"
     );
     Ok(())
@@ -181,12 +184,18 @@ async fn a_tool_grant_in_a_remote_session_never_answers_a_widening() -> Result<(
     assert!(state.sessions.tool_granted(&context_id, TOOL).await?);
     let again = hold(&state, &owner, &context_id, false).await?;
     assert!(
-        state.decider.granted(&context_id, &owner, &again).await?,
+        state
+            .decider
+            .granted(&context_id, &owner, &again, None)
+            .await?,
         "an ordinary call of the granted tool is answered from the grant"
     );
     let widens = hold(&state, &owner, &context_id, true).await?;
     assert!(
-        !state.decider.granted(&context_id, &owner, &widens).await?,
+        !state
+            .decider
+            .granted(&context_id, &owner, &widens, None)
+            .await?,
         "a widening the granted tool raises is still asked"
     );
     Ok(())

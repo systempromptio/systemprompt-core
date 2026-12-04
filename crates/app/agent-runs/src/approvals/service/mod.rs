@@ -12,8 +12,8 @@ use systemprompt_extension::DynNotificationSink;
 use systemprompt_governance::policy::{ApprovalRepository, ApprovalRequest, ApprovalStatus};
 use systemprompt_identifiers::{CallId, UserId};
 use systemprompt_models::sessions::{
-    ApprovalDecisionResponse, ApprovalOutcome, ApprovalView, DecisionRecording, PendingApprovals,
-    PolicyWidening,
+    ApprovalDecisionResponse, ApprovalOutcome, ApprovalView, DecisionRecording, HeldTarget,
+    PendingApprovals, PolicyWidening,
 };
 use systemprompt_users::UserRepository;
 
@@ -165,6 +165,14 @@ impl ApprovalService {
                 .map(serde_json::from_value)
                 .transpose()?,
         };
+        let target = self
+            .links
+            .find_held(&request.call_id)
+            .await?
+            .and_then(|held| match (held.mcp_server, held.mcp_tool) {
+                (Some(server), Some(tool)) => Some(HeldTarget { server, tool }),
+                _ => None,
+            });
         Ok(ApprovalView {
             call_id: request.call_id.clone(),
             context_id: session.context_id.clone(),
@@ -172,6 +180,7 @@ impl ApprovalService {
             mode: summary.mode,
             provenance: summary.provenance,
             tool: request.tool_name.as_str().to_owned(),
+            target,
             summary: self.sessions.redaction().summary(&request.arguments),
             input_hash: request.args_digest.clone(),
             widening,

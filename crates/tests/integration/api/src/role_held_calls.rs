@@ -5,13 +5,18 @@
 //! a standing grant admits a call naming none, for its exact server and tool,
 //! while the session is live, without being spent; every other claim is
 //! refused with its reason. The allow's governance re-check does not charge
-//! the rate rules, so the role's call is counted once, at the proxy.
+//! the rate rules, so the role's call is counted once, at the proxy. A grant
+//! is bound to its server and tool as two fields, so a target whose governed
+//! name collides with a granted one is never auto-allowed; the owner is shown
+//! both fields; and the instance holds a call only for a well-formed target
+//! on one of its enabled internal servers.
 
 use std::sync::Arc;
 
 use anyhow::Result;
 use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy, HeldCalls};
+use systemprompt_agent_runs::remote::HeldTargets;
 use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
 use systemprompt_agent_runs::{ApprovalDecider, ApprovalService, SessionService};
 use systemprompt_database::DbPool;
@@ -21,12 +26,15 @@ use systemprompt_governance::policy::{
 use systemprompt_identifiers::{
     AgentName, CallId, ContextId, McpServerId, McpToolName, PolicyId, UserId,
 };
+use systemprompt_manifest::services::ServicesView;
 use systemprompt_models::sessions::{
     ApprovalDecision, ApprovalOutcome, ExecutionMode, HeldTarget, RemoteIsolation,
     SessionProvenance, WorkspaceSource,
 };
 use systemprompt_runtime::AppContext;
-use systemprompt_test_fixtures::{fixture_notification_sink, seed_admin_credential};
+use systemprompt_test_fixtures::{
+    fixture_notification_sink, fixture_services_view, seed_admin_credential,
+};
 use systemprompt_traits::{
     ConfigWatch, HeldCallAdmission, HeldCallClaim, HeldCallLedger, HeldCallRefusal,
 };
@@ -109,6 +117,16 @@ pub(super) async fn hold(
     context_id: &ContextId,
     target: Option<&HeldTarget>,
 ) -> Result<CallId> {
+    hold_with(state, (owner, context_id), target, &arguments()).await
+}
+
+pub(super) async fn hold_with(
+    state: &Ledger,
+    (owner, context_id): (&UserId, &ContextId),
+    target: Option<&HeldTarget>,
+    // JSON: the tool input the held call carries.
+    input: &Value,
+) -> Result<CallId> {
     let call_id = CallId::new(format!("call-{}", uuid::Uuid::new_v4()));
     let tool_name = target.map_or_else(|| McpToolName::new("bash"), HeldTarget::governed_name);
     state
@@ -118,7 +136,7 @@ pub(super) async fn hold(
             tool_name: &tool_name,
             server_name: &McpServerId::try_new("engine")?,
             target,
-            arguments: &arguments(),
+            arguments: input,
             requested_by: owner,
             session_id: None,
             trace_id: None,
@@ -144,7 +162,17 @@ pub(super) async fn decide(
     call_id: &CallId,
     decision: ApprovalDecision,
 ) -> Result<ApprovalOutcome> {
-    let digest = systemprompt_governance::policy::args_digest(&arguments());
+    decide_with(state, (owner, call_id), decision, &arguments()).await
+}
+
+pub(super) async fn decide_with(
+    state: &Ledger,
+    (owner, call_id): (&UserId, &CallId),
+    decision: ApprovalDecision,
+    // JSON: the tool input the owner was shown.
+    input: &Value,
+) -> Result<ApprovalOutcome> {
+    let digest = systemprompt_governance::policy::args_digest(input);
     Ok(state
         .decider
         .decide(owner, call_id, &decision, Some(&digest))
@@ -499,5 +527,119 @@ async fn a_standing_grant_is_honoured_only_while_its_session_is_live() -> Result
             "a session {ended} honours no standing grant"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_grant_for_one_target_never_auto_allows_a_colliding_target() -> Result<()> {
+    let (state, owner) = ledger("held-grant-collision").await?;
+    let context_id = session(&state, &owner).await?;
+    let granted_target = target("a", "b__c");
+    let colliding = target("a__b", "c");
+    assert_eq!(granted_target.governed_name(), colliding.governed_name());
+    let granted = hold(&state, &owner, &context_id, Some(&granted_target)).await?;
+    assert_eq!(
+        decide(&state, &owner, &granted, ApprovalDecision::AllowForSession).await?,
+        ApprovalOutcome::AllowedForSession
+    );
+
+    let asked = hold(&state, &owner, &context_id, Some(&colliding)).await?;
+    let opened = state.store.find(&asked).await?.expect("the held call");
+    assert!(
+        !state
+            .decider
+            .granted(&context_id, &owner, &opened, Some(&colliding))
+            .await?,
+        "a grant for a/b__c does not answer a__b/c"
+    );
+    assert!(
+        state
+            .decider
+            .granted(&context_id, &owner, &opened, Some(&granted_target))
+            .await?,
+        "the grant answers its own server and tool"
+    );
+    assert!(
+        !state
+            .sessions
+            .tool_granted(&context_id, colliding.governed_name().as_str())
+            .await?,
+        "an allow for a held call with a target writes no grant keyed by its governed name"
+    );
+    let unasked = Sent {
+        context_id: &context_id,
+        owner: &owner,
+        call_id: None,
+        server: "a__b",
+        tool: "c",
+        arguments: arguments(),
+    };
+    assert_eq!(
+        send(&state, unasked).await?,
+        refused(HeldCallRefusal::Missing)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_approval_shows_its_server_and_tool_as_two_fields() -> Result<()> {
+    let (state, owner) = ledger("held-view-target").await?;
+    let context_id = session(&state, &owner).await?;
+    let aimed = held(&state, &owner, &context_id).await?;
+    let view = state.decider.approvals().view(&owner, &aimed).await?;
+    assert_eq!(view.target, Some(target(SERVER, TOOL)));
+    assert_eq!(view.tool, target(SERVER, TOOL).governed_name().as_str());
+    let local = hold(&state, &owner, &context_id, None).await?;
+    let view = state.decider.approvals().view(&owner, &local).await?;
+    assert_eq!(view.target, None);
+    assert_eq!(view.tool, "bash");
+    Ok(())
+}
+
+fn deployment(server_type: &str, enabled: bool) -> Value {
+    json!({
+        "server_type": server_type,
+        "enabled": enabled,
+        "display_in_web": false,
+        "oauth": { "required": false, "scopes": [], "audience": "mcp", "client_id": null },
+    })
+}
+
+#[test]
+fn a_held_target_is_admitted_only_well_formed_on_an_enabled_internal_server() -> Result<()> {
+    let config = serde_json::from_value(json!({
+        "mcp_servers": {
+            "calendar": deployment("internal", true),
+            "paused": deployment("internal", false),
+            "github": deployment("external", true),
+            "a__b": deployment("internal", true),
+            "a_": deployment("internal", true),
+        }
+    }))?;
+    let targets = HeldTargets::new(ServicesView::over(
+        ConfigWatch::new(config),
+        Arc::clone(&fixture_services_view().catalog),
+    ));
+    assert!(targets.admits(&target("calendar", "create_event")));
+    assert!(targets.admits(&target("calendar", "create-event.v2")));
+    for (server, tool) in [
+        ("paused", "create_event"),
+        ("github", "create_event"),
+        ("unknown", "create_event"),
+        ("a__b", "c"),
+        ("a_", "b"),
+        ("calendar", "b__c"),
+        ("calendar", "_b"),
+        ("calendar", "b_"),
+        ("calendar", "b c"),
+        ("calendar", "b/c"),
+        ("Calendar", "create_event"),
+    ] {
+        assert!(
+            !targets.admits(&target(server, tool)),
+            "{server}/{tool} is not admitted"
+        );
+    }
+    assert!(!targets.admits(&target("calendar", &"x".repeat(129))));
     Ok(())
 }
