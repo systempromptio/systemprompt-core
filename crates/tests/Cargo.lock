@@ -8562,6 +8562,7 @@ dependencies = [
  "systemprompt-relay",
  "systemprompt-relay-entry",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-routines",
  "systemprompt-runtime",
  "systemprompt-scheduler",
@@ -11592,6 +11593,7 @@ dependencies = [
  "systemprompt-models",
  "systemprompt-provider-contracts",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-routines",
  "systemprompt-screens",
  "systemprompt-traits",
@@ -11621,6 +11623,7 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-traits",
  "tempfile",
  "tokio",
@@ -12351,6 +12354,7 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
@@ -12398,6 +12402,7 @@ dependencies = [
  "systemprompt-mobile",
  "systemprompt-models",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-screens",
  "systemprompt-scripted-instance",
  "systemprompt-test-hack",
@@ -12865,7 +12870,7 @@ dependencies = [
  "sqlx",
  "systemprompt-extension",
  "systemprompt-identifiers",
- "systemprompt-remote",
+ "systemprompt-remote-wire",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
@@ -12920,6 +12925,7 @@ dependencies = [
  "systemprompt-relay",
  "systemprompt-relay-entry",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-security",
  "systemprompt-test-hack",
  "systemprompt-traits",
@@ -12956,6 +12962,7 @@ dependencies = [
  "sha2 0.11.1",
  "snow",
  "subtle",
+ "systemprompt-remote-wire",
  "thiserror 2.0.21",
 ]
 
@@ -12967,8 +12974,26 @@ dependencies = [
  "serde",
  "serde_json",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-test-hack",
  "tokio",
+]
+
+[[package]]
+name = "systemprompt-remote-wire"
+version = "0.88.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "systemprompt-remote-wire-tests"
+version = "0.0.11"
+dependencies = [
+ "serde_json",
+ "systemprompt-remote-wire",
+ "systemprompt-test-hack",
 ]
 
 [[package]]

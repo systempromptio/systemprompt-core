@@ -6934,6 +6934,7 @@ dependencies = [
  "systemprompt-relay",
  "systemprompt-relay-entry",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-routines",
  "systemprompt-runtime",
  "systemprompt-scheduler",
@@ -7978,6 +7979,7 @@ dependencies = [
  "systemprompt-models",
  "systemprompt-provider-contracts",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "systemprompt-routines",
  "systemprompt-screens",
  "systemprompt-traits",
@@ -8337,6 +8339,7 @@ dependencies = [
  "systemprompt-identifiers",
  "systemprompt-models",
  "systemprompt-remote",
+ "systemprompt-remote-wire",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
@@ -8529,7 +8532,7 @@ dependencies = [
  "sqlx",
  "systemprompt-extension",
  "systemprompt-identifiers",
- "systemprompt-remote",
+ "systemprompt-remote-wire",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
@@ -8573,7 +8576,16 @@ dependencies = [
  "sha2 0.11.1",
  "snow",
  "subtle",
+ "systemprompt-remote-wire",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "systemprompt-remote-wire"
+version = "0.88.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
