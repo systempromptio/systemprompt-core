@@ -6,15 +6,18 @@
 //! and asserts the set parses to exactly the keys an RS256 or ES256 verifier
 //! may use.
 
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jsonwebtoken::Algorithm;
-use systemprompt_security::keys::{Jwk, JwksClient, VerificationKey, VerificationKeySet};
+use systemprompt_security::keys::{
+    Jwk, Jwks, JwksClient, TokenSigningKey, VerificationKey, VerificationKeySet,
+};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn rsa_parts() -> (String, String) {
-    let signing = systemprompt_test_fixtures::next_test_key();
-    let jwk = Jwk::from_rsa_public_key(signing.public_key(), "x".to_owned());
-    (jwk.n, jwk.e)
+    let jwk = systemprompt_test_fixtures::next_test_key().jwk();
+    (jwk.n.expect("modulus"), jwk.e.expect("exponent"))
 }
 
 fn kids(jwks: &VerificationKeySet) -> Vec<&str> {
@@ -144,15 +147,71 @@ fn published_jwks_round_trips() {
 #[test]
 fn published_rsa_jwk_serialises_in_the_fixed_member_order() {
     let signing = systemprompt_test_fixtures::next_test_key();
-    let jwk = Jwk::from_rsa_public_key(signing.public_key(), "kid-1".to_owned());
+    let jwk = Jwk {
+        kid: "kid-1".to_owned(),
+        ..signing.jwk()
+    };
     let wire = serde_json::to_string(&jwk).expect("serialize");
     assert_eq!(
         wire,
         format!(
             r#"{{"kty":"RSA","alg":"RS256","use":"sig","kid":"kid-1","n":"{}","e":"{}"}}"#,
-            jwk.n, jwk.e
+            jwk.n.as_deref().expect("modulus"),
+            jwk.e.as_deref().expect("exponent")
         )
     );
+}
+
+#[test]
+fn published_ed25519_jwk_serialises_as_an_okp_member() {
+    let signing = TokenSigningKey::generate_ed25519().expect("ed25519 key");
+    let jwk = signing.jwk();
+    let x = jwk.x.clone().expect("public key member");
+    assert_eq!(URL_SAFE_NO_PAD.decode(&x).expect("base64url").len(), 32);
+    let wire = serde_json::to_string(&jwk).expect("serialize");
+    assert_eq!(
+        wire,
+        format!(
+            r#"{{"kty":"OKP","crv":"Ed25519","alg":"EdDSA","use":"sig","kid":"{}","x":"{}"}}"#,
+            signing.kid(),
+            x
+        )
+    );
+}
+
+#[test]
+fn a_published_set_mixing_rsa_and_okp_keys_keeps_both_members() {
+    let rsa = systemprompt_test_fixtures::next_test_key();
+    let ed25519 = TokenSigningKey::generate_ed25519().expect("ed25519 key");
+    let jwks = Jwks {
+        keys: vec![rsa.jwk(), ed25519.jwk()],
+    };
+    let wire = serde_json::to_value(&jwks).expect("serialize");
+    let members = wire["keys"].as_array().expect("keys array");
+    assert_eq!(members.len(), 2);
+    assert_eq!(members[0]["kty"], "RSA");
+    assert_eq!(members[0]["alg"], "RS256");
+    assert!(members[0].get("crv").is_none() && members[0].get("x").is_none());
+    assert_eq!(members[1]["kty"], "OKP");
+    assert_eq!(members[1]["crv"], "Ed25519");
+    assert_eq!(members[1]["alg"], "EdDSA");
+    assert!(members[1].get("n").is_none() && members[1].get("e").is_none());
+
+    let reread: Vec<Jwk> = serde_json::from_value(wire["keys"].clone()).expect("reread");
+    assert_eq!(reread, jwks.keys);
+}
+
+#[test]
+fn the_third_party_parser_still_drops_a_published_okp_member() {
+    let rsa = systemprompt_test_fixtures::next_test_key();
+    let ed25519 = TokenSigningKey::generate_ed25519().expect("ed25519 key");
+    let jwks = Jwks {
+        keys: vec![rsa.jwk(), ed25519.jwk()],
+    };
+    let wire = serde_json::to_string(&jwks).expect("serialize");
+    let parsed: VerificationKeySet = serde_json::from_str(&wire).expect("parse");
+    assert_eq!(kids(&parsed), [rsa.kid()]);
+    assert_eq!(parsed, VerificationKeySet::from(&jwks));
 }
 
 #[tokio::test]

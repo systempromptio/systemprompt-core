@@ -81,8 +81,7 @@ async fn hs256_token_is_rejected_with_unsupported_algorithm_error() {
 #[tokio::test]
 async fn rs256_token_without_kid_is_rejected_with_missing_kid_error() {
     let key = systemprompt_test_fixtures::next_test_key();
-    let der = rsa::pkcs1::EncodeRsaPrivateKey::to_pkcs1_der(key.private_key()).expect("der");
-    let enc = EncodingKey::from_rsa_der(der.as_bytes());
+    let enc = key.encoding_key().expect("encoding key");
     let header = Header::new(Algorithm::RS256);
     let token = encode(&header, &sample_claims("integration-issuer"), &enc).expect("rs256 encode");
 
@@ -105,8 +104,7 @@ async fn rs256_token_without_kid_is_rejected_with_missing_kid_error() {
 #[tokio::test]
 async fn rs256_token_with_unknown_kid_is_rejected_with_unknown_kid_error() {
     let foreign = systemprompt_test_fixtures::next_test_key();
-    let der = rsa::pkcs1::EncodeRsaPrivateKey::to_pkcs1_der(foreign.private_key()).expect("der");
-    let enc = EncodingKey::from_rsa_der(der.as_bytes());
+    let enc = foreign.encoding_key().expect("encoding key");
     let mut header = Header::new(Algorithm::RS256);
     header.kid = Some(foreign.kid().to_string());
     let token = encode(&header, &sample_claims("integration-issuer"), &enc).expect("rs256 encode");

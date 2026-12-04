@@ -1,8 +1,8 @@
-//! The deployment's signing keys: the RS256 token key and the Ed25519
-//! manifest key.
+//! The deployment's signing keys: the token key and the Ed25519 manifest
+//! key.
 //!
 //! [`SigningKeys`] is built once at the composition root and handed to every
-//! token minter, token verifier, JWKS publisher and manifest signer. The RSA
+//! token minter, token verifier, JWKS publisher and manifest signer. The token
 //! key is resolved from the `signing_key_pem` secret first (the cloud path,
 //! where the filesystem is read-only and the PEM is injected as an env
 //! secret), falling back to the file at `signing_key_path` (the local-dev
@@ -10,13 +10,14 @@
 //! [`systemprompt_config::SecretsService`].
 //!
 //! Token-minting paths use [`SigningKeys::encoding_key`] /
-//! [`SigningKeys::active_kid`] to produce RS256 JWTs whose `kid` matches the
-//! JWKS this deployment publishes at `/.well-known/jwks.json`.
-//! Token-verifying paths use [`SigningKeys::decoding_key_for_kid`] to look up
-//! the public half by `kid`. Besides the active key the set carries every
-//! retired, verify-only key with its own expiry, so a rotation does not
-//! invalidate outstanding tokens: tokens a retired key signed keep verifying,
-//! and the JWKS keeps publishing it, until that instant.
+//! [`SigningKeys::active_kid`] / [`SigningKeys::algorithm`] to produce JWTs
+//! whose `kid` matches the JWKS this deployment publishes at
+//! `/.well-known/jwks.json`, signed with the algorithm the active key's type
+//! fixes. Token-verifying paths use [`SigningKeys::key_for_kid`] to look up the
+//! public half, and its algorithm, by `kid`. Besides the active key the set
+//! carries every retired, verify-only key with its own expiry, so a rotation
+//! does not invalidate outstanding tokens: tokens a retired key signed keep
+//! verifying, and the JWKS keeps publishing it, until that instant.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -27,13 +28,12 @@ use std::sync::Arc;
 use base64::Engine;
 use ed25519_dalek::{Signer, SigningKey as ManifestKey};
 use jsonwebtoken::{DecodingKey, EncodingKey};
-use rsa::pkcs1::EncodeRsaPrivateKey;
 use thiserror::Error;
 
 use systemprompt_config::PreviousSigningKey;
 
 use crate::keys::verification::{RetiredJwk, TokenVerificationKeys, VerificationKeyring};
-use crate::keys::{Jwk, Jwks, KeyError, RsaSigningKey, compute_kid, public_key_from_spki_pem};
+use crate::keys::{Jwk, Jwks, KeyError, SigningAlgorithm, TokenPublicKey, TokenSigningKey};
 
 #[derive(Debug, Error)]
 pub enum SigningKeysError {
@@ -63,18 +63,12 @@ pub enum SigningKeysError {
 
     #[error("key load failed: {0}")]
     Key(#[from] KeyError),
-
-    #[error("RSA DER encoding failed: {0}")]
-    Pkcs1Encode(#[source] rsa::pkcs1::Error),
-
-    #[error("verification key could not be built: {0}")]
-    VerificationKey(#[source] jsonwebtoken::errors::Error),
 }
 
 pub type SigningKeysResult<T> = Result<T, SigningKeysError>;
 
 struct Inner {
-    rsa: RsaSigningKey,
+    token_key: TokenSigningKey,
     encoding_key: EncodingKey,
     keyring: VerificationKeyring,
     manifest: ManifestKey,
@@ -88,7 +82,7 @@ pub struct SigningKeys {
 impl std::fmt::Debug for SigningKeys {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SigningKeys")
-            .field("kid", &self.inner.rsa.kid())
+            .field("kid", &self.inner.token_key.kid())
             .field(
                 "retired_kids",
                 &self
@@ -105,25 +99,25 @@ impl std::fmt::Debug for SigningKeys {
 }
 
 impl SigningKeys {
-    pub fn new(rsa: RsaSigningKey, manifest_seed: &[u8; 32]) -> SigningKeysResult<Self> {
-        Self::with_verification_keys(rsa, None, Vec::new(), manifest_seed)
+    pub fn new(token_key: TokenSigningKey, manifest_seed: &[u8; 32]) -> SigningKeysResult<Self> {
+        Self::with_verification_keys(token_key, None, Vec::new(), manifest_seed)
     }
 
     pub fn resolve(
         signing_key_path: &Path,
         secrets: &systemprompt_config::SecretsService,
     ) -> SigningKeysResult<Self> {
-        let rsa = match secrets
+        let token_key = match secrets
             .signing_key_pem()
             .map_err(SigningKeysError::Secret)?
         {
-            Some(pem) => RsaSigningKey::from_pkcs8_pem(&pem)?,
+            Some(pem) => TokenSigningKey::from_pkcs8_pem(&pem)?,
             None => load_from_file(signing_key_path)?,
         };
         let staged = secrets
             .signing_key_staged_pem()
             .map_err(SigningKeysError::Secret)?
-            .map(|pem| RsaSigningKey::from_pkcs8_pem(&pem).map(|key| key.jwk()))
+            .map(|pem| TokenSigningKey::from_pkcs8_pem(&pem).map(|key| key.jwk()))
             .transpose()?;
         let retired = secrets
             .signing_keys_previous()
@@ -134,34 +128,29 @@ impl SigningKeys {
         let seed = secrets
             .manifest_signing_secret_seed()
             .map_err(SigningKeysError::ManifestSeed)?;
-        Self::with_verification_keys(rsa, staged, retired, &seed)
+        Self::with_verification_keys(token_key, staged, retired, &seed)
     }
 
     pub fn with_verification_keys(
-        rsa: RsaSigningKey,
+        token_key: TokenSigningKey,
         staged: Option<Jwk>,
         retired: Vec<RetiredJwk>,
         manifest_seed: &[u8; 32],
     ) -> SigningKeysResult<Self> {
-        let der = rsa
-            .private_key()
-            .to_pkcs1_der()
-            .map_err(SigningKeysError::Pkcs1Encode)?;
-        let encoding_key = EncodingKey::from_rsa_der(der.as_bytes());
+        let encoding_key = token_key.encoding_key()?;
         let retired = retired
             .into_iter()
-            .filter(|retired| retired.jwk.kid != rsa.kid())
+            .filter(|retired| retired.jwk.kid != token_key.kid())
             .collect();
-        let staged = staged.filter(|staged| staged.kid != rsa.kid());
+        let staged = staged.filter(|staged| staged.kid != token_key.kid());
         let keyring = VerificationKeyring::new(TokenVerificationKeys {
-            active: rsa.jwk(),
+            active: token_key.jwk(),
             staged,
             retired,
-        })
-        .map_err(SigningKeysError::VerificationKey)?;
+        })?;
         Ok(Self {
             inner: Arc::new(Inner {
-                rsa,
+                token_key,
                 encoding_key,
                 keyring,
                 manifest: ManifestKey::from_bytes(manifest_seed),
@@ -170,8 +159,13 @@ impl SigningKeys {
     }
 
     #[must_use]
-    pub fn signing_key(&self) -> &RsaSigningKey {
-        &self.inner.rsa
+    pub fn signing_key(&self) -> &TokenSigningKey {
+        &self.inner.token_key
+    }
+
+    #[must_use]
+    pub fn algorithm(&self) -> SigningAlgorithm {
+        self.inner.token_key.algorithm()
     }
 
     #[must_use]
@@ -181,7 +175,7 @@ impl SigningKeys {
 
     #[must_use]
     pub fn active_kid(&self) -> &str {
-        self.inner.rsa.kid()
+        self.inner.token_key.kid()
     }
 
     #[must_use]
@@ -197,6 +191,11 @@ impl SigningKeys {
     #[must_use]
     pub fn jwks(&self) -> Jwks {
         self.inner.keyring.jwks()
+    }
+
+    #[must_use]
+    pub fn key_for_kid(&self, kid: &str) -> Option<(&DecodingKey, SigningAlgorithm)> {
+        self.inner.keyring.key_for_kid(kid)
     }
 
     #[must_use]
@@ -218,8 +217,8 @@ impl SigningKeys {
 }
 
 pub fn retired_jwk(previous: &PreviousSigningKey) -> SigningKeysResult<RetiredJwk> {
-    let public_key = public_key_from_spki_pem(&previous.public_pem)?;
-    let kid = compute_kid(&public_key)?;
+    let public_key = TokenPublicKey::from_spki_pem(&previous.public_pem)?;
+    let kid = public_key.kid()?;
     if kid != previous.kid {
         return Err(SigningKeysError::PreviousKidMismatch {
             stored: previous.kid.clone(),
@@ -227,17 +226,17 @@ pub fn retired_jwk(previous: &PreviousSigningKey) -> SigningKeysResult<RetiredJw
         });
     }
     Ok(RetiredJwk {
-        jwk: Jwk::from_rsa_public_key(&public_key, kid),
+        jwk: public_key.jwk_with_kid(kid),
         expires_at: previous.expires_at,
     })
 }
 
-fn load_from_file(path: &Path) -> SigningKeysResult<RsaSigningKey> {
+fn load_from_file(path: &Path) -> SigningKeysResult<TokenSigningKey> {
     if path.as_os_str().is_empty() {
         return Err(SigningKeysError::PathMissing);
     }
     if !path.exists() {
         return Err(SigningKeysError::FileMissing(path.to_path_buf()));
     }
-    Ok(RsaSigningKey::load_from_pem_file(path)?)
+    Ok(TokenSigningKey::load_from_pem_file(path)?)
 }

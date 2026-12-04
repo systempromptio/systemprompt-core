@@ -15,7 +15,7 @@ use systemprompt_mcp::repository::McpSessionRepository;
 use systemprompt_mcp::{McpHttpConfig, create_router};
 use systemprompt_models::auth::{AuthenticatedUser, Permission};
 use systemprompt_security::jwt::{encode_mcp_hop, mcp_hop_claims};
-use systemprompt_security::keys::{RsaSigningKey, SigningKeys};
+use systemprompt_security::keys::{SigningKeys, TokenSigningKey};
 use systemprompt_test_fixtures::{
     FIXTURE_EXTERNAL_URL, ensure_test_bootstrap, mint_mcp_hop, test_db_pool, test_signing_keys,
 };
@@ -162,7 +162,7 @@ async fn an_expired_hop_token_is_refused() {
 #[tokio::test]
 async fn a_hop_token_signed_by_an_unknown_key_is_refused() {
     let foreign =
-        SigningKeys::new(RsaSigningKey::generate().expect("key"), &[3; 32]).expect("keys");
+        SigningKeys::new(TokenSigningKey::generate_rsa().expect("key"), &[3; 32]).expect("keys");
     let claims = mcp_hop_claims(
         FIXTURE_EXTERNAL_URL,
         &McpServerId::new(SERVER),

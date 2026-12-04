@@ -9,7 +9,7 @@ use systemprompt_models::auth::{
 use systemprompt_security::jwt::{
     encode_mcp_hop, mcp_hop_claims, mint_owner_hop, verify_owner_hop,
 };
-use systemprompt_security::keys::{RsaSigningKey, SigningKeys};
+use systemprompt_security::keys::{SigningKeys, TokenSigningKey};
 use systemprompt_security::{AuthError, DeploymentTokenAuthority};
 use systemprompt_test_fixtures::test_signing_keys;
 
@@ -88,7 +88,7 @@ fn an_expired_hop_token_is_refused() {
 #[test]
 fn a_hop_token_signed_by_an_unknown_key_is_refused() {
     let foreign =
-        SigningKeys::new(RsaSigningKey::generate().expect("key"), &[9; 32]).expect("keys");
+        SigningKeys::new(TokenSigningKey::generate_rsa().expect("key"), &[9; 32]).expect("keys");
     let token =
         encode_mcp_hop(&foreign, &mcp_hop_claims(ISSUER, &server(), &identity())).expect("encode");
     let err = authority()
@@ -205,10 +205,10 @@ fn a_hop_token_without_a_kid_is_refused() {
 
 #[test]
 fn a_hop_token_signed_by_the_staged_key_verifies() {
-    let staged = RsaSigningKey::generate().expect("staged");
+    let staged = TokenSigningKey::generate_rsa().expect("staged");
     let signer = SigningKeys::new(staged.clone(), &[5; 32]).expect("signer");
     let verifier = SigningKeys::with_verification_keys(
-        RsaSigningKey::generate().expect("active"),
+        TokenSigningKey::generate_rsa().expect("active"),
         Some(staged.jwk()),
         Vec::new(),
         &[5; 32],

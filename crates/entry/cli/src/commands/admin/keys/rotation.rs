@@ -190,7 +190,7 @@ fn overlap_for(args: PromoteArgs, security: &SecurityConfig) -> Result<Duration>
 fn output(title: &str, state: &SigningKeyState, revoked: bool) -> Result<CommandOutput> {
     let kid = |pem: &str| -> Result<String> {
         Ok(
-            systemprompt_security::keys::RsaSigningKey::from_pkcs8_pem(pem)?
+            systemprompt_security::keys::TokenSigningKey::from_pkcs8_pem(pem)?
                 .kid()
                 .to_owned(),
         )

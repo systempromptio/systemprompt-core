@@ -30,7 +30,7 @@ use systemprompt_runtime::documents::links::{
     ApiLinkIssuer, IssuedLink, LinkIssueError, LinkIssuer, LinkMinter, LinkRefusal, LinkTarget,
 };
 use systemprompt_security::jwt::{encode_mcp_hop, mcp_hop_claims};
-use systemprompt_security::keys::{RsaSigningKey, SigningKeys};
+use systemprompt_security::keys::{SigningKeys, TokenSigningKey};
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_app_context_with_services, fixture_config,
     seed_bridge_credential, services_hosting, test_db_pool,
@@ -159,7 +159,7 @@ async fn the_internal_links_route_signs_only_for_the_owner_of_a_verified_hop() -
             .await,
         401,
     );
-    let foreign = SigningKeys::new(RsaSigningKey::generate()?, &[4; 32])?;
+    let foreign = SigningKeys::new(TokenSigningKey::generate_rsa()?, &[4; 32])?;
     let forged = encode_mcp_hop(
         &foreign,
         &mcp_hop_claims(

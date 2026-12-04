@@ -4,8 +4,7 @@
 //! no longer trusted.
 
 use chrono::Utc;
-use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use rsa::pkcs1::EncodeRsaPrivateKey;
+use jsonwebtoken::{Algorithm, Header, encode};
 use systemprompt_identifiers::ClientId;
 use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::TrustedIssuer;
@@ -65,8 +64,7 @@ fn self_issued(config: &Config, sub: &str, email: &str, upstream: Option<&str>) 
     let mut header = Header::new(Algorithm::RS256);
     header.kid = Some(key.kid().to_owned());
     header.typ = Some(ID_JAG_TYP.to_owned());
-    let der = key.private_key().to_pkcs1_der().expect("der");
-    encode(&header, &claims, &EncodingKey::from_rsa_der(der.as_bytes())).expect("sign")
+    encode(&header, &claims, &key.encoding_key().expect("encoding key")).expect("sign")
 }
 
 async fn principal(token: &str, config: &Config) -> Result<EnterprisePrincipal, IssuanceError> {

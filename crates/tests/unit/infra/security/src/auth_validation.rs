@@ -18,7 +18,6 @@ use std::collections::BTreeMap;
 use axum::http::{HeaderMap, HeaderValue};
 use chrono::{Duration, Utc};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use rsa::pkcs1::EncodeRsaPrivateKey;
 use systemprompt_identifiers::{AccessTokenId, ClientId, JwtToken, SessionId};
 use systemprompt_models::auth::{
     ActClaim, CustomClaims, JwtAudience, JwtClaims, Permission, RateLimitTier, RegisteredClaims,
@@ -26,12 +25,12 @@ use systemprompt_models::auth::{
 };
 use systemprompt_security::AuthValidationService;
 use systemprompt_security::error::AuthError;
-use systemprompt_security::keys::RsaSigningKey;
+use systemprompt_security::keys::TokenSigningKey;
 
 const ISSUER: &str = "https://issuer.test";
 const SUBJECT: &str = "00000000-0000-4000-8000-0000000a0001";
 
-fn ensure_authority() -> RsaSigningKey {
+fn ensure_authority() -> TokenSigningKey {
     systemprompt_test_fixtures::test_signing_keys()
         .signing_key()
         .clone()
@@ -75,11 +74,7 @@ fn sign(claims: &JwtClaims) -> String {
     let key = ensure_authority();
     let mut header = Header::new(Algorithm::RS256);
     header.kid = Some(key.kid().to_string());
-    let der = key
-        .private_key()
-        .to_pkcs1_der()
-        .expect("encode private key der");
-    let enc = EncodingKey::from_rsa_der(der.as_bytes());
+    let enc = key.encoding_key().expect("encoding key");
     encode(&header, claims, &enc).expect("encode rs256 token")
 }
 

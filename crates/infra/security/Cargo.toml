@@ -41,7 +41,7 @@ lru = { workspace = true }
 url = { workspace = true }
 
 # Signed-manifest crypto (bridge)
-ed25519-dalek = { workspace = true }
+ed25519-dalek = { workspace = true, features = ["pem", "zeroize"] }
 base64 = { workspace = true }
 serde = { workspace = true }
 serde_jcs = { workspace = true }

@@ -9,15 +9,14 @@
 
 use chrono::{Duration, Utc};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, decode_header, encode};
-use rsa::pkcs1::EncodeRsaPrivateKey;
 use systemprompt_identifiers::{ClientId, SessionId};
 use systemprompt_models::auth::{
     CustomClaims, JwtAudience, JwtClaims, Permission, RateLimitTier, RegisteredClaims, TokenType,
     UserType,
 };
-use systemprompt_security::keys::RsaSigningKey;
+use systemprompt_security::keys::TokenSigningKey;
 
-fn ensure_authority() -> RsaSigningKey {
+fn ensure_authority() -> TokenSigningKey {
     systemprompt_test_fixtures::test_signing_keys()
         .signing_key()
         .clone()
@@ -64,11 +63,7 @@ fn locally_minted_token_carries_active_kid() {
 
     let mut header = Header::new(Algorithm::RS256);
     header.kid = Some(kid.clone());
-    let der = key
-        .private_key()
-        .to_pkcs1_der()
-        .expect("encode private key");
-    let enc = EncodingKey::from_rsa_der(der.as_bytes());
+    let enc = key.encoding_key().expect("encoding key");
     let token = encode(&header, &sample_claims("issuer"), &enc).expect("encode token");
 
     let decoded_header = decode_header(&token).expect("decode header");
@@ -141,10 +136,7 @@ fn active_decoding_key_verifies_locally_minted_token() {
             h
         },
         &sample_claims("https://issuer.test"),
-        &{
-            let der = key.private_key().to_pkcs1_der().expect("der");
-            EncodingKey::from_rsa_der(der.as_bytes())
-        },
+        &key.encoding_key().expect("encoding key"),
     )
     .expect("mint token");
 

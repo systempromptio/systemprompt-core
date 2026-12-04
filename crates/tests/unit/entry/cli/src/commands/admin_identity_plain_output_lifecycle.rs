@@ -7,7 +7,7 @@ use clap::Parser;
 use systemprompt_cli::admin::identity::{self, IdentityCommands};
 use systemprompt_cli::{CliConfig, EnvOverrides, OutputFormat};
 use systemprompt_config::{decode_master_key, decode_seed};
-use systemprompt_security::keys::RsaSigningKey;
+use systemprompt_security::keys::TokenSigningKey;
 
 const HELPER: &str = "commands::admin_identity_plain_output_lifecycle::plain_identity_helper";
 
@@ -72,7 +72,7 @@ fn plain_output_is_a_complete_cryptographically_consistent_bundle() {
             .expect("decode PEM"),
     )
     .expect("UTF-8 PEM");
-    let key = RsaSigningKey::from_pkcs8_pem(&pem).expect("parse signing key");
+    let key = TokenSigningKey::from_pkcs8_pem(&pem).expect("parse signing key");
     assert_eq!(key.kid(), kid);
     assert_eq!(
         combined

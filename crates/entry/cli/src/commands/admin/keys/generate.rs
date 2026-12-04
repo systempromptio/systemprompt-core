@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::Args;
 use systemprompt_logging::CliService;
-use systemprompt_security::keys::RsaSigningKey;
+use systemprompt_security::keys::TokenSigningKey;
 
 #[derive(Debug, Args)]
 pub struct GenerateArgs {
@@ -27,7 +27,7 @@ pub(super) fn execute(args: &GenerateArgs) -> Result<()> {
         );
     }
 
-    let key = RsaSigningKey::generate().context("RSA keypair generation failed")?;
+    let key = TokenSigningKey::generate_rsa().context("RSA keypair generation failed")?;
     key.write_pem_file(&args.output)
         .with_context(|| format!("writing PEM to {}", args.output.display()))?;
 

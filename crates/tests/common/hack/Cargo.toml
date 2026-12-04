@@ -29,12 +29,13 @@ crossbeam-utils = { version = "0.8" }
 crypto-common-6f8ce4dd05d13bba = { package = "crypto-common", version = "0.2", default-features = false, features = ["getrandom"] }
 crypto-common-c65f7effa3be6d31 = { package = "crypto-common", version = "0.1", default-features = false, features = ["std"] }
 ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
-curve25519-dalek = { version = "5", default-features = false, features = ["digest", "precomputed-tables", "zeroize"] }
+curve25519-dalek = { version = "5", default-features = false, features = ["alloc", "digest", "precomputed-tables", "zeroize"] }
 der = { version = "0.8", default-features = false, features = ["derive", "flagset", "oid", "pem", "std"] }
 digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["oid", "std"] }
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
 ecdsa = { version = "0.17", features = ["algorithm", "getrandom", "pem", "std"] }
-ed25519-dalek = { version = "3", features = ["pkcs8"] }
+ed25519 = { version = "3", default-features = false, features = ["pem"] }
+ed25519-dalek = { version = "3", features = ["pem"] }
 either = { version = "1", features = ["serde", "use_std"] }
 elliptic-curve = { version = "0.14", features = ["ecdh", "getrandom", "pem", "std"] }
 flate2 = { version = "1", features = ["zlib-rs"] }

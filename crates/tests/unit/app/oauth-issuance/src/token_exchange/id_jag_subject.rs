@@ -7,7 +7,6 @@
 
 use chrono::Utc;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use rsa::pkcs1::EncodeRsaPrivateKey;
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::ClientId;
 use systemprompt_manifest::Config;
@@ -39,9 +38,8 @@ fn sign_id_jag(
     let mut header = Header::new(alg);
     header.kid = Some(key.kid().to_owned());
     header.typ = typ.map(ToOwned::to_owned);
-    let der = key.private_key().to_pkcs1_der().expect("der");
     let _ = config;
-    encode(&header, &claims, &EncodingKey::from_rsa_der(der.as_bytes())).expect("sign")
+    encode(&header, &claims, &key.encoding_key().expect("encoding key")).expect("sign")
 }
 
 fn claims(config: &Config, jti: &str, scope: &str) -> serde_json::Value {

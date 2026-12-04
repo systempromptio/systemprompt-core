@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use base64::Engine;
 use serde::Serialize;
 use systemprompt_config::{generate_master_key, generate_seed};
-use systemprompt_security::keys::RsaSigningKey;
+use systemprompt_security::keys::TokenSigningKey;
 
 use super::profile::generate_oauth_at_rest_pepper;
 
@@ -21,7 +21,7 @@ pub struct IdentityBundle {
 }
 
 pub fn generate_identity() -> Result<IdentityBundle> {
-    let key = RsaSigningKey::generate().context("RSA keypair generation failed")?;
+    let key = TokenSigningKey::generate_rsa().context("RSA keypair generation failed")?;
     let pem = key.to_pkcs8_pem().context("PKCS#8 PEM encoding failed")?;
     let standard = base64::engine::general_purpose::STANDARD;
     Ok(IdentityBundle {
