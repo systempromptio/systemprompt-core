@@ -138,3 +138,48 @@ async fn a_pending_without_a_hold_entry_records_unknown() {
     assert_eq!(decision, "pending");
     assert_eq!(policy, "unknown");
 }
+
+fn settled_allow(policy: &str) -> Decision {
+    Decision::Allow {
+        matched_by: MatchedBy::PolicyAllow {
+            policy_id: PolicyId::new(policy),
+            detail: std::borrow::Cow::Borrowed("held call call-1"),
+        },
+    }
+}
+
+#[tokio::test]
+async fn an_allow_settled_by_its_one_passing_policy_is_labelled_with_it() {
+    let audit = audit(
+        settled_allow("held_call_approval"),
+        vec![entry("held_call_approval", ChainEntryResult::Pass)],
+    );
+    let (decision, policy, reason) = recorded(&audit).await;
+    assert_eq!(decision, "allow");
+    assert_eq!(policy, "held_call_approval");
+    assert_eq!(reason, "");
+}
+
+#[tokio::test]
+async fn an_allow_the_chain_reaches_keeps_its_default_label() {
+    let one_pass = audit(
+        Decision::Allow {
+            matched_by: MatchedBy::DefaultIncluded,
+        },
+        vec![entry("secret_scan", ChainEntryResult::Pass)],
+    );
+    assert_eq!(recorded(&one_pass).await.1, "default_allow");
+    let other_policy = audit(
+        settled_allow("held_call_approval"),
+        vec![entry("secret_scan", ChainEntryResult::Pass)],
+    );
+    assert_eq!(recorded(&other_policy).await.1, "default_allow");
+    let two_entries = audit(
+        settled_allow("held_call_approval"),
+        vec![
+            entry("held_call_approval", ChainEntryResult::Pass),
+            entry("secret_scan", ChainEntryResult::Pass),
+        ],
+    );
+    assert_eq!(recorded(&two_entries).await.1, "default_allow");
+}
