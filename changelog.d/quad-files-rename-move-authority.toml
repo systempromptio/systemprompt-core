@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Documents"
+text = "A document update that both renames and moves checks the move (ownership, create rights in the destination, the agent rules' consent) before writing the rename, so a refused move leaves the name unchanged instead of applying half the update."

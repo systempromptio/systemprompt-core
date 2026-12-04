@@ -1,5 +1,6 @@
 //! The document lifecycle after creation: trash and restore, copy, and the
-//! one metadata update (rename and move).
+//! one metadata update (rename and move; a move it carries is authorised
+//! before the rename is written).
 //!
 //! A trashed document is hidden from listings, reads and writes until it is
 //! restored, and trashing rejects its open proposals; `DocumentTrashPurgeJob`
@@ -259,9 +260,7 @@ impl DocumentService {
         trace: &TraceId,
     ) -> Result<Document, DocumentsError> {
         if request.name.is_some() && !request.folder.is_keep() {
-            self.authorized_document(who, document, DocumentAction::Own, trace)
-                .await?;
-            self.authorize_create(who, request.folder.target(), trace)
+            self.move_authority(who, document, request.folder.target(), trace)
                 .await?;
         }
         if let Some(name) = &request.name {

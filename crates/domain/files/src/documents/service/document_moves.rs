@@ -1,6 +1,10 @@
 //! Renaming a document and moving it between folders: a name already held in
 //! the destination namespace (the folder's documents, or at the root the
-//! owner's root documents) reads back as `NameTaken`.
+//! owner's root documents) reads back as `NameTaken`. Moving needs ownership
+//! of the document, the right to create in the destination and the agent rules'
+//! consent, all checked by `move_authority` before anything
+//! is written, so a combined rename and move that the move refuses renames
+//! nothing.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,6 +17,7 @@ use super::name_conflicts::name_taken;
 use super::support::{document_name, join_path};
 use super::{AgentCapTarget, DocumentService};
 use crate::documents::access::MoveTarget;
+use crate::documents::agents::AgentCap;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::Document;
 use crate::documents::repository::PathMove;
@@ -55,14 +60,7 @@ impl DocumentService {
         folder: Option<&DocumentFolderId>,
         trace: &TraceId,
     ) -> Result<Document, DocumentsError> {
-        let current = self
-            .authorized_document(who, document, DocumentAction::Own, trace)
-            .await?;
-        self.authorize_create(who, folder, trace).await?;
-        let pin = self
-            .access
-            .check_move(who, MoveTarget::Document(&current), folder)
-            .await?;
+        let (current, pin) = self.move_authority(who, document, folder, trace).await?;
         let before = self.holders_before(&current, &who.id).await;
         let from = self.document_path(&current).await?;
         let to = join_path(self.folder_path(folder).await?.as_deref(), &current.name);
@@ -84,5 +82,23 @@ impl DocumentService {
                 .await?;
         }
         self.hinted_after(document, &who.id, before).await
+    }
+
+    pub(super) async fn move_authority(
+        &self,
+        who: &AuthenticatedUser,
+        document: &DocumentId,
+        folder: Option<&DocumentFolderId>,
+        trace: &TraceId,
+    ) -> Result<(Document, Option<AgentCap>), DocumentsError> {
+        let current = self
+            .authorized_document(who, document, DocumentAction::Own, trace)
+            .await?;
+        self.authorize_create(who, folder, trace).await?;
+        let pin = self
+            .access
+            .check_move(who, MoveTarget::Document(&current), folder)
+            .await?;
+        Ok((current, pin))
     }
 }

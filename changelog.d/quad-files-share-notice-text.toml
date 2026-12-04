@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Documents"
+text = "A share notification carries a title naming the sharer and the document, and the sharer's message, when one was given, as its body, instead of arriving with neither."

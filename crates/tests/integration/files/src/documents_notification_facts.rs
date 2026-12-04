@@ -198,7 +198,17 @@ async fn a_share_fact_carries_a_title_and_the_sharers_message() {
     assert_eq!(facts.len(), 1, "one share fact");
     let (title, body) = &facts[0];
     let title = title.as_deref().unwrap_or_default();
-    assert!(title.contains(&owner.username), "title names the sharer: {title}");
-    assert!(title.contains(" shared "), "title says what happened: {title}");
-    assert_eq!(body.as_deref(), Some(note.as_str()), "body is the sharer's message");
+    assert!(
+        title.contains(&owner.username),
+        "title names the sharer: {title}"
+    );
+    assert!(
+        title.contains(" shared "),
+        "title says what happened: {title}"
+    );
+    assert_eq!(
+        body.as_deref(),
+        Some(note.as_str()),
+        "body is the sharer's message"
+    );
 }

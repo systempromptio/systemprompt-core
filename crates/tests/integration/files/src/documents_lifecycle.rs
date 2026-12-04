@@ -365,7 +365,10 @@ async fn a_refused_rename_and_move_leaves_the_name_unchanged() {
         )
         .await
         .expect("read");
-    assert_eq!(after.name, before.name, "the refused request renamed nothing");
+    assert_eq!(
+        after.name, before.name,
+        "the refused request renamed nothing"
+    );
     assert_eq!(after.folder_id, before.folder_id);
 }
 
