@@ -24,6 +24,43 @@ CREATE INDEX IF NOT EXISTS idx_document_folders_ancestor_ids
 CREATE INDEX IF NOT EXISTS idx_document_folders_owner
     ON document_folders (owner_user_id) WHERE deleted_at IS NULL;
 
+-- A root folder that changes owner keeps its name unless the new owner already
+-- holds a root folder of that name; it is then renamed "<name> (from <previous
+-- owner>)", with " (2)", " (3)", ... appended while that too is taken. An
+-- account merge hands every root folder over in one statement, so the rename
+-- happens in the merge's own transaction and a clash never halts it.
+CREATE OR REPLACE FUNCTION document_folder_root_handover_name()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    base TEXT := NEW.name || ' (from ' || OLD.owner_user_id || ')';
+    candidate TEXT := NEW.name;
+    attempt INTEGER := 1;
+BEGIN
+    WHILE EXISTS (
+        SELECT 1 FROM document_folders f
+        WHERE f.owner_user_id = NEW.owner_user_id
+          AND f.parent_id IS NULL
+          AND f.deleted_at IS NULL
+          AND f.name = candidate
+          AND f.id <> NEW.id
+    ) LOOP
+        candidate := CASE WHEN attempt = 1 THEN base ELSE base || ' (' || attempt || ')' END;
+        attempt := attempt + 1;
+    END LOOP;
+    NEW.name := candidate;
+    RETURN NEW;
+END
+$$;
+
+DROP TRIGGER IF EXISTS document_folder_root_handover_name ON document_folders;
+CREATE TRIGGER document_folder_root_handover_name
+    BEFORE UPDATE OF owner_user_id ON document_folders
+    FOR EACH ROW
+    WHEN (OLD.owner_user_id IS DISTINCT FROM NEW.owner_user_id
+          AND NEW.parent_id IS NULL
+          AND NEW.deleted_at IS NULL)
+    EXECUTE FUNCTION document_folder_root_handover_name();
+
 -- The folders whose grants reach a folder and the documents in it, nearest
 -- first: the folder, then each folder above it, stopping after the nearest
 -- one (the folder itself included) whose inherit_grants is false.
