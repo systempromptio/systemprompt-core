@@ -73,3 +73,10 @@ pub fn role_purpose(context_id: &ContextId) -> String {
 pub fn is_role_purpose(purpose: &str) -> bool {
     purpose.starts_with(ROLE_PURPOSE_PREFIX)
 }
+
+#[must_use]
+pub fn role_context(purpose: &str) -> Option<ContextId> {
+    purpose
+        .strip_prefix(ROLE_PURPOSE_PREFIX)
+        .and_then(|context| ContextId::try_new(context.to_owned()).ok())
+}

@@ -55,9 +55,11 @@ pub use record::{
 };
 pub use remote::{
     ROLE_PURPOSE_PREFIX, RemoteIsolation, RepositoryCheckout, StartRemoteSessionRequest,
-    StartRemoteSessionResponse, WorkspaceSource, is_role_purpose, role_purpose,
+    StartRemoteSessionResponse, WorkspaceSource, is_role_purpose, role_context, role_purpose,
 };
-pub use role::{RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome};
+pub use role::{
+    HELD_CALL_META_KEY, RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
+};
 pub use schedule::{
     CreateScheduleRequest, ScheduleCadence, ScheduleDetail, ScheduleListQuery, SchedulePage,
     SchedulePauseReason, ScheduleState, ScheduleSummary, SetSchedulePausedRequest,

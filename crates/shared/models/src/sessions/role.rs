@@ -8,6 +8,10 @@
 //! [`RemoteRoleControl`] per line on its standard input. Both sides serialise
 //! these types, so the role and the instance cannot drift on the shape.
 //!
+//! A `tools/call` the role's engine sends after its owner allowed the held
+//! call carries that call's id in the request's `_meta` under
+//! [`HELD_CALL_META_KEY`]; the MCP proxy spends the allow it names.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -19,6 +23,8 @@ use systemprompt_identifiers::engine::{PermissionId, QuestionId};
 use super::control::DeskDecision;
 use super::mode::ModeUnavailable;
 use crate::agui::AgUiEvent;
+
+pub const HELD_CALL_META_KEY: &str = "io.systemprompt/held-call";
 
 /// How the role ended, as its last line says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

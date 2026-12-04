@@ -1,5 +1,10 @@
 //! Charging a governed call's rate windows ahead of the pure chain walk.
 //!
+//! An evaluation that is not another call (a person's allow re-checked
+//! against the chain) reads [`GovernanceEngine::uncharged`]: every enabled
+//! rate window at position zero, so it neither counts the call nor reads an
+//! uncharged window as a violation.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -26,6 +31,16 @@ impl GovernanceEngine {
     pub async fn charge_and_evaluate(&self, request: PolicyRequest<'_>) -> Evaluation {
         let charged = self.charge(request).await;
         self.evaluate(&charged.context())
+    }
+
+    #[must_use]
+    pub fn uncharged(&self) -> RateCounts {
+        RateCounts::charged(
+            self.entries
+                .iter()
+                .filter(|entry| entry.config.enabled && entry.instance.rate_window().is_some())
+                .map(|entry| (entry.config.id.clone(), 0)),
+        )
     }
 
     pub async fn charge<'a>(&self, request: PolicyRequest<'a>) -> ChargedCall<'a> {
