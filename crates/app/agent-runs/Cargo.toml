@@ -49,6 +49,8 @@ systemprompt-security = { workspace = true }
 systemprompt-manifest = { workspace = true }
 systemprompt-config = { workspace = true }
 systemprompt-provider-contracts = { workspace = true }
+systemprompt-engine = { workspace = true }
+systemprompt-device = { workspace = true }
 tracing = { workspace = true }
 walkdir = { workspace = true }
 sha2 = { workspace = true }

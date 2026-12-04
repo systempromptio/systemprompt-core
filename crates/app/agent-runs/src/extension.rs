@@ -7,8 +7,9 @@
 //! (through [`RunOriginSlot`], which it opens), the session record
 //! ([`SessionService`]), approvals ([`ApprovalService`]; the deciding
 //! [`ApprovalDecider`](crate::ApprovalDecider) needs the host's governance
-//! watch and is provided by the routes' member once the host seeds it) and
-//! their timeout job,
+//! watch and is provided by the routes' member once the host seeds it), the
+//! held-call ledger the MCP proxy consults for a remote role's `tools/call`
+//! ([`HeldCalls`]) and their timeout job,
 //! scheduled sessions ([`ScheduleService`]) and their fire job, and the
 //! `Remote` runtime ([`RemoteRunHandler`], [`RemoteSessions`] as the node's
 //! [`DynSessionRuntime`]). The `Remote` launcher is the composition's
@@ -51,7 +52,7 @@ use systemprompt_security::keys::SigningKeys;
 use systemprompt_traits::{DynAgentRunLauncher, RunnerService};
 use systemprompt_users::UserRepository;
 
-use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob};
+use crate::approvals::{ApprovalLinkRepository, ApprovalService, ApprovalTimeoutJob, HeldCalls};
 use crate::contract::{RunOriginSlot, RunOrigins};
 use crate::launcher::RepositoryRunLauncher;
 use crate::remote::{
@@ -108,6 +109,7 @@ impl Extension for AgentRunsExtension {
                     ))
                 },
             )
+            .provide(HeldCalls::provide)
             .provide(
                 |r: &Resolved<'_>| -> Result<AgentRunRetention, ProvideError> {
                     let config = r.get::<Arc<Config>>()?;

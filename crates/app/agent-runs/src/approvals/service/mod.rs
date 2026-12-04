@@ -25,9 +25,11 @@ use crate::sessions::{
 
 mod decider;
 mod granted;
+mod held;
 mod settle;
 
 pub use decider::ApprovalDecider;
+pub use held::engine_tool_name;
 
 pub const APPROVAL_REQUESTED_KIND: &str = "session.approval_requested";
 

@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE approval_requests a SET consumed_at = NOW()\n            FROM session_records r\n            WHERE a.call_id = $1 AND a.context_id = $2 AND r.context_id = a.context_id\n              AND r.user_id = $3 AND a.requested_by = $3\n              AND a.tool_name = $4 AND a.args_digest = $5\n              AND a.status IN ('approved', 'allowed_for_session')\n              AND a.consumed_at IS NULL\n            RETURNING a.call_id AS \"call_id!: CallId\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "call_id!: CallId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "call_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a814c1ecc364654b0f8e2f81c30335e156efe8538a98929c4431a033c5fd2ecb"
+}
