@@ -54,10 +54,12 @@ collab = ["http", "systemprompt-files/collab", "systemprompt-documents/collab"]
 cli = [
     "systemprompt-extension/cli",
     "dep:systemprompt-database",
+    "dep:systemprompt-documents",
     "dep:systemprompt-files",
     "dep:systemprompt-identifiers",
     "dep:systemprompt-models",
     "dep:systemprompt-traits",
+    "dep:systemprompt-users",
     "dep:anyhow",
     "dep:base64",
     "dep:chrono",
