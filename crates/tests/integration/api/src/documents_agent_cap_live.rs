@@ -11,12 +11,13 @@ use axum::response::Response;
 use axum::{Extension, Router};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_router, router};
+use systemprompt_files_entry::http::documents::{DocumentsState, folders_routes, router};
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, read_json, request_context, setup_ctx};
+use super::served_set::served_set;
 
 fn app(base: Router, user: &AuthedFixture) -> Router {
     browser_page(base).layer(Extension(
@@ -141,9 +142,9 @@ async fn the_owner_reads_sets_and_clears_a_document_agent_cap() -> Result<()> {
 #[tokio::test]
 async fn the_owner_sets_a_folder_agent_cap() -> Result<()> {
     let (pool, ctx) = setup_ctx().await?;
-    let state = crate::common::documents_state(&ctx)?;
     let owner = seed_bridge_credential(&pool, "cap-folder").await?;
-    let folders = || app(folders_router(state.clone()), &owner);
+    let caller = request_context(owner.user_id.as_str()).with_browser_session();
+    let folders = || browser_page(served_set(&ctx, folders_routes(), caller.clone()));
     let name = format!("cap-folder-{}", Uuid::new_v4().simple());
     let created = send(folders(), Method::POST, "/", Some(json!({"name": name}))).await?;
     assert_eq!(created.status(), StatusCode::CREATED);

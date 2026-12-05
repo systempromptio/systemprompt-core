@@ -924,12 +924,14 @@ async fn the_mounted_preview_frames_same_origin_and_keeps_its_sandbox_policy() -
 
 #[tokio::test]
 async fn patch_moves_into_a_folder_and_an_explicit_null_moves_to_the_root() -> Result<()> {
-    use systemprompt_files_entry::http::documents::folders_router;
+    use systemprompt_files_entry::http::documents::folders_routes;
 
-    let (pool, _ctx, state) = fixture().await?;
+    let (pool, ctx, state) = fixture().await?;
     let owner = seed_bridge_credential(&pool, "docs-move").await?;
     let id = id_of(&create_markdown(&state, &owner).await?);
-    let folders = browser_page(folders_router(state.clone())).layer(Extension(
+    let folders = browser_page(crate::served_set::served_set(
+        &ctx,
+        folders_routes(),
         request_context(owner.user_id.as_str()).with_browser_session(),
     ));
     let folder = send(

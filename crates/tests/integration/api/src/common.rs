@@ -277,16 +277,6 @@ pub fn documents_state(
         .ok_or_else(|| anyhow::anyhow!("the document store is disabled"))
 }
 
-pub fn public_link_state(
-    ctx: &AppContext,
-) -> Result<systemprompt_files_entry::http::documents::public_link::PublicLinkState> {
-    let owner = systemprompt_identifiers::ExtensionId::new("files-http");
-    let resolved =
-        ctx.kernel()
-            .route_scoped(&owner, systemprompt_extension::StandingTag::Core, &[]);
-    Ok(<systemprompt_files_entry::http::documents::public_link::PublicLinkState as systemprompt_extension::FromState>::from_state(&resolved)?)
-}
-
 pub fn issues_state(
     ctx: &AppContext,
 ) -> Result<systemprompt_files_entry::http::issues::IssuesState> {

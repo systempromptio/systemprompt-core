@@ -11,4 +11,4 @@ text = "`DocumentRoutes` loses `folders`."
 [[crate]]
 name = "systemprompt-files-entry"
 section = "Breaking"
-text = "New `http::documents::folders_routes`, and `DocumentsState` implements `FromState`. `folders_router` stays as the test-reached router of the same handlers."
+text = "New `http::documents::folders_routes`, and `DocumentsState` implements `FromState`. `folders_router` is removed."

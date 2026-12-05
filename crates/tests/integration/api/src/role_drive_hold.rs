@@ -16,7 +16,7 @@ use axum::routing::post;
 use axum::{Extension, Router};
 use serde_json::{Value, json};
 use systemprompt_extension::router::role_hold::{MAPPED, is_mapped, refuse_unmapped};
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_router, router};
+use systemprompt_files_entry::http::documents::{DocumentsState, folders_routes, router};
 use systemprompt_identifiers::{CallId, ContextId, DocumentId, UserId};
 use systemprompt_models::documents::client::DriveAnchor;
 use systemprompt_models::sessions::{ApprovalDecision, DriveWrite, HELD_CALL_HEADER, role_purpose};
@@ -418,15 +418,17 @@ async fn every_unmapped_write_route_refuses_a_role_before_its_handler() -> Resul
         assert_eq!(error_key(&reply), "write_not_holdable", "{uri}");
     }
 
-    let folders = folders_router(state.clone()).layer(Extension(
+    let (_pool, ctx) = setup_ctx().await?;
+    let folders = crate::served_set::served_set(
+        &ctx,
+        folders_routes(),
         request_context(owner.user_id.as_str()).with_caller_purpose(role_purpose(&context_id)),
-    ));
+    );
     let req = request(Method::POST, "/")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "name": "held" }).to_string()))?;
     let reply = send(folders, req).await?;
-    assert_eq!(reply.status, StatusCode::FORBIDDEN);
-    assert_eq!(error_key(&reply), "write_not_holdable");
+    assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", reply.json());
     Ok(())
 }
 

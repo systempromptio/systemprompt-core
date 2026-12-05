@@ -16,4 +16,4 @@ text = "`routes::documents` (with `files_host_handles`) is removed."
 [[crate]]
 name = "systemprompt-files-entry"
 section = "Breaking"
-text = "New `http::documents::public_link::public_link_routes`. `PublicLinkState` implements `FromState`, and `public_link::router` takes a `PublicLinkState`. `DocumentsState::build` reads the sealed `FilesHttpHost`."
+text = "New `http::documents::public_link::public_link_routes`. `PublicLinkState` implements `FromState`, and `public_link::router` is removed. `DocumentsState::build` reads the sealed `FilesHttpHost`."

@@ -21,13 +21,12 @@ use std::future::{Future, ready};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
+use axum::Form;
 use axum::body::Body;
 use axum::extract::{ConnectInfo, FromRequestParts, Path, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
-use axum::{Form, Router};
 use serde::Deserialize;
 use systemprompt_extension::router::{
     ApiBase, BasePath, BodyLimit, ClientIpResolver, RouteCondition, RouteLimits, RouteSet,
@@ -125,12 +124,6 @@ pub fn public_link_routes() -> RouteSet {
     .route(Method::GET, "/{token}", open, PUBLIC_LINK)
     .route(Method::POST, "/{token}", open_with_password, PUBLIC_LINK)
     .build()
-}
-
-pub fn router(state: PublicLinkState) -> Router {
-    Router::new()
-        .route("/{token}", get(open).post(open_with_password))
-        .with_state(state)
 }
 
 async fn open(

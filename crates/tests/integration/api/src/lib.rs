@@ -286,6 +286,9 @@ mod server_gateway_disabled;
 mod common;
 
 #[cfg(test)]
+mod served_set;
+
+#[cfg(test)]
 mod oauth_register_owner_fk_present;
 
 #[cfg(test)]

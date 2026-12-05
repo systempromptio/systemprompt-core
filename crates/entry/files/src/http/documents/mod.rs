@@ -78,7 +78,7 @@ use systemprompt_users::UserRepository;
 use crate::http::host::FilesHttpHost;
 use crate::http::{FilesHttpRepositories, FilesHttpSettings, files_handles, handles_of};
 
-pub use folders::{folders_router, folders_routes};
+pub use folders::folders_routes;
 
 /// Router-scoped state of the document and upload routes.
 ///

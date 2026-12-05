@@ -7,12 +7,14 @@ use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
 use axum::{Extension, Router};
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_router, router};
+use systemprompt_files_entry::http::documents::{DocumentsState, folders_routes, router};
+use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, request_context, setup_ctx};
+use super::served_set::served_set;
 
 async fn call(
     app: Router,
@@ -42,8 +44,10 @@ fn docs(state: &DocumentsState, user: &AuthedFixture) -> Router {
     ))
 }
 
-fn folders(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(folders_router(state.clone())).layer(Extension(
+fn folders(ctx: &AppContext, user: &AuthedFixture) -> Router {
+    browser_page(served_set(
+        ctx,
+        folders_routes(),
         request_context(user.user_id.as_str()).with_browser_session(),
     ))
 }
@@ -65,13 +69,13 @@ async fn document(
 }
 
 async fn folder(
-    state: &DocumentsState,
+    ctx: &AppContext,
     owner: &AuthedFixture,
     parent: Option<&str>,
     name: &str,
 ) -> Result<String> {
     let body = json!({ "name": name, "parent_id": parent });
-    let (status, created) = call(folders(state, owner), Method::POST, "/", Some(&body)).await?;
+    let (status, created) = call(folders(ctx, owner), Method::POST, "/", Some(&body)).await?;
     assert_eq!(status, StatusCode::CREATED, "{created}");
     Ok(created["id"].as_str().expect("folder id").to_owned())
 }
@@ -146,11 +150,11 @@ async fn history_is_read_by_share_holders_and_folder_grants_show_their_folder() 
     let owner = seed_bridge_credential(&pool, "share-hist-owner").await?;
     let reader = seed_bridge_credential(&pool, "share-hist-reader").await?;
     let parent_name = format!("Parent {}", Uuid::new_v4().simple());
-    let parent = folder(&state, &owner, None, &parent_name).await?;
-    let child = folder(&state, &owner, Some(&parent), "Child").await?;
+    let parent = folder(&ctx, &owner, None, &parent_name).await?;
+    let child = folder(&ctx, &owner, Some(&parent), "Child").await?;
     let share = json!({ "subject_kind": "user", "subject_value": reader.user_id.as_str(), "level": "comment", "message": "for review" });
     let (status, body) = call(
-        folders(&state, &owner),
+        folders(&ctx, &owner),
         Method::POST,
         &format!("/{parent}/grants"),
         Some(&share),
@@ -158,7 +162,7 @@ async fn history_is_read_by_share_holders_and_folder_grants_show_their_folder() 
     .await?;
     assert_eq!(status, StatusCode::CREATED, "{body}");
     let (status, listed) = call(
-        folders(&state, &owner),
+        folders(&ctx, &owner),
         Method::GET,
         &format!("/{parent}/grants"),
         None,
@@ -172,7 +176,7 @@ async fn history_is_read_by_share_holders_and_folder_grants_show_their_folder() 
     );
 
     let (status, access) = call(
-        folders(&state, &owner),
+        folders(&ctx, &owner),
         Method::GET,
         &format!("/{child}/access?history=true"),
         None,
@@ -204,7 +208,7 @@ async fn history_is_read_by_share_holders_and_folder_grants_show_their_folder() 
             && as_reader["grants"].as_array().is_some_and(Vec::is_empty)
     );
     let (_, parent_access) = call(
-        folders(&state, &owner),
+        folders(&ctx, &owner),
         Method::GET,
         &format!("/{parent}/access?history=true"),
         None,
@@ -228,7 +232,7 @@ async fn history_is_read_by_share_holders_and_folder_grants_show_their_folder() 
         .expect("grant")
         .to_owned();
     let (status, _) = call(
-        folders(&state, &owner),
+        folders(&ctx, &owner),
         Method::DELETE,
         &format!("/{parent}/grants?grant_id={grant_id}"),
         None,

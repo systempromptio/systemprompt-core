@@ -22,6 +22,7 @@ use systemprompt_test_fixtures::{
     init_documents_bootstrap, seed_bridge_credential, test_db_pool,
 };
 
+use super::common::request_context;
 use super::documents::{Reply, app, create_markdown, id_of, json_request, request, send};
 
 const PASSWORD: &str = "correct horse battery";
@@ -44,8 +45,12 @@ pub(super) async fn instance(sharing: ExternalSharingConfig) -> Result<Instance>
         fixture_admitted(),
     )
     .await?;
-    let public = public_link::router(crate::common::public_link_state(&ctx)?)
-        .layer(MockConnectInfo(SocketAddr::from(([203, 0, 113, 7], 4000))));
+    let public = crate::served_set::served_set(
+        &ctx,
+        public_link::public_link_routes(),
+        request_context("public-link-visitor"),
+    )
+    .layer(MockConnectInfo(SocketAddr::from(([203, 0, 113, 7], 4000))));
     Ok(Instance {
         state: crate::common::documents_state(&ctx)?,
         ctx,
