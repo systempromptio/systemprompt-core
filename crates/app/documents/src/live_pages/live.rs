@@ -42,7 +42,7 @@ pub struct LivePageServer {
 pub struct LivePages {
     policy: LivePagesPolicy,
     servers: BTreeMap<McpServerId, LivePageServer>,
-    spent: Arc<Mutex<HashMap<(String, String, String), (i64, u32)>>>,
+    spent: Arc<Mutex<HashMap<(UserId, DocumentId, McpServerId), (i64, u32)>>>,
 }
 
 impl LivePages {
@@ -106,11 +106,7 @@ impl LivePages {
             return false;
         };
         spent.retain(|_, (at, _)| *at == minute);
-        let key = (
-            viewer.as_str().to_owned(),
-            document.to_string(),
-            server.as_str().to_owned(),
-        );
+        let key = (viewer.clone(), document.clone(), server.clone());
         let (_, count) = spent.entry(key).or_insert((minute, 0));
         if *count >= limit {
             return false;
