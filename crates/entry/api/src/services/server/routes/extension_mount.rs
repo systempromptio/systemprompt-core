@@ -23,7 +23,7 @@ use super::protocol::MountCtx;
 use axum::{Extension, Router};
 use systemprompt_extension::RouteGroup;
 use systemprompt_extension::admitted::AdmittedRouteSet;
-use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, full_path};
+use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, WebBase, full_path};
 use systemprompt_governance::policy::GovernanceEngine;
 use systemprompt_traits::{ConfigWatch, StartupEvent, StartupEventSender};
 
@@ -37,7 +37,15 @@ const UNDECORATED_BASES: &[BaseRef] = &[
     BaseRef::Path(BasePath::Api(ApiBase::Sync)),
 ];
 
-const UNDECORATED_GROUPS: &[RouteGroup] = &[RouteGroup::WellKnown];
+const UNDECORATED_AT: &[(BaseRef, RouteGroup)] = &[(
+    BaseRef::Path(BasePath::Web(WebBase::Root)),
+    RouteGroup::WellKnown,
+)];
+
+#[must_use]
+pub fn carries_composition_extensions(base: BaseRef, group: RouteGroup) -> bool {
+    !UNDECORATED_BASES.contains(&base) && !UNDECORATED_AT.contains(&(base, group))
+}
 
 pub(super) fn mount_extension_routes(
     router: Router,
@@ -52,9 +60,7 @@ pub(super) fn mount_extension_routes(
         .get::<ConfigWatch<GovernanceEngine>>()?
         .clone();
     let decorate = |set: &AdmittedRouteSet, routes: Router| {
-        if UNDECORATED_BASES.contains(&set.set.base())
-            || UNDECORATED_GROUPS.contains(&set.set.group())
-        {
+        if !carries_composition_extensions(set.set.base(), set.set.group()) {
             return routes;
         }
         routes

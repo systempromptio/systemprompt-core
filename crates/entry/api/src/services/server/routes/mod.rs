@@ -57,6 +57,7 @@ use systemprompt_manifest::profile::NodeRole;
 
 use crate::routes::admin::services::RefreshLock;
 pub(super) use error::RouteMountError;
+pub use extension_mount::carries_composition_extensions;
 pub(crate) use oauth_mount::identity_bridge_auth;
 pub use protocol::Composed;
 use protocol::MountCtx;

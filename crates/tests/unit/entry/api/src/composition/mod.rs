@@ -2,6 +2,7 @@
 //! mount's wiring.
 
 mod admitted_mount;
+mod decoration;
 mod forge;
 mod forged_bases;
 mod forged_gateway_paths;
