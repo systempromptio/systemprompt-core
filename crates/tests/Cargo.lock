@@ -11300,6 +11300,7 @@ dependencies = [
  "axum",
  "bytes",
  "chrono",
+ "futures-util",
  "hex",
  "http",
  "metrics",
@@ -11335,11 +11336,14 @@ dependencies = [
 name = "systemprompt-gateway-entry-tests"
 version = "0.0.11"
 dependencies = [
+ "async-trait",
  "systemprompt-catalog-fixtures",
  "systemprompt-gateway-entry",
  "systemprompt-governance",
  "systemprompt-identifiers",
+ "systemprompt-manifest",
  "systemprompt-test-hack",
+ "systemprompt-wire",
  "tokio",
 ]
 

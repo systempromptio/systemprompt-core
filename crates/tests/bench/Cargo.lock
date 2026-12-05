@@ -7903,6 +7903,7 @@ dependencies = [
  "axum",
  "bytes",
  "chrono",
+ "futures-util",
  "hex",
  "http",
  "metrics",
