@@ -48,19 +48,47 @@ for port in "$API_PORT" "$MOCK_PORT"; do
     fi
 done
 
-kill_tree() {
+# A rung's server is a grandchild of this shell (the rung wrapper starts it), so
+# `wait` returns while it is still flushing its journal under $WORK. The tree
+# is listed before it is signalled, and removal waits for every listed process
+# to be gone.
+tree_pids() {
     local child
     for child in $(pgrep -P "$1" 2>/dev/null); do
-        kill_tree "$child"
+        tree_pids "$child"
     done
-    kill "$1" >/dev/null 2>&1 || true
+    printf '%s\n' "$1"
+}
+
+await_gone() {
+    local deadline=$((SECONDS + 20)) pid alive
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        alive=0
+        for pid in "$@"; do
+            kill -0 "$pid" 2>/dev/null && alive=1
+        done
+        [ "$alive" -eq 0 ] && return 0
+        sleep 0.2
+    done
+    for pid in "$@"; do
+        kill -KILL "$pid" >/dev/null 2>&1 || true
+    done
+    sleep 0.5
 }
 
 cleanup() {
-    for pid in "$SERVER_PID" "$MOCK_PID"; do
-        [ -z "$pid" ] || kill_tree "$pid"
+    local pids=() pid root
+    for root in "$SERVER_PID" "$MOCK_PID"; do
+        [ -z "$root" ] && continue
+        while read -r pid; do
+            pids+=("$pid")
+        done < <(tree_pids "$root")
+    done
+    for pid in "${pids[@]}"; do
+        kill "$pid" >/dev/null 2>&1 || true
     done
     wait >/dev/null 2>&1 || true
+    [ "${#pids[@]}" -eq 0 ] || await_gone "${pids[@]}"
     rm -rf "$WORK"
 }
 trap cleanup EXIT
