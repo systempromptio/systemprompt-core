@@ -7,8 +7,12 @@
 //! a project the caller is not a member of reads as no project.
 //!
 //! A notice about a fact reaches a reader only when that reader, acting as
-//! themselves (a person, no project), would see the fact through the same
-//! check; an unknown fact is seen by nobody, and an administrator's roles add
+//! themselves (a person), would see the fact through the same check. For a
+//! project-scoped fact the readers' membership of that project is asked
+//! once for the whole batch, and a reader reads in the project only when a
+//! member; every other reader, and every reader of a fact in another scope,
+//! reads with no project. An unknown fact is seen by nobody, a failed
+//! membership check makes nobody a member, and an administrator's roles add
 //! nothing the read surface does not already show.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -22,7 +26,7 @@ use systemprompt_extension::brain::{
 };
 use systemprompt_identifiers::{BrainFactId, UserId};
 use systemprompt_models::auth::RequestActor;
-use systemprompt_models::brain::{BrainFact, WorkflowProfileDecl};
+use systemprompt_models::brain::{BrainFact, FactScope, WorkflowProfileDecl};
 use systemprompt_models::notifications::SubjectRef;
 use systemprompt_models::origin::ClientKind;
 
@@ -104,10 +108,23 @@ impl BrainService {
             return Ok(vec![false; readers.len()]);
         };
         let visibility = self.visibility().await?;
+        let project = match &fact.scope {
+            FactScope::Project(key) => Some(key.as_str()),
+            FactScope::User(_) | FactScope::Group(_) | FactScope::Org => None,
+        };
+        let members = match project {
+            Some(key) => {
+                self.projects
+                    .members(key, readers, &RequestActor::Human)
+                    .await
+            },
+            None => vec![false; readers.len()],
+        };
         let mut verdicts = Vec::with_capacity(readers.len());
-        for reader in readers {
-            let caller =
-                BrainCaller::new(reader.clone(), Vec::new()).with_actor(RequestActor::Human);
+        for (reader, member) in readers.iter().zip(members) {
+            let caller = BrainCaller::new(reader.clone(), Vec::new())
+                .with_actor(RequestActor::Human)
+                .with_project(project.filter(|_| member).map(str::to_owned));
             let verdict = visibility.check(&fact, &principal(&caller)).await;
             verdicts.push(matches!(verdict, Verdict::Visible));
         }
