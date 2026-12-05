@@ -135,6 +135,7 @@ impl DocumentService {
             .resolve_revision(&document, request.base_revision.as_ref())
             .await?;
         self.check_ops_limits(&request.ops)?;
+        let recipients = self.proposal_recipients(&document, &who.id).await?;
         let reserved = self.reserve_agent_edits(who, request.ops.len())?;
         let applied = self.apply_proposed(&document, &base, request.ops).await?;
         let prepared = self
@@ -176,6 +177,7 @@ impl DocumentService {
                     origin: request.author.origin.clone(),
                     message: request.message,
                 },
+                &recipients,
             )
             .await?;
         reserved.keep();

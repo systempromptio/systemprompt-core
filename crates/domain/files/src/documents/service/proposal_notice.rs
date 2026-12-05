@@ -6,8 +6,9 @@
 //! pipeline delivers it only to a recipient who holds a level on the
 //! document: the rule a proposal read applies. An administrator is not
 //! special-cased; one without a grant on the document is withheld. The
-//! recipients are resolved before any write and a directory failure is an
-//! error, so a proposal is never stored without its notice. When the injected
+//! recipients are resolved before the proposed revision is written and a
+//! directory failure is an error, so a proposal is never stored without its
+//! notice. When the injected
 //! sink reports itself unavailable no recipient is resolved and no event is
 //! recorded.
 //!

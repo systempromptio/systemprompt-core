@@ -4,13 +4,14 @@
 //! newer proposal from the same proposer supersedes the open one. Every
 //! proposal, whether from ops or a body, is stored by `record_proposal`,
 //! which commits the proposal row and its `document.proposal.opened`
-//! notification together; the recipients are resolved before any write, so a
-//! directory failure stores nothing.
+//! notification together. Both callers resolve the recipients before they
+//! prepare or land the proposed revision, so a directory failure writes
+//! nothing.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{DocumentId, DocumentRevisionId, TraceId};
+use systemprompt_identifiers::{DocumentId, DocumentRevisionId, TraceId, UserId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{DocumentAction, ProposalStatus};
 use systemprompt_traits::RepositoryError;
@@ -49,6 +50,7 @@ impl DocumentService {
         let base = self
             .resolve_revision(&document, Some(&request.base_revision))
             .await?;
+        let recipients = self.proposal_recipients(&document, &who.id).await?;
         let (projected, _) = self.projected_with_bytes(&document, &base).await?;
         let ProposeBodyRequest {
             bytes,
@@ -104,6 +106,7 @@ impl DocumentService {
                     origin: author.origin.clone(),
                     message,
                 },
+                &recipients,
             )
             .await?;
         Ok(Proposed {
@@ -118,10 +121,8 @@ impl DocumentService {
         who: &AuthenticatedUser,
         document: &Document,
         proposal: NewProposal,
+        recipients: &[UserId],
     ) -> Result<(DocumentProposal, Vec<DocumentProposal>), DocumentsError> {
-        let recipients = self
-            .proposal_recipients(document, &proposal.proposer_user_id)
-            .await?;
         let superseded = self
             .repos
             .proposals
@@ -144,7 +145,7 @@ impl DocumentService {
                 who,
                 document,
                 proposal: &proposal,
-                recipients: &recipients,
+                recipients,
             },
         )
         .await?;

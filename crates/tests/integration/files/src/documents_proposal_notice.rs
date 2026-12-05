@@ -8,7 +8,7 @@ use std::sync::Arc;
 use systemprompt_extension::{ResourceVisibility, Visibility};
 use systemprompt_files::DocumentsConfig;
 use systemprompt_files::documents::DocumentVisibility;
-use systemprompt_identifiers::{DocumentProposalId, UserId};
+use systemprompt_identifiers::{DocumentId, DocumentProposalId, UserId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{AccessLevel, ProposalStatus};
 use systemprompt_models::notifications::{
@@ -75,6 +75,15 @@ async fn opened_facts(proposal: &DocumentProposalId) -> Vec<NotificationEvent> {
     rows.into_iter()
         .map(|row| serde_json::from_value(row).expect("the fact decodes as an event"))
         .collect()
+}
+
+async fn revision_count(document: &DocumentId) -> i64 {
+    let db = test_db_pool().await;
+    sqlx::query_scalar("SELECT COUNT(*) FROM document_revisions WHERE document_id = $1::uuid")
+        .bind(document.as_str())
+        .fetch_one(db.write_pool().as_ref())
+        .await
+        .expect("revision count")
 }
 
 fn addressed(event: &NotificationEvent) -> Vec<UserId> {
@@ -213,7 +222,7 @@ async fn the_owner_proposing_on_their_own_document_notifies_only_the_administrat
 }
 
 #[tokio::test]
-async fn a_directory_failure_stores_neither_the_proposal_nor_a_notice() {
+async fn a_directory_failure_stores_no_revision_proposal_or_notice() {
     let cast = Cast::new();
     let h = harness_for(cast.directory().failing_members()).await;
     let (document, _) = memo(&h, &cast.owner, None).await;
@@ -226,6 +235,7 @@ async fn a_directory_failure_stores_neither_the_proposal_nor_a_notice() {
     )
     .await;
     let projection = outline(&h, &cast.owner, &document, None).await;
+    let revisions_before = revision_count(&document).await;
 
     let refused = propose_as(
         &h,
@@ -243,4 +253,9 @@ async fn a_directory_failure_stores_neither_the_proposal_nor_a_notice() {
         .await
         .expect("list");
     assert!(open.is_empty(), "no proposal is stored without its notice");
+    assert_eq!(
+        revision_count(&document).await,
+        revisions_before,
+        "the proposed revision is not written when the recipients cannot be resolved"
+    );
 }
