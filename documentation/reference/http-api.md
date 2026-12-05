@@ -6,14 +6,14 @@ A2A is the agent-to-agent protocol; MCP is the Model Context Protocol. The gatew
 
 ## Conventions
 
-- Path constants are defined in `crates/shared/models/src/modules/api_paths.rs`. Routes are mounted in `crates/entry/api/src/services/server/discovery.rs`, `crates/entry/api/src/services/server/routes/protocol.rs`, and the routers under `crates/entry/api/src/routes/`.
+- Path constants are defined in `crates/shared/models/src/modules/api_paths/`. Routes are served two ways. The route sets of the capability members (the `*_routes` functions under `src/http/` of the `*-entry` crates: OAuth, SSO and sessions, documents, uploads, issues, folders and public links, the agent webhook, stream and well-known agent cards, the MCP registry and executions, services-tree sync, brain, content, notifications, relay, Slack and Teams, among others) are admitted by the composition and mounted from the admitted table. The API server mounts by hand the A2A and MCP proxies, the gateway surface, the managed consumer routes, the live-page broker, internal links, the admin routes, discovery and the static content (`crates/entry/api/src/services/server/discovery.rs`, `crates/entry/api/src/services/server/routes/`, and the routers under `crates/entry/api/src/routes/`).
 - All paths in this document are relative to the configured external base URL (`api_external_url` in the profile). Examples below use `http://127.0.0.1:8080`.
 - `{name}` denotes a path parameter.
 - Routes an installation adds are declared as route sets and admitted before the server mounts them. An install route may not reach a reserved core path (a row of the reservation table; for example the MCP proxy, the gateway `/v1` and `/api/public/gateway`, well-known, discovery, probes, `/`, `/api/v1/core`, documents, uploads, issues, the document share links `/s`, brain, notifications, content `/r`, analytics `/track`); the check runs at admission and again at mount, and a violation refuses the boot. An installation has no root fallback: `/`, `/{*path}` and `/{slug}` routes are refused.
 
 ### Authentication
 
-The token plane is JWT, signed EdDSA by an Ed25519 key (new installs and every rotation) or RS256 by an RSA key (installs that have not rotated). `kid` is required, and the header `alg` must equal the algorithm bound to the key it resolves to, so alg-confusion, HMAC and `none` are rejected; `exp`/`nbf` are validated with 30 s leeway; the `act` delegation chain is depth-capped (`crates/infra/security/src/auth/validation.rs`). There is no first-party ES256/ES384 verification path. Audience validation is required by the selected validation policy. First-party session decoding accepts the standard first-party audience set; it does not isolate each API surface by audience.
+The token plane is JWT, signed EdDSA by an Ed25519 key (new installs and every rotation) or RS256 by an RSA key (installs that have not rotated). `kid` is required, and the header `alg` must equal the algorithm bound to the key it resolves to, so alg-confusion, HMAC and `none` are rejected; `exp`/`nbf` are validated with 30 s leeway; the `act` delegation chain is depth-capped (`crates/infra/security/src/jwt/validate.rs`). There is no first-party ES256/ES384 verification path. Audience validation is required by the selected validation policy. First-party session decoding accepts the standard first-party audience set; it does not isolate each API surface by audience.
 
 Authorization runs through a fail-closed authorization hook (default deny). Each route group is mounted with one of these policies:
 
@@ -85,7 +85,7 @@ curl http://127.0.0.1:9100/metrics
 
 ## OAuth / OIDC
 
-Base path `/api/v1/core/oauth` (`crates/entry/api/src/routes/oauth/core.rs`). OAuth 2.x with OIDC and WebAuthn; PKCE method S256.
+Base path `/api/v1/core/oauth` (`crates/entry/identity/src/http/oauth/`). OAuth 2.x with OIDC and WebAuthn; PKCE method S256.
 
 ### Public OAuth endpoints
 

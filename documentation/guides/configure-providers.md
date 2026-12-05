@@ -10,7 +10,7 @@ How to route AI inference through the gateway: define a provider catalog and rou
 
 ## How the gateway routes a request
 
-The gateway resolves an inbound request to one upstream in a fixed sequence (`crates/entry/api/src/services/gateway/service/mod.rs:49-160`):
+The gateway resolves an inbound request to one upstream in a fixed sequence (`crates/app/gateway/src/service/mod.rs`):
 
 1. A client `POST`s to `/v1/messages` (Anthropic wire format) or `/v1/responses` (OpenAI Responses wire format).
 2. The gateway reads the requested `model` from the body and finds the first route whose `model_pattern` matches (`crates/shared/manifest/src/services/gateway/config/runtime.rs`).
@@ -23,7 +23,7 @@ The base path is `/v1` by default (`inference_path_prefix`, `gateway.rs:103-105`
 ## 1. Enable the gateway
 
 The provider catalog and the gateway are services-tree files, shipped with the deployment
-rather than written per environment (`crates/shared/manifest/src/services/{providers,gateway}/`).
+rather than written per environment (`crates/shared/manifest/src/services/{catalog,gateway}/`).
 The gateway is disabled by default. Declare the catalog in `services/ai/providers.yaml`:
 
 ```yaml
@@ -69,7 +69,7 @@ same catalog boots every environment.
 
 ## 2. Define routes
 
-Each route maps a model name pattern to one upstream (`crates/shared/manifest/src/services/gateway/route.rs`):
+Each route maps a model name pattern to one upstream (`crates/shared/manifest/src/services/gateway/route/mod.rs`):
 
 | Field | Required | Meaning |
 |-------|----------|---------|
@@ -91,11 +91,11 @@ The first matching route wins, so order specific patterns before general ones. T
 
 ### Endpoint validation (SSRF guard)
 
-Every provider `endpoint` is checked against the shared outbound-URL guard at load time (`ProviderRegistry::validate`, `crates/shared/manifest/src/services/providers/mod.rs`). An endpoint pointing at the loopback address, a link-local metadata address (`169.254.169.254`), or a private network range is rejected, so an operator-configured endpoint cannot turn the inference proxy into a server-side request forgery primitive. A self-hosted provider on a private network is therefore reachable only through an endpoint the guard accepts (a routable address or an approved egress proxy).
+Every provider `endpoint` is checked against the shared outbound-URL guard at load time (`crates/shared/manifest/src/services/catalog/resolved/validate.rs`). An endpoint pointing at the loopback address, a link-local metadata address (`169.254.169.254`), or a private network range is rejected, so an operator-configured endpoint cannot turn the inference proxy into a server-side request forgery primitive. A self-hosted provider on a private network is therefore reachable only through an endpoint the guard accepts (a routable address or an approved egress proxy).
 
 ## 3. Provider adapters and wire compatibility
 
-The `provider` tag selects an outbound adapter that knows the upstream wire protocol. The built-in tags map to three adapters (`crates/entry/api/src/services/gateway/registry.rs:36-47`):
+The `provider` tag selects an outbound adapter that knows the upstream wire protocol. The built-in tags map to three adapters (`crates/app/gateway/src/registry.rs`):
 
 | `provider` tag | Outbound adapter | Upstream API shape | Path appended to `endpoint` |
 |----------------|------------------|--------------------|------------------------------|
@@ -207,7 +207,7 @@ Do not set `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY` or an `apiKeyHelper`: eac
 
 With the gateway enabled, two client-facing endpoints are live under `/v1`:
 
-- `GET /v1/models` — lists the catalog models in OpenAI list shape (`crates/entry/api/src/routes/gateway/models.rs:41-84`). Returns `404` if the gateway is disabled.
+- `GET /v1/models` — lists the catalog models in OpenAI list shape (`crates/entry/gateway/src/http/models.rs`). Returns `404` if the gateway is disabled.
 - `POST /v1/messages` — accepts the Anthropic Messages wire format; `POST /v1/responses` accepts the OpenAI Responses format.
 
 ```bash
@@ -232,7 +232,7 @@ Each response carries an `x-systemprompt-request-id` header for correlation with
 
 The platform's AI provider layer wraps every provider built through the provider factory in a single composed policy — per-attempt timeout, bounded retry with exponential backoff and jitter, a circuit breaker, and a bulkhead concurrency cap — applied uniformly (`crates/domain/ai/src/services/providers/provider_factory.rs:81-86`, `resilient_provider.rs`). Transient upstream failures (HTTP 408/425/429/5xx and transport timeouts) are retried with `Retry-After` honoured as a backoff floor; permanent failures fail fast but still count toward the breaker. This policy governs the platform's internal AI service path (used by agents and the AI domain).
 
-The gateway proxy path is separate. The outbound adapters at `/v1/messages` send to the upstream with a request-scoped HTTP client and surface a non-2xx upstream as a `502`, with quota exhaustion as a `429` carrying `retry-after` (`crates/entry/api/src/services/gateway/protocol/outbound/`, `messages/dispatch.rs:70-82`); they do not layer the AI service's retry/circuit-breaker/bulkhead policy on each proxied call. Plan upstream retry and backoff for gateway clients accordingly, and rely on the per-user quota windows for gateway-side rate control.
+The gateway proxy path is separate. The outbound adapters at `/v1/messages` send to the upstream with a request-scoped HTTP client and surface a non-2xx upstream as a `502`, with quota exhaustion as a `429` carrying `retry-after` (`crates/app/gateway/src/protocol/outbound/`, `crates/entry/gateway/src/http/messages/dispatch/`); they do not layer the AI service's retry/circuit-breaker/bulkhead policy on each proxied call. Plan upstream retry and backoff for gateway clients accordingly, and rely on the per-user quota windows for gateway-side rate control.
 
 ## Next steps
 
