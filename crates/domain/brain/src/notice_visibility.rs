@@ -3,17 +3,20 @@
 //!
 //! A notice whose subject is a `brain_fact` reaches a reader only when the
 //! reader, acting as themselves, may see that fact through the brain's read
-//! visibility (`BrainService::visible_to_readers`). An id that does not parse,
-//! a fact that does not exist and a failed check all answer hidden.
+//! visibility (`BrainService::visible_to_readers`). An id that does not parse
+//! and a fact that does not exist answer hidden; a failed check answers an
+//! error, so the notifications pipeline withholds the notice rather than
+//! closing it.
 //!
 //! The brain is built by its slot, and the notifications slot that collects
 //! this visibility may build first, so the member declares
 //! [`BrainHandleCell`] as a late cell: the kernel seeds its read half before
 //! any member provides and binds it to the built `Arc<BrainHandleSlot>` once
 //! the composition has resolved. The core seam the member provides holds
-//! that read half and resolves the brain on every check; while the cell or
-//! the handle is unbound (the profile disables the brain) every notice about
-//! a fact is hidden.
+//! that read half and resolves the brain on every check. Once the cell is
+//! bound with no brain handle (the profile disables the brain) every notice
+//! about a fact is hidden; while the cell is not yet bound the check answers
+//! an error, so no notice is closed before the brain could answer.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -30,6 +33,17 @@ use crate::handle::BrainHandleSlot;
 use crate::service::{BrainService, FACT_SUBJECT};
 
 const FACT_KINDS: &[&str] = &[FACT_SUBJECT];
+
+#[derive(Debug, thiserror::Error)]
+#[error("the brain handle cell is not bound yet")]
+struct CellUnbound;
+
+fn check_failed(source: impl std::error::Error + Send + Sync + 'static) -> VisibilityError {
+    VisibilityError::Other {
+        kind: FACT_SUBJECT.to_owned(),
+        source: Box::new(source),
+    }
+}
 
 /// The visibility of notices about brain facts over one brain service.
 #[derive(Debug, Clone)]
@@ -87,9 +101,9 @@ impl ResourceVisibility for FactNoticeVisibility {
                 tracing::warn!(
                     fact_id = %id,
                     error = %error,
-                    "Brain fact notice visibility check failed; the notice is hidden"
+                    "Brain fact notice visibility check failed; the notice is withheld"
                 );
-                Ok(hidden())
+                Err(check_failed(error))
             },
         }
     }
@@ -103,13 +117,24 @@ pub struct BrainHandleCell(LateBound<BrainHandleSlot>);
 /// The bind half of [`BrainHandleCell`], held by the kernel alone.
 pub struct BrainHandleCellBinder(LateBound<BrainHandleSlot>);
 
+/// What a [`BrainHandleCell`] holds: not yet bound, bound with the brain
+/// disabled, or bound to the built brain.
+#[derive(Debug, Clone)]
+pub enum BrainCellState {
+    Unbound,
+    Disabled,
+    Built(Arc<BrainService>),
+}
+
 impl BrainHandleCell {
     #[must_use]
-    pub fn service(&self) -> Option<Arc<BrainService>> {
-        self.0
-            .get()
-            .and_then(|slot| slot.get())
-            .map(|handle| Arc::clone(handle.service()))
+    pub fn state(&self) -> BrainCellState {
+        match self.0.get() {
+            None => BrainCellState::Unbound,
+            Some(slot) => slot.get().map_or(BrainCellState::Disabled, |handle| {
+                BrainCellState::Built(Arc::clone(handle.service()))
+            }),
+        }
     }
 }
 
@@ -168,13 +193,14 @@ impl ResourceVisibility for BoundFactVisibility {
         subject: &SubjectRef,
         readers: &[UserId],
     ) -> Result<Vec<Visibility>, VisibilityError> {
-        match self.0.service() {
-            Some(service) => {
+        match self.0.state() {
+            BrainCellState::Built(service) => {
                 FactNoticeVisibility::new(service)
                     .visible_many(subject, readers)
                     .await
             },
-            None => Ok(vec![Visibility::Hidden; readers.len()]),
+            BrainCellState::Disabled => Ok(vec![Visibility::Hidden; readers.len()]),
+            BrainCellState::Unbound => Err(check_failed(CellUnbound)),
         }
     }
 }
