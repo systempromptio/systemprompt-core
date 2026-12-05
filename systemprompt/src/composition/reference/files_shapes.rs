@@ -1,0 +1,27 @@
+//! The `files-http` member's route shapes.
+//!
+//! At `/api/v1/issues`: the user routes under the `issues` rate scope on the
+//! content budget.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use systemprompt_extension::reserved::PrivilegedShape;
+use systemprompt_extension::router::{Allowance, ApiBase, BasePath, BaseRef};
+use systemprompt_extension::{AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteGroup};
+
+use super::core_id::CoreId;
+use super::parts::{limits, shape};
+
+pub(super) const SHAPES: &[PrivilegedShape] = &[PrivilegedShape {
+    owner: CoreId::FilesHttp.id(),
+    base: BaseRef::Path(BasePath::Api(ApiBase::Issues)),
+    group: RouteGroup::ContentAndMisc,
+    allowance: Allowance::ReservedPrefix,
+    shape: shape(
+        AuthzPolicy::user(),
+        ContextKind::User,
+        limits(RateLimit::new("issues", RateBudget::Content)),
+    ),
+    routes: None,
+}];

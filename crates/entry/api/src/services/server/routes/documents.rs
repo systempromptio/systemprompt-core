@@ -1,10 +1,11 @@
-//! Mounts the routes the `files-http` member's
-//! [`FilesSurface`](systemprompt_extension::router::FilesSurface)
-//! builds: `/api/v1/documents`, `/api/v1/document-folders` and
-//! `/api/v1/uploads`, the anonymous public-link open `/s/{token}` and
-//! `/api/v1/issues`; and, separately, `/api/v1/internal/links`. The document
-//! routes are absent when `files.documents.enabled` is off, and every route
-//! the surface builds is absent when `files-http` is not admitted.
+//! Mounts the document routes the `files-http` member's files surface builds,
+//! and `/api/v1/internal/links`.
+//!
+//! The [`FilesSurface`](systemprompt_extension::router::FilesSurface) builds
+//! `/api/v1/documents`, `/api/v1/document-folders`, `/api/v1/uploads` and
+//! the anonymous public-link open `/s/{token}`. They are absent when
+//! `files.documents.enabled` is off, and when `files-http` is not admitted.
+//! The member's issue routes are its own route set.
 //!
 //! The member owns the handlers; this mount owns their layering. Documents
 //! and uploads are two-stage groups: the router is protected with the user
@@ -13,9 +14,7 @@
 //! is declared handler-verified by that token with the documents rate limit
 //! outermost. Folders are a plain user declaration. The public-link open is a
 //! public declaration: it reads no session and no authz context, and the link
-//! token is the credential. Issues are a user declaration under their own
-//! content-budget rate scope; triage authorization is the routes' own check
-//! on the triage roles or admin. Internal links authenticate by the MCP hop
+//! token is the credential. Internal links authenticate by the MCP hop
 //! token they are presented, not a session, and are served wherever managed
 //! MCP servers run, a worker included; the `documents` member builds their
 //! router through its sealed `DocumentsKernel`, and without that member they
@@ -45,7 +44,6 @@ use crate::routes::documents::files_host_handles;
 const FILES_HTTP: &str = "files-http";
 
 const DOCUMENTS_RATE: RateLimit = RateLimit::new("documents", RateBudget::Content);
-const ISSUES_RATE: RateLimit = RateLimit::new("issues", RateBudget::Content);
 
 fn files_routes(mount: &MountCtx<'_>) -> Result<Option<FilesRoutes>, RouteMountError> {
     let owner = ExtensionId::new(FILES_HTTP);
@@ -70,21 +68,10 @@ pub(super) fn mount_files(
     mut router: Router,
     mount: &MountCtx<'_>,
 ) -> Result<Router, RouteMountError> {
-    let Some(FilesRoutes { documents, issues }) = files_routes(mount)? else {
-        return Ok(router);
-    };
-    router = mount.mount(
-        router,
-        declare(
-            issues,
-            ApiPaths::ISSUES,
-            AuthzPolicy::user(),
-            ContextKind::User,
-            RouteGroup::ContentAndMisc,
-        )
-        .with_rate_limit(ISSUES_RATE),
-    )?;
-    let Some(documents) = documents else {
+    let Some(FilesRoutes {
+        documents: Some(documents),
+    }) = files_routes(mount)?
+    else {
         return Ok(router);
     };
     let user_gate = RouteProtection::new(AuthzPolicy::user(), ContextKind::UserUi);

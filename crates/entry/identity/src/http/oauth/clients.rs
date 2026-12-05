@@ -4,11 +4,11 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use super::client;
+use super::core::OAuthRouteState;
 use axum::Router;
 use axum::routing::{delete, get, post, put};
-use systemprompt_oauth::OAuthState;
 
-pub fn router() -> Router<OAuthState> {
+pub fn router() -> Router<OAuthRouteState> {
     Router::new()
         .route("/", get(client::list::list_clients))
         .route("/", post(client::create::create_client))

@@ -180,7 +180,7 @@ pub fn gateway_router(
     let gateway = gateway_operations(kernel).ok_or_else(|| {
         anyhow::anyhow!("the gateway member is not admitted; no gateway route is built")
     })?;
-    let bridge_auth = crate::services::server::routes::identity_bridge_auth(ctx, admitted, kernel)?
+    let bridge_auth = crate::services::server::routes::identity_bridge_auth(admitted, kernel)?
         .unwrap_or_default();
     let parts = gateway_mount_parts(ctx, admitted, kernel, bridge_auth)?;
     let builtin = parts

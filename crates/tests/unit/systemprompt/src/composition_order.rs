@@ -53,6 +53,19 @@ fn reference_order_respects_every_dependency_edge() {
 }
 
 #[test]
+fn users_precedes_identity_http_whose_host_reads_the_user_provider() {
+    let ids = systemprompt::reference().member_ids();
+    let position = |id: &str| ids.iter().position(|member| *member == id);
+    let (Some(users), Some(identity_http)) = (position("users"), position("identity-http")) else {
+        panic!("users or identity-http missing from the reference composition: {ids:?}");
+    };
+    assert!(
+        users < identity_http,
+        "users must precede identity-http: {ids:?}"
+    );
+}
+
+#[test]
 fn database_is_first() {
     assert_eq!(
         systemprompt::reference().member_ids().first(),

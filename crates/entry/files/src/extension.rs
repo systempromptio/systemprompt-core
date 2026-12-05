@@ -1,10 +1,12 @@
 //! [`FilesHttpExtension`] (`files-http`): the document store's HTTP surface
 //! and the files commands.
 //!
-//! With `http` it contributes the open
+//! With `http` it contributes the issue route set at `/api/v1/issues` (the
+//! user gate, a user request context, the `issues` rate scope, the
+//! content-and-misc role group), the open
 //! [`DynFilesSurface`](systemprompt_extension::router::DynFilesSurface)
-//! the API mount builds the document, upload, public-link and issue routes
-//! from (see [`crate::http`]), the open
+//! the API mount builds the document, upload and public-link routes from (see
+//! [`crate::http`]), the open
 //! [`DynDriveSurface`](systemprompt_extension::router::DynDriveSurface)
 //! the bridge Drive feed is built from, and the open
 //! [`FilesHttpSettings`](crate::http::FilesHttpSettings) it copies out of the
@@ -77,6 +79,7 @@ mod surface {
     use systemprompt_manifest::Config;
 
     use crate::http::drive::FilesDriveSurface;
+    use crate::http::issues::issues_routes;
     use crate::http::{FilesHttpRepositories, FilesHttpSettings, FilesHttpSurface};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
@@ -96,7 +99,8 @@ mod surface {
                 Ok(FilesHttpSettings::of(&config))
             },
         )
-        .provide_sealed(repositories);
+        .provide_sealed(repositories)
+        .routes(issues_routes());
     }
 
     fn repositories(r: &Resolved<'_>) -> Result<Arc<FilesHttpRepositories>, ProvideError> {

@@ -3,7 +3,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::extract::{Extension, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::{Form, Json};
@@ -53,7 +53,7 @@ pub struct IntrospectResponse {
 
 pub async fn handle_introspect(
     State(state): State<OAuthState>,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(config): State<Arc<IdentityConfigView>>,
     OAuthRepo(repo): OAuthRepo,
     Form(request): Form<IntrospectRequest>,
 ) -> Result<Response, OAuthHttpError> {

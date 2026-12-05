@@ -10,7 +10,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Json;
-use axum::extract::{Extension, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
@@ -67,7 +67,7 @@ pub(super) struct FinishRegisterResponse {
 #[instrument(skip(state, config, body), fields(challenge_id = tracing::field::Empty, username = tracing::field::Empty))]
 pub async fn finish_register(
     State(state): State<OAuthState>,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(config): State<Arc<IdentityConfigView>>,
     body: Result<Json<FinishRegisterRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, OAuthHttpError> {
     super::ensure_registration_enabled(&config)?;

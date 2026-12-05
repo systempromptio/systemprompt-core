@@ -137,7 +137,7 @@ fn an_install_route_declaring_a_named_body_limit_is_refused() {
 }
 
 #[test]
-fn a_base_is_held_through_the_most_specific_row_covering_it_by_segment() {
+fn a_base_is_held_through_the_most_specific_row_covering_it_by_its_reach() {
     let table = systemprompt_test_fixtures::reservations();
     assert!(holds_base(table, "/api/v1/webhook", "agent-http"));
     assert!(holds_base(table, "/api/v1/mcp/executions", "mcp-http"));
@@ -150,8 +150,12 @@ fn a_base_is_held_through_the_most_specific_row_covering_it_by_segment() {
         "a row another member holds is not held"
     );
     assert!(
-        !holds_base(table, "/api/v1/consumer-devices", "marketplace-http"),
-        "text reach is not segment cover"
+        holds_base(table, "/api/v1/consumer-devices", "marketplace-http"),
+        "a prefix row holds the bases its text reaches"
+    );
+    assert!(
+        !holds_base(table, "/api/v1/consumer-devices", "agent-http"),
+        "a prefix row's text reach is held by its owner alone"
     );
 }
 

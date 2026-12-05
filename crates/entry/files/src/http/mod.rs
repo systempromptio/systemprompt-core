@@ -1,10 +1,11 @@
 //! The document store's HTTP handlers.
 //!
-//! They are contributed as the [`FilesSurface`] the API mount calls:
+//! They are contributed as the [`issues::issues_routes`] route set at
+//! `/api/v1/issues`; as the [`FilesSurface`] the API mount calls:
 //! `/api/v1/documents` (with the live-page broker under
 //! `/api/v1/documents/live-pages`),
-//! `/api/v1/document-folders`, `/api/v1/uploads`, the anonymous public-link
-//! open `/s/{token}` and `/api/v1/issues`; and as the
+//! `/api/v1/document-folders`, `/api/v1/uploads` and the anonymous
+//! public-link open `/s/{token}`; and as the
 //! [`DriveSurface`](systemprompt_extension::router::DriveSurface)
 //! ([`drive::FilesDriveSurface`]) the bridge Drive feed the API mounts under
 //! the gateway.
@@ -35,13 +36,13 @@ use systemprompt_documents::live_pages::{
 use systemprompt_extension::router::{
     DocumentRoutes, FilesRouteState, FilesRoutes, FilesSurface, FilesSurfaceError, TokenGatedRoutes,
 };
+use systemprompt_extension::{MissingDependency, Resolved};
 use systemprompt_files::documents::{DocumentsHandles, DocumentsHandlesSlot, bound};
 use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::UiSessionConfig;
 use systemprompt_users::UserRepository;
 
 use self::documents::DocumentsState;
-use self::issues::IssuesState;
 use self::live_pages::LivePagesState;
 
 /// The repositories the files routes read, built once in the member's
@@ -76,7 +77,6 @@ pub struct FilesHttpSurface;
 
 impl FilesSurface for FilesHttpSurface {
     fn build(&self, state: FilesRouteState<'_>) -> Result<FilesRoutes, FilesSurfaceError> {
-        let issues = issues::router(IssuesState::build(&state)?);
         let documents = match DocumentsState::build(&state)? {
             Some(documents) => {
                 let live = live_pages_state(&state, &documents)?;
@@ -84,7 +84,7 @@ impl FilesSurface for FilesHttpSurface {
             },
             None => None,
         };
-        Ok(FilesRoutes { documents, issues })
+        Ok(FilesRoutes { documents })
     }
 }
 
@@ -135,6 +135,13 @@ fn document_routes(state: DocumentsState, live: Option<LivePagesState>) -> Docum
         ),
         folders: documents::folders_router(state),
     }
+}
+
+pub(crate) fn handles_of(r: &Resolved<'_>) -> Result<Arc<DocumentsHandles>, MissingDependency> {
+    let slot = r.get::<DocumentsHandlesSlot>()?;
+    bound(&slot)
+        .map(Arc::clone)
+        .map_err(|_unbound| MissingDependency::of::<DocumentsHandlesSlot>())
 }
 
 pub(crate) fn files_handles(

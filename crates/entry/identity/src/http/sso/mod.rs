@@ -1,4 +1,8 @@
-//! Generic browser-redirect SSO routes, mounted at `ApiPaths::SSO_BASE`.
+//! Generic browser-redirect SSO routes at `ApiPaths::SSO_BASE`.
+//!
+//! [`sso_routes`] is the route set the `identity-http` member contributes
+//! there: public, a public request context and the `sso` rate scope, in the
+//! OAuth role group.
 //!
 //! Every registered provider is reachable as `/{id}/start`, `/{id}/callback`
 //! (query or form-POST return) and `/{id}/metadata`; the protocol itself is
@@ -19,7 +23,15 @@ mod start;
 use std::sync::Arc;
 
 use axum::Router;
+use axum::http::Method;
 use axum::routing::get;
+use systemprompt_extension::router::{
+    ApiBase, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, FromState, MissingDependency, RateBudget, RateLimit, Resolved,
+    RouteGroup,
+};
 use systemprompt_oauth::OAuthState;
 
 use systemprompt_database::DbPool;
@@ -31,6 +43,17 @@ use systemprompt_security::http::SessionCookie;
 use systemprompt_traits::AnalyticsProvider;
 
 pub use respond::{binder_from_headers, into_response, start_response};
+
+use crate::http::{IdentityHttpHost, oauth_state};
+
+const SSO: RouteSpec = RouteSpec::new(
+    AuthzPolicy::public(),
+    ContextKind::Public,
+    RouteLimits {
+        rate: RateLimit::new("sso", RateBudget::OauthPublic),
+        body: BodyLimit::Default,
+    },
+);
 
 #[derive(Clone)]
 pub struct SsoRouteState {
@@ -73,6 +96,44 @@ impl SsoRouteState {
             cookie: SessionCookie::for_external_url(&config.api_external_url),
         }
     }
+}
+
+impl FromState for SsoRouteState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        let host = r.get::<Arc<IdentityHttpHost>>()?;
+        let oauth = oauth_state(r, &host)?;
+        Ok(Self::build(
+            &host.config,
+            &r.get::<DbPool>()?,
+            &oauth,
+            &host.sso,
+        ))
+    }
+}
+
+#[must_use]
+pub fn sso_routes() -> RouteSet {
+    RouteSet::at::<SsoRouteState>(BasePath::Api(ApiBase::Sso), RouteGroup::Oauth)
+        .route(Method::GET, "/{id}/start", start::handle_start, SSO)
+        .route(
+            Method::GET,
+            "/{id}/callback",
+            callback::handle_callback_query,
+            SSO,
+        )
+        .route(
+            Method::POST,
+            "/{id}/callback",
+            callback::handle_callback_form,
+            SSO,
+        )
+        .route(
+            Method::GET,
+            "/{id}/metadata",
+            metadata::handle_metadata,
+            SSO,
+        )
+        .build()
 }
 
 pub fn router(state: SsoRouteState) -> Router {

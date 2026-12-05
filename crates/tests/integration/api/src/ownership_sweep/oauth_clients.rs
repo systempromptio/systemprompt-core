@@ -40,9 +40,14 @@ pub(super) fn clients_as(ctx: &AppContext, user: &UserId, user_type: UserType) -
             next.run(request).await
         }
     };
-    authenticated_router(&crate::common::identity_view(&ctx))
+    authenticated_router()
         .layer(middleware::from_fn(inject))
-        .with_state(state)
+        .with_state(
+            systemprompt_identity_entry::http::oauth::OAuthRouteState::new(
+                state,
+                crate::common::identity_view(&ctx),
+            ),
+        )
         .layer(axum::Extension(crate::common::edge_view(&ctx)))
 }
 

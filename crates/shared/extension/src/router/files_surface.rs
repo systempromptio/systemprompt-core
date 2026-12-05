@@ -43,8 +43,8 @@ use systemprompt_traits::{BoxedSource, UserProvider};
 
 use crate::{MissingDependency, Resolved};
 
-/// Builds the document, upload and issue handler routes from the
-/// `files-http` route state.
+/// Builds the document and upload handler routes from the `files-http`
+/// route state.
 pub trait FilesSurface: Send + Sync + std::fmt::Debug {
     fn build(&self, state: FilesRouteState<'_>) -> Result<FilesRoutes, FilesSurfaceError>;
 }
@@ -88,11 +88,10 @@ impl std::fmt::Debug for FilesHostHandles {
 }
 
 /// What a [`FilesSurface`] builds: the document routers when the document
-/// store is enabled, and the issue router.
+/// store is enabled.
 #[derive(Debug)]
 pub struct FilesRoutes {
     pub documents: Option<DocumentRoutes>,
-    pub issues: Router,
 }
 
 /// The document store's routers, each still to be protected and mounted by

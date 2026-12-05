@@ -1,19 +1,24 @@
 //! [`IdentityHttpExtension`] (`identity-http`): the identity HTTP surface.
 //!
-//! With `http` it contributes the open
+//! With `http` it contributes the OAuth route sets at `/api/v1/core/oauth`
+//! (public, authenticated with the file-managed client-write refusal, and
+//! `/revoke` with the UI-session context), the SSO set at
+//! `/api/v1/core/sso`, the session set at `/api/v1/core/users` and the
+//! passkey-link page (see [`crate::http`]), each with the policy, context,
+//! rate scope and role group its base's reference shape lists. It contributes
+//! the open
 //! [`DynIdentitySurface`](systemprompt_oauth_issuance::surface::DynIdentitySurface)
-//! the API mount builds the OAuth, SSO, self-service session and admin
-//! API-key routes from (see [`crate::http`]), and provides sealed the
-//! [`IdentityHttpRepositories`](crate::http::IdentityHttpRepositories) those
-//! routes read. The surface reads the oauth member's sealed
-//! `Arc<OAuthRepositories>`, conferred on `identity-http` under the
-//! `identity-oauth-repositories` row, when the API builds it; a child host
-//! holds none (no at-rest pepper) and never builds the surface, so the member
-//! declares no boot-time requirement on it. It declares the oauth member as a
-//! dependency (`depends_on`): with oauth disabled or removed the composition
-//! withholds `identity-http` too and reports it withheld. The API
-//! keeps their layering: the policies, context kinds, rate scopes and budgets,
-//! the file-managed client-write refusal and the route groups.
+//! the API builds the OAuth discovery documents, the admin API-key routes and
+//! the bridge credential exchange from, and provides sealed the
+//! [`IdentityHttpRepositories`](crate::http::IdentityHttpRepositories) and
+//! the [`IdentityHttpHost`](crate::http::IdentityHttpHost) those routes read.
+//! The routes read the oauth member's sealed `Arc<OAuthRepositories>`,
+//! conferred on `identity-http` under the `identity-oauth-repositories` row,
+//! when the API mounts them; a child host holds none (no at-rest pepper) and
+//! never mounts them, so the member declares no boot-time requirement on it.
+//! It declares the oauth member as a dependency (`depends_on`): with oauth
+//! disabled or removed the composition withholds `identity-http` too and
+//! reports it withheld.
 //!
 //! The member is its own capability unit (facade feature `identity`), not part
 //! of the kernel: a profile that disables `identity-http` serves no OAuth, SSO,
@@ -79,11 +84,19 @@ mod surface {
 
     use systemprompt_database::DbPool;
     use systemprompt_extension::prelude::*;
+    use systemprompt_manifest::Config;
+    use systemprompt_oauth::services::WebAuthnConfig;
     use systemprompt_oauth_issuance::contract::SsoProviders;
-    use systemprompt_oauth_issuance::surface::DynIdentitySurface;
+    use systemprompt_oauth_issuance::surface::{DynIdentitySurface, IdentityConfigView};
+    use systemprompt_traits::{AnalyticsProvider, DynUserProvider, McpRegistryProvider};
     use systemprompt_users::UserRepository;
 
-    use crate::http::{IdentityHttpRepositories, IdentityHttpSurface};
+    use crate::http::oauth::{authenticated_routes, public_routes, revocation_routes};
+    use crate::http::sso::sso_routes;
+    use crate::http::users::sessions_routes;
+    use crate::http::{
+        IdentityHttpHost, IdentityHttpRepositories, IdentityHttpSurface, passkey_page_routes,
+    };
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
         c.provide(
@@ -92,7 +105,40 @@ mod surface {
             },
         )
         .provide_sealed(repositories)
-        .requires::<Arc<SsoProviders>>();
+        .provide_sealed_after_governance(host)
+        .requires::<Arc<SsoProviders>>()
+        .routes(public_routes())
+        .routes(authenticated_routes())
+        .routes(revocation_routes())
+        .routes(sso_routes())
+        .routes(sessions_routes())
+        .routes(passkey_page_routes());
+    }
+
+    fn host(r: &Resolved<'_>) -> Result<Arc<IdentityHttpHost>, ProvideError> {
+        let analytics = r.optional::<Arc<dyn AnalyticsProvider>>();
+        let users = r.optional::<DynUserProvider>();
+        let (Some(analytics), Some(users)) = (analytics.clone(), users.clone()) else {
+            tracing::warn!(
+                analytics = analytics.is_some(),
+                users = users.is_some(),
+                "identity-http host withheld"
+            );
+            return Err(ProvideError::Withheld);
+        };
+        let config = Arc::new(IdentityConfigView::of(&r.get::<Arc<Config>>()?));
+        if r.optional::<Arc<dyn McpRegistryProvider>>().is_none() {
+            tracing::info!("No MCP registry; authorization requests naming a resource are refused");
+        }
+        if let Err(e) = WebAuthnConfig::new(&config.api_external_url, &config.sitename) {
+            tracing::warn!(error = %e, "WebAuthn is not configured; passkey routes will refuse");
+        }
+        Ok(Arc::new(IdentityHttpHost {
+            config,
+            analytics,
+            users,
+            sso: r.get::<Arc<SsoProviders>>()?,
+        }))
     }
 
     fn repositories(r: &Resolved<'_>) -> Result<Arc<IdentityHttpRepositories>, ProvideError> {

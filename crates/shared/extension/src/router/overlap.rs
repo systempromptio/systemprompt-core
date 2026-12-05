@@ -171,6 +171,10 @@ fn contained(pattern: &[Segment<'_>], entry: &ReservedPath) -> bool {
     leading && (entry.reach != ReservedReach::Exact || pattern.len() == held.len())
 }
 
+pub(super) fn row_contains(entry: &ReservedPath, path: &str) -> bool {
+    contained(&segments(path), entry)
+}
+
 fn encloses(outer: &ReservedPath, inner: &ReservedPath) -> bool {
     outer != inner && reaches(&segments(inner.path), outer)
 }

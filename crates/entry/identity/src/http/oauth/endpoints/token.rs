@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Extension, State};
+use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Form, Json};
@@ -32,8 +32,8 @@ use systemprompt_security::http::ClientIp;
 )]
 pub async fn handle_token(
     State(state): State<OAuthState>,
-    Extension(jwks): Extension<Arc<JwksCache>>,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(jwks): State<Arc<JwksCache>>,
+    State(config): State<Arc<IdentityConfigView>>,
     ClientIp(caller_ip): ClientIp,
     headers: HeaderMap,
     Form(mut request): Form<TokenRequest>,

@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "The issue routes (`/api/v1/issues`) are a `files-http` route set, admitted and re-checked with the composition, with their previous policy, context, `issues` rate scope and role group; the reference composition lists a privileged shape for them."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`FilesRoutes` loses `issues`."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Breaking"
+text = "New `http::issues::issues_routes`. `IssuesState` implements `FromState` in place of `IssuesState::build`."
