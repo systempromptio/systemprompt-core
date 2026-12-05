@@ -39,7 +39,7 @@ use super::DocumentService;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{Document, DocumentFolder};
 
-const EXCERPT_CHARS: usize = 280;
+pub(super) const EXCERPT_CHARS: usize = 280;
 
 /// The attention a mentioned user is notified at, chosen by the author.
 #[derive(Debug, Clone, PartialEq, Eq)]

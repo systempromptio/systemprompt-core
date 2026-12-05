@@ -128,6 +128,8 @@ mod documents_media_read;
 #[cfg(test)]
 mod documents_node_ids_backfill;
 #[cfg(test)]
+mod documents_notice_policy;
+#[cfg(test)]
 mod documents_notification_facts;
 #[cfg(test)]
 mod documents_pdf_images;
@@ -137,6 +139,8 @@ mod documents_pdf_picture_budget;
 mod documents_pdf_render;
 #[cfg(test)]
 mod documents_project_membership;
+#[cfg(test)]
+mod documents_proposal_notice;
 #[cfg(test)]
 mod documents_proposals;
 #[cfg(test)]

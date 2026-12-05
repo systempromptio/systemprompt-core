@@ -2,9 +2,9 @@
 //! [`DefaultPublishPolicy`].
 //!
 //! The default router addresses only an event's direct recipients: a mention
-//! defaults to `human`, a share to `agent`, a stream publication to nobody
-//! (its stream audience is expanded by the pipeline) and any other kind to
-//! `silent` unless the producer chose otherwise.
+//! and an opened proposal default to `human`, a share to `agent`, a stream
+//! publication to nobody (its stream audience is expanded by the pipeline)
+//! and any other kind to `silent` unless the producer chose otherwise.
 //!
 //! The default publish policy admits a publisher the stream declares, as a
 //! user, or as a role or dimension the registered audience resolvers answer
@@ -47,7 +47,9 @@ impl NotificationRouter for DefaultRouter {
                     stream: event.stream.clone(),
                 });
             },
-            NotificationKind::MENTIONED => event.sender_attention.unwrap_or(Attention::Human),
+            NotificationKind::MENTIONED | NotificationKind::PROPOSAL_OPENED => {
+                event.sender_attention.unwrap_or(Attention::Human)
+            },
             NotificationKind::SHARED => Attention::Agent,
             _ => event.sender_attention.unwrap_or(Attention::Silent),
         };

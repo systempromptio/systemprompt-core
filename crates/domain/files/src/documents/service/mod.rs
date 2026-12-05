@@ -87,6 +87,7 @@ mod pdf;
 mod pdf_render;
 mod prepare;
 mod proposal_body;
+mod proposal_notice;
 mod proposal_reads;
 mod proposal_review;
 mod proposals;

@@ -11,7 +11,8 @@
 //! parent is its base, its ops are applied under the same node guards as a
 //! commit on the head, and its node ids carry forward from the base; the head
 //! never moves. A newer proposal from the same proposer on the same document
-//! supersedes the open one.
+//! supersedes the open one. Storing a proposal records its
+//! `document.proposal.opened` notification in the same transaction.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,6 +22,7 @@ use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{
     AccessLevel, AgentEditPolicy, DocumentAction, EditMode, EditOp, ProposalStatus,
 };
+use systemprompt_traits::RepositoryError;
 
 use super::apply::{HeadEdit, apply_on_head};
 use super::landing::{LandResult, Placement};
@@ -34,6 +36,7 @@ use crate::documents::model::Media;
 use crate::documents::models::{
     Document, DocumentProposal, DocumentRevision, NewProposal, ProposalReview,
 };
+use crate::documents::repository::DocumentProposalRepository;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProposeRequest {
@@ -134,6 +137,7 @@ impl DocumentService {
             .resolve_revision(&document, request.base_revision.as_ref())
             .await?;
         self.check_ops_limits(&request.ops)?;
+        let recipients = self.proposal_recipients(&document, &who.id).await?;
         let reserved = self.reserve_agent_edits(who, request.ops.len())?;
         let applied = self.apply_proposed(&document, &base, request.ops).await?;
         let prepared = self
@@ -162,37 +166,22 @@ impl DocumentService {
                 return Err(DocumentsError::not_found("proposed revision", &document.id));
             },
         };
-        let superseded = self
-            .repos
-            .proposals
-            .close_open(
-                &document.id,
-                Some(&who.id),
-                &ProposalReview {
-                    status: ProposalStatus::Superseded,
-                    reviewer_user_id: None,
-                    note: None,
-                    landed_revision_id: None,
+        let (proposal, superseded) = self
+            .record_proposal(
+                who,
+                &document,
+                NewProposal {
+                    document_id: document.id.clone(),
+                    base_revision_id: base.id,
+                    proposed_revision_id: revision.id.clone(),
+                    proposer_user_id: who.id.clone(),
+                    actor_kind: request.author.actor_kind,
+                    origin: request.author.origin.clone(),
+                    message: request.message,
                 },
+                &recipients,
             )
             .await?;
-        let proposal = self
-            .repos
-            .proposals
-            .insert(NewProposal {
-                document_id: document.id.clone(),
-                base_revision_id: base.id,
-                proposed_revision_id: revision.id.clone(),
-                proposer_user_id: who.id.clone(),
-                actor_kind: request.author.actor_kind,
-                origin: request.author.origin.clone(),
-                message: request.message,
-            })
-            .await?;
-        for closed in &superseded {
-            self.announce_proposal(&document, closed).await;
-        }
-        self.announce_proposal(&document, &proposal).await;
         reserved.keep();
         Ok(Proposed {
             proposal,
@@ -241,20 +230,20 @@ impl DocumentService {
         document: &Document,
         note: Option<String>,
     ) -> Result<Vec<DocumentProposal>, DocumentsError> {
-        let rejected = self
-            .repos
-            .proposals
-            .close_open(
-                &document.id,
-                None,
-                &ProposalReview {
-                    status: ProposalStatus::Rejected,
-                    reviewer_user_id: None,
-                    note,
-                    landed_revision_id: None,
-                },
-            )
-            .await?;
+        let mut tx = self.repos.documents.begin().await?;
+        let rejected = DocumentProposalRepository::close_open(
+            &mut tx,
+            &document.id,
+            None,
+            &ProposalReview {
+                status: ProposalStatus::Rejected,
+                reviewer_user_id: None,
+                note,
+                landed_revision_id: None,
+            },
+        )
+        .await?;
+        tx.commit().await.map_err(RepositoryError::from)?;
         for proposal in &rejected {
             self.announce_proposal(document, proposal).await;
         }

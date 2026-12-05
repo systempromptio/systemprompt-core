@@ -101,7 +101,7 @@ async fn harness_on_storage(brain: DynBrainSink, storage: Arc<TempDir>) -> Harne
         (allow(), GroupSource::new(&[]), RoleDirectory::default()),
         storage,
         DocumentsConfig::default(),
-        (None, brain),
+        (None, brain, None),
     )
 }
 
