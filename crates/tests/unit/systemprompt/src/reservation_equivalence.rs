@@ -107,7 +107,7 @@ fn static_reservations(admitted: &Admitted) -> BTreeSet<String> {
             reserved.owner, reserved.path, reserved.reach
         ));
     }
-    for entry in systemprompt::composition::reservations().shapes() {
+    for entry in table.shapes() {
         let routes = entry.routes.map_or_else(
             || "-".to_owned(),
             |routes| {

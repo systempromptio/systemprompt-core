@@ -59,3 +59,21 @@ fn the_kernel_owner_is_a_core_member_id_and_an_install_id_is_not() {
     assert!(reservations().is_core_id(KERNEL_OWNER));
     assert!(!reservations().is_core_id("probe-install"));
 }
+
+#[test]
+fn every_member_id_the_api_spells_is_a_core_id() {
+    for id in [
+        "gateway-http",
+        "files-http",
+        "marketplace-http",
+        "identity-http",
+        "agent-http",
+        "mcp-http",
+        "cloud",
+    ] {
+        assert!(
+            reservations().is_core_id(id),
+            "{id} drifted from the core member ids"
+        );
+    }
+}

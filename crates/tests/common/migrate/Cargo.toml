@@ -17,6 +17,7 @@ name = "systemprompt-test-migrate"
 path = "src/main.rs"
 
 [dependencies]
+systemprompt = { workspace = true }
 reqwest = { workspace = true }
 anyhow = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
