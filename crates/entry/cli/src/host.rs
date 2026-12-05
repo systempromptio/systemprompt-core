@@ -7,7 +7,6 @@ use std::path::Path;
 use std::sync::Arc;
 use systemprompt_identifiers::ContextId;
 
-use anyhow::Context;
 use systemprompt_config::SecretsSources;
 use systemprompt_extension::cli::{
     AdmittedViews, BoxFuture, CallerSession, ChildSupervisor, CliConfig, CommandError, CommandHost,
@@ -18,12 +17,12 @@ use systemprompt_extension::{Admitted, Resolved};
 use systemprompt_loader::BootContext;
 use systemprompt_manifest::services::root::ActiveServicesRoot;
 use systemprompt_manifest::{Config, Profile, Secrets};
-use systemprompt_runtime::{AppContext, AppContextBuilder, Kernel};
+use systemprompt_runtime::{AppContext, AppContextBuilder};
 use systemprompt_traits::DatabaseHandle;
 
 use crate::context::CommandContext;
 use crate::env_overrides::EnvOverrides;
-use crate::kernel::{CommandRegistry, classify_command_line};
+use crate::kernel::classify_command_line;
 use crate::member_host::{IdentitySettingsRefused, boot_profile_config, grant_refused};
 use crate::server_launch::DynServerLauncher;
 
@@ -61,32 +60,6 @@ pub trait KernelHost: CommandHost {
     fn cloud_access(&self) -> Option<&DynCloudAccess>;
     fn server_launcher(&self) -> Option<&DynServerLauncher>;
     fn linked(&self) -> Result<Admitted, CommandError>;
-}
-
-impl CommandContext {
-    #[must_use]
-    pub fn with_admitted(mut self, admitted: Option<Arc<Admitted>>) -> Self {
-        self.admitted = admitted;
-        self
-    }
-
-    #[must_use]
-    pub fn with_registry(mut self, registry: Arc<CommandRegistry>) -> Self {
-        self.registry = Some(registry);
-        self
-    }
-
-    #[must_use]
-    pub fn with_kernel(mut self, kernel: Arc<Kernel>) -> Self {
-        self.kernel = tokio::sync::OnceCell::new_with(Some(kernel));
-        self
-    }
-
-    pub fn admitted(&self) -> anyhow::Result<&Arc<Admitted>> {
-        self.admitted
-            .as_ref()
-            .context("This command requires the admitted composition")
-    }
 }
 
 impl CommandHost for CommandContext {
