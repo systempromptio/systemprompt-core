@@ -34,7 +34,7 @@ pub enum PluginOAuthError {
     #[error("decode OAuth client credentials: {0}")]
     CredsDecode(#[from] serde_json::Error),
     #[error("keyring: {0}")]
-    Keyring(#[source] keyring_core::Error),
+    Keyring(#[source] crate::config::keystore::KeyringError),
     #[error(transparent)]
     Keystore(#[from] crate::config::keystore::KeystoreError),
     #[error("in-memory secret store lock was poisoned")]
