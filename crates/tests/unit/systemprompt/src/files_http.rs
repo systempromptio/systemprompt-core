@@ -1,7 +1,8 @@
 //! The reference composition admits `files-http` as its conferral describes:
-//! the issue, public-link and folder route sets and none at `/api/v1/files`
-//! (it stays reserved to the kernel), the `core files` group with no grants,
-//! the `admin documents` group with the caller-session grant, and requirements
+//! the document, upload, issue, public-link and folder route sets and none at
+//! `/api/v1/files` (it stays reserved to the kernel), the `core files` group
+//! with no grants, the `admin documents` group with the caller-session grant,
+//! and requirements
 //! on the `Arc<FileRepository>` the `files` member provides and the
 //! `DocumentsHandlesSlot` the `documents` member provides. Deleting a file and
 //! granting document access are destructive and the read commands preserve
@@ -54,7 +55,7 @@ fn resolved(args: &[&str]) -> ResolvedCommand {
 }
 
 #[test]
-fn files_http_holds_the_issue_public_link_and_folder_route_sets() {
+fn files_http_holds_the_document_upload_issue_public_link_and_folder_route_sets() {
     let admitted = admitted();
     let mut bases: Vec<&str> = admitted
         .routes()
@@ -65,8 +66,15 @@ fn files_http_holds_the_issue_public_link_and_folder_route_sets() {
     bases.sort_unstable();
     assert_eq!(
         bases,
-        ["/api/v1/document-folders", "/api/v1/issues", "/s"],
-        "files-http contributes its issue, public-link and folder sets and no set at /api/v1/files"
+        [
+            "/api/v1/document-folders",
+            "/api/v1/documents",
+            "/api/v1/issues",
+            "/api/v1/uploads",
+            "/s"
+        ],
+        "files-http contributes its document, upload, issue, public-link and folder sets and no \
+         set at /api/v1/files"
     );
 }
 

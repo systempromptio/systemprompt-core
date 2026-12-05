@@ -14,7 +14,7 @@ use axum::http::{Method, StatusCode, header};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use systemprompt_files::{DocumentsConfig, ExternalSharingConfig};
-use systemprompt_files_entry::http::documents::{DocumentsState, public_link};
+use systemprompt_files_entry::http::documents::public_link;
 use systemprompt_models::documents::DocumentFormat;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
@@ -24,12 +24,13 @@ use systemprompt_test_fixtures::{
 
 use super::common::request_context;
 use super::documents::{Reply, app, create_markdown, id_of, json_request, request, send};
+use crate::served_set::ServedDocuments;
 
 const PASSWORD: &str = "correct horse battery";
 
 pub(super) struct Instance {
     pub(super) ctx: Arc<AppContext>,
-    pub(super) state: DocumentsState,
+    pub(super) state: ServedDocuments,
     pub(super) public: Router,
 }
 

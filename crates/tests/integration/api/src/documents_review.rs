@@ -9,7 +9,7 @@ use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
 use serde_json::{Value, json};
 use systemprompt_api::routes::gateway::gateway_router;
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_routes};
+use systemprompt_files_entry::http::documents::folders_routes;
 use systemprompt_models::documents::content_hash;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential, seed_drive_credential};
@@ -21,6 +21,7 @@ use super::documents::{
     id_of, json_request, multipart, request, send,
 };
 use super::served_set::served_set;
+use crate::served_set::ServedDocuments;
 
 fn empty(method: Method, uri: &str) -> axum::http::Request<Body> {
     request(method, uri).body(Body::empty()).expect("request")
@@ -35,7 +36,7 @@ fn folders(ctx: &AppContext, user: &AuthedFixture) -> Router {
 }
 
 async fn propose(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     user: &AuthedFixture,
     id: &str,
     line: &str,
@@ -440,7 +441,7 @@ fn import_body(parts: &[(&str, Option<&str>, &str)]) -> Vec<u8> {
 }
 
 async fn import(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     user: &AuthedFixture,
     parts: &[(&str, Option<&str>, &str)],
 ) -> Result<Reply> {

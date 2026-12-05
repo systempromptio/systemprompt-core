@@ -38,6 +38,7 @@ pub(in crate::composition) fn admit_gateway_route(
     let owner = || member.id.clone();
     if decl.router.selects_anything()
         || decl.router.waits_on_provided()
+        || decl.router.shares_rate_scope()
         || (decl.router.selects_core_only() && member.standing.tag() != StandingTag::Core)
     {
         return Err(CompositionError::GatewayRouteSelection { owner: owner() });

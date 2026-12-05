@@ -5,10 +5,10 @@ use anyhow::Result;
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
 use systemprompt_documents::download::{DOWNLOAD_AUDIENCE, DOWNLOAD_TTL, download_purpose};
-use systemprompt_files_entry::http::documents::{router, with_download_tokens};
 use systemprompt_identifiers::{DocumentId, DocumentRevisionId};
 use systemprompt_test_fixtures::{AppContextSeeds as _, parse_pdf, seed_bridge_credential};
 
+use super::common::request_context;
 use super::documents::{
     app, create_markdown, fixture, head_of, id_of, mint_download, put_content, request, send,
 };
@@ -110,7 +110,7 @@ async fn a_signed_download_link_serves_the_pdf_rendition() -> Result<()> {
         DOWNLOAD_TTL,
         download_purpose(&DocumentId::new(&id), &DocumentRevisionId::new(&revision)),
     );
-    let tokenised = with_download_tokens(router(state.clone()), state.clone());
+    let tokenised = state.documents(request_context(owner.user_id.as_str()));
     let linked = send(
         tokenised,
         request(

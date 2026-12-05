@@ -29,6 +29,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 mod extras;
+mod wraps;
 
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -41,8 +42,10 @@ use axum::routing::MethodFilter;
 use systemprompt_provider_contracts::MissingDependency;
 use tower::Service;
 
-use self::extras::{MaterializeWraps, Selected, StateLimit, StateWrap};
-pub use self::extras::{RequestWrap, SetWraps, WrapFuture};
+use self::extras::{GateWrap, MaterializeWraps, Selected, StateLimit};
+pub use self::wraps::{
+    RequestWrap, SetWraps, TokenMark, UploadTokenMark, VerifiedMark, WrapFuture,
+};
 use super::base_ref::{BaseRef, GatewayPath};
 use super::decl::NamedBodyLimit;
 use super::shape::{BasePath, RouteDef, RouteMethod, RoutePath, RouteSpec, TypedSpec};
@@ -125,8 +128,8 @@ pub struct RouteSetBuilder<S> {
     group: RouteGroup,
     routes: Vec<(RouteDef, Mounted<S>)>,
     selected: Selected,
-    token_gate: Option<StateWrap<S>>,
-    contract: Option<StateWrap<S>>,
+    token_gate: Option<GateWrap<S>>,
+    contract: Option<extras::StateWrap<S>>,
     named_limits: Vec<(NamedBodyLimit, StateLimit<S>)>,
     error: Option<ContributionError>,
 }

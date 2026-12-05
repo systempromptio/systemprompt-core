@@ -1,0 +1,19 @@
+[root]
+section = "Changed"
+area = "Routes"
+text = "The document routes (`/api/v1/documents`, 67 routes with `POST /api/v1/documents/held-writes/check`) and the upload routes (`/api/v1/uploads`) are `files-http` route sets mounted by the kernel, with the protection the API mount applied before: handler-verified by the download or upload token with a person's UI session as the inner user tier, the same-origin scope and role hold (documents) or the role hold (uploads), the RFC 9470 step-up on the 11 document sharing, transfer, delete and agent-cap writes, the configured document and upload part body limits, and `files.documents.enabled`. The document routes and the live-page broker the API still mounts under `/api/v1/documents/live-pages` draw on one shared documents throttle; the upload routes keep a throttle of their own. A signed upload token is verified by the upload gate, which marks the request with the token's uploader and passes it on; no copy of the upload routes is held by the gate. Every caller's answer is unchanged."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`DocumentRoutes` is removed; `FilesRoutes` carries `live_pages: Option<TokenGatedRoutes>` in place of `documents`, and `FilesSurface` builds the live-page broker alone."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Breaking"
+text = "New `http::documents::documents_routes` and `http::uploads::uploads_routes`. Removed: `http::documents::router`, `http::documents::with_download_tokens` (crate-private now), `http::uploads::{router, with_upload_tokens}`, `http::issues::router` (the issue routes are served only by `issues_routes`), `http::live_pages::LIVE_PAGES_PREFIX`, `http::documents::actor_scope::scope` and `FilesHttpSettings::ui_session`."
+
+[[crate]]
+name = "systemprompt"
+section = "Changed"
+text = "The reference table gains the `files-http` shapes at `/api/v1/documents` (handler-verified by the download token, and the UI-session tier) and at `/api/v1/uploads` (handler-verified by the upload token, its part body limit, and the UI-session tier)."

@@ -1,9 +1,11 @@
 //! `/api/v1/documents/live-pages/{document_id}/...`: the live-page broker
 //! over HTTP.
 //!
-//! The router is nested under the document routes ([`LIVE_PAGES_PREFIX`]), so
-//! it sits behind the same user gate: a signed-in person's web session or
-//! their `ui` session, never an agent or a download token alone.
+//! The API mounts the router at `/api/v1/documents/live-pages` behind the
+//! document download gate and the user gate: a signed-in person's web session
+//! or their `ui` session, never an agent or a download token alone. It draws
+//! on the shared documents rate scope, so a caller's live-page and document
+//! requests spend one budget.
 //!
 //! Every route takes the person: the authenticated session the request
 //! carries, resolved to the account's current roles, never an agent token's
@@ -44,8 +46,6 @@ use systemprompt_extension::router::role_hold::refuse_role_writes;
 use crate::http::documents::DocumentsState;
 
 const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
-
-pub const LIVE_PAGES_PREFIX: &str = "/live-pages";
 
 /// Router-scoped state of the live-page routes.
 #[derive(Clone)]

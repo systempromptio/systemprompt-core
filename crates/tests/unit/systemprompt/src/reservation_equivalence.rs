@@ -11,7 +11,8 @@
 //! host-seeded row's value type is `host-seed`.
 //! `fixtures/baseline/route_table.tsv` holds one row per served (method,
 //! path): owner, group, allowed caller types, handler verifier, public or
-//! not, context, rate scope, budget and bearer window, body limit, extra
+//! not, context, rate scope (`shared:<scope>` for a shared rate scope),
+//! budget and bearer window, body limit, extra
 //! (token gate, layers, mount conditions and the route's step-up) and source.
 //! A row whose source is `admitted` is projected from the admitted route sets
 //! and gateway routes. A row whose source is `hand:<file:line>` is mounted by
@@ -94,7 +95,11 @@ fn limit_cells(limits: RouteLimits) -> String {
         ("-".to_owned(), "-".to_owned())
     } else {
         (
-            limits.rate.scope.to_owned(),
+            limits
+                .rate
+                .shared_scope
+                .map_or(limits.rate.scope, |shared| shared.label())
+                .to_owned(),
             format!("{:?}", limits.rate.budget),
         )
     };

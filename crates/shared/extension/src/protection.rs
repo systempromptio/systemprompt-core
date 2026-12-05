@@ -87,13 +87,53 @@ impl RateBudget {
     }
 }
 
+/// A rate-limit bucket every route naming it shares, whichever mount places
+/// the route.
+///
+/// The kernel resolves one per-client throttle per scope. A scope belongs to
+/// the member holding its anchor base, so only that member's routes name it:
+/// a route set of another member, or of an install, is refused at admission
+/// and at the kernel re-check. A route that names only the same scope text
+/// through [`RateLimit::new`] keeps a throttle of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SharedRateScope {
+    Documents,
+}
+
+impl SharedRateScope {
+    #[must_use]
+    pub const fn scope(self) -> &'static str {
+        match self {
+            Self::Documents => "documents",
+        }
+    }
+
+    #[must_use]
+    pub const fn budget(self) -> RateBudget {
+        match self {
+            Self::Documents => RateBudget::Content,
+        }
+    }
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Documents => "shared:documents",
+        }
+    }
+}
+
 /// A rate limit charged to a named scope, optionally also charged to the
 /// replica-shared window by the signature-verified bearer token.
+///
+/// `shared_scope` names the [`SharedRateScope`] whose one per-client
+/// throttle the route draws on; without it the route's mount builds its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RateLimit {
     pub scope: &'static str,
     pub budget: RateBudget,
     pub bearer_window: bool,
+    pub shared_scope: Option<SharedRateScope>,
 }
 
 impl RateLimit {
@@ -103,6 +143,17 @@ impl RateLimit {
             scope,
             budget,
             bearer_window: false,
+            shared_scope: None,
+        }
+    }
+
+    #[must_use]
+    pub const fn shared(scope: SharedRateScope) -> Self {
+        Self {
+            scope: scope.scope(),
+            budget: scope.budget(),
+            bearer_window: false,
+            shared_scope: Some(scope),
         }
     }
 

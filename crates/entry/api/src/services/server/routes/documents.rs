@@ -1,26 +1,24 @@
-//! Mounts the document routes the `files-http` member's files surface builds,
-//! and `/api/v1/internal/links`.
+//! Mounts the live-page broker the `files-http` member's files surface
+//! builds, and `/api/v1/internal/links`.
 //!
 //! The [`FilesSurface`](systemprompt_extension::router::FilesSurface) builds
-//! `/api/v1/documents` and `/api/v1/uploads`. They are absent when
-//! `files.documents.enabled` is off, and when `files-http` is not admitted.
-//! The member's issue routes, its folder routes and its anonymous public-link
-//! open `/s/{token}` are its own route sets.
+//! the live-page broker under `/api/v1/documents/live-pages`. It is absent
+//! when `files.documents.enabled` is off, when the live-page broker is not
+//! provided, and when `files-http` is not admitted. The member's document,
+//! upload, issue, folder and public-link routes are its own route sets.
 //!
-//! The member owns the handlers; this mount owns their layering. Documents
-//! and uploads are two-stage groups: the router is protected with the user
-//! context and policy, wrapped in its token gate (a download or upload token
-//! admits a request before it reaches the user gate), and the wrapped router
-//! is declared handler-verified by that token with the documents rate limit
-//! outermost. Internal links authenticate by the MCP hop token they are
-//! presented, not a session, and are served wherever managed MCP servers run, a
-//! worker included; the `documents` member builds their router through its
-//! sealed `DocumentsKernel`, and without that member they are not mounted
-//! (404).
+//! The member owns the handlers; this mount owns the broker's layering: the
+//! router is protected with the user context and policy, wrapped in the
+//! document download gate, and the wrapped router is declared handler-verified
+//! by the download token with the shared documents rate scope outermost, so a
+//! caller's live-page requests and document requests spend one budget.
+//! Internal links authenticate by the MCP hop token they are presented, not a
+//! session, and are served wherever managed MCP servers run, a worker included;
+//! the `documents` member builds their router through its sealed
+//! `DocumentsKernel`, and without that member they are not mounted (404).
 //!
-//! Documents, uploads, the folder route set and the OAuth `/revoke` route are
-//! the only routes mounted behind the context middleware that admits a
-//! person's UI session (the `ui` audience); every other surface refuses it.
+//! The live-page broker is one of the routes mounted behind the context
+//! middleware that admits a person's UI session (the `ui` audience).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -30,7 +28,8 @@ use systemprompt_extension::router::{
     DynFilesSurface, DynSubjectCharge, FilesRouteState, FilesRoutes,
 };
 use systemprompt_extension::{
-    AuthzPolicy, ContextKind, HandlerVerifier, RateBudget, RateLimit, RouteGroup, RouteProtection,
+    AuthzPolicy, ContextKind, HandlerVerifier, RateLimit, RouteGroup, RouteProtection,
+    SharedRateScope,
 };
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
@@ -40,7 +39,9 @@ use super::protocol::{MountCtx, declare};
 
 const FILES_HTTP: &str = "files-http";
 
-const DOCUMENTS_RATE: RateLimit = RateLimit::new("documents", RateBudget::Content);
+const LIVE_PAGES: &str = "/api/v1/documents/live-pages";
+
+const DOCUMENTS_RATE: RateLimit = RateLimit::shared(SharedRateScope::Documents);
 
 fn files_routes(mount: &MountCtx<'_>) -> Result<Option<FilesRoutes>, RouteMountError> {
     let owner = ExtensionId::new(FILES_HTTP);
@@ -59,45 +60,23 @@ fn files_routes(mount: &MountCtx<'_>) -> Result<Option<FilesRoutes>, RouteMountE
         .map_err(|source| RouteMountError::initialization("files", source))
 }
 
-pub(super) fn mount_files(
-    mut router: Router,
-    mount: &MountCtx<'_>,
-) -> Result<Router, RouteMountError> {
+pub(super) fn mount_files(router: Router, mount: &MountCtx<'_>) -> Result<Router, RouteMountError> {
     let Some(FilesRoutes {
-        documents: Some(documents),
+        live_pages: Some(live_pages),
     }) = files_routes(mount)?
     else {
         return Ok(router);
     };
     let user_gate = RouteProtection::new(AuthzPolicy::user(), ContextKind::UserUi);
-    let group = RouteGroup::ContentAndMisc;
-
-    let gated = documents
-        .documents
-        .gate(|routes| mount.protect(routes, &user_gate, ApiPaths::DOCUMENTS))?;
-    router = mount.mount(
-        router,
-        declare(
-            gated,
-            ApiPaths::DOCUMENTS,
-            AuthzPolicy::handler_verified(HandlerVerifier::DocumentDownloadToken),
-            ContextKind::HandlerResolved,
-            group,
-        )
-        .with_rate_limit(DOCUMENTS_RATE),
-    )?;
-
-    let gated = documents
-        .uploads
-        .gate(|routes| mount.protect(routes, &user_gate, ApiPaths::UPLOADS))?;
+    let gated = live_pages.gate(|routes| mount.protect(routes, &user_gate, LIVE_PAGES))?;
     Ok(mount.mount(
         router,
         declare(
             gated,
-            ApiPaths::UPLOADS,
-            AuthzPolicy::handler_verified(HandlerVerifier::DocumentUploadToken),
+            LIVE_PAGES,
+            AuthzPolicy::handler_verified(HandlerVerifier::DocumentDownloadToken),
             ContextKind::HandlerResolved,
-            group,
+            RouteGroup::ContentAndMisc,
         )
         .with_rate_limit(DOCUMENTS_RATE),
     )?)

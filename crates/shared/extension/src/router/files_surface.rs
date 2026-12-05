@@ -4,12 +4,13 @@
 //! The `files-http` member contributes a [`FilesSurface`]: one builder the
 //! API mount calls with the route-scoped state of `files-http`
 //! ([`FilesRouteState`]). The member owns the handlers; the API owns the
-//! layering around what the builder returns. The document and upload routers
-//! are two-stage: the API protects [`TokenGatedRoutes::user_routes`] with the
+//! layering around what the builder returns. The live-page router is
+//! two-stage: the API protects [`TokenGatedRoutes::user_routes`] with the
 //! user gate, hands the protected router to [`TokenGatedRoutes::token_gate`]
-//! (a download or upload link token admits a request before it reaches the
-//! user gate) and mounts the result handler-verified with the documents
-//! rate limit outermost.
+//! (the document download gate, which answers a signed content link before
+//! the user gate) and mounts the result handler-verified with the shared
+//! documents rate scope outermost. The document and upload routes are the
+//! member's route sets.
 //!
 //! [`FilesRouteState::resolved`] is the kernel resolution scoped to
 //! `files-http`: it serves the open state, the values `files-http` provided
@@ -43,8 +44,7 @@ use systemprompt_traits::BoxedSource;
 
 use crate::{MissingDependency, Resolved};
 
-/// Builds the document and upload handler routes from the `files-http`
-/// route state.
+/// Builds the live-page broker routes from the `files-http` route state.
 pub trait FilesSurface: Send + Sync + std::fmt::Debug {
     fn build(&self, state: FilesRouteState<'_>) -> Result<FilesRoutes, FilesSurfaceError>;
 }
@@ -71,19 +71,12 @@ pub struct FilesRouteState<'a> {
     pub resolved: Resolved<'a>,
 }
 
-/// What a [`FilesSurface`] builds: the document routers when the document
-/// store is enabled.
+/// What a [`FilesSurface`] builds: the live-page broker's token-gated router,
+/// still to be protected and mounted by the API, when the document store is
+/// enabled and the live-page broker is provided.
 #[derive(Debug)]
 pub struct FilesRoutes {
-    pub documents: Option<DocumentRoutes>,
-}
-
-/// The document store's token-gated routers, each still to be protected and
-/// mounted by the API.
-#[derive(Debug)]
-pub struct DocumentRoutes {
-    pub documents: TokenGatedRoutes,
-    pub uploads: TokenGatedRoutes,
+    pub live_pages: Option<TokenGatedRoutes>,
 }
 
 pub type TokenGate = Box<dyn FnOnce(Router) -> Router + Send>;

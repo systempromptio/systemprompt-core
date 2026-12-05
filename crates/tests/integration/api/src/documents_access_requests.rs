@@ -3,12 +3,11 @@
 //! the access view, and granting or declining closes it.
 
 use anyhow::Result;
+use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::{Value, json};
 use systemprompt_files::DocumentsConfig;
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_test_fixtures::{
     AppContextSeeds as _, AuthedFixture, TestBootstrap, fixture_admitted,
     fixture_app_context_on_bootstrap, fixture_config, init_documents_bootstrap,
@@ -18,10 +17,11 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::common::{browser_page, request_context};
+use crate::served_set::ServedDocuments;
 
 static BOOT: std::sync::OnceLock<TestBootstrap> = std::sync::OnceLock::new();
 
-async fn requests_enabled() -> Result<(systemprompt_database::DbPool, DocumentsState)> {
+async fn requests_enabled() -> Result<(systemprompt_database::DbPool, ServedDocuments)> {
     let b = BOOT.get_or_init(|| {
         init_documents_bootstrap(DocumentsConfig {
             enabled: true,
@@ -58,13 +58,11 @@ async fn call(
     ))
 }
 
-fn docs(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(router(state.clone())).layer(Extension(
-        request_context(user.user_id.as_str()).with_browser_session(),
-    ))
+fn docs(state: &ServedDocuments, user: &AuthedFixture) -> Router {
+    browser_page(state.documents(request_context(user.user_id.as_str()).with_browser_session()))
 }
 
-async fn document(state: &DocumentsState, owner: &AuthedFixture) -> Result<String> {
+async fn document(state: &ServedDocuments, owner: &AuthedFixture) -> Result<String> {
     let body = json!({
         "template_id": "blank-markdown",
         "name": format!("ask-{}.md", Uuid::new_v4().simple()),
@@ -76,7 +74,7 @@ async fn document(state: &DocumentsState, owner: &AuthedFixture) -> Result<Strin
 }
 
 async fn ask(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     who: &AuthedFixture,
     id: &str,
     level: &str,
@@ -92,7 +90,7 @@ async fn ask(
 }
 
 async fn decide(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     who: &AuthedFixture,
     id: &str,
     request: &str,
@@ -108,7 +106,7 @@ async fn decide(
 }
 
 async fn access_view(
-    state: &DocumentsState,
+    state: &ServedDocuments,
     who: &AuthedFixture,
     id: &str,
 ) -> Result<(StatusCode, Value)> {

@@ -5,19 +5,21 @@ use axum::body::Body;
 use axum::http::Request;
 use axum::{Extension, Router};
 use systemprompt_documents::live_pages::{LivePageRepository, LivePageToolsUnavailable, LivePages};
-use systemprompt_files_entry::http::documents::{DocumentsState, router};
-use systemprompt_files_entry::http::live_pages::{self, LIVE_PAGES_PREFIX, LivePagesState};
+use systemprompt_files_entry::http::live_pages::{self, LivePagesState};
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 
 use super::engine::{Fixture, get, sweep};
 use super::table::Family;
 use crate::common::{browser_page, request_context};
 use crate::documents::{create_markdown, fixture, id_of};
+use crate::served_set::ServedDocuments;
 
 const LIVE_PAGE_BODY_LIMIT: usize = 4 * 1024 * 1024;
 
+const LIVE_PAGES_PREFIX: &str = "/live-pages";
+
 struct LivePagesFixture {
-    documents: DocumentsState,
+    documents: ServedDocuments,
     live: LivePagesState,
     owner: AuthedFixture,
     stranger: AuthedFixture,
@@ -26,13 +28,15 @@ struct LivePagesFixture {
 
 impl LivePagesFixture {
     fn as_user(&self, user: &AuthedFixture) -> Router {
+        let caller = request_context(user.user_id.as_str()).with_browser_session();
         browser_page(
-            router(self.documents.clone())
-                .nest(LIVE_PAGES_PREFIX, live_pages::router(self.live.clone())),
+            Router::new()
+                .nest(
+                    LIVE_PAGES_PREFIX,
+                    live_pages::router(self.live.clone()).layer(Extension(caller.clone())),
+                )
+                .fallback_service(self.documents.documents(caller)),
         )
-        .layer(Extension(
-            request_context(user.user_id.as_str()).with_browser_session(),
-        ))
     }
 }
 
@@ -72,7 +76,7 @@ async fn a_second_user_is_refused_every_live_page_route() -> Result<()> {
     let stranger = seed_bridge_credential(&pool, "sweep-live-stranger").await?;
     let id = id_of(&create_markdown(&documents, &owner).await?);
     let live = LivePagesState::new(
-        documents.clone(),
+        documents.state.clone(),
         Arc::new(LivePages::default()),
         Arc::new(LivePageRepository::new(&pool)),
         Arc::new(LivePageToolsUnavailable),

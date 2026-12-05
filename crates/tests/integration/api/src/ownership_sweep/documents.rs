@@ -5,7 +5,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use serde_json::json;
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_routes};
+use systemprompt_files_entry::http::documents::folders_routes;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential};
 use uuid::Uuid;
@@ -14,9 +14,10 @@ use super::engine::{Fixture, send, sweep};
 use super::table::Family;
 use crate::common::{browser_page, request_context};
 use crate::documents::{app, create_markdown, fixture, id_of, json_request};
+use crate::served_set::ServedDocuments;
 
 struct Documents {
-    state: DocumentsState,
+    state: ServedDocuments,
     owner: AuthedFixture,
     stranger: AuthedFixture,
     id: String,
@@ -66,7 +67,7 @@ fn folders(ctx: &AppContext, user: &AuthedFixture) -> Router {
 
 struct Folders {
     ctx: Arc<AppContext>,
-    state: DocumentsState,
+    state: ServedDocuments,
     owner: AuthedFixture,
     stranger: AuthedFixture,
     id: String,

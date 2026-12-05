@@ -196,7 +196,12 @@ shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPre
 shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	content	Content	-	Default	GET /links,GET /links/{link_id}/performance,GET /links/{link_id}/clicks,GET /links/campaigns/{campaign_id}/performance,GET /links/journey
 shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	content	Content	-	Default	POST /links/generate
 shape	files-http	/api/v1/document-folders	Path(Api(DocumentFolders))	ContentAndMisc	UiSession	Admin,User	-	-	UserUi	documents	Content	-	Default	-
+shape	files-http	/api/v1/documents	Path(Api(Documents))	ContentAndMisc	HandlerVerified(DocumentDownloadToken)	-	DocumentDownloadToken	-	HandlerResolved	shared:documents	Content	-	DocumentsState::max_body_bytes	-
+shape	files-http	/api/v1/documents	Path(Api(Documents))	ContentAndMisc	UiSession	Admin,User	-	-	UserUi	shared:documents	Content	-	DocumentsState::max_body_bytes	-
 shape	files-http	/api/v1/issues	Path(Api(Issues))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	issues	Content	-	Default	-
+shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	HandlerVerified(DocumentUploadToken)	-	DocumentUploadToken	-	HandlerResolved	documents	Content	-	Default	-
+shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	HandlerVerified(DocumentUploadToken)	-	DocumentUploadToken	-	HandlerResolved	documents	Content	-	uploads.part_size_bytes+PART_BODY_SLACK(64KiB)	-
+shape	files-http	/api/v1/uploads	Path(Api(Uploads))	ContentAndMisc	UiSession	Admin,User	-	-	UserUi	documents	Content	-	Default	-
 shape	files-http	/s	Path(Api(PublicDocumentLinks))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	documents	Content	-	Default	-
 shape	identity-http	/	Path(Web(Root))	Oauth	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	GET /auth/link-passkey
 shape	identity-http	/api/v1/core/oauth	Path(Api(Oauth))	Oauth	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	oauth_public	OauthPublic	-	Default	-

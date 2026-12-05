@@ -12,6 +12,7 @@ use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::MissingDependency;
 use systemprompt_traits::BoxedSource;
 
+use crate::authz::HandlerVerifier;
 use crate::error::ExtensionConfigError;
 
 #[derive(Debug, thiserror::Error)]
@@ -28,6 +29,11 @@ pub enum ContributionError {
     UnregisteredBodyLimit(crate::router::NamedBodyLimit),
     #[error("a step-up is selected before any route of its set is declared")]
     StepUpWithoutRoute,
+    #[error("a token gate of the {gate:?} verifier names a mark sealed to {mark:?}")]
+    TokenMarkVerifier {
+        mark: HandlerVerifier,
+        gate: HandlerVerifier,
+    },
     #[error("schema {0} declared twice")]
     DuplicateSchema(&'static str),
     #[error("config section invalid")]

@@ -12,6 +12,7 @@ mod forged_request_context;
 mod forged_reserved;
 mod forged_selection;
 mod forged_services;
+mod forged_shared_rate;
 mod forged_step_up;
 mod full_path;
 mod reserved_literal;

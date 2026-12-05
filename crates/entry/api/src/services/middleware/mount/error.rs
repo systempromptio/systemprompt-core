@@ -3,7 +3,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_extension::{LoaderError, ProtectionLayer, RouteGroup};
+use systemprompt_extension::{LoaderError, ProtectionLayer, RouteGroup, SharedRateScope};
 
 use systemprompt_extension::router::{
     Allowance, BasePath, BaseRef, NamedBodyLimit, ProvidedValue, RouteMethod,
@@ -93,8 +93,8 @@ pub enum MountError {
 
     #[error(
         "gateway route of {owner} selects a protection layer, token gate, response contract or \
-         step-up, waits on a provided value, or declares a named body limit or the unthrottled \
-         rate without core standing"
+         step-up, waits on a provided value, draws on a shared rate scope, or declares a named \
+         body limit or the unthrottled rate without core standing"
     )]
     GatewayRouteSelection { owner: ExtensionId },
 
@@ -155,6 +155,16 @@ pub enum MountError {
         base: BasePath,
         owner: ExtensionId,
         value: ProvidedValue,
+    },
+
+    #[error(
+        "route set at {base:?} of {owner} draws on the {scope:?} shared rate scope, whose anchor \
+         base it does not hold"
+    )]
+    SharedRateScopeForeign {
+        base: BasePath,
+        owner: ExtensionId,
+        scope: SharedRateScope,
     },
 
     #[error("route {path} declares a token gate the set's state does not build")]

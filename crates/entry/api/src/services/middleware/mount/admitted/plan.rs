@@ -2,12 +2,21 @@
 //! and the mount of a set's routes grouped by equal protection.
 //!
 //! A route's step-up is applied innermost on that route alone, where the hand
-//! mount placed it on the method router, so routes whose plans differ only in
-//! the step-up stay in one group and share one rate-limit bucket. The layers
+//! mount placed it on the method router, and so is a named body limit, so
+//! routes whose plans differ only in the step-up or in a named body limit stay
+//! in one group and share one rate-limit bucket. The layers
 //! that read the request context (`ProtectionLayer::reads_request_context`)
 //! ride the token gate's inner user protection when the set selects a gate,
 //! and the route's own protection otherwise: either way inside the user
-//! protection that builds the context and outside the step-up.
+//! protection that builds the context and outside the step-up. A request the
+//! member's gate has marked as verified (`SetWraps::token_mark`) passes the
+//! inner user protection: the mount routes it to the set's routes as they
+//! stand inside that protection, so it meets every layer the outer
+//! protection and the route itself carry. It also skips the set's layers that
+//! read the request context, the role hold and the same-origin scope among
+//! them, as the hand mount's token path did. The mark is honoured only when it
+//! is sealed to the verifier of the gate the plan declares; any other gate and
+//! mark pair is refused as unbound.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,14 +26,16 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request};
 use axum::middleware::Next;
+use axum::response::Response;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
 use systemprompt_extension::router::{
     BasePath, BodyLimit, RequestWrap, ResponseContract, RouteCondition, RouteDef, RouteSet,
-    SetWraps, StepUp, StepUpWindow, TokenGateDecl, full_path, require_recent_sign_in,
+    SetWraps, StepUp, StepUpWindow, TokenGateDecl, TokenMark, full_path, require_recent_sign_in,
     shadows_reserved_literal,
 };
 use systemprompt_extension::{RouteProtection, StandingTag};
+use tower::ServiceExt;
 
 use super::{check_route_body_limit, protection_of};
 use crate::services::middleware::mount::{
@@ -60,8 +71,13 @@ impl RoutePlan {
             && self.inner == other.inner
             && self.contract == other.contract
             && self.conditions == other.conditions
-            && self.body == other.body
+            && (self.body == other.body
+                || (bound_per_route(self.body) && bound_per_route(other.body)))
     }
+}
+
+const fn bound_per_route(body: BodyLimit) -> bool {
+    matches!(body, BodyLimit::Default | BodyLimit::Named(_))
 }
 
 #[must_use]
@@ -185,10 +201,17 @@ fn mount_plan(
     path: &str,
 ) -> Result<Router, MountError> {
     let router = match (plan.inner.as_ref(), wraps.token_gate.as_ref()) {
-        (Some(inner), Some(gate)) if plan.token_gate.is_some() => {
-            layered(protect(router, inner, layers, base.path())?, gate)
+        (Some(inner), Some(gate))
+            if plan.token_gate.is_some_and(|decl| {
+                wraps
+                    .token_mark
+                    .is_none_or(|mark| mark.verifier() == decl.verifier)
+            }) =>
+        {
+            let user = protect(router.clone(), inner, layers, base.path())?;
+            layered(passing_marked(user, router, wraps.token_mark), gate)
         },
-        (None, None) if plan.token_gate.is_none() => router,
+        (None, None) if plan.token_gate.is_none() && wraps.token_mark.is_none() => router,
         _ => {
             return Err(MountError::TokenGateUnbound {
                 path: path.to_owned(),
@@ -206,6 +229,31 @@ fn mount_plan(
         (Some(_), None) | (None, Some(_)) => Err(MountError::ContractUnbound {
             path: path.to_owned(),
         }),
+    }
+}
+
+fn passing_marked(user: Router, routes: Router, mark: Option<TokenMark>) -> Router {
+    let Some(mark) = mark else {
+        return user;
+    };
+    user.layer(axum::middleware::from_fn(
+        move |request: Request, next: Next| {
+            let routes = routes.clone();
+            async move {
+                if mark.marks(request.extensions()) {
+                    routed(routes, request).await
+                } else {
+                    next.run(request).await
+                }
+            }
+        },
+    ))
+}
+
+async fn routed(routes: Router, request: Request) -> Response {
+    match routes.oneshot(request).await {
+        Ok(response) => response,
+        Err(never) => match never {},
     }
 }
 

@@ -3,7 +3,6 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use systemprompt_api::routes::gateway::gateway_router;
-use systemprompt_files_entry::http::documents::DocumentsState;
 use systemprompt_models::documents::content_hash;
 use systemprompt_test_fixtures::{AuthedFixture, seed_drive_credential};
 use uuid::Uuid;
@@ -12,10 +11,11 @@ use super::engine::{Fixture, get, send, sweep, with_bearer};
 use super::table::Family;
 use crate::common::setup_drive_ctx;
 use crate::documents::{app, commit_meta, drive_commit};
+use crate::served_set::ServedDocuments;
 
 struct Drive {
     gateway: Router,
-    documents: DocumentsState,
+    documents: ServedDocuments,
     owner: AuthedFixture,
     stranger: AuthedFixture,
     id: String,

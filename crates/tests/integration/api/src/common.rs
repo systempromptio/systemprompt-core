@@ -264,27 +264,19 @@ pub fn agent_http_state(ctx: &AppContext) -> systemprompt_agent_entry::http::Age
     .expect("the admitted kernel holds the agent route state")
 }
 
-pub fn documents_state(
-    ctx: &AppContext,
-) -> Result<systemprompt_files_entry::http::documents::DocumentsState> {
+pub fn documents_state(ctx: &Arc<AppContext>) -> Result<crate::served_set::ServedDocuments> {
     let owner = systemprompt_identifiers::ExtensionId::new("files-http");
     let state = systemprompt_extension::router::FilesRouteState {
         resolved: ctx
             .kernel()
             .route_scoped(&owner, systemprompt_extension::StandingTag::Core, &[]),
     };
-    systemprompt_files_entry::http::documents::DocumentsState::build(&state)?
-        .ok_or_else(|| anyhow::anyhow!("the document store is disabled"))
-}
-
-pub fn issues_state(
-    ctx: &AppContext,
-) -> Result<systemprompt_files_entry::http::issues::IssuesState> {
-    let owner = systemprompt_identifiers::ExtensionId::new("files-http");
-    let resolved =
-        ctx.kernel()
-            .route_scoped(&owner, systemprompt_extension::StandingTag::Core, &[]);
-    Ok(<systemprompt_files_entry::http::issues::IssuesState as systemprompt_extension::FromState>::from_state(&resolved)?)
+    let state = systemprompt_files_entry::http::documents::DocumentsState::build(&state)?
+        .ok_or_else(|| anyhow::anyhow!("the document store is disabled"))?;
+    Ok(crate::served_set::ServedDocuments {
+        ctx: Arc::clone(ctx),
+        state,
+    })
 }
 
 pub fn admitted_metrics() -> Vec<systemprompt_extension::health::MetricDescriptor> {

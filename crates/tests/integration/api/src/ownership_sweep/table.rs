@@ -216,7 +216,7 @@ fn the_inventory_sees_methods_bound_through_a_let_and_every_method_of_a_chain() 
     }
     for method in ["GET", "HEAD", "PATCH", "DELETE"] {
         assert!(has(
-            "files/http/documents/mod.rs::router",
+            "files/http/documents/routes/items.rs::item_routes",
             method,
             "\"/{id}\""
         ));

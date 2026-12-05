@@ -4,7 +4,12 @@
 //! A token gate and a response contract each carry a request middleware: a
 //! function of the set's state, the request and the rest of the chain. The API
 //! mount layers it at the place its word fixes; the member never receives a
-//! router, so a wrap cannot add, remove or replace a route. A step-up names
+//! router, so a wrap cannot add, remove or replace a route. A token gate may
+//! also name the request extension its middleware inserts once it has
+//! verified the token ([`RouteSetBuilder::token_gated_marking`]): the mount
+//! lets a request carrying it past the gate's inner user protection. The mark
+//! is a [`VerifiedMark`] sealed to the gate's verifier, and one sealed to
+//! another verifier is refused when the set is read. A step-up names
 //! the route declared just before it; selected with no route declared, it is
 //! recorded on the set and refused when the composition reads it.
 //!
@@ -12,7 +17,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -20,6 +24,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 use systemprompt_provider_contracts::MissingDependency;
 
+use super::wraps::{RequestWrap, SetWraps, TokenMark, VerifiedMark, WrapFuture};
 use super::{RouteSet, RouteSetBuilder};
 use crate::contribute::{ContributionError, FromState, Resolved};
 use crate::protection::ProtectionLayer;
@@ -31,13 +36,14 @@ use crate::router::shape::{BodyLimit, RouteDef, RouteMethod, RoutePath};
 pub(super) type MaterializeWraps =
     Arc<dyn Fn(&Resolved<'_>) -> Result<SetWraps, MissingDependency> + Send + Sync>;
 
-pub type WrapFuture = Pin<Box<dyn Future<Output = Response> + Send>>;
-
 pub(super) type StateWrap<S> = Arc<dyn Fn(S, Request, Next) -> WrapFuture + Send + Sync>;
 
 pub(super) type StateLimit<S> = Arc<dyn Fn(&S) -> usize + Send + Sync>;
 
-pub type RequestWrap = Arc<dyn Fn(Request, Next) -> WrapFuture + Send + Sync>;
+pub(super) struct GateWrap<S> {
+    wrap: StateWrap<S>,
+    mark: Option<TokenMark>,
+}
 
 #[derive(Debug)]
 pub(super) struct Selected {
@@ -71,35 +77,6 @@ impl Selected {
     }
 }
 
-/// The token gate, response contract and named body limits of one set, bound
-/// to the set's resolved state.
-#[derive(Clone, Default)]
-pub struct SetWraps {
-    pub token_gate: Option<RequestWrap>,
-    pub contract: Option<RequestWrap>,
-    pub named_limits: Vec<(NamedBodyLimit, usize)>,
-}
-
-impl SetWraps {
-    #[must_use]
-    pub fn named(&self, limit: NamedBodyLimit) -> Option<usize> {
-        self.named_limits
-            .iter()
-            .find(|(name, _)| *name == limit)
-            .map(|(_, bytes)| *bytes)
-    }
-}
-
-impl std::fmt::Debug for SetWraps {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SetWraps")
-            .field("token_gate", &self.token_gate.is_some())
-            .field("contract", &self.contract.is_some())
-            .field("named_limits", &self.named_limits)
-            .finish()
-    }
-}
-
 fn bind<S: Clone + Send + Sync + 'static>(wrap: StateWrap<S>, state: S) -> RequestWrap {
     Arc::new(move |request, next| wrap(state.clone(), request, next))
 }
@@ -113,14 +90,17 @@ where
 }
 
 pub(super) fn materialize_wraps<S: FromState + Clone + Send + Sync + 'static>(
-    token_gate: Option<StateWrap<S>>,
+    token_gate: Option<GateWrap<S>>,
     contract: Option<StateWrap<S>>,
     named_limits: Vec<(NamedBodyLimit, StateLimit<S>)>,
 ) -> MaterializeWraps {
     Arc::new(move |r: &Resolved<'_>| {
         let state = S::from_state(r)?;
         Ok(SetWraps {
-            token_gate: token_gate.clone().map(|wrap| bind(wrap, state.clone())),
+            token_gate: token_gate
+                .as_ref()
+                .map(|gate| bind(Arc::clone(&gate.wrap), state.clone())),
+            token_mark: token_gate.as_ref().and_then(|gate| gate.mark),
             contract: contract.clone().map(|wrap| bind(wrap, state.clone())),
             named_limits: named_limits
                 .iter()
@@ -174,10 +154,18 @@ impl RouteSet {
     pub fn selects_core_only(&self) -> bool {
         self.selects_anything()
             || self.waits_on_provided()
+            || self.shares_rate_scope()
             || self.defs.iter().any(|def| {
                 def.spec.limits.rate.is_unthrottled()
                     || matches!(def.spec.limits.body, BodyLimit::Named(_))
             })
+    }
+
+    #[must_use]
+    pub fn shares_rate_scope(&self) -> bool {
+        self.defs
+            .iter()
+            .any(|def| def.spec.limits.rate.shared_scope.is_some())
     }
 
     #[must_use]
@@ -217,8 +205,31 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
         Fut: Future<Output = Response> + Send + 'static,
     {
         self.selected.token_gate = Some(gate);
-        self.token_gate = Some(state_wrap(wrap));
+        self.token_gate = Some(GateWrap {
+            wrap: state_wrap(wrap),
+            mark: None,
+        });
         self
+    }
+
+    #[must_use]
+    pub fn token_gated_marking<M, F, Fut>(self, gate: TokenGateDecl, wrap: F) -> Self
+    where
+        M: VerifiedMark,
+        F: Fn(S, Request, Next) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Response> + Send + 'static,
+    {
+        let mut gated = self.token_gated(gate, wrap);
+        if M::VERIFIER != gate.verifier {
+            gated.error = gated.error.or(Some(ContributionError::TokenMarkVerifier {
+                mark: M::VERIFIER,
+                gate: gate.verifier,
+            }));
+        }
+        if let Some(wrap) = gated.token_gate.as_mut() {
+            wrap.mark = Some(TokenMark::of::<M>());
+        }
+        gated
     }
 
     #[must_use]

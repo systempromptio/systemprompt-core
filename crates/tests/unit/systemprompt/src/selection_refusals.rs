@@ -4,17 +4,17 @@
 //! named body limit or the unthrottled rate, and admits the same routes
 //! without the selection; the same-origin scope and the role hold are
 //! protection layers like the others. A route naming a body limit its set never
-//! registers, and a step-up selected before any route, are refused when the set
-//! is read. A gateway declaration selecting a protection layer or a step-up is
-//! refused, and one at the own-prefixes claim with no gateway conferral is
-//! refused.
+//! registers, a step-up selected before any route, and a token gate whose mark
+//! is sealed to another verifier, are refused when the set is read. A gateway
+//! declaration selecting a protection layer or a step-up is refused, and one at
+//! the own-prefixes claim with no gateway conferral is refused.
 
 use axum::middleware::Next;
 use systemprompt::CompositionError;
 use systemprompt_extension::router::{
     BodyLimit, GatewayPath, GatewayRouteDecl, NamedBodyLimit, ProvidedValue, ResponseContract,
     RouteCondition, RouteLimits, RouteSet, RouteSetBuilder, RouteSpec, StepUp, StepUpWindow,
-    TokenGateDecl,
+    TokenGateDecl, UploadTokenMark,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, ContributionError, HandlerVerifier, ProtectionLayer, RateLimit,
@@ -235,6 +235,33 @@ fn a_step_up_selected_before_any_route_is_refused() {
             CompositionError::Contribution {
                 owner,
                 source: ContributionError::StepUpWithoutRoute,
+            } if owner.as_str() == "probe-install"
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_token_gate_whose_mark_is_sealed_to_another_verifier_is_refused() {
+    let error = admitted_as_install(|| {
+        builder()
+            .token_gated_marking::<UploadTokenMark<()>, _, _>(
+                TokenGateDecl::user(HandlerVerifier::DocumentDownloadToken, ContextKind::User),
+                |_state, request, next: Next| next.run(request),
+            )
+            .route(http::Method::GET, "/x", ok, VERIFIED)
+            .build()
+    })
+    .expect_err("an upload mark does not mark a download gate's requests");
+    assert!(
+        matches!(
+            &error,
+            CompositionError::Contribution {
+                owner,
+                source: ContributionError::TokenMarkVerifier {
+                    mark: HandlerVerifier::DocumentUploadToken,
+                    gate: HandlerVerifier::DocumentDownloadToken,
+                },
             } if owner.as_str() == "probe-install"
         ),
         "{error:?}"

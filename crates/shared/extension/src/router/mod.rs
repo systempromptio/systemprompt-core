@@ -68,9 +68,9 @@ pub use decl::{
 pub use fallback::SiteFallback;
 #[cfg(feature = "router")]
 pub use files_surface::{
-    ChargeRefused, ClientIpResolver, DocumentRoutes, DocumentsKernel, DriveSurface,
-    DynDocumentsKernel, DynDriveSurface, DynFilesSurface, DynSubjectCharge, FilesRouteState,
-    FilesRoutes, FilesSurface, FilesSurfaceError, SubjectCharge, TokenGate, TokenGatedRoutes,
+    ChargeRefused, ClientIpResolver, DocumentsKernel, DriveSurface, DynDocumentsKernel,
+    DynDriveSurface, DynFilesSurface, DynSubjectCharge, FilesRouteState, FilesRoutes, FilesSurface,
+    FilesSurfaceError, SubjectCharge, TokenGate, TokenGatedRoutes,
 };
 #[cfg(feature = "router")]
 pub use gateway_decl::GatewayRouteDecl;
@@ -81,7 +81,7 @@ pub use gateway_surface::{
     GatewayOperations, GatewayOperationsError, GatewayRouteState, GatewaySurface,
     GatewaySurfaceError, GatewaySurfaceRoutes,
 };
-pub use held::{holds_base, holds_routes, unheld_condition};
+pub use held::{foreign_rate_scope, holds_base, holds_routes, shared_scope_base, unheld_condition};
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};
 #[cfg(feature = "router")]
@@ -107,7 +107,10 @@ pub use proxy_backend::{
     ProxyBackendError, ProxyBackendResolver, ProxyBodyStream,
 };
 #[cfg(feature = "router")]
-pub use set::{RequestWrap, RouteSet, RouteSetBuilder, SetWraps, WrapFuture};
+pub use set::{
+    RequestWrap, RouteSet, RouteSetBuilder, SetWraps, TokenMark, UploadTokenMark, VerifiedMark,
+    WrapFuture,
+};
 pub use shape::{
     Allowance, ApiBase, BasePath, BodyLimit, OperationSpec, RouteDef, RouteLimits, RouteMethod,
     RoutePath, RouteShape, RouteSpec, TypedSpec, WebBase, reserved_prefix_of,

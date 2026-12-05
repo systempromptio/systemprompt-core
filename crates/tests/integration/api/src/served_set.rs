@@ -1,15 +1,18 @@
 //! A route set served through the API's enumerating mount, so a test reaches
 //! its handlers behind the protection the kernel places in production: the
 //! user gate, the rate limit, the set's protection layers and its step-ups.
-//! The gate admits the given caller as a `user`, and a request path is read
-//! relative to the set's base.
+//! The gate admits the given caller as a `user` (or, served anonymously, no
+//! caller), and a request path is read relative to the set's base and served
+//! as the full path, its original URI included. [`ServedDocuments`] holds the
+//! context a document test's state was resolved from, and serves the
+//! `files-http` document and upload route sets through it.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Body;
-use axum::extract::ConnectInfo;
+use axum::extract::{ConnectInfo, OriginalUri};
 use axum::http::{HeaderMap, Request};
 use systemprompt_api::services::middleware::{
     A2AContextMiddleware, BodyBudget, ContextExtractor, McpContextMiddleware, MountLayers,
@@ -20,6 +23,8 @@ use systemprompt_api::services::server::routes::Composed;
 use systemprompt_extension::admitted::{AdmittedParts, AdmittedRouteSet};
 use systemprompt_extension::router::RouteSet;
 use systemprompt_extension::{Admitted, StandingTag};
+use systemprompt_files_entry::http::documents::{DocumentsState, documents_routes};
+use systemprompt_files_entry::http::uploads::uploads_routes;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::profile::{
     DEFAULT_MAX_ROUTE_BODY_BYTES, RateLimitsConfig, UiSessionConfig,
@@ -34,7 +39,7 @@ use systemprompt_users::UserRateLimitBucketRepository;
 const OWNER: &str = "files-http";
 
 #[derive(Clone)]
-struct Caller(RequestContext);
+struct Caller(Option<RequestContext>);
 
 #[async_trait::async_trait]
 impl ContextExtractor for Caller {
@@ -42,14 +47,16 @@ impl ContextExtractor for Caller {
         &self,
         _headers: &HeaderMap,
     ) -> Result<RequestContext, ContextExtractionError> {
-        Ok(self.0.clone())
+        self.0
+            .clone()
+            .ok_or(ContextExtractionError::MissingAuthHeader)
     }
 }
 
-fn layers(ctx: &AppContext, caller: &RequestContext) -> MountLayers {
+fn layers(ctx: &AppContext, caller: Option<&RequestContext>) -> MountLayers {
     let mut config = fixture_config(&ensure_test_bootstrap().database_url);
     config.rate_limits = RateLimitsConfig::disabled();
-    let user = Caller(caller.clone().with_user_type(UserType::User));
+    let user = Caller(caller.map(|caller| caller.clone().with_user_type(UserType::User)));
     MountLayers {
         reservations: reservations(),
         limits: RateLimitState::new(
@@ -70,7 +77,7 @@ fn layers(ctx: &AppContext, caller: &RequestContext) -> MountLayers {
 
 fn at_base(
     base: &'static str,
-    caller: RequestContext,
+    caller: Option<RequestContext>,
     mut request: Request<Body>,
 ) -> Request<Body> {
     let relative = request
@@ -83,9 +90,13 @@ fn at_base(
     } else {
         format!("{base}/{rest}")
     };
-    *request.uri_mut() = full.parse().expect("a path under the set's base");
+    let full: axum::http::Uri = full.parse().expect("a path under the set's base");
+    *request.uri_mut() = full.clone();
     let extensions = request.extensions_mut();
-    if extensions.get::<RequestContext>().is_none() {
+    extensions.insert(OriginalUri(full));
+    if let Some(caller) = caller
+        && extensions.get::<RequestContext>().is_none()
+    {
         extensions.insert(caller);
     }
     if extensions.get::<ConnectInfo<SocketAddr>>().is_none() {
@@ -95,6 +106,14 @@ fn at_base(
 }
 
 pub fn served_set(ctx: &AppContext, set: RouteSet, caller: RequestContext) -> Router {
+    served(ctx, set, Some(caller))
+}
+
+pub fn served_anonymously(ctx: &AppContext, set: RouteSet) -> Router {
+    served(ctx, set, None)
+}
+
+fn served(ctx: &AppContext, set: RouteSet, caller: Option<RequestContext>) -> Router {
     let base = set.base().path();
     let admitted = Admitted::__from_facade(AdmittedParts {
         reservations: reservations(),
@@ -112,7 +131,7 @@ pub fn served_set(ctx: &AppContext, set: RouteSet, caller: RequestContext) -> Ro
             admitted: &admitted,
             kernel: ctx.kernel(),
         },
-        &layers(ctx, &caller),
+        &layers(ctx, caller.as_ref()),
         &|_| true,
         &|_, router| router,
     )
@@ -122,4 +141,32 @@ pub fn served_set(ctx: &AppContext, set: RouteSet, caller: RequestContext) -> Ro
         .layer(axum::middleware::map_request(move |request| {
             std::future::ready(at_base(base, caller.clone(), request))
         }))
+}
+
+#[derive(Clone)]
+pub struct ServedDocuments {
+    pub ctx: Arc<AppContext>,
+    pub state: DocumentsState,
+}
+
+impl std::ops::Deref for ServedDocuments {
+    type Target = DocumentsState;
+
+    fn deref(&self) -> &DocumentsState {
+        &self.state
+    }
+}
+
+impl ServedDocuments {
+    pub fn documents(&self, caller: RequestContext) -> Router {
+        served_set(&self.ctx, documents_routes(), caller)
+    }
+
+    pub fn uploads(&self, caller: RequestContext) -> Router {
+        served_set(&self.ctx, uploads_routes(), caller)
+    }
+
+    pub fn anonymous_uploads(&self) -> Router {
+        served_anonymously(&self.ctx, uploads_routes())
+    }
 }

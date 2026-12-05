@@ -4,34 +4,29 @@
 //! verify for the upload audience and its `purpose` must name the upload in
 //! the path. A write token opens only that upload's part PUTs, completion
 //! and progress; a download token only its `GET`/`HEAD /{id}/content`. The
-//! request is then routed, unauthenticated by session, as the token's
-//! subject, whose account must still be active. Every other request passes
-//! through. The gate wraps the session router as a fallback, so it runs
-//! before any route is matched and a tokened request is routed only once.
+//! request is then marked with the token's subject ([`UploadTokenMark`]), whose
+//! account must still be active, and passed on: the mount lets a marked
+//! request past the session user tier, so it is served unauthenticated by
+//! session as that subject. A token that does not verify, or names another
+//! upload or action, is refused here. Every other request passes through
+//! unmarked.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::Router;
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use systemprompt_documents::download::DOWNLOAD_TOKEN_QUERY;
 use systemprompt_documents::upload_links::{UPLOAD_TOKEN_HEADER, purpose_permits};
+use systemprompt_extension::router::UploadTokenMark;
 use systemprompt_identifiers::{DocumentUploadId, TraceId, UserId};
 use systemprompt_models::api::ApiError;
-use tower::ServiceExt;
 
-use super::principal::{TokenUploader, Uploader};
+use super::principal::Uploader;
 use crate::http::documents::DocumentsState;
 use crate::http::error::ApiHttpError;
-
-#[derive(Clone)]
-pub(super) struct GateState {
-    pub(super) documents: DocumentsState,
-    pub(super) tokened: Router,
-}
 
 fn token(request: &Request) -> Option<String> {
     let header = request
@@ -47,23 +42,16 @@ fn token(request: &Request) -> Option<String> {
     })
 }
 
-pub(super) async fn gate(
-    State(state): State<GateState>,
-    mut request: Request,
-    next: Next,
-) -> Response {
+pub(super) async fn gate(state: DocumentsState, mut request: Request, next: Next) -> Response {
     let Some(token) = token(&request) else {
         return next.run(request).await;
     };
     let method = request.method().clone();
     let path = request.uri().path().to_owned();
-    match authorize(&state.documents, &token, &method, &path).await {
+    match authorize(&state, &token, &method, &path).await {
         Ok(uploader) => {
-            request.extensions_mut().insert(TokenUploader(uploader));
-            match state.tokened.oneshot(request).await {
-                Ok(response) => response,
-                Err(never) => match never {},
-            }
+            request.extensions_mut().insert(UploadTokenMark(uploader));
+            next.run(request).await
         },
         Err(error) => error.into_response(),
     }

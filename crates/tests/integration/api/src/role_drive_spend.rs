@@ -8,7 +8,6 @@ use anyhow::Result;
 use axum::body::Body;
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::DocumentsState;
 use systemprompt_identifiers::DocumentId;
 use systemprompt_models::sessions::{ApprovalDecision, DriveWrite, HELD_WRITE_FAILED};
 use systemprompt_test_fixtures::AuthedFixture;
@@ -16,6 +15,7 @@ use systemprompt_test_fixtures::AuthedFixture;
 use super::documents::{app, create_markdown, id_of, request, send};
 use super::role_drive_hold::{Write, allowed, error_key, fixture, held, role_app, send_write};
 use super::role_held_calls::{decide_with, session};
+use crate::served_set::ServedDocuments;
 
 fn rename(id: &str, name: &str) -> Result<Write> {
     let document_id: DocumentId = serde_json::from_value(json!(id))?;
@@ -30,7 +30,7 @@ fn rename(id: &str, name: &str) -> Result<Write> {
     })
 }
 
-async fn name_of(state: &DocumentsState, owner: &AuthedFixture, id: &str) -> Result<Value> {
+async fn name_of(state: &ServedDocuments, owner: &AuthedFixture, id: &str) -> Result<Value> {
     let read = send(
         app(state, owner),
         request(Method::GET, &format!("/{id}")).body(Body::empty())?,
