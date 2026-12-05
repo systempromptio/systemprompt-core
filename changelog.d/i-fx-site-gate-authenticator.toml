@@ -32,3 +32,13 @@ text = "`AuthValidationService`."
 name = "systemprompt-agent"
 section = "Breaking"
 text = "`AgentAuth::authenticator` and `AgentState::authenticator` replace `jwt_provider`; `AgentOAuthState::new(db, config, audiences)` and `with_authenticator` replace the issuer, keys and `with_jwt_provider` arguments; `validate_oauth_for_request` takes `Option<&DynRequestAuthenticator>`."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Breaking"
+text = "The `jwt` module is removed: `JwtValidationProvider`, `DynJwtValidationProvider`, `AgentJwtClaims`, `JwtProviderError` and `JwtResult`. Migrate to the kernel request authenticator."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Breaking"
+text = "`AuthValidationService` is removed. Migrate to the kernel request authenticator."

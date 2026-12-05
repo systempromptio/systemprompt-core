@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Approvals"
+text = "`ApprovalRepository::expire_due` takes a batch limit and returns the approvals it expired. Migrate a caller by passing a limit and reading the returned list in place of the count."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Breaking"
+text = "`ApprovalRepository::expire_due(limit: i64)` replaces `expire_due()` and returns `Vec<ExpiredApproval>` in place of the `u64` count. Migrate a caller by passing a limit and using the length of the list for the count."

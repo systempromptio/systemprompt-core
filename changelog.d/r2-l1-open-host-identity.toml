@@ -27,3 +27,8 @@ text = "The manifest route refuses a host that configures itself with `host_with
 name = "systemprompt-manifest"
 section = "Breaking"
 text = "`ExternalAgentConfig` gains `host_owned`; `external_agent_host` returns a `HostId`; `ServicesConfig` gains `host_catalog` and `declared_host_owned`; `DiskSkillConfig::host_kinds` is replaced by `validate_hosts`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`RequestOrigin` is no longer `Copy`, because `ClientKind` is not. `ClientKind::as_str`, `ClientKind::label`, `ClientKind::same_runtime`, `ExecutionSource::as_str` and `RecallCtx::with_client` are no longer `const fn`. Migrate by cloning a `RequestOrigin` and by calling those methods outside a `const` context."

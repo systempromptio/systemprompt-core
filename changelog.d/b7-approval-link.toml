@@ -57,3 +57,8 @@ text = "`RemoteRoleLine::ApprovalAsked` gains `target: Option<HeldTarget>`, omit
 name = "systemprompt-mobile"
 section = "Breaking"
 text = "The `ApprovalView` record gains `target`, a `HeldTarget` record of `server` (`McpServerId`) and `tool` (`McpToolName`), both new binding types. A phone app regenerates its bindings and reads the new field."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`Profile` gains `remote`. Migrate a struct literal by setting it."

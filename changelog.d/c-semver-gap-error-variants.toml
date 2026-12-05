@@ -1,0 +1,44 @@
+[root]
+section = "Breaking"
+area = "Error types"
+text = "Several error variants change from tuple to struct form and others are added or removed: `AgentError::NotFound`, `CompatDirectiveError::Value`, `McpRegistryError::NotFound`, `RevisionBundleError::Invalid`, `SchedulerError::Panic`, `UserError::EmailAlreadyExists` and `UserError::AccountKindMismatch` are struct variants; `ProxyError`, `LoaderError` and `NotificationsError` gain variants; `DomainConfigError::NotFound` is removed. Migrate a pattern from `V(x)` to `V { .. }` and an exhaustive `match` by adding the arms."
+
+[[crate]]
+name = "systemprompt-agent"
+section = "Breaking"
+text = "`AgentError::NotFound` is `NotFound { name }`. Migrate a pattern from `NotFound(x)` to `NotFound { name }`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`ProxyError` gains `Missing`, wrapping `MissingDependency`. Migrate an exhaustive `match` by adding the arm."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`CompatDirectiveError::Value` is `Value { value }`, and `LoaderError` gains `RouterBuildFailed { extension, source }`. Migrate a pattern from `Value(x)` to `Value { value }` and an exhaustive `match` by adding the arm."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`DomainConfigError::NotFound` is removed; an unset `skills_path` is `DomainConfigError::SkillsPathNotConfigured`. Migrate a match on `NotFound(_)` to `SkillsPathNotConfigured`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`McpRegistryError::NotFound` is `NotFound { server }` and `RevisionBundleError::Invalid` is `Invalid { reason }`, a `&'static str`. Migrate a pattern from `V(x)` to `V { .. }`."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Breaking"
+text = "`NotificationsError` gains `NoTarget { id }`. Migrate an exhaustive `match` by adding the arm."
+
+[[crate]]
+name = "systemprompt-scheduler"
+section = "Breaking"
+text = "`SchedulerError::Panic` is `Panic { payload }`. Migrate a pattern from `Panic(x)` to `Panic { payload }`."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Breaking"
+text = "`UserError::EmailAlreadyExists` and `UserError::AccountKindMismatch` are `{ email }` struct variants. Migrate a pattern from `V(x)` to `V { email }`."
