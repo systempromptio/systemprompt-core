@@ -76,5 +76,6 @@ check-removed-config-names
 check-release-tag
 check-crate-changelogs
 lint-state-compare
+lint-approval-writers
 lint-owner-witness
 lint-typed-binds

@@ -319,5 +319,7 @@ scripts/rust-contracts/target/
 !scripts/test-lint-typed-binds.py
 !scripts/lint-state-compare.sh
 !scripts/test-lint-state-compare.py
+!scripts/lint-approval-writers.sh
+!scripts/test-lint-approval-writers.py
 !scripts/lint-owner-witness.py
 !scripts/test-lint-owner-witness.py

@@ -273,6 +273,9 @@ fn only_a_spent_allow_or_a_standing_grant_forwards_a_call_needing_approval() {
         (HeldCallRefusal::NotAllowed, "approval_not_allowed"),
         (HeldCallRefusal::Denied, "approval_denied"),
         (HeldCallRefusal::Spent, "approval_spent"),
+        (HeldCallRefusal::Expired, "approval_expired"),
+        (HeldCallRefusal::Unsealed, "approval_unsealed"),
+        (HeldCallRefusal::OtherDecider, "approval_other_decider"),
     ] {
         let verdict = admitted(Some(HeldCallAdmission::Refused(refusal)), true);
         assert_eq!(reason_of(&verdict), Some(reason));

@@ -1,17 +1,34 @@
 //! [`ApprovalDecider`]: the decision on a held call, checked against the
-//! instance's governance chain.
+//! instance's governance chain and sealed.
 //!
 //! It is built from the approval service and the [`DecisionPolicy`] over the
 //! host's governance watch, which exists only once the API context has sealed
 //! its host seeds, so it is provided in that phase; a host with no governance
 //! watch has no decider and no allow can be recorded on it.
 //!
+//! The decider is the one writer of a decision
+//! (`ApprovalRepository::record_decision_in`; a source gate keeps every other
+//! caller and every other write of the decision columns out). Only the held
+//! call's requester decides it. An allow is recorded with the end of its
+//! window, the row's own hold length counted from the decision on the
+//! service's clock, and the [`DecisionSealer`]'s seal over the decision, the
+//! requester, the session that holds the call, the managed MCP server and
+//! tool, the held input's digest, the approver, the decision time and that
+//! window; a host that cannot seal records no allow and answers
+//! [`SessionsError::DecisionSealUnavailable`]. A held call no session holds is
+//! decided in one transaction with no session record to lock or settle, and an
+//! allow for the session given to it is recorded as a single allow.
+//!
+//! [`DecisionSealer`]: super::DecisionSealer
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use chrono::{DateTime, SubsecRound, Utc};
 use systemprompt_extension::prelude::{ProvideError, Resolved};
 use systemprompt_governance::policy::{
-    ApprovalRepository, ApprovalStatus, ApprovalVerdict, GovernanceEngine,
+    ApprovalRepository, ApprovalRequest, ApprovalStatus, ApprovalVerdict, GovernanceEngine,
+    SealedAllow,
 };
 use systemprompt_identifiers::{CallId, ContextId, UserId};
 use systemprompt_models::sessions::{
@@ -20,10 +37,11 @@ use systemprompt_models::sessions::{
 use systemprompt_traits::ConfigWatch;
 
 use super::granted::{allowed_once_only, unseen_input};
+use super::seal::SealInput;
 use super::{ApprovalService, expired_response, recorded_response};
 use crate::approvals::DecisionPolicy;
 use crate::sessions::service::Routed;
-use crate::sessions::{SessionRepository, SessionsError, SessionsResult};
+use crate::sessions::{SessionRepository, SessionRow, SessionsError, SessionsResult};
 
 /// The approval service with the governance chain every allow is checked
 /// against.
@@ -31,6 +49,28 @@ use crate::sessions::{SessionRepository, SessionsError, SessionsResult};
 pub struct ApprovalDecider {
     approvals: ApprovalService,
     policy: DecisionPolicy,
+}
+
+fn status_of<'d>(
+    decision: &'d ApprovalDecision,
+    session: Option<&SessionRow>,
+    request: &ApprovalRequest,
+) -> SessionsResult<(ApprovalStatus, Option<&'d str>)> {
+    Ok(match decision {
+        ApprovalDecision::Allow => (ApprovalStatus::Approved, None),
+        ApprovalDecision::AllowForSession => {
+            let once = match session {
+                Some(session) => allowed_once_only(session, request)?,
+                None => true,
+            };
+            if once {
+                (ApprovalStatus::Approved, None)
+            } else {
+                (ApprovalStatus::AllowedForSession, None)
+            }
+        },
+        ApprovalDecision::Deny { feedback } => (ApprovalStatus::Denied, feedback.as_deref()),
+    })
 }
 
 impl ApprovalDecider {
@@ -82,30 +122,89 @@ impl ApprovalDecider {
             }
         }
         let username = decider.map_or_else(|| owner.as_str().to_owned(), |user| user.name);
-        let (status, note) = match decision {
-            ApprovalDecision::Allow => (ApprovalStatus::Approved, None),
-            ApprovalDecision::AllowForSession if allowed_once_only(&session, &request)? => {
-                (ApprovalStatus::Approved, None)
-            },
-            ApprovalDecision::AllowForSession => (ApprovalStatus::AllowedForSession, None),
-            ApprovalDecision::Deny { feedback } => (ApprovalStatus::Denied, feedback.as_deref()),
+        let (status, note) = status_of(decision, session.as_ref(), &request)?;
+        let decided_at = self.approvals.now().trunc_subsecs(6);
+        let admits_until = decided_at + (request.expires_at - request.created_at);
+        let seal = if status.allows() {
+            Some(
+                self.sealed(call_id, status, owner, (decided_at, admits_until))
+                    .await?,
+            )
+        } else {
+            None
         };
         let verdict = ApprovalVerdict {
             status,
             approver_id: owner,
             approver_username: &username,
             note,
+            decided_at,
+            admits: seal
+                .as_deref()
+                .map(|seal| SealedAllow { admits_until, seal }),
         };
+        match session {
+            Some(session) => self.record_for_session(&session, &request, &verdict).await,
+            None => self.record_sessionless(&request, &verdict).await,
+        }
+    }
+
+    async fn sealed(
+        &self,
+        call_id: &CallId,
+        status: ApprovalStatus,
+        approver: &UserId,
+        (decided_at, admits_until): (DateTime<Utc>, DateTime<Utc>),
+    ) -> SessionsResult<String> {
+        let held = self
+            .approvals
+            .links
+            .find_held(call_id)
+            .await?
+            .ok_or_else(|| SessionsError::ApprovalNotFound(call_id.clone()))?;
+        self.approvals
+            .sealer
+            .seal(&SealInput {
+                call_id,
+                status,
+                requested_by: &held.requested_by,
+                context_id: held.context_id.as_ref(),
+                server: held.mcp_server.as_ref(),
+                tool: held.mcp_tool.as_ref(),
+                args_digest: &held.args_digest,
+                approver,
+                decided_at,
+                admits_until,
+            })
+            .ok_or_else(|| SessionsError::DecisionSealUnavailable(call_id.clone()))
+    }
+
+    async fn record_for_session(
+        &self,
+        session: &SessionRow,
+        request: &ApprovalRequest,
+        verdict: &ApprovalVerdict<'_>,
+    ) -> SessionsResult<ApprovalDecisionResponse> {
+        let call_id = &request.call_id;
         let context_id = &session.context_id;
         let mut tx = self.approvals.repo().pool().begin().await?;
         let locked = SessionRepository::lock_record(&mut tx, context_id)
             .await?
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        if let Some(resolved) = ApprovalRepository::resolve_in(&mut tx, call_id, &verdict).await? {
-            let response = recorded_response(&resolved, DecisionRecording::Recorded)?;
+        if let Some(recorded) =
+            ApprovalRepository::record_decision_in(&mut tx, call_id, verdict).await?
+        {
+            let response = recorded_response(&recorded, DecisionRecording::Recorded)?;
             let routed = self
                 .approvals
-                .apply_recorded_in_tx(&mut tx, context_id, &locked, &request, &response, owner)
+                .apply_recorded_in_tx(
+                    &mut tx,
+                    context_id,
+                    &locked,
+                    request,
+                    &response,
+                    verdict.approver_id,
+                )
                 .await?;
             tx.commit().await?;
             if let Some(Routed::Handoff(handoff)) = routed {
@@ -114,12 +213,30 @@ impl ApprovalDecider {
             return Ok(response);
         }
         tx.rollback().await?;
-        self.after_lost_race(&session.context_id, call_id).await
+        self.after_lost_race(Some(context_id), call_id).await
+    }
+
+    async fn record_sessionless(
+        &self,
+        request: &ApprovalRequest,
+        verdict: &ApprovalVerdict<'_>,
+    ) -> SessionsResult<ApprovalDecisionResponse> {
+        let call_id = &request.call_id;
+        let mut tx = self.approvals.repo().pool().begin().await?;
+        if let Some(recorded) =
+            ApprovalRepository::record_decision_in(&mut tx, call_id, verdict).await?
+        {
+            let response = recorded_response(&recorded, DecisionRecording::Recorded)?;
+            tx.commit().await?;
+            return Ok(response);
+        }
+        tx.rollback().await?;
+        self.after_lost_race(None, call_id).await
     }
 
     async fn after_lost_race(
         &self,
-        context_id: &ContextId,
+        context_id: Option<&ContextId>,
         call_id: &CallId,
     ) -> SessionsResult<ApprovalDecisionResponse> {
         let current = self
@@ -132,9 +249,11 @@ impl ApprovalDecider {
             return recorded_response(&current, DecisionRecording::AlreadyDecided);
         }
         if let Some(decided_at) = self.approvals.store.expire_one(call_id).await? {
-            self.approvals
-                .apply_timed_out(context_id, call_id, decided_at)
-                .await?;
+            if let Some(context_id) = context_id {
+                self.approvals
+                    .apply_timed_out(context_id, call_id, decided_at)
+                    .await?;
+            }
             return Ok(expired_response(call_id, decided_at));
         }
         let settled = self

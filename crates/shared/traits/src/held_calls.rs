@@ -20,20 +20,43 @@
 //! is conferred on the kernel's MCP proxy under its reserved row, so no other
 //! member can stand in for it.
 //!
+//! A claim names its holder: a remote role's session ([`HeldHolder::Session`],
+//! from its credential) or a caller with no session ([`HeldHolder::Caller`],
+//! an A2A runtime or a direct MCP client), whose held calls are bound to the
+//! caller, the server, the tool and the input digest. An allow admits only when
+//! the approval decider recorded and sealed it for the call's own requester
+//! and its window has not ended; an allow past its window is refused
+//! `approval_expired`, one whose seal does not verify `approval_unsealed`,
+//! and one recorded by anyone but the requester `approval_other_decider`.
+//!
+//! [`HeldCallLedger::hold`] is the hold of a caller with no session: it
+//! rejoins the caller's open held call for the same server, tool and input or
+//! opens one, waits up to the request's hold for its owner's decision, and
+//! answers the spent allow, the still-pending call id or the refusal.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use systemprompt_identifiers::{CallId, ContextId, McpServerId, McpToolName, UserId};
 
 use crate::repository::BoxedSource;
 
-/// One role call the proxy asks the ledger to admit.
+/// Who holds a held call: a remote role's session, or a caller with no
+/// session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldHolder<'a> {
+    Session(&'a ContextId),
+    Caller,
+}
+
+/// One call the proxy asks the ledger to admit.
 #[derive(Debug, Clone, Copy)]
 pub struct HeldCallClaim<'a> {
-    pub context_id: &'a ContextId,
+    pub holder: HeldHolder<'a>,
     pub owner: &'a UserId,
     pub call_id: Option<&'a CallId>,
     pub server: &'a McpServerId,
@@ -54,6 +77,9 @@ pub enum HeldCallRefusal {
     NotAllowed,
     Denied,
     Spent,
+    Expired,
+    Unsealed,
+    OtherDecider,
 }
 
 impl HeldCallRefusal {
@@ -68,6 +94,9 @@ impl HeldCallRefusal {
             Self::NotAllowed => "approval_not_allowed",
             Self::Denied => "approval_denied",
             Self::Spent => "approval_spent",
+            Self::Expired => "approval_expired",
+            Self::Unsealed => "approval_unsealed",
+            Self::OtherDecider => "approval_other_decider",
         }
     }
 }
@@ -80,12 +109,37 @@ pub enum HeldCallAdmission {
     Refused(HeldCallRefusal),
 }
 
-/// The ledger of a remote role's held calls, as the MCP proxy consults it.
+/// A governed call of a caller with no session that the chain held for its
+/// owner's approval.
+#[derive(Debug, Clone, Copy)]
+pub struct HoldRequest<'a> {
+    pub owner: &'a UserId,
+    pub server: &'a McpServerId,
+    pub tool: &'a McpToolName,
+    // JSON: the tool's arguments as the caller sends them, whose schema the
+    // MCP server owns.
+    pub arguments: &'a serde_json::Value,
+    pub rule: &'a str,
+    pub wait: Duration,
+    pub expiry: Duration,
+}
+
+/// What the ledger answered for a hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HoldOutcome {
+    Admitted(CallId),
+    Pending(CallId),
+    Refused(HeldCallRefusal),
+}
+
+/// The ledger of held calls, as the MCP proxy consults it.
 ///
 /// `#[async_trait]` because the proxy holds it as `Arc<dyn HeldCallLedger>`.
 #[async_trait]
 pub trait HeldCallLedger: Send + Sync {
     async fn admit(&self, claim: HeldCallClaim<'_>) -> Result<HeldCallAdmission, BoxedSource>;
+
+    async fn hold(&self, request: HoldRequest<'_>) -> Result<HoldOutcome, BoxedSource>;
 }
 
 pub type DynHeldCallLedger = Arc<dyn HeldCallLedger>;

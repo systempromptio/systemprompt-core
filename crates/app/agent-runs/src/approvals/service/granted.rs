@@ -19,8 +19,13 @@
 //!
 //! An allow that names the hash of the input its decider saw is refused when
 //! that hash is not the held call's: the decider allowed other input. An
-//! allow that names no hash is refused the same way whenever the held call
-//! carries one, so a client cannot skip the check; a deny needs none.
+//! allow that names no hash is recorded against the held input: the row's
+//! arguments and digest are never rewritten after it is opened, and a spend
+//! compares the digest exactly, so the allow admits only the input that was
+//! held. A deny needs no hash.
+//!
+//! A session grant for a managed MCP target stands only while its allow's
+//! seal verifies (the ledger's standing check).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -41,9 +46,6 @@ pub(super) fn is_widening(request: &ApprovalRequest) -> bool {
 pub(super) fn unseen_input(request: &ApprovalRequest, seen: Option<&str>) -> SessionsResult<()> {
     match seen {
         Some(hash) if hash != request.args_digest => {
-            Err(SessionsError::ApprovalInputChanged(request.call_id.clone()))
-        },
-        None if !request.args_digest.is_empty() => {
             Err(SessionsError::ApprovalInputChanged(request.call_id.clone()))
         },
         Some(_) | None => Ok(()),
@@ -82,8 +84,7 @@ impl ApprovalDecider {
         let standing = match target {
             Some(target) => {
                 self.approvals()
-                    .links
-                    .find_standing(&HeldCallScope {
+                    .has_standing(&HeldCallScope {
                         context_id,
                         owner,
                         server: &target.server,

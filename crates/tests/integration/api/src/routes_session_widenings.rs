@@ -44,6 +44,11 @@ fn mount(pool: &DbPool) -> Result<Approvals> {
         store.clone(),
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
+    )
+    .sealing_with(
+        systemprompt_agent_runs::approvals::DecisionSealer::from_store(
+            &*systemprompt_test_fixtures::fixture_secret_store(),
+        ),
     );
     Ok(Approvals {
         sessions,

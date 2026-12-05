@@ -90,6 +90,10 @@ mod routes_agent_tasks;
 mod routes_sessions;
 
 #[cfg(test)]
+mod approval_integrity;
+#[cfg(test)]
+mod approval_seal_scope;
+#[cfg(test)]
 mod role_call_forged;
 #[cfg(test)]
 mod role_call_proxy;

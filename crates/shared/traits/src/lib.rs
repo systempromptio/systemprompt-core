@@ -73,6 +73,7 @@ pub use config_watch::{CONFIG_WATCH_POLL, ConfigVersionSource, ConfigWatch, Watc
 pub use held::Held;
 pub use held_calls::{
     DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallLedger, HeldCallRefusal,
+    HeldHolder, HoldOutcome, HoldRequest,
 };
 pub use stream_drain::{StreamDrain, StreamDrainWatch};
 pub mod analytics_events;

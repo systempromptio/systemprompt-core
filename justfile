@@ -1280,6 +1280,10 @@ lint-bridge-typed-warnings *ARGS:
 lint-state-compare *ARGS:
     ./scripts/lint-state-compare.sh {{ARGS}}
 
+# A held call's decision recorded anywhere but the approval decider.
+lint-approval-writers *ARGS:
+    ./scripts/lint-approval-writers.sh {{ARGS}}
+
 # An identifier converted to text inside a sqlx query macro's bind arguments.
 lint-typed-binds *ARGS:
     python3 ./scripts/lint-typed-binds.py {{ARGS}}

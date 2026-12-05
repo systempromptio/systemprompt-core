@@ -90,9 +90,9 @@ pub use app::{
 pub use appearance::{Appearance, AppearanceSource, InstanceThemeMode};
 #[cfg(feature = "approvals")]
 pub use approvals::{
-    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalView, Approvals, ApprovalsListener,
-    ApprovalsSnapshot, CallId, DecidedApproval, DecisionFault, HeldTarget, NetworkDestination,
-    PathAccess, PolicyWidening, Recording,
+    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalSession, ApprovalView, Approvals,
+    ApprovalsListener, ApprovalsSnapshot, CallId, DecidedApproval, DecisionFault, HeldTarget,
+    NetworkDestination, PathAccess, PolicyWidening, Recording,
 };
 #[cfg(feature = "brain")]
 pub use brain::Brain;

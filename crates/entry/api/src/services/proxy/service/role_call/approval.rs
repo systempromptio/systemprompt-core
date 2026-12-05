@@ -25,7 +25,9 @@ use systemprompt_models::mcp::McpServerType;
 use systemprompt_models::sessions::role_context;
 use systemprompt_provider_contracts::MissingDependency;
 use systemprompt_runtime::AppContext;
-use systemprompt_traits::{DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallRefusal};
+use systemprompt_traits::{
+    DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallRefusal, HeldHolder,
+};
 
 pub(super) fn tool_policy(
     ctx: &AppContext,
@@ -94,7 +96,7 @@ pub(super) async fn admit(
     let ledger = ledger(ctx, check.service)?;
     ledger
         .admit(HeldCallClaim {
-            context_id: &context_id,
+            holder: HeldHolder::Session(&context_id),
             owner: caller.user_id(),
             call_id: check.held,
             server: &server,

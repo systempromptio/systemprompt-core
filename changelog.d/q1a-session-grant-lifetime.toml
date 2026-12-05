@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Approvals"
+text = "A session grant for a managed MCP tool stands until its session completes, fails or is cancelled; an idle, offline or released session keeps it. It is honoured only when the approval decider recorded and sealed it for the session's owner."

@@ -39,8 +39,8 @@ pub mod types;
 
 pub use approval::{
     ApprovalListFilter, ApprovalOutcome, ApprovalRepository, ApprovalRequest, ApprovalStats,
-    ApprovalStatus, ApprovalVerdict, ExpiredApproval, HeldSpend, NewApprovalRequest, args_digest,
-    wait_for_decision,
+    ApprovalStatus, ApprovalVerdict, DECISION_MARKER, DecisionRecord, ExpiredApproval, HeldSpend,
+    NewApprovalRequest, OpenHold, SealedAllow, VerifiedAllow, args_digest, wait_for_decision,
 };
 pub use audit::{
     ApproverStamp, AuditOrigin, AuditTarget, ChainEntryOutcome, ChainEntryResult, DecisionAudit,

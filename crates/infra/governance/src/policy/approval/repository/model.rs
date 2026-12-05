@@ -9,6 +9,8 @@ use systemprompt_identifiers::{
 };
 use systemprompt_models::sessions::HeldTarget;
 
+pub const DECISION_MARKER: &str = "approval_decider";
+
 /// A held call a timeout sweep marked `expired`, and when.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExpiredApproval {
@@ -21,10 +23,10 @@ pub struct ExpiredApproval {
 ///
 /// A decision moves a row out of `Pending` exactly once: it is written with
 /// `UPDATE ... WHERE status = 'pending'`, so the first decision wins in the
-/// database and a later one updates nothing ([`ApprovalRepository::resolve`]
-/// returns `None`).
+/// database and a later one updates nothing
+/// ([`ApprovalRepository::record_decision_in`] returns `None`).
 ///
-/// [`ApprovalRepository::resolve`]: super::ApprovalRepository::resolve
+/// [`ApprovalRepository::record_decision_in`]: super::ApprovalRepository::record_decision_in
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, sqlx::Type)]
 #[sqlx(type_name = "TEXT", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
@@ -150,27 +152,89 @@ pub struct NewApprovalRequest<'a> {
     pub expires_in_seconds: u64,
 }
 
-/// One human's answer to a held call.
+/// One human's answer to a held call, as the approval decider records it.
 ///
-/// Grouped rather than passed loose because the four fields are only ever
-/// meaningful together: a status without an approver is not a decision.
+/// Grouped rather than passed loose because the fields are only ever
+/// meaningful together: a status without an approver is not a decision. An
+/// allow carries the end of the window it admits in and the decider's seal;
+/// a deny carries neither.
 #[derive(Debug, Clone, Copy)]
 pub struct ApprovalVerdict<'a> {
     pub status: ApprovalStatus,
     pub approver_id: &'a UserId,
     pub approver_username: &'a str,
     pub note: Option<&'a str>,
+    pub decided_at: DateTime<Utc>,
+    pub admits: Option<SealedAllow<'a>>,
+}
+
+/// The window and seal an allow is recorded with.
+#[derive(Debug, Clone, Copy)]
+pub struct SealedAllow<'a> {
+    pub admits_until: DateTime<Utc>,
+    pub seal: &'a str,
+}
+
+/// The decision columns of a held call, as a spend reads them back before it
+/// verifies the seal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecisionRecord {
+    pub requested_by: UserId,
+    pub approver_id: Option<UserId>,
+    pub decided_at: Option<DateTime<Utc>>,
+    pub admits_until: Option<DateTime<Utc>>,
+    pub marker: Option<String>,
+    pub seal: Option<String>,
+}
+
+impl DecisionRecord {
+    #[must_use]
+    pub fn by_decider(&self) -> bool {
+        self.marker.as_deref() == Some(DECISION_MARKER)
+    }
+
+    #[must_use]
+    pub fn by_requester(&self) -> bool {
+        self.approver_id.as_ref() == Some(&self.requested_by)
+    }
+
+    #[must_use]
+    pub fn admits_at(&self, now: DateTime<Utc>) -> bool {
+        self.admits_until.is_some_and(|until| until > now)
+    }
+}
+
+/// The sealed columns a spend verified, compared again by the spend's
+/// `UPDATE` so a row edited after the read is not spent.
+#[derive(Debug, Clone, Copy)]
+pub struct VerifiedAllow<'a> {
+    pub status: ApprovalStatus,
+    pub decided_at: DateTime<Utc>,
+    pub admits_until: DateTime<Utc>,
+    pub seal: &'a str,
 }
 
 /// The single spend of an allowed held call.
 ///
-/// The session it is recorded for, its requester (the session's owner), the
-/// managed MCP server and tool it was held for and the digest of the input the
-/// owner was shown.
+/// The session it is recorded for (none for a held call of a caller with no
+/// session), its requester, the managed MCP server and tool it was held for,
+/// the digest of the input the owner was shown and the sealed decision the
+/// spender verified.
 #[derive(Debug, Clone, Copy)]
 pub struct HeldSpend<'a> {
     pub call_id: &'a CallId,
-    pub context_id: &'a ContextId,
+    pub context_id: Option<&'a ContextId>,
+    pub requested_by: &'a UserId,
+    pub server: &'a McpServerId,
+    pub tool: &'a McpToolName,
+    pub args_digest: &'a str,
+    pub allow: VerifiedAllow<'a>,
+}
+
+/// The newest held call of a caller with no session for one server, tool and
+/// input that can still be answered or spent.
+#[derive(Debug, Clone, Copy)]
+pub struct OpenHold<'a> {
     pub requested_by: &'a UserId,
     pub server: &'a McpServerId,
     pub tool: &'a McpToolName,

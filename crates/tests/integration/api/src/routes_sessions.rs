@@ -91,6 +91,11 @@ pub(crate) fn mount(pool: &DbPool) -> Result<Sessions> {
         store.clone(),
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
+    )
+    .sealing_with(
+        systemprompt_agent_runs::approvals::DecisionSealer::from_store(
+            &*systemprompt_test_fixtures::fixture_secret_store(),
+        ),
     );
     let decider = ApprovalDecider::new(approvals.clone(), permitting()?);
     let schedules = ScheduleService::new(ScheduleRepository::new(pool), None);
@@ -594,30 +599,29 @@ async fn a_decider_provided_from_the_seeded_governance_watch_allows_a_held_call(
 }
 
 #[tokio::test]
-async fn an_allow_that_names_no_input_hash_is_refused_and_a_deny_needs_none() -> Result<()> {
+async fn an_allow_that_names_no_input_hash_is_recorded_and_a_deny_needs_none() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
     let owner = seed_admin_credential(&pool, "approvals-unbound")
         .await?
         .user_id;
     let state = mount(&pool)?;
     let context_id = remote_session(&state, &owner).await?;
-    let call_id = hold_call(&state, &owner, &context_id, 900).await?;
-    for kind in ["allow", "allow_for_session"] {
-        let (status, refused) = send(
-            state.approvals_as(&owner),
-            json_post(
-                &format!("/{call_id}/decision"),
-                decision(json!({ "kind": kind })),
-            ),
-        )
-        .await?;
-        assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
-        assert_eq!(refused["error_key"], json!("approval_input_changed"));
-    }
+    let allowed_call = hold_call(&state, &owner, &context_id, 900).await?;
+    let (status, allowed) = send(
+        state.approvals_as(&owner),
+        json_post(
+            &format!("/{allowed_call}/decision"),
+            decision(json!({ "kind": "allow" })),
+        ),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{allowed}");
+    assert_eq!(allowed["outcome"]["kind"], "allowed");
+    let denied_call = hold_call(&state, &owner, &context_id, 900).await?;
     let (status, denied) = send(
         state.approvals_as(&owner),
         json_post(
-            &format!("/{call_id}/decision"),
+            &format!("/{denied_call}/decision"),
             decision(json!({ "kind": "deny" })),
         ),
     )
@@ -805,8 +809,13 @@ async fn a_device_publishes_reserved_events_only_for_its_own_held_calls() -> Res
     .await?;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(
-        state.approvals.view(&victim, &call_id).await?.context_id,
-        held_in
+        state
+            .approvals
+            .view(&victim, &call_id)
+            .await?
+            .session
+            .map(|session| session.context_id),
+        Some(held_in)
     );
 
     let own_call = hold_call(&state, &attacker, &local, 900).await?;

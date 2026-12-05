@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT requested_by AS \"requested_by: UserId\",\n                   approver_id AS \"approver_id: UserId\",\n                   decided_at, allow_admits_until, decision_marker, decision_seal\n            FROM approval_requests WHERE call_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "requested_by: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "requested_by"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "approver_id: UserId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "approver_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "decided_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "decided_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "allow_admits_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "allow_admits_until"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "decision_marker",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "decision_marker"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "decision_seal",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "decision_seal"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "8147b49f83a12e3eff290c494f20c8b699d79297bdb84393e43172561ee0e1cc"
+}
