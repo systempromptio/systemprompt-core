@@ -21,13 +21,14 @@ use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{NativeSessionId, PublicationId, UserId};
 use systemprompt_models::feedback::receipts::ConsumerInstallationPlan;
 
+use crate::sync::device_credential::DeviceRenewal;
 use crate::sync::outbox::{self, Outbox};
 use crate::sync::poll::Scope;
 use crate::sync::ports::Store;
 use crate::sync::target::Target;
 
 use self::deliver::deliver;
-use self::device::{HeldDevice, forget_device, held_device};
+use self::device::{HeldDevice, held_device};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum WaitKey {
@@ -56,22 +57,24 @@ impl CaptureOutcome {
 }
 
 /// One account's runtime-file state: the waits of failed enrolments and
-/// installations and the plans last installed.
+/// installations, the plans last installed and the install's device renewal.
 #[derive(Debug)]
 pub struct RuntimeFiles {
     state_dir: PathBuf,
     device_label: String,
     waits: HashMap<WaitKey, Wait>,
     plans: HashMap<PublicationId, ConsumerInstallationPlan>,
+    renewal: DeviceRenewal,
 }
 
 impl RuntimeFiles {
-    pub fn new(state_dir: &Path, device_label: &str) -> Self {
+    pub fn new(state_dir: &Path, device_label: &str, renewal: DeviceRenewal) -> Self {
         Self {
             state_dir: state_dir.to_path_buf(),
             device_label: device_label.to_owned(),
             waits: HashMap::new(),
             plans: HashMap::new(),
+            renewal,
         }
     }
 
@@ -100,7 +103,7 @@ impl RuntimeFiles {
         )
         .await
         {
-            forget_device(scope);
+            self.forget_refused(scope, &device.credential).await;
             return incomplete;
         }
         let installed = self
@@ -115,7 +118,7 @@ impl RuntimeFiles {
             )
             .await
         {
-            forget_device(scope);
+            self.forget_refused(scope, &device.credential).await;
             return incomplete;
         }
         self.save_outbox(scope, &outbox).await;
@@ -151,7 +154,7 @@ impl RuntimeFiles {
         )
         .await
         {
-            forget_device(scope);
+            self.forget_refused(scope, &device.credential).await;
             return true;
         }
         self.save_outbox(scope, &outbox).await;

@@ -17,7 +17,8 @@ use super::record::{Forward, opened_event, prompts_of};
 use systemprompt_device::accounts::Accounts;
 use systemprompt_device::client::with_jwt;
 use systemprompt_device::control::{
-    ControlConsumer, ControlCursor, ControlSource, InstanceControls,
+    ControlConsumer, ControlCursor, ControlLink, ControlSource, DeviceCredentialSource,
+    InstanceControls,
 };
 use systemprompt_engine::run::Engine;
 use systemprompt_engine::run::publish::{DynIngest, Journal, Publisher};
@@ -27,6 +28,9 @@ use systemprompt_models::sessions::{
     ExecutionMode, SessionCursor, SessionOpenedPayload, SessionProvenance, TurnIndex,
 };
 use systemprompt_traits::{CancellationToken, OwnedTask};
+use tokio::sync::watch;
+
+use crate::sync::device_credential::{AccountDevice, DeviceRenewal, device_for};
 
 const JOURNAL_DIR: &str = "journal";
 const RECORDS_DIR: &str = "records";
@@ -34,13 +38,15 @@ const CONTROL_CURSOR: &str = "control.cursor";
 
 pub(super) type Targets = Arc<Mutex<HashMap<ContextId, Target>>>;
 
-/// What the host already holds: its engine, its accounts, the directory the
-/// device keeps its session journals and control cursor in, and the
-/// cancellation of its services.
+/// What the host already holds: its engine, its accounts, the install's
+/// device renewal the sync engine shares, the directory the device keeps its
+/// session journals and control cursor in, and the cancellation of its
+/// services.
 #[derive(Clone)]
 pub struct DeviceSessionsParts {
     pub engine: Engine,
     pub accounts: Accounts,
+    pub renewal: DeviceRenewal,
     pub dir: PathBuf,
     pub cancel: CancellationToken,
 }
@@ -70,6 +76,7 @@ pub struct DeviceSessions {
     dir: PathBuf,
     targets: Targets,
     cancel: CancellationToken,
+    link: watch::Receiver<ControlLink>,
     _controls: OwnedTask<()>,
 }
 
@@ -87,7 +94,10 @@ impl DeviceSessions {
         let Some(account) = accounts.active_id() else {
             return Ok(None);
         };
-        let Some(device) = accounts.device(&account)? else {
+        let Some(user) = accounts.user_id(&account)? else {
+            return Ok(None);
+        };
+        let Some(device) = device_for(accounts, &account, &user)? else {
             return Ok(None);
         };
         let client = accounts.client(&account)?;
@@ -99,16 +109,21 @@ impl DeviceSessions {
             })
             .await?
         };
+        let held: Arc<dyn DeviceCredentialSource> = Arc::new(AccountDevice {
+            store: accounts.clone(),
+            instance: client.clone(),
+            account,
+            user,
+            label: accounts.device_name().to_owned(),
+            renewal: parts.renewal.clone(),
+        });
         let ingest: DynIngest = Arc::new(InstanceIngest::new(
             client.clone(),
             Arc::clone(&credentials),
-            device.credential.clone(),
+            Arc::clone(&held),
         ));
-        let controls: Arc<dyn ControlSource> = Arc::new(InstanceControls::new(
-            client,
-            credentials,
-            device.credential,
-        ));
+        let controls: Arc<dyn ControlSource> =
+            Arc::new(InstanceControls::new(client, credentials, held));
         Self::over(
             parts,
             profile.device_sessions,
@@ -132,6 +147,7 @@ impl DeviceSessions {
         let consumer =
             ControlConsumer::open(controls, ControlCursor::at(parts.dir.join(CONTROL_CURSOR)))
                 .await?;
+        let link = consumer.link();
         let targets: Targets = Arc::default();
         let task = consume(
             consumer,
@@ -146,8 +162,14 @@ impl DeviceSessions {
             dir: parts.dir,
             targets,
             cancel: parts.cancel,
+            link,
             _controls: OwnedTask::spawn("device session controls", task),
         }))
+    }
+
+    #[must_use]
+    pub fn control_link(&self) -> watch::Receiver<ControlLink> {
+        self.link.clone()
     }
 
     pub async fn attach(

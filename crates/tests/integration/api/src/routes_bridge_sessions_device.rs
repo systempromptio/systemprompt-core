@@ -6,7 +6,9 @@
 //! user who presents no
 //! device credential is refused every route (403 `device_required`), a
 //! device credential of another user is refused as a bad credential (401),
-//! and a Remote role's credential is refused by the role gate (403).
+//! and a Remote role's credential is refused by the role gate (403). A
+//! refused device credential is logged with its reason kind, which the
+//! response does not carry beyond `invalid_device_credential`.
 
 use anyhow::Result;
 use axum::Router;
@@ -33,6 +35,7 @@ use systemprompt_users::{
     ApiKeyKind, ApiKeyLifetime, ApiKeyLimits, ApiKeyService, IssueApiKeyParams,
 };
 use tower::ServiceExt;
+use tracing_subscriber::prelude::*;
 
 use super::common::edge_view;
 
@@ -273,8 +276,85 @@ async fn a_caller_with_no_device_credential_is_refused_every_route() -> Result<(
     Ok(())
 }
 
-#[tokio::test]
+#[derive(Clone, Default)]
+struct LogLines(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for LogLines {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("log buffer").extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for LogLines {
+    type Writer = Self;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+impl LogLines {
+    fn rejection_reasons(&self) -> Vec<String> {
+        String::from_utf8(self.0.lock().expect("log buffer").clone())
+            .expect("UTF-8 logs")
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter(|event| event["fields"]["message"] == "device credential rejected")
+            .map(|event| {
+                event["fields"]["reason"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .collect()
+    }
+}
+
+fn capture() -> (LogLines, tracing::subscriber::DefaultGuard) {
+    let logs = LogLines::default();
+    let subscriber = tracing_subscriber::registry().with(
+        tracing_subscriber::fmt::layer()
+            .json()
+            .with_writer(logs.clone()),
+    );
+    let guard = tracing::subscriber::set_default(subscriber);
+    (logs, guard)
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_malformed_device_credential_is_logged_as_malformed() -> Result<()> {
+    let (logs, _guard) = capture();
+    let (app, pool, _ctx) = mounted().await?;
+    let user = seed_bridge_credential(&pool, "device-session-malformed@example.invalid").await?;
+    let (status, body) = send(
+        &app,
+        Method::GET,
+        ApiPaths::BRIDGE_SESSION_CONTROL,
+        &[
+            ("authorization", format!("Bearer {}", user.jwt.as_str())),
+            (DEVICE_CREDENTIAL, "not-a-device-credential".to_owned()),
+        ],
+        String::new(),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+    assert!(
+        body.to_string().contains("invalid_device_credential"),
+        "{body}"
+    );
+    assert!(!body.to_string().contains("malformed"), "{body}");
+    assert_eq!(logs.rejection_reasons(), vec!["malformed".to_owned()]);
+    Ok(())
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn a_device_credential_of_another_user_is_refused() -> Result<()> {
+    let (logs, _guard) = capture();
     let (app, pool, _ctx) = mounted().await?;
     let owner = seed_bridge_credential(&pool, "device-session-owner@example.invalid").await?;
     let other = seed_bridge_credential(&pool, "device-session-other@example.invalid").await?;
@@ -292,6 +372,8 @@ async fn a_device_credential_of_another_user_is_refused() -> Result<()> {
         body.to_string().contains("invalid_device_credential"),
         "{body}"
     );
+    assert!(!body.to_string().contains("other_user"), "{body}");
+    assert_eq!(logs.rejection_reasons(), vec!["other_user".to_owned()]);
     Ok(())
 }
 

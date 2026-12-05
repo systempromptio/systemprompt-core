@@ -23,6 +23,7 @@ use std::fmt;
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Deserializer};
+use systemprompt_identifiers::headers::{DEVICE_CREDENTIAL_MAX_LEN, DEVICE_CREDENTIAL_PREFIX};
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::protocol::error::{JwtError, SecretError};
@@ -130,10 +131,6 @@ impl RefreshToken {
         non_empty(raw.into(), Self::KIND).map(Self)
     }
 }
-
-pub const DEVICE_CREDENTIAL_MAX_LEN: usize = 256;
-
-pub const DEVICE_CREDENTIAL_PREFIX: &str = "sp_device_";
 
 impl DeviceCredential {
     pub fn new(raw: impl Into<String>) -> Result<Self, SecretError> {

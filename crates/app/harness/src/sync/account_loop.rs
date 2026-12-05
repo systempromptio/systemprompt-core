@@ -19,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::sync::bundles::BundleCache;
 use crate::sync::cadence::{Clock, RandomJitter};
+use crate::sync::device_credential::DeviceRenewal;
 use crate::sync::planner::{Next, Planner, Trigger};
 use crate::sync::poll::{Poller, Scope};
 use crate::sync::ports::Store;
@@ -36,6 +37,7 @@ pub(crate) struct LoopContext<S: Store, T: Target> {
     pub(crate) state_dir: PathBuf,
     pub(crate) cache_dir: PathBuf,
     pub(crate) device_label: String,
+    pub(crate) renewal: DeviceRenewal,
 }
 
 pub(crate) async fn run<S: Store, T: Target>(
@@ -65,7 +67,11 @@ pub(crate) async fn run<S: Store, T: Target>(
         status: Arc::clone(&context.status),
     };
     let bundles = BundleCache::new(&context.cache_dir);
-    let runtime = RuntimeFiles::new(&context.state_dir, &context.device_label);
+    let runtime = RuntimeFiles::new(
+        &context.state_dir,
+        &context.device_label,
+        context.renewal.clone(),
+    );
     let poller = Poller::new(scope, bundles, runtime);
     tracing::info!(account = %account, "sync loop started");
     drive(context, poller, cancel).await;

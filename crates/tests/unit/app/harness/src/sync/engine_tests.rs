@@ -10,6 +10,7 @@ use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use systemprompt_device::view::{InstanceSummary, SyncCounts};
+use systemprompt_harness::sync::device_credential::DeviceRenewal;
 use systemprompt_harness::sync::{AccountCounts, Launch, SyncEngine, with_summaries};
 
 use crate::sync::fake_ports::FakeStore;
@@ -84,6 +85,7 @@ async fn switching_accounts_clears_the_previous_one_and_syncs_the_next_at_once()
         cache_dir: dir.path().join("cache"),
         device_label: "Harness on WS-01".to_owned(),
         release_version: "1.2.3".to_owned(),
+        renewal: DeviceRenewal::new(),
         cancel: CancellationToken::new(),
     };
     let engine = SyncEngine::launch(launch, &Handle::current());
@@ -151,6 +153,7 @@ async fn every_synced_account_keeps_its_counts_after_a_switch() {
         cache_dir: dir.path().join("cache"),
         device_label: "Harness on WS-01".to_owned(),
         release_version: "1.2.3".to_owned(),
+        renewal: DeviceRenewal::new(),
         cancel: CancellationToken::new(),
     };
     let engine = SyncEngine::launch(launch, &Handle::current());

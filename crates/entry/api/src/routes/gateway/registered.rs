@@ -22,7 +22,11 @@
 //! the credential belongs to an active device of the same user the bearer
 //! names, and a credential that does not is refused as the bearer would be.
 //! Without that header, or on an instance that composes no device check, the
-//! principal names no device and every device-scoped route refuses it.
+//! principal names no device and every device-scoped route refuses it. A
+//! refused device credential is logged once with the user, the device when
+//! one was found, and the reason (`malformed`, `unknown_or_revoked`,
+//! `other_user`); neither the credential nor its digest is logged, and the
+//! response carries only the `invalid_device_credential` key.
 //!
 //! Only routes admitted here, and the gateway surface's principal-bound
 //! routes the gateway mount places behind `verified`, carry a
@@ -37,13 +41,15 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::Request;
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, HeaderValue};
 use axum::middleware::Next;
 use axum::response::IntoResponse;
 use systemprompt_extension::router::{DynDeviceCredentials, GatewayPrincipal};
 use systemprompt_extension::{Admitted, RouteProtection};
-use systemprompt_identifiers::JwtToken;
-use systemprompt_identifiers::headers::DEVICE_CREDENTIAL;
+use systemprompt_identifiers::headers::{
+    DEVICE_CREDENTIAL, DEVICE_CREDENTIAL_MAX_LEN, DEVICE_CREDENTIAL_PREFIX,
+};
+use systemprompt_identifiers::{DeviceId, JwtToken, UserId};
 use systemprompt_models::api::ApiError;
 use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_runtime::Kernel;
@@ -122,26 +128,66 @@ async fn principal(
             )
         })?;
     let device_id = match (devices, headers.get(DEVICE_CREDENTIAL)) {
-        (Some(devices), Some(presented)) => {
-            let device = devices
-                .verify_device(presented.to_str().unwrap_or_default())
-                .await
-                .map_err(|source| {
-                    ApiHttpError::from(
-                        ApiError::service_unavailable("Device credential check failed")
-                            .with_source(source),
-                    )
-                })?
-                .filter(|device| device.consumer_id == user.id)
-                .ok_or_else(device_rejected)?;
-            Some(device.device_id)
-        },
+        (Some(devices), Some(presented)) => Some(device_of(devices, presented, &user.id).await?),
         _ => None,
     };
     Ok(GatewayPrincipal::__from_kernel(user.id, device_id))
 }
 
-fn device_rejected() -> ApiHttpError {
+#[derive(Debug, Clone, Copy)]
+enum DeviceRefusal {
+    Malformed,
+    UnknownOrRevoked,
+    OtherUser,
+}
+
+impl DeviceRefusal {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Malformed => "malformed",
+            Self::UnknownOrRevoked => "unknown_or_revoked",
+            Self::OtherUser => "other_user",
+        }
+    }
+}
+
+async fn device_of(
+    devices: &DynDeviceCredentials,
+    presented: &HeaderValue,
+    user: &UserId,
+) -> Result<DeviceId, ApiHttpError> {
+    let Some(token) = presented.to_str().ok().filter(|token| {
+        token.starts_with(DEVICE_CREDENTIAL_PREFIX) && token.len() <= DEVICE_CREDENTIAL_MAX_LEN
+    }) else {
+        return Err(device_rejected(user, None, DeviceRefusal::Malformed));
+    };
+    let device = devices.verify_device(token).await.map_err(|source| {
+        ApiHttpError::from(
+            ApiError::service_unavailable("Device credential check failed").with_source(source),
+        )
+    })?;
+    match device {
+        Some(device) if device.consumer_id == *user => Ok(device.device_id),
+        Some(device) => Err(device_rejected(
+            user,
+            Some(&device.device_id),
+            DeviceRefusal::OtherUser,
+        )),
+        None => Err(device_rejected(user, None, DeviceRefusal::UnknownOrRevoked)),
+    }
+}
+
+fn device_rejected(
+    user: &UserId,
+    device: Option<&DeviceId>,
+    reason: DeviceRefusal,
+) -> ApiHttpError {
+    tracing::info!(
+        user_id = %user,
+        device_id = device.map(DeviceId::as_str),
+        reason = reason.as_str(),
+        "device credential rejected"
+    );
     ApiHttpError::from(
         ApiError::unauthorized("Device credential rejected")
             .with_error_key("invalid_device_credential"),

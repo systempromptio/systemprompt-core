@@ -10,6 +10,7 @@ use tokio::runtime::Handle;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
+use systemprompt_harness::sync::device_credential::DeviceRenewal;
 use systemprompt_harness::sync::{Launch, SyncEngine};
 
 use crate::sync::fake_ports::FakeStore;
@@ -72,6 +73,7 @@ impl Rig {
             cache_dir: dir.path().join("cache"),
             device_label: "Harness on WS-01".to_owned(),
             release_version: "1.2.3".to_owned(),
+            renewal: DeviceRenewal::new(),
             cancel: CancellationToken::new(),
         };
         let engine = SyncEngine::launch(launch, &Handle::current());

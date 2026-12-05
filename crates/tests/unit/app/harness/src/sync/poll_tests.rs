@@ -9,6 +9,7 @@ use systemprompt_models::bridge::manifest_version::ManifestVersion;
 use tokio::sync::watch;
 
 use systemprompt_harness::sync::bundles::BundleCache;
+use systemprompt_harness::sync::device_credential::DeviceRenewal;
 use systemprompt_harness::sync::planner::{Outcome, Planner, Trigger};
 use systemprompt_harness::sync::poll::{Poller, Scope};
 use systemprompt_harness::sync::runtime::RuntimeFiles;
@@ -45,7 +46,7 @@ pub(crate) fn rig() -> Rig {
     let poller = Poller::new(
         scope,
         BundleCache::new(dir.path()),
-        RuntimeFiles::new(dir.path(), "Harness on WS-01"),
+        RuntimeFiles::new(dir.path(), "Harness on WS-01", DeviceRenewal::new()),
     );
     Rig {
         store,

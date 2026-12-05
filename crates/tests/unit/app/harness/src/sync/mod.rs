@@ -2,6 +2,7 @@
 
 mod acceptance_tests;
 mod cadence_tests;
+mod device_credential_tests;
 mod engine_tests;
 mod fake_ports;
 mod fake_target;
