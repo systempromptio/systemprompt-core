@@ -6,7 +6,7 @@ text = "The well-known agent cards (`GET /.well-known/agent-card.json`, `/.well-
 [[crate]]
 name = "systemprompt-extension"
 section = "Breaking"
-text = "Removed `router::{AgentSurface, DynAgentSurface, AgentRouteState, AgentSurfaceRoutes, AgentSurfaceError}`. Added `router::holds_routes`: a set selecting a core-only word is held when its base is, or when each route's full path lies in a reserved row its owner holds. `mount_admitted`'s decorate hook takes the admitted set."
+text = "Removed `router::{AgentSurface, DynAgentSurface, AgentRouteState, AgentSurfaceRoutes, AgentSurfaceError}`. Added `router::holds_routes`: a set selecting a core-only word is held when its base is, or when each route's full path lies in a reserved row its owner holds. `mount_admitted`'s decorate hook takes the admitted set. `reserved::ReservationError` gains `GatewayPrefixOwnerNotCore`: a handed-over table naming a non-core gateway-prefix owner is refused."
 
 [[crate]]
 name = "systemprompt-agent-entry"
