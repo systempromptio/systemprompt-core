@@ -7,6 +7,12 @@
 //! event from a device for a call it does not hold. The turn counts the
 //! session's own prompts, so it carries on across a restart.
 //!
+//! A feed that lags is recovered the way the run pump recovers it: a lagged
+//! change feed re-reads the session's unsettled text through
+//! [`SessionProjection::recover`], which emits only what the follower has not
+//! been sent; a lagged event feed that finds the session idle does the same
+//! and then ends the open text, so the follower sees the whole text once.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -14,17 +20,17 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use systemprompt_engine::run::publish::{PublishError, Publisher};
-use systemprompt_engine::run::{Engine, EngineEvent};
+use systemprompt_engine::run::{Engine, EngineEvent, RunStatus};
 use systemprompt_engine::store::SessionId;
 use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload};
-use systemprompt_models::session::Message;
+use systemprompt_models::session::{Message, MessageWithParts};
 use systemprompt_models::sessions::{
     RemoteRoleLine, SessionCustomEvent, SessionOpenedPayload, TurnIndex,
 };
 use systemprompt_traits::CancellationToken;
 use tokio::sync::broadcast::error::RecvError;
 
-use crate::command::{RunEvent, SessionProjection};
+use crate::command::{Feed, RunEvent, SessionProjection};
 
 pub(super) fn opened_event(opened: SessionOpenedPayload) -> Result<AgUiEvent, serde_json::Error> {
     let custom = SessionCustomEvent::SessionOpened(opened);
@@ -36,9 +42,13 @@ pub(super) fn opened_event(opened: SessionOpenedPayload) -> Result<AgUiEvent, se
 }
 
 pub(super) async fn prompts_of(engine: &Engine, session: &SessionId) -> u32 {
-    let Ok(messages) = engine.messages(session).await else {
-        return 0;
-    };
+    engine
+        .messages(session)
+        .await
+        .map_or(0, |messages| prompts_in(&messages))
+}
+
+fn prompts_in(messages: &[MessageWithParts]) -> u32 {
     let count = messages
         .iter()
         .filter(|entry| matches!(&entry.message, Message::User(user) if !user.system))
@@ -78,19 +88,13 @@ impl Forward {
                 change = changes.recv() => match change {
                     Ok(change) if change.session_id() == Some(&self.session) => RunEvent::of_change(change),
                     Ok(_) => None,
-                    Err(RecvError::Lagged(skipped)) => {
-                        tracing::warn!(session = %self.session, skipped, "session changes lagged; the record misses them");
-                        None
-                    },
+                    Err(RecvError::Lagged(missed)) => Some(RunEvent::Lagged { feed: Feed::Store, missed }),
                     Err(RecvError::Closed) => return,
                 },
                 event = events.recv() => match event {
                     Ok(event) if engine_session(&event) == Some(&self.session) => RunEvent::of_engine(event),
                     Ok(_) => None,
-                    Err(RecvError::Lagged(skipped)) => {
-                        tracing::warn!(session = %self.session, skipped, "engine events lagged; the record misses them");
-                        None
-                    },
+                    Err(RecvError::Lagged(missed)) => Some(RunEvent::Lagged { feed: Feed::Engine, missed }),
                     Err(RecvError::Closed) => return,
                 },
             };
@@ -102,13 +106,58 @@ impl Forward {
             {
                 self.turn = self.turn.saturating_add(1);
             }
-            for line in projection.project(&run) {
+            let lines = match run {
+                RunEvent::Lagged { feed, missed } => {
+                    self.recovered(&mut projection, feed, missed).await
+                },
+                run => projection.project(&run),
+            };
+            for line in lines {
                 if let Err(error) = self.record(line).await {
                     tracing::warn!(session = %self.session, %error, "the session journal failed; publishing stops");
                     return;
                 }
             }
         }
+    }
+
+    async fn recovered(
+        &mut self,
+        projection: &mut SessionProjection,
+        feed: Feed,
+        missed: u64,
+    ) -> Vec<RemoteRoleLine> {
+        tracing::warn!(
+            session = %self.session,
+            ?feed,
+            missed,
+            "a session feed lagged; the unsettled text is read again"
+        );
+        let idle = self.engine.status(&self.session) == RunStatus::Idle;
+        if matches!(feed, Feed::Engine) && !idle {
+            return Vec::new();
+        }
+        let mut lines = match self.engine.messages(&self.session).await {
+            Ok(messages) => {
+                self.turn = self.turn.max(prompts_in(&messages));
+                projection.recover(&messages)
+            },
+            Err(error) => {
+                tracing::warn!(
+                    session = %self.session,
+                    %error,
+                    "the unsettled text could not be read again"
+                );
+                Vec::new()
+            },
+        };
+        if idle {
+            lines.extend(projection.project(&RunEvent::Status {
+                session_id: self.session.clone(),
+                status: RunStatus::Idle,
+            }));
+        }
+        lines
     }
 
     async fn record(&self, line: RemoteRoleLine) -> Result<(), PublishError> {

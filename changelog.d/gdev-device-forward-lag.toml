@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Device sessions"
+text = "A device session's forward to the instance recovers from a lagged change or event feed instead of dropping what it missed: it re-reads the session's unsettled text and sends only what the follower has not received, and when the session is idle it ends the open text, so the web and phone followers see the whole reply once."
