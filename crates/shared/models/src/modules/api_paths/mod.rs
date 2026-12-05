@@ -146,7 +146,6 @@ impl ApiPaths {
     pub const DOCUMENTS: &'static str = "/api/v1/documents";
     pub const DOCUMENT_ROUTE: &'static str = "/api/v1/documents/{document_id}";
     pub const DOCUMENT_COMMENTS_ROUTE: &'static str = "/api/v1/documents/{document_id}/comments";
-    pub const DOCUMENT_EDITS_ROUTE: &'static str = "/api/v1/documents/{document_id}/edits";
     pub const DOCUMENT_COMMENT_RESOLVE_ROUTE: &'static str =
         "/api/v1/documents/{document_id}/comments/{comment_id}/resolve";
     pub const DOCUMENT_COMMENT_REOPEN_ROUTE: &'static str =
