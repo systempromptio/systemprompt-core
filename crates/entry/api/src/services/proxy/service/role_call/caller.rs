@@ -38,7 +38,6 @@ use systemprompt_governance::authz::{Decision, PendingReason};
 use systemprompt_governance::policy::{ApprovalSettings, GovernanceEngine};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
 use systemprompt_models::RequestContext;
-use systemprompt_models::auth::UserType;
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::{ConfigWatch, HoldOutcome, HoldRequest};
 
@@ -208,7 +207,7 @@ async fn hold(
     ) else {
         return unavailable();
     };
-    if caller.user_type() == UserType::Anon {
+    if caller.is_anonymous() {
         return Settlement::Refuse(
             UNIDENTIFIED,
             "a governed tools/call needs an authenticated caller".to_owned(),

@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "MCP"
+text = "A `tools/call` to a managed MCP server from an anonymous caller is refused `caller_unidentified`. A caller of unknown user type is treated as anonymous on the managed-server proxy, in `RequestContext::validate_authenticated`, on the MCP execution route and in OAuth client management."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Changed"
+text = "`RequestContext::validate_authenticated` refuses an unknown user type as it refuses an anonymous one."

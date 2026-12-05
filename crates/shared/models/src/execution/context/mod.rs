@@ -285,7 +285,7 @@ impl RequestContext {
         if self.auth.auth_token.is_none() {
             return Err(RequestContextValidationError::MissingAuthToken);
         }
-        if matches!(self.auth.user_type, UserType::Anon) {
+        if self.is_anonymous() {
             return Err(RequestContextValidationError::Unauthenticated);
         }
         Ok(())
