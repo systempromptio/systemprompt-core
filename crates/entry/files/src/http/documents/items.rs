@@ -128,7 +128,7 @@ pub(super) async fn create(
         .is_some_and(|value| value.starts_with("multipart/form-data"));
     let headers = request.headers().clone();
     let (document, revision) = if multipart {
-        let held = role_hold::admit(&state, &req_ctx, &headers, None).await?;
+        let held = role_hold::admit(&state, &req_ctx, &who, &headers, None).await?;
         let form = Multipart::from_request(request, &state).await?;
         let file = read_file(form).await?;
         let create = FileCreateRequest {
@@ -148,7 +148,7 @@ pub(super) async fn create(
         )?
     } else {
         let Json(body) = Json::<CreateBody>::from_request(request, &state).await?;
-        let held = role_hold::admit(&state, &req_ctx, &headers, body.held_write()).await?;
+        let held = role_hold::admit(&state, &req_ctx, &who, &headers, body.held_write()).await?;
         let create = CreateRequest {
             template_id: body.template_id,
             folder: body.folder_id,
@@ -244,7 +244,7 @@ pub(super) async fn update(
     if body.name.is_none() && body.folder_id.is_keep() {
         return Err(ApiError::bad_request("give a new `name`, a `folder_id`, or both").into());
     }
-    let held = role_hold::admit(&state, &req_ctx, &headers, body.held_write(&id)).await?;
+    let held = role_hold::admit(&state, &req_ctx, &who, &headers, body.held_write(&id)).await?;
     let folder = body.folder_id.into_move();
     let document = held.settle(
         state
@@ -274,7 +274,7 @@ pub(super) async fn delete(
     let trash = DriveWrite::Trash {
         document_id: id.clone(),
     };
-    let held = role_hold::admit(&state, &req_ctx, &headers, Some(trash)).await?;
+    let held = role_hold::admit(&state, &req_ctx, &who, &headers, Some(trash)).await?;
     held.settle(state.service.trash(&who.user, &id, &who.trace).await)?;
     Ok(StatusCode::NO_CONTENT)
 }

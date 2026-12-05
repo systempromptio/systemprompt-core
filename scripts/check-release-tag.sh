@@ -42,7 +42,7 @@ if [ -z "$TAGS" ]; then
 fi
 
 has_tag() {
-    printf '%s\n' "$TAGS" | grep -qxF "$1"
+    grep -qxF "$1" <<<"$TAGS"
 }
 
 older_than_current() {

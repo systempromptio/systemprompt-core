@@ -203,7 +203,7 @@ pub(super) async fn edits(
     if body.ops.is_empty() {
         return Err(ApiError::bad_request("ops must name at least one edit").into());
     }
-    let held = role_hold::admit(&state, &req_ctx, &headers, body.held_write(&id)).await?;
+    let held = role_hold::admit(&state, &req_ctx, &who, &headers, body.held_write(&id)).await?;
     let ran: DocumentsResult<Response> = async move {
         let mode = state
             .service
