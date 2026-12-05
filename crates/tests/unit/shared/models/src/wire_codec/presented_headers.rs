@@ -88,6 +88,8 @@ fn hop_framing_and_the_network_path_are_withheld() {
     }
 }
 
+const CREDENTIAL_VALUE_PREFIX: &str = "DEVICE_CREDENTIAL_PREFIX";
+
 fn declared_constants() -> Vec<(String, String)> {
     let path =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../shared/identifiers/src/headers.rs");
@@ -98,6 +100,9 @@ fn declared_constants() -> Vec<(String, String)> {
         .filter_map(|line| {
             let rest = line.strip_prefix("pub const ")?;
             let (name, value) = rest.split_once(": &str = \"")?;
+            if name == CREDENTIAL_VALUE_PREFIX {
+                return None;
+            }
             Some((name.to_owned(), value.strip_suffix("\";")?.to_owned()))
         })
         .collect()

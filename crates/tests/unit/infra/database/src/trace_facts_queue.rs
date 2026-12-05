@@ -17,6 +17,10 @@ async fn queues(trace_id: &str) -> bool {
     ] {
         sqlx::query(statement).execute(&mut *tx).await.unwrap();
     }
+    sqlx::query("SET CONSTRAINTS projection_backlog_staged_flush IMMEDIATE")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
     sqlx::query("DELETE FROM projection_backlog WHERE projection = 'trace_facts' AND key = $1")
         .bind(trace_id)
         .execute(&mut *tx)

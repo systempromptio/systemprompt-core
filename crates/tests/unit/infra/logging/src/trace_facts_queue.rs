@@ -6,8 +6,8 @@ use systemprompt_test_fixtures::test_db_pool;
 async fn insert_log(pool: &sqlx::PgPool, trace_id: &str) -> String {
     let id = format!("trace-queue-{}", uuid::Uuid::new_v4().simple());
     sqlx::query(
-        "INSERT INTO logs (id, level, module, message, trace_id)
-         VALUES ($1, 'INFO', 'systemprompt_api::gateway', 'GET /v1/bridge/notifications -> 200', $2)",
+        "INSERT INTO logs (id, level, module, message, trace_id, user_id)
+         VALUES ($1, 'INFO', 'systemprompt_api::gateway', 'GET /v1/bridge/notifications -> 200', $2, 'trace-queue-user')",
     )
     .bind(&id)
     .bind(trace_id)
