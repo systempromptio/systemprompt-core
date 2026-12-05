@@ -144,7 +144,7 @@ impl SubjectDirectory for UserSubjectDirectory {
     ) -> Result<Vec<SubjectMatch>, SubjectDirectoryError> {
         let users = self
             .users
-            .search_active_by_prefix(query, i64::try_from(limit).unwrap_or(i64::MAX))
+            .search_active_people(query, i64::try_from(limit).unwrap_or(i64::MAX))
             .await
             .map_err(lookup_failed)?;
         Ok(users

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name, email, full_name, display_name, status AS \"status: crate::models::UserStatus\", email_verified,\n                      roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind\n               FROM users\n               WHERE status = $1 AND NOT ($2 = ANY(roles)) AND NOT is_bot\n                 AND NOT EXISTS (\n                     SELECT 1 FROM UNNEST($3::text[]) AS w(word)\n                     WHERE (' ' || translate(lower(concat_ws(' ', display_name, name, email, full_name, id)), 'áàäâãåéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÅÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ.-_@', 'aaaaaaeeeeiiiiooooouuuuncaaaaaaeeeeiiiiooooouuuunc    '))\n                           NOT LIKE ('% ' || translate(lower(w.word), 'áàäâãåéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÅÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ.-_@', 'aaaaaaeeeeiiiiooooouuuuncaaaaaaeeeeiiiiooooouuuunc    ') || '%')\n                 )\n               ORDER BY COALESCE(display_name, full_name, name), id\n               LIMIT $4",
+  "query": "SELECT id, name, email, full_name, display_name, status AS \"status: crate::models::UserStatus\", email_verified,\n                      roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind\n               FROM users\n               WHERE status = $1 AND NOT ($2 = ANY(roles)) AND NOT is_bot\n                 AND NOT EXISTS (\n                     SELECT 1 FROM UNNEST($3::text[]) AS w(word)\n                     WHERE (' ' || translate(lower(concat_ws(' ', display_name, name, full_name, id)), 'áàäâãåéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÅÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ.-_@', 'aaaaaaeeeeiiiiooooouuuuncaaaaaaeeeeiiiiooooouuuunc    '))\n                           NOT LIKE ('% ' || translate(lower(w.word), 'áàäâãåéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÅÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ.-_@', 'aaaaaaeeeeiiiiooooouuuuncaaaaaaeeeeiiiiooooouuuunc    ') || '%')\n                 )\n               ORDER BY COALESCE(display_name, full_name, name), id\n               LIMIT $4",
   "describe": {
     "columns": [
       {
@@ -183,5 +183,5 @@
       false
     ]
   },
-  "hash": "fac00ba36d19b097f289d480399b0ac5336d58bf2668185ff5ee0a46d12db49d"
+  "hash": "431d3cdade3582edfee3f3b11191b136de0095e5c66c8cd32af7a96cf5709dd1"
 }
