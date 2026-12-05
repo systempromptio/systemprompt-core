@@ -1,6 +1,6 @@
 //! Every privileged shape a core member holds in one table: the shapes every
-//! composition has, the identity and files routes', `agent-http`'s, the
-//! relay's, then the Slack and Teams shapes their features add.
+//! composition has, the identity, files and agent routes', the relay's, then
+//! the Slack and Teams shapes their features add.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
