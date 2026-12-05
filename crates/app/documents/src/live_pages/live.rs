@@ -11,12 +11,13 @@
 //! ([`LivePages::reads`]) within the policy's `reads_per_minute` for one
 //! viewer, document and server ([`LivePages::take_read`]). The count is this
 //! node's and resets each minute; a node that cannot read its count runs the
-//! call as a write.
+//! call as a write. The warning for a listed read that is not pinned is
+//! logged once per server, tool and listed digest on each node.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Utc};
@@ -43,7 +44,10 @@ pub struct LivePages {
     policy: LivePagesPolicy,
     servers: BTreeMap<McpServerId, LivePageServer>,
     spent: Arc<Mutex<HashMap<(UserId, DocumentId, McpServerId), (i64, u32)>>>,
+    warned: Arc<Mutex<HashSet<(McpServerId, McpToolName, Option<String>)>>>,
 }
+
+const WARNED_CAP: usize = 1024;
 
 impl LivePages {
     #[must_use]
@@ -55,6 +59,7 @@ impl LivePages {
             policy,
             servers: servers.into_iter().collect(),
             spent: Arc::default(),
+            warned: Arc::default(),
         }
     }
 
@@ -78,7 +83,10 @@ impl LivePages {
         let pinned = self
             .policy
             .lists_read(server, &listed.name, listed.schema.as_deref());
-        if !pinned && self.policy.names_read(server, &listed.name) {
+        if !pinned
+            && self.policy.names_read(server, &listed.name)
+            && self.first_warning(server, listed)
+        {
             tracing::warn!(
                 %server,
                 tool = %listed.name,
@@ -87,6 +95,16 @@ impl LivePages {
             );
         }
         pinned && listed.hint.admits_read()
+    }
+
+    fn first_warning(&self, server: &McpServerId, listed: &ListedTool) -> bool {
+        let Ok(mut warned) = self.warned.lock() else {
+            return true;
+        };
+        if warned.len() >= WARNED_CAP {
+            warned.clear();
+        }
+        warned.insert((server.clone(), listed.name.clone(), listed.schema.clone()))
     }
 
     #[must_use]
