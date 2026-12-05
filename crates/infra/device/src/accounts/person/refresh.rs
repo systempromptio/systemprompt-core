@@ -1,7 +1,8 @@
 //! Handing out an account's UI-session token: the held one when it is fresh
 //! enough, otherwise one renewed from the refresh token under the account's
 //! person lock, so concurrent callers share one rotation and a rotated refresh
-//! token is never presented twice.
+//! token is never presented twice. Each renewal presents the account's PAT,
+//! the device key the session is bound to.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,7 +11,7 @@ use chrono::{DateTime, Utc};
 
 use crate::accounts::error::AccountsError;
 use crate::client::{CredentialError, Freshness};
-use crate::protocol::{Jwt, RefreshToken};
+use crate::protocol::{Jwt, Pat, RefreshToken};
 use systemprompt_identifiers::AccountId;
 
 use crate::accounts::handle::Accounts;
@@ -65,11 +66,12 @@ impl Accounts {
         let refresh =
             RefreshToken::new(opened.as_str()).map_err(|_empty| CredentialError::SignedOut)?;
         drop(opened);
+        let device = self.device_pat(account)?;
         let client = self.client(account).map_err(|error| match error {
             AccountsError::Client(error) => CredentialError::Mint(Box::new(error)),
             _ => CredentialError::SignedOut,
         })?;
-        match client.refresh_ui_session(&person, &refresh).await {
+        match client.refresh_ui_session(&person, &refresh, &device).await {
             Ok(session) => self.install_person(
                 account,
                 &person,
@@ -88,6 +90,19 @@ impl Accounts {
         }
     }
 
+    fn device_pat(&self, account: &AccountId) -> Result<Pat, CredentialError> {
+        let sealed = self
+            .inner
+            .state
+            .lock()
+            .current_credential(account)
+            .ok_or(CredentialError::SignedOut)?;
+        let opened = sealed
+            .open(&*self.inner.sealer)
+            .map_err(|_unopened| CredentialError::Insecure)?;
+        Pat::new(opened.as_str()).map_err(|_empty| CredentialError::SignedOut)
+    }
+
     pub(crate) fn person_expiry(
         &self,
         account: &AccountId,
@@ -97,7 +112,7 @@ impl Accounts {
     }
 }
 
-const fn minted_since(freshness: Freshness) -> Freshness {
+pub(super) const fn minted_since(freshness: Freshness) -> Freshness {
     match freshness {
         Freshness::Fresh => Freshness::Any,
         other => other,

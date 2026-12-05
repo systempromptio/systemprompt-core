@@ -1,8 +1,8 @@
 //! `/oauth/revoke` for a person's UI session over the real router: a `ui`
 //! bearer ends its own access token or its own refresh token (and with the
 //! refresh token the bearer it presented), it reaches no token of another
-//! client or another user, and a first-party caller revoking a `ui` access
-//! token really ends it.
+//! client, another user or another family of its own client, and a first-party
+//! caller revoking a `ui` access token really ends it.
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
@@ -72,6 +72,20 @@ async fn a_ui_bearer_revokes_its_own_refresh_token_and_its_session_ends() -> any
     let (status, v) = refresh(&p, &g.refresh).await?;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{v}");
     assert_eq!(documents(&p, &g.access).await?, StatusCode::UNAUTHORIZED);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_ui_bearer_cannot_revoke_another_family_of_its_own_client() -> anyhow::Result<()> {
+    let p = person(true).await?;
+    let mine = grant(&p).await?;
+    let theirs = grant(&p).await?;
+    revoke(&p, &mine.access, &theirs.refresh, Some("refresh_token")).await?;
+    revoke(&p, &mine.access, &theirs.access, Some("access_token")).await?;
+    assert_eq!(documents(&p, &theirs.access).await?, StatusCode::OK);
+    assert_eq!(documents(&p, &mine.access).await?, StatusCode::OK);
+    let (status, v) = refresh(&p, &theirs.refresh).await?;
+    assert_eq!(status, StatusCode::OK, "the other family stands: {v}");
     Ok(())
 }
 

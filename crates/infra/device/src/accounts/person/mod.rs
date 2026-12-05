@@ -18,9 +18,18 @@
 //! reach, so a later caller holding the same accounts (an engine half, a tool)
 //! gets `None`.
 //!
+//! [`PersonHold`] is one person's UI session held outside the account store,
+//! as a phone holds it beside its device credential: the same PKCE pair, the
+//! same grants and the same one-renewal-at-a-time rule, with the refresh token
+//! kept through the caller's [`PersonKeep`] and the token sent only by the
+//! hold's own calls to the person routes.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod hold;
+mod hold_calls;
+mod hold_renew;
 mod pkce;
 mod refresh;
 mod renewal;
@@ -37,7 +46,12 @@ use systemprompt_identifiers::AccountId;
 
 use crate::accounts::handle::Accounts;
 
-pub(crate) use pkce::{PersonGrant, PersonPkce};
+pub use hold::{
+    PersonHold, PersonHoldParts, PersonKeep, PersonKeepError, PersonOpenError, PersonSignOut,
+};
+pub use hold_calls::{PersonAnswer, PersonBody, PersonCallError, PersonRequest};
+pub(crate) use pkce::PersonGrant;
+pub use pkce::PersonPkce;
 pub(crate) use slot::{PendingCodePage, PersonState};
 
 /// The person's UI sessions of these accounts, as only the host holds them.

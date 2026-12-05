@@ -1,0 +1,126 @@
+//! A [`PersonHold`]'s calls: the only way its UI-session token leaves the
+//! device.
+//!
+//! A call names a request path; one that is not a [`PersonRoute`] is refused
+//! before any token is read or anything is sent. The token is renewed when it
+//! is about to expire, and once more after the instance answers `401`; a
+//! second `401` ends the person session.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::time::Duration;
+
+use reqwest::Method;
+use reqwest::header::CONTENT_TYPE;
+use systemprompt_models::bridge::person_routes::PersonRoute;
+
+use crate::client::http::{DEFAULT_TIMEOUT, exchange};
+use crate::client::{ClientError, CredentialError, Freshness};
+use crate::protocol::Jwt;
+
+use super::hold::PersonHold;
+
+const PERSON_CALL: &str = "a person route";
+const CALL_BODY_LIMIT: usize = 16 * 1024 * 1024;
+const RENEW_MARGIN: Duration = Duration::from_secs(30);
+
+/// A request to one of the person routes.
+#[derive(Debug, Clone)]
+pub struct PersonRequest {
+    pub method: Method,
+    pub path: String,
+    pub body: Option<PersonBody>,
+}
+
+/// A request body and its media type.
+#[derive(Debug, Clone)]
+pub struct PersonBody {
+    pub content_type: String,
+    pub bytes: Vec<u8>,
+}
+
+/// What the instance answered a person call.
+#[derive(Debug, Clone)]
+pub struct PersonAnswer {
+    pub status: u16,
+    pub content_type: Option<String>,
+    pub body: Vec<u8>,
+}
+
+/// Why a person call was not answered.
+#[derive(Debug, thiserror::Error)]
+pub enum PersonCallError {
+    #[error("the path is not a route that takes the person's session")]
+    NotPersonRoute,
+    #[error("no person session is held")]
+    Absent,
+    #[error("the person's session token could not be had")]
+    Credential(#[source] CredentialError),
+    #[error("the instance could not be reached")]
+    Client(#[source] Box<ClientError>),
+}
+
+impl PersonHold {
+    pub async fn call(&self, request: &PersonRequest) -> Result<PersonAnswer, PersonCallError> {
+        if PersonRoute::admitting(&request.path).is_none() {
+            tracing::warn!("a person call to a route outside the person routes was refused");
+            return Err(PersonCallError::NotPersonRoute);
+        }
+        if !self.is_held() {
+            return Err(PersonCallError::Absent);
+        }
+        let token = self
+            .access(Freshness::ValidFor(RENEW_MARGIN))
+            .await
+            .map_err(PersonCallError::Credential)?;
+        let answer = self.send(request, &token).await?;
+        if answer.status != 401 {
+            return Ok(answer);
+        }
+        let fresh = self
+            .access(Freshness::Fresh)
+            .await
+            .map_err(PersonCallError::Credential)?;
+        let answer = self.send(request, &fresh).await?;
+        if answer.status == 401 {
+            tracing::warn!(
+                "the instance refused a fresh UI-session token; ending the person session"
+            );
+            self.end();
+        }
+        Ok(answer)
+    }
+
+    async fn send(
+        &self,
+        request: &PersonRequest,
+        token: &Jwt,
+    ) -> Result<PersonAnswer, PersonCallError> {
+        let instance = &self.inner.parts.instance;
+        let url = instance
+            .at(&request.path)
+            .map_err(|error| PersonCallError::Client(Box::new(error)))?;
+        let mut builder = instance
+            .request(request.method.clone(), url)
+            .bearer_auth(token.expose());
+        if let Some(body) = &request.body {
+            builder = builder
+                .header(CONTENT_TYPE, body.content_type.as_str())
+                .body(body.bytes.clone());
+        }
+        let answer = exchange(PERSON_CALL, builder, DEFAULT_TIMEOUT, CALL_BODY_LIMIT)
+            .await
+            .map_err(|error| PersonCallError::Client(Box::new(error)))?;
+        let content_type = answer
+            .headers
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        Ok(PersonAnswer {
+            status: answer.status.as_u16(),
+            content_type,
+            body: answer.body,
+        })
+    }
+}

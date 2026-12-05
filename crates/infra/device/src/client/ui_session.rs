@@ -4,10 +4,13 @@
 //! A device link redeemed with a PKCE request carries a `ui_code`; the client
 //! that holds the verifier redeems it at the token endpoint for a UI-session
 //! token and a refresh token, and later rotates the refresh token for a new
-//! pair. The UI-session token is the person on the instance's person routes;
-//! the device's PAT and the session tokens minted from it stay an agent. A
-//! `400` or `401` from the token endpoint means the grant no longer stands
-//! ([`ClientError::ends_ui_session`]); anything else may be retried.
+//! pair, presenting the device's PAT beside it (the session is bound to that
+//! device key). Signing the person out revokes the refresh token's family with
+//! the UI-session token as the bearer. The UI-session token is the person on
+//! the instance's person routes; the device's PAT and the session tokens minted
+//! from it stay an agent. A `400` or `401` from the token endpoint means the
+//! grant no longer stands ([`ClientError::ends_ui_session`]); anything else may
+//! be retried.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,7 +20,7 @@ use systemprompt_identifiers::ClientId;
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::gateway::{
     DEVICE_LINK_UI_CLIENT_ID, DEVICE_LINK_UI_CODE_CHALLENGE, DEVICE_LINK_UI_CODE_CHALLENGE_METHOD,
-    DEVICE_LINK_UI_REDIRECT_URI, DEVICE_LINK_UI_SCOPE,
+    DEVICE_LINK_UI_REDIRECT_URI, DEVICE_LINK_UI_SCOPE, UI_REFRESH_DEVICE_PAT,
 };
 use url::Url;
 
@@ -29,6 +32,7 @@ use crate::client::http::{DEFAULT_TIMEOUT, SMALL_BODY, decode, exchange, failure
 use crate::client::instance::SpClient;
 
 const TOKEN_ENDPOINT: &str = "POST /api/v1/core/oauth/token";
+const REVOKE_ENDPOINT: &str = "POST /api/v1/core/oauth/revoke";
 const S256: &str = "S256";
 
 /// The operator's `person_ui` OAuth client this build signs the person in as.
@@ -103,13 +107,35 @@ impl SpClient {
         &self,
         client: &PersonUiClient,
         refresh: &RefreshToken,
+        device: &Pat,
     ) -> Result<UiSession, ClientError> {
         let form = [
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh.expose()),
             ("client_id", client.client_id.as_str()),
+            (UI_REFRESH_DEVICE_PAT, device.expose()),
         ];
         self.ui_token(&form).await
+    }
+
+    pub async fn revoke_ui_session(
+        &self,
+        bearer: &Jwt,
+        refresh: &RefreshToken,
+    ) -> Result<(), ClientError> {
+        let form = [
+            ("token", refresh.expose()),
+            ("token_type_hint", "refresh_token"),
+        ];
+        let request = self
+            .post(self.at(ApiPaths::OAUTH_REVOKE)?)
+            .bearer_auth(bearer.expose())
+            .form(&form);
+        let answer = exchange(REVOKE_ENDPOINT, request, DEFAULT_TIMEOUT, SMALL_BODY).await?;
+        if answer.status.as_u16() != 200 {
+            return Err(failure(REVOKE_ENDPOINT, &answer));
+        }
+        Ok(())
     }
 
     async fn ui_token(&self, form: &[(&str, &str)]) -> Result<UiSession, ClientError> {

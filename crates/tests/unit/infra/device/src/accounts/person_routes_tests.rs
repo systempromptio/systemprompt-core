@@ -1,0 +1,76 @@
+//! The person routes a device sends a UI session to mirror the instance's
+//! `UserUi` reservation row for row: every served route whose context admits
+//! a UI session is a person route, every person route is such a route, and
+//! every person route covers at least one of them. The served route table is
+//! the reference composition's committed baseline.
+
+use std::collections::BTreeSet;
+
+use systemprompt_models::bridge::person_routes::PersonRoute;
+
+const ROUTE_TABLE: &str =
+    include_str!("../../../../systemprompt/fixtures/baseline/route_table.tsv");
+const PATH: usize = 1;
+const CONTEXT: usize = 7;
+
+fn served() -> Vec<(String, bool)> {
+    ROUTE_TABLE
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
+        .map(|line| {
+            let cells: Vec<&str> = line.split('\t').collect();
+            let admits_ui = cells[CONTEXT].ends_with("UserUi");
+            (cells[PATH].to_owned(), admits_ui)
+        })
+        .collect()
+}
+
+#[test]
+fn every_route_that_admits_a_ui_session_is_a_person_route_and_no_other() {
+    let rows = served();
+    assert!(rows.iter().any(|(_, admits_ui)| *admits_ui));
+    for (path, admits_ui) in &rows {
+        assert_eq!(
+            PersonRoute::admitting(path).is_some(),
+            *admits_ui,
+            "{path}: the person routes and the UserUi reservation disagree"
+        );
+    }
+}
+
+#[test]
+fn every_person_route_covers_a_served_ui_route() {
+    let covered: BTreeSet<&'static str> = served()
+        .iter()
+        .filter(|(_, admits_ui)| *admits_ui)
+        .filter_map(|(path, _)| PersonRoute::admitting(path))
+        .map(PersonRoute::path)
+        .collect();
+    for route in PersonRoute::ALL {
+        assert!(covered.contains(route.path()), "{route:?} serves nothing");
+    }
+}
+
+#[test]
+fn the_revocation_route_is_exact_and_the_document_routes_cover_their_subpaths() {
+    assert_eq!(
+        PersonRoute::admitting("/api/v1/core/oauth/revoke"),
+        Some(PersonRoute::Revoke)
+    );
+    assert_eq!(PersonRoute::admitting("/api/v1/core/oauth/revoke/x"), None);
+    assert_eq!(
+        PersonRoute::admitting("/api/v1/documents/doc-1/proposals?x=1"),
+        Some(PersonRoute::Documents)
+    );
+    for refused in [
+        "/api/v1/core/oauth/token",
+        "/api/v1/documents-archive",
+        "/api/v1/uploads/../users",
+        "/api/v1/document-folders/%2E%2E/x",
+        "/api/v1/documents/a%2fb",
+        "/api/v1/documents\\..\\admin",
+        "",
+    ] {
+        assert_eq!(PersonRoute::admitting(refused), None, "{refused}");
+    }
+}

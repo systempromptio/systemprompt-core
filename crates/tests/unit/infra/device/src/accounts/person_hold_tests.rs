@@ -1,0 +1,237 @@
+//! A person's UI session held outside the account store, as a phone holds it:
+//! opened from a device link's `ui_code` with the PKCE verifier and kept
+//! through the caller's store, restored and renewed only with the device key
+//! it is bound to, sent only to the person routes, ended by a refused grant
+//! or an unkeepable rotation, and signed out by forgetting the kept token
+//! first and then asking the instance to revoke the family.
+
+use std::sync::{Arc, Mutex};
+
+use reqwest::Method;
+use systemprompt_device::accounts::{
+    PersonCallError, PersonHold, PersonHoldParts, PersonKeep, PersonKeepError, PersonOpenError,
+    PersonPkce, PersonRequest,
+};
+use systemprompt_device::client::{CredentialError, HttpClient, PersonUiClient, SpClient};
+use systemprompt_device::protocol::{Jwt, Pat, RefreshToken, UiCode};
+use systemprompt_identifiers::{ClientId, HostId};
+
+use crate::accounts::support::{FakeInstance, PAT, REFRESH, REFRESH_ROTATED, UI_CLIENT, UI_CODE};
+
+#[derive(Debug, Default)]
+struct MemoryKeep {
+    kept: Mutex<Option<String>>,
+    refuse_writes: bool,
+}
+
+impl MemoryKeep {
+    fn holding(refresh: &str) -> Arc<Self> {
+        Arc::new(Self {
+            kept: Mutex::new(Some(refresh.to_owned())),
+            refuse_writes: false,
+        })
+    }
+
+    fn kept(&self) -> Option<String> {
+        self.kept.lock().unwrap().clone()
+    }
+}
+
+impl PersonKeep for MemoryKeep {
+    fn keep(&self, refresh: &RefreshToken) -> Result<(), PersonKeepError> {
+        if self.refuse_writes {
+            return Err(PersonKeepError::Write);
+        }
+        *self.kept.lock().unwrap() = Some(refresh.expose().to_owned());
+        Ok(())
+    }
+
+    fn open(&self) -> Result<Option<RefreshToken>, PersonKeepError> {
+        Ok(self.kept().map(|kept| RefreshToken::new(kept).unwrap()))
+    }
+
+    fn forget(&self) -> Result<(), PersonKeepError> {
+        *self.kept.lock().unwrap() = None;
+        Ok(())
+    }
+}
+
+fn instance(url: &str) -> SpClient {
+    let http = HttpClient::new("harness-tests/0", HostId::new("harness")).unwrap();
+    SpClient::new(url, http).unwrap()
+}
+
+fn parts(url: &str, device: &str, keep: Arc<MemoryKeep>) -> PersonHoldParts {
+    PersonHoldParts {
+        client: PersonUiClient {
+            client_id: ClientId::new(UI_CLIENT),
+            redirect_uri: "io.systemprompt.app:/oauth/person".to_owned(),
+            scope: "user".to_owned(),
+        },
+        instance: instance(url),
+        device: Pat::new(device).unwrap(),
+        keep,
+    }
+}
+
+fn documents() -> PersonRequest {
+    PersonRequest {
+        method: Method::GET,
+        path: "/api/v1/documents".to_owned(),
+        body: None,
+    }
+}
+
+async fn opened(instance: &FakeInstance, keep: Arc<MemoryKeep>) -> PersonHold {
+    PersonHold::open(
+        parts(&instance.url, PAT, keep),
+        PersonPkce::generate(),
+        UiCode::new(UI_CODE).unwrap(),
+    )
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn the_ui_code_opens_a_held_session_whose_refresh_token_is_kept() {
+    let instance = FakeInstance::start().await;
+    let keep = Arc::new(MemoryKeep::default());
+    let hold = opened(&instance, Arc::clone(&keep)).await;
+    assert!(hold.is_held());
+    assert_eq!(keep.kept().as_deref(), Some(REFRESH));
+    let answer = hold.call(&documents()).await.unwrap();
+    assert_eq!(answer.status, 200);
+}
+
+#[tokio::test]
+async fn a_refresh_token_that_cannot_be_kept_opens_nothing() {
+    let instance = FakeInstance::start().await;
+    let keep = Arc::new(MemoryKeep {
+        refuse_writes: true,
+        ..MemoryKeep::default()
+    });
+    let refused = PersonHold::open(
+        parts(&instance.url, PAT, keep),
+        PersonPkce::generate(),
+        UiCode::new(UI_CODE).unwrap(),
+    )
+    .await;
+    assert!(matches!(
+        refused,
+        Err(PersonOpenError::Keep(PersonKeepError::Write))
+    ));
+}
+
+#[tokio::test]
+async fn a_path_outside_the_person_routes_is_refused_before_it_is_sent() {
+    let instance = FakeInstance::start().await;
+    let hold = opened(&instance, Arc::new(MemoryKeep::default())).await;
+    for path in [
+        "/api/v1/admin/users",
+        "/api/v1/core/oauth/token",
+        "/api/v1/sessions",
+        "/api/v1/approvals/call-1/decision",
+        "/api/v1/documents/../admin/users",
+        "/api/v1/documents/%2e%2e/admin",
+        "/api/v1/documentsx",
+        "https://elsewhere.example/api/v1/documents",
+    ] {
+        let request = PersonRequest {
+            path: path.to_owned(),
+            ..documents()
+        };
+        assert!(
+            matches!(
+                hold.call(&request).await,
+                Err(PersonCallError::NotPersonRoute)
+            ),
+            "{path}"
+        );
+    }
+    assert!(hold.is_held(), "a refused path leaves the session alone");
+}
+
+#[tokio::test]
+async fn a_restored_session_renews_with_the_device_key_and_keeps_the_rotation() {
+    let instance = FakeInstance::start().await;
+    let keep = MemoryKeep::holding(REFRESH);
+    let hold = PersonHold::restore(parts(&instance.url, PAT, Arc::clone(&keep))).unwrap();
+    let answer = hold.call(&documents()).await.unwrap();
+    assert_eq!(answer.status, 200);
+    assert_eq!(keep.kept().as_deref(), Some(REFRESH_ROTATED));
+}
+
+#[tokio::test]
+async fn a_refresh_without_the_bound_device_key_ends_the_session() {
+    let instance = FakeInstance::start().await;
+    let keep = MemoryKeep::holding(REFRESH);
+    let hold =
+        PersonHold::restore(parts(&instance.url, "sp-another-device", Arc::clone(&keep))).unwrap();
+    let refused = hold.call(&documents()).await;
+    assert!(matches!(
+        refused,
+        Err(PersonCallError::Credential(CredentialError::Refused))
+    ));
+    assert!(!hold.is_held());
+    assert_eq!(keep.kept(), None, "a refused grant forgets the kept token");
+    assert!(matches!(
+        hold.call(&documents()).await,
+        Err(PersonCallError::Absent)
+    ));
+}
+
+#[tokio::test]
+async fn nothing_kept_restores_nothing() {
+    let instance = FakeInstance::start().await;
+    let keep = Arc::new(MemoryKeep::default());
+    assert!(PersonHold::restore(parts(&instance.url, PAT, keep)).is_none());
+}
+
+#[tokio::test]
+async fn signing_out_forgets_the_token_and_reports_the_instance_confirmed() {
+    let instance = FakeInstance::start().await;
+    let keep = Arc::new(MemoryKeep::default());
+    let hold = opened(&instance, Arc::clone(&keep)).await;
+    let signed_out = hold.sign_out().await;
+    assert!(signed_out.revoked);
+    assert!(signed_out.forgotten);
+    assert_eq!(keep.kept(), None);
+    assert!(!hold.is_held());
+    assert!(matches!(
+        hold.call(&documents()).await,
+        Err(PersonCallError::Absent)
+    ));
+}
+
+#[tokio::test]
+async fn signing_out_unreachable_still_forgets_and_says_the_instance_did_not_confirm() {
+    let keep = MemoryKeep::holding(REFRESH);
+    let hold = PersonHold::restore(parts("http://127.0.0.1:1", PAT, Arc::clone(&keep))).unwrap();
+    let signed_out = hold.sign_out().await;
+    assert!(!signed_out.revoked);
+    assert!(signed_out.forgotten);
+    assert_eq!(keep.kept(), None);
+    assert!(!hold.is_held());
+}
+
+#[test]
+fn no_credential_or_hold_prints_its_secret() {
+    let secret = "s3cr3t-value-0123456789";
+    let printed = [
+        format!("{:?}", RefreshToken::new(secret).unwrap()),
+        format!("{:?}", Jwt::new(secret).unwrap()),
+        format!("{:?}", UiCode::new(secret).unwrap()),
+        format!("{:?}", Pat::new(secret).unwrap()),
+        format!("{}", RefreshToken::new(secret).unwrap()),
+        format!(
+            "{:?}",
+            parts("http://127.0.0.1:1", secret, MemoryKeep::holding(secret))
+        ),
+    ];
+    for text in printed {
+        assert!(!text.contains(secret), "{text}");
+    }
+    let pkce = PersonPkce::generate();
+    let printed = format!("{pkce:?}");
+    assert!(printed.contains(pkce.challenge()), "{printed}");
+}
