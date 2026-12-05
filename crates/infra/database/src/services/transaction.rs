@@ -1,8 +1,9 @@
-//! A transaction wrapper over [`PgDbPool`] that retries the whole closure on a
-//! serialization failure, without going through the dyn-safe trait, and
-//! [`retry_transaction_conflicts`], which re-runs a transaction Postgres
-//! aborted as one side of a deadlock (`40P01`) or a serialization conflict
-//! (`40001`).
+//! Transactions that run again after a conflict Postgres aborted them for.
+//!
+//! A wrapper over [`PgDbPool`] retries the whole closure on a serialization
+//! failure without going through the dyn-safe trait, and
+//! [`retry_transaction_conflicts`] re-runs a transaction aborted as one side
+//! of a deadlock (`40P01`) or a serialization conflict (`40001`).
 //!
 //! The aborted attempt was rolled back and wrote nothing, so the transaction
 //! runs again from its first statement: at most
