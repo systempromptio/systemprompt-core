@@ -48,6 +48,7 @@ pub(crate) async fn refresh_working_set(h: &Harness) {
 
 pub(crate) async fn seed(h: &Harness) -> Seeded {
     let reader = h.user("reader", &[]).await;
+    h.projects.hold(&reader, PROJECT);
     let admin = h.user("admin", &["admin"]).await;
     owned(h, &reader, "zeta", "infra", FactScope::Org).await;
     h.emit(&entered(
