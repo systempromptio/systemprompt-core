@@ -3,7 +3,8 @@
 //! The manifest's tool policy for the tool, whether the server is still an
 //! enabled internal server of the manifest (a held allow or a standing grant
 //! admits nothing on any other), and the held-call ledger's answer for a call
-//! that needs its owner's approval.
+//! that needs its owner's approval. The ledger is also the one the hold of
+//! any other caller's governed call (the sibling `caller` module) asks.
 //!
 //! The ledger is the agent-runs member's (`DynHeldCallLedger`), read only as
 //! the sealed value conferred under the reserved `held-call-ledger` row; a
@@ -21,7 +22,6 @@ use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
 use systemprompt_loader::ServicesState;
 use systemprompt_models::RequestContext;
 use systemprompt_models::bridge::ids::ToolPolicy;
-use systemprompt_models::mcp::McpServerType;
 use systemprompt_models::sessions::role_context;
 use systemprompt_provider_contracts::MissingDependency;
 use systemprompt_runtime::AppContext;
@@ -54,11 +54,8 @@ pub(super) fn enabled_internal(ctx: &AppContext, service: &ServiceName) -> bool 
             services
                 .view()
                 .config()
-                .mcp_servers
-                .get(service.as_str())
-                .is_some_and(|server| {
-                    server.enabled && matches!(server.server_type, McpServerType::Internal)
-                })
+                .enabled_internal_mcp(service.as_str())
+                .is_some()
         })
 }
 
@@ -70,7 +67,7 @@ pub(super) struct HeldCheck<'a> {
     pub arguments: &'a serde_json::Value,
 }
 
-fn ledger(ctx: &AppContext, service: &ServiceName) -> Option<DynHeldCallLedger> {
+pub(super) fn ledger(ctx: &AppContext, service: &ServiceName) -> Option<DynHeldCallLedger> {
     let state = ctx.kernel().state();
     let conferred = state
         .conferral_of::<DynHeldCallLedger>()
