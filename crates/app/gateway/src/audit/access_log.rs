@@ -22,6 +22,11 @@
 //! because a 401 heartbeat or a 502 update check is the signal an operator
 //! looks for.
 //!
+//! The gateway router assigns no trace of its own. A `headers` record is
+//! logged on the trace the handler resolved ([`GatewayLogIdentity`]), else on
+//! the trace the caller sent (`x-trace-id` or `traceparent`), else on
+//! [`TraceId::system`], the sentinel the trace facts projection never queues.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -34,6 +39,7 @@ use axum::response::Response;
 use systemprompt_identifiers::TraceId;
 use systemprompt_logging::{LogActor, LogEntry, LogLevel, LoggingRuntime};
 use systemprompt_models::ApiPaths;
+use systemprompt_security::HeaderExtractor;
 
 use crate::surface::GatewayLogIdentity;
 
@@ -164,9 +170,14 @@ pub fn layer(logging: &LoggingRuntime, router: Router) -> Router {
     ))
 }
 
-fn gateway_log_actor(logging: &LoggingRuntime, resp: &Response) -> LogActor {
+#[must_use]
+pub fn gateway_log_actor(
+    logging: &LoggingRuntime,
+    resp: &Response,
+    caller_trace: Option<TraceId>,
+) -> LogActor {
     resp.extensions().get::<GatewayLogIdentity>().map_or_else(
-        || logging.platform_actor(TraceId::system()),
+        || logging.platform_actor(caller_trace.unwrap_or_else(TraceId::system)),
         |identity| {
             LogActor::new(
                 identity.user.clone(),
@@ -189,6 +200,7 @@ async fn log_gateway_request(
         |orig| orig.path().to_owned(),
     );
     let started = Instant::now();
+    let caller_trace = HeaderExtractor::extract_caller_trace_id(req.headers());
     let mut req = req;
     req.extensions_mut().insert(GatewayAccessLog {
         method: method.to_string(),
@@ -229,7 +241,7 @@ async fn log_gateway_request(
         level,
         LOG_TARGET,
         format!("{method} {path} -> {status} ({elapsed_ms}ms)"),
-        gateway_log_actor(&logging, &resp),
+        gateway_log_actor(&logging, &resp, caller_trace),
     )
     .with_metadata(metadata);
     logging.enqueue(entry);

@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Database shared trigger"
+text = " **Database:** the shared trace facts trigger body `queue_trace_facts_rows()`, fired by `ai_requests`, `mcp_tool_executions` and `agent_tasks`, no longer queues the `system` sentinel trace either, so a ledger row carrying it cannot make the rollup re-aggregate every sentinel row. Migration `010_trace_facts_skip_system_trace` replaces the function."

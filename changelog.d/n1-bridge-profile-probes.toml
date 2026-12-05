@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "API bridge profile"
+text = " **API (gateway):** `GET /v1/bridge/profile` asks the authz hook about up to eight models at once instead of one at a time. In `webhook` mode each question is an HTTP round trip, so the profile took one round trip per catalogue model (about two seconds for twenty models). Each model is still decided on its own: a failed or timed-out probe withholds only that model, the listed order is unchanged and no decision is cached."

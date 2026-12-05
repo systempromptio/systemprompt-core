@@ -14,9 +14,16 @@
 //! looks like a burst of refused requests. [`probe_route`] is the one place
 //! admission asks the catalog which route serves a model.
 //!
+//! [`ModelAdmission::retain`] asks about at most [`PROBE_CONCURRENCY`] models
+//! at once and keeps the catalogue order. In `webhook` mode each probe is an
+//! HTTP round trip, so asking one model at a time made the profile cost grow
+//! with the catalogue. Every model is still decided on its own: a probe that
+//! fails or times out withholds only that model, and nothing is cached.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use futures_util::StreamExt;
 use systemprompt_governance::authz::{AuthzDecision, SharedAuthzHook};
 use systemprompt_identifiers::{
     ClientId, ContextId, ModelId, ProviderId, RouteId, SessionId, TraceId, UserId,
@@ -24,6 +31,8 @@ use systemprompt_identifiers::{
 use systemprompt_manifest::services::catalog::{ModelRequest, ResolvedCatalog};
 
 use systemprompt_gateway::surface::authz::{GatewayAuthzRequestInput, build_gateway_authz_request};
+
+pub const PROBE_CONCURRENCY: usize = 8;
 
 /// The caller a profile is being built for.
 #[derive(Debug, Clone)]
@@ -72,13 +81,15 @@ impl ModelAdmission<'_> {
     }
 
     pub async fn retain(&self, models: Vec<ModelId>) -> Vec<ModelId> {
-        let mut admitted = Vec::with_capacity(models.len());
-        for model in models {
-            if self.admits(model.as_str()).await {
-                admitted.push(model);
-            }
-        }
-        admitted
+        futures_util::stream::iter(models)
+            .map(|model| async move {
+                let admitted = self.admits(model.as_str()).await;
+                admitted.then_some(model)
+            })
+            .buffered(PROBE_CONCURRENCY)
+            .filter_map(std::future::ready)
+            .collect()
+            .await
     }
 }
 

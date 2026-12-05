@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Logging sentinel trace"
+text = " **Logging:** a gateway access record for a request with no handler-resolved trace is logged on the trace the caller sent (`x-trace-id` or `traceparent`), else on the `system` sentinel, and the logs trigger no longer queues the `system` trace for the trace facts projection. Every untraced gateway record queued it, so each `trace_facts_rollup` tick re-aggregated every `system` log row to rebuild one meaningless fact row. Migration `013_trace_facts_skip_system_trace` replaces `queue_trace_facts_log_rows()`, keeping the scheduler filter, and drops the queued `system` key and its fact row."
