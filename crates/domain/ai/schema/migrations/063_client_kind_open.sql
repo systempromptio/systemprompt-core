@@ -1,4 +1,6 @@
 -- @no-transaction
+-- @supersedes-checksum: 718b463ad2bd82ad
+-- @cost: rows=97723 measured=1.1s triggers=live
 -- `ai_requests.client_kind` and `ai_request_client_evidence.attested_host`
 -- admit any host id beside the four non-host kinds, so a host a composition
 -- declares is recorded without a schema change (schema/ai_requests.sql,
