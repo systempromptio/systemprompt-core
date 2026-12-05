@@ -64,7 +64,18 @@ impl RemoteRunHandler {
                 return;
             },
             Err(error) => {
-                tracing::warn!(%context_id, %error, "a session whose re-launch ran nothing was not returned to released");
+                match sessions
+                    .update_state(context_id, SessionState::Failed)
+                    .await
+                {
+                    Ok(()) => {
+                        tracing::warn!(%context_id, %error, "a session whose re-launch ran nothing was not returned to released; it is ended failed");
+                    },
+                    Err(failed) => {
+                        tracing::error!(%context_id, %error, %failed, "a session whose re-launch ran nothing was neither returned to released nor ended failed");
+                    },
+                }
+                return;
             },
         }
         if let Err(error) = tokio::fs::write(dirs.released_marker(), b"").await {
