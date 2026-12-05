@@ -10,7 +10,7 @@ use std::sync::Arc;
 use systemprompt_device::client::PersonUiClient;
 use systemprompt_harness::client::session::{PersonEnded, Session, SessionAction};
 use systemprompt_harness::client::sign_in::{
-    CredentialVault, SignIn, SignInAction, SignInPath, SignInSettings, SignInStep, Unmanaged,
+    SignIn, SignInAction, SignInPath, SignInSettings, SignInStep, Unmanaged,
 };
 use systemprompt_identifiers::ClientId;
 use systemprompt_models::bridge::gateway::{

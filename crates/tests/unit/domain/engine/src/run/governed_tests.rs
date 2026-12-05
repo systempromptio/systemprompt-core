@@ -17,7 +17,7 @@ use crate::run::support::{
 
 fn enabling(ids: &[&str]) -> EnabledExtensions {
     ids.iter()
-        .map(|id| ExtensionId::try_new(id).unwrap())
+        .map(|id| ExtensionId::try_new(*id).unwrap())
         .collect()
 }
 
