@@ -126,7 +126,8 @@ mod surface {
             );
             return Err(ProvideError::Withheld);
         };
-        let config = Arc::new(IdentityConfigView::of(&r.get::<Arc<Config>>()?));
+        let core = r.get::<Arc<Config>>()?;
+        let config = Arc::new(IdentityConfigView::of(&core));
         if r.optional::<Arc<dyn McpRegistryProvider>>().is_none() {
             tracing::info!("No MCP registry; authorization requests naming a resource are refused");
         }

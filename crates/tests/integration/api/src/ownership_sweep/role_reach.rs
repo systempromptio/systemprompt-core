@@ -56,7 +56,7 @@ fn filled(template: &str) -> String {
         .join("/")
 }
 
-const PINNED: [(Method, &str); 17] = [
+const PINNED: [(Method, &str); 18] = [
     (Method::GET, ApiPaths::WELLKNOWN_BRIDGE),
     (Method::POST, ApiPaths::PUBLIC_HOOKS_GOVERN),
     (Method::GET, ApiPaths::PUBLIC_HOOKS_DECISIONS),
@@ -74,6 +74,7 @@ const PINNED: [(Method, &str); 17] = [
     (Method::DELETE, ApiPaths::DOCUMENT_ROUTE),
     (Method::POST, ApiPaths::DOCUMENT_EDITS_ROUTE),
     (Method::POST, ApiPaths::DOCUMENT_COMMENTS_ROUTE),
+    (Method::POST, ApiPaths::DOCUMENT_HELD_WRITE_CHECK),
 ];
 
 #[test]

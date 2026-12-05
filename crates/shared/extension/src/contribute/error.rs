@@ -121,6 +121,21 @@ pub enum SlotError {
         second_owner: ExtensionId,
         second: &'static str,
     },
+    #[error(
+        "{owner} is not a core member; only a core member contributes a resource visibility seam"
+    )]
+    InstallVisibility { owner: ExtensionId },
+    #[error("subject kind {kind} is answered by {first} and {second}")]
+    SharedVisibilityKind {
+        kind: &'static str,
+        first: ExtensionId,
+        second: ExtensionId,
+    },
+    #[error("{owner}'s visibility seam answers kinds other than the {declared:?} it declared")]
+    UndeclaredVisibilityKinds {
+        owner: ExtensionId,
+        declared: &'static [&'static str],
+    },
     #[error(transparent)]
     Missing(#[from] MissingDependency),
 }

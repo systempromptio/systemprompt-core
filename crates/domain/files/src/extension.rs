@@ -24,16 +24,16 @@
 //! It provides its loaded configuration (`Arc<FilesConfig>`) and the open
 //! view the API host reads (`Arc<FilesConfigView>`), contributes the files
 //! startup validator, and declares the document store late cell
-//! ([`DocumentsHandlesSlot`]) the kernel seeds and binds. It provides the
-//! core defaults other domains' slots append, each a [`CoreSeam`] that reads
-//! that cell: the
-//! document and issue visibilities the notifications slot appends, and the
-//! document source access, folder-project membership and source content the
-//! brain slot reads. A seam
+//! ([`DocumentsHandlesSlot`]) the kernel seeds and binds. Every seam below
+//! reads that cell. It contributes the document, folder and comment
+//! visibility and the issue-report visibility to the [`VisibilitySlot`] the
+//! notifications slot reads, and provides the document source access,
+//! folder-project membership and source content the brain slot reads, each a
+//! [`CoreSeam`]. A seam
 //! called before the kernel binds the cell fails with `DocumentsUnbound`. The
 //! issue visibility asks the user-role audience resolver the `users` member
 //! provides for triage-role membership, so a composition without `users`
-//! refuses this member's provide.
+//! refuses the visibility slot build.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -44,7 +44,7 @@ use systemprompt_database::DbPool;
 use systemprompt_extension::brain::{ProjectMembership, SourceAccess, SourceContent};
 use systemprompt_extension::content_files::DynLinkedFileSource;
 use systemprompt_extension::prelude::*;
-use systemprompt_extension::{NotificationAudienceResolver, ResourceVisibility};
+use systemprompt_extension::{NotificationAudienceResolver, ResourceVisibility, VisibilitySlot};
 use systemprompt_provider_contracts::documents::{DocumentCodec, DocumentTemplateProvider};
 use systemprompt_traits::CoreSeam;
 use systemprompt_traits::core_seam::{self, RoleAudience};
@@ -55,7 +55,7 @@ use crate::documents::DocumentsHandlesSlot;
 use crate::documents::codecs::core_codecs;
 use crate::documents::handles::{
     BoundDocumentVisibility, BoundIssueVisibility, BoundProjectMembership, BoundSourceAccess,
-    BoundSourceContent,
+    BoundSourceContent, DOCUMENT_KINDS, ISSUE_KINDS,
 };
 use crate::documents::jobs::{
     DocumentAgentReadRetentionJob, DocumentBlobGcJob, DocumentCollabUpdateSweepJob,
@@ -226,31 +226,31 @@ fn contribute_documents_and_issues(c: &mut Contributions<'_>) {
     );
 }
 
-type DocumentVisibilitySeam = CoreSeam<dyn ResourceVisibility, core_seam::DocumentVisibility>;
-type IssueVisibilitySeam = CoreSeam<dyn ResourceVisibility, core_seam::IssueVisibility>;
 type SourceAccessSeam = CoreSeam<dyn SourceAccess, core_seam::DocumentSourceAccess>;
 type ProjectMembershipSeam = CoreSeam<dyn ProjectMembership, core_seam::FolderProjectMembership>;
 type SourceContentSeam = CoreSeam<dyn SourceContent, core_seam::DocumentSourceContent>;
 
 fn provide_core_seams(c: &mut Contributions<'_>) {
+    c.slot::<VisibilitySlot>()
+        .seam(
+            DOCUMENT_KINDS,
+            |r: &Resolved<'_>| -> Result<Arc<dyn ResourceVisibility>, FactoryError> {
+                Ok(Arc::new(BoundDocumentVisibility(
+                    r.get::<DocumentsHandlesSlot>()?,
+                )))
+            },
+        )
+        .seam(
+            ISSUE_KINDS,
+            |r: &Resolved<'_>| -> Result<Arc<dyn ResourceVisibility>, FactoryError> {
+                let roles = r.get::<CoreSeam<dyn NotificationAudienceResolver, RoleAudience>>()?;
+                Ok(Arc::new(BoundIssueVisibility {
+                    slot: r.get::<DocumentsHandlesSlot>()?,
+                    roles: roles.seam(),
+                }))
+            },
+        );
     c.provide(
-        |r: &Resolved<'_>| -> Result<DocumentVisibilitySeam, ProvideError> {
-            let seam: Arc<dyn ResourceVisibility> =
-                Arc::new(BoundDocumentVisibility(r.get::<DocumentsHandlesSlot>()?));
-            Ok(CoreSeam::new(seam))
-        },
-    )
-    .provide(
-        |r: &Resolved<'_>| -> Result<IssueVisibilitySeam, ProvideError> {
-            let roles = r.get::<CoreSeam<dyn NotificationAudienceResolver, RoleAudience>>()?;
-            let seam: Arc<dyn ResourceVisibility> = Arc::new(BoundIssueVisibility {
-                slot: r.get::<DocumentsHandlesSlot>()?,
-                roles: roles.seam(),
-            });
-            Ok(CoreSeam::new(seam))
-        },
-    )
-    .provide(
         |r: &Resolved<'_>| -> Result<SourceAccessSeam, ProvideError> {
             let seam: Arc<dyn SourceAccess> =
                 Arc::new(BoundSourceAccess(r.get::<DocumentsHandlesSlot>()?));

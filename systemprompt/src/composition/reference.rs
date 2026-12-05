@@ -13,8 +13,9 @@
 //!
 //! [`reservations`] is the table of every row a core member holds — reserved
 //! paths, privileged shapes, reserved CLI paths, the holders of the built-in
-//! gateway prefixes, sealed conferrals and the providers of the install
-//! conferrals — beside the kernel's own rows. It is
+//! gateway prefixes, sealed conferrals, the one provider of each core-only
+//! type and the providers of the install conferrals — beside the kernel's own
+//! rows. It is
 //! the same in every build: a member that is not linked, not composed or
 //! disabled keeps its paths, so no install claims them.
 //!
@@ -31,6 +32,7 @@ mod agent_shapes;
 mod cli;
 mod conferrals;
 mod core_id;
+mod core_only;
 mod files_shapes;
 mod gateway_claims;
 mod identity_shapes;
@@ -94,6 +96,7 @@ pub const fn reservations() -> Reservations {
         cli: cli::MEMBER_CLI_PATHS,
         gateway_prefixes: gateway_claims::MEMBER_GATEWAY_PREFIXES,
         conferrals: conferrals::CONFERRALS,
+        core_only: core_only::CORE_ONLY_TYPES,
         install_providers: conferrals::INSTALL_PROVIDERS,
         core_ids: CORE_MEMBER_IDS,
         condition_rows: conferrals::CONDITION_ROWS,

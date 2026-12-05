@@ -9,8 +9,7 @@
 //! on a folder above it that it inherits) and a hook probe of its `view`
 //! (`DocumentAccessService::readable_folder_levels_of`); a missing or
 //! trashed folder, or an id that is no folder id, is hidden. The files
-//! member provides it as the `CoreSeam<dyn ResourceVisibility,
-//! DocumentVisibility>` the notifications slot appends.
+//! member contributes it to the visibility slot the notifications slot reads.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

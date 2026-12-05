@@ -5,7 +5,8 @@
 //! `fixtures/baseline/reservations.tsv` holds one row per reserved path of
 //! the admission handoff's reservation table, privileged shape, reserved CLI
 //! path, built-in gateway prefix, sealed conferral row, provided-value
-//! condition binding, install conferral row, and conferral an admitted member
+//! condition binding, core-only type (type with module paths dropped, and its
+//! one provider), install conferral row, and conferral an admitted member
 //! provides (row, provider, holder, value type with module paths dropped); a
 //! host-seeded row's value type is `host-seed`.
 //! `fixtures/baseline/route_table.tsv` holds one row per served (method,
@@ -231,6 +232,13 @@ fn static_reservations(admitted: &Admitted) -> BTreeSet<String> {
             "condition-row\t{}\t{}",
             binding.value.label(),
             binding.row
+        ));
+    }
+    for row in table.core_only() {
+        rows.insert(format!(
+            "core-only\t{}\t{}",
+            short_type((row.type_name)()),
+            row.provider
         ));
     }
     for install in INSTALL_CONFERRALS {
