@@ -440,9 +440,10 @@ async fn agent_http_route_state_alone_reads_its_stream_feeds() {
 #[tokio::test]
 async fn the_agent_card_route_state_resolves_for_agent_http() {
     let ctx = agent_http_context().await;
-    let resolved =
-        ctx.kernel()
-            .route_scoped(&ExtensionId::new("agent-http"), StandingTag::Core, &[]);
+    let agent_http = ExtensionId::new("agent-http");
+    let resolved = ctx
+        .kernel()
+        .route_scoped(&agent_http, StandingTag::Core, &[]);
     assert!(AgentCardsState::from_state(&resolved).is_ok());
 }
 

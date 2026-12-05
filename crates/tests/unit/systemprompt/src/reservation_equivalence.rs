@@ -149,8 +149,7 @@ fn route_cells(set: &RouteSet, def: &RouteDef) -> String {
             extra_cell(set, def)
         );
     };
-    let mut allowed: Vec<String> = gate
-        .policy()
+    let mut allowed: Vec<String> = TokenGateDecl::policy()
         .allowed()
         .iter()
         .map(|t| format!("{t:?}"))

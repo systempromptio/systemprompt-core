@@ -169,9 +169,9 @@ fn an_install_visibility_answers_only_a_kind_no_core_seam_answers() {
         .expect("an install answers its own kind");
     assert!(has_provider(&joined, "probe_kind"));
     assert!(has_provider(&joined, "document"));
-    let error = seams
-        .joined(vec![(install, stub(DOCUMENT))])
-        .expect_err("an install never answers a core kind");
+    let Err(error) = seams.joined(vec![(install, stub(DOCUMENT))]) else {
+        panic!("an install never answers a core kind");
+    };
     assert!(
         matches!(
             &error,

@@ -167,7 +167,7 @@ fn root_set(paths: &[&'static str]) -> RouteSet {
         .iter()
         .fold(
             RouteSet::at::<ProbeState>(BasePath::Web(WebBase::Root), RouteGroup::WellKnown),
-            |set, path| set.route(http::Method::GET, *path, ok, ROOT_SPEC),
+            |set, path| set.route(http::Method::GET, path, ok, ROOT_SPEC),
         )
         .build()
 }
