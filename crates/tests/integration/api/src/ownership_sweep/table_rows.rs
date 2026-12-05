@@ -17,17 +17,21 @@ const FOLDER: &str = "files/http/documents/folders.rs::folders_router";
 const DRIVE: &str = "files/http/drive/mod.rs::router";
 const UPLOAD: &str = "files/http/uploads/mod.rs::routes";
 const ISSUE: &str = "files/http/issues/mod.rs::router";
+const ISSUE_SET: &str = "files/http/issues/mod.rs::issues_routes";
 const RUN: &str = "agent-runs/http/mod.rs::routes";
 const CONTEXT: &str = "agent/http/mod.rs::contexts_routes";
 const WEBHOOK: &str = "agent/http/webhook/mod.rs::router";
+const WEBHOOK_SET: &str = "agent/http/webhook/mod.rs::webhook_routes";
 const TASK: &str = "agent/http/mod.rs::tasks_routes";
 const ARTIFACT: &str = "agent/http/mod.rs::artifacts_routes";
 const EXECUTION: &str = "mcp/http/executions.rs::executions_router";
+const EXECUTION_SET: &str = "mcp/http/executions.rs::executions_routes";
 const NOTIFY: &str = "notifications/http/mod.rs::user_routes";
 const BRIDGE_NOTIFY: &str = "notifications/http/mod.rs::bridge_routes";
 const BYOK: &str = "gateway/http/provider_credentials.rs::routes";
 const BRAIN: &str = "brain/http/mount.rs::user_routes";
 const CLIENTS: &str = "identity/http/oauth/clients.rs::router";
+const CLIENTS_SET: &str = "identity/http/oauth/routes.rs::authenticated_routes";
 const SESSION: &str = "agent-runs/http/sessions/mod.rs::record_routes";
 const REMOTE: &str = "agent-runs/http/sessions/mod.rs::remote_routes";
 const SCHEDULE: &str = "agent-runs/http/sessions/mod.rs::schedule_routes";
@@ -158,6 +162,11 @@ pub(super) const OWNED: &[Row] = &[
     owned(ISSUE, "GET", r#""/{id}""#, Issues, NotFound, Empty),
     owned(ISSUE, "POST", r#""/{id}/attachments""#, Issues, NotFound, Json(r#"{"file_name":"a.txt","mime":"text/plain","size":6,"sha256":"25be323556dad377abb57fe7ec8c4b99a6527f488dda28d0c9b686528659c909"}"#)),
     owned(ISSUE, "POST", r#""/{id}/attachments/{upload_id}""#, Issues, NotFound, Empty),
+    owned(ISSUE_SET, "GET", r#""/""#, Issues, Listing, Empty),
+    owned(ISSUE_SET, "POST", r#""/""#, Issues, Create, Json("{}")),
+    owned(ISSUE_SET, "GET", r#""/{id}""#, Issues, NotFound, Empty),
+    owned(ISSUE_SET, "POST", r#""/{id}/attachments""#, Issues, NotFound, Json(r#"{"file_name":"a.txt","mime":"text/plain","size":6,"sha256":"25be323556dad377abb57fe7ec8c4b99a6527f488dda28d0c9b686528659c909"}"#)),
+    owned(ISSUE_SET, "POST", r#""/{id}/attachments/{upload_id}""#, Issues, NotFound, Empty),
     owned(RUN, "POST", r#""/""#, AgentRuns, Create, Json("{}")),
     owned(RUN, "GET", r#""/{id}""#, AgentRuns, NotFound, Empty),
     owned(RUN, "POST", r#""/{id}/cancel""#, AgentRuns, NotFound, Empty),
@@ -175,6 +184,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(CONTEXT, "POST", r#""/{context_id}/notifications""#, Contexts, NotFound, Json(r#"{"jsonrpc":"2.0","method":"notifications/taskStatusUpdate","params":{"agentId":"a","taskId":"t","status":{"state":"completed"},"task":{"id":"t"}}}"#)),
     owned(CONTEXT, "POST", r#""/{context_id}/events""#, Contexts, NotFound, Built(context_event)),
     owned_at(WEBHOOK, "POST", r#""/broadcast""#, "/broadcast", (Webhooks, Forbidden, Json(r#"{"event_type":"task_created","entity_id":"e","context_id":"$ID","user_id":"$CALLER"}"#))),
+    owned_at(WEBHOOK_SET, "POST", r#""/broadcast""#, "/broadcast", (Webhooks, Forbidden, Json(r#"{"event_type":"task_created","entity_id":"e","context_id":"$ID","user_id":"$CALLER"}"#))),
     owned(TASK, "GET", r#""/""#, Tasks, Listing, Empty),
     owned(TASK, "GET", r#""/{task_id}""#, Tasks, NotFound, Empty),
     owned(TASK, "DELETE", r#""/{task_id}""#, Tasks, NotFound, Empty),
@@ -184,6 +194,7 @@ pub(super) const OWNED: &[Row] = &[
     owned(ARTIFACT, "GET", r#""/{artifact_id}""#, Artifacts, NotFound, Empty),
     owned(ARTIFACT, "GET", r#""/{artifact_id}/ui""#, Artifacts, NotFound, Empty),
     owned(EXECUTION, "GET", r#""/executions/{id}""#, McpExecutions, NotFound, Empty),
+    owned_at(EXECUTION_SET, "GET", r#""/{id}""#, "/executions/{id}", (McpExecutions, NotFound, Empty)),
     owned(NOTIFY, "GET", r#""/""#, Notifications, Listing, Empty),
     owned(NOTIFY, "GET", r#""/unread""#, Notifications, CallerScoped, Empty),
     owned_at(NOTIFY, "POST", "ApiPaths::notifications_relative(ApiPaths::NOTIFICATIONS_READ)", "/read", (Notifications, CallerScoped, Json(r#"{"ids":["$ID"]}"#))),
@@ -228,6 +239,11 @@ pub(super) const OWNED: &[Row] = &[
     owned_at(CLIENTS, "GET", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
     owned_at(CLIENTS, "PUT", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Json(r#"{"name":"taken over","redirect_uris":["https://attacker.invalid/cb"],"scopes":["user"]}"#))),
     owned_at(CLIENTS, "DELETE", r#""/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
+    owned_at(CLIENTS_SET, "GET", r#""/clients""#, "/clients", (OAuthClients, Listing, Empty)),
+    owned_at(CLIENTS_SET, "POST", r#""/clients""#, "/clients", (OAuthClients, Create, Json("{}"))),
+    owned_at(CLIENTS_SET, "GET", r#""/clients/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
+    owned_at(CLIENTS_SET, "PUT", r#""/clients/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Json(r#"{"name":"taken over","redirect_uris":["https://attacker.invalid/cb"],"scopes":["user"]}"#))),
+    owned_at(CLIENTS_SET, "DELETE", r#""/clients/{client_id}""#, "/clients/{client_id}", (OAuthClients, NotFound, Empty)),
     owned(SESSION, "GET", r#""/""#, Sessions, Listing, Empty),
     owned(REMOTE, "POST", r#""/remote""#, Sessions, Create, Json("{}")),
     owned(SESSION, "GET", r#""/{context_id}""#, Sessions, NotFound, Empty),

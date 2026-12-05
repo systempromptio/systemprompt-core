@@ -4,7 +4,7 @@ use systemprompt::governance::contract::AuthzHookSlot;
 use systemprompt::governance::policy::PolicyCatalog;
 use systemprompt_extension::contribute::{ContributionSink, SlotBuildInput, build_slot};
 use systemprompt_extension::{
-    Contributions, MissingDependency, ProvideError, Resolved, StandingTag,
+    Admitted, Contributions, MissingDependency, ProvideError, Resolved, StandingTag,
 };
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_runtime::KernelError;
@@ -63,24 +63,47 @@ fn an_install_cannot_replace_the_oauth_token_revocation_store() {
     );
 }
 
-const BEARER_ROUTE_MEMBERS: &[&str] = &[
-    "content-http",
-    "analytics-http",
-    "notifications-http",
-    "agent_runs_api",
-    "agent-http",
-    "brain-http",
-];
+fn sealed_revocations_without_oauth() -> Admitted {
+    let mut disabled: Vec<String> = Vec::new();
+    loop {
+        let ids: Vec<&str> = disabled.iter().map(String::as_str).collect();
+        let built = reference()
+            .without::<systemprompt::oauth::OauthExtension>()
+            .with(Probe::new("probe-revocations-sealed", |c| {
+                c.provide_sealed(permissive_revocations);
+            }))
+            .build(&profile(&ids));
+        match built {
+            Ok(admitted) => return admitted,
+            Err(CompositionError::BearerRoutesWithoutOauth { members }) => {
+                let fresh: Vec<String> = members
+                    .iter()
+                    .map(|member| member.as_str().to_owned())
+                    .filter(|member| !disabled.contains(member))
+                    .collect();
+                assert!(
+                    !fresh.is_empty(),
+                    "the refusal names a new member: {members:?}"
+                );
+                disabled.extend(fresh);
+            },
+            Err(
+                CompositionError::DisabledDependency { owner, .. }
+                | CompositionError::WithheldDependency { owner, .. },
+            ) if !disabled.iter().any(|held| held == owner.as_str()) => {
+                disabled.push(owner.as_str().to_owned());
+            },
+            Err(error) => panic!(
+                "with no oauth member and no bearer routes the sealed provide is not a duplicate: \
+                 {error:?}"
+            ),
+        }
+    }
+}
 
 #[test]
 fn an_install_cannot_provide_the_token_revocation_store_when_oauth_is_absent() {
-    let admitted = reference()
-        .without::<systemprompt::oauth::OauthExtension>()
-        .with(Probe::new("probe-revocations-sealed", |c| {
-            c.provide_sealed(permissive_revocations);
-        }))
-        .build(&profile(BEARER_ROUTE_MEMBERS))
-        .expect("with no oauth member and no bearer routes the sealed provide is not a duplicate");
+    let admitted = sealed_revocations_without_oauth();
     let error = kernel()
         .resolve(&admitted)
         .expect_err("only the oauth member provides the store, admitted or not");
