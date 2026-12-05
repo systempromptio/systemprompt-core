@@ -9,7 +9,9 @@ use systemprompt_harness::client::runs::{
     SchedulesAction, Started,
 };
 use systemprompt_identifiers::{AiToolCallId, ContextId, MessageId, TaskId, UserId};
-use systemprompt_models::agui::{AgUiEventBuilder, MessageRole};
+use systemprompt_models::agui::{
+    AgUiEvent, AgUiEventBuilder, MessageRole, MessagesSnapshotPayload,
+};
 use systemprompt_models::notifications::{CollapseKey, PushCategory};
 use systemprompt_models::sessions::{
     ClientControl, CreateScheduleRequest, ExecutionMode, ModeAvailability, ScheduleCadence,
@@ -159,6 +161,119 @@ async fn scenario_09_runs_are_listed_under_a_filter_page_by_page() {
         })
         .collect();
     assert_eq!(listed.len(), 2);
+}
+
+#[tokio::test]
+async fn a_remote_run_shows_its_transcript_when_its_stream_carried_no_text() {
+    let held = summary(ExecutionMode::Remote, SessionState::Completed, 1);
+    let context_id = held.context_id.clone();
+    let snapshot = AgUiEvent::MessagesSnapshot {
+        timestamp: chrono::Utc::now(),
+        payload: MessagesSnapshotPayload {
+            messages: vec![
+                json!({ "id": "m-1", "role": "assistant", "content": "I will list the workspace." }),
+                json!({ "id": "m-2", "role": "assistant", "toolCalls": [
+                    { "id": "call-1", "type": "function", "function": { "name": "bash", "arguments": "{}" } }
+                ] }),
+                json!({ "id": "m-3", "role": "tool", "content": "README.md", "toolCallId": "call-1" }),
+            ],
+        },
+    };
+    let script = SessionScript::new(held)
+        .event(TurnIndex(0), snapshot)
+        .event(
+            TurnIndex(0),
+            AgUiEventBuilder::run_finished(context_id.clone(), TaskId::generate(), None),
+        );
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    let run = Run::open(&phone.context, context_id).await.unwrap();
+    let shown = until(run.cell(), |state| {
+        state
+            .events
+            .iter()
+            .any(|event| matches!(event.agui(), AgUiEvent::TextMessageContent { .. }))
+    })
+    .await;
+
+    let texts: Vec<String> = shown
+        .events
+        .iter()
+        .filter_map(|event| match event.agui() {
+            AgUiEvent::TextMessageContent { payload, .. } => Some(payload.delta.clone()),
+            AgUiEvent::ToolCallStart { payload, .. } => Some(payload.tool_call_name.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, ["I will list the workspace.", "bash"]);
+}
+
+#[tokio::test]
+async fn a_remote_run_of_two_turns_shows_each_message_once() {
+    let held = summary(ExecutionMode::Remote, SessionState::Completed, 2);
+    let context_id = held.context_id.clone();
+    let told = MessageId::new("m-1");
+    let snapshot = AgUiEvent::MessagesSnapshot {
+        timestamp: chrono::Utc::now(),
+        payload: MessagesSnapshotPayload {
+            messages: vec![
+                json!({ "id": "m-1", "role": "assistant", "content": "The first turn said this." }),
+                json!({ "id": "m-2", "role": "assistant", "content": "The second turn said this." }),
+            ],
+        },
+    };
+    let first_turn = [
+        AgUiEventBuilder::text_message_start(told.clone(), MessageRole::Assistant),
+        AgUiEventBuilder::text_message_content(told.clone(), "The first turn said this."),
+        AgUiEventBuilder::text_message_end(told),
+        AgUiEventBuilder::run_finished(context_id.clone(), TaskId::generate(), None),
+    ];
+    let mut script = SessionScript::new(held);
+    for event in first_turn {
+        script = script.event(TurnIndex(0), event);
+    }
+    let script = script.event(TurnIndex(1), snapshot).event(
+        TurnIndex(1),
+        AgUiEventBuilder::run_finished(context_id.clone(), TaskId::generate(), None),
+    );
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    let run = Run::open(&phone.context, context_id).await.unwrap();
+    let shown = until(run.cell(), |state| {
+        state
+            .events
+            .iter()
+            .filter(|event| matches!(event.agui(), AgUiEvent::TextMessageContent { .. }))
+            .count()
+            >= 2
+    })
+    .await;
+
+    let texts: Vec<(String, u32)> = shown
+        .events
+        .iter()
+        .filter_map(|event| match event.agui() {
+            AgUiEvent::TextMessageContent { payload, .. } => {
+                Some((payload.delta.clone(), event.turn.0))
+            },
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            ("The first turn said this.".to_owned(), 0),
+            ("The second turn said this.".to_owned(), 1),
+        ]
+    );
 }
 
 #[tokio::test]

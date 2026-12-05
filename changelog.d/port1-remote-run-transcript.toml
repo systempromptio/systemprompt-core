@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Phone runs"
+text = "Once a Remote run's stream has been read to its end, the run detail reads back each session message and tool call the stream did not carry, so it shows what the role said and ran; across several turns each message is shown once."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Fixed"
+text = "The run reader reads a Remote run's messages snapshot back as run events for the messages and tool calls its live stream did not tell, placed before the last `RUN_FINISHED` in that turn."

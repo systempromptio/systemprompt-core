@@ -11,6 +11,7 @@
 mod detail;
 mod list;
 mod schedules;
+mod transcript;
 
 pub use detail::{Run, RunAction, RunState};
 pub use list::{RunFilter, RunList, RunListAction, RunListState, Started};
