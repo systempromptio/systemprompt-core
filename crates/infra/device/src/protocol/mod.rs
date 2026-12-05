@@ -21,8 +21,6 @@ mod lenient;
 pub mod manifest;
 /// Derived names several crates must agree on byte for byte.
 pub mod names;
-/// URL safety rules: https or loopback HTTP, same-origin paths, where a bearer
-/// may go.
 pub mod origin;
 /// Route paths `ApiPaths` does not name yet.
 pub mod paths;

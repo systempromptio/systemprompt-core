@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            UPDATE users\n            SET email = $1, email_verified = (email_verified AND email = $1),\n                full_name = $2, display_name = $3, status = $4, updated_at = $5\n            WHERE id = $6\n            RETURNING id, name, email, full_name, display_name, status AS \"status: crate::models::UserStatus\", email_verified,\n                      roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind\n            ",
+  "query": "\n            UPDATE users\n            SET email = $1::text, email_verified = (email_verified AND email = $1::text),\n                full_name = $2, display_name = $3, status = $4, updated_at = $5\n            WHERE id = $6\n            RETURNING id, name, email, full_name, display_name, status AS \"status: crate::models::UserStatus\", email_verified,\n                      roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind\n            ",
   "describe": {
     "columns": [
       {
@@ -160,7 +160,7 @@
     ],
     "parameters": {
       "Left": [
-        "Varchar",
+        "Text",
         "Varchar",
         "Varchar",
         "Text",
@@ -185,5 +185,5 @@
       false
     ]
   },
-  "hash": "60e90cd6172a66544e46e679dc371fa8aa479df7cafbf265d70c335a92ec0390"
+  "hash": "8a0099c4193963ed0af668a2cffeabd71d363177636606240c012dfeddf29fb3"
 }

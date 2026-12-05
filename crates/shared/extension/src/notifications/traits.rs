@@ -18,9 +18,10 @@ use super::errors::{
     PublishPolicyError, VisibilityError,
 };
 
-/// Appends a notification event to the outbox on the caller's connection, and
-/// marks read a recipient's unread notifications about a subject that is
-/// settled; injected at composition roots as [`DynNotificationSink`].
+/// Appends a notification event to the outbox on the caller's connection.
+///
+/// It also marks read a recipient's unread notifications about a subject that
+/// is settled. Injected at composition roots as [`DynNotificationSink`].
 ///
 /// A server built without the notifications fabric injects a sink whose
 /// `is_available` is `false` and whose `emit` and `settle_subject` return

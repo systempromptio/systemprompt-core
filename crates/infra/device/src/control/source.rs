@@ -45,10 +45,11 @@ pub trait ControlSource: Send + Sync {
     }
 }
 
-/// The device credential an account holds, read at each call, and the one
-/// path that renews it after the instance refuses it. Held as
-/// `Arc<dyn DeviceCredentialSource>` by callers that swap the account store
-/// for a double, hence `#[async_trait]`.
+/// The device credential an account holds, read at each call.
+///
+/// It is also the one path that renews the credential after the instance
+/// refuses it. Held as `Arc<dyn DeviceCredentialSource>` by callers that swap
+/// the account store for a double, hence `#[async_trait]`.
 #[async_trait::async_trait]
 pub trait DeviceCredentialSource: Send + Sync {
     async fn current(&self) -> Option<DeviceCredential>;
