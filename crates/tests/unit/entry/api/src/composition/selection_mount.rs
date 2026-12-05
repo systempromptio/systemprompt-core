@@ -9,6 +9,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request};
 use axum::http::{HeaderValue, StatusCode};
+use axum::middleware::Next;
 use axum::response::Response;
 use systemprompt_api::services::middleware::{MountError, mount_admitted};
 use systemprompt_api::services::server::routes::Composed;
@@ -90,17 +91,11 @@ async fn echo(body: String) -> String {
     body
 }
 
-async fn stamp_gate(mut response: Response) -> Response {
+async fn stamped(header: &'static str, request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
     response
         .headers_mut()
-        .insert(GATE_HEADER, HeaderValue::from_static("applied"));
-    response
-}
-
-async fn stamp_contract(mut response: Response) -> Response {
-    response
-        .headers_mut()
-        .insert(CONTRACT_HEADER, HeaderValue::from_static("applied"));
+        .insert(header, HeaderValue::from_static("applied"));
     response
 }
 
@@ -168,7 +163,7 @@ async fn a_selected_token_gate_wraps_the_inner_user_protection() {
     let set = documents()
         .token_gated(
             TokenGateDecl::user(HandlerVerifier::DocumentDownloadToken, ContextKind::User),
-            |_state, router: Router| router.layer(axum::middleware::map_response(stamp_gate)),
+            |_state, request, next| stamped(GATE_HEADER, request, next),
         )
         .route(http::Method::GET, "/{id}", ok, spec(PLAIN_LIMITS))
         .build();
@@ -194,7 +189,7 @@ async fn a_selected_response_contract_wraps_the_protected_route() {
     let set = documents()
         .normalised(
             ResponseContract::ManagedConsumer,
-            |_state, router: Router| router.layer(axum::middleware::map_response(stamp_contract)),
+            |_state, request, next| stamped(CONTRACT_HEADER, request, next),
         )
         .route(http::Method::GET, "/{id}", ok, spec(PLAIN_LIMITS))
         .build();

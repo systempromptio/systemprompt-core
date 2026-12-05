@@ -40,7 +40,7 @@ use systemprompt_provider_contracts::MissingDependency;
 use tower::Service;
 
 use self::extras::{MaterializeWraps, Selected, StateLimit, StateWrap};
-pub use self::extras::{RouterWrap, SetWraps};
+pub use self::extras::{RequestWrap, SetWraps, WrapFuture};
 use super::base_ref::{BaseRef, GatewayPath};
 use super::decl::NamedBodyLimit;
 use super::shape::{BasePath, RouteDef, RouteMethod, RoutePath, RouteSpec, TypedSpec};

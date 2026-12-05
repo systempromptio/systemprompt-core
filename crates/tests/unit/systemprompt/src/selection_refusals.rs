@@ -3,6 +3,7 @@
 //! token gate, a response contract, a named body limit or the unthrottled
 //! rate, and admits the same routes without the selection.
 
+use axum::middleware::Next;
 use systemprompt::CompositionError;
 use systemprompt_extension::router::{
     BodyLimit, NamedBodyLimit, ResponseContract, RouteLimits, RouteSet, RouteSetBuilder, RouteSpec,
@@ -63,7 +64,7 @@ fn an_install_set_selecting_a_token_gate_is_refused() {
             builder()
                 .token_gated(
                     TokenGateDecl::user(HandlerVerifier::DocumentDownloadToken, ContextKind::User),
-                    |_state, router| router,
+                    |_state, request, next: Next| next.run(request),
                 )
                 .route(http::Method::GET, "/x", ok, VERIFIED)
                 .build()
@@ -77,7 +78,10 @@ fn an_install_set_selecting_a_response_contract_is_refused() {
     refused_as_install(
         || {
             builder()
-                .normalised(ResponseContract::ManagedConsumer, |_state, router| router)
+                .normalised(
+                    ResponseContract::ManagedConsumer,
+                    |_state, request, next: Next| next.run(request),
+                )
                 .route(http::Method::GET, "/x", ok, PLAIN)
                 .build()
         },

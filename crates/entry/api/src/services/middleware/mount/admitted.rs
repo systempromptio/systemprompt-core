@@ -23,7 +23,8 @@
 //! What a set selects is applied in a fixed order ([`route_plan`]): a named
 //! body limit innermost, then the token gate's inner user protection and the
 //! member's gate, then the route's own spec with the set's protection layers,
-//! then the response contract outermost. A set whose mount condition is unmet
+//! then the response contract outermost. The gate and the contract are request
+//! middleware the mount layers itself; neither receives the router. A set whose mount condition is unmet
 //! is not mounted and logged at `info`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -32,12 +33,14 @@
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::DefaultBodyLimit;
+use axum::extract::{DefaultBodyLimit, Request};
+use axum::middleware::Next;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
 use systemprompt_extension::router::{
-    BasePath, BaseRef, BodyLimit, DynProxyBackendResolver, ResponseContract, RouteCondition,
-    RouteDef, RouteSet, RouteSpec, SetWraps, TokenGateDecl, full_path, shadows_reserved_literal,
+    BasePath, BaseRef, BodyLimit, DynProxyBackendResolver, RequestWrap, ResponseContract,
+    RouteCondition, RouteDef, RouteSet, RouteSpec, SetWraps, TokenGateDecl, full_path,
+    shadows_reserved_literal,
 };
 use systemprompt_extension::{Admitted, RouteGroup, RouteProtection, StandingTag};
 use systemprompt_runtime::Kernel;
@@ -223,7 +226,7 @@ fn mount_plan(
 ) -> Result<Router, MountError> {
     let router = match (plan.inner.as_ref(), wraps.token_gate.as_ref()) {
         (Some(inner), Some(gate)) if plan.token_gate.is_some() => {
-            gate(protect(router, inner, layers, base.path())?)
+            layered(protect(router, inner, layers, base.path())?, gate)
         },
         (None, None) if plan.token_gate.is_none() => router,
         _ => {
@@ -238,12 +241,19 @@ fn mount_plan(
         protect(router, &plan.outer, layers, base.path())?
     };
     match (plan.contract, wraps.contract.as_ref()) {
-        (Some(_), Some(normalise)) => Ok(normalise(protected)),
+        (Some(_), Some(normalise)) => Ok(layered(protected, normalise)),
         (None, None) => Ok(protected),
         (Some(_), None) | (None, Some(_)) => Err(MountError::ContractUnbound {
             path: path.to_owned(),
         }),
     }
+}
+
+fn layered(router: Router, wrap: &RequestWrap) -> Router {
+    let wrap = Arc::clone(wrap);
+    router.layer(axum::middleware::from_fn(
+        move |request: Request, next: Next| wrap(request, next),
+    ))
 }
 
 fn unmet_condition(set: &RouteSet, kernel: &Kernel) -> Option<RouteCondition> {

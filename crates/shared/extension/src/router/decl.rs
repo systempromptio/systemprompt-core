@@ -5,10 +5,11 @@
 //! Each is a kernel word: a member selects one, the API mount decides where
 //! it sits. A token gate admits a request that presents the named
 //! handler-verified token before it meets the inner user gate; the gate's
-//! verification is the member's own handler-verifier implementation, placed
-//! by the kernel between the inner user protection and the outer
-//! handler-verified protection. A response contract is the member's response
-//! normaliser, placed by the kernel outside every protection layer. A mount
+//! verification is the member's own request middleware, which the kernel
+//! layers between the inner user protection and the outer handler-verified
+//! protection. A response contract is the member's response normaliser, a
+//! request middleware the kernel layers outside every protection layer.
+//! Neither receives a router, so neither can add or remove a route. A mount
 //! condition withholds the whole set when the kernel finds it unmet; a build
 //! feature condition records that the set is contributed only under that
 //! feature and is never evaluated. A named body limit is resolved when the set

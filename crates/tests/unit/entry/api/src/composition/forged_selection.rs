@@ -5,6 +5,7 @@
 //! enumerating mount applies. That the mount applies each planned word is
 //! proved through a real mount (`selection_mount`).
 
+use axum::middleware::Next;
 use systemprompt_api::services::middleware::{MountError, RoutePlan, recheck, route_plan};
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{
@@ -62,7 +63,7 @@ fn a_token_gate_a_route_does_not_name_is_refused() {
     let set = RouteSet::at::<ProbeState>(ANALYTICS, RouteGroup::ContentAndMisc)
         .token_gated(
             TokenGateDecl::user(HandlerVerifier::DocumentDownloadToken, ContextKind::User),
-            |_state, router| router,
+            |_state, request, next: Next| next.run(request),
         )
         .route(http::Method::GET, "/stream", ok, analytics_spec())
         .build();
@@ -158,9 +159,12 @@ fn gated_documents() -> RouteSet {
     )
     .token_gated(
         TokenGateDecl::user(HandlerVerifier::DocumentDownloadToken, ContextKind::UserUi),
-        |_state, router| router,
+        |_state, request, next: Next| next.run(request),
     )
-    .normalised(ResponseContract::ManagedConsumer, |_state, router| router)
+    .normalised(
+        ResponseContract::ManagedConsumer,
+        |_state, request, next: Next| next.run(request),
+    )
     .when(RouteCondition::DocumentsEnabled)
     .layer(ProtectionLayer::RefuseFileManagedClientWrites)
     .route(http::Method::GET, "/{id}", ok, spec)

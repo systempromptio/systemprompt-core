@@ -1,12 +1,21 @@
 //! What a route set selects beyond its per-route specs, and the wraps its
 //! state builds when it is mounted.
 //!
+//! A token gate and a response contract each carry a request middleware: a
+//! function of the set's state, the request and the rest of the chain. The API
+//! mount layers it at the place its word fixes; the member never receives a
+//! router, so a wrap cannot add, remove or replace a route.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
-use axum::Router;
+use axum::extract::Request;
+use axum::middleware::Next;
+use axum::response::Response;
 use systemprompt_provider_contracts::MissingDependency;
 
 use super::{RouteSet, RouteSetBuilder};
@@ -17,11 +26,13 @@ use crate::router::decl::{NamedBodyLimit, ResponseContract, RouteCondition, Toke
 pub(super) type MaterializeWraps =
     Arc<dyn Fn(&Resolved<'_>) -> Result<SetWraps, MissingDependency> + Send + Sync>;
 
-pub(super) type StateWrap<S> = Arc<dyn Fn(&S, Router) -> Router + Send + Sync>;
+pub type WrapFuture = Pin<Box<dyn Future<Output = Response> + Send>>;
+
+pub(super) type StateWrap<S> = Arc<dyn Fn(S, Request, Next) -> WrapFuture + Send + Sync>;
 
 pub(super) type StateLimit<S> = Arc<dyn Fn(&S) -> usize + Send + Sync>;
 
-pub type RouterWrap = Arc<dyn Fn(Router) -> Router + Send + Sync>;
+pub type RequestWrap = Arc<dyn Fn(Request, Next) -> WrapFuture + Send + Sync>;
 
 #[derive(Debug)]
 pub(super) struct Selected {
@@ -48,8 +59,8 @@ impl Selected {
 /// to the set's resolved state.
 #[derive(Clone, Default)]
 pub struct SetWraps {
-    pub token_gate: Option<RouterWrap>,
-    pub contract: Option<RouterWrap>,
+    pub token_gate: Option<RequestWrap>,
+    pub contract: Option<RequestWrap>,
     pub named_limits: Vec<(NamedBodyLimit, usize)>,
 }
 
@@ -73,8 +84,16 @@ impl std::fmt::Debug for SetWraps {
     }
 }
 
-fn bind<S: Send + Sync + 'static>(wrap: StateWrap<S>, state: S) -> RouterWrap {
-    Arc::new(move |router| wrap(&state, router))
+fn bind<S: Clone + Send + Sync + 'static>(wrap: StateWrap<S>, state: S) -> RequestWrap {
+    Arc::new(move |request, next| wrap(state.clone(), request, next))
+}
+
+fn state_wrap<S, F, Fut>(wrap: F) -> StateWrap<S>
+where
+    F: Fn(S, Request, Next) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = Response> + Send + 'static,
+{
+    Arc::new(move |state, request, next| Box::pin(wrap(state, request, next)))
 }
 
 pub(super) fn materialize_wraps<S: FromState + Clone + Send + Sync + 'static>(
@@ -143,22 +162,24 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
     }
 
     #[must_use]
-    pub fn token_gated<F>(mut self, gate: TokenGateDecl, wrap: F) -> Self
+    pub fn token_gated<F, Fut>(mut self, gate: TokenGateDecl, wrap: F) -> Self
     where
-        F: Fn(&S, Router) -> Router + Send + Sync + 'static,
+        F: Fn(S, Request, Next) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Response> + Send + 'static,
     {
         self.selected.token_gate = Some(gate);
-        self.token_gate = Some(Arc::new(wrap));
+        self.token_gate = Some(state_wrap(wrap));
         self
     }
 
     #[must_use]
-    pub fn normalised<F>(mut self, contract: ResponseContract, wrap: F) -> Self
+    pub fn normalised<F, Fut>(mut self, contract: ResponseContract, wrap: F) -> Self
     where
-        F: Fn(&S, Router) -> Router + Send + Sync + 'static,
+        F: Fn(S, Request, Next) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Response> + Send + 'static,
     {
         self.selected.contract = Some(contract);
-        self.contract = Some(Arc::new(wrap));
+        self.contract = Some(state_wrap(wrap));
         self
     }
 
