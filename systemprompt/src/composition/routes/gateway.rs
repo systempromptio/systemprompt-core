@@ -3,8 +3,9 @@
 //! Each def's shape matches one gateway-route conferral its member holds at
 //! the claim, so one declaration may carry several rate limits. A declaration
 //! at the own-prefixes claim lands only under built-in gateway prefixes its
-//! member holds, and two members may each hold one there; a declaration
-//! selects no protection layer, token gate or response contract.
+//! member holds; any number of them may stand at that claim, and their defs
+//! join the route-conflict check. A declaration selects no protection layer,
+//! token gate or response contract.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -109,8 +110,7 @@ pub(super) fn check_gateway_overlaps(
     for (index, first) in routes.iter().enumerate() {
         if let Some(second) = routes[index + 1..].iter().find(|other| {
             other.decl.router.base() == first.decl.router.base()
-                && (other.owner == first.owner
-                    || other.decl.path() != Some(GatewayPath::OwnPrefixes))
+                && other.decl.path() != Some(GatewayPath::OwnPrefixes)
         }) {
             return Err(CompositionError::GatewayRouteOverlap {
                 first: first.owner.clone(),
