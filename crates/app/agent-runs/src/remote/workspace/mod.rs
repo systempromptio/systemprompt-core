@@ -70,7 +70,7 @@ pub use captured::run_captured;
 pub(crate) use captured::written_bytes;
 use checkout::clone;
 pub use checkout::{resolve_pin_supported, run_bounded, seal_base};
-pub(crate) use ending::{clear_leftovers, discard, retain_for_sweep};
+pub(crate) use ending::{clear_leftovers, discard, forget_markers, retain_for_sweep};
 pub use ending::{leave_changes, write_patch};
 pub use leaf::CheckoutLeaf;
 pub use vet::{VettedRepository, vet_repository};

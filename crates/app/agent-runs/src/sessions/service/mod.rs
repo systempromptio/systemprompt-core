@@ -48,7 +48,7 @@ mod events;
 mod control;
 
 mod lifecycle;
-pub(crate) use lifecycle::RelaunchClaim;
+pub(crate) use lifecycle::{RelaunchClaim, ReleaseDecision};
 
 mod device;
 pub use device::PublishingDevice;

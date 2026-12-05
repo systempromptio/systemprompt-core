@@ -1,11 +1,17 @@
-//! The `Remote` lifecycle of a session record: a finished turn released
+//! The `Remote` lifecycle of a session record: a finished turn decided
 //! under the record lock, a released session claimed back for its next
 //! message within the per-user cap, a released session ended, and the turn
 //! the next message opens.
 //!
-//! A release, a re-launch claim and an end each move the state only from the
-//! one it read, so exactly one of them wins for a record. A released session
-//! is not an end: its grants stay until the record reaches a terminal state.
+//! A finished turn's caller decides what the turn becomes while the record
+//! is locked (`ReleaseDecision`: released to wait for the next message,
+//! re-launched at once for messages already waiting, or ended in a state):
+//! no control can be handed to the session
+//! between the decision and its commit, so a message is either seen by the
+//! decision or finds the state it commits. A release, a re-launch claim and
+//! an end each move the state only from the one it read, so exactly one of
+//! them wins for a record. A released session is not an end: its grants stay
+//! until the record reaches a terminal state.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,10 +23,8 @@ use systemprompt_models::sessions::{SessionState, TurnIndex};
 use super::super::error::{SessionsError, SessionsResult};
 use super::super::repository::SessionRepository;
 use super::super::repository::records::ClaimedRecord;
-use super::convert::{state_str, turn_of};
+use super::convert::{is_live, state_str, turn_of};
 use super::{SessionService, summary_of};
-
-const RELEASED: &str = "released";
 
 #[derive(Debug, Clone)]
 pub(crate) enum RelaunchClaim {
@@ -30,26 +34,43 @@ pub(crate) enum RelaunchClaim {
     OtherNode,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReleaseDecision {
+    Release,
+    Relaunch,
+    End(SessionState),
+}
+
 impl SessionService {
     pub(crate) async fn release<F>(
         &self,
         context_id: &ContextId,
         node_id: &InstanceId,
-        before_commit: F,
-    ) -> SessionsResult<bool>
+        decide: F,
+    ) -> SessionsResult<Option<ReleaseDecision>>
     where
-        F: FnOnce() + Send,
+        F: FnOnce() -> ReleaseDecision + Send,
     {
         let mut tx = self.repo.pool().begin().await?;
-        SessionRepository::lock_record(&mut tx, context_id)
+        let locked = SessionRepository::lock_record(&mut tx, context_id)
             .await?
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        let released = SessionRepository::update_released(&mut tx, context_id, node_id).await?;
-        if released {
-            before_commit();
+        if !is_live(&locked.state) {
+            return Ok(None);
+        }
+        let decision = decide();
+        match decision {
+            ReleaseDecision::Release => {
+                SessionRepository::update_released(&mut tx, context_id, node_id).await?;
+            },
+            ReleaseDecision::Relaunch => {},
+            ReleaseDecision::End(state) => {
+                SessionRepository::update_state(&mut tx, context_id, state_str(state)).await?;
+                SessionRepository::update_grants_expired(&mut tx, context_id).await?;
+            },
         }
         tx.commit().await?;
-        Ok(released)
+        Ok(Some(decision))
     }
 
     pub(crate) async fn claim_relaunch(
@@ -65,10 +86,13 @@ impl SessionService {
             .await?
             .filter(|locked| locked.user_id == *owner)
             .ok_or_else(|| SessionsError::SessionNotFound(context_id.clone()))?;
-        if locked.state != RELEASED {
-            let live = locked.state == state_str(SessionState::Running)
-                || locked.state == state_str(SessionState::AwaitingApproval);
-            return Ok(RelaunchClaim::NotReleased { live });
+        if locked.state != state_str(SessionState::Released) {
+            return Ok(RelaunchClaim::NotReleased {
+                live: is_live(&locked.state),
+            });
+        }
+        if locked.node_id.as_ref() != Some(node_id) {
+            return Ok(RelaunchClaim::OtherNode);
         }
         let active = SessionRepository::count_active_remote(&mut tx, owner).await?;
         if active >= i64::from(limit) {
@@ -77,7 +101,7 @@ impl SessionService {
         let Some(claimed) =
             SessionRepository::update_claimed_relaunch(&mut tx, context_id, owner, node_id).await?
         else {
-            return Ok(RelaunchClaim::OtherNode);
+            return Ok(RelaunchClaim::NotReleased { live: false });
         };
         tx.commit().await?;
         Ok(RelaunchClaim::Claimed(claimed))
@@ -111,6 +135,17 @@ impl SessionService {
         limit: i64,
     ) -> SessionsResult<Vec<(ContextId, UserId)>> {
         self.repo.list_released_before(node_id, before, limit).await
+    }
+
+    pub async fn list_released_elsewhere_before(
+        &self,
+        node_id: &InstanceId,
+        before: DateTime<Utc>,
+        limit: i64,
+    ) -> SessionsResult<Vec<ContextId>> {
+        self.repo
+            .list_released_elsewhere_before(node_id, before, limit)
+            .await
     }
 
     pub async fn record_state(

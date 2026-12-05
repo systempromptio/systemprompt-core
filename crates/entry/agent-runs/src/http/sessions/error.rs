@@ -4,6 +4,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_agent_runs::sessions::SessionRuntimeError;
 use systemprompt_agent_runs::{RemoteStartError, ScheduleError, SessionsError};
 use systemprompt_extension::capability_error_response;
 use systemprompt_extension::router::{ApiHttpError, IntoApiError};
@@ -147,6 +148,9 @@ fn sessions_error(error: SessionsError) -> ApiError {
         | SessionsError::UnknownFilter { .. } => ApiError::bad_request(error.to_string()),
         SessionsError::SeqConflict { .. } | SessionsError::DeviceReported(_) => {
             ApiError::conflict(error.to_string())
+        },
+        SessionsError::Runtime(SessionRuntimeError::NotRunning(_)) => {
+            ApiError::conflict(error.to_string()).with_error_key(REMOTE_NOT_RUNNING)
         },
         SessionsError::RuntimeUnavailable(_) | SessionsError::Runtime(_) => {
             ApiError::service_unavailable("The session runtime is not available")

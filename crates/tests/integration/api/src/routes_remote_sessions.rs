@@ -61,7 +61,7 @@ use super::common::{body_to_string, empty_get, json_post, request_context, setup
 const EVIDENCE_ENV: &str = "S4B2_EVIDENCE";
 const PER_NODE_SESSIONS: u32 = 4;
 
-type Replies = Arc<Mutex<Vec<RemoteRoleControl>>>;
+pub(super) type Replies = Arc<Mutex<Vec<RemoteRoleControl>>>;
 pub(super) type Ends = Arc<Mutex<Vec<RoleEnd>>>;
 pub(super) type Launches = Arc<Mutex<Vec<Launched>>>;
 
@@ -72,6 +72,8 @@ pub(super) enum Script {
     TurnEnd,
     AskThenTurnEnd,
     HoldThroughTurnEnd,
+    LeaveFirstSteer,
+    TakeSteerOnResume,
 }
 
 #[derive(Debug, Clone)]
@@ -178,7 +180,11 @@ async fn turn(
         &text(&format!("m-turn-{nth}"), "The turn is done."),
     )
     .await;
-    emit(&mut out, &[RemoteRoleLine::TurnEnded { session }]).await;
+    emit(
+        &mut out,
+        &[RemoteRoleLine::TurnEnded { session, steers: 0 }],
+    )
+    .await;
     if let Some(gate) = gate {
         gate.notified().await;
     }
@@ -193,11 +199,34 @@ async fn hold(
     let mut input = BufReader::new(input).lines();
     emit(
         &mut out,
-        &[asked(call_id), RemoteRoleLine::TurnEnded { session }],
+        &[
+            asked(call_id),
+            RemoteRoleLine::TurnEnded { session, steers: 0 },
+        ],
     )
     .await;
     emit(&mut out, &text("m-after", "Still holding the call.")).await;
     let _ = input.next_line().await;
+}
+
+async fn steered(
+    mut out: DuplexStream,
+    input: DuplexStream,
+    session: EngineSessionId,
+    replies: Replies,
+    takes: bool,
+) {
+    let mut input = BufReader::new(input).lines();
+    emit(&mut out, &text("m-steered", "Working on it.")).await;
+    let mut steers = 0;
+    if let Ok(Ok(Some(line))) =
+        tokio::time::timeout(Duration::from_secs(5), input.next_line()).await
+    {
+        let control: RemoteRoleControl = serde_json::from_str(&line).expect("control decodes");
+        replies.lock().expect("replies").push(control);
+        steers = u32::from(takes);
+    }
+    emit(&mut out, &[RemoteRoleLine::TurnEnded { session, steers }]).await;
 }
 
 async fn script(
@@ -289,13 +318,22 @@ impl RoleLauncher for ScriptedRole {
                 call_id,
                 replies,
                 prelude,
-                RemoteRoleLine::TurnEnded { session },
+                RemoteRoleLine::TurnEnded { session, steers: 0 },
             )),
             Script::TurnEnd => {
                 let gate = self.gate.clone().filter(|_| launch.resume.is_none());
                 tokio::spawn(turn(role_out, role_in, nth, session, gate))
             },
             Script::HoldThroughTurnEnd => tokio::spawn(hold(role_out, role_in, call_id, session)),
+            Script::LeaveFirstSteer if launch.resume.is_none() => {
+                tokio::spawn(steered(role_out, role_in, session, replies, false))
+            },
+            Script::TakeSteerOnResume if launch.resume.is_some() => {
+                tokio::spawn(steered(role_out, role_in, session, replies, true))
+            },
+            Script::LeaveFirstSteer | Script::TakeSteerOnResume => {
+                tokio::spawn(turn(role_out, role_in, nth, session, None))
+            },
         };
         Ok(RoleProcess {
             output: Box::new(BufReader::new(instance_in)),
@@ -334,7 +372,7 @@ impl ScriptedRole {
 pub(super) struct Remote {
     sessions_router: Router,
     approvals_router: Router,
-    replies: Replies,
+    pub(super) replies: Replies,
     pub(super) ends: Ends,
     pub(super) launches: Launches,
     pub(super) handler: RemoteRunHandler,

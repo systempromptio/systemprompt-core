@@ -3,7 +3,8 @@
 //! private `base` removed once those changes are left, the data root removed
 //! once the role's credentials are revoked (or kept, with an `ended` marker,
 //! for the start-up sweep), and what a stopped server left behind cleared by
-//! that sweep.
+//! that sweep. A session that will not be re-launched has its `released`
+//! marker and its recorded engine session removed (`forget_markers`).
 //!
 //! A workspace whose changes could not be written is kept, so its changes are
 //! recoverable until the next start-up sweep, which tries the patch once more
@@ -17,6 +18,7 @@
 use std::path::Path;
 use std::time::Duration;
 
+use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::WorkspaceSource;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
@@ -163,5 +165,15 @@ pub async fn write_patch(dirs: &SessionDirs) -> std::io::Result<usize> {
 pub(crate) async fn discard(dirs: &SessionDirs) {
     if let Err(error) = tokio::fs::remove_dir_all(&dirs.root).await {
         tracing::debug!(root = %dirs.root.display(), %error, "refused remote session directory not removed");
+    }
+}
+
+pub(crate) async fn forget_markers(dirs: &SessionDirs, context_id: &ContextId) {
+    for marker in [dirs.released_marker(), dirs.engine_session()] {
+        if let Err(error) = tokio::fs::remove_file(&marker).await
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(%context_id, %error, "an ended session's marker was not removed");
+        }
     }
 }

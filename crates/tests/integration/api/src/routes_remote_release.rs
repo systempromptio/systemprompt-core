@@ -2,10 +2,13 @@
 //! its role ends a turn holding no call, frees its place under both caps,
 //! and re-launches on its next message with the engine session and data root
 //! its last turn left; a schedule-started session completes with its turn; a
-//! role that ends a turn while holding a call keeps its role and its slot; a
-//! steer that arrives while the turn is being released re-launches once; a
-//! released session whose state is gone fails and is never started blank;
-//! and session grants outlive a release and expire when the session ends.
+//! role that ends a turn while holding a call keeps its slot and the log says
+//! why; a steer that arrives while the turn is being released re-launches
+//! once; a steer the role never took re-launches once and is recorded once;
+//! two messages for one released session re-launch it once and both reach a
+//! role; a cancel racing a re-launch ends the session; a released session
+//! whose state is gone fails and is never started blank; and session grants
+//! outlive a release and expire when the session ends.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +21,8 @@ use systemprompt_database::DbPool;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId, UserId};
 use systemprompt_models::sessions::{
-    REMOTE_NODE_AT_LIMIT, REMOTE_STATE_LOST, StartRemoteSessionRequest, WorkspaceSource,
+    REMOTE_NODE_AT_LIMIT, REMOTE_STATE_LOST, RemoteRoleControl, StartRemoteSessionRequest,
+    WorkspaceSource,
 };
 use systemprompt_test_fixtures::seed_admin_credential;
 use tokio::sync::Notify;
@@ -266,6 +270,11 @@ async fn a_turn_awaiting_approval_keeps_its_role() -> Result<()> {
         session_state(&remote, &owner, &context_id).await?,
         "awaiting_approval"
     );
+    assert_eq!(
+        events_like(&pool, &context_id, "role_turn_end_while_held").await?,
+        1,
+        "the log says why the turn did not end"
+    );
     assert!(
         remote.ends.lock().expect("ends").is_empty(),
         "the role holding a call is not finished"
@@ -404,5 +413,143 @@ async fn session_grants_survive_release_and_expire_at_end() -> Result<()> {
         0,
         "an ended session's grants expire"
     );
+    Ok(())
+}
+
+fn steered_texts(remote: &Remote) -> Vec<String> {
+    remote
+        .replies
+        .lock()
+        .expect("replies")
+        .iter()
+        .filter_map(|control| match control {
+            RemoteRoleControl::Steer { text } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_steer_the_role_never_took_relaunches_once_and_is_recorded_once() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-release-unabsorbed")
+        .await?
+        .user_id;
+    let remote = mount_with(
+        &pool,
+        Mount {
+            script: Script::LeaveFirstSteer,
+            ..turning(2)
+        },
+    )?;
+    let mut log = Transcript(Vec::new());
+    let context_id = started(&remote, &owner, &mut log).await?;
+    let (status, body) = control(&remote, &owner, &context_id, steer("Late steer")).await?;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    until_launched(&remote, 2).await?;
+    until_state(&remote, &owner, &context_id, "released").await?;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    assert_eq!(
+        steered_texts(&remote),
+        vec!["Late steer".to_owned()],
+        "the steer reached the first role, which ended its turn without taking it"
+    );
+    let launches = remote.launches.lock().expect("launches").clone();
+    assert_eq!(launches.len(), 2, "exactly one re-launch");
+    assert_eq!(launches[1].prompt, "Late steer");
+    assert!(launches[1].resume.is_some());
+    assert_eq!(
+        events_like(&pool, &context_id, "Late steer").await?,
+        1,
+        "the steer is recorded once, when it was forwarded"
+    );
+    assert_eq!(
+        user_turns(&pool, &context_id).await?,
+        vec![1, 1],
+        "no second user message is recorded for the re-launch"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn two_messages_for_a_released_session_relaunch_it_once() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-release-gate")
+        .await?
+        .user_id;
+    let remote = mount_with(
+        &pool,
+        Mount {
+            script: Script::TakeSteerOnResume,
+            ..turning(2)
+        },
+    )?;
+    let mut log = Transcript(Vec::new());
+    let context_id = started(&remote, &owner, &mut log).await?;
+    until_state(&remote, &owner, &context_id, "released").await?;
+
+    let (first, second) = tokio::join!(
+        control(&remote, &owner, &context_id, steer("First message")),
+        control(&remote, &owner, &context_id, steer("Second message")),
+    );
+    let ((first, first_body), (second, second_body)) = (first?, second?);
+    assert_eq!(first, StatusCode::ACCEPTED, "{first_body}");
+    assert_eq!(second, StatusCode::ACCEPTED, "{second_body}");
+    until_launched(&remote, 2).await?;
+    until_state(&remote, &owner, &context_id, "released").await?;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let launches = remote.launches.lock().expect("launches").clone();
+    assert_eq!(launches.len(), 2, "one re-launch for two messages");
+    let mut reached = steered_texts(&remote);
+    reached.push(launches[1].prompt.clone());
+    reached.sort();
+    assert_eq!(
+        reached,
+        vec!["First message".to_owned(), "Second message".to_owned()],
+        "both messages reach the re-launched role"
+    );
+    for text in ["First message", "Second message"] {
+        assert_eq!(events_like(&pool, &context_id, text).await?, 1, "{text}");
+    }
+    assert_eq!(user_turns(&pool, &context_id).await?, vec![1, 2, 2]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_cancel_racing_a_relaunch_ends_the_session() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-release-cancel-race")
+        .await?
+        .user_id;
+    let remote = mount_with(&pool, turning(2))?;
+    let mut log = Transcript(Vec::new());
+    let context_id = started(&remote, &owner, &mut log).await?;
+    until_state(&remote, &owner, &context_id, "released").await?;
+
+    let (steered, cancelled) = tokio::join!(
+        control(&remote, &owner, &context_id, steer("Keep going")),
+        control(
+            &remote,
+            &owner,
+            &context_id,
+            json!({ "command": { "kind": "cancel" } }),
+        ),
+    );
+    let ((steered, steered_body), (cancelled, cancelled_body)) = (steered?, cancelled?);
+    assert_eq!(cancelled, StatusCode::ACCEPTED, "{cancelled_body}");
+    assert!(
+        steered == StatusCode::ACCEPTED || steered == StatusCode::CONFLICT,
+        "a steer after the cancel is refused, never lost: {steered} {steered_body}"
+    );
+    until_state(&remote, &owner, &context_id, "cancelled").await?;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        session_state(&remote, &owner, &context_id).await?,
+        "cancelled",
+        "an accepted cancel is never ignored"
+    );
+    assert_eq!(live_grants(&pool, &context_id).await?, 0);
     Ok(())
 }

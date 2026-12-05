@@ -1,7 +1,9 @@
 //! The conversation of one headless run: its prompts in turn, then the
 //! control feed's commands while the session is idle, each turn followed
 //! until the session is idle again and its outcome read. A one-turn run
-//! writes `turn_ended` and returns once a turn leaves nothing waiting.
+//! writes `turn_ended` and returns once a turn leaves nothing waiting; the
+//! line counts every steer and prompt taken from the control feed, and the
+//! run reads nothing from the feed after it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -55,6 +57,7 @@ pub(super) async fn converse<W: Write + Send>(
         failure: None,
         interrupted: None,
         titled: !session.title.is_empty(),
+        steers_taken: 0,
     };
     pump.emit(&RunEvent::Started {
         session_id: session.id.clone(),
@@ -84,6 +87,7 @@ async fn while_open<W: Write + Send>(
             Idle::Closed => break,
             Idle::Running => follow(pump, false, limits).await?,
             Idle::Command(ControlCommand::Prompt { text } | ControlCommand::Steer { text }) => {
+                pump.steers_taken = pump.steers_taken.saturating_add(1);
                 turn(pump, text, false, limits).await?;
             },
             Idle::Command(command) => pump.carry_out(command).await.map_err(Stop::of_pump)?,
@@ -109,6 +113,7 @@ fn ended<W: Write + Send>(pump: &mut Pump<'_, W>, release: bool) -> Result<bool,
     }
     let line = RemoteRoleLine::TurnEnded {
         session: pump.root.clone(),
+        steers: pump.steers_taken,
     };
     pump.out
         .emit_line(&line)

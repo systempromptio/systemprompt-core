@@ -1,6 +1,7 @@
 //! The turns of a `Remote` session's log: the owner's prompt and each steer
-//! recorded as a user message under its turn, and the `RUN_FINISHED` event
-//! that closes a turn the role ended.
+//! recorded as a user message under its turn, the `RUN_FINISHED` event that
+//! closes a turn the role ended, and the owner's messages no role ran,
+//! recorded with why under the next turn when the session ends instead.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -11,10 +12,11 @@ use systemprompt_models::agui::{
     AgUiEvent, MessageRole, RunFinishedPayload, TextMessageContentPayload, TextMessageEndPayload,
     TextMessageStartPayload,
 };
-use systemprompt_models::sessions::TurnIndex;
+use systemprompt_models::sessions::{ResourceRef, TurnIndex};
 
 use super::Pump;
 use crate::remote::error::RemoteRunError;
+use crate::sessions::SessionService;
 
 pub(crate) const FIRST_TURN: TurnIndex = TurnIndex(1);
 
@@ -59,14 +61,46 @@ pub(super) fn turn_finished(context_id: &ContextId, turn: TurnIndex) -> AgUiEven
     }
 }
 
+pub(crate) async fn record_unrun(
+    sessions: &SessionService,
+    context_id: &ContextId,
+    texts: &[String],
+    why: Option<AgUiEvent>,
+) {
+    if texts.is_empty() && why.is_none() {
+        return;
+    }
+    let recorded = async {
+        let turn = sessions.next_turn(context_id).await?;
+        let mut events = Vec::new();
+        for (nth, text) in (1_u32..).zip(texts) {
+            events.extend(prompt_events(context_id, turn, nth, text));
+        }
+        events.extend(why);
+        sessions
+            .append_next(context_id, turn, events)
+            .await
+            .map(drop)
+    }
+    .await;
+    if let Err(error) = recorded {
+        tracing::warn!(%context_id, %error, "messages no role ran, or why the session ended, were not recorded");
+    }
+}
+
 impl Pump {
-    pub(super) async fn record_steer(&mut self, text: &str) -> Result<(), RemoteRunError> {
-        self.steers = self.steers.saturating_add(1);
+    pub(super) async fn record_steer(
+        &mut self,
+        text: &str,
+        context: &[ResourceRef],
+    ) -> Result<(), RemoteRunError> {
+        self.forwarded.push((text.to_owned(), context.to_vec()));
+        let nth = u32::try_from(self.forwarded.len()).unwrap_or(u32::MAX);
         self.sessions
             .append_next(
                 &self.context_id,
                 self.turn,
-                prompt_events(&self.context_id, self.turn, self.steers, text),
+                prompt_events(&self.context_id, self.turn, nth, text),
             )
             .await?;
         Ok(())

@@ -416,20 +416,27 @@ fn a_released_state_and_a_schedule_provenance_round_trip() {
 }
 
 #[test]
-fn a_turn_ended_line_names_its_engine_session() {
+fn a_turn_ended_line_names_its_engine_session_and_the_steers_taken() {
     let session = EngineSessionId::mint(&IdClock::new());
-    let wire = json!({"line": "turn_ended", "session": session.as_str()});
+    let wire = json!({"line": "turn_ended", "session": session.as_str(), "steers": 2});
     assert_eq!(round_trip::<RemoteRoleLine>(&wire), wire);
     let line: RemoteRoleLine = serde_json::from_value(wire).expect("decodes");
     assert!(
-        matches!(line, RemoteRoleLine::TurnEnded { session: named } if named == session),
-        "the line keeps the engine session"
+        matches!(line, RemoteRoleLine::TurnEnded { session: named, steers: 2 } if named == session),
+        "the line keeps the engine session and the steers the role took"
     );
     assert!(
         serde_json::from_value::<RemoteRoleLine>(
-            json!({"line": "turn_ended", "session": "not-a-session"})
+            json!({"line": "turn_ended", "session": "not-a-session", "steers": 0})
         )
         .is_err(),
         "a malformed engine session is refused"
+    );
+    assert!(
+        serde_json::from_value::<RemoteRoleLine>(
+            json!({"line": "turn_ended", "session": session.as_str()})
+        )
+        .is_err(),
+        "a turn end that does not count the steers taken is refused"
     );
 }

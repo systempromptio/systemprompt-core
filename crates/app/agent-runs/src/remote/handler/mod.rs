@@ -2,7 +2,8 @@
 //! surface may start. A session started from a route is released when its
 //! turn ends; one a schedule started ([`StartOrigin::Schedule`]) records the
 //! schedule as its provenance and completes with its turn. Re-launching a
-//! released session and ending one are in `relaunch`.
+//! released session and ending one are in `relaunch`; launching the role of
+//! a kept session again, for a message or for its own pump, is in `resume`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -30,8 +31,10 @@ use crate::sessions::SessionService;
 
 mod launch;
 mod relaunch;
+mod resume;
 use launch::PumpSeed;
 pub use relaunch::Relaunch;
+pub(crate) use resume::Resumed;
 
 /// Who started a `Remote` session: a person through a route, or one of
 /// their schedules.
@@ -171,11 +174,13 @@ impl RemoteRunHandler {
                 },
             )
             .await?;
+        let control = parts.running.register(context_id.clone());
         self.spawn_pump(
             process,
             PumpSeed {
                 context_id: context_id.clone(),
                 owner: owner.clone(),
+                agent: request.agent,
                 grants,
                 dirs,
                 workspace: request.workspace,
@@ -184,6 +189,7 @@ impl RemoteRunHandler {
                 turn: FIRST_TURN,
                 release_on_turn_end: origin == StartOrigin::Route,
             },
+            control,
         );
         Ok(StartRemoteSessionResponse {
             context_id,

@@ -1,23 +1,25 @@
 //! How a `Remote` session's record and role come to be: the record taken
 //! under the per-user cap with the session's provenance, the workspace
 //! provisioned and the prompt recorded as the first turn, the role launched,
-//! and the one pump-construction path a start and a re-launch share.
+//! and the one pump-construction path a start and a re-launch share: the
+//! pump reads the control channel its caller registered.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{ContextId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, UserId};
 use systemprompt_models::sessions::{
     ExecutionMode, SessionProvenance, SessionState, StartRemoteSessionRequest, TurnIndex,
     WorkspaceSource,
 };
-use tokio::sync::{OwnedSemaphorePermit, mpsc};
+use tokio::sync::OwnedSemaphorePermit;
 
 use super::super::error::RemoteStartError;
 use super::super::grants::SessionGrants;
 use super::super::launcher::{DynRoleLauncher, RoleLaunch, RoleProcess};
 use super::super::owner::SessionOwner;
 use super::super::pump::{FIRST_TURN, Pump, prompt_events};
+use super::super::runtime::ControlReceiver;
 use super::super::workspace::{SessionDirs, discard, provision};
 use super::{RemoteRunHandler, StartOrigin};
 use crate::sessions::{CappedStart, NewSession};
@@ -27,6 +29,7 @@ const TASK_NAME: &str = "remote_session";
 pub(super) struct PumpSeed {
     pub(super) context_id: ContextId,
     pub(super) owner: UserId,
+    pub(super) agent: AgentName,
     pub(super) grants: SessionGrants,
     pub(super) dirs: SessionDirs,
     pub(super) workspace: WorkspaceSource,
@@ -131,13 +134,17 @@ impl RemoteRunHandler {
         }
     }
 
-    pub(super) fn spawn_pump(&self, process: RoleProcess, seed: PumpSeed) {
+    pub(super) fn spawn_pump(
+        &self,
+        process: RoleProcess,
+        seed: PumpSeed,
+        control: ControlReceiver,
+    ) {
         let parts = &self.parts;
-        let (sender, control) = mpsc::unbounded_channel();
-        parts.running.register(seed.context_id.clone(), sender);
         let pump = Pump {
             context_id: seed.context_id,
             owner: seed.owner,
+            agent: seed.agent,
             sessions: parts.sessions.clone(),
             approvals: parts.approvals.clone(),
             grants: seed.grants,
@@ -154,7 +161,8 @@ impl RemoteRunHandler {
             held: seed.held,
             node_id: parts.config.node_id.clone(),
             turn: seed.turn,
-            steers: 0,
+            forwarded: Vec::new(),
+            cancelled: false,
             release_on_turn_end: seed.release_on_turn_end,
             relauncher: self.clone(),
         };

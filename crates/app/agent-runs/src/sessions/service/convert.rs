@@ -59,6 +59,10 @@ pub(super) const fn provenance_str(provenance: &SessionProvenance) -> &'static s
     }
 }
 
+pub(crate) fn is_live(state: &str) -> bool {
+    state == state_str(SessionState::Running) || state == state_str(SessionState::AwaitingApproval)
+}
+
 pub(crate) fn instance_kept(provenance: &str) -> bool {
     matches!(provenance, "instance" | "schedule")
 }
