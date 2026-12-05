@@ -139,9 +139,9 @@ pub struct ToolOutputPayload {
 ///
 /// `body` is the artifact's body at `version` when its JSON encoding is at
 /// most [`ARTIFACT_BODY_CAP_BYTES`], and absent otherwise; a reader without
-/// it shows the reference.
+/// it shows the reference. A field this build does not know is ignored, so a
+/// later field reaches an older reader as the reference it already shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ArtifactUpdatedPayload {
     pub artifact_id: ArtifactId,
     pub kind: String,

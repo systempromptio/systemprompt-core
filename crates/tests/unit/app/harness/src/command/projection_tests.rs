@@ -412,3 +412,13 @@ fn the_payload_caps_a_body_and_reads_without_one() {
     let encoded = serde_json::to_string(&older).unwrap();
     assert!(!encoded.contains("body"));
 }
+
+#[test]
+fn an_artifact_payload_reads_past_a_field_it_does_not_know() {
+    let later: ArtifactUpdatedPayload = serde_json::from_str(
+        r#"{"artifact_id":"art-1","kind":"text","title":"Notes","version":3,"body":{"type":"text","markdown":"hi"},"thumbnail":"later"}"#,
+    )
+    .unwrap();
+    assert_eq!(later.version, 3);
+    assert!(later.body.is_some());
+}
