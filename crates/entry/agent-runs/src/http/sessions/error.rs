@@ -76,7 +76,7 @@ fn remote_error(error: RemoteStartError) -> ApiError {
             ApiError::rate_limited(error.to_string())
                 .with_error_key(REMOTE_USER_AT_LIMIT)
                 .with_at_limit(LimitCount {
-                    held: u64::try_from(active).unwrap_or_default(),
+                    held: u64::try_from(active).unwrap_or(u64::MAX),
                     limit,
                 })
         },

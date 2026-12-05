@@ -137,29 +137,14 @@ fn build_routes(
         composed,
     };
     let identity = oauth_mount::identity_routes(&mount)?;
-    let (identity_wellknown, identity_passkey, identity_accounts, identity_bridge_auth) =
-        if let Some(routes) = identity {
-            if serves(RouteGroup::Oauth) {
-                router = oauth_mount::mount_oauth(
-                    router,
-                    &mount,
-                    oauth_mount::IdentityOauthRoutes {
-                        public: routes.oauth_public,
-                        authenticated: routes.oauth_authenticated,
-                        revocation: routes.oauth_revocation,
-                        sso: routes.sso,
-                    },
-                )?;
-            }
-            (
-                Some(routes.wellknown),
-                Some(routes.passkey_link_page),
-                Some((routes.sessions, routes.api_keys)),
-                Some(routes.bridge_auth),
-            )
-        } else {
-            (None, None, None, None)
-        };
+    let (identity_wellknown, identity_api_keys, identity_bridge_auth) = match identity {
+        Some(routes) => (
+            Some(routes.wellknown),
+            Some(routes.api_keys),
+            Some(routes.bridge_auth),
+        ),
+        None => (None, None, None),
+    };
     if serves(RouteGroup::Agent) {
         router = protocol::mount_agent(router, &mount)?;
     }
@@ -167,11 +152,7 @@ fn build_routes(
         router = protocol::mount_mcp(router, &mount)?;
     }
     if serves(RouteGroup::ContentAndMisc) {
-        let (sessions, api_keys) = identity_accounts.unzip();
-        router = mount_content(router, &mount, api_keys)?;
-        if let Some(sessions) = sessions {
-            router = oauth_mount::mount_sessions(router, &mount, sessions)?;
-        }
+        router = mount_content(router, &mount, identity_api_keys)?;
     }
     if serves(RouteGroup::InternalLinks) {
         router = documents::mount_internal_links(router, &mount)?;
@@ -182,11 +163,6 @@ fn build_routes(
         .map_err(|source| RouteMountError::initialization("messaging_dispatcher", source))?;
     router = extension_mount::mount_extension_routes(router, &mount, &refresh_lock, events)?;
     router = mount_discovery(router, &mount, identity_wellknown)?;
-    if serves(RouteGroup::Oauth)
-        && let Some(page) = identity_passkey
-    {
-        router = oauth_mount::mount_passkey_link_page(router, &mount, page)?;
-    }
 
     router = router.layer(axum::Extension(refresh_lock));
     finish_router(router, &mount, events)

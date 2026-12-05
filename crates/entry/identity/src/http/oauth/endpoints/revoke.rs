@@ -79,7 +79,7 @@ impl Caller<'_> {
 #[instrument(skip(state, config, req_ctx, request, repo))]
 pub async fn handle_revoke(
     Extension(req_ctx): Extension<RequestContext>,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(config): State<Arc<IdentityConfigView>>,
     State(state): State<OAuthState>,
     OAuthRepo(repo): OAuthRepo,
     Form(request): Form<RevokeRequest>,

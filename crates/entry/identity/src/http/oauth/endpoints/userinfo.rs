@@ -4,7 +4,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::Json;
-use axum::extract::{Extension, State};
+use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
@@ -30,7 +30,7 @@ pub struct UserinfoResponse {
 
 pub async fn handle_userinfo(
     State(state): State<OAuthState>,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(config): State<Arc<IdentityConfigView>>,
     headers: HeaderMap,
 ) -> Result<Response, OAuthHttpError> {
     let token = extract_bearer_token(&headers).ok_or_else(|| {

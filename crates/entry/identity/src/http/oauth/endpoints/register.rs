@@ -10,7 +10,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::extract::Extension;
+use axum::extract::{Extension, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Json, Response};
 use base64::Engine;
@@ -83,7 +83,7 @@ fn validate_registration(
 
 pub async fn register_client(
     Extension(req_ctx): Extension<RequestContext>,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(config): State<Arc<IdentityConfigView>>,
     OAuthRepo(repository): OAuthRepo,
     Json(request): Json<DynamicRegistrationRequest>,
 ) -> Result<Response, OAuthHttpError> {

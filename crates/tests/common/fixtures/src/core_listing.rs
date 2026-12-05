@@ -18,7 +18,7 @@ pub fn reservations_listing<'a>(core_ids: impl IntoIterator<Item = &'a str>) -> 
     let reference = reservations();
     let mut unlisted: Vec<&'static str> = Vec::new();
     for id in core_ids {
-        if !reference.is_core_id(id) && !unlisted.iter().any(|known| *known == id) {
+        if !reference.is_core_id(id) && !unlisted.contains(&id) {
             unlisted.push(Box::leak(id.to_owned().into_boxed_str()));
         }
     }

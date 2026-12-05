@@ -25,6 +25,7 @@ pub mod upload;
 mod validate;
 
 pub mod ai;
+pub mod documents;
 
 use std::sync::Arc;
 

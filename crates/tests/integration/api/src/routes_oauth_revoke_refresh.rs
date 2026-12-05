@@ -108,9 +108,14 @@ fn app_as(ctx: &AppContext, caller: RequestContext) -> Router {
             next.run(req).await
         }
     };
-    revocation_router(&crate::common::identity_view(&ctx))
+    revocation_router()
         .layer(middleware::from_fn(inject))
-        .with_state(state)
+        .with_state(
+            systemprompt_identity_entry::http::oauth::OAuthRouteState::new(
+                state,
+                crate::common::identity_view(&ctx),
+            ),
+        )
         .layer(axum::Extension(crate::common::edge_view(&ctx)))
 }
 

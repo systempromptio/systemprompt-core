@@ -1,10 +1,12 @@
 //! [`FilesHttpExtension`] (`files-http`): the document store's HTTP surface
 //! and the files commands.
 //!
-//! With `http` it contributes the open
+//! With `http` it contributes the issue route set at `/api/v1/issues` (the
+//! user gate, a user request context, the `issues` rate scope, the
+//! content-and-misc role group), the open
 //! [`DynFilesSurface`](systemprompt_extension::router::DynFilesSurface)
-//! the API mount builds the document, upload, public-link and issue routes
-//! from (see [`crate::http`]), the open
+//! the API mount builds the document, upload and public-link routes from (see
+//! [`crate::http`]), the open
 //! [`DynDriveSurface`](systemprompt_extension::router::DynDriveSurface)
 //! the bridge Drive feed is built from, and the open
 //! [`FilesHttpSettings`](crate::http::FilesHttpSettings) it copies out of the
@@ -14,7 +16,10 @@
 //! documents and uploads, the policies and the rate limits.
 //!
 //! With `cli` it contributes the `core files` group under the kernel's
-//! `core` group. The commands resolve the `Arc<FileRepository>` the `files`
+//! `core` group, and the operator's `admin documents` group under the
+//! kernel's `admin` group, which reads the `DocumentsHandlesSlot` the
+//! `documents` member provides and is granted the caller's CLI session. The
+//! `core files` commands resolve the `Arc<FileRepository>` the `files`
 //! member provides, which this member `requires`, and the kernel's open
 //! `Arc<FilesConfig>` and `Arc<dyn FileStorage>` seeds. `/api/v1/files`
 //! stays reserved to the kernel and the `/files/*` static fallback is
@@ -22,7 +27,7 @@
 //!
 //! | profile disables | document, upload, public-link, issue and bridge Drive routes | CLI |
 //! |---|---|---|
-//! | `files-http` | 404 | `core files` refused at dispatch |
+//! | `files-http` | 404 | `core files` and `admin documents` refused at dispatch |
 //! | `files` | boot refused (`files` is a required member) | |
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -74,6 +79,7 @@ mod surface {
     use systemprompt_manifest::Config;
 
     use crate::http::drive::FilesDriveSurface;
+    use crate::http::issues::issues_routes;
     use crate::http::{FilesHttpRepositories, FilesHttpSettings, FilesHttpSurface};
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
@@ -93,7 +99,8 @@ mod surface {
                 Ok(FilesHttpSettings::of(&config))
             },
         )
-        .provide_sealed(repositories);
+        .provide_sealed(repositories)
+        .routes(issues_routes());
     }
 
     fn repositories(r: &Resolved<'_>) -> Result<Arc<FilesHttpRepositories>, ProvideError> {
@@ -109,16 +116,22 @@ mod surface {
 mod commands {
     use std::sync::Arc;
 
-    use systemprompt_extension::cli::{CommandClaim, CommandDecl, parents};
+    use systemprompt_extension::cli::{CommandClaim, CommandDecl, KernelGrant, parents};
     use systemprompt_extension::prelude::*;
     use systemprompt_files::FileRepository;
+    use systemprompt_files::documents::DocumentsHandlesSlot;
 
     use crate::cli::FilesCommands;
+    use crate::cli::documents::DocumentsCommands;
 
     pub(super) fn contribute(c: &mut Contributions<'_>) {
         c.requires::<Arc<FileRepository>>().command(
             CommandDecl::group_under::<parents::Core, FilesCommands>()
                 .claiming(&[CommandClaim::PreservesData, CommandClaim::DirectDatabase]),
+        );
+        c.requires::<DocumentsHandlesSlot>().command(
+            CommandDecl::group_under::<parents::Admin, DocumentsCommands>()
+                .requesting(&[KernelGrant::CallerSession]),
         );
     }
 }
