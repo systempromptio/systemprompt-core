@@ -9,7 +9,11 @@
 //! hands an applied command over again; a command handed over but not yet
 //! applied when the process stops is handed over again on the next start.
 //! While the instance cannot be reached the consumer waits, doubling the
-//! wait up to a minute, and says so ([`ControlLink::Offline`]).
+//! wait up to a minute, and says so ([`ControlLink::Offline`]). A refused
+//! or missing device credential is handed to the source's renewal once; a
+//! renewed credential is read on the next call, and one the renewal cannot
+//! replace reads as [`ControlLink::Refused`] and waits a minute before the
+//! next attempt.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,4 +24,6 @@ mod source;
 
 pub use consumer::{ControlConsumer, ControlLink};
 pub use cursor::{ControlCursor, ControlCursorError};
-pub use source::{ControlLinkError, ControlSource, InstanceControls};
+pub use source::{
+    ControlLinkError, ControlSource, DeviceCredentialSource, InstanceControls, Renewal,
+};

@@ -27,6 +27,7 @@ pub mod bundles;
 /// jitter source.
 pub mod cadence;
 pub mod counts;
+pub mod device_credential;
 mod engine;
 mod error;
 pub mod heartbeat;

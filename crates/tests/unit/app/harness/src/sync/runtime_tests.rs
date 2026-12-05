@@ -6,6 +6,7 @@ use systemprompt_harness::projection::SkillPublication;
 use systemprompt_identifiers::{NativeSessionId, SkillId, UserId};
 use tokio::sync::watch;
 
+use systemprompt_harness::sync::device_credential::DeviceRenewal;
 use systemprompt_harness::sync::poll::Scope;
 use systemprompt_harness::sync::runtime::RuntimeFiles;
 
@@ -41,7 +42,7 @@ fn rig() -> Rig {
         dir: "alpha".to_owned(),
         publication: publication(1),
     }];
-    let runtime = RuntimeFiles::new(dir.path(), "Harness on WS-01");
+    let runtime = RuntimeFiles::new(dir.path(), "Harness on WS-01", DeviceRenewal::new());
     Rig {
         store,
         target,

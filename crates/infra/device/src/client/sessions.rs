@@ -42,6 +42,13 @@ pub struct SessionRefusal {
     pub error_key: Option<String>,
 }
 
+impl SessionRefusal {
+    #[must_use]
+    pub fn refuses_device(&self) -> bool {
+        self.status == 401 && self.error_key.as_deref() == Some(DEVICE_REFUSED_KEY)
+    }
+}
+
 /// An answer of a session route: the value, or the instance's refusal.
 pub type SessionAnswer<T> = Result<T, SessionRefusal>;
 
@@ -113,10 +120,12 @@ fn settled(
     if status == expected {
         return Ok(Ok(()));
     }
-    let error_key = rejection_key(&answer.body);
-    let device_refused = status == 401 && error_key.as_deref() == Some(DEVICE_REFUSED_KEY);
-    if REFUSED.contains(&status) || device_refused {
-        return Ok(Err(SessionRefusal { status, error_key }));
+    let refusal = SessionRefusal {
+        status,
+        error_key: rejection_key(&answer.body),
+    };
+    if REFUSED.contains(&status) || refusal.refuses_device() {
+        return Ok(Err(refusal));
     }
     Err(failure(endpoint, answer))
 }

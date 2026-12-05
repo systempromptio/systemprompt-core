@@ -1,11 +1,12 @@
 //! [`InstanceIngest`]: the engine's [`Ingest`] over the instance's
 //! `/v1/bridge/sessions/{context_id}/events`, with the account's JWT and the
-//! enrolled device credential.
+//! device credential its [`DeviceCredentialSource`] holds at each call.
 //!
 //! A refusal the instance names comes back as the engine's
 //! [`PublishRefusal`]: `publish_not_admitted`, `publish_not_owner`,
 //! `publish_gap` and `publish_unopened` by their key, any other refusal as
-//! [`PublishRefusal::Stalled`] (the instance acknowledged nothing). A failure
+//! [`PublishRefusal::Stalled`] (the instance acknowledged nothing), and so is
+//! an upload while no device is enrolled. A failure
 //! to get an answer is [`IngestError::Unreachable`], which the publisher
 //! reads as offline and retries.
 //!
@@ -17,7 +18,7 @@ use std::sync::Arc;
 use systemprompt_device::client::{
     ClientError, CredentialSource, SessionAnswer, SessionRefusal, SpClient, with_jwt,
 };
-use systemprompt_device::protocol::DeviceCredential;
+use systemprompt_device::control::DeviceCredentialSource;
 use systemprompt_engine::run::publish::{Ingest, IngestError, PublishRefusal};
 use systemprompt_identifiers::ContextId;
 use systemprompt_models::sessions::{PublishAck, PublishBatch};
@@ -31,7 +32,7 @@ const UNOPENED: &str = "publish_unopened";
 pub struct InstanceIngest {
     client: SpClient,
     credentials: Arc<dyn CredentialSource>,
-    device: DeviceCredential,
+    device: Arc<dyn DeviceCredentialSource>,
 }
 
 impl std::fmt::Debug for InstanceIngest {
@@ -47,7 +48,7 @@ impl InstanceIngest {
     pub fn new(
         client: SpClient,
         credentials: Arc<dyn CredentialSource>,
-        device: DeviceCredential,
+        device: Arc<dyn DeviceCredentialSource>,
     ) -> Self {
         Self {
             client,
@@ -64,8 +65,11 @@ impl Ingest for InstanceIngest {
         context_id: &ContextId,
         batch: &PublishBatch,
     ) -> Result<PublishAck, IngestError> {
+        let Some(device) = self.device.current().await else {
+            return Err(IngestError::Refused(PublishRefusal::Stalled));
+        };
         let client = &self.client;
-        let device = &self.device;
+        let device = &device;
         let answer = with_jwt(&*self.credentials, move |jwt| async move {
             client
                 .publish_session(&jwt, device, context_id, batch)

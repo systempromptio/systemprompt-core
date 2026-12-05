@@ -1,6 +1,8 @@
 //! The control consumer: each queued command is handed over once across a
 //! reconnect and a restart, acknowledged only after it is applied, and the
-//! consumer reads as offline while the instance cannot be reached.
+//! consumer reads as offline while the instance cannot be reached. A refused
+//! device credential is renewed once and the queue read again; one the
+//! renewal cannot replace reads as refused and is not renewed in a loop.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -8,8 +10,9 @@ use std::time::Duration;
 use chrono::Utc;
 use systemprompt_device::client::ClientError;
 use systemprompt_device::control::{
-    ControlConsumer, ControlCursor, ControlLink, ControlLinkError, ControlSource,
+    ControlConsumer, ControlCursor, ControlLink, ControlLinkError, ControlSource, Renewal,
 };
+use systemprompt_device::protocol::DeviceCredential;
 use systemprompt_identifiers::{ContextId, DeviceId};
 use systemprompt_models::sessions::{ControlBatch, ControlEnvelope, DeviceControl};
 use systemprompt_traits::CancellationToken;
@@ -18,6 +21,9 @@ use systemprompt_traits::CancellationToken;
 struct Queue {
     commands: Vec<ControlEnvelope>,
     offline_reads: usize,
+    refused_reads: usize,
+    renewal: Option<Renewal>,
+    renewed: Vec<Option<String>>,
     reads: Vec<Option<u64>>,
     acknowledged: Vec<u64>,
 }
@@ -36,6 +42,12 @@ impl ControlSource for FakeQueue {
                 what: "offline",
             }));
         }
+        if queue.refused_reads > 0 {
+            queue.refused_reads -= 1;
+            return Err(ControlLinkError::DeviceRefused(
+                DeviceCredential::new("sp_device_old").unwrap(),
+            ));
+        }
         let commands = queue
             .commands
             .iter()
@@ -48,6 +60,14 @@ impl ControlSource for FakeQueue {
     async fn acknowledge(&self, through: u64) -> Result<(), ControlLinkError> {
         self.0.lock().unwrap().acknowledged.push(through);
         Ok(())
+    }
+
+    async fn renew(&self, refused: Option<&DeviceCredential>) -> Renewal {
+        let mut queue = self.0.lock().unwrap();
+        queue
+            .renewed
+            .push(refused.map(|credential| credential.expose().to_owned()));
+        queue.renewal.unwrap_or(Renewal::Refused)
     }
 }
 
@@ -154,5 +174,52 @@ async fn an_applied_command_is_acknowledged_and_not_handed_over_after_a_restart(
         next_seq(&mut restarted).await,
         2,
         "the command handed over but not applied comes again; the applied one does not"
+    );
+}
+
+#[tokio::test]
+async fn a_refused_device_credential_is_renewed_once_and_the_queue_read_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let cursor = ControlCursor::at(dir.path().join("control.cursor"));
+    let source = queue(&[1]);
+    {
+        let mut held = source.0.lock().unwrap();
+        held.refused_reads = 1;
+        held.renewal = Some(Renewal::Renewed);
+    }
+    let mut consumer = consumer(&source, &cursor).await;
+    let link = consumer.link();
+
+    assert_eq!(next_seq(&mut consumer).await, 1);
+
+    let held = source.0.lock().unwrap();
+    assert_eq!(held.renewed, vec![Some("sp_device_old".to_owned())]);
+    assert_eq!(held.reads.len(), 2, "{:?}", held.reads);
+    drop(held);
+    assert_eq!(*link.borrow(), ControlLink::Online);
+}
+
+#[tokio::test]
+async fn a_credential_the_renewal_cannot_replace_reads_as_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let cursor = ControlCursor::at(dir.path().join("control.cursor"));
+    let source = queue(&[1]);
+    {
+        let mut held = source.0.lock().unwrap();
+        held.refused_reads = usize::MAX;
+        held.renewal = Some(Renewal::Renewed);
+    }
+    let mut consumer = consumer(&source, &cursor).await;
+    let link = consumer.link();
+    let cancel = CancellationToken::new();
+
+    let waited = tokio::time::timeout(Duration::from_millis(500), consumer.next(&cancel)).await;
+
+    assert!(waited.is_err(), "nothing is handed over while refused");
+    assert_eq!(*link.borrow(), ControlLink::Refused);
+    assert_eq!(
+        source.0.lock().unwrap().renewed.len(),
+        1,
+        "a renewed credential refused again is not renewed in a loop"
     );
 }

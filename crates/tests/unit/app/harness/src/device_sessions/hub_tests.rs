@@ -22,6 +22,7 @@ use systemprompt_engine::run::{Engine, EngineOptions, ExtensionSet, Governor};
 use systemprompt_engine::store::Store;
 use systemprompt_harness::device_sessions::{DeviceSessions, DeviceSessionsParts, LocalSession};
 use systemprompt_harness::governance::Governance;
+use systemprompt_harness::sync::device_credential::DeviceRenewal;
 use systemprompt_identifiers::{AgentName, ContextId, DeviceId, HostId};
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{
@@ -111,6 +112,7 @@ fn parts(root: &Path, cancel: &CancellationToken) -> DeviceSessionsParts {
     DeviceSessionsParts {
         engine,
         accounts,
+        renewal: DeviceRenewal::new(),
         dir: root.join("device-sessions"),
         cancel: cancel.clone(),
     }

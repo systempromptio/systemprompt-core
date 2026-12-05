@@ -13,13 +13,16 @@ use systemprompt_traits::CancellationToken;
 use tokio::sync::watch;
 
 use super::cursor::{ControlCursor, ControlCursorError};
-use super::source::{ControlLinkError, ControlSource};
+use super::source::{ControlLinkError, ControlSource, Renewal};
+use crate::protocol::DeviceCredential;
 
 const POLL: Duration = Duration::from_secs(2);
 const FIRST_RETRY: Duration = Duration::from_secs(1);
 const SLOWEST_RETRY: Duration = Duration::from_mins(1);
 
-/// Whether the last read of the queue reached the instance.
+/// Whether the last read of the queue reached the instance; `Refused` once
+/// the instance refused the read and no renewed device credential replaced
+/// the refused one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlLink {
     Online,
@@ -37,6 +40,7 @@ pub struct ControlConsumer {
     retry: Duration,
     poll: Duration,
     link: watch::Sender<ControlLink>,
+    renewed: bool,
 }
 
 impl std::fmt::Debug for ControlConsumer {
@@ -65,6 +69,7 @@ impl ControlConsumer {
             retry: FIRST_RETRY,
             poll: POLL,
             link: watch::Sender::new(ControlLink::Online),
+            renewed: false,
         })
     }
 
@@ -117,6 +122,7 @@ impl ControlConsumer {
         match self.source.read(after).await {
             Ok(batch) => {
                 self.retry = FIRST_RETRY;
+                self.renewed = false;
                 self.link.send_replace(ControlLink::Online);
                 self.buffer.extend(
                     batch
@@ -135,6 +141,31 @@ impl ControlConsumer {
             },
             Err(ControlLinkError::Refused(refusal)) => {
                 tracing::warn!(status = refusal.status, key = ?refusal.error_key, "control queue refused");
+                self.link.send_replace(ControlLink::Refused);
+                SLOWEST_RETRY
+            },
+            Err(ControlLinkError::DeviceRefused(refused)) => self.renew(Some(&refused)).await,
+            Err(ControlLinkError::Unenrolled) => self.renew(None).await,
+        }
+    }
+
+    async fn renew(&mut self, refused: Option<&DeviceCredential>) -> Duration {
+        if self.renewed {
+            self.renewed = false;
+            tracing::warn!("the renewed device credential was refused too; control waits");
+            self.link.send_replace(ControlLink::Refused);
+            return SLOWEST_RETRY;
+        }
+        match self.source.renew(refused).await {
+            Renewal::Renewed => {
+                tracing::info!(
+                    "the device credential was renewed; reading the control queue again"
+                );
+                self.renewed = true;
+                Duration::ZERO
+            },
+            Renewal::Refused => {
+                tracing::warn!("the device credential could not be renewed; control waits");
                 self.link.send_replace(ControlLink::Refused);
                 SLOWEST_RETRY
             },
