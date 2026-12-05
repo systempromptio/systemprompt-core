@@ -98,10 +98,12 @@ mod loopback_policy_tests {
                 Err(OutboundUrlError::Loopback { host }) if host == "api.localhost"
             ));
         }
-        assert!(matches!(
-            validate_outbound_url("http://api.localhost/h", LoopbackPolicy::Allow),
-            Err(OutboundUrlError::NonLoopbackHttp)
-        ));
+        for policy in [LoopbackPolicy::Allow, LoopbackPolicy::Deny] {
+            assert!(matches!(
+                validate_outbound_url("http://api.localhost/h", policy),
+                Err(OutboundUrlError::Loopback { host }) if host == "api.localhost"
+            ));
+        }
     }
 
     #[test]

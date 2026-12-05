@@ -115,6 +115,9 @@ pub fn validate_outbound_url_with_trust(
     let is_loopback = is_loopback_url_host(&host);
     let loopback_allowed = is_loopback && loopback == LoopbackPolicy::Allow;
     let trusted = is_trusted(&host_str, trusted_http_hosts);
+    if !trusted && is_localhost_zone(&host) {
+        return Err(OutboundUrlError::Loopback { host: host_str });
+    }
 
     match parsed.scheme() {
         "https" => {},
@@ -130,7 +133,7 @@ pub fn validate_outbound_url_with_trust(
     if loopback_allowed || trusted {
         return Ok(parsed);
     }
-    if is_loopback || is_localhost_zone(&host) {
+    if is_loopback {
         return Err(OutboundUrlError::Loopback { host: host_str });
     }
 
