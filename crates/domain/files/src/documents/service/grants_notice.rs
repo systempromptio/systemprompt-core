@@ -1,7 +1,8 @@
 //! Writing, recording and announcing a checked share: the grant is written
 //! only if it does not lower an existing grant above the sharer's own level
 //! (checked again by the write itself, so a concurrent stronger grant is
-//! never downgraded), the share notification is written on the grant's own
+//! never downgraded), the share notification (one for a folder, not one per
+//! document beneath it) is written on the grant's own
 //! transaction, and the live share events are published once it has
 //! committed, after the Drive-change hint for the target.
 //!
@@ -14,7 +15,7 @@ use systemprompt_models::auth::AuthenticatedUser;
 use super::DocumentService;
 use super::drive_hint::DriveHint;
 use super::grants::{CheckedShare, owner_of};
-use super::notify::ShareNotice;
+use super::notify::{ShareNotice, ShareTarget};
 use super::ownership::ShareCause;
 use crate::documents::error::DocumentsError;
 use crate::documents::models::DocumentGrant;
@@ -57,12 +58,14 @@ impl DocumentService {
         checked: &CheckedShare,
         grant: &DocumentGrant,
     ) -> Result<(), DocumentsError> {
-        let Some(document) = &checked.granted.document else {
-            return Ok(());
+        let target = match (&checked.granted.document, &checked.granted.folder) {
+            (Some(document), _) => ShareTarget::Document(document),
+            (None, Some(folder)) => ShareTarget::Folder(folder),
+            (None, None) => return Ok(()),
         };
         let notice = ShareNotice {
             who,
-            document,
+            target,
             recipients: &checked.recipients,
             level: grant.access_level,
             subject_kind: &grant.subject_kind,
