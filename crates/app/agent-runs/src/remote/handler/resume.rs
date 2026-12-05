@@ -4,17 +4,17 @@
 //! with the data root and workspace that turn left.
 //!
 //! A message a re-launch claimed and the messages waiting when a turn ended
-//! both start their role here. The prompt is built from what the log holds
-//! after the append, never from the waiting list alone: a waiting message
-//! the log already held (a steer forwarded to a role that ended its turn
-//! first, or a message whose launch failed) enters it as recorded, a new one
-//! enters it only if this append recorded it, and one the log held already
-//! for another reason (a retry that raced its first copy) is left out, so a
-//! message enters a prompt once. With nothing left to run the call answers
-//! `None` and launches nothing.
+//! both start their role here. The caller's messages the log does not hold
+//! yet are appended as the next turn's, and the prompt is then every message
+//! the log reads as waiting (`SessionService::waiting_messages`), in log
+//! order: a steer the role ended its turn without taking, a message whose
+//! launch failed, one a failed re-launch recorded, and the ones this append
+//! recorded. A message a role already ran (a retry that raced its first copy)
+//! is left out, so a message enters a prompt once. With nothing waiting the
+//! call answers `None` and launches nothing.
 //!
-//! A re-launch that fails answers [`Unlaunched`], which says whether this
-//! append recorded any message before the failure.
+//! A re-launch that fails answers [`Unlaunched`], which says whether the log
+//! holds a message no role ran when it failed.
 //!
 //! A message's re-launch first finds what its session kept: the directory
 //! held, the data root and workspace present and the engine session named.
@@ -117,25 +117,35 @@ impl RemoteRunHandler {
             .filter(|waiting| !waiting.recorded)
             .flat_map(|waiting| prompt_events(waiting.message.id.clone(), &waiting.message.text))
             .collect();
+        let known = resumed.waiting.iter().any(|waiting| waiting.recorded);
+        let unlaunched = |held: bool| {
+            move |error: SessionsError| Unlaunched {
+                error: error.into(),
+                recorded: held,
+            }
+        };
         let said = if fresh.is_empty() {
             Vec::new()
         } else {
             parts
                 .sessions
                 .append_owner_events(context_id, turn, fresh)
-                .await?
+                .await
+                .map_err(unlaunched(known))?
         };
-        let texts: Vec<&str> = resumed
-            .waiting
-            .iter()
-            .filter(|waiting| waiting.recorded || said.contains(&waiting.message.id))
-            .map(|waiting| waiting.message.text.as_str())
-            .collect();
-        if texts.is_empty() {
+        let waiting = parts
+            .sessions
+            .waiting_messages(context_id)
+            .await
+            .map_err(unlaunched(known || !said.is_empty()))?;
+        if waiting.is_empty() {
             return Ok(None);
         }
+        let texts: Vec<&str> = waiting
+            .iter()
+            .map(|message| message.text.as_str())
+            .collect();
         let prompt = ResourceRef::fold_into(&texts.join("\n\n"), resumed.context);
-        let recorded = !said.is_empty();
         let process = self
             .launch(
                 launcher,
@@ -154,7 +164,10 @@ impl RemoteRunHandler {
                 },
             )
             .await
-            .map_err(|error| Unlaunched { error, recorded })?;
+            .map_err(|error| Unlaunched {
+                error,
+                recorded: true,
+            })?;
         Ok(Some((turn, process)))
     }
 

@@ -1,7 +1,10 @@
 //! Where an owner message stands in its session's log, read from the log
-//! alone: absent, taken (a `RUN_FINISHED` closes its turn or a later one, so
-//! a role ran it), or waiting (recorded, and no role finished a turn with it:
-//! its turn is in flight, or its launch failed before a role took it).
+//! alone: absent, taken (a `RUN_FINISHED` closes its turn or a later one
+//! without naming it among the steers the role left untaken, so a role ran
+//! it), or waiting (recorded, and no role took it: its turn is in flight, its
+//! launch failed before a role took it, or it was forwarded as a steer the
+//! role ended its turn without taking). The messages waiting in a session are
+//! what its next launch runs.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,6 +26,13 @@ pub enum MessageStanding {
     Waiting { text: String },
 }
 
+/// An owner message the log holds that no role has run, with its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingMessage {
+    pub message_id: MessageId,
+    pub text: String,
+}
+
 impl SessionService {
     pub async fn message_standing(
         &self,
@@ -32,29 +42,51 @@ impl SessionService {
     ) -> SessionsResult<MessageStanding> {
         self.owned(owner, context_id).await?;
         let mut conn = self.repo.pool().acquire().await?;
-        let Some((turn, finished)) =
-            SessionRepository::find_message_standing(&mut conn, context_id, message_id).await?
-        else {
+        let asked = [message_id.as_str().to_owned()];
+        if SessionRepository::list_user_message_ids(&mut conn, context_id, &asked)
+            .await?
+            .is_empty()
+        {
             return Ok(MessageStanding::Absent);
-        };
-        if finished {
-            return Ok(MessageStanding::Taken);
         }
+        let waiting = Self::waiting_in(&mut conn, context_id).await?;
+        Ok(waiting
+            .into_iter()
+            .find(|waiting| waiting.message_id == *message_id)
+            .map_or(MessageStanding::Taken, |waiting| MessageStanding::Waiting {
+                text: waiting.text,
+            }))
+    }
+
+    pub async fn waiting_messages(
+        &self,
+        context_id: &ContextId,
+    ) -> SessionsResult<Vec<WaitingMessage>> {
+        let mut conn = self.repo.pool().acquire().await?;
+        Self::waiting_in(&mut conn, context_id).await
+    }
+
+    async fn waiting_in(
+        conn: &mut PgConnection,
+        context_id: &ContextId,
+    ) -> SessionsResult<Vec<WaitingMessage>> {
+        let rows = SessionRepository::list_waiting_messages(conn, context_id).await?;
+        let mut turns: Vec<i32> = rows.iter().map(|(_, turn)| *turn).collect();
+        turns.dedup();
         let sources: Vec<String> = TEXT_SOURCES.iter().map(|t| (*t).to_owned()).collect();
-        let events =
-            SessionRepository::list_turn_events(&mut conn, context_id, turn, &sources).await?;
-        let text = events
-            .iter()
-            .filter_map(|event| match event {
-                AgUiEvent::TextMessageContent { payload, .. }
-                    if payload.message_id == *message_id =>
-                {
-                    Some(payload.delta.as_str())
-                },
-                _ => None,
+        let mut events = Vec::new();
+        for turn in turns {
+            events.extend(
+                SessionRepository::list_turn_events(conn, context_id, turn, &sources).await?,
+            );
+        }
+        Ok(rows
+            .into_iter()
+            .map(|(message_id, _)| WaitingMessage {
+                text: text_of(&events, &message_id),
+                message_id,
             })
-            .collect();
-        Ok(MessageStanding::Waiting { text })
+            .collect())
     }
 
     pub(super) async fn without_held_messages(
@@ -85,6 +117,18 @@ pub(super) fn user_message_start(event: &AgUiEvent) -> Option<&MessageId> {
         },
         _ => None,
     }
+}
+
+fn text_of(events: &[AgUiEvent], message_id: &MessageId) -> String {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            AgUiEvent::TextMessageContent { payload, .. } if payload.message_id == *message_id => {
+                Some(payload.delta.as_str())
+            },
+            _ => None,
+        })
+        .collect()
 }
 
 fn text_message_id(event: &AgUiEvent) -> Option<&MessageId> {

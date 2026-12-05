@@ -8,9 +8,10 @@
 //! the `finished` line ends the pump. The `turn_ended` line ends the turn
 //! only while the role holds no call; it names how many steers the role
 //! took, and the steers forwarded past that count go with the turn's end to
-//! the next launch. A `turn_ended` line while a call is held is recorded as
-//! a `RUN_ERROR` and the turn stays open: the role has returned, so the end
-//! of its output ends the session.
+//! the next launch and are named untaken in the turn's `RUN_FINISHED`, so
+//! the log reads them as waiting. A `turn_ended` line while a call is held is
+//! recorded as a `RUN_ERROR` and the turn stays open: the role has returned, so
+//! the end of its output ends the session.
 //!
 //! A held call naming a target the instance does not admit (`HeldTargets`:
 //! a malformed name, or a server that is not one of its enabled internal MCP
@@ -24,7 +25,7 @@
 
 use systemprompt_governance::policy::NewApprovalRequest;
 use systemprompt_identifiers::engine::{PermissionId, SessionId as EngineSessionId};
-use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
+use systemprompt_identifiers::{CallId, McpServerId, McpToolName, MessageId};
 use systemprompt_models::sessions::{
     ApprovalDecision, ENGINE_SERVER, HeldTarget, RemoteReply, RemoteRoleControl, RemoteRoleLine,
     RemoteRoleOutcome,
@@ -118,17 +119,21 @@ impl Pump {
                 .await?;
             return Ok(None);
         }
-        self.sessions
-            .append_next(
-                &self.context_id,
-                self.turn,
-                vec![turn_finished(&self.context_id, self.turn)],
-            )
-            .await?;
         let taken = usize::try_from(steers)
             .unwrap_or(usize::MAX)
             .min(self.forwarded.len());
         let unabsorbed = self.forwarded.split_off(taken);
+        let untaken: Vec<MessageId> = unabsorbed
+            .iter()
+            .map(|(message, _)| message.id.clone())
+            .collect();
+        self.sessions
+            .append_next(
+                &self.context_id,
+                self.turn,
+                vec![turn_finished(&self.context_id, self.turn, &untaken)],
+            )
+            .await?;
         if !unabsorbed.is_empty() {
             tracing::info!(context_id = %self.context_id, unabsorbed = unabsorbed.len(), "the remote role ended its turn before it took every steer");
         }

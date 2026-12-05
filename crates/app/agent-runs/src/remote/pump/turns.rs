@@ -1,7 +1,10 @@
 //! The turns of a `Remote` session's log: the owner's prompt and each steer
 //! recorded as a user message under its turn, the `RUN_FINISHED` event that
-//! closes a turn the role ended, and the owner's messages no role ran,
-//! recorded with why under the next turn when the session ends instead.
+//! closes a turn the role ended (its `result` names, under `steers_untaken`,
+//! the steers forwarded in the turn that the role ended it without taking, so
+//! the log reads them as waiting for the next launch), and the owner's messages
+//! no role ran, recorded with why under the next turn when the session ends
+//! instead.
 //!
 //! An owner message is recorded under the id its client gave it, and only
 //! once: a steer whose id the log already holds is not sent to the role
@@ -11,6 +14,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::Utc;
+use serde_json::{Map, Value};
 use systemprompt_identifiers::{ContextId, MessageId, TaskId};
 use systemprompt_models::agui::{
     AgUiEvent, MessageRole, RunFinishedPayload, TextMessageContentPayload, TextMessageEndPayload,
@@ -23,6 +27,7 @@ use crate::remote::error::RemoteRunError;
 use crate::sessions::SessionService;
 
 pub(crate) const FIRST_TURN: TurnIndex = TurnIndex(1);
+const STEERS_UNTAKEN: &str = "steers_untaken";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OwnerMessage {
@@ -60,13 +65,26 @@ pub(crate) fn prompt_events(message_id: MessageId, prompt: &str) -> Vec<AgUiEven
     ]
 }
 
-pub(super) fn turn_finished(context_id: &ContextId, turn: TurnIndex) -> AgUiEvent {
+pub(super) fn turn_finished(
+    context_id: &ContextId,
+    turn: TurnIndex,
+    untaken: &[MessageId],
+) -> AgUiEvent {
+    let result = (!untaken.is_empty()).then(|| {
+        let ids = untaken
+            .iter()
+            .map(|id| Value::String(id.as_str().to_owned()))
+            .collect();
+        let mut result = Map::new();
+        result.insert(STEERS_UNTAKEN.to_owned(), Value::Array(ids));
+        Value::Object(result)
+    });
     AgUiEvent::RunFinished {
         timestamp: Utc::now(),
         payload: RunFinishedPayload {
             thread_id: context_id.clone(),
             run_id: TaskId::new(format!("{context_id}-turn-{}", turn.0)),
-            result: None,
+            result,
         },
     }
 }

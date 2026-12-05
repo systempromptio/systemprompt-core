@@ -1,23 +1,29 @@
 //! A `Remote` session whose re-launch fails keeps every message and cancel it
-//! accepted: a steer waiting at a turn's end whose re-launch is refused before
-//! the next turn is recorded is recorded once as the owner's, one whose role
-//! fails after the turn is recorded is not recorded again, a steer reaching a
-//! session that left running while its turn ended is recorded, and a cancel
-//! waiting in the reserved channel of a re-launch that fails ends the session
-//! cancelled.
+//! accepted: a steer waiting at a turn's end whose re-launch is refused is
+//! recorded once and the session stays released with its directories and a
+//! `role_relaunch_failed` run error; one whose role fails to start runs once
+//! when sent again under its id; a steer forwarded to a role that ended its
+//! turn without taking it waits, and runs once in the next launch with the
+//! next message; a steer reaching a session that left running while its turn
+//! ended is recorded; and a cancel waiting in the reserved channel of a
+//! re-launch that fails ends the session cancelled.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use anyhow::Result;
 use http::StatusCode;
 use serde_json::json;
+use systemprompt_identifiers::MessageId;
 use systemprompt_test_fixtures::seed_admin_credential;
 use tokio::sync::Notify;
 
 use super::routes_remote_release::{
-    control, events_like, steer, turning, until_idle, until_launched, until_state,
+    control, events_like, steer, steer_keyed, turning, until_idle, until_launched, until_state,
 };
-use super::routes_remote_sessions::{Mount, Remote, ResumeFault, Transcript, mount_with, started};
+use super::routes_remote_sessions::{
+    Mount, Remote, ResumeFault, Script, Transcript, mount_with, started,
+};
 
 async fn until_turn_ended(remote: &Remote) -> Result<()> {
     for _ in 0..200 {
@@ -38,7 +44,8 @@ fn gated(gate: &Arc<Notify>, resume_fault: Option<ResumeFault>) -> Mount {
 }
 
 #[tokio::test]
-async fn a_waiting_steer_whose_relaunch_is_refused_is_recorded_once() -> Result<()> {
+async fn a_waiting_steer_whose_relaunch_is_refused_stays_released_and_recorded_once() -> Result<()>
+{
     let (pool, _ctx) = super::common::setup_ctx().await?;
     let owner = seed_admin_credential(&pool, "remote-fault-refused")
         .await?
@@ -50,41 +57,129 @@ async fn a_waiting_steer_whose_relaunch_is_refused_is_recorded_once() -> Result<
     let (status, body) = control(&remote, &owner, &context_id, steer("Refused steer")).await?;
     assert_eq!(status, StatusCode::ACCEPTED, "{body}");
     gate.notify_one();
-    until_state(&remote, &owner, &context_id, "failed").await?;
     until_idle(&remote).await?;
-    assert_eq!(remote.launches.lock().expect("launches").len(), 1);
+    until_state(&remote, &owner, &context_id, "released").await?;
+    let launched = remote.launches.lock().expect("launches").clone();
+    assert_eq!(launched.len(), 1);
+    assert!(
+        launched[0].data_root.is_dir(),
+        "the released session keeps its directories"
+    );
     assert_eq!(
         events_like(&pool, &context_id, "Refused steer").await?,
         1,
         "a steer accepted with 202 whose re-launch never recorded it is recorded once"
     );
+    assert_eq!(
+        events_like(&pool, &context_id, "role_relaunch_failed").await?,
+        1
+    );
     Ok(())
 }
 
 #[tokio::test]
-async fn a_waiting_steer_whose_role_fails_after_recording_is_not_recorded_twice() -> Result<()> {
+async fn a_waiting_steer_whose_role_fails_to_start_runs_once_when_sent_again() -> Result<()> {
     let (pool, _ctx) = super::common::setup_ctx().await?;
     let owner = seed_admin_credential(&pool, "remote-fault-launch")
         .await?
         .user_id;
     let gate = Arc::new(Notify::new());
-    let fails = Arc::new(Notify::new());
-    fails.notify_one();
+    let armed = Arc::new(AtomicBool::new(true));
     let remote = mount_with(
         &pool,
-        gated(&gate, Some(ResumeFault::FailAfter(Arc::clone(&fails)))),
+        gated(&gate, Some(ResumeFault::FailOnce(Arc::clone(&armed)))),
     )?;
     let context_id = started(&remote, &owner, &mut Transcript(Vec::new())).await?;
     until_turn_ended(&remote).await?;
-    let (status, body) = control(&remote, &owner, &context_id, steer("Recorded steer")).await?;
+    let key = MessageId::generate();
+    let (status, body) = control(
+        &remote,
+        &owner,
+        &context_id,
+        steer_keyed("Recorded steer", &key),
+    )
+    .await?;
     assert_eq!(status, StatusCode::ACCEPTED, "{body}");
     gate.notify_one();
     until_launched(&remote, 2).await?;
-    until_state(&remote, &owner, &context_id, "failed").await?;
+    until_state(&remote, &owner, &context_id, "released").await?;
+    assert_eq!(
+        events_like(&pool, &context_id, "role_relaunch_failed").await?,
+        1,
+        "the failed start is recorded as a run error"
+    );
+
+    let (status, body) = control(
+        &remote,
+        &owner,
+        &context_id,
+        steer_keyed("Recorded steer", &key),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    until_launched(&remote, 3).await?;
+    until_idle(&remote).await?;
+    until_state(&remote, &owner, &context_id, "released").await?;
+    let launched = remote.launches.lock().expect("launches").clone();
+    assert_eq!(launched.len(), 3, "the retry runs the waiting steer once");
+    assert_eq!(launched[2].prompt, "Recorded steer");
     assert_eq!(
         events_like(&pool, &context_id, "Recorded steer").await?,
         1,
-        "the steer the failed re-launch recorded is not recorded again"
+        "the steer is recorded once"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_forwarded_steer_the_role_left_untaken_runs_once_with_the_next_message() -> Result<()> {
+    let (pool, _ctx) = super::common::setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "remote-fault-untaken")
+        .await?
+        .user_id;
+    let armed = Arc::new(AtomicBool::new(true));
+    let remote = mount_with(
+        &pool,
+        Mount {
+            script: Script::LeaveFirstSteer,
+            resume_fault: Some(ResumeFault::FailOnce(Arc::clone(&armed))),
+            ..turning(2)
+        },
+    )?;
+    let context_id = started(&remote, &owner, &mut Transcript(Vec::new())).await?;
+    let untaken = MessageId::generate();
+    let (status, body) = control(
+        &remote,
+        &owner,
+        &context_id,
+        steer_keyed("Untaken steer", &untaken),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    until_launched(&remote, 2).await?;
+    until_state(&remote, &owner, &context_id, "released").await?;
+
+    let (status, body) = control(&remote, &owner, &context_id, steer("Next steer")).await?;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    until_launched(&remote, 3).await?;
+    until_idle(&remote).await?;
+    until_state(&remote, &owner, &context_id, "released").await?;
+    let launched = remote.launches.lock().expect("launches").clone();
+    assert_eq!(launched[2].prompt, "Untaken steer\n\nNext steer");
+    assert_eq!(events_like(&pool, &context_id, "Untaken steer").await?, 1);
+
+    let (status, body) = control(
+        &remote,
+        &owner,
+        &context_id,
+        steer_keyed("Untaken steer", &untaken),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    assert_eq!(
+        remote.launches.lock().expect("launches").len(),
+        3,
+        "a steer a role has run is taken: its retry launches nothing"
     );
     Ok(())
 }

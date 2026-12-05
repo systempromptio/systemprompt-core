@@ -53,28 +53,32 @@ impl SessionRepository {
         Ok(inserted.is_some())
     }
 
-    pub async fn find_message_standing(
+    pub async fn list_waiting_messages(
         conn: &mut PgConnection,
         context_id: &ContextId,
-        message_id: &MessageId,
-    ) -> SessionsResult<Option<(i32, bool)>> {
-        let standing = sqlx::query!(
+    ) -> SessionsResult<Vec<(MessageId, i32)>> {
+        let waiting = sqlx::query!(
             r#"
-            SELECT t.turn,
-                EXISTS (
-                    SELECT 1 FROM session_events e
-                    WHERE e.context_id = t.context_id AND e.event_type = 'RUN_FINISHED'
-                      AND e.turn >= t.turn
-                ) AS "finished!"
+            SELECT t.message_id, t.turn
             FROM session_transcript t
-            WHERE t.context_id = $1 AND t.role = 'user' AND t.message_id = $2
+            WHERE t.context_id = $1 AND t.role = 'user'
+              AND NOT EXISTS (
+                  SELECT 1 FROM session_events e
+                  WHERE e.context_id = t.context_id AND e.event_type = 'RUN_FINISHED'
+                    AND e.turn >= t.turn
+                    AND NOT COALESCE(e.event #> '{result,steers_untaken}', '[]'::jsonb)
+                        @> jsonb_build_array(t.message_id)
+              )
+            ORDER BY t.turn, t.position
             "#,
             context_id as _,
-            message_id as _,
         )
-        .fetch_optional(&mut *conn)
+        .fetch_all(&mut *conn)
         .await?;
-        Ok(standing.map(|row| (row.turn, row.finished)))
+        Ok(waiting
+            .into_iter()
+            .map(|row| (MessageId::new(row.message_id), row.turn))
+            .collect())
     }
 
     pub async fn find_started_by_key(
