@@ -1,7 +1,7 @@
 [root]
 section = "Breaking"
 area = "Users"
-text = "the reads that cross users (user list, search, count, statistics, the sessions-joined list and the device list) move from `UserService` and `DevicePushService` to `UserAdminReadsService`, whose every method takes an `AdminAuthority`. Only an admin route's handler, an operator CLI command or a scheduled job builds one (gate: `lint-hidden-constructors`), and the repository functions behind the reads are crate-private. `GET /api/v1/admin/notifications/devices` answers 403 `admin_required` to a request context that names no admin caller."
+text = "the reads that cross users (user list, search, count, statistics, the sessions-joined list and the device list) move from `UserService` and `DevicePushService` to `UserAdminReadsService`, whose every method takes an `AdminAuthority`. Within core, only an admin handler (from a request context whose user type is Admin), an operator CLI command or a scheduled job builds one (gate: `lint-hidden-constructors`, which does not scan install crates; a composition outside core can call these constructors), and the repository functions behind the reads are crate-private. `GET /api/v1/admin/notifications/devices` answers 403 `admin_required` to a request context that names no admin caller."
 
 [[crate]]
 name = "systemprompt-users"
