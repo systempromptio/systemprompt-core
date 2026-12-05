@@ -36,6 +36,8 @@ pub(crate) enum SessionsHttpError {
     AgentCredential(&'static str),
     #[error("only a verified device may publish a session or read its control")]
     NoDevice,
+    #[error("schedules are not served by this composition")]
+    SchedulesAbsent,
     #[error("request refused by the API error model")]
     Http(ApiHttpError),
 }
@@ -60,6 +62,7 @@ impl IntoApiError for SessionsHttpError {
             Self::Schedules(error) => schedule_error(error),
             Self::AgentCredential(_) => ApiError::forbidden(self.to_string()),
             Self::NoDevice => ApiError::forbidden(self.to_string()).with_error_key(DEVICE_REQUIRED),
+            Self::SchedulesAbsent => ApiError::not_found(self.to_string()),
             Self::Http(error) => error.into_api_error(),
         }
     }
@@ -130,7 +133,6 @@ fn sessions_error(error: SessionsError) -> ApiError {
             ApiError::validation_error(error.to_string(), Vec::new())
                 .with_error_key(SESSION_ALLOW_UNAVAILABLE)
         },
-        SessionsError::ApprovalHeldElsewhere(_) => ApiError::conflict(error.to_string()),
         SessionsError::SessionLive(_) => {
             ApiError::conflict(error.to_string()).with_error_key(SESSION_LIVE)
         },
@@ -153,7 +155,8 @@ fn sessions_error(error: SessionsError) -> ApiError {
         | SessionsError::FilterValue { .. }
         | SessionsError::FilterLimit { .. }
         | SessionsError::UnknownFilter { .. } => ApiError::bad_request(error.to_string()),
-        SessionsError::SeqConflict { .. }
+        SessionsError::ApprovalHeldElsewhere(_)
+        | SessionsError::SeqConflict { .. }
         | SessionsError::DeviceReported(_)
         | SessionsError::MessageHeld(_) => ApiError::conflict(error.to_string()),
         SessionsError::Runtime(SessionRuntimeError::NotRunning(_)) => {

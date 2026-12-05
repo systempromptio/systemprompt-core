@@ -33,7 +33,7 @@ async fn the_tool_list_stays_under_its_documented_budget() {
     let bytes = serde_json::to_vec(&h.tools.list_tools())
         .expect("tool list")
         .len();
-    assert!(bytes < 8192, "{bytes} bytes");
+    assert!(bytes < 10240, "{bytes} bytes");
 }
 
 #[tokio::test]

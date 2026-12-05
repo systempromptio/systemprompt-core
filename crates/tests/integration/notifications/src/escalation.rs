@@ -147,6 +147,7 @@ async fn an_escalation_from_a_core_only_process_is_delivered_by_the_consumer_wit
     use std::sync::Arc;
 
     use systemprompt_events::{EventBroadcasters, EventRouter};
+    use systemprompt_extension::ResourceVisibility;
     use systemprompt_notifications::pipeline::{NotificationPipeline, PipelineParts};
     use systemprompt_notifications::service::{NotificationsService, NotificationsServiceParts};
     use systemprompt_traits::EscalationDelivery;
@@ -169,23 +170,36 @@ async fn an_escalation_from_a_core_only_process_is_delivered_by_the_consumer_wit
     let row = h.rows_for(&reader).await.remove(0);
     assert!(pager.paged.lock().expect("lock").is_empty());
 
-    let core_only = NotificationPipeline::new(PipelineParts {
-        routers: Vec::new(),
-        audiences: Vec::new(),
-        visibilities: Vec::new(),
-        channels: Vec::new(),
-        repos: Arc::clone(&h.repos),
-        profile: crate::harness::profile(),
-    });
-    let host = NotificationsService::new(NotificationsServiceParts {
-        repos: Arc::clone(&h.repos),
-        router: Arc::new(EventRouter::local_only(Arc::new(EventBroadcasters::new()))),
-        sink: Arc::clone(&h.sink),
-        pipeline: Arc::new(core_only),
-        publish_policies: Vec::new(),
-        db: Arc::clone(&h.pool),
-        escalation: EscalationDelivery::Consumer,
-    });
+    let host_with = |visibilities: Vec<Arc<dyn ResourceVisibility>>| {
+        let core_only = NotificationPipeline::new(PipelineParts {
+            routers: Vec::new(),
+            audiences: Vec::new(),
+            visibilities,
+            channels: Vec::new(),
+            repos: Arc::clone(&h.repos),
+            profile: crate::harness::profile(),
+        });
+        NotificationsService::new(NotificationsServiceParts {
+            repos: Arc::clone(&h.repos),
+            router: Arc::new(EventRouter::local_only(Arc::new(EventBroadcasters::new()))),
+            sink: Arc::clone(&h.sink),
+            pipeline: Arc::new(core_only),
+            publish_policies: Vec::new(),
+            db: Arc::clone(&h.pool),
+            escalation: EscalationDelivery::Consumer,
+        })
+    };
+
+    let unvouched = host_with(Vec::new())
+        .escalate(&reader, &row.id, Escalate::default(), SURFACE_API)
+        .await
+        .expect_err("a row no visibility vouches for is withheld");
+    assert!(
+        matches!(unvouched, NotificationsError::NotFound { .. }),
+        "{unvouched:?}"
+    );
+
+    let host = host_with(vec![Arc::clone(&h.hidden) as Arc<dyn ResourceVisibility>]);
     host.escalate(&reader, &row.id, Escalate::default(), SURFACE_API)
         .await
         .expect("escalate from the host");

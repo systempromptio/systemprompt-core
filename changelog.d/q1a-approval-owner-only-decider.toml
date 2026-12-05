@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Approvals"
+text = "An allow, an allow for the session or a deny of a held call is accepted only from the call's owner: the call's session owner and its requester must both be the caller. An administrator's decision on another person's held call is refused with `404` (`ApprovalNotFound`), as is any other caller's, and no administrator entry point decides it. Migrate: remove an administrator control that decides another person's held call; the owner decides it through `POST /api/v1/approvals/{call_id}/decision`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ApprovalService::decide` and `ApprovalService::view` answer `SessionsError::ApprovalNotFound` unless the caller is both the owner of the call's session and the call's requester; an administrator is treated as any other caller."

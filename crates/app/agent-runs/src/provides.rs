@@ -1,6 +1,11 @@
 //! The agent-runs member's provide fns that build state over the pool the
 //! kernel resolves.
 //!
+//! The schedule service is withheld on a host whose composition carries no
+//! agent registry (the agent member disabled): no schedule is created, edited
+//! or fired there, the schedule routes answer `404` and the fire job runs no
+//! pass.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -62,14 +67,14 @@ pub(crate) fn schedule_visibility(
 }
 
 pub(crate) fn schedule_service(r: &Resolved<'_>) -> Result<ScheduleService, ProvideError> {
+    let Some(registry) = r.optional::<Arc<dyn AgentRegistryProvider>>() else {
+        return Err(ProvideError::Withheld);
+    };
     let db = r.get::<DbPool>()?;
     let mut schedules = ScheduleService::new(
         ScheduleRepository::new(&db),
         r.optional::<RemoteRunHandler>(),
-        ScheduleAgents::new(
-            r.get::<Arc<dyn AgentRegistryProvider>>()?,
-            Arc::new(UserRepository::new(&db)),
-        ),
+        ScheduleAgents::new(registry, Arc::new(UserRepository::new(&db))),
     );
     if let Some(sink) = r.optional::<DynNotificationSink>() {
         schedules = schedules.notifying(ScheduleNotices::new(sink));

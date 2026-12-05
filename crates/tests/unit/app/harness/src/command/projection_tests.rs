@@ -271,3 +271,32 @@ fn a_part_written_before_the_projection_opened_is_not_recovered() {
     );
     assert!(events(&mut projection, &delta(6)).is_empty());
 }
+
+#[test]
+fn an_idle_read_after_both_feeds_lagged_sends_the_rest_and_one_end() {
+    let mut projection = SessionProjection::new();
+    events(&mut projection, &reply());
+    let mut carried = contents(&events(&mut projection, &whole(&piece(0))));
+    for index in 1..=10 {
+        carried.extend(contents(&events(&mut projection, &delta(index))));
+    }
+    let recovered: Vec<serde_json::Value> = projection
+        .recover(&stored(&written(DELTAS - 1), 1_700_000_000_001))
+        .iter()
+        .map(|line| serde_json::to_value(line).unwrap()["event"].clone())
+        .collect();
+    assert_eq!(kinds(&recovered), vec!["TEXT_MESSAGE_CONTENT"]);
+    carried.extend(contents(&recovered));
+    assert_eq!(
+        kinds(&events(&mut projection, &idle())),
+        vec!["TEXT_MESSAGE_END"]
+    );
+    assert!(events(&mut projection, &idle()).is_empty());
+    assert!(events(&mut projection, &delta(DELTAS - 1)).is_empty());
+    assert!(
+        projection
+            .recover(&stored(&written(DELTAS - 1), 1_700_000_000_001))
+            .is_empty()
+    );
+    assert_eq!(carried.concat(), written(DELTAS - 1));
+}

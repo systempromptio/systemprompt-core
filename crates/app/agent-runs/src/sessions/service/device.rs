@@ -44,7 +44,7 @@ impl SessionService {
         };
         let stored = self
             .repo
-            .list_controls_after(device.device_id, device.owner, after, CONTROL_PAGE)
+            .update_controls_delivered(device.device_id, device.owner, after, CONTROL_PAGE)
             .await?;
         let commands = stored
             .into_iter()

@@ -5,7 +5,8 @@
 //!
 //! A steer whose message id the device's queue already holds for the session
 //! is not queued again (`AlreadyQueued`), so a client retry reaches the
-//! device once.
+//! device once. A steer that expired before any read of the device returned
+//! it is queued again by that retry (`Queued`), under a new number.
 //!
 //! A control for a session the instance runs is handed to the runtime while
 //! the record is still locked, so it is serialised against the end of the

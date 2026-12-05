@@ -1,4 +1,4 @@
 [root]
 section = "Breaking"
 area = "Database"
-text = "A database that applied database migration 010 as `schema_table_owners` or logging migration 013 as `logs_user_id_not_null` is refused at the next migration run with `MigrationSlotReused`, naming both migrations; those migrations are 018 and 014. Such a database is reset. Databases on a published release are unaffected."
+text = "A database that applied database migration 010 as `schema_table_owners` or logging migration 013 as `logs_user_id_not_null` is refused at the next migration run with `MigrationSlotReused`, naming both migrations; those migrations are 018 and 014. Such a database is reset; with `--allow-checksum-drift` the run logs a warning and tolerates the reuse, which leaves a ledger that names the old migration file. Databases on a published release are unaffected."

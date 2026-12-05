@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Device sessions"
+text = "A steer queued for a device session that expires before any read of the device returns it is no longer lost: a retry under the same message id queues it again, once, under the next number for the session's device, and answers `202` with the new position. A steer a device read returned is never queued again, so no steer is delivered twice. Migration 020 adds `session_control_queue.delivered_at`, stamped when a device read first returns a command; commands queued before it are taken as read."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`SessionRepository::list_controls_after` is replaced by `SessionRepository::update_controls_delivered`, which stamps each command it returns as delivered."

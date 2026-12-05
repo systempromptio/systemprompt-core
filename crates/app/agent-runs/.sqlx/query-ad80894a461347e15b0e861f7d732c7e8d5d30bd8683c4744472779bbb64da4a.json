@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT q.seq, q.context_id AS \"context_id: ContextId\", q.command,\n                   q.sent_by AS \"sent_by: UserId\", q.created_at, q.expires_at\n            FROM session_control_queue q\n            JOIN session_records r ON r.context_id = q.context_id AND r.device_id = q.device_id\n            WHERE q.device_id = $1 AND r.user_id = $2 AND q.seq > $3 AND q.expires_at > NOW()\n            ORDER BY q.seq\n            LIMIT $4\n            ",
+  "query": "\n            WITH due AS (\n                SELECT q.device_id, q.seq\n                FROM session_control_queue q\n                JOIN session_records r ON r.context_id = q.context_id AND r.device_id = q.device_id\n                WHERE q.device_id = $1 AND r.user_id = $2 AND q.seq > $3 AND q.expires_at > NOW()\n                ORDER BY q.seq\n                LIMIT $4\n                FOR UPDATE OF q\n            )\n            UPDATE session_control_queue q SET delivered_at = COALESCE(q.delivered_at, NOW())\n            FROM due\n            WHERE q.device_id = due.device_id AND q.seq = due.seq\n            RETURNING q.seq, q.context_id AS \"context_id: ContextId\", q.command,\n                      q.sent_by AS \"sent_by: UserId\", q.created_at, q.expires_at\n            ",
   "describe": {
     "columns": [
       {
@@ -87,5 +87,5 @@
       false
     ]
   },
-  "hash": "cab6142f4c27217dec8ade118d0fb2400270560c50d44241a1d55f7922ea5225"
+  "hash": "ad80894a461347e15b0e861f7d732c7e8d5d30bd8683c4744472779bbb64da4a"
 }

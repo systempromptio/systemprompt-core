@@ -159,11 +159,20 @@ async fn concurrent_replays_never_spend_past_the_daily_budget() {
         h.service.replay_proposal(&caller, &second_id, window(0)),
     );
 
-    let refused = [&first, &second]
+    let budget_bit = [&first, &second]
         .iter()
-        .filter(|outcome| matches!(outcome, Err(BrainError::BudgetExhausted)))
+        .filter(|outcome| match outcome {
+            Err(BrainError::BudgetExhausted) => true,
+            Ok(report) => [&report.baseline, &report.proposed]
+                .iter()
+                .any(|run| run.failed > 0 && run.tokens == (run.events - run.failed) * call),
+            Err(_) => false,
+        })
         .count();
-    assert!(refused >= 1, "{first:?} {second:?}");
+    assert!(
+        budget_bit >= 1,
+        "at least one replay is refused or has runs the spent budget failed: {first:?} {second:?}"
+    );
     let (spent, _) = ledger(&h).await;
     assert!(
         spent <= i64::try_from(daily).expect("tokens"),

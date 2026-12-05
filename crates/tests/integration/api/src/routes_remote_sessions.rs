@@ -89,6 +89,7 @@ pub(super) struct Launched {
     pub(super) data_root: PathBuf,
     pub(super) data_kept: bool,
     pub(super) prompt: String,
+    pub(super) failed: bool,
 }
 
 struct ScriptedRole {
@@ -309,6 +310,7 @@ impl RoleLauncher for ScriptedRole {
         let nth = self.record_launch(&launch);
         if let (Some(ResumeFault::FailAfter(gate)), Some(_)) = (&self.resume_fault, launch.resume) {
             gate.notified().await;
+            self.mark_failed();
             return Err(systemprompt_agent_runs::RemoteStartError::Launch(Box::new(
                 std::io::Error::other("the scripted re-launch failed"),
             )));
@@ -316,6 +318,7 @@ impl RoleLauncher for ScriptedRole {
         if let (Some(ResumeFault::FailOnce(armed)), Some(_)) = (&self.resume_fault, launch.resume)
             && armed.swap(false, std::sync::atomic::Ordering::SeqCst)
         {
+            self.mark_failed();
             return Err(systemprompt_agent_runs::RemoteStartError::Launch(Box::new(
                 std::io::Error::other("the scripted re-launch failed once"),
             )));
@@ -380,6 +383,7 @@ impl ScriptedRole {
             data_root: launch.data_root.to_path_buf(),
             data_kept,
             prompt: launch.prompt.to_owned(),
+            failed: false,
         });
         let nth = launches.len();
         drop(launches);
@@ -389,6 +393,13 @@ impl ScriptedRole {
                 .expect("the role writes into its data root");
         }
         nth
+    }
+
+    fn mark_failed(&self) {
+        let mut launches = self.launches.lock().expect("launches");
+        if let Some(last) = launches.last_mut() {
+            last.failed = true;
+        }
     }
 }
 

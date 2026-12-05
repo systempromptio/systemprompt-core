@@ -22,6 +22,7 @@ use systemprompt_database::{
 };
 use systemprompt_identifiers::{Actor, AgentName, ContextId, JwtToken, SessionId, TraceId, UserId};
 use systemprompt_models::RequestContext;
+use systemprompt_models::auth::UserType;
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::DrainOutcome;
 use tower::ServiceExt;
@@ -507,7 +508,7 @@ async fn internal_registry_server_forwards_to_backend_with_context_headers() -> 
         .oneshot(proxied_post(
             &h.int_name,
             tool_call_body("int-tool"),
-            Some(caller_context("int-user")),
+            Some(caller_context("int-user").with_user_type(UserType::User)),
         ))
         .await?;
     let status = resp.status();

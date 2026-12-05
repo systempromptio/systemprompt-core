@@ -38,6 +38,14 @@ pub enum FailedFire {
     SessionFailed,
 }
 
+/// A failed fire as the owner is told of it: the kind, the cause, and when.
+#[derive(Debug, Clone, Copy)]
+pub struct FailureNotice<'a> {
+    pub fire: FailedFire,
+    pub reason: &'a str,
+    pub at: DateTime<Utc>,
+}
+
 #[must_use]
 pub fn failure_event(
     row: &ScheduleRow,
@@ -114,15 +122,13 @@ impl ScheduleNotices {
         &self,
         repo: &ScheduleRepository,
         row: &ScheduleRow,
-        fire: FailedFire,
-        reason: &str,
-        at: DateTime<Utc>,
+        notice: FailureNotice<'_>,
     ) {
         if !self.sink.is_available() {
             tracing::debug!(schedule = %row.id, "notifications unavailable; failed fire not notified");
             return;
         }
-        let Some(event) = failure_event(row, fire, reason, at) else {
+        let Some(event) = failure_event(row, notice.fire, notice.reason, notice.at) else {
             return;
         };
         let mut conn = match repo.connection().await {
@@ -132,7 +138,7 @@ impl ScheduleNotices {
                 return;
             },
         };
-        if let Err(error) = self.sink.emit(&mut *conn, &event).await {
+        if let Err(error) = self.sink.emit(&mut conn, &event).await {
             tracing::warn!(schedule = %row.id, %error, "a failed fire's notice was not written");
         }
     }
@@ -167,9 +173,11 @@ impl ScheduledSessionNotices {
             .failed(
                 &self.repo,
                 &row,
-                FailedFire::SessionFailed,
-                reason,
-                Utc::now(),
+                FailureNotice {
+                    fire: FailedFire::SessionFailed,
+                    reason,
+                    at: Utc::now(),
+                },
             )
             .await;
     }

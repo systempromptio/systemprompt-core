@@ -90,7 +90,8 @@ impl RemoteRunHandler {
             return Ok(false);
         };
         match self.claim_and_resume(request).await {
-            Ok(Resume::Launched(process, seed)) => {
+            Ok(Resume::Launched(launched)) => {
+                let (process, seed) = *launched;
                 self.spawn_pump(process, seed, control);
                 Ok(true)
             },
@@ -117,7 +118,7 @@ impl RemoteRunHandler {
         let parts = &self.parts;
         let context_id = request.context_id;
         let slot = parts.running.take_slot()?;
-        let claimed = match parts
+        let claim = parts
             .sessions
             .claim_relaunch(
                 context_id,
@@ -125,8 +126,8 @@ impl RemoteRunHandler {
                 &parts.config.node_id,
                 parts.config.per_user_sessions,
             )
-            .await?
-        {
+            .await?;
+        let claimed = match claim {
             RelaunchClaim::Claimed(claimed) => claimed,
             RelaunchClaim::AtLimit { active } => {
                 return Err(RemoteStartError::UserAtLimit {
@@ -198,8 +199,9 @@ impl RemoteRunHandler {
                 self.keep_released(context_id, &kept.dirs, None).await;
                 return Ok(Resume::Settled);
             },
-            Err(Unlaunched { error, .. }) => {
-                self.keep_released(context_id, &kept.dirs, Some(&[])).await;
+            Err(Unlaunched { error, recorded }) => {
+                let failed: Option<&[OwnerMessage]> = recorded.then_some(&[][..]);
+                self.keep_released(context_id, &kept.dirs, failed).await;
                 return Err(ResumeFailed { error, kept: true });
             },
         };
@@ -216,7 +218,7 @@ impl RemoteRunHandler {
             release_on_turn_end: true,
             schedule: None,
         };
-        Ok(Resume::Launched(process, seed))
+        Ok(Resume::Launched(Box::new((process, seed))))
     }
 
     pub async fn cancel_released(&self, context_id: &ContextId) -> Result<bool, RemoteStartError> {

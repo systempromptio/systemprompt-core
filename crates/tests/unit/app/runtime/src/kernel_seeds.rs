@@ -195,8 +195,10 @@ const API_ONLY_SEEDS: &[&str] = &[
     "alloc::sync::Arc<dyn systemprompt_traits::conferred::ConferralIssuer<dyn systemprompt_traits::conferred::BrokerCallVerifier>>",
 ];
 
-const MEMBER_WITHHELD: &[&str] =
-    &["alloc::sync::Arc<systemprompt_ai::services::core::ai_service::service::AiService>"];
+const MEMBER_WITHHELD: &[&str] = &[
+    "alloc::sync::Arc<systemprompt_ai::services::core::ai_service::service::AiService>",
+    "systemprompt_brain::notice_visibility::BrainHandleCell",
+];
 
 fn host_seed_names(state: &Dependencies) -> (BTreeSet<&'static str>, BTreeSet<&'static str>) {
     let host: BTreeSet<&'static str> = state.host_types().map(|(_, name)| name).collect();

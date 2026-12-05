@@ -28,7 +28,7 @@ async fn a_blank_query_is_refused_as_invalid_params() {
 }
 
 #[tokio::test]
-async fn people_are_found_by_id_prefix_with_their_email() {
+async fn people_are_found_by_id_with_their_username_and_no_address() {
     let h = harness().await;
     let caller = registered("people-caller").await;
     let target = registered("people-target").await;
@@ -44,8 +44,41 @@ async fn people_are_found_by_id_prefix_with_their_email() {
         .iter()
         .find(|person| person.user_id == target.id)
         .expect("target listed");
-    assert_eq!(person.email.as_deref(), Some(target.email.as_str()));
+    assert_eq!(person.email.as_deref(), Some(target.id.as_str()));
+    assert!(
+        !person.email.as_deref().unwrap_or_default().contains('@'),
+        "a name search echoes no address: {:?}",
+        person.email
+    );
     assert_eq!(person.access, None);
+}
+
+#[tokio::test]
+async fn an_exact_verified_address_finds_its_person_and_echoes_only_that_address() {
+    let h = harness().await;
+    let caller = registered("people-addr-caller").await;
+    let target = registered("people-addr-target").await;
+    sqlx::query("UPDATE users SET email_verified = true WHERE id = $1")
+        .bind(target.id.as_str())
+        .execute(
+            &*systemprompt_test_fixtures::test_db_pool()
+                .await
+                .write_pool(),
+        )
+        .await
+        .expect("verify address");
+
+    let (found, _) = PeopleHandler { tools: &h.tools }
+        .handle(query(&target.email), &ctx_for(Some(&caller)), &exec())
+        .await
+        .expect("address search");
+
+    assert_eq!(found.people.len(), 1, "{:?}", found.people);
+    assert_eq!(found.people[0].user_id, target.id);
+    assert_eq!(
+        found.people[0].email.as_deref(),
+        Some(target.email.as_str())
+    );
 }
 
 #[tokio::test]

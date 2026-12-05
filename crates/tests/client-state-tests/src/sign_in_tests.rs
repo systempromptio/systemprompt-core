@@ -456,17 +456,18 @@ fn vacant_address() -> String {
 async fn sign_in_discovery_fault_leaves_discovering() {
     let (sign_in, _fakes) = sign_in_for(None);
     let address = vacant_address();
+    let normalised = Url::parse(&address).unwrap().to_string();
 
-    let session = sign_in
-        .act(SignInAction::EnterAddress(address.clone()))
-        .await;
+    let session = sign_in.act(SignInAction::EnterAddress(address)).await;
 
     assert!(session.is_none());
     let state = sign_in.state();
     assert_eq!(
         state.step,
         SignInStep::Failed {
-            at: SignInStage::Discovering { address },
+            at: SignInStage::Discovering {
+                address: normalised
+            },
             fault: SignInFault::Unreachable,
         }
     );
@@ -696,9 +697,7 @@ fn returned_to(target: &str, code: &str, state: &str) -> Url {
     redirect
 }
 
-#[tokio::test]
-async fn a_custom_scheme_redirect_completes_only_when_scheme_host_and_path_match() {
-    let instance = ScriptedInstance::builder().start().await.unwrap();
+async fn at_browser_step(instance: &ScriptedInstance) -> (SignIn, String) {
     let fakes = fakes(Arc::new(Unmanaged), None, PhoneMemberPolicy::default());
     let mut registered = settings(version(1));
     registered.redirect = Url::parse(CUSTOM_REDIRECT).unwrap();
@@ -720,12 +719,19 @@ async fn a_custom_scheme_redirect_completes_only_when_scheme_host_and_path_match
     };
     assert_eq!(query("redirect"), CUSTOM_REDIRECT);
     let state = query("state");
+    (sign_in, state)
+}
+
+#[tokio::test]
+async fn a_custom_scheme_redirect_completes_only_when_scheme_host_and_path_match() {
+    let instance = ScriptedInstance::builder().start().await.unwrap();
     let code = issued_code(&instance).await;
 
     for foreign in [
         "io.example.app://sign-in/elsewhere",
         "io.example.other://sign-in",
     ] {
+        let (sign_in, state) = at_browser_step(&instance).await;
         let session = sign_in
             .act(SignInAction::BrowserRedirect(returned_to(
                 foreign, &code, &state,
@@ -746,6 +752,7 @@ async fn a_custom_scheme_redirect_completes_only_when_scheme_host_and_path_match
         "no code was exchanged for a foreign redirect"
     );
 
+    let (sign_in, state) = at_browser_step(&instance).await;
     let session = sign_in
         .act(SignInAction::BrowserRedirect(returned_to(
             CUSTOM_REDIRECT,

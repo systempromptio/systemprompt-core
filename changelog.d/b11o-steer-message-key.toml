@@ -19,6 +19,11 @@ section = "Added"
 text = "`SessionService::holds_message` and `SessionRepository::list_user_message_ids`."
 
 [[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `SentMessage` binding record gains `message_id` (`MessageId`). A phone app regenerates its bindings and reads the id of each sent message."
+
+[[crate]]
 name = "systemprompt-harness"
 section = "Breaking"
 text = "`client::chat::Composer` gains `message_id: Option<MessageId>` and `SentMessage` gains `message_id`; a send repeated after a failure and `Retry` after `RunFailed` carry the message's key again. Migrate: add the fields to struct literals."

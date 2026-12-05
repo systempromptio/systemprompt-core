@@ -8,7 +8,9 @@
 -- 'decided' is written by the instance after the approval store recorded the
 -- decision, and is the only kind with no sender when the decision was a
 -- timeout. A steer's message id is unique within its session, since a client
--- retry sends it again under the same id.
+-- retry sends it again under the same id. `delivered_at` is stamped when a
+-- device's read first returns the command; a steer that expired unread is
+-- moved to a new seq by that retry, so the device reads it once.
 CREATE TABLE IF NOT EXISTS session_control_queue (
     device_id TEXT NOT NULL,
     seq BIGINT NOT NULL CHECK (seq >= 0),
@@ -20,6 +22,7 @@ CREATE TABLE IF NOT EXISTS session_control_queue (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     expires_at TIMESTAMPTZ NOT NULL,
     acknowledged_at TIMESTAMPTZ,
+    delivered_at TIMESTAMPTZ,
     PRIMARY KEY (device_id, seq),
     FOREIGN KEY (context_id, device_id)
         REFERENCES session_records(context_id, device_id) ON DELETE CASCADE,
