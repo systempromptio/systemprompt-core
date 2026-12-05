@@ -261,8 +261,6 @@ pub(super) const NOT_USER_OWNED: &[Row] = &[
     free("agent/http/agent_cards.rs::agent_card_routes", "GET", "ApiPaths::WELLKNOWN_AGENT_CARD_ROUTE", PUBLIC),
     free("cloud/http/mod.rs::sync_routes", "GET", r#""/files""#, SERVICE),
     free("cloud/http/mod.rs::sync_routes", "GET", r#""/files/manifest""#, SERVICE),
-    free("files/http/issues/mod.rs::issues_routes", "GET", r#""/admin""#, ADMIN),
-    free("files/http/issues/mod.rs::issues_routes", "PATCH", r#""/admin/{id}""#, ADMIN),
     free("identity/http/oauth/routes.rs::webauthn_routes", "GET", r#""/webauthn/complete""#, OAUTH),
     free("identity/http/oauth/routes.rs::webauthn_routes", "POST", r#""/webauthn/register/start""#, OAUTH),
     free("identity/http/oauth/routes.rs::webauthn_routes", "POST", r#""/webauthn/register/finish""#, OAUTH),

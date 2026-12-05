@@ -804,7 +804,7 @@ async fn the_mounted_content_route_takes_a_download_link_and_refuses_no_credenti
     use systemprompt_identifiers::{DocumentId, DocumentRevisionId};
     use systemprompt_manifest::profile::RateLimitsConfig;
     use systemprompt_test_fixtures::{
-        ensure_test_bootstrap, fixture_app_context_with_config, fixture_config, test_db_pool,
+        ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config, test_db_pool,
     };
 
     let bootstrap = ensure_test_bootstrap();
@@ -812,7 +812,8 @@ async fn the_mounted_content_route_takes_a_download_link_and_refuses_no_credenti
     let mut config = fixture_config(&bootstrap.database_url);
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, crate::common::reference_admitted(&[])?)
+        .await?;
     let server = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {
@@ -865,7 +866,7 @@ async fn the_mounted_preview_frames_same_origin_and_keeps_its_sandbox_policy() -
     use systemprompt_api::services::server::{ReadinessState, setup_api_server};
     use systemprompt_manifest::profile::RateLimitsConfig;
     use systemprompt_test_fixtures::{
-        ensure_test_bootstrap, fixture_app_context_with_config, fixture_config, test_db_pool,
+        ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config, test_db_pool,
     };
 
     let bootstrap = ensure_test_bootstrap();
@@ -873,7 +874,8 @@ async fn the_mounted_preview_frames_same_origin_and_keeps_its_sandbox_policy() -
     let mut config = fixture_config(&bootstrap.database_url);
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, crate::common::reference_admitted(&[])?)
+        .await?;
     let server = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {

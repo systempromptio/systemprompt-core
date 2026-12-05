@@ -18,8 +18,8 @@ use systemprompt_files_entry::http::documents::public_link;
 use systemprompt_models::documents::DocumentFormat;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
-    AuthedFixture, fixture_admitted, fixture_app_context_on_bootstrap, fixture_config,
-    init_documents_bootstrap, seed_bridge_credential, test_db_pool,
+    AuthedFixture, fixture_app_context_on_bootstrap, fixture_config, init_documents_bootstrap,
+    seed_bridge_credential, test_db_pool,
 };
 
 use super::common::request_context;
@@ -43,7 +43,7 @@ pub(super) async fn instance(sharing: ExternalSharingConfig) -> Result<Instance>
     let ctx = fixture_app_context_on_bootstrap(
         &bootstrap,
         fixture_config(&bootstrap.database_url),
-        fixture_admitted(),
+        crate::common::reference_admitted(&[])?,
     )
     .await?;
     let public = crate::served_set::served_set(

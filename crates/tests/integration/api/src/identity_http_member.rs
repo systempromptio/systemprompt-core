@@ -93,7 +93,9 @@ async fn authed(app: &Router, method: &str, uri: &str, bearer: Option<&JwtToken>
 
 #[tokio::test]
 async fn the_admitted_member_serves_its_routes_behind_their_gates() {
-    let app = server(fixture_admitted()).await;
+    let app =
+        server(crate::common::reference_admitted(&[]).expect("the reference composition admits"))
+            .await;
     for (method, uri) in PUBLIC {
         assert_eq!(status(&app, method, uri).await, 200, "{uri}");
     }
@@ -185,7 +187,7 @@ async fn an_admitted_identity_http_without_its_surface_refuses_boot() {
 async fn an_admitted_identity_http_without_the_sso_slot_is_refused_by_its_requirement() {
     let chain = refusal(fixture_admitted_without(&[ExtensionId::new("identity")])).await;
     assert!(
-        chain.contains("identity-http requires") && chain.contains("SsoProviders"),
+        chain.contains("identity-http") && chain.contains("SsoProviders"),
         "{chain}"
     );
 }

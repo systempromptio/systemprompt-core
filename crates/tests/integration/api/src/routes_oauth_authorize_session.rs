@@ -26,7 +26,7 @@ use systemprompt_oauth::repository::{
 };
 use systemprompt_test_fixtures::{
     OAuthClientFixture, PkcePair, browser_session_cookie, ensure_test_bootstrap,
-    fixture_app_context_with_config, fixture_config, oauth_fixture_repository, pkce_pair,
+    fixture_app_context_with_extensions, fixture_config, oauth_fixture_repository, pkce_pair,
     seed_oauth_client, session_cookie_with, test_db_pool,
 };
 use tower::ServiceExt;
@@ -120,7 +120,8 @@ async fn world_with(customize: impl FnOnce(&mut Config)) -> anyhow::Result<World
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
     customize(&mut config);
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, crate::common::reference_admitted(&[])?)
+        .await?;
     let app = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {

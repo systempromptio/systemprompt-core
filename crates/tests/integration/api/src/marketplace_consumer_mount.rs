@@ -17,8 +17,8 @@ use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
-    ensure_test_bootstrap, fixture_admitted, fixture_admitted_without,
-    fixture_app_context_with_extensions, fixture_config,
+    ensure_test_bootstrap, fixture_admitted_without, fixture_app_context_with_extensions,
+    fixture_config,
 };
 use tower::ServiceExt;
 
@@ -74,7 +74,9 @@ async fn post(app: &Router, path: &str) -> u16 {
 
 #[tokio::test]
 async fn the_consumer_routes_are_served_when_gateway_http_is_admitted() {
-    let app = server(fixture_admitted()).await;
+    let app =
+        server(crate::common::reference_admitted(&[]).expect("the reference composition admits"))
+            .await;
     assert_ne!(enrol(&app).await, 404, "the enrolment route is mounted");
 }
 
