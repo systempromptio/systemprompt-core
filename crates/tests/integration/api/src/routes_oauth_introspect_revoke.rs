@@ -56,10 +56,15 @@ async fn oauth_app(user: UserId) -> anyhow::Result<Router> {
             next.run(req).await
         }
     };
-    Ok(authenticated_router(&crate::common::identity_view(&ctx))
-        .merge(revocation_router(&crate::common::identity_view(&ctx)))
+    Ok(authenticated_router()
+        .merge(revocation_router())
         .layer(middleware::from_fn(inject))
-        .with_state(state)
+        .with_state(
+            systemprompt_identity_entry::http::oauth::OAuthRouteState::new(
+                state,
+                crate::common::identity_view(&ctx),
+            ),
+        )
         .layer(axum::Extension(crate::common::edge_view(&ctx))))
 }
 

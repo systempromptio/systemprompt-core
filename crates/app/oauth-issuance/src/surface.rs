@@ -1,19 +1,17 @@
 //! The identity HTTP surface contract.
 //!
 //! The `identity-http` member contributes an [`IdentitySurface`]: one builder
-//! the API mount calls with the route-scoped state of `identity-http`
-//! ([`IdentityRouteState`]). The member owns the handlers; the API owns the
-//! layering around what the builder returns — each router's authorization
-//! policy, request-context kind, rate scope and budget, protection layers and
-//! the route group it is served in.
+//! the API mount calls with the kernel resolution scoped to `identity-http`,
+//! for the routers the API still mounts with its own layering (the OAuth
+//! discovery documents, the admin API-key routes and the bridge credential
+//! exchange). The member's OAuth, SSO, session and passkey-link routes are its
+//! own route sets.
 //!
-//! [`IdentityRouteState::resolved`] is the kernel resolution scoped to
-//! `identity-http`: it serves the open state and the sealed values conferred
-//! on `identity-http` (the token authority, the signing keys and the
-//! users member's sign-in session view) and nothing else sealed.
-//! [`IdentityHostHandles`] carries the live process handles the kernel state
-//! does not hold, and the [`IdentityConfigView`]: the runtime-configuration
-//! facts the identity surface reads, never the whole configuration.
+//! The scoped resolution serves the open state and the sealed values conferred
+//! on `identity-http` (the token authority, the signing keys and the users
+//! member's sign-in session view) and the member's own sealed values, nothing
+//! else sealed. [`IdentityConfigView`] is the runtime-configuration facts the
+//! identity routes read, never the whole configuration.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -26,24 +24,14 @@ use systemprompt_extension::prelude::{MissingDependency, Resolved};
 use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::{AuthorizeConfig, TrustedIssuer, UiSessionConfig};
 use systemprompt_models::auth::{IssuablePurposes, JwtAudience};
-use systemprompt_traits::{AnalyticsProvider, UserProvider};
 
-use crate::contract::SsoProviders;
-
-/// Builds the OAuth, SSO, self-service session and API-key routes from the
-/// `identity-http` route state.
+/// Builds the identity routers the API mounts with its own layering from the
+/// `identity-http` scoped resolution.
 pub trait IdentitySurface: Send + Sync + std::fmt::Debug {
-    fn build(&self, state: IdentityRouteState<'_>) -> Result<IdentityRoutes, IdentitySurfaceError>;
+    fn build(&self, resolved: &Resolved<'_>) -> Result<IdentityRoutes, IdentitySurfaceError>;
 }
 
 pub type DynIdentitySurface = Arc<dyn IdentitySurface>;
-
-/// The state the API mount hands an [`IdentitySurface`].
-#[derive(Debug)]
-pub struct IdentityRouteState<'a> {
-    pub resolved: Resolved<'a>,
-    pub host: IdentityHostHandles,
-}
 
 /// The runtime-configuration facts the identity surface reads.
 ///
@@ -101,37 +89,11 @@ impl IdentityConfigView {
     }
 }
 
-/// The live process handles the identity surface reads beyond the kernel state.
-///
-/// The identity configuration view, the analytics extractor, the user provider
-/// and the SSO providers the `identity` member built.
-#[derive(Clone)]
-pub struct IdentityHostHandles {
-    pub config: Arc<IdentityConfigView>,
-    pub analytics: Arc<dyn AnalyticsProvider>,
-    pub users: Option<Arc<dyn UserProvider>>,
-    pub sso: Arc<SsoProviders>,
-}
-
-impl std::fmt::Debug for IdentityHostHandles {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("IdentityHostHandles")
-            .field("sso", &self.sso)
-            .finish_non_exhaustive()
-    }
-}
-
 /// What an [`IdentitySurface`] builds, each router still to be protected and
 /// mounted by the API.
 #[derive(Debug)]
 pub struct IdentityRoutes {
-    pub oauth_public: Router,
-    pub oauth_authenticated: Router,
-    pub oauth_revocation: Router,
-    pub sso: Router,
-    pub passkey_link_page: Router,
     pub wellknown: Router,
-    pub sessions: Router,
     pub api_keys: Router,
     pub bridge_auth: Router,
 }
@@ -140,6 +102,4 @@ pub struct IdentityRoutes {
 pub enum IdentitySurfaceError {
     #[error(transparent)]
     Resolve(#[from] MissingDependency),
-    #[error("the identity routes need a user provider")]
-    MissingUserProvider,
 }

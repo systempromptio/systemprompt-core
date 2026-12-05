@@ -18,7 +18,6 @@ use systemprompt_identity_entry::http::oauth::{public_router, wellknown_routes};
 use systemprompt_models::RequestContext;
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_oauth::OAuthState;
-use systemprompt_oauth_issuance::JwksCache;
 use systemprompt_oauth_issuance::surface::IdentityConfigView;
 use systemprompt_security::http::EdgeConfigView;
 use systemprompt_test_fixtures::{
@@ -56,15 +55,17 @@ async fn register_is_forbidden_when_dcr_is_closed() {
         AgentName::system(),
         Actor::user(UserId::new("00000000-0000-4000-8000-000000000001")),
     );
-    let app = public_router(
-        Arc::new(JwksCache::new()),
-        &Arc::new(IdentityConfigView::of(AppContextSeeds::config(&*ctx))),
-    )
-    .with_state(state)
-    .layer(Extension(req_ctx))
-    .layer(Extension(Arc::new(EdgeConfigView::of(
-        AppContextSeeds::config(&*ctx),
-    ))));
+    let app = public_router()
+        .with_state(
+            systemprompt_identity_entry::http::oauth::OAuthRouteState::new(
+                state,
+                Arc::new(IdentityConfigView::of(AppContextSeeds::config(&*ctx))),
+            ),
+        )
+        .layer(Extension(req_ctx))
+        .layer(Extension(Arc::new(EdgeConfigView::of(
+            AppContextSeeds::config(&*ctx),
+        ))));
     let body = serde_json::json!({
         "client_name": "probe",
         "redirect_uris": ["https://app.example/cb"],

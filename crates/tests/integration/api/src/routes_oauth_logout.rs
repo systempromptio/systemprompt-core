@@ -34,8 +34,13 @@ async fn logout_app() -> anyhow::Result<Router> {
         ctx.user_provider().expect("user"),
         systemprompt_test_fixtures::test_oauth_signing(),
     );
-    Ok(authenticated_router(&crate::common::identity_view(&ctx))
-        .with_state(state)
+    Ok(authenticated_router()
+        .with_state(
+            systemprompt_identity_entry::http::oauth::OAuthRouteState::new(
+                state,
+                crate::common::identity_view(&ctx),
+            ),
+        )
         .layer(axum::Extension(crate::common::edge_view(&ctx))))
 }
 

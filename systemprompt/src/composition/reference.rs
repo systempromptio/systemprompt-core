@@ -31,6 +31,7 @@ mod cli;
 mod conferrals;
 mod core_id;
 mod gateway_claims;
+mod identity_shapes;
 mod joined;
 mod messaging_shapes;
 mod parts;

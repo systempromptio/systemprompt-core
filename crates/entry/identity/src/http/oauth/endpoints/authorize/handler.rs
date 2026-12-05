@@ -27,7 +27,7 @@ use super::validation::{
 };
 use super::{AuthorizeQuery, AuthorizeRequest};
 use crate::http::oauth::{OAuthHttpError, internal};
-use axum::extract::{Extension, Form, OriginalUri, Query, State};
+use axum::extract::{Form, OriginalUri, Query, State};
 use axum::http::{HeaderMap, Uri};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use std::sync::Arc;
@@ -160,7 +160,7 @@ fn login_page_redirect(
 )]
 pub async fn handle_authorize_get(
     State(state): State<OAuthState>,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(config): State<Arc<IdentityConfigView>>,
     base: RequestBaseUrl,
     OriginalUri(original): OriginalUri,
     headers: HeaderMap,
@@ -237,7 +237,7 @@ pub async fn handle_authorize_get(
 #[instrument(skip_all, fields(client_id = %form.client_id))]
 pub async fn handle_authorize_post(
     State(state): State<OAuthState>,
-    Extension(config): Extension<Arc<IdentityConfigView>>,
+    State(config): State<Arc<IdentityConfigView>>,
     base: RequestBaseUrl,
     headers: HeaderMap,
     Form(form): Form<AuthorizeRequest>,

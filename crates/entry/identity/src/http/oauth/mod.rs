@@ -22,7 +22,10 @@ pub mod responses;
 pub mod webauthn;
 pub mod wellknown;
 
-pub use core::{authenticated_router, public_router, revocation_router, router};
+pub use core::{
+    OAuthRouteState, authenticated_router, authenticated_routes, public_router, public_routes,
+    revocation_router, revocation_routes, router,
+};
 pub use error::{OAuthErrorCode, OAuthHttpError};
 pub use health::*;
 pub use wellknown::wellknown_routes;
