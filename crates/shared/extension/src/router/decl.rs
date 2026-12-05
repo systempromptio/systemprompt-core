@@ -42,7 +42,7 @@ impl TokenGateDecl {
     }
 
     #[must_use]
-    pub const fn policy(self) -> AuthzPolicy {
+    pub const fn policy() -> AuthzPolicy {
         AuthzPolicy::user()
     }
 

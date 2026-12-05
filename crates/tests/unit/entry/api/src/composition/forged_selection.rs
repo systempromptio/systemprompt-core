@@ -234,7 +234,7 @@ fn the_kernel_refuses_an_unthrottled_root_set_with_a_route_under_a_kernel_row() 
 fn declared_cells(set: &RouteSet, def: &RouteDef) -> String {
     let allowed = set
         .token_gate()
-        .map_or(def.spec.policy, TokenGateDecl::policy)
+        .map_or(def.spec.policy, |_gate| TokenGateDecl::policy())
         .allowed()
         .to_vec();
     let context = set.token_gate().map_or_else(
