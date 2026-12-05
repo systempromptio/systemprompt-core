@@ -185,3 +185,22 @@ async fn an_admin_edit_of_the_address_unverifies_it_until_verified_again() -> Re
         .await?;
     outcome
 }
+
+#[tokio::test]
+async fn a_stored_address_is_always_folded_so_the_exact_lookup_needs_no_case_folding() -> Result<()>
+{
+    let db = test_db_pool().await;
+    let tag = uuid::Uuid::new_v4().simple().to_string();
+    let refused = sqlx::query!(
+        "INSERT INTO users (id, name, email) VALUES ($1, $1, $2)",
+        format!("fold-{tag}"),
+        format!("Mixed.Case@Fold-{tag}.Example.com"),
+    )
+    .execute(db.write_pool().as_ref())
+    .await;
+    anyhow::ensure!(
+        refused.is_err(),
+        "the users_email_normalised constraint refuses a mixed-case address"
+    );
+    Ok(())
+}

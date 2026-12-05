@@ -4,12 +4,15 @@
 //!
 //! A search whose text holds an `@` is an address lookup: it answers the one
 //! active, listed user whose verified email equals the whole text, ignoring
-//! case and surrounding space, and nothing otherwise, so neither a prefix, a
-//! domain nor an unverified address lists anyone. Any other search splits its
-//! text on whitespace into at most four words, and a user matches when every
-//! word starts some word of their display name, name, full name or id,
-//! ignoring case and the common Latin accents; `.`, `-` and `_` separate
-//! words as spaces do. An email is never matched by prefix.
+//! case and surrounding space, and nothing otherwise. The text is folded in
+//! SQL; the stored address needs no folding because the
+//! `users_email_normalised` constraint holds every row lower-case and
+//! trimmed, so the comparison is served by the unique index on `email`.
+//! Neither a prefix, a domain nor an unverified address lists anyone. Any other
+//! search splits its text on whitespace into at most four words, and a user
+//! matches when every word starts some word of their display name, name, full
+//! name or id, ignoring case and the common Latin accents; `.`, `-` and `_`
+//! separate words as spaces do. An email is never matched by prefix.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -75,12 +78,23 @@ impl UserRepository {
     }
 
     pub async fn find_listed_by_verified_email(&self, email: &str) -> Result<Option<User>> {
-        Ok(self.find_by_email(email).await?.filter(|user| {
-            user.email_verified
-                && user.is_active()
-                && !user.is_bot
-                && !user.has_role(UserRole::Anonymous)
-        }))
+        let active = UserStatus::Active.as_str();
+        let anonymous = UserRole::Anonymous.as_str();
+        sqlx::query_as!(
+            UserRow,
+            r#"SELECT id, name, email, full_name, display_name, status AS "status: crate::models::UserStatus", email_verified,
+                      roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind
+               FROM users
+               WHERE email = lower(trim($1)) AND email_verified
+                 AND status = $2 AND NOT ($3 = ANY(roles)) AND NOT is_bot"#,
+            email,
+            active,
+            anonymous,
+        )
+        .fetch_optional(&*self.pool)
+        .await?
+        .map(User::try_from)
+        .transpose()
     }
 
     pub async fn list_active_roles(&self) -> Result<Vec<String>> {

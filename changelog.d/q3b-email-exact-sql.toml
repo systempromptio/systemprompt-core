@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Users"
+text = "The exact address lookup folds the caller's text in SQL (`email = lower(trim($1))`) and applies the verified, active, listed filters in the same statement; stored addresses are already folded by the `users_email_normalised` constraint, so the lookup is served by the unique index on `email` and no new index is needed."
