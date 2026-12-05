@@ -1,21 +1,24 @@
 //! A held call's allow admits only when the approval decider recorded and
 //! sealed it for the call's own requester, inside its window, for the input
-//! that was held: an allow past its window is refused `approval_expired` and
-//! stays unspent; another user, an administrator included, cannot decide the
-//! call; a row set to approved by raw SQL is refused by the table, and one
-//! that also carries plausible marker, window and seal columns is not
-//! spendable; an allow sent without an input hash admits only the held input;
-//! an allow is spent once. A caller with no session is held through the same
-//! ledger: its retry rejoins the pending call, an allow admits it once and a
-//! later call is held again.
+//! that was held: an allow decided on a clock an hour behind, so past its
+//! window, is refused `approval_expired` and stays unspent; another user, an
+//! administrator included, cannot decide the call; a row set to approved by raw
+//! SQL is refused by the table, and one that also carries plausible marker,
+//! window and seal columns is not spendable; an allow sent without an input
+//! hash admits only the held input; an allow is spent once. A caller with no
+//! session is held through the same ledger: its retry rejoins the pending call,
+//! an allow admits it once and a later call is held again.
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
+use chrono::{TimeDelta, Utc};
 use serde_json::json;
 use systemprompt_agent_runs::SessionsError;
+use systemprompt_agent_runs::approvals::DecisionClock;
 use systemprompt_governance::policy::args_digest;
-use systemprompt_identifiers::{McpServerId, McpToolName};
+use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
 use systemprompt_models::sessions::{ApprovalDecision, ApprovalOutcome};
 use systemprompt_test_fixtures::seed_admin_credential;
 use systemprompt_traits::{
@@ -23,32 +26,29 @@ use systemprompt_traits::{
 };
 
 use super::role_held_calls::{
-    SERVER, Sent, TOOL, arguments, decide, held, hold_lapsing, ledger, named, refused, send,
-    session,
+    Ledger, SERVER, Sent, TOOL, arguments, decide, held, ledger, named, refused, send, session,
 };
 
 #[tokio::test]
 async fn an_allow_past_its_window_is_refused_and_stays_unspent() -> Result<()> {
     let (state, owner) = ledger("integrity-expired").await?;
+    let an_hour_ago: DecisionClock = Arc::new(|| Utc::now() - TimeDelta::hours(1));
+    let earlier = state.deciding_at(an_hour_ago)?;
     let context_id = session(&state, &owner).await?;
-    let call = hold_lapsing(&state, &owner, &context_id).await?;
+    let call = held(&state, &owner, &context_id).await?;
     assert_eq!(
-        decide(&state, &owner, &call, ApprovalDecision::Allow).await?,
-        ApprovalOutcome::Allowed
+        decide(&earlier, &owner, &call, ApprovalDecision::Allow).await?,
+        ApprovalOutcome::Allowed,
+        "decided an hour ago, so its fifteen-minute window has ended"
     );
-    tokio::time::sleep(Duration::from_millis(1_200)).await;
     assert_eq!(
         send(&state, named(&context_id, &owner, &call)).await?,
         refused(HeldCallRefusal::Expired)
     );
-    let row = state
-        .decider
-        .approvals()
-        .links()
-        .find_held(&call)
-        .await?
-        .expect("the held call");
-    assert!(!row.consumed, "the expired allow was not spent");
+    assert!(
+        !consumed(&state, &call).await?,
+        "the expired allow was not spent"
+    );
     Ok(())
 }
 
@@ -120,6 +120,10 @@ async fn a_row_set_to_approved_by_raw_sql_is_not_spendable() -> Result<()> {
         send(&state, named(&context_id, &owner, &forged)).await?,
         refused(HeldCallRefusal::Unsealed)
     );
+    assert!(
+        !consumed(&state, &forged).await?,
+        "the forged allow was not spent"
+    );
 
     let other_decider = held(&state, &owner, &context_id).await?;
     sqlx::query(
@@ -136,7 +140,22 @@ async fn a_row_set_to_approved_by_raw_sql_is_not_spendable() -> Result<()> {
         send(&state, named(&context_id, &owner, &other_decider)).await?,
         refused(HeldCallRefusal::OtherDecider)
     );
+    assert!(
+        !consumed(&state, &other_decider).await?,
+        "the allow recorded for another decider was not spent"
+    );
     Ok(())
+}
+
+pub(super) async fn consumed(state: &Ledger, call: &CallId) -> Result<bool> {
+    Ok(state
+        .decider
+        .approvals()
+        .links()
+        .find_held(call)
+        .await?
+        .context("the held call")?
+        .consumed)
 }
 
 #[tokio::test]
