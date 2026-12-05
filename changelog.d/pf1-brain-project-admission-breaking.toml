@@ -1,7 +1,7 @@
 [root]
 section = "Breaking"
 area = "Brain"
-text = "A confirmed brain fact scoped to a project name that is not a folder is visible only to holders of that value on the governance `project` subject dimension; with no `project` subject provider registered, no caller reads it by naming its project. `BrainService::why` scores in the caller's admitted project, whatever project its `RecallCtx` names. Migrate by registering a `project` subject attribute provider whose values are the projects each user belongs to."
+text = "A confirmed brain fact scoped to a project name that is not a folder is visible only to holders of that value on the governance `project` subject dimension; with no `project` subject provider registered, no caller reads it by naming its project. A governance refusal (dispute, resolve, erase, edit) reads the fact with the caller's admitted project. `BrainService::why` scores in the caller's admitted project, whatever project its `RecallCtx` names. A `project` value bound to a gateway API key is not carried into brain recall: recall admits only a project the user holds through the subject dimension's `values_for` (or a folder the user may view), so a key-bound value the user does not hold no longer scopes recall. Migrate by registering a `project` subject attribute provider whose values are the projects each user belongs to."
 
 [[crate]]
 name = "systemprompt-brain"

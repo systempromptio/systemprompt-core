@@ -1,7 +1,7 @@
 [root]
 section = "Fixed"
 area = "Security"
-text = "A brain read takes the project a caller names only when the caller is a member of it: recall, the gateway recall preview, `brain_why`, and the brain search, graph, disputes, listing, fact and timeline reads. A folder project's members are the readers the files domain grants a level on the folder (an agent also needs the folder's agent cap); any other project name's members are the holders of that value on the governance `project` subject dimension. A project the caller is not a member of reads exactly as naming no project; an error, a timeout or an absent membership check admits no one. Before, any signed-in caller who named a folder id or a project name read that project's facts whose source carries no visibility subject (entered, session, run and aggregate facts)."
+text = "A brain read takes the project a caller names only when the caller is a member of it: recall, the gateway recall preview, `brain_why`, and the brain search, graph, disputes, listing, fact and timeline reads. A folder project's members are the readers the files domain grants a level on the folder (an agent also needs the folder's agent cap), together with the holders of the folder id on the governance `project` subject dimension; any other project name's members are the holders of that value on the governance `project` subject dimension. A project the caller is not a member of reads exactly as naming no project; an error, a timeout or an absent membership check admits no one. Before, any signed-in caller who named a folder id or a project name read that project's facts whose source carries no visibility subject (entered, session, run and aggregate facts)."
 
 [[crate]]
 name = "systemprompt-extension"
@@ -21,4 +21,4 @@ text = "`documents::FolderProjectMembership`, provided as `CoreSeam<dyn ProjectM
 [[crate]]
 name = "systemprompt-brain"
 section = "Added"
-text = "`membership::ProjectAdmission` (folder keys through the injected `ProjectMembership`, other keys through the governance `project` subject dimension), `BrainService::admit_project`, and `projects(ProjectAdmission)` on the `BrainService` and `BrainRecallService` builders; a builder given none admits no caller to any project."
+text = "`membership::ProjectAdmission` (folder-shaped keys through the injected `ProjectMembership` or the governance `project` subject dimension, other keys through the dimension alone, at most `NAMED_LOOKUP_CONCURRENCY` subject lookups at a time, in reader order), `BrainService::admit_project`, and `projects(ProjectAdmission)` on the `BrainService` and `BrainRecallService` builders; a builder given none admits no caller to any project."
