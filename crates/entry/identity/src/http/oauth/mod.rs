@@ -19,13 +19,12 @@ pub mod extractors;
 pub mod health;
 pub mod internal;
 pub mod responses;
+pub mod routes;
 pub mod webauthn;
 pub mod wellknown;
 
-pub use core::{
-    OAuthRouteState, authenticated_router, authenticated_routes, public_router, public_routes,
-    revocation_router, revocation_routes, router,
-};
+pub use core::{OAuthRouteState, authenticated_router, public_router, revocation_router, router};
 pub use error::{OAuthErrorCode, OAuthHttpError};
 pub use health::*;
+pub use routes::{authenticated_routes, public_routes, revocation_routes};
 pub use wellknown::wellknown_routes;
