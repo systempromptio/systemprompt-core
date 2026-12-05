@@ -1,0 +1,4 @@
+[root]
+section = "Added"
+area = "Tooling"
+text = "`scripts/lint-product-names.py` refuses a product brand or a moved product type name (listed in `scripts/product-names.txt`) in core source; `scripts/import-rewrite.py` rewrites a template checkout from core's old crate, module and feature paths to the new ones from the table in `scripts/import-rewrite.tsv`, refusing while any row is unresolved; `scripts/check-core-duplicates.sh` fails on a template type that repeats a core type's name or field shape; the `Template joint` workflow builds and boots the template, at the ref in `scripts/template-ref.txt`, against the pushed core tree. The joint workflow is not a required check."

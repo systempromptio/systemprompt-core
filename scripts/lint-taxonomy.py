@@ -44,12 +44,12 @@ Usage: lint-taxonomy.py [--metadata FILE] [--units FILE] [--root DIR]
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from cargo_graph import PRODUCTION_KINDS, load_metadata, packages_by_name, production_edges  # noqa: E402
+from source_names import matches  # noqa: E402
 from units import UNITS, UnitsError, load_units  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,11 +63,6 @@ PHONE_UNITS = (PHONE_UNIT, "device:device", "device:harness", "device:screens")
 SHARED_PHONE_UNITS = ("device:remote",)
 SERVER_SHARED = ("systemprompt-extension", "systemprompt-manifest")
 BRANDS = re.compile(r"dynwork|dynapps", re.IGNORECASE)
-LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
-ESCAPE = re.compile(r"\\x([0-9a-fA-F]{2})|\\u\{([0-9a-fA-F]{1,6})\}")
-NON_ALNUM = re.compile(r"[^a-z0-9]")
-SCANNED_ROOTS = ("crates", "systemprompt", "bin")
-SKIPPED_DIRS = {"target", ".git", "node_modules"}
 
 
 def device_crates(units):
@@ -168,56 +163,9 @@ def phone_rule(pkgs, units):
     ]
 
 
-def scanned(rel):
-    """Whether rule 6 reads the repository-relative path `rel`."""
-    parts = Path(rel).parts
-    if not parts or parts[0] not in SCANNED_ROOTS or parts[:2] == ("crates", "tests"):
-        return False
-    if SKIPPED_DIRS & set(parts):
-        return False
-    return parts[-1] in ("Cargo.toml", "build.rs") or "src" in parts[:-1] or "schema" in parts[:-1]
-
-
-def source_files(root):
-    """Repository-relative paths rule 6 reads: tracked files, or every file outside a checkout."""
-    listed = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z", "--", *SCANNED_ROOTS],
-        capture_output=True, text=True, check=False,
-    )
-    inside = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False,
-    )
-    if listed.returncode == 0 and Path(inside.stdout.strip() or "/nonexistent").resolve() == Path(root).resolve():
-        names = [n for n in listed.stdout.split("\0") if n]
-    else:
-        names = [str(p.relative_to(root)) for p in Path(root).rglob("*") if p.is_file()]
-    return sorted(n for n in names if scanned(n))
-
-
-def decoded(literal):
-    return ESCAPE.sub(lambda m: chr(int(m.group(1) or m.group(2), 16)), literal)
-
-
-def names_brand(line):
-    """Whether `line` names a brand outright or through its joined string literals."""
-    if BRANDS.search(line):
-        return True
-    joined = NON_ALNUM.sub("", "".join(decoded(lit) for lit in LITERAL.findall(line)).lower())
-    return BRANDS.search(joined) is not None
-
-
 def brand_rule(root):
     """Rule 6: every `path:line` of core source naming a product brand."""
-    found = []
-    for rel in source_files(root):
-        try:
-            text = (Path(root) / rel).read_text()
-        except (UnicodeDecodeError, OSError):
-            continue
-        for number, line in enumerate(text.splitlines(), 1):
-            if names_brand(line):
-                found.append(f"  {rel}:{number}: core names no product brand")
-    return found
+    return [f"  {rel}:{number}: core names no product brand" for rel, number in matches(root, BRANDS)]
 
 
 def judge(metadata, units, root):

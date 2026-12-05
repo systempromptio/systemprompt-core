@@ -1,0 +1,103 @@
+# The old-path -> new-path table of the Stage 3 product move, consumed by
+# scripts/import-rewrite.py over a template checkout. Tab-separated
+# `kind<TAB>old<TAB>new`; `#` lines and blank lines are skipped. Kinds:
+#   files    old: comma-separated globs of the target files rewritten (relative
+#            to the target root; `**` crosses directories). new: `-`.
+#   require  old: a directory of the core checkout; new: an ERE one of its
+#            files must match. Checked before anything is written.
+#   scope    old: comma-separated globs the rows after it apply to, `*` for
+#            every file. new: `-`.
+#   crate    a crate name: hyphenated in Cargo.toml, underscored in .rs.
+#            `name[feature]` renames a Cargo.toml dependency on `name` that
+#            enables `feature` and drops that feature from it.
+#   path     a Rust path prefix in .rs files.
+#   feature  `crate/feature` or `crate:feature` (`facade` is systemprompt,
+#            any other short name is systemprompt-<name>); new: the
+#            comma-separated features that replace it in Cargo.toml.
+# A row whose new value is not a well-formed target for its kind (for example
+# one starting UNRESOLVED) is unresolved, and the script refuses to run.
+files	extensions/**/*.rs,extensions/**/Cargo.toml,tests/**/*.rs	-
+require	crates/shared/models/src/session	^pub mod store;
+require	crates/shared/models/src/session	^pub mod run;
+require	crates/shared/models/src/session	^pub mod tools;
+require	crates/shared/models/src/session	^pub mod config;
+require	crates/shared/models/src/session	^pub mod diff;
+require	crates/shared/models/src/session	^pub mod phase;
+require	crates/shared/models/src/session	^pub mod optimistic;
+require	crates/shared/models/src/session	^pub mod transcript;
+require	crates/shared/models/src/session	^pub enum Ago\b
+require	crates/shared/identifiers/src	^crate::define_id!\(InstallId\b
+require	systemprompt/src	^pub mod remote_wire\b
+crate	systemprompt-harness[members]	systemprompt-device-members
+path	systemprompt_harness::members::brain	systemprompt_device_members::brain
+path	systemprompt_harness::members::drive	systemprompt_device_members::drive
+path	systemprompt_harness::members::notifications	systemprompt_device_members::notifications
+path	systemprompt_harness::members::remote	systemprompt_device_members::remote
+path	systemprompt_harness::members::routines	systemprompt_device_members::routines
+path	systemprompt_harness::members::slack	systemprompt_device_members::slack
+path	systemprompt_harness::members::work	systemprompt_device_members::work
+path	systemprompt_harness::members::core_members	systemprompt_device_members::members
+path	systemprompt_routines::farm	systemprompt_device_members::routines::farm
+path	systemprompt_routines::chats	systemprompt_device_members::routines::chats
+path	systemprompt_routines::plans	systemprompt_device_members::routines::plans
+path	systemprompt_routines::config	systemprompt_device_members::routines::config
+path	systemprompt_routines::RoutinesConfig	systemprompt_device_members::routines::config::RoutinesConfig
+path	systemprompt_models::work	systemprompt_device_members::work::model
+path	systemprompt_harness::client::screen::composer	systemprompt_ui_screens::build::composer
+path	systemprompt_harness::client::screen::sidebar	systemprompt_ui_screens::build::sidebar
+path	systemprompt_harness::client::screen::session_header	systemprompt_ui_screens::build::session_header
+path	systemprompt_harness::client::screen::settings	systemprompt_ui_screens::build::settings
+path	systemprompt_harness::client::screen::drive	systemprompt_ui_screens::build::drive
+path	systemprompt_harness::client::screen::transcript	systemprompt_ui_screens::build::transcript
+path	systemprompt_harness::client::screen::destinations	systemprompt_ui_screens::build::destinations
+path	systemprompt_screens::composer	systemprompt_ui_screens::composer
+path	systemprompt_screens::file_search	systemprompt_ui_screens::file_search
+path	systemprompt_screens::frame	systemprompt_ui_screens::frame
+path	systemprompt_screens::modes	systemprompt_ui_screens::modes
+path	systemprompt_screens::pickers	systemprompt_ui_screens::pickers
+path	systemprompt_screens::session_header	systemprompt_ui_screens::session_header
+path	systemprompt_screens::sidebar	systemprompt_ui_screens::sidebar
+path	systemprompt_screens::size_class	systemprompt_ui_screens::size_class
+path	systemprompt_screens::suggestions	systemprompt_ui_screens::suggestions
+path	systemprompt_screens::window_restore	systemprompt_ui_screens::window_restore
+path	systemprompt_screens::destinations	systemprompt_ui_screens::destinations
+path	systemprompt_screens::store	systemprompt_models::session::store
+path	systemprompt_screens::run	systemprompt_models::session::run
+path	systemprompt_screens::tools	systemprompt_models::session::tools
+path	systemprompt_screens::config	systemprompt_models::session::config
+path	systemprompt_screens::diff	systemprompt_models::session::diff
+path	systemprompt_screens::phase	systemprompt_models::session::phase
+path	systemprompt_screens::optimistic	systemprompt_models::session::optimistic
+path	systemprompt_screens::transcript	systemprompt_models::session::transcript
+path	systemprompt_screens::governance::Ago	systemprompt_models::session::time::Ago
+path	systemprompt_device::protocol::ids::AccountId	systemprompt_identifiers::device::AccountId
+path	systemprompt_device::protocol::ids::InstallId	systemprompt_identifiers::device::InstallId
+path	systemprompt_device::protocol::ids::InstanceKey	systemprompt_identifiers::device::InstanceKey
+path	systemprompt_device::protocol::secret::DEVICE_CREDENTIAL_PREFIX	systemprompt_identifiers::headers::DEVICE_CREDENTIAL_PREFIX
+path	systemprompt_device::protocol::secret::DEVICE_CREDENTIAL_MAX_LEN	systemprompt_identifiers::headers::DEVICE_CREDENTIAL_MAX_LEN
+path	systemprompt_remote::ids::PeerId	systemprompt_remote_wire::ids::PeerId
+path	systemprompt_remote::PeerId	systemprompt_remote_wire::PeerId
+path	systemprompt_remote::bytes::to_hex	systemprompt_remote_wire::bytes::to_hex
+crate	systemprompt_theme	systemprompt_theme_decl
+crate	systemprompt-theme	systemprompt-theme-decl
+# Inside moved code only (device-members, ui-screens): the facade form.
+scope	extensions/ui/crates/device-members/**,extensions/ui/crates/ui-screens/**	-
+path	crate::members::	crate::
+path	crate::extension	systemprompt::harness::extension
+path	crate::contract	systemprompt::harness::contract
+path	crate::governance	systemprompt::harness::governance
+path	crate::device_sessions	systemprompt::harness::device_sessions
+path	crate::client	systemprompt::harness_client
+path	systemprompt_harness::	systemprompt::harness::
+path	systemprompt_engine::	systemprompt::engine::
+path	systemprompt_drive::	systemprompt::drive::
+path	systemprompt_device::	systemprompt::device::
+path	systemprompt_routines::	systemprompt::routines::
+path	systemprompt_screens::	systemprompt::screens::
+path	systemprompt_remote::	systemprompt::remote_protocol::
+path	systemprompt_remote_wire::	systemprompt::remote_wire::
+path	systemprompt_models::	systemprompt::models::
+path	systemprompt_identifiers::	systemprompt::identifiers::
+path	systemprompt_traits::	systemprompt::traits::
+feature	harness/client-screens	UNRESOLVED C3-1b rules whether client-screens stays, narrows or is renamed
+feature	facade:device-members	device,device-engine,device-drive,device-harness,device-routines,device-remote,device-screens,harness-client
