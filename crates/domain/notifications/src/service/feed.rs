@@ -10,6 +10,9 @@
 //! withheld durably by closing it (`read_at`, no receipt, no event), so the
 //! capped unread count stays one indexed count of visible rows; computing an
 //! unread count first sweeps the unread rows, up to the cap, the same way.
+//! A row whose check failed or timed out is left off the page but stays
+//! unread. `target` and `escalate` answer `NotFound` for a row the reader
+//! can no longer see, so escalation never returns or re-sends it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -26,7 +29,8 @@ use systemprompt_traits::EscalationDelivery;
 use super::NotificationsService;
 use crate::error::{NotificationsError, NotificationsResult};
 use crate::models::FeedFilter;
-use crate::pipeline::visibility::cursor_of;
+use crate::pipeline::visibility::{RowVisibility, cursor_of};
+use crate::repository::UNREAD_CAP;
 
 const MAX_PAGE: u32 = 100;
 const SCAN_PAGES: u32 = 4;
@@ -60,10 +64,10 @@ impl NotificationsService {
             let exhausted = u32::try_from(rows.len()).is_ok_and(|len| len < want);
             let last = rows.last().map(cursor_of).transpose()?;
             let verdicts = self.pipeline.still_visible(user, &rows).await;
-            for (row, visible) in rows.into_iter().zip(verdicts) {
-                if visible {
+            for (row, verdict) in rows.into_iter().zip(verdicts) {
+                if verdict.is_visible() {
                     notifications.push(row);
-                } else if row.read_at.is_none() {
+                } else if verdict.is_hidden() && row.read_at.is_none() {
                     hidden_unread.push(row.id);
                 }
             }
@@ -97,7 +101,9 @@ impl NotificationsService {
     }
 
     pub async fn unread_state(&self, user: &UserId) -> NotificationsResult<(i64, bool)> {
-        self.pipeline.withhold_hidden_unread(user).await?;
+        self.pipeline
+            .withhold_hidden_unread(user, UNREAD_CAP + 1)
+            .await?;
         Ok(self.repos.notifications.unread_count(user).await?)
     }
 
@@ -155,13 +161,7 @@ impl NotificationsService {
             .find_pooled(user, id)
             .await?
             .ok_or_else(|| NotificationsError::NotFound { id: id.clone() })?;
-        let visible = self
-            .pipeline
-            .still_visible(user, std::slice::from_ref(&notification))
-            .await;
-        if !visible.first().copied().unwrap_or(false) {
-            return Err(NotificationsError::NotFound { id: id.clone() });
-        }
+        self.require_visible(user, &notification).await?;
         NotificationTarget::of(&notification.subjects)
             .ok_or_else(|| NotificationsError::NoTarget { id: id.clone() })
     }
@@ -180,6 +180,7 @@ impl NotificationsService {
             .find_pooled(user, id)
             .await?
             .ok_or_else(|| NotificationsError::NotFound { id: id.clone() })?;
+        self.require_visible(user, &current).await?;
         if current.attention != Attention::Agent {
             return Err(NotificationsError::NotEscalatable {
                 id: id.clone(),
@@ -214,5 +215,27 @@ impl NotificationsService {
                 .await;
         }
         Ok(escalated)
+    }
+
+    async fn require_visible(
+        &self,
+        user: &UserId,
+        notification: &Notification,
+    ) -> NotificationsResult<()> {
+        let verdict = self
+            .pipeline
+            .still_visible(user, std::slice::from_ref(notification))
+            .await;
+        if verdict
+            .first()
+            .copied()
+            .is_some_and(RowVisibility::is_visible)
+        {
+            Ok(())
+        } else {
+            Err(NotificationsError::NotFound {
+                id: notification.id.clone(),
+            })
+        }
     }
 }

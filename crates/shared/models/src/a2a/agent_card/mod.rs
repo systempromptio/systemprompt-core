@@ -1,6 +1,14 @@
 //! A2A protocol agent card — the JSON document an agent publishes to
 //! describe its identity, capabilities, transports, and skills.
 //!
+//! [`AgentCard::public_view`] is the card an anonymous caller sees: every
+//! field of the A2A `AgentCard` message is kept (name, description,
+//! interfaces, version, provider, icon and documentation URLs, capability
+//! flags, security schemes and requirements, input and output modes,
+//! skills, signatures), and of the extensions only the agent identity
+//! survives, so system instructions, runtime status (process id and port)
+//! and the MCP server list stay with an authenticated caller.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -67,6 +75,12 @@ impl AgentCard {
             .extensions
             .as_ref()
             .is_some_and(|exts| exts.iter().any(|ext| ext.uri == "systemprompt:mcp-tools"))
+    }
+
+    pub fn public_view(&mut self) {
+        if let Some(extensions) = self.capabilities.extensions.as_mut() {
+            extensions.retain(|extension| extension.uri == AGENT_IDENTITY_URI);
+        }
     }
 
     pub fn ensure_mcp_extension(&mut self) {

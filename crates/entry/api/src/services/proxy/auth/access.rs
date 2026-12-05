@@ -10,7 +10,6 @@
 
 use axum::http::header::AUTHORIZATION;
 use axum::http::{HeaderMap, StatusCode};
-use std::str::FromStr;
 use std::sync::Arc;
 
 use crate::services::proxy::backend::ProxyError;
@@ -230,21 +229,7 @@ fn ensure_required_scopes(
             service: format!("{service_name} requires OAuth but declares no scopes"),
         });
     }
-    let has_required_scope = required_scopes.iter().any(|required_scope_str| {
-        Permission::from_str(required_scope_str).map_or_else(
-            |_| {
-                user.permissions
-                    .iter()
-                    .any(|p| p.as_str() == required_scope_str)
-            },
-            |required_permission| {
-                user.permissions
-                    .iter()
-                    .any(|p| p.grants(&required_permission))
-            },
-        )
-    });
-    if !has_required_scope {
+    if !Permission::admits(required_scopes, true, &user.permissions) {
         return Err(ProxyError::Forbidden {
             service: format!(
                 "Insufficient permissions for {}. Required: {:?}, User has: {:?}",

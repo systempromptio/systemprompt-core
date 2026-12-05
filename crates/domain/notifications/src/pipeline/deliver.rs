@@ -2,17 +2,22 @@
 //! open while channels run. One statement claims the rows under a
 //! [`DeliveryLease`] (a row another pass holds a live lease on is left to
 //! it); the receipts, failure history and unread counts are read on the
-//! pool, after each recipient's unread rows whose subject they can no
-//! longer see are closed, so a push badge counts only visible rows; then
-//! each row is handed to every channel that delivers its
+//! pool, after each recipient's newest page of unread rows is swept and the
+//! rows whose subject they can no longer see are closed, so a push badge
+//! counts only visible rows. Each
+//! claimed row is then re-checked against its reader at send time: a row
+//! the reader can no longer see is closed with no channel asked, and a row
+//! whose check failed or timed out is left pending, unsent, for the sweep.
+//! Every visible row is handed to every channel that delivers its
 //! attention and has neither a `delivered` receipt nor a permanent failure
 //! for it, eight rows at a time, each channel call under the profile's
 //! channel timeout. Each row's outcome is then written in its own short
 //! transaction that first finishes the claim: when the lease was lost the
-//! transaction writes nothing. The [`Ledger`] decides whether the row closes;
-//! a row is marked `delivered` only at the `delivery_seq` it was claimed at.
-//! A deliverer that stops mid-pass leaves its claims to expire, after which
-//! the sweep delivers them again, so delivery is at least once.
+//! transaction writes nothing. The [`Ledger`](super::ledger::Ledger) decides
+//! whether the row closes; a row is marked `delivered` only at the
+//! `delivery_seq` it was claimed at. A deliverer that stops mid-pass leaves its
+//! claims to expire, after which the sweep delivers them again, so delivery is
+//! at least once.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,15 +28,15 @@ use std::time::Duration;
 
 use systemprompt_extension::notifications::NotificationChannel;
 use systemprompt_identifiers::{NotificationId, UserId};
-use systemprompt_models::notifications::{Notification, ReceiptState};
-use tokio::task::{JoinError, JoinSet};
+use systemprompt_models::notifications::Notification;
+use tokio::task::JoinSet;
 
 use super::NotificationPipeline;
-use super::ledger::{Attempt, Ledger, LockedRow};
+use super::ledger::{Attempt, LockedRow};
+use super::visibility::{RowVisibility, SWEEP_PAGE};
 use crate::error::NotificationsResult;
 use crate::repository::{
-    DeliveryHistory, DeliveryLease, Fenced, NotificationFailureRepository,
-    NotificationReceiptRepository, NotificationRepository,
+    DeliveryHistory, DeliveryLease, NotificationFailureRepository, NotificationReceiptRepository,
 };
 
 const CONCURRENCY: usize = 8;
@@ -44,9 +49,9 @@ pub struct DeliverOutcome {
     pub failed: u32,
 }
 
-struct RowResult {
-    id: NotificationId,
-    attempts: Vec<(&'static str, Attempt)>,
+pub(super) struct RowResult {
+    pub(super) id: NotificationId,
+    pub(super) attempts: Vec<(&'static str, Attempt)>,
 }
 
 struct Context {
@@ -54,11 +59,12 @@ struct Context {
     done: HashMap<NotificationId, HashSet<String>>,
     history: HashMap<NotificationId, DeliveryHistory>,
     unread: HashMap<UserId, i64>,
+    visibility: HashMap<NotificationId, RowVisibility>,
 }
 
-struct Claimed {
-    lease: DeliveryLease,
-    row: LockedRow,
+pub(super) struct Claimed {
+    pub(super) lease: DeliveryLease,
+    pub(super) row: LockedRow,
 }
 
 async fn deliver_row(
@@ -109,9 +115,10 @@ impl NotificationPipeline {
         if ids.is_empty() {
             return Ok(DeliverOutcome::default());
         }
-        let repos = &self.parts.repos;
         let timeout = Duration::from_millis(self.parts.profile.consumer.channel_timeout_ms);
-        let leases = repos
+        let leases = self
+            .parts
+            .repos
             .notifications
             .claim_pending(
                 ids,
@@ -127,52 +134,72 @@ impl NotificationPipeline {
             done,
             mut history,
             unread,
+            visibility,
         } = self.context(&claimed_ids).await?;
         let mut leases: HashMap<NotificationId, DeliveryLease> =
             leases.into_iter().map(|l| (l.id().clone(), l)).collect();
         let mut set: JoinSet<RowResult> = JoinSet::new();
         let mut owners: HashMap<tokio::task::Id, NotificationId> = HashMap::new();
         let mut claimed: HashMap<NotificationId, Claimed> = HashMap::new();
+        let mut withheld = Vec::new();
         let mut results = Vec::with_capacity(rows.len());
         for notification in rows {
             let Some(lease) = leases.remove(&notification.id) else {
                 continue;
             };
+            let past = history.remove(&notification.id).unwrap_or_default();
+            let entry = Claimed {
+                row: LockedRow {
+                    recipient: notification.recipient.clone(),
+                    attempts: past.attempts,
+                },
+                lease,
+            };
+            let verdict = visibility
+                .get(&notification.id)
+                .copied()
+                .unwrap_or(RowVisibility::Unknown);
+            if !verdict.is_visible() {
+                withheld.push((entry, verdict.is_hidden()));
+                continue;
+            }
             while set.len() >= CONCURRENCY {
                 if let Some(joined) = set.join_next().await {
                     results.push(joined);
                 }
             }
-            let past = history.remove(&notification.id).unwrap_or_default();
-            let delivered = done.get(&notification.id);
-            let eligible: Vec<Arc<dyn NotificationChannel>> = self
-                .parts
-                .channels
-                .iter()
-                .filter(|c| c.delivers(notification.attention))
-                .filter(|c| !delivered.is_some_and(|s| s.contains(c.surface())))
-                .filter(|c| !past.permanent.contains(c.surface()))
-                .cloned()
-                .collect();
+            let eligible =
+                self.eligible(&notification, done.get(&notification.id), &past.permanent);
             let count = unread.get(&notification.recipient).copied().unwrap_or(0);
             let id = notification.id.clone();
-            claimed.insert(
-                id.clone(),
-                Claimed {
-                    row: LockedRow {
-                        recipient: notification.recipient.clone(),
-                        attempts: past.attempts,
-                    },
-                    lease,
-                },
-            );
+            claimed.insert(id.clone(), entry);
             let task = set.spawn(deliver_row(eligible, notification, count, timeout));
             owners.insert(task.id(), id);
         }
         while let Some(joined) = set.join_next().await {
             results.push(joined);
         }
-        Ok(self.record(results, &owners, &claimed).await)
+        let mut outcome = self.record_withheld(withheld).await;
+        let delivered = self.record(results, &owners, &claimed).await;
+        outcome.delivered += delivered.delivered;
+        outcome.failed += delivered.failed;
+        Ok(outcome)
+    }
+
+    fn eligible(
+        &self,
+        notification: &Notification,
+        delivered: Option<&HashSet<String>>,
+        permanent: &HashSet<String>,
+    ) -> Vec<Arc<dyn NotificationChannel>> {
+        self.parts
+            .channels
+            .iter()
+            .filter(|c| c.delivers(notification.attention))
+            .filter(|c| !delivered.is_some_and(|s| s.contains(c.surface())))
+            .filter(|c| !permanent.contains(c.surface()))
+            .cloned()
+            .collect()
     }
 
     async fn context(&self, ids: &[NotificationId]) -> NotificationsResult<Context> {
@@ -188,7 +215,18 @@ impl NotificationPipeline {
             .into_iter()
             .collect();
         for recipient in &recipients {
-            self.withhold_hidden_unread(recipient).await?;
+            self.withhold_hidden_unread(recipient, i64::from(SWEEP_PAGE))
+                .await?;
+        }
+        let mut visibility = HashMap::with_capacity(rows.len());
+        for row in &rows {
+            let verdict = self
+                .still_visible(&row.recipient, std::slice::from_ref(row))
+                .await
+                .first()
+                .copied()
+                .unwrap_or(RowVisibility::Unknown);
+            visibility.insert(row.id.clone(), verdict);
         }
         let unread = repos
             .notifications
@@ -202,73 +240,7 @@ impl NotificationPipeline {
             done,
             history,
             unread,
+            visibility,
         })
-    }
-
-    async fn record(
-        &self,
-        results: Vec<Result<RowResult, JoinError>>,
-        owners: &HashMap<tokio::task::Id, NotificationId>,
-        claimed: &HashMap<NotificationId, Claimed>,
-    ) -> DeliverOutcome {
-        let mut outcome = DeliverOutcome::default();
-        for joined in results {
-            let mut ledger = Ledger::default();
-            let entry = match joined {
-                Ok(result) => {
-                    let Some(entry) = claimed.get(&result.id) else {
-                        continue;
-                    };
-                    ledger.row(&result.id, &entry.row, result.attempts);
-                    entry
-                },
-                Err(error) => {
-                    let owned = owners.get(&error.id()).and_then(|id| claimed.get(id));
-                    let Some(entry) = owned else {
-                        tracing::error!(error = %error, "Notification delivery task failed");
-                        continue;
-                    };
-                    let id = entry.lease.id();
-                    tracing::error!(notification_id = %id, error = %error, "Notification delivery task failed");
-                    ledger.task_failed(id, &entry.row, error.to_string());
-                    entry
-                },
-            };
-            match self.write_row(&entry.lease, &ledger).await {
-                Ok(Fenced::Applied) => {
-                    outcome.delivered += ledger.outcome.delivered;
-                    outcome.failed += ledger.outcome.failed;
-                },
-                Ok(Fenced::LeaseLost) => {
-                    tracing::warn!(notification_id = %entry.lease.id(), "Notification delivery lease lost; outcome not recorded");
-                },
-                Err(error) => {
-                    tracing::error!(notification_id = %entry.lease.id(), error = %error, "Notification delivery outcome could not be recorded; the claim expires for the sweep");
-                    outcome.failed += ledger.outcome.delivered + ledger.outcome.failed;
-                },
-            }
-        }
-        outcome
-    }
-
-    async fn write_row(
-        &self,
-        lease: &DeliveryLease,
-        ledger: &Ledger,
-    ) -> NotificationsResult<Fenced> {
-        let mut tx = self.parts.repos.write_pool().begin().await?;
-        if NotificationRepository::finish_claim(&mut tx, lease, ledger.close).await?
-            == Fenced::LeaseLost
-        {
-            tx.rollback().await?;
-            return Ok(Fenced::LeaseLost);
-        }
-        for (surface, ids) in &ledger.receipts {
-            NotificationReceiptRepository::record(&mut *tx, ids, surface, ReceiptState::Delivered)
-                .await?;
-        }
-        NotificationFailureRepository::record_deliveries(&mut *tx, &ledger.failures).await?;
-        tx.commit().await?;
-        Ok(Fenced::Applied)
     }
 }

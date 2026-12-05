@@ -1,9 +1,10 @@
 -- A schedule is a stored prompt, agent, workspace and cron cadence that
 -- starts a Remote session as its owner each time it fires. One row per
 -- schedule, owned by one user. `cron` is evaluated in UTC. `pause_reason` is
--- NULL while the schedule fires, 'by_owner' when its owner paused it and
+-- NULL while the schedule fires, 'by_owner' when its owner paused it,
 -- 'repeated_failure' when the instance paused it after `failures` consecutive
--- fires that started nothing. `next_fire_at` is the next instant of the
+-- fires that started nothing, and 'agent_not_permitted' when a fire found its
+-- owner may no longer run its agent. `next_fire_at` is the next instant of the
 -- cadence, NULL while paused; the fire job advances it before it starts the
 -- session, so an instant is fired once.
 CREATE TABLE IF NOT EXISTS session_schedules (
@@ -15,7 +16,7 @@ CREATE TABLE IF NOT EXISTS session_schedules (
     workspace JSONB NOT NULL,
     cron TEXT NOT NULL,
     pause_reason TEXT
-        CHECK (pause_reason IN ('by_owner', 'repeated_failure')),
+        CHECK (pause_reason IN ('by_owner', 'repeated_failure', 'agent_not_permitted')),
     failures INTEGER NOT NULL DEFAULT 0,
     next_fire_at TIMESTAMPTZ,
     last_fired_at TIMESTAMPTZ,

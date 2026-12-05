@@ -30,6 +30,7 @@ mod membership;
 pub(crate) mod metrics;
 mod plan;
 mod process;
+mod record;
 mod route;
 pub mod rules;
 mod simulate;

@@ -52,6 +52,40 @@ const SERVICES: &str = r#"agents:
       required: false
       scopes: []
       audience: a2a
+  disabled_agent:
+    name: disabled_agent
+    port: 9462
+    endpoint: /api/v1/agents/disabled_agent/
+    enabled: false
+    dev_only: false
+    is_primary: false
+    default: false
+    tags: [governance]
+    card:
+      protocolVersion: "1.0"
+      name: Disabled Agent
+      displayName: Disabled Agent
+      description: Governed configured agent
+      version: 2.1.0
+      preferredTransport: HTTP+JSON
+      capabilities:
+        streaming: true
+        pushNotifications: true
+      defaultInputModes: [text/plain]
+      defaultOutputModes: [application/json]
+    metadata:
+      systemPrompt: Disabled policy.
+      mcpServers:
+        source: explicit
+      skills:
+        source: explicit
+      provider: anthropic
+      model: governed-model
+      toolModelOverrides: {}
+    oauth:
+      required: false
+      scopes: []
+      audience: a2a
 "#;
 
 async fn get(app: &axum::Router, uri: &str) -> (StatusCode, Value) {
@@ -113,8 +147,26 @@ async fn configured_default_named_and_list_cards_share_the_public_agent_contract
     assert!(extensions.iter().any(|item| {
         item["uri"] == "systemprompt:agent-identity" && item["params"]["name"] == "configured_agent"
     }));
-    assert!(extensions.iter().any(|item| {
-        item["uri"] == "systemprompt:system-instructions"
-            && item["params"]["systemPrompt"] == "Follow configured policy."
-    }));
+    let uris: Vec<&str> = extensions
+        .iter()
+        .filter_map(|item| item["uri"].as_str())
+        .collect();
+    assert_eq!(
+        uris,
+        ["systemprompt:agent-identity"],
+        "no system instructions, runtime status or MCP list on a public card"
+    );
+    assert!(
+        !serde_json::to_string(&list)
+            .unwrap()
+            .contains("Follow configured policy."),
+        "the system prompt is never served on a well-known path"
+    );
+
+    let (disabled_status, _) = get(&app, "/.well-known/agent-cards/disabled_agent.json").await;
+    assert_eq!(
+        disabled_status,
+        StatusCode::NOT_FOUND,
+        "a disabled agent is not found by name"
+    );
 }

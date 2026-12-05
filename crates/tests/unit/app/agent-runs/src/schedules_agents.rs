@@ -1,52 +1,64 @@
-//! A schedule names only an agent its owner may run: the agent's user-role
-//! scopes are held to the owner's roles, and its service scopes are not.
+//! One rule decides whether held permissions may use an agent that declares
+//! required scopes, for the proxy and for a schedule's owner alike: an
+//! agent that requires OAuth but declares no scope admits no one, a service
+//! scope must be held as a permission, and `admin` satisfies every scope.
 
-use systemprompt_agent_runs::schedules::may_run;
-use systemprompt_traits::{AgentInfo, ServiceOAuthConfig};
+use systemprompt_models::auth::{BaseRoles, Permission};
 
-fn agent(required: bool, scopes: &[&str]) -> AgentInfo {
-    AgentInfo {
-        name: "triage".to_owned(),
-        port: 9001,
-        enabled: true,
-        oauth: ServiceOAuthConfig {
-            required,
-            scopes: scopes.iter().map(|s| (*s).to_owned()).collect(),
-            audience: "a2a".to_owned(),
-            ema: false,
-        },
-    }
+fn scopes(names: &[&str]) -> Vec<String> {
+    names.iter().map(|s| (*s).to_owned()).collect()
 }
 
-fn roles(names: &[&str]) -> Vec<String> {
-    names.iter().map(|s| (*s).to_owned()).collect()
+fn held(roles: &[&str]) -> Vec<Permission> {
+    BaseRoles::permissions_for(&scopes(roles))
 }
 
 #[test]
 fn an_admin_scoped_agent_is_refused_to_a_plain_user() {
-    let admin_agent = agent(true, &["admin"]);
-    assert!(!may_run(&admin_agent, &roles(&["user"])));
-    assert!(!may_run(&admin_agent, &[]));
-    assert!(may_run(&admin_agent, &roles(&["user", "admin"])));
+    let required = scopes(&["admin"]);
+    assert!(!Permission::admits(&required, true, &held(&["user"])));
+    assert!(!Permission::admits(&required, true, &[]));
+    assert!(Permission::admits(
+        &required,
+        true,
+        &held(&["user", "admin"])
+    ));
 }
 
 #[test]
-fn a_user_scoped_agent_is_open_to_any_person() {
-    let user_agent = agent(true, &["user"]);
-    assert!(may_run(&user_agent, &roles(&["user"])));
-    assert!(may_run(&user_agent, &[]));
+fn a_user_scoped_agent_is_open_to_every_person_and_closed_to_no_permission() {
+    let required = scopes(&["user"]);
+    assert!(Permission::admits(&required, true, &held(&["user"])));
+    assert!(Permission::admits(&required, true, &held(&[])));
+    assert!(!Permission::admits(&required, true, &[]));
 }
 
 #[test]
-fn service_scopes_and_an_open_agent_gate_no_one() {
-    assert!(may_run(&agent(true, &["a2a", "mcp"]), &roles(&["user"])));
-    assert!(may_run(&agent(false, &["admin"]), &roles(&["user"])));
+fn an_agent_requiring_oauth_with_no_scopes_admits_no_one() {
+    assert!(!Permission::admits(&[], true, &held(&["user"])));
+    assert!(!Permission::admits(&[], true, &held(&["admin"])));
 }
 
 #[test]
-fn a_custom_scope_is_met_by_a_role_of_that_name() {
-    let team_agent = agent(true, &["finance"]);
-    assert!(!may_run(&team_agent, &roles(&["user"])));
-    assert!(may_run(&team_agent, &roles(&["user", "finance"])));
-    assert!(may_run(&team_agent, &roles(&["admin"])));
+fn a_service_scope_is_a_gate_a_person_does_not_hold() {
+    let required = scopes(&["a2a", "mcp"]);
+    assert!(!Permission::admits(&required, true, &held(&["user"])));
+    assert!(Permission::admits(&required, true, &[Permission::A2a]));
+    assert!(Permission::admits(&required, true, &held(&["admin"])));
+}
+
+#[test]
+fn an_agent_that_does_not_require_oauth_admits_anyone() {
+    assert!(Permission::admits(&scopes(&["admin"]), false, &[]));
+}
+
+#[test]
+fn a_custom_scope_is_met_only_by_a_permission_of_that_name() {
+    let required = scopes(&["finance"]);
+    assert!(!Permission::admits(
+        &required,
+        true,
+        &held(&["user", "finance"])
+    ));
+    assert!(!Permission::admits(&required, true, &held(&["admin"])));
 }

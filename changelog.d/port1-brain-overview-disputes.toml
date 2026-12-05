@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Brain"
+text = "a non-admin brain overview counts every open dispute on a visible fact, whatever the fact's status, as `v_brain_kind_health` does for the admin view, and reads them once per page of facts instead of once per fact."

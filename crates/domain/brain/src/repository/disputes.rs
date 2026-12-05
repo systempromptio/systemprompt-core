@@ -4,6 +4,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use std::collections::HashMap;
+
 use sqlx::{PgConnection, PgExecutor};
 use systemprompt_identifiers::{BrainDisputeId, BrainFactId, UserId};
 use systemprompt_traits::RepositoryError;
@@ -71,6 +73,25 @@ impl DisputeRepository {
         )
         .fetch_all(executor)
         .await?)
+    }
+
+    pub async fn open_counts_for(
+        executor: impl PgExecutor<'_>,
+        ids: &[BrainFactId],
+    ) -> Result<HashMap<BrainFactId, i64>, RepositoryError> {
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let rows = sqlx::query!(
+            r#"SELECT fact_id AS "fact_id: BrainFactId", count(*) AS "count!" FROM brain_disputes WHERE fact_id = ANY($1) AND status = 'open' GROUP BY fact_id"#,
+            ids as _,
+        )
+        .fetch_all(executor)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.fact_id, row.count))
+            .collect())
     }
 
     pub async fn count_open(&self) -> Result<i64, RepositoryError> {

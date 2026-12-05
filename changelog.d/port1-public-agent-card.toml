@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Security (agents)"
+text = "every public agent-card path (`/.well-known/agent-card.json`, `/.well-known/agent-cards`, `/.well-known/agent-cards/{name}`, the per-agent A2A card and the anonymous agent registry) serves `AgentCard::public_view`: all A2A `AgentCard` fields are kept and only the agent-identity extension survives, so system instructions, process id, port and the MCP server list are no longer served without a credential. Disabled agents, and dev-only agents on a cloud install, are not listed or found by name on those paths. A caller of unknown user type is treated as anonymous, and both registry responses carry `Cache-Control: private, no-store` and `Vary: Authorization, Cookie`."

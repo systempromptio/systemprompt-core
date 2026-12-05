@@ -1,19 +1,20 @@
 //! Agent-card listing endpoints with default-first ordering.
 //!
-//! The listing is public. An anonymous caller gets each card with its agent
-//! identity extension only: the system instructions, the runtime status
-//! (process id and port) and the MCP server list are kept for a caller who
-//! presented a credential.
+//! The listing is public. An anonymous caller (anonymous or unknown user
+//! type) gets the enabled agents only, each as [`AgentCard::public_view`]:
+//! the system instructions, the runtime status (process id and port) and
+//! the MCP server list are kept for a caller who presented a credential.
+//! The body depends on the caller, so it is marked private and uncacheable.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::extract::State;
+use axum::http::header::{CACHE_CONTROL, VARY};
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use systemprompt_database::ServiceRepository;
 use systemprompt_identifiers::ServiceName;
-use systemprompt_models::a2a::AGENT_IDENTITY_URI;
 use systemprompt_models::{CollectionResponse, RequestContext};
 
 use systemprompt_agent::models::a2a::{AgentCard, AgentExtension, McpServerMetadata};
@@ -29,13 +30,25 @@ pub async fn handle_agent_registry(
     let registry = AgentRegistry::new(&state.services);
     let site = state.site.card_site();
 
-    let agents = registry.list_agents();
+    let anonymous = req_ctx.is_anonymous();
+    let agents = if anonymous {
+        registry.list_enabled_agents(state.site.cloud)
+    } else {
+        registry.list_agents()
+    };
     let mut agent_cards = build_agent_cards(&registry, &state.service_table, site, agents).await;
     sort_default_first(&mut agent_cards);
-    if req_ctx.is_anonymous() {
-        agent_cards.iter_mut().for_each(trim_for_anonymous);
+    if anonymous {
+        agent_cards.iter_mut().for_each(AgentCard::public_view);
     }
-    Json(CollectionResponse::new(agent_cards)).into_response()
+    (
+        [
+            (CACHE_CONTROL, "private, no-store"),
+            (VARY, "Authorization, Cookie"),
+        ],
+        Json(CollectionResponse::new(agent_cards)),
+    )
+        .into_response()
 }
 
 async fn build_agent_cards(
@@ -90,12 +103,6 @@ fn is_default_card(card: &AgentCard) -> bool {
         .and_then(|p| p.get("default"))
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false)
-}
-
-fn trim_for_anonymous(card: &mut AgentCard) {
-    if let Some(extensions) = card.capabilities.extensions.as_mut() {
-        extensions.retain(|extension| extension.uri == AGENT_IDENTITY_URI);
-    }
 }
 
 fn sort_default_first(agent_cards: &mut [AgentCard]) {

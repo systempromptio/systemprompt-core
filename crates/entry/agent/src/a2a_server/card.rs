@@ -1,4 +1,5 @@
-//! Agent-card request handler for the A2A server.
+//! Agent-card request handler for the A2A server. The A2A protocol requires
+//! the card to be public, so it is always served as `AgentCard::public_view`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -44,7 +45,10 @@ pub fn agent_card_response(
         Ok(registry) => match registry.get_agent(agent_name.as_str()) {
             Ok(agent_config) => {
                 match registry.to_agent_card(&agent_config.name, site, vec![], None) {
-                    Ok(agent_card) => (StatusCode::OK, Json(agent_card)).into_response(),
+                    Ok(mut agent_card) => {
+                        agent_card.public_view();
+                        (StatusCode::OK, Json(agent_card)).into_response()
+                    },
                     Err(e) => {
                         tracing::error!(error = %e, "Failed to build agent card");
                         let error_response = json!({

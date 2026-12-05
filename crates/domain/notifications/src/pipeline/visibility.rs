@@ -14,8 +14,11 @@
 //! [`NotificationPipeline::still_visible`] asks the same providers again when
 //! a reader lists their feed, so a row whose subject the reader can no
 //! longer see (left the channel, share revoked) is not served. A row with no
-//! subjects passed its stream's audience gate at fan-out and stays visible;
-//! a provider error or timeout hides the row.
+//! subjects passed its stream's audience gate at fan-out and stays visible.
+//! A provider error or timeout answers [`RowVisibility::Unknown`]: the row
+//! is withheld from the page and from every channel, but only a
+//! [`RowVisibility::Hidden`] answer (the provider said hidden, or no
+//! provider names the kind) closes it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -33,9 +36,36 @@ use super::NotificationPipeline;
 use super::withheld::Withheld;
 use crate::error::NotificationsResult;
 use crate::models::FeedFilter;
-use crate::repository::UNREAD_CAP;
 
-const SWEEP_PAGE: u32 = 100;
+pub(crate) const SWEEP_PAGE: u32 = 100;
+
+/// What re-checking one row's subjects for its reader answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RowVisibility {
+    Visible,
+    Hidden,
+    Unknown,
+}
+
+impl RowVisibility {
+    #[must_use]
+    pub const fn is_visible(self) -> bool {
+        matches!(self, Self::Visible)
+    }
+
+    #[must_use]
+    pub const fn is_hidden(self) -> bool {
+        matches!(self, Self::Hidden)
+    }
+
+    fn of(verdict: Option<&Result<bool, Withheld>>) -> Self {
+        match verdict {
+            Some(Ok(_)) => Self::Visible,
+            Some(Err(Withheld::Hidden { .. } | Withheld::NoProvider { .. })) | None => Self::Hidden,
+            Some(Err(_)) => Self::Unknown,
+        }
+    }
+}
 
 pub(crate) fn cursor_of(notification: &Notification) -> Result<KeysetCursor, RepositoryError> {
     notification
@@ -46,23 +76,27 @@ pub(crate) fn cursor_of(notification: &Notification) -> Result<KeysetCursor, Rep
 }
 
 impl NotificationPipeline {
-    pub async fn still_visible(&self, reader: &UserId, rows: &[Notification]) -> Vec<bool> {
+    pub async fn still_visible(
+        &self,
+        reader: &UserId,
+        rows: &[Notification],
+    ) -> Vec<RowVisibility> {
         let readers = [(reader.clone(), true)];
         let timeout = self.members().timeout;
         let mut verdicts = Vec::with_capacity(rows.len());
         for row in rows {
             if row.subjects.is_empty() {
-                verdicts.push(true);
+                verdicts.push(RowVisibility::Visible);
                 continue;
             }
             let verdict =
                 check_many(&self.parts.visibilities, &row.subjects, &readers, timeout).await;
-            verdicts.push(verdict.first().is_some_and(Result::is_ok));
+            verdicts.push(RowVisibility::of(verdict.first()));
         }
         verdicts
     }
 
-    pub async fn withhold_hidden_unread(&self, user: &UserId) -> NotificationsResult<()> {
+    pub async fn withhold_hidden_unread(&self, user: &UserId, cap: i64) -> NotificationsResult<()> {
         let mut since = None;
         let mut scanned: i64 = 0;
         loop {
@@ -86,7 +120,7 @@ impl NotificationPipeline {
             let hidden: Vec<NotificationId> = rows
                 .into_iter()
                 .zip(verdicts)
-                .filter(|(_, visible)| !visible)
+                .filter(|(_, verdict)| verdict.is_hidden())
                 .map(|(row, _)| row.id)
                 .collect();
             if !hidden.is_empty() {
@@ -97,7 +131,7 @@ impl NotificationPipeline {
                     .await?;
             }
             scanned += i64::try_from(read).unwrap_or(i64::MAX);
-            if u32::try_from(read).is_ok_and(|len| len < SWEEP_PAGE) || scanned > UNREAD_CAP {
+            if u32::try_from(read).is_ok_and(|len| len < SWEEP_PAGE) || scanned >= cap {
                 return Ok(());
             }
         }

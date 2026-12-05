@@ -94,3 +94,26 @@ fn a_failed_scheduled_session_is_a_failure_notice_to_the_owner() {
         "{event:?}"
     );
 }
+
+#[test]
+fn a_fire_refused_for_the_agent_says_the_schedule_is_paused_and_why() {
+    let row = row();
+    let event = failure_event(
+        &row,
+        FailedFire::NotPermitted,
+        "the schedule's owner may not run agent triage",
+        Utc::now(),
+    )
+    .expect("the kind is valid");
+    assert_eq!(event.kind.as_str(), SCHEDULE_PAUSED_KIND);
+    assert_eq!(event.direct_recipients.len(), 1);
+    assert_eq!(event.direct_recipients[0].user, row.user_id);
+    assert!(
+        event
+            .body
+            .as_deref()
+            .is_some_and(|body| body.contains("may no longer run agent triage")),
+        "{:?}",
+        event.body
+    );
+}

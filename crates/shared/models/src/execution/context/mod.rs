@@ -267,7 +267,7 @@ impl RequestContext {
     }
 
     pub const fn is_anonymous(&self) -> bool {
-        matches!(self.auth.user_type, UserType::Anon)
+        matches!(self.auth.user_type, UserType::Anon | UserType::Unknown)
     }
 
     pub fn elapsed(&self) -> Duration {

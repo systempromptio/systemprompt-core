@@ -19,6 +19,7 @@ pub(super) const fn reason_str(reason: SchedulePauseReason) -> &'static str {
     match reason {
         SchedulePauseReason::ByOwner => "by_owner",
         SchedulePauseReason::RepeatedFailure => "repeated_failure",
+        SchedulePauseReason::AgentNotPermitted => "agent_not_permitted",
     }
 }
 
@@ -26,6 +27,7 @@ fn reason_of(stored: &str) -> ScheduleResult<SchedulePauseReason> {
     [
         SchedulePauseReason::ByOwner,
         SchedulePauseReason::RepeatedFailure,
+        SchedulePauseReason::AgentNotPermitted,
     ]
     .into_iter()
     .find(|reason| reason_str(*reason) == stored)

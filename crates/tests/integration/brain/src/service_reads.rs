@@ -209,3 +209,31 @@ async fn a_strangers_overview_counts_none_of_another_persons_private_facts() {
     assert_eq!(mine.kinds.len(), 1, "{mine:?}");
     h.finish().await;
 }
+
+#[tokio::test]
+async fn an_owners_overview_counts_disputes_and_review_as_the_admin_view_does() {
+    let h = Harness::new("brain_reads_overview_disputes").await;
+    let (owner, fact) = captured(&h, "acme").await;
+    let caller = Harness::caller(&owner, &[]);
+    h.service
+        .dispute(&caller, &fact.id, "looks stale")
+        .await
+        .expect("dispute");
+    let admin = h.user("admin", &["admin"]).await;
+
+    let mine = h.service.overview(&caller).await.expect("owner overview");
+    let global = h
+        .service
+        .overview(&Harness::caller(&admin, &["admin"]))
+        .await
+        .expect("admin overview");
+
+    assert_eq!(mine.open_disputes, 1, "{mine:?}");
+    assert_eq!(mine.open_disputes, global.open_disputes);
+    assert_eq!(mine.kinds.len(), 1, "{mine:?}");
+    assert_eq!(global.kinds.len(), 1, "{global:?}");
+    assert_eq!(mine.kinds[0].counts, global.kinds[0].counts);
+    assert_eq!(mine.kinds[0].review_due, global.kinds[0].review_due);
+    assert_eq!(mine.kinds[0].open_disputes, global.kinds[0].open_disputes);
+    h.finish().await;
+}

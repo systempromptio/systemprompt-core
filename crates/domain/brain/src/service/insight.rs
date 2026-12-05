@@ -2,13 +2,17 @@
 //! health and recall totals; anyone else reads kind health counted over the
 //! facts they can see (status counts, review due and open disputes, read in
 //! visible pages up to `VISIBLE_SCAN` facts, with no store-wide recall usage
-//! per kind), their own recall totals and no proposal count. The declared
-//! kinds and topics are readable by every caller.
+//! per kind). Each count is the one `v_brain_kind_health` takes over the
+//! visible set: review due is a confirmed fact past its review date, and
+//! every open dispute on a visible fact counts whatever the fact's status,
+//! read for a page at once, their own recall totals and no proposal count. The
+//! declared kinds and topics are readable by every caller.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Duration, Utc};
+use systemprompt_identifiers::BrainFactId;
 use systemprompt_models::brain::views::{
     BrainOverview, KindFieldView, KindHealth, KindView, OverviewScope, StatusCounts, TopicView,
 };
@@ -90,15 +94,10 @@ impl BrainService {
         loop {
             let page = self.search(caller, &filter).await?;
             read += page.facts.len();
+            let ids: Vec<BrainFactId> = page.facts.iter().map(|fact| fact.id.clone()).collect();
+            let disputes = DisputeRepository::open_counts_for(self.repos.read_pool(), &ids).await?;
             for fact in &page.facts {
-                let open_disputes = if fact.status == FactStatus::Disputed {
-                    DisputeRepository::open_for_fact(self.repos.read_pool(), &fact.id)
-                        .await?
-                        .len()
-                } else {
-                    0
-                };
-                let open_disputes = i64::try_from(open_disputes).unwrap_or(i64::MAX);
+                let open_disputes = disputes.get(&fact.id).copied().unwrap_or(0);
                 count_fact(&mut rows, fact, now, open_disputes);
             }
             match page.next {

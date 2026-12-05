@@ -122,6 +122,7 @@ pub enum ModeAvailability {
 pub enum SchedulePauseReason {
     ByOwner,
     RepeatedFailure,
+    AgentNotPermitted,
 }
 
 #[uniffi::remote(Enum)]

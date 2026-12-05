@@ -2,15 +2,18 @@
 //!
 //! Each enabled server is projected with the endpoint synthesised from its
 //! name; the configured remote endpoint of an external server is never
-//! listed. An anonymous caller gets each enabled server's name, description
-//! and endpoint only ([`McpPublicServer`]); a caller who presented a
-//! credential gets the full entry. A registry that cannot be read answers
+//! listed. An anonymous caller (anonymous or unknown user type) gets each
+//! enabled server's name, description and endpoint only
+//! ([`McpPublicServer`]); a caller who presented a credential gets the full
+//! entry. The body depends on the caller, so it is marked private and
+//! uncacheable. A registry that cannot be read answers
 //! the fixed 5xx body with its cause logged, never an empty list.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::extract::State;
+use axum::http::header::{CACHE_CONTROL, VARY};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
@@ -92,8 +95,19 @@ pub async fn handle_mcp_registry(
             .filter(|server| server.enabled)
             .map(McpPublicServer::from)
             .collect();
-        return Json(CollectionResponse::new(public)).into_response();
+        return private(Json(CollectionResponse::new(public)));
     }
     let listed: Vec<McpRegistryServer> = servers.into_iter().map(McpRegistryServer::from).collect();
-    Json(CollectionResponse::new(listed)).into_response()
+    private(Json(CollectionResponse::new(listed)))
+}
+
+fn private(body: impl IntoResponse) -> Response {
+    (
+        [
+            (CACHE_CONTROL, "private, no-store"),
+            (VARY, "Authorization, Cookie"),
+        ],
+        body,
+    )
+        .into_response()
 }
