@@ -31,16 +31,17 @@
 #      `systemprompt-extension` too, behind its `cli` feature (the command
 #      contract `cli::CommandDecl`), so a crate that needs neither the HTTP
 #      nor the CLI contract builds the extension crate without them.
-#   5. The shared model crates keep their order. `systemprompt-wire` (provider
-#      wire codecs) depends on no workspace crate but
+#   5. The model and device view crates keep their order. `systemprompt-wire`
+#      (provider wire codecs) depends on no workspace crate but
 #      `systemprompt-identifiers`; `systemprompt-models` (runtime models)
 #      depends on neither `systemprompt-wire` nor `systemprompt-manifest`
 #      (services manifest and profile), so the bridge, which links only
 #      `systemprompt-models` and `systemprompt-update` (itself on
 #      `systemprompt-models` alone), never pulls the codecs or the manifest in.
-#      `systemprompt-theme` depends on no workspace crate, so a theme
-#      generator links it alone. `systemprompt-screens` depends only on
-#      `systemprompt-identifiers` and `systemprompt-models`, so the screen
+#      The app-layer `systemprompt-theme` depends on no workspace crate, so a
+#      theme generator links it alone. The app-layer `systemprompt-screens`
+#      depends only on `systemprompt-identifiers` and `systemprompt-models`,
+#      so the screen
 #      models build for a phone without the engine or the client.
 #      `systemprompt-remote-wire` (the relay wire) depends on no workspace
 #      crate, so the relay links it without the device protocol.
@@ -168,14 +169,14 @@ for name in sorted(local):
         elif dep == "tokio" and ({"net", "full"} & set(d["features"])):
             capability.append(f"  {name} -> tokio[net]: shared crates open no sockets (inherited from the workspace tokio features)")
 
-SHARED_ONLY = {
+ONLY_DEPS = {
     "systemprompt-wire": {"systemprompt-identifiers"},
     "systemprompt-theme": set(),
     "systemprompt-remote-wire": set(),
     "systemprompt-screens": {"systemprompt-identifiers", "systemprompt-models"},
 }
 SHARED_NEVER = {"systemprompt-models": {"systemprompt-wire", "systemprompt-manifest"}}
-for name, allowed in SHARED_ONLY.items():
+for name, allowed in ONLY_DEPS.items():
     for dep in sorted(deps.get(name, set()) - allowed):
         violations.append(f"  {name} -> {dep}: may depend only on {sorted(allowed)} among workspace crates")
 for name, banned in SHARED_NEVER.items():
