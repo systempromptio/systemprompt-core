@@ -31,7 +31,7 @@ fn validate_port_conflicts(config: &RegistryConfig) -> McpDomainResult<()> {
     let conflicts: Vec<_> = config
         .servers
         .iter()
-        .filter(|s| s.enabled && s.is_internal())
+        .filter(|s| s.is_enabled_internal())
         .filter_map(|s| s.port.map(|port| (s.name.as_str(), port)))
         .filter(|(_, port)| !seen_ports.insert(*port))
         .map(|(name, port)| format!("{name}:{port}"))

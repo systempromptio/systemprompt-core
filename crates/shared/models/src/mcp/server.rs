@@ -94,6 +94,10 @@ impl McpServerConfig {
         matches!(self.server_type, McpServerType::Internal)
     }
 
+    pub const fn is_enabled_internal(&self) -> bool {
+        self.enabled && self.is_internal()
+    }
+
     pub const fn is_external(&self) -> bool {
         matches!(self.server_type, McpServerType::External)
     }

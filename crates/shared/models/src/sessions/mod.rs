@@ -59,8 +59,8 @@ pub use remote::{
     is_role_purpose, role_context, role_purpose,
 };
 pub use role::{
-    HELD_CALL_META_KEY, HeldTarget, RemoteReply, RemoteRoleControl, RemoteRoleLine,
-    RemoteRoleOutcome,
+    DriveWrite, ENGINE_SERVER, HELD_CALL_HEADER, HELD_CALL_META_KEY, HeldTarget, RemoteReply,
+    RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
 };
 pub use schedule::{
     CreateScheduleRequest, ScheduleCadence, ScheduleDetail, ScheduleListQuery, SchedulePage,

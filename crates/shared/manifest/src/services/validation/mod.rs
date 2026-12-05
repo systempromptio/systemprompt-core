@@ -2,7 +2,8 @@
 //!
 //! These private methods back [`ServicesConfig::validate`]: port conflict and
 //! range checks, marketplace/plugin/skill `include` reference resolution, and
-//! the single-default-agent and default-marketplace-selector business rules.
+//! the single-default-agent and default-marketplace-selector business rules,
+//! and the MCP server names reserved for the engine's own held calls.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,10 +15,21 @@ use std::collections::HashMap;
 
 use systemprompt_models::errors::{ServicesValidationError, ValidationSubject};
 use systemprompt_models::mcp::McpServerType;
+use systemprompt_models::sessions::ENGINE_SERVER;
 
 use super::ServicesConfig;
 
 impl ServicesConfig {
+    pub(crate) fn validate_reserved_mcp_names(&self) -> Result<(), ServicesValidationError> {
+        if self.mcp_servers.contains_key(ENGINE_SERVER) {
+            return Err(ServicesValidationError::invalid_field(
+                ValidationSubject::named("MCP server", ENGINE_SERVER),
+                "the name is reserved for the engine's own held calls; rename the server.",
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn validate_ports(&self) -> Result<(), ServicesValidationError> {
         self.validate_port_conflicts()?;
         self.validate_port_ranges()?;

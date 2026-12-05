@@ -110,6 +110,11 @@ impl<'a> ResolvedAccess<'a> {
 }
 
 impl Deployment {
+    #[must_use]
+    pub const fn is_enabled_internal(&self) -> bool {
+        self.enabled && matches!(self.server_type, McpServerType::Internal)
+    }
+
     pub(super) fn validate_toolsets(&self, name: &str) -> Result<(), ServicesValidationError> {
         if self.toolsets.is_empty() {
             return Ok(());

@@ -227,6 +227,7 @@ impl ServicesConfig {
 
     pub fn validate(&self) -> Result<(), ServicesValidationError> {
         self.validate_ports()?;
+        self.validate_reserved_mcp_names()?;
         self.validate_single_default_agent()?;
 
         for (name, agent) in &self.agents {

@@ -15,19 +15,34 @@
 //! ([`HeldTarget`]); one without a target (any other engine tool) is never
 //! admitted at the proxy.
 //!
+//! A remote role's Drive write ([`DriveWrite`]) is held the same way, for the
+//! engine's own server ([`ENGINE_SERVER`]) and the write's tool: the role asks
+//! with the write as its input, and the request it then sends to the document
+//! routes names the held call in the [`HELD_CALL_HEADER`] header. The route
+//! rebuilds the same `DriveWrite` from the request, and the held-call ledger
+//! admits it only when the two digests match.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
-use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
+use systemprompt_identifiers::{
+    CallId, DocumentFolderId, DocumentId, DocumentRevisionId, McpServerId, McpToolName,
+};
 
 use super::control::DeskDecision;
 use super::mode::ModeUnavailable;
 use crate::agui::AgUiEvent;
+use crate::documents::EditOp;
+use crate::documents::client::DriveAnchor;
 
 pub const HELD_CALL_META_KEY: &str = "io.systemprompt/held-call";
+
+pub const HELD_CALL_HEADER: &str = "x-held-call";
+
+pub const ENGINE_SERVER: &str = "engine";
 
 const TARGET_NAME_LIMIT: usize = 128;
 
@@ -68,6 +83,89 @@ impl HeldTarget {
     #[must_use]
     pub fn is_well_formed(&self) -> bool {
         well_formed(self.server.as_str()) && well_formed(self.tool.as_str())
+    }
+}
+
+/// A remote role's Drive write, as its owner is asked about it and as the
+/// document routes rebuild it from the request they receive.
+///
+/// Both sides serialise this one type, so the digest of the input the owner
+/// allowed and the digest of the write a route is asked to run are taken over
+/// the same JSON. Its held target is [`ENGINE_SERVER`] and the write's tool.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum DriveWrite {
+    Trash {
+        document_id: DocumentId,
+    },
+    Rename {
+        document_id: DocumentId,
+        name: String,
+    },
+    Move {
+        document_id: DocumentId,
+        folder_id: Option<DocumentFolderId>,
+    },
+    Create {
+        name: String,
+        template_id: String,
+        folder_id: Option<DocumentFolderId>,
+    },
+    Comment {
+        document_id: DocumentId,
+        body: String,
+        anchor: DriveAnchor,
+    },
+    ProposeEdit {
+        document_id: DocumentId,
+        base_revision: Option<DocumentRevisionId>,
+        ops: Vec<EditOp>,
+        message: Option<String>,
+    },
+}
+
+impl DriveWrite {
+    pub const TOOLS: [&'static str; 6] = [
+        "drive_trash",
+        "drive_rename",
+        "drive_move",
+        "drive_create",
+        "drive_comment",
+        "drive_propose_edit",
+    ];
+
+    #[must_use]
+    pub const fn tool(&self) -> &'static str {
+        match self {
+            Self::Trash { .. } => Self::TOOLS[0],
+            Self::Rename { .. } => Self::TOOLS[1],
+            Self::Move { .. } => Self::TOOLS[2],
+            Self::Create { .. } => Self::TOOLS[3],
+            Self::Comment { .. } => Self::TOOLS[4],
+            Self::ProposeEdit { .. } => Self::TOOLS[5],
+        }
+    }
+
+    #[must_use]
+    pub fn target(&self) -> HeldTarget {
+        engine_target(self.tool())
+    }
+
+    #[must_use]
+    pub fn target_named(tool: &str) -> Option<HeldTarget> {
+        Self::TOOLS.contains(&tool).then(|| engine_target(tool))
+    }
+
+    #[must_use]
+    pub fn is_engine_write(target: &HeldTarget) -> bool {
+        target.server.as_str() == ENGINE_SERVER && Self::TOOLS.contains(&target.tool.as_str())
+    }
+}
+
+fn engine_target(tool: &str) -> HeldTarget {
+    HeldTarget {
+        server: McpServerId::new(ENGINE_SERVER),
+        tool: McpToolName::new(tool),
     }
 }
 
