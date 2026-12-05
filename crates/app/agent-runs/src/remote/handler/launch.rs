@@ -137,10 +137,14 @@ impl RemoteRunHandler {
         match launcher.start(launch).await {
             Ok(process) => Ok(process),
             Err(error) => {
-                self.parts
+                if let Err(failed) = self
+                    .parts
                     .sessions
                     .update_state(launch.context_id, SessionState::Failed)
-                    .await?;
+                    .await
+                {
+                    tracing::error!(context_id = %launch.context_id, %error, %failed, "a Remote session whose role did not start was not ended failed");
+                }
                 Err(error)
             },
         }

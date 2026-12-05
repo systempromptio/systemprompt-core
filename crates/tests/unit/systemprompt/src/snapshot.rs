@@ -53,6 +53,10 @@ const APPROVAL_TIMEOUT_ADDED: &str = "a held call no one answers in time is deni
 const SCHEDULES_ADDED: &str = "a caller keeps schedules that start a Remote session each time they \
      fire, and the schedule fire job fires what is due (the mobile surface)";
 
+const RELEASED_REAPER_ADDED: &str = "each node ends the released Remote sessions it kept past their \
+     retention, and from the database those another node released past twice the retention (the \
+     Remote runtime)";
+
 const HARNESS_TOGGLE_ADDED: &str = "admin bridge enable-harness and disable-harness enable an account \
      for the harness host or withdraw it";
 const ROLLUPS_ADDED: &str = "the tool-call count and session activity rollups drain their counters \
@@ -324,6 +328,11 @@ const JOB_DELTA: &[(&str, Side, &str)] = &[
         ROLLUPS_ADDED,
     ),
     ("session_classifiers", Side::OnlyAdmitted, CLASSIFIERS_ADDED),
+    (
+        "remote_released_reaper",
+        Side::OnlyAdmitted,
+        RELEASED_REAPER_ADDED,
+    ),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

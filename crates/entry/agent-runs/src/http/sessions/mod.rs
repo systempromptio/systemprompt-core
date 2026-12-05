@@ -61,7 +61,7 @@ pub struct SessionsState {
     pub(crate) decider: ApprovalDecider,
     pub(crate) notifier: SessionEventNotifier,
     pub(crate) remote: Option<RemoteRunHandler>,
-    pub(crate) schedules: ScheduleService,
+    pub(crate) schedules: Option<ScheduleService>,
 }
 
 impl std::fmt::Debug for SessionsState {
@@ -78,7 +78,7 @@ impl FromState for SessionsState {
             decider: r.get::<ApprovalDecider>()?,
             notifier: SessionEventNotifier::spawn(r.tasks(), db.notifications()),
             remote: r.optional::<RemoteRunHandler>(),
-            schedules: r.get::<ScheduleService>()?,
+            schedules: r.optional::<ScheduleService>(),
         })
     }
 }

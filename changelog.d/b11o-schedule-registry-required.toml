@@ -1,7 +1,7 @@
 [root]
 section = "Changed"
 area = "Sessions"
-text = "The schedule service is built with its agent registry: a host composes the agent member's `AgentRegistryProvider`, and a composition without one fails at start-up instead of answering every schedule create, edit and start with `503`."
+text = "The schedule service is built with its agent registry. A composition without the agent member's `AgentRegistryProvider` withholds the schedule service: the kernel still resolves, every `/api/v1/sessions/schedules` route answers `404`, and the schedule fire job runs no pass, so no schedule is created, edited or fired without a registry to check its agent against."
 
 [[crate]]
 name = "systemprompt-agent-runs"

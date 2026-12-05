@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A `Remote` session whose role fails to start on a re-launch (a message sent to a released session, or the messages waiting at a turn's end) returns to `released` with its directories kept and the messages no role ran recorded once, so the same message sent again, or the next one, runs them; it is no longer ended `failed`. Only a first start whose role fails ends the session `failed`. A return to `released` that matches no live record is logged instead of passing as done."

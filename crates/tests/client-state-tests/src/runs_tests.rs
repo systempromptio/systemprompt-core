@@ -272,8 +272,9 @@ async fn a_remote_run_of_two_turns_shows_each_message_once() {
         texts,
         [
             ("The first turn said this.".to_owned(), 0),
-            ("The second turn said this.".to_owned(), 1),
-        ]
+            ("The second turn said this.".to_owned(), 0),
+        ],
+        "the stream ends at the first RUN_FINISHED, so the read-back sits in the turn of that event"
     );
 }
 

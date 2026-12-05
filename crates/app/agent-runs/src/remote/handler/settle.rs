@@ -54,11 +54,29 @@ impl RemoteRunHandler {
             let why = run_error(RELAUNCH_FAILED, ROLE_RELAUNCH_FAILED);
             record_unrun(sessions, context_id, unrun, Some(why)).await;
         }
-        if let Err(error) = sessions
+        match sessions
             .return_released(context_id, &self.parts.config.node_id)
             .await
         {
-            tracing::warn!(%context_id, %error, "a session whose re-launch ran nothing was not returned to released");
+            Ok(true) => {},
+            Ok(false) => {
+                tracing::warn!(%context_id, released = false, "a session whose re-launch ran nothing was not returned to released: its record is no longer live on this node");
+                return;
+            },
+            Err(error) => {
+                match sessions
+                    .update_state(context_id, SessionState::Failed)
+                    .await
+                {
+                    Ok(()) => {
+                        tracing::warn!(%context_id, %error, "a session whose re-launch ran nothing was not returned to released; it is ended failed");
+                    },
+                    Err(failed) => {
+                        tracing::error!(%context_id, %error, %failed, "a session whose re-launch ran nothing was neither returned to released nor ended failed");
+                    },
+                }
+                return;
+            },
         }
         if let Err(error) = tokio::fs::write(dirs.released_marker(), b"").await {
             tracing::warn!(%context_id, %error, "a released session was not marked; the start-up sweep withdraws it");

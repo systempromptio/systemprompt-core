@@ -66,11 +66,18 @@ async fn people_search_answers_the_tool_fields() -> Result<()> {
     let owner = seed_bridge_credential(&pool, &format!("{base}-owner")).await?;
     let reader = seed_bridge_credential(&pool, &format!("{base}-reader")).await?;
 
-    let found = get(&state, &owner, &format!("/people?query={base}")).await?;
+    let reader_id = reader.user_id.as_str();
+    let found = get(&state, &owner, &format!("/people?query={reader_id}")).await?;
     assert_eq!(found.status, StatusCode::OK, "{}", found.json());
     let body = found.json();
     let entry = person(&body, &reader).expect("reader found");
-    assert_eq!(entry["email"], reader.email.as_str(), "{body}");
+    assert_eq!(entry["email"], reader_id, "{body}");
+    assert!(
+        entry["email"]
+            .as_str()
+            .is_some_and(|detail| !detail.contains('@')),
+        "{body}"
+    );
     assert!(
         entry["name"].as_str().is_some_and(|n| !n.is_empty()),
         "{body}"
@@ -84,7 +91,7 @@ async fn people_search_answers_the_tool_fields() -> Result<()> {
     let found = get(
         &state,
         &owner,
-        &format!("/people?query={base}&limit=5&document_id={id}"),
+        &format!("/people?query={reader_id}&limit=5&document_id={id}"),
     )
     .await?;
     assert_eq!(found.status, StatusCode::OK, "{}", found.json());
@@ -119,7 +126,13 @@ async fn people_by_ids_leaves_out_unknown_ids() -> Result<()> {
     let people = body["people"].as_array().expect("people");
     assert_eq!(people.len(), 2, "{body}");
     assert_eq!(people[0]["user_id"], reader.user_id.as_str(), "{body}");
-    assert_eq!(people[0]["email"], reader.email.as_str(), "{body}");
+    assert_eq!(people[0]["email"], reader.user_id.as_str(), "{body}");
+    assert!(
+        people.iter().all(|p| p["email"]
+            .as_str()
+            .is_some_and(|detail| !detail.contains('@'))),
+        "{body}"
+    );
     assert_eq!(people[1]["user_id"], stranger.user_id.as_str(), "{body}");
     assert!(people.iter().all(|p| p.get("access").is_none()), "{body}");
 
@@ -173,7 +186,12 @@ async fn the_people_segment_is_not_a_document_id() -> Result<()> {
         "{}",
         bare.json()
     );
-    let found = get(&state, &owner, "/people?query=ppl-route").await?;
+    let found = get(
+        &state,
+        &owner,
+        &format!("/people?query={}", owner.user_id.as_str()),
+    )
+    .await?;
     assert_eq!(found.status, StatusCode::OK, "{}", found.json());
     assert!(person(&found.json(), &owner).is_some(), "{}", found.json());
     Ok(())

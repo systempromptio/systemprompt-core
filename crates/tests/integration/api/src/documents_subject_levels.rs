@@ -21,6 +21,17 @@ async fn subject_search_on_a_document_reports_each_users_level() -> Result<()> {
     let owner = seed_bridge_credential(&pool, &format!("{base}-owner")).await?;
     let reader = seed_bridge_credential(&pool, &format!("{base}-reader")).await?;
     let stranger = seed_bridge_credential(&pool, &format!("{base}-stranger")).await?;
+    for (user, role) in [
+        (&owner, "owner"),
+        (&reader, "reader"),
+        (&stranger, "stranger"),
+    ] {
+        sqlx::query("UPDATE users SET display_name = $1 WHERE id = $2")
+            .bind(format!("{base} {role}"))
+            .bind(user.user_id.as_str())
+            .execute(&*pool.pool())
+            .await?;
+    }
     let id = id_of(&create_markdown(&state, &owner).await?);
     let shared = send(
         app(&state, &owner),
@@ -70,9 +81,10 @@ async fn subject_search_without_a_document_carries_no_levels() -> Result<()> {
     let (pool, _ctx, state) = fixture().await?;
     let base = format!("nolvl{}", Uuid::new_v4().simple());
     let owner = seed_bridge_credential(&pool, &format!("{base}-owner")).await?;
+    let owner_id = owner.user_id.as_str();
     let found = send(
         app(&state, &owner),
-        request(Method::GET, &format!("/subjects?kind=user&q={base}"))
+        request(Method::GET, &format!("/subjects?kind=user&q={owner_id}"))
             .body(Body::empty())
             .expect("request"),
     )

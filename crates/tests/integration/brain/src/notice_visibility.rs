@@ -93,7 +93,6 @@ async fn a_document_fact_notice_is_hidden_from_a_reader_whose_access_is_revoked_
     let h = Harness::with("brain_notice_revoked", Setup::confirming()).await;
     let owner = h.user("owner", &[]).await;
     let reader = h.user("reader", &[]).await;
-    let failing = h.user("failing", &[]).await;
     let doc = Landed::new();
     h.model
         .push(serde_json::json!([price("widget", "emea", "900")]));
@@ -104,25 +103,26 @@ async fn a_document_fact_notice_is_hidden_from_a_reader_whose_access_is_revoked_
 
     assert_eq!(
         verdicts(&visibility, id.as_str(), &[owner.clone(), reader.clone()]).await,
-        vec![SEEN, SEEN],
-        "negative control: both readers may open the source document"
+        vec![SEEN, Visibility::Hidden],
+        "negative control: the author of a folderless document sees its fact; another reader is outside the fact's user scope"
     );
 
     h.access.set(
         doc.document.as_str(),
-        &reader,
+        &owner,
         Access::Verdict(SourceVerdict::Hidden),
     );
-    h.access.set(doc.document.as_str(), &failing, Access::Error);
     assert_eq!(
-        verdicts(
-            &visibility,
-            id.as_str(),
-            &[owner.clone(), reader.clone(), failing.clone()]
-        )
-        .await,
-        vec![SEEN, Visibility::Hidden, Visibility::Hidden],
-        "a revoked reader and a reader whose check fails get no notice"
+        verdicts(&visibility, id.as_str(), std::slice::from_ref(&owner)).await,
+        vec![Visibility::Hidden],
+        "a reader whose access to the source document is revoked gets no notice"
+    );
+
+    h.access.set(doc.document.as_str(), &owner, Access::Error);
+    assert_eq!(
+        verdicts(&visibility, id.as_str(), std::slice::from_ref(&owner)).await,
+        vec![Visibility::Hidden],
+        "a reader whose source check fails gets no notice"
     );
     h.finish().await;
 }
