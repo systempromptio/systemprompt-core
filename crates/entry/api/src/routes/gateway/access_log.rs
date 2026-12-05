@@ -6,7 +6,7 @@
 //! [`systemprompt_gateway::audit::access_log`].
 //!
 //! The gateway router assigns no trace of its own. A record is logged on the
-//! trace the handler resolved ([`GatewayLogIdentity`]), else on the trace the
+//! trace the handler resolved (`GatewayLogIdentity`), else on the trace the
 //! caller sent (`x-trace-id` or `traceparent`), else on
 //! [`TraceId::system`], the sentinel the trace facts projection never queues.
 //!
