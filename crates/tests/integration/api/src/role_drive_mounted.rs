@@ -2,14 +2,18 @@
 //! in front of the document routes, signed in with its purpose-bound bearer.
 //!
 //! The role reads the list, a document and its read view. A held write its
-//! owner allowed lands once and a second request naming the same held call is
-//! refused `approval_spent`; a write naming no held call, or one its owner has
-//! not allowed, is refused by the document routes and leaves the document's
-//! revision and name as they were. Every other documents, folders, uploads
-//! and live-page route refuses the role at the gate, before its handler: a
-//! literal sibling of `/{document_id}` (`/people`, `/schema`, `/import`, the
-//! live-page broker) is not a document id, so the role's templates do not
-//! reach it.
+//! owner allowed spends that allow once: a rename, a create, a comment and a
+//! proposed edit land, while a trash and a move, which the reference
+//! composition's agent access policy grants no role (`Trash`, `Administer`),
+//! fail after the spend with `approval_spent_write_failed` and leave the
+//! document as it was; either way a second request naming the same held call
+//! is refused `approval_spent`. A write naming no held call, or one its owner
+//! has not allowed, is refused by the document routes and leaves the
+//! document's revision and name as they were. Every other documents, folders,
+//! uploads and live-page route refuses the role at the gate, before its
+//! handler: a literal sibling of `/{document_id}` (`/people`, `/schema`,
+//! `/import`, the live-page broker) is not a document id, so the role's
+//! templates do not reach it.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -183,6 +187,49 @@ async fn send_write(
     call(&mounted.app, bearer, sent).await
 }
 
+const fn refused_by_the_policy(write: &Write) -> bool {
+    matches!(
+        write.held,
+        DriveWrite::Trash { .. } | DriveWrite::Move { .. }
+    )
+}
+
+async fn first_node(mounted: &Mounted, id: &str) -> Result<String> {
+    let read = call(
+        &mounted.app,
+        &mounted.owner.jwt,
+        Sent::bare(
+            Method::GET,
+            document_path(&format!("/{id}/read?view=outline")),
+        ),
+    )
+    .await?;
+    assert_eq!(read.status, StatusCode::OK, "{}", read.text);
+    let outline = read.json();
+    let line = outline["lines"]
+        .as_array()
+        .and_then(|lines| lines.first())
+        .and_then(Value::as_str)
+        .ok_or_else(|| anyhow::anyhow!("the outline has no line: {}", read.text))?;
+    let (anchor, _) = line
+        .split_once('|')
+        .ok_or_else(|| anyhow::anyhow!("not a hashline: {line}"))?;
+    let (node, _) = anchor
+        .rsplit_once(':')
+        .ok_or_else(|| anyhow::anyhow!("not node:hash: {anchor}"))?;
+    Ok(node.to_owned())
+}
+
+fn anchored(mut write: Write, node: &str) -> Write {
+    if let DriveWrite::Comment { anchor, .. } = &mut write.held {
+        anchor.node = node.to_owned();
+        if let Some(body) = write.body.as_mut() {
+            body["anchor"]["node"] = json!(node);
+        }
+    }
+    write
+}
+
 async fn unchanged(mounted: &Mounted, created: &Value) -> Result<()> {
     let (id, head) = id_and_head(created);
     let read = call(
@@ -221,29 +268,34 @@ async fn a_role_reads_the_drive_through_the_mounted_api() -> Result<()> {
 }
 
 #[tokio::test]
-async fn a_held_write_its_owner_allowed_lands_once_through_the_mounted_api() -> Result<()> {
+async fn an_allowed_held_write_is_spent_once_and_lands_unless_the_policy_refuses_it() -> Result<()>
+{
     let mounted = mounted("role-mounted-allowed").await?;
     let context_id = session(&mounted.ledger, &mounted.owner.user_id).await?;
     let role = role_bearer(&mounted.owner, &context_id).await?;
     let holder = (&mounted.owner.user_id, &context_id);
 
     for index in 0..DriveWrite::TOOLS.len() {
-        let (id, head) = id_and_head(&create(&mounted).await?);
+        let created = create(&mounted).await?;
+        let (id, head) = id_and_head(&created);
         let mut all = writes(&id, &head)?;
-        let write = all.swap_remove(index);
+        let write = anchored(all.swap_remove(index), &first_node(&mounted, &id).await?);
         let call_id = allowed(&mounted.ledger, holder, &write).await?;
 
         let first = send_write(&mounted, &role, &write, Some(&call_id)).await?;
-        assert!(
-            first.status.is_success(),
-            "{} {} {}",
-            write.method,
-            write.uri,
-            first.text
-        );
+        let label = format!("{} {} {}", write.method, write.uri, first.text);
+        if refused_by_the_policy(&write) {
+            assert_eq!(first.status, StatusCode::CONFLICT, "{label}");
+            assert_eq!(first.error_key(), "approval_spent_write_failed", "{label}");
+        } else {
+            assert!(first.status.is_success(), "{label}");
+        }
         let second = send_write(&mounted, &role, &write, Some(&call_id)).await?;
         assert_eq!(second.status, StatusCode::FORBIDDEN, "{}", second.text);
         assert_eq!(second.error_key(), "approval_spent", "{}", second.text);
+        if refused_by_the_policy(&write) {
+            unchanged(&mounted, &created).await?;
+        }
     }
     Ok(())
 }

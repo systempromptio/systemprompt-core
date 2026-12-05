@@ -371,7 +371,14 @@ async fn consumer_bundle_status(
 #[tokio::test]
 async fn consumer_bundle_rejects_missing_and_malformed_credentials_before_granting() {
     let harness = harness(Arc::new(AllowAllFilter)).await;
-    let owner = harness.ctx.system_admin().id().clone();
+    let owner = UserId::generate();
+    seed_user_row(
+        &harness.pool,
+        &owner,
+        &format!("{owner}@manifest-grants-unauthenticated.invalid"),
+    )
+    .await
+    .expect("seed an owner no manifest fetch reaches");
     let (_, resource) = publish_organisation_skill(
         systemprompt_test_fixtures::fixture_managed_repository(&harness.ctx),
         &owner,
