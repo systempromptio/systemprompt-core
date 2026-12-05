@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT fact_id AS \"fact_id: BrainFactId\", count(*) AS \"count!\" FROM brain_disputes WHERE fact_id = ANY($1) AND status = 'open' GROUP BY fact_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fact_id: BrainFactId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brain_disputes",
+            "name": "fact_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "2ca39e9aca781e0e7cb2e71c0bde3bab8b59ecf256939ded5a1f8e9918441751"
+}
