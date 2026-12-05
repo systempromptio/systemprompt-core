@@ -107,7 +107,7 @@ pub use proxy_backend::{
     ProxyBackendError, ProxyBackendResolver, ProxyBodyStream,
 };
 #[cfg(feature = "router")]
-pub use set::{RequestWrap, RouteSet, RouteSetBuilder, SetWraps, WrapFuture};
+pub use set::{RequestWrap, RouteSet, RouteSetBuilder, SetWraps, TokenMark, WrapFuture};
 pub use shape::{
     Allowance, ApiBase, BasePath, BodyLimit, OperationSpec, RouteDef, RouteLimits, RouteMethod,
     RoutePath, RouteShape, RouteSpec, TypedSpec, WebBase, reserved_prefix_of,

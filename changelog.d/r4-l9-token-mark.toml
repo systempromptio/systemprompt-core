@@ -1,0 +1,9 @@
+[root]
+section = "Changed"
+area = "Routes"
+text = "A route set's token gate may name the request extension its middleware inserts once it has verified a token (`RouteSetBuilder::token_gated_marking`). The mount lets a request carrying that mark past the gate's inner user protection, to the set's routes with every layer the outer protection and the route carry; an unmarked request meets the user protection as before. The mark's type is the member's own, so only the member's code can mark a request, and a token gate stays a core member's selection."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`SetWraps` gains `token_mark` (a full struct literal breaks). New `router::TokenMark` and `RouteSetBuilder::token_gated_marking`."

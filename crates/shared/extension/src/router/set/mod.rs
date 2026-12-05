@@ -42,7 +42,7 @@ use systemprompt_provider_contracts::MissingDependency;
 use tower::Service;
 
 use self::extras::{MaterializeWraps, Selected, StateLimit, StateWrap};
-pub use self::extras::{RequestWrap, SetWraps, WrapFuture};
+pub use self::extras::{RequestWrap, SetWraps, TokenMark, WrapFuture};
 use super::base_ref::{BaseRef, GatewayPath};
 use super::decl::NamedBodyLimit;
 use super::shape::{BasePath, RouteDef, RouteMethod, RoutePath, RouteSpec, TypedSpec};
@@ -126,6 +126,7 @@ pub struct RouteSetBuilder<S> {
     routes: Vec<(RouteDef, Mounted<S>)>,
     selected: Selected,
     token_gate: Option<StateWrap<S>>,
+    token_mark: Option<TokenMark>,
     contract: Option<StateWrap<S>>,
     named_limits: Vec<(NamedBodyLimit, StateLimit<S>)>,
     error: Option<ContributionError>,
@@ -139,6 +140,7 @@ impl<S> RouteSetBuilder<S> {
             routes: Vec::new(),
             selected: Selected::none(),
             token_gate: None,
+            token_mark: None,
             contract: None,
             named_limits: Vec::new(),
             error: None,
@@ -277,7 +279,14 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
             defs,
             selected: self.selected,
             materialize,
-            wraps: extras::materialize_wraps(self.token_gate, self.contract, self.named_limits),
+            wraps: extras::materialize_wraps(
+                extras::GateWraps {
+                    gate: self.token_gate,
+                    mark: self.token_mark,
+                },
+                self.contract,
+                self.named_limits,
+            ),
             error,
         }
     }
