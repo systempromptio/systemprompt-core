@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use systemprompt_identifiers::{HostId, HostProductId};
 
 use super::{COWORK_TARGET, ConfigOwner, HostAppKind, HostKind, UnknownHostKind};
+use crate::feedback::EvaluatorClient;
 use crate::mcp::ExecutionSource;
 use crate::origin::ClientKind;
 
@@ -71,7 +72,9 @@ pub struct HostCatalog(BTreeMap<HostId, HostDescriptor>);
 pub enum HostCatalogError {
     #[error("host {0} declared twice")]
     Duplicate(HostId),
-    #[error("host id {0} is reserved: it names a non-host client or execution source")]
+    #[error(
+        "host id {0} is reserved: it names a non-host client, an execution source or a bridge product"
+    )]
     Reserved(HostId),
 }
 
@@ -102,6 +105,10 @@ impl HostCatalog {
             || RESERVED_SOURCES
                 .iter()
                 .any(|source| source.as_str() == word)
+            || (HostKind::from_id(id).is_none()
+                && EvaluatorClient::ALL
+                    .iter()
+                    .any(|client| client.wire_name() == word))
     }
 
     pub fn with(mut self, descriptor: HostDescriptor) -> Result<Self, HostCatalogError> {

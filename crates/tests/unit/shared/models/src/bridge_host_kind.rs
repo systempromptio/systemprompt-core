@@ -306,3 +306,54 @@ fn a_manifest_carrying_a_malformed_extension_id_does_not_deserialise() {
         assert!(err.to_string().contains("kebab-case"), "{id:?}: {err}");
     }
 }
+
+#[test]
+fn no_named_evaluator_client_is_reachable_as_a_host_owned_id() {
+    for named in EvaluatorClient::ALL {
+        for word in [named.wire_name().to_owned(), named.as_str().to_owned()] {
+            assert_eq!(
+                EvaluatorClient::parse(&word),
+                Some(named.clone()).filter(|c| c.as_str() == word),
+                "{word}"
+            );
+            assert_eq!(
+                EvaluatorClient::from_wire(&word),
+                Some(named.clone()).filter(|c| c.wire_name() == word),
+                "{word}"
+            );
+            if let Ok(id) = HostId::try_new(word.as_str()) {
+                assert_ne!(
+                    EvaluatorClient::for_host(&id),
+                    Some(EvaluatorClient::Host(id.clone())),
+                    "{word}"
+                );
+                assert!(
+                    HostKind::from_id(&id).is_some() || HostCatalog::is_reserved(&id),
+                    "{word} is refused as a host-owned declaration"
+                );
+            }
+        }
+    }
+    assert_eq!(EvaluatorClient::parse("open-code"), None);
+    assert!(HostCatalog::is_reserved(&host("open-code")));
+}
+
+#[test]
+fn a_host_owned_client_round_trips_through_its_wire_string() {
+    for id in ["harness", "fixture-host"] {
+        let client = EvaluatorClient::Host(host(id));
+        let wire = serde_json::to_string(&client).unwrap();
+        assert_eq!(wire, format!("\"{id}\""));
+        assert_eq!(
+            serde_json::from_str::<EvaluatorClient>(&wire).unwrap(),
+            client
+        );
+    }
+    for named in EvaluatorClient::ALL {
+        let wire = serde_json::to_string(&named).unwrap();
+        assert_eq!(
+            serde_json::from_str::<EvaluatorClient>(&wire).unwrap(),
+            named
+        );
+    }
+}
