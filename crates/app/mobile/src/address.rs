@@ -1,60 +1,83 @@
 //! [`InstanceAddress`], the address a person types or scans for an instance,
-//! and the [`CleartextPolicy`] that decides whether plain HTTP may reach it.
+//! and the [`CleartextPolicy`] the app declares for plain HTTP.
 //!
 //! Android's network security configuration does not reach the library's
-//! own sockets, so this is the only place cleartext is decided. The policy
-//! is the app's explicit statement: empty, as a release build passes it,
-//! every `http://` address is refused with `MobileError::CleartextRefused`
-//! before any connection is made.
+//! own sockets, so cleartext is decided here, by the device crate's one rule:
+//! https, or plain HTTP to loopback. A debug build may add hosts (the
+//! emulator's `10.0.2.2`); a release build adds none, and an `http://`
+//! address outside the rule is refused with `MobileError::CleartextRefused`
+//! before any connection is made. The same declared list reaches discovery
+//! and the instance client, so the two never disagree about an address.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_device::protocol::CleartextHostsError;
+use systemprompt_device::protocol::origin::{BuildKind, DebugCleartextHosts};
 use url::Url;
 
 use crate::error::MobileError;
 
-/// The hosts this app lets the library reach over plain HTTP. Only a debug
-/// build lists any (the emulator's `10.0.2.2`, `localhost`, a development
-/// machine); a release build passes none.
-#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+/// Which build of the app constructs the core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum AppBuild {
+    Debug,
+    Release,
+}
+
+/// The hosts beyond loopback this app's debug build lets the library reach
+/// over plain HTTP. A release build passes `Release` and no hosts; a release
+/// build that lists any is refused at construction.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct CleartextPolicy {
-    pub allowed_hosts: Vec<String>,
+    pub build: AppBuild,
+    pub debug_hosts: Vec<String>,
+}
+
+/// Why a declared cleartext policy cannot be applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum CleartextPolicyFault {
+    ReleaseBuildDeclaresHosts,
+    UnreadableHost,
 }
 
 impl CleartextPolicy {
-    fn admits(&self, host: &str) -> bool {
-        let host = host.trim_start_matches('[').trim_end_matches(']');
-        self.allowed_hosts.iter().any(|allowed| {
-            allowed
-                .trim()
-                .trim_start_matches('[')
-                .trim_end_matches(']')
-                .eq_ignore_ascii_case(host)
+    pub fn declared(&self) -> Result<DebugCleartextHosts, MobileError> {
+        let build = match self.build {
+            AppBuild::Debug => BuildKind::Debug,
+            AppBuild::Release => BuildKind::Release,
+        };
+        DebugCleartextHosts::declare(self.debug_hosts.as_slice(), build).map_err(|error| {
+            let fault = match error {
+                CleartextHostsError::ReleaseBuild => {
+                    CleartextPolicyFault::ReleaseBuildDeclaresHosts
+                },
+                CleartextHostsError::Host(_) => CleartextPolicyFault::UnreadableHost,
+            };
+            tracing::warn!(%error, "the app's cleartext policy is refused");
+            MobileError::CleartextPolicyInvalid { fault }
         })
-    }
-
-    pub(crate) fn check(&self, address: &str) -> Result<(), MobileError> {
-        match Url::parse(address.trim()) {
-            Ok(url) if url.scheme() == "http" => {
-                if url.host_str().is_some_and(|host| self.admits(host)) {
-                    Ok(())
-                } else {
-                    Err(MobileError::CleartextRefused)
-                }
-            },
-            Ok(_) | Err(_) => Ok(()),
-        }
     }
 }
 
-/// The origin of an instance: HTTPS, or plain HTTP to a host the app's
-/// [`CleartextPolicy`] lists.
+pub(crate) fn refuse_cleartext(
+    cleartext: &DebugCleartextHosts,
+    address: &str,
+) -> Result<(), MobileError> {
+    match Url::parse(address.trim()) {
+        Ok(url) if url.scheme() == "http" && !cleartext.is_transport_secure(&url) => {
+            Err(MobileError::CleartextRefused)
+        },
+        Ok(_) | Err(_) => Ok(()),
+    }
+}
+
+/// The origin of an instance: HTTPS, or plain HTTP the cleartext rule admits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstanceAddress(String);
 
 impl InstanceAddress {
-    pub fn parse(input: &str, cleartext: &CleartextPolicy) -> Result<Self, MobileError> {
+    pub fn parse(input: &str, cleartext: &DebugCleartextHosts) -> Result<Self, MobileError> {
         let Ok(url) = Url::parse(input.trim()) else {
             return Err(MobileError::InvalidAddress);
         };
@@ -66,7 +89,7 @@ impl InstanceAddress {
         let admitted = match (url.scheme(), url.host_str()) {
             ("https", Some(_)) => true,
             ("http", Some(_)) => {
-                cleartext.check(input)?;
+                refuse_cleartext(cleartext, input)?;
                 true
             },
             _ => false,

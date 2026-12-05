@@ -20,6 +20,7 @@ use serde::de::DeserializeOwned;
 use systemprompt_identifiers::HostId;
 
 use crate::client::error::{ClientError, TransportFailure, error_key, excerpt};
+use crate::protocol::origin::DebugCleartextHosts;
 
 pub(crate) const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -32,11 +33,13 @@ const SESSION_MISMATCH_KEY: &str = "session_mismatch";
 /// A reqwest client built for instance calls, carrying the host it presents.
 ///
 /// It never follows a redirect. `host` is the host id the composition serves;
-/// every request that claims a host names this one.
+/// every request that claims a host names this one. `cleartext` is the debug
+/// host list the app declared, empty unless it calls `with_debug_cleartext`.
 #[derive(Debug, Clone)]
 pub struct HttpClient {
     inner: reqwest::Client,
     host: HostId,
+    cleartext: DebugCleartextHosts,
 }
 
 /// The HTTP client could not be built (a User-Agent that is not a header value,
@@ -53,7 +56,22 @@ impl HttpClient {
             .connect_timeout(CONNECT_TIMEOUT)
             .build()
             .map_err(HttpClientError)?;
-        Ok(Self { inner, host })
+        Ok(Self {
+            inner,
+            host,
+            cleartext: DebugCleartextHosts::none(),
+        })
+    }
+
+    #[must_use]
+    pub fn with_debug_cleartext(mut self, cleartext: DebugCleartextHosts) -> Self {
+        self.cleartext = cleartext;
+        self
+    }
+
+    #[must_use]
+    pub const fn cleartext(&self) -> &DebugCleartextHosts {
+        &self.cleartext
     }
 
     #[must_use]

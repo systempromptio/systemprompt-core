@@ -18,7 +18,8 @@ fn app(version: &str, platform: MobilePlatform) -> Result<Arc<App>, MobileError>
         product_features: Vec::new(),
         host: systemprompt_identifiers::HostId::new("fixture-host"),
         cleartext: systemprompt_mobile::CleartextPolicy {
-            allowed_hosts: vec!["127.0.0.1".to_owned()],
+            build: systemprompt_mobile::AppBuild::Debug,
+            debug_hosts: Vec::new(),
         },
     })
 }

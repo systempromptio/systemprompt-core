@@ -19,7 +19,7 @@
 use std::collections::HashSet;
 
 use systemprompt_device::protocol::names::is_plain_id;
-use systemprompt_device::protocol::origin::normalize_instance_url;
+use systemprompt_device::protocol::origin::{DebugCleartextHosts, normalize_instance_url};
 use systemprompt_identifiers::ProviderId;
 use systemprompt_models::ai::EffortLevel;
 use systemprompt_models::bridge::catalog::{ModelCatalog, base_model_id};
@@ -38,7 +38,7 @@ pub(crate) fn project(input: &ProjectionInput<'_>, warnings: &mut Vec<String>) -
     let Some(profile) = input.profile else {
         return Gateway::default();
     };
-    let base = match normalize_instance_url(input.instance_url) {
+    let base = match normalize_instance_url(input.instance_url, &DebugCleartextHosts::none()) {
         Ok(base) => base,
         Err(error) => {
             tracing::warn!(%error, "instance URL refused for model calls; no gateway models");

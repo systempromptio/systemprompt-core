@@ -11,7 +11,9 @@
 use std::sync::Arc;
 
 use crate::protocol::OriginError;
-use crate::protocol::origin::{instance_origin, normalize_instance_url, resolve_instance_path};
+use crate::protocol::origin::{
+    DebugCleartextHosts, instance_origin, normalize_instance_url, resolve_instance_path,
+};
 use reqwest::RequestBuilder;
 use reqwest::header::ACCEPT;
 use systemprompt_identifiers::{HostId, headers};
@@ -39,8 +41,9 @@ struct Inner {
 
 impl SpClient {
     pub fn new(instance_url: &str, http: HttpClient) -> Result<Self, ClientError> {
-        let base = normalize_instance_url(instance_url).map_err(ClientError::Origin)?;
-        let origin = instance_origin(&base).map_err(ClientError::Origin)?;
+        let base =
+            normalize_instance_url(instance_url, http.cleartext()).map_err(ClientError::Origin)?;
+        let origin = instance_origin(&base, http.cleartext()).map_err(ClientError::Origin)?;
         let base_url =
             Url::parse(&base).map_err(|error| ClientError::Origin(OriginError::Parse(error)))?;
         let origin_url =
@@ -67,6 +70,11 @@ impl SpClient {
     #[must_use]
     pub fn host(&self) -> &HostId {
         self.inner.http.host()
+    }
+
+    #[must_use]
+    pub fn cleartext(&self) -> &DebugCleartextHosts {
+        self.inner.http.cleartext()
     }
 
     #[must_use]

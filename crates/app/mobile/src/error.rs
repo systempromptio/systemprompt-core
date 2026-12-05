@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use systemprompt_identifiers::PhoneFeatureId;
 
+use crate::address::CleartextPolicyFault;
 use crate::app::ManagedConfigFault;
 use crate::features::FeatureFault;
 
@@ -27,6 +28,8 @@ pub enum MobileError {
     InvalidAddress,
     #[error("plain HTTP to this host is not allowed by the app's cleartext policy")]
     CleartextRefused,
+    #[error("the app's cleartext policy cannot be applied")]
+    CleartextPolicyInvalid { fault: CleartextPolicyFault },
     #[error("the instance's certificate was refused")]
     CertificateRefused { refusal: CertificateRefusal },
     #[error("the app version is not a semantic version")]

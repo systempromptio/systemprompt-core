@@ -6,10 +6,11 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use systemprompt_client::SystempromptClient;
+use systemprompt_device::protocol::origin::DebugCleartextHosts;
 use systemprompt_models::bridge::clients::DiscoveryClients;
 use systemprompt_models::bridge::instance::{BridgeDiscovery, DISCOVERY_CONTRACT};
 
-use crate::address::{CleartextPolicy, InstanceAddress};
+use crate::address::InstanceAddress;
 use crate::error::MobileError;
 use crate::runtime;
 
@@ -65,11 +66,11 @@ impl InstanceDiscovery {
 #[derive(Debug, uniffi::Object)]
 pub struct Instances {
     active: Arc<Mutex<Option<InstanceDiscovery>>>,
-    cleartext: CleartextPolicy,
+    cleartext: DebugCleartextHosts,
 }
 
 impl Instances {
-    pub(crate) fn new(cleartext: CleartextPolicy) -> Arc<Self> {
+    pub(crate) fn new(cleartext: DebugCleartextHosts) -> Arc<Self> {
         Arc::new(Self {
             active: Arc::new(Mutex::new(None)),
             cleartext,

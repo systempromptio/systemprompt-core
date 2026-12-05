@@ -29,10 +29,11 @@ pub use state::{
 use std::fmt;
 use std::sync::Arc;
 
+use systemprompt_device::protocol::origin::DebugCleartextHosts;
 use systemprompt_harness::client::sign_in as machine;
 use url::Url;
 
-use crate::address::CleartextPolicy;
+use crate::address::refuse_cleartext;
 use crate::error::MobileError;
 use crate::features::{self, FeatureWatch};
 use crate::runtime;
@@ -41,7 +42,7 @@ use crate::runtime;
 ///
 /// Every action reports its outcome in the state. An action itself fails
 /// with exactly one of `CleartextRefused` (`enter_address`, `restore`: an
-/// `http://` address the cleartext policy does not list, refused before any
+/// `http://` address the cleartext rule does not admit, refused before any
 /// connection), `InvalidAddress` (`browser_redirect`: not an address) or
 /// `Internal` (the runtime is gone).
 #[derive(uniffi::Object)]
@@ -49,7 +50,7 @@ pub struct SignIn {
     machine: machine::SignIn,
     browser: Arc<dyn BrowserLauncher>,
     passkey_offered: bool,
-    cleartext: CleartextPolicy,
+    cleartext: DebugCleartextHosts,
     default_instance: Option<String>,
 }
 
@@ -65,7 +66,7 @@ pub(crate) struct SignInParts {
     pub(crate) machine: machine::SignIn,
     pub(crate) browser: Arc<dyn BrowserLauncher>,
     pub(crate) passkey_offered: bool,
-    pub(crate) cleartext: CleartextPolicy,
+    pub(crate) cleartext: DebugCleartextHosts,
     pub(crate) default_instance: Option<String>,
 }
 
@@ -132,12 +133,12 @@ impl SignIn {
     }
 
     pub async fn enter_address(&self, address: String) -> Result<(), MobileError> {
-        self.cleartext.check(&address)?;
+        refuse_cleartext(&self.cleartext, &address)?;
         self.act(machine::SignInAction::EnterAddress(address)).await
     }
 
     pub async fn restore(&self, address: String) -> Result<(), MobileError> {
-        self.cleartext.check(&address)?;
+        refuse_cleartext(&self.cleartext, &address)?;
         self.act(machine::SignInAction::Restore(address)).await
     }
 

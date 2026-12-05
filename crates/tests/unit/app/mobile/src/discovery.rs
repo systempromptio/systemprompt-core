@@ -17,7 +17,8 @@ fn instances() -> Arc<Instances> {
         product_features: Vec::new(),
         host: systemprompt_identifiers::HostId::new("fixture-host"),
         cleartext: systemprompt_mobile::CleartextPolicy {
-            allowed_hosts: vec!["127.0.0.1".to_owned()],
+            build: systemprompt_mobile::AppBuild::Debug,
+            debug_hosts: Vec::new(),
         },
     })
     .expect("an app")
@@ -154,28 +155,31 @@ fn release_instances() -> Arc<Instances> {
         os_version: "14".to_owned(),
         product_features: Vec::new(),
         host: systemprompt_identifiers::HostId::new("fixture-host"),
-        cleartext: systemprompt_mobile::CleartextPolicy::default(),
+        cleartext: systemprompt_mobile::CleartextPolicy {
+            build: systemprompt_mobile::AppBuild::Release,
+            debug_hosts: Vec::new(),
+        },
     })
     .expect("an app")
     .instances()
 }
 
 #[tokio::test]
-async fn plain_http_is_refused_before_any_request_without_a_cleartext_policy() {
+async fn plain_http_outside_loopback_is_refused_by_a_release_build() {
+    for address in ["http://10.0.2.2:8080", "http://demo.systemprompt.io"] {
+        assert_eq!(
+            release_instances().discover(address.to_owned()).await,
+            Err(MobileError::CleartextRefused),
+            "{address}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_release_build_reaches_a_loopback_instance_over_plain_http() {
     let server = instance(ResponseTemplate::new(200).set_body_json(document("1"))).await;
 
-    assert_eq!(
-        release_instances().discover(server.uri()).await,
-        Err(MobileError::CleartextRefused)
-    );
-    assert!(
-        server
-            .received_requests()
-            .await
-            .unwrap_or_default()
-            .is_empty(),
-        "no connection was made"
-    );
+    assert!(release_instances().discover(server.uri()).await.is_ok());
 }
 
 #[tokio::test]

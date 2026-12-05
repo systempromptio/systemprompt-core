@@ -39,7 +39,7 @@ pub mod version;
 /// Answer bodies that carry a credential.
 pub mod wire;
 
-pub use error::{JwtError, OriginError, PubkeyError, SecretError};
+pub use error::{CleartextHostsError, JwtError, OriginError, PubkeyError, SecretError};
 pub use secret::{
     ClientSecret, DeviceCredential, HookToken, Jwt, OneTimeCode, Pat, RefreshToken, UiCode,
 };

@@ -79,7 +79,7 @@ pub mod runtime;
 mod session;
 mod sign_in;
 
-pub use address::{CleartextPolicy, InstanceAddress};
+pub use address::{AppBuild, CleartextPolicy, CleartextPolicyFault, InstanceAddress};
 pub use agents::{
     AgentDirectory, AgentDirectoryListener, AgentDirectorySnapshot, AgentProfile, AgentSkillProfile,
 };
@@ -118,6 +118,7 @@ pub use features::{
 };
 #[cfg(feature = "documents")]
 pub use systemprompt_client::PageView;
+pub use systemprompt_device::protocol::origin::DebugCleartextHosts;
 #[cfg(feature = "documents")]
 pub use systemprompt_models::documents::AccessLevel;
 #[cfg(feature = "documents")]

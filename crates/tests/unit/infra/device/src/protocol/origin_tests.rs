@@ -1,14 +1,75 @@
-use systemprompt_device::protocol::OriginError;
 use systemprompt_device::protocol::origin::{
-    DEFAULT_TOKEN_ENDPOINT_PATH, align_token_endpoint, bearer_allowed, instance_origin,
-    is_device_link_redirect, is_transport_secure, normalize_instance_url, rehome_instance_mcp_url,
-    resolve_instance_path,
+    BuildKind, DEFAULT_TOKEN_ENDPOINT_PATH, DebugCleartextHosts, align_token_endpoint,
+    bearer_allowed, instance_origin, is_device_link_redirect, is_transport_secure,
+    normalize_instance_url, rehome_instance_mcp_url, resolve_instance_path,
 };
+use systemprompt_device::protocol::{CleartextHostsError, OriginError};
 use systemprompt_models::ApiPaths;
 use url::Url;
 
 fn url(raw: &str) -> Url {
     Url::parse(raw).unwrap()
+}
+
+const fn none() -> DebugCleartextHosts {
+    DebugCleartextHosts::none()
+}
+
+fn emulator() -> DebugCleartextHosts {
+    DebugCleartextHosts::declare(&["10.0.2.2", " Dev.Example ", "fd00::1"], BuildKind::Debug)
+        .unwrap()
+}
+
+#[test]
+fn a_declared_debug_host_admits_plain_http_to_itself_only() {
+    let declared = emulator();
+    assert_eq!(declared.hosts(), ["10.0.2.2", "[fd00::1]", "dev.example"]);
+    assert!(declared.is_transport_secure(&url("http://10.0.2.2:8080")));
+    assert!(declared.is_transport_secure(&url("http://dev.example")));
+    assert!(declared.is_transport_secure(&url("http://[fd00::1]:8080")));
+    assert!(declared.is_transport_secure(&url("http://127.0.0.1:8080")));
+    assert!(declared.is_transport_secure(&url("https://example.com")));
+    assert!(!declared.is_transport_secure(&url("http://example.com")));
+    assert!(!declared.is_transport_secure(&url("http://10.0.2.3")));
+    assert!(!declared.is_transport_secure(&url("ftp://10.0.2.2")));
+    assert!(!none().is_transport_secure(&url("http://10.0.2.2:8080")));
+    assert_eq!(
+        normalize_instance_url("http://10.0.2.2:8080/", &declared).unwrap(),
+        "http://10.0.2.2:8080"
+    );
+    assert_eq!(
+        normalize_instance_url("http://10.0.2.2:8080", &none()),
+        Err(OriginError::Insecure)
+    );
+    assert_eq!(
+        normalize_instance_url("http://remote.example", &declared),
+        Err(OriginError::Insecure)
+    );
+    assert_eq!(
+        instance_origin("http://10.0.2.2:8080/base", &declared).unwrap(),
+        "http://10.0.2.2:8080"
+    );
+}
+
+#[test]
+fn a_release_build_declares_no_debug_host_and_a_host_is_bare() {
+    assert_eq!(
+        DebugCleartextHosts::declare(&["10.0.2.2"], BuildKind::Release),
+        Err(CleartextHostsError::ReleaseBuild)
+    );
+    assert_eq!(
+        DebugCleartextHosts::declare::<&str>(&[], BuildKind::Release),
+        Ok(DebugCleartextHosts::none())
+    );
+    for unreadable in ["", "10.0.2.2:8080", "http://10.0.2.2", "dev.example/path"] {
+        assert!(
+            matches!(
+                DebugCleartextHosts::declare(&[unreadable], BuildKind::Debug),
+                Err(CleartextHostsError::Host(_))
+            ),
+            "{unreadable:?}"
+        );
+    }
 }
 
 #[test]
@@ -25,31 +86,31 @@ fn plain_http_only_reaches_loopback() {
 #[test]
 fn instance_urls_normalize() {
     assert_eq!(
-        normalize_instance_url("https://sp.example.com/").unwrap(),
+        normalize_instance_url("https://sp.example.com/", &none()).unwrap(),
         "https://sp.example.com"
     );
     assert_eq!(
-        normalize_instance_url(" https://sp.example.com/base//?q=1#f ").unwrap(),
+        normalize_instance_url(" https://sp.example.com/base//?q=1#f ", &none()).unwrap(),
         "https://sp.example.com/base"
     );
     assert_eq!(
-        normalize_instance_url("http://localhost:8080").unwrap(),
+        normalize_instance_url("http://localhost:8080", &none()).unwrap(),
         "http://localhost:8080"
     );
     assert_eq!(
-        normalize_instance_url("http://remote.example"),
+        normalize_instance_url("http://remote.example", &none()),
         Err(OriginError::Insecure)
     );
     assert_eq!(
-        normalize_instance_url("https://u:p@sp.example.com"),
+        normalize_instance_url("https://u:p@sp.example.com", &none()),
         Err(OriginError::Credentials)
     );
     assert!(matches!(
-        normalize_instance_url("not a url"),
+        normalize_instance_url("not a url", &none()),
         Err(OriginError::Parse(_))
     ));
     assert_eq!(
-        instance_origin("https://sp.example.com/base").unwrap(),
+        instance_origin("https://sp.example.com/base", &none()).unwrap(),
         "https://sp.example.com"
     );
 }

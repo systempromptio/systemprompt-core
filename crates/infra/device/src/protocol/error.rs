@@ -33,13 +33,22 @@ pub enum PubkeyError {
     Length(usize),
 }
 
+/// A debug cleartext host list the app declared that cannot be held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum CleartextHostsError {
+    #[error("a release build declares no cleartext hosts")]
+    ReleaseBuild,
+    #[error("a cleartext host is not a bare host name or address")]
+    Host(#[source] url::ParseError),
+}
+
 /// A URL the harness refuses to send a credential to, or a path that would
 /// leave the instance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum OriginError {
     #[error("not a URL")]
     Parse(#[source] url::ParseError),
-    #[error("plain HTTP is only allowed on loopback")]
+    #[error("plain HTTP is only allowed on loopback or a declared debug host")]
     Insecure,
     #[error("the URL carries a user name or password")]
     Credentials,

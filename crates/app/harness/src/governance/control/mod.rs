@@ -161,8 +161,8 @@ impl Governance {
             extensions,
             ..
         } = instance;
-        let matches =
-            normalize_instance_url(&applied.instance_url).is_ok_and(|url| url == client.base());
+        let matches = normalize_instance_url(&applied.instance_url, client.cleartext())
+            .is_ok_and(|url| url == client.base());
         if !matches {
             tracing::warn!(
                 "the applied snapshot and its client name different instances; nothing is applied"

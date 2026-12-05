@@ -1,20 +1,26 @@
 //! Which addresses `InstanceAddress::parse` admits, and the origin it keeps.
 
-use systemprompt_mobile::{CleartextPolicy, InstanceAddress, MobileError};
+use systemprompt_mobile::{
+    AppBuild, CleartextPolicy, CleartextPolicyFault, DebugCleartextHosts, InstanceAddress,
+    MobileError,
+};
 
-fn release() -> CleartextPolicy {
-    CleartextPolicy::default()
+fn release() -> DebugCleartextHosts {
+    CleartextPolicy {
+        build: AppBuild::Release,
+        debug_hosts: Vec::new(),
+    }
+    .declared()
+    .expect("a release policy")
 }
 
-fn debug() -> CleartextPolicy {
+fn debug() -> DebugCleartextHosts {
     CleartextPolicy {
-        allowed_hosts: vec![
-            "localhost".to_owned(),
-            "127.0.0.1".to_owned(),
-            "10.0.2.2".to_owned(),
-            "::1".to_owned(),
-        ],
+        build: AppBuild::Debug,
+        debug_hosts: vec!["10.0.2.2".to_owned()],
     }
+    .declared()
+    .expect("a debug policy")
 }
 
 fn origin(input: &str) -> String {
@@ -41,31 +47,73 @@ fn https_origin_is_kept_without_a_trailing_slash() {
 }
 
 #[test]
-fn plain_http_is_admitted_only_for_the_hosts_the_policy_lists() {
-    for listed in [
+fn plain_http_reaches_loopback_under_every_policy() {
+    for loopback in [
         "http://localhost:8080",
         "http://127.0.0.1:8080",
-        "http://10.0.2.2:8080",
         "http://[::1]:8080",
     ] {
-        assert!(InstanceAddress::parse(listed, &debug()).is_ok(), "{listed}");
-        assert_eq!(
-            InstanceAddress::parse(listed, &release()),
-            Err(MobileError::CleartextRefused),
-            "a release policy refuses {listed}"
+        assert!(
+            InstanceAddress::parse(loopback, &release()).is_ok(),
+            "{loopback}"
+        );
+        assert!(
+            InstanceAddress::parse(loopback, &debug()).is_ok(),
+            "{loopback}"
         );
     }
-    for unlisted in [
+}
+
+#[test]
+fn a_declared_debug_host_is_admitted_and_no_other() {
+    assert_eq!(
+        InstanceAddress::parse("http://10.0.2.2:8080", &debug())
+            .expect("a declared host")
+            .as_str(),
+        "http://10.0.2.2:8080"
+    );
+    assert_eq!(
+        InstanceAddress::parse("http://10.0.2.2:8080", &release()),
+        Err(MobileError::CleartextRefused),
+        "a release policy refuses the emulator host"
+    );
+    for undeclared in [
         "http://192.168.1.20:8080",
         "http://demo.systemprompt.io",
         "http://8.8.8.8",
     ] {
         assert_eq!(
-            InstanceAddress::parse(unlisted, &debug()),
+            InstanceAddress::parse(undeclared, &debug()),
             Err(MobileError::CleartextRefused),
-            "{unlisted}"
+            "{undeclared}"
         );
     }
+}
+
+#[test]
+fn a_release_build_that_declares_hosts_is_refused() {
+    let refused = CleartextPolicy {
+        build: AppBuild::Release,
+        debug_hosts: vec!["10.0.2.2".to_owned()],
+    }
+    .declared();
+    assert_eq!(
+        refused,
+        Err(MobileError::CleartextPolicyInvalid {
+            fault: CleartextPolicyFault::ReleaseBuildDeclaresHosts
+        })
+    );
+    let unreadable = CleartextPolicy {
+        build: AppBuild::Debug,
+        debug_hosts: vec!["http://10.0.2.2:8080".to_owned()],
+    }
+    .declared();
+    assert_eq!(
+        unreadable,
+        Err(MobileError::CleartextPolicyInvalid {
+            fault: CleartextPolicyFault::UnreadableHost
+        })
+    );
 }
 
 #[test]

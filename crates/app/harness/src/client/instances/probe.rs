@@ -33,7 +33,7 @@ impl AddressProber for DiscoveryProber {
             self.app.platform,
             DevicePlatform::Android | DevicePlatform::Ios
         );
-        let facts = match discover_facts(url.as_str(), &self.app.host, claims).await {
+        let facts = match discover_facts(url.as_str(), &self.app, claims).await {
             Ok(facts) => facts,
             Err(fault) => return refusal(&fault),
         };

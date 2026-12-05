@@ -9,6 +9,7 @@ use chrono::{TimeDelta, Utc};
 use shared::Shared;
 use systemprompt_client::StreamPolicy;
 use systemprompt_device::protocol::manifest::Manifest;
+use systemprompt_device::protocol::origin::DebugCleartextHosts;
 use systemprompt_device::secure::MemorySealer;
 use systemprompt_harness::client::core::{
     ClientContext, Lifecycle, ManualClock, StateCell, Subscription, compiled_features,
@@ -190,6 +191,7 @@ pub(crate) fn settings(version: semver::Version) -> SignInSettings {
             version,
             device_name: Some("phone-1".to_owned()),
             device_fingerprint: Some("phone-1".to_owned()),
+            cleartext: DebugCleartextHosts::none(),
         },
         redirect: Url::parse(REDIRECT).unwrap(),
         stream_policy: fast(),

@@ -24,6 +24,7 @@ use std::sync::Arc;
 
 use semver::Version;
 use systemprompt_client::StreamPolicy;
+use systemprompt_device::protocol::origin::DebugCleartextHosts;
 use systemprompt_harness::client::core::{Lifecycle as Presence, Presence as Present, SystemClock};
 use systemprompt_harness::client::sign_in::{
     self as machine, AppIdentity, CredentialVault, KeyPins,
@@ -50,8 +51,9 @@ pub enum MobilePlatform {
 
 /// What the app says about itself when it constructs the core.
 ///
-/// `cleartext` names the hosts plain HTTP may reach; a release build passes
-/// an empty policy, and every `http://` address is then refused.
+/// `cleartext` declares the build and, for a debug build only, the hosts
+/// beyond loopback plain HTTP may reach; a release build that lists any is
+/// refused with `CleartextPolicyInvalid`.
 /// `product_features` are the features the app implements beyond the
 /// compiled slices, each naming the feature it stands on; the instance's
 /// policy admits or refuses them by the same keys, and one whose feature is
@@ -102,6 +104,7 @@ pub struct App {
     presence: Presence,
     device: DeviceSlice,
     instances: Arc<Instances>,
+    cleartext: DebugCleartextHosts,
     vault: Option<Arc<dyn CredentialVault>>,
     pins: Arc<dyn KeyPins>,
     fingerprint: Option<String>,
@@ -132,7 +135,7 @@ impl App {
         browser: Arc<dyn BrowserLauncher>,
     ) -> Result<Arc<SignIn>, MobileError> {
         let managed = match &options.managed {
-            Some(config) => managed::Managed::check(config, &self.facts.cleartext)?,
+            Some(config) => managed::Managed::check(config, &self.cleartext)?,
             None => managed::Managed::unmanaged(),
         };
         let vault = self
@@ -163,6 +166,7 @@ impl App {
                 version: self.version.clone(),
                 device_name: options.device_name,
                 device_fingerprint: self.fingerprint.clone(),
+                cleartext: self.cleartext.clone(),
             },
             redirect,
             stream_policy: StreamPolicy::default(),
@@ -181,7 +185,7 @@ impl App {
             machine: machine::SignIn::new(platform, settings).on_established(established),
             browser,
             passkey_offered,
-            cleartext: self.facts.cleartext.clone(),
+            cleartext: self.cleartext.clone(),
             default_instance: managed.default_instance(),
         }))
     }
@@ -244,12 +248,13 @@ impl App {
     fn open(facts: AppFacts, data: Option<&Path>) -> Result<Arc<Self>, MobileError> {
         let version = Version::parse(facts.app_version.trim())
             .map_err(|_unparsable| MobileError::InvalidAppVersion)?;
+        let cleartext = facts.cleartext.declared()?;
         device::prepare()?;
         let device = DeviceSlice::open(&facts.app_id)?;
         let vault = platform::credential_vault(&device);
         let pins = platform::key_pins(&device, data);
         let fingerprint = platform::device_fingerprint(&device, data);
-        let instances = Instances::new(facts.cleartext.clone());
+        let instances = Instances::new(cleartext.clone());
         Ok(Arc::new(Self {
             facts,
             version,
@@ -257,6 +262,7 @@ impl App {
             presence: Presence::new(Present::Background),
             device,
             instances,
+            cleartext,
             vault,
             pins,
             fingerprint,
