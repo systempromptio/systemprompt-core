@@ -5,9 +5,8 @@
 //! selecting a step-up or waiting on a provided value are refused; a core
 //! member other than `marketplace-http` waiting on the consumer catalogue,
 //! and an install selecting the consumer origin layer, are refused alike. A
-//! route's
-//! plan carries its step-up, and two plans that differ only in it still share
-//! one protection, so one rate bucket.
+//! route's plan carries its step-up, and two plans that differ only in it
+//! still share one protection, so one rate bucket.
 
 use systemprompt_api::services::middleware::{MountError, recheck, route_plan};
 use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedRouteSet};

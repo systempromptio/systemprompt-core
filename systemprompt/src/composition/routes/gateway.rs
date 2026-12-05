@@ -69,6 +69,30 @@ pub(in crate::composition) fn admit_gateway_route(
             });
         }
     }
+    refuse_defs(member, path, &decl)?;
+    let shape_ok = decl.router.defs().iter().all(|def| {
+        conferrals
+            .iter()
+            .any(|c| c.group == decl.router.group() && c.shape == def.spec.shape())
+    });
+    if !shape_ok {
+        return Err(CompositionError::ConferralShapeMismatch {
+            owner: owner(),
+            base,
+        });
+    }
+    Ok(AdmittedGatewayRoute {
+        owner: member.id.clone(),
+        decl,
+    })
+}
+
+fn refuse_defs(
+    member: &DeclaredMember,
+    path: GatewayPath,
+    decl: &GatewayRouteDecl,
+) -> Result<(), CompositionError> {
+    let owner = || member.id.clone();
     for def in decl.router.defs() {
         let refusal = if path == GatewayPath::OwnPrefixes {
             refused_own_prefix_def(reservations(), member.id.as_str(), def)
@@ -93,21 +117,7 @@ pub(in crate::composition) fn admit_gateway_route(
             None => {},
         }
     }
-    let shape_ok = decl.router.defs().iter().all(|def| {
-        conferrals
-            .iter()
-            .any(|c| c.group == decl.router.group() && c.shape == def.spec.shape())
-    });
-    if !shape_ok {
-        return Err(CompositionError::ConferralShapeMismatch {
-            owner: owner(),
-            base,
-        });
-    }
-    Ok(AdmittedGatewayRoute {
-        owner: member.id.clone(),
-        decl,
-    })
+    Ok(())
 }
 
 pub(in crate::composition) fn check_gateway_overlaps(
