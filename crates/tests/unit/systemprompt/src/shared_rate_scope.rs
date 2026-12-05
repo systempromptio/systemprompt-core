@@ -3,14 +3,19 @@
 //! and refuses a gateway declaration that draws on one. The scope belongs to
 //! the member holding its anchor base: `files-http` holds the documents
 //! scope and `analytics-http` does not; `marketplace-http` holds the consumer
-//! evidence scope and `files-http` does not.
+//! evidence scope and `files-http` does not. The consumer catalogue condition
+//! is `marketplace-http`'s alone, and an install selecting the consumer origin
+//! layer is refused.
 
+use systemprompt::composition::reservations;
 use systemprompt::{CompositionError, reference};
 use systemprompt_extension::router::{
-    BodyLimit, GatewayPath, GatewayRouteDecl, RouteLimits, RouteSet, RouteSpec, foreign_rate_scope,
-    shared_scope_base,
+    BodyLimit, GatewayPath, GatewayRouteDecl, ProvidedValue, RouteCondition, RouteLimits, RouteSet,
+    RouteSpec, foreign_rate_scope, shared_scope_base, unheld_condition,
 };
-use systemprompt_extension::{AuthzPolicy, ContextKind, RateLimit, RouteGroup, SharedRateScope};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup, SharedRateScope,
+};
 
 use crate::probe::{EXT_BASE, PLAIN, Probe, ProbeState, build_with, ok, profile};
 
@@ -180,5 +185,41 @@ fn the_consumer_evidence_scope_belongs_to_the_holder_of_the_consumer_base() {
     assert_eq!(
         foreign_rate_scope(table, defs.defs(), "files-http"),
         Some(SharedRateScope::ConsumerEvidence)
+    );
+}
+
+#[test]
+fn the_consumer_catalogue_condition_is_refused_to_every_member_but_its_holder() {
+    let conditions = [RouteCondition::Provided(ProvidedValue::ConsumerCatalog)];
+    for owner in ["files-http", "analytics-http", "gateway-http"] {
+        assert_eq!(
+            unheld_condition(reservations(), &conditions, owner),
+            Some(ProvidedValue::ConsumerCatalog),
+            "{owner}"
+        );
+    }
+    assert_eq!(
+        unheld_condition(reservations(), &conditions, "marketplace-http"),
+        None,
+        "negative control: the consumer-catalog row's holder holds the condition"
+    );
+}
+
+#[test]
+fn an_install_set_selecting_the_consumer_origin_layer_is_refused() {
+    let error = install(|| {
+        RouteSet::at::<ProbeState>(EXT_BASE, RouteGroup::Extensions)
+            .layer(ProtectionLayer::ConsumerOrigin)
+            .route(http::Method::GET, "/x", ok, PLAIN)
+            .build()
+    })
+    .expect_err("a protection layer is a core member's");
+    assert!(
+        matches!(
+            &error,
+            CompositionError::SelectionByInstall { owner, base }
+                if owner.as_str() == "probe-install" && *base == EXT_BASE
+        ),
+        "{error:?}"
     );
 }
