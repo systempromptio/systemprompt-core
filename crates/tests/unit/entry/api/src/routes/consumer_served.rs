@@ -3,8 +3,9 @@
 //! places in production: the consumer origin guard, the 1 MiB body limit, the
 //! consumer evidence throttle and the consumer response contract. The state is
 //! resolved through `marketplace-http`'s route scope of the given context,
-//! the conferred consumer catalogue included. A request path is read relative
-//! to `/api/v1`.
+//! the conferred consumer catalogue included; a context that does not confer
+//! it fails here, naming the kernel values the catalogue is built from. A
+//! request path is read relative to `/api/v1`.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -94,6 +95,11 @@ fn under_api_v1(mut request: Request<Body>) -> Request<Body> {
 }
 
 pub fn served_consumer(ctx: &AppContext) -> Router {
+    assert!(
+        ctx.kernel().state().confers_row("consumer-catalog"),
+        "the test context confers no consumer catalogue: its kernel state must provide \
+         Arc<EventRouter> and Arc<dyn SecretLookup>, which feed the gateway's bridge views"
+    );
     let admitted = Admitted::__from_facade(AdmittedParts {
         reservations: reservations(),
         routes: [consumer_routes(), consumer_device_routes()]
