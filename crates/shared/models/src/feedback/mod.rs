@@ -54,12 +54,10 @@ impl EvaluatorClient {
     #[must_use]
     pub fn wire_name(&self) -> &str {
         match self {
-            Self::ClaudeCode => "claude-code",
             Self::OpenCode => "open-code",
-            Self::Codex => "codex",
-            Self::Hermes => "hermes",
-            Self::ClaudeDesktop => "claude-desktop",
-            Self::Host(id) => id.as_str(),
+            Self::ClaudeCode | Self::Codex | Self::Hermes | Self::ClaudeDesktop | Self::Host(_) => {
+                self.as_str()
+            },
         }
     }
 
