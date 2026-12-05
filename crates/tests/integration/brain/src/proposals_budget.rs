@@ -117,3 +117,57 @@ async fn replay_spend_is_charged_to_the_daily_budget_and_a_spent_budget_refuses_
     assert_eq!(stored_replay(&h, &id).await, stored);
     h.finish().await;
 }
+
+async fn spend_outside_replay(h: &Harness, tokens: u64) {
+    sqlx::query(
+        "INSERT INTO brain_extractions \
+             (id, outbox_id, pipeline_version, extractor, kind, raw_output, input_tokens, output_tokens) \
+         VALUES ($1, $1, 'live', 'live', 'live', '{}'::jsonb, $2, 0)",
+    )
+    .bind(uuid::Uuid::new_v4().to_string())
+    .bind(i32::try_from(tokens).expect("tokens"))
+    .execute(&h.pg)
+    .await
+    .expect("spend outside replay");
+}
+
+#[tokio::test]
+async fn concurrent_replays_never_spend_past_the_daily_budget() {
+    let call = call_tokens();
+    let daily = 8 * call;
+    let mut setup = Setup::default();
+    setup.profile.extraction.daily_token_budget = daily;
+    let h = Harness::with("brain_proposal_replay_concurrent", setup).await;
+    let who = h.user("admin", ADMIN).await;
+    let author = h.user("author", &[]).await;
+    let caller = Harness::caller(&who, ADMIN);
+    h.model
+        .push(serde_json::json!([price("budget", "emea", "1200")]));
+    h.emit(&Landed::new().event(&author)).await;
+    h.drain().await;
+    spend_outside_replay(&h, 5 * call).await;
+    let (first_id, second_id) = (retire_ownership(&h).await, retire_ownership(&h).await);
+    attach(&h);
+    assert_eq!(
+        ledger(&h).await.0,
+        i64::try_from(6 * call).expect("tokens"),
+        "two runs' worth of budget is left"
+    );
+
+    let (first, second) = tokio::join!(
+        h.service.replay_proposal(&caller, &first_id, window(0)),
+        h.service.replay_proposal(&caller, &second_id, window(0)),
+    );
+
+    let refused = [&first, &second]
+        .iter()
+        .filter(|outcome| matches!(outcome, Err(BrainError::BudgetExhausted)))
+        .count();
+    assert!(refused >= 1, "{first:?} {second:?}");
+    let (spent, _) = ledger(&h).await;
+    assert!(
+        spent <= i64::try_from(daily).expect("tokens"),
+        "concurrent replays draw on reserved budget, never the same tokens: {spent} of {daily}"
+    );
+    h.finish().await;
+}

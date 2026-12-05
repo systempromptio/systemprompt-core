@@ -7,6 +7,9 @@ use systemprompt_extension::notifications::{ResourceVisibility, Visibility, Visi
 use systemprompt_identifiers::{DocumentId, UserId};
 use systemprompt_models::notifications::{Attention, Escalate, FeedQuery, SURFACE_API, SubjectRef};
 use systemprompt_notifications::NotificationsError;
+use systemprompt_notifications::pipeline::{
+    DELIVERY_ABANDONED, MAX_DELIVERY_ATTEMPTS, MAX_VISIBILITY_WAITS, VISIBILITY_UNRESOLVED,
+};
 
 use crate::harness::{Harness, delivery_state, mention, profile, share};
 
@@ -162,5 +165,54 @@ async fn a_failing_visibility_check_withholds_a_row_without_closing_it() {
         1,
         "the row is sent once the provider answers"
     );
+    h.finish().await;
+}
+
+#[tokio::test]
+async fn a_provider_outage_is_not_spent_as_delivery_attempts_and_ends_surfaced() {
+    let flaky = Arc::new(Flaky::default());
+    let provider = Arc::clone(&flaky);
+    let h = Harness::with_seams("notif_visibility_outage", profile(), move |parts| {
+        parts
+            .visibilities
+            .push(provider as Arc<dyn ResourceVisibility>);
+    })
+    .await;
+    let author = h.user("author", &[]).await;
+    let reader = h.user("reader", &[]).await;
+    let (mut event, _) = mention(&author, &reader, &DocumentId::generate(), Utc::now());
+    event.subjects = vec![SubjectRef::new("ledger", DocumentId::generate().as_str())];
+    h.emit(&event).await;
+    let processed = h.process_pending().await;
+    let id = &processed.pending[0];
+    flaky.failing.store(true, Ordering::SeqCst);
+
+    for pass in 1..MAX_VISIBILITY_WAITS {
+        h.pipeline.deliver(&processed.pending).await;
+        assert_eq!(delivery_state(&h, id).await.0, "pending", "pass {pass}");
+        if pass == MAX_DELIVERY_ATTEMPTS {
+            assert!(
+                h.failures(DELIVERY_ABANDONED).await.is_empty(),
+                "an outage does not spend the delivery attempts"
+            );
+        }
+    }
+    h.pipeline.deliver(&processed.pending).await;
+
+    assert!(
+        h.channel.deliveries().is_empty(),
+        "nothing is sent unverified"
+    );
+    assert_eq!(
+        delivery_state(&h, id).await.0,
+        "delivered",
+        "the row is closed at its own limit"
+    );
+    assert_eq!(
+        h.failures(VISIBILITY_UNRESOLVED).await,
+        vec![Some(reader.as_str().to_owned())],
+        "the closed row is recorded, never silently abandoned"
+    );
+    assert!(h.failures(DELIVERY_ABANDONED).await.is_empty());
     h.finish().await;
 }

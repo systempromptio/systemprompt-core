@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "AI gateway"
+text = "A deadlock or serialization failure inside a best-effort admission savepoint (the prepared-body digest or the safety findings) fails the admission transaction, so `retry_transaction_conflicts` runs it again, instead of being logged and absorbed."

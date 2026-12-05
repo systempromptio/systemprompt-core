@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Remote sessions"
+text = "A Remote session whose in-place re-launch fails before its next turn is recorded records the steers it accepted with 202 as the owner's, and one that fails after recording them does not record them again. A steer for a session that left running while its turn ended is recorded instead of only logged, and a cancel waiting in the reserved channel of a re-launch that fails ends the session `cancelled`."

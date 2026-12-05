@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE brain_extractions SET input_tokens = $2, output_tokens = $3 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a041fa1a4ea21adc140a19175c754357e8618de338ade983e6b2e736dde8d3dc"
+}

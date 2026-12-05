@@ -4,7 +4,9 @@
 //! The rows double as the retry ledger. A fact's attempts are its `process`
 //! rows; a notification's delivery history is its `deliver:<surface>` rows
 //! (a channel that failed permanently, never asked again) and its
-//! `deliver_retry:<surface>` rows (one per transient failure of a pass).
+//! `deliver_retry:<surface>` rows (one per transient failure of a pass). A
+//! `deliver_retry:visibility` row is a pass whose visibility check failed: it
+//! is counted apart from the channel attempts, since no channel was asked.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,7 +19,7 @@ use systemprompt_identifiers::{EventOutboxId, NotificationId, UserId};
 use systemprompt_traits::RepositoryError;
 
 use super::Pools;
-use super::stage::FailureStage;
+use super::stage::{FailureStage, VISIBILITY_SURFACE};
 
 /// A failure to record: the outbox fact it came from (if any), the recipient
 /// it concerns (if any), the pipeline stage and why.
@@ -39,11 +41,13 @@ pub struct DeliveryFailure {
 }
 
 /// What earlier delivery passes left on one notification: the surfaces that
-/// failed permanently and the most transient failures any surface has.
+/// failed permanently, the most transient failures any channel has, and the
+/// passes whose visibility check failed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DeliveryHistory {
     pub permanent: HashSet<String>,
     pub attempts: i64,
+    pub visibility_waits: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -162,6 +166,9 @@ impl NotificationFailureRepository {
             match stage {
                 FailureStage::Deliver { surface } => {
                     history.permanent.insert(surface);
+                },
+                FailureStage::DeliverRetry { surface } if surface == VISIBILITY_SURFACE => {
+                    history.visibility_waits = history.visibility_waits.max(row.count);
                 },
                 FailureStage::DeliverRetry { .. } => {
                     history.attempts = history.attempts.max(row.count);

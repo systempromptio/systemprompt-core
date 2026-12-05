@@ -33,7 +33,12 @@ use super::routes_remote_sessions::{
     start_body, started,
 };
 
-async fn until_state(remote: &Remote, owner: &UserId, context_id: &str, want: &str) -> Result<()> {
+pub(super) async fn until_state(
+    remote: &Remote,
+    owner: &UserId,
+    context_id: &str,
+    want: &str,
+) -> Result<()> {
     let mut state = Value::Null;
     for _ in 0..200 {
         state = session_state(remote, owner, context_id).await?;
@@ -45,7 +50,7 @@ async fn until_state(remote: &Remote, owner: &UserId, context_id: &str, want: &s
     anyhow::bail!("the session is {state}, not {want}")
 }
 
-async fn until_launched(remote: &Remote, count: usize) -> Result<()> {
+pub(super) async fn until_launched(remote: &Remote, count: usize) -> Result<()> {
     for _ in 0..200 {
         if remote.launches.lock().expect("launches").len() >= count {
             return Ok(());
@@ -55,11 +60,22 @@ async fn until_launched(remote: &Remote, count: usize) -> Result<()> {
     anyhow::bail!("the role was not launched {count} times")
 }
 
-fn steer(text: &str) -> Value {
+pub(super) async fn until_idle(remote: &Remote) -> Result<()> {
+    for _ in 0..200 {
+        let launched = remote.launches.lock().expect("launches").len();
+        if remote.ends.lock().expect("ends").len() >= launched {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    anyhow::bail!("a launched role never ended")
+}
+
+pub(super) fn steer(text: &str) -> Value {
     json!({ "command": { "kind": "steer", "text": text } })
 }
 
-async fn control(
+pub(super) async fn control(
     remote: &Remote,
     owner: &UserId,
     context_id: &str,
@@ -78,7 +94,7 @@ fn dirs_of(remote: &Remote, context_id: &str) -> Result<SessionDirs> {
     Ok(SessionDirs::under(remote.config.session_root(&context_id)))
 }
 
-fn turning(per_user: u32) -> Mount {
+pub(super) fn turning(per_user: u32) -> Mount {
     Mount {
         per_user: Some(per_user),
         script: Script::TurnEnd,
@@ -97,7 +113,7 @@ async fn user_turns(pool: &DbPool, context_id: &str) -> Result<Vec<i32>> {
     Ok(turns)
 }
 
-async fn events_like(pool: &DbPool, context_id: &str, pattern: &str) -> Result<i64> {
+pub(super) async fn events_like(pool: &DbPool, context_id: &str, pattern: &str) -> Result<i64> {
     let count = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM session_events WHERE context_id = $1 AND event::text LIKE $2",
     )
@@ -324,8 +340,8 @@ async fn a_steer_during_release_relaunches() -> Result<()> {
     assert_eq!(status, StatusCode::ACCEPTED, "{body}");
     gate.notify_one();
     until_launched(&remote, 2).await?;
+    until_idle(&remote).await?;
     until_state(&remote, &owner, &context_id, "released").await?;
-    tokio::time::sleep(Duration::from_millis(300)).await;
     let launches = remote.launches.lock().expect("launches").clone();
     assert_eq!(launches.len(), 2, "exactly one re-launch");
     assert_eq!(launches[1].prompt, "One more thing");
@@ -447,8 +463,8 @@ async fn a_steer_the_role_never_took_relaunches_once_and_is_recorded_once() -> R
     let (status, body) = control(&remote, &owner, &context_id, steer("Late steer")).await?;
     assert_eq!(status, StatusCode::ACCEPTED, "{body}");
     until_launched(&remote, 2).await?;
+    until_idle(&remote).await?;
     until_state(&remote, &owner, &context_id, "released").await?;
-    tokio::time::sleep(Duration::from_millis(300)).await;
 
     assert_eq!(
         steered_texts(&remote),
@@ -497,8 +513,8 @@ async fn two_messages_for_a_released_session_relaunch_it_once() -> Result<()> {
     assert_eq!(first, StatusCode::ACCEPTED, "{first_body}");
     assert_eq!(second, StatusCode::ACCEPTED, "{second_body}");
     until_launched(&remote, 2).await?;
+    until_idle(&remote).await?;
     until_state(&remote, &owner, &context_id, "released").await?;
-    tokio::time::sleep(Duration::from_millis(300)).await;
 
     let launches = remote.launches.lock().expect("launches").clone();
     assert_eq!(launches.len(), 2, "one re-launch for two messages");
@@ -544,7 +560,7 @@ async fn a_cancel_racing_a_relaunch_ends_the_session() -> Result<()> {
         "a steer after the cancel is refused, never lost: {steered} {steered_body}"
     );
     until_state(&remote, &owner, &context_id, "cancelled").await?;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    until_idle(&remote).await?;
     assert_eq!(
         session_state(&remote, &owner, &context_id).await?,
         "cancelled",

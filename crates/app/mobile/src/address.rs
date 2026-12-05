@@ -6,8 +6,7 @@
 //! https, or plain HTTP to loopback. A debug build may add hosts (the
 //! emulator's `10.0.2.2`); a release build adds none, and an `http://`
 //! address outside the rule is refused with `MobileError::CleartextRefused`
-//! before any connection is made. The same declared list reaches discovery
-//! and the instance client, so the two never disagree about an address.
+//! before any connection is made. Discovery applies the declared list.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

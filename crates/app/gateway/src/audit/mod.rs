@@ -163,6 +163,12 @@ impl GatewayAudit {
         }
     }
 
+    #[must_use]
+    pub const fn opened_at(mut self, at: Instant) -> Self {
+        self.started_at = at;
+        self
+    }
+
     pub const fn background(&self) -> &systemprompt_traits::BackgroundTasks {
         &self.background
     }

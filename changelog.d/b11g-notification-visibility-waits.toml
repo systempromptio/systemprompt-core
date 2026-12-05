@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Notifications"
+text = "A delivery pass whose visibility check fails or times out is no longer counted as a delivery attempt, so a provider outage no longer closes visible rows as `delivery_abandoned` after five passes. Such a row waits for the provider, unsent, for up to `MAX_VISIBILITY_WAITS` passes; the last closes it unsent with a `visibility_unresolved` failure row and a warning naming the row and its reader."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Breaking"
+text = "`repository::DeliveryHistory` gains `visibility_waits`. Migrate: add the field to struct literals, or build it with `..Default::default()`."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Added"
+text = "`pipeline::MAX_VISIBILITY_WAITS`, `pipeline::VISIBILITY_UNRESOLVED` and `repository::VISIBILITY_SURFACE`."

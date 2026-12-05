@@ -77,6 +77,12 @@ pub(super) enum Script {
 }
 
 #[derive(Debug, Clone)]
+pub(super) enum ResumeFault {
+    Unavailable,
+    FailAfter(Arc<Notify>),
+}
+
+#[derive(Debug, Clone)]
 pub(super) struct Launched {
     pub(super) resume: Option<EngineSessionId>,
     pub(super) data_root: PathBuf,
@@ -95,6 +101,7 @@ struct ScriptedRole {
     script: Script,
     launches: Launches,
     gate: Option<Arc<Notify>>,
+    resume_fault: Option<ResumeFault>,
 }
 
 struct ScriptGuard {
@@ -272,7 +279,9 @@ fn finished() -> RemoteRoleLine {
 #[async_trait]
 impl RoleLauncher for ScriptedRole {
     fn isolation(&self, _level: RemoteIsolation) -> ModeAvailability {
-        if self.available {
+        let relaunch_refused = matches!(self.resume_fault, Some(ResumeFault::Unavailable))
+            && !self.launches.lock().expect("launches").is_empty();
+        if self.available && !relaunch_refused {
             ModeAvailability::Available
         } else {
             ModeAvailability::Unavailable {
@@ -297,6 +306,12 @@ impl RoleLauncher for ScriptedRole {
             .clone()
             .unwrap_or_else(|| CallId::new(format!("call-{}", launch.context_id)));
         let nth = self.record_launch(&launch);
+        if let (Some(ResumeFault::FailAfter(gate)), Some(_)) = (&self.resume_fault, launch.resume) {
+            gate.notified().await;
+            return Err(systemprompt_agent_runs::RemoteStartError::Launch(Box::new(
+                std::io::Error::other("the scripted re-launch failed"),
+            )));
+        }
         let session = launch
             .resume
             .cloned()
@@ -414,6 +429,7 @@ pub(super) struct Mount {
     pub(super) per_node: Option<u32>,
     pub(super) script: Script,
     pub(super) gate: Option<Arc<Notify>>,
+    pub(super) resume_fault: Option<ResumeFault>,
     disabled: bool,
     prelude: Vec<RemoteRoleLine>,
     call_id: Option<CallId>,
@@ -441,6 +457,7 @@ pub(super) fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         per_node,
         script,
         gate,
+        resume_fault,
         disabled,
         prelude,
         call_id,
@@ -507,6 +524,7 @@ pub(super) fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
             script,
             launches: Arc::clone(&launches),
             gate,
+            resume_fault,
         })),
         targets: HeldTargets::new(fixture_services_view()),
         tasks: BackgroundTasks::default(),

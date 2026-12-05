@@ -33,7 +33,10 @@ async fn opened(
     user_id: systemprompt_identifiers::UserId,
     id: &AiRequestId,
 ) -> GatewayAudit {
-    let audit = GatewayAudit::new(repos, request_ctx(user_id, id.clone()));
+    open(GatewayAudit::new(repos, request_ctx(user_id, id.clone()))).await
+}
+
+async fn open(audit: GatewayAudit) -> GatewayAudit {
     audit
         .open(
             &minimal_request(None, "will fail"),
@@ -139,8 +142,13 @@ async fn a_failure_without_usage_records_its_measured_latency() {
     let user_id = seed_user(&db).await;
     let id = AiRequestId::generate();
     let repos = gateway_repos_in(&db, &private_journal_dir());
-    let audit = opened(&repos, user_id, &id).await;
-    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    let measured = std::time::Duration::from_secs(60);
+    let opened_at = std::time::Instant::now()
+        .checked_sub(measured)
+        .expect("the monotonic clock has run for a minute");
+    let audit =
+        open(GatewayAudit::new(&repos, request_ctx(user_id, id.clone())).opened_at(opened_at))
+            .await;
 
     audit
         .fail("provider unavailable")
@@ -154,7 +162,7 @@ async fn a_failure_without_usage_records_its_measured_latency() {
             .await
             .expect("latency");
     assert!(
-        latency.is_some_and(|ms| ms >= 20),
-        "a failed request records the latency measured up to the failure, got {latency:?}"
+        latency.is_some_and(|ms| (60_000..120_000).contains(&ms)),
+        "a failed request records the latency from its opening to the failure, got {latency:?}"
     );
 }

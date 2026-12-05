@@ -2,9 +2,13 @@
 //! tokens its calls spend and refuses every call once the run's share of
 //! the daily extraction budget is spent.
 //!
-//! `remaining_budget` reads what is left of the daily budget from the token
-//! ledger and refuses a run when nothing is; `record_spend` writes a run's
-//! spend to that ledger after its transaction is rolled back.
+//! `reserve_budget` takes the budget lock, reads what is left of the daily
+//! budget from the token ledger, refuses a run when nothing is, and records
+//! the run's share as a reservation in the same transaction, so concurrent
+//! runs never draw the same tokens. `settle_spend` rewrites the reservation
+//! to what the run spent; a run that never settles (its rollback failed or
+//! its request was cancelled) leaves the whole reservation counted, never
+//! less than it spent.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,7 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use chrono::Utc;
 use sqlx::PgPool;
 use systemprompt_extension::brain::{BrainModelClient, BrainModelError};
-use systemprompt_identifiers::PipelineVersion;
+use systemprompt_identifiers::{BrainExtractionId, PipelineVersion};
 use systemprompt_manifest::profile::BrainProfile;
 use systemprompt_models::brain::{BrainModelRequest, BrainModelResponse};
 
@@ -90,30 +94,40 @@ impl BrainModelClient for CountingModel {
     }
 }
 
-pub(super) async fn remaining_budget(pool: &PgPool, profile: &BrainProfile) -> BrainResult<u64> {
+pub(super) struct Reservation {
+    pub(super) id: BrainExtractionId,
+    pub(super) budget: u64,
+}
+
+pub(super) async fn reserve_budget(
+    pool: &PgPool,
+    profile: &BrainProfile,
+    share: u64,
+    version: &PipelineVersion,
+) -> BrainResult<Reservation> {
+    let mut tx = pool.begin().await?;
+    ExtractionRepository::lock_budget(&mut tx).await?;
     let day_start = ExtractionRepository::day_start(Utc::now());
-    let used = ExtractionRepository::tokens_since(pool, day_start).await?;
-    let remaining = profile
-        .extraction
-        .daily_token_budget
-        .saturating_sub(u64::try_from(used).unwrap_or(0));
+    let used = ExtractionRepository::tokens_since(&mut *tx, day_start).await?;
+    let daily = profile.extraction.daily_token_budget;
+    let remaining = daily.saturating_sub(u64::try_from(used).unwrap_or(0));
     if remaining == 0 {
         return Err(BrainError::BudgetExhausted);
     }
-    Ok(remaining)
+    let budget = (daily / share).min(remaining);
+    let id = ExtractionRepository::record_replay_spend(&mut *tx, version, budget, 0).await?;
+    tx.commit().await?;
+    Ok(Reservation { id, budget })
 }
 
-pub(super) async fn record_spend(
+pub(super) async fn settle_spend(
     pool: &PgPool,
+    reservation: &Reservation,
     counting: &CountingModel,
-    version: &PipelineVersion,
 ) -> BrainResult<()> {
-    if counting.spent() == 0 {
-        return Ok(());
-    }
-    ExtractionRepository::record_replay_spend(
+    ExtractionRepository::settle_replay_spend(
         pool,
-        version,
+        &reservation.id,
         counting.input_tokens(),
         counting.output_tokens(),
     )
