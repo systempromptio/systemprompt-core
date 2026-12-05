@@ -8,8 +8,9 @@
 //! `Cell` children, and a cell's blocks with the cell node's children. The
 //! ids are written only when the whole tree aligns, count for count and
 //! kind for kind; otherwise the seed keeps its own ids and nothing is
-//! written, so a format whose projection is not block-shaped (Markdown
-//! lines) is left as it was.
+//! written. A root carrying `MODEL_BLOCKS_ATTR` (a Markdown document's
+//! `outline`, one node per model block) is the only list aligned, so a
+//! Markdown document's source lines never take part.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +20,7 @@ use systemprompt_provider_contracts::documents::{NodeKind, ProjectionNode};
 
 use super::rich::{WriteError, block_map, blocks, list_of};
 use super::table::is_table_map;
+use crate::documents::codecs::MODEL_BLOCKS_ATTR;
 
 pub fn adopt(doc: &LoroDoc, nodes: &[ProjectionNode]) -> Result<bool, WriteError> {
     let flat = block_nodes(nodes);
@@ -31,6 +33,13 @@ pub fn adopt(doc: &LoroDoc, nodes: &[ProjectionNode]) -> Result<bool, WriteError
 }
 
 fn block_nodes(nodes: &[ProjectionNode]) -> Vec<&ProjectionNode> {
+    if let Some(model) = nodes.iter().find(|node| {
+        node.attrs
+            .get(MODEL_BLOCKS_ATTR)
+            .is_some_and(|flag| flag == "true")
+    }) {
+        return model.children.iter().collect();
+    }
     let mut out = Vec::new();
     for node in nodes {
         match node.kind {

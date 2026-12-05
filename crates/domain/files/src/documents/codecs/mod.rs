@@ -53,7 +53,7 @@ mod zip_package;
 
 pub use file::FileCodec;
 pub use html::HtmlCodec;
-pub use markdown::MarkdownCodec;
+pub use markdown::{MODEL_BLOCKS_ATTR, MarkdownCodec};
 pub use registry::CodecRegistry;
 pub use text::TextCodec;
 
