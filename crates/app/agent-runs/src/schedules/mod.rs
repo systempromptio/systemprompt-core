@@ -9,7 +9,9 @@
 //! [`SessionScheduleJob`] fires what is due once a minute; a schedule whose
 //! fires keep starting nothing is paused with `RepeatedFailure` until its owner
 //! resumes it, and the owner is told of each failed fire and of the pause.
-//! A schedule names an agent its owner may run, checked at create and edit.
+//! A schedule names an agent its owner may run, checked at create, edit and
+//! every fire; a fire whose owner may no longer run the agent pauses the
+//! schedule with `AgentNotPermitted` and tells the owner.
 //!
 //! A schedule is the instance's: it does not depend on a device being on,
 //! so it only ever starts `Remote` sessions.
@@ -30,7 +32,7 @@ mod repository;
 mod rows;
 mod service;
 
-pub use agents::{ScheduleAgents, may_run};
+pub use agents::ScheduleAgents;
 pub use cadence::Cadence;
 pub use error::{MAX_SCHEDULE_NAME_LEN, ScheduleError, ScheduleResult};
 pub use fire::{FirePass, MAX_CONSECUTIVE_FAILURES};

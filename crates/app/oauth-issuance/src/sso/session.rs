@@ -11,7 +11,7 @@
 
 use chrono::{DateTime, Utc};
 use systemprompt_identifiers::{AccessTokenId, SessionId, SessionSource, UserId};
-use systemprompt_models::auth::{AuthenticatedUser, BaseRoles, Permission, UserJwtRequest};
+use systemprompt_models::auth::{AuthenticatedUser, BaseRoles, UserJwtRequest};
 use systemprompt_oauth::services::SessionCreationService;
 use systemprompt_traits::SessionAnalytics;
 use systemprompt_traits::sso::SsoError;
@@ -34,14 +34,6 @@ pub struct MintedSession {
     pub session_id: SessionId,
 }
 
-#[must_use]
-pub fn permissions_for_roles(roles: &[String]) -> Vec<Permission> {
-    match BaseRoles::permission_for(roles) {
-        Permission::Admin => vec![Permission::Admin, Permission::User],
-        held => vec![held],
-    }
-}
-
 pub async fn mint_browser_session(
     session_service: &SessionCreationService,
     config: &IdentityConfigView,
@@ -54,7 +46,7 @@ pub async fn mint_browser_session(
         .await
         .map_err(SsoError::internal)?;
 
-    let permissions = permissions_for_roles(subject.roles);
+    let permissions = BaseRoles::permissions_for(subject.roles);
     let user = AuthenticatedUser::new_with_roles(
         subject.user_id.clone(),
         subject.display_name.to_owned(),

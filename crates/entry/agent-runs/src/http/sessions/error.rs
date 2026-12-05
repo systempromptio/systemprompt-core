@@ -110,6 +110,9 @@ fn schedule_error(error: ScheduleError) -> ApiError {
         | ScheduleError::MalformedCursor(_)
         | ScheduleError::UnknownAgent(_) => ApiError::bad_request(error.to_string()),
         ScheduleError::AgentNotPermitted(_) => ApiError::forbidden(error.to_string()),
+        ScheduleError::AgentRegistryUnavailable => {
+            ApiError::service_unavailable("No agent registry is available to check the schedule")
+        },
         ScheduleError::Remote(error) => remote_error(error),
         other => ApiError::internal("Schedule storage failed", other),
     }

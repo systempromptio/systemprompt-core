@@ -1,7 +1,9 @@
 //! [`ScheduleService`]: an owner's schedules; firing them is in `fire`.
 //!
-//! With [`ScheduleAgents`] set, create and edit refuse an agent the registry
-//! does not hold enabled or the owner may not run.
+//! Create, edit and every start check the agent through [`ScheduleAgents`]:
+//! an agent the registry does not hold enabled, or one the owner may not
+//! run, is refused. A service built without an agent registry refuses every
+//! create, edit and start.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -62,10 +64,14 @@ impl ScheduleService {
         self
     }
 
-    async fn admit_agent(&self, owner: &UserId, agent: &AgentName) -> ScheduleResult<()> {
+    pub(super) async fn admit_agent(
+        &self,
+        owner: &UserId,
+        agent: &AgentName,
+    ) -> ScheduleResult<()> {
         match &self.agents {
             Some(agents) => agents.admit(owner, agent).await,
-            None => Ok(()),
+            None => Err(ScheduleError::AgentRegistryUnavailable),
         }
     }
 

@@ -5,7 +5,11 @@
 //! required one: `admin` satisfies every scope, every scope satisfies
 //! `anonymous`, and `user` and each service or hook scope are satisfied only
 //! by themselves (or `admin`). [`Permission::hierarchy_level`] is a
-//! display/sort order only and never an access decision. [`parse_permissions`]
+//! display/sort order only and never an access decision.
+//! [`Permission::admits`] is the one rule deciding whether held permissions
+//! may use a service that declares required scopes: the proxy applies it to
+//! a request's token and the schedule service to a schedule's owner at
+//! create, edit and every fire. [`parse_permissions`]
 //! / [`permissions_to_string`] are the space-delimited wire codec.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -137,6 +141,19 @@ impl Permission {
                 | (Self::HookGovern, Self::HookGovern)
                 | (Self::HookTrack, Self::HookTrack)
         )
+    }
+
+    #[must_use]
+    pub fn admits(required_scopes: &[String], oauth_required: bool, held: &[Self]) -> bool {
+        if !oauth_required {
+            return true;
+        }
+        required_scopes
+            .iter()
+            .any(|scope| match Self::from_str(scope) {
+                Ok(required) => held.iter().any(|permission| permission.grants(&required)),
+                Err(_) => held.iter().any(|permission| permission.as_str() == scope),
+            })
     }
 
     pub fn user_permissions() -> Vec<Self> {

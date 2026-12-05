@@ -29,8 +29,6 @@ pub use finish::SsoCallback;
 pub use registry::{SsoHookContext, SsoProviderError};
 pub use resolve::ResolvedUser;
 pub use roles::{DirectoryOnlyRoleResolver, RoleResolver};
-pub use session::{
-    BrowserSessionSubject, MintedSession, mint_browser_session, permissions_for_roles,
-};
+pub use session::{BrowserSessionSubject, MintedSession, mint_browser_session};
 pub use start::{SSO_STATE_TTL_SECS, sanitize_return_to};
 pub use systemprompt_traits::sso::CookieSameSite;

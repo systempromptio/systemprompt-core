@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Security (agent runs)"
+text = "a schedule's owner is held to the proxy's scope rule, `Permission::admits`, at create, edit and every fire: an agent that requires OAuth but declares no scope admits no one, a service scope such as `a2a` must be held as a permission, and the owner's permissions are those an interactive token carries for their stored roles (`BaseRoles::permissions_for`). A fire whose owner may no longer run the agent starts nothing, pauses the schedule with the new `agent_not_permitted` pause reason and tells the owner. A schedule service built without an agent registry refuses every create, edit and start (503) instead of admitting them. `permissions_for_roles` moves from `systemprompt_oauth_issuance::sso` to `BaseRoles::permissions_for`, and `schedules::may_run` is removed."

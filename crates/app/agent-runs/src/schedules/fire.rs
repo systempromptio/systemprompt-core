@@ -7,7 +7,10 @@
 //! [`ScheduleService::fire_due`] is the fire job's pass: it claims each due
 //! schedule by moving its next instant on before starting the session,
 //! records what the fire did, and pauses a schedule whose
-//! [`MAX_CONSECUTIVE_FAILURES`]th consecutive fire started nothing. With
+//! [`MAX_CONSECUTIVE_FAILURES`]th consecutive fire started nothing. Every
+//! start first re-checks that the owner may still run the schedule's agent;
+//! a fire refused for that pauses the schedule at once with
+//! `AgentNotPermitted`. With
 //! [`ScheduleNotices`](super::ScheduleNotices) set, every fire that started
 //! nothing tells its owner, and the fire that pauses the schedule says so.
 //!
@@ -18,7 +21,7 @@ use chrono::{DateTime, Utc};
 use systemprompt_models::sessions::{SchedulePauseReason, StartRemoteSessionResponse};
 
 use super::convert::{next_fire, reason_str, start_request};
-use super::error::ScheduleResult;
+use super::error::{ScheduleError, ScheduleResult};
 use super::notify::FailedFire;
 use super::rows::{FireRecord, ScheduleRow};
 use super::service::ScheduleService;
@@ -39,6 +42,7 @@ impl ScheduleService {
         row: &ScheduleRow,
         grants: SessionGrants,
     ) -> ScheduleResult<StartRemoteSessionResponse> {
+        self.admit_agent(&row.user_id, &row.agent_name).await?;
         let handler = self
             .remote
             .as_ref()
@@ -91,28 +95,43 @@ impl ScheduleService {
                     pause_reason: None,
                 }
             },
-            Err(error) => {
-                let failures = row.failures.saturating_add(1);
-                tracing::warn!(schedule = %row.id, %error, failures, "a schedule's fire started nothing");
-                pass.failed += 1;
-                let paused = failures >= MAX_CONSECUTIVE_FAILURES;
-                if let Some(notices) = &self.notices {
-                    let fire = if paused {
-                        FailedFire::Paused { failures }
-                    } else {
-                        FailedFire::Failed { failures }
-                    };
-                    notices
-                        .failed(&self.repo, row, fire, &error.to_string(), now)
-                        .await;
-                }
-                FireRecord {
-                    fired_at: now,
-                    failures,
-                    pause_reason: paused
-                        .then_some(reason_str(SchedulePauseReason::RepeatedFailure)),
-                }
-            },
+            Err(error) => self.failed(row, now, pass, &error).await,
+        }
+    }
+
+    async fn failed(
+        &self,
+        row: &ScheduleRow,
+        now: DateTime<Utc>,
+        pass: &mut FirePass,
+        error: &ScheduleError,
+    ) -> FireRecord<'static> {
+        let failures = row.failures.saturating_add(1);
+        tracing::warn!(schedule = %row.id, %error, failures, "a schedule's fire started nothing");
+        pass.failed += 1;
+        let refused = matches!(error, ScheduleError::AgentNotPermitted(_));
+        let (fire, pause_reason) = if refused {
+            (
+                FailedFire::NotPermitted,
+                Some(SchedulePauseReason::AgentNotPermitted),
+            )
+        } else if failures >= MAX_CONSECUTIVE_FAILURES {
+            (
+                FailedFire::Paused { failures },
+                Some(SchedulePauseReason::RepeatedFailure),
+            )
+        } else {
+            (FailedFire::Failed { failures }, None)
+        };
+        if let Some(notices) = &self.notices {
+            notices
+                .failed(&self.repo, row, fire, &error.to_string(), now)
+                .await;
+        }
+        FireRecord {
+            fired_at: now,
+            failures,
+            pause_reason: pause_reason.map(reason_str),
         }
     }
 }

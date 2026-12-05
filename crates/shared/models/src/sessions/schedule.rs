@@ -43,6 +43,7 @@ pub type UpdateScheduleRequest = CreateScheduleRequest;
 pub enum SchedulePauseReason {
     ByOwner,
     RepeatedFailure,
+    AgentNotPermitted,
 }
 
 /// Whether a schedule fires.

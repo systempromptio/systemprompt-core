@@ -2,13 +2,15 @@
 //!
 //! [`ScheduleNotices`] emits `session.schedule_failed` to the owner for
 //! every fire that started nothing, and `session.schedule_paused` instead when
-//! that fire paused the schedule with `RepeatedFailure`. Each event is about
-//! the schedule ([`SCHEDULE_SUBJECT`]), and [`ScheduleVisibility`] shows a
-//! schedule to its owner only, so the notifications pipeline delivers it
-//! rather than withholding a subject kind no provider names. A sink that is
-//! absent or unavailable skips the notice; a notice that cannot be written is
-//! logged and never fails the fire pass. [`ScheduledSessionNotices`] tells
-//! the owner through the same path when a session a fire started fails.
+//! that fire paused the schedule with `RepeatedFailure`, or with
+//! `AgentNotPermitted` because its owner may no longer run its agent. Each
+//! event is about the schedule ([`SCHEDULE_SUBJECT`]), and
+//! [`ScheduleVisibility`] shows a schedule to its owner only, so the
+//! notifications pipeline delivers it rather than withholding a subject kind no
+//! provider names. A sink that is absent or unavailable skips the notice; a
+//! notice that cannot be written is logged and never fails the fire pass.
+//! [`ScheduledSessionNotices`] tells the owner through the same path when a
+//! session a fire started fails.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,6 +34,7 @@ pub const SCHEDULE_PAUSED_KIND: &str = "session.schedule_paused";
 pub enum FailedFire {
     Failed { failures: i32 },
     Paused { failures: i32 },
+    NotPermitted,
     SessionFailed,
 }
 
@@ -53,6 +56,14 @@ pub fn failure_event(
             format!("Schedule \"{}\" is paused", row.name),
             format!(
                 "It was paused after {failures} fires in a row started nothing; resume it once the cause is fixed. Last: {reason}"
+            ),
+        ),
+        FailedFire::NotPermitted => (
+            SCHEDULE_PAUSED_KIND,
+            format!("Schedule \"{}\" is paused", row.name),
+            format!(
+                "It was paused because its owner may no longer run agent {}; resume it once access is restored. {reason}",
+                row.agent_name
             ),
         ),
         FailedFire::SessionFailed => (

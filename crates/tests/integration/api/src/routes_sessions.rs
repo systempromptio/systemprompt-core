@@ -11,7 +11,7 @@ use chrono::Utc;
 use http::StatusCode;
 use serde_json::{Value, json};
 use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy};
-use systemprompt_agent_runs::schedules::{ScheduleRepository, ScheduleService};
+use systemprompt_agent_runs::schedules::{ScheduleAgents, ScheduleRepository, ScheduleService};
 use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
 use systemprompt_agent_runs::{ApprovalDecider, ApprovalService, SessionService};
 use systemprompt_agent_runs_entry::http::sessions::{approval_routes, session_routes};
@@ -98,7 +98,12 @@ pub(crate) fn mount(pool: &DbPool) -> Result<Sessions> {
         ),
     );
     let decider = ApprovalDecider::new(approvals.clone(), permitting()?);
-    let schedules = ScheduleService::new(ScheduleRepository::new(pool), None);
+    let schedules = ScheduleService::new(ScheduleRepository::new(pool), None).checking_agents(
+        ScheduleAgents::new(
+            Arc::new(crate::session_schedule_agents::FixtureAgents),
+            Arc::new(UserRepository::new(pool)),
+        ),
+    );
     let seed = Dependencies::default()
         .with(Arc::clone(pool))
         .with(sessions.clone())
