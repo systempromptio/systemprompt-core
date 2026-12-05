@@ -40,7 +40,8 @@
 //! the `documents` member confers on `files-http`, never the token
 //! authority, and do not depend on `gateway-http`'s standing. They are
 //! mounted when that member is admitted and the document store is enabled. A
-//! prefix no member holds mounts nothing.
+//! prefix no member holds, or whose holder is not admitted with core standing,
+//! mounts nothing.
 //!
 //! [`gateway_operations`] reads the `gateway` member's sealed
 //! [`GatewayOperations`](systemprompt_extension::router::GatewayOperations);
@@ -59,11 +60,11 @@ pub mod registered;
 use std::sync::Arc;
 
 use axum::Router;
-use systemprompt_extension::Admitted;
 use systemprompt_extension::router::{
     DynConsumerCatalog, DynDriveSurface, DynGatewayOperations, DynGatewaySurface,
     FilesSurfaceError, GatewayRouteState, GatewaySurfaceError, GatewaySurfaceRoutes,
 };
+use systemprompt_extension::{Admitted, StandingTag};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_provider_contracts::DependencyProvider;
@@ -75,43 +76,38 @@ use crate::services::middleware::{RoleGatewayGate, role_gateway_gate};
 const TRAFFIC_PREFIX: &str = "/";
 const DRIVE_PREFIX: &str = "/bridge/drive/manifest";
 
-fn prefix_holder(admitted: &Admitted, prefix: &str) -> Option<ExtensionId> {
+fn core_holder(admitted: &Admitted, prefix: &str) -> Option<ExtensionId> {
     admitted
         .reservations()
         .gateway_prefix_owner(prefix)
         .map(ExtensionId::new)
+        .filter(|owner| admitted.built().standing_of(owner) == Some(StandingTag::Core))
 }
 
 fn surface_routes(
     admitted: &Admitted,
     kernel: &Kernel,
 ) -> Result<GatewaySurfaceRoutes, GatewaySurfaceError> {
-    let Some(owner) = prefix_holder(admitted, TRAFFIC_PREFIX) else {
-        return Ok(GatewaySurfaceRoutes::default());
-    };
-    let (Some(standing), Some(surface)) = (
-        admitted.built().standing_of(&owner),
+    let (Some(owner), Some(surface)) = (
+        core_holder(admitted, TRAFFIC_PREFIX),
         kernel.state().find::<DynGatewaySurface>(),
     ) else {
         return Ok(GatewaySurfaceRoutes::default());
     };
     surface.build(GatewayRouteState {
-        resolved: kernel.route_scoped(&owner, standing, &[]),
+        resolved: kernel.route_scoped(&owner, StandingTag::Core, &[]),
     })
 }
 
 fn drive_routes(admitted: &Admitted, kernel: &Kernel) -> Result<Router, FilesSurfaceError> {
-    let Some(owner) = prefix_holder(admitted, DRIVE_PREFIX) else {
-        return Ok(Router::new());
-    };
-    let (Some(standing), Some(surface)) = (
-        admitted.built().standing_of(&owner),
+    let (Some(owner), Some(surface)) = (
+        core_holder(admitted, DRIVE_PREFIX),
         kernel.state().find::<DynDriveSurface>(),
     ) else {
         return Ok(Router::new());
     };
     Ok(surface
-        .build(&kernel.route_scoped(&owner, standing, &[]))?
+        .build(&kernel.route_scoped(&owner, StandingTag::Core, &[]))?
         .unwrap_or_default())
 }
 
