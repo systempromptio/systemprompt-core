@@ -37,7 +37,7 @@ pub enum ApprovalOutcome {
 
 enum Read {
     Settled(ApprovalOutcome),
-    Waiting(ApprovalRequest),
+    Waiting(Box<ApprovalRequest>),
     Unread,
 }
 
@@ -83,7 +83,7 @@ async fn read(repo: &ApprovalRepository, call_id: &CallId, caller: &UserId) -> R
             ApprovalStatus::Pending if request.expires_at <= chrono::Utc::now() => {
                 Read::Settled(ApprovalOutcome::Expired(Box::new(request)))
             },
-            ApprovalStatus::Pending => Read::Waiting(request),
+            ApprovalStatus::Pending => Read::Waiting(Box::new(request)),
         },
         Ok(None) => {
             tracing::error!(
@@ -111,14 +111,12 @@ pub async fn wait_for_decision(
     caller: &UserId,
 ) -> ApprovalOutcome {
     let deadline = tokio::time::Instant::now() + hold;
-    let mut last_seen: Option<ApprovalRequest> = None;
+    let mut last_seen: Option<Box<ApprovalRequest>> = None;
 
     loop {
         match read(repo, call_id, caller).await {
             Read::Settled(ApprovalOutcome::Missing) => {
-                return last_seen.map_or(ApprovalOutcome::Missing, |r| {
-                    ApprovalOutcome::Denied(Box::new(r))
-                });
+                return last_seen.map_or(ApprovalOutcome::Missing, ApprovalOutcome::Denied);
             },
             Read::Settled(outcome) => return outcome,
             Read::Waiting(request) => last_seen = Some(request),
@@ -127,9 +125,7 @@ pub async fn wait_for_decision(
 
         let now = tokio::time::Instant::now();
         if now >= deadline {
-            return last_seen.map_or(ApprovalOutcome::Missing, |r| {
-                ApprovalOutcome::StillPending(Box::new(r))
-            });
+            return last_seen.map_or(ApprovalOutcome::Missing, ApprovalOutcome::StillPending);
         }
         tokio::time::sleep(POLL_INTERVAL.min(deadline - now)).await;
     }

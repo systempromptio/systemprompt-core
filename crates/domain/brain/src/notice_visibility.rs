@@ -129,12 +129,11 @@ pub enum BrainCellState {
 impl BrainHandleCell {
     #[must_use]
     pub fn state(&self) -> BrainCellState {
-        match self.0.get() {
-            None => BrainCellState::Unbound,
-            Some(slot) => slot.get().map_or(BrainCellState::Disabled, |handle| {
+        self.0.get().map_or(BrainCellState::Unbound, |slot| {
+            slot.get().map_or(BrainCellState::Disabled, |handle| {
                 BrainCellState::Built(Arc::clone(handle.service()))
-            }),
-        }
+            })
+        })
     }
 }
 

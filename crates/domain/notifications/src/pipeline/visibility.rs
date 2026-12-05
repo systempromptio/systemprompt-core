@@ -58,7 +58,7 @@ impl RowVisibility {
         matches!(self, Self::Hidden)
     }
 
-    fn of(verdict: Option<&Result<bool, Withheld>>) -> Self {
+    const fn of(verdict: Option<&Result<bool, Withheld>>) -> Self {
         match verdict {
             Some(Ok(_)) => Self::Visible,
             Some(Err(Withheld::Hidden { .. } | Withheld::NoProvider { .. })) | None => Self::Hidden,

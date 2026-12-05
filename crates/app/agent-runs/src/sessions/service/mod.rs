@@ -78,9 +78,11 @@ pub struct NewSession<'a> {
     pub node_id: Option<&'a InstanceId>,
 }
 
-/// What a capped start did: created the record, found it already there,
-/// found the session the owner already started under the same key, or
-/// refused because the owner already holds `active` sessions at the cap.
+/// What a capped start did.
+///
+/// It created the record, found it already there, found the session the owner
+/// already started under the same key, or refused because the owner already
+/// holds `active` sessions at the cap.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CappedStart {
     Created,
@@ -105,7 +107,9 @@ pub struct SessionOwner {
     pub summary: SessionSummary,
 }
 
-/// Where a control command went. `Released` took it nowhere: the session's
+/// Where a control command went.
+///
+/// `Released` took it nowhere: the session's
 /// turn has ended and its caller re-launches or ends it. `AlreadyQueued`
 /// queued nothing: the device's queue holds a steer under the same message id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

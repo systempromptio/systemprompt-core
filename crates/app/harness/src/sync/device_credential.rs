@@ -90,7 +90,7 @@ impl DeviceRenewal {
     ) -> Result<bool, AccountsError> {
         let _held = self.gate.lock().await;
         let stored = store.device(account)?;
-        if !stored.is_some_and(|entry| entry.credential.expose() == refused.expose()) {
+        if stored.is_none_or(|entry| entry.credential.expose() != refused.expose()) {
             return Ok(false);
         }
         tracing::warn!(

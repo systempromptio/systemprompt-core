@@ -70,9 +70,10 @@ pub struct HeldCallScope<'a> {
     pub tool: &'a McpToolName,
 }
 
-/// An allow for the session the approval decider recorded for its requester,
-/// read with every column its seal covers so the ledger can verify it: a row
-/// whose decision, holder or target was edited after it was sealed does not
+/// An allow for the session the approval decider recorded for its requester.
+///
+/// It is read with every column its seal covers so the ledger can verify it: a
+/// row whose decision, holder or target was edited after it was sealed does not
 /// verify.
 #[derive(Debug, Clone)]
 pub struct StandingAllow {

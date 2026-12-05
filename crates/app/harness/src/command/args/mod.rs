@@ -110,9 +110,11 @@ pub struct RunArgs {
     pub timeout: Option<Duration>,
 }
 
-/// The arguments of `remote`: a controlled `run` and the instance it signs
-/// in to with the token the first line of standard input carries, and the
-/// engine session it re-opens when the instance relaunches it.
+/// The arguments of `remote`.
+///
+/// A controlled `run` and the instance it signs in to with the token the first
+/// line of standard input carries, and the engine session it re-opens when the
+/// instance relaunches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteArgs {
     pub run: RunArgs,
