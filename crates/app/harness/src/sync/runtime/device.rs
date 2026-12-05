@@ -3,9 +3,9 @@
 //! the account, handed to governance as device evidence. A refused enrolment is
 //! tried again after 2 s, doubling up to an hour; a refused device credential
 //! forgets the device while the store still holds that credential, so the next
-//! capture enrols again. Enrolment and forgetting go through the install's one
-//! [`DeviceRenewal`](crate::sync::device_credential::DeviceRenewal), which the
-//! control channel shares. A device enrolled for another user is not used.
+//! capture enrols again. Enrolment and forgetting go through the account
+//! store's one [`DeviceRenewal`] gate, which the control channel shares. A
+//! device enrolled for another user is not used.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::{RuntimeFiles, WaitKey};
 use crate::sync::cadence::enrol_delay;
-use crate::sync::device_credential::{EnrolScope, device_for};
+use crate::sync::device_credential::{DeviceRenewal, EnrolScope, device_for};
 use crate::sync::poll::Scope;
 use crate::sync::ports::Store;
 use crate::sync::target::Target;
@@ -61,8 +61,7 @@ impl RuntimeFiles {
         if !self.due(&WaitKey::Enrol, now) {
             return None;
         }
-        let enrolled = self
-            .renewal
+        let enrolled = DeviceRenewal::of(&scope.store)
             .enrol(EnrolScope {
                 store: &scope.store,
                 instance: &scope.instance,
@@ -89,8 +88,7 @@ impl RuntimeFiles {
         scope: &Scope<S, T>,
         refused: &DeviceCredential,
     ) {
-        match self
-            .renewal
+        match DeviceRenewal::of(&scope.store)
             .forget_refused(&scope.store, &scope.account, refused)
             .await
         {

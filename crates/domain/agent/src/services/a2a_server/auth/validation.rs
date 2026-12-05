@@ -147,18 +147,16 @@ fn missing_scopes_reason(
         return Some("Agent requires OAuth but declares no scopes".to_owned());
     }
 
-    let has_required_scope = required_scopes.iter().any(|required_scope| {
-        claims.permissions.iter().any(|user_perm| {
-            Permission::from_str(user_perm).is_ok_and(|p| p.grants(required_scope))
-        })
-    });
-
-    if has_required_scope {
-        return None;
-    }
-
     let required_scopes_str: Vec<String> =
         required_scopes.iter().map(ToString::to_string).collect();
+    let held: Vec<Permission> = claims
+        .permissions
+        .iter()
+        .filter_map(|permission| Permission::from_str(permission).ok())
+        .collect();
+    if Permission::admits(&required_scopes_str, true, &held) {
+        return None;
+    }
 
     tracing::warn!(
         username = %claims.username,

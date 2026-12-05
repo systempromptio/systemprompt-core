@@ -23,7 +23,7 @@ pub(super) fn listing_scope(req_ctx: &RequestContext) -> ClientOwnerScope {
 fn may_manage(req_ctx: &RequestContext, client: &OAuthClient) -> bool {
     match req_ctx.user_type() {
         UserType::Admin => true,
-        UserType::Anon => false,
+        UserType::Anon | UserType::Unknown => false,
         _ => client.owner_user_id == *req_ctx.user_id(),
     }
 }

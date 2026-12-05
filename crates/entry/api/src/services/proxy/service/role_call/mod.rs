@@ -64,7 +64,6 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use systemprompt_identifiers::ServiceName;
 use systemprompt_models::RequestContext;
-use systemprompt_models::auth::UserType;
 use systemprompt_models::sessions::is_role_purpose;
 use systemprompt_runtime::AppContext;
 
@@ -128,7 +127,7 @@ pub(super) async fn gate(
     }
     match caller {
         Some(caller) if is_role_caller(Some(caller)) => govern(ctx, service, caller, request).await,
-        Some(caller) if caller.user_type() != UserType::Anon => {
+        Some(caller) if !caller.is_anonymous() => {
             caller::govern(ctx, service, caller, request).await
         },
         _ => unidentified::govern_unidentified(service, request).await,

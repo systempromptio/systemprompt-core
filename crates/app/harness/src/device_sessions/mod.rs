@@ -20,9 +20,9 @@
 //!
 //! The control consumer and the upload read the device credential from the
 //! account store at each call. A credential the instance refuses is renewed
-//! through the install's
-//! [`DeviceRenewal`](crate::sync::device_credential::DeviceRenewal), shared
-//! with the sync engine, and one that cannot be renewed reads as
+//! through the account store's
+//! [`DeviceRenewal`](crate::sync::device_credential::DeviceRenewal), whose
+//! gate the sync engine shares, and one that cannot be renewed reads as
 //! [`ControlLink::Refused`](systemprompt_device::control::ControlLink::Refused)
 //! on [`DeviceSessions::control_link`].
 //!

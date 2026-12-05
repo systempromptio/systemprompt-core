@@ -5,8 +5,10 @@
 //! copy, written owner-only, and only then becomes the state, so a failed write
 //! changes nothing. Memory-only state (session tokens, PATs kept for this run,
 //! summaries, the browser sign-in in progress) sits beside it under a short
-//! lock that is never held across an await. A missing store file is an
-//! empty store; one that does not decode fails the open and is left untouched.
+//! lock that is never held across an await. The device renewal gate is the
+//! accounts' own, so every clone renews the device behind the same gate. A
+//! missing store file is an empty store; one that does not decode fails the
+//! open and is left untouched.
 //! The accounts are opened inside the tokio runtime they run on, since their
 //! renewal tasks are spawned there.
 //!
@@ -76,6 +78,7 @@ pub(crate) struct Inner {
     pub(crate) state: Mutex<State>,
     pub(crate) writer: Mutex<()>,
     pub(crate) mint_locks: Mutex<HashMap<AccountId, Arc<tokio::sync::Mutex<()>>>>,
+    pub(crate) renewal: Arc<tokio::sync::Mutex<()>>,
     pub(crate) snapshot: watch::Sender<AccountsSnapshot>,
     pub(crate) renewed: broadcast::Sender<Renewed>,
     pub(crate) shutdown: CancellationToken,
@@ -134,6 +137,7 @@ impl Accounts {
             }),
             writer: Mutex::new(()),
             mint_locks: Mutex::new(HashMap::new()),
+            renewal: Arc::new(tokio::sync::Mutex::new(())),
             snapshot,
             renewed,
             shutdown: CancellationToken::new(),
@@ -154,6 +158,11 @@ impl Accounts {
     #[must_use]
     pub fn device_name(&self) -> &str {
         &self.inner.device_name
+    }
+
+    #[must_use]
+    pub fn renewal_gate(&self) -> Arc<tokio::sync::Mutex<()>> {
+        Arc::clone(&self.inner.renewal)
     }
 
     #[must_use]

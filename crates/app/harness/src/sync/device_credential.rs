@@ -6,9 +6,9 @@
 //! for another user than the account's is not this account's. [`DeviceRenewal`]
 //! forgets a refused credential only while the store still holds that very
 //! credential, and enrols only while the store holds no device for the user,
-//! both behind one gate; refusals seen at once by the sync loop and the
-//! control channel therefore enrol once, and whoever comes second reads the
-//! credential the first one kept. [`AccountDevice`] is the
+//! both behind the account store's one gate; refusals seen at once by the sync
+//! loop and the control channel therefore enrol once, and whoever comes second
+//! reads the credential the first one kept. [`AccountDevice`] is the
 //! [`DeviceCredentialSource`] the control channel and the session upload read.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -67,17 +67,19 @@ impl<S: Store> std::fmt::Debug for EnrolScope<'_, S> {
     }
 }
 
-/// The one gate of device renewal for this install; every clone is the same
-/// gate.
-#[derive(Debug, Clone, Default)]
+/// The device renewal of an account store, behind the store's one gate
+/// ([`Store::renewal_gate`]); a host cannot build a second gate.
+#[derive(Debug, Clone)]
 pub struct DeviceRenewal {
     gate: Arc<Mutex<()>>,
 }
 
 impl DeviceRenewal {
     #[must_use]
-    pub fn new() -> Self {
-        Self::default()
+    pub fn of<S: Store>(store: &S) -> Self {
+        Self {
+            gate: store.renewal_gate(),
+        }
     }
 
     pub async fn forget_refused<S: Store>(
@@ -140,8 +142,8 @@ impl DeviceRenewal {
 }
 
 /// One account's device credential as the control channel and the session
-/// upload read it: from the store at each call, renewed through the
-/// install's [`DeviceRenewal`].
+/// upload read it: from the store at each call, renewed through the store's
+/// [`DeviceRenewal`].
 #[derive(Clone)]
 pub struct AccountDevice<S: Store> {
     pub store: S,
@@ -149,7 +151,6 @@ pub struct AccountDevice<S: Store> {
     pub account: AccountId,
     pub user: UserId,
     pub label: String,
-    pub renewal: DeviceRenewal,
 }
 
 impl<S: Store> std::fmt::Debug for AccountDevice<S> {
@@ -174,9 +175,9 @@ impl<S: Store> DeviceCredentialSource for AccountDevice<S> {
     }
 
     async fn renew(&self, refused: Option<&DeviceCredential>) -> Renewal {
+        let renewal = DeviceRenewal::of(&self.store);
         if let Some(refused) = refused
-            && let Err(error) = self
-                .renewal
+            && let Err(error) = renewal
                 .forget_refused(&self.store, &self.account, refused)
                 .await
         {
@@ -190,7 +191,7 @@ impl<S: Store> DeviceCredentialSource for AccountDevice<S> {
             user: &self.user,
             label: &self.label,
         };
-        match self.renewal.enrol(scope).await {
+        match renewal.enrol(scope).await {
             Ok(_) => Renewal::Renewed,
             Err(error) => {
                 tracing::warn!(account = %self.account, error = %error, "the device could not be enrolled again");

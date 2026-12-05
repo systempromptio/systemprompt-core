@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Agents"
+text = "An agent invocation from a member and the A2A server check an agent's OAuth scopes with `Permission::admits` over the permissions the user's roles carry. An agent that requires OAuth and declares no scope admits no one."

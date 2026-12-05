@@ -37,6 +37,8 @@ mod jobs_consolidate;
 #[cfg(test)]
 mod model_schema;
 #[cfg(test)]
+mod notice_visibility_cell;
+#[cfg(test)]
 mod outcomes_cited;
 #[cfg(test)]
 mod outcomes_db;

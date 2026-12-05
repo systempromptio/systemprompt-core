@@ -10,6 +10,11 @@
 //! call by a grant for its tool name, which no held call with a target ever
 //! writes.
 //!
+//! A remote role's Drive write ([`DriveWrite::is_engine_write`]) is allowed
+//! once only: its owner decides each write, so it is never answered from a
+//! session grant and an allow for the session given to one is refused
+//! (`SessionAllow::Refused`) with nothing recorded.
+//!
 //! A request to widen the sandbox policy (its input is a
 //! [`WidenPolicyRequest`]) is never answered from a session grant: a grant
 //! names a tool, and the tool a widening names is the one the sandbox denied,
@@ -32,10 +37,10 @@
 
 use systemprompt_governance::policy::ApprovalRequest;
 use systemprompt_identifiers::{ContextId, UserId};
-use systemprompt_models::sessions::{ExecutionMode, HeldTarget, WidenPolicyRequest};
+use systemprompt_models::sessions::{DriveWrite, ExecutionMode, HeldTarget, WidenPolicyRequest};
 
 use super::ApprovalDecider;
-use crate::approvals::repository::HeldCallScope;
+use crate::approvals::repository::{HeldCallRow, HeldCallScope};
 use crate::sessions::service::summary_of;
 use crate::sessions::{PolicyRefusal, SessionRow, SessionsError, SessionsResult};
 
@@ -52,11 +57,41 @@ pub(super) fn unseen_input(request: &ApprovalRequest, seen: Option<&str>) -> Ses
     }
 }
 
-pub(super) fn allowed_once_only(
-    session: &SessionRow,
+pub(super) fn held_target(held: &HeldCallRow) -> Option<HeldTarget> {
+    match (&held.mcp_server, &held.mcp_tool) {
+        (Some(server), Some(tool)) => Some(HeldTarget {
+            server: server.clone(),
+            tool: tool.clone(),
+        }),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SessionAllow {
+    Granted,
+    Once,
+    Refused,
+}
+
+pub(super) fn session_allow(
+    session: Option<&SessionRow>,
     request: &ApprovalRequest,
-) -> SessionsResult<bool> {
-    Ok(summary_of(session)?.mode == ExecutionMode::Remote && is_widening(request))
+    target: Option<&HeldTarget>,
+) -> SessionsResult<SessionAllow> {
+    if target.is_some_and(DriveWrite::is_engine_write) {
+        return Ok(SessionAllow::Refused);
+    }
+    let Some(session) = session else {
+        return Ok(SessionAllow::Once);
+    };
+    Ok(
+        if summary_of(session)?.mode == ExecutionMode::Remote && is_widening(request) {
+            SessionAllow::Once
+        } else {
+            SessionAllow::Granted
+        },
+    )
 }
 
 impl ApprovalDecider {
@@ -78,7 +113,7 @@ impl ApprovalDecider {
         request: &ApprovalRequest,
         target: Option<&HeldTarget>,
     ) -> SessionsResult<bool> {
-        if is_widening(request) {
+        if is_widening(request) || target.is_some_and(DriveWrite::is_engine_write) {
             return Ok(false);
         }
         let standing = match target {

@@ -1,10 +1,11 @@
 //! Agent-card listing endpoints with default-first ordering.
 //!
-//! The listing is public. An anonymous caller (anonymous or unknown user
-//! type) gets the enabled agents only, each as [`AgentCard::public_view`]:
-//! the system instructions, the runtime status (process id and port) and
-//! the MCP server list are kept for a caller who presented a credential.
-//! The body depends on the caller, so it is marked private and uncacheable.
+//! The listing is public. Only an administrator gets every configured agent
+//! as its full card; every other caller, signed in or not, gets the enabled
+//! agents only, each as [`AgentCard::public_view`]: the system instructions,
+//! the runtime status (process id and port) and the MCP server list are kept
+//! for an administrator. The body depends on the caller, so it is marked
+//! private and uncacheable.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,6 +16,7 @@ use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use systemprompt_database::ServiceRepository;
 use systemprompt_identifiers::ServiceName;
+use systemprompt_models::auth::UserType;
 use systemprompt_models::{CollectionResponse, RequestContext};
 
 use systemprompt_agent::models::a2a::{AgentCard, AgentExtension, McpServerMetadata};
@@ -30,15 +32,15 @@ pub async fn handle_agent_registry(
     let registry = AgentRegistry::new(&state.services);
     let site = state.site.card_site();
 
-    let anonymous = req_ctx.is_anonymous();
-    let agents = if anonymous {
-        registry.list_enabled_agents(state.site.cloud)
-    } else {
+    let administrator = req_ctx.user_type() == UserType::Admin;
+    let agents = if administrator {
         registry.list_agents()
+    } else {
+        registry.list_enabled_agents(state.site.cloud)
     };
     let mut agent_cards = build_agent_cards(&registry, &state.service_table, site, agents).await;
     sort_default_first(&mut agent_cards);
-    if anonymous {
+    if !administrator {
         agent_cards.iter_mut().for_each(AgentCard::public_view);
     }
     (

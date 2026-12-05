@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "Agents"
+text = "The authenticated agent registry listing returns every configured agent's full card to an administrator only. Every other caller, signed in or not, gets the enabled agents as their public view, without system instructions, runtime status or MCP server list."

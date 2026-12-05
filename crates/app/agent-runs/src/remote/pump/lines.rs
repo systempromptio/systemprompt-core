@@ -16,8 +16,8 @@
 //! a malformed name, or a server that is not one of its enabled internal MCP
 //! servers) is rejected to the role at once and never held. A held call the
 //! owner already allowed for the session is answered from the standing grant
-//! for its exact server and tool, matched as two fields. A held call is kept
-//! with its target, which decides how its owner's allow reaches the role.
+//! for its exact server and tool, matched as two fields; a Drive write never
+//! is, since its owner decides each write.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -164,7 +164,6 @@ impl Pump {
             call_id.clone(),
             HeldAsk {
                 permission: permission_id,
-                target: asked.target.cloned(),
             },
         );
         if let Err(error) = self.hold(asked).await {

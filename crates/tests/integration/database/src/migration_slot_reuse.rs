@@ -279,4 +279,6 @@ async fn a_fresh_database_stamps_real_migrations_but_not_tombstones() {
 
 mod checksum_transition;
 
+mod renumbered;
+
 mod schema_ahead;

@@ -61,6 +61,7 @@ fn an_approval_names_its_server_and_tool_as_two_fields() {
         "target": {"server": "calendar", "tool": "create_event"},
         "summary": "standup",
         "input_hash": "",
+        "session_allow": true,
         "requested_at": "2026-11-28T10:00:00Z",
         "expires_at": "2026-11-28T10:15:00Z"
     });

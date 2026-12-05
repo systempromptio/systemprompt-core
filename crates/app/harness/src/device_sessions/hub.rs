@@ -30,7 +30,7 @@ use systemprompt_models::sessions::{
 use systemprompt_traits::{CancellationToken, OwnedTask};
 use tokio::sync::watch;
 
-use crate::sync::device_credential::{AccountDevice, DeviceRenewal, device_for};
+use crate::sync::device_credential::{AccountDevice, device_for};
 
 const JOURNAL_DIR: &str = "journal";
 const RECORDS_DIR: &str = "records";
@@ -38,15 +38,14 @@ const CONTROL_CURSOR: &str = "control.cursor";
 
 pub(super) type Targets = Arc<Mutex<HashMap<ContextId, Target>>>;
 
-/// What the host already holds: its engine, its accounts, the install's
-/// device renewal the sync engine shares, the directory the device keeps its
+/// What the host already holds: its engine, its accounts (whose one device
+/// renewal gate the sync engine shares), the directory the device keeps its
 /// session journals and control cursor in, and the cancellation of its
 /// services.
 #[derive(Clone)]
 pub struct DeviceSessionsParts {
     pub engine: Engine,
     pub accounts: Accounts,
-    pub renewal: DeviceRenewal,
     pub dir: PathBuf,
     pub cancel: CancellationToken,
 }
@@ -115,7 +114,6 @@ impl DeviceSessions {
             account,
             user,
             label: accounts.device_name().to_owned(),
-            renewal: parts.renewal.clone(),
         });
         let ingest: DynIngest = Arc::new(InstanceIngest::new(
             client.clone(),

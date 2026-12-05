@@ -23,7 +23,6 @@ use tokio_util::sync::CancellationToken;
 use crate::sync::account_loop::LoopContext;
 use crate::sync::cadence::{Clock, SystemClock};
 use crate::sync::counts::{self, AccountCounts};
-use crate::sync::device_credential::DeviceRenewal;
 use crate::sync::error::SyncError;
 use crate::sync::heartbeat::{Heartbeat, HeartbeatState, Reporter};
 use crate::sync::ports::Store;
@@ -36,9 +35,9 @@ use crate::sync::target::{LiveTarget, Target};
 /// them; `governance` is the same instance, kept for device evidence, usage
 /// totals and session bindings. `state_dir` holds the receipts outboxes,
 /// `cache_dir` the plugin bundle file cache; `release_version` is this build's
-/// own version, reported by the heartbeat; `renewal` is the install's one
-/// device renewal, shared with the device's session control; `cancel` stops
-/// every task.
+/// own version, reported by the heartbeat; `cancel` stops every task. The
+/// device renewal is the accounts' own gate, which the device's session
+/// control shares.
 pub struct SyncDeps {
     pub accounts: Accounts,
     pub governance: Arc<Governance>,
@@ -47,7 +46,6 @@ pub struct SyncDeps {
     pub state_dir: PathBuf,
     pub cache_dir: PathBuf,
     pub release_version: String,
-    pub renewal: DeviceRenewal,
     pub cancel: CancellationToken,
 }
 
@@ -88,7 +86,7 @@ impl fmt::Debug for SyncEngine {
 
 /// The collaborators [`SyncEngine::launch`] runs over: the accounts store, the
 /// apply target, the accounts snapshots it follows and the clock its statuses
-/// and backoffs read, and the install's device renewal.
+/// and backoffs read; the device renewal is the store's own gate.
 pub struct Launch<S: Store, T: Target> {
     pub store: S,
     pub target: T,
@@ -98,7 +96,6 @@ pub struct Launch<S: Store, T: Target> {
     pub cache_dir: PathBuf,
     pub device_label: String,
     pub release_version: String,
-    pub renewal: DeviceRenewal,
     pub cancel: CancellationToken,
 }
 
@@ -124,7 +121,6 @@ impl SyncEngine {
             state_dir,
             cache_dir,
             release_version,
-            renewal,
             cancel,
         } = deps;
         let launch = Launch {
@@ -136,7 +132,6 @@ impl SyncEngine {
             cache_dir,
             device_label: accounts.device_name().to_owned(),
             release_version,
-            renewal,
             cancel,
         };
         Ok(Self::launch(launch, &runtime))
@@ -159,7 +154,6 @@ impl SyncEngine {
             state_dir: launch.state_dir,
             cache_dir: launch.cache_dir,
             device_label: launch.device_label,
-            renewal: launch.renewal,
         };
         let supervisor = Supervisor {
             context,

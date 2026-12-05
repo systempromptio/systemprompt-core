@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Notifications"
+text = "A notice about a brain fact whose visibility check fails, or that is checked before the brain is bound, is withheld and checked again rather than closed. Only a fact the reader may not see, or a disabled brain, hides it."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`BrainHandleCell::service` is replaced by `BrainHandleCell::state`, which returns `BrainCellState::{Unbound, Disabled, Built}`."

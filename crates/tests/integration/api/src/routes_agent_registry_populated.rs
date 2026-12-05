@@ -5,7 +5,8 @@
 //! builder is never exercised. Opting into the messaging bootstrap seeds one
 //! enabled agent, which lets the card builder run for real: the runtime status
 //! it attaches is read from the `services` table, so the same agent yields
-//! `NotStarted` with no row and the row's own status once one exists.
+//! `NotStarted` with no row and the row's own status once one exists. Only an
+//! administrator is shown the full card; every other caller its identity.
 
 use axum::Extension;
 use systemprompt_agent_entry::http::registry::create_mcp_extensions_from_config;
@@ -28,7 +29,7 @@ async fn setup() -> anyhow::Result<(DbPool, std::sync::Arc<systemprompt_runtime:
 }
 
 async fn list_cards() -> anyhow::Result<serde_json::Value> {
-    list_cards_as(UserType::User).await
+    list_cards_as(UserType::Admin).await
 }
 
 async fn list_cards_as(user_type: UserType) -> anyhow::Result<serde_json::Value> {
@@ -73,7 +74,7 @@ async fn a_card_reports_the_status_of_the_agents_service_row() -> anyhow::Result
     seed_running_service(&ctx, agent, "agent", 9250).await?;
 
     let app = crate::common::mounted_set(&ctx, registry_routes()).layer(Extension(
-        request_context("registry_reader").with_user_type(UserType::User),
+        request_context("registry_reader").with_user_type(UserType::Admin),
     ));
     let resp = app.oneshot(empty_get("/")).await?;
     let (status, body) = body_to_string(resp).await?;
@@ -91,17 +92,21 @@ async fn a_card_reports_the_status_of_the_agents_service_row() -> anyhow::Result
 }
 
 #[tokio::test]
-async fn an_anonymous_caller_gets_each_card_with_its_identity_only() -> anyhow::Result<()> {
-    let listing = list_cards_as(UserType::Anon).await?;
+async fn a_caller_other_than_an_administrator_gets_each_card_with_its_identity_only()
+-> anyhow::Result<()> {
+    for user_type in [UserType::Anon, UserType::User] {
+        identity_only(&list_cards_as(user_type).await?);
+    }
+    Ok(())
+}
+
+fn identity_only(listing: &serde_json::Value) {
     let items = listing["data"]
         .as_array()
         .or_else(|| listing.as_array())
         .cloned()
         .unwrap_or_default();
-    assert!(
-        !items.is_empty(),
-        "an anonymous caller still lists the agents"
-    );
+    assert!(!items.is_empty(), "the enabled agents are still listed");
     for card in &items {
         assert!(card["name"].is_string() && card["description"].is_string());
         let uris: Vec<&str> = card["capabilities"]["extensions"]
@@ -111,10 +116,9 @@ async fn an_anonymous_caller_gets_each_card_with_its_identity_only() -> anyhow::
         assert_eq!(
             uris,
             ["systemprompt:agent-identity"],
-            "no system instructions, runtime status or MCP list reaches an anonymous caller: {card}"
+            "no system instructions, runtime status or MCP list reaches a non-administrator: {card}"
         );
     }
-    Ok(())
 }
 
 #[test]
@@ -231,7 +235,7 @@ async fn multi_agent_registry_sorts_default_first_and_retains_runtime_and_mcp_me
     let ctx = test_app_context_on(&boot).await;
     seed_running_service(&ctx, "a_secondary", "agent", 9322).await?;
     let app = crate::common::mounted_set(&ctx, registry_routes()).layer(Extension(
-        request_context("registry_order").with_user_type(UserType::User),
+        request_context("registry_order").with_user_type(UserType::Admin),
     ));
     let response = app.oneshot(empty_get("/")).await?;
     let (status, body) = body_to_string(response).await?;
@@ -271,7 +275,7 @@ async fn registry_preserves_configured_cards_with_unknown_status_when_database_i
     ctx.db_pool().write_pool().close().await;
 
     let app = crate::common::mounted_set(&ctx, registry_routes()).layer(Extension(
-        request_context("registry_db_fault").with_user_type(UserType::User),
+        request_context("registry_db_fault").with_user_type(UserType::Admin),
     ));
     let response = app.oneshot(empty_get("/")).await?;
     let (status, body) = body_to_string(response).await?;

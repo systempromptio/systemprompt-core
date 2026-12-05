@@ -4,6 +4,9 @@
 //! An `Allow` or an `AllowForSession` is checked against governance at
 //! decision time; one it refuses is answered `403` with the
 //! [`APPROVAL_POLICY_DENIED`] `error_key`. A `Deny` is never refused this way.
+//! An `AllowForSession` of a held call whose view does not offer it
+//! (`session_allow` is false: a remote role's Drive write) is answered `422`
+//! with the [`SESSION_ALLOW_UNAVAILABLE`] `error_key` and records nothing.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,6 +23,7 @@ use super::role::HeldTarget;
 use super::widen::PolicyWidening;
 
 pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
+pub const SESSION_ALLOW_UNAVAILABLE: &str = "session_allow_unavailable";
 
 /// A held call as its owner sees it, from `GET`
 /// [`crate::ApiPaths::APPROVALS`] or [`crate::ApiPaths::APPROVAL_ROUTE`].
@@ -36,6 +40,10 @@ pub const APPROVAL_POLICY_DENIED: &str = "approval_policy_denied";
 /// the call, when the instance recorded one. `target` names the managed MCP
 /// server and the tool, as two fields, when the held call is a remote role's
 /// call to one; `tool` is then the governed name the policy evaluates.
+/// `session_allow` says whether an allow for the session is offered: it is
+/// false for a remote role's Drive write, which is allowed once only, and for
+/// a sandbox widening asked in a `Remote` session or by a call no session
+/// holds, whose allow for the session is recorded as a single allow.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalView {
     pub call_id: CallId,
@@ -47,6 +55,8 @@ pub struct ApprovalView {
     pub summary: String,
     #[serde(default)]
     pub input_hash: String,
+    #[serde(default)]
+    pub session_allow: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub widening: Option<PolicyWidening>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

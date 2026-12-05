@@ -50,6 +50,9 @@ pub enum SessionsError {
     #[error("an allow of the held call {0} names other input than the call holds")]
     ApprovalInputChanged(CallId),
 
+    #[error("held call {0} is allowed once only; no allow for the session is offered")]
+    SessionAllowUnavailable(CallId),
+
     #[error(
         "a device may not publish the reserved event {name:?} for a call its session does not hold"
     )]

@@ -68,7 +68,7 @@ async fn handle_get_execution(
         Ok(id) => id,
         Err(error) => return ApiHttpError::from(ApiError::from(error)).into_response(),
     };
-    if req_ctx.user_type() == UserType::Anon {
+    if req_ctx.is_anonymous() {
         return not_found();
     }
     let execution = match state
