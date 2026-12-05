@@ -41,6 +41,22 @@ use systemprompt_extension::{Admitted, RouteGroup, RouteProtection, StandingTag}
 use systemprompt_runtime::Kernel;
 use systemprompt_traits::FilesConfigView;
 
+#[cfg(feature = "bridge")]
+mod bridge_build {
+    pub(super) const LINKED: bool = true;
+}
+#[cfg(not(feature = "bridge"))]
+mod bridge_build {
+    pub(super) const LINKED: bool = false;
+}
+#[cfg(feature = "otel")]
+mod otel_build {
+    pub(super) const LINKED: bool = true;
+}
+#[cfg(not(feature = "otel"))]
+mod otel_build {
+    pub(super) const LINKED: bool = false;
+}
 mod plan;
 
 pub use self::plan::{RoutePlan, route_plan};
@@ -124,8 +140,8 @@ fn unmet_condition(set: &RouteSet, kernel: &Kernel) -> Option<RouteCondition> {
             RouteCondition::McpProxyBackends => {
                 kernel.state().find::<DynProxyBackendResolver>().is_none()
             },
-            RouteCondition::Feature(BuildFeature::Bridge) => !cfg!(feature = "bridge"),
-            RouteCondition::Feature(BuildFeature::Otel) => !cfg!(feature = "otel"),
+            RouteCondition::Feature(BuildFeature::Bridge) => !bridge_build::LINKED,
+            RouteCondition::Feature(BuildFeature::Otel) => !otel_build::LINKED,
         })
 }
 
