@@ -9,6 +9,12 @@
 //! instance accepts it, and kept beside the refusal in `control_fault` when it
 //! does not.
 //!
+//! An accepted steer, sent or re-sent, follows the session again from the
+//! last event the conversation holds, whatever the stream's phase: the
+//! session may have been released and re-launched for that steer before the
+//! open stream read its `end` frame. The new follower replaces the old one,
+//! and an event at or before the cursor is not taken twice.
+//!
 //! A send is refused while an attachment is still uploading, and while one
 //! the instance refused or whose upload failed is still in the composer:
 //! the user removes it first, so nothing is sent without what they attached.
@@ -137,7 +143,7 @@ impl Conversation {
                 });
                 match started {
                     Some(context_id) => self.follow(context_id, None),
-                    None => self.ensure_following(),
+                    None => self.refollow(),
                 }
             },
             Err(error) => {
@@ -189,8 +195,15 @@ impl Conversation {
         });
         match outcome {
             Ok(Some(context_id)) => self.follow(context_id, None),
-            Ok(None) => self.ensure_following(),
+            Ok(None) => self.refollow(),
             Err(_) => {},
+        }
+    }
+
+    pub(super) fn refollow(&self) {
+        let state = self.state();
+        if let Some(context_id) = state.context_id {
+            self.follow(context_id, state.cursor);
         }
     }
 
