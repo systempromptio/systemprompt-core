@@ -41,6 +41,9 @@ mod sessions_held_target;
 mod sessions_input_hash;
 
 #[cfg(test)]
+mod sessions_remote_reply;
+
+#[cfg(test)]
 mod subject_source_handle;
 
 #[cfg(test)]

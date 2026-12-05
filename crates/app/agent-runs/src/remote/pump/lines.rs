@@ -16,7 +16,8 @@
 //! a malformed name, or a server that is not one of its enabled internal MCP
 //! servers) is rejected to the role at once and never held. A held call the
 //! owner already allowed for the session is answered from the standing grant
-//! for its exact server and tool, matched as two fields.
+//! for its exact server and tool, matched as two fields. A held call is kept
+//! with its target, which decides how its owner's allow reaches the role.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,7 +33,7 @@ use systemprompt_models::sessions::{
 use super::Pump;
 use super::control::send;
 use super::ending::{Ending, Stop, turn_end_while_held};
-use super::streams::Streams;
+use super::streams::{HeldAsk, Streams};
 use super::turns::turn_finished;
 use crate::remote::error::RemoteRunError;
 use crate::remote::grants::SessionGrants;
@@ -159,7 +160,13 @@ impl Pump {
             };
             return send(streams.input.as_mut(), &reject).await;
         }
-        streams.held.insert(call_id.clone(), permission_id);
+        streams.held.insert(
+            call_id.clone(),
+            HeldAsk {
+                permission: permission_id,
+                target: asked.target.cloned(),
+            },
+        );
         if let Err(error) = self.hold(asked).await {
             streams.held.remove(call_id);
             return Err(error);

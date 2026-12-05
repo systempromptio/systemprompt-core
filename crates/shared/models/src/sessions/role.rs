@@ -20,7 +20,10 @@
 //! with the write as its input, and the request it then sends to the document
 //! routes names the held call in the [`HELD_CALL_HEADER`] header. The route
 //! rebuilds the same `DriveWrite` from the request, and the held-call ledger
-//! admits it only when the two digests match.
+//! admits it only when the two digests match. An owner's allow for the session
+//! of a Drive write reaches the role as an allow once
+//! ([`RemoteReply::of_outcome`]), so the role asks before every write and
+//! each names a held call the route can spend.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,6 +35,7 @@ use systemprompt_identifiers::{
     CallId, DocumentFolderId, DocumentId, DocumentRevisionId, McpServerId, McpToolName,
 };
 
+use super::approval::ApprovalOutcome;
 use super::control::DeskDecision;
 use super::mode::ModeUnavailable;
 use crate::agui::AgUiEvent;
@@ -47,6 +51,8 @@ pub const ENGINE_SERVER: &str = "engine";
 pub const HELD_WRITE_FAILED: &str = "approval_spent_write_failed";
 
 const TARGET_NAME_LIMIT: usize = 128;
+
+const TIMED_OUT_FEEDBACK: &str = "no one answered the approval in time";
 
 /// The managed MCP server and the tool on it that a held call would run.
 ///
@@ -235,6 +241,27 @@ pub enum RemoteReply {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         feedback: Option<String>,
     },
+}
+
+impl RemoteReply {
+    #[must_use]
+    pub fn of_outcome(outcome: &ApprovalOutcome, target: Option<&HeldTarget>) -> Self {
+        match outcome {
+            ApprovalOutcome::Allowed => Self::Once,
+            ApprovalOutcome::AllowedForSession
+                if target.is_some_and(DriveWrite::is_engine_write) =>
+            {
+                Self::Once
+            },
+            ApprovalOutcome::AllowedForSession => Self::Always,
+            ApprovalOutcome::Denied { feedback } => Self::Reject {
+                feedback: feedback.clone(),
+            },
+            ApprovalOutcome::TimedOut => Self::Reject {
+                feedback: Some(TIMED_OUT_FEEDBACK.to_owned()),
+            },
+        }
+    }
 }
 
 /// One command the instance writes to the role's standard input.
