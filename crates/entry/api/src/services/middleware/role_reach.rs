@@ -12,8 +12,16 @@
 //! document, the two governance hooks that check and record its own tool
 //! calls, the read of its own recorded decisions, the plain health probe
 //! (never the health detail, which reports the node), and an MCP server's
-//! endpoint by the three methods its transport uses. The gate only lets the
-//! role arrive at that endpoint. Its bridge token holds its owner without
+//! endpoint by the three methods its transport uses, and the Drive routes its
+//! engine's Drive tools call: the document list, a document's detail and its
+//! read view, and the five writes the document routes hold for its owner
+//! (create, update for a rename or a move, trash, propose an edit, comment).
+//! A document's place in those templates admits only a document id, so a
+//! literal sibling route (`/people`, `/schema`, `/import`, the live-page
+//! broker) is not reached through it; nothing else under the document,
+//! folder or upload bases is reached, and the document routes then refuse a
+//! role's write that names no held call its owner allowed. The gate only lets
+//! the role arrive at that endpoint. Its bridge token holds its owner without
 //! administrative reach (the `user` permission, the owner's roles without
 //! `admin`). An external server refuses it at the proxy, since there it would
 //! act with its owner's third-party credentials. On a managed server the
@@ -58,7 +66,7 @@ use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use systemprompt_extension::router::DynGatewayKeyPurposes;
-use systemprompt_identifiers::JwtToken;
+use systemprompt_identifiers::{DocumentId, JwtToken};
 use systemprompt_models::api::ApiError;
 use systemprompt_models::auth::{API_KEY_PREFIX, DynRequestAuthenticator};
 use systemprompt_models::modules::ApiPaths;
@@ -97,7 +105,16 @@ const fn delete(path: &'static str) -> RoleGatewayRoute {
     }
 }
 
-pub const ROLE_ROUTES: [RoleGatewayRoute; 9] = [
+const fn patch(path: &'static str) -> RoleGatewayRoute {
+    RoleGatewayRoute {
+        method: Method::PATCH,
+        path,
+    }
+}
+
+const DOCUMENT_PARAM: &str = "{document_id}";
+
+pub const ROLE_ROUTES: [RoleGatewayRoute; 17] = [
     get(ApiPaths::WELLKNOWN_BRIDGE),
     post(ApiPaths::PUBLIC_HOOKS_GOVERN),
     get(ApiPaths::PUBLIC_HOOKS_DECISIONS),
@@ -107,6 +124,14 @@ pub const ROLE_ROUTES: [RoleGatewayRoute; 9] = [
     post(ApiPaths::MCP_SERVER_ENDPOINT_ROUTE),
     get(ApiPaths::MCP_SERVER_ENDPOINT_ROUTE),
     delete(ApiPaths::MCP_SERVER_ENDPOINT_ROUTE),
+    get(ApiPaths::DOCUMENTS),
+    get(ApiPaths::DOCUMENT_ROUTE),
+    get(ApiPaths::DOCUMENT_READ_ROUTE),
+    post(ApiPaths::DOCUMENTS),
+    patch(ApiPaths::DOCUMENT_ROUTE),
+    delete(ApiPaths::DOCUMENT_ROUTE),
+    post(ApiPaths::DOCUMENT_EDITS_ROUTE),
+    post(ApiPaths::DOCUMENT_COMMENTS_ROUTE),
 ];
 
 pub const ROLE_GATEWAY_ROUTES: [RoleGatewayRoute; 11] = [
@@ -145,7 +170,7 @@ fn matches_template(template: &str, path: &str) -> bool {
             (None, None) => return true,
             (Some(rest), Some(segment)) if rest.starts_with("{*") => return !segment.is_empty(),
             (Some(param), Some(segment)) if param.starts_with('{') => {
-                if segment.is_empty() {
+                if !admits(param, segment) {
                     return false;
                 }
             },
@@ -153,6 +178,10 @@ fn matches_template(template: &str, path: &str) -> bool {
             _ => return false,
         }
     }
+}
+
+fn admits(param: &str, segment: &str) -> bool {
+    !segment.is_empty() && (param != DOCUMENT_PARAM || DocumentId::try_new(segment).is_ok())
 }
 
 /// What the gateway role gate reads a presented credential's purpose with.

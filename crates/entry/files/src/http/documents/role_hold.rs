@@ -21,9 +21,10 @@
 //!
 //! A role's request to any other write route is refused before its handler
 //! ([`refuse_unmapped`] on the document routes, [`refuse_role_writes`] on
-//! the folder routes, which map none), so a write route added later is held
-//! or refused, never open. Reads pass, and so does every request of any
-//! other caller.
+//! the folder, upload and live-page routes, which map none). A write route
+//! added later inside `documents::router` is held or refused, never open; a
+//! router nested or merged beside it after its `route_layer` carries its own
+//! guard. Reads pass, and so does every request of any other caller.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -79,6 +80,13 @@ impl HeldWrite {
     }
 }
 
+fn unavailable() -> DocumentsHttpError {
+    refused(
+        "approval_unavailable",
+        "the write's approval could not be checked",
+    )
+}
+
 fn refused(reason: &str, message: &str) -> DocumentsHttpError {
     tracing::warn!(reason, "a remote role's Drive write was refused");
     ApiError::forbidden(message).with_error_key(reason).into()
@@ -116,11 +124,15 @@ pub(super) async fn admit(
             "a remote role's Drive write must name its allowed held call",
         ));
     };
-    let (Some(held), Ok(arguments)) = (state.held.as_ref(), serde_json::to_value(&write)) else {
-        return Err(refused(
-            "approval_unavailable",
-            "the write's approval could not be checked",
-        ));
+    let Some(held) = state.held.as_ref() else {
+        return Err(unavailable());
+    };
+    let arguments = match serde_json::to_value(&write) {
+        Ok(arguments) => arguments,
+        Err(error) => {
+            tracing::warn!(%error, "a remote role's held write could not be encoded");
+            return Err(unavailable());
+        },
     };
     let server = McpServerId::new(ENGINE_SERVER);
     let tool = McpToolName::new(write.tool());
@@ -141,10 +153,7 @@ pub(super) async fn admit(
         )),
         Err(error) => {
             tracing::warn!(%error, "the held-call ledger could not be read");
-            Err(refused(
-                "approval_unavailable",
-                "the write's approval could not be checked",
-            ))
+            Err(unavailable())
         },
     }
 }

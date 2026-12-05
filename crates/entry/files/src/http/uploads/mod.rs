@@ -8,7 +8,8 @@
 //! answers the `blob_ref`; `DELETE /{id}` aborts; `GET /{id}/content`
 //! streams the completed blob with `Range` support. Every route also
 //! accepts a signed `access_token` query instead of a session (see
-//! `gate`). Handlers are thin over [`UploadService`].
+//! `gate`). A remote role's write is refused before its handler. Handlers
+//! are thin over [`UploadService`].
 //!
 //! [`UploadService`]: systemprompt_files::uploads::UploadService
 //!
@@ -28,6 +29,7 @@ use axum::routing::{get, post, put};
 use systemprompt_models::ApiPaths;
 
 use crate::http::documents::DocumentsState;
+use crate::http::documents::role_hold::refuse_role_writes;
 
 const PART_BODY_SLACK: u64 = 64 * 1024;
 
@@ -57,7 +59,9 @@ fn routes(state: &DocumentsState) -> Router<DocumentsState> {
 }
 
 pub fn router(state: DocumentsState) -> Router {
-    routes(&state).with_state(state)
+    routes(&state)
+        .route_layer(axum::middleware::from_fn(refuse_role_writes))
+        .with_state(state)
 }
 
 pub fn with_upload_tokens(router: Router, state: DocumentsState) -> Router {
