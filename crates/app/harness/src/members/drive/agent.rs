@@ -16,6 +16,7 @@ use systemprompt_models::documents::client::{
     DriveScope, EditRequest,
 };
 use systemprompt_models::documents::{EditMode, EditOp};
+use systemprompt_models::sessions::HELD_WRITE_FAILED;
 
 use systemprompt_drive::client::{DriveClient, EditOutcome, ListQuery, ReadView};
 use systemprompt_drive::error::{DriveError, NeededCapability};
@@ -250,6 +251,11 @@ pub fn failure_text(error: &DriveError) -> String {
         } => "Only the user can do this, in the instance's own Drive.".to_owned(),
         DriveError::AgentRefused { .. } | DriveError::Forbidden { .. } => {
             "The instance does not allow this on that document.".to_owned()
+        },
+        DriveError::Conflict { error_key, .. }
+            if error_key.as_deref() == Some(HELD_WRITE_FAILED) =>
+        {
+            "The write failed after its approval was used: ask again before retrying.".to_owned()
         },
         DriveError::Conflict {
             error_key, head, ..

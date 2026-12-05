@@ -47,7 +47,9 @@ use super::items::document_id;
 use super::proposals::proposed_response;
 use super::views::RevisionJson;
 use super::{DocumentsState, role_hold};
-use systemprompt_documents::http::error::{DocumentsResult, refused_response, status_of};
+use systemprompt_documents::http::error::{
+    DocumentsHttpError, DocumentsResult, refused_response, status_of,
+};
 use systemprompt_documents::http::headers::{base_revision, set_content_sha256, set_revision_tags};
 
 #[derive(Debug, Serialize)]
@@ -201,53 +203,57 @@ pub(super) async fn edits(
     if body.ops.is_empty() {
         return Err(ApiError::bad_request("ops must name at least one edit").into());
     }
-    role_hold::admit(&state, &req_ctx, &headers, body.held_write(&id)).await?;
-    let mode = state
-        .service
-        .edit_mode(
-            &who.user,
-            EditModeRequest {
-                document: &id,
-                requested: body.mode,
-            },
-            &who.trace,
-        )
-        .await?;
-    if mode == EditMode::Propose {
-        let request = ProposeRequest {
-            document_id: id,
+    let held = role_hold::admit(&state, &req_ctx, &headers, body.held_write(&id)).await?;
+    let ran: DocumentsResult<Response> = async move {
+        let mode = state
+            .service
+            .edit_mode(
+                &who.user,
+                EditModeRequest {
+                    document: &id,
+                    requested: body.mode,
+                },
+                &who.trace,
+            )
+            .await?;
+        if mode == EditMode::Propose {
+            let request = ProposeRequest {
+                document_id: id,
+                base_revision: body.base_revision,
+                ops: body.ops,
+                author: api_author(&state, &req_ctx, &headers).await?,
+                message: body.message,
+            };
+            let proposed = state
+                .service
+                .propose(&who.user, request, &who.trace)
+                .await?;
+            return Ok(proposed_response(proposed));
+        }
+        let request = CommitRequest {
+            document_id: id.clone(),
             base_revision: body.base_revision,
-            ops: body.ops,
+            body: CommitBody::Ops(body.ops),
             author: api_author(&state, &req_ctx, &headers).await?,
             message: body.message,
+            lock_holder: None,
+            comments: CommentPolicy {
+                allow_detach: body.allow_detach,
+                answering: body.answering,
+            },
+            op_id: body.op_id,
+            media: Media::new(),
         };
-        let proposed = state
+        if let Some(live) = state
             .service
-            .propose(&who.user, request, &who.trace)
-            .await?;
-        return Ok(proposed_response(proposed));
+            .edit_live(&who.user, &request, &who.trace)
+            .await?
+        {
+            return Ok(live_response(live));
+        }
+        let outcome = state.service.commit(&who.user, request, &who.trace).await?;
+        Ok::<_, DocumentsHttpError>(outcome_response(outcome, &id))
     }
-    let request = CommitRequest {
-        document_id: id.clone(),
-        base_revision: body.base_revision,
-        body: CommitBody::Ops(body.ops),
-        author: api_author(&state, &req_ctx, &headers).await?,
-        message: body.message,
-        lock_holder: None,
-        comments: CommentPolicy {
-            allow_detach: body.allow_detach,
-            answering: body.answering,
-        },
-        op_id: body.op_id,
-        media: Media::new(),
-    };
-    if let Some(live) = state
-        .service
-        .edit_live(&who.user, &request, &who.trace)
-        .await?
-    {
-        return Ok(live_response(live));
-    }
-    let outcome = state.service.commit(&who.user, request, &who.trace).await?;
-    Ok(outcome_response(outcome, &id))
+    .await;
+    held.settle(ran)
 }

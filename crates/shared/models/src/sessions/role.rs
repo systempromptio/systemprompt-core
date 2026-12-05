@@ -44,6 +44,8 @@ pub const HELD_CALL_HEADER: &str = "x-held-call";
 
 pub const ENGINE_SERVER: &str = "engine";
 
+pub const HELD_WRITE_FAILED: &str = "approval_spent_write_failed";
+
 const TARGET_NAME_LIMIT: usize = 128;
 
 /// The managed MCP server and the tool on it that a held call would run.

@@ -14,6 +14,11 @@
 //! refused `write_not_holdable`, and a host without the ledger refuses
 //! every role write `approval_unavailable`.
 //!
+//! The allow is spent before the write runs, so a write that fails then
+//! (a stale base, a cap, a missing node) has used it: that failure is
+//! answered `409` [`HELD_WRITE_FAILED`] instead of its own error, so the
+//! role knows the allow is gone and asks its owner again ([`HeldWrite`]).
+//!
 //! A role's request to any other write route is refused before its handler
 //! ([`refuse_unmapped`] on the document routes, [`refuse_role_writes`] on
 //! the folder routes, which map none), so a write route added later is held
@@ -31,7 +36,7 @@ use systemprompt_documents::http::error::{DocumentsHttpError, DocumentsResult};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
 use systemprompt_models::api::ApiError;
 use systemprompt_models::sessions::{
-    DriveWrite, ENGINE_SERVER, HELD_CALL_HEADER, is_role_purpose, role_context,
+    DriveWrite, ENGINE_SERVER, HELD_CALL_HEADER, HELD_WRITE_FAILED, is_role_purpose, role_context,
 };
 use systemprompt_models::{ApiPaths, RequestContext};
 use systemprompt_traits::{HeldCallAdmission, HeldCallClaim, HeldHolder};
@@ -48,6 +53,32 @@ pub const MAPPED: [(&str, &str); 5] = [
 
 const NOT_HOLDABLE: &str = "write_not_holdable";
 
+#[must_use]
+pub(super) struct HeldWrite(bool);
+
+impl HeldWrite {
+    pub(super) fn settle<T, E>(self, ran: Result<T, E>) -> DocumentsResult<T>
+    where
+        E: Into<DocumentsHttpError> + std::fmt::Debug,
+    {
+        match ran {
+            Ok(done) => Ok(done),
+            Err(error) if self.0 => {
+                tracing::warn!(
+                    ?error,
+                    "a remote role's write failed after its allow was spent"
+                );
+                Err(ApiError::conflict(
+                    "the write failed after its approval was used, so that approval is spent; ask the owner again",
+                )
+                .with_error_key(HELD_WRITE_FAILED)
+                .into())
+            },
+            Err(error) => Err(error.into()),
+        }
+    }
+}
+
 fn refused(reason: &str, message: &str) -> DocumentsHttpError {
     tracing::warn!(reason, "a remote role's Drive write was refused");
     ApiError::forbidden(message).with_error_key(reason).into()
@@ -63,9 +94,9 @@ pub(super) async fn admit(
     req_ctx: &RequestContext,
     headers: &HeaderMap,
     write: Option<DriveWrite>,
-) -> DocumentsResult<()> {
+) -> DocumentsResult<HeldWrite> {
     let Some(purpose) = req_ctx.caller_purpose().filter(|p| is_role_purpose(p)) else {
-        return Ok(());
+        return Ok(HeldWrite(false));
     };
     let Some(context_id) = role_context(purpose) else {
         return Err(refused(
@@ -102,7 +133,8 @@ pub(super) async fn admit(
         arguments: &arguments,
     };
     match held.ledger().admit(claim).await {
-        Ok(HeldCallAdmission::Spent | HeldCallAdmission::Standing) => Ok(()),
+        Ok(HeldCallAdmission::Spent) => Ok(HeldWrite(true)),
+        Ok(HeldCallAdmission::Standing) => Ok(HeldWrite(false)),
         Ok(HeldCallAdmission::Refused(refusal)) => Err(refused(
             refusal.reason(),
             "this write needs its owner's approval, and it names no allowed held call for it",

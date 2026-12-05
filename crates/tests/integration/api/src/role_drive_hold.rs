@@ -25,21 +25,21 @@ use super::common::{request_context, setup_ctx};
 use super::documents::{Reply, app, create_markdown, head_of, id_of, request, send};
 use super::role_held_calls::{Ledger, decide_with, hold_with, mount, session};
 
-struct Write {
-    method: Method,
-    uri: String,
+pub(super) struct Write {
+    pub(super) method: Method,
+    pub(super) uri: String,
     // JSON: the request body the role sends.
-    body: Option<Value>,
-    held: DriveWrite,
+    pub(super) body: Option<Value>,
+    pub(super) held: DriveWrite,
 }
 
 impl Write {
-    fn input(&self) -> Result<Value> {
+    pub(super) fn input(&self) -> Result<Value> {
         Ok(serde_json::to_value(&self.held)?)
     }
 }
 
-fn writes(id: &str, head: &str) -> Result<Vec<Write>> {
+pub(super) fn writes(id: &str, head: &str) -> Result<Vec<Write>> {
     let document_id: DocumentId = serde_json::from_value(json!(id))?;
     let ops = json!([{ "op": "append_markdown", "markdown": "held" }]);
     Ok(vec![
@@ -106,7 +106,7 @@ fn writes(id: &str, head: &str) -> Result<Vec<Write>> {
     ])
 }
 
-async fn fixture(label: &str) -> Result<(DocumentsState, Ledger, AuthedFixture)> {
+pub(super) async fn fixture(label: &str) -> Result<(DocumentsState, Ledger, AuthedFixture)> {
     let (pool, ctx) = setup_ctx().await?;
     let state = crate::common::documents_state(&ctx)?;
     let owner = seed_bridge_credential(&pool, label).await?;
@@ -114,13 +114,13 @@ async fn fixture(label: &str) -> Result<(DocumentsState, Ledger, AuthedFixture)>
     Ok((state, ledger, owner))
 }
 
-fn role_app(state: &DocumentsState, owner: &UserId, context_id: &ContextId) -> Router {
+pub(super) fn role_app(state: &DocumentsState, owner: &UserId, context_id: &ContextId) -> Router {
     router(state.clone()).layer(Extension(
         request_context(owner.as_str()).with_caller_purpose(role_purpose(context_id)),
     ))
 }
 
-async fn send_write(app: Router, write: &Write, held: Option<&CallId>) -> Result<Reply> {
+pub(super) async fn send_write(app: Router, write: &Write, held: Option<&CallId>) -> Result<Reply> {
     let mut builder = request(write.method.clone(), &write.uri);
     if let Some(held) = held {
         builder = builder.header(HELD_CALL_HEADER, held.as_str());
@@ -134,7 +134,7 @@ async fn send_write(app: Router, write: &Write, held: Option<&CallId>) -> Result
     send(app, req).await
 }
 
-fn error_key(reply: &Reply) -> String {
+pub(super) fn error_key(reply: &Reply) -> String {
     reply.json()["error_key"]
         .as_str()
         .unwrap_or_default()
@@ -147,7 +147,7 @@ fn refused_by_the_hold(reply: &Reply) -> bool {
         && (key.starts_with("approval_") || key == "write_not_holdable")
 }
 
-async fn held(
+pub(super) async fn held(
     ledger: &Ledger,
     (owner, context_id): (&UserId, &ContextId),
     write: &Write,
@@ -161,7 +161,7 @@ async fn held(
     .await
 }
 
-async fn allowed(
+pub(super) async fn allowed(
     ledger: &Ledger,
     (owner, context_id): (&UserId, &ContextId),
     write: &Write,

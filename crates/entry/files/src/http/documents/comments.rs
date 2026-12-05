@@ -31,7 +31,7 @@ use systemprompt_models::sessions::DriveWrite;
 use super::caller::{api_comment_origin, caller};
 use super::items::document_id;
 use super::{DocumentsState, role_hold};
-use systemprompt_documents::http::error::DocumentsResult;
+use systemprompt_documents::http::error::{DocumentsHttpError, DocumentsResult};
 
 pub(super) async fn list(
     State(state): State<DocumentsState>,
@@ -123,34 +123,40 @@ pub(super) async fn create(
 ) -> DocumentsResult<Response> {
     let who = caller(&state, &req_ctx).await?;
     let document = document_id(&id)?;
-    role_hold::admit(&state, &req_ctx, &headers, body.held_write(&document)).await?;
-    let origin = api_comment_origin(&state, &req_ctx, &headers).await?;
-    let (anchor, range) = body
-        .anchor
-        .map(|anchor| {
-            let node = CommentAnchor {
-                node: anchor.node,
-                find: anchor.find,
-                nth: anchor.nth,
-                cells: anchor.cells,
-            };
-            (node, anchor.range)
-        })
-        .unzip();
-    let request = CommentRequest {
-        document,
-        anchor,
-        range: range.flatten(),
-        body: body.body,
-        mentions: body.mentions,
-        mention_options: mention_options(body.mention_options),
-        parent_id: body.parent_id,
-    };
-    let comment = state
-        .service
-        .create_comment_from(&who.user, request, &origin, &who.trace)
-        .await?;
-    Ok((StatusCode::CREATED, Json(CommentItem::from(comment))).into_response())
+    let held = role_hold::admit(&state, &req_ctx, &headers, body.held_write(&document)).await?;
+    let ran: DocumentsResult<Response> = async move {
+        let origin = api_comment_origin(&state, &req_ctx, &headers).await?;
+        let (anchor, range) = body
+            .anchor
+            .map(|anchor| {
+                let node = CommentAnchor {
+                    node: anchor.node,
+                    find: anchor.find,
+                    nth: anchor.nth,
+                    cells: anchor.cells,
+                };
+                (node, anchor.range)
+            })
+            .unzip();
+        let request = CommentRequest {
+            document,
+            anchor,
+            range: range.flatten(),
+            body: body.body,
+            mentions: body.mentions,
+            mention_options: mention_options(body.mention_options),
+            parent_id: body.parent_id,
+        };
+        let comment = state
+            .service
+            .create_comment_from(&who.user, request, &origin, &who.trace)
+            .await?;
+        Ok::<_, DocumentsHttpError>(
+            (StatusCode::CREATED, Json(CommentItem::from(comment))).into_response(),
+        )
+    }
+    .await;
+    held.settle(ran)
 }
 
 #[derive(Debug, Default, Deserialize)]

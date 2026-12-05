@@ -106,6 +106,8 @@ mod role_call_proxy_gaps;
 #[cfg(test)]
 mod role_drive_hold;
 #[cfg(test)]
+mod role_drive_spend;
+#[cfg(test)]
 mod role_held_calls;
 #[cfg(test)]
 mod routes_bridge_sessions_device;
