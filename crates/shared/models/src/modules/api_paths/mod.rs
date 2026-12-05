@@ -190,6 +190,7 @@ impl ApiPaths {
     pub const PUBLIC_HOOKS: &'static str = "/api/public/hooks";
     pub const PUBLIC_HOOKS_TRACK: &'static str = "/api/public/hooks/track";
     pub const CONSUMER_BASE: &'static str = "/api/v1/consumer";
+    pub const CONSUMER_DEVICES: &'static str = "/api/v1/consumer-devices";
     pub const CONSUMER_RECEIPTS: &'static str = "/api/v1/consumer/receipts";
     pub const CONSUMER_SESSION_BINDINGS: &'static str = "/api/v1/consumer/session-bindings";
     pub const CONSUMER_DEVICE_ENROLLMENT: &'static str = "/api/v1/consumer-devices/enrollment";
