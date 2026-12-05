@@ -85,7 +85,10 @@ use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::{Conferred, Dependencies};
 use systemprompt_traits::{BackgroundTasks, DatabaseHandle};
 
-use self::reserved::{refuse_core_only_provides, refuse_kernel_types, refuse_unlisted_conferrals};
+use self::reserved::{
+    refuse_core_only_provides, refuse_kernel_types, refuse_unlisted_conferrals,
+    refuse_unlisted_core_members,
+};
 
 mod conferrals;
 mod error;
@@ -149,11 +152,12 @@ impl Kernel {
         self.state.insert(AdmittedMigrations::of(admitted.built()));
         self.state.insert(AdmittedConfigs::of(admitted.built()));
         self.state.insert(AdmittedAssets::of(admitted.built()));
-        let reservations = admitted.reservations();
+        let reservations = admitted.reservations().checked()?;
         self.state.insert_sealed(reservations);
         refuse_kernel_types(admitted.built())?;
         refuse_core_only_provides(admitted.built(), reservations)?;
         refuse_unlisted_conferrals(admitted.built(), reservations)?;
+        refuse_unlisted_core_members(admitted.built(), reservations)?;
         let pending = self.seed_late_cells(admitted)?;
         let declarations =
             secrets::declarations(admitted.built(), &Resolved::__new(&*self, &self.state))?;

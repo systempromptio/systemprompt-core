@@ -37,6 +37,10 @@ pub enum KernelError {
         owner: ExtensionId,
         row: &'static str,
     },
+    #[error("the handed-over reservation table is refused")]
+    Reservations(#[from] systemprompt_extension::reserved::ReservationError),
+    #[error("{owner} has core standing but is not a core member id of the reservation table")]
+    UnlistedCoreMember { owner: ExtensionId },
     #[error(
         "{owner} declares the {row} conferral, which needs the secret {secret}; the secrets \
          carry no usable value for it"

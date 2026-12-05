@@ -44,7 +44,7 @@ pub use conferrals::{
 pub use install_seeds::{INSTALL_SEEDS, InstallSeed, install_reads};
 pub use nesting::{nested_rows_are_bounded, nested_under_another_owner};
 pub use shapes::{AGENTS_RATE, KERNEL_SHAPES, PrivilegedShape, RoutePin};
-pub use table::{ReservationParts, Reservations};
+pub use table::{ReservationError, ReservationParts, Reservations};
 
 pub const WEB_ROOT_BASE_PATH: &str = "/";
 

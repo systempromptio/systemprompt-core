@@ -13,11 +13,13 @@
 //! composition, or itself withheld), with that dependency; the host reports
 //! each one at boot and serves none of its contributions.
 //!
-//! Both carry the composition's sealed [`Reservations`] table (the kernel's
-//! own rows and every row its core members hold), and both are constructed
-//! only through a hidden `__from_facade` constructor. The kernel re-checks
-//! every privileged entry against that table, so a handoff gains nothing
-//! beyond a row the composition wrote.
+//! Both carry the composition's [`Reservations`] table (the kernel's own rows
+//! and every row its core members hold), and both are constructed only through
+//! a hidden `__from_facade` constructor. The kernel checks the table at the
+//! handoff and re-checks every privileged entry against it, so a handoff gains
+//! nothing beyond a row its composition root wrote. A binary that builds its
+//! own handoff carries its own table and is bound only to it: forging needs
+//! the composition root, which a library extension cannot reach.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

@@ -21,8 +21,10 @@ aliases either crate whole, fails: a glob or alias re-exports every such
 function. An `extern crate` of either crate in the facade fails too.
 
 This gate binds core only; `crates/tests` (a separate workspace whose
-acceptance tests forge handoffs on purpose) is not scanned. Installs are
-bound by the kernel's re-check instead.
+acceptance tests forge handoffs on purpose) is not scanned. An install binary
+that links the kernel crates and builds its own handoff carries its own
+reservation table: the kernel's re-check binds it only to that table, so
+forging needs the composition root, which a library extension cannot reach.
 
 Usage: lint-hidden-constructors.py [ROOT]
   ROOT   repository root to scan (default: this repository; fixtures pass one)

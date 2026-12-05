@@ -50,7 +50,8 @@ use crate::kernel::{KernelHost, KernelSigningKeys, TargetAdmissionError, admit_t
 /// Resolved for the command's owner ([`MemberHost::owned_by`]), its resolver
 /// also serves a value recorded under a conferral row whose core holder is that
 /// owner, and it serves [`CommandHost::identity_settings`] only to a
-/// core-standing owner the dispatch marked [`MemberHost::holding_identity_plane`].
+/// core-standing owner the dispatch marked
+/// [`MemberHost::holding_identity_plane`].
 pub struct MemberHost<'a> {
     ctx: &'a CommandContext,
     descriptor: CommandDescriptor,

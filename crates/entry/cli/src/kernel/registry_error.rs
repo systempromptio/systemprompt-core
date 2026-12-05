@@ -10,6 +10,8 @@ use super::registry::CommandOwner;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RegistryError {
+    #[error("the handed-over reservation table is refused")]
+    Reservations(#[from] systemprompt_extension::reserved::ReservationError),
     #[error("CLI command `{path}` is contributed by both `{first}` and `{second}`")]
     Duplicate {
         path: String,

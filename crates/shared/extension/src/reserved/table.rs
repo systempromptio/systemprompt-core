@@ -3,11 +3,17 @@
 //!
 //! The composition writes the member rows ([`ReservationParts`]) and builds
 //! the table through a hidden constructor; the admission handoff carries it,
-//! and the kernel inserts it sealed into the extension state before any
-//! member's code runs, so a conferral read re-checks its row against it. Every
-//! read of the table yields the kernel's rows first: a table carries them
-//! whatever its parts hold. [`Reservations::default`] is the kernel's rows
-//! alone, which reserves only kernel paths and confers nothing.
+//! and the kernel checks it ([`Reservations::checked`]) and inserts it sealed
+//! into the extension state before any member's code runs, so a conferral read
+//! re-checks its row against it. Every path, shape and CLI read yields the
+//! kernel's rows first; conferral rows, the kernel's own sealed-seed rows
+//! included, are the composition's. [`Reservations::default`] is the kernel's
+//! rows alone, which reserves only kernel paths and confers nothing.
+//!
+//! The table is whatever the composition root hands over: a binary that builds
+//! its own handoff carries its own table, and the kernel's re-check binds it
+//! only to that table. Forging one needs the composition root; a library
+//! extension cannot reach it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +25,17 @@ use super::{
     KERNEL_SHAPES, PrivilegedShape, ReservedCliPath, ReservedPath, SealedConferral,
 };
 use crate::cli::KernelGrant;
+
+/// Why a handed-over reservation table is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ReservationError {
+    #[error("conferral row {0} is listed twice")]
+    DuplicateConferralRow(&'static str),
+    #[error("conferral row {row} names {id}, which is not a core member id")]
+    ConferralOwnerNotCore { row: &'static str, id: &'static str },
+    #[error("conferral row {0} names its provider as its holder")]
+    ConferralSelfHeld(&'static str),
+}
 
 /// The member rows the composition hands the kernel.
 #[doc(hidden)]
@@ -44,6 +61,25 @@ impl Reservations {
     #[must_use]
     pub const fn __from_facade(parts: ReservationParts) -> Self {
         Self { parts }
+    }
+
+    pub fn checked(self) -> Result<Self, ReservationError> {
+        let rows = self.parts.conferrals;
+        for (index, entry) in rows.iter().enumerate() {
+            if rows[..index].iter().any(|earlier| earlier.row == entry.row) {
+                return Err(ReservationError::DuplicateConferralRow(entry.row));
+            }
+            if entry.provider == entry.holder {
+                return Err(ReservationError::ConferralSelfHeld(entry.row));
+            }
+            if let Some(id) = [entry.provider, entry.holder]
+                .into_iter()
+                .find(|id| !self.is_core_id(id))
+            {
+                return Err(ReservationError::ConferralOwnerNotCore { row: entry.row, id });
+            }
+        }
+        Ok(self)
     }
 
     pub fn paths(self) -> impl Iterator<Item = &'static ReservedPath> {

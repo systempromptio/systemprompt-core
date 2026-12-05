@@ -154,7 +154,7 @@ impl CommandRegistry {
             core: command.core,
             decl: command.decl,
         }));
-        let reservations = declared.reservations();
+        let reservations = declared.reservations().checked()?;
         refuse_duplicates(&entries)?;
         recheck_reserved(reservations, &entries)?;
         Ok(Self {
@@ -166,7 +166,6 @@ impl CommandRegistry {
     pub fn entries(&self) -> &[RegistryEntry] {
         &self.entries
     }
-
 
     pub fn assemble(&self, mut root: Command) -> Result<Command, RegistryError> {
         let mut unslotted = 0;
@@ -229,6 +228,7 @@ impl CommandRegistry {
         }
         let identity_plane = entry.core.is_some_and(|core| {
             core != KERNEL_OWNER
+                && matches!(&entry.owner, CommandOwner::Member(id) if id.as_str() == core)
                 && self
                     .reservations
                     .cli_grants(core, KernelGrant::ConfigPlaneWriter(GrantedPlane::Identity))
