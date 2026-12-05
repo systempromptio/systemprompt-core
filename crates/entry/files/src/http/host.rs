@@ -18,9 +18,10 @@ use systemprompt_manifest::Config;
 use systemprompt_security::http::resolve_client_ip;
 use systemprompt_traits::{DynUserProvider, UserProvider};
 
-/// The handles the files routes read that their own scope cannot: the user
-/// provider that resolves a caller's current roles, and the server's one
-/// client-address resolver over the profile's trusted proxies.
+/// The handles the files routes read that their own scope cannot.
+///
+/// The user provider that resolves a caller's current roles, and the server's
+/// one client-address resolver over the profile's trusted proxies.
 #[derive(Clone)]
 pub struct FilesHttpHost {
     pub users: Arc<dyn UserProvider>,

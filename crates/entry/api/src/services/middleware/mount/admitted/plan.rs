@@ -29,8 +29,10 @@ use crate::services::middleware::mount::{
 use crate::services::middleware::rate_limit::LayerReach;
 
 /// The protection the enumerating mount applies to one declared route of a
-/// set: the outer protection (the route's spec with the set's layers), the
-/// token gate with its inner user protection, the response contract, the mount
+/// set.
+///
+/// The outer protection (the route's spec with the set's layers), the token
+/// gate with its inner user protection, the response contract, the mount
 /// conditions, the body limit and the step-up the route declares. The mount
 /// applies the plan alone, and refuses a set whose bound wraps disagree with
 /// it.

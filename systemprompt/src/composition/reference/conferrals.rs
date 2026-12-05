@@ -1,7 +1,9 @@
-//! The sealed conferral rows of the reference composition (each row's name,
-//! its provider and its one holder), the core provider of each install
-//! conferral the kernel does not issue itself, and the row each provided-value
-//! mount condition is answered from.
+//! The sealed conferral rows of the reference composition and the rows that
+//! answer its provided-value mount conditions.
+//!
+//! Each sealed row names the row, its provider and its one holder; beside them
+//! stand the core provider of each install conferral the kernel does not issue
+//! itself, and the row each provided-value mount condition is answered from.
 //!
 //! A provider declares its provide under the row name; admission refuses a
 //! conferred provide whose row this table does not give that provider, and
