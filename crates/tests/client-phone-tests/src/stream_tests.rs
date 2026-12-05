@@ -326,3 +326,45 @@ async fn a_resume_across_the_turn_boundary_neither_drops_nor_repeats() {
     assert_eq!(seqs(&after_boundary), (7..14).collect::<Vec<_>>());
     assert_eq!(turns(&after_boundary), vec![1_u32; 7]);
 }
+
+#[tokio::test]
+async fn a_turn_that_ends_in_run_error_is_followed_by_the_next_turn() {
+    let held = summary(ExecutionMode::Remote, SessionState::Released, 1);
+    let context_id = held.context_id.clone();
+    let mut first = reply(&context_id);
+    first.truncate(6);
+    first.push(AgUiEventBuilder::run_error(
+        "the role failed".to_owned(),
+        None,
+    ));
+    let mut script = SessionScript::new(held);
+    for event in first {
+        script = script.event(TurnIndex(0), event);
+    }
+    for event in reply(&context_id) {
+        script = script.event(TurnIndex(1), event);
+    }
+    let instance = ScriptedInstance::builder()
+        .session(script)
+        .start()
+        .await
+        .unwrap();
+    let (client, _token) = sign_in(&instance).await;
+
+    let stream = client
+        .session_stream_with(&context_id, None, fast())
+        .unwrap();
+    let items: Vec<_> = stream.collect().await;
+
+    assert!(items.iter().all(Result::is_ok), "{items:?}");
+    let events: Vec<ClientSessionEvent> = items.into_iter().map(Result::unwrap).collect();
+    assert_eq!(seqs(&events), (0..14).collect::<Vec<_>>());
+    assert!(matches!(
+        events[6].event.as_agui(),
+        AgUiEvent::RunError { .. }
+    ));
+    assert_eq!(events[6].turn, TurnIndex(0));
+    assert_eq!(turns(&events[7..]), vec![1_u32; 7]);
+    assert_eq!(finished_at(&events), vec![13]);
+    assert_eq!(requests_on(&instance, Route::Sessions).len(), 1);
+}
