@@ -12,7 +12,7 @@ group_prefixes() {
     # The gateway crate sits beside the runtime it is composed into; its unit
     # tests ride this shard rather than adding a CI matrix entry.
     app-runtime)   echo "/tests/unit/app/runtime/ /tests/unit/app/gateway/ /tests/unit/app/gateway-golden/ /tests/unit/entry/gateway/ /tests/common/fixtures/" ;;
-    app-scheduler) echo "/tests/unit/app/scheduler/ /tests/unit/app/documents/ /tests/unit/app/issues/ /tests/unit/app/mobile/ /tests/unit/app/harness/ /tests/unit/app/routines/ /tests/unit/app/screens/" ;;
+    app-scheduler) echo "/tests/unit/app/scheduler/ /tests/unit/app/documents/ /tests/unit/app/issues/ /tests/unit/app/mobile/ /tests/unit/app/harness/ /tests/unit/app/routines/ /tests/unit/app/screens/ /tests/unit/app/theme/" ;;
     app-agent-runs)  echo "/tests/unit/app/agent-runs/ /tests/unit/entry/agent-runs/" ;;
     app-generator) echo "/tests/unit/app/generator/ /tests/unit/entry/content/" ;;
     app-oauth-issuance) echo "/tests/unit/app/oauth-issuance/ /tests/unit/entry/identity/" ;;

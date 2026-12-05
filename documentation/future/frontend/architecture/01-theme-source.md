@@ -69,7 +69,7 @@ Fonts and icons sit beside the file (`themes/<brand>/{fonts,icons}/`) and are em
 
 ## 3. Core: data and pure functions
 
-In the core crate `systemprompt-theme` (`crates/shared/theme`), whose only dependencies are `serde`, `serde_json`, `schemars`, `sha2` and `thiserror`; the crate path is `systemprompt_theme`. Toolkit-free: no window, GPU or font crate, and no other workspace crate, so a generator links it alone. This extends `../../harness/architecture/03-composition-contract.md` section 3.4 and section 8; it is not a parallel contract.
+In the core crate `systemprompt-theme` (`crates/app/theme`), whose only dependencies are `serde`, `serde_json`, `schemars`, `sha2` and `thiserror`; the crate path is `systemprompt_theme`. Toolkit-free: no window, GPU or font crate, and no other workspace crate, so a generator links it alone. This extends `../../harness/architecture/03-composition-contract.md` section 3.4 and section 8; it is not a parallel contract.
 
 | Item | Does |
 |---|---|

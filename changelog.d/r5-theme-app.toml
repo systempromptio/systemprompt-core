@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Device"
+text = "The theme declaration crate `systemprompt-theme` sits in the application layer (`crates/app/theme`), out of the shared layer; its name and API are unchanged and it still depends on no workspace crate."
