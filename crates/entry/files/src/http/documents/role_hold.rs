@@ -27,6 +27,16 @@
 //! its own error, so the role knows the allow is gone and asks its owner
 //! again (`HeldWrite`).
 //!
+//! `POST /held-writes/check` (`check`) answers, before a role's owner is
+//! asked about a write, whether the document layer would let that write reach
+//! its hold: it takes the [`DriveWrite`] the owner would be shown and runs
+//! the same caller resolution, the same role checks that need no held call
+//! (a credential naming a session, a host with the ledger) and the same
+//! decision on its probe path (`DocumentService::probe_drive_write`), so it
+//! answers `204` or the refusal the write would get, records nothing, opens
+//! no hold and spends no allow. A caller that is not a role is judged by the
+//! same probe. It is a mapped route: a role may send it.
+//!
 //! A role's request to any other write route is refused before its handler
 //! ([`refuse_unmapped`] on the document routes, [`refuse_role_writes`] on
 //! the folder, upload and live-page routes, which map none). A write route
@@ -37,10 +47,11 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use axum::extract::{MatchedPath, Request};
-use axum::http::{HeaderMap, Method};
+use axum::extract::{MatchedPath, Request, State};
+use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use systemprompt_documents::http::error::{DocumentsHttpError, DocumentsResult};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
 use systemprompt_models::api::ApiError;
@@ -51,14 +62,15 @@ use systemprompt_models::{ApiPaths, RequestContext};
 use systemprompt_traits::{HeldCallAdmission, HeldCallClaim, HeldHolder};
 
 use super::DocumentsState;
-use super::caller::Caller;
+use super::caller::{Caller, caller};
 
-pub const MAPPED: [(&str, &str); 5] = [
+pub const MAPPED: [(&str, &str); 6] = [
     ("POST", "/"),
     ("PATCH", "/{id}"),
     ("DELETE", "/{id}"),
     ("POST", "/{id}/edits"),
     ("POST", "/{id}/comments"),
+    ("POST", "/held-writes/check"),
 ];
 
 const NOT_HOLDABLE: &str = "write_not_holdable";
@@ -117,10 +129,7 @@ pub(super) async fn admit(
         return Ok(HeldWrite(false));
     };
     let Some(context_id) = role_context(purpose) else {
-        return Err(refused(
-            "approval_other_session",
-            "the role's credential names no session",
-        ));
+        return Err(no_session());
     };
     let Some(write) = write else {
         return Err(refused(
@@ -178,6 +187,34 @@ pub(super) async fn admit(
             Err(unavailable())
         },
     }
+}
+
+fn no_session() -> DocumentsHttpError {
+    refused(
+        "approval_other_session",
+        "the role's credential names no session",
+    )
+}
+
+pub(super) async fn check(
+    State(state): State<DocumentsState>,
+    Extension(req_ctx): Extension<RequestContext>,
+    Json(write): Json<DriveWrite>,
+) -> DocumentsResult<StatusCode> {
+    let who = caller(&state, &req_ctx).await?;
+    if let Some(purpose) = req_ctx.caller_purpose().filter(|p| is_role_purpose(p)) {
+        if role_context(purpose).is_none() {
+            return Err(no_session());
+        }
+        if state.held.is_none() {
+            return Err(unavailable());
+        }
+    }
+    state
+        .service
+        .probe_drive_write(&who.user, &write, &who.trace)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 fn held_call(headers: &HeaderMap) -> Option<CallId> {

@@ -1,0 +1,34 @@
+[root]
+section = "Added"
+area = "Documents"
+text = "`POST /api/v1/documents/held-writes/check` answers whether a remote role's Drive write would reach its hold (`204`) or the refusal the write itself would get, recording nothing and opening no hold. A role's engine checks each held Drive write there before its owner is asked, so the owner is never asked about a write the access rules or the agent policy refuse; a check that cannot be made asks no one. A remote role's credential reaches the route."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Added"
+text = "`DocumentService::probe_drive_write`: the decision a held Drive write is judged by, on the probe path alone."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`Tool::check_held` judges a held call's own input before its person is asked; a refusal ends the call with no ask. The default passes every input."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`DriveWrite` is `Deserialize`, and `ApiPaths::DOCUMENT_HELD_WRITE_CHECK` names the held-write check route."
+
+[[crate]]
+name = "systemprompt-drive"
+section = "Added"
+text = "`DriveClient::check_held_write` asks the instance whether a held write would reach its hold."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`services::middleware::ROLE_ROUTES` holds 18 routes (its type is `[RoleGatewayRoute; 18]`): a remote role reaches `POST /api/v1/documents/held-writes/check`."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Breaking"
+text = "`http::documents::role_hold::MAPPED` holds 6 routes (its type is `[(&str, &str); 6]`): the held-write check is mapped for a remote role."

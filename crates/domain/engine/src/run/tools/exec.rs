@@ -5,7 +5,8 @@
 //! settled through the gate (rules, then the user, then the Governor), run, and
 //! recorded on its part. A tool's own held input replaces the input its owner
 //! is shown only for one of the engine's Drive writes; any other tool's ask
-//! shows the input it runs.
+//! shows the input it runs, and that held input is judged by the tool before
+//! its owner is asked.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -141,7 +142,8 @@ impl Invocation<'_> {
                 cancel.clone(),
             )
             .targeting(target)
-            .holding(held_input),
+            .holding(held_input)
+            .checking(Arc::clone(tool)),
         );
         if !self.toolbox.asks_itself(name)
             && let Err(error) = gate.ask(self.engine_request(&input)).await

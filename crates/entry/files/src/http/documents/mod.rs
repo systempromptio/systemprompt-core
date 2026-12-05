@@ -205,6 +205,7 @@ pub fn router(state: DocumentsState) -> Router {
     )
     .route("/", get(listing::list).post(items::create))
     .route("/import", post(import::import))
+    .route("/held-writes/check", post(role_hold::check))
     .route("/schema", get(schema::schema))
     .route(
         "/{id}",

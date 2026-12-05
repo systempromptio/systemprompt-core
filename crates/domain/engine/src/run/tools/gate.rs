@@ -3,7 +3,9 @@
 //! The configured rules decide allow, deny or ask; an ask goes to the user; the
 //! first allowed request then goes to the Governor for its verdict, and to the
 //! admitted extensions' reviewers once the Governor allowed it. A call the user
-//! allowed when asked is held: its MCP `tools/call` names the held call.
+//! allowed when asked is held: its MCP `tools/call` names the held call. A
+//! call held with its tool's own input is first judged by that tool
+//! (`Tool::check_held`), and one it refuses is never put to the user.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::config::{AgentDef, Loaded, Ruleset};
 use crate::store::SessionId;
-use crate::tools::{PermissionGate, ToolError};
+use crate::tools::{PermissionGate, Tool, ToolError};
 use async_trait::async_trait;
 use parking_lot::Mutex;
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
@@ -43,6 +45,7 @@ pub(crate) struct Gate {
     target: Option<HeldTarget>,
     // JSON: the input a held call is held with, when the tool names one.
     held_input: Option<serde_json::Value>,
+    checker: Option<Arc<dyn Tool>>,
 }
 
 impl Gate {
@@ -67,6 +70,7 @@ impl Gate {
             held: AtomicBool::new(false),
             target: None,
             held_input: None,
+            checker: None,
         }
     }
 
@@ -78,6 +82,11 @@ impl Gate {
     // JSON: the input the tool holds the call with instead of the model's.
     pub(crate) fn holding(mut self, input: Option<serde_json::Value>) -> Self {
         self.held_input = input;
+        self
+    }
+
+    pub(crate) fn checking(mut self, tool: Arc<dyn Tool>) -> Self {
+        self.checker = Some(tool);
         self
     }
 
@@ -98,6 +107,9 @@ impl Gate {
     }
 
     async fn ask_user(&self, request: &PermissionRequest) -> Result<(), ToolError> {
+        if let (Some(tool), Some(held)) = (&self.checker, &self.held_input) {
+            tool.check_held(held).await?;
+        }
         let ask = PermissionAsk {
             id: PermissionId::mint(self.inner.store.ids()),
             session: self.session.clone(),
