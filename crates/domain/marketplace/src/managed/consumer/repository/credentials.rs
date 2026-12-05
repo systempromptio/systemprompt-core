@@ -5,6 +5,7 @@
 
 use chrono::{DateTime, Utc};
 use sqlx::{Postgres, Transaction};
+use systemprompt_identifiers::headers::{DEVICE_CREDENTIAL_MAX_LEN, DEVICE_CREDENTIAL_PREFIX};
 use systemprompt_identifiers::{DeviceCertId, DeviceId, InstallationReceiptId, UserId};
 use systemprompt_models::feedback::ContentDigest;
 use systemprompt_models::feedback::receipts::AuthenticatedConsumerDevice;
@@ -27,7 +28,7 @@ impl ManagedRepository {
         .await?
         .ok_or(ManagedError::Unavailable)?;
         let credential = format!(
-            "sp_device_{}{}",
+            "{DEVICE_CREDENTIAL_PREFIX}{}{}",
             InstallationReceiptId::generate(),
             InstallationReceiptId::generate()
         );
@@ -76,7 +77,7 @@ pub(in crate::managed::consumer) async fn authenticate(
     tx: &mut Transaction<'_, Postgres>,
     token: &str,
 ) -> Result<AuthenticatedConsumerDevice> {
-    if !token.starts_with("sp_device_") || token.len() > 256 {
+    if !token.starts_with(DEVICE_CREDENTIAL_PREFIX) || token.len() > DEVICE_CREDENTIAL_MAX_LEN {
         return Err(ManagedError::Unavailable);
     }
     let digest = ContentDigest::of(token.as_bytes());

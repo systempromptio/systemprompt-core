@@ -17,7 +17,7 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
-use systemprompt_device::protocol::secret::DEVICE_CREDENTIAL_PREFIX;
+use systemprompt_identifiers::headers::DEVICE_CREDENTIAL_PREFIX;
 use systemprompt_identifiers::{
     ConsumerInstallationId, DeviceId, InstallationReceiptId, InstallationSessionBindingId,
 };
