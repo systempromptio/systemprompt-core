@@ -10,7 +10,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 use tokio::sync::watch;
 
 /// The shell's preference store as extensions reach it.

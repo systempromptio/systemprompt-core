@@ -11,7 +11,8 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use systemprompt_engine::run::{EngineExtension, ExtensionMetadata, ExtensionTool, Reply};
 use systemprompt_engine::tools::{Tool, ToolContext, ToolError, ToolOutput};
-use systemprompt_identifiers::engine::{ExtensionId, SessionId};
+use systemprompt_identifiers::ExtensionId;
+use systemprompt_identifiers::engine::SessionId;
 use systemprompt_models::session::ToolState;
 use systemprompt_models::session::run::Delivery;
 use systemprompt_models::sessions::{DriveWrite, HeldTarget};
@@ -72,7 +73,7 @@ struct Offering(Arc<Held>);
 
 impl EngineExtension for Offering {
     fn metadata(&self) -> ExtensionMetadata {
-        ExtensionMetadata::new(ExtensionId::parse("held-check").unwrap(), "held check")
+        ExtensionMetadata::new(ExtensionId::try_new("held-check").unwrap(), "held check")
             .mark_required()
     }
 

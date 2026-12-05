@@ -10,7 +10,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use systemprompt_engine::run::extension::{ExtensionMetadata, Resolved};
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 
 use super::error::{DeviceSlotError, ProvideError};
 use super::resolved::DeviceResolved;

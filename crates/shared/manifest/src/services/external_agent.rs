@@ -27,7 +27,7 @@
 //! capability and nothing else: a host that is not told of one runs without
 //! it, so nothing that restricts or enforces may be an extension. Only an
 //! entry that declares a host that configures itself may declare any, and
-//! each id is a kebab-case [`HostExtensionId`] refused at load when malformed.
+//! each id is a kebab-case [`ExtensionId`] slug refused at load when malformed.
 //!
 //! [`validate_catalog`] refuses an entry whose key is not a host id, and an
 //! entry that names no bridge-configured host and carries no `host_owned`
@@ -48,11 +48,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{ExternalAgentId, HostId, HostProductId};
+use systemprompt_identifiers::{ExtensionId, ExternalAgentId, HostId, HostProductId};
 use systemprompt_models::bridge::host::{
     ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor, HostKind, SkillLayout,
 };
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::errors::{ServicesValidationError, ValidationSubject};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -79,8 +78,12 @@ pub struct ExternalAgentConfig {
     pub docs_url: Option<String>,
     #[serde(default)]
     pub desktop_policy: systemprompt_models::bridge::desktop_policy::DesktopPolicy,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub extensions: Vec<HostExtensionId>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "systemprompt_identifiers::extension::slug::deserialize_vec"
+    )]
+    pub extensions: Vec<ExtensionId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_owned: Option<HostOwnedDeclaration>,
 }

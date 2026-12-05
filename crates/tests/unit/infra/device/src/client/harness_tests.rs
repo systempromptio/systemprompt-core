@@ -6,8 +6,8 @@
 use serde_json::json;
 use systemprompt_device::client::{ClientError, ManifestKey};
 use systemprompt_device::view::{SignInFailure, SyncErrorKind};
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::instance::HostOffer;
 use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
 
@@ -88,7 +88,7 @@ async fn discovery_carries_the_offer_for_the_clients_host() {
     assert_eq!(
         discovery.host_offer,
         Some(HostOffer::Served {
-            admitted_extensions: vec![HostExtensionId::try_new("drive").unwrap()],
+            admitted_extensions: vec![ExtensionId::try_new_slug("drive").unwrap()],
         })
     );
 

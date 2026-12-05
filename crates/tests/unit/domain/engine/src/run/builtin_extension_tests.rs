@@ -6,7 +6,7 @@ use systemprompt_engine::run::{
     EngineExtension, ExtensionMetadata, StoreArtifacts, StoreTodos, artifact, question, todo,
 };
 use systemprompt_engine::store::Store;
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 
 use crate::run::support::{NullGovernor, Scripted, harness_extended};
 
@@ -14,7 +14,7 @@ struct Crew;
 
 impl EngineExtension for Crew {
     fn metadata(&self) -> ExtensionMetadata {
-        ExtensionMetadata::new(ExtensionId::parse("crew").unwrap(), "Crew").mark_required()
+        ExtensionMetadata::new(ExtensionId::try_new("crew").unwrap(), "Crew").mark_required()
     }
 
     fn agents(&self, _paths: &Paths) -> Vec<AgentDef> {
@@ -85,7 +85,7 @@ async fn a_contributed_agent_names_its_extension_as_its_origin() {
         .expect("the contributed agent");
     assert_eq!(
         crew.origin,
-        Origin::Extension(ExtensionId::parse("crew").unwrap())
+        Origin::Extension(ExtensionId::try_new("crew").unwrap())
     );
     harness.engine.shutdown().await;
 }

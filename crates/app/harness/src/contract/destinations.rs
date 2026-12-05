@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use systemprompt_identifiers::engine::{CallId, DestinationKey, ExtensionId};
-use systemprompt_identifiers::{ContextId, DocumentId};
+use systemprompt_identifiers::engine::{CallId, DestinationKey};
+use systemprompt_identifiers::{ContextId, DocumentId, ExtensionId};
 
 use super::error::DeviceSlotError;
 use super::resolved::DeviceResolved;

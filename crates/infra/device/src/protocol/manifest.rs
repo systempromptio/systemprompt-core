@@ -15,8 +15,7 @@
 use std::ops::Deref;
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::HostId;
-use systemprompt_models::bridge::ids::HostExtensionId;
+use systemprompt_identifiers::{ExtensionId, HostId};
 use systemprompt_models::bridge::manifest::{PluginEntry, SignedManifest, ThemeMode, ThemeRef};
 
 use crate::protocol::lenient;
@@ -95,7 +94,7 @@ impl Manifest {
     }
 
     #[must_use]
-    pub fn extensions_for(&self, host: &HostId) -> Option<&[HostExtensionId]> {
+    pub fn extensions_for(&self, host: &HostId) -> Option<&[ExtensionId]> {
         self.signed.host_extensions.get(host).map(Vec::as_slice)
     }
 

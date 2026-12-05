@@ -80,7 +80,7 @@ mod email;
 mod engagement;
 mod events;
 mod execution;
-mod extension;
+pub mod extension;
 mod gateway_boot;
 mod gateway_conversation;
 mod hook;

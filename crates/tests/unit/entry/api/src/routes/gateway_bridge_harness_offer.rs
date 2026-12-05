@@ -8,18 +8,17 @@
 use systemprompt_api::routes::wellknown::bridge::{discovery_document, host_offer};
 use systemprompt_gateway_entry::http::bridge::error::BridgeError;
 use systemprompt_gateway_entry::http::bridge::manifest::hosts;
-use systemprompt_identifiers::{ExternalAgentId, HostId, HostProductId};
+use systemprompt_identifiers::{ExtensionId, ExternalAgentId, HostId, HostProductId};
 use systemprompt_manifest::services::external_agent::{
     ExternalAgentConfig, ExternalAgentKind, HostOwnedDeclaration,
 };
 use systemprompt_manifest::services::gateway::GatewayState;
 use systemprompt_manifest::services::{BridgeInstanceSpec, GatewayConfig, ServicesConfig};
 use systemprompt_models::bridge::host::HostKind;
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::instance::{ExtensionAdmission, HostOffer};
 
-fn extension(id: &str) -> HostExtensionId {
-    HostExtensionId::try_new(id).expect("kebab-case extension id")
+fn extension(id: &str) -> ExtensionId {
+    ExtensionId::try_new_slug(id).expect("kebab-case extension id")
 }
 
 fn harness() -> HostId {

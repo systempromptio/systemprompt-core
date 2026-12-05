@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 
 /// The ids an instance enabled for this host.
 ///

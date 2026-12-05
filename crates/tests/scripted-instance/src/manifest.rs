@@ -23,9 +23,10 @@ use std::sync::atomic::Ordering;
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_json::json;
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::bridge::manifest::{
-    EnvelopeSignature, HostExtensionId, ManifestSigAlg, ManifestSignature, PhoneMemberPolicy,
-    PluginEntry, SignedManifest, SignedManifestEnvelope, key_id_for_pubkey,
+    EnvelopeSignature, ManifestSigAlg, ManifestSignature, PhoneMemberPolicy, PluginEntry,
+    SignedManifest, SignedManifestEnvelope, key_id_for_pubkey,
 };
 
 use crate::plugin::{FixtureError, PluginFixture};
@@ -41,7 +42,7 @@ const THEME_MARKETPLACE: &str = "scripted-appearance";
 pub struct ManifestFixture {
     fault: Option<ManifestFault>,
     plugins: Vec<PluginFixture>,
-    extensions: Vec<HostExtensionId>,
+    extensions: Vec<ExtensionId>,
     member_policy: Option<PhoneMemberPolicy>,
 }
 
@@ -64,7 +65,7 @@ impl ManifestFixture {
     /// Lists `id` in the manifest's `host_extensions` for the harness host,
     /// so the device's extension policy enables it. A repeated id is listed
     /// once.
-    pub fn with_extension(mut self, id: HostExtensionId) -> Self {
+    pub fn with_extension(mut self, id: ExtensionId) -> Self {
         if !self.extensions.contains(&id) {
             self.extensions.push(id);
         }
@@ -81,7 +82,7 @@ impl ManifestFixture {
         self.member_policy.as_ref()
     }
 
-    pub fn extensions(&self) -> &[HostExtensionId] {
+    pub fn extensions(&self) -> &[ExtensionId] {
         &self.extensions
     }
 

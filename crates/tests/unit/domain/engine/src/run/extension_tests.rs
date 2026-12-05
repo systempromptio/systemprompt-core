@@ -8,11 +8,11 @@ use systemprompt_engine::run::extension::{
     EnabledExtensions, EngineExtension, ExtensionMetadata, ExtensionSet, PromptContext,
     PromptSection, ResolveError, Resolved, add_headers, admitted, resolve,
 };
-use systemprompt_identifiers::engine::{ExtensionId, SessionId};
-use systemprompt_identifiers::{ModelId, extension_id};
+use systemprompt_identifiers::engine::SessionId;
+use systemprompt_identifiers::{ExtensionId, ModelId, extension_id};
 
 fn id(value: &str) -> ExtensionId {
-    ExtensionId::parse(value).unwrap()
+    ExtensionId::try_new(value).unwrap()
 }
 
 fn meta(value: &str, priority: u32) -> ExtensionMetadata {

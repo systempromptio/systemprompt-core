@@ -9,8 +9,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::tools::Tool;
-use systemprompt_identifiers::ModelId;
-use systemprompt_identifiers::engine::{ExtensionId, SessionId};
+use systemprompt_identifiers::engine::SessionId;
+use systemprompt_identifiers::{ExtensionId, ModelId};
 
 /// A tool an extension adds beside the built-ins.
 ///

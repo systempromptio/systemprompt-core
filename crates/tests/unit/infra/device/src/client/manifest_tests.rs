@@ -6,9 +6,8 @@ use systemprompt_device::client::{
     ClientError, Incompatibility, ManifestFetch, ManifestKey, open_manifest, verify,
 };
 use systemprompt_device::view::{KeyFingerprint, SyncErrorKind};
-use systemprompt_identifiers::HostId;
+use systemprompt_identifiers::{ExtensionId, HostId};
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::{SignedManifestEnvelope, key_id_for_pubkey};
 
 use crate::client::support::{FakeInstance, FakeResponse, jwt};
@@ -232,7 +231,7 @@ fn malformed_host_and_entry_ids_are_skipped_after_verification() {
         .extensions_for(&harness())
         .unwrap()
         .iter()
-        .map(HostExtensionId::as_str)
+        .map(ExtensionId::as_str)
         .collect();
     assert_eq!(extensions, ["drive"]);
     assert_eq!(

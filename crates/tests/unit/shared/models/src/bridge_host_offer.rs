@@ -3,15 +3,14 @@
 //! extension of one host.
 
 use serde_json::json;
-use systemprompt_identifiers::HostId;
-use systemprompt_models::bridge::ids::HostExtensionId;
+use systemprompt_identifiers::{ExtensionId, HostId};
 use systemprompt_models::bridge::instance::{BridgeDiscovery, ExtensionAdmission, HostOffer};
 
 fn served(ids: &[&str]) -> HostOffer {
     HostOffer::Served {
         admitted_extensions: ids
             .iter()
-            .map(|id| HostExtensionId::try_new(*id).expect("kebab-case id"))
+            .map(|id| ExtensionId::try_new_slug(*id).expect("kebab-case extension id"))
             .collect(),
     }
 }
