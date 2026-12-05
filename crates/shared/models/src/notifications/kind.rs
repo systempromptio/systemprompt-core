@@ -23,6 +23,7 @@ pub struct NotificationKindError {
 impl NotificationKind {
     pub const MENTIONED: &'static str = "document.comment.mentioned";
     pub const SHARED: &'static str = "document.shared";
+    pub const PROPOSAL_OPENED: &'static str = "document.proposal.opened";
     pub const STREAM_PUBLISHED: &'static str = "stream.published";
     pub const ISSUE_REPORTED: &'static str = "issue.reported";
     pub const ISSUE_STATUS_CHANGED: &'static str = "issue.status_changed";

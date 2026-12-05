@@ -8,6 +8,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
+use sqlx::PgConnection;
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{DocumentId, DocumentProposalId, DocumentRevisionId, UserId};
 use systemprompt_models::documents::ProposalStatus;
@@ -81,7 +82,10 @@ impl DocumentProposalRepository {
         }
     }
 
-    pub async fn insert(&self, request: NewProposal) -> RepoResult<DocumentProposal> {
+    pub async fn insert(
+        conn: &mut PgConnection,
+        request: NewProposal,
+    ) -> RepoResult<DocumentProposal> {
         sqlx::query_as!(
             ProposalRow,
             r#"INSERT INTO document_proposals
@@ -107,7 +111,7 @@ impl DocumentProposalRepository {
             request.origin.id_str(),
             request.message,
         )
-        .fetch_one(&*self.pools.write)
+        .fetch_one(conn)
         .await?
         .try_into()
     }

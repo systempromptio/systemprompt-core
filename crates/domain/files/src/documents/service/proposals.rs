@@ -11,7 +11,8 @@
 //! parent is its base, its ops are applied under the same node guards as a
 //! commit on the head, and its node ids carry forward from the base; the head
 //! never moves. A newer proposal from the same proposer on the same document
-//! supersedes the open one.
+//! supersedes the open one. Storing a proposal records its
+//! `document.proposal.opened` notification in the same transaction.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -162,37 +163,21 @@ impl DocumentService {
                 return Err(DocumentsError::not_found("proposed revision", &document.id));
             },
         };
-        let superseded = self
-            .repos
-            .proposals
-            .close_open(
-                &document.id,
-                Some(&who.id),
-                &ProposalReview {
-                    status: ProposalStatus::Superseded,
-                    reviewer_user_id: None,
-                    note: None,
-                    landed_revision_id: None,
+        let (proposal, superseded) = self
+            .record_proposal(
+                who,
+                &document,
+                NewProposal {
+                    document_id: document.id.clone(),
+                    base_revision_id: base.id,
+                    proposed_revision_id: revision.id.clone(),
+                    proposer_user_id: who.id.clone(),
+                    actor_kind: request.author.actor_kind,
+                    origin: request.author.origin.clone(),
+                    message: request.message,
                 },
             )
             .await?;
-        let proposal = self
-            .repos
-            .proposals
-            .insert(NewProposal {
-                document_id: document.id.clone(),
-                base_revision_id: base.id,
-                proposed_revision_id: revision.id.clone(),
-                proposer_user_id: who.id.clone(),
-                actor_kind: request.author.actor_kind,
-                origin: request.author.origin.clone(),
-                message: request.message,
-            })
-            .await?;
-        for closed in &superseded {
-            self.announce_proposal(&document, closed).await;
-        }
-        self.announce_proposal(&document, &proposal).await;
         reserved.keep();
         Ok(Proposed {
             proposal,

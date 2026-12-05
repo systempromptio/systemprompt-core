@@ -67,6 +67,10 @@ impl<'a> ActionPromptBuilder<'a> {
                 "{actor} shared document {document} with you. Open it through the documents MCP \
                  server (`documents_read`), then mark the item read with `documents_inbox`."
             ),
+            NotificationKind::PROPOSAL_OPENED => format!(
+                "{actor} proposed a change to document {document}. Review the proposal through \
+                 the documents MCP server, then mark the item read with `documents_inbox`."
+            ),
             NotificationKind::STREAM_PUBLISHED => {
                 let stream = self
                     .event

@@ -35,6 +35,8 @@ mod plane;
 #[cfg(test)]
 mod policy;
 #[cfg(test)]
+mod proposal_notices;
+#[cfg(test)]
 mod receipts;
 #[cfg(test)]
 mod retention;
