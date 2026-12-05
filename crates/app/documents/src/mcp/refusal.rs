@@ -16,7 +16,7 @@ use systemprompt_extension::mcp::REFUSAL_CLASS_KEY;
 
 use crate::refusal::{Refusal, RefusalCode, Refused};
 
-// JSON: the MCP structured content of a refusal, which the protocol leaves untyped.
+// JSON: MCP structured refusal content, untyped by the protocol.
 fn structured(refusal: &Refusal) -> Result<serde_json::Value, serde_json::Error> {
     let mut value = serde_json::to_value(refusal)?;
     if let Some(fields) = value.as_object_mut() {
