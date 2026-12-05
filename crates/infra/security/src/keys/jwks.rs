@@ -80,15 +80,18 @@ impl Jwk {
 
     #[must_use]
     pub fn verification_key(&self) -> Option<VerificationKey> {
+        if self.use_ != "sig" {
+            return None;
+        }
         match (self.kty.as_str(), self.crv.as_deref()) {
             ("RSA", _) => Some(VerificationKey::Rsa {
                 kid: self.kid.clone(),
                 n: self.n.clone()?,
                 e: self.e.clone()?,
             }),
-            ("OKP", Some(ED25519)) => Some(VerificationKey::Okp {
+            ("OKP", Some(ED25519)) if self.alg == EDDSA => Some(VerificationKey::Okp {
                 kid: self.kid.clone(),
-                x: self.x.clone()?,
+                x: ed25519_x(self.x.clone())?,
             }),
             _ => None,
         }
@@ -168,6 +171,14 @@ fn present(value: Option<String>) -> Option<String> {
     value.filter(|v| !v.is_empty())
 }
 
+fn ed25519_x(value: Option<String>) -> Option<String> {
+    value.filter(|x| {
+        URL_SAFE_NO_PAD
+            .decode(x)
+            .is_ok_and(|raw| raw.len() == ed25519_dalek::PUBLIC_KEY_LENGTH)
+    })
+}
+
 impl PublishedKey {
     // Why: RFC 7517 §4.2/§4.3 restrict a key's purpose and §4.4 its algorithm;
     // RFC 8725 §3.1 forbids verifying with a key bound to another algorithm.
@@ -206,10 +217,11 @@ impl PublishedKey {
                 x: present(self.x)?,
                 y: present(self.y)?,
             }),
-            _ => Some(VerificationKey::Okp {
+            EDDSA => Some(VerificationKey::Okp {
                 kid,
-                x: present(self.x)?,
+                x: ed25519_x(self.x)?,
             }),
+            _ => None,
         }
     }
 }
