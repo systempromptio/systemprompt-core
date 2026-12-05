@@ -7,8 +7,12 @@
 //! its event id, then every event after that cursor. Resumed, it sends every
 //! event after the position named, so a client that reconnects with the last
 //! id it saw sees no gap and no duplicate. Between reads it waits for this
-//! session's commit notification, with [`BACKSTOP`] as the re-read bound,
-//! and it ends once the session is finished and every event has been sent.
+//! session's commit notification, with [`BACKSTOP`] as the re-read bound.
+//! A turn's `RUN_FINISHED` does not end it: it reads on into the session's
+//! next turn. Once the session is finished or released, the log is drained
+//! once more, so an event committed just before that state is still sent,
+//! and the stream ends with the `end` frame; a session whose state can no
+//! longer be read for its owner ends the stream at once.
 //! Each time the log is drained it sends a `presence` event (`offline` or
 //! `online`) when the session's presence differs from the last one sent, so
 //! a client follows a device-reported session's device going quiet and
@@ -54,7 +58,10 @@ pub(super) struct StreamQuery {
 const fn finished(state: SessionState) -> bool {
     matches!(
         state,
-        SessionState::Completed | SessionState::Failed | SessionState::Cancelled
+        SessionState::Completed
+            | SessionState::Failed
+            | SessionState::Cancelled
+            | SessionState::Released
     )
 }
 
@@ -127,6 +134,7 @@ pub(super) async fn session_stream(
         }
         let mut after = start;
         let mut offline = None;
+        let mut closing = false;
         loop {
             let page = match state
                 .sessions
@@ -148,6 +156,10 @@ pub(super) async fn session_stream(
                 }
             }
             if drained {
+                if closing {
+                    yield Ok(Event::default().event("end").data(context_id.as_str()));
+                    return;
+                }
                 let done = match state.sessions.owned(&owner, &context_id).await {
                     Ok(session) => {
                         let now_offline = session.summary.state == SessionState::Offline;
@@ -161,12 +173,13 @@ pub(super) async fn session_stream(
                     },
                     Err(error) => {
                         tracing::error!(context_id = %context_id, %error, "session state read failed");
-                        true
+                        yield Ok(Event::default().event("end").data(context_id.as_str()));
+                        return;
                     }
                 };
                 if done {
-                    yield Ok(Event::default().event("end").data(context_id.as_str()));
-                    return;
+                    closing = true;
+                    continue;
                 }
                 wait_for_wake(&mut wake, &context_id).await;
             }

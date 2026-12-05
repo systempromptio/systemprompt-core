@@ -145,7 +145,7 @@ async fn opening_a_schedule_the_instance_does_not_hold_is_refused_and_close_clea
 
 #[tokio::test]
 async fn a_dropped_stream_reports_reconnecting_then_resumes() {
-    let held = summary(ExecutionMode::Remote, SessionState::Running, 1);
+    let held = summary(ExecutionMode::Remote, SessionState::Released, 1);
     let context_id = held.context_id.clone();
     let script = SessionScript::new(held)
         .event(TurnIndex(0), AgUiEventBuilder::step_started("plan"))

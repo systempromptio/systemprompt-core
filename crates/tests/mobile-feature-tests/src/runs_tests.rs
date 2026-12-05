@@ -40,7 +40,12 @@ fn finishing(context_id: &ContextId) -> Vec<AgUiEvent> {
 }
 
 fn script(hold_open: bool) -> (ContextId, SessionScript) {
-    let held = summary(SessionState::Running, 1);
+    let state = if hold_open {
+        SessionState::Running
+    } else {
+        SessionState::Released
+    };
+    let held = summary(state, 1);
     let context_id = held.context_id.clone();
     let mut script = SessionScript::new(held);
     let events = finishing(&context_id);

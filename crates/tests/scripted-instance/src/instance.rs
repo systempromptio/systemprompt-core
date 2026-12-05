@@ -19,7 +19,7 @@ use systemprompt_models::bridge::manifest::PhoneMemberPolicy;
 use systemprompt_models::documents::client::{DriveComment, DriveFolder, DrivePerson, DriveUpload};
 use systemprompt_models::notifications::{CollapseKey, Notification, PushCategory, PushPayload};
 use systemprompt_models::sessions::{
-    ExecutionMode, InstanceModePolicy, ScheduleSummary, TurnIndex,
+    ExecutionMode, InstanceModePolicy, ScheduleSummary, SessionState, TurnIndex,
 };
 use tokio::net::TcpListener;
 use tokio::sync::{oneshot, watch};
@@ -675,6 +675,15 @@ impl ScriptedInstance {
         };
         held.script.events.push(ScriptedEvent { turn, event });
         held.delivered = false;
+        true
+    }
+
+    pub fn set_session_state(&self, context_id: &ContextId, state: SessionState) -> bool {
+        let mut mobile = lock(&self.state.mobile);
+        let Some(held) = mobile.sessions.get_mut(context_id.as_str()) else {
+            return false;
+        };
+        held.script.summary.state = state;
         true
     }
 

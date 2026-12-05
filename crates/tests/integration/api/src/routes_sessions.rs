@@ -429,6 +429,59 @@ async fn the_stream_resumes_with_no_gap_and_no_duplicate() -> Result<()> {
 }
 
 #[tokio::test]
+async fn a_released_session_streams_its_whole_log_then_ends_and_only_for_its_owner() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = seed_admin_credential(&pool, "sessions-stream-released")
+        .await?
+        .user_id;
+    let other = seed_admin_credential(&pool, "sessions-stream-released-other")
+        .await?
+        .user_id;
+    let state = mount(&pool)?;
+    let context_id = remote_session(&state, &owner).await?;
+    let recorded = state
+        .sessions
+        .append_next(
+            &context_id,
+            TurnIndex(0),
+            text_events("m-1", &["alpha ", "beta"]),
+        )
+        .await?;
+    assert_eq!(recorded.len(), 4);
+    state
+        .sessions
+        .update_state(&context_id, SessionState::Released)
+        .await?;
+
+    let uri = format!("/{context_id}/stream");
+    let streamed = stream_text(state.sessions_as(&owner), &uri, Some("0")).await?;
+    assert_eq!(event_ids(&streamed), vec![1, 2, 3, 4], "{streamed}");
+    assert!(streamed.contains("event: end"), "{streamed}");
+
+    let running = remote_session(&state, &owner).await?;
+    for (target, resume) in [
+        (&context_id, Some("0")),
+        (&context_id, None),
+        (&running, None),
+    ] {
+        let mut req = http::Request::builder().uri(format!("/{target}/stream"));
+        if let Some(id) = resume {
+            req = req.header("last-event-id", id);
+        }
+        let resp = state
+            .sessions_as(&other)
+            .oneshot(req.body(axum::body::Body::empty())?)
+            .await?;
+        assert_eq!(
+            resp.status(),
+            StatusCode::NOT_FOUND,
+            "a non-owner's stream of {target} reads as absent"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn raw_tool_arguments_never_reach_the_client() -> Result<()> {
     let (pool, _ctx) = setup_ctx().await?;
     let owner = seed_admin_credential(&pool, "sessions-redaction")

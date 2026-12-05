@@ -1,5 +1,6 @@
 //! A conversation's actions beyond composing: stopping its session,
-//! retrying a failed stream from its cursor, the calls it holds for
+//! retrying a failed stream from its cursor, following the next turn after
+//! a steer on a live stream, the calls it holds for
 //! approval, its one ordered transcript, a messages snapshot, dictation
 //! spacing, upload progress over several parts, and the paged history.
 
@@ -119,6 +120,7 @@ async fn retry_resumes_a_failed_stream_from_its_cursor() {
     ] {
         assert!(instance.append_event(&context_id, TurnIndex(0), event));
     }
+    assert!(instance.set_session_state(&context_id, SessionState::Released));
     conversation.act(ConversationAction::Retry).await;
     let done = until(conversation.cell(), |state| {
         state.stream == StreamPhase::Ended(StreamEnd::Finished)
@@ -385,4 +387,56 @@ async fn the_history_lists_past_conversations_page_by_page() {
             .all(|pair| pair[0].created_at >= pair[1].created_at),
         "newest first"
     );
+}
+
+#[tokio::test]
+async fn a_steer_on_a_live_stream_follows_the_next_turn() {
+    let first = MessageId::generate();
+    let (context_id, script) = scripted(
+        SessionState::Running,
+        vec![
+            AgUiEventBuilder::text_message_start(first.clone(), MessageRole::Assistant),
+            AgUiEventBuilder::text_message_content(first.clone(), "First"),
+            AgUiEventBuilder::text_message_end(first),
+            AgUiEventBuilder::run_finished(ContextId::generate(), TaskId::generate(), None),
+        ],
+    );
+    let instance = ScriptedInstance::builder()
+        .session(script.hold_open())
+        .start()
+        .await
+        .unwrap();
+    let phone = signed_in(&instance).await;
+    let conversation = Conversation::open(&phone.context, context_id.clone())
+        .await
+        .unwrap()
+        .unwrap();
+    until(conversation.cell(), |state| {
+        state.stream == StreamPhase::Live && state.events.len() == 4
+    })
+    .await;
+
+    let second = MessageId::generate();
+    for event in [
+        AgUiEventBuilder::text_message_start(second.clone(), MessageRole::Assistant),
+        AgUiEventBuilder::text_message_content(second.clone(), "Second"),
+        AgUiEventBuilder::text_message_end(second),
+    ] {
+        assert!(instance.append_event(&context_id, TurnIndex(1), event));
+    }
+    assert!(instance.set_session_state(&context_id, SessionState::Released));
+    conversation
+        .act(ConversationAction::Edit("And the next".to_owned()))
+        .await;
+    conversation.act(ConversationAction::Send).await;
+    let followed = until(conversation.cell(), |state| state.events.len() == 7).await;
+
+    let seqs: Vec<u64> = followed.events.iter().map(|event| event.seq.0).collect();
+    assert_eq!(seqs, (0..7).collect::<Vec<_>>(), "no duplicate, no gap");
+    let texts: Vec<&str> = followed
+        .messages
+        .iter()
+        .map(|message| message.text.as_str())
+        .collect();
+    assert_eq!(texts, ["First", "Second"]);
 }

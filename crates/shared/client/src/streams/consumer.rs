@@ -11,7 +11,6 @@ use futures::StreamExt;
 use futures::stream::BoxStream;
 use reqwest::Method;
 use sse_stream::{Sse, SseStream};
-use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{ClientSessionEvent, SessionCursor, SessionEvent};
 use tokio::sync::watch;
 use url::Url;
@@ -104,7 +103,7 @@ impl Consumer {
                     }
                 },
                 None => {
-                    tracing::trace!(cursor = ?self.last, "the session stream body ended before a terminal event");
+                    tracing::trace!(cursor = ?self.last, "the session stream body ended before the server's end frame");
                     self.drop_connection();
                     if let Err(spent) = self.spend_attempt() {
                         return Some(self.finish(spent));
@@ -169,10 +168,6 @@ impl Consumer {
         self.attempts = 0;
         self.reconnects
             .send_if_modified(|attempts| std::mem::replace(attempts, 0) != 0);
-        if is_terminal(&event.event) {
-            self.finished = true;
-            self.events = None;
-        }
         Ok(Some(served(event.seq, event.turn, event.event)))
     }
 }
@@ -190,11 +185,4 @@ pub(super) async fn connect(
     }
     let response = send(request).await?;
     Ok(SseStream::from_bytes_stream(response.bytes_stream()).boxed())
-}
-
-pub(super) const fn is_terminal(event: &AgUiEvent) -> bool {
-    matches!(
-        event,
-        AgUiEvent::RunFinished { .. } | AgUiEvent::RunError { .. }
-    )
 }
