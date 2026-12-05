@@ -7,7 +7,9 @@
 //! notification `pending` for the sweep. A row closes as `delivered` once no
 //! eligible channel is left to retry, or when this pass is its
 //! [`MAX_DELIVERY_ATTEMPTS`]th with a transient failure, which also records
-//! a final `delivery_abandoned` row.
+//! a final `delivery_abandoned` row. A row its reader can no longer see is
+//! closed with no channel asked; a row whose visibility check failed is a
+//! `deliver_retry:visibility` row, unsent, left for the sweep.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -23,6 +25,7 @@ use crate::repository::{DeliveryFailure, FailureStage};
 pub const MAX_DELIVERY_ATTEMPTS: i64 = 5;
 pub const DELIVERY_ABANDONED: &str = "delivery_abandoned";
 const TASK_SURFACE: &str = "task";
+const VISIBILITY_SURFACE: &str = "visibility";
 
 pub(super) enum Attempt {
     Delivered,
@@ -106,6 +109,24 @@ impl Ledger {
                 surface: TASK_SURFACE.to_owned(),
             },
             reason,
+        );
+        self.close(id, row, true);
+    }
+
+    pub(super) fn withheld(&mut self, id: &NotificationId, row: &LockedRow, hidden: bool) {
+        if hidden {
+            metrics::delivery(VISIBILITY_SURFACE, "hidden");
+            self.close = true;
+            return;
+        }
+        metrics::delivery(VISIBILITY_SURFACE, "unknown");
+        self.fail(
+            id,
+            row,
+            FailureStage::DeliverRetry {
+                surface: VISIBILITY_SURFACE.to_owned(),
+            },
+            "visibility_unknown".to_owned(),
         );
         self.close(id, row, true);
     }

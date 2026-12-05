@@ -4,7 +4,8 @@ use systemprompt_documents::mcp::{FolderHandler, FolderInput, ShareHandler, Shar
 use systemprompt_extension::mcp::McpToolHandler;
 use systemprompt_extension::{ResourceVisibility, Visibility};
 use systemprompt_files::documents::DocumentVisibility;
-use systemprompt_identifiers::{DocumentId, UserId};
+use systemprompt_files::documents::models::GrantTarget;
+use systemprompt_identifiers::{DocumentId, TraceId, UserId};
 use systemprompt_models::documents::AccessLevel;
 use systemprompt_models::notifications::SubjectRef;
 
@@ -115,7 +116,7 @@ async fn missing_documents_folders_and_unknown_comments_are_hidden() {
 }
 
 #[tokio::test]
-async fn a_shared_folder_is_visible_to_its_grantee_and_hidden_from_a_stranger() {
+async fn a_shared_folder_is_visible_to_its_grantee_until_revoked_and_hidden_from_a_stranger() {
     let r = rig(false).await;
     let owner = registered("vis-folder-owner").await;
     let grantee = registered("vis-folder-grantee").await;
@@ -130,7 +131,7 @@ async fn a_shared_folder_is_visible_to_its_grantee_and_hidden_from_a_stranger() 
         .handle(folder_input, &ctx, &exec())
         .await
         .expect("folder");
-    ShareHandler { tools: &r.tools }
+    let (shared, _) = ShareHandler { tools: &r.tools }
         .handle(
             ShareInput {
                 document_id: None,
@@ -162,5 +163,26 @@ async fn a_shared_folder_is_visible_to_its_grantee_and_hidden_from_a_stranger() 
     assert_eq!(
         visibility.visible_many(&subject, &readers).await.unwrap(),
         vec![visible(true), visible(false), Visibility::Hidden]
+    );
+
+    let grant_id = shared.grant.expect("folder grant").grant_id;
+    r.tools
+        .service()
+        .revoke(
+            &owner,
+            &GrantTarget::Folder(folder.folder_id.clone()),
+            uuid::Uuid::parse_str(&grant_id).expect("grant id"),
+            &TraceId::generate(),
+        )
+        .await
+        .expect("revoke folder grant");
+    assert_eq!(
+        visibility.visible(&subject, &grantee.id).await.unwrap(),
+        Visibility::Hidden,
+        "a revoked folder share hides the folder's notices from the former grantee"
+    );
+    assert_eq!(
+        visibility.visible(&subject, &owner.id).await.unwrap(),
+        visible(true)
     );
 }
