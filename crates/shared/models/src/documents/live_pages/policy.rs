@@ -16,7 +16,12 @@
 //! `reads_per_minute` bounds the calls one viewer makes without an approval
 //! on one document and server; absent, it is 0 and every call is a write.
 //! Each node counts the budget on its own, so N nodes allow up to N ×
-//! `reads_per_minute`.
+//! `reads_per_minute`. The budget is per viewer, document and server, so a
+//! viewer who consented on M documents may make M × `reads_per_minute` reads
+//! of one server; the window is the fixed calendar minute, so up to twice the
+//! budget can run across a minute boundary. The pin covers the input schema
+//! only: a server can change what a tool does, its description or its output
+//! under the same schema, and the operator's listing still holds.
 //! Every other tool, an unknown or renamed one included, is a write. A
 //! `reads` entry the server's `tools` does not allow, or a tool named twice
 //! in `tools` or `reads`, refuses the file.
