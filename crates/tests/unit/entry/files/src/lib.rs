@@ -21,8 +21,6 @@ mod core_files_show_db;
 #[cfg(test)]
 mod core_files_upload_db;
 #[cfg(test)]
-mod documents_actor_scope;
-#[cfg(test)]
 mod documents_collab_forward_path;
 #[cfg(test)]
 mod documents_grant_db;

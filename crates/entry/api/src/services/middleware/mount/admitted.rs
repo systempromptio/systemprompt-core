@@ -20,12 +20,14 @@
 //! request that falls under a reserved entry.
 //!
 //! What a set selects is applied in a fixed order ([`route_plan`]): a named
-//! body limit innermost, then the token gate's inner user protection and the
-//! member's gate, then the route's own spec with the set's protection layers,
-//! then the response contract outermost. The gate and the contract are request
-//! middleware the mount layers itself; neither receives the router. A route's
-//! step-up sits innermost on that route, inside the named body limit. A set
-//! whose mount condition is unmet is not mounted and logged at `info`; a
+//! body limit innermost, then the token gate's inner user protection (with
+//! the set's request-context layers) and the member's gate, then the route's
+//! own spec with the set's other protection layers (all of them, the
+//! request-context layers inside its context middleware, for a set with no
+//! gate), then the response contract outermost. The gate and the contract are
+//! request middleware the mount layers itself; neither receives the router. A
+//! route's step-up sits innermost on that route, inside the named body limit. A
+//! set whose mount condition is unmet is not mounted and logged at `info`; a
 //! provided-value condition is met while the conferral row the reservation
 //! table binds it to carries a provided value.
 //!

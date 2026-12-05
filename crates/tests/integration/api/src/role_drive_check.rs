@@ -11,7 +11,7 @@ use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
 use serde_json::Value;
 use systemprompt_database::DbPool;
-use systemprompt_files_entry::http::documents::role_hold::{MAPPED, ROLE_PROBES, is_mapped};
+use systemprompt_extension::router::role_hold::{MAPPED, ROLE_PROBES, is_mapped};
 use systemprompt_files_entry::http::documents::router;
 use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::sessions::{DriveWrite, ROLE_PURPOSE_PREFIX};

@@ -39,6 +39,8 @@ mod http_client_addr;
 #[cfg(test)]
 mod http_client_ip_extractor;
 #[cfg(test)]
+mod http_cookie_scope;
+#[cfg(test)]
 mod http_request_base_url;
 #[cfg(test)]
 mod jwks_fetch;

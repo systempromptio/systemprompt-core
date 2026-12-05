@@ -13,7 +13,8 @@ const LIVE: &str = "files/http/live_pages/mod.rs::router";
 const COLLAB: &str = "files/http/documents/mod.rs::with_collab";
 const EXTERNAL: &str = "files/http/documents/external.rs::with_public_links";
 const VIEWS: &str = "files/http/documents/mod.rs::with_views";
-const FOLDER: &str = "files/http/documents/folders.rs::folders_router";
+const FOLDER_ITEMS: &str = "files/http/documents/folders.rs::folder_item_routes";
+const FOLDER_SHARING: &str = "files/http/documents/folders.rs::folder_sharing_routes";
 const DRIVE: &str = "files/http/drive/mod.rs::router";
 const UPLOAD: &str = "files/http/uploads/mod.rs::routes";
 const ISSUE: &str = "files/http/issues/mod.rs::router";
@@ -124,18 +125,18 @@ pub(super) const OWNED: &[Row] = &[
     owned_at(COLLAB, "POST", r#""/{id}/collab/updates""#, "/{id}/collab/updates?session_id=8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60", (Documents, NotFound, Raw)),
     owned(COLLAB, "POST", r#""/{id}/collab/leave""#, Documents, NotFound, Json(r#"{"session_id":"8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60"}"#)),
     owned(COLLAB, "POST", r#""/{id}/collab/cursor""#, Documents, NotFound, Json(r#"{"session_id":"8f14e45f-ceea-4e7a-9d3f-6a1e2b4c5d60","cursor":{}}"#)),
-    owned(FOLDER, "GET", r#""/""#, Folders, Listing, Empty),
-    owned(FOLDER, "POST", r#""/""#, Folders, Create, Json(r#"{"name":"x"}"#)),
-    owned(FOLDER, "PATCH", r#""/{id}""#, Folders, NotFound, Json(r#"{"name":"renamed"}"#)),
-    owned(FOLDER, "DELETE", r#""/{id}""#, Folders, NotFound, Empty),
-    owned(FOLDER, "GET", r#""/{id}/grants""#, Folders, NotFound, Empty),
-    owned(FOLDER, "POST", r#""/{id}/grants""#, Folders, NotFound, Json(SHARE)),
-    owned_at(FOLDER, "DELETE", r#""/{id}/grants""#, "/{id}/grants?grant_id={grant}", (Folders, NotFound, Empty)),
-    owned(FOLDER, "GET", r#""/{id}/access""#, Folders, NotFound, Empty),
-    owned(FOLDER, "GET", r#""/{id}/agent-cap""#, Folders, NotFound, Empty),
-    owned(FOLDER, "PUT", r#""/{id}/agent-cap""#, Folders, NotFound, Json(r#"{"cap":null}"#)),
-    owned(FOLDER, "GET", r#""/{id}/inherit""#, Folders, NotFound, Empty),
-    owned(FOLDER, "PUT", r#""/{id}/inherit""#, Folders, NotFound, Json(r#"{"inherit_grants":false}"#)),
+    owned(FOLDER_ITEMS, "GET", r#""/""#, Folders, Listing, Empty),
+    owned(FOLDER_ITEMS, "POST", r#""/""#, Folders, Create, Json(r#"{"name":"x"}"#)),
+    owned(FOLDER_ITEMS, "PATCH", r#""/{id}""#, Folders, NotFound, Json(r#"{"name":"renamed"}"#)),
+    owned(FOLDER_ITEMS, "DELETE", r#""/{id}""#, Folders, NotFound, Empty),
+    owned(FOLDER_ITEMS, "GET", r#""/{id}/agent-cap""#, Folders, NotFound, Empty),
+    owned(FOLDER_ITEMS, "PUT", r#""/{id}/agent-cap""#, Folders, NotFound, Json(r#"{"cap":null}"#)),
+    owned(FOLDER_SHARING, "GET", r#""/{id}/grants""#, Folders, NotFound, Empty),
+    owned(FOLDER_SHARING, "POST", r#""/{id}/grants""#, Folders, NotFound, Json(SHARE)),
+    owned_at(FOLDER_SHARING, "DELETE", r#""/{id}/grants""#, "/{id}/grants?grant_id={grant}", (Folders, NotFound, Empty)),
+    owned(FOLDER_SHARING, "GET", r#""/{id}/access""#, Folders, NotFound, Empty),
+    owned(FOLDER_SHARING, "GET", r#""/{id}/inherit""#, Folders, NotFound, Empty),
+    owned(FOLDER_SHARING, "PUT", r#""/{id}/inherit""#, Folders, NotFound, Json(r#"{"inherit_grants":false}"#)),
     owned_at(LIVE, "GET", r#""/{id}/manifest""#, "/live-pages/{id}/manifest", (LivePages, NotFound, Empty)),
     owned_at(LIVE, "PUT", r#""/{id}/manifest""#, "/live-pages/{id}/manifest", (LivePages, NotFound, Json("{}"))),
     owned_at(LIVE, "GET", r#""/{id}/permissions""#, "/live-pages/{id}/permissions", (LivePages, NotFound, Empty)),

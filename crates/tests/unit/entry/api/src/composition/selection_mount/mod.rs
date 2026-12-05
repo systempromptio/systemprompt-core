@@ -2,7 +2,8 @@
 //! request through a real mount of a forged core set fails when the mount
 //! drops the set's protection layer, token gate, response contract or named
 //! body limit; the per-route step-up and the provided-value condition are
-//! proved the same way (`step_up_and_provided`).
+//! proved the same way (`step_up_and_provided`), and so are the two layers
+//! that read the request context (`request_context`).
 
 use std::net::SocketAddr;
 
@@ -30,9 +31,11 @@ use tower::ServiceExt;
 use super::admitted_mount::{kernel, layers};
 use super::forge::{PLAIN_LIMITS, ProbeState, ok, routed};
 
+mod request_context;
 mod step_up_and_provided;
 
 const DOCUMENTS: BasePath = BasePath::Api(ApiBase::Documents);
+const FOLDERS: BasePath = BasePath::Api(ApiBase::DocumentFolders);
 const OWNER: &str = "files-http";
 const GATE_HEADER: &str = "x-probe-gate";
 const CONTRACT_HEADER: &str = "x-probe-contract";
@@ -45,7 +48,10 @@ const NAMED_LIMITS: RouteLimits = RouteLimits {
 
 const VERIFIED: AuthzPolicy = AuthzPolicy::handler_verified(HandlerVerifier::DocumentDownloadToken);
 
-const PATHS: &[ReservedPath] = &[ReservedPath::prefix(OWNER, DOCUMENTS.path())];
+const PATHS: &[ReservedPath] = &[
+    ReservedPath::prefix(OWNER, DOCUMENTS.path()),
+    ReservedPath::prefix(OWNER, FOLDERS.path()),
+];
 
 const SHAPES: &[PrivilegedShape] = &[
     PrivilegedShape {
@@ -72,6 +78,18 @@ const SHAPES: &[PrivilegedShape] = &[
         },
         routes: None,
     },
+    PrivilegedShape {
+        owner: OWNER,
+        base: BaseRef::Path(FOLDERS),
+        group: RouteGroup::ContentAndMisc,
+        allowance: Allowance::HandlerVerified(HandlerVerifier::DocumentDownloadToken),
+        shape: RouteShape {
+            policy: VERIFIED,
+            context: ContextKind::HandlerResolved,
+            limits: PLAIN_LIMITS,
+        },
+        routes: None,
+    },
 ];
 
 fn table() -> Reservations {
@@ -88,6 +106,10 @@ fn spec(limits: RouteLimits) -> RouteSpec {
 
 fn documents() -> RouteSetBuilder<ProbeState> {
     RouteSet::at::<ProbeState>(DOCUMENTS, RouteGroup::ContentAndMisc)
+}
+
+fn folders() -> RouteSetBuilder<ProbeState> {
+    RouteSet::at::<ProbeState>(FOLDERS, RouteGroup::ContentAndMisc)
 }
 
 async fn echo(body: String) -> String {

@@ -78,13 +78,12 @@ pub struct FilesRoutes {
     pub documents: Option<DocumentRoutes>,
 }
 
-/// The document store's routers, each still to be protected and mounted by
-/// the API.
+/// The document store's token-gated routers, each still to be protected and
+/// mounted by the API.
 #[derive(Debug)]
 pub struct DocumentRoutes {
     pub documents: TokenGatedRoutes,
     pub uploads: TokenGatedRoutes,
-    pub folders: Router,
 }
 
 pub type TokenGate = Box<dyn FnOnce(Router) -> Router + Send>;

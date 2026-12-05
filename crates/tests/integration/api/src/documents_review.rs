@@ -4,13 +4,14 @@
 //! commit, presence and proposal feeds.
 
 use anyhow::Result;
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
-use axum::{Extension, Router};
 use serde_json::{Value, json};
 use systemprompt_api::routes::gateway::gateway_router;
-use systemprompt_files_entry::http::documents::{DocumentsState, folders_router};
+use systemprompt_files_entry::http::documents::{DocumentsState, folders_routes};
 use systemprompt_models::documents::content_hash;
+use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{AuthedFixture, seed_bridge_credential, seed_drive_credential};
 use uuid::Uuid;
 
@@ -19,13 +20,16 @@ use super::documents::{
     BOUNDARY, Reply, app, bridge, commit_meta, create_markdown, drive_commit, fixture, head_of,
     id_of, json_request, multipart, request, send,
 };
+use super::served_set::served_set;
 
 fn empty(method: Method, uri: &str) -> axum::http::Request<Body> {
     request(method, uri).body(Body::empty()).expect("request")
 }
 
-fn folders(state: &DocumentsState, user: &AuthedFixture) -> Router {
-    browser_page(folders_router(state.clone())).layer(Extension(
+fn folders(ctx: &AppContext, user: &AuthedFixture) -> Router {
+    browser_page(served_set(
+        ctx,
+        folders_routes(),
         request_context(user.user_id.as_str()).with_browser_session(),
     ))
 }
@@ -513,11 +517,11 @@ async fn a_multipart_import_names_its_document_and_refuses_bad_parts() -> Result
 
 #[tokio::test]
 async fn folders_nest_rename_govern_move_and_refuse_a_non_recursive_delete() -> Result<()> {
-    let (pool, _ctx, state) = fixture().await?;
+    let (pool, ctx, _state) = fixture().await?;
     let owner = seed_bridge_credential(&pool, "docs-folders").await?;
     let create = |body: Value| {
         send(
-            folders(&state, &owner),
+            folders(&ctx, &owner),
             json_request(Method::POST, "/", &body),
         )
     };
@@ -532,7 +536,7 @@ async fn folders_nest_rename_govern_move_and_refuse_a_non_recursive_delete() -> 
 
     let patch = |id: String, body: Value| {
         send(
-            folders(&state, &owner),
+            folders(&ctx, &owner),
             json_request(Method::PATCH, &format!("/{id}"), &body),
         )
     };
@@ -559,7 +563,7 @@ async fn folders_nest_rename_govern_move_and_refuse_a_non_recursive_delete() -> 
     assert_eq!(nothing.status, StatusCode::BAD_REQUEST);
 
     let listed = send(
-        folders(&state, &owner),
+        folders(&ctx, &owner),
         empty(Method::GET, &format!("/?folder={parent_id}")),
     )
     .await?;
@@ -576,7 +580,7 @@ async fn folders_nest_rename_govern_move_and_refuse_a_non_recursive_delete() -> 
     assert_eq!(children, vec![child_id.clone()], "{}", listed.json());
 
     let refused = send(
-        folders(&state, &owner),
+        folders(&ctx, &owner),
         empty(Method::DELETE, &format!("/{parent_id}")),
     )
     .await?;
@@ -584,7 +588,7 @@ async fn folders_nest_rename_govern_move_and_refuse_a_non_recursive_delete() -> 
     assert_eq!(refused.json()["error_key"], "folder_not_empty");
 
     let deleted = send(
-        folders(&state, &owner),
+        folders(&ctx, &owner),
         empty(Method::DELETE, &format!("/{parent_id}?recursive=true")),
     )
     .await?;

@@ -2,25 +2,25 @@
 //! and `/api/v1/internal/links`.
 //!
 //! The [`FilesSurface`](systemprompt_extension::router::FilesSurface) builds
-//! `/api/v1/documents`, `/api/v1/document-folders` and `/api/v1/uploads`.
-//! They are absent when `files.documents.enabled` is off, and when
-//! `files-http` is not admitted. The member's issue routes and its anonymous
-//! public-link open `/s/{token}` are its own route sets.
+//! `/api/v1/documents` and `/api/v1/uploads`. They are absent when
+//! `files.documents.enabled` is off, and when `files-http` is not admitted.
+//! The member's issue routes, its folder routes and its anonymous public-link
+//! open `/s/{token}` are its own route sets.
 //!
 //! The member owns the handlers; this mount owns their layering. Documents
 //! and uploads are two-stage groups: the router is protected with the user
 //! context and policy, wrapped in its token gate (a download or upload token
 //! admits a request before it reaches the user gate), and the wrapped router
 //! is declared handler-verified by that token with the documents rate limit
-//! outermost. Folders are a plain user declaration. Internal links authenticate
-//! by the MCP hop token they are presented, not a session, and are served
-//! wherever managed MCP servers run, a worker included; the `documents` member
-//! builds their router through its sealed `DocumentsKernel`, and without that
-//! member they are not mounted (404).
+//! outermost. Internal links authenticate by the MCP hop token they are
+//! presented, not a session, and are served wherever managed MCP servers run, a
+//! worker included; the `documents` member builds their router through its
+//! sealed `DocumentsKernel`, and without that member they are not mounted
+//! (404).
 //!
-//! Documents, uploads, folders and the OAuth `/revoke` route are the only
-//! routers mounted behind the context middleware that admits a person's UI
-//! session (the `ui` audience); every other surface refuses it.
+//! Documents, uploads, the folder route set and the OAuth `/revoke` route are
+//! the only routes mounted behind the context middleware that admits a
+//! person's UI session (the `ui` audience); every other surface refuses it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -90,25 +90,13 @@ pub(super) fn mount_files(
     let gated = documents
         .uploads
         .gate(|routes| mount.protect(routes, &user_gate, ApiPaths::UPLOADS))?;
-    router = mount.mount(
+    Ok(mount.mount(
         router,
         declare(
             gated,
             ApiPaths::UPLOADS,
             AuthzPolicy::handler_verified(HandlerVerifier::DocumentUploadToken),
             ContextKind::HandlerResolved,
-            group,
-        )
-        .with_rate_limit(DOCUMENTS_RATE),
-    )?;
-
-    Ok(mount.mount(
-        router,
-        declare(
-            documents.folders,
-            ApiPaths::DOCUMENT_FOLDERS,
-            AuthzPolicy::user(),
-            ContextKind::UserUi,
             group,
         )
         .with_rate_limit(DOCUMENTS_RATE),

@@ -1,12 +1,13 @@
 //! The reference composition admits `files-http` as its conferral describes:
-//! no route set (`/api/v1/files` stays reserved to the kernel), the
-//! `core files` group with no grants, the `admin documents` group with the
-//! caller-session grant, and requirements on the `Arc<FileRepository>` the
-//! `files` member provides and the `DocumentsHandlesSlot` the `documents`
-//! member provides. Deleting a file and granting document access are
-//! destructive and the read commands preserve data. A profile disabling
-//! `files-http` refuses `core files` and `admin documents` at dispatch; one
-//! disabling `files` refuses boot, since `files` is a required member.
+//! the issue, public-link and folder route sets and none at `/api/v1/files`
+//! (it stays reserved to the kernel), the `core files` group with no grants,
+//! the `admin documents` group with the caller-session grant, and requirements
+//! on the `Arc<FileRepository>` the `files` member provides and the
+//! `DocumentsHandlesSlot` the `documents` member provides. Deleting a file and
+//! granting document access are destructive and the read commands preserve
+//! data. A profile disabling `files-http` refuses `core files` and `admin
+//! documents` at dispatch; one disabling `files` refuses boot, since `files` is
+//! a required member.
 
 use std::sync::Arc;
 
@@ -53,14 +54,19 @@ fn resolved(args: &[&str]) -> ResolvedCommand {
 }
 
 #[test]
-fn files_http_holds_no_route_set() {
+fn files_http_holds_the_issue_public_link_and_folder_route_sets() {
     let admitted = admitted();
-    assert!(
-        admitted
-            .routes()
-            .iter()
-            .all(|set| set.owner.as_str() != OWNER),
-        "files-http contributes no routes"
+    let mut bases: Vec<&str> = admitted
+        .routes()
+        .iter()
+        .filter(|set| set.owner.as_str() == OWNER)
+        .map(|set| set.set.base().path())
+        .collect();
+    bases.sort_unstable();
+    assert_eq!(
+        bases,
+        ["/api/v1/document-folders", "/api/v1/issues", "/s"],
+        "files-http contributes its issue, public-link and folder sets and no set at /api/v1/files"
     );
 }
 

@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "The document-folder routes (`/api/v1/document-folders`, 12 routes) are a `files-http` route set, admitted and re-checked with the composition, with their previous user policy, a person's UI session context, the `documents` rate scope on the content budget (one bucket for the set, as before) and role group, mounted only while `files.documents.enabled` is on and without the composition's request extensions, as before. The set selects `SameOriginActorScope` and `RoleHold` and the recent sign-in step-up on its five delete, grant, revoke, inherit and agent-cap writes, so the order around each route is unchanged: user protection, rate limit, same-origin scope, role hold, step-up, handler. The reference composition lists a UI-session privileged shape for the base. The document, upload and live-page routes stay hand-mounted."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`DocumentRoutes` loses `folders`."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Breaking"
+text = "New `http::documents::folders_routes`, and `DocumentsState` implements `FromState`. `folders_router` is removed."

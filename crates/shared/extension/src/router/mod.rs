@@ -46,6 +46,8 @@ mod principal;
 #[cfg(feature = "router")]
 mod proxy_backend;
 #[cfg(feature = "router")]
+pub mod role_hold;
+#[cfg(feature = "router")]
 mod set;
 mod shape;
 #[cfg(feature = "router")]

@@ -3,7 +3,11 @@
 //!
 //! A route's step-up is applied innermost on that route alone, where the hand
 //! mount placed it on the method router, so routes whose plans differ only in
-//! the step-up stay in one group and share one rate-limit bucket.
+//! the step-up stay in one group and share one rate-limit bucket. The layers
+//! that read the request context (`ProtectionLayer::reads_request_context`)
+//! ride the token gate's inner user protection when the set selects a gate,
+//! and the route's own protection otherwise: either way inside the user
+//! protection that builds the context and outside the step-up.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,7 +36,8 @@ use crate::services::middleware::rate_limit::LayerReach;
 /// set.
 ///
 /// It holds the outer protection (the route's spec with the set's layers),
-/// the token gate with its inner user protection, the response contract, the
+/// the token gate with its inner user protection (with the set's
+/// request-context layers), the response contract, the
 /// mount conditions, the body limit and the step-up the route declares. The
 /// mount applies the plan alone, and refuses a set whose bound wraps disagree
 /// with it.
@@ -61,17 +66,27 @@ impl RoutePlan {
 
 #[must_use]
 pub fn route_plan(set: &RouteSet, def: &RouteDef) -> RoutePlan {
+    let token_gate = set.token_gate();
+    let gated = token_gate.is_some();
     let outer = set
         .layers()
         .iter()
-        .fold(protection_of(&def.spec), |protection, layer| {
-            protection.with_layer(*layer)
-        });
-    let token_gate = set.token_gate();
+        .copied()
+        .filter(|layer| !gated || !layer.reads_request_context())
+        .fold(protection_of(&def.spec), RouteProtection::with_layer);
     RoutePlan {
         outer,
         token_gate,
-        inner: token_gate.map(|gate| RouteProtection::new(TokenGateDecl::policy(), gate.context)),
+        inner: token_gate.map(|gate| {
+            set.layers()
+                .iter()
+                .copied()
+                .filter(|layer| layer.reads_request_context())
+                .fold(
+                    RouteProtection::new(TokenGateDecl::policy(), gate.context),
+                    RouteProtection::with_layer,
+                )
+        }),
         contract: set.contract(),
         conditions: set.conditions().to_vec(),
         body: def.spec.limits.body,

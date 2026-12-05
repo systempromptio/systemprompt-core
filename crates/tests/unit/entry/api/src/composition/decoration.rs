@@ -30,13 +30,14 @@ fn a_well_known_set_at_another_base_is_still_decorated() {
 }
 
 #[test]
-fn the_identity_issue_and_public_link_sets_and_the_passkey_page_are_undecorated() {
+fn the_identity_issue_public_link_and_folder_sets_and_the_passkey_page_are_undecorated() {
     for base in [
         ApiBase::Oauth,
         ApiBase::Sso,
         ApiBase::CoreUsers,
         ApiBase::Issues,
         ApiBase::PublicDocumentLinks,
+        ApiBase::DocumentFolders,
     ] {
         assert!(!carries_composition_extensions(
             BaseRef::Path(BasePath::Api(base)),

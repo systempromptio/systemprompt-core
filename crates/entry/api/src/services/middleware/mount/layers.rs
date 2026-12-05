@@ -3,6 +3,11 @@
 //! the context middleware and authorization gate, and the outer protection
 //! layers with the frame-options stamp.
 //!
+//! The inner layers end with the two that read the request context the
+//! context middleware builds: the role hold (`role_hold::refuse_unmapped`)
+//! inside the session cookie's same-origin scope. Both are route layers, so
+//! each reads the matched route and a route's step-up stays inside them.
+//!
 //! A declared body limit is enforced twice: `DefaultBodyLimit` for the
 //! `Json`/`Bytes` extractors, and [`limit_streamed`] for every reader of
 //! the raw body, which refuses a declared `Content-Length` above the limit
@@ -19,9 +24,11 @@ use axum::http::StatusCode;
 use axum::http::header::CONTENT_LENGTH;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use systemprompt_extension::router::role_hold::refuse_unmapped;
 use systemprompt_extension::{ContextKind, ProtectionLayer, RouteProtection};
 use systemprompt_models::api::ApiError;
 
+use super::guards::same_origin_scope;
 use super::{MountError, MountLayers};
 use crate::services::middleware::rate_limit::{LayerReach, RateWindow, RouterExt, layer_with};
 
@@ -58,7 +65,28 @@ pub(super) fn inner_layers(
             axum::middleware::from_fn(move |request, next| guard.clone().refuse(request, next)),
         );
     }
-    Ok(router)
+    Ok(request_context_layers(router, protection))
+}
+
+fn request_context_layers(mut router: Router, protection: &RouteProtection) -> Router {
+    if protection.layers.contains(&ProtectionLayer::RoleHold) {
+        router = layer_with(
+            router,
+            LayerReach::Routes,
+            axum::middleware::from_fn(refuse_unmapped),
+        );
+    }
+    if protection
+        .layers
+        .contains(&ProtectionLayer::SameOriginActorScope)
+    {
+        router = layer_with(
+            router,
+            LayerReach::Routes,
+            axum::middleware::from_fn(same_origin_scope),
+        );
+    }
+    router
 }
 
 pub(super) fn rate_limited(

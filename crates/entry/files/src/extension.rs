@@ -3,9 +3,10 @@
 //!
 //! With `http` it contributes the issue route set at `/api/v1/issues` (the
 //! user gate, a user request context, the `issues` rate scope, the
-//! content-and-misc role group), the open
+//! content-and-misc role group), the public-link set at `/s` and the folder
+//! set at `/api/v1/document-folders`, the open
 //! [`DynFilesSurface`](systemprompt_extension::router::DynFilesSurface)
-//! the API mount builds the document, upload and public-link routes from (see
+//! the API mount builds the document and upload routes from (see
 //! [`crate::http`]), the open
 //! [`DynDriveSurface`](systemprompt_extension::router::DynDriveSurface)
 //! the bridge Drive feed is built from, and the open
@@ -81,6 +82,7 @@ mod surface {
 
     use systemprompt_manifest::Config;
 
+    use crate::http::documents::folders_routes;
     use crate::http::documents::public_link::public_link_routes;
     use crate::http::drive::FilesDriveSurface;
     use crate::http::host::files_http_host;
@@ -107,7 +109,8 @@ mod surface {
         .provide_sealed(repositories)
         .provide_sealed_after_governance(files_http_host)
         .routes(issues_routes())
-        .routes(public_link_routes());
+        .routes(public_link_routes())
+        .routes(folders_routes());
     }
 
     fn repositories(r: &Resolved<'_>) -> Result<Arc<FilesHttpRepositories>, ProvideError> {
