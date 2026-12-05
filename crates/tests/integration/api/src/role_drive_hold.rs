@@ -147,6 +147,29 @@ fn refused_by_the_hold(reply: &Reply) -> bool {
         && (key.starts_with("approval_") || key == "write_not_holdable")
 }
 
+pub(super) async fn unchanged(
+    state: &DocumentsState,
+    owner: &AuthedFixture,
+    created: &Value,
+) -> Result<()> {
+    let (id, head) = (id_of(created), head_of(created));
+    let read = send(
+        app(state, owner),
+        request(Method::GET, &format!("/{id}")).body(Body::empty())?,
+    )
+    .await?;
+    assert_eq!(read.status, StatusCode::OK, "the document is not trashed");
+    assert_eq!(
+        read.headers
+            .get(header::ETAG)
+            .and_then(|tag| tag.to_str().ok()),
+        Some(format!("\"{head}\"").as_str()),
+        "the document's head is unchanged"
+    );
+    assert_eq!(read.json()["document"]["name"], created["document"]["name"]);
+    Ok(())
+}
+
 pub(super) async fn held(
     ledger: &Ledger,
     (owner, context_id): (&UserId, &ContextId),
@@ -217,21 +240,7 @@ async fn a_role_drive_write_naming_no_allowed_held_call_is_refused_and_changes_n
         );
     }
 
-    let read = send(
-        app(&state, &owner),
-        request(Method::GET, &format!("/{id}")).body(Body::empty())?,
-    )
-    .await?;
-    assert_eq!(read.status, StatusCode::OK, "the document is not trashed");
-    assert_eq!(
-        read.headers
-            .get(header::ETAG)
-            .and_then(|tag| tag.to_str().ok()),
-        Some(format!("\"{head}\"").as_str()),
-        "the document's head is unchanged"
-    );
-    assert_eq!(read.json()["document"]["name"], created["document"]["name"]);
-    Ok(())
+    unchanged(&state, &owner, &created).await
 }
 
 #[tokio::test]
@@ -278,7 +287,7 @@ async fn a_role_write_whose_body_differs_from_the_held_write_is_refused() -> Res
     .await?;
     assert_eq!(reply.status, StatusCode::FORBIDDEN);
     assert_eq!(error_key(&reply), "approval_other_arguments");
-    Ok(())
+    unchanged(&state, &owner, &created).await
 }
 
 #[tokio::test]
@@ -322,7 +331,7 @@ async fn a_role_write_no_drive_write_expresses_is_refused() -> Result<()> {
         assert_eq!(reply.status, StatusCode::FORBIDDEN, "{}", write.uri);
         assert_eq!(error_key(&reply), "write_not_holdable", "{}", write.uri);
     }
-    Ok(())
+    unchanged(&state, &owner, &created).await
 }
 
 #[tokio::test]
@@ -343,6 +352,7 @@ async fn another_sessions_allow_admits_no_write() -> Result<()> {
     .await?;
     assert_eq!(foreign.status, StatusCode::FORBIDDEN);
     assert_eq!(error_key(&foreign), "approval_other_session");
+    unchanged(&state, &owner, &created).await?;
 
     let own = send_write(
         role_app(&state, &owner.user_id, &holder),
