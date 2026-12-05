@@ -193,9 +193,10 @@ impl ApprovalService {
             return Err(SessionsError::ApprovalHeldElsewhere(call_id.clone()));
         }
         if link == SessionLink::Linked {
-            let requested = SessionCustomEvent::ApprovalRequested(ApprovalRequestedPayload {
-                approval: view.clone(),
-            });
+            let requested =
+                SessionCustomEvent::ApprovalRequested(Box::new(ApprovalRequestedPayload {
+                    approval: view.clone(),
+                }));
             self.sessions
                 .append_custom_in_tx(&mut tx, context_id, &locked, &requested)
                 .await?;
