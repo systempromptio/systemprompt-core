@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT t.message_id, t.turn\n            FROM session_transcript t\n            WHERE t.context_id = $1 AND t.role = 'user'\n              AND NOT EXISTS (\n                  SELECT 1 FROM session_events e\n                  WHERE e.context_id = t.context_id AND e.event_type = 'RUN_FINISHED'\n                    AND e.turn >= t.turn\n                    AND NOT COALESCE(e.event #> '{result,steers_untaken}', '[]'::jsonb)\n                        @> jsonb_build_array(t.message_id)\n              )\n            ORDER BY t.turn, t.position\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_transcript",
+            "name": "message_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "turn",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "session_transcript",
+            "name": "turn"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "b84e1aa83b69d11812db644221b4d4ae5cf226aa748c26f4ad5b3ac873044129"
+}

@@ -29,7 +29,6 @@ const ROLE_REFUSED: &str = "role_refused";
 const ROLE_TIMED_OUT: &str = "role_timed_out";
 const ROLE_NOT_REVOKED: &str = "role_not_revoked";
 const ROLE_TURN_END_WHILE_HELD: &str = "role_turn_end_while_held";
-const ROLE_RELAUNCH_FAILED: &str = "role_relaunch_failed";
 const TURN_UNRECORDED: &str = "turn_end_unrecorded";
 
 pub(super) type Forwarded = Vec<(OwnerMessage, Vec<ResourceRef>)>;
@@ -63,13 +62,6 @@ pub(super) fn turn_end_while_held() -> AgUiEvent {
     run_error(
         "the session's role ended its turn while a call waited for its owner",
         ROLE_TURN_END_WHILE_HELD,
-    )
-}
-
-pub(super) fn relaunch_failed() -> AgUiEvent {
-    run_error(
-        "the session's role could not be started again for the messages waiting when its turn ended",
-        ROLE_RELAUNCH_FAILED,
     )
 }
 

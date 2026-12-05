@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A steer sent again under its message id to a session a device runs is queued for the device once: `session_control_queue` holds a steer's message id once per session (migration 019, which first removes duplicate steer rows keeping the first), the queue insert is `ON CONFLICT DO NOTHING`, and the retry is answered `202` with nothing queued."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ControlDelivery` gains `AlreadyQueued`; `SessionRepository::insert_control` returns `Option<QueuedControl>` (`None` when the steer's key is already queued). Migrate: treat `AlreadyQueued` as accepted."

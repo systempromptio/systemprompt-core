@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A Remote session whose in-place re-launch at a turn's end fails to start no longer fails: the messages no role ran are recorded once with a `role_relaunch_failed` run error and the session returns to `released` with its directories kept, exactly as a message's re-launch does, so the same message sent again, or the next one, runs them. A steer forwarded mid-turn that the role ended its turn without taking is named under `steers_untaken` in that turn's `RUN_FINISHED` result, so the log reads it as waiting rather than taken. Every launch's prompt is the set of messages the log reads as waiting, in log order, so a waiting message runs in the next launch exactly once."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`SessionRepository::find_message_standing` is replaced by `list_waiting_messages`; `SessionService::waiting_messages` returns `sessions::WaitingMessage`. Migrate: read a message's standing through `SessionService::message_standing`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`SessionService::waiting_messages`, `sessions::WaitingMessage`, `SessionRepository::list_waiting_messages`."

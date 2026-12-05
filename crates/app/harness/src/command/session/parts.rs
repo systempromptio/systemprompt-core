@@ -13,7 +13,7 @@ use systemprompt_models::agui::{
     TextMessageStartPayload, ToolCallArgsPayload, ToolCallEndPayload, ToolCallResultPayload,
     ToolCallStartPayload,
 };
-use systemprompt_models::session::{Part, PartBody, Role, ToolState};
+use systemprompt_models::session::{MessageWithParts, Part, PartBody, Role, ToolState};
 use systemprompt_models::sessions::{
     ArtifactUpdatedPayload, ReasoningPayload, RemoteRoleLine, SessionCustomEvent, ToolOutputPayload,
 };
@@ -120,6 +120,25 @@ impl SessionProjection {
             }
         ) && self.roles.get(&part.message_id) == Some(&Role::Assistant)
             && !self.ended.contains(&part.id)
+    }
+
+    pub fn recover(&mut self, messages: &[MessageWithParts]) -> Vec<RemoteRoleLine> {
+        let opened_at = self.opened_at;
+        let mut lines = Vec::new();
+        for entry in messages {
+            let known = self.roles.contains_key(entry.message.id());
+            let fresh = |part: &Part| known || part.created_at >= opened_at;
+            if !known && entry.parts.iter().any(|part| part.created_at >= opened_at) {
+                self.roles
+                    .insert(entry.message.id().clone(), entry.message.role());
+            }
+            for part in &entry.parts {
+                if fresh(part) && self.unsettled_text(part) {
+                    lines.extend(self.part(part));
+                }
+            }
+        }
+        lines
     }
 
     fn reasoning(&mut self, part: &PartId, text: &str) -> Vec<RemoteRoleLine> {

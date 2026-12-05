@@ -1,7 +1,9 @@
 use systemprompt_engine::run::RunStatus;
 use systemprompt_engine::store::{MessageId, PartId, SessionId};
 use systemprompt_harness::command::{Feed, RunEvent, SessionProjection};
-use systemprompt_models::session::{AssistantMessage, Message, Part, PartBody, Usage};
+use systemprompt_models::session::{
+    AssistantMessage, Message, MessageWithParts, Part, PartBody, Usage,
+};
 
 const SESSION: &str = "ses_00000000000010000000000001";
 const MESSAGE: &str = "msg_00000000000010000000000003";
@@ -22,20 +24,24 @@ fn part_id() -> PartId {
 
 fn reply() -> RunEvent {
     RunEvent::Message {
-        message: Box::new(Message::Assistant(AssistantMessage {
-            id: message_id(),
-            session_id: session_id(),
-            parent_id: MessageId::parse("msg_00000000000010000000000007").unwrap(),
-            agent: "build".to_owned(),
-            model: "model-a".to_owned(),
-            system: false,
-            error: None,
-            usage: Usage::default(),
-            finish: None,
-            created_at: 1_700_000_000_000,
-            completed_at: None,
-        })),
+        message: Box::new(assistant()),
     }
+}
+
+fn assistant() -> Message {
+    Message::Assistant(AssistantMessage {
+        id: message_id(),
+        session_id: session_id(),
+        parent_id: MessageId::parse("msg_00000000000010000000000007").unwrap(),
+        agent: "build".to_owned(),
+        model: "model-a".to_owned(),
+        system: false,
+        error: None,
+        usage: Usage::default(),
+        finish: None,
+        created_at: 1_700_000_000_000,
+        completed_at: None,
+    })
 }
 
 fn text(text: &str) -> Part {
@@ -206,4 +212,62 @@ fn a_delta_for_a_part_never_opened_as_assistant_text_is_not_projected() {
     assert!(events(&mut projection, &delta(1)).is_empty());
     assert!(!projection.unsettled_text(&text("")));
     assert!(events(&mut projection, &idle()).is_empty());
+}
+
+fn stored(text_so_far: &str, created_at: i64) -> Vec<MessageWithParts> {
+    vec![MessageWithParts {
+        message: assistant(),
+        parts: vec![Part {
+            created_at,
+            ..text(text_so_far)
+        }],
+    }]
+}
+
+#[test]
+fn a_part_whose_creation_and_message_one_lag_dropped_is_opened_and_projected_once() {
+    let mut projection = SessionProjection::new();
+    assert!(events(&mut projection, &delta(3)).is_empty());
+    let recovered: Vec<serde_json::Value> = projection
+        .recover(&stored(&written(5), i64::MAX))
+        .iter()
+        .map(|line| serde_json::to_value(line).unwrap()["event"].clone())
+        .collect();
+    assert_eq!(
+        kinds(&recovered),
+        vec!["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT"]
+    );
+    assert_eq!(contents(&recovered), vec![written(5)]);
+    assert!(
+        projection
+            .recover(&stored(&written(5), i64::MAX))
+            .is_empty()
+    );
+    for index in 4..=5 {
+        assert!(events(&mut projection, &delta(index)).is_empty());
+    }
+    assert_eq!(
+        contents(&events(&mut projection, &delta(6))),
+        vec![piece(6)]
+    );
+    assert_eq!(
+        kinds(&events(&mut projection, &idle())),
+        vec!["TEXT_MESSAGE_END"]
+    );
+    assert!(
+        projection
+            .recover(&stored(&written(6), i64::MAX))
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_part_written_before_the_projection_opened_is_not_recovered() {
+    let mut projection = SessionProjection::new();
+    assert!(
+        projection
+            .recover(&stored(&written(5), 1_700_000_000_001))
+            .is_empty()
+    );
+    assert!(events(&mut projection, &delta(6)).is_empty());
 }

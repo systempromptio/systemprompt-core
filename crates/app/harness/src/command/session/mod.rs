@@ -6,7 +6,11 @@
 //! so text is projected as a start the first time an assistant text part is
 //! seen, one content delta per piece of text not yet sent (a delta or a whole
 //! read of the part covering text already sent yields only the rest), and an
-//! end when its step finishes or the session goes idle.
+//! end when its step finishes or the session goes idle. After a lag on the
+//! store's feed the session's messages are read again: every assistant text
+//! part not yet ended is projected from the text already sent, including a
+//! part created since the projection opened whose creation and message the
+//! lag both dropped, so each such part is opened and its text sent once.
 //! A tool part is projected once, when it has completed or failed: start,
 //! arguments, end and result together. A permission request becomes a held
 //! call the instance asks the owner about; the run's end becomes the
@@ -25,6 +29,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::Utc;
 use systemprompt_engine::run::{Reply, RunStatus};
 use systemprompt_engine::store::PartId;
+use systemprompt_identifiers::engine::now_ms;
 use systemprompt_identifiers::{ArtifactId, CallId, MessageId};
 use systemprompt_models::agui::{AgUiEvent, CustomPayload, GenericCustomPayload, RunErrorPayload};
 use systemprompt_models::session::Role;
@@ -39,14 +44,16 @@ use crate::command::exit::ExitStatus;
 
 /// What the projection remembers between lines.
 ///
-/// Each message's role, each open text part and how many bytes of it were
+/// When it opened (a part created since then belongs to this run), each
+/// message's role, each open text part and how many bytes of it were
 /// sent (always a character boundary, so a delta or a part read again from
 /// the store after a lag yields exactly the text not yet sent), the text
 /// parts already ended (a later write or delta of one is not projected
 /// again, so text is never projected twice), and the tool parts already
 /// projected.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct SessionProjection {
+    opened_at: i64,
     roles: HashMap<systemprompt_identifiers::engine::MessageId, Role>,
     open: HashMap<PartId, usize>,
     ended: HashSet<PartId>,
@@ -151,6 +158,20 @@ fn typed(run: &RunEvent) -> Vec<RemoteRoleLine> {
             }))
         },
         _ => Vec::new(),
+    }
+}
+
+impl Default for SessionProjection {
+    fn default() -> Self {
+        Self {
+            opened_at: now_ms(),
+            roles: HashMap::new(),
+            open: HashMap::new(),
+            ended: HashSet::new(),
+            tools: HashSet::new(),
+            reasoning: HashMap::new(),
+            artifacts: HashSet::new(),
+        }
     }
 }
 

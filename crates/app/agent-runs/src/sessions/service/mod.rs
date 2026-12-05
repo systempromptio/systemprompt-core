@@ -47,7 +47,7 @@ mod manage;
 mod events;
 
 mod standing;
-pub use standing::MessageStanding;
+pub use standing::{MessageStanding, WaitingMessage};
 
 mod control;
 
@@ -106,10 +106,12 @@ pub struct SessionOwner {
 }
 
 /// Where a control command went. `Released` took it nowhere: the session's
-/// turn has ended and its caller re-launches or ends it.
+/// turn has ended and its caller re-launches or ends it. `AlreadyQueued`
+/// queued nothing: the device's queue holds a steer under the same message id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlDelivery {
     Queued { seq: u64, expires_at: DateTime<Utc> },
+    AlreadyQueued,
     HandedToRuntime,
     Released,
 }

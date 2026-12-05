@@ -3,6 +3,10 @@
 //! session, answered `Released` so the caller re-launches or ends it; and
 //! the state and grants the runtime reports back.
 //!
+//! A steer whose message id the device's queue already holds for the session
+//! is not queued again (`AlreadyQueued`), so a client retry reaches the
+//! device once.
+//!
 //! A control for a session the instance runs is handed to the runtime while
 //! the record is still locked, so it is serialised against the end of the
 //! session's turn: it reaches the role's channel before the turn is decided,
@@ -100,6 +104,9 @@ impl SessionService {
             },
         )
         .await?;
+        let Some(queued) = queued else {
+            return Ok(Routed::Queued(ControlDelivery::AlreadyQueued));
+        };
         Ok(Routed::Queued(ControlDelivery::Queued {
             seq: cursor_of(queued.seq)?.0,
             expires_at,

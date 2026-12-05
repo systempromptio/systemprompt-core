@@ -12,15 +12,15 @@
 //! the new pump. A session whose directories or engine session are gone is
 //! ended `Failed` with a `RUN_ERROR` naming `remote_state_lost`; it is
 //! never started blank under its old context. A message on another node is
-//! refused and the session stays released. A re-launch whose role fails to
-//! start once its message is in the log (`Relaunch::held`: the log held it
-//! already, as for a retry of a message whose launch failed) records a
-//! `RUN_ERROR` and returns the session to `released` with its directories
-//! kept, so the same message sent again under its id runs it. Any other
-//! re-launch that fails after its claim records the session `Failed` and
-//! removes the kept directories. Either way the messages that reached its
-//! channel are recorded as the owner's, so nothing it accepted vanishes, and a
-//! cancel that reached the channel ends the session `cancelled` instead.
+//! refused and the session stays released. A re-launch whose role does not
+//! start (`Relaunch::held` says the log held its message already, as for a
+//! retry of a message whose launch failed) records a `RUN_ERROR` and returns
+//! the session to `released` with its directories kept, so the same message
+//! sent again under its id, or the next one, runs what the log holds; a
+//! session a retry could still run is never destroyed. The messages that
+//! reached its channel are recorded as the owner's, so nothing it accepted
+//! vanishes, and a cancel that reached the channel ends the session
+//! `cancelled` instead.
 //!
 //! [`RemoteRunHandler::cancel_released`] ends a released session for its
 //! owner under the same gate, and [`RemoteRunHandler::end_released`] ends
@@ -86,7 +86,7 @@ impl RemoteRunHandler {
     async fn relaunch_gated(&self, request: Request<'_>) -> Result<bool, RemoteStartError> {
         let running = &self.parts.running;
         let context_id = request.context_id;
-        let Some(control) = running.reserve(context_id) else {
+        let Some(mut control) = running.reserve(context_id) else {
             return Ok(false);
         };
         match self.claim_and_resume(request).await {
@@ -100,12 +100,13 @@ impl RemoteRunHandler {
             },
             Ok(Resume::Settled) => {
                 running.unregister(context_id);
-                self.record_unrun_controls(context_id, control, false).await;
+                self.record_unrun_controls(context_id, &mut control, false)
+                    .await;
                 Ok(true)
             },
             Err(NotResumed { error, claimed }) => {
                 running.unregister(context_id);
-                self.record_unrun_controls(context_id, control, claimed)
+                self.record_unrun_controls(context_id, &mut control, claimed)
                     .await;
                 Err(error)
             },
@@ -194,17 +195,12 @@ impl RemoteRunHandler {
         let (turn, process) = match launched {
             Ok(Some(launched)) => launched,
             Ok(None) => {
-                self.keep_released(context_id, &kept.dirs, false).await;
+                self.keep_released(context_id, &kept.dirs, None).await;
                 return Ok(Resume::Settled);
             },
-            Err(Unlaunched { error, recorded }) if recorded || message.held => {
-                self.keep_released(context_id, &kept.dirs, true).await;
-                return Err(ResumeFailed { error, kept: true });
-            },
             Err(Unlaunched { error, .. }) => {
-                leave_changes(&kept.dirs, &workspace, true).await;
-                forget_markers(&kept.dirs, context_id).await;
-                return Err(error.into());
+                self.keep_released(context_id, &kept.dirs, Some(&[])).await;
+                return Err(ResumeFailed { error, kept: true });
             },
         };
         let seed = PumpSeed {

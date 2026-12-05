@@ -51,7 +51,7 @@ impl SessionRepository {
     pub async fn insert_control(
         conn: &mut PgConnection,
         control: NewControl<'_>,
-    ) -> SessionsResult<QueuedControl> {
+    ) -> SessionsResult<Option<QueuedControl>> {
         sqlx::query_scalar!(
             r#"SELECT 1 AS "locked!" FROM pg_advisory_xact_lock(hashtextextended($1, 0))"#,
             control.device_id as _,
@@ -64,6 +64,8 @@ impl SessionRepository {
                 (device_id, seq, context_id, command_kind, command, sent_by, expires_at)
             SELECT $1, COALESCE(MAX(seq) + 1, 0), $2, $3, $4, $5, $6
             FROM session_control_queue WHERE device_id = $1
+            ON CONFLICT (context_id, (command ->> 'message_id')) WHERE command_kind = 'steer'
+            DO NOTHING
             RETURNING seq, created_at
             "#,
             control.device_id as _,
@@ -73,12 +75,12 @@ impl SessionRepository {
             control.sent_by as _,
             control.expires_at,
         )
-        .fetch_one(&mut *conn)
+        .fetch_optional(&mut *conn)
         .await?;
-        Ok(QueuedControl {
+        Ok(row.map(|row| QueuedControl {
             seq: row.seq,
             created_at: row.created_at,
-        })
+        }))
     }
 
     pub async fn list_controls_after(

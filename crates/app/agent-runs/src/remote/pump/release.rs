@@ -18,9 +18,13 @@
 //! engine session with those messages as its prompt, and only the ones the
 //! log does not hold yet are recorded as the next turn's; when every waiting
 //! message turns out to be one a role already ran, the session is released
-//! instead. A turn whose end
-//! cannot be decided or whose re-launch fails ends the session `Failed`,
-//! with the messages no role ran recorded and why.
+//! instead. A re-launch whose role fails to start settles as a message's
+//! re-launch does (`RemoteRunHandler::keep_released`): the messages no role
+//! ran are recorded once with a `RUN_ERROR` naming `role_relaunch_failed`,
+//! and the session returns to `released` with its directories kept, so the
+//! same message sent again, or the next one, runs them. A turn whose end
+//! cannot be decided ends the session `Failed`, with the messages no role
+//! ran recorded and why.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -35,7 +39,7 @@ use super::super::launcher::{RoleEnd, RoleGuard, RoleProcess};
 use super::super::runtime::ControlReceiver;
 use super::super::workspace::{forget_markers, leave_changes, retain_for_sweep};
 use super::Pump;
-use super::ending::{Forwarded, not_revoked, relaunch_failed, turn_unrecorded};
+use super::ending::{Forwarded, not_revoked, turn_unrecorded};
 use super::turns::{OwnerMessage, Waiting, record_unrun};
 use crate::sessions::ReleaseDecision;
 
@@ -215,35 +219,31 @@ impl Pump {
                 Some(process)
             },
             Ok(None) => {
-                self.settle_released().await;
+                tracing::info!(context_id = %self.context_id, "every message waiting at the turn's end was already run; the session is released");
+                self.keep_released(None).await;
                 None
             },
             Err(Unlaunched { error, recorded }) => {
-                tracing::warn!(context_id = %self.context_id, %error, recorded, "a remote session was not re-launched for the messages waiting at its turn's end");
-                let unrecorded = if recorded {
+                tracing::warn!(context_id = %self.context_id, %error, recorded, "a remote session was not re-launched for the messages waiting at its turn's end; it stays released for them");
+                let unrun = if recorded {
                     Vec::new()
                 } else {
                     pending.unrecorded()
                 };
-                self.abandon(unrecorded, relaunch_failed()).await;
+                self.keep_released(Some(&unrun)).await;
                 None
             },
         }
     }
 
-    async fn settle_released(&mut self) {
-        tracing::info!(context_id = %self.context_id, "every message waiting at the turn's end was already run; the session is released");
+    async fn keep_released(&mut self, failed: Option<&[OwnerMessage]>) {
+        self.relauncher
+            .keep_released(&self.context_id, &self.dirs, failed)
+            .await;
         self.running.unregister(&self.context_id);
-        if let Err(error) = self
-            .sessions
-            .return_released(&self.context_id, &self.node_id)
-            .await
-        {
-            tracing::warn!(context_id = %self.context_id, %error, "a session with nothing left to run was not released");
-        }
-        if let Err(error) = tokio::fs::write(self.dirs.released_marker(), b"").await {
-            tracing::warn!(context_id = %self.context_id, %error, "a released session was not marked; the start-up sweep withdraws it");
-        }
+        self.relauncher
+            .record_unrun_controls(&self.context_id, &mut self.control, false)
+            .await;
     }
 
     pub(super) fn take_unrun(&mut self, mut texts: Vec<OwnerMessage>) -> Vec<OwnerMessage> {

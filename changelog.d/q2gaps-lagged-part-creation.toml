@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Remote sessions"
+text = "When one store-feed lag drops both an assistant text part's creation and its message, the recovery read projects the part: every part created since the session projection opened is considered, its message's role is taken from the store, and the part is opened and its text sent once, with later deltas trimmed by length."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`EventWriter::unsettled_text` is replaced by `EventWriter::recover(&[MessageWithParts])`, which projects what a store-feed lag dropped; `SessionProjection::recover` is added."

@@ -1,8 +1,11 @@
-//! How a re-launch that ran nothing settles: a session with nothing left to
-//! run, or whose role failed to start once its message was in the log, goes
-//! back to `released` with its directories kept (a failed start records a
-//! `RUN_ERROR` naming `role_relaunch_failed`), and the commands that reached
-//! a re-launch's reserved channel are recorded rather than dropped.
+//! How a re-launch that ran nothing settles, for a message's re-launch and
+//! for the in-place re-launch at a turn's end alike: a session with nothing
+//! left to run, or whose role failed to start once its messages were in the
+//! log, goes back to `released` with its directories kept (a failed start
+//! records the messages no role ran, once, and a `RUN_ERROR` naming
+//! `role_relaunch_failed`), so the same message sent again, or the next one,
+//! runs them; and the commands that reached the re-launch's channel are
+//! recorded rather than dropped.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -40,16 +43,16 @@ impl From<RemoteStartError> for ResumeFailed {
 }
 
 impl RemoteRunHandler {
-    pub(super) async fn keep_released(
+    pub(crate) async fn keep_released(
         &self,
         context_id: &ContextId,
         dirs: &SessionDirs,
-        failed: bool,
+        failed: Option<&[OwnerMessage]>,
     ) {
         let sessions = &self.parts.sessions;
-        if failed {
+        if let Some(unrun) = failed {
             let why = run_error(RELAUNCH_FAILED, ROLE_RELAUNCH_FAILED);
-            record_unrun(sessions, context_id, &[], Some(why)).await;
+            record_unrun(sessions, context_id, unrun, Some(why)).await;
         }
         if let Err(error) = sessions
             .return_released(context_id, &self.parts.config.node_id)
@@ -62,10 +65,10 @@ impl RemoteRunHandler {
         }
     }
 
-    pub(super) async fn record_unrun_controls(
+    pub(crate) async fn record_unrun_controls(
         &self,
         context_id: &ContextId,
-        mut control: ControlReceiver,
+        control: &mut ControlReceiver,
         claimed: bool,
     ) {
         control.close();
