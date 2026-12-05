@@ -114,6 +114,7 @@ pub(super) fn gateway_schemas() -> Vec<SchemaDefinition> {
         )
         .with_required_columns(columns(&["bucket", "session_id", "request_count"])),
         SchemaDefinition::sql_only(include_str!("../schema/report_views.sql")),
+        SchemaDefinition::sql_only(include_str!("../schema/ai_request_facts.sql")),
         SchemaDefinition::new(
             "user_provider_credentials",
             include_str!("../schema/user_provider_credentials.sql"),
