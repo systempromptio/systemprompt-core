@@ -1,11 +1,14 @@
 //! `/.well-known` agent-card endpoints: default card, by-name lookup, listing.
 //!
-//! Handlers read [`AgentCardsState`]: the services view and the open
-//! [`AgentCardSite`] the agent member provides. The API merges the router
-//! into its well-known router, public and unthrottled. Every card served
-//! here is the public view (`AgentCard::public_view`), and only enabled
-//! agents (not dev-only ones on a cloud install) are listed or found by
-//! name.
+//! [`agent_card_routes`] is the route set the `agent-http` member contributes
+//! at the web root: the public gate, a public request context, no rate limit
+//! and the default body limit, in the well-known role group. Its three paths
+//! are the member's reserved rows nested in the kernel's `/.well-known`
+//! namespace, and its conferral pins the set to them. Handlers read
+//! [`AgentCardsState`]: the services view and the open [`AgentCardSite`] the
+//! agent member provides. Every card served here is the public view
+//! (`AgentCard::public_view`), and only enabled agents (not dev-only ones on
+//! a cloud install) are listed or found by name.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -13,12 +16,18 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
+use axum::http::Method;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::json;
 use systemprompt_agent::services::registry::{AgentCardSite, AgentRegistry};
-use systemprompt_extension::router::ApiHttpError;
+use systemprompt_extension::router::{
+    ApiHttpError, BasePath, BodyLimit, RouteLimits, RouteSet, RouteSpec, WebBase,
+};
+use systemprompt_extension::{
+    AuthzPolicy, ContextKind, FromState, MissingDependency, RateLimit, Resolved, RouteGroup,
+};
 use systemprompt_identifiers::AgentName;
 use systemprompt_manifest::services::ServicesView;
 use systemprompt_models::api::ApiError;
@@ -29,6 +38,48 @@ use systemprompt_models::modules::ApiPaths;
 pub struct AgentCardsState {
     pub services: ServicesView,
     pub site: Arc<AgentCardSite>,
+}
+
+impl FromState for AgentCardsState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        Ok(Self {
+            services: r.get::<ServicesView>()?,
+            site: r.get::<Arc<AgentCardSite>>()?,
+        })
+    }
+}
+
+const AGENT_CARD: RouteSpec = RouteSpec::new(
+    AuthzPolicy::public(),
+    ContextKind::Public,
+    RouteLimits {
+        rate: RateLimit::unthrottled(),
+        body: BodyLimit::Default,
+    },
+);
+
+#[must_use]
+pub fn agent_card_routes() -> RouteSet {
+    RouteSet::at::<AgentCardsState>(BasePath::Web(WebBase::Root), RouteGroup::WellKnown)
+        .route(
+            Method::GET,
+            ApiPaths::WELLKNOWN_AGENT_CARD,
+            handle_default_agent_card,
+            AGENT_CARD,
+        )
+        .route(
+            Method::GET,
+            ApiPaths::WELLKNOWN_AGENT_CARDS,
+            handle_list_agent_cards,
+            AGENT_CARD,
+        )
+        .route(
+            Method::GET,
+            ApiPaths::WELLKNOWN_AGENT_CARD_ROUTE,
+            handle_agent_card_by_name,
+            AGENT_CARD,
+        )
+        .build()
 }
 
 pub fn router(state: AgentCardsState) -> Router {
@@ -42,7 +93,7 @@ pub fn router(state: AgentCardsState) -> Router {
             get(handle_list_agent_cards),
         )
         .route(
-            &format!("{}/{{agent_name}}", ApiPaths::WELLKNOWN_AGENT_CARDS),
+            ApiPaths::WELLKNOWN_AGENT_CARD_ROUTE,
             get(handle_agent_card_by_name),
         )
         .with_state(state)

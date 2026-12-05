@@ -1,8 +1,8 @@
 method	full_path	policy	context	rate_scope	body_limit	group	owner	condition
 GET	/	public	Public	-	Default	Static	kernel	layer:SiteAuth if site_auth configured
-GET	/.well-known/agent-card.json	public	Public	-	Default	WellKnown	kernel	-
-GET	/.well-known/agent-cards	public	Public	-	Default	WellKnown	kernel	-
-GET	/.well-known/agent-cards/{agent_name}	public	Public	-	Default	WellKnown	kernel	-
+GET	/.well-known/agent-card.json	public	Public	-	Default	WellKnown	agent-http	-
+GET	/.well-known/agent-cards	public	Public	-	Default	WellKnown	agent-http	-
+GET	/.well-known/agent-cards/{agent_name}	public	Public	-	Default	WellKnown	agent-http	-
 GET	/.well-known/jwks.json	public	Public	wellknown_jwks/PerSecond(2)[router]	Default	WellKnown	kernel	-
 GET	/.well-known/oauth-authorization-server	public	Public	-	Default	WellKnown	kernel	-
 OPTIONS	/.well-known/oauth-authorization-server	public	Public	-	Default	WellKnown	kernel	-

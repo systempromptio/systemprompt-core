@@ -74,6 +74,7 @@ impl ApiPaths {
     pub const WELLKNOWN_BASE: &'static str = "/.well-known";
     pub const WELLKNOWN_AGENT_CARD: &'static str = "/.well-known/agent-card.json";
     pub const WELLKNOWN_AGENT_CARDS: &'static str = "/.well-known/agent-cards";
+    pub const WELLKNOWN_AGENT_CARD_ROUTE: &'static str = "/.well-known/agent-cards/{agent_name}";
     pub const WELLKNOWN_OAUTH_SERVER: &'static str = "/.well-known/oauth-authorization-server";
     pub const WELLKNOWN_OPENID_CONFIG: &'static str = "/.well-known/openid-configuration";
     pub const WELLKNOWN_OAUTH_PROTECTED: &'static str = "/.well-known/oauth-protected-resource";

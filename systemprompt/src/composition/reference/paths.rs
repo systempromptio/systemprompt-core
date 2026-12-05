@@ -42,6 +42,8 @@ pub(super) const MEMBER_PATHS: &[ReservedPath] = &[
     exact(CoreId::AgentHttp, ApiPaths::AGENTS_REGISTRY),
     prefix(CoreId::AgentHttp, ApiPaths::WEBHOOK),
     prefix(CoreId::AgentHttp, ApiPaths::STREAM_BASE),
+    exact(CoreId::AgentHttp, ApiPaths::WELLKNOWN_AGENT_CARD),
+    subtree(CoreId::AgentHttp, ApiPaths::WELLKNOWN_AGENT_CARDS),
     prefix(CoreId::MarketplaceHttp, ApiPaths::MARKETPLACE_BASE),
     prefix(CoreId::BrainHttp, ApiPaths::BRAIN),
     subtree(CoreId::BrainHttp, ApiPaths::ADMIN_BRAIN),

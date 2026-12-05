@@ -15,6 +15,7 @@ use systemprompt_extension::router::{
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandleId, HandlerVerifier, RateBudget, RateLimit, RouteGroup,
 };
+use systemprompt_models::modules::ApiPaths;
 
 use super::core_id::CoreId;
 use super::parts::{limits, shape};
@@ -50,10 +51,15 @@ pub(crate) const CONTENT_LINK_ANALYTICS_ROUTES: &[RoutePin] = &[
 pub(crate) const CONTENT_REDIRECT_ROUTES: &[RoutePin] = &[(Method::GET, "/r/{short_code}")];
 pub(crate) const MCP_REGISTRY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
 pub(crate) const AGENT_REGISTRY_ROUTES: &[RoutePin] = &[(Method::GET, "/")];
+pub(crate) const AGENT_CARD_ROUTES: &[RoutePin] = &[
+    (Method::GET, ApiPaths::WELLKNOWN_AGENT_CARD),
+    (Method::GET, ApiPaths::WELLKNOWN_AGENT_CARDS),
+    (Method::GET, ApiPaths::WELLKNOWN_AGENT_CARD_ROUTE),
+];
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
 
-pub(super) const ALWAYS: [PrivilegedShape; 25] = [
+pub(super) const ALWAYS: [PrivilegedShape; 26] = [
     PrivilegedShape {
         owner: CoreId::ContentHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
@@ -264,6 +270,18 @@ pub(super) const ALWAYS: [PrivilegedShape; 25] = [
             limits(RateLimit::new("stream", RateBudget::Stream)),
         ),
         routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::AgentHttp.id(),
+        base: BaseRef::Path(BasePath::Web(WebBase::Root)),
+        group: RouteGroup::WellKnown,
+        allowance: Allowance::Plain,
+        shape: shape(
+            AuthzPolicy::public(),
+            ContextKind::Public,
+            limits(RateLimit::unthrottled()),
+        ),
+        routes: Some(AGENT_CARD_ROUTES),
     },
     PrivilegedShape {
         owner: CoreId::MarketplaceHttp.id(),

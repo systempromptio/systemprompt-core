@@ -159,14 +159,12 @@ fn build_routes(
         } else {
             (None, None, None, None)
         };
-    let agent_cards = protocol::agent_cards(&mount)?;
     if serves(RouteGroup::Agent) {
         router = protocol::mount_agent(router, &mount)?;
     }
     if serves(RouteGroup::McpAndStream) {
         router = protocol::mount_mcp(router, &mount)?;
     }
-    router = protocol::mount_agent_cards(router, &mount, agent_cards)?;
     if serves(RouteGroup::ContentAndMisc) {
         let (sessions, api_keys) = identity_accounts.unzip();
         router = mount_content(router, &mount, api_keys)?;

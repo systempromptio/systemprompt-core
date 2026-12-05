@@ -5,6 +5,7 @@
 use std::sync::Arc;
 use systemprompt_test_fixtures::AppContextSeeds as _;
 
+use systemprompt_agent_entry::http::agent_cards::AgentCardsState;
 use systemprompt_agent_entry::http::stream::StreamFeeds;
 use systemprompt_ai::PersonalProviderCredentials;
 use systemprompt_ai::repository::AiRepositories;
@@ -12,8 +13,8 @@ use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_documents::tokens::DocumentLinkTokens;
 use systemprompt_extension::reserved::{SIGNING_KEYS_ROW, TOKEN_AUTHORITY_ROW};
-use systemprompt_extension::router::{DynAgentSurface, DynManagedSurface, DynSyncSurface};
-use systemprompt_extension::{DynBrainSink, Resolved, StandingTag};
+use systemprompt_extension::router::{DynManagedSurface, DynSyncSurface};
+use systemprompt_extension::{DynBrainSink, FromState, Resolved, StandingTag};
 use systemprompt_files::FilesConfig;
 use systemprompt_files::documents::DocumentsHandlesSlot;
 use systemprompt_gateway::{GatewayAtRest, GatewayEngines};
@@ -437,10 +438,12 @@ async fn agent_http_route_state_alone_reads_its_stream_feeds() {
 }
 
 #[tokio::test]
-async fn the_agent_surface_is_open_to_the_api_mount() {
+async fn the_agent_card_route_state_resolves_for_agent_http() {
     let ctx = agent_http_context().await;
-    assert!(route_reads::<DynAgentSurface>(&ctx, "agent-http"));
-    assert!(ctx.kernel().state().find::<DynAgentSurface>().is_some());
+    let resolved =
+        ctx.kernel()
+            .route_scoped(&ExtensionId::new("agent-http"), StandingTag::Core, &[]);
+    assert!(AgentCardsState::from_state(&resolved).is_ok());
 }
 
 #[tokio::test]

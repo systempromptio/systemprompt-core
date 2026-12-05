@@ -11,9 +11,9 @@
 //! rate-limiter budget as the gateway. The same layer carries a
 //! `ServicesRefresh` handle, so a console that authorises a caller by its own
 //! rule can run the services refresh in-process. The routes that moved here
-//! from the server's own mount (the webhook, the event streams and the
-//! tool-execution lookup) never carried either extension and are placed
-//! without them.
+//! from the server's own mount (the webhook, the event streams, the
+//! tool-execution lookup and the well-known agent cards) never carried either
+//! extension and are placed without them.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,6 +21,7 @@
 use super::RouteMountError;
 use super::protocol::MountCtx;
 use axum::{Extension, Router};
+use systemprompt_extension::RouteGroup;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, full_path};
 use systemprompt_governance::policy::GovernanceEngine;
@@ -35,6 +36,8 @@ const UNDECORATED_BASES: &[BaseRef] = &[
     BaseRef::Path(BasePath::Api(ApiBase::McpExecutions)),
 ];
 
+const UNDECORATED_GROUPS: &[RouteGroup] = &[RouteGroup::WellKnown];
+
 pub(super) fn mount_extension_routes(
     router: Router,
     mount: &MountCtx<'_>,
@@ -48,7 +51,9 @@ pub(super) fn mount_extension_routes(
         .get::<ConfigWatch<GovernanceEngine>>()?
         .clone();
     let decorate = |set: &AdmittedRouteSet, routes: Router| {
-        if UNDECORATED_BASES.contains(&set.set.base()) {
+        if UNDECORATED_BASES.contains(&set.set.base())
+            || UNDECORATED_GROUPS.contains(&set.set.group())
+        {
             return routes;
         }
         routes
