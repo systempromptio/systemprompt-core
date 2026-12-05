@@ -6,8 +6,10 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_device::accounts::PersonHold;
+
 use super::Session;
-use super::state::{SignOutReason, SignedOut, SyncState, SyncStop};
+use super::state::{PersonEnded, SignOutReason, SignedOut, SyncState, SyncStop};
 use crate::client::core::Phase;
 use crate::client::sign_in::{SignInFault, SignInStep};
 
@@ -19,6 +21,11 @@ impl Session {
         let parts = &self.inner.parts;
         // Why: the kept credential reaches nothing this app can use; keeping
         // it would restore into the same refusal on every launch.
+        let person = if parts.person.as_ref().is_some_and(PersonHold::end_locally) {
+            PersonEnded::LocalOnly
+        } else {
+            PersonEnded::NotHeld
+        };
         let credential_removed = parts.platform.vault.forget(&parts.facts.address).is_ok();
         let ended = self.inner.context.lock().take();
         if let Some(context) = ended {
@@ -32,6 +39,7 @@ impl Session {
                 reason: SignOutReason::CredentialRefused,
                 credential_removed,
                 push_token_revoked: false,
+                person,
             });
         });
         let paths = parts.paths.clone();

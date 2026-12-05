@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_client::StreamPolicy;
+use systemprompt_device::client::PersonUiClient;
 use systemprompt_device::protocol::origin::DebugCleartextHosts;
 use systemprompt_identifiers::{HostId, PhoneFeatureId};
 use systemprompt_models::bridge::clients::{AttachmentLimits, ClientVersionFloors};
@@ -55,7 +56,9 @@ pub struct SignInPlatform {
 /// Who it is, the redirect a browser sign-in returns to, the reconnect policy
 /// every session stream is followed with, and the features the app offers (its
 /// compiled slices, and its own product features with the feature each stands
-/// on), which the instance's policy admits or refuses.
+/// on), which the instance's policy admits or refuses. `person` is the
+/// operator's `person_ui` client a browser sign-in also asks the person's UI
+/// session for; without it no person session is opened.
 #[derive(Debug, Clone)]
 pub struct SignInSettings {
     pub app: AppIdentity,
@@ -63,6 +66,7 @@ pub struct SignInSettings {
     pub stream_policy: StreamPolicy,
     pub features: Vec<PhoneFeatureId>,
     pub product_features: Vec<ProductFeature>,
+    pub person: Option<PersonUiClient>,
 }
 
 /// What discovery learned about the instance. No credential.

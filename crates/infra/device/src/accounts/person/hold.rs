@@ -10,9 +10,10 @@
 //! one that cannot be kept ends the session. A refusal of the grant ends the
 //! session and forgets the kept token.
 //!
-//! [`PersonHold::sign_out`] ends the session at once: it forgets the kept token
-//! first, whatever follows, then asks the instance to revoke the family and
-//! reports whether the instance confirmed. Nothing here logs a token.
+//! [`PersonHold::sign_out`] ends the session at once, so no renewal installs
+//! anything after it; it asks the instance to revoke the family, then forgets
+//! the kept token whatever the instance answered, and reports whether the
+//! instance confirmed. Nothing here logs a token.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -169,18 +170,14 @@ impl PersonHold {
     }
 
     pub async fn sign_out(&self) -> PersonSignOut {
-        let (held, kept, forgotten) = {
+        let (held, kept) = {
             let mut state = self.inner.state.lock();
             state.ended = true;
             let held = state.held.take();
             let kept = self.inner.parts.keep.open();
-            let forgotten = self.inner.parts.keep.forget();
             drop(state);
-            (held, kept, forgotten)
+            (held, kept)
         };
-        if let Err(error) = &forgotten {
-            tracing::warn!(%error, "the person session could not be forgotten");
-        }
         let revoked = match kept {
             Ok(Some(refresh)) => self.revoke(held, refresh).await,
             Ok(None) => false,
@@ -189,6 +186,15 @@ impl PersonHold {
                 false
             },
         };
+        let forgotten = {
+            let state = self.inner.state.lock();
+            let forgotten = self.inner.parts.keep.forget();
+            drop(state);
+            forgotten
+        };
+        if let Err(error) = &forgotten {
+            tracing::warn!(%error, "the person session could not be forgotten");
+        }
         tracing::info!(revoked, "person signed out");
         PersonSignOut {
             revoked,

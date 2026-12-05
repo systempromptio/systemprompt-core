@@ -30,6 +30,8 @@ mod inbox_tests;
 #[cfg(test)]
 mod machine_tests;
 #[cfg(test)]
+mod person_session_tests;
+#[cfg(test)]
 mod runs_surface_tests;
 #[cfg(test)]
 mod runs_tests;

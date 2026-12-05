@@ -13,7 +13,9 @@ use systemprompt_device::client::{ClientError, ManifestFetch};
 use systemprompt_models::sessions::ClientSurface;
 use systemprompt_traits::OwnedTask;
 
-use super::state::{Features, KeyTrust, SignOutReason, SignedOut, SyncFault, SyncState, SyncStop};
+use super::state::{
+    Features, KeyTrust, PersonEnded, SignOutReason, SignedOut, SyncFault, SyncState, SyncStop,
+};
 use super::{Inner, Session};
 use crate::client::core::{ClientContext, Fault, Phase, admit};
 use crate::client::sign_in::{PinError, SignInStep, host_refusal};
@@ -184,6 +186,14 @@ impl Session {
                 .is_ok_and(|revocation| revocation.revoked),
             SignOutReason::CredentialRefused => false,
         };
+        let mut person = PersonEnded::NotHeld;
+        if let Some(hold) = parts.person.as_ref().filter(|hold| hold.is_held()) {
+            person = if hold.sign_out().await.revoked {
+                PersonEnded::Revoked
+            } else {
+                PersonEnded::LocalOnly
+            };
+        }
         let credential_removed = parts.platform.vault.forget(&parts.facts.address).is_ok();
         let ended = self.inner.context.lock().take();
         if let Some(context) = ended {
@@ -197,6 +207,7 @@ impl Session {
                 reason,
                 credential_removed,
                 push_token_revoked,
+                person,
             });
         });
         let paths = parts.paths.clone();

@@ -7,15 +7,24 @@
 //! sync and applies nothing until the user accepts the changed key. A
 //! credential the instance refuses, seen by this machine or any feature
 //! machine, signs the session out with that reason. Sign-out removes the
-//! sealed credential and revokes the device's push token on the instance.
+//! sealed credential and revokes the device's push token on the instance; a
+//! person's UI session held beside it is revoked on the instance and its
+//! kept token wiped whatever the instance answers, and the outcome says
+//! whether the instance confirmed.
+//!
+//! The person's UI session is handed out once ([`Session::take_person`]) to
+//! the composition; it is never part of the [`ClientContext`] the feature
+//! machines are built from.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use parking_lot::Mutex;
 use systemprompt_client::{PhoneClient, StreamPolicy};
+use systemprompt_device::accounts::PersonHold;
 use systemprompt_device::client::{ManifestKey, SpClient};
 use systemprompt_device::protocol::Jwt;
 use systemprompt_identifiers::PhoneFeatureId;
@@ -26,8 +35,8 @@ use crate::client::sign_in::{InstanceFacts, SignInPath, SignInPlatform, SignInSt
 
 mod state;
 pub use state::{
-    Features, KeyTrust, SessionAction, SessionState, SessionUser, SignOutReason, SignedOut,
-    SyncFault, SyncState, SyncStop,
+    Features, KeyTrust, PersonEnded, SessionAction, SessionState, SessionUser, SignOutReason,
+    SignedOut, SyncFault, SyncState, SyncStop,
 };
 mod refused;
 mod sync;
@@ -43,6 +52,7 @@ pub(crate) struct SessionParts {
     pub(crate) product_features: Vec<ProductFeature>,
     pub(crate) sign_in: StateCell<SignInState>,
     pub(crate) paths: Vec<SignInPath>,
+    pub(crate) person: Option<PersonHold>,
 }
 
 /// The signed-in session. Cheap to clone.
@@ -67,6 +77,7 @@ struct Inner {
     offered: Mutex<Option<ManifestKey>>,
     watcher: Mutex<Option<OwnedTask<()>>>,
     busy: tokio::sync::Mutex<()>,
+    person_handed: AtomicBool,
 }
 
 impl Session {
@@ -88,6 +99,7 @@ impl Session {
                 offered: Mutex::new(None),
                 watcher: Mutex::new(None),
                 busy: tokio::sync::Mutex::new(()),
+                person_handed: AtomicBool::new(false),
             }),
         };
         {
@@ -110,6 +122,16 @@ impl Session {
     #[must_use]
     pub fn context(&self) -> Option<ClientContext> {
         self.inner.context.lock().clone()
+    }
+
+    #[must_use]
+    pub fn take_person(&self) -> Option<PersonHold> {
+        let person = self.inner.parts.person.as_ref()?;
+        if self.inner.person_handed.swap(true, Ordering::SeqCst) {
+            tracing::warn!("the person session was already handed out; refusing again");
+            return None;
+        }
+        Some(person.clone())
     }
 
     pub async fn act(&self, action: SessionAction) {

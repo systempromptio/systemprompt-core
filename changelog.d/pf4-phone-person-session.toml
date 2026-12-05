@@ -1,0 +1,19 @@
+[root]
+section = "Added"
+area = "Mobile"
+text = "The phone can hold the person's UI session beside its device credential. An app that names its operator-declared `person_ui` client (`SignInOptions::person`, a private-use-scheme redirect) asks for it on the browser sign-in with a second PKCE challenge; the redeemed `ui_code` opens it through the device crate's `PersonHold`, its refresh token is sealed as a second vault entry beside the PAT, the UI-session token stays in memory and is sent only to the person routes (revocation, documents, uploads, document folders). A pairing code, a passkey or an instance that redeems nothing leaves it absent without failing the sign-in. Signing out revokes it on the instance, wipes it whatever the instance answers and reports whether the instance confirmed (`SignedOut::person`); `Session::person_session` says whether one is held."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`client::sign_in::CredentialVault` gains `keep_person`, `open_person` and `forget_person`, the person's UI-session refresh token kept beside each instance's PAT; implement them over the same store under a separate key. `SignInSettings` gains `person: Option<PersonUiClient>` and `client::session::SignedOut` gains `person: PersonEnded`; set `person: None` in a struct literal."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "A browser sign-in whose settings name a `person_ui` client adds its PKCE request to the device-link page and opens the person's UI session from the redeemed `ui_code` (`PersonHold`, kept through `client::sign_in::VaultPersonKeep`); a restore finds it again. `Session::take_person` hands it out once and it is never part of the `ClientContext`. Sign-out revokes it on the instance and wipes it (`PersonEnded::{NotHeld, Revoked, LocalOnly}`). `SealedVault` moves to `client::sign_in::vault`, re-exported at `client::sign_in::SealedVault`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "`SignInOptions` gains `person: Option<PersonSignIn>` (`client_id`, `redirect_uri`, `scope` of the operator's `person_ui` client) and `SignedOut` gains `person: PersonEnded`; regenerate the Swift and Kotlin bindings and pass `person: nil`/`null` to keep the device credential alone. Added `Session::person_session() -> PersonSessionState { Absent, Held, Ended }`. No exported call returns the person's tokens."

@@ -4,28 +4,49 @@
 //! The session's streams follow the app without a task of their own: the
 //! composition hands every foreground and background straight to the
 //! machines' shared lifecycle, which every feature machine built from the
-//! session watches.
+//! session watches. The person's UI session, taken once from the session
+//! machine when it is established, is held here and never in the context the
+//! feature surfaces are built from; no exported call hands out its token.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use systemprompt_device::accounts::PersonHold;
 use systemprompt_harness::client::core::ClientContext;
 use systemprompt_harness::client::session::Session as SessionMachine;
 
 use crate::appearance::Branding;
 use crate::error::MobileError;
+use crate::session::PersonSessionState;
 
 #[derive(Debug)]
 pub(crate) struct SignedIn {
     session: SessionMachine,
+    person: Option<PersonHold>,
     branding: Arc<Branding>,
 }
 
 impl SignedIn {
-    pub(crate) const fn new(session: SessionMachine, branding: Arc<Branding>) -> Self {
-        Self { session, branding }
+    pub(crate) const fn new(
+        session: SessionMachine,
+        person: Option<PersonHold>,
+        branding: Arc<Branding>,
+    ) -> Self {
+        Self {
+            session,
+            person,
+            branding,
+        }
+    }
+
+    pub(crate) fn person_state(&self) -> PersonSessionState {
+        match &self.person {
+            None => PersonSessionState::Absent,
+            Some(person) if person.is_held() => PersonSessionState::Held,
+            Some(_) => PersonSessionState::Ended,
+        }
     }
 
     pub(crate) const fn session(&self) -> &SessionMachine {

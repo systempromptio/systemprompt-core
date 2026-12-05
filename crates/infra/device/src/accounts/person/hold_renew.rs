@@ -92,6 +92,12 @@ impl PersonHold {
         Ok(session.access.clone())
     }
 
+    pub fn end_locally(&self) -> bool {
+        let held = self.is_held();
+        self.end();
+        held
+    }
+
     pub(super) fn end(&self) {
         {
             let mut state = self.inner.state.lock();
