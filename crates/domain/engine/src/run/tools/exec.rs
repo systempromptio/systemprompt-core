@@ -132,7 +132,8 @@ impl Invocation<'_> {
                 governed.clone(),
                 cancel.clone(),
             )
-            .targeting(tool.held_target()),
+            .targeting(tool.held_target())
+            .holding(tool.held_input(&input, &self.ctx.session.id)),
         );
         if !self.toolbox.asks_itself(name)
             && let Err(error) = gate.ask(self.engine_request(&input)).await

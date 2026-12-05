@@ -3,6 +3,10 @@
 //! `crate::members::drive::agent`'s text. A tool's input is first completed
 //! from the subject the session is bound to in the working pane
 //! ([`WorkBindings`]); a tool may also answer typed metadata for the shell.
+//! A write (create, comment, propose an edit, trash, rename, move) is held,
+//! when it is asked about, for the engine's server and its tool with its
+//! [`DriveWrite`] as the input, and a held write names its held call on the
+//! request it sends, so the instance spends the allow of exactly that write.
 //! `Tool` is the engine's `dyn` contract, hence `#[async_trait]` on its
 //! impl.
 //!
@@ -23,7 +27,10 @@ use schemars::generate::SchemaSettings;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use systemprompt_engine::tools::{Tool, ToolContext, ToolError, ToolOutput};
+use systemprompt_identifiers::CallId;
+use systemprompt_identifiers::engine::SessionId;
 use systemprompt_models::session::permission::PermissionRequest;
+use systemprompt_models::sessions::{DriveWrite, HeldTarget};
 use systemprompt_models::work::WorkContext;
 
 use self::lifecycle::{Move, Rename, Trash};
@@ -124,6 +131,10 @@ trait DriveOperation: Send + Sync + 'static {
         input
     }
 
+    fn write(_input: &Self::Input) -> Option<DriveWrite> {
+        None
+    }
+
     fn failure(error: &DriveError) -> String {
         agent::failure_text(error)
     }
@@ -165,6 +176,17 @@ impl<O: DriveOperation> Tool for DriveTool<O> {
         O::schema()
     }
 
+    fn held_target(&self) -> Option<HeldTarget> {
+        DriveWrite::target_named(O::NAME)
+    }
+
+    // JSON: the write a held call is held with, from the validated model input.
+    fn held_input(&self, input: &Value, session: &SessionId) -> Option<Value> {
+        let input: O::Input = serde_json::from_value(input.clone()).ok()?;
+        let input = O::bind(input, self.work.get(session).as_ref());
+        serde_json::to_value(O::write(&input)?).ok()
+    }
+
     // JSON: the model's tool input arrives as JSON and is checked against the
     // schema here.
     async fn run(&self, mut input: Value, ctx: &ToolContext) -> Result<ToolOutput, ToolError> {
@@ -185,6 +207,11 @@ impl<O: DriveOperation> Tool for DriveTool<O> {
             .handle
             .client()
             .map_err(|error| ToolError::caused(UNAVAILABLE, error))?;
+        let client = if ctx.gate.held() {
+            client.held(&CallId::new(ctx.call_id.as_str()))
+        } else {
+            client
+        };
         let answer = tokio::select! {
             () = ctx.cancel.cancelled() => return Err(ToolError::Aborted),
             answer = O::call(client, input) => answer,

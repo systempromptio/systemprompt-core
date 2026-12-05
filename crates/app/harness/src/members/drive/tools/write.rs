@@ -16,6 +16,7 @@ use systemprompt_drive::client::{DriveClient, EditOutcome};
 use systemprompt_drive::error::DriveError;
 use systemprompt_identifiers::{DocumentFolderId, DocumentId, DocumentRevisionId};
 use systemprompt_models::documents::client::DriveAnchor;
+use systemprompt_models::sessions::DriveWrite;
 use systemprompt_models::work::{DocumentEditReceipt, WorkContext};
 
 use super::{Answer, DriveOperation, derived_schema};
@@ -84,6 +85,15 @@ impl DriveOperation for Propose {
         input
     }
 
+    fn write(input: &ProposeInput) -> Option<DriveWrite> {
+        Some(DriveWrite::ProposeEdit {
+            document_id: input.document_id.clone()?,
+            base_revision: input.base_revision.clone(),
+            ops: input.ops.iter().cloned().map(Into::into).collect(),
+            message: input.message.clone(),
+        })
+    }
+
     async fn call(client: DriveClient, input: ProposeInput) -> Result<Answer, DriveError> {
         let ProposeInput {
             document_id,
@@ -149,6 +159,14 @@ impl DriveOperation for Create {
         }})
     }
 
+    fn write(input: &CreateInput) -> Option<DriveWrite> {
+        Some(DriveWrite::Create {
+            name: input.name.clone(),
+            template_id: input.kind.template_id().to_owned(),
+            folder_id: input.folder_id.clone(),
+        })
+    }
+
     async fn call(client: DriveClient, input: CreateInput) -> Result<Answer, DriveError> {
         let template = input.kind.template_id();
         let output =
@@ -190,6 +208,17 @@ impl DriveOperation for Comment {
 
     fn target(input: &CommentInput) -> String {
         input.document_id.to_string()
+    }
+
+    fn write(input: &CommentInput) -> Option<DriveWrite> {
+        Some(DriveWrite::Comment {
+            document_id: input.document_id.clone(),
+            body: input.body.clone(),
+            anchor: DriveAnchor {
+                node: input.node.clone(),
+                find: input.quote.clone(),
+            },
+        })
     }
 
     async fn call(client: DriveClient, input: CommentInput) -> Result<Answer, DriveError> {
