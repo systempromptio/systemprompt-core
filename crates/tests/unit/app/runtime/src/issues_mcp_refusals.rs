@@ -1,6 +1,7 @@
 use systemprompt_files::issues::IssuesError;
 use systemprompt_identifiers::{DocumentUploadId, IssueReportId};
-use systemprompt_issues::mcp::refusal::{refusal_result, tool_error};
+use systemprompt_issues::mcp::IssueRefusalCode;
+use systemprompt_issues::mcp::refusal::{refusal, refusal_result, tool_error};
 
 fn code(error: IssuesError) -> (String, String) {
     let mcp = tool_error(error);
@@ -73,5 +74,25 @@ fn a_refusal_carries_its_shared_class() {
         let result = refusal_result(&tool_error(error)).expect("a refusal");
         let data = result.structured_content.expect("structured refusal");
         assert_eq!(data["class"], class);
+    }
+}
+
+#[test]
+fn every_code_names_itself_as_its_wire_form() {
+    for code in [
+        IssueRefusalCode::Forbidden,
+        IssueRefusalCode::Disabled,
+        IssueRefusalCode::InvalidParams,
+        IssueRefusalCode::RateLimited,
+        IssueRefusalCode::NotFound,
+        IssueRefusalCode::NotActive,
+        IssueRefusalCode::AttachmentsFull,
+        IssueRefusalCode::UploadNotReady,
+        IssueRefusalCode::UploadsUnavailable,
+    ] {
+        assert_eq!(serde_json::to_value(code).unwrap(), code.as_str());
+        let data = refusal(code, "refused").data.expect("refusal data");
+        assert_eq!(data["code"], code.as_str());
+        assert_eq!(data["class"], serde_json::to_value(code.class()).unwrap());
     }
 }

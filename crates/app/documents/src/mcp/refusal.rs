@@ -11,8 +11,10 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use rmcp::ErrorData as McpError;
-use rmcp::model::{CallToolResult, ContentBlock, ErrorCode};
-use systemprompt_extension::mcp::REFUSAL_CLASS_KEY;
+use rmcp::model::{CallToolResult, ErrorCode};
+use systemprompt_extension::mcp::{
+    REFUSAL_CLASS_KEY, refusal_tool_result, tagged_code, tagged_content,
+};
 
 use crate::refusal::{Refusal, RefusalCode, Refused};
 
@@ -38,7 +40,7 @@ pub fn refused_error(refused: Refused) -> McpError {
             None
         },
     };
-    McpError::invalid_params(message, data)
+    systemprompt_extension::mcp::refused(message, data)
 }
 
 #[must_use]
@@ -48,30 +50,19 @@ pub fn refusal(code: RefusalCode, message: impl Into<String>) -> McpError {
 
 #[must_use]
 pub fn refusal_code(error: &McpError) -> Option<RefusalCode> {
-    let tagged = error
-        .data
-        .as_ref()
-        .and_then(|data| data.get("code"))
-        .and_then(serde_json::Value::as_str);
-    tagged
+    tagged_code(error)
         .and_then(RefusalCode::parse)
         .or_else(|| (error.code == ErrorCode::INVALID_PARAMS).then_some(RefusalCode::InvalidParams))
 }
 
 #[must_use]
 pub fn refusal_result(error: &McpError) -> Option<CallToolResult> {
-    let tagged = error
-        .data
-        .as_ref()
-        .filter(|data| data.get("code").is_some_and(serde_json::Value::is_string));
-    let structured = match tagged {
+    let structured = match tagged_content(error) {
         Some(data) => data.clone(),
         None if error.code == ErrorCode::INVALID_PARAMS => {
             structured(&Refusal::new(RefusalCode::InvalidParams)).ok()?
         },
         None => return None,
     };
-    let mut result = CallToolResult::error(vec![ContentBlock::text(error.message.to_string())]);
-    result.structured_content = Some(structured);
-    Some(result)
+    Some(refusal_tool_result(error, structured))
 }

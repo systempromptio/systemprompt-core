@@ -21,8 +21,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
-use systemprompt_database::DbPool;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::{DbPool, retry_conflicts};
 use systemprompt_identifiers::{ContentHash, DocumentEditSessionId, UserId};
 
 use super::Pools;
@@ -86,7 +86,10 @@ impl DocumentCollabRepository {
         update: &[u8],
         author: UpdateAuthor<'_>,
     ) -> RepoResult<Option<i64>> {
-        retry_conflicts(|| self.append_once(session, update, author)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.append_once(session, update, author)
+        })
+        .await
     }
 
     async fn append_once(

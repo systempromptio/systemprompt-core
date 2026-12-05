@@ -6,7 +6,10 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The platform's error envelope (`code`, `message`, `error_key`, `timestamp`).
+use crate::api::LimitCount;
+
+/// The platform's error envelope (`code`, `message`, `error_key`, `at_limit`,
+/// `timestamp`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ErrorEnvelope {
     #[serde(default)]
@@ -15,6 +18,8 @@ pub struct ErrorEnvelope {
     pub message: Option<String>,
     #[serde(default)]
     pub error_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_limit: Option<LimitCount>,
     #[serde(default)]
     pub timestamp: Option<String>,
 }

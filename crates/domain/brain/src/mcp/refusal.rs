@@ -14,9 +14,10 @@
 
 use crate::BrainError;
 use rmcp::ErrorData as McpError;
-use rmcp::model::{CallToolResult, ContentBlock, ErrorCode};
-use serde_json::json;
-use systemprompt_extension::mcp::{REFUSAL_CLASS_KEY, RefusalClass};
+use rmcp::model::{CallToolResult, ErrorCode};
+use systemprompt_extension::mcp::{
+    RefusalClass, refusal_content, refusal_tool_result, refused, tagged_code,
+};
 
 /// Why a brain tool refused a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -70,7 +71,7 @@ impl BrainRefusalCode {
 
     // JSON: MCP structured refusal content, untyped by the protocol.
     fn structured(self) -> serde_json::Value {
-        json!({ "code": self.as_str(), REFUSAL_CLASS_KEY: self.class().as_str() })
+        refusal_content(self.as_str(), self.class())
     }
 
     #[must_use]
@@ -81,7 +82,7 @@ impl BrainRefusalCode {
 
 #[must_use]
 pub fn refusal(code: BrainRefusalCode, message: impl Into<String>) -> McpError {
-    McpError::invalid_params(message.into(), Some(code.structured()))
+    refused(message, Some(code.structured()))
 }
 
 #[must_use]
@@ -134,20 +135,15 @@ pub fn brain_tool_error(error: BrainError) -> McpError {
 
 #[must_use]
 pub fn refusal_code(error: &McpError) -> Option<BrainRefusalCode> {
-    let tagged = error
-        .data
-        .as_ref()
-        .and_then(|data| data.get("code"))
-        .and_then(serde_json::Value::as_str);
-    tagged.and_then(BrainRefusalCode::parse).or_else(|| {
-        (error.code == ErrorCode::INVALID_PARAMS).then_some(BrainRefusalCode::InvalidInput)
-    })
+    tagged_code(error)
+        .and_then(BrainRefusalCode::parse)
+        .or_else(|| {
+            (error.code == ErrorCode::INVALID_PARAMS).then_some(BrainRefusalCode::InvalidInput)
+        })
 }
 
 #[must_use]
 pub fn refusal_result(error: &McpError) -> Option<CallToolResult> {
     let code = refusal_code(error)?;
-    let mut result = CallToolResult::error(vec![ContentBlock::text(error.message.to_string())]);
-    result.structured_content = Some(code.structured());
-    Some(result)
+    Some(refusal_tool_result(error, code.structured()))
 }

@@ -1,0 +1,14 @@
+[root]
+section = "Changed"
+area = "MCP refusals"
+text = "The brain, documents and issues tools raise and answer refusals through one helper set in `systemprompt_extension::mcp` (`refused`, `refusal_content`, `tagged_code`, `tagged_content`, `refusal_tool_result`); each tool's codes, classes and tool results are unchanged. The document service's audited access checks and a held Drive write's decision run the same functions."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`mcp::{refused, refusal_content, tagged_code, tagged_content, refusal_tool_result}`, the refusal helpers every MCP member uses."
+
+[[crate]]
+name = "systemprompt-issues"
+section = "Added"
+text = "`IssueRefusalCode::as_str`, the code's wire name."

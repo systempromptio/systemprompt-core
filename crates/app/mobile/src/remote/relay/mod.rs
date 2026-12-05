@@ -42,9 +42,9 @@ use systemprompt_remote::keys::KeyPair;
 use systemprompt_remote::peer::Peer;
 use systemprompt_remote::phone::PhoneChannel;
 use systemprompt_remote::protocol::RemoteProtocol;
+use systemprompt_traits::OwnedTask;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::{Mutex, oneshot};
-use tokio::task::JoinHandle;
 pub use web::WebRelay;
 
 use self::driver::{LinkCommand, LinkDriver, ParkedSession};
@@ -57,8 +57,8 @@ use crate::runtime;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 #[derive(Debug)]
 struct LinkLive {
-    commands: UnboundedSender<LinkCommand>,
-    task: JoinHandle<ParkedSession>,
+    commands: Option<UnboundedSender<LinkCommand>>,
+    task: OwnedTask<ParkedSession>,
 }
 
 #[derive(Debug, Default)]
@@ -149,9 +149,10 @@ impl RelayDesktopLink {
             vault: Arc::clone(&self.vault),
             resumed,
         };
+        let _entered = runtime.enter();
         held.live = Some(LinkLive {
-            commands,
-            task: runtime.spawn(driver.run()),
+            commands: Some(commands),
+            task: OwnedTask::spawn("relay-link-driver", driver.run()),
         });
         Ok(())
     }
@@ -159,15 +160,17 @@ impl RelayDesktopLink {
     // Why: a live driver is stopped (told to close the session first when a
     // reason is given) and what it parked is kept for the next connect.
     async fn halt(held: &mut LinkHeld, reason: Option<&'static str>) {
-        let Some(live) = held.live.take() else {
+        let Some(live) = held.live.as_mut() else {
             return;
         };
-        if let Some(reason) = reason {
+        if let (Some(commands), Some(reason)) = (&live.commands, reason) {
             // Why: discard-ok: a driver that already ended has nothing to close.
-            let _ended = live.commands.send(LinkCommand::Close(reason));
+            let _ended = commands.send(LinkCommand::Close(reason));
         }
-        drop(live.commands);
-        held.parked = match live.task.await {
+        drop(live.commands.take());
+        let joined = live.task.wait().await;
+        held.live = None;
+        held.parked = match joined {
             Ok(parked) => parked,
             Err(error) => {
                 tracing::warn!(%error, "the link's driver ended without parking its session");
@@ -212,7 +215,7 @@ impl RelayDesktopLink {
         if held
             .live
             .as_ref()
-            .is_some_and(|live| !live.task.is_finished())
+            .is_some_and(|live| live.commands.is_some() && !live.task.is_finished())
         {
             return Ok(());
         }
@@ -260,7 +263,7 @@ impl RelayDesktopLink {
             held.live
                 .as_ref()
                 .filter(|live| !live.task.is_finished())
-                .map(|live| live.commands.clone())
+                .and_then(|live| live.commands.clone())
         };
         let commands = commands.ok_or(LinkFault::Network)?;
         let (reply, answer) = oneshot::channel();

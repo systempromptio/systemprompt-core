@@ -17,11 +17,12 @@
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use systemprompt_database::{SerializationConflict, retry_conflicts};
 use systemprompt_identifiers::ContentHash;
 use systemprompt_traits::StoredFileId;
 
 use super::blob_store::{BlobStore, BlobStoreError, bounded};
-use super::transient::{TransientConflict, retry_conflicts};
+use super::transient::DOCUMENT_CONFLICTS;
 
 #[derive(Debug)]
 enum Locked {
@@ -37,10 +38,10 @@ impl std::fmt::Display for Locked {
     }
 }
 
-impl TransientConflict for Locked {
-    fn is_transient_conflict(&self) -> bool {
+impl SerializationConflict for Locked {
+    fn is_serialization_conflict(&self) -> bool {
         match self {
-            Self::Upsert(error) | Self::Other(error) => error.is_transient_conflict(),
+            Self::Upsert(error) | Self::Other(error) => error.is_serialization_conflict(),
         }
     }
 }
@@ -63,7 +64,10 @@ impl BlobStore {
         RF: Future<Output = Result<(), BlobStoreError>> + Send,
     {
         let stored = AtomicBool::new(row.freshly_stored);
-        let outcome = retry_conflicts(|| self.register_once(&row, &stored, &restore)).await;
+        let outcome = retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.register_once(&row, &stored, &restore)
+        })
+        .await;
         match outcome {
             Ok(inserted) => Ok(inserted),
             Err(Locked::Upsert(error)) => {

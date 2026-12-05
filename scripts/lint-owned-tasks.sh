@@ -8,8 +8,11 @@
 #                     `spawn_local(`, `std::thread::spawn(` or
 #                     `thread::spawn(` outside an owner module, a spawn on a
 #                     runtime handle spelled `Handle::spawn(` or
-#                     `Handle::current().spawn(` (also `try_current`), and any
-#                     `drop(… .spawn(…))` that discards the handle it returns.
+#                     `Handle::current().spawn(` (also `try_current`), a
+#                     spawn (or `spawn_blocking`) on any binding, field or
+#                     accessor whose declared type is a tokio `Handle` or
+#                     `Runtime`, whatever its name, and any `drop(… .spawn(…))` that
+#                     discards the handle it returns.
 #                     Spawn through
 #                     `systemprompt_traits::BackgroundTasks` (one-shot or
 #                     cancellable work drained at shutdown) or
@@ -92,6 +95,33 @@ spawn_hits=$(rg -n --no-heading --color=never "${GLOBS[@]}" \
     "${ROOTS[@]}" \
     | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' \
     | owner_filter)
+
+# Receivers that are tokio runtime handles, by their declared type: a binding,
+# field or parameter typed `Handle`/`Runtime`, a `let` bound to
+# `Handle::current()`/`try_current()`/`Runtime::new`/`Builder::new_*`, or a
+# fn returning one, in a file that names `tokio::runtime`. A spawn on any of
+# them, whatever the name, is detached.
+TYPE='(tokio::runtime::)?(Handle|Runtime)'
+mapfile -t TOKIO_FILES < <(rg -l --no-messages "${GLOBS[@]}" -e 'tokio::runtime' "${ROOTS[@]}")
+handle_names=""
+if [ "${#TOKIO_FILES[@]}" -gt 0 ]; then
+    handle_names=$( {
+        rg -o --no-filename -N --no-messages "${GLOBS[@]}" -r '$1' \
+            -e "([a-z_][A-Za-z0-9_]*)[[:space:]]*:[[:space:]]*&?('[a-z_]+[[:space:]]+)?$TYPE\b" "${TOKIO_FILES[@]}"
+        rg -o --no-filename -N --no-messages "${GLOBS[@]}" -r '$2' \
+            -e "let[[:space:]]+(mut[[:space:]]+)?([a-z_][A-Za-z0-9_]*)[^=;]*=[[:space:]]*(tokio::runtime::)?(Handle::(current|try_current)|Runtime::new|Builder::new_)" "${TOKIO_FILES[@]}"
+        rg -o --no-filename -N --no-messages "${GLOBS[@]}" -r '$1' \
+            -e "fn[[:space:]]+([a-z_][A-Za-z0-9_]*)[^{;]*->[^{;]*$TYPE\b" "${TOKIO_FILES[@]}"
+    } | sort -u | paste -sd'|' -)
+fi
+if [ -n "$handle_names" ]; then
+    handle_hits=$(rg -n --no-heading --color=never "${GLOBS[@]}" \
+        -e "(^|[^A-Za-z0-9_])($handle_names)(\(\)\??)?\.spawn(_blocking)?[[:space:]]*\(" \
+        "${ROOTS[@]}" \
+        | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' \
+        | owner_filter)
+    spawn_hits=$(printf '%s\n%s\n' "$spawn_hits" "$handle_hits" | grep . | sort -u)
+fi
 
 scanned=$(rg -l --no-messages "${GLOBS[@]}" -e 'fn ' "${ROOTS[@]}" | wc -l | tr -d ' ')
 gate_pass_if_empty lint-owned-tasks "$scanned"

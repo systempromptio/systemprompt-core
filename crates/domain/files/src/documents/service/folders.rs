@@ -10,7 +10,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{AccessLevel, DocumentAction};
@@ -76,7 +77,7 @@ impl DocumentService {
         trace: &TraceId,
     ) -> Result<(), DocumentsError> {
         self.access.register_folder_entity(&folder.id).await?;
-        retry_conflicts(|| async move {
+        retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             let mut tx = self.repos.documents.begin().await?;
             self.repos
                 .grants

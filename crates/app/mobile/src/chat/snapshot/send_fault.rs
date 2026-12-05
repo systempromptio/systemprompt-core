@@ -1,8 +1,10 @@
 //! [`ChatSendFault`]: why the last send did not go through, with a typed
-//! variant for each refusal of a `Remote` session the app acts on: the
-//! caller's or the node's session cap (`429`), a command that needs a
-//! running role (`409`), and a message that reached a node other than the
-//! one keeping the session (`503`).
+//! variant for each refusal of a `Remote` session the app acts on.
+//!
+//! Those refusals are the caller's or the node's session cap (`429`, with
+//! the count the instance reports; a cap refusal without one stays a generic
+//! refusal), a command that needs a running role (`409`), and a message that
+//! reached a node other than the one keeping the session (`503`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -25,8 +27,8 @@ pub enum ChatSendFault {
     AttachmentsUploading,
     AttachmentsRefused,
     AttachmentsAfterStart,
-    RemoteUserAtLimit,
-    RemoteNodeAtLimit,
+    RemoteUserAtLimit { active: u64, limit: u32 },
+    RemoteNodeAtLimit { limit: u32 },
     RemoteNotRunning,
     RemoteOtherNode,
     Refused { fault: FeatureFault },
@@ -56,10 +58,19 @@ fn remote(fault: &Fault) -> Option<ChatSendFault> {
     else {
         return None;
     };
-    let Refusal { status, error_key } = refusal;
+    let Refusal {
+        status,
+        error_key,
+        at_limit,
+    } = refusal;
     match (*status, error_key.as_deref()?) {
-        (429, REMOTE_USER_AT_LIMIT) => Some(ChatSendFault::RemoteUserAtLimit),
-        (429, REMOTE_NODE_AT_LIMIT) => Some(ChatSendFault::RemoteNodeAtLimit),
+        (429, REMOTE_USER_AT_LIMIT) => at_limit.map(|count| ChatSendFault::RemoteUserAtLimit {
+            active: count.held,
+            limit: count.limit,
+        }),
+        (429, REMOTE_NODE_AT_LIMIT) => {
+            at_limit.map(|count| ChatSendFault::RemoteNodeAtLimit { limit: count.limit })
+        },
         (409, REMOTE_NOT_RUNNING) => Some(ChatSendFault::RemoteNotRunning),
         (503, REMOTE_OTHER_NODE) => Some(ChatSendFault::RemoteOtherNode),
         _ => None,

@@ -318,6 +318,20 @@ fn api_error_with_error_key() {
 }
 
 #[test]
+fn api_error_at_a_counted_limit_carries_the_count_on_the_wire() {
+    let count = systemprompt_models::api::LimitCount { held: 2, limit: 2 };
+    let error = ApiError::rate_limited("At the cap").with_at_limit(count);
+    assert_eq!(error.at_limit, Some(count));
+    let wire = serde_json::to_value(&error).unwrap();
+    assert_eq!(
+        wire["at_limit"],
+        serde_json::json!({ "held": 2, "limit": 2 })
+    );
+    let plain = serde_json::to_value(ApiError::rate_limited("Slow down")).unwrap();
+    assert!(plain.get("at_limit").is_none(), "{plain}");
+}
+
+#[test]
 fn api_error_with_path() {
     let error = ApiError::not_found("Missing").with_path("/api/users/123");
     assert_eq!(error.path.as_deref(), Some("/api/users/123"));

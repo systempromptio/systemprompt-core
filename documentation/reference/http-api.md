@@ -51,7 +51,7 @@ Errors serialize as a JSON `ApiError` object (`crates/shared/models/src/api/erro
 }
 ```
 
-`code` is one of: `not_found`, `bad_request`, `unauthorized`, `forbidden`, `internal_error`, `validation_error`, `conflict_error`, `rate_limited`, `service_unavailable`. Fields that are absent are omitted from the payload. Each `validation_errors` entry carries `field`, `message`, `code`, and optional `context`.
+`code` is one of: `not_found`, `bad_request`, `unauthorized`, `forbidden`, `internal_error`, `validation_error`, `conflict_error`, `rate_limited`, `service_unavailable`. Fields that are absent are omitted from the payload. Each `validation_errors` entry carries `field`, `message`, `code`, and optional `context`. A refusal at a counted limit (`remote_user_at_limit`, `remote_node_at_limit`) also carries `at_limit: { "held": <count already held>, "limit": <the limit> }`.
 
 ## Discovery
 

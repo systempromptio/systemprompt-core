@@ -15,6 +15,7 @@ use systemprompt_models::documents::{DocumentAction, DocumentFormat, EditOp};
 
 use super::content::{apply_content, apply_rich_on_new};
 use super::first_revision::NewContent;
+use super::held_writes::Decision;
 use super::lifecycle::name_taken;
 use super::support::{apply_with, blocking, document_name, format_of_name};
 use super::{CreateRequest, DocumentService, DocumentView, ImportRequest};
@@ -140,15 +141,8 @@ impl DocumentService {
         folder: Option<&DocumentFolderId>,
         trace: &TraceId,
     ) -> Result<(), DocumentsError> {
-        self.access
-            .authorize(
-                who,
-                AccessTarget::Folder(folder.cloned()),
-                DocumentAction::Create,
-                trace,
-            )
+        self.decide_create(who, folder, Decision::Audited, trace)
             .await
-            .map(|_| ())
     }
 
     pub(super) async fn create_with_bytes(

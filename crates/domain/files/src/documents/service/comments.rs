@@ -14,7 +14,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{
     DocumentCommentId, DocumentId, DocumentRevisionId, TraceId, UserId,
 };
@@ -137,7 +138,10 @@ impl DocumentService {
         grants: &MentionGrants,
         context: MentionContext<'_>,
     ) -> Result<DocumentComment, DocumentsError> {
-        retry_conflicts(|| self.store_comment_once(new.clone(), grants, context)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.store_comment_once(new.clone(), grants, context)
+        })
+        .await
     }
 
     async fn store_comment_once(

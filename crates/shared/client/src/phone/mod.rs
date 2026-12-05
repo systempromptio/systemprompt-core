@@ -167,11 +167,15 @@ pub(crate) async fn send(request: RequestBuilder) -> PhoneResult<Response> {
     if status.is_success() {
         return Ok(response);
     }
-    let error_key = response
+    let envelope = response
         .bytes()
         .await
         .ok()
         .and_then(|body| serde_json::from_slice::<ErrorEnvelope>(&body).ok())
-        .and_then(|envelope| envelope.error_key);
-    Err(PhoneError::from_status(status.as_u16(), error_key))
+        .unwrap_or_default();
+    Err(PhoneError::from_status(
+        status.as_u16(),
+        envelope.error_key,
+        envelope.at_limit,
+    ))
 }

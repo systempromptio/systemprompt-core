@@ -5,9 +5,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
 use chrono::{DateTime, Utc};
-use systemprompt_database::DbPool;
+use systemprompt_database::{DbPool, retry_conflicts};
 use systemprompt_identifiers::{DocumentFolderId, DocumentId, TraceId, UserId};
 use systemprompt_traits::RepositoryError;
 use uuid::Uuid;
@@ -114,7 +114,7 @@ impl DocumentGrantEventRepository {
     }
 
     pub async fn transfer_owner(&self, transfer: &OwnerTransfer) -> RepoResult<bool> {
-        let moved = retry_conflicts(|| async move {
+        let moved = retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             sqlx::query_scalar!(
                 r#"WITH d AS (
                    UPDATE documents SET owner_user_id = $3, updated_at = now()
