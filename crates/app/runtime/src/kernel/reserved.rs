@@ -85,7 +85,8 @@ fn core_only_provides(reservations: Reservations) -> Vec<(TypeId, &'static str)>
             )
         });
     KERNEL_CORE_ONLY_TYPES
-        .into_iter()
+        .iter()
+        .copied()
         .map(|type_id| {
             let provider = reservations
                 .core_only()

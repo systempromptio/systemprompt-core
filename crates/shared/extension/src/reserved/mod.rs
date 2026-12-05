@@ -36,6 +36,7 @@ pub use http::Method;
 use systemprompt_models::auth::DynTokenRevocations;
 use systemprompt_models::modules::ApiPaths;
 
+#[cfg(feature = "router")]
 use crate::router::{DynDocumentsKernel, DynGatewayOperations};
 
 mod cli;
@@ -60,9 +61,11 @@ pub const WEB_ROOT_BASE_PATH: &str = "/";
 
 pub const KERNEL_OWNER: &str = "kernel";
 
-pub const KERNEL_CORE_ONLY_TYPES: [TypeId; 3] = [
+pub const KERNEL_CORE_ONLY_TYPES: &[TypeId] = &[
     TypeId::of::<DynTokenRevocations>(),
+    #[cfg(feature = "router")]
     TypeId::of::<DynGatewayOperations>(),
+    #[cfg(feature = "router")]
     TypeId::of::<DynDocumentsKernel>(),
 ];
 

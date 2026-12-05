@@ -84,7 +84,8 @@ impl VisibilitySeams {
         for (owner, seam) in self.seams.iter().cloned().chain(contributed) {
             let kinds = seam.kinds();
             answered.claim(kinds, &owner)?;
-            joined.push(Arc::new(Captured { kinds, seam }) as DynVisibility);
+            let captured: DynVisibility = Arc::new(Captured { kinds, seam });
+            joined.push(captured);
         }
         Ok(joined)
     }

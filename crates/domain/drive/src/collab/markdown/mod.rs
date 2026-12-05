@@ -1,6 +1,6 @@
 //! A live text document written as Markdown in core's dialect.
 //!
-//! [`write`] answers the Markdown a live checkpoint of the same document
+//! [`write()`] answers the Markdown a live checkpoint of the same document
 //! lands: core degrades what Markdown cannot hold (colours and highlights
 //! are dropped, page and section breaks and a table of contents become a
 //! divider, a table loses its widths, styling and merges, an image its size
