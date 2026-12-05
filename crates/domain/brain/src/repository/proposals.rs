@@ -78,6 +78,7 @@ impl TryFrom<ReplayRow> for StoredProposal {
     }
 }
 
+// JSON: the stored replay report column, decoded into its typed form here.
 fn decode_report(stored: serde_json::Value) -> Option<ProposalReplayReport> {
     match serde_json::from_value(stored) {
         Ok(report) => Some(report),
@@ -91,6 +92,7 @@ fn decode_report(stored: serde_json::Value) -> Option<ProposalReplayReport> {
 fn decode_body(
     analysis: String,
     kind: String,
+    // JSON: the stored proposal body column, decoded into its typed form here.
     body: serde_json::Value,
 ) -> Result<ProposalBody, RepositoryError> {
     let stored = StoredBody {

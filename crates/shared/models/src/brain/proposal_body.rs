@@ -132,6 +132,7 @@ impl ProposalBody {
         }
     }
 
+    // JSON: the body as stored and sent, whose shape its analysis and kind select.
     pub fn content(&self) -> Result<serde_json::Value, serde_json::Error> {
         match self {
             Self::Bloat(diff) => serde_json::to_value(diff),
@@ -172,6 +173,7 @@ impl TryFrom<StoredBody> for ProposalBody {
 
 fn decode<T: DeserializeOwned>(
     analysis: &str,
+    // JSON: the untyped body, decoded into the type its analysis and kind select.
     body: serde_json::Value,
 ) -> Result<T, ProposalBodyError> {
     serde_json::from_value(body).map_err(|source| ProposalBodyError::Body {
