@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lint-taxonomy refuses each planted violation of its six rules and passes a clean fixture.
+"""lint-taxonomy refuses each planted violation of its seven rules and passes a clean fixture.
 
 Each test writes a cargo metadata document, a unit table and a source tree for
 a fixture workspace and runs the gate over them with `--metadata`, `--units`
@@ -269,6 +269,71 @@ class Taxonomy(unittest.TestCase):
             "crates/tests/unit/app/routines/src/fixture.rs": "const P: &str = \"dynwork\";\n",
             "crates/shared/remote/README.md": "dynwork\n",
             "crates/app/routines/target/debug/out.rs": "dynwork\n",
+        })
+
+    def test_rule_7_host_literal_in_a_kernel_source_fails(self):
+        self.assert_fails(
+            graph(),
+            "crates/shared/systemprompt-models/src/feedback.rs:2: a kernel crate names no host id",
+            sources={"crates/shared/systemprompt-models/src/feedback.rs": "const A: u8 = 1;\nconst H: &str = \"harness\";\n"},
+        )
+
+    def test_rule_7_host_literal_in_a_capability_source_fails(self):
+        self.assert_fails(
+            graph(),
+            "crates/domain/systemprompt-relay/src/plan.rs:1: a capability:relay crate names no host id",
+            sources={"crates/domain/systemprompt-relay/src/plan.rs": "let host = HostId::new(\"Harness\");\n"},
+        )
+
+    def test_rule_7_closed_host_variant_fails(self):
+        self.assert_fails(
+            graph(),
+            "crates/domain/systemprompt-relay/src/plan.rs:1: a capability:relay crate names no host id",
+            sources={"crates/domain/systemprompt-relay/src/plan.rs": "EvaluatorClient :: Harness => None,\n"},
+        )
+
+    def test_rule_7_catches_split_and_escaped_literals(self):
+        cases = {
+            "concat.rs": "const H: &str = concat!(\"har\", \"ness\");\n",
+            "escape.rs": "const H: &[u8] = b\"h\\x61rness\";\n",
+            "unicode.rs": "const H: &str = \"harn\\u{65}ss\";\n",
+        }
+        for name, text in cases.items():
+            rel = f"crates/shared/systemprompt-models/src/{name}"
+            self.assert_fails(graph(), f"{rel}:1: a kernel crate names no host id", sources={rel: text})
+
+    def test_rule_7_judges_a_capability_crate_under_bin(self):
+        self.assert_fails(
+            graph(),
+            "bin/bridge/src/sessions.rs:1: a capability:bridge crate names no host id",
+            table=units() + "systemprompt-bridge capability:bridge\n",
+            sources={
+                "bin/bridge/Cargo.toml": "[package]\nname = \"systemprompt-bridge\"\n",
+                "bin/bridge/src/sessions.rs": "EvaluatorClient::Harness => return None,\n",
+            },
+        )
+
+    def test_rule_7_passes_longer_words_and_comments(self):
+        self.assert_passes(graph(), sources={
+            "crates/shared/systemprompt-models/src/lib.rs": (
+                "//! the evaluator harnesses the pipeline scores, and the `harness` host\n"
+                ".field(\"harness_source\", &self.harness.is_some())\n"
+                "const P: &str = \"/v1/harness/latest\";\n"
+                "EvaluatorClient::Host(id) => id,\n"
+            ),
+        })
+
+    def test_rule_7_exempts_the_facade_device_crates_and_the_test_workspace(self):
+        self.assert_passes(graph(), sources={
+            "systemprompt/src/remote/role.rs": "host: HostId::new(\"harness\"),\n",
+            "crates/app/systemprompt-harness/src/deliver.rs": "host: EvaluatorClient::Harness,\n",
+            "crates/tests/unit/shared/models/src/wire.rs": "let id = HostId::new(\"harness\");\n",
+        })
+
+    def test_rule_7_reads_only_rust_sources(self):
+        self.assert_passes(graph(), sources={
+            "crates/shared/systemprompt-models/schema/hosts.sql": "CHECK (host IN (\"harness\"))\n",
+            "crates/shared/systemprompt-models/Cargo.toml": "[package]\nname = \"systemprompt-models\"\nkeywords = [\"harness\"]\n",
         })
 
     def test_repository_passes(self):
