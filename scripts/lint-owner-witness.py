@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ID_ONLY = ("find_by_id", "get_by_id", "list_all", "find_run")
 
 USER_ROUTERS = (
-    ("crates/entry/files/src/http/issues", "documents.rs mount_files: issues under AuthzPolicy::user()"),
+    ("crates/entry/files/src/http/issues", "issues_routes: ISSUES under AuthzPolicy::user()"),
     ("crates/entry/files/src/http/documents", "documents.rs mount_files: user gate on documents and folders"),
     ("crates/entry/files/src/http/uploads", "documents.rs mount_files: user gate on uploads"),
     ("crates/entry/identity/src/http/oauth/client", "authenticated_routes: OAUTH_USER under AuthzPolicy::user()"),

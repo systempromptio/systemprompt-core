@@ -283,16 +283,10 @@ pub fn issues_state(
     ctx: &AppContext,
 ) -> Result<systemprompt_files_entry::http::issues::IssuesState> {
     let owner = systemprompt_identifiers::ExtensionId::new("files-http");
-    let state = systemprompt_extension::router::FilesRouteState {
-        resolved: ctx
-            .kernel()
-            .route_scoped(&owner, systemprompt_extension::StandingTag::Core, &[]),
-        host: systemprompt_api::routes::documents::files_host_handles(ctx)
-            .expect("files host handles"),
-    };
-    Ok(systemprompt_files_entry::http::issues::IssuesState::build(
-        &state,
-    )?)
+    let resolved =
+        ctx.kernel()
+            .route_scoped(&owner, systemprompt_extension::StandingTag::Core, &[]);
+    Ok(<systemprompt_files_entry::http::issues::IssuesState as systemprompt_extension::FromState>::from_state(&resolved)?)
 }
 
 pub fn admitted_metrics() -> Vec<systemprompt_extension::health::MetricDescriptor> {

@@ -1,6 +1,6 @@
 //! Every privileged shape a core member holds in one table: the shapes every
-//! composition has, the identity routes', the relay's, then the Slack and
-//! Teams shapes their features add.
+//! composition has, the identity and files routes', the relay's, then the
+//! Slack and Teams shapes their features add.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -9,10 +9,11 @@ use systemprompt_extension::reserved::PrivilegedShape;
 
 use super::messaging_shapes::{slack, teams};
 use super::shapes::ALWAYS;
-use super::{identity_shapes, relay_shapes};
+use super::{files_shapes, identity_shapes, relay_shapes};
 
 const SHAPE_COUNT: usize = ALWAYS.len()
     + identity_shapes::SHAPES.len()
+    + files_shapes::SHAPES.len()
     + relay_shapes::SHAPES.len()
     + slack::SHAPES.len()
     + teams::SHAPES.len();
@@ -20,9 +21,10 @@ const SHAPE_COUNT: usize = ALWAYS.len()
 const fn joined() -> [PrivilegedShape; SHAPE_COUNT] {
     let mut out = [ALWAYS[0]; SHAPE_COUNT];
     let mut at = 0;
-    let parts: [&[PrivilegedShape]; 5] = [
+    let parts: [&[PrivilegedShape]; 6] = [
         &ALWAYS,
         identity_shapes::SHAPES,
+        files_shapes::SHAPES,
         relay_shapes::SHAPES,
         slack::SHAPES,
         teams::SHAPES,

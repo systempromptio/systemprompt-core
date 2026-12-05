@@ -12,9 +12,9 @@
 //! `ServicesRefresh` handle, so a console that authorises a caller by its own
 //! rule can run the services refresh in-process. The routes that moved here
 //! from the server's own mount (the webhook, the event streams, the
-//! tool-execution lookup and the OAuth, SSO and session routes) never carried
-//! either extension and are placed without them; the passkey-link page shares
-//! the web root with decorated routes and carries both.
+//! tool-execution lookup, and the OAuth, SSO, session and issue routes) never
+//! carried either extension and are placed without them; the passkey-link
+//! page shares the web root with decorated routes and carries both.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -36,6 +36,7 @@ const UNDECORATED_BASES: &[BasePath] = &[
     BasePath::Api(ApiBase::Oauth),
     BasePath::Api(ApiBase::Sso),
     BasePath::Api(ApiBase::CoreUsers),
+    BasePath::Api(ApiBase::Issues),
 ];
 
 pub(super) fn mount_extension_routes(

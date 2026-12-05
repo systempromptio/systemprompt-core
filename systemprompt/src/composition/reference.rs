@@ -30,6 +30,7 @@ pub(crate) use self::core_id::CoreId;
 mod cli;
 mod conferrals;
 mod core_id;
+mod files_shapes;
 mod gateway_claims;
 mod identity_shapes;
 mod joined;
