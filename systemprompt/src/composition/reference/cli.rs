@@ -112,6 +112,12 @@ pub(super) const MEMBER_CLI_PATHS: &[ReservedCliPath] = &[
         DIRECT_PRESERVING,
     ),
     cli(
+        CoreId::FilesHttp,
+        &["admin", "documents"],
+        &[KernelGrant::CallerSession],
+        &[],
+    ),
+    cli(
         CoreId::Issues,
         &["admin", "issues"],
         &[KernelGrant::CallerSession],
