@@ -138,7 +138,8 @@ impl UserRepository {
             UserRow,
             r#"
             UPDATE users
-            SET email = $1, full_name = $2, display_name = $3, status = $4, updated_at = $5
+            SET email = $1, email_verified = (email_verified AND email = $1),
+                full_name = $2, display_name = $3, status = $4, updated_at = $5
             WHERE id = $6
             RETURNING id, name, email, full_name, display_name, status AS "status: crate::models::UserStatus", email_verified,
                       roles, avatar_url, is_bot, is_scanner, created_at, updated_at, account_kind

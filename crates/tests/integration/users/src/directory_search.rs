@@ -5,7 +5,7 @@
 use anyhow::Result;
 use systemprompt_identifiers::UserId;
 use systemprompt_test_fixtures::test_db_pool;
-use systemprompt_users::UserRepository;
+use systemprompt_users::{UpdateUserParams, UserRepository, UserStatus};
 
 async fn found(repo: &UserRepository, query: &str, id: &UserId) -> Result<bool> {
     let users = repo.search_active_people(query, 50).await?;
@@ -121,6 +121,61 @@ async fn an_email_matches_only_as_a_whole_verified_address() -> Result<()> {
                 "{query:?} is the whole verified address and lists exactly its owner"
             );
         }
+        Ok(())
+    }
+    .await;
+
+    sqlx::query!("DELETE FROM users WHERE id = $1", user.id.as_str())
+        .execute(db.pool().as_ref())
+        .await?;
+    outcome
+}
+
+fn edit(email: &str) -> UpdateUserParams<'_> {
+    UpdateUserParams {
+        email,
+        full_name: Some("Dana Ortiz"),
+        display_name: None,
+        status: UserStatus::Active,
+    }
+}
+
+#[tokio::test]
+async fn an_admin_edit_of_the_address_unverifies_it_until_verified_again() -> Result<()> {
+    let db = test_db_pool().await;
+    let repo = UserRepository::new(&db);
+    let tag = uuid::Uuid::new_v4().simple().to_string();
+    let first = format!("dana.ortiz@first-{tag}.example.com");
+    let second = format!("dana.ortiz@second-{tag}.example.com");
+    let user = repo
+        .create(&format!("dortiz_{tag}"), &first, Some("Dana Ortiz"), None)
+        .await?;
+
+    let outcome = async {
+        repo.update_email_verified(&user.id, true).await?;
+        let kept = repo.update_all_fields(&user.id, edit(&first)).await?;
+        anyhow::ensure!(
+            kept.email_verified && matched(&repo, &first).await? == vec![user.id.clone()],
+            "negative control: an edit that keeps the address keeps it verified"
+        );
+
+        let moved = repo
+            .update_all_fields(&user.id, edit(&second.to_uppercase()))
+            .await?;
+        anyhow::ensure!(!moved.email_verified, "a changed address is unverified");
+        anyhow::ensure!(moved.email == second, "the stored address is normalised");
+        for query in [&second, &first] {
+            anyhow::ensure!(
+                matched(&repo, query).await?.is_empty(),
+                "{query:?} must list nobody until the new address is verified"
+            );
+        }
+
+        repo.update_email_verified(&user.id, true).await?;
+        anyhow::ensure!(
+            matched(&repo, &second).await? == vec![user.id.clone()],
+            "the verified new address lists exactly its owner"
+        );
         Ok(())
     }
     .await;
