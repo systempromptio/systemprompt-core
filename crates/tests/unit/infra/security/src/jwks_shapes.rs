@@ -20,6 +20,13 @@ fn rsa_parts() -> (String, String) {
     (jwk.n.expect("modulus"), jwk.e.expect("exponent"))
 }
 
+fn okp_member(kid: &str, x_len: usize) -> serde_json::Value {
+    serde_json::json!({
+        "kty": "OKP", "crv": "Ed25519", "kid": kid,
+        "x": URL_SAFE_NO_PAD.encode(vec![7_u8; x_len])
+    })
+}
+
 fn kids(jwks: &VerificationKeySet) -> Vec<&str> {
     jwks.keys.iter().map(VerificationKey::kid).collect()
 }
@@ -245,6 +252,37 @@ fn an_issuer_reading_a_published_set_verifies_a_token_from_its_ed25519_key() {
         under_rsa.is_err(),
         "an RSA key never verifies an EdDSA token"
     );
+}
+
+#[test]
+fn an_ed25519_key_whose_x_is_not_32_bytes_is_dropped() {
+    let doc = serde_json::json!({
+        "keys": [okp_member("x-31", 31), okp_member("x-32", 32), okp_member("x-33", 33)]
+    });
+    let jwks: VerificationKeySet = serde_json::from_value(doc).expect("OKP JWKS parses");
+    assert_eq!(kids(&jwks), ["x-32"]);
+}
+
+#[test]
+fn a_published_jwk_yields_a_key_only_for_signature_use_and_its_bound_algorithm() {
+    let ed25519 = TokenSigningKey::generate_ed25519().expect("ed25519 key");
+    let jwk = ed25519.jwk();
+    assert!(jwk.verification_key().is_some());
+    let encryption = Jwk {
+        use_: "enc".to_owned(),
+        ..jwk.clone()
+    };
+    assert_eq!(encryption.verification_key(), None);
+    let rebound = Jwk {
+        alg: "ES256".to_owned(),
+        ..jwk.clone()
+    };
+    assert_eq!(rebound.verification_key(), None);
+    let short = Jwk {
+        x: Some(URL_SAFE_NO_PAD.encode([7_u8; 31])),
+        ..jwk
+    };
+    assert_eq!(short.verification_key(), None);
 }
 
 #[tokio::test]
