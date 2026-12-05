@@ -77,6 +77,15 @@ fn drive_degrades_what_markdown_cannot_hold_as_core_does() {
 }
 
 #[test]
+fn a_crlf_inside_a_block_is_written_as_core_writes_it() {
+    let model = RichText::of(vec![
+        Block::new("b1", BlockKind::Paragraph, "xa\r\nb"),
+        Block::new("b2", BlockKind::Quote, "one\r\ntwo"),
+    ]);
+    assert_eq!(live_markdown(&model), core_markdown(&model));
+}
+
+#[test]
 fn an_empty_document_writes_nothing_in_both() {
     let model = RichText::default();
     assert_eq!(live_markdown(&model), "");

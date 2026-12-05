@@ -125,16 +125,16 @@ fn a_non_ascii_anchor_counts_scalars_in_the_replica_and_bytes_in_the_line() {
 }
 
 #[test]
-fn a_crlf_in_a_block_keeps_its_anchor_and_is_written_as_held() {
+fn a_crlf_in_a_block_keeps_its_anchor_and_its_text() {
     let (a, _, id) = paragraph("a\r\nb");
     let token = a.cursor_token(&id, 3).unwrap();
     a.insert_text(&id, 0, "x").unwrap();
     assert_eq!(a.cursor_offset(&token), Some(4));
-    assert_eq!(write(&a.read_document()).unwrap(), "xa\r\nb\n");
+    assert_eq!(a.read_block(&id).unwrap().text(), "xa\r\nb");
 }
 
 #[test]
-fn an_edit_carried_across_a_fresh_join_keeps_the_anchor() {
+fn the_carried_update_replayed_after_a_fresh_join_keeps_the_anchor() {
     let (mut a, _, id) = paragraph("hello world");
     let token = a.cursor_token(&id, 6).unwrap();
     let held = a.snapshot().unwrap();
@@ -163,13 +163,20 @@ fn an_edit_carried_across_a_fresh_join_keeps_the_anchor() {
         CollabEvent::PushRefused(CollabPushRefusal::Rejoin),
     );
     assert_eq!(rejoin, vec![CollabEffect::Join(CollabMode::Edit)]);
-    let reset = s.apply(4 + FLUSH_MS, joined(2));
-    assert!(reset.contains(&CollabEffect::Reset {
-        carry: vec![update]
-    }));
+    let carry = s
+        .apply(4 + FLUSH_MS, joined(2))
+        .into_iter()
+        .find_map(|effect| match effect {
+            CollabEffect::Reset { carry } => Some(carry),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(carry, vec![update]);
     let replayed = LiveReplica::open(&held, 9).unwrap();
     assert_eq!(replayed.cursor_offset(&token), Some(6));
-    replayed.insert_text(&id, 0, "Oh, ").unwrap();
+    for carried in &carry {
+        replayed.apply_update(carried).unwrap();
+    }
     assert_eq!(replayed.cursor_offset(&token), Some(10));
     assert_eq!(written_line(&replayed), "Oh, hello world");
 }
