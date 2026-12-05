@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_page_tool_calls\n                (user_id, document_id, server, tool, outcome, duration_ms, input_hash, path)\n           VALUES ($1, $2::text::uuid, $3, $4, $5, $6, $7, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "11fffd3abaf52d84de357a60e6c27d6fb5d9f8d65ca20efd8d4cc49547d6803e"
+}
