@@ -4,7 +4,8 @@
 //! A core default that reads one domain and serves another (the user-role
 //! audience resolver users owns, the document and issue visibilities and the
 //! document source access and content files owns, the held-call and
-//! schedule visibilities agent runs owns) is provided by its owning member
+//! schedule visibilities agent runs owns, the fact visibility brain owns) is
+//! provided by its owning member
 //! into the extension state as a `CoreSeam<dyn Trait, Kind>`. The
 //! consuming member's slot reads it with `r.optional` and appends it after
 //! the contributed seams, so a disabled owner leaves the default absent and
@@ -97,6 +98,14 @@ pub enum ScheduleVisibility {}
 
 impl CoreSeamKind for ScheduleVisibility {
     const OWNER: &'static str = "agent_runs";
+}
+
+/// The brain fact visibility the `brain` member provides.
+#[derive(Debug, Clone, Copy)]
+pub enum BrainFactVisibility {}
+
+impl CoreSeamKind for BrainFactVisibility {
+    const OWNER: &'static str = "brain";
 }
 
 /// The document-sourced fact access the `files` member provides.

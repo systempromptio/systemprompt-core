@@ -46,6 +46,8 @@ mod mcp_read_tools;
 #[cfg(test)]
 mod no_filter;
 #[cfg(test)]
+mod notice_visibility;
+#[cfg(test)]
 mod outbox_to_fact;
 #[cfg(test)]
 mod personal_scope;

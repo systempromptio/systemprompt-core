@@ -41,8 +41,8 @@ use systemprompt_models::brain::{FactSource, SourceText};
 use systemprompt_models::notifications::{AudienceSubject, SubjectRef};
 use systemprompt_provider_contracts::Dependencies;
 use systemprompt_traits::core_seam::{
-    DocumentSourceAccess, DocumentSourceContent, DocumentVisibility, HeldCallVisibility,
-    IssueVisibility, RoleAudience, ScheduleVisibility,
+    BrainFactVisibility, DocumentSourceAccess, DocumentSourceContent, DocumentVisibility,
+    HeldCallVisibility, IssueVisibility, RoleAudience, ScheduleVisibility,
 };
 use systemprompt_traits::{CoreSeam, DynSessionTelemetry};
 
@@ -567,6 +567,13 @@ fn the_owning_members_provide_the_core_seams() {
         >()),
         ["agent_runs"],
         "a failed fire's notice is about a schedule, so its visibility has a provider"
+    );
+    assert_eq!(
+        provider_of(TypeId::of::<
+            CoreSeam<dyn ResourceVisibility, BrainFactVisibility>,
+        >()),
+        ["brain"],
+        "a dispute or review notice is about a fact, so its visibility has a provider"
     );
     assert!(
         provider_of(TypeId::of::<CoreSeam<dyn ResourceVisibility, RoleAudience>>()).is_empty(),
