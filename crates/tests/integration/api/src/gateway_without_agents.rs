@@ -8,15 +8,22 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Method, Request, header};
+use axum::{Extension, Router};
+use serde_json::json;
 use systemprompt::{CompositionError, reference};
+use systemprompt_agent_runs::ScheduleService;
+use systemprompt_agent_runs::schedules::SessionScheduleJob;
+use systemprompt_agent_runs_entry::http::sessions::session_routes;
 use systemprompt_api::routes::gateway::gateway_router;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_admitted, fixture_app_context_with_extensions, fixture_config,
     test_boot_profile,
 };
-use systemprompt_traits::DynContextMaterializer;
+use systemprompt_traits::{DynContextMaterializer, Job, JobContext};
 use tower::ServiceExt;
+
+use super::common::{empty_get, json_post, request_context};
 
 fn admit(disabled: &[ExtensionId]) -> Result<systemprompt_extension::Admitted, CompositionError> {
     let mut profile = (*test_boot_profile()).clone();
@@ -130,5 +137,50 @@ async fn with_the_agent_member_the_gateway_reads_its_context_materializer() -> a
         repositories(&ctx)?.context_materializer.is_some(),
         "the gateway binds conversations through it"
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn without_the_agent_member_schedules_are_withheld() -> anyhow::Result<()> {
+    let admitted = Arc::new(admit(&without_agents())?);
+    let boot = ensure_test_bootstrap();
+    let ctx =
+        fixture_app_context_with_extensions(fixture_config(&boot.database_url), admitted).await?;
+    assert!(
+        ctx.kernel().state().find::<ScheduleService>().is_none(),
+        "no schedule service without an agent registry"
+    );
+
+    let app = session_routes()
+        .materialize(&ctx.kernel().resolved())?
+        .into_iter()
+        .fold(Router::new(), Router::merge)
+        .layer(Extension(request_context("schedules-withheld")));
+    let create = json!({
+        "name": "Nightly",
+        "agent": "test-agent",
+        "prompt": "Triage",
+        "workspace": { "kind": "none" },
+        "cadence": { "cron": "0 2 * * *" }
+    });
+    for request in [empty_get("/schedules"), json_post("/schedules", create)] {
+        let response = app.clone().oneshot(request).await?;
+        assert_eq!(
+            response.status().as_u16(),
+            404,
+            "schedule routes answer 404"
+        );
+    }
+
+    let pass = SessionScheduleJob
+        .execute(&JobContext::new(
+            systemprompt_identifiers::Actor::user(systemprompt_identifiers::UserId::new(
+                "schedules-withheld",
+            )),
+            ctx.kernel().runtime_state(),
+        ))
+        .await?;
+    assert!(pass.success);
+    assert_eq!(pass.items_processed, Some(0), "the fire job runs no pass");
     Ok(())
 }

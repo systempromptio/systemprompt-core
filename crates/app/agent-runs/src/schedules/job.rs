@@ -47,7 +47,7 @@ impl Job for SessionScheduleJob {
                 job = self.name(),
                 "no schedule service on this host; no schedule fires"
             );
-            return Ok(JobResult::success());
+            return Ok(JobResult::success().with_stats(0, 0));
         };
         let pass = schedules
             .fire_due(Utc::now(), BATCH)
