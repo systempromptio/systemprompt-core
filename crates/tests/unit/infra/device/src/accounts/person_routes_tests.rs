@@ -10,17 +10,32 @@ use systemprompt_models::bridge::person_routes::PersonRoute;
 
 const ROUTE_TABLE: &str =
     include_str!("../../../../systemprompt/fixtures/baseline/route_table.tsv");
-const PATH: usize = 1;
-const CONTEXT: usize = 7;
+
+fn column(header: &[&str], name: &str) -> usize {
+    header
+        .iter()
+        .position(|cell| *cell == name)
+        .unwrap_or_else(|| panic!("the route table names no {name} column"))
+}
 
 fn served() -> Vec<(String, bool)> {
+    let header: Vec<&str> = ROUTE_TABLE
+        .lines()
+        .find_map(|line| line.strip_prefix("# method\t"))
+        .map(|rest| std::iter::once("method").chain(rest.split('\t')).collect())
+        .expect("the route table carries its column header");
+    let path = column(&header, "path");
+    let context = column(&header, "context");
     ROUTE_TABLE
         .lines()
         .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
         .map(|line| {
             let cells: Vec<&str> = line.split('\t').collect();
-            let admits_ui = cells[CONTEXT].ends_with("UserUi");
-            (cells[PATH].to_owned(), admits_ui)
+            assert_eq!(cells.len(), header.len(), "{line}: a short row");
+            let admits_ui = cells[context]
+                .split('>')
+                .any(|admitted| admitted == "UserUi");
+            (cells[path].to_owned(), admits_ui)
         })
         .collect()
 }
