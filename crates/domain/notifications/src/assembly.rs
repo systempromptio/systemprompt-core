@@ -3,16 +3,16 @@
 //!
 //! After the contributed seams, the slot build appends the core defaults:
 //! the [`DefaultRouter`], the core visibility seams the built
-//! [`VisibilitySeams`] holds (joined with the contributed visibilities, one
-//! seam per subject kind), the [`AguiChannel`] over the kernel's event router
-//! and the [`DefaultPublishPolicy`] over every audience resolver. After the AG-UI
-//! channel come the push channels `services/notifications/push.yaml`
-//! declares and the secret store holds a credential for; they need the
-//! push token directory the device-owning member provides, and an instance
-//! with no declaration, no credential or no directory gets none. The audience
-//! resolvers are the kernel-built [`AudienceResolvers`] set, shared with
-//! brain recall; without it the build is refused. A visibility seam whose
-//! owner is not admitted is absent, never replaced. The
+//! [`VisibilitySeams`] holds (joined ahead of the contributed visibilities,
+//! one seam per subject kind), the [`AguiChannel`] over the kernel's event
+//! router and the [`DefaultPublishPolicy`] over every audience resolver.
+//! After the AG-UI channel come the push channels
+//! `services/notifications/push.yaml` declares and the secret store holds a
+//! credential for; they need the push token directory the device-owning member
+//! provides, and an instance with no declaration, no credential or no directory
+//! gets none. The audience resolvers are the kernel-built [`AudienceResolvers`]
+//! set, shared with brain recall; without it the build is refused. A visibility
+//! seam whose owner is not admitted is absent, never replaced. The
 //! [`NotificationsService`] and [`NotificationsConsumer`] are then built
 //! from those seams and bound into the cells of the
 //! [`NotificationsServiceSlot`] the build creates and returns, so every reader

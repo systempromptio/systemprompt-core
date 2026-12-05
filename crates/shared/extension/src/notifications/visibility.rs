@@ -12,11 +12,14 @@
 //! contributes one. The composition refuses an install's entry and a kind two
 //! entries declare before any member's code runs; the build refuses both
 //! again before any factory runs, and refuses a seam whose `kinds` are not
-//! the kinds it declared. [`VisibilitySeams::joined`] adds the seams an
-//! install contributes to the notifications slot for its own kinds and
-//! refuses one that names a kind another seam answers. A kind no seam names
-//! has none, so the pipeline withholds it; a disabled owner leaves its kinds
-//! without a seam, never with a default.
+//! the kinds it declared. [`VisibilitySeams::joined`] adds, after the core
+//! seams, the seams an install contributes to the notifications slot for its
+//! own kinds and refuses one that names a kind another seam answers. It reads
+//! each seam's `kinds` once, and the joined seam answers those kinds for
+//! good, so a seam whose `kinds` change later is never routed a kind it did
+//! not report at the join. A kind no seam names has none, so the pipeline
+//! withholds it; a disabled owner leaves its kinds without a seam, never
+//! with a default.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -24,9 +27,10 @@
 use std::fmt;
 use std::sync::Arc;
 
-use systemprompt_identifiers::ExtensionId;
+use systemprompt_identifiers::{ExtensionId, UserId};
+use systemprompt_models::notifications::SubjectRef;
 
-use super::ResourceVisibility;
+use super::{ResourceVisibility, Visibility, VisibilityError};
 use crate::contribute::{
     Factory, Resolved, Slot, SlotEntry, SlotError, SlotOrder, StandingTag, build_factories,
 };
@@ -77,9 +81,10 @@ impl VisibilitySeams {
     ) -> Result<Vec<DynVisibility>, SlotError> {
         let mut answered = KindOwners::default();
         let mut joined = Vec::with_capacity(contributed.len() + self.seams.len());
-        for (owner, seam) in contributed.into_iter().chain(self.seams.iter().cloned()) {
-            answered.claim(seam.kinds(), &owner)?;
-            joined.push(seam);
+        for (owner, seam) in self.seams.iter().cloned().chain(contributed) {
+            let kinds = seam.kinds();
+            answered.claim(kinds, &owner)?;
+            joined.push(Arc::new(Captured { kinds, seam }) as DynVisibility);
         }
         Ok(joined)
     }
@@ -88,6 +93,34 @@ impl VisibilitySeams {
         self.seams
             .iter()
             .flat_map(|(owner, seam)| seam.kinds().iter().map(move |kind| (owner, *kind)))
+    }
+}
+
+struct Captured {
+    kinds: &'static [&'static str],
+    seam: DynVisibility,
+}
+
+#[async_trait::async_trait]
+impl ResourceVisibility for Captured {
+    fn kinds(&self) -> &'static [&'static str] {
+        self.kinds
+    }
+
+    async fn visible(
+        &self,
+        subject: &SubjectRef,
+        reader: &UserId,
+    ) -> Result<Visibility, VisibilityError> {
+        self.seam.visible(subject, reader).await
+    }
+
+    async fn visible_many(
+        &self,
+        subject: &SubjectRef,
+        readers: &[UserId],
+    ) -> Result<Vec<Visibility>, VisibilityError> {
+        self.seam.visible_many(subject, readers).await
     }
 }
 

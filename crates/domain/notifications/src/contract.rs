@@ -21,7 +21,8 @@
 //! channel and the default publish policy), so a contributed router, channel
 //! or policy is consulted first, and binds the service and outbox consumer
 //! assembled over the finished seams. A contributed resource visibility
-//! answers for its member's own subject kinds: one that names a kind another
+//! answers, after the core visibility seams, for its member's own subject
+//! kinds as it reports them at the build: one that names a kind another
 //! visibility answers refuses the build. A factory that fails, or reads a
 //! value nothing provides, refuses the build: a seam is never silently left
 //! out.

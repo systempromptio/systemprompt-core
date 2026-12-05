@@ -2,10 +2,11 @@
 //! an install's entry is refused at admission and by the kernel, a kind two
 //! entries declare is refused, a seam answering kinds it did not declare is
 //! refused, an install's notifications-slot visibility answers only kinds no
-//! other seam answers, and a kind no seam declares has no provider, so the
-//! pipeline withholds it.
+//! other seam answers, as it reports them at the join, and a kind no seam
+//! declares has no provider, so the pipeline withholds it.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use systemprompt::CompositionError;
 use systemprompt::notifications::pipeline::visibility::has_provider;
@@ -176,11 +177,50 @@ fn an_install_visibility_answers_only_a_kind_no_core_seam_answers() {
             &error,
             SlotError::SharedVisibilityKind { kind, first, second }
                 if *kind == "document"
-                    && first.as_str() == "probe-install"
-                    && second.as_str() == "files"
+                    && first.as_str() == "files"
+                    && second.as_str() == "probe-install"
         ),
         "{error:?}"
     );
+}
+
+struct Shifting {
+    asked: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl ResourceVisibility for Shifting {
+    fn kinds(&self) -> &'static [&'static str] {
+        if self.asked.fetch_add(1, Ordering::SeqCst) == 0 {
+            PROBE_KIND
+        } else {
+            DOCUMENT
+        }
+    }
+
+    async fn visible(&self, _: &SubjectRef, _: &UserId) -> Result<Visibility, VisibilityError> {
+        Ok(Visibility::Visible {
+            excerpt_allowed: true,
+        })
+    }
+}
+
+#[test]
+fn an_install_seam_whose_kinds_change_after_the_join_is_never_consulted_for_them() {
+    let shifting = Arc::new(Shifting {
+        asked: AtomicUsize::new(0),
+    });
+    let install: Arc<dyn ResourceVisibility> = shifting.clone();
+    let joined = core_seams(vec![(DOCUMENT, stub(DOCUMENT))])
+        .joined(vec![(ExtensionId::new("probe-install"), install)])
+        .expect("the install reports only its own kind at the join");
+    let answering: Vec<_> = joined
+        .iter()
+        .filter(|seam| seam.kinds().contains(&"document"))
+        .collect();
+    assert_eq!(answering.len(), 1, "only the core seam answers document");
+    assert!(has_provider(&joined, "probe_kind"));
+    assert_eq!(shifting.asked.load(Ordering::SeqCst), 1);
 }
 
 #[test]
