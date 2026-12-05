@@ -1,14 +1,14 @@
 [root]
 section = "Breaking"
 area = "Extensions"
-text = "The core-only provider list is a row kind of the reservation table the composition hands the kernel: `ReservationParts` gains `core_only: &'static [CoreOnlyType]` (`CoreOnlyType::of::<T>(provider)`), `Reservations::core_only` reads it, and `Reservations::checked` refuses a row whose provider is not a core id and a type listed twice (`ReservationError::{CoreOnlyProviderNotCore, DuplicateCoreOnlyType}`). Migrate a hand-built `ReservationParts` by adding the field (`..ReservationParts::default()` lists none)."
+text = "The provider of each core-only type is a row kind of the reservation table the composition hands the kernel, and the kernel keeps the core-only types themselves (`reserved::KERNEL_CORE_ONLY_TYPES`): a listed type the table gives no provider is provided by no member. `ReservationParts` gains `core_only: &'static [CoreOnlyType]` (`CoreOnlyType::of::<T>(provider)`), `Reservations::core_only` reads it, and `Reservations::checked` refuses a row whose provider is not a core id, a type listed twice and a type the kernel does not list (`ReservationError::{CoreOnlyProviderNotCore, DuplicateCoreOnlyType, UnlistedCoreOnlyType}`). Migrate a hand-built `ReservationParts` by adding the field (`..ReservationParts::default()` lists none)."
 
 [[crate]]
 name = "systemprompt-extension"
 section = "Breaking"
-text = "`ReservationParts` gains `core_only`; `reserved::CoreOnlyType`, `Reservations::core_only` and `ReservationError::{CoreOnlyProviderNotCore, DuplicateCoreOnlyType}` are added."
+text = "`ReservationParts` gains `core_only`; `reserved::CoreOnlyType`, `reserved::KERNEL_CORE_ONLY_TYPES`, `Reservations::core_only` and `ReservationError::{CoreOnlyProviderNotCore, DuplicateCoreOnlyType, UnlistedCoreOnlyType}` are added."
 
 [[crate]]
 name = "systemprompt-runtime"
 section = "Changed"
-text = "The kernel refuses a core-only type from any member but the provider the handoff's reservation table names, and names no member itself."
+text = "The kernel refuses a core-only type from any member but the provider the handoff's reservation table names, and from every member when the table names none; it names no member itself."

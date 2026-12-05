@@ -16,4 +16,4 @@ text = "`core_seam::{DocumentVisibility, IssueVisibility, HeldCallVisibility, Sc
 [[crate]]
 name = "systemprompt-notifications"
 section = "Changed"
-text = "The notifications member opens `VisibilitySlot` before its own slot, and the slot build joins the contributed resource visibilities with the built `VisibilitySeams`, refusing a subject kind two visibilities answer."
+text = "The notifications member opens `VisibilitySlot` before its own slot, and the slot build joins the built `VisibilitySeams` ahead of the contributed resource visibilities, refusing a subject kind two visibilities answer; each joined visibility answers the kinds it reported at the join."
