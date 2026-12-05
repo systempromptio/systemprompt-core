@@ -17,7 +17,7 @@
 //! The allow is spent before the write runs, so a write that fails then
 //! (a stale base, a cap, a missing node) has used it: that failure is
 //! answered `409` [`HELD_WRITE_FAILED`] instead of its own error, so the
-//! role knows the allow is gone and asks its owner again ([`HeldWrite`]).
+//! role knows the allow is gone and asks its owner again (`HeldWrite`).
 //!
 //! A role's request to any other write route is refused before its handler
 //! ([`refuse_unmapped`] on the document routes, [`refuse_role_writes`] on

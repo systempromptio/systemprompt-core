@@ -35,7 +35,7 @@ const SEAL_MEMBER: &str = "agent_runs";
 /// The keyed sealer of recorded allows.
 #[derive(Clone)]
 pub struct DecisionSealer {
-    key: Option<[u8; 32]>,
+    key: Option<Arc<[u8; 32]>>,
 }
 
 impl std::fmt::Debug for DecisionSealer {
@@ -76,7 +76,9 @@ impl DecisionSealer {
                     })
                     .ok()
             });
-        Self { key }
+        Self {
+            key: key.map(Arc::new),
+        }
     }
 
     #[must_use]
@@ -91,7 +93,7 @@ impl DecisionSealer {
     }
 
     pub(super) fn seal(&self, input: &SealInput<'_>) -> Option<String> {
-        let key = self.key.as_ref()?;
+        let key: &[u8; 32] = self.key.as_deref()?;
         hmac_sha256(key, &message(input)?)
             .inspect_err(|error| tracing::warn!(%error, "the decision seal could not be computed"))
             .ok()

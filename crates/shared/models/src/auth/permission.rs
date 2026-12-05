@@ -148,12 +148,10 @@ impl Permission {
         if !oauth_required {
             return true;
         }
-        required_scopes
-            .iter()
-            .any(|scope| match Self::from_str(scope) {
-                Ok(required) => held.iter().any(|permission| permission.grants(&required)),
-                Err(_) => held.iter().any(|permission| permission.as_str() == scope),
-            })
+        required_scopes.iter().any(|scope| {
+            Self::from_str(scope)
+                .is_ok_and(|required| held.iter().any(|permission| permission.grants(&required)))
+        })
     }
 
     pub fn user_permissions() -> Vec<Self> {

@@ -21,7 +21,7 @@ pub use systemprompt_oauth_issuance::sso::{
     BINDER_COOKIE_NAME, BrowserSessionSubject, CookieSpec, DirectoryOnlyRoleResolver,
     FinishOutcome, MintedSession, ResolvedUser, RoleResolver, SSO_STATE_TTL_SECS, SsoCallback,
     SsoDriver, SsoHookContext, SsoProviderError, StartOutcome, binder_from_cookie_header,
-    mint_browser_session, permissions_for_roles, sanitize_return_to,
+    mint_browser_session, sanitize_return_to,
 };
 pub use systemprompt_traits::sso::{
     AuthEventSink, CookieSameSite, ExternalIdentity, GatedIdentity, ReplayGuard, SsoError,
