@@ -25,6 +25,7 @@ fn fixture_host() -> HostDescriptor {
         config_owner: ConfigOwner::Host,
         min_bridge_version: Some(semver::Version::new(9, 1, 0)),
         hook_family: HookFamily::HostOwned,
+        skill_layout: systemprompt_models::bridge::host::SkillLayout::Claude,
     }
 }
 
@@ -158,11 +159,18 @@ fn a_host_owned_client_kind_round_trips_as_its_bare_id() {
 #[test]
 fn evaluator_clients_accept_their_hosts() {
     assert!(EvaluatorClient::Codex.accepts(&HostKind::CodexCli.id()));
-    assert!(EvaluatorClient::Harness.accepts(&host("harness")));
-    assert!(!EvaluatorClient::Harness.accepts(&host("fixture-host")));
+    let harness = EvaluatorClient::Host(host("harness"));
+    assert!(harness.accepts(&host("harness")));
+    assert!(!harness.accepts(&host("fixture-host")));
+    assert!(!harness.accepts(&HostKind::ClaudeCode.id()));
     assert_eq!(
         EvaluatorClient::try_from(ClientKind::Host(host("fixture-host"))).ok(),
-        None
+        Some(EvaluatorClient::Host(host("fixture-host")))
+    );
+    assert_eq!(EvaluatorClient::for_host(&host("internal")), None);
+    assert_eq!(
+        EvaluatorClient::for_host(&HostKind::OpenCodeCli.id()),
+        Some(EvaluatorClient::OpenCode)
     );
 }
 

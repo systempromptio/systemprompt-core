@@ -24,6 +24,33 @@ pub enum HookFamily {
     HostOwned,
 }
 
+/// How a host lays out the `SKILL.md` of an installed skill.
+///
+/// `Claude` names the skill by its key in kebab case and carries the authored
+/// pass-through frontmatter; `KebabName` names it by its key reduced to a
+/// kebab-case directory name; `AuthoredName` names it by its authored name.
+/// The two others carry `name` and `description` alone.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillLayout {
+    #[default]
+    Claude,
+    KebabName,
+    AuthoredName,
+}
+
 /// Everything core needs to know about one host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostDescriptor {
@@ -33,6 +60,7 @@ pub struct HostDescriptor {
     pub config_owner: ConfigOwner,
     pub min_bridge_version: Option<semver::Version>,
     pub hook_family: HookFamily,
+    pub skill_layout: SkillLayout,
 }
 
 /// The hosts one composition knows, keyed by id.

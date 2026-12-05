@@ -45,6 +45,7 @@ fn declaring_harness(enabled: bool, extensions: &[&str]) -> ServicesConfig {
             host_owned: Some(HostOwnedDeclaration {
                 product: HostProductId::new("harness"),
                 min_bridge_version: Some(semver::Version::new(0, 88, 0)),
+                skill_layout: systemprompt_models::bridge::host::SkillLayout::Claude,
             }),
         },
     );

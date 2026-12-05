@@ -69,11 +69,11 @@ impl Outbox {
 
 pub(super) fn refused_anywhere(
     state: &State,
-    host: systemprompt_models::feedback::EvaluatorClient,
+    host: &systemprompt_models::feedback::EvaluatorClient,
     session: &str,
 ) -> bool {
     state
         .entries
         .values()
-        .any(|entry| entry.request.host == host && entry.refused_sessions.contains_key(session))
+        .any(|entry| entry.request.host == *host && entry.refused_sessions.contains_key(session))
 }

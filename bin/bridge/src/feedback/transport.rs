@@ -69,7 +69,7 @@ pub async fn plan(
     let encoded_publication: String =
         url::form_urlencoded::byte_serialize(publication.publication_id.as_str().as_bytes())
             .collect();
-    let host = serde_json::to_value(requested_host)?
+    let host = serde_json::to_value(&requested_host)?
         .as_str()
         .ok_or(FeedbackError::Scope)?
         .to_owned();

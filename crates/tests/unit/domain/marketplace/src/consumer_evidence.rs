@@ -34,7 +34,11 @@ async fn consumer_identity_is_derived_from_enrolled_device_not_publisher_or_body
     );
     let receipt = f
         .repo
-        .record_consumer_receipt(&f.credential.credential, &f.request)
+        .record_consumer_receipt(
+            &f.credential.credential,
+            &f.request,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     let row = sqlx::query!(
@@ -62,14 +66,22 @@ async fn identical_retries_acknowledge_but_conflicting_observations_are_rejected
     let f = fixture().await;
     let first = f
         .repo
-        .record_consumer_receipt(&f.credential.credential, &f.request)
+        .record_consumer_receipt(
+            &f.credential.credential,
+            &f.request,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     let mut reordered = f.request.clone();
     reordered.files.reverse();
     let retry = f
         .repo
-        .record_consumer_receipt(&f.credential.credential, &reordered)
+        .record_consumer_receipt(
+            &f.credential.credential,
+            &reordered,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     assert_eq!(first.receipt_id, retry.receipt_id);
@@ -80,7 +92,11 @@ async fn identical_retries_acknowledge_but_conflicting_observations_are_rejected
     reordered.files[0].mode_check = ReadbackStatus::Unavailable;
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &reordered)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &reordered,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -93,7 +109,11 @@ async fn tampered_content_modes_partial_installs_and_wrong_generations_fail() {
     tampered.files[0].digest = ContentDigest::of(b"tampered");
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &tampered)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &tampered,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -101,7 +121,11 @@ async fn tampered_content_modes_partial_installs_and_wrong_generations_fail() {
     tampered.files[0].executable = !tampered.files[0].executable;
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &tampered)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &tampered,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -109,7 +133,11 @@ async fn tampered_content_modes_partial_installs_and_wrong_generations_fail() {
     tampered.files.pop();
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &tampered)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &tampered,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -117,7 +145,11 @@ async fn tampered_content_modes_partial_installs_and_wrong_generations_fail() {
     tampered.generation += 1;
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &tampered)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &tampered,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -136,7 +168,11 @@ async fn unavailable_platform_checks_are_retained_without_verified_session_bindi
     let binding = f.receipt_binding().await;
     let receipt = f
         .repo
-        .record_consumer_receipt(&f.credential.credential, &f.request)
+        .record_consumer_receipt(
+            &f.credential.credential,
+            &f.request,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     assert!(
@@ -167,7 +203,11 @@ async fn an_unavailable_mode_on_a_non_executable_file_still_verifies_and_binds()
     let binding = f.receipt_binding().await;
     let receipt = f
         .repo
-        .record_consumer_receipt(&f.credential.credential, &f.request)
+        .record_consumer_receipt(
+            &f.credential.credential,
+            &f.request,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     assert!(receipt.fully_verified);
@@ -183,7 +223,11 @@ async fn grant_changes_credential_rotation_and_certificate_revocation_are_enforc
     f.grant(false).await;
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &f.request)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &f.request,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -197,7 +241,11 @@ async fn grant_changes_credential_rotation_and_certificate_revocation_are_enforc
     );
     assert!(
         f.repo
-            .record_consumer_receipt(&rotated.credential, &f.request)
+            .record_consumer_receipt(
+                &rotated.credential,
+                &f.request,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_ok()
     );
@@ -226,7 +274,11 @@ async fn catalog_cannot_restore_explicit_revocation_and_revoked_credentials_fail
         .unwrap();
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &f.request)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &f.request,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -292,7 +344,7 @@ async fn historical_receipts_keep_unknown_consumer_and_device_without_session_bi
     assert!(row.fully_verified.is_none());
     let binding = systemprompt_models::feedback::receipts::SessionBindingRequest {
         receipt_id: receipt.id,
-        host: f.request.host,
+        host: f.request.host.clone(),
         session_id: NativeSessionId::new("historical-session"),
     };
     assert!(
@@ -312,7 +364,11 @@ async fn active_script_and_entrypoint_checks_cannot_be_replaced_by_source_cache_
         .retain(|file| file.path.starts_with(".systemprompt-source/"));
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &cache_only)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &cache_only,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -325,7 +381,11 @@ async fn active_script_and_entrypoint_checks_cannot_be_replaced_by_source_cache_
         .digest = ContentDigest::of(b"tampered runtime script");
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &tampered)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &tampered,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -338,7 +398,11 @@ async fn active_script_and_entrypoint_checks_cannot_be_replaced_by_source_cache_
         .digest = ContentDigest::of(b"tampered active instructions");
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &tampered)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &tampered,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err()
     );
@@ -346,7 +410,11 @@ async fn active_script_and_entrypoint_checks_cannot_be_replaced_by_source_cache_
     unavailable.runtime_files.clear();
     let receipt = f
         .repo
-        .record_consumer_receipt(&f.credential.credential, &unavailable)
+        .record_consumer_receipt(
+            &f.credential.credential,
+            &unavailable,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     assert!(!receipt.fully_verified);
@@ -450,12 +518,16 @@ async fn same_native_session_can_bind_independent_resources() {
         .unwrap();
     let receipt = second
         .repo
-        .record_consumer_receipt(&first.credential.credential, &second.request)
+        .record_consumer_receipt(
+            &first.credential.credential,
+            &second.request,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     let other = systemprompt_models::feedback::receipts::SessionBindingRequest {
         receipt_id: receipt.receipt_id,
-        host: binding.host,
+        host: binding.host.clone(),
         session_id: binding.session_id,
     };
     let bound = first
@@ -491,7 +563,7 @@ async fn historical_multiple_receipts_ack_identical_binding_retries() {
     // Seed exactly the retained state allowed before first-binding admission.
     sqlx::query("INSERT INTO managed_consumer_session_bindings(id,receipt_id,consumer_id,device_id,host,native_session_id) VALUES($1,$2,$3,$4,$5,$6)")
         .bind(historical_id.as_str()).bind(historical.receipt_id.as_str())
-        .bind(f.consumer.as_str()).bind(f.cert.as_str()).bind(host_key(f.request.host))
+        .bind(f.consumer.as_str()).bind(f.cert.as_str()).bind(host_key(&f.request.host))
         .bind(original.session_id.as_str()).execute(&f.pool).await.unwrap();
     let retry = f
         .repo
@@ -517,7 +589,7 @@ async fn historical_multiple_receipts_ack_identical_binding_retries() {
         Err(e) if e.is_conflict()
     ));
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM managed_consumer_session_bindings WHERE consumer_id=$1 AND device_id=$2 AND host=$3 AND native_session_id=$4")
-        .bind(f.consumer.as_str()).bind(f.cert.as_str()).bind(host_key(f.request.host))
+        .bind(f.consumer.as_str()).bind(f.cert.as_str()).bind(host_key(&f.request.host))
         .bind(original.session_id.as_str()).fetch_one(&f.pool).await.unwrap();
     assert_eq!(count, 2);
     f.grant(false).await;
@@ -560,14 +632,22 @@ async fn plan_and_receipt_omit_dev_files_from_runtime_and_source_copies() {
     });
     assert!(
         f.repo
-            .record_consumer_receipt(&f.credential.credential, &f.request)
+            .record_consumer_receipt(
+                &f.credential.credential,
+                &f.request,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts()
+            )
             .await
             .is_err(),
         "a readback naming a dev file the plan never shipped is refused"
     );
     let receipt = f
         .repo
-        .record_consumer_receipt(&f.credential.credential, &readback)
+        .record_consumer_receipt(
+            &f.credential.credential,
+            &readback,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     assert!(receipt.fully_verified);

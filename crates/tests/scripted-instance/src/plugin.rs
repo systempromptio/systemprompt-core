@@ -174,7 +174,7 @@ impl PluginFixture {
             generation: GENERATION,
             bundle_digest: ContentDigest::try_from(bundle.as_str().to_owned())
                 .map_err(|_invalid| FixtureError::PlanDigest)?,
-            host: EvaluatorClient::Harness,
+            host: EvaluatorClient::Host(systemprompt_identifiers::HostId::new("harness")),
             canonical_files,
             runtime_files,
         })

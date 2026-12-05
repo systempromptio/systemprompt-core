@@ -41,6 +41,7 @@ static HOSTS: LazyLock<HostCatalog> = LazyLock::new(|| {
             config_owner: ConfigOwner::Host,
             min_bridge_version: None,
             hook_family: HookFamily::HostOwned,
+            skill_layout: systemprompt_models::bridge::host::SkillLayout::Claude,
         })
         .expect("the harness is not a bridge host")
 });
@@ -570,23 +571,26 @@ fn evaluator_client_maps_exactly_the_harnesses() {
         EvaluatorClient::Hermes,
     ];
     for harness in harnesses {
-        let kind = ClientKind::from(harness);
+        let kind = ClientKind::from(harness.clone());
         assert_eq!(EvaluatorClient::try_from(kind), Ok(harness));
     }
-    assert_eq!(
-        ClientKind::from(EvaluatorClient::Harness),
-        ClientKind::Host(harness_id())
-    );
-    assert_eq!(
-        EvaluatorClient::try_from(ClientKind::Host(harness_id())),
-        Ok(EvaluatorClient::Harness)
-    );
+    for host in [harness_id(), HostId::new("some-host")] {
+        assert_eq!(
+            ClientKind::from(EvaluatorClient::Host(host.clone())),
+            ClientKind::Host(host.clone())
+        );
+        assert_eq!(
+            EvaluatorClient::try_from(ClientKind::Host(host.clone())),
+            Ok(EvaluatorClient::Host(host))
+        );
+    }
     for kind in [
         ClientKind::Pi,
         ClientKind::Other,
         ClientKind::Internal,
         ClientKind::Unknown,
-        ClientKind::Host(HostId::new("some-host")),
+        ClientKind::Host(HostId::new("codex-cli")),
+        ClientKind::Host(HostId::new("cowork")),
     ] {
         let name = kind.as_str().to_owned();
         assert_eq!(

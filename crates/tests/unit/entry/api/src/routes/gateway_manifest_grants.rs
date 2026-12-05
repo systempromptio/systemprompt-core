@@ -841,6 +841,7 @@ async fn private_consumer(label: &str) -> PrivateConsumer {
             &resource,
             &publication.publication_id,
             EvaluatorClient::Codex,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
         )
         .await
         .unwrap();

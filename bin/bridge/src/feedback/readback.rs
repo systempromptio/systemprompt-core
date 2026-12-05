@@ -125,7 +125,7 @@ pub fn verify(
         revision_id: plan.revision_id.clone(),
         generation: plan.generation,
         bundle_digest: plan.bundle_digest.clone(),
-        host: plan.host,
+        host: plan.host.clone(),
         observed_at: Utc::now(),
         files,
         runtime_files,

@@ -67,7 +67,9 @@ async fn consumer_answers_are_classified() {
 
     let binding = systemprompt_models::feedback::receipts::SessionBindingRequest {
         receipt_id: systemprompt_identifiers::InstallationReceiptId::new("r1"),
-        host: systemprompt_models::feedback::EvaluatorClient::Harness,
+        host: systemprompt_models::feedback::EvaluatorClient::Host(
+            systemprompt_identifiers::HostId::new("harness"),
+        ),
         session_id: systemprompt_identifiers::NativeSessionId::new("ses_1"),
     };
     assert!(matches!(

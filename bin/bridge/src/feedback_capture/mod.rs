@@ -57,7 +57,7 @@ pub async fn capture_host(host: HostKind, ctx: &HostSyncCtx<'_>) -> Result<Captu
                     || skill
                         .hosts
                         .iter()
-                        .any(|host| crate::feedback::client_kind(host) == Some(kind)))
+                        .any(|host| crate::feedback::client_kind(host).as_ref() == Some(&kind)))
         })
         .collect();
     if skills.is_empty() {
@@ -74,7 +74,7 @@ pub async fn capture_host(host: HostKind, ctx: &HostSyncCtx<'_>) -> Result<Captu
     );
     for skill in skills {
         let publication = skill.publication.as_ref().ok_or(FeedbackError::Scope)?;
-        if outbox.has_acknowledged_receipt(kind, publication)? {
+        if outbox.has_acknowledged_receipt(kind.clone(), publication)? {
             continue;
         }
         let roots = hosts::roots(host, ctx, skill)?;
@@ -83,7 +83,7 @@ pub async fn capture_host(host: HostKind, ctx: &HostSyncCtx<'_>) -> Result<Captu
         }
         outbox.reserve_installation(crate::feedback::outbox::PendingInstallation::new(
             skill.publication.clone().ok_or(FeedbackError::Scope)?,
-            kind,
+            kind.clone(),
             roots,
         ))?;
     }
