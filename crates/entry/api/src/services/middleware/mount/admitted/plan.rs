@@ -10,9 +10,11 @@
 //! and the route's own protection otherwise: either way inside the user
 //! protection that builds the context and outside the step-up. A request the
 //! member's gate has marked as verified (`SetWraps::token_mark`) passes the
-//! inner user protection: the mount routes it to the set's routes as they
-//! stand inside that protection, so it meets every layer the outer
-//! protection and the route itself carry. It also skips the set's layers that
+//! inner user protection: inside the gate each route is split
+//! ([`marked`](super::marked)) into the route as it stands inside that
+//! protection and the same route behind it, chosen per request by the mark,
+//! so a request is routed once and meets every layer the outer protection and
+//! the route itself carry. A marked request also skips the set's layers that
 //! read the request context, the role hold and the same-origin scope among
 //! them, as the hand mount's token path did. The mark is honoured only when it
 //! is sealed to the verifier of the gate the plan declares; any other gate and
@@ -26,17 +28,16 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request};
 use axum::middleware::Next;
-use axum::response::Response;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
 use systemprompt_extension::router::{
     BasePath, BodyLimit, RequestWrap, ResponseContract, RouteCondition, RouteDef, RouteSet,
-    SetWraps, StepUp, StepUpWindow, TokenGateDecl, TokenMark, full_path, require_recent_sign_in,
+    SetWraps, StepUp, StepUpWindow, TokenGateDecl, full_path, require_recent_sign_in,
     shadows_reserved_literal,
 };
 use systemprompt_extension::{RouteProtection, StandingTag};
-use tower::ServiceExt;
 
+use super::marked::split_marked;
 use super::{check_route_body_limit, protection_of};
 use crate::services::middleware::mount::{
     MountError, MountLayers, protect, protect_layered, reserved_guard,
@@ -212,8 +213,11 @@ fn mount_plan(
                     .is_none_or(|mark| mark.verifier() == decl.verifier)
             }) =>
         {
-            let user = protect(router.clone(), inner, layers, base.path())?;
-            layered(passing_marked(user, router, wraps.token_mark), gate)
+            let user = match wraps.token_mark {
+                Some(mark) => split_marked(router, mark, inner, layers, (base, path))?,
+                None => protect(router, inner, layers, base.path())?,
+            };
+            layered(user, gate)
         },
         (None, None) if plan.token_gate.is_none() && wraps.token_mark.is_none() => router,
         _ => {
@@ -233,31 +237,6 @@ fn mount_plan(
         (Some(_), None) | (None, Some(_)) => Err(MountError::ContractUnbound {
             path: path.to_owned(),
         }),
-    }
-}
-
-fn passing_marked(user: Router, routes: Router, mark: Option<TokenMark>) -> Router {
-    let Some(mark) = mark else {
-        return user;
-    };
-    user.layer(axum::middleware::from_fn(
-        move |request: Request, next: Next| {
-            let routes = routes.clone();
-            async move {
-                if mark.marks(request.extensions()) {
-                    routed(routes, request).await
-                } else {
-                    next.run(request).await
-                }
-            }
-        },
-    ))
-}
-
-async fn routed(routes: Router, request: Request) -> Response {
-    match routes.oneshot(request).await {
-        Ok(response) => response,
-        Err(never) => match never {},
     }
 }
 

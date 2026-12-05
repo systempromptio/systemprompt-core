@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "API"
+text = "A token-authenticated upload request to a route with path parameters (part `PUT`, complete, status, abort, content) reaches its handler instead of answering 500: inside a token gate that names its verified mark, each route is chosen per request between the bare route and the route behind the inner user check, so a request is routed and its path parameters are extracted once."
