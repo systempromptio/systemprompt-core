@@ -50,7 +50,7 @@ pub fn route_plan(set: &RouteSet, def: &RouteDef) -> RoutePlan {
     RoutePlan {
         outer,
         token_gate,
-        inner: token_gate.map(|gate| RouteProtection::new(gate.policy(), gate.context)),
+        inner: token_gate.map(|gate| RouteProtection::new(TokenGateDecl::policy(), gate.context)),
         contract: set.contract(),
         conditions: set.conditions().to_vec(),
         body: def.spec.limits.body,

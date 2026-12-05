@@ -30,13 +30,14 @@ fn the_services_tree_grant_is_listed_only_on_the_agent_marketplace_and_mcp_paths
 }
 
 #[test]
-fn the_caller_session_grant_is_listed_only_on_the_mcp_agent_and_issues_paths() {
+fn the_caller_session_grant_is_listed_only_on_the_mcp_agent_issues_and_documents_paths() {
     assert_eq!(
         rows_listing(KernelGrant::CallerSession),
         vec![
             ("agent-http", vec!["admin", "agents"]),
             ("agent-http", vec!["core", "contexts"]),
             ("agent-http", vec!["core", "artifacts"]),
+            ("files-http", vec!["admin", "documents"]),
             ("issues", vec!["admin", "issues"]),
             ("mcp-http", vec!["plugins", "mcp"]),
         ]

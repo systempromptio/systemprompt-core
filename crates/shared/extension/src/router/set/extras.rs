@@ -160,7 +160,7 @@ impl RouteSet {
     }
 
     #[must_use]
-    pub fn selects_anything(&self) -> bool {
+    pub const fn selects_anything(&self) -> bool {
         !self.selected.layers.is_empty()
             || self.selected.token_gate.is_some()
             || self.selected.contract.is_some()

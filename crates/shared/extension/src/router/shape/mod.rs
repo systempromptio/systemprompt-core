@@ -162,6 +162,10 @@ pub enum Allowance {
 /// declared `Content-Length` and on a streamed body alike. `Named` is read
 /// from configuration when the set is mounted and enforced on the extractors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[expect(
+    variant_size_differences,
+    reason = "a byte count beside a one-byte named limit; boxing a usize would cost more than it saves"
+)]
 pub enum BodyLimit {
     Default,
     Agent,
