@@ -1,16 +1,18 @@
 //! What a route set selects beyond its per-route specs is a core member's:
 //! admission refuses an install's set that selects a protection layer, a
-//! token gate, a response contract, a named body limit or the unthrottled
-//! rate, and admits the same routes without the selection. A route naming a
-//! body limit its set never registers is refused when the set is read. A
+//! token gate, a response contract, a step-up, a provided-value condition, a
+//! named body limit or the unthrottled rate, and admits the same routes
+//! without the selection. A route naming a body limit its set never registers,
+//! and a step-up selected before any route, are refused when the set is read. A
 //! gateway declaration selecting a protection layer is refused, and one at the
 //! own-prefixes claim with no gateway conferral is refused.
 
 use axum::middleware::Next;
 use systemprompt::CompositionError;
 use systemprompt_extension::router::{
-    BodyLimit, GatewayPath, GatewayRouteDecl, NamedBodyLimit, ResponseContract, RouteLimits,
-    RouteSet, RouteSetBuilder, RouteSpec, TokenGateDecl,
+    BodyLimit, GatewayPath, GatewayRouteDecl, NamedBodyLimit, ProvidedValue, ResponseContract,
+    RouteCondition, RouteLimits, RouteSet, RouteSetBuilder, RouteSpec, StepUp, StepUpWindow,
+    TokenGateDecl,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, ContributionError, HandlerVerifier, ProtectionLayer, RateLimit,
@@ -160,6 +162,55 @@ fn a_route_naming_a_body_limit_its_set_never_registers_is_refused() {
             CompositionError::Contribution {
                 owner,
                 source: ContributionError::UnregisteredBodyLimit(NamedBodyLimit::DriveUpload),
+            } if owner.as_str() == "probe-install"
+        ),
+        "{error:?}"
+    );
+}
+
+const RECENT_SIGN_IN: StepUp = StepUp::RecentSignIn(StepUpWindow::UiSession);
+
+#[test]
+fn an_install_route_selecting_a_step_up_is_refused() {
+    refused_as_install(
+        || {
+            builder()
+                .route(http::Method::DELETE, "/x", ok, PLAIN)
+                .step_up(RECENT_SIGN_IN)
+                .build()
+        },
+        "a step-up is a core member's",
+    );
+}
+
+#[test]
+fn an_install_set_waiting_on_a_provided_value_is_refused() {
+    refused_as_install(
+        || {
+            builder()
+                .when(RouteCondition::Provided(ProvidedValue::LivePages))
+                .route(http::Method::GET, "/x", ok, PLAIN)
+                .build()
+        },
+        "a provided-value condition is a core member's",
+    );
+}
+
+#[test]
+fn a_step_up_selected_before_any_route_is_refused() {
+    let error = admitted_as_install(|| {
+        builder()
+            .step_up(RECENT_SIGN_IN)
+            .route(http::Method::DELETE, "/x", ok, PLAIN)
+            .build()
+    })
+    .expect_err("a step-up names the route declared before it");
+    assert!(
+        matches!(
+            &error,
+            CompositionError::Contribution {
+                owner,
+                source: ContributionError::StepUpWithoutRoute,
             } if owner.as_str() == "probe-install"
         ),
         "{error:?}"

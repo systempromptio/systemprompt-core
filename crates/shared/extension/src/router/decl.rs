@@ -1,6 +1,6 @@
 //! The closed vocabulary a route set selects beyond its per-route specs: the
-//! two-tier token gate, the response contract, the mount conditions and the
-//! named body limits.
+//! two-tier token gate, the response contract, the mount conditions, the named
+//! body limits and the per-route step-up.
 //!
 //! Each is a kernel word: a member selects one, the API mount decides where
 //! it sits. A token gate admits a request that presents the named
@@ -14,9 +14,13 @@
 //! feature condition names a feature of the API server itself, and withholds
 //! the set from a server built without it. A feature of the member's own crate
 //! is not a condition: the member's `#[cfg]` decides whether it contributes the
-//! set at all. A named body limit is resolved when the set
-//! is mounted, from the set's own state, and the declaration carries its name
-//! rather than a number.
+//! set at all. A provided-value condition names a value the kernel cannot
+//! name by type: the composition binds the word to a sealed conferral row, and
+//! the set is mounted only while that row's value is provided. A named body
+//! limit is resolved when the set is mounted, from the set's own state, and the
+//! declaration carries its name rather than a number. A step-up is selected
+//! per route: the kernel applies the RFC 9470 recent sign-in check innermost on
+//! that route, with the window the word names read from the profile.
 //!
 //! The labels are the cells the route-table projection prints.
 //!
@@ -66,12 +70,29 @@ pub enum BuildFeature {
     Otel,
 }
 
+/// A member value a set's mount waits on, bound by the composition to the
+/// sealed conferral row that carries it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ProvidedValue {
+    LivePages,
+}
+
+impl ProvidedValue {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::LivePages => "live-pages",
+        }
+    }
+}
+
 /// A condition the API mount evaluates before it mounts a set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RouteCondition {
     DocumentsEnabled,
     McpProxyBackends,
     Feature(BuildFeature),
+    Provided(ProvidedValue),
 }
 
 impl RouteCondition {
@@ -82,6 +103,7 @@ impl RouteCondition {
             Self::McpProxyBackends => "mcp-proxy-backends",
             Self::Feature(BuildFeature::Bridge) => "feature:bridge",
             Self::Feature(BuildFeature::Otel) => "feature:otel",
+            Self::Provided(ProvidedValue::LivePages) => "provided:live-pages",
         }
     }
 }
@@ -101,6 +123,29 @@ impl NamedBodyLimit {
             Self::DocumentContent => "DocumentsState::max_body_bytes",
             Self::UploadPart => "uploads.part_size_bytes+PART_BODY_SLACK(64KiB)",
             Self::DriveUpload => "documents::body_limit(max_upload_bytes+64KiB)",
+        }
+    }
+}
+
+/// The profile window a step-up reads its maximum sign-in age from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StepUpWindow {
+    UiSession,
+}
+
+/// A per-route step-up the API mount applies innermost on the route.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StepUp {
+    RecentSignIn(StepUpWindow),
+}
+
+impl StepUp {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::RecentSignIn(StepUpWindow::UiSession) => {
+                "step-up:recent-sign-in(ui_session.step_up_max_age_secs)"
+            },
         }
     }
 }

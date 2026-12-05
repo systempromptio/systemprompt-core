@@ -96,6 +96,7 @@ pub const fn reservations() -> Reservations {
         conferrals: conferrals::CONFERRALS,
         install_providers: conferrals::INSTALL_PROVIDERS,
         core_ids: CORE_MEMBER_IDS,
+        condition_rows: conferrals::CONDITION_ROWS,
     })
 }
 

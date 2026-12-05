@@ -7,12 +7,15 @@
 //! for routing. A member holds a set's routes
 //! ([`holds_routes`]) when it holds the set's base, or holds each route's
 //! full path the same way: a set at the web root whose every route lies in the
-//! member's own rows is held although the root is not.
+//! member's own rows is held although the root is not. A member holds a
+//! provided-value condition ([`unheld_condition`] finds one it does not) when
+//! the conferral row the composition binds it to names the member as holder.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use super::base_ref::BaseRef;
+use super::decl::{ProvidedValue, RouteCondition};
 use super::overlap::{full_path, row_contains};
 use super::shape::RouteDef;
 
@@ -41,4 +44,25 @@ pub fn holds_routes(
             && defs
                 .iter()
                 .all(|def| holds_base(reservations, &full_path(base, def.path.as_str()), owner)))
+}
+
+#[must_use]
+pub fn unheld_condition(
+    reservations: Reservations,
+    conditions: &[RouteCondition],
+    owner: &str,
+) -> Option<ProvidedValue> {
+    conditions.iter().find_map(|condition| match *condition {
+        RouteCondition::Provided(value)
+            if !reservations
+                .provided_row(value)
+                .is_some_and(|row| row.holder == owner) =>
+        {
+            Some(value)
+        },
+        RouteCondition::Provided(_)
+        | RouteCondition::DocumentsEnabled
+        | RouteCondition::McpProxyBackends
+        | RouteCondition::Feature(_) => None,
+    })
 }

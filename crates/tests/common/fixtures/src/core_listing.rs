@@ -42,6 +42,7 @@ pub fn reservations_listing<'a>(core_ids: impl IntoIterator<Item = &'a str>) -> 
                 }),
         ),
         core_ids: leaked(CORE_MEMBER_IDS.iter().copied().chain(unlisted)),
+        condition_rows: leaked(reference.condition_rows().copied()),
     })
 }
 

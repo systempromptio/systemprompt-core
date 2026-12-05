@@ -5,7 +5,9 @@
 
 use systemprompt_extension::{LoaderError, ProtectionLayer, RouteGroup};
 
-use systemprompt_extension::router::{Allowance, BasePath, BaseRef, NamedBodyLimit, RouteMethod};
+use systemprompt_extension::router::{
+    Allowance, BasePath, BaseRef, NamedBodyLimit, ProvidedValue, RouteMethod,
+};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::MissingDependency;
 
@@ -126,13 +128,15 @@ pub enum MountError {
 
     #[error(
         "route set at {base:?} of {owner} selects a protection layer, token gate, response \
-         contract, named body limit or the unthrottled rate, which only a core member may select"
+         contract, step-up, provided-value condition, named body limit or the unthrottled rate, \
+         which only a core member may select"
     )]
     SelectionByInstall { base: BasePath, owner: ExtensionId },
 
     #[error(
         "route set at {base:?} of {owner} selects a protection layer, token gate, response \
-         contract, named body limit or the unthrottled rate at a base it does not hold"
+         contract, step-up, provided-value condition, named body limit or the unthrottled rate at \
+         a base it does not hold"
     )]
     SelectionOnUnownedBase { base: BasePath, owner: ExtensionId },
 
@@ -141,6 +145,16 @@ pub enum MountError {
          policy does not name"
     )]
     TokenGateMismatch { base: BasePath, owner: ExtensionId },
+
+    #[error(
+        "route set at {base:?} of {owner} waits on the {value:?} value, whose conferral row it \
+         does not hold"
+    )]
+    ConditionRowUnheld {
+        base: BasePath,
+        owner: ExtensionId,
+        value: ProvidedValue,
+    },
 
     #[error("route {path} declares a token gate the set's state does not build")]
     TokenGateUnbound { path: String },

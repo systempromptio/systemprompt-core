@@ -92,6 +92,7 @@ use axum::Router;
 use systemprompt_extension::reserved::{KERNEL_SHAPES, Reservations, WEB_ROOT_BASE_PATH};
 use systemprompt_extension::router::{Allowance, BaseRef, BodyLimit};
 use systemprompt_extension::{ContextKind, RouteGroup, RouteProtection};
+use systemprompt_manifest::profile::UiSessionConfig;
 
 use self::layers::{authenticated, inner_layers, outer_layers, rate_limited};
 use crate::services::middleware::context::{
@@ -115,6 +116,7 @@ pub struct MountLayers {
     pub guards: ProtectionGuards,
     pub body_ceiling: usize,
     pub reservations: Reservations,
+    pub ui_session: UiSessionConfig,
 }
 
 impl std::fmt::Debug for MountLayers {

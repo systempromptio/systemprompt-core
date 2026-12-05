@@ -5,10 +5,11 @@
 //! the table through a hidden constructor; the admission handoff carries it,
 //! and the kernel checks it ([`Reservations::checked`]) and inserts it sealed
 //! into the extension state before any member's code runs, so a conferral read
-//! re-checks its row against it. Every path, shape and CLI read yields the
-//! kernel's rows first; conferral rows, the kernel's own sealed-seed rows
-//! included, are the composition's. [`Reservations::default`] is the kernel's
-//! rows alone, which reserves only kernel paths and confers nothing.
+//! re-checks its row against it, and a provided-value mount condition is
+//! answered from the conferral row it binds. Every path, shape and CLI read
+//! yields the kernel's rows first; conferral rows, the kernel's own sealed-seed
+//! rows included, are the composition's. [`Reservations::default`] is the
+//! kernel's rows alone, which reserves only kernel paths and confers nothing.
 //!
 //! The table is whatever the composition root hands over: a binary that builds
 //! its own handoff carries its own table, and the kernel's re-check binds it
@@ -21,11 +22,12 @@
 use systemprompt_provider_contracts::{Dependencies, DependencyProvider};
 
 use super::{
-    ConferralName, GatewayPrefix, InstallConferral, InstallProvider, KERNEL_CLI_PATHS,
-    KERNEL_OWNER, KERNEL_PATHS, KERNEL_SHAPES, PrivilegedShape, ReservedCliPath, ReservedPath,
-    SealedConferral,
+    ConditionRow, ConferralName, GatewayPrefix, InstallConferral, InstallProvider,
+    KERNEL_CLI_PATHS, KERNEL_OWNER, KERNEL_PATHS, KERNEL_SHAPES, PrivilegedShape, ReservedCliPath,
+    ReservedPath, SealedConferral,
 };
 use crate::cli::KernelGrant;
+use crate::router::ProvidedValue;
 
 /// Why a handed-over reservation table is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -41,6 +43,8 @@ pub enum ReservationError {
         prefix: &'static str,
         id: &'static str,
     },
+    #[error("mount condition {0:?} is bound to no sealed conferral row, or more than once")]
+    UnboundCondition(ProvidedValue),
 }
 
 /// The member rows the composition hands the kernel.
@@ -54,6 +58,7 @@ pub struct ReservationParts {
     pub conferrals: &'static [SealedConferral],
     pub install_providers: &'static [InstallProvider],
     pub core_ids: &'static [&'static str],
+    pub condition_rows: &'static [ConditionRow],
 }
 
 /// The reservations of one composition: the kernel's rows and every row the
@@ -97,6 +102,15 @@ impl Reservations {
                 id: row.owner,
             });
         }
+        let bindings = self.parts.condition_rows;
+        if let Some((_, binding)) = bindings.iter().enumerate().find(|(index, binding)| {
+            self.conferral(binding.row).is_none()
+                || bindings[..*index]
+                    .iter()
+                    .any(|earlier| earlier.value == binding.value)
+        }) {
+            return Err(ReservationError::UnboundCondition(binding.value));
+        }
         Ok(self)
     }
 
@@ -132,6 +146,19 @@ impl Reservations {
     #[must_use]
     pub fn conferral(self, row: &str) -> Option<&'static SealedConferral> {
         self.parts.conferrals.iter().find(|entry| entry.row == row)
+    }
+
+    pub fn condition_rows(self) -> impl Iterator<Item = &'static ConditionRow> {
+        self.parts.condition_rows.iter()
+    }
+
+    #[must_use]
+    pub fn provided_row(self, value: ProvidedValue) -> Option<&'static SealedConferral> {
+        self.parts
+            .condition_rows
+            .iter()
+            .find(|binding| binding.value == value)
+            .and_then(|binding| self.conferral(binding.row))
     }
 
     #[must_use]

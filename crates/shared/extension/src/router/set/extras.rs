@@ -4,7 +4,9 @@
 //! A token gate and a response contract each carry a request middleware: a
 //! function of the set's state, the request and the rest of the chain. The API
 //! mount layers it at the place its word fixes; the member never receives a
-//! router, so a wrap cannot add, remove or replace a route.
+//! router, so a wrap cannot add, remove or replace a route. A step-up names
+//! the route declared just before it; selected with no route declared, it is
+//! recorded on the set and refused when the composition reads it.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,10 +21,12 @@ use axum::response::Response;
 use systemprompt_provider_contracts::MissingDependency;
 
 use super::{RouteSet, RouteSetBuilder};
-use crate::contribute::{FromState, Resolved};
+use crate::contribute::{ContributionError, FromState, Resolved};
 use crate::protection::ProtectionLayer;
-use crate::router::decl::{NamedBodyLimit, ResponseContract, RouteCondition, TokenGateDecl};
-use crate::router::shape::{BodyLimit, RouteDef};
+use crate::router::decl::{
+    NamedBodyLimit, ResponseContract, RouteCondition, StepUp, TokenGateDecl,
+};
+use crate::router::shape::{BodyLimit, RouteDef, RouteMethod, RoutePath};
 
 pub(super) type MaterializeWraps =
     Arc<dyn Fn(&Resolved<'_>) -> Result<SetWraps, MissingDependency> + Send + Sync>;
@@ -42,6 +46,7 @@ pub(super) struct Selected {
     contract: Option<ResponseContract>,
     conditions: Vec<RouteCondition>,
     named_limits: Vec<NamedBodyLimit>,
+    step_ups: Vec<(RouteMethod, RoutePath, StepUp)>,
 }
 
 impl Selected {
@@ -61,6 +66,7 @@ impl Selected {
             contract: None,
             conditions: Vec::new(),
             named_limits: Vec::new(),
+            step_ups: Vec::new(),
         }
     }
 }
@@ -151,8 +157,27 @@ impl RouteSet {
     }
 
     #[must_use]
+    pub fn step_up(&self, def: &RouteDef) -> Option<StepUp> {
+        self.selected
+            .step_ups
+            .iter()
+            .find(|(method, path, _)| *method == def.method && *path == def.path)
+            .map(|(_, _, step_up)| *step_up)
+    }
+
+    #[must_use]
+    pub fn step_ups(&self) -> &[(RouteMethod, RoutePath, StepUp)] {
+        &self.selected.step_ups
+    }
+
+    #[must_use]
     pub fn selects_core_only(&self) -> bool {
         self.selects_anything()
+            || self
+                .selected
+                .conditions
+                .iter()
+                .any(|condition| matches!(condition, RouteCondition::Provided(_)))
             || self.defs.iter().any(|def| {
                 def.spec.limits.rate.is_unthrottled()
                     || matches!(def.spec.limits.body, BodyLimit::Named(_))
@@ -164,6 +189,7 @@ impl RouteSet {
         !self.selected.layers.is_empty()
             || self.selected.token_gate.is_some()
             || self.selected.contract.is_some()
+            || !self.selected.step_ups.is_empty()
     }
 
     pub fn materialize_wraps(&self, r: &Resolved<'_>) -> Result<SetWraps, MissingDependency> {
@@ -207,6 +233,20 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
         if !self.selected.conditions.contains(&condition) {
             self.selected.conditions.push(condition);
         }
+        self
+    }
+
+    #[must_use]
+    pub fn step_up(mut self, step_up: StepUp) -> Self {
+        let Some((def, _)) = self.routes.last() else {
+            self.error = self.error.or(Some(ContributionError::StepUpWithoutRoute));
+            return self;
+        };
+        let (method, path) = (def.method.clone(), def.path);
+        self.selected
+            .step_ups
+            .retain(|(at, on, _)| *at != method || *on != path);
+        self.selected.step_ups.push((method, path, step_up));
         self
     }
 
