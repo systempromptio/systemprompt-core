@@ -26,11 +26,14 @@ use super::LivePageRefusal;
 pub type DynLivePageTools = Arc<dyn LivePageTools>;
 
 /// A tool a server lists for the viewer, with the server's own hint about
-/// its effects.
+/// its effects and the digest of its input schema
+/// (`systemprompt_models::documents::live_pages::schema_digest`), absent
+/// when the server lists none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedTool {
     pub name: McpToolName,
     pub hint: McpToolHint,
+    pub schema: Option<String>,
 }
 
 /// The person a call is made as: their account and, when the request carries

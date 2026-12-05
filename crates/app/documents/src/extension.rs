@@ -125,7 +125,8 @@ impl Extension for DocumentsExtension {
     fn contribute(&self, c: &mut Contributions<'_>) -> Result<(), ContributionError> {
         crate::mcp::contribute_toolset(c.slot::<ToolsetSlot>());
         contribute_live_pages(c);
-        c.provide(crate::provides::live_pages);
+        c.migrations(extension_migrations!())
+            .provide(crate::provides::live_pages);
         c.provide_sealed_after_governance(documents_handles)
             .provide_sealed(crate::provides::mcp_users)
             .provide_sealed(crate::provides::document_grants)

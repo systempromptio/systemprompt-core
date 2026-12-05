@@ -62,8 +62,27 @@ pub struct CachedCall {
     pub stored_at: DateTime<Utc>,
 }
 
-/// The audit row of one call: its outcome and duration, never its input or
-/// result.
+/// How a call that ran was admitted: as an operator-listed read, or on the
+/// viewer's one-shot approval.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CallPath {
+    Read,
+    Approved,
+}
+
+impl CallPath {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Approved => "approved",
+        }
+    }
+}
+
+/// The audit row of one call: its outcome, duration, the hash of its input
+/// (absent when the input was not a JSON object) and how it was admitted
+/// (absent when it was refused before it ran), never its input or result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolCallAudit {
     pub user: UserId,
@@ -72,6 +91,8 @@ pub struct ToolCallAudit {
     pub tool: McpToolName,
     pub outcome: &'static str,
     pub duration_ms: i32,
+    pub input_hash: Option<String>,
+    pub path: Option<CallPath>,
 }
 
 /// The storage a live-page broker reads and writes.

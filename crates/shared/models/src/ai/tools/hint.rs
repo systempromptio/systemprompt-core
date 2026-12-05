@@ -3,7 +3,10 @@
 //!
 //! The hint is the server's claim and is never trusted to widen access: a
 //! consumer may use it only to treat a tool as a write that it would
-//! otherwise treat as a read.
+//! otherwise treat as a read. A tool reads as read-only only when the server
+//! says `readOnlyHint: true` and not `destructiveHint: true`; an unannotated
+//! tool takes the MCP defaults (`readOnlyHint: false`, `destructiveHint:
+//! true`) and is a write.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,6 +35,6 @@ impl McpToolHint {
 
     #[must_use]
     pub const fn admits_read(self) -> bool {
-        !matches!(self, Self::Writes)
+        matches!(self, Self::ReadOnly)
     }
 }

@@ -95,6 +95,12 @@ pub fn input_hash(input: &Value) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(canonical.as_bytes()))
 }
 
+// JSON: a tool's input schema as its server lists it.
+#[must_use]
+pub fn schema_digest(schema: &Value) -> String {
+    input_hash(schema)
+}
+
 // JSON: rebuilds a schema-less value with sorted keys.
 fn sorted(value: &Value) -> Value {
     match value {

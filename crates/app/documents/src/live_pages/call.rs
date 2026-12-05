@@ -4,14 +4,17 @@
 //! The caller has already checked the viewer sees the document and read its
 //! manifest. Then: the call's admission ([`super::admit`]), the viewer's
 //! cache for a read, and the server's tool list as the viewer. A tool is a
-//! read only when the operator's policy lists it in the server's `reads` and
-//! the server does not mark it a write (`readOnlyHint: false` or
-//! `destructiveHint: true`); the server's hint never makes a read. Every
-//! other tool is a write, which runs only on an approval of exactly this
-//! call, which the call spends.
+//! read only when the operator's policy lists it in the server's `reads`
+//! pinned to the input schema the server now lists, and the server says
+//! `readOnlyHint: true` without `destructiveHint: true`; the server's hint
+//! never makes a read on its own. A read runs without an approval only within
+//! the policy's `reads_per_minute` for this viewer, document and server; past
+//! it, and for every other tool, the call runs only on an approval of exactly
+//! this call, which the call spends (`approval_required` without one).
 //! Every admitted or refused call writes one audit row holding the outcome
-//! (`ok`, `cached` or the refusal key) and the duration, never the input or
-//! the result. A denial drops the viewer's cached reads from that server, so
+//! (`ok`, `cached` or the refusal key), the duration, the input's hash and
+//! the path that admitted it (`read` or `approved`), never the input or the
+//! result. A denial drops the viewer's cached reads from that server, so
 //! revoked access never keeps answering from the cache.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -31,13 +34,15 @@ use systemprompt_models::documents::live_pages::{
 };
 
 use super::{
-    ApprovalKey, CallKey, LivePageActor, LivePageRefusal, LivePageStore, LivePageTools, LivePages,
-    ToolCallAudit, admit,
+    ApprovalKey, CallKey, CallPath, LivePageActor, LivePageRefusal, LivePageStore, LivePageTools,
+    LivePages, ToolCallAudit, admit,
 };
 
 const OK: &str = "ok";
 const CACHED: &str = "cached";
 const APPROVAL_TTL_SECONDS: i64 = 120;
+const WRITE: &str = "this tool changes things; the viewer approves each call";
+const SPENT: &str = "this page used its reads for the minute; the viewer approves this call";
 
 /// Everything one viewer's call on one page runs against.
 #[derive(Clone, Copy)]
@@ -136,9 +141,14 @@ pub async fn run_call(
     let started = Instant::now();
     let answer = run(call, request, now).await;
     let outcome = match &answer {
-        Ok((_, true)) => CACHED,
-        Ok((result, false)) => result_outcome(result),
+        Ok((_, Served::Cached)) => CACHED,
+        Ok((result, Served::Ran(_))) => result_outcome(result),
         Err(error) => error.code.as_str(),
+    };
+    let path = match &answer {
+        Ok((_, Served::Cached)) => Some(CallPath::Read),
+        Ok((_, Served::Ran(path))) => Some(*path),
+        Err(_) => None,
     };
     let audit = ToolCallAudit {
         user: call.viewer.id.clone(),
@@ -147,6 +157,10 @@ pub async fn run_call(
         tool: request.tool.clone(),
         outcome,
         duration_ms: i32::try_from(started.elapsed().as_millis()).unwrap_or(i32::MAX),
+        input_hash: arguments(request.input.as_ref())
+            .ok()
+            .map(|input| input_hash(&input)),
+        path,
     };
     if let Err(error) = call.store.insert_tool_call(&audit).await {
         tracing::error!(%error, outcome, "a live-page call ran but its audit row was not written");
@@ -163,12 +177,18 @@ fn result_outcome(result: &Value) -> &'static str {
     }
 }
 
-// JSON: MCP-protocol boundary, the result and whether the cache served it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Served {
+    Cached,
+    Ran(CallPath),
+}
+
+// JSON: MCP-protocol boundary, the result and how it was served.
 async fn run(
     call: LivePageCall<'_>,
     request: &CallRequest,
     now: DateTime<Utc>,
-) -> Result<(Value, bool), LivePageRefusal> {
+) -> Result<(Value, Served), LivePageRefusal> {
     let arguments = arguments(request.input.as_ref())?;
     consents_admit(call, &request.server, &request.tool).await?;
     let key = CallKey {
@@ -187,10 +207,10 @@ async fn run(
             .map_err(|error| LivePageRefusal::internal(&error))?
             .filter(|hit| freshness.serves(hit.stored_at, now))
     {
-        return Ok((cache::served(hit.result, hit.stored_at), true));
+        return Ok((cache::served(hit.result, hit.stored_at), Served::Cached));
     }
-    let ran = in_session(call, request, &key, arguments).await;
-    let (result, read) = match ran {
+    let ran = in_session(call, request, &key, arguments, now).await;
+    let (result, path) = match ran {
         Ok(ran) => ran,
         Err(error) => {
             if error.code.is_denial()
@@ -205,14 +225,14 @@ async fn run(
         },
     };
     let result = cache::stripped(result);
-    if read
+    if path == CallPath::Read
         && cache::storable(&result)
         && let Some(expires_at) = freshness.expiry(now)
         && let Err(error) = call.store.set_cached_call(&key, &result, expires_at).await
     {
         tracing::warn!(%error, "a page's read ran but was not cached");
     }
-    Ok((result, false))
+    Ok((result, Served::Ran(path)))
 }
 
 // JSON: MCP-protocol boundary, the call's result.
@@ -221,7 +241,8 @@ async fn in_session(
     request: &CallRequest,
     key: &CallKey,
     arguments: Value,
-) -> Result<(Value, bool), LivePageRefusal> {
+    now: DateTime<Utc>,
+) -> Result<(Value, CallPath), LivePageRefusal> {
     let tools = call
         .tools
         .list_tools_as(call.actor(), &request.server)
@@ -232,27 +253,30 @@ async fn in_session(
             "the server lists no such tool for this viewer",
         ));
     };
-    let read = call.live.reads(&request.server, &request.tool, listed.hint);
-    if !read {
-        spend_approval(call, request, key).await?;
-    }
+    let read = call.live.reads(&request.server, listed);
+    let budgeted = read
+        && call
+            .live
+            .take_read(&call.viewer.id, call.document, &request.server, now);
+    let path = if budgeted {
+        CallPath::Read
+    } else {
+        spend_approval(call, request, key, if read { SPENT } else { WRITE }).await?;
+        CallPath::Approved
+    };
     call.tools
         .call_tool_as(call.actor(), &request.server, &request.tool, arguments)
         .await
-        .map(|result| (result, read))
+        .map(|result| (result, path))
 }
 
 async fn spend_approval(
     call: LivePageCall<'_>,
     request: &CallRequest,
     key: &CallKey,
+    why: &'static str,
 ) -> Result<(), LivePageRefusal> {
-    let needed = || {
-        LivePageRefusal::new(
-            LivePageCode::ApprovalRequired,
-            "this tool changes things; the viewer approves each call",
-        )
-    };
+    let needed = || LivePageRefusal::new(LivePageCode::ApprovalRequired, why);
     let id = request.approval.clone().ok_or_else(needed)?;
     let approval = ApprovalKey {
         id,

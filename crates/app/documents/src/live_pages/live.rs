@@ -7,19 +7,27 @@
 //! author cannot see. Each declared server is shown by the policy's
 //! `display_name`, else its connector's, else its id.
 //!
+//! A call runs without an approval only as a pinned read
+//! ([`LivePages::reads`]) within the policy's `reads_per_minute` for one
+//! viewer, document and server ([`LivePages::take_read`]). The count is this
+//! node's and resets each minute; a node that cannot read its count runs the
+//! call as a write.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex};
 
-use systemprompt_identifiers::{McpServerId, McpToolName};
-use systemprompt_models::ai::tools::McpToolHint;
+use chrono::{DateTime, Utc};
+
+use systemprompt_identifiers::{DocumentId, McpServerId, McpToolName, UserId};
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::live_pages::{
     Capabilities, LivePageCode, LivePagesPolicy, ServerName,
 };
 
-use super::{LivePageActor, LivePageRefusal, LivePageTools, ServerStanding};
+use super::{ListedTool, LivePageActor, LivePageRefusal, LivePageTools, ServerStanding};
 
 /// One MCP server of this instance as a live page sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,11 +36,13 @@ pub struct LivePageServer {
     pub connector_name: Option<String>,
 }
 
-/// The instance's live-page surface: its policy and its servers.
+/// The instance's live-page surface: its policy, its servers and this node's
+/// count of the calls each viewer made without an approval this minute.
 #[derive(Debug, Clone, Default)]
 pub struct LivePages {
     policy: LivePagesPolicy,
     servers: BTreeMap<McpServerId, LivePageServer>,
+    spent: Arc<Mutex<HashMap<(String, String, String), (i64, u32)>>>,
 }
 
 impl LivePages {
@@ -44,6 +54,7 @@ impl LivePages {
         Self {
             policy,
             servers: servers.into_iter().collect(),
+            spent: Arc::default(),
         }
     }
 
@@ -63,8 +74,49 @@ impl LivePages {
     }
 
     #[must_use]
-    pub fn reads(&self, server: &McpServerId, tool: &McpToolName, hint: McpToolHint) -> bool {
-        self.policy.lists_read(server, tool) && hint.admits_read()
+    pub fn reads(&self, server: &McpServerId, listed: &ListedTool) -> bool {
+        let pinned = self
+            .policy
+            .lists_read(server, &listed.name, listed.schema.as_deref());
+        if !pinned && self.policy.names_read(server, &listed.name) {
+            tracing::warn!(
+                %server,
+                tool = %listed.name,
+                schema = listed.schema.as_deref().unwrap_or("none"),
+                "a listed read is not pinned to the schema the server lists; it runs as a write"
+            );
+        }
+        pinned && listed.hint.admits_read()
+    }
+
+    #[must_use]
+    pub fn take_read(
+        &self,
+        viewer: &UserId,
+        document: &DocumentId,
+        server: &McpServerId,
+        now: DateTime<Utc>,
+    ) -> bool {
+        let limit = self.policy.reads_per_minute(server);
+        if limit == 0 {
+            return false;
+        }
+        let minute = now.timestamp().div_euclid(60);
+        let Ok(mut spent) = self.spent.lock() else {
+            return false;
+        };
+        spent.retain(|_, (at, _)| *at == minute);
+        let key = (
+            viewer.as_str().to_owned(),
+            document.to_string(),
+            server.as_str().to_owned(),
+        );
+        let (_, count) = spent.entry(key).or_insert((minute, 0));
+        if *count >= limit {
+            return false;
+        }
+        *count += 1;
+        true
     }
 
     #[must_use]

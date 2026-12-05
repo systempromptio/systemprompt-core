@@ -161,6 +161,7 @@ impl LivePageTools for SessionTools {
         Ok(vec![ListedTool {
             name: McpToolName::new("lookup"),
             hint: McpToolHint::ReadOnly,
+            schema: None,
         }])
     }
 }

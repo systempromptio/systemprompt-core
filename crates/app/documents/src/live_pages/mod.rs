@@ -45,7 +45,7 @@ pub use publish::{MAX_PAGE_BYTES, admit_publish, is_whole_page};
 pub use refusal::LivePageRefusal;
 pub use repository::LivePageRepository;
 pub use store::{
-    ApprovalKey, CachedCall, CallKey, ConsentRecord, LivePageStore, LivePageStoreError,
+    ApprovalKey, CachedCall, CallKey, CallPath, ConsentRecord, LivePageStore, LivePageStoreError,
     StoredManifest, ToolCallAudit,
 };
 pub use tools::{DynLivePageTools, ListedTool, LivePageActor, LivePageTools};
