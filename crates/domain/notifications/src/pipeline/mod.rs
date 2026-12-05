@@ -50,7 +50,9 @@ use systemprompt_manifest::profile::NotificationsProfile;
 pub use action::ActionPromptBuilder;
 pub use context::BatchContext;
 pub use deliver::DeliverOutcome;
-pub use ledger::{DELIVERY_ABANDONED, MAX_DELIVERY_ATTEMPTS};
+pub use ledger::{
+    DELIVERY_ABANDONED, MAX_DELIVERY_ATTEMPTS, MAX_VISIBILITY_WAITS, VISIBILITY_UNRESOLVED,
+};
 pub use rules::{RuleContext, RuleEvaluator, RuleOutcome};
 pub use withheld::Withheld;
 

@@ -8,8 +8,11 @@
 //! eligible channel is left to retry, or when this pass is its
 //! [`MAX_DELIVERY_ATTEMPTS`]th with a transient failure, which also records
 //! a final `delivery_abandoned` row. A row its reader can no longer see is
-//! closed with no channel asked; a row whose visibility check failed is a
-//! `deliver_retry:visibility` row, unsent, left for the sweep.
+//! closed with no channel asked; a row whose visibility check failed or
+//! timed out is a `deliver_retry:visibility` row, unsent, left for the sweep.
+//! Such a pass is not a delivery attempt: the row waits for the provider up
+//! to [`MAX_VISIBILITY_WAITS`] passes, and the last closes it unsent with a
+//! `visibility_unresolved` row and a warning naming the row and its reader.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -20,12 +23,13 @@ use systemprompt_extension::notifications::ChannelError;
 use systemprompt_identifiers::{NotificationId, UserId};
 
 use super::{DeliverOutcome, metrics};
-use crate::repository::{DeliveryFailure, FailureStage};
+use crate::repository::{DeliveryFailure, FailureStage, VISIBILITY_SURFACE};
 
 pub const MAX_DELIVERY_ATTEMPTS: i64 = 5;
 pub const DELIVERY_ABANDONED: &str = "delivery_abandoned";
+pub const MAX_VISIBILITY_WAITS: i64 = 60;
+pub const VISIBILITY_UNRESOLVED: &str = "visibility_unresolved";
 const TASK_SURFACE: &str = "task";
-const VISIBILITY_SURFACE: &str = "visibility";
 
 pub(super) enum Attempt {
     Delivered,
@@ -36,6 +40,7 @@ pub(super) enum Attempt {
 pub(super) struct LockedRow {
     pub(super) recipient: UserId,
     pub(super) attempts: i64,
+    pub(super) visibility_waits: i64,
 }
 
 #[derive(Default)]
@@ -128,7 +133,17 @@ impl Ledger {
             },
             "visibility_unknown".to_owned(),
         );
-        self.close(id, row, true);
+        let waits = row.visibility_waits + 1;
+        if waits >= MAX_VISIBILITY_WAITS {
+            tracing::warn!(notification_id = %id, recipient = %row.recipient, waits, "Notification closed unsent: its visibility was never resolved");
+            self.failures.push(DeliveryFailure {
+                notification: id.clone(),
+                recipient: row.recipient.clone(),
+                stage: FailureStage::DeliverAbandoned,
+                reason: VISIBILITY_UNRESOLVED.to_owned(),
+            });
+            self.close = true;
+        }
     }
 
     fn fail(&mut self, id: &NotificationId, row: &LockedRow, stage: FailureStage, reason: String) {

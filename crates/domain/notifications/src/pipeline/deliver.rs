@@ -152,6 +152,7 @@ impl NotificationPipeline {
                 row: LockedRow {
                     recipient: notification.recipient.clone(),
                     attempts: past.attempts,
+                    visibility_waits: past.visibility_waits,
                 },
                 lease,
             };

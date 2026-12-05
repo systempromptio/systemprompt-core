@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 const DELIVER_PREFIX: &str = "deliver:";
 const DELIVER_RETRY_PREFIX: &str = "deliver_retry:";
+pub const VISIBILITY_SURFACE: &str = "visibility";
 
 /// A stored stage that no pipeline step writes.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

@@ -33,7 +33,7 @@ pub use lease::{DeliveryLease, Fenced};
 pub use notifications::NotificationRepository;
 pub use receipts::NotificationReceiptRepository;
 pub use rules::NotificationRuleRepository;
-pub use stage::{FailureStage, FailureStageError};
+pub use stage::{FailureStage, FailureStageError, VISIBILITY_SURFACE};
 pub use streams::NotificationStreamRepository;
 pub use subscriptions::NotificationSubscriptionRepository;
 pub use sweep::SWEEP_LOCK_KEY;
