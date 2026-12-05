@@ -19,7 +19,8 @@
 -- schema `tool_row_facts.sql`); NULL on an executed row means not yet
 -- projected. `args_validity` and `args_error_path` are the intent's
 -- measured argument verdict against the schema it was offered with; NULL on a
--- row written before the verdict was recorded.
+-- row written before the verdict was recorded. `tool_execution_facts` reads
+-- this view: a migration that drops it drops `tool_execution_facts` first.
 CREATE OR REPLACE VIEW tool_call_ledger AS
 SELECT
     COALESCE(i.ai_tool_call_id, e.ai_tool_call_id) AS ai_tool_call_id,

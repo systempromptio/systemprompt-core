@@ -302,9 +302,11 @@ async fn delete_entity_if_unruled_deletes_only_the_named_entity() {
             .is_some()
     );
 
-    repo.delete_entity_if_unruled(EntityKind::Agent, &id, SOURCE)
+    let removed = repo
+        .delete_entity_if_unruled(EntityKind::Agent, &id, SOURCE)
         .await
         .expect("cleanup other kind");
+    assert!(removed, "the same id under another kind is its own row");
     cleanup(&db, &sibling).await;
     cleanup(&db, &id).await;
 }

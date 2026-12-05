@@ -4,7 +4,9 @@
 -- digest of the artifact or else the execution, and the execution's raw
 -- input. The column list is published in scripts/extension-readable-views.txt.
 -- Replaced in place: a change that drops, renames or reorders a column ships
--- a migration that drops the view first.
+-- a migration that drops the view first. It depends on `tool_call_ledger`: a
+-- migration that drops that view, or alters the type of a column read here,
+-- drops `tool_execution_facts` first.
 CREATE OR REPLACE VIEW tool_execution_facts AS
 SELECT
     l.ai_tool_call_id, l.intent_id, l.request_id, l.mcp_execution_id,
