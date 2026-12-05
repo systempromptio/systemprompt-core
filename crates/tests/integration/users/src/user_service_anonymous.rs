@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::test_db_pool;
-use systemprompt_users::{AdminAuthority, UserAdminReadsService, UserRepository, UserService};
+use systemprompt_users::{UserAdminReadsService, UserRepository, UserService};
 
 #[tokio::test]
 async fn anonymous_users_appear_only_in_the_including_anonymous_reads() {

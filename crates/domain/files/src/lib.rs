@@ -67,4 +67,3 @@ pub use services::{
     FileUploadRequest, FileUploadRequestBuilder, FileUploadService, FileValidationError,
     FileValidator, FilesAiPersistenceProvider, StoredObjectOutcome, UploadedFile,
 };
-pub use systemprompt_models::auth::AdminAuthority;

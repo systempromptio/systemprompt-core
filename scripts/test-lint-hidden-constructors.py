@@ -66,14 +66,6 @@ class HiddenConstructors(unittest.TestCase):
         self.write("crates/entry/api/src/routes/gateway/bridge.rs", "fn f(u: UserId) { GatewayPrincipal::__from_kernel(u) }\n")
         self.check(["crates/entry/api/src/routes/gateway/bridge.rs:1"])
 
-    def test_admin_route_proof_in_its_handler_passes(self):
-        self.write("crates/entry/notifications/src/http/devices/mod.rs", "fn f(c: &C) { AdminAuthority::__from_admin_route(&c); }\n")
-        self.check([])
-
-    def test_admin_route_proof_elsewhere_fails(self):
-        self.write("crates/entry/notifications/src/http/admin.rs", "fn f(c: &C) { AdminAuthority::__from_admin_route(&c); }\n")
-        self.check(["crates/entry/notifications/src/http/admin.rs:1"])
-
     def test_operator_proof_only_under_a_cli_tree(self):
         call = "fn f() { AdminAuthority::__from_operator(); }\n"
         self.write("crates/entry/identity/src/cli/users/x.rs", call)

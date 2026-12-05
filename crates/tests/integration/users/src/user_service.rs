@@ -7,9 +7,10 @@
 
 use anyhow::Result;
 use std::sync::Arc;
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::test_db_pool;
 use systemprompt_users::{
-    AdminAuthority, UserAdminReadsService, UserRepository, UserRole, UserService, UserStatus,
+    UserAdminReadsService, UserRepository, UserRole, UserService, UserStatus,
 };
 
 #[tokio::test]

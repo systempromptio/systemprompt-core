@@ -3,10 +3,11 @@
 
 use std::sync::Arc;
 use systemprompt_identifiers::{SessionId, UserId};
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::seed_user_session;
 use systemprompt_users::{
-    AdminAuthority, SessionRepository, UserAdminReadsService, UserError, UserRepository, UserRole,
-    UserService, UserStatus,
+    SessionRepository, UserAdminReadsService, UserError, UserRepository, UserRole, UserService,
+    UserStatus,
 };
 use uuid::Uuid;
 

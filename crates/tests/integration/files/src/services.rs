@@ -3,10 +3,9 @@
 //! These tests require a running PostgreSQL database with the schema set up.
 //! Set DATABASE_URL environment variable to run these tests.
 
-use systemprompt_files::{
-    AdminAuthority, FileAdminReadsService, FileRepository, InsertFileRequest,
-};
+use systemprompt_files::{FileAdminReadsService, FileRepository, InsertFileRequest};
 use systemprompt_identifiers::{FileId, UserId};
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::test_db_pool;
 
 fn create_test_file_request(suffix: &str) -> InsertFileRequest {

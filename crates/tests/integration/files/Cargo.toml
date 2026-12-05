@@ -15,6 +15,7 @@ reqwest = { workspace = true }
 systemprompt-files = { workspace = true, features = ["office", "pdf", "collab", "collab-loro"] }
 systemprompt-identifiers = { workspace = true }
 systemprompt-models = { workspace = true }
+systemprompt-security = { workspace = true }
 systemprompt-manifest = { workspace = true }
 systemprompt-config = { workspace = true }
 systemprompt-traits = { workspace = true }
