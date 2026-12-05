@@ -46,10 +46,11 @@ CREATE TABLE IF NOT EXISTS approval_requests (
     -- instance's approval decider, 'migration_034' for an allow recorded
     -- before allows were sealed (never spendable).
     decision_marker TEXT,
-    -- The decider's keyed seal over the call id, the held input's digest, the
-    -- approver, the decision time and allow_admits_until. A spend verifies it
-    -- and compares every sealed column, so a row edited without the key is
-    -- not spendable.
+    -- The decider's keyed seal over the call id, the status, the requester,
+    -- the session, the managed MCP server and tool, the held input's digest,
+    -- the approver, the decision time and allow_admits_until. A spend and a
+    -- standing grant verify it, so a row edited without the key is neither
+    -- spent nor honoured.
     decision_seal TEXT,
     -- An approver, a timestamp and a note only make sense once a decision has
     -- been taken; a 'pending' row carrying them would be unexplainable.

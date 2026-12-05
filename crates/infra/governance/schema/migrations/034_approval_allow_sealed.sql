@@ -2,7 +2,8 @@
 -- decision_marker is the literal 'approval_decider' on a decision the
 -- instance's approval decider recorded ('migration_034' on an allow recorded
 -- before this migration); decision_seal is that decider's keyed seal over the
--- call id, the held input's digest, the approver, the decision time and
+-- call id, the status, the requester, the session, the managed MCP server and
+-- tool, the held input's digest, the approver, the decision time and
 -- allow_admits_until; allow_admits_until is the end of the window, counted
 -- from the decision, in which the allow can be spent. An allowed row carries
 -- all three, so a raw UPDATE that sets only the status fails here.

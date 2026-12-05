@@ -120,6 +120,7 @@ impl ApprovalRepository {
         let linked = sqlx::query_scalar!(
             "UPDATE approval_requests SET context_id = $2
              WHERE call_id = $1 AND context_id IS NULL AND requested_by = $3
+               AND status = 'pending'
              RETURNING call_id",
             call_id as _,
             context_id as _,

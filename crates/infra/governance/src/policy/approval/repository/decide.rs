@@ -11,11 +11,11 @@
 //! RETURNING` that also compares the session, the requester, the managed MCP
 //! server, the tool and the argument digest exactly, requires the decider's
 //! marker, an approver equal to the requester and a window that has not
-//! ended, and compares the sealed columns with the values whose seal the
-//! spender verified. Two concurrent spends of one allow cannot both succeed,
-//! and a row edited after the seal was verified is not spent. Whether the
-//! session belongs to the requester is the session store's to check before it
-//! asks for the spend.
+//! ended, and compares the sealed columns, the decision itself included,
+//! with the values whose seal the spender verified. Two concurrent spends of
+//! one allow cannot both succeed, and a row edited after the seal was verified
+//! is not spent. Whether the session belongs to the requester is the session
+//! store's to check before it asks for the spend.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -121,7 +121,7 @@ impl ApprovalRepository {
             UPDATE approval_requests SET consumed_at = NOW()
             WHERE call_id = $1 AND context_id IS NOT DISTINCT FROM $2 AND requested_by = $3
               AND mcp_server = $4 AND mcp_tool = $5 AND args_digest = $6
-              AND status IN ('approved', 'allowed_for_session')
+              AND status IN ('approved', 'allowed_for_session') AND status = $10
               AND consumed_at IS NULL
               AND decision_marker = 'approval_decider' AND approver_id = requested_by
               AND decided_at = $7 AND allow_admits_until = $8 AND decision_seal = $9
@@ -137,6 +137,7 @@ impl ApprovalRepository {
             spend.allow.decided_at,
             spend.allow.admits_until,
             spend.allow.seal,
+            spend.allow.status as _,
         )
         .fetch_optional(&self.pool)
         .await?;
