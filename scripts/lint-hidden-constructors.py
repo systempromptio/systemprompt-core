@@ -45,7 +45,7 @@ ALLOWED = {
     "__from_facade": (FACADE,),
     "__from_kernel": ("crates/entry/api/src/routes/gateway/registered.rs",),
     "__from_admin_route": ("crates/entry/notifications/src/http/devices/mod.rs",),
-    "__from_operator": ("crates/entry/identity/src/cli",),
+    "__from_operator": ("crates/entry/identity/src/cli", "crates/entry/files/src/cli"),
     "__from_system": (),
 }
 SCANNED = ("crates", FACADE)

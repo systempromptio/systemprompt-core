@@ -5,7 +5,7 @@
 
 use anyhow::Result;
 use clap::Args;
-use systemprompt_files::FileRepository;
+use systemprompt_files::{AdminAuthority, FileAdminReadsService, FileRepository};
 use systemprompt_identifiers::UserId;
 
 use crate::cli::types::AiFilesCountOutput;
@@ -32,7 +32,11 @@ pub async fn execute_with_repository(
 
     let count = match &user_id {
         Some(uid) => service.count_ai_images_by_user(uid).await?,
-        None => service.count_ai_images().await?,
+        None => {
+            FileAdminReadsService::new(service.clone())
+                .count_ai_images(&AdminAuthority::__from_operator())
+                .await?
+        },
     };
 
     let output = AiFilesCountOutput { count, user_id };

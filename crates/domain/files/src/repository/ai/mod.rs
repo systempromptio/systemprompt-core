@@ -13,7 +13,7 @@ use crate::error::FilesResult;
 use crate::models::{File, FileMetadata, FileRow};
 
 impl FileRepository {
-    pub async fn list_ai_images(&self, limit: i64, offset: i64) -> FilesResult<Vec<File>> {
+    pub(crate) async fn list_ai_images(&self, limit: i64, offset: i64) -> FilesResult<Vec<File>> {
         let result = sqlx::query_as!(
             FileRow,
             r#"
@@ -72,7 +72,7 @@ impl FileRepository {
         Ok(count)
     }
 
-    pub async fn count_ai_images(&self) -> FilesResult<i64> {
+    pub(crate) async fn count_ai_images(&self) -> FilesResult<i64> {
         let count = sqlx::query_scalar!(
             r#"
             SELECT COUNT(*) as "count!"
