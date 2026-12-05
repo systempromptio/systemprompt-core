@@ -21,9 +21,9 @@ use super::role_held_calls::{
 };
 
 async fn rewrite(state: &Ledger, set: &str, call: &CallId) -> Result<()> {
-    sqlx::query(&format!(
+    sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE approval_requests SET {set} WHERE call_id = $1"
-    ))
+    )))
     .bind(call.as_str())
     .execute(state.pool.write_pool().as_ref())
     .await?;

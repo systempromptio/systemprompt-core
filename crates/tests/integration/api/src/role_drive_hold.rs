@@ -227,7 +227,7 @@ async fn a_role_drive_write_naming_no_allowed_held_call_is_refused_and_changes_n
         decide_with(
             &ledger,
             (&owner.user_id, &denied),
-            ApprovalDecision::Deny,
+            ApprovalDecision::Deny { feedback: None },
             &write.input()?,
         )
         .await?;

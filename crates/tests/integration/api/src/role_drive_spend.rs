@@ -72,7 +72,7 @@ async fn a_remote_roles_denied_drive_write_leaves_the_document_unchanged() -> Re
     decide_with(
         &ledger,
         (&owner.user_id, &call),
-        ApprovalDecision::Deny,
+        ApprovalDecision::Deny { feedback: None },
         &write.input()?,
     )
     .await?;

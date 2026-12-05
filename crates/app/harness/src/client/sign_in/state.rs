@@ -23,10 +23,11 @@ use crate::client::core::{Clock, Lifecycle, Phase, ProductFeature};
 use crate::client::session::SignOutReason;
 pub use systemprompt_screens::sign_in::{SignInPath, SignInStage, UpdateOffer};
 
-/// The app as the instance's version floor judges it, the host id its
-/// composition presents (sent only by an app that is not a phone), and the
-/// debug hosts its build lets discovery and the instance client reach over
-/// plain HTTP.
+/// The app as the instance's version floor judges it.
+///
+/// It also carries the host id its composition presents (sent only by an app
+/// that is not a phone) and the debug hosts its build lets discovery and the
+/// instance client reach over plain HTTP.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppIdentity {
     pub host: HostId,

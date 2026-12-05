@@ -41,7 +41,6 @@ use crate::common::{request_context, setup_ctx};
 
 const ROLE_REFUSAL: &str = "a remote role's credential does not reach this route";
 
-#[test]
 fn filled(template: &str) -> String {
     let id = uuid::Uuid::new_v4().to_string();
     template
