@@ -53,6 +53,7 @@ struct Derived<'a> {
     route_match: Option<Cow<'a, str>>,
     system_prompt_override: Option<Cow<'a, str>>,
     memory_recall: Option<Cow<'a, str>>,
+    served_provider: Option<&'a str>,
 }
 
 impl<'a> Derived<'a> {
@@ -77,6 +78,7 @@ impl<'a> Derived<'a> {
             route_match: clean(columns.route_match),
             system_prompt_override: clean(columns.system_prompt_override),
             memory_recall: clean(columns.memory_recall),
+            served_provider: served.map(|hop| hop.provider),
         })
     }
 }
@@ -87,7 +89,15 @@ pub(super) async fn insert_request_row(
     record: &AiRequestRecord,
     columns: AdmittedColumns<'_>,
 ) -> Result<bool, RepositoryError> {
-    let derived = Derived::of(record, columns)?;
+    insert_derived(tx, id, record, Derived::of(record, columns)?).await
+}
+
+async fn insert_derived(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: &AiRequestId,
+    record: &AiRequestRecord,
+    derived: Derived<'_>,
+) -> Result<bool, RepositoryError> {
     let inserted = sqlx::query!(
             r#"
             INSERT INTO ai_requests (
@@ -153,7 +163,7 @@ pub(super) async fn insert_request_row(
             derived.credential,
             derived.endpoint,
             derived.traffic.as_str(),
-            columns.served_hop.map(|hop| hop.provider),
+            derived.served_provider,
             derived.route_match.as_deref(),
             derived.system_prompt_override.as_deref(),
             derived.memory_recall.as_deref()
