@@ -30,6 +30,7 @@ pub mod kernel;
 mod member_host;
 pub mod presentation;
 pub mod runner;
+pub mod server_launch;
 pub mod session;
 pub mod shared;
 
@@ -38,3 +39,6 @@ pub use context::CommandContext;
 pub use env_overrides::{EnvOverrides, SessionEnv};
 pub use interactive::{DialoguerPrompter, ScriptedPrompter};
 pub use runner::{AdmitFn, CliRunError, args, run_composed};
+pub use server_launch::{
+    BindRequest, BoundServer, DynServerLauncher, ServerLaunchError, ServerLauncher,
+};

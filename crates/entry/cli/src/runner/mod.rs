@@ -48,6 +48,7 @@ pub(super) async fn run_with(
     registry: CommandRegistry,
     secrets: SecretsSources,
     cloud: Option<systemprompt_extension::cli::DynCloudAccess>,
+    server: Option<crate::server_launch::DynServerLauncher>,
     admit: AdmitFn,
 ) -> Result<()> {
     tls::install_crypto_provider();
@@ -77,6 +78,7 @@ pub(super) async fn run_with(
         admit,
         registry: Arc::clone(&registry),
         cloud,
+        server,
     };
     let outcome = if invocation.descriptor().owns_signals() {
         Box::pin(run_inner(&output, invocation, confirm, guards, env)).await
