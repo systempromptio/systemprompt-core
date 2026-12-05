@@ -65,13 +65,13 @@ impl FromRef<OAuthRouteState> for OAuthState {
 
 impl FromRef<OAuthRouteState> for Arc<IdentityConfigView> {
     fn from_ref(state: &OAuthRouteState) -> Self {
-        Arc::clone(&state.config)
+        Self::clone(&state.config)
     }
 }
 
 impl FromRef<OAuthRouteState> for Arc<JwksCache> {
     fn from_ref(state: &OAuthRouteState) -> Self {
-        Arc::clone(&state.jwks)
+        Self::clone(&state.jwks)
     }
 }
 

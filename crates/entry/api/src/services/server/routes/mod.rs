@@ -120,10 +120,10 @@ fn build_routes(
     };
     let identity = oauth_mount::identity_routes(&mount)?;
     let (identity_wellknown, identity_api_keys, identity_bridge_auth) = match identity {
-        Some(routes) => (
-            Some(routes.wellknown),
-            Some(routes.api_keys),
-            Some(routes.bridge_auth),
+        Some(mounted) => (
+            Some(mounted.wellknown),
+            Some(mounted.api_keys),
+            Some(mounted.bridge_auth),
         ),
         None => (None, None, None),
     };

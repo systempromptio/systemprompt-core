@@ -93,7 +93,7 @@ impl<'a> MemberHost<'a> {
         self
     }
 
-    fn owned_by_identity(&self) -> bool {
+    const fn owned_by_identity(&self) -> bool {
         self.identity_plane && matches!(self.owner, Some((_, StandingTag::Core)))
     }
 

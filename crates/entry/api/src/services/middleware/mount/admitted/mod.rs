@@ -124,7 +124,13 @@ pub fn mount_admitted(
         let wraps = set.set.materialize_wraps(&resolved)?;
         let group = decorate(
             set,
-            mount_set(set, routers, &wraps, layers, admitted.reservations(), base)?,
+            mount_set(
+                set,
+                routers,
+                &wraps,
+                layers,
+                (admitted.reservations(), base),
+            )?,
         );
         match by_base.iter_mut().find(|(at, _)| *at == base) {
             Some((_, existing)) => *existing = std::mem::take(existing).merge(group),

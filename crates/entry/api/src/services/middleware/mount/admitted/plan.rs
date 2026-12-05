@@ -122,8 +122,7 @@ pub(super) fn mount_set(
     routers: Vec<Router>,
     wraps: &SetWraps,
     layers: &MountLayers,
-    reservations: Reservations,
-    base: BasePath,
+    (reservations, base): (Reservations, BasePath),
 ) -> Result<Router, MountError> {
     let mut planned: Vec<PlannedGroup> = Vec::new();
     for (def, router) in set.set.defs().iter().zip(routers) {
@@ -153,7 +152,13 @@ pub(super) fn mount_set(
     }
     let mut mounted = Router::new();
     for group in planned {
-        let protected = mount_plan(group.router, &group.plan, wraps, layers, base, &group.path)?;
+        let protected = mount_plan(
+            group.router,
+            &group.plan,
+            wraps,
+            layers,
+            (base, &group.path),
+        )?;
         mounted = mounted.merge(if group.guarded {
             reserved_guard::guarded(protected, LayerReach::Routes, reservations)
         } else {
@@ -197,8 +202,7 @@ fn mount_plan(
     plan: &RoutePlan,
     wraps: &SetWraps,
     layers: &MountLayers,
-    base: BasePath,
-    path: &str,
+    (base, path): (BasePath, &str),
 ) -> Result<Router, MountError> {
     let router = match (plan.inner.as_ref(), wraps.token_gate.as_ref()) {
         (Some(inner), Some(gate))

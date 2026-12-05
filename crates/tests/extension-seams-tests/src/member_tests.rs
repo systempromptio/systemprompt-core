@@ -17,10 +17,8 @@ use systemprompt::harness::governance::{Governance, GovernanceExtension};
 use systemprompt::harness::members::core_members;
 use systemprompt::routines::RoutinesConfig;
 use systemprompt::routines::farm::{FarmConfig, FarmRetryPolicy};
-use systemprompt_identifiers::engine::{
-    DestinationKey, ExtensionId, RunExecutorKind, SettingsSectionId,
-};
-use systemprompt_identifiers::{ContextId, McpServerId};
+use systemprompt_identifiers::engine::{DestinationKey, RunExecutorKind, SettingsSectionId};
+use systemprompt_identifiers::{ContextId, ExtensionId, McpServerId};
 
 use crate::support::{MemorySettings, context, host};
 

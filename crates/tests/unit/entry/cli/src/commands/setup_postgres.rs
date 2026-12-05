@@ -50,7 +50,6 @@ pub(super) struct DbUrl {
     pub(super) password: String,
     pub(super) host: String,
     pub(super) port: u16,
-    pub(super) database: String,
 }
 
 pub(super) fn db_url() -> DbUrl {
@@ -68,7 +67,6 @@ pub(super) fn db_url() -> DbUrl {
             .expect("DATABASE_URL carries a host")
             .to_owned(),
         port: url.port().unwrap_or(5432),
-        database: url.path().trim_start_matches('/').to_owned(),
     }
 }
 
