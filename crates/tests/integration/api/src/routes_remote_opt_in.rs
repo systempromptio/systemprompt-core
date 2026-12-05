@@ -66,6 +66,11 @@ fn handler(pool: &DbPool, config: RemoteRuntimeConfig) -> RemoteRunHandler {
         store.clone(),
         Arc::new(UserRepository::new(pool)),
         None,
+    )
+    .sealing_with(
+        systemprompt_agent_runs::approvals::DecisionSealer::from_store(
+            &*systemprompt_test_fixtures::fixture_secret_store(),
+        ),
     );
     let launcher = launcher(pool, &config);
     RemoteRunHandler::new(RemoteRunParts {

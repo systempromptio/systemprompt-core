@@ -321,6 +321,11 @@ fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         store.clone(),
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
+    )
+    .sealing_with(
+        systemprompt_agent_runs::approvals::DecisionSealer::from_store(
+            &*systemprompt_test_fixtures::fixture_secret_store(),
+        ),
     );
     let policy = match policy {
         Some(policy) => policy,

@@ -9,13 +9,16 @@
 //! is bound to its server and tool as two fields, so a target whose governed
 //! name collides with a granted one is never auto-allowed; the owner is shown
 //! both fields; and the instance holds a call only for a well-formed target
-//! on one of its enabled internal servers.
+//! on one of its enabled internal servers. A standing grant ends only when its
+//! session completes, fails or is cancelled.
 
 use std::sync::Arc;
 
 use anyhow::Result;
 use serde_json::{Value, json};
-use systemprompt_agent_runs::approvals::{ApprovalLinkRepository, DecisionPolicy, HeldCalls};
+use systemprompt_agent_runs::approvals::{
+    ApprovalLinkRepository, DecisionPolicy, DecisionSealer, HeldCalls,
+};
 use systemprompt_agent_runs::remote::HeldTargets;
 use systemprompt_agent_runs::sessions::{NewSession, SessionRepository};
 use systemprompt_agent_runs::{ApprovalDecider, ApprovalService, SessionService};
@@ -34,25 +37,25 @@ use systemprompt_models::sessions::{
 };
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
-    fixture_notification_sink, fixture_services_view, seed_admin_credential,
+    fixture_notification_sink, fixture_secret_store, fixture_services_view, seed_admin_credential,
 };
 use systemprompt_traits::{
-    ConfigWatch, HeldCallAdmission, HeldCallClaim, HeldCallLedger, HeldCallRefusal,
+    ConfigWatch, HeldCallAdmission, HeldCallClaim, HeldCallLedger, HeldCallRefusal, HeldHolder,
 };
 use systemprompt_users::UserRepository;
 
 use super::common::setup_ctx;
 
-const SERVER: &str = "calendar";
-const TOOL: &str = "create_event";
+pub(super) const SERVER: &str = "calendar";
+pub(super) const TOOL: &str = "create_event";
 
 pub(super) struct Ledger {
     _ctx: Arc<AppContext>,
-    pool: DbPool,
+    pub(super) pool: DbPool,
     sessions: SessionService,
-    decider: ApprovalDecider,
-    store: ApprovalRepository,
-    held: HeldCalls,
+    pub(super) decider: ApprovalDecider,
+    pub(super) store: ApprovalRepository,
+    pub(super) held: HeldCalls,
 }
 
 pub(super) fn mount(pool: &DbPool, ctx: Arc<AppContext>, policy: DecisionPolicy) -> Ledger {
@@ -64,7 +67,8 @@ pub(super) fn mount(pool: &DbPool, ctx: Arc<AppContext>, policy: DecisionPolicy)
         store.clone(),
         Arc::new(UserRepository::new(pool)),
         Some(fixture_notification_sink(pool)),
-    );
+    )
+    .sealing_with(DecisionSealer::from_store(&*fixture_secret_store()));
     Ledger {
         _ctx: ctx,
         pool: pool.clone(),
@@ -75,7 +79,7 @@ pub(super) fn mount(pool: &DbPool, ctx: Arc<AppContext>, policy: DecisionPolicy)
     }
 }
 
-async fn ledger(label: &str) -> Result<(Ledger, UserId)> {
+pub(super) async fn ledger(label: &str) -> Result<(Ledger, UserId)> {
     let (pool, ctx) = setup_ctx().await?;
     let owner = seed_admin_credential(&pool, label).await?.user_id;
     Ok((
@@ -153,7 +157,7 @@ pub(super) async fn hold_with(
     Ok(call_id)
 }
 
-async fn held(state: &Ledger, owner: &UserId, context_id: &ContextId) -> Result<CallId> {
+pub(super) async fn held(state: &Ledger, owner: &UserId, context_id: &ContextId) -> Result<CallId> {
     hold(state, owner, context_id, Some(&target(SERVER, TOOL))).await
 }
 
@@ -181,22 +185,22 @@ pub(super) async fn decide_with(
         .outcome)
 }
 
-struct Sent<'a> {
-    context_id: &'a ContextId,
-    owner: &'a UserId,
-    call_id: Option<&'a CallId>,
-    server: &'a str,
-    tool: &'a str,
-    arguments: Value,
+pub(super) struct Sent<'a> {
+    pub(super) context_id: &'a ContextId,
+    pub(super) owner: &'a UserId,
+    pub(super) call_id: Option<&'a CallId>,
+    pub(super) server: &'a str,
+    pub(super) tool: &'a str,
+    pub(super) arguments: Value,
 }
 
-async fn send(state: &Ledger, claim: Sent<'_>) -> Result<HeldCallAdmission> {
+pub(super) async fn send(state: &Ledger, claim: Sent<'_>) -> Result<HeldCallAdmission> {
     let tool = McpToolName::new(claim.tool);
     let server = McpServerId::new(claim.server);
     state
         .held
         .admit(HeldCallClaim {
-            context_id: claim.context_id,
+            holder: HeldHolder::Session(claim.context_id),
             owner: claim.owner,
             call_id: claim.call_id,
             server: &server,
@@ -207,7 +211,11 @@ async fn send(state: &Ledger, claim: Sent<'_>) -> Result<HeldCallAdmission> {
         .map_err(|error| anyhow::anyhow!(error))
 }
 
-fn named<'a>(context_id: &'a ContextId, owner: &'a UserId, call_id: &'a CallId) -> Sent<'a> {
+pub(super) fn named<'a>(
+    context_id: &'a ContextId,
+    owner: &'a UserId,
+    call_id: &'a CallId,
+) -> Sent<'a> {
     Sent {
         context_id,
         owner,
@@ -218,7 +226,7 @@ fn named<'a>(context_id: &'a ContextId, owner: &'a UserId, call_id: &'a CallId) 
     }
 }
 
-async fn set_state(state: &Ledger, context_id: &ContextId, to: &str) -> Result<()> {
+pub(super) async fn set_state(state: &Ledger, context_id: &ContextId, to: &str) -> Result<()> {
     sqlx::query("UPDATE session_records SET state = $2 WHERE context_id = $1")
         .bind(context_id.as_str())
         .bind(to)
@@ -227,7 +235,7 @@ async fn set_state(state: &Ledger, context_id: &ContextId, to: &str) -> Result<(
     Ok(())
 }
 
-const fn refused(refusal: HeldCallRefusal) -> HeldCallAdmission {
+pub(super) const fn refused(refusal: HeldCallRefusal) -> HeldCallAdmission {
     HeldCallAdmission::Refused(refusal)
 }
 
@@ -518,13 +526,12 @@ async fn a_named_held_call_still_pending_denied_or_expired_is_refused_despite_a_
         send(&state, named(&context_id, &owner, &denied)).await?,
         refused(HeldCallRefusal::Denied)
     );
-    let expired = held(&state, &owner, &context_id).await?;
-    sqlx::query(
-        "UPDATE approval_requests SET status = 'expired', decided_at = NOW() WHERE call_id = $1",
-    )
-    .bind(expired.as_str())
-    .execute(state.pool.write_pool().as_ref())
-    .await?;
+    let expired = hold_lapsing(&state, &owner, &context_id).await?;
+    tokio::time::sleep(std::time::Duration::from_millis(1_200)).await;
+    assert!(
+        state.store.expire_one(&expired).await?.is_some(),
+        "the held call lapsed and the store marked it expired"
+    );
     assert_eq!(
         send(&state, named(&context_id, &owner, &expired)).await?,
         refused(HeldCallRefusal::Denied)
@@ -532,8 +539,38 @@ async fn a_named_held_call_still_pending_denied_or_expired_is_refused_despite_a_
     Ok(())
 }
 
+pub(super) async fn hold_lapsing(
+    state: &Ledger,
+    owner: &UserId,
+    context_id: &ContextId,
+) -> Result<CallId> {
+    let call_id = CallId::new(format!("call-{}", uuid::Uuid::new_v4()));
+    let target = target(SERVER, TOOL);
+    state
+        .store
+        .open_unique(&NewApprovalRequest {
+            call_id: &call_id,
+            tool_name: &target.governed_name(),
+            server_name: &McpServerId::try_new("engine")?,
+            target: Some(&target),
+            arguments: &arguments(),
+            requested_by: owner,
+            session_id: None,
+            trace_id: None,
+            rule: "remote_session_ask",
+            expires_in_seconds: 1,
+        })
+        .await?;
+    state
+        .decider
+        .approvals()
+        .record_requested(context_id, &call_id, None)
+        .await?;
+    Ok(call_id)
+}
+
 #[tokio::test]
-async fn a_standing_grant_is_honoured_only_while_its_session_is_live() -> Result<()> {
+async fn a_standing_grant_is_honoured_until_its_session_ends() -> Result<()> {
     let (state, owner) = ledger("held-live").await?;
     let context_id = session(&state, &owner).await?;
     let call = held(&state, &owner, &context_id).await?;
@@ -542,9 +579,15 @@ async fn a_standing_grant_is_honoured_only_while_its_session_is_live() -> Result
         call_id: None,
         ..named(&context_id, &owner, &call)
     };
-    set_state(&state, &context_id, "running").await?;
-    assert_eq!(send(&state, unasked()).await?, HeldCallAdmission::Standing);
-    for ended in ["idle", "offline", "completed", "failed", "cancelled"] {
+    for live in ["running", "awaiting_approval", "idle", "offline"] {
+        set_state(&state, &context_id, live).await?;
+        assert_eq!(
+            send(&state, unasked()).await?,
+            HeldCallAdmission::Standing,
+            "a session {live} keeps its standing grant"
+        );
+    }
+    for ended in ["completed", "failed", "cancelled"] {
         set_state(&state, &context_id, ended).await?;
         assert_eq!(
             send(&state, unasked()).await?,
