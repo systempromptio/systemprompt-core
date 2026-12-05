@@ -372,6 +372,7 @@ async fn granting_to_the_owner_is_refused() {
     let pool = setup.app.db_pool();
     let owner = registered(pool, "grant-owner", true).await;
     let target = folder(&setup, &owner).await;
+    let before = held(&setup, &target.id, &owner.id).await;
 
     run(
         &setup,
@@ -379,7 +380,7 @@ async fn granting_to_the_owner_is_refused() {
     )
     .await
     .expect_err("the owner is never granted a level");
-    assert!(held(&setup, &target.id, &owner.id).await.is_empty());
+    assert_eq!(held(&setup, &target.id, &owner.id).await, before);
 }
 
 #[tokio::test]

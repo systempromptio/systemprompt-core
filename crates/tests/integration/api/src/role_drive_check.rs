@@ -104,11 +104,17 @@ async fn a_policy_refused_write_gets_the_writes_refusal_and_no_hold() -> Result<
             continue;
         }
         let before = decisions(&ledger.pool, &owner.user_id).await?;
+        let opened = holds(&ledger.pool, &context_id).await?;
         let checked = check(role(), &write.held).await?;
         let recorded = decisions(&ledger.pool, &owner.user_id).await? - before;
         assert_eq!(checked.status, StatusCode::FORBIDDEN, "{}", write.uri);
         assert_eq!(error_key(&checked), "agent_forbidden", "{}", write.uri);
-        assert_eq!(holds(&ledger.pool, &context_id).await?, 0, "{}", write.uri);
+        assert_eq!(
+            holds(&ledger.pool, &context_id).await?,
+            opened,
+            "{} opens no hold",
+            write.uri
+        );
 
         let pending = held(&ledger, (&owner.user_id, &context_id), &write).await?;
         let mid = decisions(&ledger.pool, &owner.user_id).await?;

@@ -483,6 +483,22 @@ async fn no_open_value_carries_a_member_sealed_capability() {
             type_name::<systemprompt_models::auth::DynTokenRevocations>(),
             carrier::<systemprompt_oauth::repository::JtiRevocationChecker>(),
         ),
+        (
+            type_name::<systemprompt_extension::router::DynConsumerCatalog>(),
+            carrier::<systemprompt_gateway_entry::http::bridge::BridgeConsumerCatalog>(),
+        ),
+        (
+            type_name::<Arc<systemprompt_documents::live_pages::LivePages>>(),
+            carrier::<systemprompt_documents::live_pages::LivePages>(),
+        ),
+        (
+            type_name::<Arc<systemprompt_files_entry::http::host::FilesHttpHost>>(),
+            carrier::<systemprompt_files_entry::http::host::FilesHttpHost>(),
+        ),
+        (
+            type_name::<Arc<systemprompt_identity_entry::http::IdentityHttpHost>>(),
+            carrier::<systemprompt_identity_entry::http::IdentityHttpHost>(),
+        ),
     ];
     let host: HashSet<TypeId> = state.host_types().map(|(id, _)| id).collect();
     let member_sealed: BTreeSet<&str> = state

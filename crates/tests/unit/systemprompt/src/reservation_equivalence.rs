@@ -604,7 +604,14 @@ fn each_disableable_member_removes_only_its_own_rows() {
             },
         };
         exercised += 1;
-        if let Some(mismatch) = removal_mismatch(&full, &admitted, &disabled) {
+        let mut gone = disabled.clone();
+        gone.extend(
+            admitted
+                .withheld()
+                .iter()
+                .map(|withheld| withheld.owner.as_str().to_owned()),
+        );
+        if let Some(mismatch) = removal_mismatch(&full, &admitted, &gone) {
             failures.push(format!("with {disabled:?} disabled: {mismatch}"));
         }
     }

@@ -331,14 +331,15 @@ async fn the_mounted_rendered_route_is_framed_by_the_app_alone_and_needs_a_sessi
     use axum::extract::ConnectInfo;
     use systemprompt_api::services::server::{ReadinessState, setup_api_server};
     use systemprompt_manifest::profile::RateLimitsConfig;
-    use systemprompt_test_fixtures::fixture_app_context_with_config;
+    use systemprompt_test_fixtures::fixture_app_context_with_extensions;
 
     let bootstrap = ensure_test_bootstrap();
     let pool = test_db_pool().await;
     let mut config = fixture_config(&bootstrap.database_url);
     config.rate_limits = RateLimitsConfig::disabled();
     config.trusted_proxies = Vec::new();
-    let ctx = fixture_app_context_with_config(config).await?;
+    let ctx = fixture_app_context_with_extensions(config, crate::common::reference_admitted(&[])?)
+        .await?;
     let server = setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {

@@ -253,7 +253,7 @@ pub fn principal_bound(state: &BridgeRouteState) -> Router {
     )
 }
 
-struct BridgeConsumerCatalog {
+pub struct BridgeConsumerCatalog {
     state: BridgeRouteState,
 }
 
