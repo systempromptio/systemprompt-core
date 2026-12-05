@@ -128,6 +128,8 @@ mod documents_media_read;
 #[cfg(test)]
 mod documents_node_ids_backfill;
 #[cfg(test)]
+mod documents_notice_policy;
+#[cfg(test)]
 mod documents_notification_facts;
 #[cfg(test)]
 mod documents_pdf_images;

@@ -53,6 +53,7 @@ mod agent_moves;
 mod agent_queries;
 mod catalog;
 mod directory;
+mod notice_policy;
 mod probe;
 mod request;
 mod resolve;

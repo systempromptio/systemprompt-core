@@ -1,7 +1,9 @@
 //! Per-reader visibility of document-store resources for notifications.
 //!
-//! A document is visible to a reader who holds any level on it, with its
-//! excerpt only from `comment` up; a comment follows its document, and a
+//! A document is visible to a reader who holds any level on it and whose
+//! `view` the authz hook allows in probe mode, the two steps a read takes
+//! (`DocumentAccessService::readable_levels_of`), with its excerpt only from
+//! `comment` up; a comment follows its document, and a
 //! deleted comment or trashed document is hidden. A folder is visible the same
 //! way, by the level each reader holds on it (its owner, or a grant on it or
 //! on a folder above it that it inherits); a missing or trashed folder, or an
@@ -55,9 +57,11 @@ impl DocumentVisibility {
         };
         let level = self
             .access
-            .level_of(&document, reader)
+            .readable_levels_of(&document, std::slice::from_ref(reader))
             .await
-            .map_err(|error| failed(DOCUMENT, error))?;
+            .map_err(|error| failed(DOCUMENT, error))?
+            .pop()
+            .flatten();
         Ok(verdict(level))
     }
 
@@ -77,7 +81,7 @@ impl DocumentVisibility {
         };
         let levels = self
             .access
-            .levels_of(&document, readers)
+            .readable_levels_of(&document, readers)
             .await
             .map_err(|error| failed(DOCUMENT, error))?;
         Ok(levels.into_iter().map(verdict).collect())

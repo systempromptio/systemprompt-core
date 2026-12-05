@@ -42,7 +42,7 @@ impl DocumentAccessService {
         Ok(Some(self.pairs_with_roles(user, &roles).await?))
     }
 
-    async fn pairs_with_roles(
+    pub(super) async fn pairs_with_roles(
         &self,
         user: &UserId,
         roles: &[String],
