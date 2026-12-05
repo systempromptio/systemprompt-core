@@ -92,8 +92,9 @@ pub enum MountError {
     GatewayRouteOutsideClaim { path: String, claimed: &'static str },
 
     #[error(
-        "gateway route of {owner} selects a protection layer, token gate or response contract, \
-         or declares a named body limit or the unthrottled rate without core standing"
+        "gateway route of {owner} selects a protection layer, token gate, response contract or \
+         step-up, waits on a provided value, or declares a named body limit or the unthrottled \
+         rate without core standing"
     )]
     GatewayRouteSelection { owner: ExtensionId },
 

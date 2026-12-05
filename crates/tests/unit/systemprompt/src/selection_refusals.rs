@@ -4,8 +4,8 @@
 //! named body limit or the unthrottled rate, and admits the same routes
 //! without the selection. A route naming a body limit its set never registers,
 //! and a step-up selected before any route, are refused when the set is read. A
-//! gateway declaration selecting a protection layer is refused, and one at the
-//! own-prefixes claim with no gateway conferral is refused.
+//! gateway declaration selecting a protection layer or a step-up is refused,
+//! and one at the own-prefixes claim with no gateway conferral is refused.
 
 use axum::middleware::Next;
 use systemprompt::CompositionError;
@@ -235,6 +235,28 @@ fn a_gateway_declaration_selecting_a_protection_layer_is_refused() {
             )
             .layer(ProtectionLayer::RefuseFileManagedClientWrites)
             .route(http::Method::POST, "/bridge/notifications/read", ok, PLAIN)
+            .build(),
+        )
+    });
+    assert!(
+        matches!(
+            &error,
+            CompositionError::GatewayRouteSelection { owner } if owner.as_str() == "probe-install"
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_gateway_declaration_selecting_a_step_up_is_refused() {
+    let error = gateway_refusal(|| {
+        GatewayRouteDecl::new(
+            RouteSet::gateway::<ProbeState>(
+                GatewayPath::BridgeNotifications,
+                RouteGroup::Extensions,
+            )
+            .route(http::Method::POST, "/bridge/notifications/read", ok, PLAIN)
+            .step_up(RECENT_SIGN_IN)
             .build(),
         )
     });

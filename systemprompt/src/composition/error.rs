@@ -120,8 +120,9 @@ pub enum CompositionError {
         prefix: &'static str,
     },
     #[error(
-        "{owner} gateway route selects a protection layer, token gate or response contract, or \
-         declares a named body limit or the unthrottled rate without core standing"
+        "{owner} gateway route selects a protection layer, token gate, response contract or \
+         step-up, waits on a provided value, or declares a named body limit or the unthrottled \
+         rate without core standing"
     )]
     GatewayRouteSelection { owner: ExtensionId },
     #[error("{owner} gateway route without conferral")]

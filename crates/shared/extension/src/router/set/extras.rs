@@ -173,15 +173,19 @@ impl RouteSet {
     #[must_use]
     pub fn selects_core_only(&self) -> bool {
         self.selects_anything()
-            || self
-                .selected
-                .conditions
-                .iter()
-                .any(|condition| matches!(condition, RouteCondition::Provided(_)))
+            || self.waits_on_provided()
             || self.defs.iter().any(|def| {
                 def.spec.limits.rate.is_unthrottled()
                     || matches!(def.spec.limits.body, BodyLimit::Named(_))
             })
+    }
+
+    #[must_use]
+    pub fn waits_on_provided(&self) -> bool {
+        self.selected
+            .conditions
+            .iter()
+            .any(|condition| matches!(condition, RouteCondition::Provided(_)))
     }
 
     #[must_use]
