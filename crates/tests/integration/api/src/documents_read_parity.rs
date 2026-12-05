@@ -13,7 +13,7 @@ use systemprompt_documents::mcp::{
 };
 use systemprompt_documents::views::{NodeRange, ReadInput, ReadView};
 use systemprompt_extension::DynNotificationInbox;
-use systemprompt_extension::mcp::McpToolHandler;
+use systemprompt_extension::mcp::{McpToolHandler, REFUSAL_CLASS_KEY};
 use systemprompt_files_entry::http::documents::{DocumentsState, router};
 use systemprompt_identifiers::{
     DocumentId, DocumentNodeId, DocumentRevisionId, McpExecutionId, McpServerId, UserId,
@@ -220,10 +220,14 @@ async fn every_read_view_answers_alike_over_rest_and_mcp() -> Result<()> {
         .handle(missing, &mcp_ctx, &McpExecutionId::generate())
         .await
         .expect_err("unknown node");
-    let mcp = refusal_result(&error)
+    let mut mcp = refusal_result(&error)
         .and_then(|r| r.structured_content)
         .expect("refusal");
     assert_eq!(refused["error_key"], mcp["code"]);
+    let class = mcp
+        .as_object_mut()
+        .and_then(|fields| fields.remove(REFUSAL_CLASS_KEY));
+    assert!(class.is_some(), "the MCP refusal names its class");
     assert_eq!(refused["detail"], mcp);
     Ok(())
 }
