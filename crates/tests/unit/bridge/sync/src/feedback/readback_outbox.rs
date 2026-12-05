@@ -9,7 +9,7 @@ fn every_host_has_actual_entrypoint_and_supporting_file_readback() {
         EvaluatorClient::Hermes,
         EvaluatorClient::ClaudeDesktop,
     ] {
-        let (dir, receipt) = prepared(host);
+        let (dir, receipt) = prepared(host.clone());
         #[cfg(unix)]
         assert!(receipt.fully_verified());
         #[cfg(not(unix))]
@@ -24,7 +24,7 @@ fn every_host_has_actual_entrypoint_and_supporting_file_readback() {
         assert!(
             readback::verify(
                 dir.path(),
-                &plan(host),
+                &plan(host.clone()),
                 ConsumerInstallationId::new("installation")
             )
             .is_err()
@@ -211,11 +211,11 @@ fn every_host_upgrade_and_rollback_reverify_active_bytes_and_retain_offline_gene
         EvaluatorClient::Hermes,
         EvaluatorClient::ClaudeDesktop,
     ] {
-        let (dir, initial) = prepared(host);
+        let (dir, initial) = prepared(host.clone());
         let path = dir.path().join("outbox.json");
         let outbox = Outbox::new(path.clone(), scope("device"));
         let first = outbox.enqueue(initial).unwrap();
-        let mut upgraded = plan(host);
+        let mut upgraded = plan(host.clone());
         upgraded.generation = 2;
         upgraded.publication_id = PublicationId::new("upgrade-publication");
         upgraded.revision_id = ResourceRevisionId::new("upgraded-revision");
@@ -247,12 +247,12 @@ fn every_host_upgrade_and_rollback_reverify_active_bytes_and_retain_offline_gene
         assert!(
             readback::verify(
                 dir.path(),
-                &plan(host),
+                &plan(host.clone()),
                 ConsumerInstallationId::new("stale")
             )
             .is_err()
         );
-        let mut rollback = plan(host);
+        let mut rollback = plan(host.clone());
         rollback.generation = 3;
         rollback.publication_id = PublicationId::new("rollback-publication");
         readback::materialize(dir.path(), &rollback).unwrap();

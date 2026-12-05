@@ -14,8 +14,18 @@ pub use device_credentials::ConsumerDeviceCredentials;
 pub use receipts::verify_readback;
 pub use sessions::ConsumerSessionBinding;
 
+use systemprompt_models::bridge::host::{HostCatalog, SkillLayout};
 use systemprompt_models::feedback::EvaluatorClient;
 
-pub const fn host_key(host: EvaluatorClient) -> &'static str {
+use crate::managed::{ManagedError, Result};
+
+#[must_use]
+pub fn host_key(host: &EvaluatorClient) -> &str {
     host.as_str()
+}
+
+pub(super) fn skill_layout(host: &EvaluatorClient, hosts: &HostCatalog) -> Result<SkillLayout> {
+    host.skill_layout(hosts).ok_or(ManagedError::Invalid {
+        reason: "The host is not in this instance's host catalog",
+    })
 }

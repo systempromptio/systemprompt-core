@@ -20,7 +20,7 @@ use systemprompt_manifest::services::external_agent::{
     ExternalAgentConfig, ExternalAgentKind, HostOwnedDeclaration,
 };
 use systemprompt_marketplace_entry::http::managed::consumer::instance_serves;
-use systemprompt_models::bridge::host::{ConfigOwner, HostKind};
+use systemprompt_models::bridge::host::{ConfigOwner, HostKind, SkillLayout};
 use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::{
     bridge_version_is_supported, manifest_min_bridge_version, min_bridge_version,
@@ -59,6 +59,7 @@ fn harness_declaration() -> HostOwnedDeclaration {
     HostOwnedDeclaration {
         product: HostProductId::new("harness"),
         min_bridge_version: Some(harness_floor()),
+        skill_layout: SkillLayout::Claude,
     }
 }
 
@@ -330,25 +331,31 @@ fn a_host_named_only_by_an_extension_key_still_raises_the_floor() {
 #[test]
 fn consumer_authorization_for_harness_follows_the_instance_declaration() {
     assert!(
-        !instance_serves(&ServicesConfig::default(), EvaluatorClient::Harness),
+        !instance_serves(
+            &ServicesConfig::default(),
+            &EvaluatorClient::Host(harness())
+        ),
         "host=harness is refused on an instance that declares nothing"
     );
     assert!(!instance_serves(
         &declaring(&[("harness", false)]),
-        EvaluatorClient::Harness
+        &EvaluatorClient::Host(harness())
     ));
     assert!(
-        instance_serves(&declaring(&[("harness", true)]), EvaluatorClient::Harness),
+        instance_serves(
+            &declaring(&[("harness", true)]),
+            &EvaluatorClient::Host(harness())
+        ),
         "host=harness is admitted once the instance enables it"
     );
     assert!(instance_serves(
         &ServicesConfig::default(),
-        EvaluatorClient::ClaudeCode
+        &EvaluatorClient::ClaudeCode
     ));
     assert!(
         !instance_serves(
             &declaring(&[("claude_code", false)]),
-            EvaluatorClient::ClaudeCode
+            &EvaluatorClient::ClaudeCode
         ),
         "a bridge-configured host the instance switched off is refused too"
     );

@@ -5,8 +5,6 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::HostId;
-
 use super::{ClientKind, OriginParseError};
 use crate::bridge::host::{HostAppKind, HostKind, HostProduct};
 use crate::feedback::EvaluatorClient;
@@ -33,7 +31,7 @@ impl From<EvaluatorClient> for ClientKind {
             EvaluatorClient::Codex => Self::Codex,
             EvaluatorClient::OpenCode => Self::OpenCode,
             EvaluatorClient::Hermes => Self::Hermes,
-            EvaluatorClient::Harness => Self::Host(HostId::new(client.as_str())),
+            EvaluatorClient::Host(id) => Self::Host(id),
         }
     }
 }

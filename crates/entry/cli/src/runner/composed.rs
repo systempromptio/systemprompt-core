@@ -20,6 +20,7 @@ use super::{interrupt, run_with};
 use crate::kernel::{
     CommandOwner, CommandRegistry, RegistryError, ResolvedCommand, kernel_commands,
 };
+use crate::server_launch::DynServerLauncher;
 
 /// Admits the composition against a profile's disabled-member list.
 ///
@@ -56,6 +57,7 @@ pub fn run_composed<A>(
     declared: &DeclaredCommands,
     secrets: SecretsSources,
     cloud: Option<DynCloudAccess>,
+    server: Option<DynServerLauncher>,
     admit: A,
 ) -> Result<ExitCode, CliRunError>
 where
@@ -71,6 +73,7 @@ where
         registry,
         secrets,
         cloud,
+        server,
         Box::new(admit),
     )));
     match interrupt::exit_code(outcome) {

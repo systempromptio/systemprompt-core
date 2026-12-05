@@ -202,7 +202,8 @@ async fn fixture_with(
                 &credential.credential,
                 &request.resource_id,
                 &request.publication_id,
-                request.host,
+                request.host.clone(),
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
             )
             .await
             .expect("installation plan");
@@ -236,12 +237,16 @@ impl Fixture {
     pub async fn receipt_binding(&self) -> SessionBindingRequest {
         let receipt = self
             .repo
-            .record_consumer_receipt(&self.credential.credential, &self.request)
+            .record_consumer_receipt(
+                &self.credential.credential,
+                &self.request,
+                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+            )
             .await
             .expect("receipt");
         SessionBindingRequest {
             receipt_id: receipt.receipt_id,
-            host: self.request.host,
+            host: self.request.host.clone(),
             session_id: NativeSessionId::new("session"),
         }
     }

@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Source gates"
+text = "`lint-layers` holds the app and entry peer edges to a declared DAG: an app-to-app edge outside the eight listed edges fails, and an entry crate depends on no other entry crate. `lint-taxonomy` gains rule 7: a `src` file of a kernel or capability crate names no host id `harness` in a string literal and no `EvaluatorClient::Harness` (the facade and the device crates are exempt)."

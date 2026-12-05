@@ -5,9 +5,9 @@
 //! canonical files read back against that copy, so a revision captured before
 //! those excludes existed still ships a clean tree and still verifies.
 //!
-//! The rendered Claude Code and Claude Desktop `SKILL.md` carries the authored
-//! pass-through frontmatter after `name` and `description`; the other hosts'
-//! skill formats keep the two keys alone.
+//! The `SKILL.md` rendered for a host whose [`SkillLayout`] is `Claude`
+//! carries the authored pass-through frontmatter after `name` and
+//! `description`; the other layouts keep the two keys alone.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +19,7 @@ use systemprompt_identifiers::{ManagedResourceId, PublicationId};
 use systemprompt_manifest::services::skill_frontmatter::{
     authored_skill_frontmatter, split_skill_frontmatter,
 };
+use systemprompt_models::bridge::host::SkillLayout;
 use systemprompt_models::bridge::manifest::skill_frontmatter::render_passthrough_frontmatter;
 use systemprompt_models::feedback::receipts::{
     ConsumerInstallationPlan, FileReadback, InstallationPlanFile, ReadbackStatus,
@@ -31,7 +32,7 @@ pub(super) fn ships(path: &str) -> bool {
 
 pub(super) fn runtime_files(
     bundle: &RevisionBundle,
-    host: EvaluatorClient,
+    layout: SkillLayout,
     key: &str,
 ) -> Result<Vec<InstallationPlanFile>> {
     let mut files = Vec::new();
@@ -69,7 +70,7 @@ pub(super) fn runtime_files(
     }
     files.push(InstallationPlanFile {
         path: "SKILL.md".to_owned(),
-        bytes: render_skill(bundle, host, key)?.into_bytes(),
+        bytes: render_skill(bundle, layout, key)?.into_bytes(),
         executable: false,
     });
     files.sort_by(|a, b| a.path.cmp(&b.path));
@@ -79,7 +80,7 @@ pub(super) fn runtime_files(
     Ok(files)
 }
 
-fn render_skill(bundle: &RevisionBundle, host: EvaluatorClient, key: &str) -> Result<String> {
+fn render_skill(bundle: &RevisionBundle, layout: SkillLayout, key: &str) -> Result<String> {
     let root = bundle.revision_files(&bundle.root)?;
     let (name, description, raw, frontmatter) = if let Some(config) = root.0.get("config.yaml") {
         let config: systemprompt_manifest::DiskSkillConfig =
@@ -107,25 +108,19 @@ fn render_skill(bundle: &RevisionBundle, host: EvaluatorClient, key: &str) -> Re
         )
     };
     let instructions = systemprompt_manifest::strip_frontmatter(raw);
-    let (rendered_name, passthrough) = match host {
-        EvaluatorClient::ClaudeCode | EvaluatorClient::ClaudeDesktop | EvaluatorClient::Harness => {
-            (
-                key.replace('_', "-"),
-                render_passthrough_frontmatter(frontmatter.as_ref()).map_err(integrity)?,
-            )
-        },
-        EvaluatorClient::OpenCode => (kebab_dir(key), String::new()),
-        EvaluatorClient::Codex | EvaluatorClient::Hermes => (name, String::new()),
+    let (rendered_name, passthrough) = match layout {
+        SkillLayout::Claude => (
+            key.replace('_', "-"),
+            render_passthrough_frontmatter(frontmatter.as_ref()).map_err(integrity)?,
+        ),
+        SkillLayout::KebabName => (kebab_dir(key), String::new()),
+        SkillLayout::AuthoredName => (name, String::new()),
     };
     let rendered_name = serde_json::to_string(&rendered_name).map_err(integrity)?;
     let description = serde_json::to_string(&description).map_err(integrity)?;
-    let instructions = match host {
-        EvaluatorClient::ClaudeCode | EvaluatorClient::ClaudeDesktop | EvaluatorClient::Harness => {
-            instructions.trim()
-        },
-        EvaluatorClient::OpenCode | EvaluatorClient::Codex | EvaluatorClient::Hermes => {
-            instructions.trim_end()
-        },
+    let instructions = match layout {
+        SkillLayout::Claude => instructions.trim(),
+        SkillLayout::KebabName | SkillLayout::AuthoredName => instructions.trim_end(),
     };
     Ok(format!(
         "---\nname: {rendered_name}\ndescription: {description}\n{passthrough}---\n\n{instructions}\n"
@@ -137,6 +132,7 @@ pub(super) struct PlanIdentity {
     pub(super) resource_id: ManagedResourceId,
     pub(super) generation: i64,
     pub(super) host: EvaluatorClient,
+    pub(super) layout: SkillLayout,
 }
 
 pub(super) fn build_plan(
@@ -149,6 +145,7 @@ pub(super) fn build_plan(
         resource_id,
         generation,
         host,
+        layout,
     } = identity;
     bundle.verify()?;
     let canonical_files = bundle
@@ -179,7 +176,7 @@ pub(super) fn build_plan(
             .map_err(integrity)?,
         host,
         canonical_files,
-        runtime_files: runtime_files(bundle, host, key)?,
+        runtime_files: runtime_files(bundle, layout, key)?,
     })
 }
 

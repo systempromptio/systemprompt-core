@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "CLI server launch"
+text = "The CLI no longer links the HTTP API crate. `infra services serve` binds and runs the server through a server-launch contract the CLI defines (`ServerLauncher`, `BoundServer`) and the composition supplies; the `systemprompt` facade supplies `ApiServerLauncher`. A binary composed without a launcher refuses `infra services serve` with `ServerLaunchError::NotLinked`. Migrate a direct `run_composed` call by passing `Some(Arc::new(systemprompt::api::ApiServerLauncher))` (or `None`) as the new `server` argument; `Composition::run` callers change nothing."
+
+[[crate]]
+name = "systemprompt-cli"
+section = "Breaking"
+text = "`run_composed` takes `server: Option<DynServerLauncher>` after `cloud`; `KernelHost` gains `server_launcher`; the crate no longer depends on `systemprompt-api`."
+
+[[crate]]
+name = "systemprompt-cli"
+section = "Added"
+text = "`server_launch::{ServerLauncher, BoundServer, BindRequest, DynServerLauncher, ServerLaunchError}` and `CommandContext::{with_server_launcher, server_launcher}`."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "`api::ApiServerLauncher`, the CLI's server launcher over the early-bind listener and the run loop (behind `api` and `cli`)."

@@ -204,11 +204,14 @@ impl Composition {
         ));
         #[cfg(not(feature = "cloud"))]
         let cloud: Option<systemprompt_extension::cli::DynCloudAccess> = None;
+        let server: systemprompt_cli::DynServerLauncher =
+            std::sync::Arc::new(crate::api::ApiServerLauncher);
         systemprompt_cli::run_composed(
             systemprompt_models::BuildIdentity::core(),
             &commands,
             secrets,
             cloud,
+            Some(server),
             move |extensions: Option<&systemprompt_manifest::ExtensionsConfig>| {
                 match extensions {
                     Some(extensions) => declared.admit(extensions),

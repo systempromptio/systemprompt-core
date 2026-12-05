@@ -54,6 +54,7 @@ pub(super) async fn run_local(
         admit,
         registry,
         cloud,
+        server,
     } = guards;
     let (admitted, deferred_admit) = match admit_for(&invocation, profile.as_deref(), admit)? {
         Admission::Admitted(admitted) => (Some(admitted), None),
@@ -74,6 +75,7 @@ pub(super) async fn run_local(
         .with_admit(deferred_admit)
         .with_registry(registry)
         .with_cloud_access(cloud)
+        .with_server_launcher(server)
         .with_database_url_override(database_url_override)
         .with_services(services)
         .with_profile(profile)
@@ -94,6 +96,7 @@ pub(super) struct RunGuards {
     pub(super) admit: AdmitFn,
     pub(super) registry: Arc<CommandRegistry>,
     pub(super) cloud: Option<systemprompt_extension::cli::DynCloudAccess>,
+    pub(super) server: Option<crate::server_launch::DynServerLauncher>,
 }
 
 impl RunGuards {
@@ -111,6 +114,7 @@ impl RunGuards {
             .with_build_identity(self.build)
             .with_secrets_sources(self.secrets)
             .with_registry(self.registry)
-            .with_cloud_access(self.cloud))
+            .with_cloud_access(self.cloud)
+            .with_server_launcher(self.server))
     }
 }

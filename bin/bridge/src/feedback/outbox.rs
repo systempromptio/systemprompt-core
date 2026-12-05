@@ -188,7 +188,7 @@ impl Outbox {
                 }
                 let (host, session): (systemprompt_models::feedback::EvaluatorClient, String) =
                     serde_json::from_str(session_key)?;
-                if host == request.host && !refused_anywhere(state, host, &session) {
+                if host == request.host && !refused_anywhere(state, &host, &session) {
                     session_bindings.insert(session, false);
                 }
             }
@@ -227,7 +227,7 @@ fn key(request: &ConsumerReceiptRequest) -> Result<String> {
         &request.installation_id,
         &request.resource_id,
         &request.publication_id,
-        request.host,
+        &request.host,
     ))?))
 }
 

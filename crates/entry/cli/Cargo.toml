@@ -34,7 +34,6 @@ thiserror = { workspace = true }
 # systemprompt.io crates
 systemprompt-runtime = { workspace = true }
 systemprompt-mcp-host = { workspace = true }
-systemprompt-api = { workspace = true }
 systemprompt-logging = { workspace = true }
 systemprompt-database = { workspace = true }
 systemprompt-scheduler = { workspace = true }

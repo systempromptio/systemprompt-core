@@ -143,6 +143,46 @@ class LintLayers(unittest.TestCase):
             "systemprompt-remote-wire -> systemprompt-identifiers: may depend only on []",
         )
 
+    def test_declared_app_peer_edges_pass(self):
+        self.assert_passes([
+            package("systemprompt-issues", "app", [dep("systemprompt-documents"), dep("systemprompt-mcp-host")]),
+            package("systemprompt-documents", "app", [dep("systemprompt-mcp-host"), dep("systemprompt-oauth-issuance")]),
+            package("systemprompt-mcp-host", "app", [dep("systemprompt-runtime")]),
+            package("systemprompt-oauth-issuance", "app"),
+            package("systemprompt-runtime", "app"),
+        ])
+
+    def test_undeclared_app_peer_edge_fails(self):
+        self.assert_fails(
+            [package("systemprompt-gateway", "app", [dep("systemprompt-runtime")]), package("systemprompt-runtime", "app")],
+            "systemprompt-gateway -> systemprompt-runtime: app->app edge outside the declared DAG",
+        )
+
+    def test_reversed_declared_app_edge_fails(self):
+        self.assert_fails(
+            [package("systemprompt-runtime", "app", [dep("systemprompt-scheduler")]), package("systemprompt-scheduler", "app")],
+            "systemprompt-runtime -> systemprompt-scheduler: app->app edge outside the declared DAG",
+        )
+
+    def test_entry_peer_edge_fails(self):
+        self.assert_fails(
+            [package("systemprompt-cli", "entry", [dep("systemprompt-api")]), package("systemprompt-api", "entry")],
+            "systemprompt-cli -> systemprompt-api: an entry crate depends on no other entry crate",
+        )
+
+    def test_entry_peer_dev_dependency_is_ignored(self):
+        self.assert_passes([
+            package("systemprompt-cli", "entry", [dep("systemprompt-api", kind="dev")]),
+            package("systemprompt-api", "entry"),
+        ])
+
+    def test_entry_on_app_passes(self):
+        self.assert_passes([
+            package("systemprompt-cli", "entry", [dep("systemprompt-runtime"), dep("systemprompt-scheduler")]),
+            package("systemprompt-scheduler", "app", [dep("systemprompt-runtime")]),
+            package("systemprompt-runtime", "app"),
+        ])
+
     def test_repository_passes(self):
         result = subprocess.run(["bash", str(SCRIPT)], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

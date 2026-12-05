@@ -4,6 +4,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use crate::kernel::KernelHost;
+use crate::server_launch::{BindRequest, BoundServer, DynServerLauncher, ServerLaunchError};
 use anyhow::{Context, Result};
 use std::sync::Arc;
 use systemprompt_extension::cli::Prompter;
@@ -53,6 +54,11 @@ pub async fn execute_with_events(
         run_migrations,
     } = options;
     let port = get_api_port(profile);
+    let launcher = if foreground {
+        Some(host.server_launcher().ok_or(ServerLaunchError::NotLinked)?)
+    } else {
+        None
+    };
 
     if events.is_none() {
         CliService::startup_banner(Some("Starting services..."));
@@ -72,7 +78,7 @@ pub async fn execute_with_events(
     .await?;
 
     let shutdown = ShutdownRequest::default();
-    let early = bind_early(profile, foreground, events, shutdown.clone()).await?;
+    let early = bind_early(launcher, profile, events, shutdown.clone()).await?;
 
     let app = Arc::new(
         host.server_builder()?
@@ -115,12 +121,9 @@ pub async fn execute_with_events(
     }
 
     if let Some(early) = early {
-        Box::pin(systemprompt_api::services::server::run_server(
-            Arc::unwrap_or_clone(app),
-            events.cloned(),
-            early,
-        ))
-        .await?;
+        early
+            .serve(Arc::unwrap_or_clone(app), events.cloned())
+            .await?;
     }
 
     Ok(format!("http://127.0.0.1:{}", port))
@@ -159,17 +162,22 @@ pub async fn execute(
 }
 
 async fn bind_early(
+    launcher: Option<&DynServerLauncher>,
     profile: &Profile,
-    foreground: bool,
     events: Option<&StartupEventSender>,
     shutdown: ShutdownRequest,
-) -> Result<Option<systemprompt_api::services::server::EarlyServer>> {
-    if !foreground {
+) -> Result<Option<Box<dyn BoundServer>>> {
+    let Some(launcher) = launcher else {
         return Ok(None);
-    }
-    let addr = get_api_addr(profile);
-    let timings = profile.server.shutdown;
-    systemprompt_api::services::server::bind_and_serve(&addr, events.cloned(), shutdown, timings)
+    };
+    let request = BindRequest {
+        addr: get_api_addr(profile),
+        events: events.cloned(),
+        shutdown,
+        timings: profile.server.shutdown,
+    };
+    launcher
+        .bind(request)
         .await
         .map(Some)
         .context("Failed to bind API listener")

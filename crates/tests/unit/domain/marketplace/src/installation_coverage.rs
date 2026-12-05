@@ -17,7 +17,11 @@ async fn acknowledged_installation_coverage_is_independent_of_unknown_usage() {
     assert_eq!(initial.eligible_devices, 1);
     assert_eq!(initial.current_acknowledged_devices, 0);
     f.repo
-        .record_consumer_receipt(&f.credential.credential, &f.request)
+        .record_consumer_receipt(
+            &f.credential.credential,
+            &f.request,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     let first = f
@@ -68,7 +72,11 @@ async fn unavailable_readback_is_acknowledged_without_claiming_verification() {
     }
     request.runtime_files.clear();
     f.repo
-        .record_consumer_receipt(&f.credential.credential, &request)
+        .record_consumer_receipt(
+            &f.credential.credential,
+            &request,
+            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+        )
         .await
         .unwrap();
     f.repo

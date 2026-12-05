@@ -30,8 +30,10 @@ use crate::env_overrides::EnvOverrides;
 use crate::interactive::DialoguerPrompter;
 use crate::kernel::CommandRegistry;
 use crate::runner::interrupt::InterruptShield;
+use crate::server_launch::DynServerLauncher;
 use systemprompt_loader::subprocess::ForegroundChildren;
 
+mod composition;
 mod debug;
 
 pub struct CommandContext {
@@ -43,6 +45,7 @@ pub struct CommandContext {
     database_url: Option<String>,
     database_url_override: Option<String>,
     cloud: Option<DynCloudAccess>,
+    server: Option<DynServerLauncher>,
     services: Option<ServicesState>,
     profile: Option<Arc<LoadedProfile>>,
     boot: Option<BootContext>,
@@ -68,6 +71,7 @@ impl CommandContext {
             database_url: None,
             database_url_override: None,
             cloud: None,
+            server: None,
             services: None,
             profile: None,
             boot: None,
@@ -119,12 +123,6 @@ impl CommandContext {
             AppContextBuilder::with_services,
         );
         Ok(builder.with_build_identity(self.build.clone()))
-    }
-
-    #[must_use]
-    pub fn with_cloud_access(mut self, cloud: Option<DynCloudAccess>) -> Self {
-        self.cloud = cloud;
-        self
     }
 
     #[must_use]
@@ -201,11 +199,6 @@ impl CommandContext {
 
     pub fn config(&self) -> Result<&Arc<Config>> {
         Ok(self.boot()?.config()?)
-    }
-
-    #[must_use]
-    pub const fn cloud_access(&self) -> Option<&DynCloudAccess> {
-        self.cloud.as_ref()
     }
 
     #[must_use]
