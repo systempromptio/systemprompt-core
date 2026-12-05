@@ -2,8 +2,8 @@
 //!
 //! Behind the `cli` feature, the top-level `cloud` command group with the
 //! `CloudOperator` grant the reserved `cloud` path confers; behind the `http`
-//! feature, the open `DynSyncSurface` the API builds the services-tree sync
-//! routes from (`cloud` disabled: `/api/v1/sync` is 404).
+//! feature, the services-tree sync route set at `/api/v1/sync` (`cloud`
+//! disabled: the path stays reserved and answers 404).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -31,11 +31,7 @@ impl Extension for CloudCliExtension {
     )]
     fn contribute(&self, c: &mut Contributions<'_>) -> Result<(), ContributionError> {
         #[cfg(feature = "http")]
-        c.provide(
-            |_r: &Resolved<'_>| -> Result<systemprompt_extension::router::DynSyncSurface, ProvideError> {
-                Ok(std::sync::Arc::new(crate::http::CloudSyncSurface))
-            },
-        );
+        c.routes(crate::http::sync_routes());
         #[cfg(feature = "cli")]
         c.command(
             systemprompt_extension::cli::CommandDecl::group::<crate::cli::CloudCommands>()

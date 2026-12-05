@@ -13,7 +13,7 @@ use systemprompt_config::paths::AppPaths;
 use systemprompt_database::DbPool;
 use systemprompt_documents::tokens::DocumentLinkTokens;
 use systemprompt_extension::reserved::{SIGNING_KEYS_ROW, TOKEN_AUTHORITY_ROW};
-use systemprompt_extension::router::{DynManagedSurface, DynSyncSurface};
+use systemprompt_extension::router::DynManagedSurface;
 use systemprompt_extension::{DynBrainSink, FromState, Resolved, StandingTag};
 use systemprompt_files::FilesConfig;
 use systemprompt_files::documents::DocumentsHandlesSlot;
@@ -520,7 +520,6 @@ async fn the_member_surfaces_are_open_and_their_route_state_resolves() {
     let ctx = context().await;
     let state = ctx.kernel().state();
     assert!(state.find::<DynManagedSurface>().is_some());
-    assert!(state.find::<DynSyncSurface>().is_some());
     assert!(route_reads::<Arc<AppPaths>>(&ctx, "cloud"));
     assert!(route_reads::<Arc<ManagedRepository>>(
         &ctx,

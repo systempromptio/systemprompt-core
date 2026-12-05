@@ -231,8 +231,8 @@ POST	/api/v1/slack/interactivity	handler_verified(SlackSignature)	HandlerResolve
 GET	/api/v1/stream/a2a	user	User	stream/Stream	Default	McpAndStream	agent-http	-
 GET	/api/v1/stream/agui	user	User	stream/Stream	Default	McpAndStream	agent-http	-
 GET	/api/v1/stream/contexts	user	User	stream/Stream	Default	McpAndStream	agent-http	-
-GET	/api/v1/sync/files	restricted_to([Service])	User	-	Default	ContentAndMisc	kernel	-
-GET	/api/v1/sync/files/manifest	restricted_to([Service])	User	-	Default	ContentAndMisc	kernel	-
+GET	/api/v1/sync/files	restricted_to([Service])	User	-	Default	ContentAndMisc	cloud	-
+GET	/api/v1/sync/files/manifest	restricted_to([Service])	User	-	Default	ContentAndMisc	cloud	-
 POST	/api/v1/teams/messages	handler_verified(TeamsBotToken)	HandlerResolved	agents/Agents	Default	Messaging	teams	feature:teams
 POST	/api/v1/uploads	handler_verified(DocumentUploadToken)>user	HandlerResolved>UserUi	documents/Content	Default	ContentAndMisc	kernel	files.documents.enabled
 GET	/api/v1/uploads/{id}	handler_verified(DocumentUploadToken)>user	HandlerResolved>UserUi	documents/Content	Default	ContentAndMisc	kernel	files.documents.enabled

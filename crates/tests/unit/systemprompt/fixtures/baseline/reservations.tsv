@@ -180,6 +180,7 @@ shape	analytics-http	/api/v1/analytics	Path(Api(Analytics))	ContentAndMisc	Reser
 shape	analytics-http	/track/engagement	Path(Web(TrackEngagement))	ContentAndMisc	WebPath	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	-
 shape	brain-http	/api/v1/admin/brain	Path(Api(AdminBrain))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	brain	Brain	-	Default	-
 shape	brain-http	/api/v1/brain	Path(Api(Brain))	ContentAndMisc	ReservedPrefix	Admin,User	-	-	User	brain	Brain	-	Default	-
+shape	cloud	/api/v1/sync	Path(Api(Sync))	ContentAndMisc	ReservedPrefix	Service	-	-	User	-	-	-	Default	-
 shape	content-http	/	Path(Web(Root))	ContentAndMisc	Plain	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	GET /r/{short_code}
 shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	A2a,Admin,Anon,Mcp,Service,User	-	public	Public	content	Content	-	Default	-
 shape	content-http	/api/v1/content	Path(Api(Content))	ContentAndMisc	ReservedPrefix	Admin	-	-	User	content	Content	-	Default	GET /links,GET /links/{link_id}/performance,GET /links/{link_id}/clicks,GET /links/campaigns/{campaign_id}/performance,GET /links/journey

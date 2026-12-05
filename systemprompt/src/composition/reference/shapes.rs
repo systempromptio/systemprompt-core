@@ -15,6 +15,7 @@ use systemprompt_extension::router::{
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandleId, HandlerVerifier, RateBudget, RateLimit, RouteGroup,
 };
+use systemprompt_models::auth::UserType;
 use systemprompt_models::modules::ApiPaths;
 
 use super::core_id::CoreId;
@@ -59,7 +60,7 @@ pub(crate) const AGENT_CARD_ROUTES: &[RoutePin] = &[
 
 const BRAIN_LIMITS: RouteLimits = limits(RateLimit::new("brain", RateBudget::Brain));
 
-pub(super) const ALWAYS: [PrivilegedShape; 26] = [
+pub(super) const ALWAYS: [PrivilegedShape; 27] = [
     PrivilegedShape {
         owner: CoreId::ContentHttp.id(),
         base: BaseRef::Path(BasePath::Api(ApiBase::Content)),
@@ -282,6 +283,18 @@ pub(super) const ALWAYS: [PrivilegedShape; 26] = [
             limits(RateLimit::unthrottled()),
         ),
         routes: Some(AGENT_CARD_ROUTES),
+    },
+    PrivilegedShape {
+        owner: CoreId::Cloud.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::Sync)),
+        group: RouteGroup::ContentAndMisc,
+        allowance: Allowance::ReservedPrefix,
+        shape: shape(
+            AuthzPolicy::restricted_to(&[UserType::Service]),
+            ContextKind::User,
+            limits(RateLimit::unthrottled()),
+        ),
+        routes: None,
     },
     PrivilegedShape {
         owner: CoreId::MarketplaceHttp.id(),

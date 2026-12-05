@@ -12,8 +12,8 @@
 //! `ServicesRefresh` handle, so a console that authorises a caller by its own
 //! rule can run the services refresh in-process. The routes that moved here
 //! from the server's own mount (the webhook, the event streams, the
-//! tool-execution lookup and the well-known agent cards) never carried either
-//! extension and are placed without them.
+//! tool-execution lookup, the services-tree sync and the well-known agent
+//! cards) never carried either extension and are placed without them.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -34,6 +34,7 @@ const UNDECORATED_BASES: &[BaseRef] = &[
     BaseRef::Path(BasePath::Api(ApiBase::Webhook)),
     BaseRef::Path(BasePath::Api(ApiBase::Stream)),
     BaseRef::Path(BasePath::Api(ApiBase::McpExecutions)),
+    BaseRef::Path(BasePath::Api(ApiBase::Sync)),
 ];
 
 const UNDECORATED_GROUPS: &[RouteGroup] = &[RouteGroup::WellKnown];
