@@ -1,4 +1,4 @@
-use systemprompt_identifiers::{DbValue, ExtensionId, ToDbValue};
+use systemprompt_identifiers::{DbValue, ExtensionId, ToDbValue, extension_id};
 
 #[test]
 fn extension_id_new_keeps_value() {
@@ -35,4 +35,23 @@ fn extension_id_serde_transparent() {
 fn extension_id_to_db_value() {
     let id = ExtensionId::new("ai");
     assert!(matches!(id.to_db_value(), DbValue::String(ref s) if s == "ai"));
+}
+
+#[test]
+fn the_macro_matches_try_new() {
+    const DRIVE: ExtensionId = extension_id!("drive");
+    assert_eq!(DRIVE, ExtensionId::try_new("drive").unwrap());
+    assert_eq!(extension_id!("sp-slack").to_string(), "sp-slack");
+}
+
+#[test]
+fn ids_order_by_their_text() {
+    let mut ids = [
+        extension_id!("drive"),
+        extension_id!("brain"),
+        extension_id!("slack"),
+    ];
+    ids.sort();
+    let names: Vec<_> = ids.iter().map(ExtensionId::as_str).collect();
+    assert_eq!(names, ["brain", "drive", "slack"]);
 }

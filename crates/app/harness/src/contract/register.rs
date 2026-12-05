@@ -13,7 +13,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 
 use super::contributions::DeviceStanding;
 use super::extension::SpExtension;

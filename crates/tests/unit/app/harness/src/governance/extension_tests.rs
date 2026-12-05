@@ -37,7 +37,7 @@ impl ManifestApplier for Counting {
 }
 
 fn drive_id() -> ExtensionId {
-    ExtensionId::parse("drive").unwrap()
+    ExtensionId::try_new("drive").unwrap()
 }
 
 fn enabling(ids: &[ExtensionId]) -> EnabledExtensions {

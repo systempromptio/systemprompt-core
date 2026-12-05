@@ -5,8 +5,8 @@ use systemprompt_device::client::{ClientError, ManifestFetch};
 use systemprompt_device::protocol::Pat;
 use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::version::is_newer;
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::manifest::HostExtensionId;
 use systemprompt_models::documents::client::{ChangeKind, FeedChanges};
 use systemprompt_models::documents::content_hash;
 use systemprompt_scripted_instance::{ManifestFault, ManifestFixture, ScriptedInstance, TestPat};
@@ -167,7 +167,7 @@ async fn a_restart_on_the_same_key_file_is_trusted_and_serves_an_older_version_a
 
 #[tokio::test]
 async fn a_host_extension_is_listed_for_the_harness_host() {
-    let drive = HostExtensionId::try_new("drive").unwrap();
+    let drive = ExtensionId::try_new("drive").unwrap();
     let instance = ScriptedInstance::builder()
         .manifest(
             ManifestFixture::minimal()

@@ -8,7 +8,6 @@ use systemprompt_device::protocol::manifest::Manifest;
 use systemprompt_device::protocol::targets::enables_host;
 use systemprompt_engine::run::extension::EnabledExtensions;
 use systemprompt_identifiers::HostId;
-use systemprompt_identifiers::engine::ExtensionId;
 
 /// The enablement policy: the manifest's `host_extensions` entry for a host.
 ///
@@ -24,9 +23,6 @@ impl ExtensionPolicy {
             return None;
         }
         let listed = manifest.extensions_for(host)?;
-        listed
-            .iter()
-            .map(|raw| ExtensionId::parse(raw.as_str()).ok())
-            .collect()
+        Some(listed.iter().cloned().collect())
     }
 }

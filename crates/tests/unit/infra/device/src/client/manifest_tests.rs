@@ -6,9 +6,8 @@ use systemprompt_device::client::{
     ClientError, Incompatibility, ManifestFetch, ManifestKey, open_manifest, verify,
 };
 use systemprompt_device::view::{KeyFingerprint, SyncErrorKind};
-use systemprompt_identifiers::HostId;
+use systemprompt_identifiers::{ExtensionId, HostId};
 use systemprompt_models::ApiPaths;
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::{SignedManifestEnvelope, key_id_for_pubkey};
 
 use crate::client::support::{FakeInstance, FakeResponse, jwt};
@@ -209,7 +208,7 @@ fn verification_is_over_the_exact_signed_bytes() {
 
 fn forward_payload() -> String {
     format!(
-        r#"{{"enabled_hosts":["harness","Some Future Host"],"host_extensions":{{"harness":["drive","Not An Id"],"Some Future Host":["brain"]}},"host_model_protocols":{{"harness":["openai"],"Some Future Host":["x"]}},"issued_at":"2026-11-01T09:12:31Z","managed_mcp_servers":[{{"name":"","url":"https://sp.example.com/a"}},{{"name":"docs","url":"not a url"}},{{"id":"","name":"notes","url":"https://sp.example.com/n"}},{{"name":"kept","url":"https://sp.example.com/k"}}],"manifest_version":"2026-11-01T09:12:31Z-000001a19661c117","min_schema_version":1,"not_before":"2026-11-01T09:11:31Z","plugins":[{{"files":[],"id":"../escape","sha256":"{DIGEST}","version":"1.0.0"}},{{"files":[],"id":"commons","sha256":"{DIGEST}","version":"1.0.0"}}],"revocations":[],"user_id":"{USER}"}}"#
+        r#"{{"enabled_hosts":["harness","Some Future Host"],"host_extensions":{{"harness":["drive",""],"Some Future Host":["brain"]}},"host_model_protocols":{{"harness":["openai"],"Some Future Host":["x"]}},"issued_at":"2026-11-01T09:12:31Z","managed_mcp_servers":[{{"name":"","url":"https://sp.example.com/a"}},{{"name":"docs","url":"not a url"}},{{"id":"","name":"notes","url":"https://sp.example.com/n"}},{{"name":"kept","url":"https://sp.example.com/k"}}],"manifest_version":"2026-11-01T09:12:31Z-000001a19661c117","min_schema_version":1,"not_before":"2026-11-01T09:11:31Z","plugins":[{{"files":[],"id":"../escape","sha256":"{DIGEST}","version":"1.0.0"}},{{"files":[],"id":"commons","sha256":"{DIGEST}","version":"1.0.0"}}],"revocations":[],"user_id":"{USER}"}}"#
     )
 }
 
@@ -232,7 +231,7 @@ fn malformed_host_and_entry_ids_are_skipped_after_verification() {
         .extensions_for(&harness())
         .unwrap()
         .iter()
-        .map(HostExtensionId::as_str)
+        .map(ExtensionId::as_str)
         .collect();
     assert_eq!(extensions, ["drive"]);
     assert_eq!(

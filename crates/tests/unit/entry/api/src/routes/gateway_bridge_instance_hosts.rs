@@ -14,14 +14,13 @@
 use std::collections::BTreeMap;
 use systemprompt_gateway_entry::http::bridge::manifest::hosts;
 
-use systemprompt_identifiers::{ExternalAgentId, HostId, HostProductId};
+use systemprompt_identifiers::{ExtensionId, ExternalAgentId, HostId, HostProductId};
 use systemprompt_manifest::services::ServicesConfig;
 use systemprompt_manifest::services::external_agent::{
     ExternalAgentConfig, ExternalAgentKind, HostOwnedDeclaration,
 };
 use systemprompt_marketplace_entry::http::managed::consumer::instance_serves;
 use systemprompt_models::bridge::host::{ConfigOwner, HostKind, SkillLayout};
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::{
     bridge_version_is_supported, manifest_min_bridge_version, min_bridge_version,
 };
@@ -313,10 +312,9 @@ fn a_stored_model_filter_for_a_withheld_host_stays_out_of_the_manifest() {
 
 #[test]
 fn a_host_named_only_by_an_extension_key_still_raises_the_floor() {
-    let extensions: BTreeMap<HostId, Vec<HostExtensionId>> =
-        [(harness(), vec![extension("drive")])]
-            .into_iter()
-            .collect();
+    let extensions: BTreeMap<HostId, Vec<ExtensionId>> = [(harness(), vec![extension("drive")])]
+        .into_iter()
+        .collect();
     let catalog = declaring(&[("harness", true)]).host_catalog();
     assert_eq!(
         manifest_min_bridge_version(
@@ -361,8 +359,8 @@ fn consumer_authorization_for_harness_follows_the_instance_declaration() {
     );
 }
 
-fn extension(id: &str) -> HostExtensionId {
-    HostExtensionId::try_new(id).expect("kebab-case extension id")
+fn extension(id: &str) -> ExtensionId {
+    ExtensionId::try_new(id).expect("extension id")
 }
 
 fn with_extensions(id: &str, extensions: &[&str]) -> (ExternalAgentId, ExternalAgentConfig) {
@@ -498,8 +496,8 @@ fn a_repeated_extension_fails_validation() {
 }
 
 #[test]
-fn a_malformed_extension_id_is_refused_when_the_catalog_is_loaded() {
-    for id in ["Drive", "", "9lives", "a-", "a--b", "-a"] {
+fn a_blank_extension_id_is_refused_when_the_catalog_is_loaded() {
+    for id in ["", "   "] {
         let err = serde_json::from_value::<ExternalAgentConfig>(serde_json::json!({
             "id": "harness",
             "display_name": "Harness",
@@ -507,8 +505,8 @@ fn a_malformed_extension_id_is_refused_when_the_catalog_is_loaded() {
             "enabled": true,
             "extensions": [id]
         }))
-        .expect_err("a malformed extension id must not load");
-        assert!(err.to_string().contains("kebab-case"), "{id:?}: {err}");
+        .expect_err("a blank extension id must not load");
+        assert!(err.to_string().contains("cannot be empty"), "{id:?}: {err}");
     }
     let loaded: ExternalAgentConfig = serde_json::from_value(serde_json::json!({
         "id": "harness",
@@ -517,7 +515,7 @@ fn a_malformed_extension_id_is_refused_when_the_catalog_is_loaded() {
         "enabled": true,
         "extensions": ["drive", "drive-sync"]
     }))
-    .expect("kebab-case ids load");
+    .expect("extension ids load");
     assert_eq!(
         loaded.extensions,
         [extension("drive"), extension("drive-sync")]

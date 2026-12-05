@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 
-use systemprompt_identifiers::{HostId, HostProductId};
+use systemprompt_identifiers::{ExtensionId, HostId, HostProductId};
 use systemprompt_models::bridge::host::{
     ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostCatalogError, HostDescriptor, HostKind,
     HostProduct,
 };
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::{
     SignedManifest, manifest_min_bridge_version, min_bridge_version,
 };
@@ -264,46 +263,30 @@ fn host_extensions_map_a_host_id_to_its_extension_ids() {
     assert!(round.get("host_extensions").is_none());
 }
 
-fn extension(id: &str) -> HostExtensionId {
-    HostExtensionId::try_new(id).expect("kebab-case extension id")
+fn extension(id: &str) -> ExtensionId {
+    ExtensionId::try_new(id).expect("extension id")
 }
 
 #[test]
-fn an_extension_id_is_kebab_case() {
+fn an_extension_id_keeps_its_text() {
     for id in ["drive", "a", "a1", "drive-sync", "a1-2b-c3"] {
         assert_eq!(extension(id).as_str(), id);
         assert_eq!(extension(id).to_string(), id);
     }
-    let longest = "a".repeat(HostExtensionId::MAX_CHARS);
-    assert!(HostExtensionId::try_new(longest.as_str()).is_ok());
-    let too_long = "a".repeat(HostExtensionId::MAX_CHARS + 1);
-    for id in [
-        "",
-        "a-",
-        "-a",
-        "a--b",
-        "Drive",
-        "9lives",
-        "drive_sync",
-        "drive sync",
-        too_long.as_str(),
-    ] {
-        assert!(
-            HostExtensionId::try_new(id).is_err(),
-            "{id:?} is not kebab-case"
-        );
+    for id in ["", "   "] {
+        assert!(ExtensionId::try_new(id).is_err(), "{id:?} is blank");
     }
 }
 
 #[test]
-fn a_manifest_carrying_a_malformed_extension_id_does_not_deserialise() {
-    for id in ["a-", "a--b", "Drive", ""] {
+fn a_manifest_carrying_a_blank_extension_id_does_not_deserialise() {
+    for id in ["", "   "] {
         let mut value: serde_json::Value =
             serde_json::from_str(&manifest_json(r#"["harness"]"#, "{}")).unwrap();
         value["host_extensions"] = serde_json::json!({"harness": [id]});
         let err = serde_json::from_value::<SignedManifest>(value)
             .expect_err("the reader validates what the loader validated");
-        assert!(err.to_string().contains("kebab-case"), "{id:?}: {err}");
+        assert!(err.to_string().contains("cannot be empty"), "{id:?}: {err}");
     }
 }
 

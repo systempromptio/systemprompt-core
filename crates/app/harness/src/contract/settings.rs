@@ -8,7 +8,8 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
-use systemprompt_identifiers::engine::{ExtensionId, SettingsSectionId};
+use systemprompt_identifiers::ExtensionId;
+use systemprompt_identifiers::engine::SettingsSectionId;
 
 use super::error::DeviceSlotError;
 use super::resolved::DeviceResolved;

@@ -260,7 +260,7 @@ async fn governance_hears_the_extensions_the_manifest_enables_for_this_host() {
     let enabled = rig.target.state().enabled.clone();
     assert_eq!(enabled.len(), 3);
     assert_eq!(enabled[0], None);
-    let drive = ExtensionId::parse("drive").unwrap();
+    let drive = ExtensionId::try_new("drive").unwrap();
     let listed = enabled[1].as_ref().unwrap();
     assert_eq!(listed.iter().collect::<Vec<_>>(), [&drive]);
     assert_eq!(enabled[2], None);

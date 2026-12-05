@@ -7,7 +7,7 @@
 use std::any::{Any, TypeId, type_name};
 use std::sync::Arc;
 
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_provider_contracts::{Dependencies, DuplicateDependency};
 
 use super::error::{DeviceSlotError, ProvideError};
@@ -97,7 +97,7 @@ impl<'a> DeviceContributions<'a> {
         self.provides.push(Box::new(move |resolved| {
             let value = f(resolved)?;
             let insert: Provided =
-                Box::new(move |dependencies, owner| dependencies.provide(&kernel_id(owner), value));
+                Box::new(move |dependencies, owner| dependencies.provide(owner, value));
             Ok(insert)
         }));
         self
@@ -145,10 +145,6 @@ impl std::fmt::Debug for DeviceContributions<'_> {
     }
 }
 
-pub(super) fn kernel_id(owner: &ExtensionId) -> systemprompt_identifiers::ExtensionId {
-    systemprompt_identifiers::ExtensionId::new(owner.as_str())
-}
-
 fn build_erased<S: DeviceSlot>(
     entries: Vec<DeviceSlotEntry<ErasedBuilder>>,
     r: &DeviceResolved<'_>,
@@ -177,6 +173,6 @@ fn insert_erased<S: DeviceSlot>(
 ) -> Result<(), DuplicateDependency> {
     built.downcast::<S::Built>().map_or_else(
         |_| unreachable!("a slot's build function returns its own built type"),
-        |value| dependencies.provide::<Arc<S::Built>>(&kernel_id(owner), Arc::new(value)),
+        |value| dependencies.provide::<Arc<S::Built>>(owner, Arc::new(value)),
     )
 }

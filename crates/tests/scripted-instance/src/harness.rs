@@ -5,8 +5,7 @@
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use systemprompt_identifiers::{HostId, headers};
-use systemprompt_models::bridge::ids::HostExtensionId;
+use systemprompt_identifiers::{ExtensionId, HostId, headers};
 use systemprompt_models::bridge::instance::HostOffer;
 use systemprompt_models::bridge::session::{HOST_NOT_ENABLED_FOR_USER, HOST_WITHHELD};
 
@@ -29,15 +28,14 @@ impl Default for HarnessScript {
 }
 
 impl HarnessScript {
-    /// Served, admitting the extensions named; a name that is not a
-    /// kebab-case extension id is left out.
+    /// Served, admitting the extensions named; a blank name is left out.
     pub fn served<'a>(extensions: impl IntoIterator<Item = &'a str>) -> Self {
         Self {
             host: HostId::new("harness"),
             offer: HostOffer::Served {
                 admitted_extensions: extensions
                     .into_iter()
-                    .filter_map(|id| HostExtensionId::try_new(id).ok())
+                    .filter_map(|id| ExtensionId::try_new(id).ok())
                     .collect(),
             },
             enabled_for_user: true,

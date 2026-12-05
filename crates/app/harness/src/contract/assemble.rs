@@ -14,7 +14,7 @@ use super::error::DeviceSlotError;
 use super::resolved::DeviceResolved;
 use super::slot::{DeviceSlotEntry, SlotOrder};
 use crate::extension::SpContext;
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 
 struct SlotGroup {
     slot: TypeId,

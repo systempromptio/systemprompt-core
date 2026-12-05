@@ -1,0 +1,34 @@
+[root]
+section = "Breaking"
+area = "Extensions"
+text = "One `ExtensionId` (`systemprompt_identifiers::ExtensionId`) names an extension everywhere: the database ledgers, the profile's disabled list, the device engine and harness, a manifest's `host_extensions` and the services tree's `external_agents.<host>.extensions`. An id is any non-blank string; a blank id fails the services load and the manifest read and is dropped by the lenient manifest reader. The serialised form is the same JSON string."
+
+[[crate]]
+name = "systemprompt-identifiers"
+section = "Breaking"
+text = "`engine::ExtensionId`, `engine::ExtensionLiteral` and `engine::ExtensionId::{parse, is_well_formed, MAX_LEN}` are removed; `ExtensionId` is the one extension id. `extension_id!` yields a `const` `ExtensionId` and refuses a blank literal while compiling. Migrate `engine::ExtensionId::parse(s)` to `ExtensionId::try_new(s)`, which returns `IdValidationError`."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`bridge::ids::HostExtensionId` and its `bridge::manifest` re-export are removed; `SignedManifest::host_extensions` and `HostOffer::Served::admitted_extensions` carry `systemprompt_identifiers::ExtensionId`. The wire form is unchanged."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`ExternalAgentConfig::extensions` and `ServicesConfig::instance_host_extensions` carry `ExtensionId`."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`run::ExtensionId` and `run::extension::ExtensionId` re-export `systemprompt_identifiers::ExtensionId`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`extension::ExtensionId` re-exports `systemprompt_identifiers::ExtensionId`; `ExtensionPolicy::enabled_for` enables every id the manifest lists for the host."
+
+[[crate]]
+name = "systemprompt-device"
+section = "Breaking"
+text = "`protocol::manifest::Manifest::extensions_for` returns `&[ExtensionId]`."

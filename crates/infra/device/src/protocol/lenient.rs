@@ -15,8 +15,7 @@
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use systemprompt_identifiers::{HostId, McpServerId, PluginId, ValidatedUrl};
-use systemprompt_models::bridge::ids::HostExtensionId;
+use systemprompt_identifiers::{ExtensionId, HostId, McpServerId, PluginId, ValidatedUrl};
 
 const ENABLED_HOSTS: &str = "enabled_hosts";
 const HOST_MODEL_PROTOCOLS: &str = "host_model_protocols";
@@ -40,7 +39,7 @@ pub(super) fn drop_unreadable(body: &mut Value) {
     }
     if let Some(Value::Object(by_host)) = body.get_mut(HOST_EXTENSIONS) {
         for extensions in by_host.values_mut().filter_map(Value::as_array_mut) {
-            keep_readable::<HostExtensionId>(extensions, HOST_EXTENSIONS);
+            keep_readable::<ExtensionId>(extensions, HOST_EXTENSIONS);
         }
     }
     if let Some(Value::Array(plugins)) = body.get_mut(PLUGINS) {

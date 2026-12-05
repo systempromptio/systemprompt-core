@@ -22,11 +22,10 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::HostId;
+use systemprompt_identifiers::{ExtensionId, HostId};
 
 use crate::bridge::clients::DiscoveryClients;
 use crate::bridge::host::HostKind;
-use crate::bridge::ids::HostExtensionId;
 
 pub const DISCOVERY_CONTRACT: &str = "1";
 
@@ -76,7 +75,7 @@ impl BridgeDiscovery {
 pub enum HostOffer {
     Served {
         #[serde(default)]
-        admitted_extensions: Vec<HostExtensionId>,
+        admitted_extensions: Vec<ExtensionId>,
     },
     Withheld,
 }

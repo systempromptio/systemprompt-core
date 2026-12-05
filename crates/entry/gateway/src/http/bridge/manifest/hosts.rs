@@ -19,10 +19,9 @@
 use std::collections::BTreeMap;
 
 use axum::http::HeaderMap;
-use systemprompt_identifiers::{HostId, headers};
+use systemprompt_identifiers::{ExtensionId, HostId, headers};
 use systemprompt_manifest::services::ServicesConfig;
 use systemprompt_models::bridge::host::InstanceHosts;
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_oauth::repository::EnabledHostPrefs;
 
 use super::super::error::BridgeError;
@@ -81,7 +80,7 @@ pub fn host_extensions_for(
     services: &ServicesConfig,
     instance: &InstanceHosts,
     enabled_hosts: &[HostId],
-) -> BTreeMap<HostId, Vec<HostExtensionId>> {
+) -> BTreeMap<HostId, Vec<ExtensionId>> {
     let mut declared = services.instance_host_extensions();
     enabled_hosts
         .iter()
@@ -93,7 +92,7 @@ pub fn host_extensions_for(
 pub fn named<'a>(
     enabled_hosts: &'a [HostId],
     host_model_protocols: &'a BTreeMap<HostId, Vec<String>>,
-    host_extensions: &'a BTreeMap<HostId, Vec<HostExtensionId>>,
+    host_extensions: &'a BTreeMap<HostId, Vec<ExtensionId>>,
 ) -> impl Iterator<Item = &'a HostId> + 'a {
     enabled_hosts
         .iter()

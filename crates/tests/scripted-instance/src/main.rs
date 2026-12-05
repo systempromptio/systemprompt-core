@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use anyhow::Context;
 use clap::Parser;
 use serde::Serialize;
-use systemprompt_models::bridge::manifest::HostExtensionId;
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_scripted_instance::{
     HarnessRelease, ManifestFault, ManifestFixture, ModelFixture, ModelScript, PhoneScript,
     PluginFixture, ScriptedInstance, TestPat, VerdictScript,
@@ -60,8 +60,8 @@ fn seeded_release(value: &str) -> Result<SeededRelease, String> {
     }
 }
 
-fn host_extension(value: &str) -> Result<HostExtensionId, String> {
-    HostExtensionId::try_new(value).map_err(|error| error.to_string())
+fn host_extension(value: &str) -> Result<ExtensionId, String> {
+    ExtensionId::try_new(value).map_err(|error| error.to_string())
 }
 
 #[derive(Debug, Parser)]
@@ -164,7 +164,7 @@ struct Cli {
         value_parser = host_extension,
         help = "Enable the host extension ID for the harness host in the manifest"
     )]
-    extensions: Vec<HostExtensionId>,
+    extensions: Vec<ExtensionId>,
 
     #[arg(
         long = "harness-release",
