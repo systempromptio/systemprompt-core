@@ -1,9 +1,9 @@
 [root]
 section = "Changed"
 area = "Routes"
-text = "A route set's token gate may name the request extension its middleware inserts once it has verified a token (`RouteSetBuilder::token_gated_marking`). The mount lets a request carrying that mark past the gate's inner user protection, to the set's routes with every layer the outer protection and the route carry; an unmarked request meets the user protection as before. The mark's type is the member's own, so only the member's code can mark a request, and a token gate stays a core member's selection."
+text = "A route set's token gate may name the request extension its middleware inserts once it has verified a token (`RouteSetBuilder::token_gated_marking`). The mount lets a request carrying that mark past the gate's inner user protection, to the set's routes with every layer the outer protection and the route carry, skipping the set's request-context layers (role hold, same-origin scope) as the hand mount's token path did; an unmarked request meets the user protection as before. The mark is a sealed `VerifiedMark` bound to its gate's verifier (the upload gate's is `UploadTokenMark`), so no extension every request carries can serve as one: a gate whose verifier differs from its mark's is refused when the set is read and at mount. A token gate stays a core member's selection."
 
 [[crate]]
 name = "systemprompt-extension"
 section = "Breaking"
-text = "`SetWraps` gains `token_mark` (a full struct literal breaks). New `router::TokenMark` and `RouteSetBuilder::token_gated_marking`."
+text = "`SetWraps` gains `token_mark` (a full struct literal breaks). New `router::TokenMark` (a mark's verifier and presence test), the sealed `router::VerifiedMark` trait with `router::UploadTokenMark`, `RouteSetBuilder::token_gated_marking` bounded by `VerifiedMark`, and `ContributionError::TokenMarkVerifier` (an exhaustive match breaks)."

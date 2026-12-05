@@ -38,6 +38,7 @@ mod token_mark;
 
 const DOCUMENTS: BasePath = BasePath::Api(ApiBase::Documents);
 const FOLDERS: BasePath = BasePath::Api(ApiBase::DocumentFolders);
+const UPLOADS: BasePath = BasePath::Api(ApiBase::Uploads);
 const OWNER: &str = "files-http";
 const GATE_HEADER: &str = "x-probe-gate";
 const CONTRACT_HEADER: &str = "x-probe-contract";
@@ -50,9 +51,13 @@ const NAMED_LIMITS: RouteLimits = RouteLimits {
 
 const VERIFIED: AuthzPolicy = AuthzPolicy::handler_verified(HandlerVerifier::DocumentDownloadToken);
 
+const UPLOAD_VERIFIED: AuthzPolicy =
+    AuthzPolicy::handler_verified(HandlerVerifier::DocumentUploadToken);
+
 const PATHS: &[ReservedPath] = &[
     ReservedPath::prefix(OWNER, DOCUMENTS.path()),
     ReservedPath::prefix(OWNER, FOLDERS.path()),
+    ReservedPath::prefix(OWNER, UPLOADS.path()),
 ];
 
 const SHAPES: &[PrivilegedShape] = &[
@@ -87,6 +92,18 @@ const SHAPES: &[PrivilegedShape] = &[
         allowance: Allowance::HandlerVerified(HandlerVerifier::DocumentDownloadToken),
         shape: RouteShape {
             policy: VERIFIED,
+            context: ContextKind::HandlerResolved,
+            limits: PLAIN_LIMITS,
+        },
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: OWNER,
+        base: BaseRef::Path(UPLOADS),
+        group: RouteGroup::ContentAndMisc,
+        allowance: Allowance::HandlerVerified(HandlerVerifier::DocumentUploadToken),
+        shape: RouteShape {
+            policy: UPLOAD_VERIFIED,
             context: ContextKind::HandlerResolved,
             limits: PLAIN_LIMITS,
         },

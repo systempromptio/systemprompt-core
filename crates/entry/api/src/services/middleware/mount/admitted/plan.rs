@@ -12,7 +12,11 @@
 //! member's gate has marked as verified (`SetWraps::token_mark`) passes the
 //! inner user protection: the mount routes it to the set's routes as they
 //! stand inside that protection, so it meets every layer the outer
-//! protection and the route itself carry.
+//! protection and the route itself carry. It also skips the set's layers that
+//! read the request context, the role hold and the same-origin scope among
+//! them, as the hand mount's token path did. The mark is honoured only when it
+//! is sealed to the verifier of the gate the plan declares; any other gate and
+//! mark pair is refused as unbound.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -197,7 +201,13 @@ fn mount_plan(
     path: &str,
 ) -> Result<Router, MountError> {
     let router = match (plan.inner.as_ref(), wraps.token_gate.as_ref()) {
-        (Some(inner), Some(gate)) if plan.token_gate.is_some() => {
+        (Some(inner), Some(gate))
+            if plan.token_gate.is_some_and(|decl| {
+                wraps
+                    .token_mark
+                    .is_none_or(|mark| mark.verifier() == decl.verifier)
+            }) =>
+        {
             let user = protect(router.clone(), inner, layers, base.path())?;
             layered(passing_marked(user, router, wraps.token_mark), gate)
         },
@@ -230,7 +240,7 @@ fn passing_marked(user: Router, routes: Router, mark: Option<TokenMark>) -> Rout
         move |request: Request, next: Next| {
             let routes = routes.clone();
             async move {
-                if mark(request.extensions()) {
+                if mark.marks(request.extensions()) {
                     routed(routes, request).await
                 } else {
                     next.run(request).await

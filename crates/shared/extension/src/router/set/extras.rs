@@ -7,9 +7,9 @@
 //! router, so a wrap cannot add, remove or replace a route. A token gate may
 //! also name the request extension its middleware inserts once it has
 //! verified the token ([`RouteSetBuilder::token_gated_marking`]): the mount
-//! lets a request carrying it past the gate's inner user protection, and the
-//! extension's type is the member's own, so only the member's code can mark a
-//! request. A step-up names
+//! lets a request carrying it past the gate's inner user protection. The mark
+//! is a [`VerifiedMark`] sealed to the gate's verifier, and one sealed to
+//! another verifier is refused when the set is read. A step-up names
 //! the route declared just before it; selected with no route declared, it is
 //! recorded on the set and refused when the composition reads it.
 //!
@@ -24,7 +24,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 use systemprompt_provider_contracts::MissingDependency;
 
-use super::wraps::{RequestWrap, SetWraps, TokenMark, WrapFuture, marked};
+use super::wraps::{RequestWrap, SetWraps, TokenMark, VerifiedMark, WrapFuture};
 use super::{RouteSet, RouteSetBuilder};
 use crate::contribute::{ContributionError, FromState, Resolved};
 use crate::protection::ProtectionLayer;
@@ -215,13 +215,19 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
     #[must_use]
     pub fn token_gated_marking<M, F, Fut>(self, gate: TokenGateDecl, wrap: F) -> Self
     where
-        M: Send + Sync + 'static,
+        M: VerifiedMark,
         F: Fn(S, Request, Next) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Response> + Send + 'static,
     {
         let mut gated = self.token_gated(gate, wrap);
-        if let Some(gate) = gated.token_gate.as_mut() {
-            gate.mark = Some(marked::<M>);
+        if M::VERIFIER != gate.verifier {
+            gated.error = gated.error.or(Some(ContributionError::TokenMarkVerifier {
+                mark: M::VERIFIER,
+                gate: gate.verifier,
+            }));
+        }
+        if let Some(wrap) = gated.token_gate.as_mut() {
+            wrap.mark = Some(TokenMark::of::<M>());
         }
         gated
     }

@@ -43,7 +43,9 @@ use systemprompt_provider_contracts::MissingDependency;
 use tower::Service;
 
 use self::extras::{GateWrap, MaterializeWraps, Selected, StateLimit};
-pub use self::wraps::{RequestWrap, SetWraps, TokenMark, WrapFuture};
+pub use self::wraps::{
+    RequestWrap, SetWraps, TokenMark, UploadTokenMark, VerifiedMark, WrapFuture,
+};
 use super::base_ref::{BaseRef, GatewayPath};
 use super::decl::NamedBodyLimit;
 use super::shape::{BasePath, RouteDef, RouteMethod, RoutePath, RouteSpec, TypedSpec};

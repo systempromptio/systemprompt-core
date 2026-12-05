@@ -4,7 +4,7 @@
 //! verify for the upload audience and its `purpose` must name the upload in
 //! the path. A write token opens only that upload's part PUTs, completion
 //! and progress; a download token only its `GET`/`HEAD /{id}/content`. The
-//! request is then marked with the token's subject ([`TokenUploader`]), whose
+//! request is then marked with the token's subject ([`UploadTokenMark`]), whose
 //! account must still be active, and passed on: the mount lets a marked
 //! request past the session user tier, so it is served unauthenticated by
 //! session as that subject. A token that does not verify, or names another
@@ -20,10 +20,11 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use systemprompt_documents::download::DOWNLOAD_TOKEN_QUERY;
 use systemprompt_documents::upload_links::{UPLOAD_TOKEN_HEADER, purpose_permits};
+use systemprompt_extension::router::UploadTokenMark;
 use systemprompt_identifiers::{DocumentUploadId, TraceId, UserId};
 use systemprompt_models::api::ApiError;
 
-use super::principal::{TokenUploader, Uploader};
+use super::principal::Uploader;
 use crate::http::documents::DocumentsState;
 use crate::http::error::ApiHttpError;
 
@@ -49,7 +50,7 @@ pub(super) async fn gate(state: DocumentsState, mut request: Request, next: Next
     let path = request.uri().path().to_owned();
     match authorize(&state, &token, &method, &path).await {
         Ok(uploader) => {
-            request.extensions_mut().insert(TokenUploader(uploader));
+            request.extensions_mut().insert(UploadTokenMark(uploader));
             next.run(request).await
         },
         Err(error) => error.into_response(),

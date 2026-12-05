@@ -5,6 +5,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::http::Extensions;
+use systemprompt_extension::router::UploadTokenMark;
 use systemprompt_identifiers::{TraceId, UserId};
 use systemprompt_models::RequestContext;
 
@@ -16,11 +17,10 @@ pub(super) struct Uploader {
     pub(super) trace: TraceId,
 }
 
-#[derive(Debug, Clone)]
-pub(super) struct TokenUploader(pub(super) Uploader);
+pub(super) type TokenUploader = UploadTokenMark<Uploader>;
 
 pub(super) fn uploader(extensions: &Extensions) -> Option<Uploader> {
-    if let Some(TokenUploader(uploader)) = extensions.get::<TokenUploader>() {
+    if let Some(UploadTokenMark(uploader)) = extensions.get::<TokenUploader>() {
         return Some(uploader.clone());
     }
     let ctx = extensions.get::<RequestContext>()?;
