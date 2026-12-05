@@ -13,7 +13,8 @@
 //! replica's update and answers the [`LiveChanges`] a view rebuilds.
 //! [`session`] is the pure state machine of one live session over the
 //! collab routes: the host feeds it events and carries out the effects it
-//! answers.
+//! answers. [`markdown`] writes a live text document as the Markdown its
+//! checkpoint lands.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,6 +23,7 @@ mod access;
 mod changes;
 pub mod deck;
 mod error;
+pub mod markdown;
 mod replica;
 pub mod rich;
 pub mod session;
