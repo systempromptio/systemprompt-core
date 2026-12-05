@@ -1,5 +1,7 @@
 //! How a failed brain call is shown: the error reduced to what the person can
-//! act on. The error itself is logged where it happens, and the members
+//! act on.
+//!
+//! The error itself is logged where it happens, and the members
 //! layer of `systemprompt-harness`, which owns the brain's error type,
 //! reduces it to this.
 //!
