@@ -29,6 +29,8 @@ async fn a_fact_from_a_document_the_reader_cannot_open_is_neither_listed_nor_rea
         &intern,
         Access::Verdict(SourceVerdict::Hidden),
     );
+    h.projects.grant(folder.as_str(), &owner);
+    h.projects.grant(folder.as_str(), &intern);
     let hidden_id = h.fact_ids("hidden").await.remove(0);
     let open_id = h.fact_ids("open").await.remove(0);
     let as_reader = |user| {

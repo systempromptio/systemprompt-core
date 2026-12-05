@@ -4,10 +4,11 @@ use serde_json::json;
 use systemprompt_brain::{BrainExtension, BrainHandle, BrainHandleSlot, FactRepository, NewFact};
 use systemprompt_database::DbPool;
 use systemprompt_events::{EventBroadcasters, EventRouter};
-use systemprompt_extension::brain::{SourceAccess, SourceContent};
+use systemprompt_extension::brain::{ProjectMembership, SourceAccess, SourceContent};
 use systemprompt_extension::{DynNotificationSink, Extension};
 use systemprompt_files::documents::{
     DocumentSourceAccess, DocumentSourceContent, DocumentsHandles, DocumentsHandlesSlot,
+    FolderProjectMembership,
 };
 use systemprompt_identifiers::{BrainFactId, FactKindId, TopicId, UserId};
 use systemprompt_manifest::profile::BrainProfile;
@@ -21,8 +22,8 @@ use systemprompt_users::UsersExtension;
 // audience and role directory) and the brain member resolve over
 // `fixture_kernel_seed`, with the profile, a fresh instance id and the
 // producer notification sink the test chooses. With a document store the
-// files member's document source seams are present, as the files member
-// provides them in a host.
+// files member's document source seams and folder-project membership are
+// present, as the files member provides them in a host.
 pub fn fixture_brain_kernel(
     pool: &DbPool,
     documents: Option<&DocumentsHandles>,
@@ -69,6 +70,14 @@ pub fn fixture_brain_kernel_with(
             core_seam::DocumentSourceContent,
         >::new(content));
         seed.insert(CoreSeam::<dyn SourceAccess, core_seam::DocumentSourceAccess>::new(access));
+        let membership: Arc<dyn ProjectMembership> = Arc::new(FolderProjectMembership::new(
+            Arc::clone(&documents.access),
+            Arc::clone(&documents.repositories),
+        ));
+        seed.insert(CoreSeam::<
+            dyn ProjectMembership,
+            core_seam::FolderProjectMembership,
+        >::new(membership));
     }
     let mut admitted: Vec<Box<dyn Extension>> =
         vec![Box::new(UsersExtension), Box::new(BrainExtension)];

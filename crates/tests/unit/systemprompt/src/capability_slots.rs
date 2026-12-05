@@ -22,7 +22,8 @@ use systemprompt::reference;
 use systemprompt::traits::EscalationDelivery;
 use systemprompt::users::SessionRepository;
 use systemprompt_extension::brain::{
-    SourceAccess, SourceAccessError, SourceContent, SourceContentError, SourceVerdict,
+    ProjectMembership, ProjectMembershipError, SourceAccess, SourceAccessError, SourceContent,
+    SourceContentError, SourceVerdict,
 };
 use systemprompt_extension::contribute::build_slot;
 use systemprompt_extension::router::{
@@ -41,7 +42,7 @@ use systemprompt_models::notifications::{AudienceSubject, SubjectRef};
 use systemprompt_provider_contracts::Dependencies;
 use systemprompt_traits::core_seam::{
     BrainFactVisibility, DocumentSourceAccess, DocumentSourceContent, DocumentVisibility,
-    HeldCallVisibility, IssueVisibility, RoleAudience, ScheduleVisibility,
+    FolderProjectMembership, HeldCallVisibility, IssueVisibility, RoleAudience, ScheduleVisibility,
 };
 use systemprompt_traits::{CoreSeam, DynSessionTelemetry};
 
@@ -417,6 +418,20 @@ impl SourceAccess for StubAccess {
     }
 }
 
+struct StubMembership;
+
+#[async_trait::async_trait]
+impl ProjectMembership for StubMembership {
+    async fn members(
+        &self,
+        _: &str,
+        readers: &[UserId],
+        _: &RequestActor,
+    ) -> Result<Vec<bool>, ProjectMembershipError> {
+        Ok(vec![false; readers.len()])
+    }
+}
+
 fn with_owner_seams(mut seed: Dependencies, users: bool, files: bool) -> Dependencies {
     if users {
         let roles: Arc<dyn NotificationAudienceResolver> = Arc::new(StubAudience);
@@ -439,6 +454,8 @@ fn with_owner_seams(mut seed: Dependencies, users: bool, files: bool) -> Depende
         seed.insert(CoreSeam::<dyn SourceAccess, DocumentSourceAccess>::new(
             access,
         ));
+        let membership: Arc<dyn ProjectMembership> = Arc::new(StubMembership);
+        seed.insert(CoreSeam::<dyn ProjectMembership, FolderProjectMembership>::new(membership));
     }
     seed
 }
@@ -507,6 +524,7 @@ fn the_brain_core_defaults_follow_their_owners() {
     assert_eq!(sources, ["stub-source"]);
     assert_eq!(enabled.audiences.len(), 1);
     assert!(enabled.source_access.is_some());
+    assert!(enabled.project_membership.is_some());
 
     let disabled = brain_seams(false, false);
     assert!(
@@ -520,6 +538,10 @@ fn the_brain_core_defaults_follow_their_owners() {
     assert!(
         disabled.source_access.is_none(),
         "the brain hides sourced facts"
+    );
+    assert!(
+        disabled.project_membership.is_none(),
+        "no files member, no caller is a member of a folder project"
     );
 }
 
@@ -557,6 +579,7 @@ fn the_owning_members_provide_the_core_seams() {
         TypeId::of::<CoreSeam<dyn ResourceVisibility, IssueVisibility>>(),
         TypeId::of::<CoreSeam<dyn SourceContent, DocumentSourceContent>>(),
         TypeId::of::<CoreSeam<dyn SourceAccess, DocumentSourceAccess>>(),
+        TypeId::of::<CoreSeam<dyn ProjectMembership, FolderProjectMembership>>(),
     ] {
         assert_eq!(provider_of(ty), ["files"]);
     }

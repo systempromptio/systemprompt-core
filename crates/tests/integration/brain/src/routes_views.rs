@@ -332,7 +332,8 @@ async fn a_non_admin_governs_their_own_fact_and_not_a_shared_one() -> Result<()>
 }
 
 #[tokio::test]
-async fn a_project_fact_listed_under_its_project_opens_under_it_too() -> Result<()> {
+async fn a_project_fact_stays_hidden_from_a_caller_who_names_a_project_they_do_not_hold()
+-> Result<()> {
     let fx = brain_fixture().await?;
     let author = owner(&fx.pool, "brain-project-author").await?;
     let me = owner(&fx.pool, "brain-project-reader").await?;
@@ -349,36 +350,26 @@ async fn a_project_fact_listed_under_its_project_opens_under_it_too() -> Result<
     let uri = format!("/subjects/{path}?project={project}");
     let (status, page) = call(&fx.kernel, user, Method::GET, &uri, None).await?;
     assert_eq!(status, StatusCode::OK, "{page}");
-    let flag = listed_flag(&page, &id).context("listed under its project")?;
-
-    let uri = format!("/facts/{id}?project={project}");
-    let (status, fact) = call(&fx.kernel, user, Method::GET, &uri, None).await?;
-    assert_eq!(status, StatusCode::OK, "opened under its project: {fact}");
     assert_eq!(
-        fact["can_govern"], flag,
-        "the detail agrees with the listing: {fact}"
+        listed_flag(&page, &id),
+        None,
+        "naming a project the caller does not hold lists none of its facts: {page}"
     );
 
+    let uri = format!("/facts/{id}?project={project}");
+    let (status, body) = call(&fx.kernel, user, Method::GET, &uri, None).await?;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+
     let uri = format!("/facts/{id}/timeline?project={project}");
-    let (status, timeline) = call(&fx.kernel, user, Method::GET, &uri, None).await?;
-    assert_eq!(status, StatusCode::OK, "{timeline}");
+    let (status, body) = call(&fx.kernel, user, Method::GET, &uri, None).await?;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
 
     let (status, body) = call(&fx.kernel, user, Method::GET, &format!("/facts/{id}"), None).await?;
     assert_eq!(
         status,
         StatusCode::NOT_FOUND,
-        "outside its project it stays hidden: {body}"
+        "negative control: outside its project it stays hidden too: {body}"
     );
-    let (status, page) = call(
-        &fx.kernel,
-        user,
-        Method::GET,
-        &format!("/subjects/{path}"),
-        None,
-    )
-    .await?;
-    assert_eq!(status, StatusCode::OK, "{page}");
-    assert_eq!(listed_flag(&page, &id), None, "{page}");
     Ok(())
 }
 
