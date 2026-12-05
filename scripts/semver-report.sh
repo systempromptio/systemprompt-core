@@ -36,21 +36,25 @@ cargo semver-checks check-release --workspace "${excludes[@]}" \
 status=$?
 
 failed="$(grep -cE '^\s*--- failure ' "$log" || true)"
-unbuilt="$(grep -oE "failed to build rustdoc for crate [a-z0-9_-]+" "$log" | awk '{print $NF}' | sort -u | paste -sd' ' -)"
+mapfile -t unchecked < <(grep -oE "failed to build rustdoc for crate [a-z0-9_-]+" "$log" | awk '{print $NF}' | sort -u)
 {
     echo "# Semver report against \`$baseline\`"
     echo
+    if [ "${#unchecked[@]}" -gt 0 ]; then
+        echo "**${#unchecked[@]} crate(s) UNCHECKED**: the tool's temporary project for each failed to build, so no break in them is measured and they are not in the finding count."
+        echo
+        for crate in "${unchecked[@]}"; do echo "- UNCHECKED: \`$crate\`"; done
+        echo
+    fi
     if [ "$status" -eq 0 ]; then
         echo "No semver-breaking changes detected in published crates."
+    elif [ "$failed" -eq 0 ] && [ "${#unchecked[@]}" -gt 0 ]; then
+        echo "No breaking finding in the crates that were checked (cargo-semver-checks exit $status)."
     elif [ "$failed" -eq 0 ]; then
         echo "**cargo-semver-checks failed without a finding (exit $status)**; the report is incomplete."
     else
         echo "**${failed} breaking finding(s)** (cargo-semver-checks exit $status)."
         echo "Every finding needs a \`### Breaking\` entry in CHANGELOG.md."
-    fi
-    if [ -n "$unbuilt" ]; then
-        echo
-        echo "**Not checked** (rustdoc failed): $unbuilt"
     fi
     echo
     echo '<details><summary>cargo-semver-checks output</summary>'
@@ -62,4 +66,5 @@ unbuilt="$(grep -oE "failed to build rustdoc for crate [a-z0-9_-]+" "$log" | awk
 } >"$out"
 
 echo "Semver report written to $out (exit $status)"
+[ "${#unchecked[@]}" -eq 0 ] || echo "UNCHECKED crates: ${unchecked[*]}" >&2
 exit "$status"
