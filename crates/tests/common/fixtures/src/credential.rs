@@ -288,8 +288,10 @@ pub async fn seed_purpose_bound_session(
     let session_id = SessionId::generate();
     seed_user_session(pool, &owner.user_id, &session_id).await?;
     let bound = AuthedFixture {
+        user_id: owner.user_id.clone(),
         session_id,
-        ..owner.clone()
+        email: owner.email.clone(),
+        jwt: owner.jwt.clone(),
     };
     Ok(mint_edited(&bound, |claims| {
         claims.custom.purpose = Some(purpose);
