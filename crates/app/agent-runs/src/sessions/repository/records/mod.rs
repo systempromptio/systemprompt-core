@@ -6,7 +6,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use sqlx::PgConnection;
-use systemprompt_identifiers::{AgentName, ContextId, DeviceId, ScheduledJobId, UserId};
+use systemprompt_identifiers::{
+    AgentName, ContextId, DeviceId, InstanceId, ScheduledJobId, UserId,
+};
 
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
@@ -193,7 +195,8 @@ impl SessionRepository {
         let row = sqlx::query!(
             r#"
             SELECT user_id AS "user_id: UserId", provenance,
-                   device_id AS "device_id: DeviceId", state
+                   device_id AS "device_id: DeviceId", state,
+                   node_id AS "node_id: InstanceId"
             FROM session_records WHERE context_id = $1
             FOR UPDATE
             "#,
@@ -205,8 +208,8 @@ impl SessionRepository {
             user_id: r.user_id,
             provenance: r.provenance,
             device_id: r.device_id,
-            schedule_id: r.schedule_id,
             state: r.state,
+            node_id: r.node_id,
         }))
     }
 

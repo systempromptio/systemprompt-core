@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT user_id AS \"user_id: UserId\", provenance,\n                   device_id AS \"device_id: DeviceId\", state\n            FROM session_records WHERE context_id = $1\n            FOR UPDATE\n            ",
+  "query": "\n            SELECT user_id AS \"user_id: UserId\", provenance,\n                   device_id AS \"device_id: DeviceId\", state,\n                   node_id AS \"node_id: InstanceId\"\n            FROM session_records WHERE context_id = $1\n            FOR UPDATE\n            ",
   "describe": {
     "columns": [
       {
@@ -46,6 +46,17 @@
             "name": "state"
           }
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "node_id: InstanceId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "node_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -57,8 +68,9 @@
       false,
       false,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "74b50affce855c1672f4cba5fca0fa623f72055533f13a114685a69d7edcb528"
+  "hash": "f34b18ed13db62d622214400378512cf466983be7e756c82aafdf86585d81a86"
 }

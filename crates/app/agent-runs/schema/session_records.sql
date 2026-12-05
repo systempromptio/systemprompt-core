@@ -12,6 +12,8 @@
 -- `archived_at` is when its owner archived it, NULL while it is listed.
 -- A Remote session whose turn ended is 'released': no role runs it, its state
 -- is kept on the node `node_id` names, and the next message re-launches it.
+-- `released_at` is when its last turn was released; its retention runs from
+-- then.
 CREATE TABLE IF NOT EXISTS session_records (
     context_id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -32,6 +34,7 @@ CREATE TABLE IF NOT EXISTS session_records (
     archived_at TIMESTAMPTZ,
     node_id TEXT,
     schedule_id TEXT,
+    released_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK ((provenance = 'device') = (device_id IS NOT NULL)),
@@ -47,4 +50,4 @@ CREATE INDEX IF NOT EXISTS idx_session_records_owner
 CREATE INDEX IF NOT EXISTS idx_session_records_device
     ON session_records(device_id) WHERE device_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_session_records_released
-    ON session_records(node_id, updated_at) WHERE state = 'released';
+    ON session_records(node_id, released_at) WHERE state = 'released';

@@ -1,7 +1,8 @@
 //! The `Remote` lifecycle on `session_records`: a finished turn releases a
-//! running session on its node, the next message claims it back, the
-//! retention sweep lists one node's released sessions, and a released one is
-//! ended. Each move is one conditional update,
+//! running session on its node and stamps `released_at`, the next message
+//! claims it back, the retention sweep lists one node's released sessions
+//! and those another node released that outlived twice the retention, and a
+//! released one is ended. Each move is one conditional update,
 //! so a release, a re-launch and an end of the same record never both win.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -31,7 +32,8 @@ impl SessionRepository {
     ) -> SessionsResult<bool> {
         let released = sqlx::query!(
             r#"
-            UPDATE session_records SET state = 'released', node_id = $2, updated_at = NOW()
+            UPDATE session_records
+            SET state = 'released', node_id = $2, released_at = NOW(), updated_at = NOW()
             WHERE context_id = $1 AND mode = 'remote'
               AND state IN ('running', 'awaiting_approval')
             "#,
@@ -77,8 +79,8 @@ impl SessionRepository {
             r#"
             SELECT context_id AS "context_id: ContextId", user_id AS "user_id: UserId"
             FROM session_records
-            WHERE state = 'released' AND node_id = $1 AND updated_at < $2
-            ORDER BY updated_at
+            WHERE state = 'released' AND node_id = $1 AND released_at < $2
+            ORDER BY released_at
             LIMIT $3
             "#,
             node_id as _,
@@ -91,6 +93,29 @@ impl SessionRepository {
             .into_iter()
             .map(|r| (r.context_id, r.user_id))
             .collect())
+    }
+
+    pub async fn list_released_elsewhere_before(
+        &self,
+        node_id: &InstanceId,
+        before: DateTime<Utc>,
+        limit: i64,
+    ) -> SessionsResult<Vec<ContextId>> {
+        let rows = sqlx::query_scalar!(
+            r#"
+            SELECT context_id AS "context_id: ContextId"
+            FROM session_records
+            WHERE state = 'released' AND node_id <> $1 AND released_at < $2
+            ORDER BY released_at
+            LIMIT $3
+            "#,
+            node_id as _,
+            before,
+            limit,
+        )
+        .fetch_all(self.pool())
+        .await?;
+        Ok(rows)
     }
 
     pub async fn update_ended_released(

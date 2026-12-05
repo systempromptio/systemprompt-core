@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE session_records\n            SET state = 'released', node_id = $2, released_at = NOW(), updated_at = NOW()\n            WHERE context_id = $1 AND mode = 'remote'\n              AND state IN ('running', 'awaiting_approval')\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "77ddb2cb7867837728c0fd3c4d4fb164d293daf5637053541ba4d6ac4e105619"
+}

@@ -51,6 +51,7 @@ pub struct LockedRecord {
     pub provenance: String,
     pub device_id: Option<DeviceId>,
     pub state: String,
+    pub node_id: Option<InstanceId>,
 }
 
 /// The list filters as stored text, and the keyset position to continue
