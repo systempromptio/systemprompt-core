@@ -2,7 +2,8 @@
 //! the member admitted its OAuth, discovery, session and API-key routes are
 //! served (an anonymous caller is refused where a session is required) and the
 //! API-key routes share the admin router's one per-caller throttle; with it
-//! disabled none of them is mounted (404). Admitted with no identity surface,
+//! disabled in the reference composition none of them is mounted (404) while a
+//! sibling member's route is served. Admitted with no identity surface,
 //! boot is refused at mount naming the cause; admitted with no member opening
 //! the SSO slot, the kernel refuses the composition because `identity-http`
 //! requires the slot's built providers.
@@ -106,10 +107,16 @@ async fn the_admitted_member_serves_its_routes_behind_their_gates() {
 
 #[tokio::test]
 async fn a_disabled_identity_http_member_mounts_none_of_its_routes() {
-    let app = server(fixture_admitted_without(&[ExtensionId::new(
-        "identity-http",
-    )]))
+    let app = server(
+        crate::common::reference_admitted(&[ExtensionId::new("identity-http")])
+            .expect("the reference composition admits without identity-http"),
+    )
     .await;
+    assert_eq!(
+        status(&app, "GET", SIBLING).await,
+        200,
+        "a sibling member's route is served, so the server mounts member route sets"
+    );
     for (method, uri) in PUBLIC.into_iter().chain(GATED) {
         assert_eq!(status(&app, method, uri).await, 404, "{uri} is not mounted");
     }
@@ -124,6 +131,7 @@ async fn a_disabled_identity_http_member_mounts_none_of_its_routes() {
 }
 
 const API_KEYS: &str = "/api/v1/admin/api-keys";
+const SIBLING: &str = "/.well-known/agent-cards";
 const ADMIN_STATUS: &str = "/api/v1/admin/services/status";
 
 #[tokio::test]
