@@ -2,8 +2,8 @@
 //!
 //! Create, edit and every start check the agent through [`ScheduleAgents`]:
 //! an agent the registry does not hold enabled, or one the owner may not
-//! run, is refused. A service built without an agent registry refuses every
-//! create, edit and start.
+//! run, is refused. The registry is a constructor argument: a service never
+//! exists without one.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -31,7 +31,7 @@ const MAX_LIST_LIMIT: u32 = 200;
 pub struct ScheduleService {
     pub(super) repo: ScheduleRepository,
     pub(super) remote: Option<RemoteRunHandler>,
-    agents: Option<ScheduleAgents>,
+    agents: ScheduleAgents,
     pub(super) notices: Option<ScheduleNotices>,
 }
 
@@ -43,19 +43,17 @@ fn found(id: &ScheduledJobId, changed: bool) -> ScheduleResult<()> {
 
 impl ScheduleService {
     #[must_use]
-    pub const fn new(repo: ScheduleRepository, remote: Option<RemoteRunHandler>) -> Self {
+    pub const fn new(
+        repo: ScheduleRepository,
+        remote: Option<RemoteRunHandler>,
+        agents: ScheduleAgents,
+    ) -> Self {
         Self {
             repo,
             remote,
-            agents: None,
+            agents,
             notices: None,
         }
-    }
-
-    #[must_use]
-    pub fn checking_agents(mut self, agents: ScheduleAgents) -> Self {
-        self.agents = Some(agents);
-        self
     }
 
     #[must_use]
@@ -69,10 +67,7 @@ impl ScheduleService {
         owner: &UserId,
         agent: &AgentName,
     ) -> ScheduleResult<()> {
-        match &self.agents {
-            Some(agents) => agents.admit(owner, agent).await,
-            None => Err(ScheduleError::AgentRegistryUnavailable),
-        }
+        self.agents.admit(owner, agent).await
     }
 
     async fn owned(&self, owner: &UserId, id: &ScheduledJobId) -> ScheduleResult<ScheduleRow> {

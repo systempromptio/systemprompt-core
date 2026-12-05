@@ -98,7 +98,9 @@ pub(crate) fn mount(pool: &DbPool) -> Result<Sessions> {
         ),
     );
     let decider = ApprovalDecider::new(approvals.clone(), permitting()?);
-    let schedules = ScheduleService::new(ScheduleRepository::new(pool), None).checking_agents(
+    let schedules = ScheduleService::new(
+        ScheduleRepository::new(pool),
+        None,
         ScheduleAgents::new(
             Arc::new(crate::session_schedule_agents::FixtureAgents),
             Arc::new(UserRepository::new(pool)),

@@ -1,0 +1,9 @@
+[root]
+section = "Changed"
+area = "Sessions"
+text = "The schedule service is built with its agent registry: a host composes the agent member's `AgentRegistryProvider`, and a composition without one fails at start-up instead of answering every schedule create, edit and start with `503`."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ScheduleService::new` takes the `ScheduleAgents` as its third argument; `ScheduleService::checking_agents` and `ScheduleError::AgentRegistryUnavailable` are removed. Migrate: pass the agents to the constructor and drop the arm."

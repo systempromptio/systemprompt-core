@@ -24,7 +24,7 @@ use systemprompt_agent_runs::remote::{
     RoleProcess, SessionDirs, sweep_abandoned,
 };
 use systemprompt_agent_runs::repository::RunCredentialRepositories;
-use systemprompt_agent_runs::schedules::{ScheduleRepository, ScheduleService};
+use systemprompt_agent_runs::schedules::{ScheduleAgents, ScheduleRepository, ScheduleService};
 use systemprompt_agent_runs::sessions::SessionRepository;
 use systemprompt_agent_runs::{
     ApprovalDecider, ApprovalService, RemoteRunHandler, RemoteRuntimeConfig, RemoteSessions,
@@ -538,6 +538,10 @@ pub(super) fn mount_with(pool: &DbPool, mount: Mount) -> Result<Remote> {
         .with(ScheduleService::new(
             ScheduleRepository::new(pool),
             Some(remote.clone()),
+            ScheduleAgents::new(
+                Arc::new(crate::session_schedule_agents::FixtureAgents),
+                Arc::new(UserRepository::new(pool)),
+            ),
         ))
         .with(remote.clone());
     let kernel = Arc::new(fixture_kernel(pool, seed));

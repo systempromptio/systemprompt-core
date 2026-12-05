@@ -2,9 +2,8 @@
 //! registry does not hold enabled is refused and nothing is stored, an agent
 //! whose scopes the owner's permissions do not satisfy is refused, a fire
 //! after the owner lost that permission pauses the schedule with
-//! `AgentNotPermitted`, and a service with no agent registry refuses. A
-//! notice about a schedule is visible to its owner only: a stranger, a
-//! malformed id and an unknown id are hidden.
+//! `AgentNotPermitted`. A notice about a schedule is visible to its owner only:
+//! a stranger, a malformed id and an unknown id are hidden.
 
 use std::sync::Arc;
 
@@ -95,12 +94,7 @@ async fn a_schedule_names_only_an_agent_its_owner_may_run() -> Result<()> {
         &["user".to_owned()],
     )
     .await?;
-    let schedules = ScheduleService::new(ScheduleRepository::new(&pool), None).checking_agents(
-        ScheduleAgents::new(
-            Arc::new(FixtureAgents),
-            Arc::new(UserRepository::new(&pool)),
-        ),
-    );
+    let schedules = checked(&pool);
 
     let unknown = schedules.create(&owner, &request("no_such_agent")?).await;
     assert!(
@@ -136,10 +130,11 @@ async fn a_schedule_names_only_an_agent_its_owner_may_run() -> Result<()> {
 }
 
 fn checked(pool: &systemprompt_database::DbPool) -> ScheduleService {
-    ScheduleService::new(ScheduleRepository::new(pool), None).checking_agents(ScheduleAgents::new(
-        Arc::new(FixtureAgents),
-        Arc::new(UserRepository::new(pool)),
-    ))
+    ScheduleService::new(
+        ScheduleRepository::new(pool),
+        None,
+        ScheduleAgents::new(Arc::new(FixtureAgents), Arc::new(UserRepository::new(pool))),
+    )
 }
 
 async fn owner_with(pool: &systemprompt_database::DbPool, roles: &[&str]) -> Result<UserId> {
@@ -180,21 +175,6 @@ async fn a_fire_after_the_owner_lost_the_agents_scope_pauses_the_schedule() -> R
     assert!(
         after.next_fire_at.is_none(),
         "a paused schedule does not fire again"
-    );
-    Ok(())
-}
-
-#[tokio::test]
-async fn a_service_without_an_agent_registry_refuses_every_schedule() -> Result<()> {
-    let (pool, _ctx) = setup_ctx().await?;
-    let owner = owner_with(&pool, &["user", "admin"]).await?;
-    let unchecked = ScheduleService::new(ScheduleRepository::new(&pool), None);
-
-    let refused = unchecked.create(&owner, &request("open_agent")?).await;
-
-    assert!(
-        matches!(refused, Err(ScheduleError::AgentRegistryUnavailable)),
-        "{refused:?}"
     );
     Ok(())
 }
