@@ -2,7 +2,9 @@
 //! with `gateway-http` admitted the device-enrolment route is served and
 //! refuses a caller without a device credential; with `gateway-http` disabled
 //! there is no managed consumer to build them from, so they are not mounted
-//! (404) although `marketplace-http` stays admitted.
+//! (404) although `marketplace-http` stays admitted; with `gateway` disabled
+//! the bridge views the catalogue is built from are absent, so no consumer
+//! catalogue is conferred and `/api/v1/consumer/receipts` answers 404.
 
 use std::sync::Arc;
 
@@ -13,17 +15,25 @@ use axum::http::{Method, Request, header};
 use systemprompt_api::services::server::setup_api_server;
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_models::modules::ApiPaths;
+use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, fixture_admitted, fixture_admitted_without,
     fixture_app_context_with_extensions, fixture_config,
 };
 use tower::ServiceExt;
 
-async fn server(admitted: Arc<systemprompt_extension::Admitted>) -> Router {
+async fn context(admitted: Arc<systemprompt_extension::Admitted>) -> Arc<AppContext> {
     let boot = ensure_test_bootstrap();
-    let ctx = fixture_app_context_with_extensions(fixture_config(&boot.database_url), admitted)
+    fixture_app_context_with_extensions(fixture_config(&boot.database_url), admitted)
         .await
-        .expect("context builds");
+        .expect("context builds")
+}
+
+async fn server(admitted: Arc<systemprompt_extension::Admitted>) -> Router {
+    serve(&context(admitted).await)
+}
+
+fn serve(ctx: &AppContext) -> Router {
     setup_api_server(
         &ctx,
         systemprompt_api::services::server::routes::Composed {
@@ -37,9 +47,13 @@ async fn server(admitted: Arc<systemprompt_extension::Admitted>) -> Router {
 }
 
 async fn enrol(app: &Router) -> u16 {
+    post(app, ApiPaths::CONSUMER_DEVICE_ENROLLMENT).await
+}
+
+async fn post(app: &Router, path: &str) -> u16 {
     let mut req = Request::builder()
         .method(Method::POST)
-        .uri(ApiPaths::CONSUMER_DEVICE_ENROLLMENT)
+        .uri(path)
         .header("host", "127.0.0.1")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from("{}"))
@@ -70,4 +84,15 @@ async fn the_consumer_routes_are_not_mounted_without_gateway_http() {
     )]))
     .await;
     assert_eq!(enrol(&app).await, 404);
+}
+
+#[tokio::test]
+async fn the_consumer_routes_are_not_mounted_without_the_gateway() {
+    let ctx = context(fixture_admitted_without(&[ExtensionId::new("gateway")])).await;
+    assert!(
+        !ctx.kernel().state().confers_row("consumer-catalog"),
+        "no consumer catalogue is conferred without the gateway's bridge views"
+    );
+    let app = serve(&ctx);
+    assert_eq!(post(&app, ApiPaths::CONSUMER_RECEIPTS).await, 404);
 }
