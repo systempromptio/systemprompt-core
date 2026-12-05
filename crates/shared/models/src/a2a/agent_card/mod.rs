@@ -7,7 +7,9 @@
 mod extension;
 mod skill;
 
-pub use extension::{ARTIFACT_RENDERING_URI, AgentCapabilities, AgentExtension};
+pub use extension::{
+    AGENT_IDENTITY_URI, ARTIFACT_RENDERING_URI, AgentCapabilities, AgentExtension,
+};
 pub use skill::{AgentCardSignature, AgentInterface, AgentProvider, AgentSkill};
 
 use serde::{Deserialize, Serialize};

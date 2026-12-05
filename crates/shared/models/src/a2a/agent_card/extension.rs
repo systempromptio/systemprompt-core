@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::AgentName;
 
 pub const ARTIFACT_RENDERING_URI: &str = "https://systemprompt.io/extensions/artifact-rendering/v1";
+pub const AGENT_IDENTITY_URI: &str = "systemprompt:agent-identity";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -76,7 +77,7 @@ impl AgentExtension {
     #[must_use]
     pub fn agent_identity(agent_name: &AgentName) -> Self {
         Self {
-            uri: "systemprompt:agent-identity".to_owned(),
+            uri: AGENT_IDENTITY_URI.to_owned(),
             description: Some("systemprompt.io platform agent name".to_owned()),
             required: Some(true),
             params: Some(serde_json::json!({

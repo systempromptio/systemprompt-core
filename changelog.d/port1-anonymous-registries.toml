@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Public registries"
+text = "The public agent and MCP registries show an anonymous caller identity only: an agent card keeps its agent-identity extension (no system instructions, runtime status or MCP server list) and an MCP server entry carries its name, description and endpoint (no port, version, OAuth scopes or disabled servers). An authenticated caller sees the full listing."
+
+[[crate]]
+name = "systemprompt-agent-entry"
+section = "Breaking"
+text = "`handle_agent_registry` trims each card to its agent-identity extension for an anonymous caller."
+
+[[crate]]
+name = "systemprompt-mcp-entry"
+section = "Breaking"
+text = "`handle_mcp_registry` takes the `RequestContext` extension and answers an anonymous caller with `McpPublicServer` entries."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`a2a::AGENT_IDENTITY_URI` names the agent-identity extension URI."

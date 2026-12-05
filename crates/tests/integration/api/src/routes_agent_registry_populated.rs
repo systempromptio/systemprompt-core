@@ -11,6 +11,7 @@ use axum::Extension;
 use systemprompt_agent_entry::http::registry::create_mcp_extensions_from_config;
 use systemprompt_agent_entry::http::registry_routes;
 use systemprompt_database::DbPool;
+use systemprompt_models::auth::UserType;
 use systemprompt_test_fixtures::{
     AppContextSeeds as _, ensure_messaging_bootstrap, seed_running_service, test_app_context_on,
     test_db_pool, test_messaging_agent,
@@ -27,9 +28,14 @@ async fn setup() -> anyhow::Result<(DbPool, std::sync::Arc<systemprompt_runtime:
 }
 
 async fn list_cards() -> anyhow::Result<serde_json::Value> {
+    list_cards_as(UserType::User).await
+}
+
+async fn list_cards_as(user_type: UserType) -> anyhow::Result<serde_json::Value> {
     let (_pool, ctx) = setup().await?;
-    let app = crate::common::mounted_set(&ctx, registry_routes())
-        .layer(Extension(request_context("registry_reader")));
+    let app = crate::common::mounted_set(&ctx, registry_routes()).layer(Extension(
+        request_context("registry_reader").with_user_type(user_type),
+    ));
     let resp = app.oneshot(empty_get("/")).await?;
     let (status, body) = body_to_string(resp).await?;
     assert_eq!(status.as_u16(), 200, "{body}");
@@ -66,8 +72,9 @@ async fn a_card_reports_the_status_of_the_agents_service_row() -> anyhow::Result
     let (_pool, ctx) = setup().await?;
     seed_running_service(&ctx, agent, "agent", 9250).await?;
 
-    let app = crate::common::mounted_set(&ctx, registry_routes())
-        .layer(Extension(request_context("registry_reader")));
+    let app = crate::common::mounted_set(&ctx, registry_routes()).layer(Extension(
+        request_context("registry_reader").with_user_type(UserType::User),
+    ));
     let resp = app.oneshot(empty_get("/")).await?;
     let (status, body) = body_to_string(resp).await?;
     assert_eq!(status.as_u16(), 200, "{body}");
@@ -80,6 +87,33 @@ async fn a_card_reports_the_status_of_the_agents_service_row() -> anyhow::Result
         body.contains("running"),
         "the card must carry the service row's status: {card}"
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_anonymous_caller_gets_each_card_with_its_identity_only() -> anyhow::Result<()> {
+    let listing = list_cards_as(UserType::Anon).await?;
+    let items = listing["data"]
+        .as_array()
+        .or_else(|| listing.as_array())
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        !items.is_empty(),
+        "an anonymous caller still lists the agents"
+    );
+    for card in &items {
+        assert!(card["name"].is_string() && card["description"].is_string());
+        let uris: Vec<&str> = card["capabilities"]["extensions"]
+            .as_array()
+            .map(|exts| exts.iter().filter_map(|e| e["uri"].as_str()).collect())
+            .unwrap_or_default();
+        assert_eq!(
+            uris,
+            ["systemprompt:agent-identity"],
+            "no system instructions, runtime status or MCP list reaches an anonymous caller: {card}"
+        );
+    }
     Ok(())
 }
 
@@ -196,8 +230,9 @@ async fn multi_agent_registry_sorts_default_first_and_retains_runtime_and_mcp_me
     );
     let ctx = test_app_context_on(&boot).await;
     seed_running_service(&ctx, "a_secondary", "agent", 9322).await?;
-    let app = crate::common::mounted_set(&ctx, registry_routes())
-        .layer(Extension(request_context("registry_order")));
+    let app = crate::common::mounted_set(&ctx, registry_routes()).layer(Extension(
+        request_context("registry_order").with_user_type(UserType::User),
+    ));
     let response = app.oneshot(empty_get("/")).await?;
     let (status, body) = body_to_string(response).await?;
     assert_eq!(status.as_u16(), 200, "{body}");
@@ -235,8 +270,9 @@ async fn registry_preserves_configured_cards_with_unknown_status_when_database_i
     ctx.db_pool().pool().close().await;
     ctx.db_pool().write_pool().close().await;
 
-    let app = crate::common::mounted_set(&ctx, registry_routes())
-        .layer(Extension(request_context("registry_db_fault")));
+    let app = crate::common::mounted_set(&ctx, registry_routes()).layer(Extension(
+        request_context("registry_db_fault").with_user_type(UserType::User),
+    ));
     let response = app.oneshot(empty_get("/")).await?;
     let (status, body) = body_to_string(response).await?;
     assert_eq!(status.as_u16(), 200, "{body}");
