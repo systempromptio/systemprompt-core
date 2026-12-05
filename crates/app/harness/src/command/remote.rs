@@ -45,13 +45,12 @@ use crate::command::host::HeadlessHost;
 use crate::command::login::{LoginRequest, login};
 use crate::command::opening::Opening;
 use crate::command::run::{RunRequest, conduct};
-use crate::members::drive::PERMISSION as DRIVE_PERMISSION;
 
 #[must_use]
 pub fn role_rules() -> Ruleset {
     DriveWrite::TOOLS
         .iter()
-        .map(|tool| Rule::new(DRIVE_PERMISSION, format!("{tool} *"), Action::Ask))
+        .map(|tool| Rule::new(DriveWrite::PERMISSION, format!("{tool} *"), Action::Ask))
         .collect()
 }
 

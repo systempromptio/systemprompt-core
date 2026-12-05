@@ -33,7 +33,7 @@ pub(crate) fn host(dir: &Path) -> HeadlessHost {
             compat_dirs: true,
             instruction_limit: 64 * 1024,
         },
-        seeds: Dependencies::new().with(crate::members::routines::context::config()),
+        seeds: Dependencies::new(),
         device_name: "Harness Tests on WS-1".to_owned(),
         data_root: dir.join("root"),
         home: dir.join("home"),

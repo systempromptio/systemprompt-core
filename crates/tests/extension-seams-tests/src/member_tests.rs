@@ -15,12 +15,10 @@ use systemprompt::harness::extension::{
 };
 use systemprompt::harness::governance::{Governance, GovernanceExtension};
 use systemprompt::harness::members::core_members;
-use systemprompt::routines::RoutinesConfig;
-use systemprompt::routines::farm::{FarmConfig, FarmRetryPolicy};
+use systemprompt_identifiers::ContextId;
 use systemprompt_identifiers::engine::{
     DestinationKey, ExtensionId, RunExecutorKind, SettingsSectionId,
 };
-use systemprompt_identifiers::{ContextId, McpServerId};
 
 use crate::support::{MemorySettings, context, host};
 
@@ -126,25 +124,10 @@ fn registrations(extra: &[SpExtensionRegistration]) -> Vec<SpExtensionRegistrati
     all
 }
 
-fn routines() -> RoutinesConfig {
-    RoutinesConfig {
-        routines_path: "/api/fixture/routines/v1".to_owned(),
-        chats_path: "/api/fixture/chats/v1".to_owned(),
-        plans_dir: ".fixture/plans".into(),
-        routine_context: "fixture_routine".to_owned(),
-        plan_context: "fixture_plan".to_owned(),
-        farm: FarmConfig {
-            server: McpServerId::new("fixture-farm"),
-            policy: FarmRetryPolicy::default(),
-        },
-    }
-}
-
 fn core_seeds(cancel: &CancellationToken) -> Dependencies {
     Dependencies::new()
         .with(Governance::new(cancel, host()))
         .with(Store::open_in_memory().expect("store"))
-        .with(routines())
 }
 
 fn assembled(
@@ -187,7 +170,7 @@ async fn a_registered_member_beside_core_members_contributes_and_runs_its_execut
 
     let executors = resolved.get::<Arc<RunExecutors>>().expect("executors");
     let kinds: Vec<_> = executors.kinds().collect();
-    assert!(kinds.len() >= 2, "{kinds:?}");
+    assert_eq!(kinds.len(), 1, "{kinds:?}");
     let context_id = ContextId::generate();
     let handle = executors
         .get(&kind())

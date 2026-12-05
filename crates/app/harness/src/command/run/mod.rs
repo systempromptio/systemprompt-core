@@ -5,7 +5,8 @@
 //! the sync applied it, a session is created in the workspace and each prompt
 //! is admitted once the one before it left the session idle. A run stops at
 //! the first prompt that does not complete. A run given a control feed then
-//! stays open for its commands until the feed ends. The event stream always
+//! stays open for its commands until the feed ends, and answers the requests
+//! on the `ProposalDesk` a registered member provides. The event stream always
 //! ends with a `finished` line carrying the status the process exits with.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
@@ -19,6 +20,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_engine::store::SessionId;
+use systemprompt_routines::proposals::ProposalDesk;
 use systemprompt_traits::CancellationToken;
 
 use crate::command::compose::Composition;
@@ -30,7 +32,6 @@ use crate::command::opening::Opening;
 use crate::command::permission::{Answers, Decider, PermissionMode};
 use crate::command::pump::Feeds;
 use crate::command::stop::{Stop, describe, ready};
-use crate::members::routines::RoutinesHandle;
 
 pub const DEFAULT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -164,10 +165,10 @@ async fn drive<W: Write + Send>(
     let engine = &parts.composition.engine;
     let desk = parts
         .asks_wait
-        .then(|| parts.composition.resolved.find::<Arc<RoutinesHandle>>())
+        .then(|| parts.composition.resolved.find::<Arc<ProposalDesk>>())
         .flatten()
-        .map(|handle| {
-            let desk = handle.desk().clone();
+        .map(|provided| {
+            let desk = ProposalDesk::clone(provided);
             let events = desk.subscribe();
             (desk, events)
         });

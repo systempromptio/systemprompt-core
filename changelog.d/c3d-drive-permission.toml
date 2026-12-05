@@ -1,0 +1,4 @@
+[root]
+section = "Added"
+area = "models"
+text = "`DriveWrite::PERMISSION`, the permission name the Drive write tools' rules are keyed by (`\"drive\"`), beside `DriveWrite::TOOLS`; the remote role's rules use it."

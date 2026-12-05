@@ -1,7 +1,8 @@
 use systemprompt_harness::command::role_rules;
-use systemprompt_harness::members::drive::PERMISSION;
 use systemprompt_models::session::rules::{Action, Rule};
 use systemprompt_models::sessions::DriveWrite;
+
+const PERMISSION: &str = DriveWrite::PERMISSION;
 
 #[test]
 fn the_remote_role_asks_before_each_of_the_six_drive_writes() {

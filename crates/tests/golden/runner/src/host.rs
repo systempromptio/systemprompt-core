@@ -11,7 +11,6 @@ use systemprompt_harness::command::{HeadlessHost, MemorySettings};
 use systemprompt_harness::contract::Dependencies;
 use systemprompt_harness::extension::HostInfo;
 use systemprompt_harness::members::core_members;
-use systemprompt_harness::members::routines::RoutinesExtension;
 use systemprompt_identifiers::HostId;
 
 pub const PRODUCT: &str = "golden-runner";
@@ -33,10 +32,7 @@ pub fn host(dir: &Path) -> HeadlessHost {
         documents: None,
         sealer: Arc::new(MemorySealer::for_tests()),
         settings: Arc::new(MemorySettings::default()),
-        registrations: core_members()
-            .into_iter()
-            .filter(|registration| registration.id != RoutinesExtension::ID)
-            .collect(),
+        registrations: core_members(),
         verdicts_enabled: true,
         search_path: None,
         path_ext: None,
