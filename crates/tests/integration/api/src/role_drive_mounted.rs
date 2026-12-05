@@ -26,8 +26,8 @@ use systemprompt_manifest::profile::{NodeRole, RateLimitsConfig};
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_models::sessions::{DriveWrite, HELD_CALL_HEADER, role_purpose};
 use systemprompt_test_fixtures::{
-    AuthedFixture, FIXTURE_JWT_ISSUER, ensure_test_bootstrap, fixture_app_context_with_extensions,
-    fixture_config, mint_bridge_jwt_for, seed_bridge_credential, test_db_pool,
+    AuthedFixture, ensure_test_bootstrap, fixture_app_context_with_extensions, fixture_config,
+    seed_bridge_credential, seed_purpose_bound_session, test_db_pool,
 };
 use tower::ServiceExt;
 
@@ -104,13 +104,8 @@ async fn mounted(label: &str) -> Result<Mounted> {
     Ok(Mounted { app, ledger, owner })
 }
 
-fn role_bearer(owner: &AuthedFixture, context_id: &ContextId) -> JwtToken {
-    mint_bridge_jwt_for(
-        &owner.user_id,
-        &owner.email,
-        FIXTURE_JWT_ISSUER,
-        Some(role_purpose(context_id)),
-    )
+async fn role_bearer(owner: &AuthedFixture, context_id: &ContextId) -> Result<JwtToken> {
+    seed_purpose_bound_session(&test_db_pool().await, owner, role_purpose(context_id)).await
 }
 
 async fn call(app: &Router, bearer: &JwtToken, sent: Sent<'_>) -> Result<Answer> {
@@ -212,7 +207,7 @@ async fn unchanged(mounted: &Mounted, created: &Value) -> Result<()> {
 async fn a_role_reads_the_drive_through_the_mounted_api() -> Result<()> {
     let mounted = mounted("role-mounted-read").await?;
     let context_id = session(&mounted.ledger, &mounted.owner.user_id).await?;
-    let role = role_bearer(&mounted.owner, &context_id);
+    let role = role_bearer(&mounted.owner, &context_id).await?;
     let (id, _) = id_and_head(&create(&mounted).await?);
     for path in [
         ApiPaths::DOCUMENTS.to_owned(),
@@ -229,7 +224,7 @@ async fn a_role_reads_the_drive_through_the_mounted_api() -> Result<()> {
 async fn a_held_write_its_owner_allowed_lands_once_through_the_mounted_api() -> Result<()> {
     let mounted = mounted("role-mounted-allowed").await?;
     let context_id = session(&mounted.ledger, &mounted.owner.user_id).await?;
-    let role = role_bearer(&mounted.owner, &context_id);
+    let role = role_bearer(&mounted.owner, &context_id).await?;
     let holder = (&mounted.owner.user_id, &context_id);
 
     for index in 0..DriveWrite::TOOLS.len() {
@@ -257,7 +252,7 @@ async fn a_held_write_its_owner_allowed_lands_once_through_the_mounted_api() -> 
 async fn a_held_write_with_no_allow_is_refused_and_changes_nothing() -> Result<()> {
     let mounted = mounted("role-mounted-refused").await?;
     let context_id = session(&mounted.ledger, &mounted.owner.user_id).await?;
-    let role = role_bearer(&mounted.owner, &context_id);
+    let role = role_bearer(&mounted.owner, &context_id).await?;
     let created = create(&mounted).await?;
     let (id, head) = id_and_head(&created);
 
@@ -384,7 +379,7 @@ fn other_routes(id: &str) -> Vec<(Method, String)> {
 async fn every_other_drive_route_refuses_a_role_at_the_gate() -> Result<()> {
     let mounted = mounted("role-mounted-other").await?;
     let context_id = session(&mounted.ledger, &mounted.owner.user_id).await?;
-    let role = role_bearer(&mounted.owner, &context_id);
+    let role = role_bearer(&mounted.owner, &context_id).await?;
     let created = create(&mounted).await?;
     let (id, _) = id_and_head(&created);
 

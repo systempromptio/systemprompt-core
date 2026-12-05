@@ -280,6 +280,22 @@ pub async fn seed_bridge_client_credential(
     Ok(fixture)
 }
 
+pub async fn seed_purpose_bound_session(
+    pool: &DbPool,
+    owner: &AuthedFixture,
+    purpose: String,
+) -> Result<JwtToken> {
+    let session_id = SessionId::generate();
+    seed_user_session(pool, &owner.user_id, &session_id).await?;
+    let bound = AuthedFixture {
+        session_id,
+        ..owner.clone()
+    };
+    Ok(mint_edited(&bound, |claims| {
+        claims.custom.purpose = Some(purpose);
+    }))
+}
+
 /// A bridge device's private device token, as a bridge exchange mints it
 /// beside the host token: the bridge client, audience `bridge.device` alone.
 pub async fn seed_bridge_device_credential(
