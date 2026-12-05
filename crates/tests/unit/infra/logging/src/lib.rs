@@ -33,3 +33,5 @@ mod sanitize_argv;
 mod sanitize_values;
 #[cfg(test)]
 mod services;
+#[cfg(test)]
+mod trace_facts_queue;

@@ -18,6 +18,7 @@ mod bridge_profile_models;
 mod documents_actor_scope;
 mod documents_collab_forward_path;
 mod gateway_access_log_polling;
+mod gateway_access_log_trace;
 mod gateway_auth_provision_client;
 mod gateway_auth_provision_success;
 mod gateway_auth_responses;
