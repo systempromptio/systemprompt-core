@@ -2,13 +2,15 @@
 //! reservation table and the built-in gateway prefixes: each def's shape is a
 //! gateway-route shape its owner holds at the claim, a def at the own-prefixes
 //! claim lies under a built-in prefix its owner holds, and a gateway route
-//! selects no protection layer, token gate or response contract.
+//! selects no protection layer, token gate or response contract, and declares
+//! a named body limit or the unthrottled rate only when its owner is core.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::collections::HashMap;
 
+use systemprompt_extension::StandingTag;
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
 use systemprompt_extension::reserved::{BUILTIN_GATEWAY_PREFIXES, Reservations};
 use systemprompt_extension::router::{
@@ -24,13 +26,16 @@ use crate::services::middleware::MountError;
 pub(super) fn recheck_gateway_route(
     table: Reservations,
     route: &AdmittedGatewayRoute,
+    standing: StandingTag,
     holders: &mut HashMap<ExtensionId, &'static str>,
 ) -> Result<(), MountError> {
     let Some(path) = route.decl.path() else {
         return Err(MountError::RouteSetKind(route.decl.router.base()));
     };
     let base = BaseRef::Gateway(path);
-    if route.decl.router.selects_anything() {
+    if route.decl.router.selects_anything()
+        || (route.decl.router.selects_core_only() && standing != StandingTag::Core)
+    {
         return Err(MountError::GatewayRouteSelection {
             owner: route.owner.clone(),
         });

@@ -96,8 +96,8 @@ pub enum CompositionError {
     SelectionByInstall { owner: ExtensionId, base: BasePath },
     #[cfg(feature = "api")]
     #[error(
-        "{owner} selects a protection layer, token gate or response contract at {base:?}, whose \
-         reservation row it does not hold"
+        "{owner} selects a protection layer, token gate, response contract, named body limit or \
+         the unthrottled rate at {base:?}, which it does not hold"
     )]
     SelectionOnUnownedBase { owner: ExtensionId, base: BasePath },
     #[cfg(feature = "api")]
@@ -109,8 +109,8 @@ pub enum CompositionError {
         prefix: &'static str,
     },
     #[error(
-        "{owner} gateway route selects a protection layer, token gate or response contract; the \
-         gateway mount applies its own"
+        "{owner} gateway route selects a protection layer, token gate or response contract, or \
+         declares a named body limit or the unthrottled rate without core standing"
     )]
     GatewayRouteSelection { owner: ExtensionId },
     #[error("{owner} gateway route without conferral")]

@@ -5,18 +5,19 @@
 //! at the own-prefixes claim lands only under built-in gateway prefixes its
 //! member holds; any number of them may stand at that claim, and their defs
 //! join the route-conflict check. A declaration selects no protection layer,
-//! token gate or response contract.
+//! token gate or response contract, and only a core member's declares a named
+//! body limit or the unthrottled rate.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_extension::ContributionError;
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
 use systemprompt_extension::reserved::BUILTIN_GATEWAY_PREFIXES;
 use systemprompt_extension::router::{
     Allowance, BaseRef, GatewayDefRefusal, GatewayPath, GatewayRouteDecl, first_overlap,
     path_covers, refused_gateway_def, refused_own_prefix_def,
 };
+use systemprompt_extension::{ContributionError, StandingTag};
 use systemprompt_models::modules::ApiPaths;
 
 use super::contribution;
@@ -34,7 +35,9 @@ pub(in crate::composition) fn admit_gateway_route(
     };
     let base = BaseRef::Gateway(path);
     let owner = || member.id.clone();
-    if decl.router.selects_anything() {
+    if decl.router.selects_anything()
+        || (decl.router.selects_core_only() && member.standing.tag() != StandingTag::Core)
+    {
         return Err(CompositionError::GatewayRouteSelection { owner: owner() });
     }
     let conferrals: Vec<&Conferral> = member

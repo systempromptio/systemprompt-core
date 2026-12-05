@@ -49,7 +49,11 @@ pub fn recheck(admitted: &Admitted) -> Result<(), MountError> {
         recheck_reserved(table, set)?;
     }
     for route in admitted.gateway_routes() {
-        recheck_gateway_route(table, route, &mut holders)?;
+        let standing = admitted
+            .built()
+            .standing_of(&route.owner)
+            .unwrap_or(StandingTag::Install);
+        recheck_gateway_route(table, route, standing, &mut holders)?;
     }
     refuse_route_conflicts(admitted.routes(), admitted.gateway_routes())
 }

@@ -151,6 +151,15 @@ impl RouteSet {
     }
 
     #[must_use]
+    pub fn selects_core_only(&self) -> bool {
+        self.selects_anything()
+            || self.defs.iter().any(|def| {
+                def.spec.limits.rate.is_unthrottled()
+                    || matches!(def.spec.limits.body, BodyLimit::Named(_))
+            })
+    }
+
+    #[must_use]
     pub fn selects_anything(&self) -> bool {
         !self.selected.layers.is_empty()
             || self.selected.token_gate.is_some()

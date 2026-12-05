@@ -1,8 +1,9 @@
 //! The re-check of what a route set selects beyond its per-route specs: only a
 //! core member selects a protection layer, token gate, response contract,
-//! named body limit or the unthrottled rate; a layer, gate or contract only at
-//! a base whose reservation row it holds; and a token gate only over routes
-//! whose handler-verified policy names the gate's verifier.
+//! named body limit or the unthrottled rate; any of them only at a base it
+//! holds (`holds_base`: the most specific reserved row covering the base is
+//! its own); and a token gate only over routes whose handler-verified policy
+//! names the gate's verifier.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,7 +11,7 @@
 use systemprompt_extension::StandingTag;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
-use systemprompt_extension::router::{BasePath, BodyLimit};
+use systemprompt_extension::router::{BasePath, holds_base};
 
 use crate::services::middleware::MountError;
 
@@ -20,12 +21,7 @@ pub(super) fn recheck_selection(
     base: BasePath,
 ) -> Result<(), MountError> {
     let set = &admitted.set;
-    let core_only = set.selects_anything()
-        || set.defs().iter().any(|def| {
-            def.spec.limits.rate.is_unthrottled()
-                || matches!(def.spec.limits.body, BodyLimit::Named(_))
-        });
-    if !core_only {
+    if !set.selects_core_only() {
         return Ok(());
     }
     let owner = || admitted.owner.clone();
@@ -35,10 +31,7 @@ pub(super) fn recheck_selection(
             owner: owner(),
         });
     }
-    let holds_base = table
-        .paths()
-        .any(|row| row.path == base.path() && row.owner == admitted.owner.as_str());
-    if set.selects_anything() && !holds_base {
+    if !holds_base(table, base.path(), admitted.owner.as_str()) {
         return Err(MountError::SelectionOnUnownedBase {
             base,
             owner: owner(),

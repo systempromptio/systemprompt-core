@@ -90,8 +90,8 @@ pub enum MountError {
     GatewayRouteOutsideClaim { path: String, claimed: &'static str },
 
     #[error(
-        "gateway route of {owner} selects a protection layer, token gate or response contract; \
-         the gateway mount applies its own"
+        "gateway route of {owner} selects a protection layer, token gate or response contract, \
+         or declares a named body limit or the unthrottled rate without core standing"
     )]
     GatewayRouteSelection { owner: ExtensionId },
 
@@ -125,8 +125,8 @@ pub enum MountError {
     SelectionByInstall { base: BasePath, owner: ExtensionId },
 
     #[error(
-        "route set at {base:?} of {owner} selects a protection layer, token gate or response \
-         contract at a base whose reservation row it does not hold"
+        "route set at {base:?} of {owner} selects a protection layer, token gate, response \
+         contract, named body limit or the unthrottled rate at a base it does not hold"
     )]
     SelectionOnUnownedBase { base: BasePath, owner: ExtensionId },
 

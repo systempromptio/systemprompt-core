@@ -7,7 +7,7 @@
 
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{
-    Allowance, ApiBase, BasePath, BaseRef, RouteDef, RouteSet, WebBase, first_overlap,
+    Allowance, ApiBase, BasePath, BaseRef, RouteDef, RouteSet, WebBase, first_overlap, holds_base,
     refused_reservation, reserved_below,
 };
 use systemprompt_extension::{ContributionError, StandingTag};
@@ -110,14 +110,7 @@ fn admit_selection(
     base: BasePath,
     set: &RouteSet,
 ) -> Result<(), CompositionError> {
-    use systemprompt_extension::router::BodyLimit;
-
-    let core_only = set.selects_anything()
-        || set.defs().iter().any(|def| {
-            def.spec.limits.rate.is_unthrottled()
-                || matches!(def.spec.limits.body, BodyLimit::Named(_))
-        });
-    if !core_only {
+    if !set.selects_core_only() {
         return Ok(());
     }
     let owner = || member.id.clone();
@@ -127,10 +120,7 @@ fn admit_selection(
             base,
         });
     }
-    let holds_base = reservations()
-        .paths()
-        .any(|row| row.path == base.path() && row.owner == member.id.as_str());
-    if set.selects_anything() && !holds_base {
+    if !holds_base(reservations(), base.path(), member.id.as_str()) {
         return Err(CompositionError::SelectionOnUnownedBase {
             owner: owner(),
             base,
