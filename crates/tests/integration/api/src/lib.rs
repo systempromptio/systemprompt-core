@@ -111,6 +111,8 @@ mod role_call_proxy_gaps;
 #[cfg(test)]
 mod role_drive_check;
 #[cfg(test)]
+mod role_drive_check_mounted;
+#[cfg(test)]
 mod role_drive_hold;
 #[cfg(test)]
 mod role_drive_mounted;
