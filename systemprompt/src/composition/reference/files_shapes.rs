@@ -2,7 +2,9 @@
 //!
 //! At `/api/v1/issues`: the user routes under the `issues` rate scope on the
 //! content budget. At `/s`: the anonymous public-link open under the
-//! `documents` rate scope on the content budget.
+//! `documents` rate scope on the content budget. At
+//! `/api/v1/document-folders`: the folder routes behind a person's UI session
+//! under the `documents` rate scope on the content budget.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -35,6 +37,18 @@ pub(super) const SHAPES: &[PrivilegedShape] = &[
         shape: shape(
             AuthzPolicy::public(),
             ContextKind::Public,
+            limits(RateLimit::new("documents", RateBudget::Content)),
+        ),
+        routes: None,
+    },
+    PrivilegedShape {
+        owner: CoreId::FilesHttp.id(),
+        base: BaseRef::Path(BasePath::Api(ApiBase::DocumentFolders)),
+        group: RouteGroup::ContentAndMisc,
+        allowance: Allowance::UiSession,
+        shape: shape(
+            AuthzPolicy::user(),
+            ContextKind::UserUi,
             limits(RateLimit::new("documents", RateBudget::Content)),
         ),
         routes: None,

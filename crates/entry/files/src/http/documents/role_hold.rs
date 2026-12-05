@@ -43,12 +43,13 @@
 //!
 //! A role's request to any other write route is refused before its handler
 //! ([`refuse_unmapped`](systemprompt_extension::router::role_hold::refuse_unmapped)
-//! on the document routes,
+//! on the document routes and, as the kernel's `ProtectionLayer::RoleHold`,
+//! on the folder route set, where no route maps;
 //! [`refuse_role_writes`](systemprompt_extension::router::role_hold::refuse_role_writes)
-//! on the folder, upload and live-page routes, which map none). A write route
-//! added later inside `documents::router` is held or refused, never open; a
-//! router nested or merged beside it after its `route_layer` carries its own
-//! guard. Reads pass, and so does every request of any other caller.
+//! on the upload and live-page routes, which map none). A write route added
+//! later inside `documents::router` is held or refused, never open; a router
+//! nested or merged beside it after its `route_layer` carries its own guard.
+//! Reads pass, and so does every request of any other caller.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

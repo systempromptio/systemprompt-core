@@ -1,11 +1,11 @@
 //! The document store's HTTP handlers.
 //!
 //! They are contributed as the [`issues::issues_routes`] route set at
-//! `/api/v1/issues` and the [`documents::public_link::public_link_routes`]
-//! route set at `/s`; as the [`FilesSurface`] the API mount calls:
+//! `/api/v1/issues`, the [`documents::public_link::public_link_routes`]
+//! route set at `/s` and the [`documents::folders_routes`] route set at
+//! `/api/v1/document-folders`; as the [`FilesSurface`] the API mount calls:
 //! `/api/v1/documents` (with the live-page broker under
-//! `/api/v1/documents/live-pages`), `/api/v1/document-folders` and
-//! `/api/v1/uploads`; and as the
+//! `/api/v1/documents/live-pages`) and `/api/v1/uploads`; and as the
 //! [`DriveSurface`](systemprompt_extension::router::DriveSurface)
 //! ([`drive::FilesDriveSurface`]) the bridge Drive feed the API mounts under
 //! the gateway.
@@ -129,10 +129,9 @@ fn document_routes(state: DocumentsState, live: Option<LivePagesState>) -> Docum
             }),
         },
         uploads: TokenGatedRoutes {
-            user_routes: uploads::router(state.clone()),
+            user_routes: uploads::router(state),
             token_gate: Box::new(move |routes| uploads::with_upload_tokens(routes, upload_gate)),
         },
-        folders: documents::folders_router(state),
     }
 }
 

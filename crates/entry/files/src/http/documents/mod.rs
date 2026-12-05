@@ -64,9 +64,10 @@ use systemprompt_documents::http::body_limit;
 use systemprompt_documents::thumbnails::{THUMBNAIL_CACHE_BUDGET, ThumbnailCache};
 use systemprompt_documents::tokens::DocumentLinkTokens;
 use systemprompt_extension::router::{FilesRouteState, FilesSurfaceError};
-use systemprompt_files::documents::DocumentService;
+use systemprompt_extension::{FromState, MissingDependency, Resolved};
 #[cfg(feature = "collab")]
 use systemprompt_files::documents::collab::CollabService;
+use systemprompt_files::documents::{DocumentService, DocumentsHandles};
 use systemprompt_files::uploads::UploadService;
 use systemprompt_manifest::profile::UiSessionConfig;
 #[cfg(feature = "collab")]
@@ -75,9 +76,9 @@ use systemprompt_traits::{DriveHeldWrites, DynContextDirectory, UserProvider};
 use systemprompt_users::UserRepository;
 
 use crate::http::host::FilesHttpHost;
-use crate::http::{FilesHttpRepositories, FilesHttpSettings, files_handles};
+use crate::http::{FilesHttpRepositories, FilesHttpSettings, files_handles, handles_of};
 
-pub use folders::folders_router;
+pub use folders::{folders_router, folders_routes};
 
 /// Router-scoped state of the document and upload routes.
 ///
@@ -107,29 +108,48 @@ impl std::fmt::Debug for DocumentsState {
     }
 }
 
+impl FromState for DocumentsState {
+    fn from_state(r: &Resolved<'_>) -> Result<Self, MissingDependency> {
+        let handles = handles_of(r)?;
+        let service = handles
+            .service
+            .clone()
+            .ok_or_else(MissingDependency::of::<Arc<DocumentService>>)?;
+        Self::assemble(r, &handles, service)
+    }
+}
+
 impl DocumentsState {
     pub fn build(state: &FilesRouteState<'_>) -> Result<Option<Self>, FilesSurfaceError> {
         let handles = files_handles(state)?;
         let Some(service) = handles.service.clone() else {
             return Ok(None);
         };
-        let settings = state.resolved.get::<FilesHttpSettings>()?;
-        let host = state.resolved.get::<Arc<FilesHttpHost>>()?;
-        Ok(Some(Self {
+        Ok(Some(Self::assemble(&state.resolved, &handles, service)?))
+    }
+
+    fn assemble(
+        r: &Resolved<'_>,
+        handles: &DocumentsHandles,
+        service: Arc<DocumentService>,
+    ) -> Result<Self, MissingDependency> {
+        let settings = r.get::<FilesHttpSettings>()?;
+        let host = r.get::<Arc<FilesHttpHost>>()?;
+        Ok(Self {
             service,
             uploads: Arc::clone(&handles.uploads),
             users: Arc::clone(&host.users),
-            user_repository: Arc::clone(&state.resolved.get::<Arc<FilesHttpRepositories>>()?.users),
-            tokens: state.resolved.get::<Arc<DocumentLinkTokens>>()?,
+            user_repository: Arc::clone(&r.get::<Arc<FilesHttpRepositories>>()?.users),
+            tokens: r.get::<Arc<DocumentLinkTokens>>()?,
             contexts: Arc::clone(&handles.contexts),
             ui_session: settings.ui_session,
             thumbnails: Arc::new(ThumbnailCache::new(THUMBNAIL_CACHE_BUDGET)),
-            held: state.resolved.optional::<DriveHeldWrites>(),
+            held: r.optional::<DriveHeldWrites>(),
             #[cfg(feature = "collab")]
             collab: Arc::clone(&handles.collab),
             #[cfg(feature = "collab")]
-            background: state.resolved.tasks().clone(),
-        }))
+            background: r.tasks().clone(),
+        })
     }
 
     #[must_use]
