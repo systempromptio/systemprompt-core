@@ -2,8 +2,12 @@
 //!
 //! A line is `target id<TAB>document|folder<TAB>user id or email<TAB>level`;
 //! blank lines and lines starting with `#` are skipped. The command reads the
-//! one regular file it is named and nothing else: a file over 1 MiB or with
-//! more than 10 000 grant lines is refused before any grant is tried. A line
+//! one regular file it is named and nothing else. The path is checked before
+//! it is opened, so a named pipe is never opened, and the open handle's own
+//! metadata then decides whether it is a regular file within the size bound,
+//! so a path swapped between the check and the open is still refused. A file
+//! over 1 MiB or with more than 10 000 grant lines is refused before any grant
+//! is tried. A line
 //! over 1024 bytes, or one that does not parse, is reported failed by its line
 //! number, and none of its text is echoed.
 //!
@@ -23,7 +27,8 @@ use super::grant::{GrantLevel, GrantLine, GrantRow, Grantee};
 const MAX_FILE_BYTES: usize = 1 << 20;
 const MAX_GRANT_LINES: usize = 10_000;
 const MAX_LINE_BYTES: usize = 1024;
-const READ_LIMIT: u64 = (1 << 20) + 1;
+const MAX_FILE_LEN: u64 = 1 << 20;
+const READ_LIMIT: u64 = MAX_FILE_LEN + 1;
 
 pub(super) const DOCUMENT_KIND: &str = "document";
 pub(super) const FOLDER_KIND: &str = "folder";
@@ -38,6 +43,16 @@ pub(super) async fn read(path: &Path) -> Result<Vec<Result<GrantLine, GrantRow>>
     let file = tokio::fs::File::open(path)
         .await
         .with_context(|| format!("failed to open {}", path.display()))?;
+    let opened = file
+        .metadata()
+        .await
+        .with_context(|| format!("failed to read {}", path.display()))?;
+    if !opened.is_file() {
+        bail!("{} is not a regular file", path.display());
+    }
+    if opened.len() > MAX_FILE_LEN {
+        bail!("{} is larger than {MAX_FILE_BYTES} bytes", path.display());
+    }
     let mut text = String::new();
     file.take(READ_LIMIT)
         .read_to_string(&mut text)
