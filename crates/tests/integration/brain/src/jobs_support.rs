@@ -2,8 +2,9 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use systemprompt_extension::notifications::{NotificationSink, NotificationSinkError};
+use systemprompt_identifiers::UserId;
 use systemprompt_manifest::profile::BrainProfile;
-use systemprompt_models::notifications::NotificationEvent;
+use systemprompt_models::notifications::{NotificationEvent, SubjectRef};
 use systemprompt_traits::{Dependencies, Job, JobResult};
 
 use crate::harness::Harness;
@@ -37,6 +38,15 @@ impl NotificationSink for RecordedNotices {
     ) -> Result<(), NotificationSinkError> {
         self.events.lock().expect("lock").push(event.clone());
         Ok(())
+    }
+
+    async fn settle_subject(
+        &self,
+        _conn: &mut sqlx::PgConnection,
+        _recipient: &UserId,
+        _subject: &SubjectRef,
+    ) -> Result<u64, NotificationSinkError> {
+        Ok(0)
     }
 }
 
