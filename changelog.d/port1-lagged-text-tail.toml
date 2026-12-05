@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Remote sessions"
+text = "After a lagged store feed, and before a run goes idle, each open text part is read again from the store and its missed tail is written once before its end; an ended text part is never projected again."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Fixed"
+text = "`EventWriter::open_text` and `SessionProjection::open_text` name the open text parts; the projection remembers ended parts and the pump re-reads open text after a store lag and at idle, including idle read after an engine lag."
