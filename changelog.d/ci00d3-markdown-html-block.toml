@@ -1,4 +1,4 @@
 [root]
 section = "Fixed"
 area = "Documents"
-text = "A top-level HTML block in a Markdown document imports as its own `Raw` block, written back verbatim, so its text no longer joins the next block's text, hash, outline entry or live-session seed; an HTML block nested in a quote, callout, footnote or list becomes a text block of its own."
+text = "A top-level HTML block in a Markdown document imports as its own `Raw` block, written back verbatim, so its text no longer joins the next block's text, hash, outline entry or live-session seed; an HTML block nested in a quote, callout, footnote or list becomes a text block of its own. A Markdown document's PDF leaves out a top-level HTML block instead of printing its markup."

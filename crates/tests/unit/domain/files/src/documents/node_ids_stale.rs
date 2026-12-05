@@ -1,0 +1,159 @@
+//! Stored node ids meet a re-projection whose nodes moved or changed: an id
+//! stays only on a node with the stored hash, equal nodes keep their order,
+//! and a projection that matches its entries is labelled exactly by path.
+
+use systemprompt_files::documents::DocumentsError;
+use systemprompt_files::documents::codecs::MarkdownCodec;
+use systemprompt_files::documents::models::NodeIdEntry;
+use systemprompt_files::documents::nodes::{
+    NodeIdMinter, flatten, mint_all, path_of, to_paths, unlabelled, with_ids,
+};
+use systemprompt_identifiers::DocumentNodeId;
+use systemprompt_provider_contracts::documents::{
+    ContentAs, DocumentCodec, EditOp, NodeTarget, Projection,
+};
+
+fn project(markdown: &str) -> Projection {
+    MarkdownCodec.project(markdown.as_bytes()).expect("project")
+}
+
+fn minted(projection: &Projection) -> Vec<NodeIdEntry> {
+    mint_all(projection, &mut NodeIdMinter::new("w".to_owned(), 0))
+}
+
+fn hash_at(projection: &Projection, path: &str) -> String {
+    projection
+        .nodes()
+        .find(|node| node.id.as_str() == path)
+        .map(|node| node.hash8.clone())
+        .unwrap_or_else(|| panic!("no node at {path}"))
+}
+
+fn stored(projection: &Projection, blocks: &[(&str, &str, String)]) -> Vec<NodeIdEntry> {
+    let mut entries: Vec<NodeIdEntry> = minted(projection)
+        .into_iter()
+        .filter(|entry| !entry.path.as_str().starts_with("block["))
+        .collect();
+    entries.extend(blocks.iter().map(|(path, id, hash8)| NodeIdEntry {
+        node_id: DocumentNodeId::new(*id),
+        path: DocumentNodeId::new(*path),
+        hash8: hash8.clone(),
+    }));
+    entries
+}
+
+fn id_at(projection: &Projection, path: &str) -> String {
+    projection
+        .nodes()
+        .find(|node| path_of(node) == path)
+        .map(|node| node.id.to_string())
+        .unwrap_or_else(|| panic!("no node at {path}"))
+}
+
+fn replace(node: &str) -> EditOp {
+    EditOp::ReplaceText {
+        node: NodeTarget::Id(DocumentNodeId::new(node)),
+        expected_hash: None,
+        text: "x".to_owned(),
+        content_as: ContentAs::Text,
+    }
+}
+
+#[test]
+fn ids_stored_before_an_html_block_became_a_block_stay_on_their_own_blocks() {
+    let paths = project("<div>x</div>\n\n# Plan\n\nPara.\n\nEnd.\n");
+    let entries = stored(
+        &paths,
+        &[
+            ("block[1]", "heading", "00000000".to_owned()),
+            ("block[2]", "para", hash_at(&paths, "block[3]")),
+            ("block[3]", "end", hash_at(&paths, "block[4]")),
+        ],
+    );
+    let ids = with_ids(paths, &entries);
+    assert_eq!(id_at(&ids, "block[3]"), "para");
+    assert_eq!(id_at(&ids, "block[4]"), "end");
+    assert_eq!(
+        id_at(&ids, "block[1]"),
+        "block[1]",
+        "the raw block takes no id"
+    );
+    assert_eq!(
+        id_at(&ids, "block[2]"),
+        "block[2]",
+        "the changed heading takes no id"
+    );
+    assert!(
+        ids.nodes()
+            .filter(|node| node.id.as_str().starts_with("block["))
+            .all(unlabelled)
+    );
+    assert!(
+        !ids.nodes().any(|node| node.id.as_str() == "heading"),
+        "the old heading id names nothing, never a neighbour"
+    );
+    assert!(matches!(
+        to_paths(vec![replace("block[2]")], &ids),
+        Err(DocumentsError::UnknownNode { .. })
+    ));
+    assert!(to_paths(vec![replace("para")], &ids).is_ok());
+}
+
+#[test]
+fn a_heading_before_an_html_block_keeps_its_stored_id() {
+    let paths = project("# Plan\n\n<div>x</div>\n\nPara.\n");
+    let entries = stored(
+        &paths,
+        &[
+            ("block[1]", "heading", hash_at(&paths, "block[1]")),
+            ("block[2]", "para", "00000000".to_owned()),
+        ],
+    );
+    let ids = with_ids(paths, &entries);
+    assert_eq!(
+        id_at(&ids, "block[1]"),
+        "heading",
+        "a comment anchored to the heading id still finds the heading"
+    );
+    assert!(!ids.nodes().any(|node| node.id.as_str() == "para"));
+}
+
+#[test]
+fn equal_nodes_keep_their_stored_order() {
+    let before = project("Same.\n\nSame.\n");
+    let earlier = minted(&before);
+    let first = earlier
+        .iter()
+        .find(|entry| entry.path.as_str() == "block[1]")
+        .expect("first")
+        .node_id
+        .to_string();
+    let second = earlier
+        .iter()
+        .find(|entry| entry.path.as_str() == "block[2]")
+        .expect("second")
+        .node_id
+        .to_string();
+    let ids = with_ids(project("A.\n\nSame.\n\nSame.\n"), &earlier);
+    assert_eq!(id_at(&ids, "block[2]"), first);
+    assert_eq!(id_at(&ids, "block[3]"), second);
+    assert_eq!(id_at(&ids, "block[1]"), "block[1]");
+}
+
+#[test]
+fn a_document_without_html_is_labelled_exactly_by_path() {
+    let paths =
+        project("# Plan\n\nSame.\n\nSame.\n\n- one\n- one\n\n| a | a |\n|---|---|\n| 1 | 1 |\n");
+    let entries = minted(&paths);
+    let ids = with_ids(paths.clone(), &entries);
+    let labelled: Vec<(String, String)> = flatten(&ids)
+        .into_iter()
+        .map(|flat| (path_of(flat.node).to_owned(), flat.node.id.to_string()))
+        .collect();
+    let by_path: Vec<(String, String)> = entries
+        .iter()
+        .map(|entry| (entry.path.to_string(), entry.node_id.to_string()))
+        .collect();
+    assert_eq!(labelled, by_path);
+    assert!(!ids.nodes().any(unlabelled));
+}

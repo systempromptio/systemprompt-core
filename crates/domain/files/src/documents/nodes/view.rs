@@ -7,10 +7,21 @@
 //! refused as an unknown node, never resolved by position onto whichever node
 //! sits at that path now.
 //!
+//! [`with_ids`] gives a node a stored id only when the stored entry's `hash8`
+//! equals the node's: nodes in document order take the first unused entry of
+//! the same path family (the path without its indices) and hash, entries in
+//! their stored document order, so equal nodes keep their order. A node no
+//! entry matches stays unlabelled (its id is its path, with no [`PATH_ATTR`]):
+//! an op naming it by a Markdown outline path is refused as unknown, a live
+//! seed keeps its own id for it, and it never donates an id when carried
+//! forward, so the next landing mints a fresh one. A stored id whose node is
+//! gone names nothing. A projection whose nodes all match their stored paths
+//! and hashes is labelled exactly as by path.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use systemprompt_identifiers::DocumentNodeId;
 use systemprompt_models::documents::{EditOp, NodeTarget, Projection, ProjectionNode};
@@ -22,23 +33,65 @@ pub const PATH_ATTR: &str = "path";
 
 #[must_use]
 pub fn with_ids(mut projection: Projection, entries: &[NodeIdEntry]) -> Projection {
-    let ids: HashMap<&str, &DocumentNodeId> = entries
-        .iter()
-        .map(|entry| (entry.path.as_str(), &entry.node_id))
-        .collect();
+    let mut ids = StoredIds::of(entries);
     for node in &mut projection.root {
-        relabel(node, &ids);
+        relabel(node, &mut ids);
     }
     projection
 }
 
-fn relabel(node: &mut ProjectionNode, ids: &HashMap<&str, &DocumentNodeId>) {
-    if let Some(id) = ids.get(node.id.as_str()) {
-        let path = std::mem::replace(&mut node.id, (*id).clone());
+#[must_use]
+pub fn unlabelled(node: &ProjectionNode) -> bool {
+    !node.attrs.contains_key(PATH_ATTR)
+}
+
+fn relabel(node: &mut ProjectionNode, ids: &mut StoredIds<'_>) {
+    if let Some(id) = ids.take(node) {
+        let path = std::mem::replace(&mut node.id, id.clone());
         node.attrs.insert(PATH_ATTR.to_owned(), path.to_string());
     }
     for child in &mut node.children {
         relabel(child, ids);
+    }
+}
+
+fn family(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    let mut index = false;
+    for c in path.chars() {
+        match c {
+            '[' => index = true,
+            ']' => index = false,
+            _ if !index => out.push(c),
+            _ => {},
+        }
+    }
+    out
+}
+
+struct StoredIds<'a> {
+    entries: &'a [NodeIdEntry],
+    by_key: HashMap<(String, &'a str), VecDeque<usize>>,
+}
+
+impl<'a> StoredIds<'a> {
+    fn of(entries: &'a [NodeIdEntry]) -> Self {
+        let mut by_key: HashMap<(String, &'a str), VecDeque<usize>> = HashMap::new();
+        for (index, entry) in entries.iter().enumerate() {
+            by_key
+                .entry((family(entry.path.as_str()), entry.hash8.as_str()))
+                .or_default()
+                .push_back(index);
+        }
+        Self { entries, by_key }
+    }
+
+    fn take(&mut self, node: &ProjectionNode) -> Option<&'a DocumentNodeId> {
+        let index = self
+            .by_key
+            .get_mut(&(family(node.id.as_str()), node.hash8.as_str()))?
+            .pop_front()?;
+        Some(&self.entries[index].node_id)
     }
 }
 
@@ -71,7 +124,10 @@ impl<'a> IdPaths<'a> {
         let mut by_id = HashMap::new();
         let mut positions = HashSet::new();
         for node in ids.nodes() {
-            by_id.insert(&node.id, DocumentNodeId::new(path_of(node)));
+            let refused = unlabelled(node) && is_outline_path(node.id.as_str());
+            if !refused {
+                by_id.insert(&node.id, DocumentNodeId::new(path_of(node)));
+            }
             positions.insert(path_of(node));
         }
         Self { by_id, positions }

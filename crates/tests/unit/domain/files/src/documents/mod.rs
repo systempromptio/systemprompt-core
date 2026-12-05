@@ -70,6 +70,7 @@ mod model_rich_text;
 mod model_style_merge;
 mod node_ids;
 mod node_ids_gaps;
+mod node_ids_stale;
 mod odf_fixture;
 mod odt_rich_blocks;
 mod pdf_projection_blocks;
