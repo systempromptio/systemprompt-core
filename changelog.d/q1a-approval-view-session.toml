@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Approvals"
+text = "A held call no session holds is listed in its owner's pending approvals and shown by the approval route with no session. `ApprovalView`'s `context_id`, `agent`, `mode` and `provenance` move into `session: Option<ApprovalSession>`; on the wire the four fields still sit beside the view's own and are omitted together for a call no session holds, so a phone or web binding must read them as optional."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ApprovalView` replaces `context_id`, `agent`, `mode` and `provenance` with `session: Option<ApprovalSession>` (serde-flattened); adds `ApprovalSession`."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The `ApprovalView` binding record carries `session: ApprovalSession?` in place of `context_id`, `agent`, `mode` and `provenance`; `ApprovalSession` is a new binding record."
