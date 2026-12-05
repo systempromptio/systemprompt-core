@@ -1,7 +1,8 @@
 //! What a route set selects beyond its per-route specs is a core member's:
 //! admission refuses an install's set that selects a protection layer, a
 //! token gate, a response contract, a named body limit or the unthrottled
-//! rate, and admits the same routes without the selection.
+//! rate, and admits the same routes without the selection. A route naming a
+//! body limit its set never registers is refused when the set is read.
 
 use axum::middleware::Next;
 use systemprompt::CompositionError;
@@ -10,7 +11,8 @@ use systemprompt_extension::router::{
     TokenGateDecl,
 };
 use systemprompt_extension::{
-    AuthzPolicy, ContextKind, HandlerVerifier, ProtectionLayer, RateLimit, RouteGroup,
+    AuthzPolicy, ContextKind, ContributionError, HandlerVerifier, ProtectionLayer, RateLimit,
+    RouteGroup,
 };
 
 use crate::probe::{EXT_BASE, PLAIN, PLAIN_LIMITS, Probe, ProbeState, build_with, ok};
@@ -129,6 +131,36 @@ fn an_install_route_declaring_a_named_body_limit_is_refused() {
                 .build()
         },
         "a named body limit is a core member's",
+    );
+}
+
+#[test]
+fn a_route_naming_a_body_limit_its_set_never_registers_is_refused() {
+    let error = admitted_as_install(|| {
+        let limits = RouteLimits {
+            rate: PLAIN_LIMITS.rate,
+            body: BodyLimit::Named(NamedBodyLimit::DriveUpload),
+        };
+        builder()
+            .named_limit(NamedBodyLimit::UploadPart, |_state| 1024)
+            .route(
+                http::Method::GET,
+                "/x",
+                ok,
+                RouteSpec::new(AuthzPolicy::user(), ContextKind::User, limits),
+            )
+            .build()
+    })
+    .expect_err("an unregistered named limit is refused");
+    assert!(
+        matches!(
+            &error,
+            CompositionError::Contribution {
+                owner,
+                source: ContributionError::UnregisteredBodyLimit(NamedBodyLimit::DriveUpload),
+            } if owner.as_str() == "probe-install"
+        ),
+        "{error:?}"
     );
 }
 

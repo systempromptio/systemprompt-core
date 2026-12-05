@@ -22,6 +22,7 @@ use super::{RouteSet, RouteSetBuilder};
 use crate::contribute::{FromState, Resolved};
 use crate::protection::ProtectionLayer;
 use crate::router::decl::{NamedBodyLimit, ResponseContract, RouteCondition, TokenGateDecl};
+use crate::router::shape::{BodyLimit, RouteDef};
 
 pub(super) type MaterializeWraps =
     Arc<dyn Fn(&Resolved<'_>) -> Result<SetWraps, MissingDependency> + Send + Sync>;
@@ -44,6 +45,15 @@ pub(super) struct Selected {
 }
 
 impl Selected {
+    pub(super) fn unregistered_limit(&self, defs: &[RouteDef]) -> Option<NamedBodyLimit> {
+        defs.iter().find_map(|def| match def.spec.limits.body {
+            BodyLimit::Named(limit) if !self.named_limits.contains(&limit) => Some(limit),
+            BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) | BodyLimit::Named(_) => {
+                None
+            },
+        })
+    }
+
     pub(super) const fn none() -> Self {
         Self {
             layers: Vec::new(),
