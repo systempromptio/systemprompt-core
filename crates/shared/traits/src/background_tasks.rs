@@ -34,7 +34,8 @@
 //! Work whose handle a single owner must join or abort (a listener, a relay,
 //! a request-scoped worker) uses [`OwnedTask`], which stores its
 //! [`JoinHandle`] and aborts it on drop; a join that must name the task it
-//! lost fails with [`TaskError`].
+//! lost fails with [`TaskError`]. [`OwnedTask::wait`] awaits it in place, so
+//! an owner whose wait is cancelled still holds the running task.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -266,6 +267,10 @@ impl<T: Send + 'static> OwnedTask<T> {
     }
 
     pub async fn join(mut self) -> Result<T, JoinError> {
+        (&mut self.handle).await
+    }
+
+    pub async fn wait(&mut self) -> Result<T, JoinError> {
         (&mut self.handle).await
     }
 

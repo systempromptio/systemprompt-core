@@ -1,7 +1,7 @@
 [root]
 section = "Fixed"
 area = "Owned background work"
-text = "The phone binding's calls, its remote follower and relay link driver, and the sandbox's network relays run as owned tasks: a call the app drops stops its task, releasing a `RemoteControl` stops its follower, and dropping the relay link stops its driver. `lint-owned-tasks` reports a spawn on a runtime or handle held in a variable, field or accessor."
+text = "The phone binding's calls, its remote follower and relay link driver, and the sandbox's network relays run as owned tasks: a call the app drops stops its task, releasing a `RemoteControl` stops its follower, and dropping the relay link stops its driver; a halt whose caller is cancelled leaves the driver to send its queued close and park its session. `lint-owned-tasks` reports a spawn on a runtime or handle held in a variable, field or accessor."
 
 [[crate]]
 name = "systemprompt-mobile"
@@ -12,3 +12,8 @@ text = "`run` holds each call as an `OwnedTask`, so a call the app drops stops i
 name = "systemprompt-engine"
 section = "Changed"
 text = "`ConfinedProcess` holds its relays as `OwnedTask`s, which stop when it is dropped."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Added"
+text = "`OwnedTask::wait(&mut self)` awaits the task in place, so an owner whose wait is cancelled still holds it running."
