@@ -32,7 +32,8 @@ use systemprompt_extension::router::{
 use systemprompt_extension::{
     Admitted, AudienceResolvers, BuiltState, EventFilter, FactoryError, FilterVerdict, Membership,
     NotificationAudienceError, NotificationAudienceResolver, NotificationRouter, Resolved,
-    ResourceVisibility, RouteGroup, Slot, SlotError, Visibility, VisibilityError,
+    ResourceVisibility, RouteGroup, Slot, SlotError, Visibility, VisibilityError, VisibilitySeams,
+    VisibilitySlot,
 };
 use systemprompt_identifiers::{ExtensionId, InstanceId, UserId};
 use systemprompt_manifest::profile::{BrainProfile, NotificationsProfile};
@@ -41,12 +42,12 @@ use systemprompt_models::brain::{FactSource, SourceText};
 use systemprompt_models::notifications::{AudienceSubject, SubjectRef};
 use systemprompt_provider_contracts::Dependencies;
 use systemprompt_traits::core_seam::{
-    BrainFactVisibility, DocumentSourceAccess, DocumentSourceContent, DocumentVisibility,
-    FolderProjectMembership, HeldCallVisibility, IssueVisibility, RoleAudience, ScheduleVisibility,
+    DocumentSourceAccess, DocumentSourceContent, FolderProjectMembership, RoleAudience,
 };
 use systemprompt_traits::{CoreSeam, DynSessionTelemetry};
 
 use crate::probe::{Counter, Probe, build, kernel_with, profile, shape};
+use crate::visibility_slot::with_core_seams;
 
 struct NamedFilter(&'static str);
 
@@ -139,6 +140,11 @@ fn built_over<S: Slot>(
 where
     S::Built: Clone,
 {
+    let seed = if seed.find::<Arc<VisibilitySeams>>().is_some() {
+        seed
+    } else {
+        with_core_seams(seed, Vec::new())
+    };
     let kernel = kernel_with(with_audiences(seed, admitted.built())?);
     let resolved = kernel.resolved();
     let mut inputs = Vec::new();
@@ -442,16 +448,8 @@ fn with_owner_seams(mut seed: Dependencies, users: bool, files: bool) -> Depende
         seed.insert(CoreSeam::<dyn NotificationAudienceResolver, RoleAudience>::new(roles));
     }
     if files {
-        let documents: Arc<dyn ResourceVisibility> = Arc::new(StubVisibility(&["document"]));
-        let issues: Arc<dyn ResourceVisibility> = Arc::new(StubVisibility(&["issue_report"]));
         let content: Arc<dyn SourceContent> = Arc::new(StubSource);
         let access: Arc<dyn SourceAccess> = Arc::new(StubAccess);
-        seed.insert(CoreSeam::<dyn ResourceVisibility, DocumentVisibility>::new(
-            documents,
-        ));
-        seed.insert(CoreSeam::<dyn ResourceVisibility, IssueVisibility>::new(
-            issues,
-        ));
         seed.insert(CoreSeam::<dyn SourceContent, DocumentSourceContent>::new(
             content,
         ));
@@ -461,8 +459,18 @@ fn with_owner_seams(mut seed: Dependencies, users: bool, files: bool) -> Depende
         let membership: Arc<dyn ProjectMembership> = Arc::new(StubMembership);
         seed.insert(CoreSeam::<dyn ProjectMembership, FolderProjectMembership>::new(membership));
     }
-    seed
+    let visibilities = if files {
+        let documents: Arc<dyn ResourceVisibility> = Arc::new(StubVisibility(DOCUMENT_KINDS));
+        let issues: Arc<dyn ResourceVisibility> = Arc::new(StubVisibility(ISSUE_KINDS));
+        vec![(DOCUMENT_KINDS, documents), (ISSUE_KINDS, issues)]
+    } else {
+        Vec::new()
+    };
+    with_core_seams(seed, visibilities)
 }
+
+const DOCUMENT_KINDS: &[&str] = &["document"];
+const ISSUE_KINDS: &[&str] = &["issue_report"];
 
 fn notification_seams(users: bool, files: bool) -> NotificationSeams {
     let seed = with_owner_seams(slot_seed(), users, files);
@@ -572,38 +580,49 @@ fn the_owning_members_provide_the_core_seams() {
         >()),
         ["users"]
     );
-    assert_eq!(
-        provider_of(TypeId::of::<
-            CoreSeam<dyn ResourceVisibility, HeldCallVisibility>,
-        >()),
-        ["agent_runs"]
-    );
     for ty in [
-        TypeId::of::<CoreSeam<dyn ResourceVisibility, DocumentVisibility>>(),
-        TypeId::of::<CoreSeam<dyn ResourceVisibility, IssueVisibility>>(),
         TypeId::of::<CoreSeam<dyn SourceContent, DocumentSourceContent>>(),
         TypeId::of::<CoreSeam<dyn SourceAccess, DocumentSourceAccess>>(),
         TypeId::of::<CoreSeam<dyn ProjectMembership, FolderProjectMembership>>(),
     ] {
         assert_eq!(provider_of(ty), ["files"]);
     }
-    assert_eq!(
-        provider_of(TypeId::of::<
-            CoreSeam<dyn ResourceVisibility, ScheduleVisibility>,
-        >()),
-        ["agent_runs"],
-        "a failed fire's notice is about a schedule, so its visibility has a provider"
-    );
-    assert_eq!(
-        provider_of(TypeId::of::<
-            CoreSeam<dyn ResourceVisibility, BrainFactVisibility>,
-        >()),
-        ["brain"],
-        "a dispute or review notice is about a fact, so its visibility has a provider"
-    );
     assert!(
-        provider_of(TypeId::of::<CoreSeam<dyn ResourceVisibility, RoleAudience>>()).is_empty(),
+        provider_of(TypeId::of::<CoreSeam<dyn SourceAccess, RoleAudience>>()).is_empty(),
         "negative control: a kind nobody provides has no provider"
+    );
+}
+
+#[test]
+fn the_owning_members_declare_the_core_visibility_kinds() {
+    let admitted = build(reference()).expect("the reference composition admits");
+    let declared: Vec<(&str, Vec<&str>)> = admitted
+        .built()
+        .members()
+        .filter_map(|member| {
+            let kinds: Vec<&str> = member
+                .sink
+                .slots()
+                .iter()
+                .filter_map(|record| {
+                    record.inspect::<VisibilitySlot, _>(|slot| slot.kinds().collect::<Vec<_>>())
+                })
+                .flatten()
+                .collect();
+            (!kinds.is_empty()).then_some((member.owner.as_str(), kinds))
+        })
+        .collect();
+    assert_eq!(
+        declared,
+        [
+            (
+                "files",
+                vec!["document", "folder", "comment", "issue_report"]
+            ),
+            ("brain", vec!["brain_fact"]),
+            ("agent_runs", vec!["approval", "session", "schedule"]),
+        ],
+        "each subject kind a core notice is about has exactly one seam, declared by its owner"
     );
 }
 

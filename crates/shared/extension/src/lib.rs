@@ -172,7 +172,8 @@ pub use notifications::{
     ChannelError, DynNotificationInbox, InboxError, Membership, NotificationAudienceError,
     NotificationAudienceResolver, NotificationChannel, NotificationInbox, NotificationRouter,
     NotificationRouterError, NotificationSinkError, PublishPolicy, PublishPolicyError,
-    PublishVerdict, ResourceVisibility, Visibility, VisibilityError,
+    PublishVerdict, ResourceVisibility, Visibility, VisibilityError, VisibilitySeams,
+    VisibilitySlot, VisibilitySlotBuilder,
 };
 #[cfg(feature = "sqlx")]
 pub use notifications::{DynNotificationSink, NotificationSink};

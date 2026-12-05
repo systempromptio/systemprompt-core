@@ -116,3 +116,5 @@ mod site_fallback_oauth;
 mod slot_standing;
 #[cfg(test)]
 mod snapshot;
+#[cfg(test)]
+mod visibility_slot;

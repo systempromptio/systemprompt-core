@@ -196,10 +196,14 @@ impl ScheduleVisibility {
     }
 }
 
+impl ScheduleVisibility {
+    pub const KINDS: &'static [&'static str] = &[SCHEDULE_SUBJECT];
+}
+
 #[async_trait::async_trait]
 impl ResourceVisibility for ScheduleVisibility {
     fn kinds(&self) -> &'static [&'static str] {
-        &[SCHEDULE_SUBJECT]
+        Self::KINDS
     }
 
     async fn visible(

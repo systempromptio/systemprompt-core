@@ -1,0 +1,19 @@
+[root]
+section = "Breaking"
+area = "Extensions"
+text = "A core member contributes a notification resource visibility with `c.slot::<VisibilitySlot>().seam(kinds, factory)`, one seam per subject kind; the `CoreSeam<dyn ResourceVisibility, _>` kinds `DocumentVisibility`, `IssueVisibility`, `HeldCallVisibility`, `ScheduleVisibility` and `BrainFactVisibility`, the `CoreSeamKind` trait and its `OWNER` constants are removed. An install's entry in the slot, and a subject kind two seams answer, are refused at admission and by the slot build (`SlotError::InstallVisibility`, `SlotError::SharedVisibilityKind`); an install's `NotificationsSlot` resource visibility that names a kind another seam answers refuses the notifications slot build. Migrate a core seam by declaring its kinds in the slot; an install keeps `NotificationsSlotBuilder::resource_visibility` for its own kinds."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`notifications::VisibilitySlot`, `VisibilitySlotBuilder::seam(kinds, factory)` and the built `VisibilitySeams` (`joined`, `kinds`); `SlotRecord::inspect` reads a stored slot builder; `SlotError::{InstallVisibility, SharedVisibilityKind, UndeclaredVisibilityKinds}`."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Breaking"
+text = "`core_seam::{DocumentVisibility, IssueVisibility, HeldCallVisibility, ScheduleVisibility, BrainFactVisibility}` and the `CoreSeamKind` trait with its `OWNER` constants are removed. Migrate by contributing the visibility to `systemprompt_extension::VisibilitySlot`."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Changed"
+text = "The notifications member opens `VisibilitySlot` before its own slot, and the slot build joins the contributed resource visibilities with the built `VisibilitySeams`, refusing a subject kind two visibilities answer."

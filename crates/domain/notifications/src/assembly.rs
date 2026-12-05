@@ -2,18 +2,16 @@
 //! outbox consumer assembled over them.
 //!
 //! After the contributed seams, the slot build appends the core defaults:
-//! the [`DefaultRouter`], the document and issue visibilities the `files`
-//! member provides, the held-call and session visibility and the schedule
-//! visibility the `agent_runs` member provides, the fact visibility the
-//! `brain` member provides, the [`AguiChannel`] over the kernel's event router
-//! and the
-//! [`DefaultPublishPolicy`] over every audience resolver. After the AG-UI
+//! the [`DefaultRouter`], the core visibility seams the built
+//! [`VisibilitySeams`] holds (joined with the contributed visibilities, one
+//! seam per subject kind), the [`AguiChannel`] over the kernel's event router
+//! and the [`DefaultPublishPolicy`] over every audience resolver. After the AG-UI
 //! channel come the push channels `services/notifications/push.yaml`
 //! declares and the secret store holds a credential for; they need the
 //! push token directory the device-owning member provides, and an instance
 //! with no declaration, no credential or no directory gets none. The audience
 //! resolvers are the kernel-built [`AudienceResolvers`] set, shared with
-//! brain recall; without it the build is refused. A default whose
+//! brain recall; without it the build is refused. A visibility seam whose
 //! owner is not admitted is absent, never replaced. The
 //! [`NotificationsService`] and [`NotificationsConsumer`] are then built
 //! from those seams and bound into the cells of the
@@ -32,14 +30,12 @@ use systemprompt_events::EventRouter;
 use systemprompt_extension::notifications::DynPushTokenDirectory;
 use systemprompt_extension::{
     AudienceResolvers, DynNotificationSink, Resolved, ResourceVisibility, SlotError,
+    VisibilitySeams,
 };
+use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::profile::NotificationsProfile;
 use systemprompt_manifest::services::root::ActiveServicesRoot;
-use systemprompt_traits::core_seam::{
-    BrainFactVisibility, DocumentVisibility, HeldCallVisibility, IssueVisibility,
-    ScheduleVisibility,
-};
-use systemprompt_traits::{CoreSeam, SecretStore};
+use systemprompt_traits::SecretStore;
 
 use crate::channels::AguiChannel;
 use crate::channels::push::{PushParts, ReqwestProviderHttp, StreamPresence, push_channels};
@@ -56,25 +52,12 @@ const SLOT: &str = "notifications";
 
 pub(crate) fn append_core_defaults(
     seams: &mut NotificationSeams,
+    contributed: Vec<(ExtensionId, Arc<dyn ResourceVisibility>)>,
     r: &Resolved<'_>,
 ) -> Result<(), SlotError> {
     seams.audiences = r.get::<Arc<AudienceResolvers>>()?.to_vec();
     seams.routers.push(Arc::new(DefaultRouter));
-    if let Some(documents) = r.optional::<CoreSeam<dyn ResourceVisibility, DocumentVisibility>>() {
-        seams.visibilities.push(documents.seam());
-    }
-    if let Some(issues) = r.optional::<CoreSeam<dyn ResourceVisibility, IssueVisibility>>() {
-        seams.visibilities.push(issues.seam());
-    }
-    if let Some(held) = r.optional::<CoreSeam<dyn ResourceVisibility, HeldCallVisibility>>() {
-        seams.visibilities.push(held.seam());
-    }
-    if let Some(schedules) = r.optional::<CoreSeam<dyn ResourceVisibility, ScheduleVisibility>>() {
-        seams.visibilities.push(schedules.seam());
-    }
-    if let Some(facts) = r.optional::<CoreSeam<dyn ResourceVisibility, BrainFactVisibility>>() {
-        seams.visibilities.push(facts.seam());
-    }
+    seams.visibilities = r.get::<Arc<VisibilitySeams>>()?.joined(contributed)?;
     seams
         .channels
         .push(Arc::new(AguiChannel::new(r.get::<Arc<EventRouter>>()?)));
