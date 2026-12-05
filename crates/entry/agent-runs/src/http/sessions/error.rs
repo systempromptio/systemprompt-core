@@ -153,9 +153,9 @@ fn sessions_error(error: SessionsError) -> ApiError {
         | SessionsError::FilterValue { .. }
         | SessionsError::FilterLimit { .. }
         | SessionsError::UnknownFilter { .. } => ApiError::bad_request(error.to_string()),
-        SessionsError::SeqConflict { .. } | SessionsError::DeviceReported(_) => {
-            ApiError::conflict(error.to_string())
-        },
+        SessionsError::SeqConflict { .. }
+        | SessionsError::DeviceReported(_)
+        | SessionsError::MessageHeld(_) => ApiError::conflict(error.to_string()),
         SessionsError::Runtime(SessionRuntimeError::NotRunning(_)) => {
             ApiError::conflict(error.to_string()).with_error_key(REMOTE_NOT_RUNNING)
         },

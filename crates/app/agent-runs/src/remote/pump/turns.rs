@@ -30,6 +30,12 @@ pub(crate) struct OwnerMessage {
     pub(crate) text: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Waiting {
+    pub(crate) message: OwnerMessage,
+    pub(crate) recorded: bool,
+}
+
 pub(crate) fn opening_prompt_id(context_id: &ContextId) -> MessageId {
     MessageId::new(format!("{context_id}-prompt-{}-0", FIRST_TURN.0))
 }
@@ -113,8 +119,7 @@ impl Pump {
         if recorded.is_empty() {
             return Ok(false);
         }
-        self.forwarded
-            .push((message.text.clone(), context.to_vec()));
+        self.forwarded.push((message.clone(), context.to_vec()));
         Ok(true)
     }
 }

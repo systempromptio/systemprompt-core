@@ -4,7 +4,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_extension::NotificationSinkError;
-use systemprompt_identifiers::{CallId, ContextId};
+use systemprompt_identifiers::{CallId, ContextId, MessageId};
 use systemprompt_models::api::KeysetCursorError;
 use systemprompt_models::notifications::NotificationKindError;
 use systemprompt_traits::RepositoryError;
@@ -23,6 +23,9 @@ pub const MAX_SESSION_TITLE_LEN: usize = 200;
 pub enum SessionsError {
     #[error("session {0} not found")]
     SessionNotFound(ContextId),
+
+    #[error("owner message {0} is already recorded in its session")]
+    MessageHeld(MessageId),
 
     #[error("a session title is 1 to {MAX_SESSION_TITLE_LEN} characters")]
     InvalidTitle,

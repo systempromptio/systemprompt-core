@@ -45,6 +45,9 @@ mod manage;
 
 mod events;
 
+mod standing;
+pub use standing::MessageStanding;
+
 mod control;
 
 mod lifecycle;

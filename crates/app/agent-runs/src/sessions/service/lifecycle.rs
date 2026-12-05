@@ -73,6 +73,17 @@ impl SessionService {
         Ok(Some(decision))
     }
 
+    pub(crate) async fn return_released(
+        &self,
+        context_id: &ContextId,
+        node_id: &InstanceId,
+    ) -> SessionsResult<bool> {
+        let mut tx = self.repo.pool().begin().await?;
+        let released = SessionRepository::update_released(&mut tx, context_id, node_id).await?;
+        tx.commit().await?;
+        Ok(released)
+    }
+
     pub(crate) async fn claim_relaunch(
         &self,
         context_id: &ContextId,

@@ -29,13 +29,15 @@ impl SessionRepository {
         conn: &mut PgConnection,
         context_id: &ContextId,
         part: NewPart<'_>,
-    ) -> SessionsResult<()> {
-        sqlx::query!(
+    ) -> SessionsResult<bool> {
+        let inserted = sqlx::query_scalar!(
             r#"
             INSERT INTO session_transcript
                 (context_id, turn, position, message_id, role, part_kind, call_id, part, client_part)
             SELECT $1, $2, COALESCE(MAX(position) + 1, 0), $3, $4, $5, $6, $7, $8
             FROM session_transcript WHERE context_id = $1 AND turn = $2
+            ON CONFLICT (context_id, message_id) WHERE role = 'user' DO NOTHING
+            RETURNING message_id
             "#,
             context_id as _,
             part.turn,
@@ -46,9 +48,33 @@ impl SessionRepository {
             part.part,
             part.client_part,
         )
-        .execute(&mut *conn)
+        .fetch_optional(&mut *conn)
         .await?;
-        Ok(())
+        Ok(inserted.is_some())
+    }
+
+    pub async fn find_message_standing(
+        conn: &mut PgConnection,
+        context_id: &ContextId,
+        message_id: &MessageId,
+    ) -> SessionsResult<Option<(i32, bool)>> {
+        let standing = sqlx::query!(
+            r#"
+            SELECT t.turn,
+                EXISTS (
+                    SELECT 1 FROM session_events e
+                    WHERE e.context_id = t.context_id AND e.event_type = 'RUN_FINISHED'
+                      AND e.turn >= t.turn
+                ) AS "finished!"
+            FROM session_transcript t
+            WHERE t.context_id = $1 AND t.role = 'user' AND t.message_id = $2
+            "#,
+            context_id as _,
+            message_id as _,
+        )
+        .fetch_optional(&mut *conn)
+        .await?;
+        Ok(standing.map(|row| (row.turn, row.finished)))
     }
 
     pub async fn list_user_message_ids(

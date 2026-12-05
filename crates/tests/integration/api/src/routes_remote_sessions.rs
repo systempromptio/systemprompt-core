@@ -80,6 +80,7 @@ pub(super) enum Script {
 pub(super) enum ResumeFault {
     Unavailable,
     FailAfter(Arc<Notify>),
+    FailOnce(Arc<std::sync::atomic::AtomicBool>),
 }
 
 #[derive(Debug, Clone)]
@@ -310,6 +311,13 @@ impl RoleLauncher for ScriptedRole {
             gate.notified().await;
             return Err(systemprompt_agent_runs::RemoteStartError::Launch(Box::new(
                 std::io::Error::other("the scripted re-launch failed"),
+            )));
+        }
+        if let (Some(ResumeFault::FailOnce(armed)), Some(_)) = (&self.resume_fault, launch.resume)
+            && armed.swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(systemprompt_agent_runs::RemoteStartError::Launch(Box::new(
+                std::io::Error::other("the scripted re-launch failed once"),
             )));
         }
         let session = launch

@@ -33,6 +33,7 @@ use crate::sessions::SessionService;
 mod launch;
 mod relaunch;
 mod resume;
+mod settle;
 use launch::PumpSeed;
 pub use relaunch::Relaunch;
 pub(crate) use resume::{Resumed, Unlaunched};

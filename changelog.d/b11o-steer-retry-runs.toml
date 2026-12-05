@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "The steer key makes the record idempotent, not the person's intent. A steer whose message the log holds is answered `202` and runs nothing when a role took it (a `RUN_FINISHED` closes its turn or a later one) or its turn is in flight; when its re-launch failed before a role took it, the session is re-launched for that recorded message under the re-launch gate, so Retry after a failed start runs the message with one transcript row. A re-launch whose role fails to start once its message is in the log records a `role_relaunch_failed` run error and returns the session to `released` with its directories kept, instead of failing it. The transcript's unique index decides an append race (`ON CONFLICT DO NOTHING RETURNING`; a conflicting append is withdrawn whole), and a re-launch prompt holds only messages the log held before or this append recorded, so a message enters a prompt once; a turn whose waiting messages were all already run releases the session."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`remote::Relaunch` gains `held: bool` (the log already holds the message); `SessionService::holds_message` is replaced by `message_standing` returning `sessions::MessageStanding`; `SessionsError::MessageHeld`; `SessionRepository::insert_part` returns whether it inserted. Migrate: set `held: false` for a new message, match the new variant (`409`)."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`SessionService::append_owner_events`, `SessionService::message_standing`, `SessionRepository::find_message_standing`."

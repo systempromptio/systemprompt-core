@@ -9,10 +9,14 @@
 //! released again is re-launched or ends it; after `CONTROL_ATTEMPTS` such
 //! rounds it is refused, never answered `202` unplaced.
 //!
-//! A steer is keyed by its client's `message_id`: one whose id the session's
-//! log already holds (an earlier send of it was recorded, even if that send
-//! answered an error) is answered `202` with that id and is neither recorded
-//! nor delivered again; every accepted steer is answered with its id.
+//! A steer is keyed by its client's `message_id`, which makes its record
+//! idempotent, not the person's intent: a steer whose id the session's log
+//! already holds is never recorded again. When a role took it (a
+//! `RUN_FINISHED` closes its turn or a later one) or its turn is in flight,
+//! the answer is `202` and nothing else happens; when its launch failed
+//! before a role took it, the session is re-launched for that recorded
+//! message under the re-launch gate and the answer is `202`. Every accepted
+//! steer is answered with its id.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -22,8 +26,8 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use systemprompt_agent_runs::RemoteStartError;
-use systemprompt_agent_runs::remote::{Relaunch, SessionGrants};
-use systemprompt_agent_runs::sessions::ControlDelivery;
+use systemprompt_agent_runs::remote::{Relaunch, RemoteRunHandler, SessionGrants};
+use systemprompt_agent_runs::sessions::{ControlDelivery, MessageStanding};
 use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::{
@@ -78,13 +82,33 @@ pub(super) async fn send_control(
             _ => None,
         },
     });
-    if let Some(message_id) = &accepted.message_id
-        && state
-            .sessions
-            .holds_message(owner, &context_id, message_id)
-            .await?
+    if let ClientControl::Steer {
+        message_id,
+        context,
+        ..
+    } = &body.command
     {
-        return Ok((StatusCode::ACCEPTED, accepted));
+        match state
+            .sessions
+            .message_standing(owner, &context_id, message_id)
+            .await?
+        {
+            MessageStanding::Absent => {},
+            MessageStanding::Taken => return Ok((StatusCode::ACCEPTED, accepted)),
+            MessageStanding::Waiting { text } => {
+                let message = Relaunch {
+                    message_id: message_id.clone(),
+                    text,
+                    context: context.clone(),
+                    grants: SessionGrants::Checked(state.decider.clone()),
+                    held: true,
+                };
+                remote_handler(&state)?
+                    .relaunch(owner, &context_id, message)
+                    .await?;
+                return Ok((StatusCode::ACCEPTED, accepted));
+            },
+        }
     }
     for _ in 0..CONTROL_ATTEMPTS {
         let delivery = state
@@ -106,10 +130,7 @@ async fn released_control(
     context_id: &ContextId,
     command: ClientControl,
 ) -> Result<bool, SessionsHttpError> {
-    let handler = state
-        .remote
-        .as_ref()
-        .ok_or(RemoteStartError::RuntimeUnavailable)?;
+    let handler = remote_handler(state)?;
     let placed = match command {
         ClientControl::Steer {
             message_id,
@@ -121,6 +142,7 @@ async fn released_control(
                 text,
                 context,
                 grants: SessionGrants::Checked(state.decider.clone()),
+                held: false,
             };
             handler.relaunch(owner, context_id, message).await?
         },
@@ -132,6 +154,13 @@ async fn released_control(
         },
     };
     Ok(placed)
+}
+
+fn remote_handler(state: &SessionsState) -> Result<&RemoteRunHandler, RemoteStartError> {
+    state
+        .remote
+        .as_ref()
+        .ok_or(RemoteStartError::RuntimeUnavailable)
 }
 
 pub(super) async fn rename_session(
