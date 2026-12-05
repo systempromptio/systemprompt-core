@@ -29,6 +29,7 @@ fn stale_base_carries_the_head_revision() {
         base: None,
     });
     assert_eq!(data["code"], "stale_base");
+    assert_eq!(data["class"], "conflict");
     assert_eq!(data["head_revision"], head.as_str());
     assert!(text.contains(head.as_str()), "{text}");
 }
@@ -101,10 +102,9 @@ fn untagged_invalid_params_become_invalid_params_refusals() {
     let result =
         refusal_result(&McpError::invalid_params("missing field `ops`", None)).expect("refusal");
     assert_eq!(result.is_error, Some(true));
-    assert_eq!(
-        result.structured_content.expect("structured")["code"],
-        "invalid_params"
-    );
+    let data = result.structured_content.expect("structured");
+    assert_eq!(data["code"], "invalid_params");
+    assert_eq!(data["class"], "invalid_input");
 }
 
 #[test]
@@ -182,4 +182,14 @@ fn unknown_subject_and_own_grants_have_their_codes() {
     assert_eq!(data["code"], "unknown_subject");
     let (_, data) = refused(DocumentsError::OwnNotGrantable);
     assert_eq!(data["code"], "invalid_params");
+}
+
+#[test]
+fn every_code_belongs_to_a_shared_class() {
+    for code in RefusalCode::ALL {
+        assert_eq!(RefusalCode::parse(code.as_str()), Some(code));
+        let _class = code.class().as_str();
+    }
+    assert_eq!(RefusalCode::ProposalConflict.class().as_str(), "conflict");
+    assert_eq!(RefusalCode::Forbidden.class().as_str(), "forbidden");
 }

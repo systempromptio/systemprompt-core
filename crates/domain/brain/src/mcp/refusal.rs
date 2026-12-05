@@ -1,5 +1,7 @@
 //! Refusals over MCP: a tool result with `isError: true` whose
-//! `structuredContent` is `{"code": ...}` and whose text says what to do.
+//! `structuredContent` is `{"code": ..., "class": ...}` and whose text says
+//! what to do. The class is the shared [`RefusalClass`] vocabulary; a fact
+//! changed under the call is `conflict` in both.
 //!
 //! A handler raises a refusal as an [`McpError`] carrying the code in its
 //! `data`; [`refusal_result`] turns it back into the tool result at the
@@ -14,6 +16,7 @@ use crate::BrainError;
 use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolResult, ContentBlock, ErrorCode};
 use serde_json::json;
+use systemprompt_extension::mcp::{REFUSAL_CLASS_KEY, RefusalClass};
 
 /// Why a brain tool refused a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -25,10 +28,11 @@ pub enum BrainRefusalCode {
     NotFound,
     Tombstoned,
     InvalidInput,
+    Conflict,
 }
 
 impl BrainRefusalCode {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::BrainDisabled,
         Self::UnknownKind,
         Self::Forbidden,
@@ -36,6 +40,7 @@ impl BrainRefusalCode {
         Self::NotFound,
         Self::Tombstoned,
         Self::InvalidInput,
+        Self::Conflict,
     ];
 
     #[must_use]
@@ -48,7 +53,23 @@ impl BrainRefusalCode {
             Self::NotFound => "not_found",
             Self::Tombstoned => "tombstoned",
             Self::InvalidInput => "invalid_input",
+            Self::Conflict => "conflict",
         }
+    }
+
+    #[must_use]
+    pub const fn class(self) -> RefusalClass {
+        match self {
+            Self::BrainDisabled => RefusalClass::Unavailable,
+            Self::UnknownKind | Self::InvalidInput => RefusalClass::InvalidInput,
+            Self::Forbidden | Self::AgentForbidden => RefusalClass::Forbidden,
+            Self::NotFound => RefusalClass::NotFound,
+            Self::Tombstoned | Self::Conflict => RefusalClass::Conflict,
+        }
+    }
+
+    fn structured(self) -> serde_json::Value {
+        json!({ "code": self.as_str(), REFUSAL_CLASS_KEY: self.class().as_str() })
     }
 
     #[must_use]
@@ -59,7 +80,7 @@ impl BrainRefusalCode {
 
 #[must_use]
 pub fn refusal(code: BrainRefusalCode, message: impl Into<String>) -> McpError {
-    McpError::invalid_params(message.into(), Some(json!({ "code": code.as_str() })))
+    McpError::invalid_params(message.into(), Some(code.structured()))
 }
 
 #[must_use]
@@ -67,9 +88,8 @@ pub const fn refusal_of(error: &BrainError) -> Option<BrainRefusalCode> {
     match error {
         BrainError::UnknownKind(_) => Some(BrainRefusalCode::UnknownKind),
         BrainError::Tombstoned => Some(BrainRefusalCode::Tombstoned),
-        BrainError::Forbidden { .. } | BrainError::Conflict { .. } => {
-            Some(BrainRefusalCode::Forbidden)
-        },
+        BrainError::Forbidden { .. } => Some(BrainRefusalCode::Forbidden),
+        BrainError::Conflict { .. } => Some(BrainRefusalCode::Conflict),
         BrainError::NotFound(_) | BrainError::ProposalNotFound(_) => {
             Some(BrainRefusalCode::NotFound)
         },
@@ -127,6 +147,6 @@ pub fn refusal_code(error: &McpError) -> Option<BrainRefusalCode> {
 pub fn refusal_result(error: &McpError) -> Option<CallToolResult> {
     let code = refusal_code(error)?;
     let mut result = CallToolResult::error(vec![ContentBlock::text(error.message.to_string())]);
-    result.structured_content = Some(json!({ "code": code.as_str() }));
+    result.structured_content = Some(code.structured());
     Some(result)
 }

@@ -54,6 +54,9 @@ pub const fn refusal_text(code: BrainRefusalCode) -> &'static str {
         BrainRefusalCode::InvalidInput => {
             "invalid_input: an argument is malformed or an unknown key was sent."
         },
+        BrainRefusalCode::Conflict => {
+            "conflict: the fact changed under the call; read it again and retry against it."
+        },
     }
 }
 

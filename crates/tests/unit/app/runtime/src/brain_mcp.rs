@@ -193,8 +193,24 @@ fn a_refused_error_becomes_an_is_error_result_with_its_code() {
     assert_eq!(result.is_error, Some(true));
     assert_eq!(
         result.structured_content,
-        Some(json!({ "code": "tombstoned" }))
+        Some(json!({ "code": "tombstoned", "class": "conflict" }))
     );
+}
+
+#[test]
+fn a_storage_conflict_is_the_shared_conflict_refusal_not_forbidden() {
+    let conflict = BrainError::Conflict {
+        reason: "the fact moved".to_owned(),
+    };
+    assert_eq!(refusal_of(&conflict), Some(BrainRefusalCode::Conflict));
+    let result = refusal_result(&brain_tool_error(conflict)).unwrap();
+    assert_eq!(
+        result.structured_content,
+        Some(json!({ "code": "conflict", "class": "conflict" }))
+    );
+    for code in BrainRefusalCode::ALL {
+        assert_eq!(BrainRefusalCode::parse(code.as_str()), Some(code));
+    }
 }
 
 #[test]

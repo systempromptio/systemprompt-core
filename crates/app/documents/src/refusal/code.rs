@@ -4,6 +4,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use serde::Serialize;
+use systemprompt_extension::mcp::RefusalClass;
 
 /// The stable code of a refusal; `documents_guide` explains each as
 /// `refusal.<code>`.
@@ -112,5 +113,36 @@ impl RefusalCode {
     #[must_use]
     pub fn parse(code: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|c| c.as_str() == code)
+    }
+
+    #[must_use]
+    pub const fn class(self) -> RefusalClass {
+        match self {
+            Self::StaleBase
+            | Self::GuardMismatch
+            | Self::ProposalConflict
+            | Self::ProposalClosed
+            | Self::Locked
+            | Self::FolderNotEmpty
+            | Self::NameTaken
+            | Self::AnchorsAffected
+            | Self::OpIdMismatch
+            | Self::CursorReset
+            | Self::Trashed
+            | Self::AccessRequestOpen
+            | Self::AccessRequestNotNeeded
+            | Self::AccessRequestClosed => RefusalClass::Conflict,
+            Self::Forbidden | Self::AgentForbidden | Self::AgentSuggestOnly | Self::SelfReview => {
+                RefusalClass::Forbidden
+            },
+            Self::NotFound | Self::UnknownSubject | Self::UnknownContext => RefusalClass::NotFound,
+            Self::AgentRateLimited | Self::TooLarge => RefusalClass::Limited,
+            Self::FindNone
+            | Self::UnsupportedOp
+            | Self::UnsupportedFormat
+            | Self::TemplateFailed
+            | Self::InvalidParams
+            | Self::IntegrityMismatch => RefusalClass::InvalidInput,
+        }
     }
 }

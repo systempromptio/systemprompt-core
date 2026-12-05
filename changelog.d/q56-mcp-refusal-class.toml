@@ -1,0 +1,14 @@
+[root]
+section = "Changed"
+area = "MCP tool refusals"
+text = "Every refused MCP tool result carries a shared `class` beside its member's `code`: `forbidden`, `not_found`, `invalid_input`, `conflict`, `limited` or `unavailable`. A brain fact changed under the call (`BrainError::Conflict`) is refused with the code `conflict` instead of `forbidden`; a document stale base stays `stale_base` and is of class `conflict`."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Added"
+text = "`mcp::RefusalClass` and `mcp::REFUSAL_CLASS_KEY`, the one class vocabulary of MCP refusals."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`BrainRefusalCode` gains `Conflict` and `class()`; exhaustive matches on it add the arm."
