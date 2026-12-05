@@ -23,8 +23,8 @@
 //!
 //! [`Slot::build`] runs with the resolution scoped to that owner's standing,
 //! and each entry's factories run scoped to the entry's own owner and
-//! standing (`build_factories`, `MemberResolved::within` over [`SlotEntry::scope`]),
-//! so an install's factory reads only what an install provide fn may read.
+//! standing (`build_factories` over [`SlotEntry::scope`]), so an install's
+//! factory reads only what an install provide fn may read.
 //!
 //! The type-erased record ([`SlotRecord`]) is keyed by the slot's `TypeId`
 //! and carries a monomorphised build function, so the runtime builds every
