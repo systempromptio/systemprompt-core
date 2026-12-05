@@ -12,3 +12,8 @@ text = "`HeldCallRow::status` is an `ApprovalStatus`; `ApprovalLinkRepository::f
 name = "systemprompt-governance"
 section = "Added"
 text = "`ApprovalStatus::parse` reads a stored status spelling, `None` outside the known set."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Breaking"
+text = "`ApprovalStatus` gains `AllowedForSession` between `Approved` and `Denied`, so the discriminants of `Denied` and `Expired` become 3 and 4. Migrate an exhaustive `match` by adding the arm, and do not cast the enum to an integer."

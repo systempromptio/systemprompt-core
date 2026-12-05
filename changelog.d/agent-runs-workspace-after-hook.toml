@@ -7,3 +7,8 @@ text = "`AgentRunRow` carries `workspace_path`, the workspace a prepared run ran
 name = "systemprompt-agent-runs"
 section = "Added"
 text = "`AgentRunRow::workspace_path` and `AgentRunRow::after_hook_at`, written by the runner through `AgentRunRepository::record_workspace` (fenced by the lease) and `AgentRunRepository::update_after_hook_settled`; migration 012 adds the columns."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`AgentRunRow` gains `workspace_path` and `after_hook_at`. Migrate a struct literal by setting both."

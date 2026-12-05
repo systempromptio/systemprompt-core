@@ -7,3 +7,8 @@ text = "A scheduled run is claimed per (job, scheduled instant) by inserting its
 name = "systemprompt-scheduler"
 section = "Added"
 text = "`JobRunRepository`, `RunClaim`, `RunKey`, `CronInstants`, `SchedulerClock`/`SystemClock`, `SchedulerService::with_clock`, `SchedulerError::{UnmetRequirement, InvalidCron}`."
+
+[[crate]]
+name = "systemprompt-scheduler"
+section = "Breaking"
+text = "`SchedulerError` gains `UnmetRequirement` and `InvalidCron`. Migrate an exhaustive `match` by adding the arms."

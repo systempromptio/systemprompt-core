@@ -17,3 +17,8 @@ text = "`GovernanceEngine::load(pool, &PolicyCatalog, rate_windows, unapplied)` 
 name = "systemprompt-governance"
 section = "Breaking"
 text = "`AuthzError::InvalidAccess`, `AuthzError::UnknownEntityKind` and `AuthzError::UnknownAccessScope` are removed; `AuthzError::InvalidRuleType` is a struct variant `{ rule_type }` and `AuthzError::Subject` wraps a `SubjectAttributeError`. `RulesProblem::Duplicate` is a struct variant `{ entity }`. `GovernanceConfigError::InvalidEnabled { location, value }` and `PolicyConfigurationError::ContributedPolicyParams` are new variants of exhaustive enums."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Breaking"
+text = "`AuthzError` gains `Parse`, wrapping `GovernanceParseError`. Migrate an exhaustive `match` by adding the arm."

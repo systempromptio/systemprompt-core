@@ -32,3 +32,13 @@ text = "`BUILTIN_GATEWAY_PREFIXES` reserves `/harness/latest` and `/harness/down
 name = "systemprompt-gateway"
 section = "Changed"
 text = "A successful `/v1/harness/latest` poll is not persisted to the access log, as `/v1/bridge/latest` is not."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "`GatewayConfig` and `GatewayConfigSpec` gain `harness_releases`; `GatewayProfileError` gains `HarnessVersionBuildMetadata`, `HarnessVersionWindowInverted`, `HarnessPinnedVersionInvalid`, `HarnessPinnedVersionOutsideWindow`, `HarnessChannelNameInvalid`, `HarnessChannelEmpty`, `AppClientNotPublished` and `DesktopClientNotPublished`. Migrate a struct literal by setting `harness_releases` and an exhaustive `match` by adding the arms."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ReleaseManifest` gains `notes` and `rollout`. Migrate a struct literal by setting both."

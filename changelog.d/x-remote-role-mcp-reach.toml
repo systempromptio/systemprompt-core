@@ -37,3 +37,8 @@ text = "`ROLE_ROUTES` grows from 6 to 9 entries: `POST`, `GET` and `DELETE` on a
 name = "systemprompt-models"
 section = "Added"
 text = "`ApiPaths::MCP_SERVER_ENDPOINT_ROUTE`, the route template of an MCP server's endpoint."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`ProxyError` gains `RoleRefusedExternal { service }`. Migrate an exhaustive `match` by adding the arm."
