@@ -1,7 +1,7 @@
 //! `/api/v1/document-folders`: listing, creating, renaming, moving,
 //! setting the agent edit policy of, and deleting folders, and the router
 //! that serves them with their sharing, inheritance and agent-cap routes. A
-//! remote role sends no folder write ([`role_hold::refuse_role_writes`]).
+//! remote role sends no folder write ([`refuse_role_writes`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -21,10 +21,9 @@ use super::caller::caller;
 use super::items::{FolderTarget, folder_target};
 use super::listing::ListQuery;
 use super::views::FolderJson;
-use super::{
-    DocumentsState, actor_scope, agent_cap, folder_inherit, folder_sharing, role_hold, step_up_of,
-};
+use super::{DocumentsState, actor_scope, agent_cap, folder_inherit, folder_sharing, step_up_of};
 use systemprompt_documents::http::error::DocumentsResult;
+use systemprompt_extension::router::role_hold::refuse_role_writes;
 
 pub fn folders_router(state: DocumentsState) -> Router {
     let stepped_up = step_up_of(&state);
@@ -51,7 +50,7 @@ pub fn folders_router(state: DocumentsState) -> Router {
             routing::get(agent_cap::get_folder)
                 .merge(stepped_up(routing::put(agent_cap::put_folder))),
         )
-        .route_layer(axum::middleware::from_fn(role_hold::refuse_role_writes))
+        .route_layer(axum::middleware::from_fn(refuse_role_writes))
         .route_layer(axum::middleware::from_fn(actor_scope::scope))
         .with_state(state)
 }

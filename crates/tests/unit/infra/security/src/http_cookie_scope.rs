@@ -1,8 +1,8 @@
-//! The same-origin check a browser session must pass on the documents
-//! routes.
+//! The same-origin check a browser session's cookie must pass on the routes
+//! that select the cookie scope.
 
 use axum::http::{HeaderMap, HeaderValue};
-use systemprompt_files_entry::http::documents::actor_scope::same_origin;
+use systemprompt_security::http::same_origin;
 
 fn headers(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
     let mut map = HeaderMap::new();

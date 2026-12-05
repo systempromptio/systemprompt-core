@@ -2,10 +2,12 @@
 //! admission refuses an install's set that selects a protection layer, a
 //! token gate, a response contract, a step-up, a provided-value condition, a
 //! named body limit or the unthrottled rate, and admits the same routes
-//! without the selection. A route naming a body limit its set never registers,
-//! and a step-up selected before any route, are refused when the set is read. A
-//! gateway declaration selecting a protection layer or a step-up is refused,
-//! and one at the own-prefixes claim with no gateway conferral is refused.
+//! without the selection; the same-origin scope and the role hold are
+//! protection layers like the others. A route naming a body limit its set never
+//! registers, and a step-up selected before any route, are refused when the set
+//! is read. A gateway declaration selecting a protection layer or a step-up is
+//! refused, and one at the own-prefixes claim with no gateway conferral is
+//! refused.
 
 use axum::middleware::Next;
 use systemprompt::CompositionError;
@@ -60,6 +62,28 @@ fn an_install_set_selecting_a_protection_layer_is_refused() {
                 .build()
         },
         "a protection layer is a core member's",
+    );
+}
+
+#[test]
+fn an_install_set_selecting_a_request_context_layer_is_refused() {
+    refused_as_install(
+        || {
+            builder()
+                .layer(ProtectionLayer::SameOriginActorScope)
+                .route(http::Method::GET, "/x", ok, PLAIN)
+                .build()
+        },
+        "the same-origin scope is a core member's",
+    );
+    refused_as_install(
+        || {
+            builder()
+                .layer(ProtectionLayer::RoleHold)
+                .route(http::Method::GET, "/x", ok, PLAIN)
+                .build()
+        },
+        "the role hold is a core member's",
     );
 }
 
@@ -245,6 +269,43 @@ fn a_gateway_declaration_selecting_a_protection_layer_is_refused() {
         ),
         "{error:?}"
     );
+}
+
+#[test]
+fn a_gateway_declaration_selecting_a_request_context_layer_is_refused() {
+    for error in [
+        gateway_refusal(|| {
+            GatewayRouteDecl::new(
+                RouteSet::gateway::<ProbeState>(
+                    GatewayPath::BridgeNotifications,
+                    RouteGroup::Extensions,
+                )
+                .layer(ProtectionLayer::SameOriginActorScope)
+                .route(http::Method::POST, "/bridge/notifications/read", ok, PLAIN)
+                .build(),
+            )
+        }),
+        gateway_refusal(|| {
+            GatewayRouteDecl::new(
+                RouteSet::gateway::<ProbeState>(
+                    GatewayPath::BridgeNotifications,
+                    RouteGroup::Extensions,
+                )
+                .layer(ProtectionLayer::RoleHold)
+                .route(http::Method::POST, "/bridge/notifications/read", ok, PLAIN)
+                .build(),
+            )
+        }),
+    ] {
+        assert!(
+            matches!(
+                &error,
+                CompositionError::GatewayRouteSelection { owner }
+                    if owner.as_str() == "probe-install"
+            ),
+            "{error:?}"
+        );
+    }
 }
 
 #[test]

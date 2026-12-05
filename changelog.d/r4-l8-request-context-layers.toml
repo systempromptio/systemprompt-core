@@ -1,0 +1,24 @@
+[root]
+section = "Breaking"
+area = "Routes"
+text = "Two closed protection-layer words read the authenticated request context: `SameOriginActorScope` (the session cookie's same-origin scope: no context or a bearer-class cookie is refused `401`, a cross-site cookie request `403`) and `RoleHold` (a remote role's write to a route the document role hold does not map is refused `403 write_not_holdable`). The mount applies them as route layers inside the user protection that builds the context (the token gate's inner protection for a gated set) and outside every route's step-up, the role hold inside the same-origin scope. Like every protection layer they are a core member's, only at a base it holds, and never on a gateway route."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`ProtectionLayer` gains `SameOriginActorScope` and `RoleHold` (an exhaustive match breaks) and `reads_request_context`. New `router::role_hold` with `MAPPED`, `ROLE_PROBES`, `NOT_HOLDABLE`, `is_role_request`, `is_mapped`, `refuse_unmapped` and `refuse_role_writes`, moved from `systemprompt-files-entry`."
+
+[[crate]]
+name = "systemprompt-security"
+section = "Added"
+text = "`http::cookie_scope` with `cookie_scope_refusal` and `same_origin`, the session cookie's same-origin check moved from `systemprompt-files-entry`."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "`route_plan` places the request-context layers of a token-gated set on `RoutePlan::inner`, not `RoutePlan::outer`."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Breaking"
+text = "`http::documents::role_hold` is private: its route lists and guards are `systemprompt_extension::router::role_hold`. `http::documents::actor_scope::same_origin` moves to `systemprompt_security::http`, and `actor_scope::act` runs the chain as the request's actor without the cookie refusals `actor_scope::scope` applies first."

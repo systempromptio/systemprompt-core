@@ -2,7 +2,8 @@
 //! request through a real mount of a forged core set fails when the mount
 //! drops the set's protection layer, token gate, response contract or named
 //! body limit; the per-route step-up and the provided-value condition are
-//! proved the same way (`step_up_and_provided`).
+//! proved the same way (`step_up_and_provided`), and so are the two layers
+//! that read the request context (`request_context`).
 
 use std::net::SocketAddr;
 
@@ -30,6 +31,7 @@ use tower::ServiceExt;
 use super::admitted_mount::{kernel, layers};
 use super::forge::{PLAIN_LIMITS, ProbeState, ok, routed};
 
+mod request_context;
 mod step_up_and_provided;
 
 const DOCUMENTS: BasePath = BasePath::Api(ApiBase::Documents);

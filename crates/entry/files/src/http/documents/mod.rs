@@ -49,7 +49,7 @@ pub mod public_link;
 mod read;
 mod rendered;
 mod requests;
-pub mod role_hold;
+mod role_hold;
 mod schema;
 mod sharing;
 mod thumbnail;
@@ -264,7 +264,9 @@ pub fn router(state: DocumentsState) -> Router {
         post(sharing::acquire_lock).delete(sharing::release_lock),
     )
     .layer(DefaultBodyLimit::max(state.max_body_bytes()))
-    .route_layer(axum::middleware::from_fn(role_hold::refuse_unmapped))
+    .route_layer(axum::middleware::from_fn(
+        systemprompt_extension::router::role_hold::refuse_unmapped,
+    ))
     .route_layer(axum::middleware::from_fn(actor_scope::scope))
     .with_state(state)
 }

@@ -39,8 +39,9 @@ use systemprompt_documents::live_pages::{
     LivePageRefusal, LivePageStore, LivePageTools, LivePages,
 };
 
+use systemprompt_extension::router::role_hold::refuse_role_writes;
+
 use crate::http::documents::DocumentsState;
-use crate::http::documents::role_hold::refuse_role_writes;
 
 const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 

@@ -1,5 +1,6 @@
 //! The primitives each `ProtectionLayer` is applied with: the site-auth gate
-//! over the static pages and the refusal of file-managed client writes.
+//! over the static pages, the refusal of file-managed client writes and the
+//! session cookie's same-origin scope.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,6 +15,7 @@ use systemprompt_models::ApiError;
 use systemprompt_models::auth::DynRequestAuthenticator;
 use systemprompt_oauth_issuance::IDENTITY_PLANE;
 use systemprompt_runtime::{AppContext, config_plane_set};
+use systemprompt_security::http::cookie_scope_refusal;
 
 use crate::error::ApiHttpError;
 use crate::services::middleware::site_auth::{SiteAuthSession, site_auth_gate};
@@ -128,6 +130,13 @@ impl ClientWritesGuard {
         }
         next.run(request).await
     }
+}
+
+pub(super) async fn same_origin_scope(request: Request, next: Next) -> Response {
+    if let Some(refusal) = cookie_scope_refusal(&request) {
+        return ApiHttpError::from(refusal).into_response();
+    }
+    next.run(request).await
 }
 
 /// The primitives each `ProtectionLayer` is applied with.

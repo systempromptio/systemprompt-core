@@ -26,10 +26,10 @@ mod views;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, post, put};
+use systemprompt_extension::router::role_hold::refuse_role_writes;
 use systemprompt_models::ApiPaths;
 
 use crate::http::documents::DocumentsState;
-use crate::http::documents::role_hold::refuse_role_writes;
 
 const PART_BODY_SLACK: u64 = 64 * 1024;
 

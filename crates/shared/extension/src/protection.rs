@@ -124,10 +124,23 @@ impl RateLimit {
 }
 
 /// The closed set of extra protection layers a route group can carry.
+///
+/// `SameOriginActorScope` and `RoleHold` read the authenticated request
+/// context, so the mount places them inside the user protection that builds
+/// it and outside every route's step-up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProtectionLayer {
     RefuseFileManagedClientWrites,
     SiteAuth,
+    SameOriginActorScope,
+    RoleHold,
+}
+
+impl ProtectionLayer {
+    #[must_use]
+    pub const fn reads_request_context(self) -> bool {
+        matches!(self, Self::SameOriginActorScope | Self::RoleHold)
+    }
 }
 
 /// A group of routes mounted together; a node's role decides which groups

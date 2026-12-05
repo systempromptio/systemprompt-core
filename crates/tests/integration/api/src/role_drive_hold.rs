@@ -15,7 +15,7 @@ use axum::http::{Method, StatusCode, header};
 use axum::routing::post;
 use axum::{Extension, Router};
 use serde_json::{Value, json};
-use systemprompt_files_entry::http::documents::role_hold::{MAPPED, is_mapped, refuse_unmapped};
+use systemprompt_extension::router::role_hold::{MAPPED, is_mapped, refuse_unmapped};
 use systemprompt_files_entry::http::documents::{DocumentsState, folders_router, router};
 use systemprompt_identifiers::{CallId, ContextId, DocumentId, UserId};
 use systemprompt_models::documents::client::DriveAnchor;
