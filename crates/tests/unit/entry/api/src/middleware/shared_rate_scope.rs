@@ -2,7 +2,8 @@
 //! it: a route protected by one mount and a route protected by another, both
 //! drawing on the documents scope, exhaust one budget together, while two
 //! mounts naming only the same scope text keep a budget each. The limiter is
-//! built over the fixture database.
+//! built over the fixture database, and each request carries the anonymous
+//! context the session middleware stamps before a public mount.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -19,10 +20,12 @@ use systemprompt_api::services::middleware::{
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, RateBudget, RateLimit, RouteProtection, SharedRateScope,
 };
+use systemprompt_identifiers::{Actor, AgentName, ContextId, SessionId, TraceId, UserId};
 use systemprompt_manifest::profile::{
     DEFAULT_MAX_ROUTE_BODY_BYTES, RateLimitsConfig, UiSessionConfig,
 };
 use systemprompt_models::RequestContext;
+use systemprompt_models::auth::UserType;
 use systemprompt_models::execution::ContextExtractionError;
 use systemprompt_test_fixtures::{fixture_config, test_db_pool};
 use systemprompt_users::UserRateLimitBucketRepository;
@@ -80,6 +83,17 @@ fn mounted(layers: &MountLayers, rate: RateLimit) -> Router {
     .expect("a public protection with a rate limit mounts")
 }
 
+fn anonymous() -> RequestContext {
+    RequestContext::new(
+        SessionId::generate(),
+        TraceId::generate(),
+        ContextId::generate(),
+        AgentName::try_new("shared-rate-scope").expect("valid AgentName"),
+        Actor::user(UserId::new("shared-rate-scope-visitor")),
+    )
+    .with_user_type(UserType::Anon)
+}
+
 async fn status(router: Router) -> StatusCode {
     let mut request = Request::builder()
         .uri("/")
@@ -88,6 +102,7 @@ async fn status(router: Router) -> StatusCode {
     request
         .extensions_mut()
         .insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 4343))));
+    request.extensions_mut().insert(anonymous());
     router.oneshot(request).await.expect("infallible").status()
 }
 

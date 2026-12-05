@@ -111,11 +111,11 @@ async fn a_request_carrying_another_extension_gets_no_bypass() {
 #[tokio::test]
 async fn a_mark_sealed_to_another_verifier_does_not_mount() {
     let set = documents()
+        .route(http::Method::GET, "/{id}", ok, spec(PLAIN_LIMITS))
         .token_gated_marking::<Mark, _, _>(
             TokenGateDecl::user(HandlerVerifier::DocumentDownloadToken, ContextKind::User),
             |_state, request, next| marking(request, next),
         )
-        .route(http::Method::GET, "/{id}", ok, spec(PLAIN_LIMITS))
         .build();
     let outcome = mount(set).await;
     assert!(
