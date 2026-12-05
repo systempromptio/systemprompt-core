@@ -3,9 +3,10 @@
 
 use chrono::Utc;
 use systemprompt_files::{
-    AdminAuthority, File, FileAdminReadsService, FileChecksums, FileMetadata, FileRepository,
+    File, FileAdminReadsService, FileChecksums, FileMetadata, FileRepository,
 };
 use systemprompt_identifiers::{FileId, UserId};
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::test_db_pool;
 
 fn file_row(tag: &str, ai_content: bool, user: Option<&UserId>) -> File {

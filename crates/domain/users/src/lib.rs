@@ -72,7 +72,6 @@ pub use services::{
     UserRoleAudienceResolver, UserService, UsersPushTokenDirectory, UsersServiceAccounts,
 };
 
-pub use systemprompt_models::auth::{AdminAuthority, AdminAuthorityKind};
 pub use systemprompt_traits::auth::{RoleProvider, UserProvider};
 
 pub(crate) mod sessions;

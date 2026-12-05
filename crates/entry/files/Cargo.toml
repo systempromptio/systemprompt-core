@@ -59,6 +59,7 @@ cli = [
     "dep:systemprompt-identifiers",
     "dep:systemprompt-models",
     "dep:systemprompt-traits",
+    "dep:systemprompt-security",
     "dep:systemprompt-users",
     "dep:anyhow",
     "dep:base64",

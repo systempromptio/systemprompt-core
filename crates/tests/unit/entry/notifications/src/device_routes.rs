@@ -3,7 +3,7 @@ use systemprompt_test_fixtures::AppContextSeeds as _;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::http::{HeaderMap, Method, Request, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, Method, Request, StatusCode, header};
 use systemprompt_api::services::middleware::{
     ContextExtractor, RouterExt, UserOnlyContextMiddleware,
 };
@@ -12,13 +12,14 @@ use systemprompt_extension::router::RouteMethod;
 use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
 use systemprompt_identifiers::{Actor, AgentName, ContextId, SessionId, TraceId, UserId};
 use systemprompt_models::RequestContext;
-use systemprompt_models::auth::UserType;
+use systemprompt_models::auth::{JwtAudience, UserType};
 use systemprompt_models::execution::ContextExtractionError;
 use systemprompt_models::modules::ApiPaths;
 use systemprompt_notifications_entry::http::{admin_routes, user_routes};
 use systemprompt_runtime::AppContext;
 use systemprompt_test_fixtures::{
-    ensure_test_bootstrap, seed_user_row, test_app_context, unique_user_id,
+    ensure_test_bootstrap, fixture_request_authenticator, seed_admin_credential, seed_user_row,
+    test_app_context, unique_user_id,
 };
 use systemprompt_users::{
     DeviceCertService, EnrollDeviceCertServiceParams, UserDeviceCert, UserRepository,
@@ -59,9 +60,24 @@ async fn context() -> Arc<AppContext> {
     test_app_context(&boot.database_url).await
 }
 
-fn admin_app(ctx: &AppContext, admin: &UserId) -> Router {
+async fn verified_admin(ctx: &AppContext) -> RequestContext {
+    let admin = seed_admin_credential(ctx.db_pool(), "device-routes-admin")
+        .await
+        .expect("seed admin");
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::AUTHORIZATION,
+        HeaderValue::from_str(&format!("Bearer {}", admin.jwt.as_str())).expect("bearer header"),
+    );
+    fixture_request_authenticator(ctx.db_pool())
+        .authenticate(&headers, JwtAudience::FIRST_PARTY)
+        .await
+        .expect("the admin bearer verifies")
+}
+
+fn admin_app(ctx: &AppContext, admin: RequestContext) -> Router {
     admin_router(ctx).with_auth(
-        UserOnlyContextMiddleware::new(Caller(Some(caller(admin).with_user_type(UserType::Admin)))),
+        UserOnlyContextMiddleware::new(Caller(Some(admin))),
         AuthzPolicy::admin(),
     )
 }
@@ -379,7 +395,7 @@ async fn the_admin_list_shows_platform_and_app_version_without_the_token() {
     assert_eq!(status, StatusCode::OK, "{body}");
 
     let (status, body) = call(
-        admin_app(&ctx, &user),
+        admin_app(&ctx, verified_admin(&ctx).await),
         Method::GET,
         &format!("/devices?user_id={}", user.as_str()),
         None,
@@ -408,6 +424,23 @@ async fn the_admin_list_refuses_a_context_that_names_no_admin() {
     let (user, _, _) = user_with_device(&ctx, "dr7").await;
     let (status, body) = call(
         admin_router(&ctx).layer(axum::Extension(caller(&user))),
+        Method::GET,
+        &format!("/devices?user_id={}", user.as_str()),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error_key"], "admin_required");
+}
+
+#[tokio::test]
+async fn the_admin_list_refuses_an_admin_context_the_authenticator_never_stamped() {
+    let ctx = context().await;
+    let (user, _, _) = user_with_device(&ctx, "dr8").await;
+    let unstamped = caller(&user).with_user_type(UserType::Admin);
+    let (status, body) = call(
+        admin_app(&ctx, unstamped),
         Method::GET,
         &format!("/devices?user_id={}", user.as_str()),
         None,

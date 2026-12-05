@@ -5,8 +5,9 @@
 
 use anyhow::Result;
 use clap::Args;
-use systemprompt_files::{AdminAuthority, FileAdminReadsService, FileRepository};
+use systemprompt_files::{FileAdminReadsService, FileRepository};
 use systemprompt_identifiers::UserId;
+use systemprompt_security::authz::AdminAuthority;
 
 use crate::cli::types::AiFilesListOutput;
 use systemprompt_extension::cli::{CommandHost, CommandOutput, FileSummary};

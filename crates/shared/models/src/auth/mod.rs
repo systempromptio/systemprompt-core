@@ -12,7 +12,6 @@
 //! See <https://systemprompt.io> for licensing details.
 
 pub mod actor;
-pub mod admin_authority;
 pub mod claims;
 pub mod cloud_claims;
 pub mod enums;
@@ -25,7 +24,6 @@ pub mod token_authority;
 pub mod types;
 
 pub use actor::{RequestActor, UNNAMED_AGENT, agent_name, bearer_actor, caller_actor};
-pub use admin_authority::{AdminAuthority, AdminAuthorityKind};
 pub use claims::{
     ActClaim, CustomClaims, JwtClaims, MAX_ACT_CHAIN_DEPTH, RegisteredClaims, TokenInteraction,
 };

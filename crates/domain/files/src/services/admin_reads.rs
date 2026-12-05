@@ -3,13 +3,13 @@
 //! Every read here crosses owners: the list and path search over every
 //! user's files, the AI-image list and count over every user, and the
 //! storage statistics. Each method takes an [`AdminAuthority`], which only
-//! an admin route's handler, an operator CLI command or a scheduled job can
+//! an admin handler, an operator CLI command or a scheduled job can
 //! build, and the repository functions behind them are crate-private.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_models::auth::AdminAuthority;
+use systemprompt_security::authz::AdminAuthority;
 
 use crate::error::FilesResult;
 use crate::models::File;

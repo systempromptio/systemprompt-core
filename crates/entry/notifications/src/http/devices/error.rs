@@ -4,7 +4,7 @@
 //! `invalid_device_fingerprint`, client info the provider or the record
 //! cannot take 400 `invalid_client_info`, and a fingerprint that names no
 //! active device of the caller 403 `device_not_enrolled`, and a device list
-//! request whose context names no admin caller 403 `admin_required`. Every
+//! request whose context carries no admin principal 403 `admin_required`. Every
 //! other failure answers as the users member's error does in the API error
 //! model.
 //!

@@ -8,8 +8,9 @@ use clap::{Args, ValueEnum};
 use std::sync::Arc;
 use systemprompt_database::DbPool;
 use systemprompt_extension::cli::CommandHost;
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_users::{
-    AdminAuthority, UserAdminReadsService, UserRepository, UserRole, UserService, UserStatus,
+    UserAdminReadsService, UserRepository, UserRole, UserService, UserStatus,
 };
 
 use super::types::{UserListOutput, UserSummary};

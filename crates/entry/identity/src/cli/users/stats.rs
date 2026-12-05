@@ -7,7 +7,8 @@ use anyhow::Result;
 use std::sync::Arc;
 use systemprompt_database::DbPool;
 use systemprompt_extension::cli::CommandHost;
-use systemprompt_users::{AdminAuthority, UserAdminReadsService, UserRepository};
+use systemprompt_security::authz::AdminAuthority;
+use systemprompt_users::{UserAdminReadsService, UserRepository};
 
 use super::types::UserStatsOutput;
 use systemprompt_extension::cli::{CliConfig, CommandOutput};

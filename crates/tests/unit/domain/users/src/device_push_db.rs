@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use systemprompt_extension::notifications::{DevicePushToken, PushTokenDirectory};
 use systemprompt_identifiers::UserId;
-use systemprompt_models::auth::AdminAuthority;
 use systemprompt_models::devices::{AppIdentifier, DeviceClientInfo, DevicePlatform};
 use systemprompt_models::notifications::{PushProvider, PushToken, RegisterPushTokenRequest};
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::{
     ensure_test_bootstrap, seed_user_row, test_db_pool, unique_user_id,
 };

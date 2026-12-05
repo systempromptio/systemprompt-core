@@ -3,10 +3,10 @@
 
 use chrono::Utc;
 use systemprompt_files::{
-    AdminAuthority, File, FileAdminReadsService, FileMetadata, FileRepository, FilesError,
-    InsertFileRequest,
+    File, FileAdminReadsService, FileMetadata, FileRepository, FilesError, InsertFileRequest,
 };
 use systemprompt_identifiers::{ContextId, FileId, SessionId, TraceId, UserId};
+use systemprompt_security::authz::AdminAuthority;
 use systemprompt_test_fixtures::test_db_pool;
 
 fn ai_file(id: uuid::Uuid, user: &UserId) -> File {

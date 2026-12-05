@@ -16,8 +16,9 @@
 //! optionally for one user, with platform, versions and the provider of the
 //! live token. A token is never listed. The handler builds the
 //! `AdminAuthority` the users member's estate-wide read requires from the
-//! request context, and refuses with 403 `admin_required` a context that
-//! names no admin caller.
+//! admin principal the request authenticator stamped on the request context,
+//! and refuses with 403 `admin_required` a context that carries none, even
+//! one whose user type is Admin.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -33,11 +34,11 @@ use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::UserId;
 use systemprompt_identifiers::headers::DEVICE_FINGERPRINT;
 use systemprompt_models::RequestContext;
-use systemprompt_models::auth::AdminAuthority;
 use systemprompt_models::devices::AdminDeviceRow;
 use systemprompt_models::notifications::{
     PushTokenRegistration, PushTokenRevocation, RegisterPushTokenRequest,
 };
+use systemprompt_security::authz::{AdminAuthority, AdminPrincipal};
 use systemprompt_users::DevicePushError;
 
 use super::NotificationsState;
@@ -97,8 +98,8 @@ pub(super) async fn list(
     Extension(req_ctx): Extension<RequestContext>,
     Query(query): Query<AdminDeviceQuery>,
 ) -> Result<Json<AdminDeviceList>, DevicesHttpError> {
-    let authority =
-        AdminAuthority::__from_admin_route(&req_ctx).ok_or(DevicesHttpError::AdminRequired)?;
+    let principal = AdminPrincipal::of(&req_ctx).ok_or(DevicesHttpError::AdminRequired)?;
+    let authority = AdminAuthority::from_admin(principal);
     let devices = state
         .admin_reads
         .list_devices(&authority, query.user_id.as_ref())

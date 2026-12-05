@@ -2,10 +2,11 @@
 //!
 //! Every read here crosses users: account lists, searches and counts over
 //! the whole population, its statistics, and the device list. Each method
-//! takes an [`AdminAuthority`], which only an admin route's handler, an
-//! operator CLI command or a scheduled job can build, and the repository
-//! functions behind them are crate-private, so a caller that never proved
-//! admin authority cannot reach them.
+//! takes an [`AdminAuthority`], which only an admin handler (from the
+//! authenticator's admin principal), an operator CLI command or a scheduled
+//! job can build, and the repository functions behind them are
+//! crate-private, so a caller that never proved admin authority cannot reach
+//! them.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,8 +15,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use systemprompt_identifiers::UserId;
-use systemprompt_models::auth::AdminAuthority;
 use systemprompt_models::devices::AdminDeviceRow;
+use systemprompt_security::authz::AdminAuthority;
 
 use super::device_push_service::ADMIN_DEVICE_LIST_LIMIT;
 use crate::error::Result;

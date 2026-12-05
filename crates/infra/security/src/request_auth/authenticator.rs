@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use axum::http::HeaderMap;
 use systemprompt_identifiers::{ContextId, JwtToken, UserId, headers as sp_headers};
 use systemprompt_models::auth::{
-    DynTokenRevocations, JwtAudience, JwtUserContext, RequestAuthenticator,
+    DynTokenRevocations, JwtAudience, JwtUserContext, RequestAuthenticator, UserType,
 };
 use systemprompt_models::execution::context::{ContextExtractionError, RequestContext};
 use systemprompt_traits::{AuthUser, SessionProvider, UserProvider};
@@ -19,6 +19,7 @@ use super::context::{
     BuildContextParams, build_context, extract_common_headers, is_cookie_transport,
 };
 use super::users::{UserCache, user_is_admin, validate_session_exists, validate_user_exists};
+use crate::authz::AdminPrincipal;
 use crate::extraction::TokenExtractor;
 use crate::jwt::{ValidationPolicy, extract_user_context, extract_user_context_for};
 use crate::keys::VerificationKeyring;
@@ -136,7 +137,9 @@ impl JwtRequestAuthenticator {
         let user_type = jwt_context.user_type.reconcile_with(user_is_admin(user));
         let session_id = jwt_context.session_id.clone();
         let user_id = jwt_context.user_id.clone();
-        build_context(BuildContextParams {
+        let principal =
+            (user_type == UserType::Admin).then(|| AdminPrincipal::new(user_id.clone()));
+        let mut ctx = build_context(BuildContextParams {
             jwt_context,
             session_id,
             user_id,
@@ -147,7 +150,11 @@ impl JwtRequestAuthenticator {
             auth_token,
             user_type,
             cookie_transport: is_cookie_transport(&self.token_extractor, headers),
-        })
+        });
+        if let Some(principal) = principal {
+            ctx = ctx.with_credential_stamp(principal);
+        }
+        ctx
     }
 }
 

@@ -6,7 +6,8 @@
 use anyhow::{Result, anyhow};
 use clap::Args;
 use systemprompt_database::DbPool;
-use systemprompt_files::{AdminAuthority, FileAdminReadsService, FileRepository};
+use systemprompt_files::{FileAdminReadsService, FileRepository};
+use systemprompt_security::authz::AdminAuthority;
 
 use super::types::FileSearchOutput;
 use systemprompt_database::pool_from_handle;

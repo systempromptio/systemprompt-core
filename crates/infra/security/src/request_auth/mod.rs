@@ -5,9 +5,10 @@
 //! bearer or session cookie (signature, issuer, audience), then the backing
 //! user row (active, through a short-TTL cache), the session row
 //! ([`attest_session`]) and the token's revocation, and builds the caller's
-//! `RequestContext`. It resolves the context id from the `x-context-id`
-//! header, or takes the one the request body named. A UI session sent as the
-//! cookie is refused: it is a bearer.
+//! `RequestContext`, stamped with an [`crate::authz::AdminPrincipal`] when the
+//! reconciled user type is Admin. It resolves the context id from the
+//! `x-context-id` header, or takes the one the request body named. A UI session
+//! sent as the cookie is refused: it is a bearer.
 //!
 //! [`attest_session`] is the one predicate that a claimed session id is a
 //! live session of the claimed user; the authenticator and the API's session
