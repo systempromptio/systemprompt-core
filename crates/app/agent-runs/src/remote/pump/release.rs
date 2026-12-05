@@ -28,7 +28,7 @@ use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{DeviceControl, ResourceRef, SessionState};
 
-use super::super::handler::Resumed;
+use super::super::handler::{Resumed, Unlaunched};
 use super::super::launcher::{RoleEnd, RoleGuard, RoleProcess};
 use super::super::runtime::ControlReceiver;
 use super::super::workspace::{forget_markers, leave_changes, retain_for_sweep};
@@ -152,9 +152,7 @@ impl Pump {
         tracing::info!(context_id = %self.context_id, "a remote session's turn ended after the session left running");
         self.running.unregister(&self.context_id);
         pending.drain(&mut self.control, &self.context_id);
-        if !pending.texts.is_empty() {
-            tracing::warn!(context_id = %self.context_id, messages = pending.texts.len(), "messages for a session that left running reach no role");
-        }
+        record_unrun(&self.sessions, &self.context_id, &pending.unrecorded, None).await;
         leave_changes(&self.dirs, &self.workspace, true).await;
     }
 
@@ -185,9 +183,14 @@ impl Pump {
                 self.cancelled = false;
                 Some(process)
             },
-            Err(error) => {
-                tracing::warn!(context_id = %self.context_id, %error, "a remote session was not re-launched for the messages waiting at its turn's end");
-                self.abandon(Vec::new(), relaunch_failed()).await;
+            Err(Unlaunched { error, recorded }) => {
+                tracing::warn!(context_id = %self.context_id, %error, recorded, "a remote session was not re-launched for the messages waiting at its turn's end");
+                let unrecorded = if recorded {
+                    Vec::new()
+                } else {
+                    pending.unrecorded
+                };
+                self.abandon(unrecorded, relaunch_failed()).await;
                 None
             },
         }

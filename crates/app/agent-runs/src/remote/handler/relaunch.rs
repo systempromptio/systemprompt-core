@@ -15,7 +15,8 @@
 //! refused and the session stays released. A re-launch that fails after its
 //! claim records the session `Failed`, removes the kept directories and
 //! records the messages that reached its channel as the owner's, so it never
-//! holds a place under the cap with no role and nothing it accepted vanishes.
+//! holds a place under the cap with no role and nothing it accepted vanishes;
+//! a cancel that reached the channel ends the session `cancelled` instead.
 //!
 //! [`RemoteRunHandler::cancel_released`] ends a released session for its
 //! owner under the same gate, and [`RemoteRunHandler::end_released`] ends
@@ -40,8 +41,8 @@ use super::super::runtime::ControlReceiver;
 use super::super::workspace::{SessionDirs, forget_markers, leave_changes};
 use super::RemoteRunHandler;
 use super::launch::PumpSeed;
-use super::resume::{HOLD_WAIT, Resumed};
-use crate::sessions::{ClaimedRecord, RelaunchClaim};
+use super::resume::{HOLD_WAIT, Resumed, Unlaunched};
+use crate::sessions::{ClaimedRecord, RelaunchClaim, SessionsError};
 
 /// The message a released session is re-launched with.
 #[derive(Debug, Clone)]
@@ -49,6 +50,26 @@ pub struct Relaunch {
     pub text: String,
     pub context: Vec<ResourceRef>,
     pub grants: SessionGrants,
+}
+
+struct NotResumed {
+    error: RemoteStartError,
+    claimed: bool,
+}
+
+impl From<RemoteStartError> for NotResumed {
+    fn from(error: RemoteStartError) -> Self {
+        Self {
+            error,
+            claimed: false,
+        }
+    }
+}
+
+impl From<SessionsError> for NotResumed {
+    fn from(error: SessionsError) -> Self {
+        Self::from(RemoteStartError::from(error))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -92,9 +113,10 @@ impl RemoteRunHandler {
                 running.unregister(context_id);
                 Ok(false)
             },
-            Err(error) => {
+            Err(NotResumed { error, claimed }) => {
                 running.unregister(context_id);
-                self.record_unrun_controls(context_id, control).await;
+                self.record_unrun_controls(context_id, control, claimed)
+                    .await;
                 Err(error)
             },
         }
@@ -103,7 +125,7 @@ impl RemoteRunHandler {
     async fn claim_and_resume(
         &self,
         request: Request<'_>,
-    ) -> Result<Option<(RoleProcess, PumpSeed)>, RemoteStartError> {
+    ) -> Result<Option<(RoleProcess, PumpSeed)>, NotResumed> {
         let parts = &self.parts;
         let context_id = request.context_id;
         let slot = parts.running.take_slot()?;
@@ -122,19 +144,25 @@ impl RemoteRunHandler {
                 return Err(RemoteStartError::UserAtLimit {
                     active,
                     limit: parts.config.per_user_sessions,
-                });
+                }
+                .into());
             },
             RelaunchClaim::NotReleased { live: true } => return Ok(None),
             RelaunchClaim::NotReleased { live: false } => {
-                return Err(RemoteStartError::NotRunning);
+                return Err(RemoteStartError::NotRunning.into());
             },
-            RelaunchClaim::OtherNode => return Err(RemoteStartError::OtherNode),
+            RelaunchClaim::OtherNode => return Err(RemoteStartError::OtherNode.into()),
         };
-        let resumed = self.resume_claimed(request, slot, claimed).await;
-        if resumed.is_err() {
-            self.release_place(context_id).await;
+        match self.resume_claimed(request, slot, claimed).await {
+            Ok(resumed) => Ok(Some(resumed)),
+            Err(error) => {
+                self.release_place(context_id).await;
+                Err(NotResumed {
+                    error,
+                    claimed: true,
+                })
+            },
         }
-        resumed.map(Some)
     }
 
     async fn resume_claimed(
@@ -170,7 +198,7 @@ impl RemoteRunHandler {
             .await;
         let (turn, process) = match launched {
             Ok(launched) => launched,
-            Err(error) => {
+            Err(Unlaunched { error, .. }) => {
                 leave_changes(&kept.dirs, &workspace, true).await;
                 forget_markers(&kept.dirs, context_id).await;
                 return Err(error);
@@ -192,12 +220,19 @@ impl RemoteRunHandler {
         Ok((process, seed))
     }
 
-    async fn record_unrun_controls(&self, context_id: &ContextId, mut control: ControlReceiver) {
+    async fn record_unrun_controls(
+        &self,
+        context_id: &ContextId,
+        mut control: ControlReceiver,
+        claimed: bool,
+    ) {
         control.close();
         let mut texts = Vec::new();
+        let mut cancelled = false;
         while let Ok(command) = control.try_recv() {
             match command {
                 DeviceControl::Steer { text, .. } => texts.push(text),
+                DeviceControl::Cancel => cancelled = true,
                 other => {
                     tracing::warn!(%context_id, kind = ?other.kind(), "a command for a session whose re-launch failed was dropped");
                 },
@@ -206,6 +241,27 @@ impl RemoteRunHandler {
         if !texts.is_empty() {
             tracing::warn!(%context_id, messages = texts.len(), "messages sent to a session whose re-launch failed are recorded unrun");
             record_unrun(&self.parts.sessions, context_id, &texts, None).await;
+        }
+        if cancelled {
+            self.cancel_unlaunched(context_id, claimed).await;
+        }
+    }
+
+    async fn cancel_unlaunched(&self, context_id: &ContextId, claimed: bool) {
+        tracing::info!(%context_id, "a cancel sent to a session whose re-launch failed ends it cancelled");
+        let ended = match self.end_released(context_id, SessionState::Cancelled).await {
+            Ok(true) => Ok(()),
+            Ok(false) if !claimed => Ok(()),
+            Ok(false) => self
+                .parts
+                .sessions
+                .update_state(context_id, SessionState::Cancelled)
+                .await
+                .map_err(RemoteStartError::from),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = ended {
+            tracing::warn!(%context_id, %error, "a cancel for a session whose re-launch failed was not recorded");
         }
     }
 

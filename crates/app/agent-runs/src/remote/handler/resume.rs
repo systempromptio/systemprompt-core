@@ -9,6 +9,10 @@
 //! was recorded when it was forwarded: `Resumed::unrecorded` is empty when
 //! the log already holds the whole prompt.
 //!
+//! A re-launch that fails answers [`Unlaunched`], which says whether the
+//! next turn's prompt was recorded before the failure, so its caller records
+//! the messages the log does not hold and never records one twice.
+//!
 //! A message's re-launch first finds what its session kept: the directory
 //! held, the data root and workspace present and the engine session named.
 //! A session whose state is gone is ended `Failed` with a `RUN_ERROR`
@@ -29,6 +33,7 @@ use super::super::owner::SessionOwner;
 use super::super::pump::{prompt_events, record_unrun, run_error};
 use super::super::workspace::{SessionDirs, leave_changes};
 use super::RemoteRunHandler;
+use crate::sessions::SessionsError;
 
 pub(super) const HOLD_WAIT: Duration = Duration::from_secs(5);
 const STATE_LOST: &str = "the node that ran this session no longer holds its state";
@@ -50,11 +55,32 @@ pub(crate) struct Resumed<'a> {
     pub(crate) unrecorded: &'a str,
 }
 
+#[derive(Debug)]
+pub(crate) struct Unlaunched {
+    pub(crate) error: RemoteStartError,
+    pub(crate) recorded: bool,
+}
+
+impl From<RemoteStartError> for Unlaunched {
+    fn from(error: RemoteStartError) -> Self {
+        Self {
+            error,
+            recorded: false,
+        }
+    }
+}
+
+impl From<SessionsError> for Unlaunched {
+    fn from(error: SessionsError) -> Self {
+        Self::from(RemoteStartError::from(error))
+    }
+}
+
 impl RemoteRunHandler {
     pub(crate) async fn relaunch_held(
         &self,
         resumed: Resumed<'_>,
-    ) -> Result<(TurnIndex, RoleProcess), RemoteStartError> {
+    ) -> Result<(TurnIndex, RoleProcess), Unlaunched> {
         let launcher = self.admit()?;
         let parts = &self.parts;
         let context_id = resumed.context_id;
@@ -86,7 +112,11 @@ impl RemoteRunHandler {
                     resume: Some(resumed.engine_session),
                 },
             )
-            .await?;
+            .await
+            .map_err(|error| Unlaunched {
+                error,
+                recorded: true,
+            })?;
         Ok((turn, process))
     }
 

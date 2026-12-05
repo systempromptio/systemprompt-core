@@ -35,7 +35,7 @@ mod relaunch;
 mod resume;
 use launch::PumpSeed;
 pub use relaunch::Relaunch;
-pub(crate) use resume::Resumed;
+pub(crate) use resume::{Resumed, Unlaunched};
 
 /// Who started a `Remote` session: a person through a route, or one of
 /// their schedules.
