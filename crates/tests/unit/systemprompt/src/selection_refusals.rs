@@ -2,13 +2,15 @@
 //! admission refuses an install's set that selects a protection layer, a
 //! token gate, a response contract, a named body limit or the unthrottled
 //! rate, and admits the same routes without the selection. A route naming a
-//! body limit its set never registers is refused when the set is read.
+//! body limit its set never registers is refused when the set is read. A
+//! gateway declaration selecting a protection layer is refused, and one at the
+//! own-prefixes claim with no gateway conferral is refused.
 
 use axum::middleware::Next;
 use systemprompt::CompositionError;
 use systemprompt_extension::router::{
-    BodyLimit, NamedBodyLimit, ResponseContract, RouteLimits, RouteSet, RouteSetBuilder, RouteSpec,
-    TokenGateDecl,
+    BodyLimit, GatewayPath, GatewayRouteDecl, NamedBodyLimit, ResponseContract, RouteLimits,
+    RouteSet, RouteSetBuilder, RouteSpec, TokenGateDecl,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, ContributionError, HandlerVerifier, ProtectionLayer, RateLimit,
@@ -159,6 +161,54 @@ fn a_route_naming_a_body_limit_its_set_never_registers_is_refused() {
                 owner,
                 source: ContributionError::UnregisteredBodyLimit(NamedBodyLimit::DriveUpload),
             } if owner.as_str() == "probe-install"
+        ),
+        "{error:?}"
+    );
+}
+
+fn gateway_refusal(decl: fn() -> GatewayRouteDecl) -> CompositionError {
+    build_with(Probe::new("probe-install", move |c| {
+        c.gateway_route(decl());
+    }))
+    .map(|_| ())
+    .expect_err("admission refuses the gateway declaration")
+}
+
+#[test]
+fn a_gateway_declaration_selecting_a_protection_layer_is_refused() {
+    let error = gateway_refusal(|| {
+        GatewayRouteDecl::new(
+            RouteSet::gateway::<ProbeState>(
+                GatewayPath::BridgeNotifications,
+                RouteGroup::Extensions,
+            )
+            .layer(ProtectionLayer::RefuseFileManagedClientWrites)
+            .route(http::Method::POST, "/bridge/notifications/read", ok, PLAIN)
+            .build(),
+        )
+    });
+    assert!(
+        matches!(
+            &error,
+            CompositionError::GatewayRouteSelection { owner } if owner.as_str() == "probe-install"
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn an_own_prefixes_declaration_without_a_gateway_conferral_is_refused() {
+    let error = gateway_refusal(|| {
+        GatewayRouteDecl::new(
+            RouteSet::gateway::<ProbeState>(GatewayPath::OwnPrefixes, RouteGroup::Extensions)
+                .route(http::Method::POST, "/otel/probe", ok, PLAIN)
+                .build(),
+        )
+    });
+    assert!(
+        matches!(
+            &error,
+            CompositionError::UnlistedGatewayRoute { owner } if owner.as_str() == "probe-install"
         ),
         "{error:?}"
     );

@@ -1,16 +1,21 @@
 //! A gateway route's every def is confined to the gateway path it claims: a
 //! def outside the claim or under a built-in gateway prefix is refused by the
 //! kernel's re-check of a forged handoff, and gateway defs join the
-//! route-conflict check.
+//! route-conflict check. A gateway route selecting a protection layer, or an
+//! install's declaring the unthrottled rate, is refused; an own-prefixes def
+//! under another member's prefix or outside every prefix is refused, and one
+//! under its own member's prefix is still refused outright.
 
 use systemprompt_api::services::middleware::{MountError, recheck};
 use systemprompt_extension::admitted::AdmittedGatewayRoute;
 use systemprompt_extension::router::{
-    Allowance, BaseRef, GatewayPath, GatewayRouteDecl, RouteMethod, RouteSpec,
+    Allowance, BaseRef, BodyLimit, GatewayPath, GatewayRouteDecl, RouteLimits, RouteMethod,
+    RouteSet, RouteSpec,
 };
+use systemprompt_extension::{AuthzPolicy, ContextKind, ProtectionLayer, RateLimit, RouteGroup};
 use systemprompt_identifiers::ExtensionId;
 
-use super::forge::{entry, forged, gateway_set};
+use super::forge::{PLAIN_LIMITS, ProbeState, entry, forged, gateway_set, ok};
 
 fn bridge_route(paths: &[&'static str]) -> AdmittedGatewayRoute {
     let shape = entry(
@@ -102,4 +107,113 @@ fn two_gateway_defs_claiming_one_request_conflict() {
         ],
     ))
     .expect("negative control: distinct gateway defs do not conflict");
+}
+
+fn own_prefix_route(owner: &str, path: &'static str) -> AdmittedGatewayRoute {
+    let spec = RouteSpec::new(AuthzPolicy::user(), ContextKind::User, PLAIN_LIMITS);
+    AdmittedGatewayRoute {
+        owner: ExtensionId::new(owner),
+        decl: GatewayRouteDecl::new(gateway_set(
+            GatewayPath::OwnPrefixes,
+            RouteGroup::Extensions,
+            &[(http::Method::POST, path, spec)],
+        )),
+    }
+}
+
+#[test]
+fn a_gateway_route_selecting_a_protection_layer_is_refused() {
+    let shape = entry(
+        "notifications-http",
+        BaseRef::Gateway(GatewayPath::BridgeNotifications),
+        Allowance::GatewayRoute,
+    );
+    let spec = RouteSpec::new(shape.shape.policy, shape.shape.context, shape.shape.limits);
+    let route = AdmittedGatewayRoute {
+        owner: ExtensionId::new("notifications-http"),
+        decl: GatewayRouteDecl::new(
+            RouteSet::gateway::<ProbeState>(GatewayPath::BridgeNotifications, shape.group)
+                .layer(ProtectionLayer::RefuseFileManagedClientWrites)
+                .route(http::Method::POST, "/bridge/notifications/read", ok, spec)
+                .build(),
+        ),
+    };
+    let outcome = recheck(&forged(vec![], vec![route]));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::GatewayRouteSelection { owner }) if owner.as_str() == "notifications-http"
+        ),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn an_install_gateway_route_declaring_the_unthrottled_rate_is_refused() {
+    let limits = RouteLimits {
+        rate: RateLimit::unthrottled(),
+        body: BodyLimit::Default,
+    };
+    let route = AdmittedGatewayRoute {
+        owner: ExtensionId::new("probe-install"),
+        decl: GatewayRouteDecl::new(gateway_set(
+            GatewayPath::BridgeNotifications,
+            RouteGroup::Extensions,
+            &[(
+                http::Method::POST,
+                "/bridge/notifications/read",
+                RouteSpec::new(AuthzPolicy::user(), ContextKind::User, limits),
+            )],
+        )),
+    };
+    let outcome = recheck(&forged(vec![], vec![route]));
+    assert!(
+        matches!(&outcome, Err(MountError::GatewayRouteSelection { .. })),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn an_own_prefix_def_under_another_members_prefix_is_refused() {
+    let outcome = recheck(&forged(
+        vec![],
+        vec![own_prefix_route("gateway-http", "/auth/bridge/pat")],
+    ));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::GatewayRouteUnderBuiltin {
+                builtin: "/auth/bridge/pat",
+                ..
+            })
+        ),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn an_own_prefix_def_outside_every_prefix_is_refused() {
+    let outcome = recheck(&forged(
+        vec![],
+        vec![own_prefix_route("gateway-http", "/probe-outside")],
+    ));
+    assert!(
+        matches!(&outcome, Err(MountError::GatewayRouteOutsideClaim { .. })),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn an_own_prefix_def_under_its_members_own_prefix_is_still_refused() {
+    let outcome = recheck(&forged(
+        vec![],
+        vec![own_prefix_route("gateway-http", "/otel/probe")],
+    ));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::OwnPrefixesRefused { owner }) if owner.as_str() == "gateway-http"
+        ),
+        "{outcome:?}"
+    );
 }

@@ -1,7 +1,7 @@
 //! The kernel's re-check of what a route set selects, and the mount's plan
 //! against the set's declaration: a layer at a base another member holds, a
-//! token gate a route's verifier does not name and an install's unthrottled
-//! route are refused; a set's declared cells equal the cells of the plan the
+//! token gate a route's verifier does not name, and an install's route
+//! declaring the unthrottled rate or a named body limit are refused; a set's declared cells equal the cells of the plan the
 //! enumerating mount applies. That the mount applies each planned word is
 //! proved through a real mount (`selection_mount`).
 
@@ -9,8 +9,8 @@ use axum::middleware::Next;
 use systemprompt_api::services::middleware::{MountError, RoutePlan, recheck, route_plan};
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{
-    Allowance, ApiBase, BasePath, BaseRef, BodyLimit, ResponseContract, RouteCondition, RouteDef,
-    RouteLimits, RouteSet, RouteSpec, TokenGateDecl,
+    Allowance, ApiBase, BasePath, BaseRef, BodyLimit, NamedBodyLimit, ResponseContract,
+    RouteCondition, RouteDef, RouteLimits, RouteSet, RouteSpec, TokenGateDecl,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandlerVerifier, ProtectionLayer, RateLimit, RouteGroup, StandingTag,
@@ -98,6 +98,38 @@ fn an_install_route_declaring_the_unthrottled_rate_is_refused() {
     let outcome = recheck(&forged(vec![install], vec![]));
     assert!(
         matches!(&outcome, Err(MountError::SelectionByInstall { .. })),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn an_install_route_declaring_a_named_body_limit_is_refused() {
+    let base = BasePath::Api(ApiBase::Extension("/api/probe"));
+    let limits = RouteLimits {
+        rate: PLAIN_LIMITS.rate,
+        body: BodyLimit::Named(NamedBodyLimit::DriveUpload),
+    };
+    let set = RouteSet::at::<ProbeState>(base, RouteGroup::Extensions)
+        .named_limit(NamedBodyLimit::DriveUpload, |_state| 1024)
+        .route(
+            http::Method::POST,
+            "/x",
+            ok,
+            RouteSpec::new(AuthzPolicy::user(), ContextKind::User, limits),
+        )
+        .build();
+    let install = AdmittedRouteSet {
+        owner: ExtensionId::new("probe-install"),
+        standing: StandingTag::Install,
+        set,
+        handles: Vec::new(),
+    };
+    let outcome = recheck(&forged(vec![install], vec![]));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::SelectionByInstall { owner, .. }) if owner.as_str() == "probe-install"
+        ),
         "{outcome:?}"
     );
 }
