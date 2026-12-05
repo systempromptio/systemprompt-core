@@ -1,7 +1,10 @@
 //! [`BrainAnalysisJob`]: once a day, every core analysis and then every
 //! analysis contributed through the [`BrainSlot`](crate::contract::BrainSlot)
 //! reads the last day of history, and each draft that
-//! no open proposal already carries is stored as an open proposal.
+//! no open proposal already carries is stored as an open proposal. The
+//! relevance analysis measures against the live importance config read
+//! here; when it cannot be read, that analysis is skipped and counted as
+//! failed.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,6 +17,7 @@ use chrono::{Duration, Utc};
 use systemprompt_database::DbPool;
 use systemprompt_extension::brain::{AnalysisWindow, BrainAnalysis};
 use systemprompt_manifest::profile::BrainProfile;
+use systemprompt_models::brain::ImportanceConfig;
 use systemprompt_provider_contracts::JobScope;
 use systemprompt_traits::{Job, JobContext, JobResult, ProviderError, ProviderResult};
 
@@ -21,7 +25,9 @@ use crate::analyses::{
     AnalysisRepository, BloatAnalysis, BloatThresholds, CoverageAnalysis, CoverageThresholds,
     RelevanceAnalysis, RelevanceThresholds, fresh_drafts,
 };
+use crate::error::BrainResult;
 use crate::handle::BrainHandleSlot;
+use crate::plane::{DeclaredBrain, PlaneRows};
 use crate::repository::{BrainRepositories, ProposalRepository};
 
 const OPEN_SCAN: i64 = 1000;
@@ -30,19 +36,35 @@ const OPEN_SCAN: i64 = 1000;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BrainAnalysisJob;
 
-fn analyses(repos: &BrainRepositories, ctx: &JobContext) -> Vec<Arc<dyn BrainAnalysis>> {
+async fn live_importance(repos: &BrainRepositories) -> BrainResult<ImportanceConfig> {
+    let mut conn = repos.write_pool().acquire().await?;
+    let rows = PlaneRows::read(&mut conn).await?;
+    Ok(DeclaredBrain::from_rows(&rows)?
+        .importance
+        .unwrap_or_default())
+}
+
+fn analyses(
+    repos: &BrainRepositories,
+    ctx: &JobContext,
+    importance: Option<ImportanceConfig>,
+) -> Vec<Arc<dyn BrainAnalysis>> {
     let store = AnalysisRepository::new(Arc::new(repos.read_pool().clone()));
-    let mut all: Vec<Arc<dyn BrainAnalysis>> = vec![
-        Arc::new(BloatAnalysis::new(
+    let mut all: Vec<Arc<dyn BrainAnalysis>> = vec![Arc::new(BloatAnalysis::new(
+        store.clone(),
+        BloatThresholds::default(),
+    ))];
+    if let Some(importance) = importance {
+        all.push(Arc::new(RelevanceAnalysis::new(
             store.clone(),
-            BloatThresholds::default(),
-        )),
-        Arc::new(RelevanceAnalysis::new(
-            store.clone(),
+            importance,
             RelevanceThresholds::default(),
-        )),
-        Arc::new(CoverageAnalysis::new(store, CoverageThresholds::default())),
-    ];
+        )));
+    }
+    all.push(Arc::new(CoverageAnalysis::new(
+        store,
+        CoverageThresholds::default(),
+    )));
     if let Ok(brain) = ctx.get::<Arc<BrainHandleSlot>>() {
         all.extend(brain.seams().analyses.iter().cloned());
     }
@@ -103,7 +125,15 @@ impl Job for BrainAnalysisJob {
             until,
         };
         let (mut stored, mut failed) = (0u64, 0u64);
-        for analysis in analyses(&repos, ctx) {
+        let importance = match live_importance(&repos).await {
+            Ok(importance) => Some(importance),
+            Err(error) => {
+                failed += 1;
+                tracing::warn!(error = %error, "Brain relevance analysis skipped: importance config unreadable");
+                None
+            },
+        };
+        for analysis in analyses(&repos, ctx, importance) {
             match store_fresh(&repos, analysis.as_ref(), window).await {
                 Ok(count) => stored += count,
                 Err(error) => {

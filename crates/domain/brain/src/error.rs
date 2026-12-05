@@ -4,7 +4,8 @@
 //! [`BrainError::is_transient`] separates a failure worth retrying
 //! (storage, the outbox sink) from one that fails the same way every time
 //! (an unknown kind, a tombstoned identity, a refused action, a row the
-//! schema's constraints refuse).
+//! schema's constraints refuse). [`UnreplayableReason`] names why a
+//! proposal has no replay.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -14,7 +15,9 @@ use systemprompt_extension::brain::{
 };
 use systemprompt_extension::notifications::NotificationSinkError;
 use systemprompt_identifiers::{BrainFactId, BrainProposalId, FactKindId};
-use systemprompt_models::brain::{BrainEventKind, StatementError, SubjectKeyError};
+use systemprompt_models::brain::{
+    BrainDeclError, BrainEventKind, ProposalStatus, StatementError, SubjectKeyError,
+};
 use systemprompt_models::notifications::NotificationKindError;
 use systemprompt_traits::RepositoryError;
 
@@ -49,6 +52,14 @@ pub enum BrainError {
     NotFound(BrainFactId),
     #[error("proposal {0} not found")]
     ProposalNotFound(BrainProposalId),
+    #[error("proposal replay is not configured")]
+    ReplayUnavailable,
+    #[error("proposal {id} cannot be replayed")]
+    ProposalUnreplayable {
+        id: BrainProposalId,
+        #[source]
+        reason: UnreplayableReason,
+    },
     #[error("brain event kind {kind} is not one the pipeline reads")]
     UnknownEvent { kind: BrainEventKind },
     #[error("brain extraction failed")]
@@ -67,6 +78,24 @@ pub enum BrainError {
     BudgetExhausted,
     #[error("the listing cursor is invalid")]
     Cursor(#[from] crate::models::CursorError),
+}
+
+/// Why a proposal has no replay.
+///
+/// It is decided, or its change cannot be applied to the declarations a
+/// capture replay runs on.
+#[derive(Debug, thiserror::Error)]
+pub enum UnreplayableReason {
+    #[error("the proposal is {0:?}, not open")]
+    NotOpen(ProposalStatus),
+    #[error("a {analysis} proposal names no configuration change")]
+    NoOverlay { analysis: String },
+    #[error("the proposal names no concrete change to apply")]
+    NoConcreteChange,
+    #[error("kind {0} is no longer declared")]
+    KindNotDeclared(FactKindId),
+    #[error("the declarations with the proposal applied are invalid")]
+    OverlayInvalid(#[source] Box<BrainDeclError>),
 }
 
 impl BrainError {

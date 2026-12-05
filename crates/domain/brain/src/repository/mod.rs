@@ -70,7 +70,7 @@ pub use plane::{
     InterestRepository, KindRepository, PlaneWrite, TopicRepository, WorkflowRepository,
 };
 pub use plane_docs::ConfigDocRepository;
-pub use proposals::ProposalRepository;
+pub use proposals::{ProposalRepository, StoredProposal};
 pub use recall_listing::{RecallReceiptRow, RecallTotals};
 pub use recalls::RecallRepository;
 pub use retention::RetentionRepository;

@@ -8,6 +8,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::{BrainProposalId, UserId};
 
+use super::proposal_body::ProposalBody;
+
 /// What a proposal would change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -28,23 +30,19 @@ pub enum ProposalStatus {
 /// A proposal an analysis drafts, before it is stored.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProposalDraft {
-    pub analysis: String,
-    pub kind: ProposalKind,
     pub summary: String,
-    // JSON: the proposed diff or action list is analysis-specific.
-    pub body: serde_json::Value,
+    #[serde(flatten)]
+    pub body: ProposalBody,
 }
 
 /// A stored proposal.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BrainProposal {
     pub id: BrainProposalId,
-    pub analysis: String,
-    pub kind: ProposalKind,
+    #[serde(flatten)]
+    pub body: ProposalBody,
     pub status: ProposalStatus,
     pub summary: String,
-    // JSON: the proposed diff or action list is analysis-specific.
-    pub body: serde_json::Value,
     pub created_at: DateTime<Utc>,
     pub decided_by: Option<UserId>,
     pub decided_at: Option<DateTime<Utc>>,

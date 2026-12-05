@@ -1,13 +1,14 @@
 //! [`ExtractionRepository`]: one row per extraction call, keyed so a replay
 //! of the same event under the same pipeline version never records (or
-//! bills) the call twice.
+//! bills) the call twice. A proposal replay's spend is one row of its own
+//! (extractor `replay`), so every token the brain spends sums in one ledger.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgExecutor};
-use systemprompt_identifiers::BrainExtractionId;
+use systemprompt_identifiers::{BrainExtractionId, PipelineVersion};
 use systemprompt_traits::RepositoryError;
 
 use super::Pools;
@@ -53,6 +54,35 @@ impl ExtractionRepository {
         Ok(result.rows_affected() > 0)
     }
 
+    #[must_use]
+    pub fn day_start(now: DateTime<Utc>) -> DateTime<Utc> {
+        now.date_naive()
+            .and_hms_opt(0, 0, 0)
+            .map_or(now, |midnight| midnight.and_utc())
+    }
+
+    pub async fn record_replay_spend(
+        executor: impl PgExecutor<'_>,
+        version: &PipelineVersion,
+        input_tokens: u64,
+        output_tokens: u64,
+    ) -> Result<(), RepositoryError> {
+        let id = BrainExtractionId::generate();
+        sqlx::query!(
+            "INSERT INTO brain_extractions
+                 (id, outbox_id, pipeline_version, extractor, kind, raw_output,
+                  input_tokens, output_tokens)
+             VALUES ($1, $1, $2, 'replay', 'replay', '{}'::jsonb, $3, $4)",
+            id as _,
+            version as _,
+            saturating_u64(input_tokens),
+            saturating_u64(output_tokens),
+        )
+        .execute(executor)
+        .await?;
+        Ok(())
+    }
+
     pub async fn tokens_since(
         executor: impl PgExecutor<'_>,
         since: DateTime<Utc>,
@@ -72,5 +102,9 @@ impl ExtractionRepository {
 }
 
 pub(super) fn saturating_i32(value: u32) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
+}
+
+fn saturating_u64(value: u64) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }

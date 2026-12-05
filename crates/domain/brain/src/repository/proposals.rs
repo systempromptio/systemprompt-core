@@ -7,7 +7,9 @@
 use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 use systemprompt_identifiers::{BrainProposalId, UserId};
-use systemprompt_models::brain::{BrainProposal, ProposalKind, ProposalStatus};
+use systemprompt_models::brain::{
+    BrainProposal, ProposalBody, ProposalKind, ProposalReplayReport, ProposalStatus, StoredBody,
+};
 use systemprompt_traits::RepositoryError;
 
 use super::Pools;
@@ -32,16 +34,71 @@ impl TryFrom<ProposalRow> for BrainProposal {
     fn try_from(row: ProposalRow) -> Result<Self, Self::Error> {
         Ok(Self {
             id: row.id,
-            analysis: row.analysis,
-            kind: decode_enum::<ProposalKind>("kind", row.kind)?,
+            body: decode_body(row.analysis, row.kind, row.body)?,
             status: decode_enum::<ProposalStatus>("status", row.status)?,
             summary: row.summary,
-            body: row.body,
             created_at: row.created_at,
             decided_by: row.decided_by,
             decided_at: row.decided_at,
         })
     }
+}
+
+struct ReplayRow {
+    analysis: String,
+    kind: String,
+    status: String,
+    // JSON: the body column stores the analysis's typed draft.
+    body: serde_json::Value,
+    // JSON: the replay column stores the last `ProposalReplayReport`.
+    replay: Option<serde_json::Value>,
+}
+
+/// A proposal as a replay reads it.
+///
+/// Where it stands, the change it carries and the report its last replay
+/// stored; a stored report that no longer decodes is logged and read as
+/// absent, so the replay runs again.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredProposal {
+    pub status: ProposalStatus,
+    pub body: ProposalBody,
+    pub report: Option<ProposalReplayReport>,
+}
+
+impl TryFrom<ReplayRow> for StoredProposal {
+    type Error = RepositoryError;
+
+    fn try_from(row: ReplayRow) -> Result<Self, Self::Error> {
+        Ok(Self {
+            status: decode_enum::<ProposalStatus>("status", row.status)?,
+            body: decode_body(row.analysis, row.kind, row.body)?,
+            report: row.replay.and_then(decode_report),
+        })
+    }
+}
+
+fn decode_report(stored: serde_json::Value) -> Option<ProposalReplayReport> {
+    match serde_json::from_value(stored) {
+        Ok(report) => Some(report),
+        Err(error) => {
+            tracing::warn!(error = %error, "Stored brain proposal replay no longer decodes; it is recomputed");
+            None
+        },
+    }
+}
+
+fn decode_body(
+    analysis: String,
+    kind: String,
+    body: serde_json::Value,
+) -> Result<ProposalBody, RepositoryError> {
+    let stored = StoredBody {
+        analysis,
+        kind: decode_enum::<ProposalKind>("kind", kind)?,
+        body,
+    };
+    ProposalBody::try_from(stored).map_err(|e| RepositoryError::decode("body", e))
 }
 
 fn decode_enum<T: serde::de::DeserializeOwned>(
@@ -81,10 +138,10 @@ impl ProposalRepository {
             "INSERT INTO brain_proposals (id, analysis, kind, summary, body)
              VALUES ($1, $2, $3, $4, $5)",
             id as _,
-            proposal.analysis,
-            encode_enum(proposal.kind)?,
+            proposal.body.analysis(),
+            encode_enum(proposal.body.kind())?,
             proposal.summary,
-            proposal.body,
+            proposal.body.content()?,
         )
         .execute(executor)
         .await?;
@@ -109,12 +166,13 @@ impl ProposalRepository {
         Ok(result.rows_affected() > 0)
     }
 
-    // JSON: the replay column stores the serialised `ReplayReport`.
     pub async fn attach_replay(
         executor: impl PgExecutor<'_>,
         id: &BrainProposalId,
-        report: &serde_json::Value,
+        report: &ProposalReplayReport,
     ) -> Result<bool, RepositoryError> {
+        // JSON: the replay column stores the serialised `ProposalReplayReport`.
+        let report = serde_json::to_value(report)?;
         let result = sqlx::query!(
             "UPDATE brain_proposals SET replay = $2 WHERE id = $1",
             id as _,
@@ -136,6 +194,21 @@ impl ProposalRepository {
         .fetch_one(executor)
         .await?;
         Ok(found)
+    }
+
+    pub async fn replay_of(
+        &self,
+        id: &BrainProposalId,
+    ) -> Result<Option<StoredProposal>, RepositoryError> {
+        sqlx::query_as!(
+            ReplayRow,
+            "SELECT analysis, kind, status, body, replay FROM brain_proposals WHERE id = $1",
+            id as _,
+        )
+        .fetch_optional(&*self.pools.write)
+        .await?
+        .map(StoredProposal::try_from)
+        .transpose()
     }
 
     pub async fn list_open(&self, limit: i64) -> Result<Vec<BrainProposal>, RepositoryError> {

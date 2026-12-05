@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use chrono::{Duration, Utc};
-use systemprompt_brain::replay::ReplayService;
+use systemprompt_brain::plane::load_declared_state;
+use systemprompt_brain::replay::{DryRun, ReplayScope, ReplayService};
 use systemprompt_events::services::durable::{
     DurableOutbox, OutboxConsumer, ReportingFact, SseEvent,
 };
@@ -24,6 +25,21 @@ fn window() -> AnalysisWindow {
 
 fn version() -> PipelineVersion {
     PipelineVersion::try_new("fedcba9876543210").expect("version")
+}
+
+async fn run(h: &Harness, window: AnalysisWindow) -> DryRun {
+    let mut conn = h.pg.acquire().await.expect("connection");
+    let declared = load_declared_state(&mut conn)
+        .await
+        .expect("declared state");
+    DryRun {
+        window,
+        scope: ReplayScope::Installation,
+        docs: declared.docs(),
+        synonyms: declared.synonyms.clone().unwrap_or_default(),
+        version: version(),
+        event_cap: None,
+    }
 }
 
 fn service(h: &Harness) -> ReplayService {
@@ -79,7 +95,7 @@ async fn a_dry_run_replays_each_event_counts_undecodable_ones_and_keeps_nothing(
     let model: Arc<dyn BrainModelClient> = Arc::clone(&h.model) as _;
 
     let report = service(&h)
-        .dry_run(window(), version(), model)
+        .dry_run(run(&h, window()).await, model)
         .await
         .expect("dry run");
 
@@ -110,7 +126,7 @@ async fn a_dry_run_stops_at_its_event_cap_and_reports_truncation() {
 
     let report = service(&h)
         .with_max_events(1)
-        .dry_run(window(), version(), model)
+        .dry_run(run(&h, window()).await, model)
         .await
         .expect("dry run");
 
@@ -133,7 +149,7 @@ async fn a_window_before_any_event_replays_nothing() {
     let model: Arc<dyn BrainModelClient> = Arc::clone(&h.model) as _;
 
     let report = service(&h)
-        .dry_run(early, version(), model)
+        .dry_run(run(&h, early).await, model)
         .await
         .expect("dry run");
 
@@ -153,7 +169,7 @@ async fn a_replay_that_extracts_the_stored_fact_again_counts_it_unchanged() {
     let model: Arc<dyn BrainModelClient> = Arc::clone(&h.model) as _;
 
     let report = service(&h)
-        .dry_run(window(), version(), model)
+        .dry_run(run(&h, window()).await, model)
         .await
         .expect("dry run");
 

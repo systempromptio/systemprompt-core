@@ -221,11 +221,33 @@ async fn a_replay_sends_its_window_and_reads_the_report() {
         FakeResponse::json(
             200,
             &json!({
-                "pipeline_version": "0123456789abcdef",
-                "events": 3, "failed": 0, "undecodable": 0, "truncated": false,
-                "would_create": 1, "would_revise": 1, "would_dispute": 0, "unchanged": 1,
-                "tokens": 120,
-                "per_kind": { "client_contact": { "create": 1, "revise": 1, "dispute": 0, "unchanged": 1 } }
+                "proposal_id": PROPOSAL,
+                "since": AT, "until": AT,
+                "baseline_version": "0123456789abcdef",
+                "proposed_version": "fedcba9876543210",
+                "capture_visible": true,
+                "effect": { "overlay": "retire_kind", "kind": "client_contact" },
+                "baseline": {
+                    "pipeline_version": "0123456789abcdef",
+                    "events": 3, "failed": 0, "undecodable": 0, "truncated": false,
+                    "would_create": 1, "would_revise": 1, "would_dispute": 0, "unchanged": 1,
+                    "tokens": 120,
+                    "per_kind": { "client_contact": { "create": 1, "revise": 1, "dispute": 0, "unchanged": 1 } }
+                },
+                "proposed": {
+                    "pipeline_version": "fedcba9876543210",
+                    "events": 3, "failed": 0, "undecodable": 0, "truncated": false,
+                    "would_create": 0, "would_revise": 0, "would_dispute": 0, "unchanged": 0,
+                    "tokens": 0,
+                    "per_kind": {}
+                },
+                "delta": {
+                    "events": 0, "failed": 0, "would_create": -1, "would_revise": -1,
+                    "would_dispute": 0, "unchanged": -1, "tokens": -120,
+                    "per_kind": { "client_contact": { "create": -1, "revise": -1, "dispute": 0, "unchanged": -1 } }
+                },
+                "replayed_at": AT,
+                "replayed_by": "user-1"
             }),
         )
     })
@@ -234,8 +256,9 @@ async fn a_replay_sends_its_window_and_reads_the_report() {
     let window: ReplayRequest =
         serde_json::from_value(json!({ "since": AT, "until": AT })).unwrap();
     let report = fake.brain().replay(&proposal, &window).await.unwrap();
-    assert_eq!(report.events, 3);
-    assert_eq!(report.per_kind.values().next().unwrap().revise, 1);
+    assert_eq!(report.baseline.events, 3);
+    assert_eq!(report.baseline.per_kind.values().next().unwrap().revise, 1);
+    assert_eq!(report.delta.would_create, -1);
     let sent = fake.last();
     assert_eq!(
         sent.path(),
