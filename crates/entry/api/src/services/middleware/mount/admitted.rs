@@ -38,9 +38,9 @@ use axum::middleware::Next;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
 use systemprompt_extension::router::{
-    BasePath, BaseRef, BodyLimit, DynProxyBackendResolver, RequestWrap, ResponseContract,
-    RouteCondition, RouteDef, RouteSet, RouteSpec, SetWraps, TokenGateDecl, full_path,
-    shadows_reserved_literal,
+    BasePath, BaseRef, BodyLimit, BuildFeature, DynProxyBackendResolver, RequestWrap,
+    ResponseContract, RouteCondition, RouteDef, RouteSet, RouteSpec, SetWraps, TokenGateDecl,
+    full_path, shadows_reserved_literal,
 };
 use systemprompt_extension::{Admitted, RouteGroup, RouteProtection, StandingTag};
 use systemprompt_runtime::Kernel;
@@ -268,7 +268,8 @@ fn unmet_condition(set: &RouteSet, kernel: &Kernel) -> Option<RouteCondition> {
             RouteCondition::McpProxyBackends => {
                 kernel.state().find::<DynProxyBackendResolver>().is_none()
             },
-            RouteCondition::Feature(_) => false,
+            RouteCondition::Feature(BuildFeature::Bridge) => !cfg!(feature = "bridge"),
+            RouteCondition::Feature(BuildFeature::Otel) => !cfg!(feature = "otel"),
         })
 }
 

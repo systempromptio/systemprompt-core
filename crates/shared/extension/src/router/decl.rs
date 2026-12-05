@@ -11,8 +11,10 @@
 //! request middleware the kernel layers outside every protection layer.
 //! Neither receives a router, so neither can add or remove a route. A mount
 //! condition withholds the whole set when the kernel finds it unmet; a build
-//! feature condition records that the set is contributed only under that
-//! feature and is never evaluated. A named body limit is resolved when the set
+//! feature condition names a feature of the API server itself, and withholds
+//! the set from a server built without it. A feature of the member's own crate
+//! is not a condition: the member's `#[cfg]` decides whether it contributes the
+//! set at all. A named body limit is resolved when the set
 //! is mounted, from the set's own state, and the declaration carries its name
 //! rather than a number.
 //!
@@ -57,11 +59,10 @@ pub enum ResponseContract {
     ManagedConsumer,
 }
 
-/// A build feature a set is contributed under.
+/// A build feature of the API server a set is mounted under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BuildFeature {
     Bridge,
-    Collab,
     Otel,
 }
 
@@ -80,7 +81,6 @@ impl RouteCondition {
             Self::DocumentsEnabled => "files.documents.enabled",
             Self::McpProxyBackends => "mcp-proxy-backends",
             Self::Feature(BuildFeature::Bridge) => "feature:bridge",
-            Self::Feature(BuildFeature::Collab) => "feature:collab",
             Self::Feature(BuildFeature::Otel) => "feature:otel",
         }
     }
