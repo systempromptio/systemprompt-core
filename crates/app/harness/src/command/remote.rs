@@ -9,7 +9,9 @@
 //! instance wrote as the first line of its standard input, in this process
 //! only (nothing is kept for a later one), then is the controlled `run`
 //! with every permission request waiting for the instance's reply, its
-//! events written as the session projection.
+//! events written as the session projection. It runs one turn: once that
+//! turn leaves nothing waiting it writes `turn_ended` with its engine
+//! session, which a relaunch re-opens with `--resume`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -31,7 +33,8 @@ use crate::command::event::EventWriter;
 use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
 use crate::command::login::{LoginRequest, login};
-use crate::command::run::{RunRequest, run_replied};
+use crate::command::opening::Opening;
+use crate::command::run::{RunRequest, conduct};
 
 pub fn confinement(workspace: &Path) -> Result<(), ModeUnavailable> {
     let root =
@@ -87,7 +90,17 @@ pub async fn run_remote<W: Write + Send>(
         }
         return signed_in.status;
     }
-    Box::pin(run_replied(host, request, control, out))
+    let request = RunRequest {
+        release_on_idle: true,
+        ..request
+    };
+    let opening = request
+        .resume
+        .clone()
+        .map_or(Opening::Create, Opening::Reopen);
+    let (cancel, controls) = control;
+    let how = (true, &opening);
+    Box::pin(conduct(host, &request, (cancel, Some(controls)), how, out))
         .await
         .status
 }

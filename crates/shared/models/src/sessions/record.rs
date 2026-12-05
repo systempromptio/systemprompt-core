@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use systemprompt_identifiers::{AgentName, ContextId, DeviceId};
+use systemprompt_identifiers::{AgentName, ContextId, DeviceId, ScheduledJobId};
 
 use super::event::{ClientEvent, SessionCursor};
 use super::mode::ExecutionMode;
@@ -17,12 +17,13 @@ use super::mode::ExecutionMode;
 /// A `Remote` session is written by the instance, which witnessed it. A local
 /// session is reported by the device that ran it; the instance did not
 /// witness it, so the record is marked as reported everywhere it is stored
-/// and shown.
+/// and shown. A `Remote` session a schedule started names that schedule.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SessionProvenance {
     Instance,
     Device { device_id: DeviceId },
+    Schedule { schedule_id: ScheduledJobId },
 }
 
 impl SessionProvenance {
@@ -55,6 +56,10 @@ pub enum SessionIsolation {
 }
 
 /// Where a session is in its life, as the session list filters it.
+///
+/// `Released` is a `Remote` session whose last turn finished: it holds no
+/// role and no place under the caps, its state is kept on its node, and the
+/// next message re-launches it. It is not an end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionState {
@@ -65,6 +70,7 @@ pub enum SessionState {
     Completed,
     Failed,
     Cancelled,
+    Released,
 }
 
 /// One row of the caller's session list. A session is the caller's own:

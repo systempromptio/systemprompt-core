@@ -25,7 +25,7 @@ use crate::command::exit::ExitStatus;
 use crate::command::host::HeadlessHost;
 use crate::command::login::{login, read_token};
 use crate::command::remote::{confinement, refuse, run_remote};
-use crate::command::run::{run, run_replied};
+use crate::command::run::{RunRequest, run, run_replied};
 use crate::command::runtime::run_runtime;
 use crate::command::sandboxed::{RuntimeProgram, SandboxedRequest, ceiling, run_sandboxed};
 use crate::command::serve::serve;
@@ -62,10 +62,14 @@ where
         output,
         mut errors,
     } = streams;
-    let RemoteArgs { run, instance } = args;
+    let RemoteArgs {
+        run,
+        instance,
+        resume,
+    } = args;
     let data_root = run.data_root.clone();
     let request = match run.load() {
-        Ok(request) => request,
+        Ok(request) => RunRequest { resume, ..request },
         Err(error) => return usage(&mut errors, &error),
     };
     let mut out = EventWriter::session(output);

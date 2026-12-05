@@ -15,9 +15,9 @@
 //!
 //! A refused code exchange says why: `CodeExpired` (issued, but expired or
 //! already redeemed), `CodeRejected` (never issued) or `RateLimited` with
-//! the instance's `Retry-After`. Any failed exchange returns to the step the
-//! person acts from (`Pairing` to type the code again, `Options` after a
-//! browser or passkey exchange) with the fault in the phase. A restore whose
+//! the instance's `Retry-After`. A failed discovery, authorization or exchange
+//! ends at `SignInStep::Failed` with the stage and the fault; `Retry` and
+//! `Cancel` lead out of it (see `recovery`). A restore whose
 //! kept credential the instance refuses forgets it and returns to `Options`
 //! with `signed_out == CredentialRefused`.
 //!
@@ -29,6 +29,7 @@ mod flows;
 mod pkce;
 pub mod platform;
 
+mod recovery;
 mod state;
 mod view;
 use std::sync::Arc;
@@ -57,7 +58,7 @@ pub use discovery::host_refusal;
 use discovery::{discover, normalized, update_offer};
 pub use state::{
     AppIdentity, InstanceFacts, SignInAction, SignInFault, SignInPath, SignInPlatform,
-    SignInSettings, SignInState, SignInStep, UpdateOffer,
+    SignInSettings, SignInStage, SignInState, SignInStep, UpdateOffer,
 };
 pub use systemprompt_screens::sign_in::{
     InstanceLabel, SignInFaultKind, SignInStepKind, SignInView,
@@ -150,30 +151,17 @@ impl SignIn {
                 self.back(&mut flow);
                 Ok(None)
             },
+            SignInAction::Retry => self.retry(&mut flow).await,
+            SignInAction::Cancel => self.cancel(&mut flow),
         };
         drop(flow);
         match outcome {
             Ok(session) => session,
             Err(fault) => {
-                self.cell.update(|state| state.phase = Phase::Error(fault));
+                self.failed(fault);
                 None
             },
         }
-    }
-
-    fn back(&self, flow: &mut Flow) {
-        flow.pkce = None;
-        let paths = self.paths();
-        self.cell.update(|state| {
-            state.step = match state.step {
-                SignInStep::Browser { .. }
-                | SignInStep::Passkey { .. }
-                | SignInStep::Pairing
-                | SignInStep::Exchanging { .. } => SignInStep::Options { paths },
-                _ => SignInStep::EnterAddress,
-            };
-            state.phase = Phase::Content;
-        });
     }
 
     fn paths(&self) -> Vec<SignInPath> {
@@ -190,6 +178,12 @@ impl SignIn {
         flow: &mut Flow,
         address: &str,
     ) -> Result<Option<Session>, SignInFault> {
+        self.cell.update(|state| {
+            state.step = SignInStep::Discovering {
+                address: address.trim().to_owned(),
+            };
+            state.phase = Phase::Waiting;
+        });
         let base = normalized(address)?;
         if let Some(locked) = &self.state().locked_instance
             && normalized(locked)? != base
@@ -202,7 +196,6 @@ impl SignIn {
             state.step = SignInStep::Discovering {
                 address: base.to_string(),
             };
-            state.phase = Phase::Waiting;
         });
         let claims = self.claims_host();
         let discovered = discover(&base, &self.settings.app.host, claims).await?;
@@ -284,11 +277,7 @@ impl SignIn {
                 });
                 forgotten.map(|()| None).map_err(SignInFault::Vault)
             },
-            Err(fault) => {
-                self.cell
-                    .update(|state| state.step = SignInStep::Options { paths });
-                Err(fault)
-            },
+            Err(fault) => Err(fault),
         }
     }
 }

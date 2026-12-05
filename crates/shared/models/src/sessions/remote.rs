@@ -3,6 +3,13 @@
 //! [`REMOTE_USER_AT_LIMIT`] when the caller already holds as many `Remote`
 //! sessions as the per-user cap allows (ending one frees a place), and
 //! [`REMOTE_NODE_AT_LIMIT`] when the node runs as many roles as it may.
+//! A released session that cannot resume is ended with
+//! [`REMOTE_STATE_LOST`] (its node no longer holds its state), and a
+//! command that needs a running role is refused [`REMOTE_NOT_RUNNING`] while
+//! the session is released; only a message or a cancel reaches it then. A
+//! message that reaches a node other than the one keeping a released
+//! session's state is refused [`REMOTE_OTHER_NODE`] and the session stays
+//! released.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,6 +22,9 @@ use super::mode::ExecutionMode;
 
 pub const REMOTE_USER_AT_LIMIT: &str = "remote_user_at_limit";
 pub const REMOTE_NODE_AT_LIMIT: &str = "remote_node_at_limit";
+pub const REMOTE_STATE_LOST: &str = "remote_state_lost";
+pub const REMOTE_NOT_RUNNING: &str = "remote_not_running";
+pub const REMOTE_OTHER_NODE: &str = "remote_other_node";
 
 /// How strongly one `Remote` session is separated from another: a typed
 /// deployment setting.

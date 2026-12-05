@@ -6,12 +6,15 @@ use systemprompt_models::sessions::{
     ArgumentRedaction, ClientSessionEvent, ControlAck, ControlEnvelope, ControlSendRequest,
     CreateScheduleRequest, DecisionRecording, DeviceControl, EmptyModePolicy, ExecutionMode,
     InstanceModePolicy, ModeAvailability, ModeAvailabilityReport, ModeUnavailable, PolicyWidening,
-    PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, RenameSessionRequest,
-    ScheduleDetail, ScheduleSummary, SessionCursor, SessionCustomEvent, SessionEvent,
-    SessionEventName, SessionListQuery, SessionProvenance, SessionSummary,
-    SetSessionArchivedRequest, StartRemoteSessionRequest, TurnIndex, WidenPolicyRequest,
-    WorkspaceSource,
+    PublishAck, PublishBatch, RecordedDecision, RemoteIsolation, RemoteRoleLine,
+    RenameSessionRequest, ScheduleDetail, ScheduleSummary, SessionCursor, SessionCustomEvent,
+    SessionEvent, SessionEventName, SessionListQuery, SessionProvenance, SessionState,
+    SessionSummary, SetSessionArchivedRequest, StartRemoteSessionRequest, TurnIndex,
+    WidenPolicyRequest, WorkspaceSource,
 };
+
+use systemprompt_identifiers::ScheduledJobId;
+use systemprompt_identifiers::engine::{IdClock, SessionId as EngineSessionId};
 
 const CONTEXT: &str = "6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f";
 
@@ -384,4 +387,56 @@ fn the_client_stream_never_carries_raw_tool_arguments() {
     assert!(!client.to_string().contains("s3cr3t"));
     assert_eq!(SessionCursor(4).next(), SessionCursor(5));
     assert_eq!(TurnIndex::default(), TurnIndex(0));
+}
+
+#[test]
+fn a_released_state_and_a_schedule_provenance_round_trip() {
+    assert_eq!(
+        serde_json::to_value(SessionState::Released).expect("encodes"),
+        json!("released")
+    );
+    assert_eq!(
+        serde_json::from_value::<SessionState>(json!("released")).expect("decodes"),
+        SessionState::Released
+    );
+    assert_round_trip::<SessionProvenance>(
+        json!({"kind": "schedule", "schedule_id": "0b7f3c2e-9a41-4d5e-8f60-1c2d3e4f5a6b"}),
+    );
+    let provenance: SessionProvenance = serde_json::from_value(
+        json!({"kind": "schedule", "schedule_id": "0b7f3c2e-9a41-4d5e-8f60-1c2d3e4f5a6b"}),
+    )
+    .expect("decodes");
+    assert_eq!(
+        provenance,
+        SessionProvenance::Schedule {
+            schedule_id: ScheduledJobId::new("0b7f3c2e-9a41-4d5e-8f60-1c2d3e4f5a6b")
+        }
+    );
+    assert!(!provenance.is_device_reported());
+}
+
+#[test]
+fn a_turn_ended_line_names_its_engine_session_and_the_steers_taken() {
+    let session = EngineSessionId::mint(&IdClock::new());
+    let wire = json!({"line": "turn_ended", "session": session.as_str(), "steers": 2});
+    assert_eq!(round_trip::<RemoteRoleLine>(&wire), wire);
+    let line: RemoteRoleLine = serde_json::from_value(wire).expect("decodes");
+    assert!(
+        matches!(line, RemoteRoleLine::TurnEnded { session: named, steers: 2 } if named == session),
+        "the line keeps the engine session and the steers the role took"
+    );
+    assert!(
+        serde_json::from_value::<RemoteRoleLine>(
+            json!({"line": "turn_ended", "session": "not-a-session", "steers": 0})
+        )
+        .is_err(),
+        "a malformed engine session is refused"
+    );
+    assert!(
+        serde_json::from_value::<RemoteRoleLine>(
+            json!({"line": "turn_ended", "session": session.as_str()})
+        )
+        .is_err(),
+        "a turn end that does not count the steers taken is refused"
+    );
 }

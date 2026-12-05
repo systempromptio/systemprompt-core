@@ -178,7 +178,7 @@ pub use session::{
 };
 pub use sign_in::{
     AttachmentLimits, BrowserLauncher, InstanceFacts, PasskeyFailure, PasskeyRequest, SignIn,
-    SignInFault, SignInListener, SignInPath, SignInPhase, SignInSnapshot, SignInStep,
+    SignInFault, SignInListener, SignInPath, SignInPhase, SignInSnapshot, SignInStage, SignInStep,
     SignOutReason, UpdateOffer, VaultFailure, VersionFloors,
 };
 // Why: the phone shell names the records it draws a conversation, a run and

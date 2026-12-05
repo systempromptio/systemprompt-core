@@ -37,7 +37,17 @@ pub struct PasskeyRequest {
     pub allow_credentials: Vec<String>,
 }
 
-/// The step the sign-in is at.
+/// The stage a sign-in failed at: discovering the instance, authorizing by
+/// the browser or a passkey, or exchanging the one-time code.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum SignInStage {
+    Discovering { address: String },
+    Authorizing { path: SignInPath },
+    Exchanging { path: Option<SignInPath> },
+}
+
+/// The step the sign-in is at. `Failed` is terminal until `retry` or
+/// `cancel`; the phase carries the same fault as an `Error`.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum SignInStep {
     EnterAddress,
@@ -63,6 +73,10 @@ pub enum SignInStep {
         path: Option<SignInPath>,
     },
     SignedIn,
+    Failed {
+        at: SignInStage,
+        fault: SignInFault,
+    },
 }
 
 /// Why a passkey ceremony produced no sign-in.

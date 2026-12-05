@@ -15,7 +15,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use systemprompt_agent_runs::RemoteStartError;
-use systemprompt_agent_runs::remote::{SessionGrants, mode_report};
+use systemprompt_agent_runs::remote::{SessionGrants, StartOrigin, mode_report};
 use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::{
     InstanceModePolicy, ModeAvailability, ModeUnavailable, StartRemoteSessionRequest,
@@ -41,6 +41,7 @@ pub(super) async fn start_remote(
             req_ctx.user_id(),
             body,
             SessionGrants::Checked(state.decider.clone()),
+            StartOrigin::Route,
         )
         .await?;
     Ok((StatusCode::CREATED, Json(started)))

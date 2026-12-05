@@ -20,7 +20,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use systemprompt_identifiers::engine::{PermissionId, QuestionId};
+use systemprompt_identifiers::engine::{PermissionId, QuestionId, SessionId};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
 
 use super::control::DeskDecision;
@@ -84,6 +84,14 @@ pub enum RemoteRoleOutcome {
 
 /// One line the role writes.
 ///
+/// `TurnEnded` says the turn the role was started for has finished with no
+/// call held, no question or desk request open and no command queued, and
+/// names the engine session that holds its messages, so the instance can
+/// release the role and re-open that session on the next message. `steers`
+/// counts the steering and prompt commands the role took from its control
+/// feed since it started: a steer the instance forwarded past that count
+/// reached a role that had already ended its turn, and the instance sends it
+/// to the next launch.
 /// `Refused` is written instead of anything else when the role finds itself
 /// unconfined: it never runs a session outside the sandbox it was meant to
 /// start in.
@@ -102,6 +110,10 @@ pub enum RemoteRoleLine {
         input: Value,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         target: Option<HeldTarget>,
+    },
+    TurnEnded {
+        session: SessionId,
+        steers: u32,
     },
     Finished {
         outcome: RemoteRoleOutcome,

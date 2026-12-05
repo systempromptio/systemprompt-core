@@ -1,0 +1,19 @@
+[root]
+section = "Fixed"
+area = "Client sign-in"
+text = "A sign-in whose discovery, authorization or code exchange fails moves to a terminal `Failed` step naming the stage and the fault, instead of staying on its working step. `Retry` discovers the same address again after a discovery failure and returns to where a fresh code comes from (pairing or the options) after an authorization or exchange failure; `Cancel` returns to entering an address."
+
+[[crate]]
+name = "systemprompt-screens"
+section = "Breaking"
+text = "`SignInStepKind::Failed { at, fault }` is a new variant and `SignInStage` is added; an exhaustive match adds the variant."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`SignInStep::Failed { at, fault }`, `SignInAction::Retry` and `SignInAction::Cancel` are new variants; an exhaustive match adds them."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Breaking"
+text = "The bindings' `SignInStep` gains `Failed { at, fault }`, `SignInStage` is exported, and `SignIn` gains `retry()` and `cancel()`; a phone shell renders the new case as an error state."

@@ -23,7 +23,7 @@
 
 use chrono::{DateTime, Duration, Utc};
 use sqlx::PgConnection;
-use systemprompt_identifiers::{AgentName, ContextId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, InstanceId, UserId};
 use systemprompt_models::sessions::{
     DeviceControl, ExecutionMode, RemoteIsolation, SessionCursor, SessionCustomEvent, SessionEvent,
     SessionOpenedPayload, SessionProvenance, SessionSummary, TurnIndex, WorkspaceSource,
@@ -36,7 +36,7 @@ use super::runtime::DynSessionRuntime;
 
 mod convert;
 pub use convert::instance_only;
-pub(crate) use convert::{custom_event, state_str, summary_of};
+pub(crate) use convert::{custom_event, instance_kept, state_str, summary_of};
 use convert::{isolation_str, pending_event, provenance_str};
 
 mod read;
@@ -46,6 +46,9 @@ mod manage;
 mod events;
 
 mod control;
+
+mod lifecycle;
+pub(crate) use lifecycle::{RelaunchClaim, ReleaseDecision};
 
 mod device;
 pub use device::PublishingDevice;
@@ -57,7 +60,8 @@ const DEFAULT_LIST_LIMIT: u32 = 50;
 const MAX_LIST_LIMIT: u32 = 200;
 pub const CONTROL_TTL: Duration = Duration::minutes(15);
 
-/// A session to create.
+/// A session to create. `node_id` names the node a `Remote` session runs
+/// on.
 #[derive(Debug, Clone, Copy)]
 pub struct NewSession<'a> {
     pub context_id: &'a ContextId,
@@ -67,6 +71,7 @@ pub struct NewSession<'a> {
     pub provenance: &'a SessionProvenance,
     pub isolation: Option<RemoteIsolation>,
     pub workspace: &'a WorkspaceSource,
+    pub node_id: Option<&'a InstanceId>,
 }
 
 /// What a capped start did: created the record, found it already there, or
@@ -85,11 +90,13 @@ pub struct SessionOwner {
     pub summary: SessionSummary,
 }
 
-/// Where a control command went.
+/// Where a control command went. `Released` took it nowhere: the session's
+/// turn has ended and its caller re-launches or ends it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlDelivery {
     Queued { seq: u64, expires_at: DateTime<Utc> },
     HandedToRuntime,
+    Released,
 }
 
 #[derive(Debug, Clone)]
@@ -176,9 +183,10 @@ impl SessionService {
         session: NewSession<'_>,
     ) -> SessionsResult<bool> {
         let workspace = serde_json::to_value(session.workspace)?;
-        let device_id = match session.provenance {
-            SessionProvenance::Instance => None,
-            SessionProvenance::Device { device_id } => Some(device_id),
+        let (device_id, schedule_id) = match session.provenance {
+            SessionProvenance::Instance => (None, None),
+            SessionProvenance::Device { device_id } => (Some(device_id), None),
+            SessionProvenance::Schedule { schedule_id } => (None, Some(schedule_id)),
         };
         let created = SessionRepository::insert_record(
             &mut *tx,
@@ -191,10 +199,12 @@ impl SessionService {
                 device_id,
                 isolation: session.isolation.map(isolation_str),
                 workspace: &workspace,
+                node_id: session.node_id,
+                schedule_id,
             },
         )
         .await?;
-        if created && matches!(session.provenance, SessionProvenance::Instance) {
+        if created && !session.provenance.is_device_reported() {
             let opened = custom_event(&SessionCustomEvent::SessionOpened(SessionOpenedPayload {
                 mode: session.mode,
                 provenance: session.provenance.clone(),

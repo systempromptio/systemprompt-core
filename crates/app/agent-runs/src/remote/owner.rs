@@ -3,6 +3,8 @@
 //!
 //! [`SessionOwner::probe`] tries the lock without waiting: `Free` holds it
 //! from then on, `Held` means a live process has it.
+//! [`SessionOwner::hold_within`] waits a bounded time for a holder that is
+//! about to let go (the pump of a session whose turn just ended), polling.
 //! [`SessionOwner::hold`] (refused when another holder has the lock) takes an
 //! exclusive advisory lock on
 //! `<session root>/owner.lock` before the workspace is provisioned, and the
@@ -20,8 +22,11 @@
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{Error, ErrorKind};
+use std::time::Duration;
 
 use super::workspace::SessionDirs;
+
+const HOLD_POLL: Duration = Duration::from_millis(50);
 
 /// The held lock on one session's directory; released when dropped.
 #[derive(Debug)]
@@ -45,6 +50,21 @@ impl SessionOwner {
                 ErrorKind::WouldBlock,
                 "another process holds this session's directory",
             )),
+        }
+    }
+
+    pub async fn hold_within(dirs: &SessionDirs, wait: Duration) -> std::io::Result<Self> {
+        let deadline = tokio::time::Instant::now() + wait;
+        loop {
+            match Self::hold(dirs) {
+                Err(error)
+                    if error.kind() == ErrorKind::WouldBlock
+                        && tokio::time::Instant::now() < deadline =>
+                {
+                    tokio::time::sleep(HOLD_POLL).await;
+                },
+                held => return held,
+            }
         }
     }
 

@@ -72,9 +72,11 @@ impl<W: Write + Send> Pump<'_, W> {
     pub(crate) async fn carry_out(&mut self, command: ControlCommand) -> Result<(), PumpError> {
         match command {
             ControlCommand::Prompt { text } => {
+                self.steers_taken = self.steers_taken.saturating_add(1);
                 send(self.engine, &self.template, text, Delivery::Queue).await
             },
             ControlCommand::Steer { text } => {
+                self.steers_taken = self.steers_taken.saturating_add(1);
                 send(self.engine, &self.template, text, Delivery::Steer).await
             },
             ControlCommand::Abort {} => {

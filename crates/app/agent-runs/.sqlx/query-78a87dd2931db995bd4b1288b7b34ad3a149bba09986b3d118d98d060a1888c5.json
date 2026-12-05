@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.state, COALESCE(r.title, c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   (r.provenance = 'device' AND (r.device_seen_at IS NULL\n                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS \"device_offline!\",\n                   r.created_at, r.updated_at, (r.archived_at IS NOT NULL) AS \"archived!\"\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.user_id = $1\n              AND (cardinality($2::text[]) = 0 OR r.state = ANY($2::text[]))\n              AND (cardinality($3::text[]) = 0 OR r.mode = ANY($3::text[]))\n              AND ($4::timestamptz IS NULL OR (r.updated_at, r.context_id) < ($4::timestamptz, $5::text))\n              AND (r.archived_at IS NOT NULL) = $6\n            ORDER BY r.updated_at DESC, r.context_id DESC\n            LIMIT $7\n            ",
+  "query": "\n            SELECT r.context_id AS \"context_id: ContextId\", r.user_id AS \"user_id: UserId\",\n                   r.agent_name, r.mode, r.provenance, r.device_id AS \"device_id: DeviceId\",\n                   r.schedule_id AS \"schedule_id: ScheduledJobId\", r.state, COALESCE(r.title, c.name, r.agent_name) AS \"title!\",\n                   (SELECT COUNT(*) FROM approval_requests a\n                    WHERE a.context_id = r.context_id\n                      AND a.status = 'pending' AND a.expires_at > NOW()) AS \"pending_approvals!\",\n                   (r.provenance = 'device' AND (r.device_seen_at IS NULL\n                    OR r.device_seen_at < NOW() - INTERVAL '90 seconds')) AS \"device_offline!\",\n                   r.created_at, r.updated_at, (r.archived_at IS NOT NULL) AS \"archived!\"\n            FROM session_records r\n            LEFT JOIN user_contexts c ON c.context_id = r.context_id\n            WHERE r.user_id = $1\n              AND (cardinality($2::text[]) = 0 OR r.state = ANY($2::text[]))\n              AND (cardinality($3::text[]) = 0 OR r.mode = ANY($3::text[]))\n              AND ($4::timestamptz IS NULL OR (r.updated_at, r.context_id) < ($4::timestamptz, $5::text))\n              AND (r.archived_at IS NOT NULL) = $6\n            ORDER BY r.updated_at DESC, r.context_id DESC\n            LIMIT $7\n            ",
   "describe": {
     "columns": [
       {
@@ -71,6 +71,17 @@
       },
       {
         "ordinal": 6,
+        "name": "schedule_id: ScheduledJobId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "session_records",
+            "name": "schedule_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "state",
         "type_info": "Text",
         "origin": {
@@ -81,25 +92,25 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "title!",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "pending_approvals!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "device_offline!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -110,7 +121,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -121,7 +132,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "archived!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -145,6 +156,7 @@
       false,
       false,
       true,
+      true,
       false,
       null,
       null,
@@ -154,5 +166,5 @@
       null
     ]
   },
-  "hash": "5fc066b891dcc931daa71ff66d3595f122726aabcb4d4e1f81d85809c89ba6b1"
+  "hash": "78a87dd2931db995bd4b1288b7b34ad3a149bba09986b3d118d98d060a1888c5"
 }

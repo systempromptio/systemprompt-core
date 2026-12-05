@@ -12,7 +12,7 @@ use systemprompt_harness::client::session::{
 };
 use systemprompt_harness::client::sign_in::{
     LockedTo, PasskeyAuthority, PasskeyFailure, PasskeyRequest, PasskeyResponse, SignIn,
-    SignInAction, SignInFault, SignInPath, SignInState, SignInStep, Unmanaged,
+    SignInAction, SignInFault, SignInPath, SignInStage, SignInState, SignInStep, Unmanaged,
 };
 use systemprompt_models::ApiPaths;
 use systemprompt_models::bridge::clients::{AndroidClient, DesktopClient, DiscoveryClients};
@@ -420,7 +420,17 @@ async fn scenario_24_a_managed_lock_admits_no_other_instance() {
         .await;
 
     assert_eq!(locked.as_deref(), Some(instance.base_url()));
-    assert_eq!(refused.step, SignInStep::EnterAddress);
+    assert_eq!(
+        refused.step,
+        SignInStep::Failed {
+            at: SignInStage::Discovering {
+                address: "https://other.example".to_owned()
+            },
+            fault: SignInFault::Locked {
+                instance: instance.base_url().to_owned()
+            },
+        }
+    );
     assert_eq!(
         refused.phase,
         Phase::Error(SignInFault::Locked {
@@ -433,6 +443,79 @@ async fn scenario_24_a_managed_lock_admits_no_other_instance() {
         1,
         "only the locked instance was asked"
     );
+}
+
+fn vacant_address() -> String {
+    let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+    format!("http://127.0.0.1:{port}")
+}
+
+#[tokio::test]
+async fn sign_in_discovery_fault_leaves_discovering() {
+    let (sign_in, _fakes) = sign_in_for(None);
+    let address = vacant_address();
+
+    let session = sign_in
+        .act(SignInAction::EnterAddress(address.clone()))
+        .await;
+
+    assert!(session.is_none());
+    let state = sign_in.state();
+    assert_eq!(
+        state.step,
+        SignInStep::Failed {
+            at: SignInStage::Discovering { address },
+            fault: SignInFault::Unreachable,
+        }
+    );
+    assert_eq!(state.phase, Phase::Error(SignInFault::Unreachable));
+}
+
+#[tokio::test]
+async fn retry_after_discovery_fault_rediscovers() {
+    let (sign_in, _fakes) = sign_in_for(None);
+    let address = vacant_address();
+    let port: u16 = address.rsplit(':').next().unwrap().parse().unwrap();
+    sign_in.act(SignInAction::EnterAddress(address)).await;
+    assert!(matches!(
+        sign_in.state().step,
+        SignInStep::Failed {
+            at: SignInStage::Discovering { .. },
+            ..
+        }
+    ));
+    let instance = ScriptedInstance::builder()
+        .port(port)
+        .start()
+        .await
+        .unwrap();
+
+    sign_in.act(SignInAction::Retry).await;
+
+    let state = sign_in.state();
+    assert!(
+        matches!(state.step, SignInStep::Options { .. }),
+        "{state:?}"
+    );
+    assert_eq!(state.phase, Phase::Content);
+    assert_eq!(discoveries(&instance), 1, "retry discovered the instance");
+}
+
+#[tokio::test]
+async fn cancel_after_a_discovery_fault_returns_to_the_address() {
+    let (sign_in, _fakes) = sign_in_for(None);
+    sign_in
+        .act(SignInAction::EnterAddress(vacant_address()))
+        .await;
+
+    sign_in.act(SignInAction::Cancel).await;
+
+    let state = sign_in.state();
+    assert_eq!(state.step, SignInStep::EnterAddress);
+    assert_eq!(state.phase, Phase::Empty);
+    assert!(state.instance.is_none());
 }
 
 #[tokio::test]
@@ -454,7 +537,7 @@ async fn a_kept_credential_restores_the_session() {
 }
 
 #[tokio::test]
-async fn a_refused_pairing_code_returns_to_pairing_with_why_and_a_good_one_then_signs_in() {
+async fn a_refused_pairing_code_fails_with_why_and_retry_returns_to_pairing_then_signs_in() {
     let instance = ScriptedInstance::builder()
         .pairing_code("PAIR-GOOD")
         .refused_pairing_code("PAIR-OLD", PairingRefusal::Expired)
@@ -482,8 +565,23 @@ async fn a_refused_pairing_code_returns_to_pairing_with_why_and_a_good_one_then_
             .await;
         assert!(session.is_none());
         let state = sign_in.state();
-        assert_eq!(state.step, SignInStep::Pairing, "{code}: back to typing");
+        let SignInStep::Failed {
+            at:
+                SignInStage::Exchanging {
+                    path: Some(SignInPath::PairingCode),
+                },
+            ..
+        } = state.step
+        else {
+            panic!("{code}: expected a failed exchange, got {state:?}");
+        };
         seen.push(state.phase);
+        sign_in.act(SignInAction::Retry).await;
+        assert_eq!(
+            sign_in.state().step,
+            SignInStep::Pairing,
+            "{code}: back to typing"
+        );
     }
     let session = sign_in
         .act(SignInAction::PairingCode("PAIR-GOOD".to_owned()))
@@ -504,7 +602,7 @@ async fn a_refused_pairing_code_returns_to_pairing_with_why_and_a_good_one_then_
 }
 
 #[tokio::test]
-async fn a_refused_browser_exchange_returns_to_the_options() {
+async fn a_refused_browser_exchange_fails_and_retry_returns_to_the_options() {
     let instance = ScriptedInstance::builder().start().await.unwrap();
     let (sign_in, _fakes) = sign_in_for(None);
     sign_in
@@ -531,11 +629,23 @@ async fn a_refused_browser_exchange_returns_to_the_options() {
 
     assert!(session.is_none());
     let state = sign_in.state();
-    assert!(
-        matches!(state.step, SignInStep::Options { .. }),
-        "{state:?}"
+    assert_eq!(
+        state.step,
+        SignInStep::Failed {
+            at: SignInStage::Exchanging {
+                path: Some(SignInPath::Browser)
+            },
+            fault: SignInFault::CodeRejected,
+        }
     );
     assert_eq!(state.phase, Phase::Error(SignInFault::CodeRejected));
+    sign_in.act(SignInAction::Retry).await;
+    let retried = sign_in.state();
+    assert!(
+        matches!(retried.step, SignInStep::Options { .. }),
+        "{retried:?}"
+    );
+    assert_eq!(retried.phase, Phase::Content);
 }
 
 #[tokio::test]

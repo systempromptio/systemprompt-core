@@ -7,7 +7,7 @@
 
 use chrono::Utc;
 use serde::de::{DeserializeOwned, IntoDeserializer};
-use systemprompt_identifiers::{CallId, ContextId, DeviceId};
+use systemprompt_identifiers::{CallId, ContextId, DeviceId, ScheduledJobId};
 use systemprompt_models::agui::{AgUiEvent, AgUiEventType, CustomPayload, GenericCustomPayload};
 use systemprompt_models::sessions::{
     RemoteIsolation, SessionCursor, SessionCustomEvent, SessionEvent, SessionEventName,
@@ -39,6 +39,7 @@ pub(crate) const fn state_str(state: SessionState) -> &'static str {
         SessionState::Completed => "completed",
         SessionState::Failed => "failed",
         SessionState::Cancelled => "cancelled",
+        SessionState::Released => "released",
     }
 }
 
@@ -54,18 +55,31 @@ pub(super) const fn provenance_str(provenance: &SessionProvenance) -> &'static s
     match provenance {
         SessionProvenance::Instance => "instance",
         SessionProvenance::Device { .. } => "device",
+        SessionProvenance::Schedule { .. } => "schedule",
     }
+}
+
+pub(crate) fn is_live(state: &str) -> bool {
+    state == state_str(SessionState::Running) || state == state_str(SessionState::AwaitingApproval)
+}
+
+pub(crate) fn instance_kept(provenance: &str) -> bool {
+    matches!(provenance, "instance" | "schedule")
 }
 
 pub(super) fn provenance_of(
     context_id: &ContextId,
     provenance: &str,
     device_id: Option<&DeviceId>,
+    schedule_id: Option<&ScheduledJobId>,
 ) -> SessionsResult<SessionProvenance> {
-    match (provenance, device_id) {
-        ("instance", None) => Ok(SessionProvenance::Instance),
-        ("device", Some(device_id)) => Ok(SessionProvenance::Device {
+    match (provenance, device_id, schedule_id) {
+        ("instance", None, None) => Ok(SessionProvenance::Instance),
+        ("device", Some(device_id), None) => Ok(SessionProvenance::Device {
             device_id: device_id.clone(),
+        }),
+        ("schedule", None, Some(schedule_id)) => Ok(SessionProvenance::Schedule {
+            schedule_id: schedule_id.clone(),
         }),
         _ => Err(SessionsError::Corrupt {
             column: "session_records.provenance",
@@ -80,7 +94,12 @@ pub(crate) fn summary_of(row: &SessionRow) -> SessionsResult<SessionSummary> {
         title: row.title.clone(),
         agent: row.agent_name.clone(),
         mode: parse_text("session_records.mode", &row.mode)?,
-        provenance: provenance_of(&row.context_id, &row.provenance, row.device_id.as_ref())?,
+        provenance: provenance_of(
+            &row.context_id,
+            &row.provenance,
+            row.device_id.as_ref(),
+            row.schedule_id.as_ref(),
+        )?,
         state: presented_state(row)?,
         pending_approvals: u32::try_from(row.pending_approvals).unwrap_or(u32::MAX),
         archived: row.archived,

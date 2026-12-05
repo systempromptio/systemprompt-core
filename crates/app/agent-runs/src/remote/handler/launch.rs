@@ -1,0 +1,173 @@
+//! How a `Remote` session's record and role come to be: the record taken
+//! under the per-user cap with the session's provenance, the workspace
+//! provisioned and the prompt recorded as the first turn, the role launched,
+//! and the one pump-construction path a start and a re-launch share: the
+//! pump reads the control channel its caller registered.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use systemprompt_identifiers::{AgentName, ContextId, UserId};
+use systemprompt_models::sessions::{
+    ExecutionMode, SessionProvenance, SessionState, StartRemoteSessionRequest, TurnIndex,
+    WorkspaceSource,
+};
+use tokio::sync::OwnedSemaphorePermit;
+
+use super::super::error::RemoteStartError;
+use super::super::grants::SessionGrants;
+use super::super::launcher::{DynRoleLauncher, RoleLaunch, RoleProcess};
+use super::super::owner::SessionOwner;
+use super::super::pump::{FIRST_TURN, Pump, prompt_events};
+use super::super::runtime::ControlReceiver;
+use super::super::workspace::{SessionDirs, discard, provision};
+use super::{RemoteRunHandler, StartOrigin};
+use crate::sessions::{CappedStart, NewSession};
+
+const TASK_NAME: &str = "remote_session";
+
+pub(super) struct PumpSeed {
+    pub(super) context_id: ContextId,
+    pub(super) owner: UserId,
+    pub(super) agent: AgentName,
+    pub(super) grants: SessionGrants,
+    pub(super) dirs: SessionDirs,
+    pub(super) workspace: WorkspaceSource,
+    pub(super) slot: OwnedSemaphorePermit,
+    pub(super) held: SessionOwner,
+    pub(super) turn: TurnIndex,
+    pub(super) release_on_turn_end: bool,
+}
+
+impl RemoteRunHandler {
+    pub(super) async fn record(
+        &self,
+        owner: &UserId,
+        request: &StartRemoteSessionRequest,
+        origin: &StartOrigin,
+    ) -> Result<(ContextId, SessionDirs, SessionOwner), RemoteStartError> {
+        let parts = &self.parts;
+        let context_id = ContextId::generate();
+        let named = SessionDirs::under(parts.config.session_root(&context_id));
+        let held = SessionOwner::hold(&named)?;
+        let dirs = match named.settled() {
+            Ok(dirs) => dirs,
+            Err(error) => {
+                discard(&named).await;
+                return Err(error.into());
+            },
+        };
+        let provenance = match origin {
+            StartOrigin::Route => SessionProvenance::Instance,
+            StartOrigin::Schedule(schedule_id) => SessionProvenance::Schedule {
+                schedule_id: schedule_id.clone(),
+            },
+        };
+        let started = parts
+            .sessions
+            .create_capped(
+                NewSession {
+                    context_id: &context_id,
+                    owner,
+                    agent: &request.agent,
+                    mode: ExecutionMode::Remote,
+                    provenance: &provenance,
+                    isolation: Some(parts.config.isolation),
+                    workspace: &request.workspace,
+                    node_id: Some(&parts.config.node_id),
+                },
+                parts.config.per_user_sessions,
+            )
+            .await?;
+        if let CappedStart::AtLimit { active } = started {
+            discard(&dirs).await;
+            return Err(RemoteStartError::UserAtLimit {
+                active,
+                limit: parts.config.per_user_sessions,
+            });
+        }
+        if let Err(error) = provision(&dirs, &request.workspace, &parts.config, &context_id).await {
+            self.release_place(&context_id).await;
+            discard(&dirs).await;
+            return Err(error);
+        }
+        parts
+            .sessions
+            .append_next(
+                &context_id,
+                FIRST_TURN,
+                prompt_events(&context_id, FIRST_TURN, 0, &request.prompt),
+            )
+            .await?;
+        parts
+            .sessions
+            .update_state(&context_id, SessionState::Running)
+            .await?;
+        Ok((context_id, dirs, held))
+    }
+
+    pub(super) async fn release_place(&self, context_id: &ContextId) {
+        if let Err(error) = self
+            .parts
+            .sessions
+            .update_state(context_id, SessionState::Failed)
+            .await
+        {
+            tracing::warn!(%context_id, %error, "a remote session whose workspace was not provisioned still holds its place under the per-user cap");
+        }
+    }
+
+    pub(super) async fn launch(
+        &self,
+        launcher: &DynRoleLauncher,
+        launch: RoleLaunch<'_>,
+    ) -> Result<RoleProcess, RemoteStartError> {
+        match launcher.start(launch).await {
+            Ok(process) => Ok(process),
+            Err(error) => {
+                self.parts
+                    .sessions
+                    .update_state(launch.context_id, SessionState::Failed)
+                    .await?;
+                Err(error)
+            },
+        }
+    }
+
+    pub(super) fn spawn_pump(
+        &self,
+        process: RoleProcess,
+        seed: PumpSeed,
+        control: ControlReceiver,
+    ) {
+        let parts = &self.parts;
+        let pump = Pump {
+            context_id: seed.context_id,
+            owner: seed.owner,
+            agent: seed.agent,
+            sessions: parts.sessions.clone(),
+            approvals: parts.approvals.clone(),
+            grants: seed.grants,
+            store: parts.store.clone(),
+            running: parts.running.clone(),
+            control,
+            targets: parts.targets.clone(),
+            wall_clock: parts.config.wall_clock,
+            approval_timeout: parts.config.approval_timeout,
+            written_bytes: parts.config.written_bytes,
+            dirs: seed.dirs,
+            workspace: seed.workspace,
+            slot: seed.slot,
+            held: seed.held,
+            node_id: parts.config.node_id.clone(),
+            turn: seed.turn,
+            forwarded: Vec::new(),
+            cancelled: false,
+            release_on_turn_end: seed.release_on_turn_end,
+            relauncher: self.clone(),
+        };
+        parts
+            .tasks
+            .spawn_cancellable(TASK_NAME, move |cancel| pump.run(process, cancel));
+    }
+}

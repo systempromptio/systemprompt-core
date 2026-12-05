@@ -67,7 +67,7 @@ pub(crate) async fn archive(
 
 fn live(summary: &SessionSummary) -> bool {
     match summary.state {
-        SessionState::Running | SessionState::AwaitingApproval => true,
+        SessionState::Running | SessionState::AwaitingApproval | SessionState::Released => true,
         SessionState::Idle => summary.mode == ExecutionMode::Remote,
         SessionState::Offline
         | SessionState::Completed

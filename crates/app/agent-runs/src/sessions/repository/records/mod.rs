@@ -1,16 +1,21 @@
 //! `session_records` rows: one per session, owned by one user. What an owner
-//! sets on a record, and deleting one, is in `manage`.
+//! sets on a record, and deleting one, is in `manage`; the `Remote` release
+//! and re-launch moves are in `lifecycle`.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use sqlx::PgConnection;
-use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
+use systemprompt_identifiers::{
+    AgentName, ContextId, DeviceId, InstanceId, ScheduledJobId, UserId,
+};
 
 use super::SessionRepository;
 use crate::sessions::error::SessionsResult;
 
+mod lifecycle;
 mod manage;
+pub(crate) use lifecycle::ClaimedRecord;
 pub(crate) mod rows;
 pub(crate) use rows::{ListFilter, LockedRecord, NewSessionRecord, SessionRow};
 
@@ -22,8 +27,9 @@ impl SessionRepository {
         let created = sqlx::query_scalar!(
             r#"
             INSERT INTO session_records
-                (context_id, user_id, agent_name, mode, provenance, device_id, isolation, workspace)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                (context_id, user_id, agent_name, mode, provenance, device_id, isolation, workspace,
+                 node_id, schedule_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             ON CONFLICT (context_id) DO NOTHING
             RETURNING context_id
             "#,
@@ -35,6 +41,8 @@ impl SessionRepository {
             record.device_id as _,
             record.isolation,
             record.workspace,
+            record.node_id as _,
+            record.schedule_id as _,
         )
         .fetch_optional(&mut *conn)
         .await?;
@@ -50,7 +58,7 @@ impl SessionRepository {
             r#"
             SELECT r.context_id AS "context_id: ContextId", r.user_id AS "user_id: UserId",
                    r.agent_name, r.mode, r.provenance, r.device_id AS "device_id: DeviceId",
-                   r.state, COALESCE(r.title, c.name, r.agent_name) AS "title!",
+                   r.schedule_id AS "schedule_id: ScheduledJobId", r.state, COALESCE(r.title, c.name, r.agent_name) AS "title!",
                    (SELECT COUNT(*) FROM approval_requests a
                     WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
@@ -73,6 +81,7 @@ impl SessionRepository {
             mode: r.mode,
             provenance: r.provenance,
             device_id: r.device_id,
+            schedule_id: r.schedule_id,
             state: r.state,
             title: r.title,
             pending_approvals: r.pending_approvals,
@@ -88,7 +97,7 @@ impl SessionRepository {
             r#"
             SELECT r.context_id AS "context_id: ContextId", r.user_id AS "user_id: UserId",
                    r.agent_name, r.mode, r.provenance, r.device_id AS "device_id: DeviceId",
-                   r.state, COALESCE(r.title, c.name, r.agent_name) AS "title!",
+                   r.schedule_id AS "schedule_id: ScheduledJobId", r.state, COALESCE(r.title, c.name, r.agent_name) AS "title!",
                    (SELECT COUNT(*) FROM approval_requests a
                     WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
@@ -110,6 +119,7 @@ impl SessionRepository {
             mode: r.mode,
             provenance: r.provenance,
             device_id: r.device_id,
+            schedule_id: r.schedule_id,
             state: r.state,
             title: r.title,
             pending_approvals: r.pending_approvals,
@@ -130,7 +140,7 @@ impl SessionRepository {
             r#"
             SELECT r.context_id AS "context_id: ContextId", r.user_id AS "user_id: UserId",
                    r.agent_name, r.mode, r.provenance, r.device_id AS "device_id: DeviceId",
-                   r.state, COALESCE(r.title, c.name, r.agent_name) AS "title!",
+                   r.schedule_id AS "schedule_id: ScheduledJobId", r.state, COALESCE(r.title, c.name, r.agent_name) AS "title!",
                    (SELECT COUNT(*) FROM approval_requests a
                     WHERE a.context_id = r.context_id
                       AND a.status = 'pending' AND a.expires_at > NOW()) AS "pending_approvals!",
@@ -166,6 +176,7 @@ impl SessionRepository {
                 mode: r.mode,
                 provenance: r.provenance,
                 device_id: r.device_id,
+                schedule_id: r.schedule_id,
                 state: r.state,
                 title: r.title,
                 pending_approvals: r.pending_approvals,
@@ -184,7 +195,8 @@ impl SessionRepository {
         let row = sqlx::query!(
             r#"
             SELECT user_id AS "user_id: UserId", provenance,
-                   device_id AS "device_id: DeviceId", state
+                   device_id AS "device_id: DeviceId", state,
+                   node_id AS "node_id: InstanceId"
             FROM session_records WHERE context_id = $1
             FOR UPDATE
             "#,
@@ -197,6 +209,7 @@ impl SessionRepository {
             provenance: r.provenance,
             device_id: r.device_id,
             state: r.state,
+            node_id: r.node_id,
         }))
     }
 

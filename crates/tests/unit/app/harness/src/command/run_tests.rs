@@ -21,6 +21,8 @@ fn request(workspace: &Path) -> RunRequest {
         data_root: None,
         sync_timeout: Duration::from_secs(5),
         timeout: None,
+        resume: None,
+        release_on_idle: false,
     }
 }
 

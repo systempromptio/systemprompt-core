@@ -65,6 +65,7 @@ pub use login::{LoginFailure, LoginOutcome, LoginReport, LoginRequest, login, re
 pub use permission::{
     AnswerSource, Answers, Decider, PermissionMode, QuestionAnswers, UnusedAnswers, WaitingAsks,
 };
+pub use pump::TurnEnd;
 pub use remote::{confinement, refuse, run_remote};
 pub use run::{DEFAULT_SYNC_TIMEOUT, RunReport, RunRequest, run, run_controlled, run_replied};
 pub use runtime::{RuntimeLaunch, run_runtime};

@@ -144,6 +144,7 @@ impl SessionService {
                     provenance: &opened.provenance,
                     isolation: None,
                     workspace: &WorkspaceSource::None,
+                    node_id: None,
                 },
             )
             .await?;

@@ -5,7 +5,12 @@
 //! MCP server and tool it would run, when the role named them: the held call is
 //! then named by its governed name, the one the MCP proxy evaluates, and the
 //! owner is shown the server and the tool as two fields), and a refusal or
-//! the `finished` line ends the pump.
+//! the `finished` line ends the pump. The `turn_ended` line ends the turn
+//! only while the role holds no call; it names how many steers the role
+//! took, and the steers forwarded past that count go with the turn's end to
+//! the next launch. A `turn_ended` line while a call is held is recorded as
+//! a `RUN_ERROR` and the turn stays open: the role has returned, so the end
+//! of its output ends the session.
 //!
 //! A held call naming a target the instance does not admit (`HeldTargets`:
 //! a malformed name, or a server that is not one of its enabled internal MCP
@@ -17,15 +22,17 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_governance::policy::NewApprovalRequest;
-use systemprompt_identifiers::engine::PermissionId;
+use systemprompt_identifiers::engine::{PermissionId, SessionId as EngineSessionId};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName};
 use systemprompt_models::sessions::{
     ApprovalDecision, HeldTarget, RemoteReply, RemoteRoleControl, RemoteRoleLine, RemoteRoleOutcome,
 };
 
+use super::Pump;
 use super::control::send;
+use super::ending::{Ending, Stop, turn_end_while_held};
 use super::streams::Streams;
-use super::{PROMPT_TURN, Pump};
+use super::turns::turn_finished;
 use crate::remote::error::RemoteRunError;
 use crate::remote::grants::SessionGrants;
 use crate::sessions::instance_only;
@@ -44,10 +51,10 @@ struct Asked<'a> {
 
 impl Pump {
     pub(super) async fn take(
-        &self,
+        &mut self,
         streams: &mut Streams,
         text: &str,
-    ) -> Result<Option<RemoteRoleOutcome>, RemoteRunError> {
+    ) -> Result<Option<Stop>, RemoteRunError> {
         let line: RemoteRoleLine = match serde_json::from_str(text) {
             Ok(line) => line,
             Err(error) => {
@@ -62,7 +69,7 @@ impl Pump {
                     return Ok(None);
                 }
                 self.sessions
-                    .append_next(&self.context_id, PROMPT_TURN, vec![event])
+                    .append_next(&self.context_id, self.turn, vec![event])
                     .await?;
                 Ok(None)
             },
@@ -85,13 +92,49 @@ impl Pump {
             },
             RemoteRoleLine::Refused { reason } => {
                 tracing::warn!(context_id = %self.context_id, ?reason, "the remote role refused to run unconfined");
-                Ok(Some(RemoteRoleOutcome::Refused))
+                Ok(Some(Stop::End(Ending::Role(RemoteRoleOutcome::Refused))))
+            },
+            RemoteRoleLine::TurnEnded { session, steers } => {
+                self.turn_ended(streams, session, steers).await
             },
             RemoteRoleLine::Finished { outcome, message } => {
                 tracing::debug!(context_id = %self.context_id, ?outcome, ?message, "remote role finished");
-                Ok(Some(outcome))
+                Ok(Some(Stop::End(Ending::Role(outcome))))
             },
         }
+    }
+
+    async fn turn_ended(
+        &mut self,
+        streams: &Streams,
+        session: EngineSessionId,
+        steers: u32,
+    ) -> Result<Option<Stop>, RemoteRunError> {
+        if !streams.held.is_empty() {
+            tracing::warn!(context_id = %self.context_id, held = streams.held.len(), "the remote role ended its turn while holding calls; the turn stays open and the role's exit ends the session");
+            self.sessions
+                .append_next(&self.context_id, self.turn, vec![turn_end_while_held()])
+                .await?;
+            return Ok(None);
+        }
+        self.sessions
+            .append_next(
+                &self.context_id,
+                self.turn,
+                vec![turn_finished(&self.context_id, self.turn)],
+            )
+            .await?;
+        let taken = usize::try_from(steers)
+            .unwrap_or(usize::MAX)
+            .min(self.forwarded.len());
+        let unabsorbed = self.forwarded.split_off(taken);
+        if !unabsorbed.is_empty() {
+            tracing::info!(context_id = %self.context_id, unabsorbed = unabsorbed.len(), "the remote role ended its turn before it took every steer");
+        }
+        Ok(Some(Stop::TurnEnded {
+            session,
+            unabsorbed,
+        }))
     }
 
     async fn ask(

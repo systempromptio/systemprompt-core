@@ -200,7 +200,7 @@ fn past(summary: &SessionSummary) -> PastConversation {
         status: match summary.state {
             SessionState::Running => ConversationStatus::Running,
             SessionState::AwaitingApproval => ConversationStatus::AwaitingApproval,
-            SessionState::Idle => ConversationStatus::Idle,
+            SessionState::Idle | SessionState::Released => ConversationStatus::Idle,
             SessionState::Offline => ConversationStatus::Offline,
             SessionState::Completed => ConversationStatus::Completed,
             SessionState::Failed => ConversationStatus::Failed,

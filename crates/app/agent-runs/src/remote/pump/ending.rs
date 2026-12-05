@@ -1,3 +1,7 @@
+//! Why the pump stopped: the role ended its turn (`Stop::TurnEnded`, with
+//! the steers it was forwarded and never took) or the session ended
+//! (`Stop::End`).
+//!
 //! How a `Remote` session ended: as its role said, or by the pump because the
 //! role wrote past its bound or what it wrote could not be measured; the
 //! session state each ending records, how the role is finished, and the
@@ -9,9 +13,10 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_models::agui::{AgUiEvent, RunErrorPayload};
-use systemprompt_models::sessions::{RemoteRoleOutcome, SessionState};
+use systemprompt_models::sessions::{RemoteRoleOutcome, ResourceRef, SessionState};
 
 use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::engine::SessionId as EngineSessionId;
 
 use super::super::launcher::RoleEnd;
 use super::super::workspace::{SessionDirs, written_bytes};
@@ -21,6 +26,58 @@ const WRITES_UNMEASURED: &str = "written_bytes_unmeasured";
 const ROLE_FAILED: &str = "role_failed";
 const ROLE_REFUSED: &str = "role_refused";
 const ROLE_TIMED_OUT: &str = "role_timed_out";
+const ROLE_NOT_REVOKED: &str = "role_not_revoked";
+const ROLE_TURN_END_WHILE_HELD: &str = "role_turn_end_while_held";
+const ROLE_RELAUNCH_FAILED: &str = "role_relaunch_failed";
+const TURN_UNRECORDED: &str = "turn_end_unrecorded";
+
+pub(super) type Forwarded = Vec<(String, Vec<ResourceRef>)>;
+
+pub(super) enum Stop {
+    End(Ending),
+    TurnEnded {
+        session: EngineSessionId,
+        unabsorbed: Forwarded,
+    },
+}
+
+pub(crate) fn run_error(message: &str, code: &str) -> AgUiEvent {
+    AgUiEvent::RunError {
+        timestamp: chrono::Utc::now(),
+        payload: RunErrorPayload {
+            message: message.to_owned(),
+            code: Some(code.to_owned()),
+        },
+    }
+}
+
+pub(super) fn not_revoked() -> AgUiEvent {
+    run_error(
+        "the session's role credentials were not revoked when its turn ended",
+        ROLE_NOT_REVOKED,
+    )
+}
+
+pub(super) fn turn_end_while_held() -> AgUiEvent {
+    run_error(
+        "the session's role ended its turn while a call waited for its owner",
+        ROLE_TURN_END_WHILE_HELD,
+    )
+}
+
+pub(super) fn relaunch_failed() -> AgUiEvent {
+    run_error(
+        "the session's role could not be started again for the messages waiting when its turn ended",
+        ROLE_RELAUNCH_FAILED,
+    )
+}
+
+pub(super) fn turn_unrecorded() -> AgUiEvent {
+    run_error(
+        "the end of the session's turn could not be recorded",
+        TURN_UNRECORDED,
+    )
+}
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Ending {
@@ -71,13 +128,7 @@ impl Ending {
                 WRITES_UNMEASURED,
             ),
         };
-        Some(AgUiEvent::RunError {
-            timestamp: chrono::Utc::now(),
-            payload: RunErrorPayload {
-                message,
-                code: Some(code.to_owned()),
-            },
-        })
+        Some(run_error(&message, code))
     }
 }
 

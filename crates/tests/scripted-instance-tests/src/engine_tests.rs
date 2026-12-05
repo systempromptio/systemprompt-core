@@ -37,6 +37,8 @@ async fn one_prompt_is_answered_through_the_governed_engine() {
         data_root: Some(signed.root.clone()),
         sync_timeout: Duration::from_secs(30),
         timeout: Some(Duration::from_secs(60)),
+        resume: None,
+        release_on_idle: false,
     };
     let report = run(&signed.host, request, &CancellationToken::new(), &mut out).await;
     assert_eq!(report.status, ExitStatus::Completed, "{report:?}");

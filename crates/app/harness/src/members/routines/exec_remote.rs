@@ -119,7 +119,7 @@ async fn follow(
             continue;
         };
         let (state, failure) = match state {
-            SessionState::Completed => (RoutineRunState::Ok, None),
+            SessionState::Completed | SessionState::Released => (RoutineRunState::Ok, None),
             SessionState::Cancelled => (RoutineRunState::Cancelled, None),
             SessionState::Failed => {
                 let failure = RoutineFailure {

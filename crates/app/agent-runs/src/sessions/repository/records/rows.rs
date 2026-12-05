@@ -5,7 +5,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use chrono::{DateTime, Utc};
-use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
+use systemprompt_identifiers::{
+    AgentName, ContextId, DeviceId, InstanceId, ScheduledJobId, UserId,
+};
 
 /// A session record to create.
 #[derive(Debug, Clone, Copy)]
@@ -19,6 +21,8 @@ pub struct NewSessionRecord<'a> {
     pub isolation: Option<&'a str>,
     // JSON: the session's `WorkspaceSource`, stored as written.
     pub workspace: &'a serde_json::Value,
+    pub node_id: Option<&'a InstanceId>,
+    pub schedule_id: Option<&'a ScheduledJobId>,
 }
 
 /// A session record with its list fields, as stored.
@@ -30,6 +34,7 @@ pub struct SessionRow {
     pub mode: String,
     pub provenance: String,
     pub device_id: Option<DeviceId>,
+    pub schedule_id: Option<ScheduledJobId>,
     pub state: String,
     pub title: String,
     pub pending_approvals: i64,
@@ -46,6 +51,7 @@ pub struct LockedRecord {
     pub provenance: String,
     pub device_id: Option<DeviceId>,
     pub state: String,
+    pub node_id: Option<InstanceId>,
 }
 
 /// The list filters as stored text, and the keyset position to continue
