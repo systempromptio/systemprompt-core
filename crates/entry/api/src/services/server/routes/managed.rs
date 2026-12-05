@@ -5,7 +5,9 @@
 //! The member owns the handlers, the origin guard and the consumer contract
 //! normaliser; this mount owns the protection between them: the origin guard
 //! sits innermost, the group is handler-verified by the device credential
-//! with the fixed 10/s `consumer_evidence` limit applied by the declaration,
+//! with the fixed 10/s `consumer_evidence` limit and the 1 MiB body limit
+//! applied by the declaration (a declared length above it is refused with 413
+//! before the origin guard runs),
 //! and the normaliser wraps the protected router outermost so a refusal from
 //! any inner layer is normalised too.
 //!
@@ -30,6 +32,8 @@ use super::protocol::MountCtx;
 use crate::services::middleware::place;
 
 const MARKETPLACE_HTTP: &str = "marketplace-http";
+
+const CONSUMER_BODY_LIMIT_BYTES: usize = 1024 * 1024;
 
 pub(super) fn mount(
     router: Router,
@@ -60,7 +64,8 @@ pub(super) fn mount(
             .with_rate_limit(RateLimit::new(
                 "consumer_evidence",
                 RateBudget::PerSecond(10),
-            )),
+            ))
+            .with_body_limit(CONSUMER_BODY_LIMIT_BYTES),
             ApiPaths::API_V1,
         )
     })?;

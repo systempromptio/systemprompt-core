@@ -57,10 +57,9 @@
 //! carries. A few routes set their own `DefaultBodyLimit` inside their
 //! router, which this module does not see: the document content routes (the
 //! configured `files.documents` limit, `routes/documents/mod.rs`), the bridge
-//! drive routes (the same limit, `routes/documents/drive.rs`), the upload
-//! part `PUT` (the configured part size plus slack, `routes/uploads/mod.rs`)
-//! and the managed consumer (1 MiB, `routes/managed/consumer/mod.rs`). They
-//! are reviewed at those sites.
+//! drive routes (the same limit, `routes/documents/drive.rs`) and the upload
+//! part `PUT` (the configured part size plus slack, `routes/uploads/mod.rs`).
+//! They are reviewed at those sites.
 //!
 //! A group its node role does not serve is logged at `info`.
 //!
