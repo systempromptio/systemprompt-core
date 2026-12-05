@@ -1,24 +1,25 @@
 //! A document notice reaches a recipient only when the authz hook allows their
 //! read: a comment-level recipient the policy denies receives nothing for a
-//! share, a mention or an opened proposal, and an allowed one still does.
+//! share, a mention or an opened proposal, and an allowed one still does; a
+//! folder share follows the same rule.
 
 use std::sync::Arc;
 
 use systemprompt_extension::{ResourceVisibility, Visibility};
 use systemprompt_files::DocumentsConfig;
 use systemprompt_files::documents::DocumentVisibility;
-use systemprompt_files::documents::models::CommentAnchor;
-use systemprompt_files::documents::service::CommentRequest;
+use systemprompt_files::documents::models::{CommentAnchor, GrantTarget};
+use systemprompt_files::documents::service::{CommentRequest, ShareRequest};
 use systemprompt_governance::authz::{AuthzDecision, AuthzDecisionHook, AuthzRequest, DenyReason};
 use systemprompt_identifiers::{DocumentId, UserId};
 use systemprompt_models::documents::AccessLevel;
 use systemprompt_models::notifications::{
-    NOTIFICATIONS_CONSUMER, NotificationEvent, NotificationKind,
+    NOTIFICATIONS_CONSUMER, NotificationEvent, NotificationKind, SubjectRef,
 };
 use systemprompt_test_fixtures::test_db_pool;
 use tempfile::TempDir;
 
-use crate::documents_proposals::{grant, memo, outline, propose_as, rewrite};
+use crate::documents_proposals::{folder, grant, memo, outline, propose_as, rewrite};
 use crate::documents_service_fixture::{
     GroupSource, Harness, RoleDirectory, api_author, harness_configured, person, trace,
 };
@@ -161,4 +162,58 @@ async fn a_recipient_the_policy_denies_receives_no_share_mention_or_proposal_not
         .proposal(&allowed, &proposed.proposal.id, &trace())
         .await
         .expect("the allowed reader can open the proposal");
+}
+
+#[tokio::test]
+async fn a_folder_grantee_the_policy_denies_receives_no_folder_share_notice() {
+    let owner = person("policy-folder-owner");
+    let allowed = person("policy-folder-allowed");
+    let denied = person("policy-folder-denied");
+    let h = harness_configured(
+        Arc::new(ReaderDenyHook {
+            denied: denied.id.clone(),
+        }),
+        GroupSource::new(&[]),
+        Arc::new(TempDir::new().expect("tempdir")),
+        RoleDirectory::default().with_role("admin", &[&allowed.id, &denied.id]),
+        DocumentsConfig::default(),
+    )
+    .await;
+    let shared = folder(&h, &owner, None).await;
+    for reader in [&allowed, &denied] {
+        h.service
+            .share(
+                &owner,
+                ShareRequest {
+                    target: GrantTarget::Folder(shared.clone()),
+                    subject_kind: "user".to_owned(),
+                    subject_value: reader.id.to_string(),
+                    subject_display: None,
+                    level: AccessLevel::Comment,
+                    valid_until: None,
+                    message: None,
+                    via_agent: None,
+                },
+                &trace(),
+            )
+            .await
+            .expect("share the folder");
+    }
+
+    let visibility = DocumentVisibility::new(Arc::clone(&h.access), Arc::clone(&h.repos));
+    let verdicts = visibility
+        .visible_many(
+            &SubjectRef::new("folder", shared.as_str()),
+            &[allowed.id.clone(), denied.id.clone()],
+        )
+        .await
+        .expect("visibility");
+    assert_eq!(
+        verdicts
+            .iter()
+            .map(|verdict| matches!(verdict, Visibility::Visible { .. }))
+            .collect::<Vec<_>>(),
+        vec![true, false],
+        "the allowed grantee sees the folder share and the denied one does not"
+    );
 }

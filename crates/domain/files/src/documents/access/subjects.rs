@@ -17,6 +17,12 @@ pub(crate) const MAX_SUBJECT_MEMBERS: usize = 500;
 pub(super) const USER_KIND: &str = "user";
 pub(super) const ROLE_KIND: &str = "role";
 
+#[derive(Debug)]
+pub(super) struct ReaderSubjects {
+    pub(super) roles: Vec<Option<Vec<String>>>,
+    pub(super) pairs: Vec<SubjectPairs>,
+}
+
 impl DocumentAccessService {
     pub async fn subject_pairs(
         &self,
@@ -82,26 +88,44 @@ impl DocumentAccessService {
             .map(granted_ceiling))
     }
 
+    pub(super) async fn reader_subjects(
+        &self,
+        users: &[UserId],
+    ) -> Result<ReaderSubjects, DocumentsError> {
+        let roles = self.directory.roles_of_many(users).await?;
+        let mut pairs = Vec::with_capacity(users.len());
+        for (user, roles) in users.iter().zip(&roles) {
+            pairs.push(match roles {
+                Some(roles) => self.pairs_with_roles(user, roles).await?,
+                None => SubjectPairs::default(),
+            });
+        }
+        Ok(ReaderSubjects { roles, pairs })
+    }
+
     pub async fn levels_of(
         &self,
         document: &Document,
         users: &[UserId],
     ) -> Result<Vec<Option<AccessLevel>>, DocumentsError> {
-        let roles = self.directory.roles_of_many(users).await?;
-        let mut pairs = Vec::with_capacity(users.len());
-        for (user, roles) in users.iter().zip(roles) {
-            pairs.push(match roles {
-                Some(roles) => self.pairs_with_roles(user, &roles).await?,
-                None => SubjectPairs::default(),
-            });
-        }
+        let readers = self.reader_subjects(users).await?;
+        self.document_levels_for(document, users, &readers.pairs)
+            .await
+    }
+
+    pub(super) async fn document_levels_for(
+        &self,
+        document: &Document,
+        users: &[UserId],
+        pairs: &[SubjectPairs],
+    ) -> Result<Vec<Option<AccessLevel>>, DocumentsError> {
         let chain = match &document.folder_id {
             Some(folder) => self.folders.grant_chain(folder).await?,
             None => Vec::new(),
         };
         let levels = self
             .grants
-            .effective_levels(&document.id, &chain, &pairs)
+            .effective_levels(&document.id, &chain, pairs)
             .await?;
         Ok(users
             .iter()
@@ -121,18 +145,20 @@ impl DocumentAccessService {
         folder: &DocumentFolder,
         users: &[UserId],
     ) -> Result<Vec<Option<AccessLevel>>, DocumentsError> {
-        let roles = self.directory.roles_of_many(users).await?;
-        let mut pairs = Vec::with_capacity(users.len());
-        for (user, roles) in users.iter().zip(roles) {
-            pairs.push(match roles {
-                Some(roles) => self.pairs_with_roles(user, &roles).await?,
-                None => SubjectPairs::default(),
-            });
-        }
+        let readers = self.reader_subjects(users).await?;
+        self.folder_levels_for(folder, users, &readers.pairs).await
+    }
+
+    pub(super) async fn folder_levels_for(
+        &self,
+        folder: &DocumentFolder,
+        users: &[UserId],
+        pairs: &[SubjectPairs],
+    ) -> Result<Vec<Option<AccessLevel>>, DocumentsError> {
         let chain = self.folders.grant_chain(&folder.id).await?;
         let levels = self
             .grants
-            .effective_levels(&no_document(), &chain, &pairs)
+            .effective_levels(&no_document(), &chain, pairs)
             .await?;
         Ok(users
             .iter()

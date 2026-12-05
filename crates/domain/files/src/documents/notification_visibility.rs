@@ -6,8 +6,9 @@
 //! `comment` up; a comment follows its document, and a
 //! deleted comment or trashed document is hidden. A folder is visible the same
 //! way, by the level each reader holds on it (its owner, or a grant on it or
-//! on a folder above it that it inherits); a missing or trashed folder, or an
-//! id that is no folder id, is hidden. The files
+//! on a folder above it that it inherits) and a hook probe of its `view`
+//! (`DocumentAccessService::readable_folder_levels_of`); a missing or
+//! trashed folder, or an id that is no folder id, is hidden. The files
 //! member provides it as the `CoreSeam<dyn ResourceVisibility,
 //! DocumentVisibility>` the notifications slot appends.
 //!
@@ -107,7 +108,7 @@ impl DocumentVisibility {
         };
         let levels = self
             .access
-            .folder_levels_of(&folder, readers)
+            .readable_folder_levels_of(&folder, readers)
             .await
             .map_err(|error| failed(FOLDER, error))?;
         Ok(levels.into_iter().map(verdict).collect())
