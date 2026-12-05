@@ -7,7 +7,9 @@
 //! same models from its brain service, so one set of views draws both. A
 //! failure is a [`BrainFailure`]; a brain the instance has not enabled is
 //! `BrainFailure::Disabled`. No feature of the phone member policy names the
-//! brain: the instance decides each call.
+//! brain: the instance decides each call. Only an admin may list proposals:
+//! once the instance refuses the listing, the inbox reads empty and later
+//! refreshes no longer ask.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,6 +17,9 @@
 mod facts;
 mod failure;
 mod writes;
+
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use serde_json::{Map, Value};
 use systemprompt_client::PhoneError;
@@ -73,6 +78,7 @@ pub enum BrainAction {
 pub struct Brain {
     cell: StateCell<BrainState>,
     context: ClientContext,
+    proposals_refused: Arc<AtomicBool>,
 }
 
 impl Brain {
@@ -81,6 +87,7 @@ impl Brain {
         Self {
             cell: StateCell::new(BrainState::default()),
             context: context.clone(),
+            proposals_refused: Arc::new(AtomicBool::new(false)),
         }
     }
 

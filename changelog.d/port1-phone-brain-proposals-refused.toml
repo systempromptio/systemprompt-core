@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Phone brain"
+text = "A person the instance refuses the proposal listing reads an empty proposal inbox, and later brain refreshes no longer request it."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Fixed"
+text = "`Brain` remembers a refused proposal listing and settles the inbox empty instead of as a failure."
