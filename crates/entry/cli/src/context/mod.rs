@@ -33,6 +33,7 @@ use crate::runner::interrupt::InterruptShield;
 use crate::server_launch::DynServerLauncher;
 use systemprompt_loader::subprocess::ForegroundChildren;
 
+mod composition;
 mod debug;
 
 pub struct CommandContext {
@@ -125,18 +126,6 @@ impl CommandContext {
     }
 
     #[must_use]
-    pub fn with_server_launcher(mut self, server: Option<DynServerLauncher>) -> Self {
-        self.server = server;
-        self
-    }
-
-    #[must_use]
-    pub fn with_cloud_access(mut self, cloud: Option<DynCloudAccess>) -> Self {
-        self.cloud = cloud;
-        self
-    }
-
-    #[must_use]
     pub fn with_database_url_override(mut self, url: Option<String>) -> Self {
         self.database_url_override = url;
         self
@@ -210,16 +199,6 @@ impl CommandContext {
 
     pub fn config(&self) -> Result<&Arc<Config>> {
         Ok(self.boot()?.config()?)
-    }
-
-    #[must_use]
-    pub const fn cloud_access(&self) -> Option<&DynCloudAccess> {
-        self.cloud.as_ref()
-    }
-
-    #[must_use]
-    pub const fn server_launcher(&self) -> Option<&DynServerLauncher> {
-        self.server.as_ref()
     }
 
     #[must_use]
