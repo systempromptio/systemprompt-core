@@ -1,9 +1,4 @@
 [root]
-section = "Breaking"
-area = "Remote runtime"
-text = "The reference binary's `headless` role no longer registers the routines member: core's instance serves no routines routes or farm, so the reference build has no `RoutinesConfig` to seed it with. A `headless remote` session started by the reference binary does not sync or run routines; a product host that serves them registers the member with its own config."
-
-[[crate]]
-name = "systemprompt"
 section = "Added"
+area = "Remote runtime"
 text = "`remote::reference_role()`: the reference binary's headless role (host id, brand, layout, members and seeds), which `main` hands to `remote::headless`."

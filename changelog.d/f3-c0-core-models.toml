@@ -1,9 +1,0 @@
-[[crate]]
-name = "systemprompt-harness"
-section = "Added"
-text = "`client::screen::size_class` (`SizeClass` from a layout width: compact under 600 points, wide from 1200) and `client::screen::window_restore` (`WindowRestore` with `clamp_to_screen`, which brings a saved frame onto the current displays at a minimum of 720 by 480)."
-
-[[crate]]
-name = "systemprompt-harness"
-section = "Added"
-text = "`members::brain` reduces its own types to the brain screen's models: `Availability: From<(Option<&EnabledExtensions>, BrainStatus)>`, `BrainFailure: From<&BrainError>` and `FactQuery: From<(&FactFilter, Option<String>)>`."
