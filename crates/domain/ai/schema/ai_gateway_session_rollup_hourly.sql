@@ -11,7 +11,19 @@
 -- that gains a task leaves the rollup; `message_count` grows as messages are
 -- stored). A row that falls to zero requests is removed; a surviving row that
 -- lost requests has its `first_at` and `last_at` re-read for its own
--- session-hour. `refresh_ai_gateway_session_rollup_hourly(keys)` rebuilds
+-- session-hour.
+--
+-- Lock order: the statement triggers on `ai_requests` fire in name order, so
+-- every statement locks context rollup rows, then these, then usage rollup
+-- rows. An update first locks, in primary-key order, every row of each
+-- session-hour its rows were in or move to, whether or not a rolled-up column
+-- changed. A transaction's first update of a request row therefore takes this
+-- table's rows between the context and usage rows, and a later statement that
+-- reaches only this table (a stored message raising `message_count`) finds
+-- them held, so two transactions on one session never lock these rows and the
+-- other two tables in opposite orders.
+--
+-- `refresh_ai_gateway_session_rollup_hourly(keys)` rebuilds
 -- whole hours (keys are `YYYY-MM-DDTHH:00:00Z`) from `ai_requests`; migration
 -- 060 queues every hour that predates the table and the `backfill_rollups`
 -- job drains them.
@@ -77,6 +89,15 @@ BEGIN
         EXECUTE ai_gateway_session_rollup_upsert_sql('SELECT n.*, 1 AS sign FROM new_rows n');
         RETURN NULL;
     ELSIF TG_OP = 'UPDATE' THEN
+        PERFORM 1 FROM ai_gateway_session_rollup_hourly r
+        WHERE (r.bucket, r.session_id) IN (
+            SELECT date_trunc('hour', n.created_at, 'UTC'), n.session_id FROM new_rows n
+            WHERE n.session_id IS NOT NULL
+            UNION
+            SELECT date_trunc('hour', o.created_at, 'UTC'), o.session_id FROM old_rows o
+            WHERE o.session_id IS NOT NULL)
+        ORDER BY r.bucket, r.session_id, r.user_id
+        FOR UPDATE;
         EXECUTE ai_gateway_session_rollup_upsert_sql(
             'SELECT n.*, 1 AS sign FROM new_rows n JOIN old_rows o ON o.id = n.id WHERE ' || changed
             || ' UNION ALL SELECT o.*, -1 AS sign FROM old_rows o JOIN new_rows n ON n.id = o.id WHERE '

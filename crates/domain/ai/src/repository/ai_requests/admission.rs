@@ -5,16 +5,23 @@
 //! payload and offered tools, the canonical messages, the route and served
 //! provider, the system-prompt override, the prepared-body digest, the
 //! request-phase safety findings and the governance decisions) commits
-//! together, so a request row never exists without its decision row. The fields
-//! that were best-effort before stay best-effort: each runs under its own
-//! savepoint, so a failure is logged and rolled back without losing the request
-//! row.
+//! together, so a request row never exists without its decision row. The route,
+//! served hop, system-prompt override and memory recall are columns of the
+//! request row's insert, so the rollup rows its statement triggers maintain are
+//! locked once, by that insert, in the triggers' order. The prepared-body
+//! digest and the findings stay best-effort: each runs under its own savepoint,
+//! so a failure is logged and rolled back without losing the request row.
+//!
+//! A transaction Postgres aborts as one side of a deadlock or serialization
+//! conflict runs again through `retry_transaction_conflicts`, a bounded number
+//! of times.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use serde_json::Value;
 use sqlx::{Acquire, Postgres, Transaction};
+use systemprompt_database::retry_transaction_conflicts;
 use systemprompt_governance::policy::{DecisionAudit, record_decision_with};
 use systemprompt_identifiers::AiRequestId;
 use systemprompt_models::origin::ClientEvidence;
@@ -22,12 +29,8 @@ use systemprompt_traits::RepositoryError;
 
 use super::AiRequestRepository;
 use super::attributions::insert_attributions;
-use super::memory_recall::update_memory_recall_with;
+use super::insert::{AdmittedColumns, insert_request_row};
 use super::message_operations::{RequestMessageRow, insert_messages_with};
-use super::mutations::{
-    insert_request_row, update_route_match_with, update_served_hop_with,
-    update_system_prompt_override_with,
-};
 use crate::models::{AiRequestRecord, ServedHop};
 use crate::repository::ai_request_client_evidence::upsert_with as upsert_evidence_with;
 use crate::repository::ai_request_payloads::{
@@ -62,9 +65,19 @@ pub struct AdmissionWrite<'a> {
 
 impl AiRequestRepository {
     pub async fn admit(&self, write: AdmissionWrite<'_>) -> Result<(), RepositoryError> {
+        retry_transaction_conflicts("AI request admission", || self.admit_once(write)).await
+    }
+
+    async fn admit_once(&self, write: AdmissionWrite<'_>) -> Result<(), RepositoryError> {
         let mut tx = self.write_pool().begin().await?;
-        let has_offered_tools = write.offered_tools.is_some();
-        if !insert_request_row(&mut tx, write.id, write.record, has_offered_tools).await? {
+        let columns = AdmittedColumns {
+            has_offered_tools: write.offered_tools.is_some(),
+            route_match: write.route_match,
+            served_hop: write.served_hop,
+            system_prompt_override: write.system_prompt_override,
+            memory_recall: write.memory_recall,
+        };
+        if !insert_request_row(&mut tx, write.id, write.record, columns).await? {
             return Err(RepositoryError::conflict(
                 "AI request",
                 write.id,
@@ -91,26 +104,6 @@ async fn admit_best_effort(
     tx: &mut Transaction<'_, Postgres>,
     write: &AdmissionWrite<'_>,
 ) -> Result<(), RepositoryError> {
-    if let Some(descriptor) = write.route_match {
-        let mut sp = tx.begin().await?;
-        let outcome = update_route_match_with(&mut *sp, write.id, descriptor).await;
-        settle_savepoint(sp, outcome, "update_route_match failed").await?;
-    }
-    if let Some(hop) = write.served_hop {
-        let mut sp = tx.begin().await?;
-        let outcome = update_served_hop_with(&mut *sp, write.id, hop).await;
-        settle_savepoint(sp, outcome, "update_served_hop failed").await?;
-    }
-    if let Some(descriptor) = write.system_prompt_override {
-        let mut sp = tx.begin().await?;
-        let outcome = update_system_prompt_override_with(&mut *sp, write.id, descriptor).await;
-        settle_savepoint(sp, outcome, "update_system_prompt_override failed").await?;
-    }
-    if let Some(descriptor) = write.memory_recall {
-        let mut sp = tx.begin().await?;
-        let outcome = update_memory_recall_with(&mut *sp, write.id, descriptor).await;
-        settle_savepoint(sp, outcome, "update_memory_recall failed").await?;
-    }
     if let Some(prepared) = write.prepared {
         let mut sp = tx.begin().await?;
         let outcome =

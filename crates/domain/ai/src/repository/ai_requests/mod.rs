@@ -17,6 +17,7 @@
 
 mod admission;
 mod attributions;
+mod insert;
 mod intent_claims;
 mod memory_recall;
 mod message_operations;
