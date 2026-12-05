@@ -1,0 +1,29 @@
+[root]
+section = "Breaking"
+area = "Documents"
+text = "A remote role's Drive writes are held for its owner. The role asks before it trashes, renames, moves, creates, comments on or proposes an edit to a document, with the write itself (`DriveWrite`) as the held input, and names the held call in the `x-held-call` header of the request it sends. The document routes rebuild the same write from the request and run it only once the held-call ledger spends the owner's allow of exactly that write for the role's own session; a request naming no held call is refused `403 approval_missing`, any other refusal carries the ledger's reason as its `error_key`, a write no `DriveWrite` expresses is refused `write_not_holdable`, and every other write route (and every folder write) refuses a role before its handler. The ledger reaches the files surface sealed under the new `drive-held-writes` conferral row."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "Adds `DriveWrite`, `ENGINE_SERVER` and `HELD_CALL_HEADER` to `sessions`."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Breaking"
+text = "Adds `DriveHeldWrites`, the held-call ledger as the document routes consult it."
+
+[[crate]]
+name = "systemprompt-extension"
+section = "Breaking"
+text = "`ConferralRow` gains `DriveHeldWrites` (`drive-held-writes`, provided by `agent_runs`, held by `files-http`)."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Breaking"
+text = "`Tool` gains `held_input`, the input a call held for a person is held with when it is not the input the model wrote."
+
+[[crate]]
+name = "systemprompt-drive"
+section = "Added"
+text = "`DriveClient::held` names a held call in the `x-held-call` header of every request it sends."
