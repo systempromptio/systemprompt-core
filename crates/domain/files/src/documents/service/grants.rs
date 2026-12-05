@@ -10,7 +10,8 @@
 //! a value the dimension's provider lists (any value when it cannot list
 //! them). A share may carry a message of at most [`MAX_SHARE_MESSAGE_BYTES`]
 //! for the `document.shared` event. Every grant change writes a row to the
-//! grant audit log in the same statement.
+//! grant audit log in the same statement; a share made through an agent, or
+//! inside a system actor scope, records that in the row's reason.
 //!
 //! Removing a grant also removes the presence rows (and so the live editing
 //! state) of the users it named, so a revoked user stops receiving the
@@ -32,6 +33,7 @@ use super::DocumentService;
 use super::drive_hint::DriveHint;
 use super::ownership::USER_SUBJECT;
 use crate::documents::access::{AccessTarget, Granted, SubjectValidation};
+use crate::documents::agents::{DocumentActor, scoped_actor};
 use crate::documents::error::DocumentsError;
 use crate::documents::models::{DocumentGrant, GrantActor, GrantTarget, NewGrant};
 
@@ -58,6 +60,15 @@ pub(super) struct CheckedShare {
 }
 
 const AGENT_SHARE: &str = "shared by agent";
+const SYSTEM_SHARE: &str = "shared by";
+
+fn share_reason(via_agent: Option<&AgentName>) -> Option<String> {
+    match (via_agent, scoped_actor()) {
+        (Some(_), _) => Some(AGENT_SHARE.to_owned()),
+        (None, Some(DocumentActor::System { name })) => Some(format!("{SYSTEM_SHARE} {name}")),
+        (None, Some(DocumentActor::Human | DocumentActor::Agent(_)) | None) => None,
+    }
+}
 
 pub(super) fn owner_of(granted: &Granted) -> Option<UserId> {
     granted
@@ -183,7 +194,7 @@ impl DocumentService {
                 granted_by: who.id.clone(),
                 valid_until: request.valid_until,
                 trace_id: trace.clone(),
-                reason: request.via_agent.as_ref().map(|_| AGENT_SHARE.to_owned()),
+                reason: share_reason(request.via_agent.as_ref()),
                 via_agent: request.via_agent.clone(),
             },
             granted,

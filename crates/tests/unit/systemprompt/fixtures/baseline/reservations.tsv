@@ -13,6 +13,7 @@ cli	analytics-http	analytics	[LocalExport, SkipValidation]	[ReadOnlyRouting, Pre
 cli	analytics-http	core content popular	[]	[PreservesData, DirectDatabase]
 cli	cloud	cloud	[CloudOperator, BootProfile, ConfigReconcile, TargetAdmission]	[ReadOnlyRouting, PreservesData]
 cli	content-http	core content	[]	[PreservesData, DirectDatabase]
+cli	files-http	admin documents	[CallerSession]	[]
 cli	files-http	core files	[]	[PreservesData, DirectDatabase]
 cli	identity-http	admin bridge	[SigningKeys]	[PreservesData, DirectDatabase]
 cli	identity-http	admin keys	[SigningKeys]	[PreservesData, DirectDatabase]

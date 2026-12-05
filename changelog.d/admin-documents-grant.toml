@@ -1,0 +1,19 @@
+[root]
+section = "Added"
+area = "Documents (operators)"
+text = "`admin documents grant` grants a user access to a document or folder from the installation's shell: one grant (`--document <id>` or `--folder <id>`, `--to <user id or email>`, `--level view|comment|edit`) or many from `--from-file <tsv>` (target id, `document` or `folder`, grantee, level per line; blank lines and `#` comments skipped; at most 1 MiB and 10 000 grant lines). It runs only for an administrator's CLI session and is classified destructive, so it refuses a cloud profile that arrived implicitly. Each grant runs through the same share path a person's share takes, acting as the target's owner inside a system actor scope that names the command and the operator, so the grant audit row and the `document.shared` event are written as for an interactive share and the audit trail names the operator command. An email resolves only to an active user's verified address, exactly; a trashed target, an inactive owner or grantee and any level above `edit` are refused. A grant already held at the requested level is reported `unchanged`; every line is reported and the command exits non-zero when any line failed. Agent sessions still may not share."
+
+[[crate]]
+name = "systemprompt-files-entry"
+section = "Added"
+text = "the `admin documents` command group with `grant`: an operator grant of document or folder access, single or from a bounded TSV file, through `DocumentService::share` as the target's owner inside `DocumentActor::System`, for an administrator's caller session only."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Changed"
+text = "a share made inside a `DocumentActor::System` scope records `shared by <actor name>` as the grant audit row's reason."
+
+[[crate]]
+name = "systemprompt"
+section = "Added"
+text = "the reserved CLI path `admin documents`, held by `files-http` with the `CallerSession` grant and no claim."
