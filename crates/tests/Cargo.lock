@@ -11197,6 +11197,7 @@ dependencies = [
  "sqlx",
  "systemprompt-config",
  "systemprompt-database",
+ "systemprompt-drive",
  "systemprompt-events",
  "systemprompt-extension",
  "systemprompt-files",
