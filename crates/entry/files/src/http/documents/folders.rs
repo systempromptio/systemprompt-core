@@ -1,5 +1,7 @@
 //! `/api/v1/document-folders`: listing, creating, renaming, moving,
-//! setting the agent edit policy of, and deleting folders.
+//! setting the agent edit policy of, and deleting folders, and the router
+//! that serves them with their sharing, inheritance and agent-cap routes. A
+//! remote role sends no folder write ([`role_hold::refuse_role_writes`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -7,7 +9,7 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::{Extension, Json};
+use axum::{Extension, Json, Router, routing};
 use serde::Deserialize;
 use systemprompt_files::documents::service::{FolderUpdateRequest, NewFolderRequest};
 use systemprompt_identifiers::DocumentFolderId;
@@ -15,12 +17,44 @@ use systemprompt_models::RequestContext;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::documents::AgentEditPolicy;
 
-use super::DocumentsState;
 use super::caller::caller;
 use super::items::{FolderTarget, folder_target};
 use super::listing::ListQuery;
 use super::views::FolderJson;
+use super::{
+    DocumentsState, actor_scope, agent_cap, folder_inherit, folder_sharing, role_hold, step_up_of,
+};
 use systemprompt_documents::http::error::DocumentsResult;
+
+pub fn folders_router(state: DocumentsState) -> Router {
+    let stepped_up = step_up_of(&state);
+    Router::new()
+        .route("/", routing::get(list).post(create))
+        .route(
+            "/{id}",
+            routing::patch(update).merge(stepped_up(routing::delete(delete))),
+        )
+        .route(
+            "/{id}/grants",
+            routing::get(folder_sharing::list_grants).merge(stepped_up(
+                routing::post(folder_sharing::share).delete(folder_sharing::revoke),
+            )),
+        )
+        .route("/{id}/access", routing::get(folder_sharing::access))
+        .route(
+            "/{id}/inherit",
+            routing::get(folder_inherit::get_inherit)
+                .merge(stepped_up(routing::put(folder_inherit::put_inherit))),
+        )
+        .route(
+            "/{id}/agent-cap",
+            routing::get(agent_cap::get_folder)
+                .merge(stepped_up(routing::put(agent_cap::put_folder))),
+        )
+        .route_layer(axum::middleware::from_fn(role_hold::refuse_role_writes))
+        .route_layer(axum::middleware::from_fn(actor_scope::scope))
+        .with_state(state)
+}
 
 fn folder(raw: &str) -> DocumentsResult<DocumentFolderId> {
     Ok(DocumentFolderId::try_new(raw)?)

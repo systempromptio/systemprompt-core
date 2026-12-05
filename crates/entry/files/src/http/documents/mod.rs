@@ -48,6 +48,7 @@ pub mod public_link;
 mod read;
 mod rendered;
 mod requests;
+pub mod role_hold;
 mod schema;
 mod sharing;
 mod step_up;
@@ -70,14 +71,17 @@ use systemprompt_files::uploads::UploadService;
 use systemprompt_manifest::profile::UiSessionConfig;
 #[cfg(feature = "collab")]
 use systemprompt_traits::BackgroundTasks;
-use systemprompt_traits::{DynContextDirectory, UserProvider};
+use systemprompt_traits::{DriveHeldWrites, DynContextDirectory, UserProvider};
 use systemprompt_users::UserRepository;
 
 use crate::http::{FilesHttpRepositories, FilesHttpSettings, files_handles};
 
+pub use folders::folders_router;
+
 /// Router-scoped state of the document and upload routes: the one document
 /// service, the upload service, the user provider that resolves a caller's
-/// roles and the UI-session lifetimes the step-up reads.
+/// roles, the UI-session lifetimes the step-up reads and the held-call ledger
+/// a remote role's write is held against.
 #[derive(Clone)]
 pub struct DocumentsState {
     pub(crate) service: Arc<DocumentService>,
@@ -89,6 +93,7 @@ pub struct DocumentsState {
     pub(crate) ui_session: UiSessionConfig,
     pub(crate) client_ip: systemprompt_extension::router::ClientIpResolver,
     pub(crate) thumbnails: Arc<ThumbnailCache>,
+    pub(crate) held: Option<DriveHeldWrites>,
     #[cfg(feature = "collab")]
     pub(crate) collab: Arc<CollabService>,
     #[cfg(feature = "collab")]
@@ -122,6 +127,7 @@ impl DocumentsState {
             ui_session: settings.ui_session,
             client_ip: Arc::clone(&state.host.client_ip),
             thumbnails: Arc::new(ThumbnailCache::new(THUMBNAIL_CACHE_BUDGET)),
+            held: state.resolved.optional::<DriveHeldWrites>(),
             #[cfg(feature = "collab")]
             collab: Arc::clone(&handles.collab),
             #[cfg(feature = "collab")]
@@ -260,37 +266,11 @@ pub fn router(state: DocumentsState) -> Router {
         post(sharing::acquire_lock).delete(sharing::release_lock),
     )
     .layer(DefaultBodyLimit::max(state.max_body_bytes()))
+    .route_layer(axum::middleware::from_fn(role_hold::refuse_unmapped))
     .route_layer(axum::middleware::from_fn(actor_scope::scope))
     .with_state(state)
 }
 
 pub fn with_download_tokens(router: Router, state: DocumentsState) -> Router {
     router.layer(axum::middleware::from_fn_with_state(state, download::gate))
-}
-
-pub fn folders_router(state: DocumentsState) -> Router {
-    let stepped_up = step_up_of(&state);
-    Router::new()
-        .route("/", get(folders::list).post(folders::create))
-        .route(
-            "/{id}",
-            patch(folders::update).merge(stepped_up(delete(folders::delete))),
-        )
-        .route(
-            "/{id}/grants",
-            get(folder_sharing::list_grants).merge(stepped_up(
-                post(folder_sharing::share).delete(folder_sharing::revoke),
-            )),
-        )
-        .route("/{id}/access", get(folder_sharing::access))
-        .route(
-            "/{id}/inherit",
-            get(folder_inherit::get_inherit).merge(stepped_up(put(folder_inherit::put_inherit))),
-        )
-        .route(
-            "/{id}/agent-cap",
-            get(agent_cap::get_folder).merge(stepped_up(put(agent_cap::put_folder))),
-        )
-        .route_layer(axum::middleware::from_fn(actor_scope::scope))
-        .with_state(state)
 }

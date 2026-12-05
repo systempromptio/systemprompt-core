@@ -1,7 +1,9 @@
 //! Comment threads on one document: list, create (a node anchor with an
 //! optional quote and range of engine cursors, a sheet node with an A1 cell
 //! range, or a reply by `parent_id`, with optional mentions), resolve,
-//! reopen, edit (the author's body and mentions) and delete.
+//! reopen, edit (the author's body and mentions) and delete. A remote role's
+//! new comment is held for its owner (`role_hold`) and must be a node anchor
+//! with an optional quote and nothing else.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -18,13 +20,17 @@ use systemprompt_files::documents::service::{
     CommentRequest, DeleteCommentRequest, EditCommentRequest, MentionOption, ReopenCommentRequest,
     ResolveCommentRequest,
 };
-use systemprompt_identifiers::{DocumentCommentId, DocumentNodeId, DocumentRevisionId, UserId};
+use systemprompt_identifiers::{
+    DocumentCommentId, DocumentId, DocumentNodeId, DocumentRevisionId, UserId,
+};
 use systemprompt_models::RequestContext;
+use systemprompt_models::documents::client::DriveAnchor;
 use systemprompt_models::notifications::Attention;
+use systemprompt_models::sessions::DriveWrite;
 
-use super::DocumentsState;
 use super::caller::{api_comment_origin, caller};
 use super::items::document_id;
+use super::{DocumentsState, role_hold};
 use systemprompt_documents::http::error::DocumentsResult;
 
 pub(super) async fn list(
@@ -88,6 +94,26 @@ pub(super) struct CommentBody {
     parent_id: Option<DocumentCommentId>,
 }
 
+impl CommentBody {
+    fn held_write(&self, document_id: &DocumentId) -> Option<DriveWrite> {
+        let anchor = self.anchor.as_ref()?;
+        let plain = anchor.nth.is_none()
+            && anchor.range.is_none()
+            && anchor.cells.is_none()
+            && self.mentions.is_empty()
+            && self.mention_options.is_empty()
+            && self.parent_id.is_none();
+        plain.then(|| DriveWrite::Comment {
+            document_id: document_id.clone(),
+            body: self.body.clone(),
+            anchor: DriveAnchor {
+                node: anchor.node.as_str().to_owned(),
+                find: anchor.find.clone(),
+            },
+        })
+    }
+}
+
 pub(super) async fn create(
     State(state): State<DocumentsState>,
     Extension(req_ctx): Extension<RequestContext>,
@@ -96,6 +122,8 @@ pub(super) async fn create(
     Json(body): Json<CommentBody>,
 ) -> DocumentsResult<Response> {
     let who = caller(&state, &req_ctx).await?;
+    let document = document_id(&id)?;
+    role_hold::admit(&state, &req_ctx, &headers, body.held_write(&document)).await?;
     let origin = api_comment_origin(&state, &req_ctx, &headers).await?;
     let (anchor, range) = body
         .anchor
@@ -110,7 +138,7 @@ pub(super) async fn create(
         })
         .unzip();
     let request = CommentRequest {
-        document: document_id(&id)?,
+        document,
         anchor,
         range: range.flatten(),
         body: body.body,
