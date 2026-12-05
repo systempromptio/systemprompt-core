@@ -215,6 +215,9 @@ impl Conversation {
                 if text.is_empty() {
                     state.composer.dictated = false;
                 }
+                if state.composer.text != text {
+                    state.composer.message_id = None;
+                }
                 state.composer.text = text;
             }),
             ConversationAction::Dictated(text) => {

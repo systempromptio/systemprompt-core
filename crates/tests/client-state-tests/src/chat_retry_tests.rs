@@ -1,6 +1,7 @@
 //! A run that ends in `RUN_ERROR` after a message this conversation sent
 //! records a send fault and leaves Sending; `Retry` re-sends that message
-//! once; with no fault and a finished stream `Retry` does nothing.
+//! once under the same message id; with no fault and a finished stream
+//! `Retry` does nothing.
 
 use chrono::Utc;
 use systemprompt_harness::client::chat::{
@@ -64,6 +65,17 @@ async fn opened(instance: &ScriptedInstance, context_id: ContextId) -> (Phone, C
     (phone, conversation)
 }
 
+fn steer_ids(instance: &ScriptedInstance) -> Vec<MessageId> {
+    instance
+        .controls()
+        .into_iter()
+        .filter_map(|control| match control.command {
+            ClientControl::Steer { message_id, .. } => Some(message_id),
+            _ => None,
+        })
+        .collect()
+}
+
 fn steers(instance: &ScriptedInstance) -> Vec<String> {
     instance
         .controls()
@@ -79,6 +91,7 @@ fn steers(instance: &ScriptedInstance) -> Vec<String> {
 fn a_run_error_after_a_send_leaves_sending_and_names_the_fault() {
     let mut state = ConversationState::new(AgentName::new("assistant"), None, Phase::Content);
     state.sent.push(SentMessage {
+        message_id: MessageId::generate(),
         text: ASKED.to_owned(),
         attachments: Vec::new(),
         at: Utc::now(),
@@ -130,6 +143,12 @@ async fn retry_re_sends_the_failed_message_exactly_once() {
     assert_eq!(resent.control_fault, None);
     assert_eq!(resent.sent.len(), 1, "the re-send is the same message");
     assert_eq!(steers(&instance), vec![ASKED.to_owned(), ASKED.to_owned()]);
+    let keys = steer_ids(&instance);
+    assert_eq!(
+        keys[0], keys[1],
+        "the re-send carries the failed message's key"
+    );
+    assert_eq!(resent.sent[0].message_id, keys[0]);
 
     until(conversation.cell(), |state| {
         matches!(state.stream, StreamPhase::Ended(_))

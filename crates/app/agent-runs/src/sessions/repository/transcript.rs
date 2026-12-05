@@ -51,6 +51,24 @@ impl SessionRepository {
         Ok(())
     }
 
+    pub async fn list_user_message_ids(
+        conn: &mut PgConnection,
+        context_id: &ContextId,
+        message_ids: &[String],
+    ) -> SessionsResult<Vec<MessageId>> {
+        let held = sqlx::query_scalar!(
+            r#"
+            SELECT message_id FROM session_transcript
+            WHERE context_id = $1 AND role = 'user' AND message_id = ANY($2::text[])
+            "#,
+            context_id as _,
+            message_ids,
+        )
+        .fetch_all(&mut *conn)
+        .await?;
+        Ok(held.into_iter().map(MessageId::new).collect())
+    }
+
     /// The first `limit` client parts, in transcript order.
     // JSON: a client part is a redacted AG-UI message, free-form like the
     // snapshot it is served in.

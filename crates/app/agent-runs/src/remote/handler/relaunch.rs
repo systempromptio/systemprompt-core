@@ -28,7 +28,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{ContextId, UserId};
+use systemprompt_identifiers::{ContextId, MessageId, UserId};
 use systemprompt_models::sessions::{DeviceControl, ResourceRef, SessionState, WorkspaceSource};
 use tokio::sync::OwnedSemaphorePermit;
 
@@ -36,40 +36,21 @@ use super::super::error::RemoteStartError;
 use super::super::grants::SessionGrants;
 use super::super::launcher::RoleProcess;
 use super::super::owner::SessionOwner;
-use super::super::pump::record_unrun;
+use super::super::pump::{OwnerMessage, record_unrun};
 use super::super::runtime::ControlReceiver;
 use super::super::workspace::{SessionDirs, forget_markers, leave_changes};
 use super::RemoteRunHandler;
 use super::launch::PumpSeed;
-use super::resume::{HOLD_WAIT, Resumed, Unlaunched};
-use crate::sessions::{ClaimedRecord, RelaunchClaim, SessionsError};
+use super::resume::{HOLD_WAIT, NotResumed, Resumed, Unlaunched};
+use crate::sessions::{ClaimedRecord, RelaunchClaim};
 
 /// The message a released session is re-launched with.
 #[derive(Debug, Clone)]
 pub struct Relaunch {
+    pub message_id: MessageId,
     pub text: String,
     pub context: Vec<ResourceRef>,
     pub grants: SessionGrants,
-}
-
-struct NotResumed {
-    error: RemoteStartError,
-    claimed: bool,
-}
-
-impl From<RemoteStartError> for NotResumed {
-    fn from(error: RemoteStartError) -> Self {
-        Self {
-            error,
-            claimed: false,
-        }
-    }
-}
-
-impl From<SessionsError> for NotResumed {
-    fn from(error: SessionsError) -> Self {
-        Self::from(RemoteStartError::from(error))
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -185,6 +166,10 @@ impl RemoteRunHandler {
             return Err(RemoteStartError::StateLost);
         };
         let prompt = ResourceRef::fold_into(&message.text, &message.context);
+        let said = [OwnerMessage {
+            id: message.message_id.clone(),
+            text: message.text.clone(),
+        }];
         let launched = self
             .relaunch_held(Resumed {
                 context_id,
@@ -193,7 +178,7 @@ impl RemoteRunHandler {
                 dirs: &kept.dirs,
                 engine_session: &kept.engine_session,
                 prompt: &prompt,
-                unrecorded: &message.text,
+                unrecorded: &said,
             })
             .await;
         let (turn, process) = match launched {
@@ -231,7 +216,12 @@ impl RemoteRunHandler {
         let mut cancelled = false;
         while let Ok(command) = control.try_recv() {
             match command {
-                DeviceControl::Steer { text, .. } => texts.push(text),
+                DeviceControl::Steer {
+                    message_id, text, ..
+                } => texts.push(OwnerMessage {
+                    id: message_id,
+                    text,
+                }),
                 DeviceControl::Cancel => cancelled = true,
                 other => {
                     tracing::warn!(%context_id, kind = ?other.kind(), "a command for a session whose re-launch failed was dropped");

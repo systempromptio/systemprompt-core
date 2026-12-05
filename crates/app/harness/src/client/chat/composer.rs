@@ -10,13 +10,17 @@
 //! them is uploaded part by part through the instance's upload routes, and
 //! only a completed upload is referenced by a sent message.
 //!
+//! `message_id` is the key of the message being sent: minted when a send
+//! claims the composer, kept while a failed send leaves the text in place, so
+//! sending it again carries the same key, and cleared when the text changes.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::fmt;
 
 use systemprompt_client::LimitRefusal;
-use systemprompt_identifiers::DocumentUploadId;
+use systemprompt_identifiers::{DocumentUploadId, MessageId};
 
 use crate::client::core::Fault;
 
@@ -78,6 +82,7 @@ pub struct Composer {
     pub text: String,
     pub dictated: bool,
     pub attachments: Vec<Attachment>,
+    pub message_id: Option<MessageId>,
 }
 
 impl Composer {
@@ -137,5 +142,6 @@ impl Composer {
         }
         self.text.push_str(spoken);
         self.dictated = true;
+        self.message_id = None;
     }
 }

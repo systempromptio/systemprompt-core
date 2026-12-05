@@ -7,7 +7,8 @@
 //! both start their role here; what is recorded is only what the log does
 //! not hold yet, since a steer forwarded to a role that ended its turn first
 //! was recorded when it was forwarded: `Resumed::unrecorded` is empty when
-//! the log already holds the whole prompt.
+//! the log already holds the whole prompt, and each message in it is recorded
+//! under its own id, which the log holds at most once.
 //!
 //! A re-launch that fails answers [`Unlaunched`], which says whether the
 //! next turn's prompt was recorded before the failure, so its caller records
@@ -30,7 +31,7 @@ use systemprompt_models::sessions::{REMOTE_STATE_LOST, SessionState, TurnIndex, 
 use super::super::error::RemoteStartError;
 use super::super::launcher::{RoleLaunch, RoleProcess};
 use super::super::owner::SessionOwner;
-use super::super::pump::{prompt_events, record_unrun, run_error};
+use super::super::pump::{OwnerMessage, prompt_events, record_unrun, run_error};
 use super::super::workspace::{SessionDirs, leave_changes};
 use super::RemoteRunHandler;
 use crate::sessions::SessionsError;
@@ -52,7 +53,7 @@ pub(crate) struct Resumed<'a> {
     pub(crate) dirs: &'a SessionDirs,
     pub(crate) engine_session: &'a EngineSessionId,
     pub(crate) prompt: &'a str,
-    pub(crate) unrecorded: &'a str,
+    pub(crate) unrecorded: &'a [OwnerMessage],
 }
 
 #[derive(Debug)]
@@ -76,6 +77,26 @@ impl From<SessionsError> for Unlaunched {
     }
 }
 
+pub(super) struct NotResumed {
+    pub(super) error: RemoteStartError,
+    pub(super) claimed: bool,
+}
+
+impl From<RemoteStartError> for NotResumed {
+    fn from(error: RemoteStartError) -> Self {
+        Self {
+            error,
+            claimed: false,
+        }
+    }
+}
+
+impl From<SessionsError> for NotResumed {
+    fn from(error: SessionsError) -> Self {
+        Self::from(RemoteStartError::from(error))
+    }
+}
+
 impl RemoteRunHandler {
     pub(crate) async fn relaunch_held(
         &self,
@@ -86,14 +107,12 @@ impl RemoteRunHandler {
         let context_id = resumed.context_id;
         let turn = parts.sessions.next_turn(context_id).await?;
         if !resumed.unrecorded.is_empty() {
-            parts
-                .sessions
-                .append_next(
-                    context_id,
-                    turn,
-                    prompt_events(context_id, turn, 0, resumed.unrecorded),
-                )
-                .await?;
+            let events = resumed
+                .unrecorded
+                .iter()
+                .flat_map(|message| prompt_events(message.id.clone(), &message.text))
+                .collect();
+            parts.sessions.append_next(context_id, turn, events).await?;
         }
         let process = self
             .launch(

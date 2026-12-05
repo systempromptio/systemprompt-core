@@ -7,7 +7,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use systemprompt_identifiers::engine::{PermissionId, QuestionId};
-use systemprompt_identifiers::{CallId, ContextId, DeviceId, UserId};
+use systemprompt_identifiers::{CallId, ContextId, DeviceId, MessageId, UserId};
 
 use super::approval::{ApprovalDecisionResponse, ApprovalOutcome, DecisionRecording};
 use super::role::RemoteReply;
@@ -59,6 +59,11 @@ pub enum DeskDecision {
 /// What a client may send a running session: low-volume control, never tool
 /// execution and never a decision.
 ///
+/// A steer carries the client's `message_id`, one per thing the person said
+/// and the same on every retry of it: it is the message's id in the session's
+/// log, and a steer whose id the log already holds is answered as accepted
+/// and neither recorded nor run again.
+///
 /// A held call is decided only on
 /// `POST` [`crate::ApiPaths::APPROVAL_DECISION_ROUTE`], the one path that
 /// records a decision ([`DecisionRecording`]).
@@ -66,6 +71,7 @@ pub enum DeskDecision {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ClientControl {
     Steer {
+        message_id: MessageId,
         text: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         context: Vec<ResourceRef>,
@@ -159,6 +165,7 @@ impl RecordedDecision {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DeviceControl {
     Steer {
+        message_id: MessageId,
         text: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         context: Vec<ResourceRef>,
@@ -198,7 +205,15 @@ impl DeviceControl {
 impl From<ClientControl> for DeviceControl {
     fn from(control: ClientControl) -> Self {
         match control {
-            ClientControl::Steer { text, context } => Self::Steer { text, context },
+            ClientControl::Steer {
+                message_id,
+                text,
+                context,
+            } => Self::Steer {
+                message_id,
+                text,
+                context,
+            },
             ClientControl::Cancel => Self::Cancel,
             ClientControl::Answer {
                 question_id,
@@ -239,6 +254,16 @@ impl From<RecordedDecision> for DeviceControl {
 #[serde(deny_unknown_fields)]
 pub struct ControlSendRequest {
     pub command: ClientControl,
+}
+
+/// What `POST` [`crate::ApiPaths::SESSION_CONTROL_ROUTE`] answers with `202`.
+///
+/// `message_id` names an accepted steer, also one an earlier send with the
+/// same id already placed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ControlAccepted {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message_id: Option<MessageId>,
 }
 
 /// One queued command, addressed to exactly one device: the device the

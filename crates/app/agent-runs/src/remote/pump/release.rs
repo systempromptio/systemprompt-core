@@ -34,14 +34,14 @@ use super::super::runtime::ControlReceiver;
 use super::super::workspace::{forget_markers, leave_changes, retain_for_sweep};
 use super::Pump;
 use super::ending::{Forwarded, not_revoked, relaunch_failed, turn_unrecorded};
-use super::turns::record_unrun;
+use super::turns::{OwnerMessage, record_unrun};
 use crate::sessions::ReleaseDecision;
 
 #[derive(Default)]
 struct Pending {
     texts: Vec<String>,
     context: Vec<ResourceRef>,
-    unrecorded: Vec<String>,
+    unrecorded: Vec<OwnerMessage>,
     cancelled: bool,
 }
 
@@ -58,9 +58,19 @@ impl Pending {
     fn drain(&mut self, control: &mut ControlReceiver, context_id: &ContextId) {
         while let Ok(command) = control.try_recv() {
             match command {
-                DeviceControl::Steer { text, context } => {
+                DeviceControl::Steer {
+                    message_id,
+                    text,
+                    context,
+                } => {
+                    if self.unrecorded.iter().any(|said| said.id == message_id) {
+                        continue;
+                    }
                     self.texts.push(text.clone());
-                    self.unrecorded.push(text);
+                    self.unrecorded.push(OwnerMessage {
+                        id: message_id,
+                        text,
+                    });
                     self.context.extend(context);
                 },
                 DeviceControl::Cancel => self.cancelled = true,
@@ -141,7 +151,7 @@ impl Pump {
         }
     }
 
-    async fn end_with_turn(&self, state: SessionState, unrecorded: &[String]) {
+    async fn end_with_turn(&self, state: SessionState, unrecorded: &[OwnerMessage]) {
         record_unrun(&self.sessions, &self.context_id, unrecorded, None).await;
         leave_changes(&self.dirs, &self.workspace, true).await;
         forget_markers(&self.dirs, &self.context_id).await;
@@ -162,7 +172,6 @@ impl Pump {
         pending: Pending,
     ) -> Option<RoleProcess> {
         let prompt = ResourceRef::fold_into(&pending.texts.join("\n\n"), &pending.context);
-        let unrecorded = pending.unrecorded.join("\n\n");
         let resumed = self
             .relauncher
             .relaunch_held(Resumed {
@@ -172,7 +181,7 @@ impl Pump {
                 dirs: &self.dirs,
                 engine_session,
                 prompt: &prompt,
-                unrecorded: &unrecorded,
+                unrecorded: &pending.unrecorded,
             })
             .await;
         match resumed {
@@ -196,7 +205,7 @@ impl Pump {
         }
     }
 
-    pub(super) fn take_unrun(&mut self, mut texts: Vec<String>) -> Vec<String> {
+    pub(super) fn take_unrun(&mut self, mut texts: Vec<OwnerMessage>) -> Vec<OwnerMessage> {
         self.running.unregister(&self.context_id);
         let mut left = Pending::default();
         left.drain(&mut self.control, &self.context_id);
@@ -204,7 +213,7 @@ impl Pump {
         texts
     }
 
-    async fn abandon(&mut self, unrecorded: Vec<String>, why: AgUiEvent) {
+    async fn abandon(&mut self, unrecorded: Vec<OwnerMessage>, why: AgUiEvent) {
         let texts = self.take_unrun(unrecorded);
         record_unrun(&self.sessions, &self.context_id, &texts, Some(why)).await;
         if let Err(error) = self

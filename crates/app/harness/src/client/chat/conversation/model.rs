@@ -32,9 +32,11 @@ pub struct ToolActivity {
 }
 
 /// A message this device sent, as it was sent: `attachments` holds only the
-/// completed uploads it referenced.
+/// completed uploads it referenced, and `message_id` is the key a re-send of
+/// it carries again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SentMessage {
+    pub message_id: MessageId,
     pub text: String,
     pub attachments: Vec<AttachmentSpec>,
     pub at: DateTime<Utc>,

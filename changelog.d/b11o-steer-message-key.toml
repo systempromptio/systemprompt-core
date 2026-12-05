@@ -1,0 +1,24 @@
+[root]
+section = "Fixed"
+area = "Sessions"
+text = "A steer is keyed by the client's `message_id`, which is the message's id in the session log. A steer whose id the log already holds is answered `202` with that id and is neither recorded nor delivered again, so a client that retries a message after an error answer (a re-launch that recorded the message and then failed) records it once. Appends after the last recorded event leave out owner messages the transcript already holds, and migration 018 makes an owner message's id unique within its session's transcript."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`ClientControl::Steer` and `DeviceControl::Steer` gain a required `message_id: MessageId`; `POST /api/v1/sessions/{context_id}/control` answers `202` with a `ControlAccepted { message_id }` body. Migrate: send one id per thing the person said and the same id on every retry of it."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`remote::Relaunch` gains `message_id`. Migrate: pass the steer's id."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Added"
+text = "`SessionService::holds_message` and `SessionRepository::list_user_message_ids`."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Breaking"
+text = "`client::chat::Composer` gains `message_id: Option<MessageId>` and `SentMessage` gains `message_id`; a send repeated after a failure and `Retry` after `RunFailed` carry the message's key again. Migrate: add the fields to struct literals."

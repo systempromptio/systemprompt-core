@@ -9,6 +9,11 @@
 //! released again is re-launched or ends it; after `CONTROL_ATTEMPTS` such
 //! rounds it is refused, never answered `202` unplaced.
 //!
+//! A steer is keyed by its client's `message_id`: one whose id the session's
+//! log already holds (an earlier send of it was recorded, even if that send
+//! answered an error) is answered `202` with that id and is neither recorded
+//! nor delivered again; every accepted steer is answered with its id.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -22,7 +27,8 @@ use systemprompt_agent_runs::sessions::ControlDelivery;
 use systemprompt_identifiers::{ContextId, UserId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::sessions::{
-    ClientControl, ControlSendRequest, RenameSessionRequest, SetSessionArchivedRequest,
+    ClientControl, ControlAccepted, ControlSendRequest, RenameSessionRequest,
+    SetSessionArchivedRequest,
 };
 
 use super::SessionsState;
@@ -66,6 +72,20 @@ pub(super) async fn send_control(
     a_person(&req_ctx, "send a control command")?;
     let context_id = ContextId::try_new(context_id)?;
     let owner = req_ctx.user_id();
+    let accepted = Json(ControlAccepted {
+        message_id: match &body.command {
+            ClientControl::Steer { message_id, .. } => Some(message_id.clone()),
+            _ => None,
+        },
+    });
+    if let Some(message_id) = &accepted.message_id
+        && state
+            .sessions
+            .holds_message(owner, &context_id, message_id)
+            .await?
+    {
+        return Ok((StatusCode::ACCEPTED, accepted));
+    }
     for _ in 0..CONTROL_ATTEMPTS {
         let delivery = state
             .sessions
@@ -74,7 +94,7 @@ pub(super) async fn send_control(
         if delivery != ControlDelivery::Released
             || released_control(&state, owner, &context_id, body.command.clone()).await?
         {
-            return Ok(StatusCode::ACCEPTED);
+            return Ok((StatusCode::ACCEPTED, accepted));
         }
     }
     Err(RemoteStartError::NotRunning.into())
@@ -91,8 +111,13 @@ async fn released_control(
         .as_ref()
         .ok_or(RemoteStartError::RuntimeUnavailable)?;
     let placed = match command {
-        ClientControl::Steer { text, context } => {
+        ClientControl::Steer {
+            message_id,
+            text,
+            context,
+        } => {
             let message = Relaunch {
+                message_id,
                 text,
                 context,
                 grants: SessionGrants::Checked(state.decider.clone()),

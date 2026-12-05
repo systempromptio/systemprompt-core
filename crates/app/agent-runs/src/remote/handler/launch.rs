@@ -18,7 +18,7 @@ use super::super::error::RemoteStartError;
 use super::super::grants::SessionGrants;
 use super::super::launcher::{DynRoleLauncher, RoleLaunch, RoleProcess};
 use super::super::owner::SessionOwner;
-use super::super::pump::{FIRST_TURN, Pump, prompt_events};
+use super::super::pump::{FIRST_TURN, Pump, opening_prompt_id, prompt_events};
 use super::super::runtime::ControlReceiver;
 use super::super::workspace::{SessionDirs, discard, provision};
 use super::{RemoteRunHandler, StartOrigin};
@@ -97,7 +97,7 @@ impl RemoteRunHandler {
             .append_next(
                 &context_id,
                 FIRST_TURN,
-                prompt_events(&context_id, FIRST_TURN, 0, &request.prompt),
+                prompt_events(opening_prompt_id(&context_id), &request.prompt),
             )
             .await?;
         parts

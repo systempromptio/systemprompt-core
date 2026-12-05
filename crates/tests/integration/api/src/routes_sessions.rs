@@ -844,7 +844,11 @@ async fn control_reaches_the_sessions_device_and_needs_a_runtime_otherwise() -> 
     let state = mount(&pool)?;
     let local = device_session(&state, &owner).await?;
     let remote = remote_session(&state, &owner).await?;
-    let steer = json!({ "command": { "kind": "steer", "text": "use the staging host" } });
+    let steer = json!({ "command": {
+        "kind": "steer",
+        "message_id": uuid::Uuid::new_v4().to_string(),
+        "text": "use the staging host",
+    } });
     let (status, _) = send(
         state.sessions_as(&owner),
         json_post(&format!("/{local}/control"), steer.clone()),

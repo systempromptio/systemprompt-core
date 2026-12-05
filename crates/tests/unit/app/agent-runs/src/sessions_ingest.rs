@@ -12,7 +12,7 @@ use chrono::Utc;
 use systemprompt_agent_runs::sessions::{
     PublishingDevice, SessionRepository, SessionService, SessionsError,
 };
-use systemprompt_identifiers::{AgentName, ContextId, DeviceId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, DeviceId, MessageId, UserId};
 use systemprompt_models::agui::{
     AgUiEvent, CustomPayload, GenericCustomPayload, StepStartedPayload,
 };
@@ -294,6 +294,7 @@ async fn control_is_listed_after_the_cursor_and_acknowledged_once() {
             &d.owner,
             &d.context_id,
             ClientControl::Steer {
+                message_id: MessageId::new("msg-ingest-steer"),
                 text: "look at the tests".into(),
                 context: Vec::new(),
             },

@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use systemprompt_agent_runs::remote::{SessionDirs, SessionGrants, StartOrigin};
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::engine::SessionId as EngineSessionId;
-use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId, ScheduledJobId, UserId};
 use systemprompt_models::sessions::{
     REMOTE_NODE_AT_LIMIT, REMOTE_STATE_LOST, RemoteRoleControl, StartRemoteSessionRequest,
     WorkspaceSource,
@@ -72,7 +72,11 @@ pub(super) async fn until_idle(remote: &Remote) -> Result<()> {
 }
 
 pub(super) fn steer(text: &str) -> Value {
-    json!({ "command": { "kind": "steer", "text": text } })
+    steer_keyed(text, &MessageId::generate())
+}
+
+pub(super) fn steer_keyed(text: &str, message_id: &MessageId) -> Value {
+    json!({ "command": { "kind": "steer", "message_id": message_id.as_str(), "text": text } })
 }
 
 pub(super) async fn control(

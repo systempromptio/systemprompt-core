@@ -3,7 +3,9 @@
 -- messages snapshot when a client opens a session. Ordered by (turn, position).
 -- `part` is the raw part, tool-call arguments verbatim, and is read only by the
 -- instance; `client_part` is the same part with tool-call arguments replaced by
--- the audit redaction, and is the only one a client is served.
+-- the audit redaction, and is the only one a client is served. An owner
+-- message's id is unique within its session, since a client retry sends it
+-- again under the same id.
 CREATE TABLE IF NOT EXISTS session_transcript (
     context_id TEXT NOT NULL REFERENCES session_records(context_id) ON DELETE CASCADE,
     turn INTEGER NOT NULL CHECK (turn >= 0),
@@ -23,3 +25,6 @@ CREATE TABLE IF NOT EXISTS session_transcript (
 
 CREATE INDEX IF NOT EXISTS idx_session_transcript_call
     ON session_transcript(context_id, call_id) WHERE call_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_session_transcript_user_message
+    ON session_transcript(context_id, message_id) WHERE role = 'user';

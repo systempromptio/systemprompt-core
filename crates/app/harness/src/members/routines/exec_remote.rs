@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use systemprompt_identifiers::{AgentName, ContextId};
+use systemprompt_identifiers::{AgentName, ContextId, MessageId};
 use systemprompt_models::sessions::{
     ClientControl, ExecutionMode, ModeAvailability, ModeAvailabilityReport, ModeUnavailable,
     SessionState, StartRemoteSessionRequest, StartRemoteSessionResponse, WorkspaceSource,
@@ -152,6 +152,7 @@ pub(super) async fn steer(
     text: &str,
 ) -> Result<(), ExecError> {
     let command = ClientControl::Steer {
+        message_id: MessageId::generate(),
         text: text.to_owned(),
         context: Vec::new(),
     };

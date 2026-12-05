@@ -54,6 +54,7 @@ pub struct HeldCall {
 
 #[uniffi::remote(Record)]
 pub struct SentMessage {
+    pub message_id: MessageId,
     pub text: String,
     pub attachments: Vec<AttachmentSpec>,
     pub at: DateTime<Utc>,

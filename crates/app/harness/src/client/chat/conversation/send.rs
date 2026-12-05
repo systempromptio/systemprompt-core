@@ -2,8 +2,10 @@
 //! steering it), re-sending the last message after its run failed, and
 //! following the session's stream.
 //!
-//! A re-send delivers the text of the last sent message once, without adding
-//! it to `sent` again; the run's fault is cleared when the instance accepts
+//! A steer carries the composer's message id, so a send repeated after it
+//! failed is the same message to the instance. A re-send delivers the text of
+//! the last sent message once, under that message's id, without adding it to
+//! `sent` again; the run's fault is cleared when the instance accepts
 //! it, and kept beside the refusal in `control_fault` when it does not.
 //!
 //! A send is refused while an attachment is still uploading, and while one
@@ -14,7 +16,7 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_client::PhoneError;
-use systemprompt_identifiers::ContextId;
+use systemprompt_identifiers::{ContextId, MessageId};
 use systemprompt_models::sessions::{
     ClientControl, SessionCursor, StartRemoteSessionRequest, WorkspaceSource,
 };
@@ -47,6 +49,9 @@ impl Conversation {
             if state.send_fault.is_none() {
                 state.sending = true;
                 state.phase = Phase::Waiting;
+                if state.composer.message_id.is_none() {
+                    state.composer.message_id = Some(MessageId::generate());
+                }
                 claimed = Some(state.composer.clone());
             }
         });
@@ -64,6 +69,10 @@ impl Conversation {
                 .control_session(
                     context_id,
                     ClientControl::Steer {
+                        message_id: composer
+                            .message_id
+                            .clone()
+                            .unwrap_or_else(MessageId::generate),
                         text: composer.text.clone(),
                         context: state.context.clone(),
                     },
@@ -106,6 +115,10 @@ impl Conversation {
                         index: state.sent.len(),
                     });
                     state.sent.push(SentMessage {
+                        message_id: composer
+                            .message_id
+                            .clone()
+                            .unwrap_or_else(MessageId::generate),
                         text: composer.text.clone(),
                         attachments: composer.uploaded(),
                         at: now,
@@ -143,6 +156,7 @@ impl Conversation {
             if let (true, Some(last)) = (failed, state.sent.last()) {
                 claimed = Some(Composer {
                     text: last.text.clone(),
+                    message_id: Some(last.message_id.clone()),
                     ..Composer::default()
                 });
                 state.sending = true;

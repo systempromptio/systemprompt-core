@@ -31,8 +31,8 @@ pub use approval::{
     ApprovalView, DecisionRecording, PendingApprovals, SESSION_ALLOW_UNAVAILABLE, input_hash,
 };
 pub use control::{
-    ClientControl, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest, DeskDecision,
-    DeviceControl, RecordedDecision, ResourceRef,
+    ClientControl, ControlAccepted, ControlAck, ControlBatch, ControlEnvelope, ControlSendRequest,
+    DeskDecision, DeviceControl, RecordedDecision, ResourceRef,
 };
 pub use custom::{
     ArtifactUpdatedPayload, ControlAppliedPayload, DeskRequestedPayload, DeskWithdrawnPayload,

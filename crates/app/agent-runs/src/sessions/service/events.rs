@@ -2,12 +2,16 @@
 //! positions or after the last recorded one, and the transcript part each
 //! recorded event derives.
 //!
+//! An append after the last recorded event leaves out every owner message
+//! whose id the transcript already holds, so a message sent again under its
+//! id is recorded once.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use sqlx::PgConnection;
-use systemprompt_identifiers::ContextId;
-use systemprompt_models::agui::AgUiEvent;
+use systemprompt_identifiers::{ContextId, MessageId, UserId};
+use systemprompt_models::agui::{AgUiEvent, MessageRole};
 use systemprompt_models::sessions::{
     ClientSessionEvent, SessionCursor, SessionCustomEvent, SessionEvent, TurnIndex,
 };
@@ -106,6 +110,10 @@ impl SessionService {
         if !instance_kept(&locked.provenance) {
             return Err(SessionsError::DeviceReported(context_id.clone()));
         }
+        let events = Self::without_held_messages(&mut tx, context_id, events).await?;
+        if events.is_empty() {
+            return Ok(Vec::new());
+        }
         let (next, _) = SessionRepository::find_next_position(&mut tx, context_id).await?;
         let mut pending = Vec::with_capacity(events.len());
         for (offset, event) in events.into_iter().enumerate() {
@@ -119,6 +127,43 @@ impl SessionService {
         let recorded = self.record(&mut tx, context_id, &pending).await?;
         tx.commit().await?;
         recorded.into_iter().map(cursor_of).collect()
+    }
+
+    pub async fn holds_message(
+        &self,
+        owner: &UserId,
+        context_id: &ContextId,
+        message_id: &MessageId,
+    ) -> SessionsResult<bool> {
+        self.owned(owner, context_id).await?;
+        let mut conn = self.repo.pool().acquire().await?;
+        let held = SessionRepository::list_user_message_ids(
+            &mut conn,
+            context_id,
+            &[message_id.as_str().to_owned()],
+        )
+        .await?;
+        Ok(!held.is_empty())
+    }
+
+    async fn without_held_messages(
+        conn: &mut PgConnection,
+        context_id: &ContextId,
+        events: Vec<AgUiEvent>,
+    ) -> SessionsResult<Vec<AgUiEvent>> {
+        let asked: Vec<String> = events
+            .iter()
+            .filter_map(user_message_start)
+            .map(|id| id.as_str().to_owned())
+            .collect();
+        if asked.is_empty() {
+            return Ok(events);
+        }
+        let held = SessionRepository::list_user_message_ids(conn, context_id, &asked).await?;
+        Ok(events
+            .into_iter()
+            .filter(|event| text_message_id(event).is_none_or(|id| !held.contains(id)))
+            .collect())
     }
 
     pub(crate) async fn append_custom_in_tx(
@@ -218,5 +263,23 @@ impl SessionService {
             },
         )
         .await
+    }
+}
+
+fn user_message_start(event: &AgUiEvent) -> Option<&MessageId> {
+    match event {
+        AgUiEvent::TextMessageStart { payload, .. } if payload.role == MessageRole::User => {
+            Some(&payload.message_id)
+        },
+        _ => None,
+    }
+}
+
+fn text_message_id(event: &AgUiEvent) -> Option<&MessageId> {
+    match event {
+        AgUiEvent::TextMessageStart { payload, .. } => Some(&payload.message_id),
+        AgUiEvent::TextMessageContent { payload, .. } => Some(&payload.message_id),
+        AgUiEvent::TextMessageEnd { payload, .. } => Some(&payload.message_id),
+        _ => None,
     }
 }
