@@ -205,7 +205,7 @@ pub struct DevicePresencePayload {
 #[serde(tag = "name", content = "value", rename_all = "snake_case")]
 pub enum SessionCustomEvent {
     SessionOpened(SessionOpenedPayload),
-    ApprovalRequested(ApprovalRequestedPayload),
+    ApprovalRequested(Box<ApprovalRequestedPayload>),
     ApprovalDecided(ApprovalDecidedPayload),
     WideningRequested(WidenPolicyRequest),
     ControlApplied(ControlAppliedPayload),
@@ -224,7 +224,7 @@ pub enum SessionCustomEvent {
 
 impl SessionCustomEvent {
     #[must_use]
-    pub const fn held_call(&self) -> Option<&CallId> {
+    pub fn held_call(&self) -> Option<&CallId> {
         match self {
             Self::ApprovalRequested(payload) => Some(&payload.approval.call_id),
             Self::ApprovalDecided(payload) => Some(&payload.call_id),

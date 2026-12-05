@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Mobile"
+text = "the phone binding carries a released `Remote` session (`SessionState::Released`) and a session a schedule started (`SessionProvenance::Schedule`), so a session list holding either decodes on the phone."

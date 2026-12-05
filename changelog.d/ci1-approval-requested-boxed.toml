@@ -1,0 +1,4 @@
+[root]
+section = "Breaking"
+area = "Models"
+text = "`SessionCustomEvent::ApprovalRequested` holds a `Box<ApprovalRequestedPayload>`, and `SessionCustomEvent::held_call` is no longer a `const fn`. The wire shape is unchanged."

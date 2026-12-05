@@ -108,9 +108,9 @@ impl ResourceVisibility for HeldCallVisibility {
                 self.held_call(&CallId::new(subject.id.as_str()), reader)
                     .await
             },
-            SESSION_SUBJECT => {
-                self.session(&ContextId::new(subject.id.as_str()), reader)
-                    .await
+            SESSION_SUBJECT => match ContextId::try_new(subject.id.as_str()) {
+                Ok(context_id) => self.session(&context_id, reader).await,
+                Err(_) => Ok(Visibility::Hidden),
             },
             _ => Ok(Visibility::Hidden),
         }
