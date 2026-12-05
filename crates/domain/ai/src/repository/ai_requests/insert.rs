@@ -42,27 +42,52 @@ fn clean(value: Option<&str>) -> Option<Cow<'_, str>> {
     value.map(without_nul)
 }
 
+struct Derived<'a> {
+    use_completed_at: bool,
+    actor_kind: &'a str,
+    actor_id: &'a str,
+    traffic: TrafficClass,
+    error_message: Option<Cow<'a, str>>,
+    credential: Option<&'a str>,
+    endpoint: Option<&'a str>,
+    route_match: Option<Cow<'a, str>>,
+    system_prompt_override: Option<Cow<'a, str>>,
+    memory_recall: Option<Cow<'a, str>>,
+}
+
+impl<'a> Derived<'a> {
+    fn of(
+        record: &'a AiRequestRecord,
+        columns: AdmittedColumns<'a>,
+    ) -> Result<Self, RepositoryError> {
+        let (actor_kind, actor_id) = record.actor.audit_columns();
+        let served = columns.served_hop;
+        Ok(Self {
+            use_completed_at: is_terminal(record.status),
+            actor_kind,
+            actor_id,
+            traffic: traffic_of(record)?,
+            error_message: clean(record.error_message.as_deref()),
+            credential: served
+                .map(|hop| hop.credential)
+                .or_else(|| record.hop.as_ref().map(|hop| hop.credential.as_str())),
+            endpoint: served
+                .map(|hop| hop.endpoint)
+                .or_else(|| record.hop.as_ref().map(|hop| hop.endpoint.as_str())),
+            route_match: clean(columns.route_match),
+            system_prompt_override: clean(columns.system_prompt_override),
+            memory_recall: clean(columns.memory_recall),
+        })
+    }
+}
+
 pub(super) async fn insert_request_row(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     id: &AiRequestId,
     record: &AiRequestRecord,
     columns: AdmittedColumns<'_>,
 ) -> Result<bool, RepositoryError> {
-    let use_completed_at = is_terminal(record.status);
-    let (actor_kind, actor_id) = record.actor.audit_columns();
-    let traffic = traffic_of(record)?;
-    let error_message = clean(record.error_message.as_deref());
-    let served = columns.served_hop;
-    let credential = served
-        .map(|hop| hop.credential)
-        .or_else(|| record.hop.as_ref().map(|hop| hop.credential.as_str()));
-    let endpoint = served
-        .map(|hop| hop.endpoint)
-        .or_else(|| record.hop.as_ref().map(|hop| hop.endpoint.as_str()));
-    let route_match = clean(columns.route_match);
-    let system_prompt_override = clean(columns.system_prompt_override);
-    let memory_recall = clean(columns.memory_recall);
-
+    let derived = Derived::of(record, columns)?;
     let inserted = sqlx::query!(
             r#"
             INSERT INTO ai_requests (
@@ -111,13 +136,13 @@ pub(super) async fn insert_request_row(
             record.cost_microdollars,
             record.latency_ms,
             record.status.as_str(),
-            error_message.as_deref(),
-            actor_kind,
-            actor_id,
+            derived.error_message.as_deref(),
+            derived.actor_kind,
+            derived.actor_id,
             record.requested_model.as_deref(),
             record.instance_id as _,
             record.tokens.reasoning_tokens,
-            use_completed_at,
+            derived.use_completed_at,
             record.client_session_id as _,
             record.request_kind.as_str(),
             record.origin.client.as_str(),
@@ -125,13 +150,13 @@ pub(super) async fn insert_request_row(
             record.origin.attestation.as_str(),
             record.attribution.api_key_id as _,
             columns.has_offered_tools,
-            credential,
-            endpoint,
-            traffic.as_str(),
-            served.map(|hop| hop.provider),
-            route_match.as_deref(),
-            system_prompt_override.as_deref(),
-            memory_recall.as_deref()
+            derived.credential,
+            derived.endpoint,
+            derived.traffic.as_str(),
+            columns.served_hop.map(|hop| hop.provider),
+            derived.route_match.as_deref(),
+            derived.system_prompt_override.as_deref(),
+            derived.memory_recall.as_deref()
         )
         .fetch_optional(&mut **tx)
         .await?;
