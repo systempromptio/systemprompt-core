@@ -151,7 +151,7 @@ pub enum RouteGroup {
 }
 
 /// Everything the host applies around a router before mounting it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RouteProtection {
     pub policy: AuthzPolicy,
     pub context: ContextKind,

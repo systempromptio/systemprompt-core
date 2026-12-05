@@ -3,8 +3,10 @@
 //! [`mount_admitted`] re-checks the whole handoff first ([`recheck`]), then
 //! mounts every admitted route set its role serves: the set's state is
 //! resolved through the kernel with exactly the handles its base was
-//! conferred, each declared route is protected with its own spec, and the
-//! routes of every set at one base are placed there together, after the
+//! conferred, the routes of a set whose plans are equal are protected once,
+//! together, so they share one rate-limit bucket per client as a single
+//! declaration does, and the routes of every set at one base are placed there
+//! together, after the
 //! server's `decorate` hook has layered the request extensions every
 //! composition route reads (the governance watch, the services refresh). A
 //! set whose
@@ -31,6 +33,8 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use systemprompt_extension::admitted::AdmittedRouteSet;
+use systemprompt_extension::reserved::Reservations;
 use systemprompt_extension::router::{
     BasePath, BaseRef, BodyLimit, DynProxyBackendResolver, RouteCondition, RouteDef, RouteSet,
     RouteSpec, SetWraps, full_path, shadows_reserved_literal,
@@ -95,20 +99,7 @@ pub fn mount_admitted(
         let resolved = kernel.route_scoped(&set.owner, set.standing, &set.handles);
         let routers = set.set.materialize(&resolved)?;
         let wraps = set.set.materialize_wraps(&resolved)?;
-        let mut group = Router::new();
-        for (def, router) in set.set.defs().iter().zip(routers) {
-            check_route_body_limit(set.set.base(), def, layers)?;
-            let protected = mount_route(router, &set.set, def, &wraps, layers, base)?;
-            group = group.merge(
-                if set.standing == StandingTag::Install
-                    && shadows_reserved_literal(admitted.reservations(), set.set.base(), def)
-                {
-                    reserved_guard::guarded(protected, LayerReach::Routes, admitted.reservations())
-                } else {
-                    protected
-                },
-            );
-        }
+        let group = mount_set(set, routers, &wraps, layers, admitted.reservations(), base)?;
         match by_base.iter_mut().find(|(at, _)| *at == base) {
             Some((_, existing)) => *existing = std::mem::take(existing).merge(group),
             None => by_base.push((base, group)),
@@ -124,7 +115,7 @@ pub fn mount_admitted(
 /// set: the outer protection (the route's spec with the set's layers), the
 /// token gate's inner user protection, the mount conditions and the body limit
 /// the route declares.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoutePlan {
     pub outer: RouteProtection,
     pub inner: Option<RouteProtection>,
@@ -150,33 +141,89 @@ pub fn route_plan(set: &RouteSet, def: &RouteDef) -> RoutePlan {
     }
 }
 
-fn mount_route(
+struct PlannedGroup {
+    plan: RoutePlan,
+    guarded: bool,
+    path: String,
     router: Router,
-    set: &RouteSet,
-    def: &RouteDef,
+}
+
+fn mount_set(
+    set: &AdmittedRouteSet,
+    routers: Vec<Router>,
     wraps: &SetWraps,
     layers: &MountLayers,
+    reservations: Reservations,
     base: BasePath,
 ) -> Result<Router, MountError> {
-    let plan = route_plan(set, def);
-    let path = || full_path(set.base(), def.path.as_str());
-    let router = match plan.body {
+    let mut planned: Vec<PlannedGroup> = Vec::new();
+    for (def, router) in set.set.defs().iter().zip(routers) {
+        check_route_body_limit(set.set.base(), def, layers)?;
+        let plan = route_plan(&set.set, def);
+        let path = full_path(set.set.base(), def.path.as_str());
+        let router = bound_body(router, plan.body, wraps, &path)?;
+        let guarded = set.standing == StandingTag::Install
+            && shadows_reserved_literal(reservations, set.set.base(), def);
+        match planned
+            .iter_mut()
+            .find(|group| group.plan == plan && group.guarded == guarded)
+        {
+            Some(group) => group.router = std::mem::take(&mut group.router).merge(router),
+            None => planned.push(PlannedGroup {
+                plan,
+                guarded,
+                path,
+                router,
+            }),
+        }
+    }
+    let mut mounted = Router::new();
+    for group in planned {
+        let protected = mount_plan(group.router, &group.plan, wraps, layers, base, &group.path)?;
+        mounted = mounted.merge(if group.guarded {
+            reserved_guard::guarded(protected, LayerReach::Routes, reservations)
+        } else {
+            protected
+        });
+    }
+    Ok(mounted)
+}
+
+fn bound_body(
+    router: Router,
+    body: BodyLimit,
+    wraps: &SetWraps,
+    path: &str,
+) -> Result<Router, MountError> {
+    match body {
         BodyLimit::Named(limit) => {
             let bytes = wraps
                 .named(limit)
                 .ok_or_else(|| MountError::NamedBodyLimitUnresolved {
                     limit,
-                    path: path(),
+                    path: path.to_owned(),
                 })?;
-            router.layer(DefaultBodyLimit::max(bytes))
+            Ok(router.layer(DefaultBodyLimit::max(bytes)))
         },
-        BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) => router,
-    };
+        BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) => Ok(router),
+    }
+}
+
+fn mount_plan(
+    router: Router,
+    plan: &RoutePlan,
+    wraps: &SetWraps,
+    layers: &MountLayers,
+    base: BasePath,
+    path: &str,
+) -> Result<Router, MountError> {
     let router = match (plan.inner.as_ref(), wraps.token_gate.as_ref()) {
         (Some(inner), Some(gate)) => gate(protect(router, inner, layers, base.path())?),
         (None, None) => router,
         (Some(_), None) | (None, Some(_)) => {
-            return Err(MountError::TokenGateUnbound { path: path() });
+            return Err(MountError::TokenGateUnbound {
+                path: path.to_owned(),
+            });
         },
     };
     let protected = if matches!(plan.body, BodyLimit::Bytes(_)) {
@@ -260,19 +307,8 @@ pub fn gateway_routes(
         let routers = set.materialize(&resolved)?;
         let wraps = set.materialize_wraps(&resolved)?;
         for (def, router) in set.defs().iter().zip(routers) {
-            let router = match def.spec.limits.body {
-                BodyLimit::Named(limit) => {
-                    let bytes =
-                        wraps
-                            .named(limit)
-                            .ok_or_else(|| MountError::NamedBodyLimitUnresolved {
-                                limit,
-                                path: full_path(set.base(), def.path.as_str()),
-                            })?;
-                    router.layer(DefaultBodyLimit::max(bytes))
-                },
-                BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) => router,
-            };
+            let path = full_path(set.base(), def.path.as_str());
+            let router = bound_body(router, def.spec.limits.body, &wraps, &path)?;
             mounted.push(MountedGatewayRoute {
                 router,
                 protection: protection_of(&def.spec),
