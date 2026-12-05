@@ -21,6 +21,13 @@
 //! mount conditions; its body cell names a named body limit and its rate
 //! cells read `-` for an unthrottled route.
 //!
+//! A fixture row changes only for a stated reason. A privileged-shape row may
+//! be added by the lane that converts its routes to a member route set: the
+//! new row equals the hand rows of its base cell for cell (group, allowed
+//! caller types, verifier, public, context, rate scope, budget, bearer window
+//! and body) and, where the base is shared with routes of another shape, is
+//! pinned to the converted routes. No other added shape row is accepted.
+//!
 //! With each member the composition lets be disabled turned off (with the
 //! members that depend on it), the projection equals the full composition's
 //! less the disabled members' own routes and provided conferrals: every
