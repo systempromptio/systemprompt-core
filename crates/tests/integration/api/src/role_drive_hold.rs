@@ -370,12 +370,12 @@ async fn another_sessions_allow_admits_no_write() -> Result<()> {
     let other = session(&ledger, &owner.user_id).await?;
     let created = create_markdown(&state, &owner).await?;
     let mut all = writes(&id_of(&created), &head_of(&created))?;
-    let trash = all.swap_remove(0);
-    let call = allowed(&ledger, (&owner.user_id, &holder), &trash).await?;
+    let rename = all.swap_remove(1);
+    let call = allowed(&ledger, (&owner.user_id, &holder), &rename).await?;
 
     let foreign = send_write(
         role_app(&state, &owner.user_id, &other),
-        &trash,
+        &rename,
         Some(&call),
     )
     .await?;
@@ -385,7 +385,7 @@ async fn another_sessions_allow_admits_no_write() -> Result<()> {
 
     let own = send_write(
         role_app(&state, &owner.user_id, &holder),
-        &trash,
+        &rename,
         Some(&call),
     )
     .await?;
