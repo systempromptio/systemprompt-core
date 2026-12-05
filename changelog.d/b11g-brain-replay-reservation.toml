@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Brain"
+text = "A proposal replay reserves its share of the daily extraction budget in the token ledger, under a lock, before its first model call, and settles the reservation to what it spent once its transaction is rolled back, so concurrent replays cannot spend the same tokens. Spend is settled even when the rollback fails, and a replay whose request is cancelled leaves its whole reservation counted rather than losing what it spent."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Breaking"
+text = "`ExtractionRepository::record_replay_spend` returns the `BrainExtractionId` of the row it writes. Migrate: use or discard the returned id."
+
+[[crate]]
+name = "systemprompt-brain"
+section = "Added"
+text = "`ExtractionRepository::lock_budget` and `ExtractionRepository::settle_replay_spend`."

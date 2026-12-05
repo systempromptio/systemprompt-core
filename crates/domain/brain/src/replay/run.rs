@@ -7,9 +7,11 @@
 //! Extraction model calls do happen. A run is refused once the day's
 //! extraction budget is spent, and is capped by `max_events` and by an
 //! eighth of the daily token budget or what is left of it, whichever is
-//! smaller (a proposal replay is two runs). Nothing the calls record
-//! survives the rollback except their spend, which is written to the same
-//! token ledger live extraction draws from.
+//! smaller (a proposal replay is two runs). That cap is reserved in the same
+//! token ledger live extraction draws from before the first call, under a
+//! lock, so concurrent runs cannot overspend; nothing the calls record
+//! survives the rollback, and the reservation is settled to the run's spend
+//! whether the rollback succeeds or not.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -28,7 +30,7 @@ use systemprompt_models::brain::{
     SynonymsDoc,
 };
 
-use super::budget::{CountingModel, record_spend, remaining_budget};
+use super::budget::{CountingModel, reserve_budget, settle_spend};
 use super::diff;
 use super::store::ReplayRepository;
 use crate::error::BrainResult;
@@ -130,9 +132,14 @@ impl ReplayService {
             event_cap,
         } = run;
         let max_events = event_cap.map_or(self.max_events, |cap| cap.min(self.max_events));
-        let remaining = remaining_budget(self.repos.write_pool(), &self.profile).await?;
-        let budget = (self.profile.extraction.daily_token_budget / BUDGET_SHARE).min(remaining);
-        let counting = Arc::new(CountingModel::new(model, budget));
+        let reservation = reserve_budget(
+            self.repos.write_pool(),
+            &self.profile,
+            BUDGET_SHARE,
+            &version,
+        )
+        .await?;
+        let counting = Arc::new(CountingModel::new(model, reservation.budget));
         let client: Arc<dyn BrainModelClient> = Arc::<CountingModel>::clone(&counting);
         let pipeline =
             BrainPipeline::builder(Arc::clone(&self.repos), client, self.profile.clone())
@@ -159,13 +166,15 @@ impl ReplayService {
         let written = match replayed {
             Ok(()) => ReplayRepository::facts_in_transaction(&mut tx, &landed).await,
             Err(error) => {
-                tx.rollback().await?;
-                record_spend(self.repos.write_pool(), &counting, &report.pipeline_version).await?;
+                let rolled_back = tx.rollback().await;
+                settle_spend(self.repos.write_pool(), &reservation, &counting).await?;
+                rolled_back?;
                 return Err(error);
             },
         };
-        tx.rollback().await?;
-        record_spend(self.repos.write_pool(), &counting, &report.pipeline_version).await?;
+        let rolled_back = tx.rollback().await;
+        settle_spend(self.repos.write_pool(), &reservation, &counting).await?;
+        rolled_back?;
         let written = written?;
         let stored = ReplayRepository::stored(self.repos.read_pool(), &written).await?;
         diff::tally(&mut report, &written, &stored);

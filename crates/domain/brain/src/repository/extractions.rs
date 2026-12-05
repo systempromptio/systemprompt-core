@@ -1,7 +1,9 @@
 //! [`ExtractionRepository`]: one row per extraction call, keyed so a replay
 //! of the same event under the same pipeline version never records (or
 //! bills) the call twice. A proposal replay's spend is one row of its own
-//! (extractor `replay`), so every token the brain spends sums in one ledger.
+//! (extractor `replay`), so every token the brain spends sums in one ledger:
+//! it is written as a reservation of the run's whole budget under the budget
+//! lock before any call, and settled to what the run spent afterwards.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -66,7 +68,7 @@ impl ExtractionRepository {
         version: &PipelineVersion,
         input_tokens: u64,
         output_tokens: u64,
-    ) -> Result<(), RepositoryError> {
+    ) -> Result<BrainExtractionId, RepositoryError> {
         let id = BrainExtractionId::generate();
         sqlx::query!(
             "INSERT INTO brain_extractions
@@ -75,6 +77,32 @@ impl ExtractionRepository {
              VALUES ($1, $1, $2, 'replay', 'replay', '{}'::jsonb, $3, $4)",
             id as _,
             version as _,
+            saturating_u64(input_tokens),
+            saturating_u64(output_tokens),
+        )
+        .execute(executor)
+        .await?;
+        Ok(id)
+    }
+
+    pub async fn lock_budget(conn: &mut PgConnection) -> Result<(), RepositoryError> {
+        sqlx::query_scalar!(
+            r#"SELECT 1 AS "locked!" FROM pg_advisory_xact_lock(hashtext('brain_budget'))"#
+        )
+        .fetch_one(conn)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn settle_replay_spend(
+        executor: impl PgExecutor<'_>,
+        id: &BrainExtractionId,
+        input_tokens: u64,
+        output_tokens: u64,
+    ) -> Result<(), RepositoryError> {
+        sqlx::query!(
+            "UPDATE brain_extractions SET input_tokens = $2, output_tokens = $3 WHERE id = $1",
+            id as _,
             saturating_u64(input_tokens),
             saturating_u64(output_tokens),
         )
