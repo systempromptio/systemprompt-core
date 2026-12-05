@@ -8,7 +8,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{DocumentCommentId, DocumentId, DocumentRevisionId};
 use systemprompt_models::documents::{NodeKind, Projection, ProjectionNode};
 use systemprompt_traits::RepositoryError;
@@ -106,7 +107,7 @@ impl DocumentService {
         let Some(comment) = &policy.answering else {
             return Ok(());
         };
-        let answered = retry_conflicts(|| async move {
+        let answered = retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             let mut tx = self.repos.documents.begin().await?;
             let answered =
                 DocumentCommentRepository::set_answering_in(&mut tx, document, comment, revision)

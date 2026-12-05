@@ -11,7 +11,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_models::documents::{DocumentFormat, Projection};
 use systemprompt_traits::RepositoryError;
 
@@ -114,7 +115,7 @@ impl DocumentService {
         let paths = self.project_paths(document.format, bytes).await?;
         let parent = self.parent_ids(&document, revision).await?;
         let (document, paths, parent) = (&document, &paths, &parent);
-        retry_conflicts(|| async move {
+        retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             let mut tx = self.repos.documents.begin().await?;
             if DocumentNodeIdRepository::lock_revision(&mut tx, &revision.id).await? {
                 return Ok(0);

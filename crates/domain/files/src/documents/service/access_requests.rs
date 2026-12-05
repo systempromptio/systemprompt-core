@@ -14,7 +14,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{DocumentAccessRequestId, DocumentId, TraceId};
 use systemprompt_models::auth::{AuthenticatedUser, Permission};
 use systemprompt_models::documents::{
@@ -191,7 +192,10 @@ impl DocumentService {
         share: ShareRequest,
         trace: &TraceId,
     ) -> Result<bool, DocumentsError> {
-        retry_conflicts(|| self.grant_request_once(who, request, share.clone(), trace)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.grant_request_once(who, request, share.clone(), trace)
+        })
+        .await
     }
 
     async fn grant_request_once(

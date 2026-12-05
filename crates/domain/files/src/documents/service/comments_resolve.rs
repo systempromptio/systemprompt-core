@@ -8,7 +8,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::TraceId;
 use systemprompt_models::auth::AuthenticatedUser;
 use systemprompt_models::documents::{DocumentAction, DocumentCommentResolvedEvent};
@@ -42,7 +43,7 @@ impl DocumentService {
             self.resolve_revision(&current, Some(revision)).await?;
         }
         let (current, open, answering) = (&current, &open, answering.as_ref());
-        retry_conflicts(|| async move {
+        retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             let mut tx = self.repos.documents.begin().await?;
             if !DocumentCommentRepository::resolve_in(&mut tx, document, comment, &who.id).await? {
                 return Err(DocumentsError::CommentNotFound {

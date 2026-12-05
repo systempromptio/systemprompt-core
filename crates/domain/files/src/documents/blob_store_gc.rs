@@ -9,11 +9,12 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::ContentHash;
 use systemprompt_traits::{FileStorageError, StoredFileId};
 
 use super::blob_store::{BlobStore, BlobStoreError, GcReport, bounded};
-use super::transient::retry_conflicts;
+use super::transient::DOCUMENT_CONFLICTS;
 
 impl BlobStore {
     pub async fn delete_unreferenced(
@@ -56,7 +57,10 @@ impl BlobStore {
         hash: &ContentHash,
         storage_id: &StoredFileId,
     ) -> Result<bool, BlobStoreError> {
-        retry_conflicts(|| self.start_collection_once(hash, storage_id)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.start_collection_once(hash, storage_id)
+        })
+        .await
     }
 
     async fn start_collection_once(
@@ -75,7 +79,10 @@ impl BlobStore {
         hash: &ContentHash,
         storage_id: &StoredFileId,
     ) -> Result<bool, BlobStoreError> {
-        retry_conflicts(|| self.finish_collection_once(hash, storage_id)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.finish_collection_once(hash, storage_id)
+        })
+        .await
     }
 
     async fn finish_collection_once(

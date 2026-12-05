@@ -7,7 +7,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::DocumentId;
 use systemprompt_traits::RepositoryError;
 use uuid::Uuid;
@@ -18,7 +19,7 @@ use crate::documents::models::GrantActor;
 
 impl DocumentGrantRepository {
     pub async fn delete(&self, id: Uuid, actor: &GrantActor) -> RepoResult<bool> {
-        let deleted = retry_conflicts(|| async move {
+        let deleted = retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             sqlx::query_scalar!(
                 r#"WITH g AS (DELETE FROM document_grants WHERE id = $1 RETURNING *),
                lost AS (
@@ -62,7 +63,7 @@ impl DocumentGrantRepository {
         id: &DocumentId,
         actor: &GrantActor,
     ) -> RepoResult<u64> {
-        let revoked = retry_conflicts(|| async move {
+        let revoked = retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             sqlx::query_scalar!(
                 r#"WITH g AS (DELETE FROM document_grants WHERE document_id = $1::text::uuid
                           RETURNING *),
@@ -102,7 +103,7 @@ impl DocumentGrantRepository {
     }
 
     pub async fn sweep_expired(&self, limit: i64) -> RepoResult<u64> {
-        let swept = retry_conflicts(|| async move {
+        let swept = retry_conflicts(&DOCUMENT_CONFLICTS, || async move {
             sqlx::query_scalar!(
                 r#"WITH g AS (
                    DELETE FROM document_grants

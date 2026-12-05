@@ -78,9 +78,10 @@ pub use models::{
 };
 
 pub use services::{
-    BoxFuture, BudgetedDb, CONFLICT_RETRY_ATTEMPTS, Database, DatabaseCliDisplay, DatabaseExt,
-    DatabaseProvider, DbPool, PoolConfig, PostgresProvider, SchemaEpoch, SqlExecutor,
-    retry_transaction_conflicts, with_transaction_retry,
+    BoxFuture, BudgetedDb, CONFLICT_RETRY_ATTEMPTS, ConflictRetry, Database, DatabaseCliDisplay,
+    DatabaseExt, DatabaseProvider, DbPool, PoolConfig, PostgresProvider, SchemaEpoch,
+    SerializationConflict, SqlExecutor, retry_conflicts, retry_transaction_conflicts,
+    with_transaction_retry,
 };
 
 pub use services::{

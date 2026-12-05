@@ -6,8 +6,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
 use sqlx::Acquire;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{ContentHash, DocumentId, UserId};
 
 use super::DocumentMediaRepository;
@@ -59,7 +60,10 @@ impl DocumentMediaRepository {
         hashes: &[String],
         admitted_by: &[String],
     ) -> RepoResult<()> {
-        retry_conflicts(|| self.complete_backfill_once(document, hashes, admitted_by)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.complete_backfill_once(document, hashes, admitted_by)
+        })
+        .await
     }
 
     async fn complete_backfill_once(

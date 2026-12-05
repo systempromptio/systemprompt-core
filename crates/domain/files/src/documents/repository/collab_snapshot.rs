@@ -4,11 +4,12 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::DocumentEditSessionId;
 
 use super::collab_updates::{DocumentCollabRepository, SnapshotMark};
 use super::rows::RepoResult;
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
 
 impl DocumentCollabRepository {
     pub async fn set_snapshot(
@@ -16,7 +17,10 @@ impl DocumentCollabRepository {
         session: &DocumentEditSessionId,
         snapshot: SnapshotMark<'_>,
     ) -> RepoResult<bool> {
-        retry_conflicts(|| self.set_snapshot_once(session, snapshot)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.set_snapshot_once(session, snapshot)
+        })
+        .await
     }
 
     async fn set_snapshot_once(

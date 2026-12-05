@@ -11,7 +11,8 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
+use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{
     DocumentFolderId, DocumentId, DocumentRevisionId, DocumentTemplateId, UserId,
 };
@@ -49,7 +50,7 @@ pub enum SubtreeTrash {
 
 impl DocumentFolderRepository {
     pub async fn insert(&self, request: NewFolder) -> RepoResult<DocumentFolder> {
-        retry_conflicts(|| self.insert_once(request.clone())).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || self.insert_once(request.clone())).await
     }
 
     async fn insert_once(&self, request: NewFolder) -> RepoResult<DocumentFolder> {
@@ -153,7 +154,10 @@ impl DocumentFolderRepository {
         by: &UserId,
         plan: SubtreeTrashPlan<'_>,
     ) -> RepoResult<SubtreeTrash> {
-        retry_conflicts(|| self.trash_subtree_once(root, by, plan)).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || {
+            self.trash_subtree_once(root, by, plan)
+        })
+        .await
     }
 
     async fn trash_subtree_once(

@@ -11,6 +11,11 @@
 //! error returns at once; a conflict on the last attempt returns
 //! [`RepositoryError::ConflictRetriesExhausted`] carrying it as the source.
 //!
+//! [`retry_conflicts`] is the same re-run for a domain whose transaction
+//! fails with its own error type ([`SerializationConflict`]) and paces its
+//! attempts with its own [`ConflictRetry`]; a conflict on the last attempt
+//! returns that error unchanged.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -32,6 +37,25 @@ const CONFLICT_RETRY: RetryConfig = RetryConfig {
     max_delay: Duration::from_millis(80),
     jitter: true,
 };
+
+/// How a domain names and paces the transactions it re-runs on a conflict.
+#[derive(Debug, Clone, Copy)]
+pub struct ConflictRetry {
+    pub operation: &'static str,
+    pub config: RetryConfig,
+}
+
+/// An error that may be the aborted side of a deadlock or serialization
+/// conflict, so the transaction that raised it may run again.
+pub trait SerializationConflict {
+    fn is_serialization_conflict(&self) -> bool;
+}
+
+impl SerializationConflict for RepositoryError {
+    fn is_serialization_conflict(&self) -> bool {
+        self.is_serialization_failure()
+    }
+}
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -77,6 +101,22 @@ where
     retry_async(&cfg, "transaction", classify, attempt).await
 }
 
+pub async fn retry_conflicts<T, E, F, Fut>(policy: &ConflictRetry, transaction: F) -> Result<T, E>
+where
+    F: Fn() -> Fut,
+    Fut: Future<Output = Result<T, E>>,
+    E: SerializationConflict + std::fmt::Display,
+{
+    let classify = |error: &E| {
+        if error.is_serialization_conflict() {
+            Outcome::Transient { retry_after: None }
+        } else {
+            Outcome::Permanent
+        }
+    };
+    retry_async(&policy.config, policy.operation, classify, transaction).await
+}
+
 pub async fn retry_transaction_conflicts<T, F, Fut>(
     operation: &'static str,
     transaction: F,
@@ -85,14 +125,11 @@ where
     F: Fn() -> Fut,
     Fut: Future<Output = Result<T, RepositoryError>>,
 {
-    let classify = |error: &RepositoryError| {
-        if error.is_serialization_failure() {
-            Outcome::Transient { retry_after: None }
-        } else {
-            Outcome::Permanent
-        }
+    let policy = ConflictRetry {
+        operation,
+        config: CONFLICT_RETRY,
     };
-    retry_async(&CONFLICT_RETRY, operation, classify, transaction)
+    retry_conflicts(&policy, transaction)
         .await
         .map_err(|error| {
             if error.is_serialization_failure() {

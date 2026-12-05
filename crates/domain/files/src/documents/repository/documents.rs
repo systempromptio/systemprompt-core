@@ -5,9 +5,9 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use crate::documents::transient::retry_conflicts;
+use crate::documents::transient::DOCUMENT_CONFLICTS;
 use chrono::{DateTime, Utc};
-use systemprompt_database::DbPool;
+use systemprompt_database::{DbPool, retry_conflicts};
 use systemprompt_identifiers::{
     DocumentFolderId, DocumentId, DocumentRevisionId, DocumentTemplateId, UserId,
 };
@@ -69,7 +69,7 @@ impl DocumentRepository {
     }
 
     pub async fn insert(&self, request: NewDocument) -> RepoResult<Document> {
-        retry_conflicts(|| self.insert_once(request.clone())).await
+        retry_conflicts(&DOCUMENT_CONFLICTS, || self.insert_once(request.clone())).await
     }
 
     async fn insert_once(&self, request: NewDocument) -> RepoResult<Document> {
