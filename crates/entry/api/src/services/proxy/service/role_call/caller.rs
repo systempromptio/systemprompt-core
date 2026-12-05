@@ -13,7 +13,16 @@
 //! still undecided is answered pending with the held call's id (a retry with
 //! the same input rejoins it), and any other outcome is refused with the
 //! ledger's reason. A server no longer an enabled internal server, a ledger
-//! the proxy cannot read and an evaluation that could not run are refused.
+//! the proxy cannot read, an evaluation that could not run and a hold whose
+//! timings the governance engine does not declare are refused.
+//!
+//! An anonymous caller is never held for: its pending call is refused
+//! `caller_unidentified` (the sibling `unidentified` module refuses its
+//! `tools/call` before it is evaluated).
+//!
+//! A held call binds its owner, server, tool and input, not the client that
+//! opened it: another client of the same owner sending the identical call
+//! spends the same allow, since only the owner decides.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -29,6 +38,7 @@ use systemprompt_governance::authz::{Decision, PendingReason};
 use systemprompt_governance::policy::{ApprovalSettings, GovernanceEngine};
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, ServiceName};
 use systemprompt_models::RequestContext;
+use systemprompt_models::auth::UserType;
 use systemprompt_runtime::AppContext;
 use systemprompt_traits::{ConfigWatch, HoldOutcome, HoldRequest};
 
@@ -37,10 +47,10 @@ use super::super::external_governance::{
     Settled, decide, record_admission, record_invalid_name, record_refusal,
 };
 use super::frame::{RoleFrame, classify_any};
+use super::unidentified::UNIDENTIFIED;
 use super::verdict::pending;
 use super::{FRAME_POLICY, RoleGate, answer, forward_judged, read_posted, refuse_unreadable};
 
-const REQUIRE_APPROVAL: &str = "require_approval";
 const HELD_CALL_POLICY: &str = "held_call_approval";
 const GOVERNANCE_POLICY: &str = "governance_chain";
 
@@ -198,8 +208,16 @@ async fn hold(
     ) else {
         return unavailable();
     };
+    if caller.user_type() == UserType::Anon {
+        return Settlement::Refuse(
+            UNIDENTIFIED,
+            "a governed tools/call needs an authenticated caller".to_owned(),
+        );
+    }
+    let Some(settings) = approval_settings(ctx) else {
+        return unavailable();
+    };
     let PendingReason::ApprovalRequired { rule, .. } = reason;
-    let settings = approval_settings(ctx);
     let request = HoldRequest {
         owner: caller.user_id(),
         server: &server,
@@ -246,20 +264,19 @@ fn unavailable() -> Settlement {
     )
 }
 
-fn approval_settings(ctx: &AppContext) -> ApprovalSettings {
-    ctx.kernel()
-        .state()
-        .get::<ConfigWatch<GovernanceEngine>>()
-        .map(ConfigWatch::get)
-        .inspect_err(
-            |error| tracing::warn!(%error, "no governance engine; default approval timings"),
-        )
-        .ok()
-        .and_then(|engine| {
-            engine
-                .policies()
-                .find(|(config, _)| config.id.as_str() == REQUIRE_APPROVAL)
-                .map(|(config, _)| ApprovalSettings::from_params(&config.params))
-        })
-        .unwrap_or_default()
+fn approval_settings(ctx: &AppContext) -> Option<ApprovalSettings> {
+    let engine = match ctx.kernel().state().get::<ConfigWatch<GovernanceEngine>>() {
+        Ok(watch) => watch.get(),
+        Err(error) => {
+            tracing::warn!(%error, "no governance engine, so a pending call is not held");
+            return None;
+        },
+    };
+    let settings = engine.approval_settings();
+    if settings.is_none() {
+        tracing::warn!(
+            "the governance chain declares no require-approval timings, so a pending call is not held"
+        );
+    }
+    settings
 }

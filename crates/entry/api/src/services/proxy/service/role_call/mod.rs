@@ -41,7 +41,9 @@
 //! module): an allow or a warn is forwarded, a deny is refused, and a pending
 //! verdict holds the call through the held-call ledger, which waits the
 //! require-approval hold for its owner's decision and then forwards the call
-//! once, or answers it pending with the held call's id.
+//! once, or answers it pending with the held call's id. A request to a managed
+//! server with no caller or an anonymous one has its `tools/call` refused
+//! (`caller_unidentified`) before the server, and opens no held call.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -51,6 +53,7 @@ mod call;
 mod caller;
 mod frame;
 mod strict;
+mod unidentified;
 mod verdict;
 
 use axum::Json;
@@ -61,6 +64,7 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use systemprompt_identifiers::ServiceName;
 use systemprompt_models::RequestContext;
+use systemprompt_models::auth::UserType;
 use systemprompt_models::sessions::is_role_purpose;
 use systemprompt_runtime::AppContext;
 
@@ -119,12 +123,15 @@ pub(super) async fn gate(
     caller: Option<&RequestContext>,
     request: Request<Body>,
 ) -> Result<RoleGate, ProxyError> {
+    if !managed_mcp {
+        return Ok(RoleGate::Forward(request));
+    }
     match caller {
-        Some(caller) if managed_mcp && is_role_caller(Some(caller)) => {
-            govern(ctx, service, caller, request).await
+        Some(caller) if is_role_caller(Some(caller)) => govern(ctx, service, caller, request).await,
+        Some(caller) if caller.user_type() != UserType::Anon => {
+            caller::govern(ctx, service, caller, request).await
         },
-        Some(caller) if managed_mcp => caller::govern(ctx, service, caller, request).await,
-        _ => Ok(RoleGate::Forward(request)),
+        _ => unidentified::govern_unidentified(service, request).await,
     }
 }
 

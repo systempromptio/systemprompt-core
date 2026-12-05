@@ -4,8 +4,10 @@
 //! with its held call's id and never reaches the server, a retry with the
 //! same arguments rejoins that held call, the owner's allow admits exactly
 //! one call, and the next call is held anew; another user's decision admits
-//! nothing; a frame that is not a `tools/call` passes; and a batch carrying a
-//! `tools/call` is refused.
+//! nothing; a frame that is not a `tools/call` passes; a batch carrying a
+//! `tools/call` is refused; and an anonymous caller's `tools/call` is refused
+//! `caller_unidentified` before the server, holding nothing, while its other
+//! frames pass.
 
 use anyhow::Result;
 use axum::body::Body;
@@ -15,6 +17,7 @@ use systemprompt_identifiers::{
     Actor, AgentName, CallId, ContextId, JwtToken, SessionId, TraceId, UserId,
 };
 use systemprompt_models::RequestContext;
+use systemprompt_models::auth::UserType;
 use systemprompt_models::sessions::ApprovalDecision;
 use tower::ServiceExt;
 
@@ -48,6 +51,15 @@ async fn post_as(
     agent: AgentName,
     body: String,
 ) -> Result<Value> {
+    post_with(edge, who, (agent, UserType::User), body).await
+}
+
+async fn post_with(
+    edge: &Edge,
+    who: &(UserId, String),
+    (agent, user_type): (AgentName, UserType),
+    body: String,
+) -> Result<Value> {
     let server = &edge.servers[0].name;
     let mut request = Request::builder()
         .method("POST")
@@ -62,7 +74,8 @@ async fn post_as(
         agent,
         Actor::user(who.0.clone()),
     )
-    .with_auth_token(JwtToken::new(who.1.clone()));
+    .with_auth_token(JwtToken::new(who.1.clone()))
+    .with_user_type(user_type);
     request.extensions_mut().insert(context);
     let response =
         super::common::with_config(super::common::mcp_proxy_router(&edge.ctx), &edge.ctx)
@@ -173,6 +186,57 @@ async fn a_direct_callers_frame_that_is_not_a_tool_call_passes_and_a_batched_cal
     let batch = format!("[{}]", call(2, HELD_TOOL, &arguments(), None));
     let refused = post_as(&edge, &who, AgentName::system(), batch).await?;
     assert_eq!(reason(&refused), "batched_tool_call", "{refused}");
+    assert_eq!(received(&edge.servers[0]).await.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_anonymous_callers_tool_call_is_refused_before_the_server_and_holds_nothing()
+-> Result<()> {
+    let edge = governed_edge().await?;
+    let who = alice(&edge).await?;
+    let anonymous = || (AgentName::system(), UserType::Anon);
+
+    for tool in [HELD_TOOL, DENIED_TOOL, "open_tool"] {
+        let refused =
+            post_with(&edge, &who, anonymous(), call(1, tool, &arguments(), None)).await?;
+        assert_eq!(reason(&refused), "caller_unidentified", "{tool}: {refused}");
+    }
+    assert!(received(&edge.servers[0]).await.is_empty());
+
+    let held = pending_call(
+        &post_as(
+            &edge,
+            &who,
+            a2a_agent()?,
+            call(1, HELD_TOOL, &arguments(), None),
+        )
+        .await?,
+    );
+    decide_with(
+        &edge.ledger,
+        (&who.0, &held),
+        ApprovalDecision::Allow,
+        &arguments(),
+    )
+    .await?;
+    let still_refused = post_with(
+        &edge,
+        &who,
+        anonymous(),
+        call(1, HELD_TOOL, &arguments(), None),
+    )
+    .await?;
+    assert_eq!(
+        reason(&still_refused),
+        "caller_unidentified",
+        "{still_refused}"
+    );
+    assert!(received(&edge.servers[0]).await.is_empty());
+
+    let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}});
+    let passed = post_with(&edge, &who, anonymous(), init.to_string()).await?;
+    assert!(passed.get("error").is_none(), "{passed}");
     assert_eq!(received(&edge.servers[0]).await.len(), 1);
     Ok(())
 }

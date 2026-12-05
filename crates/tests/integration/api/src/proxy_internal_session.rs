@@ -18,6 +18,7 @@ use systemprompt_identifiers::{
 use systemprompt_mcp::repository::McpProxySessionRepository;
 use systemprompt_models::RequestContext;
 use systemprompt_models::api::contexts::ContextKind;
+use systemprompt_models::auth::UserType;
 use systemprompt_models::sessions::role_purpose;
 use systemprompt_test_fixtures::{
     AppContextSeeds as _, TestBootstrap, init_services_bootstrap, mint_admin_jwt,
@@ -152,7 +153,9 @@ fn request(
         Actor::user(actor_user),
     );
     if let Some(caller) = who {
-        rc = rc.with_auth_token(JwtToken::new(caller.token.clone()));
+        rc = rc
+            .with_auth_token(JwtToken::new(caller.token.clone()))
+            .with_user_type(UserType::User);
     }
     request.extensions_mut().insert(rc);
     Ok(request)
