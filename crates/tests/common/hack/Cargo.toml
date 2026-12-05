@@ -52,7 +52,6 @@ futures-executor = { version = "0.3" }
 futures-io = { version = "0.3" }
 futures-sink = { version = "0.3" }
 futures-util = { version = "0.3", features = ["channel", "io", "sink"] }
-getrandom-468e82937335b1c9 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 globset = { version = "0.4" }
 hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17" }
@@ -115,20 +114,14 @@ stable_deref_trait = { version = "1" }
 subtle = { version = "2", features = ["const-generics"] }
 sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
 systemprompt = { path = "../../../../systemprompt", features = ["device-engine", "device-harness", "device-remote", "device-routines", "harness-client", "reference", "slack", "teams"] }
-systemprompt-agent-entry = { path = "../../../entry/agent", features = ["cli", "http"] }
-systemprompt-analytics = { path = "../../../domain/analytics", features = ["geolocation"] }
-systemprompt-analytics-entry = { path = "../../../entry/analytics", features = ["cli", "content-commands", "http"] }
 systemprompt-cloud-entry = { path = "../../../entry/cloud", features = ["cli", "http"] }
 systemprompt-documents = { path = "../../../app/documents", features = ["engine-loro", "http"] }
 systemprompt-drive = { path = "../../../domain/drive", default-features = false, features = ["collab"] }
 systemprompt-extension = { path = "../../../shared/extension", default-features = false, features = ["cli", "mcp", "router", "slack", "sqlx", "teams"] }
 systemprompt-files = { path = "../../../domain/files", default-features = false, features = ["collab-loro", "office", "pdf"] }
-systemprompt-files-entry = { path = "../../../entry/files", features = ["cli", "collab"] }
 systemprompt-identifiers = { path = "../../../shared/identifiers", features = ["sqlx"] }
 systemprompt-identity-entry = { path = "../../../entry/identity", features = ["cli", "http"] }
 systemprompt-logging = { path = "../../../infra/logging", features = ["cli", "otel"] }
-systemprompt-marketplace-entry = { path = "../../../entry/marketplace", features = ["cli", "http"] }
-systemprompt-mcp-entry = { path = "../../../entry/mcp", features = ["cli", "http"] }
 systemprompt-models = { path = "../../../shared/models", features = ["mcp", "session", "sqlx"] }
 systemprompt-provider-contracts = { path = "../../../shared/provider-contracts", default-features = false, features = ["sqlx"] }
 systemprompt-teams-entry = { path = "../../../entry/teams", features = ["http"] }
@@ -143,7 +136,6 @@ tokio-util = { version = "0.7", features = ["codec", "io", "rt"] }
 toml_datetime = { version = "1", features = ["serde"] }
 toml_parser = { version = "1" }
 toml_writer = { version = "1" }
-tower-http = { version = "0.7", features = ["catch-panic", "cors", "fs", "normalize-path", "trace"] }
 tracing = { version = "0.1", features = ["log"] }
 tracing-core = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
@@ -183,7 +175,6 @@ futures-executor = { version = "0.3" }
 futures-io = { version = "0.3" }
 futures-sink = { version = "0.3" }
 futures-util = { version = "0.3", features = ["channel", "io", "sink"] }
-getrandom-468e82937335b1c9 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17" }
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
@@ -264,6 +255,7 @@ ahash = { version = "0.8", features = ["serde"] }
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 aws-lc-sys = { version = "0.47", default-features = false, features = ["prebuilt-nasm"] }
 digest-93f6ce9d446188ac = { package = "digest", version = "0.10", default-features = false, features = ["mac"] }
+getrandom-468e82937335b1c9 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["aws-lc-rs", "http1", "http2", "tls12"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "client-proxy"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "xdp"] }
@@ -281,6 +273,7 @@ zvariant = { version = "5", features = ["enumflags2", "url"] }
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 aws-lc-sys = { version = "0.47", default-features = false, features = ["prebuilt-nasm"] }
 digest-93f6ce9d446188ac = { package = "digest", version = "0.10", default-features = false, features = ["mac"] }
+getrandom-468e82937335b1c9 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "client-proxy"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "xdp"] }
 mio = { version = "1", features = ["net", "os-ext"] }
