@@ -2,3 +2,8 @@
 section = "Fixed"
 area = "Notifications"
 text = "delivery re-checks each claimed row's visibility for its reader at send time, so a row queued, held or retried after the reader lost access to its subject is closed without reaching the live stream, push or email. `escalate` answers `NotFound` for such a row and never returns or re-sends it. A visibility provider error or timeout withholds a row from the feed and from every channel but no longer marks it read; only a hidden answer closes it, and delivery retries it on the sweep."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Breaking"
+text = "`escalate` returns `NotFound` for a row its reader can no longer see. Migrate: treat `NotFound` from `escalate` as a row that is gone."

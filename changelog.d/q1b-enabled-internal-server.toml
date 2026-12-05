@@ -2,3 +2,8 @@
 section = "Changed"
 area = "MCP"
 text = "Whether a server is an enabled internal server of the manifest has one answer, `ServicesConfig::enabled_internal_mcp` (with `Deployment::is_enabled_internal` and `McpServerConfig::is_enabled_internal`), used by the proxy's approval check, the remote role's held-call targets and the registry validator. An MCP server named `engine` is refused at validation: the name is reserved for the engine's own held calls."
+
+[[crate]]
+name = "systemprompt-manifest"
+section = "Breaking"
+text = "An MCP server named `engine` fails manifest validation; the name is reserved. Migrate: rename an MCP server named `engine` in services manifests before upgrading."
