@@ -131,6 +131,12 @@ pub const RESERVED_CLI_PATHS: &[ReservedCliPath] = &[
         DIRECT_PRESERVING,
     ),
     cli(
+        CoreId::FilesHttp,
+        &["admin", "documents"],
+        &[],
+        PRESERVING,
+    ),
+    cli(
         CoreId::Issues,
         &["admin", "issues"],
         &[KernelGrant::CallerSession],

@@ -33,6 +33,7 @@ alias sp="./target/debug/systemprompt --non-interactive"
 | `core files ai list` | List AI-generated images | `Table` | No (DB only) |
 | `core files ai show <id>` | Show AI-generated image details | `Card` | No (DB only) |
 | `core files ai count` | Count AI-generated images | `Card` | No (DB only) |
+| `admin documents grant` | Grant a user access to a document or folder (single, or `--from-file <tsv>`) | `Table` | No |
 
 ---
 

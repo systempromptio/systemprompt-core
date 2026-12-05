@@ -59,6 +59,8 @@ const RELEASED_REAPER_ADDED: &str = "each node ends the released Remote sessions
 
 const HARNESS_TOGGLE_ADDED: &str = "admin bridge enable-harness and disable-harness enable an account \
      for the harness host or withdraw it";
+const DOCUMENTS_GRANT_ADDED: &str = "admin documents grant lets an operator grant document and \
+     folder access through the share path, acting as the target's owner";
 const ROLLUPS_ADDED: &str = "the tool-call count and session activity rollups drain their counters \
      on a schedule";
 
@@ -309,6 +311,8 @@ const COMMAND_DELTA: &[(&str, Side, &str)] = &[
         Side::OnlyAdmitted,
         HARNESS_TOGGLE_ADDED,
     ),
+    ("admin documents", Side::OnlyAdmitted, DOCUMENTS_GRANT_ADDED),
+    ("admin documents grant", Side::OnlyAdmitted, DOCUMENTS_GRANT_ADDED),
 ];
 const JOB_DELTA: &[(&str, Side, &str)] = &[
     (
