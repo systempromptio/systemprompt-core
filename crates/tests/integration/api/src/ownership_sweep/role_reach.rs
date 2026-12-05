@@ -1,8 +1,12 @@
 //! A remote role's purpose-bound credential reaches only its allowlist.
 //!
-//! Every path `ApiPaths` declares (each names a route family) is refused to
-//! the role unless it is exactly the template of an entry of `ROLE_ROUTES`,
-//! by that entry's method; nothing under an entry is reached by prefix. The
+//! The allowlist is pinned entry by entry, so an entry planted beside them
+//! fails here. Every path `ApiPaths` declares (each names a route family,
+//! its parameters filled with an id) is refused to the role unless it is
+//! exactly the template of an entry of `ROLE_ROUTES`, by that entry's method;
+//! nothing under an entry is reached by prefix. A document's place admits
+//! only a document id, so the literal routes beside `/{document_id}`
+//! (`/people`, `/schema`, `/import`, the live-page broker) are refused. The
 //! authorization gate itself refuses the role's credential on the API-key
 //! route even when its owner is an administrator, while the same owner
 //! without the purpose passes. An MCP server's endpoint is reached by the
@@ -38,6 +42,55 @@ use crate::common::{request_context, setup_ctx};
 const ROLE_REFUSAL: &str = "a remote role's credential does not reach this route";
 
 #[test]
+fn filled(template: &str) -> String {
+    let id = uuid::Uuid::new_v4().to_string();
+    template
+        .split('/')
+        .map(|segment| {
+            if segment.starts_with('{') {
+                id.as_str()
+            } else {
+                segment
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+const PINNED: [(Method, &str); 17] = [
+    (Method::GET, ApiPaths::WELLKNOWN_BRIDGE),
+    (Method::POST, ApiPaths::PUBLIC_HOOKS_GOVERN),
+    (Method::GET, ApiPaths::PUBLIC_HOOKS_DECISIONS),
+    (Method::POST, ApiPaths::PUBLIC_HOOKS_TRACK),
+    (Method::GET, ApiPaths::HEALTH),
+    (Method::GET, ApiPaths::HEALTH_ROOT),
+    (Method::POST, ApiPaths::MCP_SERVER_ENDPOINT_ROUTE),
+    (Method::GET, ApiPaths::MCP_SERVER_ENDPOINT_ROUTE),
+    (Method::DELETE, ApiPaths::MCP_SERVER_ENDPOINT_ROUTE),
+    (Method::GET, ApiPaths::DOCUMENTS),
+    (Method::GET, ApiPaths::DOCUMENT_ROUTE),
+    (Method::GET, ApiPaths::DOCUMENT_READ_ROUTE),
+    (Method::POST, ApiPaths::DOCUMENTS),
+    (Method::PATCH, ApiPaths::DOCUMENT_ROUTE),
+    (Method::DELETE, ApiPaths::DOCUMENT_ROUTE),
+    (Method::POST, ApiPaths::DOCUMENT_EDITS_ROUTE),
+    (Method::POST, ApiPaths::DOCUMENT_COMMENTS_ROUTE),
+];
+
+#[test]
+fn the_allowlist_is_pinned_entry_by_entry() {
+    let listed: Vec<(Method, &str)> = ROLE_ROUTES
+        .iter()
+        .map(|route| (route.method.clone(), route.path))
+        .collect();
+    assert_eq!(
+        listed,
+        PINNED.to_vec(),
+        "ROLE_ROUTES is exactly the pinned set"
+    );
+}
+
+#[test]
 fn every_route_family_outside_the_allowlist_refuses_the_role() {
     let constants = api_path_constants();
     assert!(constants.len() > 50, "ApiPaths constants were read");
@@ -45,12 +98,19 @@ fn every_route_family_outside_the_allowlist_refuses_the_role() {
         if !path.starts_with('/') {
             continue;
         }
-        for method in [Method::GET, Method::POST, Method::PUT, Method::DELETE] {
+        let presented = filled(path);
+        for method in [
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ] {
             let allowed = ROLE_ROUTES
                 .iter()
                 .any(|route| route.path == path.as_str() && route.method == method);
             assert_eq!(
-                role_may_reach(&method, path),
+                role_may_reach(&method, &presented),
                 allowed,
                 "{method} {name} ({path}) is reachable to a remote role only if it is allowlisted"
             );
@@ -81,6 +141,17 @@ fn every_route_family_outside_the_allowlist_refuses_the_role() {
         "/api/v1/mcp/docs/mcp/.well-known/oauth-authorization-server",
         "/api/v1/mcp//mcp",
         "/api/v1/agents/docs/mcp",
+        "/api/v1/documents/import",
+        "/api/v1/documents/people",
+        "/api/v1/documents/schema",
+        "/api/v1/documents/subjects",
+        "/api/v1/documents/live-pages",
+        "/api/v1/documents/live-pages/x/artifact/publish",
+        "/api/v1/documents/not-a-document-id",
+        "/api/v1/documents/",
+        ApiPaths::DOCUMENT_FOLDERS,
+        ApiPaths::UPLOADS,
+        "/api/v1/uploads/0d5c2f6e-0000-4000-8000-000000000000/complete",
     ] {
         assert!(
             !role_may_reach(&Method::GET, refused) && !role_may_reach(&Method::POST, refused),

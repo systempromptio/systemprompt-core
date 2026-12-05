@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "MCP proxy"
+text = "Every authenticated caller of a managed (internal) MCP server is now governed at the proxy, not only a remote role: each `tools/call` an A2A agent runtime, a bridge or Claude Code client, the `mcp call` CLI or a personal access token posts is evaluated by the instance's governance chain and charged against its rate rules. A deny rule refuses the call (`policy_denied`) and a `require_approval` match holds it: the proxy waits up to `hold_seconds` for the owner's decision, forwards the call once the owner's allow is spent, and otherwise answers JSON-RPC error `-32002` with `data.reason = \"approval_pending\"` and the held call's `call_id`; a retry with the same arguments rejoins that held call. A batch carrying a `tools/call`, a frame naming no valid tool and an unreadable body are refused before the server. Review deny, rate and approval rules before upgrading: they now apply to callers they did not reach before."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Breaking"
+text = "The managed-MCP proxy gate governs every caller's `tools/call`; `role_call` adds `classify_any`, `pending` and `CALL_PENDING`."

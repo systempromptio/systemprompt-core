@@ -13,18 +13,28 @@
 //! turn leaves nothing waiting it writes `turn_ended` with its engine
 //! session, which a relaunch re-opens with `--resume`.
 //!
+//! The role's session is created holding [`role_rules`]: each Drive write
+//! (trash, rename, move, create, comment, propose an edit) asks, so the
+//! instance holds it for the owner and the write names its held call. The
+//! rules are kept with the session, so a relaunch asks the same way; a turn
+//! awaiting that answer is not ended, so the role is not released under it.
+//! The document routes spend the owner's allow, and are the control: a write
+//! that names none is refused there.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use std::io::Write;
 use std::path::Path;
 
+use systemprompt_engine::config::Ruleset;
 use systemprompt_engine::environment::{
     EnvironmentError, EnvironmentPolicy, NetworkPolicy, ProcessLimits, ReadScope,
     SandboxEnvironment, SandboxPolicy,
 };
+use systemprompt_models::session::rules::{Action, Rule};
 use systemprompt_models::sessions::{
-    AbsolutePath, ModeUnavailable, RemoteRoleLine, RemoteRoleOutcome,
+    AbsolutePath, DriveWrite, ModeUnavailable, RemoteRoleLine, RemoteRoleOutcome,
 };
 use systemprompt_traits::CancellationToken;
 
@@ -35,6 +45,15 @@ use crate::command::host::HeadlessHost;
 use crate::command::login::{LoginRequest, login};
 use crate::command::opening::Opening;
 use crate::command::run::{RunRequest, conduct};
+use crate::members::drive::PERMISSION as DRIVE_PERMISSION;
+
+#[must_use]
+pub fn role_rules() -> Ruleset {
+    DriveWrite::TOOLS
+        .iter()
+        .map(|tool| Rule::new(DRIVE_PERMISSION, format!("{tool} *"), Action::Ask))
+        .collect()
+}
 
 pub fn confinement(workspace: &Path) -> Result<(), ModeUnavailable> {
     let root =
@@ -97,7 +116,7 @@ pub async fn run_remote<W: Write + Send>(
     let opening = request
         .resume
         .clone()
-        .map_or(Opening::Create, Opening::Reopen);
+        .map_or_else(|| Opening::CreateRuled(role_rules()), Opening::Reopen);
     let (cancel, controls) = control;
     let how = (true, &opening);
     Box::pin(conduct(host, &request, (cancel, Some(controls)), how, out))

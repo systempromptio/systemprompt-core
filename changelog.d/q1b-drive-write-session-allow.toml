@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Remote sessions"
+text = "An owner's allow for the session of a remote role's Drive write no longer makes the role's later writes of that tool fail: the role is answered with an allow once, keeps asking before each write so each names a held call the document routes can spend, and the instance answers those asks from the owner's standing grant. A tool's own held input replaces the input the owner is shown only for the engine's Drive writes."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`RemoteReply::of_outcome`, the reply a remote role is sent for an approval outcome and its held target."

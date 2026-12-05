@@ -11,7 +11,9 @@
 //! document with an open live session are written into that session as one
 //! engine update instead of a revision, and answered `{live}` with the
 //! session, the update's sequence number and the revision it is based on;
-//! the session's checkpoint lands them.
+//! the session's checkpoint lands them. A remote role's edits are held for
+//! its owner (`role_hold`) and must be a proposal with no op id, answered
+//! comment or detach.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -37,14 +39,17 @@ use systemprompt_identifiers::{
 use systemprompt_models::RequestContext;
 use systemprompt_models::api::ApiError;
 use systemprompt_models::documents::{EditMode, EditOp};
+use systemprompt_models::sessions::DriveWrite;
 
-use super::DocumentsState;
 use super::caller::{api_author, caller};
 use super::content::request_context;
 use super::items::document_id;
 use super::proposals::proposed_response;
 use super::views::RevisionJson;
-use systemprompt_documents::http::error::{DocumentsResult, refused_response, status_of};
+use super::{DocumentsState, role_hold};
+use systemprompt_documents::http::error::{
+    DocumentsHttpError, DocumentsResult, refused_response, status_of,
+};
 use systemprompt_documents::http::headers::{base_revision, set_content_sha256, set_revision_tags};
 
 #[derive(Debug, Serialize)]
@@ -171,6 +176,21 @@ pub(super) struct EditsBody {
     allow_detach: bool,
 }
 
+impl EditsBody {
+    fn held_write(&self, document_id: &DocumentId) -> Option<DriveWrite> {
+        let proposal = self.mode == Some(EditMode::Propose)
+            && self.op_id.is_none()
+            && self.answering.is_none()
+            && !self.allow_detach;
+        proposal.then(|| DriveWrite::ProposeEdit {
+            document_id: document_id.clone(),
+            base_revision: self.base_revision.clone(),
+            ops: self.ops.clone(),
+            message: self.message.clone(),
+        })
+    }
+}
+
 pub(super) async fn edits(
     State(state): State<DocumentsState>,
     Extension(req_ctx): Extension<RequestContext>,
@@ -183,52 +203,57 @@ pub(super) async fn edits(
     if body.ops.is_empty() {
         return Err(ApiError::bad_request("ops must name at least one edit").into());
     }
-    let mode = state
-        .service
-        .edit_mode(
-            &who.user,
-            EditModeRequest {
-                document: &id,
-                requested: body.mode,
-            },
-            &who.trace,
-        )
-        .await?;
-    if mode == EditMode::Propose {
-        let request = ProposeRequest {
-            document_id: id,
+    let held = role_hold::admit(&state, &req_ctx, &headers, body.held_write(&id)).await?;
+    let ran: DocumentsResult<Response> = async move {
+        let mode = state
+            .service
+            .edit_mode(
+                &who.user,
+                EditModeRequest {
+                    document: &id,
+                    requested: body.mode,
+                },
+                &who.trace,
+            )
+            .await?;
+        if mode == EditMode::Propose {
+            let request = ProposeRequest {
+                document_id: id,
+                base_revision: body.base_revision,
+                ops: body.ops,
+                author: api_author(&state, &req_ctx, &headers).await?,
+                message: body.message,
+            };
+            let proposed = state
+                .service
+                .propose(&who.user, request, &who.trace)
+                .await?;
+            return Ok(proposed_response(proposed));
+        }
+        let request = CommitRequest {
+            document_id: id.clone(),
             base_revision: body.base_revision,
-            ops: body.ops,
+            body: CommitBody::Ops(body.ops),
             author: api_author(&state, &req_ctx, &headers).await?,
             message: body.message,
+            lock_holder: None,
+            comments: CommentPolicy {
+                allow_detach: body.allow_detach,
+                answering: body.answering,
+            },
+            op_id: body.op_id,
+            media: Media::new(),
         };
-        let proposed = state
+        if let Some(live) = state
             .service
-            .propose(&who.user, request, &who.trace)
-            .await?;
-        return Ok(proposed_response(proposed));
+            .edit_live(&who.user, &request, &who.trace)
+            .await?
+        {
+            return Ok(live_response(live));
+        }
+        let outcome = state.service.commit(&who.user, request, &who.trace).await?;
+        Ok::<_, DocumentsHttpError>(outcome_response(outcome, &id))
     }
-    let request = CommitRequest {
-        document_id: id.clone(),
-        base_revision: body.base_revision,
-        body: CommitBody::Ops(body.ops),
-        author: api_author(&state, &req_ctx, &headers).await?,
-        message: body.message,
-        lock_holder: None,
-        comments: CommentPolicy {
-            allow_detach: body.allow_detach,
-            answering: body.answering,
-        },
-        op_id: body.op_id,
-        media: Media::new(),
-    };
-    if let Some(live) = state
-        .service
-        .edit_live(&who.user, &request, &who.trace)
-        .await?
-    {
-        return Ok(live_response(live));
-    }
-    let outcome = state.service.commit(&who.user, request, &who.trace).await?;
-    Ok(outcome_response(outcome, &id))
+    .await;
+    held.settle(ran)
 }

@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Documents"
+text = "A remote role reaches the Drive routes its engine's Drive tools call, so its held writes run: the authorization gate admits a role on `GET /api/v1/documents`, `GET /api/v1/documents/{document_id}`, `GET /api/v1/documents/{document_id}/read`, `POST /api/v1/documents`, `PATCH` and `DELETE /api/v1/documents/{document_id}`, `POST /api/v1/documents/{document_id}/edits` and `POST /api/v1/documents/{document_id}/comments`, where the document routes then spend its owner's allow. A document's place in those templates admits only a document id, so `/people`, `/schema`, `/import` and the live-page broker stay closed to a role, as does every other document, folder and upload route. The live-page and upload routes also refuse a role's write before their handlers."
+
+[[crate]]
+name = "systemprompt-api"
+section = "Changed"
+text = "`ROLE_ROUTES` grows to 17 entries with the role's Drive reads and held writes; a `{document_id}` template segment matches only a document id."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`ApiPaths::DOCUMENT_EDITS_ROUTE`."

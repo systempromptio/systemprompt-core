@@ -10,6 +10,11 @@
 //! elicitation or a sampling request, which is the owner's to answer, carries
 //! `result` or `error`) and any batch are refused.
 //!
+//! Any other caller's frame ([`classify_any`]) is judged only when it is a
+//! `tools/call`: every other frame passes, a batch carrying a `tools/call`
+//! is refused (the proxy judges one call at a time), and a frame that is not a
+//! JSON-RPC object is unreadable.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -129,7 +134,37 @@ pub fn classify(frame: &Value) -> RoleFrame {
     if method != TOOLS_CALL {
         return RoleFrame::Pass;
     }
-    let params = frame.params.unwrap_or(Params {
+    call_frame(id, frame.params)
+}
+
+#[must_use]
+// JSON: a frame any caller but a remote role posts, as the strict read gave it.
+pub fn classify_any(frame: &Value) -> RoleFrame {
+    if let Some(frames) = frame.as_array() {
+        let carries_call = frames
+            .iter()
+            .any(|item| item.get("method").and_then(Value::as_str) == Some(TOOLS_CALL));
+        return if carries_call {
+            RoleFrame::NotAllowed {
+                id: Value::Null,
+                sent: "a batch carrying tools/call".to_owned(),
+            }
+        } else {
+            RoleFrame::Pass
+        };
+    }
+    let Ok(frame) = Frame::deserialize(frame) else {
+        return RoleFrame::Unreadable;
+    };
+    if frame.method.as_deref() != Some(TOOLS_CALL) {
+        return RoleFrame::Pass;
+    }
+    call_frame(frame.id.unwrap_or(Value::Null), frame.params)
+}
+
+// JSON: the JSON-RPC `id` of a `tools/call` frame.
+fn call_frame(id: Value, params: Option<Params>) -> RoleFrame {
+    let params = params.unwrap_or(Params {
         name: None,
         arguments: None,
         meta: None,

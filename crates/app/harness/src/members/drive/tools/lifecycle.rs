@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use systemprompt_drive::client::DriveClient;
 use systemprompt_drive::error::DriveError;
 use systemprompt_identifiers::{DocumentFolderId, DocumentId};
+use systemprompt_models::sessions::DriveWrite;
 
 use super::{Answer, DriveOperation};
 use crate::members::drive::agent;
@@ -56,6 +57,12 @@ impl DriveOperation for Trash {
 
     fn target(input: &TrashInput) -> String {
         input.document_id.to_string()
+    }
+
+    fn write(input: &TrashInput) -> Option<DriveWrite> {
+        Some(DriveWrite::Trash {
+            document_id: input.document_id.clone(),
+        })
     }
 
     fn failure(error: &DriveError) -> String {
@@ -99,6 +106,13 @@ impl DriveOperation for Rename {
         input.document_id.to_string()
     }
 
+    fn write(input: &RenameInput) -> Option<DriveWrite> {
+        Some(DriveWrite::Rename {
+            document_id: input.document_id.clone(),
+            name: input.name.clone(),
+        })
+    }
+
     fn failure(error: &DriveError) -> String {
         refusal_text(error, "rename")
     }
@@ -140,6 +154,13 @@ impl DriveOperation for Move {
 
     fn target(input: &MoveInput) -> String {
         input.document_id.to_string()
+    }
+
+    fn write(input: &MoveInput) -> Option<DriveWrite> {
+        Some(DriveWrite::Move {
+            document_id: input.document_id.clone(),
+            folder_id: input.folder_id.clone(),
+        })
     }
 
     fn failure(error: &DriveError) -> String {

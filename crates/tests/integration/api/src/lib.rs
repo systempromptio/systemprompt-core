@@ -96,11 +96,19 @@ mod approval_seal_scope;
 #[cfg(test)]
 mod held_call_notice;
 #[cfg(test)]
+mod held_everywhere;
+#[cfg(test)]
 mod role_call_forged;
 #[cfg(test)]
 mod role_call_proxy;
 #[cfg(test)]
 mod role_call_proxy_gaps;
+#[cfg(test)]
+mod role_drive_hold;
+#[cfg(test)]
+mod role_drive_mounted;
+#[cfg(test)]
+mod role_drive_spend;
 #[cfg(test)]
 mod role_held_calls;
 #[cfg(test)]

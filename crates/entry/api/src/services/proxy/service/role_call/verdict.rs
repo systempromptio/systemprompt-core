@@ -2,16 +2,21 @@
 //!
 //! The governance decision and the manifest's tool policy say forward, refuse
 //! or check the held call; the held-call ledger's answer says forward or
-//! refuse, and an admission is forwarded only once its record is written.
+//! refuse, and an admission is forwarded only once its record is written. A
+//! call of any other caller the chain holds is answered pending ([`pending`],
+//! code [`CALL_PENDING`]) with the held call's id until its owner decides.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use systemprompt_governance::authz::Decision;
+use systemprompt_identifiers::CallId;
 use systemprompt_models::bridge::ids::ToolPolicy;
 use systemprompt_traits::HeldCallAdmission;
 
 pub const ROLE_CALL_REFUSED: i64 = -32001;
+
+pub const CALL_PENDING: i64 = -32002;
 
 /// What the proxy does with a governed call: forward it, check the held call
 /// it names, or answer it.
@@ -77,6 +82,20 @@ pub fn admitted(admission: Option<HeldCallAdmission>, recorded: bool) -> RoleVer
             "the call's approval could not be checked",
         ),
     }
+}
+
+#[must_use]
+// JSON: a JSON-RPC 2.0 error response for a call held for its owner's approval.
+pub fn pending(id: &serde_json::Value, call_id: &CallId) -> serde_json::Value {
+    serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": {
+            "code": CALL_PENDING,
+            "message": "this call is held for its owner's approval; retry it with the same arguments once it is allowed",
+            "data": { "reason": "approval_pending", "call_id": call_id },
+        },
+    })
 }
 
 #[must_use]

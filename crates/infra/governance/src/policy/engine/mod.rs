@@ -24,6 +24,11 @@
 //! that arms a rate window without a [`super::RateWindowRepository`] is a
 //! construction error.
 //!
+//! [`GovernanceEngine::approval_settings`] answers the hold and expiry timings
+//! of the chain's enabled `require_approval` entry, and nothing when the chain
+//! holds none, so an enforcement point that holds a pending call reads the
+//! configured timings or refuses the hold.
+//!
 //! [`GovernanceEngine::evaluate_with_prompt_recovery`] is the opt-in variant
 //! for prompt targets: when a policy denies with a located secret leak, the
 //! caller is offered the findings and may hand back a sanitized input, which
@@ -49,7 +54,7 @@ use systemprompt_identifiers::PolicyId;
 use thiserror::Error;
 
 use super::audit::ChainEntryOutcome;
-use super::builtin::SECRET_SCAN_ID;
+use super::builtin::{ApprovalSettings, REQUIRE_APPROVAL_ID, SECRET_SCAN_ID};
 use super::config::{GovernanceConfig, GovernanceConfigError, PolicyConfig};
 use super::plane::{config_from_entities, list_governance_config};
 use super::rate_window::RateWindowRepository;
@@ -232,6 +237,14 @@ impl GovernanceEngine {
             .iter()
             .find(|entry| entry.config.id == SECRET_SCAN_ID)
             .and_then(|entry| entry.scanner.as_ref())
+    }
+
+    #[must_use]
+    pub fn approval_settings(&self) -> Option<ApprovalSettings> {
+        self.entries
+            .iter()
+            .find(|entry| entry.config.enabled && entry.config.id == REQUIRE_APPROVAL_ID)
+            .map(|entry| ApprovalSettings::from_params(&entry.config.params))
     }
 
     pub fn policies(&self) -> impl Iterator<Item = (&PolicyConfig, &dyn GovernancePolicy)> {

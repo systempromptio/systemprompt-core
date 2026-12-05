@@ -34,6 +34,10 @@
 //! opens one, waits up to the request's hold for its owner's decision, and
 //! answers the spent allow, the still-pending call id or the refusal.
 //!
+//! [`DriveHeldWrites`] is the same ledger as the document routes consult it
+//! for a remote role's Drive write, conferred on the files surface under its
+//! own reserved row, so that surface reads it and no other member does.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
@@ -143,3 +147,26 @@ pub trait HeldCallLedger: Send + Sync {
 }
 
 pub type DynHeldCallLedger = Arc<dyn HeldCallLedger>;
+
+/// The held-call ledger as the document routes consult it for a remote role's
+/// Drive write.
+#[derive(Clone)]
+pub struct DriveHeldWrites(DynHeldCallLedger);
+
+impl DriveHeldWrites {
+    #[must_use]
+    pub const fn new(ledger: DynHeldCallLedger) -> Self {
+        Self(ledger)
+    }
+
+    #[must_use]
+    pub fn ledger(&self) -> &dyn HeldCallLedger {
+        self.0.as_ref()
+    }
+}
+
+impl std::fmt::Debug for DriveHeldWrites {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DriveHeldWrites").finish_non_exhaustive()
+    }
+}

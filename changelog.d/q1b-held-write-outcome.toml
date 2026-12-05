@@ -1,0 +1,19 @@
+[root]
+section = "Changed"
+area = "Remote sessions"
+text = "A Remote role's session is created with an Ask rule for each Drive write (trash, rename, move, create, comment, propose an edit), so the role asks before each one, its owner is notified, and the request it then sends names the held call in `x-held-call`. The rules are kept with the engine session, so a relaunched role asks the same way, and a turn awaiting that answer does not release the role. The document routes still spend the allow and remain the control. The allow is spent before the write runs; a write that then fails is answered `409 approval_spent_write_failed` instead of its own error, so the role knows the allow is spent and asks again."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`sessions::HELD_WRITE_FAILED`, the error key of a held write that failed after its allow was spent."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Added"
+text = "`Engine::create_ruled` creates a session holding the given session rules."
+
+[[crate]]
+name = "systemprompt-harness"
+section = "Added"
+text = "`command::role_rules`, the session rules a Remote role's session is created with."

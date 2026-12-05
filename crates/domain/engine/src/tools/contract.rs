@@ -30,7 +30,9 @@ use crate::tools::error::ToolError;
 /// [`ToolContext`]. `schema` is the JSON Schema of the input object; `run`
 /// receives input that has not been validated, and each tool validates it
 /// against its own schema. `held_target` names the managed MCP server and
-/// tool a call stands for (by default, none).
+/// tool a call stands for (by default, none), and `held_input` the input a
+/// call held for a person is held with when it is not the input the model
+/// wrote (by default, that input).
 #[async_trait]
 pub trait Tool: Send + Sync {
     fn name(&self) -> &str;
@@ -38,6 +40,10 @@ pub trait Tool: Send + Sync {
     // JSON: a tool's input schema is JSON Schema, sent to the model as it is.
     fn schema(&self) -> Value;
     fn held_target(&self) -> Option<HeldTarget> {
+        None
+    }
+    // JSON: the input a held call is held with, from the validated model input.
+    fn held_input(&self, _input: &Value, _session: &SessionId) -> Option<Value> {
         None
     }
     // JSON: tool input is the object the model wrote, checked against the tool's

@@ -5,8 +5,9 @@
 //! role's request is held to the same edge and names only its own session's
 //! context; a `tools/call` frame it sends that the proxy cannot govern, or
 //! one to a `prompt` tool naming no allowed held call, is answered as a
-//! JSON-RPC error without reaching the backend, while the same frame from its
-//! owner is forwarded.
+//! JSON-RPC error without reaching the backend. Its owner's own `tools/call`
+//! is governed by the chain alone: a frame naming no valid tool is refused,
+//! and a call to a `prompt` tool the chain allows is forwarded.
 
 use axum::body::Body;
 use axum::http::Request;
@@ -17,6 +18,7 @@ use systemprompt_identifiers::{
 use systemprompt_mcp::repository::McpProxySessionRepository;
 use systemprompt_models::RequestContext;
 use systemprompt_models::api::contexts::ContextKind;
+use systemprompt_models::auth::UserType;
 use systemprompt_models::sessions::role_purpose;
 use systemprompt_test_fixtures::{
     AppContextSeeds as _, TestBootstrap, init_services_bootstrap, mint_admin_jwt,
@@ -151,7 +153,9 @@ fn request(
         Actor::user(actor_user),
     );
     if let Some(caller) = who {
-        rc = rc.with_auth_token(JwtToken::new(caller.token.clone()));
+        rc = rc
+            .with_auth_token(JwtToken::new(caller.token.clone()))
+            .with_user_type(UserType::User);
     }
     request.extensions_mut().insert(rc);
     Ok(request)
@@ -531,8 +535,9 @@ async fn a_role_tool_call_the_proxy_cannot_govern_is_answered_without_the_backen
 }
 
 #[tokio::test]
-async fn the_owners_own_tool_call_frame_is_not_held_by_the_role_check() -> anyhow::Result<()> {
-    let edge = edge(&issued()).await?;
+async fn the_owners_own_tool_call_is_governed_but_not_held_by_the_role_check() -> anyhow::Result<()>
+{
+    let edge = edge_with_policy(&issued(), "prompt").await?;
     let alice = caller(&edge.pool).await;
 
     let (status, body) = send(
@@ -540,7 +545,19 @@ async fn the_owners_own_tool_call_frame_is_not_held_by_the_role_check() -> anyho
         request(&edge, Some(&alice), None, Body::from(NAMELESS_CALL))?,
     )
     .await?;
+    assert_eq!(status, http::StatusCode::OK, "{body}");
+    let answer: serde_json::Value = serde_json::from_str(&body)?;
+    assert_eq!(
+        answer["error"]["data"]["reason"], "invalid_tool_name",
+        "{body}"
+    );
+    assert_eq!(upstream_count(&edge).await, 0);
 
+    let (status, body) = send(
+        &edge,
+        request(&edge, Some(&alice), None, Body::from(PROMPTED_CALL))?,
+    )
+    .await?;
     assert_eq!(status, http::StatusCode::OK, "{body}");
     assert_eq!(upstream_count(&edge).await, 1);
     Ok(())

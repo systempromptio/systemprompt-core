@@ -7,7 +7,9 @@
 //!
 //! Every route takes the person: the authenticated session the request
 //! carries, resolved to the account's current roles, never an agent token's
-//! own standing. The document is read through [`DocumentService`] as that
+//! own standing. A remote role's write to any of them is refused before its
+//! handler (`refuse_role_writes`), and the API's role gate refuses a role
+//! every route here. The document is read through [`DocumentService`] as that
 //! person, so a page they cannot see is a 404 exactly as in Drive, and every
 //! decision past that is the app layer's
 //! (`systemprompt_documents::live_pages`). The manifest (read, and `PUT` to
@@ -38,6 +40,7 @@ use systemprompt_documents::live_pages::{
 };
 
 use crate::http::documents::DocumentsState;
+use crate::http::documents::role_hold::refuse_role_writes;
 
 const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 
@@ -110,5 +113,6 @@ pub fn router(state: LivePagesState) -> Router {
         .route("/{id}/mcp/call", post(calls::call))
         .route("/{id}/artifact/publish", post(calls::publish))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        .route_layer(axum::middleware::from_fn(refuse_role_writes))
         .with_state(state)
 }

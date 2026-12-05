@@ -35,28 +35,44 @@
 //!   deny by the evaluation itself, every other one as its own decision. No
 //!   record carries the call's arguments.
 //!
+//! Every other authenticated caller of a managed server (an A2A agent
+//! runtime, a bridge or CLI client, a personal access token) is governed by
+//! the same chain for each `tools/call` it posts (the sibling `caller`
+//! module): an allow or a warn is forwarded, a deny is refused, and a pending
+//! verdict holds the call through the held-call ledger, which waits the
+//! require-approval hold for its owner's decision and then forwards the call
+//! once, or answers it pending with the held call's id. A request to a managed
+//! server with no caller or an anonymous one has its `tools/call` refused
+//! (`caller_unidentified`) before the server, and opens no held call.
+//!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 mod approval;
 mod call;
+mod caller;
 mod frame;
 mod strict;
+mod unidentified;
 mod verdict;
 
 use axum::Json;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::Method;
+use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use systemprompt_identifiers::ServiceName;
 use systemprompt_models::RequestContext;
+use systemprompt_models::auth::UserType;
 use systemprompt_models::sessions::is_role_purpose;
 use systemprompt_runtime::AppContext;
 
-pub use frame::{FRAME_KEYS, ROLE_METHODS, RoleFrame, classify};
+pub use frame::{FRAME_KEYS, ROLE_METHODS, RoleFrame, classify, classify_any};
 pub use strict::read_strict;
-pub use verdict::{ROLE_CALL_REFUSED, RoleVerdict, admitted, refusal, verdict};
+pub use verdict::{
+    CALL_PENDING, ROLE_CALL_REFUSED, RoleVerdict, admitted, pending, refusal, verdict,
+};
 
 use super::super::backend::{MCP_REQUEST_BODY_LIMIT, ProxyError, RequestBuilder};
 use super::external_governance::{Settled, record_invalid_name, record_refusal};
@@ -84,7 +100,7 @@ pub fn refuse_on_external(
     Ok(())
 }
 
-/// A role's request after governance: forwarded on, or answered here.
+/// A governed request: forwarded on, or answered here.
 #[derive(Debug)]
 pub enum RoleGate {
     Forward(Request<Body>),
@@ -95,7 +111,7 @@ pub enum RoleGate {
 fn answer(id: &serde_json::Value, reason: &str, message: &str) -> RoleGate {
     tracing::warn!(
         reason,
-        "a remote role's request was refused before the MCP server"
+        "a governed MCP request was refused before the MCP server"
     );
     RoleGate::Answer(Json(refusal(id, reason, message)).into_response())
 }
@@ -107,11 +123,15 @@ pub(super) async fn gate(
     caller: Option<&RequestContext>,
     request: Request<Body>,
 ) -> Result<RoleGate, ProxyError> {
+    if !managed_mcp {
+        return Ok(RoleGate::Forward(request));
+    }
     match caller {
-        Some(caller) if managed_mcp && is_role_caller(Some(caller)) => {
-            govern(ctx, service, caller, request).await
+        Some(caller) if is_role_caller(Some(caller)) => govern(ctx, service, caller, request).await,
+        Some(caller) if caller.user_type() != UserType::Anon => {
+            caller::govern(ctx, service, caller, request).await
         },
-        _ => Ok(RoleGate::Forward(request)),
+        _ => unidentified::govern_unidentified(service, request).await,
     }
 }
 
@@ -124,22 +144,35 @@ async fn govern(
     if request.method() != Method::POST {
         return Ok(RoleGate::Forward(request));
     }
-    let (parts, body) = request.into_parts();
-    RequestBuilder::ensure_declared_length(&parts.headers, MCP_REQUEST_BODY_LIMIT)?;
-    let bytes = RequestBuilder::read_body(body, MCP_REQUEST_BODY_LIMIT).await?;
-    let Some(frame) = read_strict(&bytes) else {
+    let (parts, frame) = read_posted(request).await?;
+    let Some(frame) = frame else {
         return Ok(refuse_unreadable(ctx, service, caller).await);
     };
     if let Some(answered) = judge(ctx, service, caller, &frame).await {
         return Ok(answered);
     }
-    Ok(serde_json::to_vec(&frame).map_or_else(
+    Ok(forward_judged(parts, &frame, service))
+}
+
+// JSON: the posted frame as the strict read gave it, or none when unreadable.
+async fn read_posted(
+    request: Request<Body>,
+) -> Result<(Parts, Option<serde_json::Value>), ProxyError> {
+    let (parts, body) = request.into_parts();
+    RequestBuilder::ensure_declared_length(&parts.headers, MCP_REQUEST_BODY_LIMIT)?;
+    let bytes = RequestBuilder::read_body(body, MCP_REQUEST_BODY_LIMIT).await?;
+    Ok((parts, read_strict(&bytes)))
+}
+
+// JSON: the judged frame, written back as the body the server reads.
+fn forward_judged(parts: Parts, frame: &serde_json::Value, service: &ServiceName) -> RoleGate {
+    serde_json::to_vec(frame).map_or_else(
         |error| {
-            tracing::warn!(%error, %service, "a judged role frame could not be written back");
+            tracing::warn!(%error, %service, "a judged frame could not be written back");
             unreadable()
         },
         |judged| RoleGate::Forward(Request::from_parts(parts, Body::from(judged))),
-    ))
+    )
 }
 
 const UNREADABLE: &str = "unreadable_frame";
@@ -149,7 +182,7 @@ fn unreadable() -> RoleGate {
     answer(
         &serde_json::Value::Null,
         UNREADABLE,
-        "a remote role's request must be one readable JSON-RPC frame, with no duplicate key and every number exact",
+        "a governed MCP request must be one readable JSON-RPC frame, with no duplicate key and every number exact",
     )
 }
 

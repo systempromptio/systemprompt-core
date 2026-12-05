@@ -28,6 +28,7 @@ mod tool_blocklist;
 use super::registry::BuiltinPolicy;
 
 pub use require_approval::ApprovalSettings;
+pub(crate) use require_approval::ID as REQUIRE_APPROVAL_ID;
 
 pub const SECRET_SCAN_ID: &str = "secret_scan";
 

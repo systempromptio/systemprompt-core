@@ -41,6 +41,8 @@ pub(crate) struct Gate {
     rule_denied: AtomicBool,
     held: AtomicBool,
     target: Option<HeldTarget>,
+    // JSON: the input a held call is held with, when the tool names one.
+    held_input: Option<serde_json::Value>,
 }
 
 impl Gate {
@@ -64,11 +66,18 @@ impl Gate {
             rule_denied: AtomicBool::new(false),
             held: AtomicBool::new(false),
             target: None,
+            held_input: None,
         }
     }
 
     pub(crate) fn targeting(mut self, target: Option<HeldTarget>) -> Self {
         self.target = target;
+        self
+    }
+
+    // JSON: the input the tool holds the call with instead of the model's.
+    pub(crate) fn holding(mut self, input: Option<serde_json::Value>) -> Self {
+        self.held_input = input;
         self
     }
 
@@ -99,7 +108,10 @@ impl Gate {
             always: request.always.clone(),
             title: request.title.clone(),
             metadata: request.metadata.clone(),
-            input: self.governed.input.clone(),
+            input: self
+                .held_input
+                .clone()
+                .unwrap_or_else(|| self.governed.input.clone()),
             target: self.target.clone(),
         };
         match self

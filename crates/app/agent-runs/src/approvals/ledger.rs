@@ -1,6 +1,7 @@
 //! [`HeldCalls`]: the approval service as the MCP proxy's
 //! [`HeldCallLedger`], provided sealed under the reserved `held-call-ledger`
-//! conferral row.
+//! conferral row, and as the document routes' [`DriveHeldWrites`] under the
+//! reserved `drive-held-writes` row.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -10,8 +11,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use systemprompt_extension::prelude::{ProvideError, Resolved};
 use systemprompt_traits::{
-    BoxedSource, DynHeldCallLedger, HeldCallAdmission, HeldCallClaim, HeldCallLedger, HoldOutcome,
-    HoldRequest,
+    BoxedSource, DriveHeldWrites, DynHeldCallLedger, HeldCallAdmission, HeldCallClaim,
+    HeldCallLedger, HoldOutcome, HoldRequest,
 };
 
 use super::ApprovalService;
@@ -31,6 +32,10 @@ impl HeldCalls {
 
     pub fn provide(r: &Resolved<'_>) -> Result<DynHeldCallLedger, ProvideError> {
         Ok(Arc::new(Self::new(r.get::<ApprovalService>()?)))
+    }
+
+    pub fn provide_drive_writes(r: &Resolved<'_>) -> Result<DriveHeldWrites, ProvideError> {
+        Ok(DriveHeldWrites::new(Self::provide(r)?))
     }
 }
 

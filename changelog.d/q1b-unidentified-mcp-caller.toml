@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "MCP proxy"
+text = "A request to a managed (internal) MCP server with no authenticated caller, or an anonymous one (a server whose OAuth is not required), has its `tools/call` refused before the server with JSON-RPC `data.reason = \"caller_unidentified\"` and opens no held call; its other frames pass. A pending call is held only with the timings the governance chain's enabled `require_approval` entry declares, and is refused `approval_unavailable` when there is none."
+
+[[crate]]
+name = "systemprompt-governance"
+section = "Added"
+text = "`GovernanceEngine::approval_settings` answers the hold and expiry timings of the chain's enabled `require_approval` entry."

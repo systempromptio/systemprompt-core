@@ -7,7 +7,9 @@
 //! [`DriveClient::create_context`]). A file up to
 //! [`INLINE_UPLOAD_LIMIT`](systemprompt_models::documents::client::INLINE_UPLOAD_LIMIT) goes
 //! up as one multipart request; a bigger one as a resumable upload that is then
-//! imported by its blob.
+//! imported by its blob. A client made by [`DriveClient::held`] names a held
+//! call in the `x-held-call` header of every request it sends, so the
+//! instance can spend the allow of a remote role's held Drive write.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,9 +34,10 @@ use std::time::Duration;
 
 use serde::Serialize;
 use systemprompt_device::client::{CredentialSource, HttpClient, SpClient, with_jwt};
-use systemprompt_identifiers::DocumentId;
+use systemprompt_identifiers::{CallId, DocumentId};
 use systemprompt_models::ApiPaths;
 use systemprompt_models::documents::client::revision_of_etag;
+use systemprompt_models::sessions::HELD_CALL_HEADER;
 use url::Url;
 
 pub use collab_live::{CollabLive, CollabLiveEvent};
@@ -74,6 +77,7 @@ struct Inner {
     origin: Url,
     http: HttpClient,
     credentials: Arc<dyn CredentialSource>,
+    held: Option<CallId>,
 }
 
 impl fmt::Debug for DriveClient {
@@ -104,6 +108,20 @@ impl DriveClient {
                 origin: instance.origin().clone(),
                 http,
                 credentials,
+                held: None,
+            }),
+        }
+    }
+
+    #[must_use]
+    pub fn held(&self, call: &CallId) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                base: self.inner.base.clone(),
+                origin: self.inner.origin.clone(),
+                http: self.inner.http.clone(),
+                credentials: Arc::clone(&self.inner.credentials),
+                held: Some(call.clone()),
             }),
         }
     }
@@ -132,6 +150,10 @@ impl DriveClient {
 
     async fn answer(&self, call: Call, expect: &[u16]) -> Result<Answer, DriveError> {
         let http = &self.inner.http;
+        let call = match &self.inner.held {
+            Some(held) => call.header(HELD_CALL_HEADER, held.as_str()),
+            None => call,
+        };
         let call = &call;
         let answer = with_jwt(&*self.inner.credentials, |jwt| send_once(http, call, jwt)).await?;
         if !expect.contains(&answer.status) {

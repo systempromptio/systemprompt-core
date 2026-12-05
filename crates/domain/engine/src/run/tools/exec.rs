@@ -3,7 +3,9 @@
 //!
 //! Each call is looked up, its input repaired and validated, its permission
 //! settled through the gate (rules, then the user, then the Governor), run, and
-//! recorded on its part.
+//! recorded on its part. A tool's own held input replaces the input its owner
+//! is shown only for one of the engine's Drive writes; any other tool's ask
+//! shows the input it runs.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -19,6 +21,7 @@ use futures_util::future::join_all;
 use serde_json::Value;
 use systemprompt_models::session::permission::PermissionRequest;
 use systemprompt_models::session::{JsonMap, ToolState};
+use systemprompt_models::sessions::DriveWrite;
 use systemprompt_traits::CancellationToken;
 
 use super::gate::Gate;
@@ -123,6 +126,11 @@ impl Invocation<'_> {
             return Finished::failed(input, error, self.started);
         }
         let governed = self.governed(&input);
+        let target = tool.held_target();
+        let held_input = target
+            .as_ref()
+            .filter(|target| DriveWrite::is_engine_write(target))
+            .and_then(|_| tool.held_input(&input, &self.ctx.session.id));
         let cancel = self.ctx.cancel.child_token();
         let gate = Arc::new(
             Gate::new(
@@ -132,7 +140,8 @@ impl Invocation<'_> {
                 governed.clone(),
                 cancel.clone(),
             )
-            .targeting(tool.held_target()),
+            .targeting(target)
+            .holding(held_input),
         );
         if !self.toolbox.asks_itself(name)
             && let Err(error) = gate.ask(self.engine_request(&input)).await

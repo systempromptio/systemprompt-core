@@ -6,12 +6,15 @@
 //! revision. A multipart file is first stored as an upload, so it passes
 //! the same content checks, quota and recorded MIME type as the resumable
 //! API, and is then imported from that blob exactly as `POST /import` does.
+//! A remote role's template create, rename, move and trash are held for its
+//! owner (`role_hold`); its multipart create, or an update that renames and
+//! moves at once, is refused.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
 use axum::extract::{FromRequest, Multipart, Path, Request, State};
-use axum::http::{Method, StatusCode, header};
+use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use serde::{Deserialize, Deserializer};
@@ -23,13 +26,14 @@ use systemprompt_files::documents::service::{
 use systemprompt_identifiers::{DocumentFolderId, DocumentId, DocumentTemplateId};
 use systemprompt_models::RequestContext;
 use systemprompt_models::api::ApiError;
+use systemprompt_models::sessions::DriveWrite;
 use systemprompt_provider_contracts::documents::TemplateParams;
 
-use super::DocumentsState;
 use super::caller::{api_author, caller};
 use super::items_multipart::read_file;
 use super::requests::with_request_hint;
 use super::views::{CreatedJson, DocumentDetail};
+use super::{DocumentsState, role_hold};
 use systemprompt_documents::http::error::DocumentsResult;
 use systemprompt_documents::http::headers::set_revision_tags;
 
@@ -98,6 +102,18 @@ pub(super) struct CreateBody {
     message: Option<String>,
 }
 
+impl CreateBody {
+    fn held_write(&self) -> Option<DriveWrite> {
+        (self.params == TemplateParams::default() && self.message.is_none()).then(|| {
+            DriveWrite::Create {
+                name: self.name.clone(),
+                template_id: self.template_id.as_str().to_owned(),
+                folder_id: self.folder_id.clone(),
+            }
+        })
+    }
+}
+
 pub(super) async fn create(
     State(state): State<DocumentsState>,
     Extension(req_ctx): Extension<RequestContext>,
@@ -110,7 +126,9 @@ pub(super) async fn create(
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value.starts_with("multipart/form-data"));
+    let headers = request.headers().clone();
     let (document, revision) = if multipart {
+        let held = role_hold::admit(&state, &req_ctx, &headers, None).await?;
         let form = Multipart::from_request(request, &state).await?;
         let file = read_file(form).await?;
         let create = FileCreateRequest {
@@ -122,12 +140,15 @@ pub(super) async fn create(
             author,
             message: file.message,
         };
-        state
-            .service
-            .create_from_file(&who.user, create, &who.trace)
-            .await?
+        held.settle(
+            state
+                .service
+                .create_from_file(&who.user, create, &who.trace)
+                .await,
+        )?
     } else {
         let Json(body) = Json::<CreateBody>::from_request(request, &state).await?;
+        let held = role_hold::admit(&state, &req_ctx, &headers, body.held_write()).await?;
         let create = CreateRequest {
             template_id: body.template_id,
             folder: body.folder_id,
@@ -139,10 +160,12 @@ pub(super) async fn create(
             content: None,
             media: Media::new(),
         };
-        state
-            .service
-            .create_from_template(&who.user, create, &who.trace)
-            .await?
+        held.settle(
+            state
+                .service
+                .create_from_template(&who.user, create, &who.trace)
+                .await,
+        )?
     };
     let created = CreatedJson {
         document: document.into(),
@@ -188,10 +211,32 @@ pub(super) struct UpdateBody {
     folder_id: FolderTarget,
 }
 
+impl UpdateBody {
+    fn held_write(&self, document_id: &DocumentId) -> Option<DriveWrite> {
+        let document_id = document_id.clone();
+        match (&self.name, &self.folder_id) {
+            (Some(name), FolderTarget::Keep) => Some(DriveWrite::Rename {
+                document_id,
+                name: name.clone(),
+            }),
+            (None, FolderTarget::Root) => Some(DriveWrite::Move {
+                document_id,
+                folder_id: None,
+            }),
+            (None, FolderTarget::Folder(folder)) => Some(DriveWrite::Move {
+                document_id,
+                folder_id: Some(folder.clone()),
+            }),
+            _ => None,
+        }
+    }
+}
+
 pub(super) async fn update(
     State(state): State<DocumentsState>,
     Extension(req_ctx): Extension<RequestContext>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     Json(body): Json<UpdateBody>,
 ) -> DocumentsResult<Response> {
     let who = caller(&state, &req_ctx).await?;
@@ -199,19 +244,22 @@ pub(super) async fn update(
     if body.name.is_none() && body.folder_id.is_keep() {
         return Err(ApiError::bad_request("give a new `name`, a `folder_id`, or both").into());
     }
+    let held = role_hold::admit(&state, &req_ctx, &headers, body.held_write(&id)).await?;
     let folder = body.folder_id.into_move();
-    let document = state
-        .service
-        .update(
-            &who.user,
-            &id,
-            UpdateRequest {
-                name: body.name,
-                folder,
-            },
-            &who.trace,
-        )
-        .await?;
+    let document = held.settle(
+        state
+            .service
+            .update(
+                &who.user,
+                &id,
+                UpdateRequest {
+                    name: body.name,
+                    folder,
+                },
+                &who.trace,
+            )
+            .await,
+    )?;
     Ok(Json(super::views::DocumentJson::from(document)).into_response())
 }
 
@@ -219,9 +267,14 @@ pub(super) async fn delete(
     State(state): State<DocumentsState>,
     Extension(req_ctx): Extension<RequestContext>,
     Path(id): Path<String>,
+    headers: HeaderMap,
 ) -> DocumentsResult<StatusCode> {
     let who = caller(&state, &req_ctx).await?;
     let id = document_id(&id)?;
-    state.service.trash(&who.user, &id, &who.trace).await?;
+    let trash = DriveWrite::Trash {
+        document_id: id.clone(),
+    };
+    let held = role_hold::admit(&state, &req_ctx, &headers, Some(trash)).await?;
+    held.settle(state.service.trash(&who.user, &id, &who.trace).await)?;
     Ok(StatusCode::NO_CONTENT)
 }
