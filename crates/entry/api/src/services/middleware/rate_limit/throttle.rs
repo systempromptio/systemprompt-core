@@ -53,8 +53,6 @@ impl Throttle {
     }
 }
 
-/// The one per-client throttle of each [`SharedRateScope`], built the first
-/// time a mount names the scope and handed to every later mount that names it.
 #[derive(Debug, Default)]
 pub(super) struct SharedThrottles {
     built: Mutex<Vec<(SharedRateScope, Arc<Throttle>)>>,

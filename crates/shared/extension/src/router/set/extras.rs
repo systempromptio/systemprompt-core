@@ -17,15 +17,14 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::extract::Request;
-use axum::http::Extensions;
 use axum::middleware::Next;
 use axum::response::Response;
 use systemprompt_provider_contracts::MissingDependency;
 
+use super::wraps::{RequestWrap, SetWraps, TokenMark, WrapFuture, marked};
 use super::{RouteSet, RouteSetBuilder};
 use crate::contribute::{ContributionError, FromState, Resolved};
 use crate::protection::ProtectionLayer;
@@ -37,19 +36,15 @@ use crate::router::shape::{BodyLimit, RouteDef, RouteMethod, RoutePath};
 pub(super) type MaterializeWraps =
     Arc<dyn Fn(&Resolved<'_>) -> Result<SetWraps, MissingDependency> + Send + Sync>;
 
-pub type WrapFuture = Pin<Box<dyn Future<Output = Response> + Send>>;
 
 pub(super) type StateWrap<S> = Arc<dyn Fn(S, Request, Next) -> WrapFuture + Send + Sync>;
 
 pub(super) type StateLimit<S> = Arc<dyn Fn(&S) -> usize + Send + Sync>;
 
-pub type RequestWrap = Arc<dyn Fn(Request, Next) -> WrapFuture + Send + Sync>;
 
-pub type TokenMark = fn(&Extensions) -> bool;
-
-pub(super) struct GateWraps<S> {
-    pub(super) gate: Option<StateWrap<S>>,
-    pub(super) mark: Option<TokenMark>,
+pub(super) struct GateWrap<S> {
+    wrap: StateWrap<S>,
+    mark: Option<TokenMark>,
 }
 
 #[derive(Debug)]
@@ -84,37 +79,6 @@ impl Selected {
     }
 }
 
-/// The token gate, the mark its verified requests carry, the response
-/// contract and the named body limits of one set, bound to the set's resolved
-/// state.
-#[derive(Clone, Default)]
-pub struct SetWraps {
-    pub token_gate: Option<RequestWrap>,
-    pub token_mark: Option<TokenMark>,
-    pub contract: Option<RequestWrap>,
-    pub named_limits: Vec<(NamedBodyLimit, usize)>,
-}
-
-impl SetWraps {
-    #[must_use]
-    pub fn named(&self, limit: NamedBodyLimit) -> Option<usize> {
-        self.named_limits
-            .iter()
-            .find(|(name, _)| *name == limit)
-            .map(|(_, bytes)| *bytes)
-    }
-}
-
-impl std::fmt::Debug for SetWraps {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SetWraps")
-            .field("token_gate", &self.token_gate.is_some())
-            .field("token_mark", &self.token_mark.is_some())
-            .field("contract", &self.contract.is_some())
-            .field("named_limits", &self.named_limits)
-            .finish()
-    }
-}
 
 fn bind<S: Clone + Send + Sync + 'static>(wrap: StateWrap<S>, state: S) -> RequestWrap {
     Arc::new(move |request, next| wrap(state.clone(), request, next))
@@ -128,21 +92,19 @@ where
     Arc::new(move |state, request, next| Box::pin(wrap(state, request, next)))
 }
 
-fn marked<M: Send + Sync + 'static>(extensions: &Extensions) -> bool {
-    extensions.get::<M>().is_some()
-}
 
 pub(super) fn materialize_wraps<S: FromState + Clone + Send + Sync + 'static>(
-    token_gate: GateWraps<S>,
+    token_gate: Option<GateWrap<S>>,
     contract: Option<StateWrap<S>>,
     named_limits: Vec<(NamedBodyLimit, StateLimit<S>)>,
 ) -> MaterializeWraps {
-    let GateWraps { gate, mark } = token_gate;
     Arc::new(move |r: &Resolved<'_>| {
         let state = S::from_state(r)?;
         Ok(SetWraps {
-            token_gate: gate.clone().map(|wrap| bind(wrap, state.clone())),
-            token_mark: mark,
+            token_gate: token_gate
+                .as_ref()
+                .map(|gate| bind(Arc::clone(&gate.wrap), state.clone())),
+            token_mark: token_gate.as_ref().and_then(|gate| gate.mark),
             contract: contract.clone().map(|wrap| bind(wrap, state.clone())),
             named_limits: named_limits
                 .iter()
@@ -247,7 +209,10 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
         Fut: Future<Output = Response> + Send + 'static,
     {
         self.selected.token_gate = Some(gate);
-        self.token_gate = Some(state_wrap(wrap));
+        self.token_gate = Some(GateWrap {
+            wrap: state_wrap(wrap),
+            mark: None,
+        });
         self
     }
 
@@ -259,7 +224,9 @@ impl<S: FromState + Clone + Send + Sync + 'static> RouteSetBuilder<S> {
         Fut: Future<Output = Response> + Send + 'static,
     {
         let mut gated = self.token_gated(gate, wrap);
-        gated.token_mark = Some(marked::<M>);
+        if let Some(gate) = gated.token_gate.as_mut() {
+            gate.mark = Some(marked::<M>);
+        }
         gated
     }
 
