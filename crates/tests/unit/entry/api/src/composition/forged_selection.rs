@@ -10,7 +10,7 @@ use systemprompt_api::services::middleware::{MountError, RoutePlan, recheck, rou
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, BodyLimit, NamedBodyLimit, ResponseContract,
-    RouteCondition, RouteDef, RouteLimits, RouteSet, RouteSpec, TokenGateDecl,
+    RouteCondition, RouteDef, RouteLimits, RouteSet, RouteSpec, TokenGateDecl, holds_base,
 };
 use systemprompt_extension::{
     AuthzPolicy, ContextKind, HandlerVerifier, ProtectionLayer, RateLimit, RouteGroup, StandingTag,
@@ -131,6 +131,25 @@ fn an_install_route_declaring_a_named_body_limit_is_refused() {
             Err(MountError::SelectionByInstall { owner, .. }) if owner.as_str() == "probe-install"
         ),
         "{outcome:?}"
+    );
+}
+
+#[test]
+fn a_base_is_held_through_the_most_specific_row_covering_it_by_segment() {
+    let table = systemprompt_test_fixtures::reservations();
+    assert!(holds_base(table, "/api/v1/webhook", "agent-http"));
+    assert!(holds_base(table, "/api/v1/mcp/executions", "mcp-http"));
+    assert!(
+        holds_base(table, "/api/v1/core/oauth/clients", "identity-http"),
+        "a subtree row covers the bases below it"
+    );
+    assert!(
+        !holds_base(table, "/api/v1/mcp/executions", "agent-http"),
+        "a row another member holds is not held"
+    );
+    assert!(
+        !holds_base(table, "/api/v1/consumer-devices", "marketplace-http"),
+        "text reach is not segment cover"
     );
 }
 
