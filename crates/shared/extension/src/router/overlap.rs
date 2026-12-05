@@ -281,6 +281,20 @@ pub fn holds_base(reservations: Reservations, base: &str, owner: &str) -> bool {
 }
 
 #[must_use]
+pub fn holds_routes(
+    reservations: Reservations,
+    base: BaseRef,
+    defs: &[RouteDef],
+    owner: &str,
+) -> bool {
+    holds_base(reservations, base.path(), owner)
+        || (!defs.is_empty()
+            && defs
+                .iter()
+                .all(|def| holds_base(reservations, &full_path(base, def.path.as_str()), owner)))
+}
+
+#[must_use]
 pub fn reserved_below(reservations: Reservations, prefix: &str) -> Option<&'static ReservedPath> {
     first_unheld(reservations, &patterns(prefix, true), None)
 }

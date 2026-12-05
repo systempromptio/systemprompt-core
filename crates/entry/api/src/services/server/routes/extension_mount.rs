@@ -21,17 +21,18 @@
 use super::RouteMountError;
 use super::protocol::MountCtx;
 use axum::{Extension, Router};
-use systemprompt_extension::router::{ApiBase, BasePath, full_path};
+use systemprompt_extension::admitted::AdmittedRouteSet;
+use systemprompt_extension::router::{ApiBase, BasePath, BaseRef, full_path};
 use systemprompt_governance::policy::GovernanceEngine;
 use systemprompt_traits::{ConfigWatch, StartupEvent, StartupEventSender};
 
 use crate::routes::admin::services::{RefreshLock, ServicesRefresh};
 use crate::services::middleware::mount_admitted;
 
-const UNDECORATED_BASES: &[BasePath] = &[
-    BasePath::Api(ApiBase::Webhook),
-    BasePath::Api(ApiBase::Stream),
-    BasePath::Api(ApiBase::McpExecutions),
+const UNDECORATED_BASES: &[BaseRef] = &[
+    BaseRef::Path(BasePath::Api(ApiBase::Webhook)),
+    BaseRef::Path(BasePath::Api(ApiBase::Stream)),
+    BaseRef::Path(BasePath::Api(ApiBase::McpExecutions)),
 ];
 
 pub(super) fn mount_extension_routes(
@@ -46,8 +47,8 @@ pub(super) fn mount_extension_routes(
         .state()
         .get::<ConfigWatch<GovernanceEngine>>()?
         .clone();
-    let decorate = |base: BasePath, routes: Router| {
-        if UNDECORATED_BASES.contains(&base) {
+    let decorate = |set: &AdmittedRouteSet, routes: Router| {
+        if UNDECORATED_BASES.contains(&set.set.base()) {
             return routes;
         }
         routes

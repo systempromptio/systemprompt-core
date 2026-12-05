@@ -94,8 +94,8 @@ pub use negotiation::{
     AcceptedFormat, AcceptedMediaType, content_negotiation_middleware, parse_accept_header,
 };
 pub use overlap::{
-    RouteOverlap, first_overlap, full_path, holds_base, path_covers, refused_reservation,
-    reserved_answering, reserved_below, shadows_reserved_literal,
+    RouteOverlap, first_overlap, full_path, holds_base, holds_routes, path_covers,
+    refused_reservation, reserved_answering, reserved_below, shadows_reserved_literal,
 };
 pub use principal::{
     DeviceCredentials, DynDeviceCredentials, DynPersonalCredentialNames, GatewayPrincipal,

@@ -7,8 +7,8 @@
 
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{
-    Allowance, ApiBase, BasePath, BaseRef, RouteDef, RouteSet, WebBase, first_overlap, holds_base,
-    refused_reservation, reserved_below,
+    Allowance, ApiBase, BasePath, BaseRef, RouteDef, RouteSet, WebBase, first_overlap,
+    holds_routes, refused_reservation, reserved_below,
 };
 use systemprompt_extension::{ContextKind, ContributionError, StandingTag};
 
@@ -120,7 +120,7 @@ fn admit_selection(
             base,
         });
     }
-    if !holds_base(reservations(), base.path(), member.id.as_str()) {
+    if !holds_routes(reservations(), set.base(), set.defs(), member.id.as_str()) {
         return Err(CompositionError::SelectionOnUnownedBase {
             owner: owner(),
             base,
