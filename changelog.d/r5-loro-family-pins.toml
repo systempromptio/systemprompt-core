@@ -1,0 +1,4 @@
+[root]
+section = "Fixed"
+area = "Dependencies"
+text = "The published crates resolve the loro family they are built with: `systemprompt-files` (`collab-loro`) and `systemprompt-drive` (`collab`) exact-pin `loro-internal` 1.17.1, `loro-common` 1.17.0, `loro-kv-store` 1.17.0, `loro-delta` 1.13.0, `loro-rle` 1.6.0, `loro-thunderdome` 0.6.2 and `loro_fractional_index` 1.13.0 beside `loro` 1.17.1, whose own caret requirements otherwise let a consumer without the workspace lockfile resolve `loro-internal` 1.20, which `loro` 1.17.1 does not compile against."
