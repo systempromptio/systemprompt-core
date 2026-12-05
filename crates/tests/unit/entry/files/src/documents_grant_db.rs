@@ -16,7 +16,9 @@ use systemprompt_identifiers::{DocumentFolderId, TraceId, UserId};
 use systemprompt_models::auth::{AuthenticatedUser, Permission};
 use systemprompt_models::documents::AccessLevel;
 use systemprompt_runtime::AppContext;
-use systemprompt_test_fixtures::{ensure_test_bootstrap, test_app_context, test_database_url};
+use systemprompt_test_fixtures::{
+    AppContextSeeds as _, ensure_test_bootstrap, test_app_context, test_database_url,
+};
 use systemprompt_users::UserRepository;
 use uuid::Uuid;
 
