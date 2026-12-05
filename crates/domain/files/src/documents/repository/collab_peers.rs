@@ -25,7 +25,6 @@
 use crate::documents::transient::DOCUMENT_CONFLICTS;
 use std::time::Duration;
 
-use systemprompt_database::retry_conflicts;
 use systemprompt_identifiers::{AgentName, DocumentEditSessionId, DocumentId, UserId};
 
 use super::DocumentCollabRepository;
@@ -166,10 +165,8 @@ impl DocumentCollabRepository {
         update: &[u8],
         author: UpdateAuthor<'_>,
     ) -> RepoResult<CollabAppend> {
-        retry_conflicts(&DOCUMENT_CONFLICTS, || {
-            self.append_on_once(session, validated_through, update, author)
-        })
-        .await
+        let append = || self.append_on_once(session, validated_through, update, author);
+        systemprompt_database::retry_conflicts(&DOCUMENT_CONFLICTS, append).await
     }
 
     async fn append_on_once(
