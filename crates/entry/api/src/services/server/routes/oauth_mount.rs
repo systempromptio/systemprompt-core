@@ -59,7 +59,6 @@ pub(super) fn identity_routes(
 }
 
 pub(crate) fn identity_bridge_auth(
-    _ctx: &systemprompt_runtime::AppContext,
     admitted: &systemprompt_extension::Admitted,
     kernel: &systemprompt_runtime::Kernel,
 ) -> Result<Option<Router>, RouteMountError> {
