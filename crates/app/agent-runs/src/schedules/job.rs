@@ -2,7 +2,8 @@
 //! passed starts its `Remote` session.
 //!
 //! One node of the cluster runs a pass. A schedule the pass does not reach
-//! within its batch is still due on the next pass, a minute later.
+//! within its batch is still due on the next pass, a minute later. A host
+//! that withholds the schedule service runs no pass.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -41,7 +42,13 @@ impl Job for SessionScheduleJob {
 
     async fn execute(&self, ctx: &JobContext) -> ProviderResult<JobResult> {
         let started = Instant::now();
-        let schedules = ctx.get::<ScheduleService>()?;
+        let Some(schedules) = ctx.find::<ScheduleService>() else {
+            tracing::debug!(
+                job = self.name(),
+                "no schedule service on this host; no schedule fires"
+            );
+            return Ok(JobResult::success());
+        };
         let pass = schedules
             .fire_due(Utc::now(), BATCH)
             .await
