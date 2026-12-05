@@ -1,0 +1,9 @@
+[root]
+section = "Breaking"
+area = "Documents"
+text = "A Markdown document's `outline` projection root is one `block[N]` node per block of its rich-text model (`row[N]` and `cell[N]` inside a table), each with the source `lines` it spans, and carries `model_blocks=true`; a block keeps one id across a collab join, the read views and a checkpoint. The `h[N]`, `p[N]` and `li[N]` outline paths are gone: an id stored against one is refused as an unknown node or leaves its comment detached, and is never carried onto another block. Source lines keep their `line[N]` paths and ids."
+
+[[crate]]
+name = "systemprompt-files"
+section = "Breaking"
+text = "`MarkdownCodec` projects its `outline` root from `model::markdown::import_spans`, one node per model block, marked with `codecs::MODEL_BLOCKS_ATTR`; session seeding, live reads and checkpoints align only that root with the model. `model::markdown::import_spans` answers each root block's source byte range."
