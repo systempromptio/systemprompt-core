@@ -174,10 +174,18 @@ impl RouteSet {
     pub fn selects_core_only(&self) -> bool {
         self.selects_anything()
             || self.waits_on_provided()
+            || self.shares_rate_scope()
             || self.defs.iter().any(|def| {
                 def.spec.limits.rate.is_unthrottled()
                     || matches!(def.spec.limits.body, BodyLimit::Named(_))
             })
+    }
+
+    #[must_use]
+    pub fn shares_rate_scope(&self) -> bool {
+        self.defs
+            .iter()
+            .any(|def| def.spec.limits.rate.shared_scope.is_some())
     }
 
     #[must_use]

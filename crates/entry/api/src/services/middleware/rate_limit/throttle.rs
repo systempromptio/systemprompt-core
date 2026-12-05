@@ -5,13 +5,14 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use systemprompt_extension::SharedRateScope;
 use systemprompt_extension::router::ChargeRefused;
 use systemprompt_traits::OwnedTask;
 
@@ -49,6 +50,30 @@ impl Throttle {
             keying,
             _sweeper: sweeper,
         })
+    }
+}
+
+/// The one per-client throttle of each [`SharedRateScope`], built the first
+/// time a mount names the scope and handed to every later mount that names it.
+#[derive(Debug, Default)]
+pub(super) struct SharedThrottles {
+    built: Mutex<Vec<(SharedRateScope, Arc<Throttle>)>>,
+}
+
+impl SharedThrottles {
+    pub(super) fn resolve(
+        &self,
+        scope: SharedRateScope,
+        build: impl FnOnce() -> Arc<Throttle>,
+    ) -> Arc<Throttle> {
+        let mut built = self.built.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, throttle)) = built.iter().find(|(held, _)| *held == scope) {
+            return Arc::clone(throttle);
+        }
+        let throttle = build();
+        built.push((scope, Arc::clone(&throttle)));
+        drop(built);
+        throttle
     }
 }
 

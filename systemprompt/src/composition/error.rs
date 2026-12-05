@@ -9,6 +9,8 @@ use systemprompt_identifiers::ExtensionId;
 use systemprompt_identifiers::error::IdValidationError;
 use systemprompt_manifest::DisabledExtension;
 
+#[cfg(feature = "api")]
+use systemprompt_extension::SharedRateScope;
 #[cfg(feature = "cli")]
 use systemprompt_extension::cli::{CommandClaim, KernelGrant};
 #[cfg(feature = "api")]
@@ -112,6 +114,16 @@ pub enum CompositionError {
         value: ProvidedValue,
     },
     #[cfg(feature = "api")]
+    #[error(
+        "{owner} draws on the {scope:?} shared rate scope at {base:?}, whose anchor base it does \
+         not hold"
+    )]
+    SharedRateScopeForeign {
+        owner: ExtensionId,
+        base: BasePath,
+        scope: SharedRateScope,
+    },
+    #[cfg(feature = "api")]
     #[error("{owner} declares a token gate at {base:?} that a route's verifier does not name")]
     TokenGateMismatch { owner: ExtensionId, base: BasePath },
     #[error("{owner} mounts under reserved prefix {prefix}")]
@@ -121,8 +133,8 @@ pub enum CompositionError {
     },
     #[error(
         "{owner} gateway route selects a protection layer, token gate, response contract or \
-         step-up, waits on a provided value, or declares a named body limit or the unthrottled \
-         rate without core standing"
+         step-up, waits on a provided value, draws on a shared rate scope, or declares a named \
+         body limit or the unthrottled rate without core standing"
     )]
     GatewayRouteSelection { owner: ExtensionId },
     #[error("{owner} gateway route without conferral")]

@@ -36,6 +36,7 @@ mod router_ext;
 mod security_headers;
 pub(crate) mod security_trace_served_by;
 mod session_tracking;
+mod shared_rate_scope;
 mod should_redirect;
 mod site_auth;
 mod trailing_slash;

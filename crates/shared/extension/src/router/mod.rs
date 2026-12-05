@@ -81,7 +81,7 @@ pub use gateway_surface::{
     GatewayOperations, GatewayOperationsError, GatewayRouteState, GatewaySurface,
     GatewaySurfaceError, GatewaySurfaceRoutes,
 };
-pub use held::{holds_base, holds_routes, unheld_condition};
+pub use held::{foreign_rate_scope, holds_base, holds_routes, shared_scope_base, unheld_condition};
 #[cfg(feature = "router")]
 pub use http_error::{ApiHttpError, unreadable_body};
 #[cfg(feature = "router")]

@@ -7,7 +7,8 @@
 //! route's full path, is its own); a token gate only over routes whose
 //! handler-verified policy names the gate's verifier; and a provided-value
 //! condition only when the conferral row the table binds it to names the set's
-//! owner as holder.
+//! owner as holder; a shared rate scope only when the set's owner holds the
+//! scope's anchor base.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -15,7 +16,9 @@
 use systemprompt_extension::StandingTag;
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::reserved::Reservations;
-use systemprompt_extension::router::{BasePath, holds_routes, unheld_condition};
+use systemprompt_extension::router::{
+    BasePath, foreign_rate_scope, holds_routes, unheld_condition,
+};
 
 use crate::services::middleware::MountError;
 
@@ -46,6 +49,13 @@ pub(super) fn recheck_selection(
             base,
             owner: owner(),
             value,
+        });
+    }
+    if let Some(scope) = foreign_rate_scope(table, set.defs(), admitted.owner.as_str()) {
+        return Err(MountError::SharedRateScopeForeign {
+            base,
+            owner: owner(),
+            scope,
         });
     }
     if let Some(gate) = set.token_gate()

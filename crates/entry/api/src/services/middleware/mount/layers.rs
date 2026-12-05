@@ -3,6 +3,10 @@
 //! the context middleware and authorization gate, and the outer protection
 //! layers with the frame-options stamp.
 //!
+//! A rate limit naming a shared scope draws on the scope's one throttle,
+//! which every mount naming the scope shares; any other rate limit builds a
+//! throttle for the group it protects.
+//!
 //! The inner layers end with the two that read the request context the
 //! context middleware builds: the role hold (`role_hold::refuse_unmapped`)
 //! inside the session cookie's same-origin scope. Both are route layers, so
@@ -100,12 +104,15 @@ pub(super) fn rate_limited(
         return Ok(router);
     };
     let per_second = rate_limit.budget.per_second(layers.limits.config());
-    router = router
-        .with_rate_limit_reaching(&layers.limits, per_second, rate_limit.scope, reach)
-        .map_err(|source| MountError::RateLimit {
-            base_path,
-            source: Box::new(source),
-        })?;
+    router = match rate_limit.shared_scope {
+        Some(shared) => router.with_shared_rate_limit_reaching(&layers.limits, shared, reach),
+        None => router
+            .with_rate_limit_reaching(&layers.limits, per_second, rate_limit.scope, reach)
+            .map_err(|source| MountError::RateLimit {
+                base_path,
+                source: Box::new(source),
+            })?,
+    };
     if rate_limit.bearer_window {
         let jwt = layers
             .bearer

@@ -180,7 +180,7 @@ pub use notifications::{DynNotificationSink, NotificationSink};
 pub use projection::{AdmittedProjections, DrainTarget, ProjectionDrain};
 pub use protection::{
     ContextKind, ProtectionLayer, RateBudget, RateLimit, RouteGroup, RouteProtection,
-    SiteAuthConfig,
+    SharedRateScope, SiteAuthConfig,
 };
 pub use purge::{OrphanSweep, PurgeDeclaration, PurgeFilter, PurgePredicate, UserPurgeTable};
 pub use reassignment::{OwnerReassignment, ReassignAction};

@@ -40,6 +40,7 @@ pub(super) fn recheck_gateway_route(
     let base = BaseRef::Gateway(path);
     if route.decl.router.selects_anything()
         || route.decl.router.waits_on_provided()
+        || route.decl.router.shares_rate_scope()
         || (route.decl.router.selects_core_only() && standing != StandingTag::Core)
     {
         return Err(MountError::GatewayRouteSelection {

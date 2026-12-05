@@ -58,8 +58,8 @@ use ipnet::IpNet;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
-use systemprompt_extension::LoaderError;
 use systemprompt_extension::reserved::KERNEL_OWNER;
+use systemprompt_extension::{LoaderError, SharedRateScope};
 use systemprompt_identifiers::ExtensionId;
 use systemprompt_manifest::Config;
 use systemprompt_manifest::profile::RateLimitsConfig;
@@ -74,7 +74,7 @@ pub use self::key::{IdentityOrTrustedIpKey, TrustedIpKey, client_bucket};
 pub use self::keyed::KeyedLimiter;
 pub use self::memory::MemoryRateLimitBuckets;
 pub use self::router_ext::{LayerReach, RateWindow, RouterExt, layer_with};
-use self::throttle::{Keying, Throttle, throttle};
+use self::throttle::{Keying, SharedThrottles, Throttle, throttle};
 pub use self::throttle::{SubjectThrottle, Throttled};
 
 #[derive(Clone, Debug)]
@@ -82,6 +82,7 @@ pub struct RateLimitState {
     config: RateLimitsConfig,
     trusted_proxies: Arc<Vec<IpNet>>,
     buckets: DynRateLimitBuckets,
+    shared: Arc<SharedThrottles>,
 }
 
 impl RateLimitState {
@@ -91,6 +92,7 @@ impl RateLimitState {
             config: config.rate_limits,
             trusted_proxies: Arc::new(config.trusted_proxies.clone()),
             buckets,
+            shared: Arc::new(SharedThrottles::default()),
         }
     }
 
@@ -128,6 +130,23 @@ impl RateLimitState {
         }
         let (replenish, burst) = self.limiter_shape(per_second);
         Some(SubjectThrottle::new(replenish, burst))
+    }
+
+    fn client_throttle(&self, per_second: u64) -> Arc<Throttle> {
+        let (replenish, burst) = self.limiter_shape(per_second);
+        Throttle::new(
+            replenish,
+            burst,
+            Keying::IdentityOrIp(IdentityOrTrustedIpKey::new(Arc::clone(
+                &self.trusted_proxies,
+            ))),
+        )
+    }
+
+    fn shared_throttle(&self, scope: SharedRateScope) -> Arc<Throttle> {
+        let per_second = scope.budget().per_second(&self.config);
+        self.shared
+            .resolve(scope, || self.client_throttle(per_second))
     }
 
     fn limiter_shape(&self, per_second: u64) -> (Duration, u32) {

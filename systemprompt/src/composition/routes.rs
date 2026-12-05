@@ -8,7 +8,7 @@
 use systemprompt_extension::admitted::AdmittedRouteSet;
 use systemprompt_extension::router::{
     Allowance, ApiBase, BasePath, BaseRef, RouteDef, RouteSet, WebBase, first_overlap,
-    holds_routes, refused_reservation, reserved_below, unheld_condition,
+    foreign_rate_scope, holds_routes, refused_reservation, reserved_below, unheld_condition,
 };
 use systemprompt_extension::{ContextKind, ContributionError, StandingTag};
 
@@ -131,6 +131,13 @@ fn admit_selection(
             owner: owner(),
             base,
             value,
+        });
+    }
+    if let Some(scope) = foreign_rate_scope(reservations(), set.defs(), member.id.as_str()) {
+        return Err(CompositionError::SharedRateScopeForeign {
+            owner: owner(),
+            base,
+            scope,
         });
     }
     if let Some(gate) = set.token_gate()

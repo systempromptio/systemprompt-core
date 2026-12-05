@@ -10,6 +10,8 @@
 //! member's own rows is held although the root is not. A member holds a
 //! provided-value condition ([`unheld_condition`] finds one it does not) when
 //! the conferral row the composition binds it to names the member as holder.
+//! A member holds a shared rate scope ([`foreign_rate_scope`] finds one it
+//! does not) when it holds the scope's anchor base ([`shared_scope_base`]).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,8 +19,9 @@
 use super::base_ref::BaseRef;
 use super::decl::{ProvidedValue, RouteCondition};
 use super::overlap::{full_path, row_contains};
-use super::shape::RouteDef;
+use super::shape::{ApiBase, BasePath, RouteDef};
 
+use crate::protection::SharedRateScope;
 use crate::reserved::{Reservations, ReservedReach};
 
 #[must_use]
@@ -65,4 +68,22 @@ pub fn unheld_condition(
         | RouteCondition::McpProxyBackends
         | RouteCondition::Feature(_) => None,
     })
+}
+
+#[must_use]
+pub const fn shared_scope_base(scope: SharedRateScope) -> BasePath {
+    match scope {
+        SharedRateScope::Documents => BasePath::Api(ApiBase::Documents),
+    }
+}
+
+#[must_use]
+pub fn foreign_rate_scope(
+    reservations: Reservations,
+    defs: &[RouteDef],
+    owner: &str,
+) -> Option<SharedRateScope> {
+    defs.iter()
+        .filter_map(|def| def.spec.limits.rate.shared_scope)
+        .find(|scope| !holds_base(reservations, shared_scope_base(*scope).path(), owner))
 }
