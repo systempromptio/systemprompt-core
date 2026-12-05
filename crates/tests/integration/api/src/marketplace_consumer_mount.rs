@@ -30,12 +30,13 @@ async fn context(admitted: Arc<systemprompt_extension::Admitted>) -> Arc<AppCont
 }
 
 async fn server(admitted: Arc<systemprompt_extension::Admitted>) -> Router {
-    serve(&context(admitted).await)
+    let ctx = context(admitted).await;
+    serve(&ctx)
 }
 
 fn serve(ctx: &AppContext) -> Router {
     setup_api_server(
-        &ctx,
+        ctx,
         systemprompt_api::services::server::routes::Composed {
             admitted: ctx.admitted(),
             kernel: ctx.kernel(),
