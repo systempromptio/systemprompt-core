@@ -78,10 +78,11 @@ use crate::http::{FilesHttpRepositories, FilesHttpSettings, files_handles};
 
 pub use folders::folders_router;
 
-/// Router-scoped state of the document and upload routes: the one document
-/// service, the upload service, the user provider that resolves a caller's
-/// roles, the UI-session lifetimes the step-up reads and the held-call ledger
-/// a remote role's write is held against.
+/// Router-scoped state of the document and upload routes.
+///
+/// The one document service, the upload service, the user provider that
+/// resolves a caller's roles, the UI-session lifetimes the step-up reads and
+/// the held-call ledger a remote role's write is held against.
 #[derive(Clone)]
 pub struct DocumentsState {
     pub(crate) service: Arc<DocumentService>,

@@ -131,7 +131,7 @@ fn text_of(events: &[AgUiEvent], message_id: &MessageId) -> String {
         .collect()
 }
 
-fn text_message_id(event: &AgUiEvent) -> Option<&MessageId> {
+const fn text_message_id(event: &AgUiEvent) -> Option<&MessageId> {
     match event {
         AgUiEvent::TextMessageStart { payload, .. } => Some(&payload.message_id),
         AgUiEvent::TextMessageContent { payload, .. } => Some(&payload.message_id),

@@ -106,7 +106,7 @@ impl std::fmt::Debug for ScheduleNotices {
 
 impl ScheduleNotices {
     #[must_use]
-    pub fn new(sink: DynNotificationSink) -> Self {
+    pub const fn new(sink: DynNotificationSink) -> Self {
         Self { sink }
     }
 
