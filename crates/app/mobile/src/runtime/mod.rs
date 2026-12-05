@@ -1,10 +1,11 @@
 //! The one process-wide async runtime the binding library owns.
 //!
 //! Every exported `async fn` hands its body to [`run`], which spawns it on
-//! this runtime and awaits the join handle. The generated Swift `async` and
-//! Kotlin `suspend` functions poll only that handle, so the foreign executor
-//! never drives Rust I/O and every task (a call, a stream, a state machine)
-//! shares one scheduler, one timer wheel and one connection pool.
+//! this runtime as an owned task and awaits it, so a call the app drops stops
+//! its task. The generated Swift `async` and Kotlin `suspend` functions poll
+//! only that call, so the foreign executor never drives Rust I/O and every
+//! task (a call, a stream, a state machine) shares one scheduler, one timer
+//! wheel and one connection pool.
 //!
 //! The runtime is sized for a phone: two worker threads, a small blocking
 //! pool, built on first use and kept for the life of the process.
@@ -24,6 +25,7 @@
 use std::future::Future;
 use std::sync::OnceLock;
 
+use systemprompt_traits::OwnedTask;
 use tokio::runtime::{Builder, Runtime};
 
 use crate::error::MobileError;
@@ -57,8 +59,11 @@ where
     F: Future<Output = Result<T, MobileError>> + Send + 'static,
     T: Send + 'static,
 {
-    let handle = runtime()?.spawn(work);
-    handle
+    let task = {
+        let _entered = runtime()?.enter();
+        OwnedTask::spawn("mobile-call", work)
+    };
+    task.join()
         .await
         .map_err(|error| MobileError::internal(&error))?
 }

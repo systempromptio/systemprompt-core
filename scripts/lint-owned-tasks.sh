@@ -8,8 +8,12 @@
 #                     `spawn_local(`, `std::thread::spawn(` or
 #                     `thread::spawn(` outside an owner module, a spawn on a
 #                     runtime handle spelled `Handle::spawn(` or
-#                     `Handle::current().spawn(` (also `try_current`), and any
-#                     `drop(… .spawn(…))` that discards the handle it returns.
+#                     `Handle::current().spawn(` (also `try_current`), a
+#                     spawn on a runtime or handle held in a variable, field or
+#                     accessor (`runtime.spawn(`, `rt.spawn(`, `handle.spawn(`,
+#                     `self.runtime.spawn(`, `runtime()?.spawn(`, also
+#                     `spawn_blocking`), and any `drop(… .spawn(…))` that
+#                     discards the handle it returns.
 #                     Spawn through
 #                     `systemprompt_traits::BackgroundTasks` (one-shot or
 #                     cancellable work drained at shutdown) or
@@ -89,6 +93,7 @@ spawn_hits=$(rg -n --no-heading --color=never "${GLOBS[@]}" \
     -e '(^|[^A-Za-z0-9_])Handle::spawn[[:space:]]*\(' \
     -e '(^|[^A-Za-z0-9_])Handle::(current|try_current)\(\)[^;]*\.spawn[[:space:]]*\(' \
     -e '(^|[^A-Za-z0-9_])drop\([^;]*\.spawn[[:space:]]*\(' \
+    -e '(^|[^A-Za-z0-9_])(runtime|rt|handle)(\(\)\??)?\.spawn(_blocking)?[[:space:]]*\(' \
     "${ROOTS[@]}" \
     | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' \
     | owner_filter)

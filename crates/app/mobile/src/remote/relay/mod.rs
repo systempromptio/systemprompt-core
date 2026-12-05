@@ -42,9 +42,9 @@ use systemprompt_remote::keys::KeyPair;
 use systemprompt_remote::peer::Peer;
 use systemprompt_remote::phone::PhoneChannel;
 use systemprompt_remote::protocol::RemoteProtocol;
+use systemprompt_traits::OwnedTask;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::{Mutex, oneshot};
-use tokio::task::JoinHandle;
 pub use web::WebRelay;
 
 use self::driver::{LinkCommand, LinkDriver, ParkedSession};
@@ -58,7 +58,7 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 #[derive(Debug)]
 struct LinkLive {
     commands: UnboundedSender<LinkCommand>,
-    task: JoinHandle<ParkedSession>,
+    task: OwnedTask<ParkedSession>,
 }
 
 #[derive(Debug, Default)]
@@ -149,9 +149,10 @@ impl RelayDesktopLink {
             vault: Arc::clone(&self.vault),
             resumed,
         };
+        let _entered = runtime.enter();
         held.live = Some(LinkLive {
             commands,
-            task: runtime.spawn(driver.run()),
+            task: OwnedTask::spawn("relay-link-driver", driver.run()),
         });
         Ok(())
     }
@@ -167,7 +168,7 @@ impl RelayDesktopLink {
             let _ended = live.commands.send(LinkCommand::Close(reason));
         }
         drop(live.commands);
-        held.parked = match live.task.await {
+        held.parked = match live.task.join().await {
             Ok(parked) => parked,
             Err(error) => {
                 tracing::warn!(%error, "the link's driver ended without parking its session");

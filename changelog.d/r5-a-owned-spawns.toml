@@ -1,0 +1,14 @@
+[root]
+section = "Fixed"
+area = "Owned background work"
+text = "The phone binding's calls, its remote follower and relay link driver, and the sandbox's network relays run as owned tasks: a call the app drops stops its task, releasing a `RemoteControl` stops its follower, and dropping the relay link stops its driver. `lint-owned-tasks` reports a spawn on a runtime or handle held in a variable, field or accessor."
+
+[[crate]]
+name = "systemprompt-mobile"
+section = "Fixed"
+text = "`run` holds each call as an `OwnedTask`, so a call the app drops stops its task; `RemoteControl` owns its follower and stops it when released; the relay link owns its driver task."
+
+[[crate]]
+name = "systemprompt-engine"
+section = "Changed"
+text = "`ConfinedProcess` holds its relays as `OwnedTask`s, which stop when it is dropped."
