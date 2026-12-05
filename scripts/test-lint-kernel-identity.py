@@ -17,7 +17,7 @@ RESERVED = (
     "            Self::AnalyticsHttp => \"analytics-http\",\n            Self::Cloud => \"cloud\",\n"
     "        }\n    }\n}\n"
 )
-MOUNT = "crates/entry/api/src/services/middleware/mount/recheck.rs"
+MOUNT = "crates/entry/api/src/services/middleware/mount/recheck/mod.rs"
 REGISTRY = "crates/entry/cli/src/kernel/registry.rs"
 
 

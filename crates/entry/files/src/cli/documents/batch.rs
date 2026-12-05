@@ -77,12 +77,14 @@ fn parse(text: &str) -> Result<Vec<Result<GrantLine, GrantRow>>> {
             lines.len()
         );
     }
-    Ok(lines
-        .into_iter()
-        .map(|(line, trimmed)| {
-            parse_line(line, trimmed).map_err(|failure| GrantRow::unparsed(line, &failure))
-        })
-        .collect())
+    let mut parsed = Vec::with_capacity(lines.len());
+    for (line, trimmed) in lines {
+        parsed.push(match parse_line(line, trimmed) {
+            Ok(grant) => Ok(grant),
+            Err(failure) => Err(GrantRow::unparsed(line, &failure)),
+        });
+    }
+    Ok(parsed)
 }
 
 fn parse_line(line: usize, trimmed: &str) -> Result<GrantLine, GrantFailure> {

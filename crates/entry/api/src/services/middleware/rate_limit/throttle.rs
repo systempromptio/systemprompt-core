@@ -64,13 +64,13 @@ impl SharedThrottles {
         scope: SharedRateScope,
         build: impl FnOnce() -> Arc<Throttle>,
     ) -> Arc<Throttle> {
-        let mut built = self.built.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((_, throttle)) = built.iter().find(|(held, _)| *held == scope) {
+        let mut cache = self.built.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, throttle)) = cache.iter().find(|(held, _)| *held == scope) {
             return Arc::clone(throttle);
         }
         let throttle = build();
-        built.push((scope, Arc::clone(&throttle)));
-        drop(built);
+        cache.push((scope, Arc::clone(&throttle)));
+        drop(cache);
         throttle
     }
 }

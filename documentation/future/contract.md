@@ -59,7 +59,7 @@ Also observed:
   and `client/sessions.rs:56` passes `&str` to
   `ApiPaths::bridge_session_events(&ContextId)`. A typed-id change in
   `shared` landed without its callers. Re-check at the current head.
-- **A6. The rule in A4 is asymmetric by accident.** `mount/admitted.rs`
+- **A6. The rule in A4 is asymmetric by accident.** `mount/admitted/mod.rs`
   trusted an install member with a byte limit and refused a core member the
   same thing. Core standing was strictly weaker than install standing there.
 - **A7. Verification claims are local.** Phase commits record "N tests pass in
