@@ -1,0 +1,166 @@
+//! The plan the enumerating mount applies to the routes of one admitted set,
+//! and the mount of a set's routes grouped by equal plan.
+//!
+//! Copyright (c) systemprompt.io — Business Source License 1.1.
+//! See <https://systemprompt.io> for licensing details.
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::{DefaultBodyLimit, Request};
+use axum::middleware::Next;
+use systemprompt_extension::admitted::AdmittedRouteSet;
+use systemprompt_extension::reserved::Reservations;
+use systemprompt_extension::router::{
+    BasePath, BodyLimit, RequestWrap, ResponseContract, RouteCondition, RouteDef, RouteSet,
+    SetWraps, TokenGateDecl, full_path, shadows_reserved_literal,
+};
+use systemprompt_extension::{RouteProtection, StandingTag};
+
+use super::{check_route_body_limit, protection_of};
+use crate::services::middleware::mount::{
+    MountError, MountLayers, protect, protect_layered, reserved_guard,
+};
+use crate::services::middleware::rate_limit::LayerReach;
+
+/// The protection the enumerating mount applies to one declared route of a
+/// set: the outer protection (the route's spec with the set's layers), the
+/// token gate with its inner user protection, the response contract, the mount
+/// conditions and the body limit the route declares. The mount applies the
+/// plan alone, and refuses a set whose bound wraps disagree with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoutePlan {
+    pub outer: RouteProtection,
+    pub token_gate: Option<TokenGateDecl>,
+    pub inner: Option<RouteProtection>,
+    pub contract: Option<ResponseContract>,
+    pub conditions: Vec<RouteCondition>,
+    pub body: BodyLimit,
+}
+
+#[must_use]
+pub fn route_plan(set: &RouteSet, def: &RouteDef) -> RoutePlan {
+    let outer = set
+        .layers()
+        .iter()
+        .fold(protection_of(&def.spec), |protection, layer| {
+            protection.with_layer(*layer)
+        });
+    let token_gate = set.token_gate();
+    RoutePlan {
+        outer,
+        token_gate,
+        inner: token_gate.map(|gate| RouteProtection::new(gate.policy(), gate.context)),
+        contract: set.contract(),
+        conditions: set.conditions().to_vec(),
+        body: def.spec.limits.body,
+    }
+}
+
+struct PlannedGroup {
+    plan: RoutePlan,
+    guarded: bool,
+    path: String,
+    router: Router,
+}
+
+pub(super) fn mount_set(
+    set: &AdmittedRouteSet,
+    routers: Vec<Router>,
+    wraps: &SetWraps,
+    layers: &MountLayers,
+    reservations: Reservations,
+    base: BasePath,
+) -> Result<Router, MountError> {
+    let mut planned: Vec<PlannedGroup> = Vec::new();
+    for (def, router) in set.set.defs().iter().zip(routers) {
+        check_route_body_limit(set.set.base(), def, layers)?;
+        let plan = route_plan(&set.set, def);
+        let path = full_path(set.set.base(), def.path.as_str());
+        let router = bound_body(router, plan.body, wraps, &path)?;
+        let guarded = set.standing == StandingTag::Install
+            && shadows_reserved_literal(reservations, set.set.base(), def);
+        match planned
+            .iter_mut()
+            .find(|group| group.plan == plan && group.guarded == guarded)
+        {
+            Some(group) => group.router = std::mem::take(&mut group.router).merge(router),
+            None => planned.push(PlannedGroup {
+                plan,
+                guarded,
+                path,
+                router,
+            }),
+        }
+    }
+    let mut mounted = Router::new();
+    for group in planned {
+        let protected = mount_plan(group.router, &group.plan, wraps, layers, base, &group.path)?;
+        mounted = mounted.merge(if group.guarded {
+            reserved_guard::guarded(protected, LayerReach::Routes, reservations)
+        } else {
+            protected
+        });
+    }
+    Ok(mounted)
+}
+
+pub(super) fn bound_body(
+    router: Router,
+    body: BodyLimit,
+    wraps: &SetWraps,
+    path: &str,
+) -> Result<Router, MountError> {
+    match body {
+        BodyLimit::Named(limit) => {
+            let bytes = wraps
+                .named(limit)
+                .ok_or_else(|| MountError::NamedBodyLimitUnresolved {
+                    limit,
+                    path: path.to_owned(),
+                })?;
+            Ok(router.layer(DefaultBodyLimit::max(bytes)))
+        },
+        BodyLimit::Default | BodyLimit::Agent | BodyLimit::Bytes(_) => Ok(router),
+    }
+}
+
+fn mount_plan(
+    router: Router,
+    plan: &RoutePlan,
+    wraps: &SetWraps,
+    layers: &MountLayers,
+    base: BasePath,
+    path: &str,
+) -> Result<Router, MountError> {
+    let router = match (plan.inner.as_ref(), wraps.token_gate.as_ref()) {
+        (Some(inner), Some(gate)) if plan.token_gate.is_some() => {
+            layered(protect(router, inner, layers, base.path())?, gate)
+        },
+        (None, None) if plan.token_gate.is_none() => router,
+        _ => {
+            return Err(MountError::TokenGateUnbound {
+                path: path.to_owned(),
+            });
+        },
+    };
+    let protected = if matches!(plan.body, BodyLimit::Bytes(_)) {
+        protect_layered(router, &plan.outer, layers, base.path())?
+    } else {
+        protect(router, &plan.outer, layers, base.path())?
+    };
+    match (plan.contract, wraps.contract.as_ref()) {
+        (Some(_), Some(normalise)) => Ok(layered(protected, normalise)),
+        (None, None) => Ok(protected),
+        (Some(_), None) | (None, Some(_)) => Err(MountError::ContractUnbound {
+            path: path.to_owned(),
+        }),
+    }
+}
+
+fn layered(router: Router, wrap: &RequestWrap) -> Router {
+    let wrap = Arc::clone(wrap);
+    router.layer(axum::middleware::from_fn(
+        move |request: Request, next: Next| wrap(request, next),
+    ))
+}

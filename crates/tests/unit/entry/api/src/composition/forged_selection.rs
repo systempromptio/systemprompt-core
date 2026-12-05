@@ -1,9 +1,10 @@
 //! The kernel's re-check of what a route set selects, and the mount's plan
 //! against the set's declaration: a layer at a base another member holds, a
 //! token gate a route's verifier does not name, and an install's route
-//! declaring the unthrottled rate or a named body limit are refused; a set's declared cells equal the cells of the plan the
-//! enumerating mount applies. That the mount applies each planned word is
-//! proved through a real mount (`selection_mount`).
+//! declaring the unthrottled rate or a named body limit are refused; a set's
+//! declared cells equal the cells of the plan the enumerating mount applies.
+//! That the mount applies each planned word is proved through a real mount
+//! (`selection_mount`).
 
 use axum::middleware::Next;
 use systemprompt_api::services::middleware::{MountError, RoutePlan, recheck, route_plan};
