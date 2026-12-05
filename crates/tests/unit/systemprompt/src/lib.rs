@@ -39,6 +39,8 @@ mod content_http;
 #[cfg(test)]
 mod core_ids;
 #[cfg(test)]
+mod core_only_rows;
+#[cfg(test)]
 mod disable_probe;
 #[cfg(test)]
 mod disabled_provenance;
@@ -114,3 +116,5 @@ mod site_fallback_oauth;
 mod slot_standing;
 #[cfg(test)]
 mod snapshot;
+#[cfg(test)]
+mod visibility_slot;

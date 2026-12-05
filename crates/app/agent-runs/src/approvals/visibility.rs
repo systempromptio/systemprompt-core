@@ -8,8 +8,7 @@
 //! else, an administrator included, is answered `Hidden`, as is a held call or
 //! session that does not exist, so the notification pipeline withholds the
 //! notice rather than deliver it to anyone but the owner. The agent-runs member
-//! provides it as the `CoreSeam<dyn ResourceVisibility, HeldCallVisibility>`
-//! the notifications slot appends.
+//! contributes it to the visibility slot the notifications slot reads.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -92,10 +91,14 @@ fn failed(kind: &str, error: SessionsError) -> VisibilityError {
     }
 }
 
+impl HeldCallVisibility {
+    pub const KINDS: &'static [&'static str] = &[APPROVAL_SUBJECT, SESSION_SUBJECT];
+}
+
 #[async_trait]
 impl ResourceVisibility for HeldCallVisibility {
     fn kinds(&self) -> &'static [&'static str] {
-        &[APPROVAL_SUBJECT, SESSION_SUBJECT]
+        Self::KINDS
     }
 
     async fn visible(

@@ -54,6 +54,7 @@ mod providers;
 mod reference;
 mod routes;
 mod standing;
+mod visibility;
 
 pub use declared::Declared;
 use declared::DeclaredMember;

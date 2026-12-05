@@ -53,8 +53,10 @@ pub enum PhoneError {
 }
 
 /// What the instance said when it refused: its status, `error_key` and, at
-/// a counted limit, the count. The free-text message is not kept, so nothing
-/// the server echoes back can reach a log through this error.
+/// a counted limit, the count.
+///
+/// The free-text message is not kept, so nothing the server echoes back can
+/// reach a log through this error.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
     pub status: u16,

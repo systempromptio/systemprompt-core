@@ -24,10 +24,12 @@ use crate::services::middleware::mount::{
 use crate::services::middleware::rate_limit::LayerReach;
 
 /// The protection the enumerating mount applies to one declared route of a
-/// set: the outer protection (the route's spec with the set's layers), the
-/// token gate with its inner user protection, the response contract, the mount
-/// conditions and the body limit the route declares. The mount applies the
-/// plan alone, and refuses a set whose bound wraps disagree with it.
+/// set.
+///
+/// It holds the outer protection (the route's spec with the set's layers),
+/// the token gate with its inner user protection, the response contract, the
+/// mount conditions and the body limit the route declares. The mount applies
+/// the plan alone, and refuses a set whose bound wraps disagree with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoutePlan {
     pub outer: RouteProtection,

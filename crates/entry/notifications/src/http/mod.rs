@@ -48,9 +48,11 @@ use systemprompt_models::notifications::{SURFACE_API, SURFACE_DASHBOARD};
 use systemprompt_notifications::service::{NotificationsService, NotificationsServiceSlot};
 use systemprompt_users::{DevicePushService, UserAdminReadsService};
 
-/// State of every notification route set: the one notification service,
-/// read from the late-bound handle the composition root binds, and the
-/// device push service and the estate-wide reads the users member provides.
+/// State of every notification route set.
+///
+/// It is the one notification service, read from the late-bound handle the
+/// composition root binds, and the device push service and the estate-wide
+/// reads the users member provides.
 #[derive(Clone)]
 pub struct NotificationsState {
     pub(crate) service: Arc<NotificationsService>,

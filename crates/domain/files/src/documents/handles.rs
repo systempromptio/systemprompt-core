@@ -137,7 +137,9 @@ pub fn bound_service(
     Ok(bound(slot)?.service.clone())
 }
 
-const DOCUMENT_KINDS: &[&str] = &["document", "folder", "comment"];
+pub(crate) const DOCUMENT_KINDS: &[&str] = &["document", "folder", "comment"];
+
+pub(crate) const ISSUE_KINDS: &[&str] = &[ISSUE_SUBJECT];
 
 #[derive(Debug, Clone)]
 pub(crate) struct BoundDocumentVisibility(pub(crate) DocumentsHandlesSlot);
@@ -195,7 +197,7 @@ impl std::fmt::Debug for BoundIssueVisibility {
 #[async_trait]
 impl ResourceVisibility for BoundIssueVisibility {
     fn kinds(&self) -> &'static [&'static str] {
-        &[ISSUE_SUBJECT]
+        ISSUE_KINDS
     }
 
     async fn visible(

@@ -21,7 +21,9 @@
 //! `/readyz`.
 //!
 //! It opens the [`NotificationsSlot`] itself, so the built value is present
-//! whenever this member is admitted and absent when the profile disables it.
+//! whenever this member is admitted and absent when the profile disables it,
+//! and opens the [`VisibilitySlot`] before it, so the core visibility seams
+//! that slot's build reads are built first whichever members contribute them.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -32,6 +34,7 @@ use systemprompt_database::DbPool;
 use systemprompt_extension::prelude::*;
 use systemprompt_extension::{
     DiagnosticProbe, DynNotificationInbox, DynNotificationSink, MetricDescriptor, MetricKind,
+    VisibilitySlot,
 };
 use systemprompt_identifiers::InstanceId;
 use systemprompt_manifest::services::root::ActiveServicesRoot;
@@ -125,6 +128,7 @@ impl Extension for NotificationsExtension {
                 column: "recipient_user_id",
                 predicate: None,
             });
+        c.slot::<VisibilitySlot>();
         c.slot::<NotificationsSlot>();
         Ok(())
     }
