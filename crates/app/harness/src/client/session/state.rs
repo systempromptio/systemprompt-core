@@ -85,11 +85,12 @@ pub struct Features {
 }
 
 /// What became of the person's UI session when the session ended: none was
-/// held, the instance confirmed its revocation, or it was only wiped here.
+/// held, the instance acknowledged the sign-out (no proof of revocation), or
+/// it was only wiped here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PersonEnded {
     NotHeld,
-    Revoked,
+    Acknowledged,
     LocalOnly,
 }
 

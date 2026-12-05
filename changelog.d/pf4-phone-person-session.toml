@@ -1,7 +1,7 @@
 [root]
 section = "Added"
 area = "Mobile"
-text = "The phone can hold the person's UI session beside its device credential. An app that names its operator-declared `person_ui` client (`SignInOptions::person`, a private-use-scheme redirect) asks for it on the browser sign-in with a second PKCE challenge; the redeemed `ui_code` opens it through the device crate's `PersonHold`, its refresh token is sealed as a second vault entry beside the PAT, the UI-session token stays in memory and is sent only to the person routes (revocation, documents, uploads, document folders). A pairing code, a passkey or an instance that redeems nothing leaves it absent without failing the sign-in. Signing out revokes it on the instance, wipes it whatever the instance answers and reports whether the instance confirmed (`SignedOut::person`); `Session::person_session` says whether one is held."
+text = "The phone can hold the person's UI session beside its device credential. An app that names its operator-declared `person_ui` client (`SignInOptions::person`, a private-use-scheme redirect) asks for it on the browser sign-in with a second PKCE challenge; the redeemed `ui_code` opens it through the device crate's `PersonHold`, its refresh token is sealed as a second vault entry beside the PAT, the UI-session token stays in memory and is sent only to the person routes (revocation, documents, uploads, document folders). A pairing code, a passkey or an instance that redeems nothing leaves it absent without failing the sign-in. Signing out revokes it on the instance, wipes it whatever the instance answers and reports whether the instance acknowledged the sign-out (`SignedOut::person`; an acknowledgement, not proof of revocation); `Session::person_session` says whether one is held."
 
 [[crate]]
 name = "systemprompt-harness"
@@ -11,7 +11,7 @@ text = "`client::sign_in::CredentialVault` gains `keep_person`, `open_person` an
 [[crate]]
 name = "systemprompt-harness"
 section = "Added"
-text = "A browser sign-in whose settings name a `person_ui` client adds its PKCE request to the device-link page and opens the person's UI session from the redeemed `ui_code` (`PersonHold`, kept through `client::sign_in::VaultPersonKeep`); a restore finds it again. `Session::take_person` hands it out once and it is never part of the `ClientContext`. Sign-out revokes it on the instance and wipes it (`PersonEnded::{NotHeld, Revoked, LocalOnly}`). `SealedVault` is reached at `client::sign_in::SealedVault` only; `client::sign_in::platform::SealedVault` is gone."
+text = "A browser sign-in whose settings name a `person_ui` client adds its PKCE request to the device-link page and opens the person's UI session from the redeemed `ui_code` (`PersonHold`, kept through `client::sign_in::VaultPersonKeep`); a restore finds it again. `Session::take_person` hands it out once and it is never part of the `ClientContext`. Sign-out revokes it on the instance and wipes it (`PersonEnded::{NotHeld, Acknowledged, LocalOnly}`). `SealedVault` is reached at `client::sign_in::SealedVault` only; `client::sign_in::platform::SealedVault` is gone."
 
 [[crate]]
 name = "systemprompt-mobile"

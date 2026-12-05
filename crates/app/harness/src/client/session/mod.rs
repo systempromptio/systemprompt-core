@@ -10,7 +10,7 @@
 //! sealed credential and revokes the device's push token on the instance; a
 //! person's UI session held beside it is revoked on the instance and its
 //! kept token wiped whatever the instance answers, and the outcome says
-//! whether the instance confirmed.
+//! whether the instance acknowledged the sign-out.
 //!
 //! The person's UI session is handed out once ([`Session::take_person`]) to
 //! the composition; it is never part of the [`ClientContext`] the feature

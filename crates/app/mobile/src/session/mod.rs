@@ -9,8 +9,9 @@
 //! the person's UI session on the instance, removes the sealed credentials
 //! whatever the instance answered and returns the sign-in to its options; the
 //! composition then gives out no session. `SignedOut::person` says whether
-//! the instance confirmed the person's revocation, and `person_session`
-//! whether a person's UI session is held.
+//! the instance acknowledged the person's sign-out (an acknowledgement, not
+//! proof of revocation), and `person_session` whether a person's UI session
+//! is held.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.

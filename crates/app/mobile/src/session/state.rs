@@ -87,12 +87,12 @@ pub enum SyncState {
 }
 
 /// What became of the person's UI session when the session ended: none was
-/// held, the instance confirmed its revocation, or it was only wiped on this
-/// phone.
+/// held, the instance acknowledged the sign-out (no proof of revocation), or
+/// it was only wiped on this phone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum PersonEnded {
     NotHeld,
-    Revoked,
+    Acknowledged,
     LocalOnly,
 }
 
@@ -118,7 +118,7 @@ impl From<machine::PersonEnded> for PersonEnded {
     fn from(ended: machine::PersonEnded) -> Self {
         match ended {
             machine::PersonEnded::NotHeld => Self::NotHeld,
-            machine::PersonEnded::Revoked => Self::Revoked,
+            machine::PersonEnded::Acknowledged => Self::Acknowledged,
             machine::PersonEnded::LocalOnly => Self::LocalOnly,
         }
     }

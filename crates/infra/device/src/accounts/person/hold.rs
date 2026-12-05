@@ -13,8 +13,9 @@
 //! [`PersonHold::sign_out`] ends the session at once, so no renewal installs
 //! anything after it, and waits out a renewal in flight; it asks the instance
 //! to revoke the family, then forgets the kept token whatever the instance
-//! answered, and reports whether the instance confirmed. Nothing here logs a
-//! token.
+//! answered, and reports whether the instance acknowledged the sign-out (an
+//! acknowledgement is no proof of revocation: `/revoke` answers 200 for a token
+//! it refuses too). Nothing here logs a token.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -60,11 +61,11 @@ pub enum PersonOpenError {
     Keep(#[source] PersonKeepError),
 }
 
-/// What signing the person out did: whether the instance confirmed the
-/// revocation, and whether the kept refresh token was forgotten.
+/// What signing the person out did: whether the instance acknowledged the
+/// sign-out, and whether the kept refresh token was forgotten.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PersonSignOut {
-    pub revoked: bool,
+    pub acknowledged: bool,
     pub forgotten: bool,
 }
 
@@ -177,7 +178,7 @@ impl PersonHold {
             state.held.take()
         };
         let _renewing = self.inner.renewing.lock().await;
-        let revoked = match self.inner.parts.keep.open() {
+        let acknowledged = match self.inner.parts.keep.open() {
             Ok(Some(refresh)) => self.revoke(held, refresh).await,
             Ok(None) => false,
             Err(error) => {
@@ -189,9 +190,9 @@ impl PersonHold {
         if let Err(error) = &forgotten {
             tracing::warn!(%error, "the person session could not be forgotten");
         }
-        tracing::info!(revoked, "person signed out");
+        tracing::info!(acknowledged, "person signed out");
         PersonSignOut {
-            revoked,
+            acknowledged,
             forgotten: forgotten.is_ok(),
         }
     }

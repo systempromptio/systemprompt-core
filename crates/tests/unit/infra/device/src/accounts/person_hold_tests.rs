@@ -194,7 +194,7 @@ async fn signing_out_forgets_the_token_and_reports_the_instance_confirmed() {
     let keep = Arc::new(MemoryKeep::default());
     let hold = opened(&instance, Arc::clone(&keep)).await;
     let signed_out = hold.sign_out().await;
-    assert!(signed_out.revoked);
+    assert!(signed_out.acknowledged);
     assert!(signed_out.forgotten);
     assert_eq!(keep.kept(), None);
     assert!(!hold.is_held());
@@ -209,7 +209,7 @@ async fn signing_out_unreachable_still_forgets_and_says_the_instance_did_not_con
     let keep = MemoryKeep::holding(REFRESH);
     let hold = PersonHold::restore(parts("http://127.0.0.1:1", PAT, Arc::clone(&keep))).unwrap();
     let signed_out = hold.sign_out().await;
-    assert!(!signed_out.revoked);
+    assert!(!signed_out.acknowledged);
     assert!(signed_out.forgotten);
     assert_eq!(keep.kept(), None);
     assert!(!hold.is_held());

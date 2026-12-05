@@ -217,8 +217,8 @@ async fn person_ended(person: Option<&PersonHold>) -> PersonEnded {
     let Some(hold) = person.filter(|hold| hold.is_held()) else {
         return PersonEnded::NotHeld;
     };
-    if hold.sign_out().await.revoked {
-        PersonEnded::Revoked
+    if hold.sign_out().await.acknowledged {
+        PersonEnded::Acknowledged
     } else {
         PersonEnded::LocalOnly
     }

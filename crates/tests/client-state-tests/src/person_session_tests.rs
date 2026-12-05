@@ -3,7 +3,7 @@
 //! challenge and opens the person's UI session, kept beside the PAT and
 //! handed out once; a restore finds it again; a pairing code or an app that
 //! names no client opens none; signing out revokes it on the instance and
-//! wipes it, and says whether the instance confirmed.
+//! wipes it, and says whether the instance acknowledged the sign-out.
 
 use std::sync::Arc;
 
@@ -106,7 +106,7 @@ async fn signing_out_revokes_the_person_session_and_wipes_it() {
     session.act(SessionAction::SignOut).await;
 
     let signed_out = session.state().signed_out.expect("signed out");
-    assert_eq!(signed_out.person, PersonEnded::Revoked);
+    assert_eq!(signed_out.person, PersonEnded::Acknowledged);
     assert!(!person.is_held());
     assert!(
         fakes
