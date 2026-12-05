@@ -30,8 +30,8 @@ use crate::features::{self, FeatureFault, FeaturePhase, FeatureWatch};
 pub use systemprompt_harness::client::approvals::{DecidedApproval, Recording};
 pub use systemprompt_identifiers::CallId;
 pub use systemprompt_models::sessions::{
-    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalView, HeldTarget, NetworkDestination,
-    PathAccess, PolicyWidening,
+    AbsolutePath, ApprovalDecision, ApprovalOutcome, ApprovalSession, ApprovalView, HeldTarget,
+    NetworkDestination, PathAccess, PolicyWidening,
 };
 
 /// The last decision that failed, and why.

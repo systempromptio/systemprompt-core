@@ -42,4 +42,6 @@ pub use policy::DecisionPolicy;
 pub use repository::{
     ApprovalLinkRepository, HeldCallRow, HeldCallScope, SessionLink, StandingAllow,
 };
-pub use service::{APPROVAL_REQUESTED_KIND, ApprovalDecider, ApprovalService, DecisionSealer};
+pub use service::{
+    APPROVAL_REQUESTED_KIND, ApprovalDecider, ApprovalService, DecisionClock, DecisionSealer,
+};

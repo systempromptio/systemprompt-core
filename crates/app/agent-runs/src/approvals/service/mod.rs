@@ -5,7 +5,12 @@
 //!
 //! A held call is its requester's alone: the owner of the session that holds
 //! it, or for a held call no session holds, the user whose call was held. No
-//! one else sees or decides it, an administrator included.
+//! one else sees or decides it, an administrator included. A held call no
+//! session holds is listed and shown to its requester with no session.
+//!
+//! Decisions are timed, and an allow's window is checked, by the service's
+//! [`DecisionClock`], the wall clock unless the composition root gives
+//! another.
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
@@ -17,8 +22,8 @@ use systemprompt_extension::DynNotificationSink;
 use systemprompt_governance::policy::{ApprovalRepository, ApprovalRequest, ApprovalStatus};
 use systemprompt_identifiers::{CallId, UserId};
 use systemprompt_models::sessions::{
-    ApprovalDecisionResponse, ApprovalOutcome, ApprovalView, DecisionRecording, HeldTarget,
-    PendingApprovals, PolicyWidening,
+    ApprovalDecisionResponse, ApprovalOutcome, ApprovalSession, ApprovalView, DecisionRecording,
+    HeldTarget, PendingApprovals, PolicyWidening,
 };
 use systemprompt_users::UserRepository;
 
@@ -40,6 +45,9 @@ pub use seal::DecisionSealer;
 
 pub const APPROVAL_REQUESTED_KIND: &str = "session.approval_requested";
 
+/// The clock a decision is timed by and an allow's window is checked against.
+pub type DecisionClock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
+
 #[derive(Clone)]
 pub struct ApprovalService {
     sessions: SessionService,
@@ -48,6 +56,7 @@ pub struct ApprovalService {
     users: Arc<UserRepository>,
     notifications: Option<DynNotificationSink>,
     sealer: DecisionSealer,
+    clock: DecisionClock,
 }
 
 impl std::fmt::Debug for ApprovalService {
@@ -120,6 +129,7 @@ impl ApprovalService {
             users,
             notifications,
             sealer: DecisionSealer::withheld(),
+            clock: Arc::new(Utc::now),
         }
     }
 
@@ -127,6 +137,16 @@ impl ApprovalService {
     pub fn sealing_with(mut self, sealer: DecisionSealer) -> Self {
         self.sealer = sealer;
         self
+    }
+
+    #[must_use]
+    pub fn deciding_at(mut self, clock: DecisionClock) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    fn now(&self) -> DateTime<Utc> {
+        (self.clock)()
     }
 
     #[must_use]
@@ -173,18 +193,30 @@ impl ApprovalService {
     async fn view_of(
         &self,
         request: &ApprovalRequest,
-        session: &SessionRow,
+        session: Option<&SessionRow>,
         widening: Option<PolicyWidening>,
     ) -> SessionsResult<ApprovalView> {
-        let summary = summary_of(session)?;
-        let widening = match widening {
-            Some(widening) => Some(widening),
-            None => self
-                .links
-                .find_widening(&session.context_id, &request.call_id)
-                .await?
-                .map(serde_json::from_value)
-                .transpose()?,
+        let (held_by, widening) = match session {
+            Some(session) => {
+                let summary = summary_of(session)?;
+                let widening = match widening {
+                    Some(widening) => Some(widening),
+                    None => self
+                        .links
+                        .find_widening(&session.context_id, &request.call_id)
+                        .await?
+                        .map(serde_json::from_value)
+                        .transpose()?,
+                };
+                let held_by = ApprovalSession {
+                    context_id: session.context_id.clone(),
+                    agent: summary.agent,
+                    mode: summary.mode,
+                    provenance: summary.provenance,
+                };
+                (Some(held_by), widening)
+            },
+            None => (None, widening),
         };
         let target = self
             .links
@@ -196,10 +228,7 @@ impl ApprovalService {
             });
         Ok(ApprovalView {
             call_id: request.call_id.clone(),
-            context_id: session.context_id.clone(),
-            agent: summary.agent,
-            mode: summary.mode,
-            provenance: summary.provenance,
+            session: held_by,
             tool: request.tool_name.as_str().to_owned(),
             target,
             summary: self.sessions.redaction().summary(&request.arguments),
@@ -217,17 +246,20 @@ impl ApprovalService {
             let Some(request) = self.store.find(&link.call_id).await? else {
                 continue;
             };
-            let Some(session) = self.repo().find_session(&link.context_id).await? else {
-                continue;
+            let session = match &link.context_id {
+                Some(context_id) => match self.repo().find_session(context_id).await? {
+                    Some(session) => Some(session),
+                    None => continue,
+                },
+                None => None,
             };
-            approvals.push(self.view_of(&request, &session, None).await?);
+            approvals.push(self.view_of(&request, session.as_ref(), None).await?);
         }
         Ok(PendingApprovals { approvals })
     }
 
     pub async fn view(&self, owner: &UserId, call_id: &CallId) -> SessionsResult<ApprovalView> {
         let (request, session) = self.owned(owner, call_id).await?;
-        let session = session.ok_or_else(|| SessionsError::ApprovalNotFound(call_id.clone()))?;
-        self.view_of(&request, &session, None).await
+        self.view_of(&request, session.as_ref(), None).await
     }
 }
