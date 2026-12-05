@@ -198,8 +198,9 @@ impl RemoteRunHandler {
                 self.keep_released(context_id, &kept.dirs, None).await;
                 return Ok(Resume::Settled);
             },
-            Err(Unlaunched { error, .. }) => {
-                self.keep_released(context_id, &kept.dirs, Some(&[])).await;
+            Err(Unlaunched { error, recorded }) => {
+                let failed: Option<&[OwnerMessage]> = recorded.then_some(&[][..]);
+                self.keep_released(context_id, &kept.dirs, failed).await;
                 return Err(ResumeFailed { error, kept: true });
             },
         };
