@@ -2,7 +2,7 @@
 
 How systemprompt-core proxies model traffic to upstream providers: the gateway endpoints, request routing, and the controls — quota, policy, safety screening, and audit — applied to every proxied call.
 
-The gateway is the provider-facing proxy. It accepts model requests on a stable, provider-shaped surface, screens and meters them, routes them to a configured upstream provider, and records a full audit trail. It is implemented in `crates/entry/api/src/routes/gateway` and `crates/entry/api/src/services/gateway`.
+The gateway is the provider-facing proxy. It accepts model requests on a stable, provider-shaped surface, screens and meters them, routes them to a configured upstream provider, and records a full audit trail. The engine (protocol translation, policies, quotas, safety, audit) is `crates/app/gateway`; the HTTP handlers are the `gateway-http` member, `crates/entry/gateway`.
 
 Note the distinction from the internal model path: the gateway proxy is a self-contained subsystem with its own outbound HTTP adapters. It shares canonical wire types and codecs with the internal AI service in `crates/domain/ai`, but does not inherit that path's `ResilientProvider` policy (see [The resilience boundary](#resilience)).
 
@@ -34,10 +34,10 @@ Each proxied request passes through a fixed sequence of gateway-owned controls b
 
 | Control | Behaviour | Source |
 |---------|-----------|--------|
-| Quota | Subject-keyed usage windows; enforcing policies reject exhausted quotas. Cost is accounted after completion, so concurrent requests can exceed a ceiling. | `services/gateway/quota.rs` |
-| Policy | Request admissibility checks against the configured gateway policy. | `services/gateway/policy.rs` |
-| Safety | Heuristic content screening on the request. | `services/gateway/safety/` |
-| Audit | Every request and the streamed/whole response are recorded (method, path, status, latency, token counts, pricing). | `services/gateway/audit/`, `stream_tap/`, `pricing.rs` |
+| Quota | Subject-keyed usage windows; enforcing policies reject exhausted quotas. Cost is accounted after completion, so concurrent requests can exceed a ceiling. | `crates/app/gateway/src/quota/` |
+| Policy | Request admissibility checks against the configured gateway policy. | `crates/app/gateway/src/policies/` |
+| Safety | Heuristic content screening on the request. | `crates/app/gateway/src/policies/safety/` |
+| Audit | Every request and the streamed/whole response are recorded (method, path, status, latency, token counts, pricing). | `crates/app/gateway/src/audit/`, `stream_tap/`, `pricing.rs` |
 | SSRF guard | Outbound route endpoints are validated by the shared `validate_outbound_url` guard. | `crates/shared/models/src/net/mod.rs` |
 
 ## Safety scanners
@@ -158,7 +158,7 @@ HTTP 429 and 503 responses allow up to four total attempts before response bytes
 forwarded. Backoff starts at one second, caps its base delay at 30 seconds, adds jitter
 and honors longer `retry-after` values. Transport failures and other statuses follow their
 error paths. See
-`crates/entry/api/src/services/gateway/protocol/outbound/retry.rs`.
+`crates/app/gateway/src/protocol/outbound/retry.rs`.
 
 The gateway does not inherit the internal AI service’s circuit-breaker and bulkhead
 wrapper. Configure deployment-level concurrency and request-duration limits for the

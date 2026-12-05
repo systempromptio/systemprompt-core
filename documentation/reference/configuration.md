@@ -497,7 +497,7 @@ loader (`crates/infra/loader/src/config_loader/`):
 
 | Services key | Conventional file | Type | Meaning |
 |--------------|-------------------|------|---------|
-| `providers` | `services/ai/providers.yaml` | list of provider entries | The provider registry: each upstream's wire protocol, surface, endpoint, `api_key_secret`, extra headers, per-model pricing/capabilities/limits, and governance flags (`crates/shared/manifest/src/services/providers/`). Entries concatenate across includes; a provider name declared twice is a load error. |
+| `providers` | `services/ai/providers.yaml` | list of provider entries | The provider registry: each upstream's wire protocol, surface, endpoint, `api_key_secret`, extra headers, per-model pricing/capabilities/limits, and governance flags (`crates/shared/manifest/src/services/catalog/providers.rs`). Entries concatenate across includes; a provider name declared twice is a load error. |
 | `gateway` | `services/ai/gateway.yaml` | object | The provider-facing inference proxy: `enabled`, `routes[]`, `default_provider`, `default_model`, `allow_unlisted_models`, `hidden_requires_route` (default `true`: a catalog model marked `hidden` is served only when a declared route pattern matches it, never through catalog membership or the route synthesised from `default_provider`), `require_scopes` (dimensions every request must resolve a scope value for; see [scope attribution](./http-api.md#scope-attribution)), `auth_scheme`, `inference_path_prefix`, `system_prompt_overrides[]`, `bridge_releases` (`crates/shared/manifest/src/services/gateway/`). First file to declare it wins across includes. |
 
 Both files must be listed in the root aggregator's `includes:` (`services/config/config.yaml`);
@@ -507,7 +507,7 @@ result against the merged registry, and never touch the profile.
 
 ### `gateway.routes[]`
 
-`crates/shared/manifest/src/services/gateway/route.rs`
+`crates/shared/manifest/src/services/gateway/route/mod.rs`
 
 | Key | Type | Required | Default | Meaning |
 |-----|------|----------|---------|---------|
@@ -625,7 +625,7 @@ A cap of `0`, a cap above `256`, a `per_user_sessions` above `per_node_sessions`
 
 ## `${VAR}` interpolation
 
-Each profile layer (`base.yaml` and the overlay) is parsed as YAML first; the loader then substitutes `${VAR}` and `${VAR:-default}` tokens inside string values with the environment variable `VAR` (`crates/shared/manifest/src/env.rs`). Mapping keys are never interpolated.
+Each profile layer (`base.yaml` and the overlay) is parsed as YAML first; the loader then substitutes `${VAR}` and `${VAR:-default}` tokens inside string values with the environment variable `VAR` (`crates/shared/manifest/src/env/`). Mapping keys are never interpolated.
 
 - A substituted value is always data: a `#`, `: `, newline or brace in it cannot start a comment, end the value early, or add a key.
 - A value that is exactly one placeholder takes the type of the field it lands in, never the type its text looks like: a field that accepts a string receives the value as a string (a secret such as `12345`, `true`, `null`, `0x1F` or `007` stays text), and a numeric or boolean field receives it parsed (`port: ${PORT}` is an integer). An empty value (an empty variable or `${VAR:-}`) is null where the field accepts null and the empty string otherwise. A placeholder embedded in a longer string always yields a string. Mapping keys are never interpolated.

@@ -6,7 +6,7 @@
 
 Holds a brand's theme as data, read from JSON and authored in OKLCH, and the pure functions over it. No window toolkit, no I/O and no other workspace crate, so a generator or a client links it alone.
 
-**Layer**: Shared. Depends only on `serde`, `serde_json`, `schemars`, `sha2` and `thiserror`. Part of the [systemprompt-core](https://github.com/systempromptio/systemprompt-core) workspace.
+**Layer**: App. Depends only on `serde`, `serde_json`, `schemars`, `sha2` and `thiserror`. Part of the [systemprompt-core](https://github.com/systempromptio/systemprompt-core) workspace.
 
 ## What it guarantees
 

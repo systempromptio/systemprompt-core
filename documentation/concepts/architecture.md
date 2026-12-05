@@ -2,7 +2,7 @@
 
 How systemprompt-core is organised into layers, how a request flows through them, and how the runtime container is assembled at startup.
 
-The root workspace contains 34 members, including the `systemprompt` facade. Production crates are arranged into five layers. `Cargo.toml` defines workspace membership; `scripts/lint-layers.sh` checks dependency boundaries. The bridge and tests use separate workspaces.
+The root workspace contains 71 members, including the `systemprompt` facade. Production crates are arranged into five layers; the device-side crates (device, remote, update, drive, engine, harness, routines, mobile, screens, theme) are listed in the layer directory they live in but are composed into the binary on a user's machine or phone, never into an instance. `Cargo.toml` defines workspace membership; `scripts/lint-layers.sh` checks dependency boundaries. The bridge and tests use separate workspaces.
 
 ## The five layers
 
@@ -14,28 +14,32 @@ Dependencies flow in one direction only — downward. A crate may depend on crat
 └───────────────────┬───────────────────────────┘
                     │
 ┌───────────────────▼───────────────────────────┐
-│  ENTRY    api, cli                             │  wiring, no business logic
+│  ENTRY    api, cli, capability entries         │  wiring, no business logic
 └───────────────────┬───────────────────────────┘
                     │
 ┌───────────────────▼───────────────────────────┐
 │  APP      runtime, scheduler, generator,       │  cross-domain orchestration
-│           oauth-issuance, gateway              │
+│           oauth-issuance, gateway, mcp-host,   │
+│           agent-runs, documents, issues        │
 └───────────────────┬───────────────────────────┘
                     │
 ┌───────────────────▼───────────────────────────┐
 │  DOMAIN   users oauth files analytics content  │  bounded contexts (SQL + repos
-│           ai mcp agent templates               │  + services), no cross-domain deps
+│           ai mcp agent templates marketplace   │  + services), no cross-domain deps
+│           notifications brain relay            │
 └───────────────────┬───────────────────────────┘
                     │
 ┌───────────────────▼───────────────────────────┐
 │  INFRA    database events security config      │  stateless cross-cutting utilities
-│           logging loader cloud storage                 │
+│           governance logging loader cloud       │
+│           storage                              │
 └───────────────────┬───────────────────────────┘
                     │
 ┌───────────────────▼───────────────────────────┐
-│  SHARED   models traits identifiers extension  │  types and shared contracts
-│           provider-contracts client            │
-│           template-provider theme              │
+│  SHARED   models wire manifest traits          │  types and shared contracts
+│           identifiers extension client         │
+│           provider-contracts template-provider │
+│           remote-wire                          │
 └─────────────────────────────────────────────────┘
 ```
 

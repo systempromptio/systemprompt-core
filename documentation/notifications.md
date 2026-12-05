@@ -45,12 +45,13 @@ The HTTP routes are served by the `systemprompt-notifications-entry` crate. The 
 
 An event names a `kind`, an actor, whether the actor is an agent (and which agent acted on whose behalf), whether the platform produced it (`actor_is_system`), the resources it concerns (`subjects`, each a `{kind, id}` pair), an optional stream, direct recipients, an optional sender-chosen attention, a title, a body and a free-form payload.
 
-Kinds are dotted lowercase names. Core produces three:
+Kinds are dotted lowercase names. Core produces these document and stream kinds (the issue kinds are described in [issues.md](issues.md)):
 
 | Kind | Produced when | Direct recipients | Default attention |
 |---|---|---|---|
 | `document.comment.mentioned` | A comment is posted or edited with `@mentions` | Each mentioned user except the author | `human`, or the attention the author chose per mention |
 | `document.shared` | A document or folder is shared | Each user the grant reaches, except the sharer | `agent` |
+| `document.proposal.opened` | An edit lands as an open proposal on a document | The document's owner and the administrators, except the proposer | `human` |
 | `stream.published` | Someone publishes to a stream | None; the stream audience and subscribers are reached | The stream's default |
 
 Extensions may produce their own kinds (for example `deal.stage_changed`). Without a router of their own, such an event reaches its direct recipients at `silent`, or at the attention the producer set.
@@ -145,7 +146,7 @@ An event's title and body are denied by default. A recipient's row carries them 
 - every subject of the event is visible to the recipient with its content allowed by that subject's `ResourceVisibility` provider; or
 - the event has no subjects and the recipient passed the stream's audience gate.
 
-A subject kind with no visibility provider is withheld with `no_visibility_provider`; nothing is assumed visible. A provider that does not answer within `consumer.resolver_timeout_ms` withholds the subject from every reader it was asked about with `visibility_timeout`. A subject hidden from the recipient withholds the whole notification with `hidden`.
+A subject kind with no visibility provider is withheld with `no_visibility_provider`; nothing is assumed visible. A provider that does not answer within `consumer.resolver_timeout_ms` withholds the subject from every reader it was asked about with `visibility_timeout`. A subject hidden from the recipient withholds the whole notification with `hidden`. A document, comment or folder subject is visible to a reader who holds a level on it and whose `view` the authorization policy allows; a reader the policy denies receives no share, mention or proposal notice.
 
 ### Delivery
 

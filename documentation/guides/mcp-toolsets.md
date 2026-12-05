@@ -2,7 +2,7 @@
 
 A toolset is a named group of MCP tools compiled into a binary. A deployment in the services tree lists the toolsets it hosts and who may use each tool; core's generic host serves them. The server binary needs no `ServerHandler` of its own, no router code and no per-call authentication: it calls `serve`.
 
-Implementation: the trait is `crates/domain/mcp/src/toolset/mod.rs`, the host is `crates/domain/mcp/src/host/`, the `ToolsetSlot` contribution point is `crates/app/mcp-host/src/contract.rs` and `serve` is `crates/app/mcp-host/src/toolsets/serve.rs`. YAML types are in `crates/shared/models/src/mcp/toolset.rs`.
+Implementation: the trait is `crates/domain/mcp/src/toolset/mod.rs`, the host is `crates/app/mcp-host/src/host/`, the `ToolsetSlot` contribution point is `crates/app/mcp-host/src/contract.rs` and `serve` is `crates/app/mcp-host/src/toolsets/serve.rs`. YAML types are in `crates/shared/models/src/mcp/toolset.rs`.
 
 ## What the host does on every request
 

@@ -38,7 +38,7 @@ The resolved-address check applies to connections the client dials itself: no pr
 ## 2. Exemptions
 
 - **Trusted hosts** — `SYSTEMPROMPT_TRUSTED_HTTP_HOSTS`, a comma-separated list of hostnames. A host named there may use plain `http` and may resolve into a blocked range. This is the operator's escape hatch for an internal inference server or tool server on a sealed network. Matching is exact and case-insensitive on the hostname; it is not a suffix or CIDR match.
-- **Loopback** — `localhost` and literal loopback addresses are permitted by default for local development. Surfaces whose URL is chosen by the caller of an inference request, rather than by the operator, disable this exemption.
+- **Loopback** — `localhost` and literal loopback addresses are permitted by default for local development. Surfaces whose URL is chosen by the caller of an inference request, rather than by the operator, disable this exemption. One predicate decides what loopback is, in `crates/shared/models/src/net/loopback.rs`: an IP literal in `127.0.0.0/8` or `::1`, or the name `localhost` (any case, with at most one trailing dot). Names under `.localhost`, `0.0.0.0`, `::` and IPv4-mapped IPv6 forms are not loopback. The canonical form, used where a loopback address proves authorship, accepts only `localhost`, `127.0.0.1` and `::1`.
 
 ## 3. Which surface uses which layer
 
