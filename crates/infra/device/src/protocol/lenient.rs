@@ -15,8 +15,7 @@
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use systemprompt_identifiers::{HostId, McpServerId, PluginId, ValidatedUrl};
-use systemprompt_models::bridge::ids::HostExtensionId;
+use systemprompt_identifiers::{ExtensionId, HostId, McpServerId, PluginId, ValidatedUrl};
 
 const ENABLED_HOSTS: &str = "enabled_hosts";
 const HOST_MODEL_PROTOCOLS: &str = "host_model_protocols";
@@ -40,7 +39,7 @@ pub(super) fn drop_unreadable(body: &mut Value) {
     }
     if let Some(Value::Object(by_host)) = body.get_mut(HOST_EXTENSIONS) {
         for extensions in by_host.values_mut().filter_map(Value::as_array_mut) {
-            keep_readable::<HostExtensionId>(extensions, HOST_EXTENSIONS);
+            keep_slugs(extensions);
         }
     }
     if let Some(Value::Array(plugins)) = body.get_mut(PLUGINS) {
@@ -76,6 +75,18 @@ fn keep_readable<T: DeserializeOwned>(values: &mut Vec<Value>, field: &'static s
         let readable = reads::<T>(value);
         if !readable {
             tracing::warn!(field, value = %value, "manifest value not understood by this build; skipped");
+        }
+        readable
+    });
+}
+
+// JSON: the verified payload is edited as a JSON tree before core's manifest
+// type decodes it.
+fn keep_slugs(values: &mut Vec<Value>) {
+    values.retain(|value| {
+        let readable = value.as_str().is_some_and(ExtensionId::is_slug);
+        if !readable {
+            tracing::warn!(field = HOST_EXTENSIONS, value = %value, "manifest names a malformed extension id; skipped");
         }
         readable
     });

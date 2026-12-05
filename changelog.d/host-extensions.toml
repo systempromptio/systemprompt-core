@@ -6,12 +6,12 @@ text = "The signed manifest carries `host_extensions`, a map from host id to the
 [[crate]]
 name = "systemprompt-models"
 section = "Breaking"
-text = "`bridge::manifest::SignedManifest` gains `host_extensions: BTreeMap<HostKind, Vec<HostExtensionId>>`, skipped when empty. Migrate a struct literal by setting it. `bridge::ids::HostExtensionId` is the validated kebab-case id."
+text = "`bridge::manifest::SignedManifest` gains `host_extensions: BTreeMap<HostKind, Vec<ExtensionId>>`, skipped when empty. Migrate a struct literal by setting it. Each id is an `ExtensionId` read under the kebab-case slug rule."
 
 [[crate]]
 name = "systemprompt-manifest"
 section = "Breaking"
-text = "`services::ExternalAgentConfig` gains `extensions: Vec<HostExtensionId>` and `validate`; `ServicesConfig::instance_host_extensions`, `services::external_agent_host` and `services::external_agent::validate_catalog` (run by `ServicesConfig::validate`) are added. Migrate a struct literal by setting `extensions`."
+text = "`services::ExternalAgentConfig` gains `extensions: Vec<ExtensionId>` and `validate`; `ServicesConfig::instance_host_extensions`, `services::external_agent_host` and `services::external_agent::validate_catalog` (run by `ServicesConfig::validate`) are added. Migrate a struct literal by setting `extensions`."
 
 [[crate]]
 name = "systemprompt-gateway-entry"

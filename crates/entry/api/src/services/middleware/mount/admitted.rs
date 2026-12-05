@@ -156,7 +156,7 @@ fn unmet_condition(
             RouteCondition::Feature(BuildFeature::Bridge) => !bridge_build::LINKED,
             RouteCondition::Feature(BuildFeature::Otel) => !otel_build::LINKED,
             RouteCondition::Provided(value) => !reservations
-                .provided_row(value)
+                .provided_row(*value)
                 .is_some_and(|row| kernel.state().confers_row(row.row)),
         })
 }

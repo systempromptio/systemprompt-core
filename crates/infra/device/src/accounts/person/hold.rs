@@ -52,6 +52,10 @@ pub enum PersonKeepError {
 
 /// Why no person session was opened from a device link's `ui_code`.
 #[derive(Debug, thiserror::Error)]
+#[expect(
+    variant_size_differences,
+    reason = "the client error is already one boxed pointer beside a one-byte cause"
+)]
 pub enum PersonOpenError {
     #[error("the instance did not redeem the UI code")]
     Redeem(#[source] Box<ClientError>),

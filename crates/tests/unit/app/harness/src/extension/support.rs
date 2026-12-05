@@ -106,7 +106,7 @@ pub(crate) fn context(root: &Path) -> SpContext {
 }
 
 pub(crate) fn id(value: &str) -> ExtensionId {
-    ExtensionId::parse(value).unwrap()
+    ExtensionId::try_new(value).unwrap()
 }
 
 pub(crate) struct Plain(pub(crate) ExtensionMetadata);

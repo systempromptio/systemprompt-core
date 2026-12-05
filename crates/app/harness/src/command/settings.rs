@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use parking_lot::Mutex;
 use serde_json::{Map, Value};
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 use tokio::sync::watch;
 
 use crate::extension::SettingsAccess;

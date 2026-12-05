@@ -8,7 +8,7 @@
 
 use crate::llm::{Endpoint, ResponseHead};
 use async_trait::async_trait;
-use systemprompt_identifiers::engine::ExtensionId;
+use systemprompt_identifiers::ExtensionId;
 
 use crate::run::governor::{ModelCall, SessionEvent, ToolCall, ToolOutcome, UserPrompt};
 

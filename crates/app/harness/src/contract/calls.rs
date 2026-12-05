@@ -7,7 +7,8 @@
 use std::collections::BTreeMap;
 
 use reqwest::Method;
-use systemprompt_identifiers::engine::{ClientCallId, ExtensionId};
+use systemprompt_identifiers::ExtensionId;
+use systemprompt_identifiers::engine::ClientCallId;
 
 use super::error::DeviceSlotError;
 use super::resolved::DeviceResolved;

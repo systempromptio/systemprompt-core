@@ -34,6 +34,5 @@ pub use settings::{ExtensionSettings, SettingsAccess, SettingsError};
 pub use systemprompt_engine::run::extension::{
     Contributed, EnabledExtensions, EngineExtension, ExtensionMetadata, ResolveError, Resolved,
 };
-pub use systemprompt_identifiers::engine::ExtensionId;
-pub use systemprompt_identifiers::extension_id;
+pub use systemprompt_identifiers::{ExtensionId, extension_id};
 pub use systemprompt_traits::CancellationToken;

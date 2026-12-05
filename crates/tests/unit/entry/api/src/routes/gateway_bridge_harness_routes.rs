@@ -13,10 +13,9 @@ use std::sync::{Arc, OnceLock};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
-use systemprompt_identifiers::HostId;
+use systemprompt_identifiers::{ExtensionId, HostId};
 use systemprompt_marketplace::AllowAllFilter;
 use systemprompt_models::bridge::host::HostKind;
-use systemprompt_models::bridge::ids::HostExtensionId;
 use systemprompt_models::bridge::manifest::{
     SignedManifest, SignedManifestEnvelope, min_bridge_version,
 };
@@ -179,7 +178,7 @@ async fn enabling_harness_adds_it_to_the_signed_manifest_and_raises_its_floor() 
     );
     assert_eq!(
         after.host_extensions.get(&harness()),
-        Some(&vec![HostExtensionId::try_new("drive").expect("id")])
+        Some(&vec![ExtensionId::try_new_slug("drive").expect("id")])
     );
     assert_eq!(after.min_bridge_version, Some(harness_floor()));
 
