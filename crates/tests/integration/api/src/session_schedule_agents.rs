@@ -2,14 +2,20 @@
 //! registry does not hold enabled is refused and nothing is stored, an agent
 //! whose scopes the owner's permissions do not satisfy is refused, a fire
 //! after the owner lost that permission pauses the schedule with
-//! `AgentNotPermitted`, and a service with no agent registry refuses.
+//! `AgentNotPermitted`, and a service with no agent registry refuses. A
+//! notice about a schedule is visible to its owner only: a stranger, a
+//! malformed id and an unknown id are hidden.
 
 use std::sync::Arc;
 
 use anyhow::Result;
 use systemprompt_agent_runs::ScheduleError;
-use systemprompt_agent_runs::schedules::{ScheduleAgents, ScheduleRepository, ScheduleService};
+use systemprompt_agent_runs::schedules::{
+    ScheduleAgents, ScheduleRepository, ScheduleService, ScheduleVisibility,
+};
+use systemprompt_extension::{ResourceVisibility, Visibility};
 use systemprompt_identifiers::{AgentName, UserId};
+use systemprompt_models::notifications::{SCHEDULE_SUBJECT, SubjectRef};
 use systemprompt_models::sessions::{
     CreateScheduleRequest, ScheduleCadence, ScheduleListQuery, SchedulePauseReason, ScheduleState,
     WorkspaceSource,
@@ -190,5 +196,39 @@ async fn a_service_without_an_agent_registry_refuses_every_schedule() -> Result<
         matches!(refused, Err(ScheduleError::AgentRegistryUnavailable)),
         "{refused:?}"
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_schedule_notice_is_visible_to_its_owner_only() -> Result<()> {
+    let (pool, _ctx) = setup_ctx().await?;
+    let owner = owner_with(&pool, &["user"]).await?;
+    let stranger = owner_with(&pool, &["user"]).await?;
+    let created = checked(&pool)
+        .create(&owner, &request("open_agent")?)
+        .await?;
+    let visibility = ScheduleVisibility::new(ScheduleRepository::new(&pool));
+    let subject = |id: &str| SubjectRef::new(SCHEDULE_SUBJECT, id);
+
+    assert!(matches!(
+        visibility
+            .visible(&subject(created.id.as_str()), &owner)
+            .await?,
+        Visibility::Visible { .. }
+    ));
+    let unknown = uuid::Uuid::new_v4().to_string();
+    for (id, reader) in [
+        (created.id.as_str(), &stranger),
+        ("not a schedule id", &owner),
+        (unknown.as_str(), &owner),
+    ] {
+        assert!(
+            matches!(
+                visibility.visible(&subject(id), reader).await?,
+                Visibility::Hidden
+            ),
+            "{id} for {reader}"
+        );
+    }
     Ok(())
 }

@@ -40,8 +40,9 @@ use systemprompt_test_fixtures::{
     test_database_url,
 };
 use systemprompt_traits::{
-    AppContext as AppContextTrait, BackgroundTasks, DynConferralIssuer, DynInventoryPublisher,
-    DynManagedSkillResolver, MemberCipher, MessagingDispatcher, SecretStore, ShareTokenSigner,
+    AppContext as AppContextTrait, BackgroundTasks, DriveHeldWrites, DynConferralIssuer,
+    DynHeldCallLedger, DynInventoryPublisher, DynManagedSkillResolver, MemberCipher,
+    MessagingDispatcher, SecretStore, ShareTokenSigner,
 };
 
 async fn context() -> Arc<AppContext> {
@@ -612,4 +613,6 @@ async fn a_forged_install_provide_cannot_launder_a_sealed_capability_into_an_ope
     install_cannot_launder::<Arc<EventRouter>>(&ctx);
     install_cannot_launder::<DynManagedSkillResolver>(&ctx);
     install_cannot_launder::<Arc<systemprompt_oauth::repository::OAuthRepositories>>(&ctx);
+    install_cannot_launder::<DynHeldCallLedger>(&ctx);
+    install_cannot_launder::<DriveHeldWrites>(&ctx);
 }
