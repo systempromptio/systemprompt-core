@@ -39,6 +39,7 @@ sqlx = { workspace = true }
 tempfile = { workspace = true }
 async-trait = { workspace = true }
 loro = { workspace = true }
+systemprompt-drive = { workspace = true, features = ["collab"] }
 bytes = { workspace = true }
 zip = { workspace = true }
 futures = { workspace = true }

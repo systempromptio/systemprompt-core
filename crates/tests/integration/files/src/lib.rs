@@ -110,6 +110,8 @@ mod documents_listing_context;
 #[cfg(test)]
 mod documents_listing_scale;
 #[cfg(test)]
+mod documents_markdown_parity;
+#[cfg(test)]
 mod documents_media_admit;
 #[cfg(test)]
 mod documents_media_backfill;
