@@ -194,6 +194,43 @@ fn a_root_set_is_held_when_each_route_lies_in_a_row_its_owner_holds() {
     );
 }
 
+#[test]
+fn the_kernel_refuses_an_unthrottled_root_set_with_a_route_under_a_kernel_row() {
+    let unthrottled = RouteSpec::new(
+        AuthzPolicy::public(),
+        ContextKind::Public,
+        RouteLimits {
+            rate: RateLimit::unthrottled(),
+            body: BodyLimit::Default,
+        },
+    );
+    let set = RouteSet::at::<ProbeState>(BasePath::Web(WebBase::Root), RouteGroup::WellKnown)
+        .route(
+            http::Method::GET,
+            "/.well-known/agent-card.json",
+            ok,
+            unthrottled,
+        )
+        .route(http::Method::GET, "/.well-known/jwks.json", ok, unthrottled)
+        .build();
+    let outcome = recheck(&forged(
+        vec![AdmittedRouteSet {
+            owner: ExtensionId::new("agent-http"),
+            standing: StandingTag::Core,
+            set,
+            handles: Vec::new(),
+        }],
+        vec![],
+    ));
+    assert!(
+        matches!(
+            &outcome,
+            Err(MountError::SelectionOnUnownedBase { owner, .. }) if owner.as_str() == "agent-http"
+        ),
+        "{outcome:?}"
+    );
+}
+
 fn declared_cells(set: &RouteSet, def: &RouteDef) -> String {
     let allowed = set
         .token_gate()
