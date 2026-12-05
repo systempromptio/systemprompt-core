@@ -14,6 +14,8 @@ use systemprompt_manifest::ExtensionsConfig;
 
 #[cfg(feature = "cli")]
 use systemprompt_extension::admitted::AdmittedCommand;
+#[cfg(feature = "api")]
+use systemprompt_extension::admitted::{AdmittedGatewayRoute, AdmittedRouteSet};
 
 use super::admit::{check_conferrals, disabled_members, granted_members, withhold_dependants};
 #[cfg(feature = "api")]
@@ -143,13 +145,7 @@ impl Declared {
             });
         }
         #[cfg(feature = "api")]
-        {
-            check_route_conflicts(&routes)?;
-            check_gateway_overlaps(&gateway_routes)?;
-            if !oauth_composed {
-                refuse_bearer_routes_without_oauth(&routes, &gateway_routes)?;
-            }
-        }
+        check_admitted_routes(&routes, &gateway_routes, oauth_composed)?;
         Ok(Admitted::__from_facade(AdmittedParts {
             members,
             withheld,
@@ -162,4 +158,18 @@ impl Declared {
             site_fallback,
         }))
     }
+}
+
+#[cfg(feature = "api")]
+fn check_admitted_routes(
+    routes: &[AdmittedRouteSet],
+    gateway_routes: &[AdmittedGatewayRoute],
+    oauth_composed: bool,
+) -> Result<(), CompositionError> {
+    check_route_conflicts(routes)?;
+    check_gateway_overlaps(gateway_routes)?;
+    if !oauth_composed {
+        refuse_bearer_routes_without_oauth(routes, gateway_routes)?;
+    }
+    Ok(())
 }

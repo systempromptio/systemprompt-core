@@ -271,7 +271,10 @@ pub(super) fn admit_commands(
             }
             admitted.push(AdmittedCommand {
                 owner: member.id.clone(),
-                core: member.standing.terms().and_then(|terms| terms.owner()),
+                core: member
+                    .standing
+                    .terms()
+                    .and_then(super::standing::CoreTerms::owner),
                 decl,
             });
         }

@@ -54,6 +54,37 @@ pub(super) fn admit_route_set(
         .copied()
         .filter(|c| !matches!(c.allowance, Allowance::KernelHandle(_)))
         .collect();
+    check_def_shapes(member, base, &set, &counting)?;
+    let mut handles = Vec::new();
+    for conferral in &conferrals {
+        if let Allowance::KernelHandle(handle) = conferral.allowance {
+            let backed = counting
+                .iter()
+                .any(|c| c.group == conferral.group && c.shape == conferral.shape);
+            if !backed {
+                return Err(CompositionError::ConferralShapeMismatch {
+                    owner: member.id.clone(),
+                    base,
+                });
+            }
+            handles.push(handle);
+        }
+    }
+    admit_reserved(member, &set)?;
+    Ok(AdmittedRouteSet {
+        owner: member.id.clone(),
+        standing: member.standing.tag(),
+        set,
+        handles,
+    })
+}
+
+fn check_def_shapes(
+    member: &DeclaredMember,
+    base: BaseRef,
+    set: &RouteSet,
+    counting: &[&Conferral],
+) -> Result<(), CompositionError> {
     for def in set.defs() {
         let pinned = counting.iter().any(|c| {
             c.routes.is_some_and(|routes| {
@@ -81,28 +112,7 @@ pub(super) fn admit_route_set(
             });
         }
     }
-    let mut handles = Vec::new();
-    for conferral in &conferrals {
-        if let Allowance::KernelHandle(handle) = conferral.allowance {
-            let backed = counting
-                .iter()
-                .any(|c| c.group == conferral.group && c.shape == conferral.shape);
-            if !backed {
-                return Err(CompositionError::ConferralShapeMismatch {
-                    owner: member.id.clone(),
-                    base,
-                });
-            }
-            handles.push(handle);
-        }
-    }
-    admit_reserved(member, &set)?;
-    Ok(AdmittedRouteSet {
-        owner: member.id.clone(),
-        standing: member.standing.tag(),
-        set,
-        handles,
-    })
+    Ok(())
 }
 
 fn admit_selection(
