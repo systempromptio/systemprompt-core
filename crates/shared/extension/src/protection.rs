@@ -184,7 +184,9 @@ impl RateLimit {
 /// context, so the mount places them inside the user protection that builds
 /// it and outside every route's step-up. `ConsumerOrigin` sits innermost,
 /// inside the body limit: it refuses a cookie-bearing unsafe request whose
-/// `Origin` is not the API's, and marks every response `no-store`.
+/// `Origin` is not the API's, and marks every response `no-store`. Like
+/// every layer, any core member may select it at a base it holds; it is not
+/// sealed to `marketplace-http`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProtectionLayer {
     RefuseFileManagedClientWrites,
