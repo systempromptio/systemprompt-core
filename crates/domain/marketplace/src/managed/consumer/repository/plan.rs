@@ -5,11 +5,9 @@
 
 use super::credentials;
 use crate::managed::consumer::plan::{PlanIdentity, build_plan};
-use crate::managed::consumer::skill_layout;
+use crate::managed::consumer::{PlanHost, skill_layout};
 use crate::managed::{ManagedError, ManagedRepository, Result};
 use systemprompt_identifiers::{ManagedResourceId, PublicationId, UserId};
-use systemprompt_models::bridge::host::HostCatalog;
-use systemprompt_models::feedback::EvaluatorClient;
 use systemprompt_models::feedback::receipts::ConsumerInstallationPlan;
 
 impl ManagedRepository {
@@ -18,11 +16,10 @@ impl ManagedRepository {
         credential: &str,
         resource: &ManagedResourceId,
         publication: &PublicationId,
-        host: EvaluatorClient,
-        hosts: &HostCatalog,
+        host: PlanHost<'_>,
     ) -> Result<ConsumerInstallationPlan> {
         self.authenticate_consumer_device(credential).await?;
-        let layout = skill_layout(&host, hosts)?;
+        let layout = skill_layout(&host.client, host.catalog)?;
         let row = sqlx::query!("SELECT owner_id,revision_id,generation,bundle_digest FROM managed_publications WHERE id=$1 AND resource_id=$2 AND revision_id IS NOT NULL", publication as _, resource as _).fetch_optional(&self.pool).await?.ok_or(ManagedError::Unavailable)?;
         let owner = UserId::new(row.owner_id);
         let revision = systemprompt_identifiers::ResourceRevisionId::new(
@@ -41,7 +38,7 @@ impl ManagedRepository {
                 publication_id: publication.clone(),
                 resource_id: resource.clone(),
                 generation: row.generation,
-                host,
+                host: host.client,
                 layout,
             },
             &key,

@@ -3,6 +3,7 @@ use sqlx::PgPool;
 use std::collections::BTreeMap;
 use systemprompt_extension::bridge_catalog::IssuedConsumerCredential;
 use systemprompt_identifiers::{ConsumerInstallationId, DeviceCertId, NativeSessionId, UserId};
+use systemprompt_marketplace::managed::consumer::PlanHost;
 use systemprompt_marketplace::managed::{
     AssetDigest, AssetFile, ManagedRepository, NewResource, NewRevision, PublicationAction,
     PublicationRequest, ResourceKind, RevisionFiles, SnapshotProvenance, SourceSpec,
@@ -202,8 +203,10 @@ async fn fixture_with(
                 &credential.credential,
                 &request.resource_id,
                 &request.publication_id,
-                request.host.clone(),
-                &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+                PlanHost {
+                    client: request.host.clone(),
+                    catalog: &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+                },
             )
             .await
             .expect("installation plan");

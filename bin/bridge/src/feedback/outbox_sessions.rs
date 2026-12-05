@@ -10,17 +10,17 @@ use systemprompt_identifiers::InstallationReceiptId;
 impl Outbox {
     pub fn queue_session(
         &self,
-        host: systemprompt_models::feedback::EvaluatorClient,
+        host: &systemprompt_models::feedback::EvaluatorClient,
         session: &str,
     ) -> Result<()> {
         if session.is_empty() || session.len() > 512 {
             return Err(FeedbackError::Scope);
         }
-        let session_key = serde_json::to_string(&(&host, session))?;
+        let session_key = serde_json::to_string(&(host, session))?;
         if self.read_locked(|state| Ok(state.sessions.contains_key(&session_key)))? {
             return Ok(());
         }
-        self.mutate(|state| bind_session(state, &host, session, session_key))
+        self.mutate(|state| bind_session(state, host, session, session_key))
     }
 
     pub fn acknowledge_session(

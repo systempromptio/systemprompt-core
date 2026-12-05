@@ -78,14 +78,14 @@ fn session_bindings_remain_frozen_to_generation_observed_at_native_session_start
     let outbox = Outbox::new(dir.path().join("outbox.json"), scope("device"));
     outbox.enqueue(receipt.clone()).unwrap();
     outbox
-        .queue_session(EvaluatorClient::Codex, "session")
+        .queue_session(&EvaluatorClient::Codex, "session")
         .unwrap();
     let mut upgrade = receipt;
     upgrade.generation = 2;
     upgrade.publication_id = PublicationId::new("upgraded");
     outbox.enqueue(upgrade).unwrap();
     outbox
-        .queue_session(EvaluatorClient::Codex, "session")
+        .queue_session(&EvaluatorClient::Codex, "session")
         .unwrap();
     for (_, entry) in outbox.entries().unwrap() {
         assert_eq!(
@@ -125,7 +125,7 @@ fn pending_native_session_binds_only_publication_present_when_observed() {
         )
         .unwrap();
     outbox
-        .queue_session(EvaluatorClient::Codex, "offline-session")
+        .queue_session(&EvaluatorClient::Codex, "offline-session")
         .unwrap();
     outbox.enqueue(receipt.clone()).unwrap();
     let mut upgrade = receipt;
@@ -145,7 +145,7 @@ fn session_without_known_installation_does_not_acquire_future_publication() {
     let (dir, receipt) = prepared(EvaluatorClient::Codex);
     let outbox = Outbox::new(dir.path().join("outbox.json"), scope("device"));
     outbox
-        .queue_session(EvaluatorClient::Codex, "unknown-session")
+        .queue_session(&EvaluatorClient::Codex, "unknown-session")
         .unwrap();
     outbox.enqueue(receipt).unwrap();
     assert!(outbox.entries().unwrap()[0].1.session_bindings.is_empty());
@@ -241,12 +241,12 @@ fn a_repeated_session_and_every_read_leave_the_outbox_file_untouched() {
     let outbox = Outbox::new(path.clone(), scope("device"));
     outbox.enqueue(receipt).unwrap();
     outbox
-        .queue_session(EvaluatorClient::Codex, "session")
+        .queue_session(&EvaluatorClient::Codex, "session")
         .unwrap();
     let before = snapshot(&path);
     std::thread::sleep(std::time::Duration::from_millis(20));
     outbox
-        .queue_session(EvaluatorClient::Codex, "session")
+        .queue_session(&EvaluatorClient::Codex, "session")
         .unwrap();
     assert_eq!(
         snapshot(&path),

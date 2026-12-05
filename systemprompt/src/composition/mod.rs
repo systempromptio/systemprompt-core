@@ -210,8 +210,10 @@ impl Composition {
             systemprompt_models::BuildIdentity::core(),
             &commands,
             secrets,
-            cloud,
-            Some(server),
+            systemprompt_cli::CliServices {
+                cloud,
+                server: Some(server),
+            },
             move |extensions: Option<&systemprompt_manifest::ExtensionsConfig>| {
                 match extensions {
                     Some(extensions) => declared.admit(extensions),

@@ -14,13 +14,13 @@ impl Outbox {
     // bundle round-trip per skill per host for nothing.
     pub fn has_acknowledged_receipt(
         &self,
-        host: systemprompt_models::feedback::EvaluatorClient,
+        host: &systemprompt_models::feedback::EvaluatorClient,
         publication: &systemprompt_models::bridge::manifest::ManagedPublicationRef,
     ) -> Result<bool> {
         self.read_locked(|state| {
             Ok(state.entries.values().any(|entry| {
                 matches!(entry.delivery, Delivery::Acknowledged(_))
-                    && entry.request.host == host
+                    && entry.request.host == *host
                     && entry.request.publication_id == publication.publication_id
                     && entry.request.revision_id == publication.revision_id
                     && entry.request.generation == publication.generation

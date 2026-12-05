@@ -132,7 +132,15 @@ async fn bundle(
     Ok(Json(
         state
             .repository
-            .consumer_installation_plan(credential, &resource, &publication, query.host, &hosts)
+            .consumer_installation_plan(
+                credential,
+                &resource,
+                &publication,
+                systemprompt_marketplace::managed::consumer::PlanHost {
+                    client: query.host,
+                    catalog: &hosts,
+                },
+            )
             .await?,
     ))
 }

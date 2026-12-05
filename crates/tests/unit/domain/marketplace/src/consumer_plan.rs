@@ -1,6 +1,7 @@
 use crate::consumer_fixture::fixture_with_metadata;
 use systemprompt_identifiers::{HostId, HostProductId};
 use systemprompt_marketplace::managed::ManagedError;
+use systemprompt_marketplace::managed::consumer::PlanHost;
 use systemprompt_models::bridge::host::{
     ConfigOwner, HookFamily, HostAppKind, HostCatalog, HostDescriptor, SkillLayout,
 };
@@ -24,8 +25,10 @@ async fn every_host_plan_preserves_multiline_quoted_and_backslash_yaml_scalars()
                 &fixture.credential.credential,
                 &fixture.request.resource_id,
                 &fixture.request.publication_id,
-                host.clone(),
-                &HostCatalog::bridge_hosts(),
+                PlanHost {
+                    client: host.clone(),
+                    catalog: &HostCatalog::bridge_hosts(),
+                },
             )
             .await
             .unwrap();
@@ -58,8 +61,10 @@ async fn every_host_plan_preserves_multiline_quoted_and_backslash_yaml_scalars()
             &fixture.credential.credential,
             &fixture.request.resource_id,
             &fixture.request.publication_id,
-            EvaluatorClient::Codex,
-            &HostCatalog::bridge_hosts(),
+            PlanHost {
+                client: EvaluatorClient::Codex,
+                catalog: &HostCatalog::bridge_hosts(),
+            },
         )
         .await
         .expect_err("a revoked consumer must not receive the publication plan");
@@ -72,8 +77,10 @@ async fn every_host_plan_preserves_multiline_quoted_and_backslash_yaml_scalars()
             &fixture.credential.credential,
             &fixture.request.resource_id,
             &fixture.request.publication_id,
-            EvaluatorClient::Codex,
-            &HostCatalog::bridge_hosts(),
+            PlanHost {
+                client: EvaluatorClient::Codex,
+                catalog: &HostCatalog::bridge_hosts(),
+            },
         )
         .await
         .expect("restoring the grant recovers the same publication plan");
@@ -98,8 +105,10 @@ async fn rendered_skill_md(
             &fixture.credential.credential,
             &fixture.request.resource_id,
             &fixture.request.publication_id,
-            host.clone(),
-            &HostCatalog::bridge_hosts(),
+            PlanHost {
+                client: host.clone(),
+                catalog: &HostCatalog::bridge_hosts(),
+            },
         )
         .await
         .unwrap();
@@ -153,8 +162,10 @@ async fn malformed_authored_frontmatter_fails_the_plan_instead_of_being_dropped(
             &fixture.credential.credential,
             &fixture.request.resource_id,
             &fixture.request.publication_id,
-            EvaluatorClient::ClaudeCode,
-            &HostCatalog::bridge_hosts(),
+            PlanHost {
+                client: EvaluatorClient::ClaudeCode,
+                catalog: &HostCatalog::bridge_hosts(),
+            },
         )
         .await
         .expect_err("a SKILL.md whose frontmatter does not parse must not ship without it");
@@ -185,8 +196,10 @@ async fn a_host_owned_client_renders_the_layout_its_catalog_entry_declares() {
             &fixture.credential.credential,
             &fixture.request.resource_id,
             &fixture.request.publication_id,
-            EvaluatorClient::ClaudeCode,
-            &HostCatalog::bridge_hosts(),
+            PlanHost {
+                client: EvaluatorClient::ClaudeCode,
+                catalog: &HostCatalog::bridge_hosts(),
+            },
         )
         .await
         .unwrap();
@@ -196,8 +209,10 @@ async fn a_host_owned_client_renders_the_layout_its_catalog_entry_declares() {
             &fixture.credential.credential,
             &fixture.request.resource_id,
             &fixture.request.publication_id,
-            host.clone(),
-            &catalog_declaring("fixture-host", SkillLayout::Claude),
+            PlanHost {
+                client: host.clone(),
+                catalog: &catalog_declaring("fixture-host", SkillLayout::Claude),
+            },
         )
         .await
         .unwrap();
@@ -220,8 +235,10 @@ async fn a_host_owned_client_outside_the_catalog_receives_no_plan() {
             &fixture.credential.credential,
             &fixture.request.resource_id,
             &fixture.request.publication_id,
-            EvaluatorClient::Host(HostId::new("fixture-host")),
-            &HostCatalog::bridge_hosts(),
+            PlanHost {
+                client: EvaluatorClient::Host(HostId::new("fixture-host")),
+                catalog: &HostCatalog::bridge_hosts(),
+            },
         )
         .await
         .expect_err("a host the catalog does not declare has no skill layout");

@@ -297,7 +297,7 @@ async fn acknowledged_receipt_retries_only_its_unbound_session_without_resending
     let key = outbox.enqueue(request).unwrap();
     outbox.delivery(&key, Ok(response.clone())).unwrap();
     outbox
-        .queue_session(EvaluatorClient::Codex, "native-session")
+        .queue_session(&EvaluatorClient::Codex, "native-session")
         .unwrap();
 
     assert!(
@@ -395,7 +395,7 @@ async fn a_refused_session_binding_is_recorded_once_and_never_resent() {
     let key = outbox.enqueue(request).unwrap();
     outbox.delivery(&key, Ok(response)).unwrap();
     outbox
-        .queue_session(EvaluatorClient::Codex, "native-session")
+        .queue_session(&EvaluatorClient::Codex, "native-session")
         .unwrap();
 
     systemprompt_bridge::feedback::deliver(&enrollment, &outbox)
@@ -409,7 +409,7 @@ async fn a_refused_session_binding_is_recorded_once_and_never_resent() {
         .await
         .expect("nothing left to send");
     outbox
-        .queue_session(EvaluatorClient::Codex, "native-session")
+        .queue_session(&EvaluatorClient::Codex, "native-session")
         .unwrap();
     systemprompt_bridge::feedback::deliver(&enrollment, &outbox)
         .await

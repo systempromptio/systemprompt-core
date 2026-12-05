@@ -15,6 +15,7 @@ use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use systemprompt_database::DbPool;
 use systemprompt_identifiers::{DeviceCertId, ManagedResourceId, UserId};
+use systemprompt_marketplace::managed::consumer::PlanHost;
 use systemprompt_marketplace::managed::{
     AssetDigest, AssetFile, ManagedRepository, NewResource, NewRevision, PublicationAction,
     PublicationRequest, ResourceKind, RevisionFiles, SnapshotProvenance, SourceSpec,
@@ -840,8 +841,10 @@ async fn private_consumer(label: &str) -> PrivateConsumer {
             &token,
             &resource,
             &publication.publication_id,
-            EvaluatorClient::Codex,
-            &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+            PlanHost {
+                client: EvaluatorClient::Codex,
+                catalog: &systemprompt_models::bridge::host::HostCatalog::bridge_hosts(),
+            },
         )
         .await
         .unwrap();

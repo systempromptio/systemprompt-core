@@ -162,7 +162,7 @@ impl NativeSessionLedger {
         };
         let mut failure = None;
         for (host, session) in pending {
-            if let Err(error) = outbox.queue_session(host.clone(), session.as_str()) {
+            if let Err(error) = outbox.queue_session(&host, session.as_str()) {
                 self.unflushed.lock().insert((host, session));
                 failure = Some(error);
             }

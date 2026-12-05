@@ -55,7 +55,7 @@ fn completed_sessions_release_both_capacity_bounds_without_changing_receipt() {
     for index in 1023..1025 {
         let session = format!("session-{index:04}");
         outbox
-            .queue_session(EvaluatorClient::Codex, &session)
+            .queue_session(&EvaluatorClient::Codex, &session)
             .unwrap();
         outbox
             .acknowledge_session(&key, &InstallationReceiptId::new("receipt"), &session)
@@ -94,11 +94,11 @@ fn pending_capacity_rejects_atomically_and_restart_preserves_mixed_delivery() {
         false,
     );
     outbox
-        .queue_session(EvaluatorClient::Codex, "pending-0")
+        .queue_session(&EvaluatorClient::Codex, "pending-0")
         .unwrap();
     let before = std::fs::read(&path).unwrap();
     assert!(matches!(
-        outbox.queue_session(EvaluatorClient::Codex, "overflow"),
+        outbox.queue_session(&EvaluatorClient::Codex, "overflow"),
         Err(FeedbackError::Full)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), before);
@@ -107,7 +107,7 @@ fn pending_capacity_rejects_atomically_and_restart_preserves_mixed_delivery() {
         .unwrap();
     let recovered = Outbox::new(path, scope("device"));
     recovered
-        .queue_session(EvaluatorClient::Codex, "replacement")
+        .queue_session(&EvaluatorClient::Codex, "replacement")
         .unwrap();
     let entries = recovered.entries().unwrap();
     assert_eq!(entries[0].1.session_bindings.len(), 256);
@@ -132,7 +132,7 @@ fn acknowledged_retry_remains_frozen_across_restart_and_upgrade() {
     let key = outbox.enqueue(receipt.clone()).unwrap();
     acknowledge_installation(&outbox, &key, "receipt");
     outbox
-        .queue_session(EvaluatorClient::Codex, "original")
+        .queue_session(&EvaluatorClient::Codex, "original")
         .unwrap();
     outbox
         .acknowledge_session(&key, &InstallationReceiptId::new("receipt"), "original")
@@ -150,7 +150,7 @@ fn acknowledged_retry_remains_frozen_across_restart_and_upgrade() {
     upgrade.publication_id = PublicationId::new("upgrade");
     recovered.enqueue(upgrade).unwrap();
     recovered
-        .queue_session(EvaluatorClient::Codex, "original")
+        .queue_session(&EvaluatorClient::Codex, "original")
         .unwrap();
     assert!(
         recovered
@@ -174,7 +174,7 @@ fn one_acknowledged_resource_cannot_discard_another_resources_pending_binding() 
     acknowledge_installation(&outbox, &first, "first");
     acknowledge_installation(&outbox, &second, "second");
     outbox
-        .queue_session(EvaluatorClient::Codex, "shared")
+        .queue_session(&EvaluatorClient::Codex, "shared")
         .unwrap();
     outbox
         .acknowledge_session(&first, &InstallationReceiptId::new("first"), "shared")
@@ -203,7 +203,7 @@ fn legacy_completed_bindings_compact_without_losing_pending_installation_session
     let key = outbox.enqueue(receipt).unwrap();
     acknowledge_installation(&outbox, &key, "receipt");
     outbox
-        .queue_session(EvaluatorClient::Codex, "legacy-completed")
+        .queue_session(&EvaluatorClient::Codex, "legacy-completed")
         .unwrap();
     let mut state: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
@@ -224,7 +224,7 @@ fn legacy_completed_bindings_compact_without_losing_pending_installation_session
         )
         .unwrap();
     recovered
-        .queue_session(EvaluatorClient::Codex, "needs-installation")
+        .queue_session(&EvaluatorClient::Codex, "needs-installation")
         .unwrap();
     recovered
         .acknowledge_session(

@@ -36,7 +36,8 @@ use systemprompt_models::BuildIdentity;
 use crate::env_overrides::EnvOverrides;
 use crate::kernel::{CommandRegistry, ResolveError};
 pub use composed::{
-    AdmitFn, CliRunError, admit_direct, admit_unprofiled, refuse_disabled, run_composed,
+    AdmitFn, CliRunError, CliServices, admit_direct, admit_unprofiled, refuse_disabled,
+    run_composed,
 };
 use direct::{DirectDatabase, direct_database_url, run_with_database_url};
 use dispatch::Invocation;
@@ -47,8 +48,7 @@ pub(super) async fn run_with(
     build: BuildIdentity,
     registry: CommandRegistry,
     secrets: SecretsSources,
-    cloud: Option<systemprompt_extension::cli::DynCloudAccess>,
-    server: Option<crate::server_launch::DynServerLauncher>,
+    services: CliServices,
     admit: AdmitFn,
 ) -> Result<()> {
     tls::install_crypto_provider();
@@ -77,8 +77,8 @@ pub(super) async fn run_with(
         secrets,
         admit,
         registry: Arc::clone(&registry),
-        cloud,
-        server,
+        cloud: services.cloud,
+        server: services.server,
     };
     let outcome = if invocation.descriptor().owns_signals() {
         Box::pin(run_inner(&output, invocation, confirm, guards, env)).await

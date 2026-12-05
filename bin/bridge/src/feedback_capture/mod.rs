@@ -74,7 +74,7 @@ pub async fn capture_host(host: HostKind, ctx: &HostSyncCtx<'_>) -> Result<Captu
     );
     for skill in skills {
         let publication = skill.publication.as_ref().ok_or(FeedbackError::Scope)?;
-        if outbox.has_acknowledged_receipt(kind.clone(), publication)? {
+        if outbox.has_acknowledged_receipt(&kind, publication)? {
             continue;
         }
         let roots = hosts::roots(host, ctx, skill)?;
