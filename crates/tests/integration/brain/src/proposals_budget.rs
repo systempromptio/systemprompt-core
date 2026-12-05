@@ -163,7 +163,9 @@ async fn concurrent_replays_never_spend_past_the_daily_budget() {
         .iter()
         .filter(|outcome| match outcome {
             Err(BrainError::BudgetExhausted) => true,
-            Ok(report) => report.baseline.failed + report.proposed.failed > 0,
+            Ok(report) => [&report.baseline, &report.proposed]
+                .iter()
+                .any(|run| run.failed > 0 && run.tokens == (run.events - run.failed) * call),
             Err(_) => false,
         })
         .count();
