@@ -10,23 +10,26 @@ This is a library, not a framework. You compile it into your binary and extend i
 
 ## Crate Architecture
 
-49-member Rust workspace, published to crates.io as `systemprompt` with feature flags:
+71-member Rust workspace, published to crates.io as `systemprompt` with feature flags:
 
 ```
-Shared (9)     identifiers, provider-contracts, traits, extension,
-               models, wire, manifest, client, template-provider
+Shared (10)    identifiers, provider-contracts, traits, extension,
+               models, wire, remote-wire, manifest, client, template-provider
 
-Infra (9)      database, logging, config, events, security, governance, cloud,
-               loader, storage
+Infra (12)     database, logging, config, events, security, governance, cloud,
+               loader, storage, device, remote, update
 
-Domain (14)    users, oauth, files, analytics, content, mcp, ai, agent,
-               templates, marketplace, slack, teams, notifications, brain
+Domain (17)    users, oauth, files, analytics, content, mcp, ai, agent,
+               templates, marketplace, slack, teams, notifications, brain,
+               relay, drive, engine
 
-App (7)        runtime, scheduler, generator, oauth-issuance, gateway,
-               mcp-host, agent-runs
+App (14)       runtime, scheduler, generator, oauth-issuance, gateway,
+               mcp-host, agent-runs, documents, issues, harness, routines,
+               mobile, screens, theme
 
-Entry (9)      api, cli, and the capability entries: cloud, content, analytics,
-               notifications, agent-runs, slack, teams
+Entry (17)     api, cli, and the capability entries: agent, agent-runs,
+               analytics, brain, cloud, content, files, gateway, identity,
+               marketplace, mcp, notifications, relay, slack, teams
 
 Facade (1)     systemprompt (re-exports with feature gates; owns the composition)
 ```
