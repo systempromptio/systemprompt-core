@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""lint-taxonomy refuses each planted violation of its six rules and passes a clean fixture.
+"""lint-taxonomy refuses each planted violation of its five rules and passes a clean fixture.
 
-Each test writes a cargo metadata document, a unit table and a source tree for
-a fixture workspace and runs the gate over them with `--metadata`, `--units`
-and `--root`.
+Each test writes a cargo metadata document and a unit table for a fixture
+workspace and runs the gate over them with `--metadata` and `--units`.
 """
 import json
 import os
@@ -27,7 +26,6 @@ CRATES = {
     "systemprompt-users": ("domain", "kernel"),
     "systemprompt-api": ("entry", "kernel"),
     "systemprompt-relay": ("domain", "capability:relay"),
-    "systemprompt-theme": ("shared", "device:theme"),
     "systemprompt-screens": ("shared", "device:screens"),
     "systemprompt-remote-wire": ("shared", "kernel"),
     "systemprompt-remote": ("shared", "device:remote"),
@@ -88,20 +86,15 @@ def units(without=()):
 
 
 class Taxonomy(unittest.TestCase):
-    def run_gate(self, packages, table=None, sources=None):
+    def run_gate(self, packages, table=None):
         work = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(work)], check=False))
         (work / "metadata.json").write_text(json.dumps({"packages": packages}))
         (work / "units.txt").write_text(table if table is not None else units())
-        (work / "tree" / "crates").mkdir(parents=True)
-        for rel, text in (sources or {}).items():
-            path = work / "tree" / rel
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
         return subprocess.run(
             [
                 "python3", str(SCRIPT), "--metadata", str(work / "metadata.json"),
-                "--units", str(work / "units.txt"), "--root", str(work / "tree"),
+                "--units", str(work / "units.txt"),
             ],
             cwd=ROOT, capture_output=True, text=True, env=os.environ | {"LC_ALL": "C"},
         )
@@ -116,7 +109,7 @@ class Taxonomy(unittest.TestCase):
         self.assertIn(needle, result.stdout)
 
     def test_clean_fixture_passes(self):
-        self.assert_passes(graph(), sources={"crates/shared/models/src/lib.rs": "pub struct Neutral;\n"})
+        self.assert_passes(graph())
 
     def test_rule_1_kernel_naming_a_device_crate_fails(self):
         self.assert_fails(
@@ -170,10 +163,6 @@ class Taxonomy(unittest.TestCase):
             graph({"systemprompt-engine": ["systemprompt-screens"]}),
             "systemprompt-engine -> systemprompt-screens: a domain crate names no view crate",
         )
-        self.assert_fails(
-            graph({"systemprompt-relay": ["systemprompt-theme"]}),
-            "systemprompt-relay -> systemprompt-theme: a domain crate names no view crate",
-        )
 
     def test_rule_4_phone_closure_outside_its_units_fails(self):
         self.assert_fails(
@@ -181,8 +170,8 @@ class Taxonomy(unittest.TestCase):
             "systemprompt-harness -> systemprompt-engine: the phone closure names no crate outside its device units",
         )
         self.assert_fails(
-            graph({"systemprompt-mobile": ["systemprompt-theme"]}),
-            "systemprompt-mobile -> systemprompt-theme: the phone closure",
+            graph({"systemprompt-mobile": ["systemprompt-routines"]}),
+            "systemprompt-mobile -> systemprompt-routines: the phone closure",
         )
 
     def test_rule_4_phone_closure_takes_the_remote_protocol(self):
@@ -224,52 +213,6 @@ class Taxonomy(unittest.TestCase):
 
     def test_rule_5_row_listed_twice_fails(self):
         self.assert_fails(graph(), "listed twice", table=units() + "systemprompt-device device:device\n")
-
-    def test_rule_6_brand_in_core_source_fails(self):
-        self.assert_fails(
-            graph(),
-            "crates/app/routines/src/store.rs:2: core names no product brand",
-            sources={"crates/app/routines/src/store.rs": "const A: u8 = 1;\nconst PATH: &str = \"/api/DynWork/v1\";\n"},
-        )
-        self.assert_fails(
-            graph(),
-            "crates/shared/remote/src/lib.rs:1: core names no product brand",
-            sources={"crates/shared/remote/src/lib.rs": "//! the dynapps farm\n"},
-        )
-
-    def test_rule_6_scans_schema_manifests_facade_and_bin(self):
-        cases = {
-            "crates/app/routines/schema/routines.sql": "COMMENT ON TABLE t IS 'DYNWORK runs';\n",
-            "crates/app/routines/Cargo.toml": "description = \"Dynapps routines\"\n",
-            "crates/app/routines/build.rs": "fn main() { let _ = \"dynwork\"; }\n",
-            "systemprompt/src/lib.rs": "pub const P: &str = \"dynwork\";\n",
-            "bin/bridge/src/main.rs": "const P: &str = \"dynapps\";\n",
-        }
-        for rel, text in cases.items():
-            self.assert_fails(graph(), f"{rel}:1: core names no product brand", sources={rel: text})
-
-    def test_rule_6_catches_split_and_escaped_literals(self):
-        cases = {
-            "concat.rs": "const P: &str = concat!(\"dyn\", \"work\");\n",
-            "escape.rs": "const P: &[u8] = b\"dynw\\x6frk\";\n",
-            "unicode.rs": "const P: &str = \"dyn\\u{61}pps\";\n",
-            "joined.rs": "let p = format!(\"{}{}\", \"Dyn\", \"Apps\");\n",
-        }
-        for name, text in cases.items():
-            rel = f"crates/app/routines/src/{name}"
-            self.assert_fails(graph(), f"{rel}:1: core names no product brand", sources={rel: text})
-
-    def test_rule_6_passes_dyn_trait_objects(self):
-        self.assert_passes(graph(), sources={
-            "crates/app/routines/src/lib.rs": "pub type W = Box<dyn Work>;\npub type A = Arc<dyn Apps>;\n",
-        })
-
-    def test_rule_6_ignores_the_test_workspace_and_files_outside_source(self):
-        self.assert_passes(graph(), sources={
-            "crates/tests/unit/app/routines/src/fixture.rs": "const P: &str = \"dynwork\";\n",
-            "crates/shared/remote/README.md": "dynwork\n",
-            "crates/app/routines/target/debug/out.rs": "dynwork\n",
-        })
 
     def test_repository_passes(self):
         result = subprocess.run(["python3", str(SCRIPT)], cwd=ROOT, capture_output=True, text=True)

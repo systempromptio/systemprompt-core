@@ -1,0 +1,4 @@
+[root]
+section = "Changed"
+area = "Tooling"
+text = "`just lint-product-names` (`scripts/lint-product-names.py` over `scripts/product-names.txt`) is a registered source gate and holds the product brands and the moved product type names out of core source; `lint-taxonomy` no longer carries its brand rule and takes no `--root`."

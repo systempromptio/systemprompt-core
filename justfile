@@ -167,9 +167,13 @@ lint-layers:
 lint-kernel-deps:
     python3 ./scripts/lint-kernel-deps.py
 
-# Reject a unit taxonomy violation: a non-device crate naming a device crate, a device crate naming anything but a device crate or a non-server-only kernel shared crate, a domain crate naming a view crate, the phone closure leaving its units, a package without a unit row, or a product brand in core source
+# Reject a unit taxonomy violation: a non-device crate naming a device crate, a device crate naming anything but a device crate or a non-server-only kernel shared crate, a domain crate naming a view crate, the phone closure leaving its units, or a package without a unit row
 lint-taxonomy:
     python3 ./scripts/lint-taxonomy.py
+
+# Reject a product brand or a moved product type name (scripts/product-names.txt) in core source
+lint-product-names:
+    python3 ./scripts/lint-product-names.py
 
 # Reject a module of systemprompt-engine or systemprompt-harness naming a module that comes after it in the crate's order
 lint-module-order:
