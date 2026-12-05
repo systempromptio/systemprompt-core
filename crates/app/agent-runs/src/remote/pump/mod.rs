@@ -35,7 +35,9 @@
 //! the start-up sweep. A command that cannot be written to a role that has
 //! already exited is kept in the pump's account, not treated as a failure. A
 //! role that failed, refused its sandbox or ran out of time leaves a
-//! `RUN_ERROR` naming how, so the session's log says why it stopped.
+//! `RUN_ERROR` naming how, so the session's log says why it stopped; a
+//! failed session a schedule started also tells the schedule's owner, as a
+//! failed fire does.
 //!
 //! What the role writes is bounded: every `WRITTEN_POLL` the pump measures the
 //! workspace and the data root together, and past the session's `written_bytes`
@@ -50,9 +52,10 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use systemprompt_governance::policy::ApprovalRepository;
-use systemprompt_identifiers::{AgentName, ContextId, InstanceId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, InstanceId, ScheduledJobId, UserId};
+use systemprompt_models::agui::AgUiEvent;
 use systemprompt_models::sessions::{
-    DeviceControl, RemoteRoleControl, RemoteRoleOutcome, TurnIndex, WorkspaceSource,
+    DeviceControl, RemoteRoleControl, RemoteRoleOutcome, SessionState, TurnIndex, WorkspaceSource,
 };
 use tokio::sync::OwnedSemaphorePermit;
 use tokio_util::sync::CancellationToken;
@@ -113,6 +116,7 @@ pub(crate) struct Pump {
     pub(crate) forwarded: Forwarded,
     pub(crate) cancelled: bool,
     pub(crate) release_on_turn_end: bool,
+    pub(crate) schedule: Option<ScheduledJobId>,
     pub(crate) relauncher: RemoteRunHandler,
 }
 
@@ -155,6 +159,14 @@ impl Pump {
         }
     }
 
+    async fn tell_schedule(&self, reason: &str) {
+        if let (Some(schedule), Some(notices)) =
+            (&self.schedule, &self.relauncher.parts.schedule_notices)
+        {
+            notices.session_failed(schedule, &self.owner, reason).await;
+        }
+    }
+
     fn leave(self) {
         let Self { held, slot, .. } = self;
         drop(held);
@@ -166,7 +178,12 @@ impl Pump {
         drop(streams);
         let revoked = guard.finish(outcome.role_end()).await;
         leave_changes(&self.dirs, &self.workspace, revoked.is_ok()).await;
-        if let Some(event) = outcome.record(self.written_bytes)
+        let why = outcome.record(self.written_bytes);
+        let reason = match &why {
+            Some(AgUiEvent::RunError { payload, .. }) => payload.message.clone(),
+            _ => "the session ended without finishing".to_owned(),
+        };
+        if let Some(event) = why
             && let Err(error) = self
                 .sessions
                 .append_next(&self.context_id, self.turn, vec![event])
@@ -183,6 +200,9 @@ impl Pump {
             tracing::warn!(context_id = %self.context_id, %error, "remote session end not recorded");
         }
         retain_for_sweep(&self.dirs, revoked, recorded.is_ok()).await;
+        if outcome.state() == SessionState::Failed {
+            self.tell_schedule(&reason).await;
+        }
         drop(self.held);
         tracing::info!(context_id = %self.context_id, ?outcome, "remote session ended");
         drop(self.slot);

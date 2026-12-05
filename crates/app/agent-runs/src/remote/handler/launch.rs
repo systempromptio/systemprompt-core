@@ -7,7 +7,7 @@
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
-use systemprompt_identifiers::{AgentName, ContextId, UserId};
+use systemprompt_identifiers::{AgentName, ContextId, ScheduledJobId, UserId};
 use systemprompt_models::sessions::{
     ExecutionMode, SessionProvenance, SessionState, StartRemoteSessionRequest, TurnIndex,
     WorkspaceSource,
@@ -37,6 +37,7 @@ pub(super) struct PumpSeed {
     pub(super) held: SessionOwner,
     pub(super) turn: TurnIndex,
     pub(super) release_on_turn_end: bool,
+    pub(super) schedule: Option<ScheduledJobId>,
 }
 
 impl RemoteRunHandler {
@@ -164,6 +165,7 @@ impl RemoteRunHandler {
             forwarded: Vec::new(),
             cancelled: false,
             release_on_turn_end: seed.release_on_turn_end,
+            schedule: seed.schedule,
             relauncher: self.clone(),
         };
         parts

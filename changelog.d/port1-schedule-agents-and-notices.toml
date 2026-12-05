@@ -1,0 +1,24 @@
+[root]
+section = "Breaking"
+area = "Schedules"
+text = "A schedule names only an enabled agent its owner may run: create and edit refuse an unknown agent with 400 and an agent whose user-role scopes the owner lacks with 403. A fire that starts nothing, the fire that pauses the schedule, and a failed session a fire started each notify the schedule's owner; agent runs provides the schedule visibility so the notice is delivered."
+
+[[crate]]
+name = "systemprompt-agent-runs"
+section = "Breaking"
+text = "`ScheduleError` gains `UnknownAgent`, `AgentNotPermitted`, `AgentRegistry` and `OwnerLookup`; `RemoteRunParts` gains `schedule_notices: Option<ScheduledSessionNotices>`; `schedules` exports `ScheduleAgents`, `ScheduleNotices`, `ScheduledSessionNotices`, `ScheduleVisibility`, `FailedFire` and `failure_event`."
+
+[[crate]]
+name = "systemprompt-traits"
+section = "Breaking"
+text = "`core_seam::ScheduleVisibility` marks the schedule visibility the `agent_runs` member provides."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Breaking"
+text = "`notifications::SCHEDULE_SUBJECT` names the schedule subject kind."
+
+[[crate]]
+name = "systemprompt-notifications"
+section = "Breaking"
+text = "The slot appends the schedule visibility after the held-call visibility."

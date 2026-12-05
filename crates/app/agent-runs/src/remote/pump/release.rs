@@ -231,6 +231,8 @@ impl Pump {
         if let Err(update) = &recorded {
             tracing::warn!(context_id = %self.context_id, error = %update, "a remote session whose role was not revoked was not marked failed");
         }
+        self.tell_schedule("the session's role credentials were not revoked when its turn ended")
+            .await;
         retain_for_sweep(&self.dirs, Err(error), recorded.is_ok()).await;
     }
 }

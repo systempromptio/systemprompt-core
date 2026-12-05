@@ -5,9 +5,9 @@
 //! See <https://systemprompt.io> for licensing details.
 
 use croner::errors::CronError;
-use systemprompt_identifiers::ScheduledJobId;
+use systemprompt_identifiers::{AgentName, ScheduledJobId};
 use systemprompt_models::api::KeysetCursorError;
-use systemprompt_traits::RepositoryError;
+use systemprompt_traits::{BoxedSource, RegistryError, RepositoryError};
 use thiserror::Error;
 
 use crate::remote::RemoteStartError;
@@ -28,6 +28,18 @@ pub enum ScheduleError {
 
     #[error("a schedule's prompt must not be empty")]
     EmptyPrompt,
+
+    #[error("agent {0} is not an enabled agent of this instance")]
+    UnknownAgent(AgentName),
+
+    #[error("the schedule's owner may not run agent {0}")]
+    AgentNotPermitted(AgentName),
+
+    #[error("the agent registry could not be read: {0}")]
+    AgentRegistry(#[source] RegistryError),
+
+    #[error("the schedule's owner could not be read")]
+    OwnerLookup(#[source] BoxedSource),
 
     #[error("cadence {cron:?} is not a cron expression that fires: {source}")]
     InvalidCadence {

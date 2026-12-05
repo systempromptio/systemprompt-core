@@ -187,6 +187,7 @@ impl RemoteRunHandler {
             held: kept.held,
             turn,
             release_on_turn_end: true,
+            schedule: None,
         };
         Ok((process, seed))
     }
