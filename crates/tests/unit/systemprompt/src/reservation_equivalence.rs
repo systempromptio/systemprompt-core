@@ -448,8 +448,17 @@ fn the_reference_composition_projects_the_fixtures() {
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
+const CORE_ROWS_SERVED_BY_A_MEMBER: &[(&str, &str)] = &[("relay-http", "relay")];
+
 fn removal_mismatch(full: &Admitted, admitted: &Admitted, disabled: &[String]) -> Option<String> {
-    let held = |owner: &str| disabled.iter().any(|id| id == owner);
+    let held = |owner: &str| {
+        disabled.iter().any(|id| {
+            id == owner
+                || CORE_ROWS_SERVED_BY_A_MEMBER
+                    .iter()
+                    .any(|(row, member)| *row == owner && *member == id.as_str())
+        })
+    };
     let reserved_expected: BTreeSet<String> = reservations(full)
         .into_iter()
         .filter(|row| column(row, 0) != "conferral" || !held(column(row, 2)))
