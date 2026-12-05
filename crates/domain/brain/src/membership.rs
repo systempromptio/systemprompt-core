@@ -155,8 +155,11 @@ impl ProjectAdmission {
             },
         };
         let provider = set.find(PROJECT_DIMENSION)?;
-        let answers: Vec<_> = stream::iter(readers)
+        let lookups: Vec<_> = readers
+            .iter()
             .map(|reader| tokio::time::timeout(self.timeout, provider.values_for(reader)))
+            .collect();
+        let answers: Vec<_> = stream::iter(lookups)
             .buffered(NAMED_LOOKUP_CONCURRENCY)
             .collect()
             .await;

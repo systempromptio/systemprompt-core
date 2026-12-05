@@ -10,10 +10,11 @@ use systemprompt_models::auth::RequestActor;
 use super::errors::ProjectMembershipError;
 
 /// Decides which readers, acting as an actor, are members of a project a
-/// fact may be scoped to; injected at the composition root as
-/// `Arc<dyn ProjectMembership>`. The answer holds one entry per reader, in
-/// reader order. An error, a timeout, an unknown project or an answer of
-/// another length is no membership.
+/// fact may be scoped to.
+///
+/// Injected at the composition root as `Arc<dyn ProjectMembership>`. The
+/// answer holds one entry per reader, in reader order. An error, a timeout,
+/// an unknown project or an answer of another length is no membership.
 ///
 /// `#[async_trait]` keeps the trait dyn-compatible.
 #[async_trait::async_trait]

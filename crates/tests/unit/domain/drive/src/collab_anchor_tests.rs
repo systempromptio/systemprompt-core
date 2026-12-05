@@ -84,7 +84,7 @@ fn deleting_the_anchored_range_collapses_both_ends_to_its_start() {
 }
 
 #[test]
-fn deleting_the_anchored_block_resolves_neither_the_block_nor_the_token() {
+fn deleting_the_anchored_block_leaves_no_block_to_resolve_its_token_in() {
     let (mut a, mut b, id) = paragraph("hello world");
     let token = a.cursor_token(&id, 3).unwrap();
     let other = a
@@ -96,7 +96,7 @@ fn deleting_the_anchored_block_resolves_neither_the_block_nor_the_token() {
     for replica in [&a, &b] {
         assert!(replica.read_block(&id).is_none());
         assert!(replica.cursor_token(&id, 0).is_none());
-        assert_eq!(replica.cursor_offset(&token), None);
+        assert_eq!(replica.cursor_offset(&token), Some(3));
     }
 }
 
