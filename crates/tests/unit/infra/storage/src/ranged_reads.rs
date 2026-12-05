@@ -109,6 +109,7 @@ fn s3(server: &MockServer) -> S3FileStorage {
             .with_path_style(true),
         credentials,
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     )
 }
 
@@ -208,6 +209,7 @@ async fn gcs_forwards_the_range_and_reads_a_206() {
             .with_endpoints(base.clone(), base),
         Arc::new(StaticTokens),
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     );
     let read = s
         .open(
@@ -258,6 +260,7 @@ async fn gcs_open_and_metadata_report_the_same_etag_for_one_object() {
             .with_endpoints(base.clone(), base),
         Arc::new(StaticTokens),
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     );
     let id = StoredFileId::new("files/a.bin");
     let read_etag = s.open(&id, None).await.unwrap().metadata.etag;

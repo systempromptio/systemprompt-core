@@ -32,6 +32,7 @@ fn storage(server: &MockServer, prefix: Option<&str>) -> Arc<dyn FileStorage> {
         params: Box::new(params(server, prefix, false)),
         tokens: Arc::new(StaticTokens),
         http: reqwest::Client::new(),
+        tasks: systemprompt_traits::BackgroundTasks::new(),
     })
 }
 
@@ -216,6 +217,7 @@ async fn public_url_exists_only_with_public_read() {
         params(&server, Some("pre fix"), false),
         Arc::new(StaticTokens),
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     );
     assert_eq!(private.public_url(&StoredFileId::new("a.png")), None);
 
@@ -223,6 +225,7 @@ async fn public_url_exists_only_with_public_read() {
         params(&server, Some("pre fix"), true),
         Arc::new(StaticTokens),
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     );
     assert_eq!(
         public.public_url(&StoredFileId::new("img/a b.png")),
@@ -238,7 +241,12 @@ async fn public_url_exists_only_with_public_read() {
 async fn default_endpoints_name_the_public_storage_host() {
     let p = GcsParams::new("b-1", None, true).unwrap();
     assert_eq!(p.api_base.as_str(), "https://storage.googleapis.com/");
-    let s = GcsFileStorage::new(p, Arc::new(StaticTokens), reqwest::Client::new());
+    let s = GcsFileStorage::new(
+        p,
+        Arc::new(StaticTokens),
+        reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
+    );
     assert_eq!(
         s.public_url(&StoredFileId::new("a/b.png")).as_deref(),
         Some("https://storage.googleapis.com/b-1/a/b.png")

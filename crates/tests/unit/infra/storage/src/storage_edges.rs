@@ -28,6 +28,7 @@ fn gcs(server: &MockServer, prefix: Option<&str>) -> GcsFileStorage {
             .with_endpoints(base.clone(), base),
         Arc::new(StaticTokens),
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     )
 }
 
@@ -265,6 +266,7 @@ fn backend_debug_names_the_variant_without_credentials() {
         params: Box::new(GcsParams::new("bkt", None, true).expect("params")),
         tokens: Arc::new(StaticTokens),
         http: reqwest::Client::new(),
+        tasks: systemprompt_traits::BackgroundTasks::new(),
     };
     let rendered = format!("{gcs:?}");
     assert!(

@@ -1,0 +1,9 @@
+[root]
+section = "Fixed"
+area = "Object storage uploads"
+text = "A streamed S3 multipart upload or Cloud Storage resumable upload cancelled mid-way hands its abort (`DELETE ?uploadId=…`) or session cancel to the runtime's `BackgroundTasks`, so shutdown drains it instead of the process exiting with it unsent."
+
+[[crate]]
+name = "systemprompt-storage"
+section = "Breaking"
+text = "`S3FileStorage::new` and `GcsFileStorage::new` take a `BackgroundTasks`; `FileStorageBackend::{S3, Gcs}` carry a `tasks` field."

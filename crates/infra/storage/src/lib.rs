@@ -40,7 +40,7 @@ pub mod s3;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use systemprompt_traits::FileStorage;
+use systemprompt_traits::{BackgroundTasks, FileStorage};
 
 pub use gcs::{DEFAULT_GCS_ENDPOINT, GcsError, GcsFileStorage, GcsParams, GcsTokenSource};
 pub use local::LocalFileStorage;
@@ -56,11 +56,13 @@ pub enum FileStorageBackend {
         params: Box<GcsParams>,
         tokens: Arc<dyn GcsTokenSource>,
         http: reqwest::Client,
+        tasks: BackgroundTasks,
     },
     S3 {
         params: Box<S3Params>,
         credentials: S3Credentials,
         http: reqwest::Client,
+        tasks: BackgroundTasks,
     },
 }
 
@@ -88,11 +90,13 @@ pub fn build_file_storage(backend: FileStorageBackend) -> Arc<dyn FileStorage> {
             params,
             tokens,
             http,
-        } => Arc::new(GcsFileStorage::new(*params, tokens, http)),
+            tasks,
+        } => Arc::new(GcsFileStorage::new(*params, tokens, http, tasks)),
         FileStorageBackend::S3 {
             params,
             credentials,
             http,
-        } => Arc::new(S3FileStorage::new(*params, credentials, http)),
+            tasks,
+        } => Arc::new(S3FileStorage::new(*params, credentials, http, tasks)),
     }
 }

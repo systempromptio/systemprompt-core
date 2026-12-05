@@ -6,7 +6,8 @@
 //! (`POST ?uploadId=…`). Only the chunk being sent is in memory. Any
 //! failure aborts the upload (`DELETE ?uploadId=…`) so no parts are left
 //! billed in the bucket, and so does a write cancelled mid-way (a dropped
-//! request future), from a drop guard that spawns the abort. A process
+//! request future), from a drop guard that hands the abort to the injected
+//! `BackgroundTasks`, so shutdown drains it. A process
 //! killed outright runs no guard: configure the bucket with an
 //! `AbortIncompleteMultipartUpload` lifecycle rule (one day) as the
 //! backstop. S3 can answer a complete with `200` and an
@@ -17,6 +18,8 @@
 
 use reqwest::Method;
 use reqwest::header::ETAG;
+
+use systemprompt_traits::BackgroundTasks;
 
 use super::client::Call;
 use super::{S3Error, S3FileStorage};
@@ -60,6 +63,7 @@ impl S3FileStorage {
         }
         let upload_id = self.create_multipart(name, content_type).await?;
         let mut guard = AbortGuard {
+            tasks: self.tasks.clone(),
             storage: Some(self.detached()),
             name: name.to_owned(),
             upload_id: upload_id.clone(),
@@ -192,11 +196,13 @@ impl S3FileStorage {
             self.params.clone(),
             self.credentials.clone(),
             self.http.clone(),
+            self.tasks.clone(),
         )
     }
 }
 
 struct AbortGuard {
+    tasks: BackgroundTasks,
     storage: Option<S3FileStorage>,
     name: String,
     upload_id: String,
@@ -209,14 +215,13 @@ impl Drop for AbortGuard {
         };
         let name = std::mem::take(&mut self.name);
         let upload_id = std::mem::take(&mut self.upload_id);
-        match tokio::runtime::Handle::try_current() {
-            Ok(runtime) => {
-                runtime.spawn(async move { storage.abort_multipart(&name, &upload_id).await });
-            },
-            Err(_) => {
-                tracing::warn!(object = %name, "A cancelled S3 multipart upload could not be aborted");
-            },
+        if tokio::runtime::Handle::try_current().is_err() {
+            tracing::warn!(object = %name, "A cancelled S3 multipart upload could not be aborted");
+            return;
         }
+        self.tasks.spawn("s3-multipart-abort", async move {
+            storage.abort_multipart(&name, &upload_id).await;
+        });
     }
 }
 

@@ -34,6 +34,7 @@ fn storage(server: &MockServer, prefix: Option<&str>) -> Arc<dyn FileStorage> {
         params: Box::new(params(server, prefix)),
         credentials: credentials(None),
         http: reqwest::Client::new(),
+        tasks: systemprompt_traits::BackgroundTasks::new(),
     })
 }
 
@@ -188,6 +189,7 @@ async fn a_session_token_is_sent_and_signed() {
         params(&server, None),
         credentials(Some("sess-1")),
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     );
     assert_eq!(
         s.read_all(&StoredFileId::new("files/a")).await.unwrap(),
@@ -223,6 +225,7 @@ fn path_traversal_is_refused_before_any_request() {
         S3Params::new("b", None, Some("http://127.0.0.1:1")).unwrap(),
         credentials(None),
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     );
     assert!(matches!(
         s.object_name(&StoredFileId::new("../etc/passwd")),
@@ -235,8 +238,12 @@ fn public_url_is_virtual_hosted_unless_path_style() {
     let base = S3Params::new("my-bucket", None, None)
         .unwrap()
         .with_public_read(true);
-    let virtual_hosted =
-        S3FileStorage::new(base.clone(), credentials(None), reqwest::Client::new());
+    let virtual_hosted = S3FileStorage::new(
+        base.clone(),
+        credentials(None),
+        reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
+    );
     assert_eq!(
         virtual_hosted
             .public_url(&StoredFileId::new("files/a b.png"))
@@ -247,6 +254,7 @@ fn public_url_is_virtual_hosted_unless_path_style() {
         base.with_path_style(true),
         credentials(None),
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     );
     assert_eq!(
         path_style
@@ -258,6 +266,7 @@ fn public_url_is_virtual_hosted_unless_path_style() {
         S3Params::new("my-bucket", None, None).unwrap(),
         credentials(None),
         reqwest::Client::new(),
+        systemprompt_traits::BackgroundTasks::new(),
     );
     assert!(
         private
