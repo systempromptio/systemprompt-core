@@ -122,7 +122,7 @@ impl RunSchedules {
         self.act(SchedulesAction::Open(schedule)).await
     }
 
-    pub async fn close(&self) -> Result<(), MobileError> {
+    pub async fn close_schedule(&self) -> Result<(), MobileError> {
         self.act(SchedulesAction::Close).await
     }
 
