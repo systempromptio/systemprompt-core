@@ -59,6 +59,13 @@ async fn context() -> Arc<AppContext> {
     test_app_context(&boot.database_url).await
 }
 
+fn admin_app(ctx: &AppContext, admin: &UserId) -> Router {
+    admin_router(ctx).with_auth(
+        UserOnlyContextMiddleware::new(Caller(Some(caller(admin).with_user_type(UserType::Admin)))),
+        AuthzPolicy::admin(),
+    )
+}
+
 fn app(ctx: &AppContext, user: Option<&UserId>) -> Router {
     user_router(ctx).with_auth(
         UserOnlyContextMiddleware::new(Caller(user.map(caller))),
@@ -372,7 +379,7 @@ async fn the_admin_list_shows_platform_and_app_version_without_the_token() {
     assert_eq!(status, StatusCode::OK, "{body}");
 
     let (status, body) = call(
-        admin_router(&ctx),
+        admin_app(&ctx, &user),
         Method::GET,
         &format!("/devices?user_id={}", user.as_str()),
         None,
@@ -393,4 +400,20 @@ async fn the_admin_list_shows_platform_and_app_version_without_the_token() {
         !body.to_string().contains(&secret),
         "the token is never listed"
     );
+}
+
+#[tokio::test]
+async fn the_admin_list_refuses_a_context_that_names_no_admin() {
+    let ctx = context().await;
+    let (user, _, _) = user_with_device(&ctx, "dr7").await;
+    let (status, body) = call(
+        admin_router(&ctx).layer(axum::Extension(caller(&user))),
+        Method::GET,
+        &format!("/devices?user_id={}", user.as_str()),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error_key"], "admin_required");
 }

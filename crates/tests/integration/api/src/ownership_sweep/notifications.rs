@@ -46,12 +46,21 @@ fn notifications_router(ctx: &AppContext) -> Router {
         .get::<Arc<systemprompt_users::DevicePushService>>()
         .expect("device push service provided")
         .clone();
+    let admin_reads = ctx
+        .kernel()
+        .state()
+        .get::<Arc<systemprompt_users::UserAdminReadsService>>()
+        .expect("users admin reads provided")
+        .clone();
     let database: Arc<dyn DatabaseHandle> =
         Arc::<systemprompt_database::Database>::clone(ctx.db_pool());
     let kernel = Kernel::new(
         database,
         BackgroundTasks::new(),
-        Dependencies::default().with(slot).with(devices),
+        Dependencies::default()
+            .with(slot)
+            .with(devices)
+            .with(admin_reads),
     );
     user_routes()
         .materialize(&kernel.resolved())

@@ -2,15 +2,18 @@
 //!
 //! Wraps the repositories behind cohesive services: [`UserService`] for
 //! account lifecycle and sessions, [`UserAdminService`] for promote/demote
-//! workflows, [`ApiKeyService`] for API-key issuance (an administrator's
-//! through [`AdminIssuance`]), [`DeviceCertService`] for device-certificate
-//! enrollment, and [`DevicePushService`] for a device's push token and client
-//! info. [`UserService`] itself implements the
-//! cross-crate `UserProvider` trait (see `user::provider`).
+//! workflows, [`UserAdminReadsService`] for the reads that cross users,
+//! each on a proven `AdminAuthority`, [`ApiKeyService`] for API-key
+//! issuance (an administrator's through [`AdminIssuance`]),
+//! [`DeviceCertService`] for device-certificate enrollment, and
+//! [`DevicePushService`] for a device's push token and client info.
+//! [`UserService`] itself implements the cross-crate `UserProvider` trait
+//! (see `user::provider`).
 //!
 //! Copyright (c) systemprompt.io — Business Source License 1.1.
 //! See <https://systemprompt.io> for licensing details.
 
+mod admin_reads;
 mod admin_service;
 mod api_key_admin;
 mod api_key_lifetime;
@@ -25,6 +28,7 @@ mod user;
 mod user_retention;
 
 pub use crate::repository::UpdateUserParams;
+pub use admin_reads::UserAdminReadsService;
 pub use admin_service::{DemoteResult, PromoteResult, UserAdminService};
 pub use api_key_admin::AdminIssuance;
 pub use api_key_lifetime::ApiKeyLifetime;

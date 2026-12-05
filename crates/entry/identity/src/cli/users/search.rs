@@ -8,7 +8,7 @@ use clap::Args;
 use std::sync::Arc;
 use systemprompt_database::DbPool;
 use systemprompt_extension::cli::CommandHost;
-use systemprompt_users::{UserRepository, UserService};
+use systemprompt_users::{AdminAuthority, UserAdminReadsService, UserRepository};
 
 use super::types::{UserListOutput, UserSummary};
 use systemprompt_extension::cli::{CliConfig, CommandOutput};
@@ -38,14 +38,15 @@ pub(super) async fn execute_with_pool(
     pool: &DbPool,
     _config: &CliConfig,
 ) -> Result<CommandOutput> {
-    let user_service = UserService::new(Arc::new(UserRepository::new(pool)));
+    let operator = AdminAuthority::__from_operator();
+    let reads = UserAdminReadsService::new(Arc::new(UserRepository::new(pool)));
 
     let users = if args.include_anonymous {
-        user_service
-            .search_including_anonymous(&args.query, args.limit)
+        reads
+            .search_including_anonymous(&operator, &args.query, args.limit)
             .await?
     } else {
-        user_service.search(&args.query, args.limit).await?
+        reads.search(&operator, &args.query, args.limit).await?
     };
     let total = users.len() as i64;
 

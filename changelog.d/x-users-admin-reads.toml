@@ -1,0 +1,14 @@
+[root]
+section = "Breaking"
+area = "Users"
+text = "the reads that cross users (user list, search, count, statistics, the sessions-joined list and the device list) move from `UserService` and `DevicePushService` to `UserAdminReadsService`, whose every method takes an `AdminAuthority`. Only an admin route's handler, an operator CLI command or a scheduled job builds one (gate: `lint-hidden-constructors`), and the repository functions behind the reads are crate-private. `GET /api/v1/admin/notifications/devices` answers 403 `admin_required` to a request context that names no admin caller."
+
+[[crate]]
+name = "systemprompt-users"
+section = "Breaking"
+text = "`UserService::{list, list_including_anonymous, list_all, search, search_including_anonymous, count, count_including_anonymous, count_with_breakdown, get_stats, list_non_anonymous_with_sessions}` and `DevicePushService::list_devices` move to `UserAdminReadsService`, each taking `&AdminAuthority` first; the matching `UserRepository` functions are crate-private."
+
+[[crate]]
+name = "systemprompt-models"
+section = "Added"
+text = "`auth::AdminAuthority` and `auth::AdminAuthorityKind`: the proof an estate-wide admin read requires, built only by hidden constructors for an admin route, an operator CLI command and a scheduled job."
