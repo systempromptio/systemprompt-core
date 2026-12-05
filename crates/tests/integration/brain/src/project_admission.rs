@@ -396,3 +396,35 @@ async fn named_lookups_past_the_concurrency_cap_keep_reader_order() {
         expected
     );
 }
+
+#[tokio::test]
+async fn a_non_members_named_folder_changes_nothing_in_disputes_or_governance() {
+    let h = Harness::with("brain_project_governance", Setup::confirming()).await;
+    let owner = h.user("owner", &[]).await;
+    let stranger = h.user("stranger", &[]).await;
+    let folder = DocumentFolderId::generate();
+    let doc = Landed::new().in_folder(folder.clone());
+    h.model
+        .push(serde_json::json!([price("widget", "emea", "900")]));
+    h.emit(&doc.event(&owner)).await;
+    h.drain().await;
+    let id = h.fact_ids("widget").await.remove(0);
+    h.projects.grant(folder.as_str(), &owner);
+
+    for caller in [
+        reader(&stranger, &[], Some(folder.as_str())),
+        reader(&stranger, &[], None),
+    ] {
+        let disputed = h.service.dispute(&caller, &id, "wrong price").await;
+        assert!(
+            matches!(disputed, Err(BrainError::NotFound(_))),
+            "{disputed:?}"
+        );
+        let erased = h.service.erase(&caller, &id).await;
+        assert!(
+            matches!(erased, Err(BrainError::NotFound(_))),
+            "a non-member's governance refusal does not reveal the fact: {erased:?}"
+        );
+    }
+    h.finish().await;
+}

@@ -92,6 +92,7 @@ impl BrainService {
         caller: &BrainCaller,
         fact: BrainFact,
     ) -> BrainResult<BrainFact> {
+        let caller = &self.admit_project(caller).await;
         let visibility = self.visibility().await?;
         match visibility.check(&fact, &principal(caller)).await {
             Verdict::Visible => Ok(fact),
@@ -140,6 +141,7 @@ impl BrainService {
         let Err(refusal) = authority::may_govern(caller, &fact.scope, &fact.kind, workflows) else {
             return Ok(());
         };
+        let caller = &self.admit_project(caller).await;
         let visibility = self.visibility().await?;
         match visibility.check(fact, &principal(caller)).await {
             Verdict::Visible => Err(refusal),
