@@ -38,6 +38,8 @@ fn the_identity_issue_public_link_and_folder_sets_and_the_passkey_page_are_undec
         ApiBase::Issues,
         ApiBase::PublicDocumentLinks,
         ApiBase::DocumentFolders,
+        ApiBase::Documents,
+        ApiBase::Uploads,
     ] {
         assert!(!carries_composition_extensions(
             BaseRef::Path(BasePath::Api(base)),
