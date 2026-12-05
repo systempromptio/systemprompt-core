@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE approval_requests SET consumed_at = NOW()\n            WHERE call_id = $1 AND context_id IS NOT DISTINCT FROM $2 AND requested_by = $3\n              AND mcp_server = $4 AND mcp_tool = $5 AND args_digest = $6\n              AND status IN ('approved', 'allowed_for_session')\n              AND consumed_at IS NULL\n              AND decision_marker = 'approval_decider' AND approver_id = requested_by\n              AND decided_at = $7 AND allow_admits_until = $8 AND decision_seal = $9\n              AND allow_admits_until > NOW()\n            RETURNING call_id AS \"call_id!: CallId\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "call_id!: CallId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "call_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "051ea8445f16e1ed6d4bb3df2e2eacc64a33cd5ac65c46a6eb6a5b2559bf2589"
+}

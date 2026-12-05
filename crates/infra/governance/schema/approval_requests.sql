@@ -39,6 +39,18 @@ CREATE TABLE IF NOT EXISTS approval_requests (
     -- proxy. NULL until spent; only an allowed call can be spent, and only
     -- once.
     consumed_at TIMESTAMPTZ,
+    -- When the window in which an allow can be spent ends, counted from the
+    -- decision; NULL on every row that is not an allow.
+    allow_admits_until TIMESTAMPTZ,
+    -- Which writer recorded the decision: 'approval_decider' for the
+    -- instance's approval decider, 'migration_034' for an allow recorded
+    -- before allows were sealed (never spendable).
+    decision_marker TEXT,
+    -- The decider's keyed seal over the call id, the held input's digest, the
+    -- approver, the decision time and allow_admits_until. A spend verifies it
+    -- and compares every sealed column, so a row edited without the key is
+    -- not spendable.
+    decision_seal TEXT,
     -- An approver, a timestamp and a note only make sense once a decision has
     -- been taken; a 'pending' row carrying them would be unexplainable.
     CONSTRAINT approval_decided_fields CHECK (
@@ -60,6 +72,19 @@ CREATE TABLE IF NOT EXISTS approval_requests (
     ),
     CONSTRAINT approval_consumed_when_allowed CHECK (
         consumed_at IS NULL OR status IN ('approved', 'allowed_for_session')
+    ),
+    CONSTRAINT approval_decision_marker_known CHECK (
+        decision_marker IS NULL OR decision_marker IN ('approval_decider', 'migration_034')
+    ),
+    -- An allow carries its writer, its window and its seal; a raw UPDATE that
+    -- sets only the status fails here.
+    CONSTRAINT approval_allow_sealed CHECK (
+        status NOT IN ('approved', 'allowed_for_session')
+        OR (
+            decision_marker IS NOT NULL
+            AND allow_admits_until IS NOT NULL
+            AND decision_seal IS NOT NULL
+        )
     )
 );
 
@@ -68,3 +93,6 @@ CREATE INDEX IF NOT EXISTS idx_approval_requests_requester ON approval_requests(
 CREATE INDEX IF NOT EXISTS idx_approval_requests_trace ON approval_requests(trace_id);
 CREATE INDEX IF NOT EXISTS idx_approval_requests_context
     ON approval_requests(context_id) WHERE context_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_approval_requests_open_hold
+    ON approval_requests(requested_by, mcp_server, mcp_tool, args_digest)
+    WHERE consumed_at IS NULL;

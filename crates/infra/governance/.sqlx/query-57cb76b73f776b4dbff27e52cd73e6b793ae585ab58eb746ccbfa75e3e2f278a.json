@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT call_id AS \"call_id!: CallId\" FROM approval_requests\n            WHERE requested_by = $1 AND mcp_server = $2 AND mcp_tool = $3 AND args_digest = $4\n              AND context_id IS NULL AND consumed_at IS NULL\n              AND (\n                  (status = 'pending' AND expires_at > NOW())\n                  OR (status IN ('approved', 'allowed_for_session')\n                      AND decision_marker = 'approval_decider'\n                      AND approver_id = requested_by\n                      AND allow_admits_until > NOW())\n              )\n            ORDER BY created_at DESC, call_id\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "call_id!: CallId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "approval_requests",
+            "name": "call_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "57cb76b73f776b4dbff27e52cd73e6b793ae585ab58eb746ccbfa75e3e2f278a"
+}

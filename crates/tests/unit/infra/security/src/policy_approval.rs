@@ -16,9 +16,10 @@
 
 use std::time::Duration;
 
+use chrono::{SubsecRound, Utc};
 use systemprompt_governance::policy::{
-    ApprovalOutcome, ApprovalRepository, ApprovalStatus, ApprovalVerdict, NewApprovalRequest,
-    args_digest, wait_for_decision,
+    ApprovalOutcome, ApprovalRepository, ApprovalRequest, ApprovalStatus, ApprovalVerdict,
+    NewApprovalRequest, SealedAllow, args_digest, wait_for_decision,
 };
 use systemprompt_identifiers::{CallId, McpServerId, McpToolName, SessionId, TraceId, UserId};
 use systemprompt_test_fixtures::{ensure_test_bootstrap, test_db_pool};
@@ -38,9 +39,13 @@ fn arguments() -> serde_json::Value {
     serde_json::json!({ "to": "someone@example.com", "subject": "hello" })
 }
 
+fn requester() -> UserId {
+    UserId::new("approval-test-user")
+}
+
 async fn open_pending(repo: &ApprovalRepository, call: &CallId, expires_in_seconds: u64) {
     let args = arguments();
-    let user = UserId::new("approval-test-user");
+    let user = requester();
     let session = SessionId::new("sess-approval-test");
     let tool = McpToolName::new("email_send");
     let server = McpServerId::new("test-server");
@@ -61,19 +66,36 @@ async fn open_pending(repo: &ApprovalRepository, call: &CallId, expires_in_secon
     .expect("open the hold");
 }
 
-async fn answer(repo: &ApprovalRepository, call: &CallId, status: ApprovalStatus) {
-    let approver = UserId::new("approver-test-user");
-    repo.resolve(
+async fn record(
+    call: &CallId,
+    status: ApprovalStatus,
+    approver: &UserId,
+    window: chrono::Duration,
+) -> Option<ApprovalRequest> {
+    let db = test_db_pool().await;
+    let mut conn = db.pool().acquire().await.expect("acquire a connection");
+    let decided_at = Utc::now().trunc_subsecs(6);
+    ApprovalRepository::record_decision_in(
+        &mut conn,
         call,
         &ApprovalVerdict {
             status,
-            approver_id: &approver,
+            approver_id: approver,
             approver_username: "approver",
             note: Some("test verdict"),
+            decided_at,
+            admits: status.allows().then(|| SealedAllow {
+                admits_until: decided_at + window,
+                seal: "test-seal",
+            }),
         },
     )
     .await
-    .expect("resolve the hold");
+    .expect("record the decision")
+}
+
+async fn answer(_repo: &ApprovalRepository, call: &CallId, status: ApprovalStatus) {
+    record(call, status, &requester(), chrono::Duration::seconds(60)).await;
 }
 
 const SHORT_HOLD: Duration = Duration::from_millis(50);
@@ -85,7 +107,7 @@ async fn an_approved_call_is_released_and_carries_its_approver() {
     open_pending(&repo, &call, 60).await;
     answer(&repo, &call, ApprovalStatus::Approved).await;
 
-    match wait_for_decision(&repo, &call, SHORT_HOLD).await {
+    match wait_for_decision(&repo, &call, SHORT_HOLD, &requester()).await {
         ApprovalOutcome::Approved(request) => {
             assert_eq!(
                 request.approver_username.as_deref(),
@@ -105,7 +127,7 @@ async fn a_denied_call_is_refused_and_carries_its_approver() {
     open_pending(&repo, &call, 60).await;
     answer(&repo, &call, ApprovalStatus::Denied).await;
 
-    match wait_for_decision(&repo, &call, SHORT_HOLD).await {
+    match wait_for_decision(&repo, &call, SHORT_HOLD, &requester()).await {
         ApprovalOutcome::Denied(request) => {
             assert_eq!(request.approver_username.as_deref(), Some("approver"));
         },
@@ -129,7 +151,7 @@ async fn a_pending_row_past_its_deadline_is_expired_without_waiting_for_the_swee
         "control: the sweep has not run, so the column still says pending"
     );
 
-    match wait_for_decision(&repo, &call, SHORT_HOLD).await {
+    match wait_for_decision(&repo, &call, SHORT_HOLD, &requester()).await {
         ApprovalOutcome::Expired(_) => {},
         other => panic!("expected Expired from the row's own deadline, got {other:?}"),
     }
@@ -144,7 +166,7 @@ async fn an_unanswered_call_is_still_pending_when_the_hold_runs_out() {
     let call = call_id();
     open_pending(&repo, &call, 3600).await;
 
-    match wait_for_decision(&repo, &call, SHORT_HOLD).await {
+    match wait_for_decision(&repo, &call, SHORT_HOLD, &requester()).await {
         ApprovalOutcome::StillPending(request) => {
             assert_eq!(request.status, ApprovalStatus::Pending);
             assert!(request.approver_id.is_none(), "nobody answered it");
@@ -161,7 +183,7 @@ async fn a_call_id_that_was_never_opened_is_not_released() {
     let repo = repo().await;
     let call = call_id();
 
-    match wait_for_decision(&repo, &call, SHORT_HOLD).await {
+    match wait_for_decision(&repo, &call, SHORT_HOLD, &requester()).await {
         ApprovalOutcome::Missing => {},
         other => panic!("a call with no approval row must not be released, got {other:?}"),
     }
@@ -204,27 +226,93 @@ async fn pending_holds_are_listed_for_a_human_to_answer() {
 }
 
 #[tokio::test]
-async fn resolving_a_call_that_does_not_exist_reports_rather_than_inventing_one() {
-    let repo = repo().await;
-    let approver = UserId::new("approver-test-user");
-
-    let resolved = repo
-        .resolve(
-            &CallId::new("call-that-was-never-opened"),
-            &ApprovalVerdict {
-                status: ApprovalStatus::Approved,
-                approver_id: &approver,
-                approver_username: "approver",
-                note: None,
-            },
-        )
-        .await
-        .expect("resolve should not error");
+async fn recording_a_call_that_does_not_exist_reports_rather_than_inventing_one() {
+    let resolved = record(
+        &CallId::new("call-that-was-never-opened"),
+        ApprovalStatus::Approved,
+        &requester(),
+        chrono::Duration::seconds(60),
+    )
+    .await;
 
     assert!(
         resolved.is_none(),
         "approving a call that was never held must not create one"
     );
+}
+
+#[tokio::test]
+async fn another_callers_wait_reads_the_held_call_as_missing() {
+    let repo = repo().await;
+    let call = call_id();
+    open_pending(&repo, &call, 60).await;
+    answer(&repo, &call, ApprovalStatus::Approved).await;
+
+    match wait_for_decision(&repo, &call, SHORT_HOLD, &UserId::new("someone-else")).await {
+        ApprovalOutcome::Missing => {},
+        other => panic!("another caller must learn nothing of the held call, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn an_allow_recorded_by_anyone_but_the_requester_is_not_released() {
+    let repo = repo().await;
+    let call = call_id();
+    open_pending(&repo, &call, 60).await;
+    record(
+        &call,
+        ApprovalStatus::Approved,
+        &UserId::new("approver-test-user"),
+        chrono::Duration::seconds(60),
+    )
+    .await
+    .expect("the hold was pending");
+
+    match wait_for_decision(&repo, &call, SHORT_HOLD, &requester()).await {
+        ApprovalOutcome::Denied(_) => {},
+        other => panic!("an allow by another decider must not release the call, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn an_allow_past_its_window_reads_as_expired() {
+    let repo = repo().await;
+    let call = call_id();
+    open_pending(&repo, &call, 60).await;
+    record(
+        &call,
+        ApprovalStatus::Approved,
+        &requester(),
+        chrono::Duration::seconds(-1),
+    )
+    .await
+    .expect("the hold was pending");
+
+    match wait_for_decision(&repo, &call, SHORT_HOLD, &requester()).await {
+        ApprovalOutcome::Expired(_) => {},
+        other => panic!("an allow past its window must not release the call, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn an_allow_without_its_window_and_seal_is_refused_by_the_table() {
+    let repo = repo().await;
+    let call = call_id();
+    open_pending(&repo, &call, 60).await;
+    let db = test_db_pool().await;
+    let raw = sqlx::query(
+        "UPDATE approval_requests SET status = 'approved', approver_id = requested_by, \
+         decided_at = NOW() WHERE call_id = $1",
+    )
+    .bind(call.as_str())
+    .execute(db.pool().as_ref())
+    .await;
+    assert!(
+        raw.is_err(),
+        "the CHECK refuses an allow with no marker, window or seal"
+    );
+    let row = repo.find(&call).await.expect("find").expect("row");
+    assert_eq!(row.status, ApprovalStatus::Pending);
 }
 
 // Why: the digest is what ties an approval to the exact arguments a human saw.
@@ -294,7 +382,7 @@ async fn coverage_recent_decisions_preserve_audit_fields_and_exclude_pending_cal
     assert_eq!(row.rule, "require_approval");
     assert_eq!(
         row.approver_id.as_ref().map(UserId::as_str),
-        Some("approver-test-user")
+        Some("approval-test-user")
     );
     assert_eq!(row.approver_username.as_deref(), Some("approver"));
     assert_eq!(row.decision_note.as_deref(), Some("test verdict"));
@@ -330,18 +418,13 @@ async fn coverage_an_expired_or_already_decided_call_cannot_be_approved() {
             answer(&repo, &call, ApprovalStatus::Denied).await;
         }
         let approver = UserId::new("late-approver");
-        let changed = repo
-            .resolve(
-                &call,
-                &ApprovalVerdict {
-                    status: ApprovalStatus::Approved,
-                    approver_id: &approver,
-                    approver_username: "late-approver",
-                    note: None,
-                },
-            )
-            .await
-            .unwrap();
+        let changed = record(
+            &call,
+            ApprovalStatus::Approved,
+            &approver,
+            chrono::Duration::seconds(60),
+        )
+        .await;
         assert!(changed.is_none());
         let row = repo.find(&call).await.unwrap().unwrap();
         assert_ne!(row.status, ApprovalStatus::Approved);

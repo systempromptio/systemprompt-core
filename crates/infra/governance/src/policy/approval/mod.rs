@@ -2,8 +2,9 @@
 //!
 //! The `require_approval` policy renders the verdict; this module is where a
 //! held call actually waits. Two processes meet on one `approval_requests`
-//! row: the MCP server that parked the call blocks on it, and the admin
-//! console resolves it.
+//! row: the enforcement point that parked the call blocks on it, and the
+//! call's owner decides it through the approval decider, the one writer of a
+//! decision.
 //!
 //! The row is keyed by [`CallId`][systemprompt_identifiers::CallId] because
 //! [`GovernancePolicy::evaluate`][crate::policy::GovernancePolicy::evaluate] is
@@ -20,6 +21,7 @@ mod waiter;
 
 pub use repository::{
     ApprovalListFilter, ApprovalRepository, ApprovalRequest, ApprovalStats, ApprovalStatus,
-    ApprovalVerdict, ExpiredApproval, HeldSpend, NewApprovalRequest, args_digest,
+    ApprovalVerdict, DECISION_MARKER, DecisionRecord, ExpiredApproval, HeldSpend,
+    NewApprovalRequest, OpenHold, SealedAllow, VerifiedAllow, args_digest,
 };
 pub use waiter::{ApprovalOutcome, wait_for_decision};
