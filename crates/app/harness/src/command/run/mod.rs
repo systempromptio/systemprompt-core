@@ -16,7 +16,6 @@ mod converse;
 
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::Duration;
 
 use systemprompt_engine::store::SessionId;
@@ -165,10 +164,10 @@ async fn drive<W: Write + Send>(
     let engine = &parts.composition.engine;
     let desk = parts
         .asks_wait
-        .then(|| parts.composition.resolved.find::<Arc<ProposalDesk>>())
+        .then(|| parts.composition.resolved.find::<ProposalDesk>())
         .flatten()
-        .map(|provided| {
-            let desk = ProposalDesk::clone(provided);
+        .cloned()
+        .map(|desk| {
             let events = desk.subscribe();
             (desk, events)
         });
